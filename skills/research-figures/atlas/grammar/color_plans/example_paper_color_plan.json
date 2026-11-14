@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "paper_id": "demo_paper",
+  "chrome": "paper",
+  "primary_family": "C1",
+  "secondary_family": "C2",
+  "max_families": 2,
+  "figures": [
+    {
+      "ref": "D01",
+      "section": "3.1",
+      "semantic_key": "moisture",
+      "color_role": "magnitude",
+      "reason": "含水率场；同量同 cmap，不按家族换色阶"
+    },
+    {
+      "ref": "D18",
+      "section": "3.1",
+      "semantic_key": "correlation",
+      "color_role": "magnitude",
+      "reason": "相关矩阵；发散色阶全篇正=红"
+    },
+    {
+      "ref": "D16",
+      "section": "3.2",
+      "semantic_key": "scenario",
+      "color_role": "category",
+      "reason": "分组柱；本节用 C1，下一节 series 再切 C2"
+    },
+    {
+      "ref": "D21",
+      "section": "3.3",
+      "semantic_key": "model",
+      "color_role": "series",
+      "reason": "预测-观测；系列色跟随本节家族，模型身份槽位不变"
+    }
+  ]
+}

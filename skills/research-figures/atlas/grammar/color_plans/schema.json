@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "paper color plan",
+  "type": "object",
+  "required": ["version", "paper_id", "chrome", "primary_family", "max_families", "figures"],
+  "properties": {
+    "version": {"type": "integer", "const": 1},
+    "paper_id": {"type": "string"},
+    "chrome": {"type": "string", "enum": ["paper", "slides"]},
+    "primary_family": {"type": "string"},
+    "secondary_family": {"type": ["string", "null"]},
+    "tertiary_family": {"type": ["string", "null"]},
+    "max_families": {"type": "integer", "minimum": 1},
+    "exception_reason": {"type": "string"},
+    "figures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ref", "section"],
+        "properties": {
+          "ref": {"type": "string"},
+          "section": {"type": "string"},
+          "semantic_key": {"type": ["string", "null"]},
+          "color_role": {"type": ["string", "null"]},
+          "family": {"type": ["string", "null"]},
+          "reason": {"type": "string"}
+        }
+      }
+    }
+  }
+}

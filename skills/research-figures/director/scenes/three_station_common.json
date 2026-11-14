@@ -1,0 +1,132 @@
+{
+  "name": "three_station_common",
+  "xlim": [
+    -6.0,
+    6.0
+  ],
+  "ylim": [
+    -4.0,
+    7.0
+  ],
+  "xlabel": "x / m",
+  "ylabel": "y / m",
+  "grid": "xy",
+  "objects": [
+    {
+      "id": "S1",
+      "type": "sector",
+      "center": [
+        -3.0,
+        -2.0
+      ],
+      "r": 9.0,
+      "theta1": 20.0,
+      "theta2": 85.0,
+      "face": "blue",
+      "alpha": 0.1,
+      "edge": "blue",
+      "label": "S1 视域",
+      "label_pos": [
+        -5.4,
+        1.2
+      ]
+    },
+    {
+      "id": "S2",
+      "type": "sector",
+      "center": [
+        3.0,
+        -2.0
+      ],
+      "r": 9.0,
+      "theta1": 95.0,
+      "theta2": 160.0,
+      "face": "teal",
+      "alpha": 0.1,
+      "edge": "teal",
+      "label": "S2 视域",
+      "label_pos": [
+        5.4,
+        1.2
+      ]
+    },
+    {
+      "id": "S3",
+      "type": "sector",
+      "center": [
+        0.0,
+        4.0
+      ],
+      "r": 9.0,
+      "theta1": 250.0,
+      "theta2": 290.0,
+      "face": "orange",
+      "alpha": 0.1,
+      "edge": "orange",
+      "label": "S3 视域",
+      "label_pos": [
+        0.0,
+        5.6
+      ]
+    },
+    {
+      "id": "K",
+      "type": "intersection",
+      "of": [
+        "S1",
+        "S2",
+        "S3"
+      ],
+      "face": "red",
+      "alpha": 0.42,
+      "label": "公共区域"
+    },
+    {
+      "id": "P1",
+      "type": "point",
+      "at": [
+        -3.0,
+        -2.0
+      ],
+      "color": "blue",
+      "text": "S1",
+      "dx": 0.18,
+      "dy": -0.35
+    },
+    {
+      "id": "P2",
+      "type": "point",
+      "at": [
+        3.0,
+        -2.0
+      ],
+      "color": "teal",
+      "text": "S2",
+      "dx": 0.18,
+      "dy": -0.35
+    },
+    {
+      "id": "P3",
+      "type": "point",
+      "at": [
+        0.0,
+        4.0
+      ],
+      "color": "orange",
+      "text": "S3",
+      "dx": 0.18,
+      "dy": 0.35
+    },
+    {
+      "id": "note",
+      "type": "text",
+      "at": [
+        -5.0,
+        6.2
+      ],
+      "text": "三站视域交集进一步收窄",
+      "bbox": true,
+      "fontsize": 7.6
+    }
+  ]
+}

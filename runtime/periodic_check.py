@@ -10,28 +10,33 @@
 「串题残留」检查：把整段流水线日志（所有阶段 agent 的工具/思考/报告文本）按词表粗扫，
 看是否泄漏了【上一个/其它赛题】的领域词 —— 换题回归纪律的 cheap 哨兵。
 注意：
-  * 词表只在换题后需要更新：把"刚跑完的上一题"的领域词 append 进 LEAK_WORDS；
-    本脚本命中旧题词 = 该 stage agent 串题了（应报有，人工看是哪条 log）。
+  * 词表住在 config/leak_words.json（{"leak_words": [...]}），只在换题后更新：
+    把"刚跑完的上一题"的领域词追加进去；**当前题自己的领域词绝不加入**，
+    否则每次巡检都会把合法的本题讨论报成串题。
   * 是启发式关键词命中，不是语义判断；真串题可能绕开词表，仅作第一道快筛。
 """
 import argparse, json, time, datetime, os, urllib.request
+from pathlib import Path
 
-DEFAULT_LEAK_WORDS = [
-    # 历史旧题领域词（换题时更新：把"上一批已跑完的题"的领域词放进来；当前题自己的词绝不在此列）
-    "孕妇", "染色体", "BMI", "删失",      # NIPT / 产检 (2025 C)
-    # 红外干涉测厚 (2025 B)。注：跨题常见词不要放（如"红外"在 B 测厚与 A 红外制导都出现，放进来会误报）
-    "干涉", "外延", "测厚", "Airy", "reststrahlen", "SiC", "反射率谱",
-    # 农作物种植策略 (2024 C)。注：不放"地块/亩/种植"等可能跨题出现的词
-    "豆类", "小麦", "玉米", "水稻", "蔬菜", "轮作", "水浇地", "旱地", "榆黄菇", "羊肚菌",
-    # 烟幕干扰弹 (2025 A)。只放强领域词；"投放/遮蔽/干扰"等
-    # 泛词不入列，避免跨题误报。
-    "烟幕", "干扰弹", "导弹", "无人机", "起爆", "引信", "遮蔽弹",
-    # 「看见声音」（薄膜+激光光学杠杆，已跑完并归档）。只放强领域词。
-    "薄膜", "橡胶", "扬声器", "激光", "光斑", "振动模态",
-    # 当前题 = 中药材烘干（2026 A）。药材/烘干/烘房/干基/含水率/枳壳/黄芩
-    # 是本题主场词，**勿放进来**，否则每次必误报；换下一题时再把本题这组词
-    # append 到上面历史批。
-]
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+LEAK_WORDS_REL = "config/leak_words.json"
+
+
+def load_leak_words(root=PROJECT_ROOT):
+    """读 config/leak_words.json 的 leak_words；缺失/不可读时返回空表。
+
+    只放**历史旧题**的领域词。当前题自己的领域词绝不加入 —— 否则本题的合法讨论
+    会被每次巡检报成串题（与子串误报同类）。
+    """
+    try:
+        data = json.loads((Path(root) / LEAK_WORDS_REL).read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return []
+    words = data.get("leak_words") if isinstance(data, dict) else None
+    if not isinstance(words, list):
+        return []
+    return [w for w in words if isinstance(w, str) and w.strip()]
+
 
 def fetch(port):
     url = f"http://127.0.0.1:{port}/api/state"
@@ -49,7 +54,7 @@ def snapshot(port=8901, line_only=False):
     st = {k: v for k, v in d["stages"].items() if v not in ("idle",)}
     log = d.get("log") or []
     logtxt = "\n".join(log)
-    hits = [w for w in DEFAULT_LEAK_WORDS if w in logtxt]
+    hits = [w for w in load_leak_words() if w in logtxt]
     last = log[-2:] if log else []
     if line_only:
         act = (last[-1][:90] if last else "")
@@ -63,7 +68,7 @@ def snapshot(port=8901, line_only=False):
         print("  ", l[:200])
     print("串题残留词:", hits if hits else "无")
     # 关键产物时间戳（存在才列）
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 项目根 = new math agent
+    root = str(PROJECT_ROOT)  # 项目根 = new math agent
     for rel in ("paper/main.pdf", "reports/FORMAT_REPORT.md", "MATH_PROOF_REPORT.md",
                 "reports/VERIFY_REPORT.md", "reports/DEMO_REPORT.md"):
         p = os.path.join(root, *rel.split("/"))

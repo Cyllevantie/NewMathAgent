@@ -42,7 +42,8 @@ class StaleNoiseTests(unittest.TestCase):
         stage = next(x for x in self.s.STAGES if x["id"] == sid)
         return self.s._input_split(stage)[1]
 
-    # ---- 三条性质 ----
+    # 三条性质
+
 
     def test_the_injected_prompt_carries_no_stage_count(self):
         """prompt 里不许出现「N 阶段」—— 它是 `prompt_for.__code__` 的一部分。"""
@@ -73,7 +74,8 @@ class StaleNoiseTests(unittest.TestCase):
         p2.write_text(t + "\n<!-- 记账而已 -->\n", encoding="utf-8")
         self.assertEqual(self._ins("analysis"), before, "改了账本，指纹不该动")
 
-    # ---- 正题 + 对照组（防这条测试变成恒真） ----
+    # 正题 + 对照组（防这条测试变成恒真）
+
 
     def test_adding_a_stage_changes_no_instruction_digest(self):
         """加一个阶段（含插在中间）→ 任何阶段的「做法要求」指纹都不许变。"""
@@ -192,19 +194,21 @@ class FigureScriptIsNotFingerprintedTests(unittest.TestCase):
 
     def test_the_data_figure_script_lives_under_figures(self):
         # 这条钉的不变量是「渲染脚本**不许**住在 code/ 下」。④/⑦ 解耦后
-        #   `figures/make_figures.py` 是 **⑦ 的产物**：④ 只交 figures/data + spec + lock，
-        #   ⑦ 还没跑时它本来就不存在。所以：
+        #   `figures/make_figures.py` 是 **⑦ 的产物**：④ 只交 figures/data + DATA_MANIFEST
+        #   + lock，⑦ 还没跑时它本来就不存在。所以：
         #     · `code/make_figures.py` 永远不许存在；
         #     · 若 ⑦ 已经跑过（文件在 figures/ 下）→ 通过；
-        #     · 若只有 ④ 的数据层（figures/spec/*.json）→ 说明 ⑦ 还没渲染，跳过；
-        #     · 旧工作区（既无 spec 也无渲染器）→ 跳过，迁移期不误判。
+        #     · 若只有 ④ 的数据层（DATA_MANIFEST 或旧 spec）→ 说明 ⑦ 还没渲染，跳过；
+        #     · 旧工作区（既无数据层也无渲染器）→ 跳过，迁移期不误判。
         self.assertFalse((PROJECT / "code/make_figures.py").exists(),
                          "code/ 下还有一份 —— 住在那里就会连锁触发 ⑤⑥ 重跑")
         if (PROJECT / "figures/make_figures.py").is_file():
             return
+        if (PROJECT / "figures/DATA_MANIFEST.json").is_file():
+            self.skipTest("④ 已交数据层，⑦ 尚未渲染（解耦后的正常中间态）")
         spec_dir = PROJECT / "figures/spec"
         if spec_dir.is_dir() and any(spec_dir.glob("*.json")):
-            self.skipTest("④ 已交数据层，⑦ 尚未渲染（解耦后的正常中间态）")
+            self.skipTest("旧工作区只有 spec，⑦ 尚未渲染")
         self.skipTest("工作区没有 ⑦ 的渲染器（还没有跑到 ⑦）")
 
     def test_editing_the_figure_script_changes_no_stage_input(self):
@@ -239,6 +243,7 @@ class DecoupledFigureContractTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         for rel in ("figures/data", "figures/spec", "code", "results"):
             (self.root / rel).mkdir(parents=True)
+        (self.root / "figures/DATA_MANIFEST.json").write_text("{}", encoding="utf-8")
         (self.root / "figures/q1.lock.json").write_text("{}", encoding="utf-8")
         (self.root / "figures/q1.pdf").write_bytes(b"%PDF")
         self.s = load_server(self.root)
@@ -246,11 +251,13 @@ class DecoupledFigureContractTests(unittest.TestCase):
     def _rels(self, sid, **kw):
         return self.s._stage_rels(sid, **kw)
 
-    def test_code_owns_bundle_spec_and_lock_but_not_rendered_pixels(self):
+    def test_code_owns_bundle_manifest_and_lock_but_not_rendered_pixels(self):
         rels = self._rels("code", own_only=True)
         self.assertIn("figures/data", rels, "④ 的数据包没进产物 —— 回退时不会暂存")
-        self.assertIn("figures/spec", rels, "④ 的 spec 没进产物")
+        self.assertIn("figures/DATA_MANIFEST.json", rels, "④ 的数据清单没进产物")
         self.assertIn("figures/q1.lock.json", rels, "lock 通配没展开")
+        self.assertNotIn("figures/spec", rels,
+                         "spec 是 ⑦ 的视觉契约，不该跟着 ④ 回退")
         self.assertNotIn("figures/q1.pdf", rels,
                          "渲染成品是 ⑦ 的产物，不该跟着 ④ 回退")
 
@@ -266,7 +273,9 @@ class DecoupledFigureContractTests(unittest.TestCase):
         stage = next(x for x in self.s.STAGES if x["id"] == "drawio")
         paths = self.s._input_paths(stage)
         self.assertIn("figures/data", paths, "⑦ 的输入看不到 bundle")
-        self.assertIn("figures/spec", paths, "⑦ 的输入看不到 spec")
+        self.assertIn("figures/DATA_MANIFEST.json", paths, "⑦ 的输入看不到数据清单")
+        self.assertNotIn("figures/spec", paths,
+                         "spec 是 ⑦ 自己的产物，不能进它自己的输入指纹")
         self.assertIn("figures/q1.lock.json", paths, "⑦ 的输入看不到 lock")
 
     def test_polish_queue_survives_a_rollback_to_drawio(self):
@@ -285,6 +294,7 @@ class DecoupledFigureContractTests(unittest.TestCase):
         stage = next(x for x in self.s.STAGES if x["id"] == "verify")
         paths = self.s._input_paths(stage)
         self.assertIn("figures/data", paths, "⑮ 的输入看不到 bundle")
+        self.assertIn("figures/DATA_MANIFEST.json", paths, "⑮ 的输入看不到数据清单")
         self.assertIn("figures/spec", paths, "⑮ 的输入看不到 spec")
         self.assertIn("figures/q1.lock.json", paths, "⑮ 的输入看不到 lock")
 
@@ -485,7 +495,8 @@ class ReferenceDependencyTests(unittest.TestCase):
         f.write_text(f.read_text(encoding="utf-8") + "\n<!-- 改一笔 -->\n", encoding="utf-8")
         return before, {i: self._ins(i) for i in ids}
 
-    # ---- 正题：改了跟它无关的规范，不许把它吵醒 ----
+    # 正题：改了跟它无关的规范，不许把它吵醒
+
 
     def test_editing_the_modeling_norms_does_not_wake_the_audit_gate(self):
         """⑤ 结果可信度审计：608 次文件访问、`_references/` **0 命中** ⇒ 摘掉。"""
@@ -502,7 +513,8 @@ class ReferenceDependencyTests(unittest.TestCase):
         self.assertEqual(before["mathproof"], after["mathproof"],
                          "⑪ 又被 `stage_discipline.md` 唤醒了 —— 它读的是 norms，不是纪律")
 
-    # ---- 反向守卫：别改过头（真读它的必须照旧响） ----
+    # 反向守卫：别改过头（真读它的必须照旧响）
+
 
     def test_the_review_gate_still_follows_the_modeling_norms(self):
         """③ 是 `math_modeling_norms.md` 的**第一消费者**（33 次命中）——
@@ -526,7 +538,8 @@ class ReferenceDependencyTests(unittest.TestCase):
         self.assertNotIn("code", users,
                          "④ 不产 pdf、也不做终稿复扫 —— 它读它 0 次（1042 次访问里）")
 
-    # ---- 纪律守卫 ----
+    # 纪律守卫
+
 
     def test_every_stage_named_in_the_table_exists(self):
         """手滑守卫：表里写错阶段 id 会让那条依赖**静默失效**。"""
@@ -580,15 +593,17 @@ class FigurePolishAuthorityTests(unittest.TestCase):
         self.assertIn("不许往上交", t,
                       "交回规则没写『画法类就地修』—— 一层打磨又得绕 ④ 一圈")
 
-    def test_figreview_routes_polish_to_drawio_and_numbers_to_code(self):
+    def test_figreview_routes_polish_to_drawio_and_records_data_issues(self):
         t = self._skill("skills/8Figure-gate/SKILL.md")
         self.assertIn("就地改", t, "⑧ 的去向没写清『画法类由 ⑦ 就地改』")
-        self.assertIn("数值或口径", t, "⑧ 没写明『只有数值/口径才交回 ④』")
+        self.assertIn("KNOWN_DATA_ISSUES", t, "⑧ 没写明数据问题只记录")
+        self.assertIn("withheld", t, "⑧ 没写明严重数据问题按 withheld 处理")
 
     def test_coding_stage_knows_it_no_longer_owns_the_polish(self):
         """④/⑦ 解耦后，④ 只交数据层；画布与“画得好不好”归 ⑦。"""
         t = self._skill("skills/4Coding-and-computation/SKILL.md")
-        self.assertIn("save_bundle", t, "④ 不知道要交 bundle/spec/lock")
+        self.assertIn("save_data", t, "④ 不知道要交 bundle/manifest/lock")
+        self.assertIn("DATA_MANIFEST", t, "④ 不知道数据清单是交接契约")
         self.assertIn("不负责画布", t, "④ 还认为自己要画成品图")
         self.assertIn("不再回退本阶段", t, "④ 不知道『画得好不好』已经不归它了")
         self.assertIn("figure_lock", t, "④ 没写交付前要验数据锁")
@@ -749,7 +764,8 @@ class NarrativeReportNoiseTests(unittest.TestCase):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text, encoding="utf-8")
 
-    # ---- 第一组：叙述重写不该触发（先建好文件，再改内容 —— 缺→有 本身也是变化） ----
+    # 第一组：叙述重写不该触发（先建好文件，再改内容 —— 缺→有 本身也是变化）
+
 
     def test_repair_record_does_not_invalidate_the_later_stages(self):
         for rel in ("reports/FIX_REPORT.md", "reports/FORMAT_REPORT.md"):
@@ -782,7 +798,8 @@ class NarrativeReportNoiseTests(unittest.TestCase):
                 self.assertNotEqual(self._art(sid), before,
                                     f"{sid} 该看到 ④ 的结果报告变了")
 
-    # ---- 第二组：真改成品必须触发（否则上面那组可能只是恒真） ----
+    # 第二组：真改成品必须触发（否则上面那组可能只是恒真）
+
 
     def test_a_real_paper_edit_still_invalidates_verification(self):
         for rel in ("reports/FIX_REPORT.md", "reports/FORMAT_REPORT.md"):
@@ -801,7 +818,8 @@ class NarrativeReportNoiseTests(unittest.TestCase):
                 self.assertNotEqual(self._art("verify"), before,
                                     f"{rel} 改了，⑮ 却不重验 —— 改动漏网")
 
-    # ---- 不变量：摘掉的只是叙述，它说的东西必须仍在指纹里 ----
+    # 不变量：摘掉的只是叙述，它说的东西必须仍在指纹里
+
 
     def test_dropping_a_record_loses_no_deliverable(self):
         """摘除的**正确性条件**（不是"零命中就摘"）：那份报告的写者除了报告之外能碰的

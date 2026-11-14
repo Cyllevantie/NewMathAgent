@@ -1,6 +1,6 @@
 ---
 name: 6Robustness
-description: "稳健性与敏感性分析（结论要能自证稳健）。对 5coding 跑出的关键结论做：参数扰动、bootstrap/重抽样、样本子集/留组、模型口径对照，量化每个结论对什么敏感、对什么稳健，产出供 9Paper-writing 的灵敏度分析与讨论节使用的 ROBUSTNESS_REPORT.md。"
+description: "稳健性与敏感性分析（结论要能自证稳健）。对 4Coding-and-computation 跑出的关键结论做：参数扰动、bootstrap/重抽样、样本子集/留组、模型口径对照，量化每个结论对什么敏感、对什么稳健，产出供 9Paper-writing 的灵敏度分析与讨论节使用的 ROBUSTNESS_REPORT.md。"
 allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebFetch
 ---
 
@@ -8,11 +8,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 > 通用执行纪律（增量返修 / 缩比预估 / 分段落盘 / 方法标记 / 返修只动清单内）见 `../_references/stage_discipline.md`。
 > 本阶段适用：一（增量返修，含 1.1 探针复用）、五（返修只动清单内）。
-> 探针/量测脚本要复用（通用纪律 一·1.1）：本轮写的取证/量测脚本一律留在 `_tmp/`
-> （另有散落的在 `tmp/`，两个都要看）；下一轮开工第一步 = `ls _tmp/ tmp/` → 把上一轮
-> 为同一批对象写过的脚本先原样重跑（秒级，确认数在当前版本里还成立）→ 只对本轮新出现或改过
-> 的对象写新脚本。别每轮从零重写 —— 全链 776 个自写脚本里 **683 个（88%）只被用过一次**
-> 就再也没人碰。复用探针 ≠ 跳过复核：探针只是取证手段，判定仍逐条对着当前版本做。
+> 探针留在 `_tmp/`；下一轮先 `ls _tmp/ tmp/` 复用，再补新探针。探针只作取证，判定仍逐条对当前版本核。
 
 本阶段是完整工作流的第 6 步，位于可信度审计（5Result-credibility-audit）之后、绘图与写作（7Route-diagram/9Paper-writing）之前。它对代码阶段产出的关键结论做系统稳健性检验，回答"这个结论换个参数/抽一批子样/换种口径还成不成立"。
 
@@ -24,16 +20,19 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 ## 通用绘图协议
 
-新增或修订稳健性图时复用公共样式与模板（规范见 `python -m lib.visualization`）。区间来自实际计算并标明定义；更新来源后重新导出与目检，不能沿用旧图的复核。
+稳健性图由 `7Route-diagram` 渲染；本阶段只提供数值、区间定义与口径，不导出、不目检图，也不在 `figures/` 写成品图。
 
 ## 输入
 
-- `reports/RESULTS_REPORT.md`（5coding 产出，逐子问题的结论、结果文件、图）。
+- `reports/RESULTS_REPORT.md`（4Coding-and-computation 产出，逐子问题的结论、结果文件、图）。
 - `reports/RESULT_AUDIT_REPORT.md`（5Result-credibility-audit 产出：哪些结论可信、哪些已标为可疑）。
 - `reports/ANALYSIS_MODELING_REPORT.md` 中的关键参数与约束。
 - `reports/INNOVATION_LEDGER.json`（② 的设计台账，只读）。
 - `reports/INNOVATION_MEASUREMENT.json`（④ 的实测值，只读）。
 - `reports/INNOVATION_AUDIT.json`（⑤ 的独立复核结论，只读）。
+- `figures/DATA_MANIFEST.json`、`figures/data/*.npz`、`figures/*.lock.json`、
+  `reports/CLAIMS.json`（只读；核对 claim 里引用本阶段 κ/敏感性/bootstrap 数字的写法，
+  以及 claim 需要的稳健性字段是否真的交进了 bundle）。
 
 ## 必须产出
 
@@ -46,7 +45,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 - **`reports/INNOVATION_ROBUSTNESS.json`**：每个 `core=true` 的 adopted 项至少做 2 类
   扰动/重抽样/口径对照，写
   `{"schema_version":1,"items":{"INN-1":{"robustness":{"survives":true/false,"evidence":"...","checks":[{"what":"...","result":"..."}]}}}}`；
-  `kind="innovation"` 的 supporting 项写进论文 2.5 仍要有 `survives=true`。
+  `kind="innovation"` 的 supporting 项写进论文创新点小节（按本题实际问数与章节号）仍要有 `survives=true`。
   `kind="contribution"`（关键处理）**不强制** `survives`，但建议在报告里给 1 类口径对照
   （如换网格/换边界读法后干物质漂移或判据差值不变），作为“贡献成立”的旁证。
   不稳时在同一条目里写 `claim_scope`，把结论限定到实际成立的范围内。
@@ -58,6 +57,30 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
   稳健性检验必须包含“这个偏离在扰动下是否仍存在、是否有独立证据支持”；只是“扰动后仍然偏离”
   不构成证据。没有独立证据 → 该项应已在 ④ 被降级；若仍 `adopted`，回 ④ 补降级，不要在本阶段
   用 `survives=false` 替它洗白。
+
+- **`reports/ROBUSTNESS_OUTPUTS.json`**：每个输出写
+  `{id, kind: "new_result"|"derived", claim_id?, source, fields}`。
+- **`reports/ROBUSTNESS_EVIDENCE.json`**：预注册 robustness claim 的 measurement
+  `{claim_id, baseline, intervention, value, source}`；⑥ 写，⑥ 收尾的 C/D 冻结核对，
+  **不直接改 CLAIMS**（⑤ 在 ⑥ 之前运行，不再后置审这份 sidecar）。
+- ⑥ 额外发现的新结论写 supporting observation + `reports/FIGURE_DATA_REQUEST.json`
+  backlog，不直接改 `CLAIMS.json`；⑦ 不参与数据请求。
+
+## 数据冻结（C/D + DATA_FREEZE，本阶段收尾）
+
+⑤ 在 ⑥ 之前运行，C/D 依赖本阶段新增的 `ROBUSTNESS_OUTPUTS/EVIDENCE` 与派生视图，因此由本阶段收尾执行并签冻结：
+
+```bash
+python skills/research-figures/data-figures/scripts/check_derived_data.py --root .
+python lib/web/check_claim_data_sufficiency.py --root .
+# 写 figures/DATA_FREEZE.json 之后：
+python lib/web/check_data_freeze.py --root .
+```
+
+- C 线：`figures/derived_manifest.json` 与 `FIGURE_DATA_CONTRACT` 探针；派生视图/自定义变换定义可回查。
+- D 线：`lib/web/check_claim_data_sufficiency.py`；claim 所需字段/网格确实进入 bundle。
+- 通过后写 `figures/DATA_FREEZE.json`（owner=`6Robustness`）：`source_hash`、`derived_contract`、`transform_code`、`robustness_outputs`、`robustness_evidence`、`claims`；再跑 `check_data_freeze.py` 直到 PASS。
+- 冻结后 ⑦ 不回 ④；⑧ 的**机械地板** `[lock:data]` 由驱动转 ⑤；⑧ 复核自己发现的数据问题只记 `KNOWN_DATA_ISSUES`。
 
 ## 稳健性检验维度（按子问题类型选用）
 
@@ -84,12 +107,12 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 - 本 skill 只做参数扰动 / 重抽样 / 口径对照，量化每个结论对什么敏感。
 - "结果可不可信"（指标乐观性、泄漏、样本单位、标签口径）由独立 skill `5Result-credibility-audit` 专门审查，本阶段不重复做，避免两个角色挤在一个上下文里都审不深。
-- 运行顺序：5coding 出结果 → 5Result-credibility-audit 做可信度审计（便宜，先筛一遍） → 本 6Robustness 做扰动/稳健性 → 都通过才进绘图/写作。
+- 运行顺序：4Coding-and-computation 出结果 → 5Result-credibility-audit 做可信度审计（便宜，先筛一遍） → 本 6Robustness 做扰动/稳健性 → 都通过才进绘图/写作。
 
 ## 执行方式
 
 1. 读 RESULTS_REPORT 找出每个子问题的关键结论（通常 2-4 条）。
-2. 对每条结论，从"稳健性检验维度"里挑 2-4 个最相关的扰动执行。能复用 5coding 的代码函数就复用（读 code/），优先小改小跑，不重写整条流程。
+2. 对每条结论，从"稳健性检验维度"里挑 2-4 个最相关的扰动执行。能复用 4Coding-and-computation 的代码函数就复用（读 code/），优先小改小跑，不重写整条流程。
 3. 用表格汇总结果。**凡是结论改变或敏感度高的，必须在报告里给出数值与解释**，禁止含糊带过。
 4. 计算统一记录 seed 与随机状态，保证可复现。
 5. **先读 `reports/RESULT_AUDIT_REPORT.md`**（本阶段排在 5Result-credibility-audit 之后）：它已经判过「这份结果可不可信」，并把可疑点写在其中。按它标记的可疑点重点打，不要把扰动档数平均撒在所有结论上。
@@ -106,6 +129,13 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 只在有 **≥2 组独立结论**或 **≥3 类扰动**时开；否则单 agent 顺序跑。
 开工先按 `../_references/stage_discipline.md` 八建 `.fma_panel_lock`，收齐后删锁再写正式报告。
 
+**并发硬上限（防内存打爆）**：同时最多 **3 个**子 agent，超过的排队等前一批收齐再开；
+不要按「结论 × 扰动」一次开一排。每批开之前查可用内存
+（PowerShell：`[math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB)`）：
+`< 2 GB` 只开 1 个、`2–4 GB` 最多 2 个、`≥ 4 GB` 才用 3 个；内存不足时宁可顺序跑，
+不要为了并行把系统拖死。每批只写 `_tmp/robust/<lens>/`，主 agent 串行收口后再开下一批。
+用 `Workflow` 时同样受这个上限：分批 `pipeline`，不要一次 `parallel` 铺十几路。
+
 - 拆分建议：A 参数扰动（±20%、档位、边界值）、B 重抽样/留一/口径对照、C 极端情景/失效边界；
 - 每个子 agent 先读 `reports/RESULT_AUDIT_REPORT.md` 的可疑点，只打自己那组，不要重复审计；
 - 子 agent 只在 `_tmp/robust/<lens>/` 写脚本与结果表，**不写 `code/`、`results/`、`figures/data`**；
@@ -115,7 +145,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 ## 阶段边界
 
-- 不建立新模型、不换主方法（那属于 4review 后 3analysis 的修改）。
+- 不建立新模型、不换主方法（那属于 3Modeling-review-gate 后 2Modeling-design 的修改）。
 - 不写论文正文；只产出数值证据与素材。
 - 质量优先：若某项稳健性检验成本可控但对结论关键，就做；不受"必须 1 小时"约束。
 
@@ -123,6 +153,21 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 ## 项目运行环境
 
 用 config/runtime.local.json 指定的解释器运行代码与依赖检查；缺包先执行 `runtime/doctor.py`，记录缺少内容，不凭旧环境清单换解释器。
+
+## 图数据契约（只查依赖本阶段报告的 claim）
+
+⑤ 负责 ④ 的图数据契约；**本阶段只补它看不到的一类**：图 claim/caption 引用了本阶段才产出的
+κ 差、置信区间、bootstrap/重抽样、敏感性等数字，以及这些数字所需字段是否真的在 bundle 里。
+⑦ 只负责作图，不判数据充分性；这一类由本阶段交回 ④。做法：
+
+- 读 `figures/DATA_MANIFEST.json`、`figures/data/*.npz` 与 `reports/CLAIMS.json`，
+  找出 claim/caption 引用 `ROBUSTNESS_REPORT.md` / `results/` 里 robustness 数字的图；
+- 逐项与 `ROBUSTNESS_REPORT.md`、`INNOVATION_ROBUSTNESS.json` 的数值/口径对照（例如
+  「κ1−κ5 +2.22」必须对应**同一块**还是 12 块合并值）；
+- 不一致时**不要改 manifest/lock，也不要改图**：写 `reports/HANDBACK_REQUEST.md`，
+  `target: code`，列清 `figure_id / claim_id / 字段 / 当前写法 / 正确值 / 复验方式`，然后停止本阶段。
+  驱动会黄灯；确认回 ④ 修 manifest + 重签 lock，之后 ⑤ 复核、再回本阶段续跑。
+- **不要等到 ⑦/⑧**：⑧ 只判图，robustness claim 的错在这里必须交回 ④。
 
 ## 动态交回规则（发现前序阶段错了）
 
@@ -139,5 +184,5 @@ reason: <一句话说清：哪里不对、期望改什么>
 编排器会把它作为回退建议交给用户决策（黄灯面板），确认后才补跑；补跑完自动回到本阶段续跑（届时 `HANDBACK_REQUEST.md` 已被清除）。不再自动回退 —— 失败/超时一律转黄灯等人。
 
 > 机制事实：驱动对每一个阶段都调 `check_handback()`，并为「阶段写了 HANDBACK」专门开了
-> 非失败通道 —— 所以交回不等于本阶段失败，不会污染回执。已用上它的 7 个阶段：
-> 5coding / 6Robustness / 7Route-diagram / 14Layout-and-format / 9Paper-writing / 11Cross-question-check / 15Verification。
+> 非失败通道 —— 所以交回不等于本阶段失败，不会污染回执。已用上它的 6 个阶段：
+> 4Coding-and-computation / 6Robustness / 14Layout-and-format / 9Paper-writing / 11Cross-question-check / 15Verification。

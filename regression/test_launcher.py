@@ -77,7 +77,8 @@ class LauncherTests(unittest.TestCase):
         with mock.patch.object(sys, "argv", ["launch.py", *argv]):
             return launch.main()
 
-    # ---- 哨兵：入口文件本身 ----
+    # 哨兵：入口文件本身
+
 
     def test_the_bat_is_ascii_only_and_points_at_the_launcher(self):
         """`run.bat` 必须**纯 ASCII**（cmd 按 OEM 代码页读它，中文会让它花屏甚至解析错），
@@ -91,7 +92,23 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("chcp 65001", t, "没有 chcp 65001 ⇒ Python 打的 UTF-8 中文会花屏")
         self.assertNotIn("web_run.log", t, "别把驱动输出重定向进日志文件 —— 那文件已有写者")
 
-    # ---- 探活 ----
+    def test_run_ps1_uses_the_venv_root_and_finds_git_bash(self):
+        """`run.ps1` 也要能启动手动服务器：VIRTUAL_ENV 指环境根，Git Bash 进 PATH。
+
+        `.venv\\Scripts\\python.exe` 的父目录是 `Scripts`，不是环境根；旧写法把
+        VIRTUAL_ENV 指到 Scripts。默认 Git 安装只在 PATH 放 `Git\\cmd`，而 ⑮ 的
+        `writing_check.sh` 要 `Git\\bin` 里的 bash.exe。
+        """
+        text = (PROJECT / "run.ps1").read_text(encoding="ascii")
+        self.assertIn("$projectVenv", text)
+        self.assertIn("Split-Path $projectPythonDir -Leaf", text)
+        self.assertIn(r"Git\bin", text)
+        self.assertIn("bash.exe", text)
+        self.assertNotIn("$env:VIRTUAL_ENV = Split-Path $projectPython -Parent", text,
+                         "VIRTUAL_ENV 又被指到 Scripts 了")
+
+    # 探活
+
 
     def test_driver_state_tells_up_from_down(self):
         port = free_port()
@@ -117,7 +134,8 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(self._run_main(["--port", str(port)]), 0)
         self.assertTrue(opened.called, "已经在跑时也该把面板带出来")
 
-    # ---- 真起一遍（沙箱里） ----
+    # 真起一遍（沙箱里）
+
 
     def test_it_starts_waits_and_reports(self):
         port = free_port()

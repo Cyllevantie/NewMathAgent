@@ -1,0 +1,6875 @@
+{
+  "schema_version": 1,
+  "source": "figure manifests; defaults by family; aspect from example.png",
+  "counts": {
+    "total": 142,
+    "tag_source": {
+      "manifest": 142
+    },
+    "by_family": {
+      "field3d": 14,
+      "line": 26,
+      "distribution": 19,
+      "category": 23,
+      "matrix": 14,
+      "circular": 8,
+      "mechanism": 38
+    },
+    "by_aspect": {
+      "square": 121,
+      "flat": 20,
+      "tall": 1
+    },
+    "by_weight": {
+      "heavy": 19,
+      "light": 60,
+      "medium": 63
+    },
+    "by_color_scope": {
+      "magnitude": 26,
+      "locked": 66,
+      "category": 32,
+      "series": 17,
+      "fixed": 1
+    }
+  },
+  "needs_review": [],
+  "figures": [
+    {
+      "index": "D01",
+      "name": "场热力图",
+      "id": "field_heatmap",
+      "family": "field3d",
+      "folder": "figures/data/场热力图",
+      "example": "figures/data/场热力图/example.png",
+      "drawing_mode": [
+        "field"
+      ],
+      "view": "matrix",
+      "primitives": [
+        "heatmap",
+        "colorbar",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "field_contour",
+        "field_front"
+      ],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.599,
+      "image_px": [
+        1385,
+        866
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D02",
+      "name": "场等高线",
+      "id": "field_contour",
+      "family": "field3d",
+      "folder": "figures/data/场等高线",
+      "example": "figures/data/场等高线/example.png",
+      "drawing_mode": [
+        "field"
+      ],
+      "view": "2d",
+      "primitives": [
+        "contour",
+        "colorbar",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "field_heatmap",
+        "field_front"
+      ],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.599,
+      "image_px": [
+        1385,
+        866
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D03",
+      "name": "场剖面瀑布",
+      "id": "field_waterfall",
+      "family": "line",
+      "folder": "figures/data/场剖面瀑布",
+      "example": "figures/data/场剖面瀑布/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "grouped_bars"
+      ],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.599,
+      "image_px": [
+        1385,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D04",
+      "name": "动域物理场",
+      "id": "field_moving",
+      "family": "field3d",
+      "folder": "figures/data/动域物理场",
+      "example": "figures/data/动域物理场/example.png",
+      "drawing_mode": [
+        "field"
+      ],
+      "view": "matrix",
+      "primitives": [
+        "heatmap",
+        "colorbar",
+        "line",
+        "annotation",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "field_contour",
+        "field_front"
+      ],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.599,
+      "image_px": [
+        1385,
+        866
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D05",
+      "name": "多时刻剖面族",
+      "id": "profiles",
+      "family": "line",
+      "folder": "figures/data/多时刻剖面族",
+      "example": "figures/data/多时刻剖面族/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "marker",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "grouped_bars"
+      ],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.599,
+      "image_px": [
+        1385,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D06",
+      "name": "分面小倍图",
+      "id": "small_multiples",
+      "family": "line",
+      "folder": "figures/data/分面小倍图",
+      "example": "figures/data/分面小倍图/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.455,
+      "image_px": [
+        1385,
+        952
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D07",
+      "name": "配对云雨",
+      "id": "paired_raincloud",
+      "family": "distribution",
+      "folder": "figures/data/配对云雨",
+      "example": "figures/data/配对云雨/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "distribution_shape",
+        "jitter",
+        "line",
+        "dot_interval",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.2,
+      "image_px": [
+        1039,
+        866
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D08",
+      "name": "配对哑铃",
+      "id": "paired_dumbbell",
+      "family": "distribution",
+      "folder": "figures/data/配对哑铃",
+      "example": "figures/data/配对哑铃/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "marker",
+        "line",
+        "grid",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.556,
+      "image_px": [
+        1212,
+        779
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D09",
+      "name": "分组箱线",
+      "id": "distribution_box",
+      "family": "distribution",
+      "folder": "figures/data/分组箱线",
+      "example": "figures/data/分组箱线/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "box",
+        "jitter",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "mean_dot_plot"
+      ],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.299,
+      "image_px": [
+        1125,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D10",
+      "name": "分组云雨",
+      "id": "raincloud",
+      "family": "distribution",
+      "folder": "figures/data/分组云雨",
+      "example": "figures/data/分组云雨/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "distribution_shape",
+        "jitter",
+        "dot_interval",
+        "line",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.4,
+      "image_px": [
+        1212,
+        866
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D11",
+      "name": "场分组云雨",
+      "id": "field_raincloud",
+      "family": "distribution",
+      "folder": "figures/data/场分组云雨",
+      "example": "figures/data/场分组云雨/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "distribution_shape",
+        "jitter",
+        "dot_interval",
+        "line",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.599,
+      "image_px": [
+        1385,
+        866
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D12",
+      "name": "背靠背半小提琴",
+      "id": "split_raincloud",
+      "family": "distribution",
+      "folder": "figures/data/背靠背半小提琴",
+      "example": "figures/data/背靠背半小提琴/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "distribution_shape",
+        "dot_interval",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.4,
+      "image_px": [
+        1212,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D13",
+      "name": "场分窗半小提琴",
+      "id": "field_split_raincloud",
+      "family": "distribution",
+      "folder": "figures/data/场分窗半小提琴",
+      "example": "figures/data/场分窗半小提琴/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "distribution_shape",
+        "ridge",
+        "jitter",
+        "box",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "mean_dot_plot"
+      ],
+      "stitch_ok": [
+        "distribution_box"
+      ],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.599,
+      "image_px": [
+        1385,
+        866
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D14",
+      "name": "点区间图",
+      "id": "dot_interval",
+      "family": "category",
+      "folder": "figures/data/点区间图",
+      "example": "figures/data/点区间图/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "dot_interval",
+        "error_bar",
+        "axis",
+        "grid",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "grouped_bars"
+      ],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.5,
+      "image_px": [
+        1299,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D15",
+      "name": "抽样柱",
+      "id": "sampled_bars",
+      "family": "category",
+      "folder": "figures/data/抽样柱",
+      "example": "figures/data/抽样柱/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "axis",
+        "grid",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "profiles"
+      ],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.4,
+      "image_px": [
+        1212,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D16",
+      "name": "分组柱",
+      "id": "grouped_bars",
+      "family": "category",
+      "folder": "figures/data/分组柱",
+      "example": "figures/data/分组柱/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "axis",
+        "grid",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "multi_series_line"
+      ],
+      "stitch_ok": [
+        "dot_interval"
+      ],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.4,
+      "image_px": [
+        1212,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D17",
+      "name": "堆叠组成",
+      "id": "stacked_composition",
+      "family": "category",
+      "folder": "figures/data/堆叠组成",
+      "example": "figures/data/堆叠组成/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "stack",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.299,
+      "image_px": [
+        1125,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D18",
+      "name": "带数字矩阵热力图",
+      "id": "annotated_heatmap",
+      "family": "matrix",
+      "folder": "figures/data/带数字矩阵热力图",
+      "example": "figures/data/带数字矩阵热力图/example.png",
+      "drawing_mode": [
+        "matrix"
+      ],
+      "view": "matrix",
+      "primitives": [
+        "heatmap",
+        "cell_label",
+        "colorbar",
+        "grid",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.4,
+      "image_px": [
+        1212,
+        866
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D19",
+      "name": "相关矩阵",
+      "id": "correlation_matrix",
+      "family": "matrix",
+      "folder": "figures/data/相关矩阵",
+      "example": "figures/data/相关矩阵/example.png",
+      "drawing_mode": [
+        "matrix"
+      ],
+      "view": "matrix",
+      "primitives": [
+        "heatmap",
+        "cell_label",
+        "colorbar",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.091,
+      "image_px": [
+        1039,
+        952
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D20",
+      "name": "散点矩阵",
+      "id": "scatter_matrix",
+      "family": "matrix",
+      "folder": "figures/data/散点矩阵",
+      "example": "figures/data/散点矩阵/example.png",
+      "drawing_mode": [
+        "matrix",
+        "line"
+      ],
+      "view": "matrix",
+      "primitives": [
+        "grid",
+        "marker",
+        "bars",
+        "cell_label",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "histogram_kde"
+      ],
+      "alternative_of": [
+        "correlation_matrix"
+      ],
+      "weight": "medium",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.083,
+      "image_px": [
+        1125,
+        1039
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D21",
+      "name": "预测-观测边缘图",
+      "id": "prediction_marginal",
+      "family": "line",
+      "folder": "figures/data/预测-观测边缘图",
+      "example": "figures/data/预测-观测边缘图/example.png",
+      "drawing_mode": [
+        "line",
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "marker",
+        "fit_line",
+        "distribution_shape",
+        "kde",
+        "annotation",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "regression_scatter"
+      ],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.185,
+      "image_px": [
+        1650,
+        1392
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D22",
+      "name": "ROC 曲线",
+      "id": "roc_curve",
+      "family": "line",
+      "folder": "figures/data/ROC 曲线",
+      "example": "figures/data/ROC 曲线/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "axis",
+        "grid",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "roc_curve_ci"
+      ],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.0,
+      "image_px": [
+        866,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D23",
+      "name": "Taylor 图",
+      "id": "taylor_diagram",
+      "family": "circular",
+      "folder": "figures/data/Taylor 图",
+      "example": "figures/data/Taylor 图/example.png",
+      "drawing_mode": [
+        "polar_ring"
+      ],
+      "view": "radial",
+      "primitives": [
+        "polar_grid",
+        "ring",
+        "radial_label",
+        "contour",
+        "marker",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 0.946,
+      "image_px": [
+        1775,
+        1877
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D24",
+      "name": "雷达图",
+      "id": "radar",
+      "family": "circular",
+      "folder": "figures/data/雷达图",
+      "example": "figures/data/雷达图/example.png",
+      "drawing_mode": [
+        "polar_ring"
+      ],
+      "view": "radial",
+      "primitives": [
+        "polar_grid",
+        "ring",
+        "radial_label",
+        "line",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.099,
+      "image_px": [
+        952,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D25",
+      "name": "3D 响应面",
+      "id": "surface3d",
+      "family": "field3d",
+      "folder": "figures/data/3D 响应面",
+      "example": "figures/data/3D 响应面/example.png",
+      "drawing_mode": [
+        "surface3d"
+      ],
+      "view": "3d",
+      "primitives": [
+        "surface",
+        "mesh",
+        "colorbar",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "field_contour"
+      ],
+      "alternative_of": [],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.2,
+      "image_px": [
+        1039,
+        866
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D26",
+      "name": "3D 曲面 + 投影",
+      "id": "surface3d_projection",
+      "family": "field3d",
+      "folder": "figures/data/3D 曲面 + 投影",
+      "example": "figures/data/3D 曲面 + 投影/example.png",
+      "drawing_mode": [
+        "surface3d",
+        "field"
+      ],
+      "view": "3d",
+      "primitives": [
+        "surface",
+        "mesh",
+        "contour",
+        "projection",
+        "colorbar",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "surface3d",
+        "field_contour"
+      ],
+      "alternative_of": [],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.599,
+      "image_px": [
+        1385,
+        866
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D27",
+      "name": "相轨迹",
+      "id": "trajectory",
+      "family": "line",
+      "folder": "figures/data/相轨迹",
+      "example": "figures/data/相轨迹/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "marker",
+        "colorbar",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "field_heatmap"
+      ],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.099,
+      "image_px": [
+        952,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D28",
+      "name": "收敛曲线",
+      "id": "convergence",
+      "family": "line",
+      "folder": "figures/data/收敛曲线",
+      "example": "figures/data/收敛曲线/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "marker",
+        "annotation",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.2,
+      "image_px": [
+        1039,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D29",
+      "name": "事件时间轴",
+      "id": "timeline",
+      "family": "line",
+      "folder": "figures/data/事件时间轴",
+      "example": "figures/data/事件时间轴/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "axis",
+        "marker",
+        "annotation",
+        "line"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "flat",
+      "aspect_ratio": 1.877,
+      "image_px": [
+        1299,
+        692
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D30",
+      "name": "CV ROC + 波动带",
+      "id": "roc_curve_ci",
+      "family": "line",
+      "folder": "figures/data/CV ROC + 波动带",
+      "example": "figures/data/CV ROC + 波动带/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "band",
+        "grid",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.013,
+      "image_px": [
+        1600,
+        1580
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D31",
+      "name": "SHAP 组合图",
+      "id": "shap_combo",
+      "family": "matrix",
+      "folder": "figures/data/SHAP 组合图",
+      "example": "figures/data/SHAP 组合图/example.png",
+      "drawing_mode": [
+        "category",
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "jitter",
+        "marker",
+        "colorbar",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.599,
+      "image_px": [
+        1385,
+        866
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D32",
+      "name": "和弦图",
+      "id": "chord_diagram",
+      "family": "circular",
+      "folder": "figures/data/和弦图",
+      "example": "figures/data/和弦图/example.png",
+      "drawing_mode": [
+        "network",
+        "polar_ring"
+      ],
+      "view": "radial",
+      "primitives": [
+        "chord",
+        "ring",
+        "radial_label",
+        "edge"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "heavy",
+      "stitch_role": "standalone",
+      "aspect": "square",
+      "aspect_ratio": 1.004,
+      "image_px": [
+        2482,
+        2473
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D33",
+      "name": "环形热图",
+      "id": "circular_heatmap",
+      "family": "circular",
+      "folder": "figures/data/环形热图",
+      "example": "figures/data/环形热图/example.png",
+      "drawing_mode": [
+        "matrix",
+        "polar_ring"
+      ],
+      "view": "radial",
+      "primitives": [
+        "heatmap",
+        "ring",
+        "colorbar",
+        "polar_grid",
+        "cell_label"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "heavy",
+      "stitch_role": "standalone",
+      "aspect": "square",
+      "aspect_ratio": 1.198,
+      "image_px": [
+        3949,
+        3296
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D34",
+      "name": "相关矩阵 + 半边小提琴",
+      "id": "split_violin_corr_matrix",
+      "family": "matrix",
+      "folder": "figures/data/相关矩阵 + 半边小提琴",
+      "example": "figures/data/相关矩阵 + 半边小提琴/example.png",
+      "drawing_mode": [
+        "matrix",
+        "distribution"
+      ],
+      "view": "matrix",
+      "primitives": [
+        "heatmap",
+        "cell_label",
+        "kde",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.083,
+      "image_px": [
+        1125,
+        1039
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D35",
+      "name": "分布总装图",
+      "id": "distribution_composite",
+      "family": "distribution",
+      "folder": "figures/data/分布总装图",
+      "example": "figures/data/分布总装图/example.png",
+      "drawing_mode": [
+        "category",
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "stack",
+        "jitter",
+        "distribution_shape",
+        "box",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "standalone",
+      "aspect": "square",
+      "aspect_ratio": 1.778,
+      "image_px": [
+        1385,
+        779
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D36",
+      "name": "全小提琴",
+      "id": "distribution_violin",
+      "family": "distribution",
+      "folder": "figures/data/全小提琴",
+      "example": "figures/data/全小提琴/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "distribution_shape",
+        "jitter",
+        "box",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.4,
+      "image_px": [
+        1212,
+        866
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D37",
+      "name": "叠加直方图",
+      "id": "histogram_distribution",
+      "family": "distribution",
+      "folder": "figures/data/叠加直方图",
+      "example": "figures/data/叠加直方图/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "histogram_kde"
+      ],
+      "weight": "medium",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.299,
+      "image_px": [
+        1125,
+        866
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D38",
+      "name": "经验累计分布",
+      "id": "ecdf",
+      "family": "line",
+      "folder": "figures/data/经验累计分布",
+      "example": "figures/data/经验累计分布/example.png",
+      "drawing_mode": [
+        "line",
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "ecdf",
+        "line",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.299,
+      "image_px": [
+        1125,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D39",
+      "name": "山脊线",
+      "id": "ridgeline",
+      "family": "distribution",
+      "folder": "figures/data/山脊线",
+      "example": "figures/data/山脊线/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "ridge",
+        "distribution_shape",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.273,
+      "image_px": [
+        1212,
+        952
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D40",
+      "name": "残差图",
+      "id": "residual_panel",
+      "family": "line",
+      "folder": "figures/data/残差图",
+      "example": "figures/data/残差图/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "marker",
+        "line",
+        "band",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.4,
+      "image_px": [
+        1212,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D41",
+      "name": "流线场",
+      "id": "streamfield",
+      "family": "field3d",
+      "folder": "figures/data/流线场",
+      "example": "figures/data/流线场/example.png",
+      "drawing_mode": [
+        "field"
+      ],
+      "view": "2d",
+      "primitives": [
+        "streamline",
+        "colorbar",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "field_heatmap",
+        "field_contour"
+      ],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.091,
+      "image_px": [
+        1039,
+        952
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D42",
+      "name": "实体关系示意图",
+      "id": "schematic_generic",
+      "family": "mechanism",
+      "folder": "figures/data/实体关系示意图",
+      "example": "figures/data/实体关系示意图/example.png",
+      "drawing_mode": [
+        "schematic_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "node_link",
+        "arrow",
+        "label"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.5,
+      "image_px": [
+        1299,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D43",
+      "name": "行列点阵",
+      "id": "dotplot_matrix",
+      "family": "matrix",
+      "folder": "figures/data/行列点阵",
+      "example": "figures/data/行列点阵/example.png",
+      "drawing_mode": [
+        "matrix"
+      ],
+      "view": "matrix",
+      "primitives": [
+        "marker",
+        "grid",
+        "colorbar",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.4,
+      "image_px": [
+        1212,
+        866
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D44",
+      "name": "火山图",
+      "id": "volcano_plot",
+      "family": "line",
+      "folder": "figures/data/火山图",
+      "example": "figures/data/火山图/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "marker",
+        "line",
+        "annotation",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.4,
+      "image_px": [
+        1212,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D45",
+      "name": "贡献瀑布",
+      "id": "waterfall_contribution",
+      "family": "category",
+      "folder": "figures/data/贡献瀑布",
+      "example": "figures/data/贡献瀑布/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "line",
+        "annotation",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.4,
+      "image_px": [
+        1212,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D46",
+      "name": "敏感性龙卷风",
+      "id": "sensitivity_tornado",
+      "family": "category",
+      "folder": "figures/data/敏感性龙卷风",
+      "example": "figures/data/敏感性龙卷风/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "marker",
+        "line",
+        "annotation",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.4,
+      "image_px": [
+        1212,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D47",
+      "name": "主图 + 残差条带",
+      "id": "diagnostic_strip",
+      "family": "line",
+      "folder": "figures/data/主图 + 残差条带",
+      "example": "figures/data/主图 + 残差条带/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "marker",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "regression_scatter"
+      ],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.364,
+      "image_px": [
+        1299,
+        952
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D48",
+      "name": "STL 分解图",
+      "id": "decomposition_stl",
+      "family": "line",
+      "folder": "figures/data/STL 分解图",
+      "example": "figures/data/STL 分解图/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.25,
+      "image_px": [
+        1299,
+        1039
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D49",
+      "name": "回归散点图",
+      "id": "regression_scatter",
+      "family": "line",
+      "folder": "figures/data/回归散点图",
+      "example": "figures/data/回归散点图/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "marker",
+        "fit_line",
+        "band",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "density_scatter_fit"
+      ],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.18,
+      "image_px": [
+        1518,
+        1286
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D50",
+      "name": "下三角相关矩阵",
+      "id": "grouped_correlation_matrix",
+      "family": "matrix",
+      "folder": "figures/data/下三角相关矩阵",
+      "example": "figures/data/下三角相关矩阵/example.png",
+      "drawing_mode": [
+        "matrix"
+      ],
+      "view": "matrix",
+      "primitives": [
+        "heatmap",
+        "marker",
+        "colorbar",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "split_violin_corr_matrix",
+        "corr_mantel"
+      ],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.406,
+      "image_px": [
+        1842,
+        1310
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D51",
+      "name": "水平堆积条形图",
+      "id": "horizontal_stacked_bar",
+      "family": "category",
+      "folder": "figures/data/水平堆积条形图",
+      "example": "figures/data/水平堆积条形图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "stack",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.309,
+      "image_px": [
+        1912,
+        1461
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D52",
+      "name": "雨云图",
+      "id": "raincloud_panel",
+      "family": "distribution",
+      "folder": "figures/data/雨云图",
+      "example": "figures/data/雨云图/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "distribution_shape",
+        "kde",
+        "box",
+        "jitter",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.355,
+      "image_px": [
+        1873,
+        1382
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D53",
+      "name": "箱线均值折线图",
+      "id": "box_mean_line",
+      "family": "distribution",
+      "folder": "figures/data/箱线均值折线图",
+      "example": "figures/data/箱线均值折线图/example.png",
+      "drawing_mode": [
+        "distribution",
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "box",
+        "marker",
+        "line",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "mean_dot_plot"
+      ],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "flat",
+      "aspect_ratio": 2.016,
+      "image_px": [
+        2326,
+        1154
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D54",
+      "name": "直方图 + 密度曲线",
+      "id": "histogram_kde",
+      "family": "distribution",
+      "folder": "figures/data/直方图 + 密度曲线",
+      "example": "figures/data/直方图 + 密度曲线/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "kde",
+        "distribution_shape",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "distribution_box"
+      ],
+      "alternative_of": [
+        "ecdf"
+      ],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.242,
+      "image_px": [
+        1447,
+        1165
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D55",
+      "name": "配对半小提琴组图",
+      "id": "paired_split_violin_grid",
+      "family": "distribution",
+      "folder": "figures/data/配对半小提琴组图",
+      "example": "figures/data/配对半小提琴组图/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "distribution_shape",
+        "kde",
+        "line",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.007,
+      "image_px": [
+        2243,
+        2227
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D56",
+      "name": "多系列水平堆叠条形图",
+      "id": "multi_stacked_bar",
+      "family": "category",
+      "folder": "figures/data/多系列水平堆叠条形图",
+      "example": "figures/data/多系列水平堆叠条形图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "stack",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.247,
+      "image_px": [
+        1843,
+        1478
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D57",
+      "name": "SHAP 蜂群图",
+      "id": "shap_beeswarm",
+      "family": "matrix",
+      "folder": "figures/data/SHAP 蜂群图",
+      "example": "figures/data/SHAP 蜂群图/example.png",
+      "drawing_mode": [
+        "matrix"
+      ],
+      "view": "2d",
+      "primitives": [
+        "jitter",
+        "marker",
+        "colorbar",
+        "line",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.43,
+      "image_px": [
+        1976,
+        1382
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D58",
+      "name": "双分布直方图 + KDE 对比",
+      "id": "hist_kde_compare",
+      "family": "distribution",
+      "folder": "figures/data/双分布直方图 + KDE 对比",
+      "example": "figures/data/双分布直方图 + KDE 对比/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "kde",
+        "distribution_shape",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "distribution_box"
+      ],
+      "alternative_of": [
+        "histogram_kde"
+      ],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.631,
+      "image_px": [
+        1824,
+        1118
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D59",
+      "name": "分组配对云雨图",
+      "id": "grouped_paired_raincloud",
+      "family": "distribution",
+      "folder": "figures/data/分组配对云雨图",
+      "example": "figures/data/分组配对云雨图/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "distribution_shape",
+        "box",
+        "jitter",
+        "marker",
+        "line",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.061,
+      "image_px": [
+        2433,
+        2294
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D60",
+      "name": "小型散点矩阵",
+      "id": "pairplot_small",
+      "family": "matrix",
+      "folder": "figures/data/小型散点矩阵",
+      "example": "figures/data/小型散点矩阵/example.png",
+      "drawing_mode": [
+        "matrix",
+        "line",
+        "distribution"
+      ],
+      "view": "matrix",
+      "primitives": [
+        "heatmap",
+        "cell_label",
+        "colorbar",
+        "marker",
+        "fit_line",
+        "bars"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "standalone",
+      "aspect": "square",
+      "aspect_ratio": 1.177,
+      "image_px": [
+        2051,
+        1743
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D61",
+      "name": "多分类 SHAP 组合",
+      "id": "multiclass_shap_combo",
+      "family": "matrix",
+      "folder": "figures/data/多分类 SHAP 组合",
+      "example": "figures/data/多分类 SHAP 组合/example.png",
+      "drawing_mode": [
+        "matrix",
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "stack",
+        "jitter",
+        "marker",
+        "colorbar",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.673,
+      "image_px": [
+        3484,
+        2082
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D62",
+      "name": "剖面曲线 + 背景柱",
+      "id": "profile_with_bars",
+      "family": "line",
+      "folder": "figures/data/剖面曲线 + 背景柱",
+      "example": "figures/data/剖面曲线 + 背景柱/example.png",
+      "drawing_mode": [
+        "line",
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "marker",
+        "bars",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "grouped_bars"
+      ],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.617,
+      "image_px": [
+        2344,
+        1450
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D63",
+      "name": "多面板点区间图",
+      "id": "multi_panel_dot_interval",
+      "family": "category",
+      "folder": "figures/data/多面板点区间图",
+      "example": "figures/data/多面板点区间图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "dot_interval",
+        "error_bar",
+        "marker",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "dot_interval"
+      ],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.525,
+      "image_px": [
+        2109,
+        1383
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D64",
+      "name": "气泡矩阵图",
+      "id": "dot_matrix_heatmap",
+      "family": "matrix",
+      "folder": "figures/data/气泡矩阵图",
+      "example": "figures/data/气泡矩阵图/example.png",
+      "drawing_mode": [
+        "matrix"
+      ],
+      "view": "matrix",
+      "primitives": [
+        "marker",
+        "grid",
+        "colorbar",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "annotated_heatmap"
+      ],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.667,
+      "image_px": [
+        2400,
+        1440
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D65",
+      "name": "密度散点 + 拟合线",
+      "id": "density_scatter_fit",
+      "family": "line",
+      "folder": "figures/data/密度散点 + 拟合线",
+      "example": "figures/data/密度散点 + 拟合线/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "marker",
+        "fit_line",
+        "line",
+        "annotation",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "regression_scatter"
+      ],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.478,
+      "image_px": [
+        2040,
+        1380
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D66",
+      "name": "场图 + 前沿曲线",
+      "id": "field_front",
+      "family": "field3d",
+      "folder": "figures/data/场图 + 前沿曲线",
+      "example": "figures/data/场图 + 前沿曲线/example.png",
+      "drawing_mode": [
+        "field",
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "contour",
+        "colorbar",
+        "line",
+        "annotation",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "trajectory"
+      ],
+      "stitch_ok": [],
+      "alternative_of": [
+        "field_contour",
+        "field_heatmap"
+      ],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.055,
+      "image_px": [
+        1560,
+        1478
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D67",
+      "name": "相图 + 时间轨迹",
+      "id": "phase_trajectory",
+      "family": "field3d",
+      "folder": "figures/data/相图 + 时间轨迹",
+      "example": "figures/data/相图 + 时间轨迹/example.png",
+      "drawing_mode": [
+        "field",
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "contour",
+        "line",
+        "annotation",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "trajectory"
+      ],
+      "stitch_ok": [],
+      "alternative_of": [
+        "field_contour"
+      ],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.514,
+      "image_px": [
+        1680,
+        1110
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D68",
+      "name": "敏感性点图小倍图",
+      "id": "sensitivity_dot_grid",
+      "family": "category",
+      "folder": "figures/data/敏感性点图小倍图",
+      "example": "figures/data/敏感性点图小倍图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "marker",
+        "axis",
+        "annotation",
+        "grid",
+        "line"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "dot_interval"
+      ],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.578,
+      "image_px": [
+        2400,
+        1521
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D69",
+      "name": "多序列折线图",
+      "id": "multi_series_line",
+      "family": "line",
+      "folder": "figures/data/多序列折线图",
+      "example": "figures/data/多序列折线图/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "marker",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "convergence"
+      ],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.665,
+      "image_px": [
+        2076,
+        1247
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D70",
+      "name": "均值点图",
+      "id": "mean_dot_plot",
+      "family": "line",
+      "folder": "figures/data/均值点图",
+      "example": "figures/data/均值点图/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "marker",
+        "error_bar",
+        "line",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "dot_interval"
+      ],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "flat",
+      "aspect_ratio": 1.999,
+      "image_px": [
+        2181,
+        1091
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D71",
+      "name": "敏感性点图",
+      "id": "sensitivity_dot",
+      "family": "category",
+      "folder": "figures/data/敏感性点图",
+      "example": "figures/data/敏感性点图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "marker",
+        "axis",
+        "annotation",
+        "grid",
+        "line"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "dot_interval"
+      ],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.182,
+      "image_px": [
+        1277,
+        1080
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D72",
+      "name": "带数值标签的条形图",
+      "id": "labeled_bar",
+      "family": "category",
+      "folder": "figures/data/带数值标签的条形图",
+      "example": "figures/data/带数值标签的条形图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "annotation",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "multi_series_line"
+      ],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.448,
+      "image_px": [
+        1890,
+        1305
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D73",
+      "name": "3D 柱状矩阵",
+      "id": "bar3d_matrix",
+      "family": "field3d",
+      "folder": "figures/data/3D 柱状矩阵",
+      "example": "figures/data/3D 柱状矩阵/example.png",
+      "drawing_mode": [
+        "surface3d",
+        "category"
+      ],
+      "view": "3d",
+      "primitives": [
+        "bars",
+        "mesh",
+        "grid",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.186,
+      "image_px": [
+        1361,
+        1148
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D74",
+      "name": "环形条形图",
+      "id": "circular_bar",
+      "family": "circular",
+      "folder": "figures/data/环形条形图",
+      "example": "figures/data/环形条形图/example.png",
+      "drawing_mode": [
+        "polar_ring"
+      ],
+      "view": "radial",
+      "primitives": [
+        "bars",
+        "error_bar",
+        "polar_grid",
+        "radial_label",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 0.997,
+      "image_px": [
+        1916,
+        1922
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D75",
+      "name": "3D 分组柱图",
+      "id": "bar3d_grouped",
+      "family": "field3d",
+      "folder": "figures/data/3D 分组柱图",
+      "example": "figures/data/3D 分组柱图/example.png",
+      "drawing_mode": [
+        "category",
+        "surface3d"
+      ],
+      "view": "3d",
+      "primitives": [
+        "bars",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.08,
+      "image_px": [
+        1611,
+        1492
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D76",
+      "name": "环形树 + 注释环",
+      "id": "circular_tree_annotated",
+      "family": "circular",
+      "folder": "figures/data/环形树 + 注释环",
+      "example": "figures/data/环形树 + 注释环/example.png",
+      "drawing_mode": [
+        "network",
+        "polar_ring"
+      ],
+      "view": "radial",
+      "primitives": [
+        "tree",
+        "ring",
+        "bars",
+        "heatmap",
+        "colorbar",
+        "radial_label"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.353,
+      "image_px": [
+        3514,
+        2598
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D77",
+      "name": "热图 + 侧条形图",
+      "id": "heatmap_side_bar",
+      "family": "matrix",
+      "folder": "figures/data/热图 + 侧条形图",
+      "example": "figures/data/热图 + 侧条形图/example.png",
+      "drawing_mode": [
+        "matrix",
+        "category"
+      ],
+      "view": "matrix",
+      "primitives": [
+        "heatmap",
+        "band",
+        "bars",
+        "colorbar",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.678,
+      "image_px": [
+        2163,
+        1289
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D78",
+      "name": "双轴柱线组合图",
+      "id": "dual_axis_bar_line",
+      "family": "category",
+      "folder": "figures/data/双轴柱线组合图",
+      "example": "figures/data/双轴柱线组合图/example.png",
+      "drawing_mode": [
+        "category",
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "line",
+        "marker",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "multi_series_line"
+      ],
+      "stitch_ok": [
+        "grouped_bars"
+      ],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.554,
+      "image_px": [
+        2339,
+        1505
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "category",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D79",
+      "name": "相关矩阵 + Mantel 连线",
+      "id": "corr_mantel",
+      "family": "matrix",
+      "folder": "figures/data/相关矩阵 + Mantel 连线",
+      "example": "figures/data/相关矩阵 + Mantel 连线/example.png",
+      "drawing_mode": [
+        "matrix",
+        "network"
+      ],
+      "view": "matrix",
+      "primitives": [
+        "heatmap",
+        "node_link",
+        "edge",
+        "colorbar",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.659,
+      "image_px": [
+        3028,
+        1825
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D80",
+      "name": "弧形网络图",
+      "id": "arc_network",
+      "family": "circular",
+      "folder": "figures/data/弧形网络图",
+      "example": "figures/data/弧形网络图/example.png",
+      "drawing_mode": [
+        "network"
+      ],
+      "view": "network",
+      "primitives": [
+        "node_link",
+        "edge",
+        "marker",
+        "radial_label"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.564,
+      "image_px": [
+        1993,
+        1274
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D81",
+      "name": "环形网络图",
+      "id": "circular_network",
+      "family": "circular",
+      "folder": "figures/data/环形网络图",
+      "example": "figures/data/环形网络图/example.png",
+      "drawing_mode": [
+        "network"
+      ],
+      "view": "network",
+      "primitives": [
+        "node_link",
+        "edge",
+        "marker",
+        "radial_label"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.145,
+      "image_px": [
+        1883,
+        1644
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D82",
+      "name": "斜面受力图",
+      "id": "inclined_plane_forces",
+      "family": "mechanism",
+      "folder": "figures/data/斜面受力图",
+      "example": "figures/data/斜面受力图/example.png",
+      "drawing_mode": [
+        "schematic_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "wedge",
+        "block",
+        "force_arrow",
+        "angle_arc",
+        "label"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.364,
+      "image_px": [
+        1800,
+        1320
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D83",
+      "name": "水平受力图",
+      "id": "block_forces",
+      "family": "mechanism",
+      "folder": "figures/data/水平受力图",
+      "example": "figures/data/水平受力图/example.png",
+      "drawing_mode": [
+        "schematic_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "block",
+        "force_arrow",
+        "angle_arc",
+        "label"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.364,
+      "image_px": [
+        1800,
+        1320
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D84",
+      "name": "滑轮组",
+      "id": "pulley_system",
+      "family": "mechanism",
+      "folder": "figures/data/滑轮组",
+      "example": "figures/data/滑轮组/example.png",
+      "drawing_mode": [
+        "schematic_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "pulley",
+        "rope",
+        "block",
+        "force_arrow"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.364,
+      "image_px": [
+        1800,
+        1320
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D85",
+      "name": "连接体",
+      "id": "connected_bodies",
+      "family": "mechanism",
+      "folder": "figures/data/连接体",
+      "example": "figures/data/连接体/example.png",
+      "drawing_mode": [
+        "schematic_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "block",
+        "pulley",
+        "rope",
+        "force_arrow"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.364,
+      "image_px": [
+        1800,
+        1320
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D86",
+      "name": "弹簧振子",
+      "id": "spring_mass",
+      "family": "mechanism",
+      "folder": "figures/data/弹簧振子",
+      "example": "figures/data/弹簧振子/example.png",
+      "drawing_mode": [
+        "schematic_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "wall",
+        "spring",
+        "block",
+        "dimension"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.364,
+      "image_px": [
+        1800,
+        1320
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D87",
+      "name": "小车轨道",
+      "id": "cart_track",
+      "family": "mechanism",
+      "folder": "figures/data/小车轨道",
+      "example": "figures/data/小车轨道/example.png",
+      "drawing_mode": [
+        "schematic_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "cart",
+        "wheel",
+        "track",
+        "velocity_arrow",
+        "dimension"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.364,
+      "image_px": [
+        1800,
+        1320
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D88",
+      "name": "受力分析图",
+      "id": "free_body_diagram",
+      "family": "mechanism",
+      "folder": "figures/data/受力分析图",
+      "example": "figures/data/受力分析图/example.png",
+      "drawing_mode": [
+        "schematic_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "sphere",
+        "force_arrow",
+        "angle_arc",
+        "label"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.348,
+      "image_px": [
+        1788,
+        1326
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D89",
+      "name": "悬挂平衡",
+      "id": "suspension_equilibrium",
+      "family": "mechanism",
+      "folder": "figures/data/悬挂平衡",
+      "example": "figures/data/悬挂平衡/example.png",
+      "drawing_mode": [
+        "schematic_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "ceiling",
+        "rope",
+        "block",
+        "angle_arc"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.364,
+      "image_px": [
+        1800,
+        1320
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D90",
+      "name": "圆锥曲线",
+      "id": "conic_sections",
+      "family": "mechanism",
+      "folder": "figures/data/圆锥曲线",
+      "example": "figures/data/圆锥曲线/example.png",
+      "drawing_mode": [
+        "construction_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "ellipse",
+        "parabola",
+        "hyperbola",
+        "focus_directrix"
+      ],
+      "style_pack": "mechanism_line",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "flat",
+      "aspect_ratio": 3.31,
+      "image_px": [
+        1913,
+        578
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D91",
+      "name": "圆锥截面",
+      "id": "conic_section_3d",
+      "family": "mechanism",
+      "folder": "figures/data/圆锥截面",
+      "example": "figures/data/圆锥截面/example.png",
+      "drawing_mode": [
+        "construction_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "cone",
+        "cut_plane",
+        "intersection_curve"
+      ],
+      "style_pack": "mechanism_line",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "tall",
+      "aspect_ratio": 0.77,
+      "image_px": [
+        1305,
+        1695
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D92",
+      "name": "极坐标图",
+      "id": "polar_plot",
+      "family": "mechanism",
+      "folder": "figures/data/极坐标图",
+      "example": "figures/data/极坐标图/example.png",
+      "drawing_mode": [
+        "construction_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "polar_grid",
+        "polar_curve",
+        "point"
+      ],
+      "style_pack": "mechanism_line",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.0,
+      "image_px": [
+        1560,
+        1560
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D93",
+      "name": "滚轮轨迹图",
+      "id": "roulette_curve",
+      "family": "mechanism",
+      "folder": "figures/data/滚轮轨迹图",
+      "example": "figures/data/滚轮轨迹图/example.png",
+      "drawing_mode": [
+        "construction_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "circle",
+        "cycloid",
+        "tangent_arrow"
+      ],
+      "style_pack": "mechanism_line",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "flat",
+      "aspect_ratio": 3.157,
+      "image_px": [
+        1992,
+        631
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D94",
+      "name": "3D 二次曲面",
+      "id": "quadric_surface",
+      "family": "mechanism",
+      "folder": "figures/data/3D 二次曲面",
+      "example": "figures/data/3D 二次曲面/example.png",
+      "drawing_mode": [
+        "surface3d"
+      ],
+      "view": "3d",
+      "primitives": [
+        "parametric_surface",
+        "mesh"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.04,
+      "image_px": [
+        1385,
+        1332
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D95",
+      "name": "注释折线图",
+      "id": "annotated_line",
+      "family": "line",
+      "folder": "figures/data/注释折线图",
+      "example": "figures/data/注释折线图/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "marker",
+        "band",
+        "annotation",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.517,
+      "image_px": [
+        1787,
+        1178
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "series",
+      "color_families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D96",
+      "name": "3D 瀑布剖面",
+      "id": "waterfall3d",
+      "family": "field3d",
+      "folder": "figures/data/3D 瀑布剖面",
+      "example": "figures/data/3D 瀑布剖面/example.png",
+      "drawing_mode": [
+        "surface3d",
+        "line"
+      ],
+      "view": "3d",
+      "primitives": [
+        "line",
+        "surface",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "heavy",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.221,
+      "image_px": [
+        1580,
+        1294
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D97",
+      "name": "二维密度等高线",
+      "id": "kde_contour",
+      "family": "field3d",
+      "folder": "figures/data/二维密度等高线",
+      "example": "figures/data/二维密度等高线/example.png",
+      "drawing_mode": [
+        "field"
+      ],
+      "view": "2d",
+      "primitives": [
+        "contour",
+        "colorbar",
+        "marker",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "density_scatter_fit"
+      ],
+      "stitch_ok": [],
+      "alternative_of": [
+        "field_contour"
+      ],
+      "weight": "medium",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.347,
+      "image_px": [
+        1573,
+        1168
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D98",
+      "name": "透明线框结构图",
+      "id": "wireframe_structure",
+      "family": "mechanism",
+      "folder": "figures/data/透明线框结构图",
+      "example": "figures/data/透明线框结构图/example.png",
+      "drawing_mode": [
+        "axonometric",
+        "wireframe"
+      ],
+      "view": "cutaway",
+      "primitives": [
+        "tube",
+        "window",
+        "hidden_line",
+        "dimension"
+      ],
+      "style_pack": "mechanism_line",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.667,
+      "image_px": [
+        2100,
+        1260
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D99",
+      "name": "2D 剖切结构图",
+      "id": "section_structure",
+      "family": "mechanism",
+      "folder": "figures/data/2D 剖切结构图",
+      "example": "figures/data/2D 剖切结构图/example.png",
+      "drawing_mode": [
+        "section"
+      ],
+      "view": "section",
+      "primitives": [
+        "tube",
+        "section_hatch",
+        "centerline",
+        "dimension"
+      ],
+      "style_pack": "mechanism_section",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.65,
+      "image_px": [
+        1980,
+        1200
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D100",
+      "name": "等轴测线框结构图",
+      "id": "isometric_wireframe_structure",
+      "family": "mechanism",
+      "folder": "figures/data/等轴测线框结构图",
+      "example": "figures/data/等轴测线框结构图/example.png",
+      "drawing_mode": [
+        "axonometric",
+        "wireframe"
+      ],
+      "view": "whole",
+      "primitives": [
+        "flange",
+        "bolt_circle",
+        "hidden_line",
+        "dimension"
+      ],
+      "style_pack": "mechanism_line",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "flat",
+      "aspect_ratio": 2.0,
+      "image_px": [
+        2100,
+        1050
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D101",
+      "name": "渐变蓝结构图",
+      "id": "gradient_solid_structure",
+      "family": "mechanism",
+      "folder": "figures/data/渐变蓝结构图",
+      "example": "figures/data/渐变蓝结构图/example.png",
+      "drawing_mode": [
+        "solid"
+      ],
+      "view": "whole",
+      "primitives": [
+        "tube",
+        "gradient_fill",
+        "end_face",
+        "dimension"
+      ],
+      "style_pack": "mechanism_solid",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "main",
+      "aspect": "square",
+      "aspect_ratio": 1.7,
+      "image_px": [
+        2040,
+        1200
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "fixed",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D102",
+      "name": "圆柱体斜切剖",
+      "id": "oblique_cylinder_cut",
+      "family": "mechanism",
+      "folder": "figures/data/圆柱体斜切剖",
+      "example": "figures/data/圆柱体斜切剖/example.png",
+      "drawing_mode": [
+        "axonometric",
+        "wireframe"
+      ],
+      "view": "cutaway",
+      "primitives": [
+        "cylinder",
+        "oblique_cut",
+        "hidden_line",
+        "dimension"
+      ],
+      "style_pack": "mechanism_line",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.674,
+      "image_px": [
+        2160,
+        1290
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D103",
+      "name": "空心圆筒剖切",
+      "id": "hollow_cylinder_cut",
+      "family": "mechanism",
+      "folder": "figures/data/空心圆筒剖切",
+      "example": "figures/data/空心圆筒剖切/example.png",
+      "drawing_mode": [
+        "axonometric",
+        "wireframe"
+      ],
+      "view": "cutaway",
+      "primitives": [
+        "tube",
+        "window",
+        "hidden_line",
+        "dimension"
+      ],
+      "style_pack": "mechanism_line",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.6,
+      "image_px": [
+        2160,
+        1350
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D104",
+      "name": "球体四分之一剖切",
+      "id": "sphere_quarter_cut",
+      "family": "mechanism",
+      "folder": "figures/data/球体四分之一剖切",
+      "example": "figures/data/球体四分之一剖切/example.png",
+      "drawing_mode": [
+        "axonometric",
+        "wireframe"
+      ],
+      "view": "cutaway",
+      "primitives": [
+        "sphere",
+        "quarter_cut",
+        "hidden_line",
+        "dimension"
+      ],
+      "style_pack": "mechanism_line",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.125,
+      "image_px": [
+        2160,
+        1920
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D105",
+      "name": "半球壳剖切",
+      "id": "hemisphere_shell_cut",
+      "family": "mechanism",
+      "folder": "figures/data/半球壳剖切",
+      "example": "figures/data/半球壳剖切/example.png",
+      "drawing_mode": [
+        "axonometric",
+        "wireframe"
+      ],
+      "view": "cutaway",
+      "primitives": [
+        "hemisphere_shell",
+        "axial_cut",
+        "hidden_line",
+        "dimension"
+      ],
+      "style_pack": "mechanism_line",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.682,
+      "image_px": [
+        2220,
+        1320
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D106",
+      "name": "圆环体四分之一剖切",
+      "id": "torus_quarter_cut",
+      "family": "mechanism",
+      "folder": "figures/data/圆环体四分之一剖切",
+      "example": "figures/data/圆环体四分之一剖切/example.png",
+      "drawing_mode": [
+        "axonometric",
+        "wireframe"
+      ],
+      "view": "cutaway",
+      "primitives": [
+        "torus",
+        "quarter_cut",
+        "hidden_line",
+        "dimension"
+      ],
+      "style_pack": "mechanism_line",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.061,
+      "image_px": [
+        2100,
+        1980
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D107",
+      "name": "收敛-扩张喷管剖面",
+      "id": "nozzle_section",
+      "family": "mechanism",
+      "folder": "figures/data/收敛-扩张喷管剖面",
+      "example": "figures/data/收敛-扩张喷管剖面/example.png",
+      "drawing_mode": [
+        "section"
+      ],
+      "view": "section",
+      "primitives": [
+        "revolve_profile",
+        "section_hatch",
+        "centerline",
+        "dimension"
+      ],
+      "style_pack": "mechanism_section",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.327,
+      "image_px": [
+        2070,
+        1560
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D108",
+      "name": "同心多层圆筒截面",
+      "id": "concentric_layers_section",
+      "family": "mechanism",
+      "folder": "figures/data/同心多层圆筒截面",
+      "example": "figures/data/同心多层圆筒截面/example.png",
+      "drawing_mode": [
+        "section"
+      ],
+      "view": "section",
+      "primitives": [
+        "concentric_annuli",
+        "section_hatch",
+        "centerline",
+        "dimension"
+      ],
+      "style_pack": "mechanism_section",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "square",
+      "aspect_ratio": 1.179,
+      "image_px": [
+        1980,
+        1680
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D109",
+      "name": "圆柱体径向场剖切",
+      "id": "cylinder_field_cutaway",
+      "family": "mechanism",
+      "folder": "figures/data/圆柱体径向场剖切",
+      "example": "figures/data/圆柱体径向场剖切/example.png",
+      "drawing_mode": [
+        "axonometric",
+        "field"
+      ],
+      "view": "cutaway",
+      "primitives": [
+        "cylinder",
+        "heatmap",
+        "arrow",
+        "dimension"
+      ],
+      "style_pack": "mechanism_line",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "oblique_cylinder_cut",
+        "hollow_cylinder_cut"
+      ],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.714,
+      "image_px": [
+        2160,
+        1260
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D110",
+      "name": "径向离散双联图",
+      "id": "radial_fv_pair",
+      "family": "mechanism",
+      "folder": "figures/data/径向离散双联图",
+      "example": "figures/data/径向离散双联图/example.png",
+      "drawing_mode": [
+        "section",
+        "construction_2d"
+      ],
+      "view": "section",
+      "primitives": [
+        "circle",
+        "concentric_annuli",
+        "grid",
+        "arrow",
+        "dimension",
+        "label",
+        "axis",
+        "marker"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "radial_control_volumes",
+        "radial_fv_strip"
+      ],
+      "weight": "medium",
+      "stitch_role": "standalone",
+      "aspect": "flat",
+      "aspect_ratio": 1.952,
+      "image_px": [
+        1640,
+        840
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D111",
+      "name": "双轴折线图",
+      "id": "dual_axis_lines",
+      "family": "line",
+      "folder": "figures/data/双轴折线图",
+      "example": "figures/data/双轴折线图/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "marker",
+        "axis",
+        "grid",
+        "band",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "dual_axis_bar_line"
+      ],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "flat",
+      "aspect_ratio": 1.808,
+      "image_px": [
+        1492,
+        825
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D112",
+      "name": "阶段划分时序图",
+      "id": "phase_timeline",
+      "family": "line",
+      "folder": "figures/data/阶段划分时序图",
+      "example": "figures/data/阶段划分时序图/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "band",
+        "annotation",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "timeline",
+        "annotated_line"
+      ],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "flat",
+      "aspect_ratio": 1.933,
+      "image_px": [
+        1467,
+        759
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D113",
+      "name": "截面场云图",
+      "id": "polar_field_section",
+      "family": "field3d",
+      "folder": "figures/data/截面场云图",
+      "example": "figures/data/截面场云图/example.png",
+      "drawing_mode": [
+        "field"
+      ],
+      "view": "section",
+      "primitives": [
+        "contour",
+        "colorbar",
+        "circle",
+        "radial_label",
+        "axis"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "field_heatmap",
+        "field_contour",
+        "cylinder_field_cutaway"
+      ],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.176,
+      "image_px": [
+        882,
+        750
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D114",
+      "name": "圆柱径向传递双联图",
+      "id": "cylinder_radial_pair",
+      "family": "mechanism",
+      "folder": "figures/data/圆柱径向传递双联图",
+      "example": "figures/data/圆柱径向传递双联图/example.png",
+      "drawing_mode": [
+        "section",
+        "construction_2d"
+      ],
+      "view": "section",
+      "primitives": [
+        "cylinder",
+        "concentric_annuli",
+        "arrow",
+        "dimension",
+        "label",
+        "axis"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "cylinder_field_cutaway",
+        "section_structure",
+        "radial_fv_pair"
+      ],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "flat",
+      "aspect_ratio": 2.072,
+      "image_px": [
+        1614,
+        779
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D115",
+      "name": "区域交叠图",
+      "id": "region_overlap",
+      "family": "mechanism",
+      "folder": "figures/data/区域交叠图",
+      "example": "figures/data/区域交叠图/example.png",
+      "drawing_mode": [
+        "construction_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "circle",
+        "polygon",
+        "point",
+        "label",
+        "annotation",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "coverage_layout",
+        "sector_region"
+      ],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.162,
+      "image_px": [
+        1508,
+        1298
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D116",
+      "name": "覆盖布局图",
+      "id": "coverage_layout",
+      "family": "mechanism",
+      "folder": "figures/data/覆盖布局图",
+      "example": "figures/data/覆盖布局图/example.png",
+      "drawing_mode": [
+        "construction_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "circle",
+        "convex_hull",
+        "point",
+        "label",
+        "annotation",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "region_overlap",
+        "route_map"
+      ],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.272,
+      "image_px": [
+        1695,
+        1333
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D117",
+      "name": "扇形区间图",
+      "id": "sector_region",
+      "family": "mechanism",
+      "folder": "figures/data/扇形区间图",
+      "example": "figures/data/扇形区间图/example.png",
+      "drawing_mode": [
+        "construction_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "sector",
+        "angle_arc",
+        "arrow",
+        "dimension",
+        "label",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "region_overlap",
+        "coverage_layout"
+      ],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.002,
+      "image_px": [
+        1301,
+        1298
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D118",
+      "name": "路径规划图",
+      "id": "route_map",
+      "family": "mechanism",
+      "folder": "figures/data/路径规划图",
+      "example": "figures/data/路径规划图/example.png",
+      "drawing_mode": [
+        "construction_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "path",
+        "point",
+        "arrow",
+        "label",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "coverage_layout",
+        "sector_region"
+      ],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.108,
+      "image_px": [
+        1492,
+        1347
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D119",
+      "name": "几何构造图",
+      "id": "geometry_construction",
+      "family": "mechanism",
+      "folder": "figures/data/几何构造图",
+      "example": "figures/data/几何构造图/example.png",
+      "drawing_mode": [
+        "construction_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "polygon",
+        "line",
+        "angle_arc",
+        "dimension",
+        "point",
+        "label"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "region_overlap",
+        "sector_region"
+      ],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.315,
+      "image_px": [
+        1420,
+        1080
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D121",
+      "name": "时频占用图",
+      "id": "time_frequency_occupancy",
+      "family": "category",
+      "folder": "figures/data/时频占用图",
+      "example": "figures/data/时频占用图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "time_breakdown_bar"
+      ],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "flat",
+      "aspect_ratio": 2.242,
+      "image_px": [
+        2592,
+        1156
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D122",
+      "name": "四象限分组散点",
+      "id": "quadrant_scatter",
+      "family": "line",
+      "folder": "figures/data/四象限分组散点",
+      "example": "figures/data/四象限分组散点/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "point",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "mean_dot_plot",
+        "annotated_line"
+      ],
+      "alternative_of": [
+        "regression_scatter"
+      ],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.138,
+      "image_px": [
+        1620,
+        1424
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D123",
+      "name": "时间分解条形图",
+      "id": "time_breakdown_bar",
+      "family": "category",
+      "folder": "figures/data/时间分解条形图",
+      "example": "figures/data/时间分解条形图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "stack",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "time_frequency_occupancy"
+      ],
+      "alternative_of": [
+        "horizontal_stacked_bar"
+      ],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.728,
+      "image_px": [
+        1718,
+        994
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D125",
+      "name": "分步流程示意图",
+      "id": "process_steps",
+      "family": "mechanism",
+      "folder": "figures/data/分步流程示意图",
+      "example": "figures/data/分步流程示意图/example.png",
+      "drawing_mode": [
+        "construction_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "circle",
+        "polygon",
+        "sector",
+        "path",
+        "point",
+        "arrow",
+        "label"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "standalone",
+      "aspect": "square",
+      "aspect_ratio": 1.564,
+      "image_px": [
+        2121,
+        1356
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D127",
+      "name": "调度甘特图",
+      "id": "schedule_gantt",
+      "family": "category",
+      "folder": "figures/data/调度甘特图",
+      "example": "figures/data/调度甘特图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.748,
+      "image_px": [
+        1753,
+        1003
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D128",
+      "name": "前后对比条形图",
+      "id": "before_after_bar",
+      "family": "category",
+      "folder": "figures/data/前后对比条形图",
+      "example": "figures/data/前后对比条形图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "stack",
+        "annotation",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.655,
+      "image_px": [
+        1433,
+        866
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D129",
+      "name": "轴测几何草图",
+      "id": "axonometric_sketch",
+      "family": "mechanism",
+      "folder": "figures/data/轴测几何草图",
+      "example": "figures/data/轴测几何草图/example.png",
+      "drawing_mode": [
+        "construction_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "projection",
+        "polygon",
+        "line",
+        "point",
+        "arrow",
+        "label"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.19,
+      "image_px": [
+        1390,
+        1168
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D130",
+      "name": "圆截面控制体图",
+      "id": "radial_control_volumes",
+      "family": "mechanism",
+      "folder": "figures/data/圆截面控制体图",
+      "example": "figures/data/圆截面控制体图/example.png",
+      "drawing_mode": [
+        "section",
+        "construction_2d"
+      ],
+      "view": "section",
+      "primitives": [
+        "circle",
+        "concentric_annuli",
+        "arrow",
+        "label",
+        "axis"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "radial_fv_strip"
+      ],
+      "alternative_of": [
+        "radial_fv_pair"
+      ],
+      "weight": "light",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.05,
+      "image_px": [
+        1367,
+        1302
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D131",
+      "name": "半径展开有限体积图",
+      "id": "radial_fv_strip",
+      "family": "mechanism",
+      "folder": "figures/data/半径展开有限体积图",
+      "example": "figures/data/半径展开有限体积图/example.png",
+      "drawing_mode": [
+        "section",
+        "construction_2d"
+      ],
+      "view": "section",
+      "primitives": [
+        "grid",
+        "arrow",
+        "dimension",
+        "label",
+        "axis",
+        "marker"
+      ],
+      "style_pack": "mechanism_schematic",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "radial_control_volumes"
+      ],
+      "alternative_of": [
+        "radial_fv_pair"
+      ],
+      "weight": "light",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.516,
+      "image_px": [
+        1284,
+        847
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D132",
+      "name": "上下限轨迹图",
+      "id": "bounded_trajectory",
+      "family": "line",
+      "folder": "figures/data/上下限轨迹图",
+      "example": "figures/data/上下限轨迹图/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "band",
+        "marker",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "annotated_line"
+      ],
+      "alternative_of": [
+        "annotated_line"
+      ],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.705,
+      "image_px": [
+        1710,
+        1003
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D133",
+      "name": "时间片条带图",
+      "id": "time_slot_strip",
+      "family": "category",
+      "folder": "figures/data/时间片条带图",
+      "example": "figures/data/时间片条带图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "schedule_gantt"
+      ],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "both",
+      "aspect": "flat",
+      "aspect_ratio": 2.442,
+      "image_px": [
+        1927,
+        789
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D134",
+      "name": "多面板时序总装图",
+      "id": "stacked_time_panels",
+      "family": "line",
+      "folder": "figures/data/多面板时序总装图",
+      "example": "figures/data/多面板时序总装图/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "marker",
+        "band",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.479,
+      "image_px": [
+        2059,
+        1392
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D135",
+      "name": "双热图对比",
+      "id": "dual_heatmap",
+      "family": "matrix",
+      "folder": "figures/data/双热图对比",
+      "example": "figures/data/双热图对比/example.png",
+      "drawing_mode": [
+        "matrix"
+      ],
+      "view": "matrix",
+      "primitives": [
+        "heatmap",
+        "colorbar",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "field_heatmap"
+      ],
+      "weight": "heavy",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.327,
+      "image_px": [
+        1968,
+        1483
+      ],
+      "min_panel_mm": [
+        85,
+        70
+      ],
+      "min_panel_mm_compact": null,
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D136",
+      "name": "双甘特对比",
+      "id": "gantt_pair",
+      "family": "category",
+      "folder": "figures/data/双甘特对比",
+      "example": "figures/data/双甘特对比/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [
+        "schedule_gantt"
+      ],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "flat",
+      "aspect_ratio": 2.64,
+      "image_px": [
+        2315,
+        877
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D137",
+      "name": "分组散点均值图",
+      "id": "grouped_jitter_mean",
+      "family": "distribution",
+      "folder": "figures/data/分组散点均值图",
+      "example": "figures/data/分组散点均值图/example.png",
+      "drawing_mode": [
+        "distribution",
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "jitter",
+        "marker",
+        "line",
+        "error_bar",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [
+        "mean_dot_plot"
+      ],
+      "stitch_ok": [
+        "box_mean_line"
+      ],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "flat",
+      "aspect_ratio": 2.056,
+      "image_px": [
+        1768,
+        860
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D138",
+      "name": "分类分组散点图",
+      "id": "grouped_category_points",
+      "family": "distribution",
+      "folder": "figures/data/分类分组散点图",
+      "example": "figures/data/分类分组散点图/example.png",
+      "drawing_mode": [
+        "distribution"
+      ],
+      "view": "2d",
+      "primitives": [
+        "marker",
+        "axis",
+        "grid",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "box_mean_line"
+      ],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "both",
+      "aspect": "flat",
+      "aspect_ratio": 1.955,
+      "image_px": [
+        1711,
+        875
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D139",
+      "name": "单因素敏感性小倍图",
+      "id": "sensitivity_facets",
+      "family": "line",
+      "folder": "figures/data/单因素敏感性小倍图",
+      "example": "figures/data/单因素敏感性小倍图/example.png",
+      "drawing_mode": [
+        "line"
+      ],
+      "view": "2d",
+      "primitives": [
+        "line",
+        "error_bar",
+        "marker",
+        "annotation",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "small_multiples"
+      ],
+      "alternative_of": [
+        "small_multiples"
+      ],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "flat",
+      "aspect_ratio": 2.631,
+      "image_px": [
+        2205,
+        838
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D140",
+      "name": "分面柱状图",
+      "id": "faceted_bars",
+      "family": "category",
+      "folder": "figures/data/分面柱状图",
+      "example": "figures/data/分面柱状图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "small_multiples"
+      ],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "flat",
+      "aspect_ratio": 2.649,
+      "image_px": [
+        2217,
+        837
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D141",
+      "name": "横向数值条形图",
+      "id": "horizontal_labeled_bar",
+      "family": "category",
+      "folder": "figures/data/横向数值条形图",
+      "example": "figures/data/横向数值条形图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "annotation",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "labeled_bar"
+      ],
+      "alternative_of": [
+        "labeled_bar"
+      ],
+      "weight": "light",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.458,
+      "image_px": [
+        1462,
+        1003
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D142",
+      "name": "正负堆叠柱图",
+      "id": "signed_stacked_bar",
+      "family": "category",
+      "folder": "figures/data/正负堆叠柱图",
+      "example": "figures/data/正负堆叠柱图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "stack",
+        "marker",
+        "annotation",
+        "axis",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "stacked_composition"
+      ],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "flat",
+      "aspect_ratio": 1.972,
+      "image_px": [
+        1737,
+        881
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D143",
+      "name": "网格占用图",
+      "id": "grid_occupancy",
+      "family": "category",
+      "folder": "figures/data/网格占用图",
+      "example": "figures/data/网格占用图/example.png",
+      "drawing_mode": [
+        "category"
+      ],
+      "view": "2d",
+      "primitives": [
+        "bars",
+        "axis",
+        "annotation",
+        "grid"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "time_frequency_occupancy"
+      ],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "both",
+      "aspect": "square",
+      "aspect_ratio": 1.356,
+      "image_px": [
+        1588,
+        1171
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D144",
+      "name": "全场局部放大图",
+      "id": "field_zoom",
+      "family": "field3d",
+      "folder": "figures/data/全场局部放大图",
+      "example": "figures/data/全场局部放大图/example.png",
+      "drawing_mode": [
+        "field"
+      ],
+      "view": "2d",
+      "primitives": [
+        "heatmap",
+        "colorbar",
+        "axis",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [
+        "field_heatmap"
+      ],
+      "alternative_of": [],
+      "weight": "medium",
+      "stitch_role": "both",
+      "aspect": "flat",
+      "aspect_ratio": 2.342,
+      "image_px": [
+        2511,
+        1072
+      ],
+      "min_panel_mm": [
+        65,
+        50
+      ],
+      "min_panel_mm_compact": [
+        45,
+        40
+      ],
+      "color_scope": "magnitude",
+      "color_families": [
+        "C1"
+      ],
+      "color_default": "C1",
+      "tag_source": "manifest"
+    },
+    {
+      "index": "D145",
+      "name": "图论计数图",
+      "id": "graph_count",
+      "family": "mechanism",
+      "folder": "figures/data/图论计数图",
+      "example": "figures/data/图论计数图/example.png",
+      "drawing_mode": [
+        "schematic_2d"
+      ],
+      "view": "2d",
+      "primitives": [
+        "node_link",
+        "marker",
+        "annotation"
+      ],
+      "style_pack": "statistical",
+      "overlay_ok": [],
+      "stitch_ok": [],
+      "alternative_of": [],
+      "weight": "light",
+      "stitch_role": "support",
+      "aspect": "flat",
+      "aspect_ratio": 2.164,
+      "image_px": [
+        2090,
+        966
+      ],
+      "min_panel_mm": [
+        55,
+        40
+      ],
+      "min_panel_mm_compact": [
+        40,
+        32
+      ],
+      "color_scope": "locked",
+      "color_families": [],
+      "color_default": null,
+      "tag_source": "manifest"
+    }
+  ]
+}

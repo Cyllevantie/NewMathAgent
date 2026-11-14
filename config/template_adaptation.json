@@ -1,0 +1,2654 @@
+{
+  "schema_version": 1,
+  "description": "模板是参考语法，不是硬契约。core 是必须能表达的语义，optional 是可砍的装饰层；数据缺 optional 时降级，缺 core 时尝试派生或换一个同语法的临时变体。",
+  "templates": {
+    "D01": {
+      "purpose": "二维场的逐格读数；行列是离散网格或需要锚定具体格点",
+      "core": [
+        "x",
+        "y",
+        "z"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D02": {
+      "purpose": "场里有阈值、阈值前沿、相界或分区；要突出某一层",
+      "core": [
+        "x",
+        "y",
+        "z",
+        "level"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D03": {
+      "purpose": "场随时间的演化用一组剖面表达；不需要逐格热力图",
+      "core": [
+        "x",
+        "y",
+        "z"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D04": {
+      "purpose": "移动域：物理坐标与变换坐标的映射，域边界本身是 claim",
+      "core": [
+        "x",
+        "y",
+        "z",
+        "radius"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D05": {
+      "purpose": "沿一个空间/时间切片比较多条已切剖面，适合看剖面形状随切片变化。",
+      "core": [
+        "r",
+        "series"
+      ],
+      "optional": [
+        "series_labels",
+        "xlabel",
+        "ylabel",
+        "legend",
+        "title"
+      ],
+      "drop_order": [
+        "series_labels"
+      ],
+      "fallback": "custom:profile",
+      "recipe": "profile_family",
+      "status": "recipe",
+      "status_reason": "profile_family"
+    },
+    "D06": {
+      "purpose": "分面小倍图：序列多、共享坐标比较形状。",
+      "core": [
+        "r",
+        "series",
+        "facets"
+      ],
+      "optional": [
+        "xlabel",
+        "ylabel",
+        "ncols",
+        "sharey"
+      ],
+      "drop_order": [],
+      "fallback": "custom:profile",
+      "recipe": "faceted_profiles",
+      "status": "recipe",
+      "status_reason": "faceted_profiles"
+    },
+    "D07": {
+      "purpose": "同一对象的配对前后测：半小提琴给两组分布，配对点连线给每个对象的差值；适合材料坐标/物理坐标这类成对比较。",
+      "core": [
+        "before",
+        "after"
+      ],
+      "optional": [
+        "subject_id",
+        "labels",
+        "row_labels"
+      ],
+      "drop_order": [
+        "subject_id"
+      ],
+      "fallback": "custom:profile",
+      "recipe": "paired_distribution",
+      "status": "recipe",
+      "status_reason": "paired_distribution"
+    },
+    "D08": {
+      "purpose": "配对哑铃：配对样本量小、每对都要看见。",
+      "core": [
+        "before",
+        "after"
+      ],
+      "optional": [
+        "subject_id",
+        "labels",
+        "row_labels",
+        "ylabel",
+        "title"
+      ],
+      "drop_order": [
+        "subject_id"
+      ],
+      "fallback": "custom:profile",
+      "recipe": "paired_dumbbell",
+      "status": "recipe",
+      "status_reason": "paired_dumbbell"
+    },
+    "D09": {
+      "purpose": "分组箱线：多组分布比较，离群点和四分位是重点。",
+      "core": [
+        "groups"
+      ],
+      "optional": [
+        "xlabel",
+        "ylabel",
+        "title",
+        "logy"
+      ],
+      "drop_order": [],
+      "fallback": "custom:ecdf",
+      "recipe": "grouped_box",
+      "status": "recipe",
+      "status_reason": "grouped_box"
+    },
+    "D10": {
+      "purpose": "分组云雨：同时看密度形状、中位数和原始点。",
+      "core": [
+        "groups"
+      ],
+      "optional": [
+        "xlabel",
+        "ylabel",
+        "title",
+        "sort",
+        "logx",
+        "reference"
+      ],
+      "drop_order": [],
+      "fallback": "custom:ecdf",
+      "recipe": "group_raincloud",
+      "status": "recipe",
+      "status_reason": "group_raincloud"
+    },
+    "D100": {
+      "purpose": "带孔法兰盘的纯线稿等轴测视图：可见边实线、被遮挡边虚线，盘面画出中心孔与六个均布螺栓孔，标出外径、厚度与孔径，不填色。",
+      "core": [
+        "R",
+        "t",
+        "r_center",
+        "r_bolt",
+        "r_bolt_hole",
+        "labels"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D101": {
+      "purpose": "用深蓝—亮青白—深蓝渐变画完整空心圆筒的外观整体：主体渐变、右端环形端面，不剖切。",
+      "core": [
+        "R",
+        "r",
+        "L",
+        "labels"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D102": {
+      "purpose": "等轴测透明线框画圆柱斜切：左端椭圆、可见母线、斜切面椭圆，橙色只标斜切面。",
+      "core": [
+        "R",
+        "L",
+        "angle",
+        "labels"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D103": {
+      "purpose": "等轴测线框画空心圆筒：外筒、内孔、中部开窗、长度/外径/壁厚三个尺寸。",
+      "core": [
+        "R",
+        "r",
+        "L",
+        "w0",
+        "w1",
+        "labels"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D104": {
+      "purpose": "等轴测线框画球体四分之一剖切：球面经纬线、两个剖切面、球心与半径标注。",
+      "core": [
+        "R",
+        "labels"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D105": {
+      "purpose": "等轴测线框画半球壳剖切：外球面、内球面、环形剖切面与壁厚尺寸。",
+      "core": [
+        "R",
+        "r",
+        "labels"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D106": {
+      "purpose": "等轴测线框画圆环体四分之一剖切：环面网格、两个圆形剖切面、环半径与管径标注。",
+      "core": [
+        "R",
+        "r",
+        "labels"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D107": {
+      "purpose": "2D 剖面画收敛-扩张喷管：上下对称型线、壁厚、喉部/出口/总长尺寸。",
+      "core": [
+        "r_in",
+        "r_throat",
+        "r_exit",
+        "x_throat",
+        "L",
+        "t",
+        "labels"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D108": {
+      "purpose": "2D 截面画同心多层圆筒：三层同心环的斜线剖面、由内到外的各层壁厚、内径/外径尺寸。",
+      "core": [
+        "radii",
+        "labels"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D109": {
+      "purpose": "纵剖圆柱 + 镜像径向场 + 边界/长度/半径标注；几何与场同屏。",
+      "core": [
+        "radius_cm",
+        "profile",
+        "length_cm",
+        "labels"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D11": {
+      "purpose": "场数据的 claim 是“分布怎么移动/变窄”，不是逐格读数：把每个时间（或每个半径带）的切片画成一组雨云",
+      "core": [
+        "x",
+        "y",
+        "z"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D110": {
+      "purpose": "圆截面控制体（中心/内部/表面）与半径展开有限体积网格并置；热/湿边界、节点与界面编号同屏。",
+      "core": [
+        "labels"
+      ],
+      "optional": [
+        "radius",
+        "n_rings",
+        "n_cells",
+        "title"
+      ],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D111": {
+      "purpose": "同一有序 x 上两组不同量纲折线，左轴一组、右轴一组，支持标记、阶段色带与参考线。",
+      "core": [
+        "x",
+        "left",
+        "right"
+      ],
+      "optional": [
+        "xlabel",
+        "ylabel_left",
+        "ylabel_right",
+        "spans",
+        "reference",
+        "markers",
+        "legend",
+        "title"
+      ],
+      "status": "recipe",
+      "status_reason": "dual_axis_line",
+      "recipe": "dual_axis_line"
+    },
+    "D112": {
+      "purpose": "连续时序曲线叠加阶段底色、顶部区间括号与转折线，直接交代阶段划分。",
+      "core": [
+        "x",
+        "y",
+        "phases"
+      ],
+      "optional": [
+        "xlabel",
+        "ylabel",
+        "reference",
+        "transition",
+        "title"
+      ],
+      "status": "recipe",
+      "status_reason": "phase_timeline",
+      "recipe": "phase_timeline"
+    },
+    "D113": {
+      "purpose": "一条径向剖面还原为圆截面填色等值线，色标量纲由 quantity/unit 给出。",
+      "core": [
+        "r",
+        "values"
+      ],
+      "optional": [
+        "quantity",
+        "unit",
+        "levels",
+        "contours",
+        "title"
+      ],
+      "status": "recipe",
+      "status_reason": "polar_field_section",
+      "recipe": "polar_field_section"
+    },
+    "D114": {
+      "purpose": "纵剖圆柱 + 热湿边界箭头 + 圆截面环形微元，几何与传递方向同屏。",
+      "core": [
+        "labels"
+      ],
+      "optional": [
+        "radius",
+        "length",
+        "labels",
+        "title"
+      ],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D115": {
+      "purpose": "多个半透明区域叠加，公共交集用高亮多边形标出；中心点、区域名与条件框同屏。",
+      "core": [
+        "regions"
+      ],
+      "optional": [
+        "points",
+        "lines",
+        "arrows",
+        "texts",
+        "xlim",
+        "ylim",
+        "xlabel",
+        "ylabel",
+        "grid",
+        "legend"
+      ],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D116": {
+      "purpose": "站点、覆盖圆、目标边界与近站凸包同屏；覆盖圆半透明叠加，凸包标出近站范围。",
+      "core": [
+        "regions",
+        "points"
+      ],
+      "optional": [
+        "lines",
+        "texts",
+        "xlim",
+        "ylim",
+        "xlabel",
+        "ylabel",
+        "grid"
+      ],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D117": {
+      "purpose": "目标扇区、保证区域与环带候选区叠放；方位射线、角度弧和径向范围标注同屏。",
+      "core": [
+        "regions"
+      ],
+      "optional": [
+        "rays",
+        "angles",
+        "dims",
+        "points",
+        "texts",
+        "xlim",
+        "ylim",
+        "xlabel",
+        "ylabel",
+        "grid"
+      ],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D118": {
+      "purpose": "带方向的闭合/开放路径、站点标记与目标边界；起点、终点、失败点用不同 marker 区分。",
+      "core": [
+        "lines"
+      ],
+      "optional": [
+        "points",
+        "regions",
+        "arrows",
+        "texts",
+        "xlim",
+        "ylim",
+        "xlabel",
+        "ylabel",
+        "grid"
+      ],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D119": {
+      "purpose": "三角形/多边形、辅助线、垂足、外接圆、角度弧与尺寸标注的通用几何画布。",
+      "core": [
+        "lines"
+      ],
+      "optional": [
+        "regions",
+        "points",
+        "angles",
+        "dims",
+        "texts",
+        "xlim",
+        "ylim",
+        "axis",
+        "ticks"
+      ],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D12": {
+      "purpose": "每个类别下背靠背比较两组分布：左右半小提琴 + 分位线，适合中心/表面、前窗/后窗这类成对条件。",
+      "core": [
+        "groups"
+      ],
+      "optional": [
+        "labels",
+        "xlabel",
+        "title",
+        "legend",
+        "logx",
+        "xlim"
+      ],
+      "drop_order": [
+        "labels"
+      ],
+      "fallback": "custom:ecdf",
+      "recipe": "split_raincloud",
+      "status": "recipe",
+      "status_reason": "split_raincloud"
+    },
+    "D121": {
+      "purpose": "时间-资源平面上的彩色占用块，按组着色并共享图例；块之间可直接看出重叠与空档。",
+      "core": [
+        "blocks"
+      ],
+      "optional": [
+        "groups",
+        "group_labels",
+        "xlim",
+        "ylim",
+        "xlabel",
+        "ylabel",
+        "grid",
+        "legend_ncol",
+        "zoom"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D122": {
+      "purpose": "分组散点叠加横向/纵向阈值线，四角写象限名，组中心用 X 标出。",
+      "core": [
+        "x",
+        "y"
+      ],
+      "optional": [
+        "groups",
+        "group_labels",
+        "x_threshold",
+        "y_threshold",
+        "quadrant_labels",
+        "centroids",
+        "logx",
+        "logy",
+        "xlabel",
+        "ylabel"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D123": {
+      "purpose": "横向堆叠条形图：每行一个方案，段内标数值，右端标总计；图例按阶段共用。",
+      "core": [
+        "rows"
+      ],
+      "optional": [
+        "xlabel",
+        "bar_height",
+        "min_label",
+        "legend_loc"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D125": {
+      "purpose": "2×3 个几何小步按阅读顺序排列，每格只保留该步的点/线/面与一句短名。",
+      "core": [
+        "steps"
+      ],
+      "optional": [
+        "cols"
+      ],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D127": {
+      "purpose": "任务行 + 时间条 + 里程碑；按组着色，图例共用。",
+      "core": [
+        "tasks"
+      ],
+      "optional": [
+        "groups",
+        "xlabel",
+        "ylabel",
+        "bar_height",
+        "legend_ncol"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D128": {
+      "purpose": "两根横向堆叠条上下对照，右端用双向箭头标总差值。",
+      "core": [
+        "before",
+        "after"
+      ],
+      "optional": [
+        "xlabel"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D129": {
+      "purpose": "固定斜投影 X=x+kx*z、Y=y+ky*z；点/线/多边形/法向箭头同屏，虚线表示遮挡边。",
+      "core": [
+        "polygons"
+      ],
+      "optional": [
+        "lines",
+        "points",
+        "arrows",
+        "texts",
+        "projection",
+        "xlim",
+        "ylim"
+      ],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D13": {
+      "purpose": "温度/浓度场要表达“每个时间窗内中心区与表面区的分布差”，而不是画两张热力图；options.anomaly=true 先减径向均值（ΔT）",
+      "core": [
+        "x",
+        "y",
+        "z"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D130": {
+      "purpose": "圆截面同心网格，中心/内部/表面控制体分别填色，外圈热流与水分箭头标出边界。",
+      "core": [
+        "labels"
+      ],
+      "optional": [
+        "radius",
+        "n_rings",
+        "show_flux",
+        "title"
+      ],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D131": {
+      "purpose": "半径展开的有限体积条带：交替网格、节点、中心与表面边界、环境箭头、节点编号与半径轴。",
+      "core": [
+        "labels"
+      ],
+      "optional": [
+        "radius",
+        "n_cells",
+        "show_env",
+        "title"
+      ],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D132": {
+      "purpose": "轨迹线 + 上下限虚线 + 半透明允许带；端点加圆点，图例给出轨迹与上下限。",
+      "core": [
+        "x",
+        "y"
+      ],
+      "optional": [
+        "upper",
+        "lower",
+        "upper_label",
+        "lower_label",
+        "band",
+        "xlabel",
+        "ylabel",
+        "label",
+        "legend"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D133": {
+      "purpose": "单行/多行离散时间片按状态着色，顶部图例，横轴为小时；每个 slot 可写短标签。",
+      "core": [
+        "slots"
+      ],
+      "optional": [
+        "states",
+        "state_labels",
+        "rows",
+        "xlim",
+        "xlabel",
+        "legend_loc"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D134": {
+      "purpose": "2–3 个共享 x 的时序面板纵向叠放，上方面板隐藏 x 刻度，底部统一时间轴。",
+      "core": [
+        "x",
+        "panels"
+      ],
+      "optional": [
+        "xlabel"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D135": {
+      "purpose": "上下两张热图共享 x，各自独立色标；矩阵按 len(y) × len(x) 校验。",
+      "core": [
+        "x",
+        "panels"
+      ],
+      "optional": [
+        "xlabel"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D136": {
+      "purpose": "两幅甘特并排，各自任务行与时间轴；共享组颜色，标题写在各自左上。",
+      "core": [
+        "panels"
+      ],
+      "optional": [
+        "group_labels"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D137": {
+      "purpose": "每组观测横向抖动散点，叠加组均值折线、误差棒与图例；不画箱体。",
+      "core": [
+        "categories",
+        "observations"
+      ],
+      "optional": [
+        "errors",
+        "error",
+        "mean_label",
+        "point_label",
+        "xlabel",
+        "ylabel",
+        "jitter",
+        "show_points",
+        "legend",
+        "mean_style",
+        "mean_half_width",
+        "reference",
+        "reference_label"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D138": {
+      "purpose": "类别轴 + 每组横向偏移的散点；不同组用 marker 和颜色区分，无连接线。",
+      "core": [
+        "categories",
+        "series"
+      ],
+      "optional": [
+        "xlabel",
+        "ylabel",
+        "group_width",
+        "alpha",
+        "rotate",
+        "legend"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D139": {
+      "purpose": "1×N 个独立 x 的单因素曲线，带误差棒、零线和端点标注；面板标题写在左上。",
+      "core": [
+        "panels"
+      ],
+      "optional": [
+        "zero"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D14": {
+      "purpose": "点区间图：分类的点估计与不确定性，排序/比较主效应。",
+      "core": [
+        "labels",
+        "values",
+        "low",
+        "high"
+      ],
+      "optional": [
+        "reference",
+        "xlabel",
+        "title",
+        "value_fmt"
+      ],
+      "drop_order": [
+        "reference"
+      ],
+      "fallback": "custom:profile",
+      "recipe": "interval_points",
+      "status": "recipe",
+      "status_reason": "interval_points"
+    },
+    "D140": {
+      "purpose": "1×N 个柱状/直方图面板；每面板可写标题、参考线、数值标签，x 可数值或类别。",
+      "core": [
+        "panels"
+      ],
+      "optional": [
+        "value_labels"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D141": {
+      "purpose": "类别在 y、数值在 x；条端标数值，可高亮一条，无竖向标签拥挤。",
+      "core": [
+        "categories",
+        "values"
+      ],
+      "optional": [
+        "xlabel",
+        "highlight_index",
+        "highlight_color",
+        "bar_height"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D142": {
+      "purpose": "正分量向上、负分量向下堆叠；菱形标总变化，图例按分量区分。",
+      "core": [
+        "categories",
+        "components"
+      ],
+      "optional": [
+        "totals",
+        "total_label",
+        "ylabel",
+        "bar_width",
+        "rotate"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D143": {
+      "purpose": "行列分类的方格图，空格白底、占用格按组着色；适合作余数×商、时隙×信道等离散占用示意。",
+      "core": [
+        "rows",
+        "columns",
+        "cells"
+      ],
+      "optional": [
+        "groups",
+        "group_labels",
+        "colors",
+        "default_group",
+        "xlabel",
+        "ylabel",
+        "title",
+        "legend",
+        "legend_loc",
+        "empty_color",
+        "grid_color",
+        "cell_lw",
+        "alpha",
+        "rotate"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D144": {
+      "purpose": "左侧整体场图（可对数色标）、右侧局部放大（可线性色标），主图画虚线取景框，两窗各自色标。",
+      "core": [
+        "x",
+        "y",
+        "z",
+        "zoom"
+      ],
+      "optional": [
+        "xlabel",
+        "ylabel",
+        "colorbar_label",
+        "quantity",
+        "cmap",
+        "lognorm",
+        "zoom_lognorm",
+        "main_title",
+        "zoom_title",
+        "marks",
+        "zoom_box",
+        "vmin_main",
+        "vmax_main",
+        "vmin_zoom",
+        "vmax_zoom",
+        "grid"
+      ],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D145": {
+      "purpose": "1×N 个小图并排，实心点表示覆盖选择，空心点为未选；每图下方写组数与总数，底部一行写求和。",
+      "core": [
+        "groups"
+      ],
+      "optional": [
+        "summary",
+        "node_color",
+        "node_size",
+        "edge_color",
+        "edge_lw",
+        "caption_size"
+      ],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D15": {
+      "purpose": "抽样柱：时间序列只在少数检查点比较，不需要连续轨迹。",
+      "core": [
+        "x",
+        "series"
+      ],
+      "optional": [
+        "series_labels",
+        "times",
+        "n_samples",
+        "xlabel",
+        "ylabel",
+        "title"
+      ],
+      "drop_order": [
+        "series_labels"
+      ],
+      "fallback": "custom:profile",
+      "recipe": "sampled_bars",
+      "status": "recipe",
+      "status_reason": "sampled_bars"
+    },
+    "D16": {
+      "purpose": "2–12 个类别、2–5 个序列，读者要直接读数",
+      "core": [
+        "categories",
+        "series"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D17": {
+      "purpose": "组成/占比，且各类别总和有明确意义",
+      "core": [
+        "categories",
+        "components"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D18": {
+      "purpose": "矩阵不大（默认 10×8 抽样，可自行决定；每格数值是证据）：参数×情景、C×T 粗网格、敏感性表；格子里写数字",
+      "core": [
+        "rows",
+        "columns",
+        "matrix"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "matrix_heatmap",
+      "recipe": "matrix_heatmap"
+    },
+    "D19": {
+      "purpose": "多变量两两相关；相关矩阵/下三角",
+      "core": [
+        "variables",
+        "matrix"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "correlation_matrix",
+      "recipe": "correlation_matrix"
+    },
+    "D20": {
+      "purpose": "4–8 个连续变量的联合结构；要看非线性/离群",
+      "core": [
+        "data"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "scatter_matrix",
+      "recipe": "scatter_matrix"
+    },
+    "D21": {
+      "purpose": "预测-观测边缘图：空心散点 + 顶部/右侧 Hist+KDE 边缘分布 + 指标框；支持五色家族，默认蓝/赭。",
+      "core": [
+        "data"
+      ],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D22": {
+      "purpose": "真实二分类标签 + 连续分数；比较分类器",
+      "core": [
+        "y_true",
+        "y_score"
+      ],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D23": {
+      "purpose": "Taylor 图：标准差半径、相关系数射线、以观测点为心的 RMS 等值线。",
+      "core": [
+        "points"
+      ],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D24": {
+      "purpose": "3–8 个维度的指纹/画像；类别数少",
+      "core": [
+        "categories",
+        "series",
+        "metrics"
+      ],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D25": {
+      "purpose": "第三维真有变量含义（响应面、参数地形、流形）",
+      "core": [
+        "x",
+        "y",
+        "z"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D26": {
+      "purpose": "3D 曲面 + 二维投影/切片配套，避免投影歧义",
+      "core": [
+        "x",
+        "y",
+        "z"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D27": {
+      "purpose": "状态随时间的轨迹、相图、优化路径",
+      "core": [
+        "x",
+        "y"
+      ],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D28": {
+      "purpose": "收敛曲线：网格/步长/迭代趋于平台。",
+      "core": [
+        "resolution",
+        "values",
+        "reference"
+      ],
+      "optional": [
+        "xlabel",
+        "ylabel",
+        "title"
+      ],
+      "drop_order": [
+        "reference"
+      ],
+      "fallback": "custom:convergence",
+      "recipe": "convergence_curve",
+      "status": "recipe",
+      "status_reason": "convergence_curve"
+    },
+    "D29": {
+      "purpose": "把机理事件、阶段推进或关键转折按时间排成一条轴；每个事件只标名称与时刻，适合读先后顺序而不是连续取值。",
+      "core": [
+        "events"
+      ],
+      "optional": [
+        "xlabel",
+        "title"
+      ],
+      "drop_order": [],
+      "fallback": "custom:threshold_timeline",
+      "recipe": "event_timeline",
+      "status": "recipe",
+      "status_reason": "event_timeline"
+    },
+    "D30": {
+      "purpose": "CV ROC + 波动带：每折一条阶梯曲线，均值线 + 折间波动带；指标表与图注可选。",
+      "core": [
+        "curves"
+      ],
+      "optional": [],
+      "status": "figure_only",
+      "status_reason": "medium=figure，只能单独出图"
+    },
+    "D31": {
+      "purpose": "SHAP 组合图",
+      "core": [],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D32": {
+      "purpose": "和弦图：节点弧宽按权重分配，连线在圆内编织成带，适合密集的流向与关联结构。",
+      "core": [
+        "nodes",
+        "links"
+      ],
+      "optional": [],
+      "status": "figure_only",
+      "status_reason": "medium=figure，只能单独出图"
+    },
+    "D33": {
+      "purpose": "环形热图：分组对象沿圆周展开，指标作为同心环，每环一个双向色阶，中心分组图例，右侧指标色标。",
+      "core": [
+        "values"
+      ],
+      "optional": [],
+      "status": "figure_only",
+      "status_reason": "medium=figure，只能单独出图"
+    },
+    "D34": {
+      "purpose": "相关矩阵 + 半边小提琴",
+      "core": [],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D35": {
+      "purpose": "分布总装图",
+      "core": [],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D36": {
+      "purpose": "全小提琴：组间分布形状差异明显、样本量足够估密度。",
+      "core": [
+        "groups"
+      ],
+      "optional": [
+        "xlabel",
+        "ylabel",
+        "title",
+        "logy",
+        "show_points",
+        "seed"
+      ],
+      "drop_order": [],
+      "fallback": "custom:ecdf",
+      "recipe": "full_violin",
+      "status": "recipe",
+      "status_reason": "full_violin"
+    },
+    "D37": {
+      "purpose": "叠加直方图",
+      "core": [
+        "groups"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "overlaid_histogram",
+      "recipe": "overlaid_histogram"
+    },
+    "D38": {
+      "purpose": "经验累计分布：直接读小于某值的比例，多组同图比较。",
+      "core": [
+        "groups"
+      ],
+      "optional": [
+        "level",
+        "xlabel",
+        "ylabel",
+        "title",
+        "logx"
+      ],
+      "drop_order": [
+        "level"
+      ],
+      "fallback": "custom:ecdf",
+      "recipe": "ecdf_groups",
+      "status": "recipe",
+      "status_reason": "ecdf_groups"
+    },
+    "D39": {
+      "purpose": "多组分布沿有序维度逐层堆叠成山脊：每层一条密度曲线，适合看分布位置/宽度随条件整体迁移。",
+      "core": [
+        "groups"
+      ],
+      "optional": [
+        "order",
+        "xlabel",
+        "overlap",
+        "fill",
+        "logx",
+        "title"
+      ],
+      "drop_order": [
+        "order"
+      ],
+      "fallback": "custom:ecdf",
+      "recipe": "ordered_ridgeline",
+      "status": "recipe",
+      "status_reason": "ordered_ridgeline"
+    },
+    "D40": {
+      "purpose": "要看误差随观测值/预测值的变化",
+      "core": [
+        "observed",
+        "predicted"
+      ],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D41": {
+      "purpose": "向量场/流场；要看方向和强度",
+      "core": [
+        "x",
+        "y",
+        "u",
+        "v"
+      ],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D42": {
+      "purpose": "流程、结构、边界条件、变量关系",
+      "core": [
+        "entities",
+        "relations"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D43": {
+      "purpose": "行列点阵",
+      "core": [
+        "rows",
+        "columns",
+        "size",
+        "color"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "dot_matrix",
+      "recipe": "dot_matrix"
+    },
+    "D44": {
+      "purpose": "火山图",
+      "core": [],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D45": {
+      "purpose": "贡献瀑布：各分量按顺序累加成整体，正负增量与最终总量同屏，适合因子/份额/差额分解。",
+      "core": [
+        "steps",
+        "deltas"
+      ],
+      "optional": [
+        "baseline",
+        "ylabel",
+        "value_fmt",
+        "total_label",
+        "show_total",
+        "title"
+      ],
+      "drop_order": [
+        "baseline"
+      ],
+      "fallback": "custom:profile",
+      "recipe": "contribution_waterfall",
+      "status": "recipe",
+      "status_reason": "contribution_waterfall"
+    },
+    "D46": {
+      "purpose": "敏感性龙卷风：每个参数相对基准的正负偏移按影响大小排序，条形从基准向两侧展开，适合读变体越界方向与量级。",
+      "core": [
+        "params",
+        "low",
+        "high"
+      ],
+      "optional": [
+        "baseline",
+        "xlabel",
+        "title",
+        "limits",
+        "value_fmt",
+        "sort"
+      ],
+      "drop_order": [
+        "baseline"
+      ],
+      "fallback": "custom:profile",
+      "recipe": "sensitivity_tornado",
+      "status": "recipe",
+      "status_reason": "sensitivity_tornado"
+    },
+    "D47": {
+      "purpose": "预测/拟合图要同时交代误差和偏差",
+      "core": [
+        "main",
+        "diagnostics"
+      ],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D48": {
+      "purpose": "STL 分解图",
+      "core": [],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D49": {
+      "purpose": "回归散点图：两变量关系、趋势与置信带。",
+      "core": [
+        "x",
+        "y"
+      ],
+      "optional": [
+        "xlabel",
+        "ylabel",
+        "title"
+      ],
+      "drop_order": [],
+      "fallback": "custom:profile",
+      "recipe": "regression_scatter",
+      "status": "recipe",
+      "status_reason": "regression_scatter"
+    },
+    "D50": {
+      "purpose": "下三角相关矩阵：方块大小/颜色表示相关强度，支持分组括号。",
+      "core": [
+        "corr",
+        "variables"
+      ],
+      "optional": [],
+      "status": "figure_only",
+      "status_reason": "medium=figure，只能单独出图"
+    },
+    "D51": {
+      "purpose": "水平堆积条形图：同一类别由两段构成（A + B），类别之间并列比较。",
+      "core": [
+        "categories",
+        "part_a",
+        "part_b"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D52": {
+      "purpose": "雨云图：半小提琴 + 箱线 + 散点，按组比较分布形状。",
+      "core": [
+        "groups"
+      ],
+      "optional": [
+        "xlabel",
+        "title",
+        "order",
+        "seed"
+      ],
+      "drop_order": [],
+      "fallback": "custom:ecdf",
+      "recipe": "raincloud",
+      "status": "recipe",
+      "status_reason": "raincloud"
+    },
+    "D53": {
+      "purpose": "箱线均值折线：有序组箱线 + 均值折线，强调趋势。",
+      "core": [
+        "groups"
+      ],
+      "optional": [
+        "labels",
+        "ylabel",
+        "title"
+      ],
+      "drop_order": [],
+      "fallback": "custom:ecdf",
+      "recipe": "box_mean_line",
+      "status": "recipe",
+      "status_reason": "box_mean_line"
+    },
+    "D54": {
+      "purpose": "直方图 + 密度曲线：看单变量分布形状。",
+      "core": [
+        "values"
+      ],
+      "optional": [
+        "xlabel",
+        "ylabel",
+        "title",
+        "bins"
+      ],
+      "drop_order": [],
+      "fallback": "custom:ecdf",
+      "recipe": "histogram_density",
+      "status": "recipe",
+      "status_reason": "histogram_density"
+    },
+    "D55": {
+      "purpose": "配对半小提琴组图：每个特征一栏，左右两组半小提琴对照。",
+      "core": [
+        "features"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "paired_half_violin",
+      "recipe": "paired_half_violin"
+    },
+    "D56": {
+      "purpose": "多系列水平堆叠条形图：每个类别由多个组成部分横向堆叠。",
+      "core": [
+        "categories",
+        "components"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D57": {
+      "purpose": "SHAP 蜂群图：每个特征一行，SHAP 值散点按密度抖动，颜色表示特征值。",
+      "core": [
+        "features",
+        "shap_values",
+        "feature_values"
+      ],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D58": {
+      "purpose": "双分布直方图 + KDE 对比：两组观测的分布对比。",
+      "core": [
+        "groups"
+      ],
+      "optional": [
+        "xlabel",
+        "ylabel",
+        "title"
+      ],
+      "drop_order": [],
+      "fallback": "custom:ecdf",
+      "recipe": "double_histogram",
+      "status": "recipe",
+      "status_reason": "double_histogram"
+    },
+    "D59": {
+      "purpose": "分组配对云雨图：每个条件内按组放半小提琴，点/箱线/均值菱形在内侧，底部条件括号。",
+      "core": [
+        "data"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "grouped_paired_raincloud",
+      "recipe": "grouped_paired_raincloud"
+    },
+    "D60": {
+      "purpose": "小型散点矩阵：D49 的散点+拟合与 D54 的直方图+KDE 拼成 2-4 变量的配对图。",
+      "core": [
+        "data"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "small_scatter_matrix",
+      "recipe": "small_scatter_matrix"
+    },
+    "D61": {
+      "purpose": "多分类 SHAP 组合：D56 的堆叠重要性条 + D57 的蜂群面板拼成一张图。",
+      "core": [
+        "importances",
+        "shap_by_class",
+        "feature_values"
+      ],
+      "optional": [],
+      "status": "figure_only",
+      "status_reason": "medium=figure，只能单独出图"
+    },
+    "D62": {
+      "purpose": "沿有序维度（半径、位置、序号）画剖面折线；背景柱交代每一点的强度/权重，基线给出对照，阈值线标出越界位置。",
+      "core": [
+        "x",
+        "profile"
+      ],
+      "optional": [
+        "baseline",
+        "bars",
+        "threshold"
+      ],
+      "drop_order": [
+        "bars",
+        "baseline"
+      ],
+      "fallback": "custom:profile",
+      "recipe": "profile_contrast",
+      "status": "recipe",
+      "status_reason": "profile_contrast"
+    },
+    "D63": {
+      "purpose": "多面板点区间图：多个面板共用一列类别标签，每行画点估计、误差须与可选单次样本空心点。",
+      "core": [
+        "panels",
+        "panels",
+        "panels",
+        "panels"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "interval_panels",
+      "recipe": "interval_panels"
+    },
+    "D64": {
+      "purpose": "气泡矩阵图：行×列每格一枚固定大小圆点，颜色编码 [-1, 1] 的发散数值，右侧配发散色标。",
+      "core": [
+        "rows",
+        "columns",
+        "values"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "bubble_matrix",
+      "recipe": "bubble_matrix"
+    },
+    "D65": {
+      "purpose": "密度散点 + 拟合线：大样本下两变量的一致性/校准诊断。",
+      "core": [
+        "x",
+        "y"
+      ],
+      "optional": [
+        "xlabel",
+        "ylabel",
+        "title"
+      ],
+      "drop_order": [],
+      "fallback": "custom:profile",
+      "recipe": "density_scatter",
+      "status": "recipe",
+      "status_reason": "density_scatter"
+    },
+    "D66": {
+      "purpose": "二维场加阈值前沿：填色场给出域内连续梯度，红色前沿曲线把已反应区与未反应区分开，适合阈值前沿、相界、阈值扫过。",
+      "core": [
+        "x",
+        "y",
+        "z",
+        "mask_boundary",
+        "front"
+      ],
+      "optional": [
+        "annotations"
+      ],
+      "drop_order": [
+        "annotations"
+      ],
+      "fallback": "custom:profile",
+      "recipe": "field_front",
+      "status": "recipe",
+      "status_reason": "field_front"
+    },
+    "D67": {
+      "purpose": "相图 + 时间轨迹：对数浓度轴上的蓝阶填充相区、白色虚线等值线，叠加一条红色折返轨迹。",
+      "core": [
+        "x",
+        "y",
+        "field",
+        "path"
+      ],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D68": {
+      "purpose": "敏感性点图小倍图：2×2 水平点图，逐面板比较各方案的平均指标，红色虚线为参照值，各面板横轴独立。",
+      "core": [
+        "panels"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D69": {
+      "purpose": "多序列折线图：每条序列一种颜色、标记和线型，带图例和浅色横向网格。",
+      "core": [
+        "series"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "multi_series_line",
+      "recipe": "multi_series_line"
+    },
+    "D70": {
+      "purpose": "均值点图：有序位置的均值点与上下须线，附参考线和少量文字注记。",
+      "core": [
+        "positions",
+        "mean",
+        "lower",
+        "upper"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "mean_point_plot",
+      "recipe": "mean_point_plot"
+    },
+    "D71": {
+      "purpose": "敏感性点图：一组方案在同一指标上的水平点图。",
+      "core": [
+        "labels",
+        "values"
+      ],
+      "optional": [
+        "reference",
+        "xlabel",
+        "highlight"
+      ],
+      "drop_order": [
+        "reference"
+      ],
+      "fallback": "custom:profile",
+      "recipe": "sensitivity_points",
+      "status": "recipe",
+      "status_reason": "sensitivity_points"
+    },
+    "D72": {
+      "purpose": "带数值标签的条形图：20–25 个有序类别逐根读数。",
+      "core": [
+        "categories",
+        "values"
+      ],
+      "optional": [
+        "ylabel",
+        "value_fmt",
+        "stack_labels"
+      ],
+      "drop_order": [],
+      "fallback": "custom:profile",
+      "recipe": "ranking_bars",
+      "status": "recipe",
+      "status_reason": "ranking_bars"
+    },
+    "D73": {
+      "purpose": "3D 柱状矩阵：两个离散维度铺成网格，每格一根柱，柱高表示数值、柱色按同一数值连续映射，浅色墙面与细网格。",
+      "core": [
+        "months",
+        "years",
+        "values"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "matrix_bars_3d",
+      "recipe": "matrix_bars_3d"
+    },
+    "D74": {
+      "purpose": "环形条形图：数十分成组的细条沿圆周排布，条形从内圈向外伸展、末端带误差须，每组一色；组名作为该组标签块首行，径向刻度在顶部留白内。",
+      "core": [
+        "groups"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "circular_bars",
+      "recipe": "circular_bars"
+    },
+    "D75": {
+      "purpose": "3D 分组柱图：两个离散维度铺成格点，每格一根柱，柱高是第三个变量；柱子按 0–4 的类别索引着色，图例区分组别，黑描边、白墙细网格。",
+      "core": [
+        "variable1",
+        "variable2",
+        "values",
+        "groups"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D76": {
+      "purpose": "环形树 + 注释环：类群与叶节点沿圆周做径向层次树，外圈第一条为按类群着色的长度条，第二条为数值色块，右侧配类群图例、色标与未检出图例。",
+      "core": [
+        "clade_names",
+        "leaf_counts",
+        "abundance",
+        "proportion"
+      ],
+      "optional": [],
+      "status": "needs_model",
+      "status_reason": "需要模型输出/特定统计对象，不能只靠视图派生"
+    },
+    "D77": {
+      "purpose": "热图 + 侧条形图：顶部色带标出列分组，热图按行读块状结构，右侧水平条形按同一行序给出逐行汇总值，热图配独立色标。",
+      "core": [
+        "rows",
+        "columns",
+        "matrix",
+        "column_groups",
+        "side_values"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "heatmap_side_bars",
+      "recipe": "heatmap_side_bars"
+    },
+    "D78": {
+      "purpose": "双轴柱线组合图：分组柱读左轴，带标记折线读右轴，顶部共享图例，仅保留浅色横向网格。",
+      "core": [
+        "x",
+        "bars",
+        "lines"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "dual_axis_bands",
+      "recipe": "dual_axis_bands"
+    },
+    "D79": {
+      "purpose": "下三角相关矩阵 + 右侧外部组节点：方块按 Pearson r 着色，曲线颜色分 Mantel p 显著性、线宽分 |Mantel r|。",
+      "core": [
+        "corr",
+        "variables",
+        "groups",
+        "mantel_r",
+        "mantel_p"
+      ],
+      "optional": [],
+      "status": "figure_only",
+      "status_reason": "medium=figure，只能单独出图"
+    },
+    "D80": {
+      "purpose": "弧形网络图：节点沿半圆弧排布，弧内连线按相关方向着色，节点大小随节点度变化。",
+      "core": [
+        "nodes",
+        "edges"
+      ],
+      "optional": [],
+      "status": "figure_only",
+      "status_reason": "medium=figure，只能单独出图"
+    },
+    "D81": {
+      "purpose": "环形网络图：节点沿整圆排布，圆内连线按相关方向着色，节点大小随节点度变化。",
+      "core": [
+        "nodes",
+        "edges"
+      ],
+      "optional": [],
+      "status": "figure_only",
+      "status_reason": "medium=figure，只能单独出图"
+    },
+    "D82": {
+      "purpose": "斜面受力图：直角三角形楔块上放一个与斜面平行的物块，从质心画出 mg、N、f 与可选 F，左端用角度弧标出倾角。",
+      "core": [
+        "angle"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D83": {
+      "purpose": "水平受力图：白底等比例示意，水平地面带剖面线；冷色主方块（可叠暖色小方块），四支红色力箭头从方块中心出发，灰色虚线水平线与角度弧标出 θ。",
+      "core": [],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D84": {
+      "purpose": "滑轮组：天花板下吊一个定滑轮，绳从梁上固定点绕过动滑轮底部，再绕过定滑轮顶部，自由端向下拉；动滑轮下挂标有 m 的重物。",
+      "core": [
+        "mass_label",
+        "fixed_label",
+        "movable_label"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D85": {
+      "purpose": "连接体：水平桌面上物块 A 经桌边定滑轮用绳连接悬挂物块 B，标出 A 向右、B 向下的加速度 a 与 A 所受向左的摩擦力 f。",
+      "core": [
+        "mass_labels",
+        "show_friction",
+        "show_acceleration"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D86": {
+      "purpose": "弹簧振子：左侧竖直墙面（剖面线）与地面（剖面线）构成固定边界，水平折线弹簧把墙和物块 m 连起来，弹簧上方标 k，虚线标平衡位置，蓝色水平箭头标位移 x。",
+      "core": [
+        "mass_label",
+        "spring_label",
+        "show_equilibrium"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D87": {
+      "purpose": "小车轨道：水平桌面线加浅灰斜剖面线，矩形车身配两个圆轮，车顶立三角小旗，车身右侧画速度箭头，轨道下方画虚线位移标记。",
+      "core": [
+        "velocity_label",
+        "show_flag",
+        "track_marks"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D88": {
+      "purpose": "受力分析图：中心小球代表研究对象，力箭头按 angle/length 画出，浅灰虚线给出水平/竖直参考，斜向力带角度弧。",
+      "core": [
+        "body_label",
+        "forces"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D89": {
+      "purpose": "悬挂平衡：天花板带剖面线，两个固定点 A（左）、B（右），两根斜绳汇于 C，C 点下方竖直绳挂重物并标 m，C 点夹角弧标出 angle。",
+      "core": [
+        "angle",
+        "mass_label",
+        "anchor_labels"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D90": {
+      "purpose": "圆锥曲线：1×3 等比例面板依次给出椭圆、抛物线、双曲线；曲线为蓝色实线，焦点为红点，长短轴、准线与渐近线为浅灰虚线。",
+      "core": [
+        "panels"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D91": {
+      "purpose": "圆锥截面：双圆锥的二维正交投影，半透明斜截面截出椭圆，交线用红色加粗，虚线轴线连接顶点与上下锥口。",
+      "core": [
+        "section"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D92": {
+      "purpose": "极坐标图：30° 间隔的极角网格与 1/2/3 三圈半径网格，绘制心脏线 r = a(1+cosθ)，在 θ=π/3 处标出关键点 P，极轴标注 θ。",
+      "core": [
+        "curve",
+        "a"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D93": {
+      "purpose": "滚轮轨迹图：水平地面上一半径为 r 的圆滚动，圆周点 P 划出摆线；t=π 处画出滚动圆、半径 OP、圆心 O、r 与圆心角 θ，起始位置用浅灰虚线圆标出。",
+      "core": [
+        "r",
+        "periods"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D94": {
+      "purpose": "3D 二次曲面：按 kind 画单叶/双叶双曲面或椭圆/双曲抛物面，曲面按 z 用 parula 色阶画成彩色细网格（不填充面），白墙浅灰网格，无图题、无色标。",
+      "core": [],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D95": {
+      "purpose": "注释折线图：两条趋势折线 + 水平参考虚线 + 半透明区间色带 + 转折点空心圆与竖直虚线，可加文字框注释。",
+      "core": [
+        "series"
+      ],
+      "optional": [],
+      "status": "bind",
+      "status_reason": "required_fields 可直接绑定"
+    },
+    "D96": {
+      "purpose": "3D 瀑布剖面：每条剖面沿 y 轴偏移，从 z=0 到曲线填充半透明幕布，后层浅、前层深，顶部曲线给出剖面形态。",
+      "core": [
+        "series"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "profile_waterfall",
+      "recipe": "profile_waterfall"
+    },
+    "D97": {
+      "purpose": "二维密度等高线：由散点估计二维高斯 KDE，7 级暖色填色等高线叠加细等值线，星形标记候选点，右侧色标给出密度。",
+      "core": [
+        "points"
+      ],
+      "optional": [],
+      "status": "recipe",
+      "status_reason": "density_contour",
+      "recipe": "density_contour"
+    },
+    "D98": {
+      "purpose": "等轴测透明线框画空心圆筒：外筒前/后轮廓分实虚，中部开窗露出内孔，主体加极淡填充压出体积。",
+      "core": [
+        "R",
+        "r",
+        "L",
+        "w0",
+        "w1",
+        "labels"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    },
+    "D99": {
+      "purpose": "沿轴线剖开空心圆筒，只画上下两侧壁的纵剖面：斜线切纹、中心线与外径/内径/壁厚/长度四个尺寸。",
+      "core": [
+        "R",
+        "r",
+        "L",
+        "labels"
+      ],
+      "optional": [],
+      "status": "geometry",
+      "status_reason": "需要几何/机理参数，数据 bundle 不是唯一来源"
+    }
+  },
+  "recipes": {
+    "profile_contrast": {
+      "template": "D62",
+      "description": "从宽表的两条剖面派生一条差值背景柱：最终剖面、初始基线、每点降幅三种形状同屏。",
+      "requires": [
+        "series_wide",
+        "x"
+      ],
+      "derive": [
+        "difference"
+      ],
+      "tags": [
+        "profile",
+        "baseline",
+        "bars",
+        "contrast"
+      ]
+    },
+    "field_front": {
+      "template": "D66",
+      "description": "从二维场和阈值派生前沿曲线，把场值与穿越边界绑在同一面板。",
+      "requires": [
+        "grid",
+        "level"
+      ],
+      "derive": [
+        "columns",
+        "front"
+      ],
+      "tags": [
+        "field",
+        "front",
+        "threshold",
+        "spatial"
+      ]
+    },
+    "event_timeline": {
+      "template": "D29",
+      "description": "对多条时程分别求首次穿越时刻，拼成事件时间轴。",
+      "requires": [
+        "series",
+        "level"
+      ],
+      "derive": [
+        "events"
+      ],
+      "tags": [
+        "timeline",
+        "threshold",
+        "event"
+      ]
+    },
+    "paired_distribution": {
+      "template": "D07",
+      "description": "把同一网格上的两组配对值画成配对云雨。",
+      "requires": [
+        "paired"
+      ],
+      "derive": [],
+      "tags": [
+        "paired",
+        "distribution",
+        "contrast"
+      ]
+    },
+    "split_raincloud": {
+      "template": "D12",
+      "description": "把二维场按时间切片、按空间分成中心/表面两组，生成 D12 需要的成对分布。",
+      "requires": [
+        "grid"
+      ],
+      "derive": [
+        "split_groups"
+      ],
+      "tags": [
+        "distribution",
+        "contrast",
+        "ordered"
+      ]
+    },
+    "ordered_ridgeline": {
+      "template": "D39",
+      "description": "把二维场按时间切片转成多组分布，沿时间堆成山脊；组内方差过小时拒绝。",
+      "requires": [
+        "grid"
+      ],
+      "derive": [
+        "groups"
+      ],
+      "tags": [
+        "distribution",
+        "ordered",
+        "profile"
+      ]
+    },
+    "contribution_waterfall": {
+      "template": "D45",
+      "description": "把类别×数值转成相对基准的增量瀑布；仅接受能累加到末值的可加分解。",
+      "requires": [
+        "groups"
+      ],
+      "derive": [
+        "columns",
+        "offset"
+      ],
+      "tags": [
+        "composition",
+        "bars",
+        "contrast"
+      ]
+    },
+    "sensitivity_tornado": {
+      "template": "D46",
+      "description": "把 Q3/Q4 敏感性变体的相对变化拼成一条龙卷风，按影响排序并标 ±5% 参考线。",
+      "requires": [
+        "groups",
+        "signed"
+      ],
+      "derive": [
+        "concat",
+        "columns",
+        "signed_bounds"
+      ],
+      "tags": [
+        "sensitivity",
+        "baseline",
+        "ranking"
+      ]
+    },
+    "profile_family": {
+      "template": "D05",
+      "description": "宽表多条剖面直接画在一条有序轴上。",
+      "requires": [
+        "series_wide",
+        "x"
+      ],
+      "derive": [
+        "columns"
+      ],
+      "tags": [
+        "profile",
+        "ordered",
+        "timeline"
+      ]
+    },
+    "ecdf_groups": {
+      "template": "D38",
+      "description": "序列拼成 ECDF 分组，可加阈值线。",
+      "requires": [
+        "series"
+      ],
+      "derive": [
+        "concat"
+      ],
+      "tags": [
+        "distribution",
+        "timeline",
+        "threshold"
+      ]
+    },
+    "grouped_box": {
+      "template": "D09",
+      "description": "场/长表转分组后画箱线。",
+      "requires": [
+        "grid"
+      ],
+      "derive": [
+        "groups"
+      ],
+      "tags": [
+        "distribution",
+        "ranking",
+        "contrast"
+      ]
+    },
+    "full_violin": {
+      "template": "D36",
+      "description": "场/长表转分组后画全小提琴。",
+      "requires": [
+        "grid"
+      ],
+      "derive": [
+        "groups"
+      ],
+      "tags": [
+        "distribution",
+        "contrast",
+        "ordered"
+      ]
+    },
+    "group_raincloud": {
+      "template": "D10",
+      "description": "场/长表转分组后画分组云雨。",
+      "requires": [
+        "grid"
+      ],
+      "derive": [
+        "groups"
+      ],
+      "tags": [
+        "distribution",
+        "contrast",
+        "ordered"
+      ]
+    },
+    "raincloud": {
+      "template": "D52",
+      "description": "场/长表转分组后画雨云。",
+      "requires": [
+        "grid"
+      ],
+      "derive": [
+        "groups"
+      ],
+      "tags": [
+        "distribution",
+        "contrast",
+        "ordered"
+      ]
+    },
+    "double_histogram": {
+      "template": "D58",
+      "description": "场/长表转两组后画叠加直方图+KDE。",
+      "requires": [
+        "grid"
+      ],
+      "derive": [
+        "groups"
+      ],
+      "tags": [
+        "distribution",
+        "contrast"
+      ]
+    },
+    "regression_scatter": {
+      "template": "D49",
+      "description": "两组同长序列画回归散点。",
+      "requires": [
+        "paired"
+      ],
+      "derive": [],
+      "tags": [
+        "calibration",
+        "correlation",
+        "contrast"
+      ]
+    },
+    "density_scatter": {
+      "template": "D65",
+      "description": "两组同长序列画密度散点+拟合。",
+      "requires": [
+        "paired"
+      ],
+      "derive": [],
+      "tags": [
+        "calibration",
+        "correlation",
+        "distribution"
+      ]
+    },
+    "convergence_curve": {
+      "template": "D28",
+      "description": "分辨率×值转收敛曲线，末档作参考。",
+      "requires": [
+        "convergence"
+      ],
+      "derive": [],
+      "tags": [
+        "convergence",
+        "ordered"
+      ]
+    },
+    "interval_points": {
+      "template": "D14",
+      "description": "长表按组给均值与 10–90% 区间。",
+      "requires": [
+        "groups"
+      ],
+      "derive": [
+        "groups",
+        "interval"
+      ],
+      "tags": [
+        "ranking",
+        "contrast",
+        "distribution"
+      ]
+    },
+    "faceted_profiles": {
+      "template": "D06",
+      "description": "宽表多条剖面按 2–3 组分面。",
+      "requires": [
+        "series_wide",
+        "x"
+      ],
+      "derive": [
+        "columns"
+      ],
+      "tags": [
+        "profile",
+        "ordered",
+        "contrast"
+      ]
+    },
+    "sampled_bars": {
+      "template": "D15",
+      "description": "时程在 5 个检查点抽样成柱。",
+      "requires": [
+        "series",
+        "x"
+      ],
+      "derive": [
+        "columns"
+      ],
+      "tags": [
+        "profile",
+        "bars",
+        "contrast"
+      ]
+    },
+    "box_mean_line": {
+      "template": "D53",
+      "description": "场/长表转有序组后画箱线均值折线。",
+      "requires": [
+        "grid"
+      ],
+      "derive": [
+        "groups"
+      ],
+      "tags": [
+        "distribution",
+        "ordered",
+        "trend"
+      ]
+    },
+    "paired_dumbbell": {
+      "template": "D08",
+      "description": "配对表画成小样本哑铃。",
+      "requires": [
+        "paired"
+      ],
+      "derive": [],
+      "tags": [
+        "paired",
+        "contrast",
+        "distribution"
+      ]
+    },
+    "histogram_density": {
+      "template": "D54",
+      "description": "单值向量画直方图+KDE。",
+      "requires": [
+        "values"
+      ],
+      "derive": [],
+      "tags": [
+        "distribution",
+        "profile"
+      ]
+    },
+    "sensitivity_points": {
+      "template": "D71",
+      "description": "分组均值画水平点图。",
+      "requires": [
+        "groups"
+      ],
+      "derive": [
+        "aggregate"
+      ],
+      "tags": [
+        "sensitivity",
+        "ranking",
+        "contrast"
+      ]
+    },
+    "ranking_bars": {
+      "template": "D72",
+      "description": "分组均值画带标签条形图。",
+      "requires": [
+        "groups"
+      ],
+      "derive": [
+        "aggregate"
+      ],
+      "tags": [
+        "ranking",
+        "bars",
+        "contrast"
+      ]
+    },
+    "correlation_matrix": {
+      "template": "D19",
+      "description": "同长序列两两求相关，画下三角相关矩阵。",
+      "requires": [
+        "series"
+      ],
+      "derive": [
+        "correlation"
+      ],
+      "tags": [
+        "correlation",
+        "matrix",
+        "heatmap",
+        "contrast"
+      ]
+    },
+    "scatter_matrix": {
+      "template": "D20",
+      "description": "3–6 条同长序列画完整散点矩阵。",
+      "requires": [
+        "series"
+      ],
+      "derive": [],
+      "tags": [
+        "correlation",
+        "matrix",
+        "distribution"
+      ]
+    },
+    "small_scatter_matrix": {
+      "template": "D60",
+      "description": "2–4 条同长序列画紧凑配对图。",
+      "requires": [
+        "series"
+      ],
+      "derive": [],
+      "tags": [
+        "correlation",
+        "matrix",
+        "distribution"
+      ]
+    },
+    "bubble_matrix": {
+      "template": "D64",
+      "description": "相关矩阵转成 [-1,1] 气泡矩阵。",
+      "requires": [
+        "series"
+      ],
+      "derive": [
+        "correlation"
+      ],
+      "tags": [
+        "correlation",
+        "matrix",
+        "heatmap"
+      ]
+    },
+    "dot_matrix": {
+      "template": "D43",
+      "description": "矩阵抽样后画面积+颜色点阵。",
+      "requires": [
+        "matrix"
+      ],
+      "derive": [
+        "matrix_view"
+      ],
+      "tags": [
+        "matrix",
+        "heatmap",
+        "ranking"
+      ]
+    },
+    "matrix_heatmap": {
+      "template": "D18",
+      "description": "网格/矩阵画带数字热力图。",
+      "requires": [
+        "matrix"
+      ],
+      "derive": [],
+      "tags": [
+        "matrix",
+        "heatmap",
+        "field",
+        "surface"
+      ]
+    },
+    "matrix_bars_3d": {
+      "template": "D73",
+      "description": "矩阵抽样后画 3D 柱状矩阵。",
+      "requires": [
+        "matrix"
+      ],
+      "derive": [
+        "matrix_view"
+      ],
+      "tags": [
+        "matrix",
+        "surface",
+        "field"
+      ]
+    },
+    "heatmap_side_bars": {
+      "template": "D77",
+      "description": "矩阵热图 + 列分组色带 + 行均值侧条。",
+      "requires": [
+        "matrix"
+      ],
+      "derive": [
+        "matrix_view"
+      ],
+      "tags": [
+        "matrix",
+        "heatmap",
+        "composition",
+        "field"
+      ]
+    },
+    "profile_waterfall": {
+      "template": "D96",
+      "description": "多条同长剖面沿批次错位成 3D 瀑布。",
+      "requires": [
+        "series"
+      ],
+      "derive": [],
+      "tags": [
+        "profile",
+        "timeline",
+        "ordered"
+      ]
+    },
+    "density_contour": {
+      "template": "D97",
+      "description": "网格值展开成 (位置, 值) 散点后画二维密度等高线。",
+      "requires": [
+        "grid"
+      ],
+      "derive": [
+        "points"
+      ],
+      "tags": [
+        "field",
+        "distribution",
+        "density",
+        "surface"
+      ]
+    },
+    "circular_bars": {
+      "template": "D74",
+      "description": "Q3/Q4 敏感性变体按组排成环形条形。",
+      "requires": [
+        "groups"
+      ],
+      "derive": [
+        "concat",
+        "columns",
+        "abs"
+      ],
+      "tags": [
+        "sensitivity",
+        "ranking",
+        "composition"
+      ]
+    },
+    "overlaid_histogram": {
+      "template": "D37",
+      "description": "有序组转叠加直方图，比较分布形状。",
+      "requires": [
+        "groups"
+      ],
+      "derive": [
+        "groups"
+      ],
+      "tags": [
+        "distribution",
+        "contrast",
+        "shape"
+      ]
+    },
+    "paired_half_violin": {
+      "template": "D55",
+      "description": "场按时间窗切分、按空间分中心/表面，画每窗配对半小提琴。",
+      "requires": [
+        "grid"
+      ],
+      "derive": [
+        "split_groups",
+        "features"
+      ],
+      "tags": [
+        "paired",
+        "distribution",
+        "contrast"
+      ]
+    },
+    "grouped_paired_raincloud": {
+      "template": "D59",
+      "description": "场按时间窗切分、按空间分中心/表面，画分组配对云雨。",
+      "requires": [
+        "grid"
+      ],
+      "derive": [
+        "split_groups",
+        "features"
+      ],
+      "tags": [
+        "paired",
+        "distribution",
+        "contrast"
+      ]
+    },
+    "interval_panels": {
+      "template": "D63",
+      "description": "两个场量按时间窗给均值与 10–90% 区间，共用类别列。",
+      "requires": [
+        "grid"
+      ],
+      "derive": [
+        "interval_panels"
+      ],
+      "tags": [
+        "ranking",
+        "interval",
+        "distribution",
+        "contrast"
+      ]
+    },
+    "mean_point_plot": {
+      "template": "D70",
+      "description": "有序组给均值点与 10–90% 区间，附参考线。",
+      "requires": [
+        "groups"
+      ],
+      "derive": [
+        "groups",
+        "interval"
+      ],
+      "tags": [
+        "ranking",
+        "trend",
+        "contrast"
+      ]
+    },
+    "dual_axis_bands": {
+      "template": "D78",
+      "description": "时间窗内一个柱量 + 一个折线量，双轴同屏。",
+      "requires": [
+        "series"
+      ],
+      "derive": [
+        "band_means"
+      ],
+      "tags": [
+        "trend",
+        "contrast",
+        "bars"
+      ]
+    },
+    "multi_series_line": {
+      "template": "D69",
+      "description": "同长多序列画多序列折线，保留参考线。",
+      "requires": [
+        "series"
+      ],
+      "derive": [],
+      "tags": [
+        "timeline",
+        "profile",
+        "contrast"
+      ]
+    },
+    "dual_axis_line": {
+      "template": "D111",
+      "description": "同一条 x 上两条不同量纲序列，左/右轴折线。",
+      "requires": [
+        "series"
+      ],
+      "derive": [],
+      "tags": [
+        "trend",
+        "contrast",
+        "timeline"
+      ]
+    },
+    "phase_timeline": {
+      "template": "D112",
+      "description": "一条时序 + claim 明确转折时刻，画阶段底色与区间括号。",
+      "requires": [
+        "series"
+      ],
+      "derive": [],
+      "tags": [
+        "timeline",
+        "trend",
+        "threshold"
+      ]
+    },
+    "polar_field_section": {
+      "template": "D113",
+      "description": "空间-时间网格取一行，还原为圆截面填色等值线。",
+      "requires": [
+        "grid"
+      ],
+      "derive": [
+        "radial_slice"
+      ],
+      "tags": [
+        "field",
+        "spatial",
+        "profile",
+        "section"
+      ]
+    },
+    "pareto_bars": {
+      "template": "D78",
+      "description": "类别数值降序柱 + 累计百分比折线，双轴。",
+      "requires": [
+        "values"
+      ],
+      "derive": [
+        "pareto"
+      ],
+      "tags": [
+        "ranking",
+        "composition",
+        "bars",
+        "trend"
+      ]
+    }
+  }
+}

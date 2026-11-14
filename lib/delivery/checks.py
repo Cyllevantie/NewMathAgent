@@ -16,14 +16,14 @@ from pathlib import Path
 from .core import DEMO_HTML, OTHER_DIR, OTHER_SUBDIRS, load_manifest, walk_files
 
 # 会去**加载资源**的标签。`<a href>` 不算 —— 那是跳转，不加载，离线也不影响渲染。
-# 值允许三种写法：双引号 / 单引号 / **无引号**（`src=app.js` 是合法 HTML，旧判据漏掉了它）。
+# 值允许三种写法：双引号 / 单引号 / **无引号**（`src=app.js` 是合法 HTML，必须一起认）。
 # `(?<![-\w])` 防 `data-src=` 这类前缀撞上 `src`。
 _RESOURCE_REF = re.compile(
     r"""<(script|link|img|iframe|source|embed|object)\b[^>]*?(?<![-\w])(?:src|href)\s*=\s*"""
     r"""(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""",
     re.I)
 # CSS 里的 `url(...)` 同样会加载本地文件（`style="background:url(app.png)"` / `<style>` 块）——
-# 旧判据只认标签属性，样式里引的图会一路绿到交付、打开才白屏。
+# 只查标签属性会漏掉样式里引的图，那会一路绿到交付、打开才白屏。
 _CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"']*?))\s*\)""", re.I)
 # HTML 注释里的内容**不会加载**：先剥掉再判，否则注释掉的外链会假报，
 # 而注释里的 `<script>引擎原文</script>` 又会被三维判据误当成"真的内联了"。
@@ -56,7 +56,7 @@ def demo_html_issues(root, html_path=None):
     （离线环境加载不到，且比赛现场可能没网）。`data:` 内联与 `#` 锚点放行。
 
     `html_path` 给定时直接读它 —— 交付层的 `check` 传**提交包**里的 `demo.html`：
-    工作区那份是好的、打包进去的是旧版/残缺版时，只查工作区的旧写法会放行。
+    工作区那份是好的、打包进去的是陈旧/残缺的提交件时，只查工作区会放行。
     """
     root = Path(root).resolve()
     path = Path(html_path) if html_path is not None else root / "demo/demo.html"
@@ -79,12 +79,6 @@ def demo_html_issues(root, html_path=None):
     return []
 
 
-# 三维豁免的固定前缀：SKILL 教产物写这一行、这里认这一行 —— 同一个 token 只此一处定义，
-# 防"文档说 A、代码 grep B"的漂移（回归哨兵按这个常量对 SKILL 文本）。
-DEMO_3D_EXEMPT_TOKEN = "三维豁免："
-# 理由至少这么多个字符：`三维豁免：.` / `三维豁免：无` 这种一字符理由是**空壳**，
-# SKILL 要的是"一句理由"；不设下限时它和"什么都没写"在机器眼里一样。
-DEMO_3D_EXEMPT_MIN_CHARS = 8
 DEMO_3D_ENGINE = "skills/16Web-demo/assets/scene3d.js"
 # 引擎是**框架**（住在仓库里、和判据同一个包），按 __file__ 定位而不是按 root ——
 # 否则对着一份没有 skills/ 的导出工作区跑 check 会假报"找不到引擎源文件"。
@@ -102,66 +96,53 @@ def _fold_eol(text):
 
 
 def demo_3d_issues(root, html_path=None):
-    """`demo/demo.html` 必须**逐字内联**三维内核（或显式声明豁免）。
+    """`demo/demo.html` **如果用了三维**，必须逐字内联三维内核。
 
-    为什么是机器判据：⑯ 的主视图形态是"数据驱动的动态三维模型"，这条纪律如果只写在
-    SKILL 里，agent 装作没看见、继续出二维曲线图时**没有任何东西会报错** —— 一路绿到
-    交付，打开才发现主视图还是折线。仓库惯例是每条纪律带一个机械抓手，抓手就是：
-    引擎（`skills/16Web-demo/assets/scene3d.js`）的**整段原文**必须出现在 demo.html 的
-    **`<script>` 块内**；否则必须有一行 `三维豁免：<理由>`（理由至少
-    `DEMO_3D_EXEMPT_MIN_CHARS` 个字符）。判据不猜"这题能不能三维"，只要求
-    "内联了"或"说清了为什么没有"——纯判定卡/纯表格题合法豁免。
+    当前口径：三维只要求物理建模类；非物理类（数据统计/优化/判定/排序）默认二维，
+    不强制 3D，也不再要求「三维豁免」行。页面里出现 `Scene3D`（含注释/文字，算"想用"）
+    才要求引擎；真正的内联只认 **script 块内**的整段原文：
+      · 没出现 → 2D demo，放行；
+      · 出现（调用或贴了引擎）→ 引擎整段原文必须在 script 块内；否则重跑 ⑯ 内联，
+        不允许把引擎贴进 HTML 注释/页面文字/`<style>`。
 
-    **必须限定在 script 块内**：旧判据只做整份文件的子串包含，把引擎原文贴进 HTML
-    注释、页面文字甚至 `<style>` 里都能过 —— 页面根本不执行它，主视图照样是二维。
-
-    逐字比对还有第二个作用：引擎原文从此是事实上的接口 —— 改引擎要在**源文件**里改，
-    源文件一动，盘上所有 demo.html 都"对不上原文"直到 ⑯ 重跑（与指令指纹把 ⑯ 标成
-    stale-instr 是同一时刻，口径一致）。
-
-    `html_path` 给定时直接读它 —— 交付层的 `check` 传**提交包**里的 `demo.html`。
+    逐字比对的作用不变：引擎原文是接口，改引擎要改源文件、重跑 ⑯。`html_path` 给定时
+    直接读它（交付层 `check` 传提交包里的 demo.html）。
     """
     root = Path(root).resolve()
     path = Path(html_path) if html_path is not None else root / "demo/demo.html"
     if not path.is_file():
-        return []                                  # 没有 demo 的题不判（有的题不做 demo）
+        return []                                  # 没有 demo 的题不判
+    try:
+        html = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        return [f"{DEMO_HTML} 读不出来：{exc}"]
+    # 2D demo 不碰 Scene3D：放行。只看脚本块，报告/正文里提到不算。
+    # 先判这一条再找引擎源文件：非物理类本来就不需要引擎，缺源文件不能误报。
+    if "Scene3D" not in html:
+        return []
     engine_path = _DEMO_ENGINE_FILE
     if not engine_path.is_file():
         return [f"找不到三维引擎源文件 {DEMO_3D_ENGINE} —— 这条判据拿它做逐字比对，缺了它判不了"]
     try:
-        html = path.read_text(encoding="utf-8", errors="replace")
         engine = _fold_eol(engine_path.read_text(encoding="utf-8", errors="replace"))
     except OSError as exc:
-        return [f"{DEMO_HTML} 或引擎源文件读不出来：{exc}"]
+        return [f"三维引擎源文件读不出来：{exc}"]
     scripts = "\n".join(m.group(1) for m in _SCRIPT_BLOCK.finditer(_without_html_comments(html)))
     if engine and engine in _fold_eol(scripts):
         return []
-    try:
-        report = (root / "reports/DEMO_REPORT.md").read_text(encoding="utf-8-sig", errors="replace")
-    except OSError:
-        report = ""
-    for line in report.splitlines():
-        stripped = line.strip()
-        # The token must **start** the line: a prose sentence such as
-        # "没有使用任何「三维豁免」" mentions it but is not an exemption.
-        if stripped.startswith(DEMO_3D_EXEMPT_TOKEN):
-            reason = stripped[len(DEMO_3D_EXEMPT_TOKEN):].strip()
-            if len(reason) >= DEMO_3D_EXEMPT_MIN_CHARS:
-                return []                      # 豁免要带**一句**理由，光一个前缀/一个字不算
-    return [f"{DEMO_HTML} 里没有在 **script 块内**逐字内联三维内核（{DEMO_3D_ENGINE} 的整段原文，"
-            f"逐字、只折叠行尾），reports/DEMO_REPORT.md 里也没有"
-            f"「{DEMO_3D_EXEMPT_TOKEN}理由（至少 {DEMO_3D_EXEMPT_MIN_CHARS} 个字符）」这样一行。"
-            f"两条出路：① 重跑 ⑯，按 skills/16Web-demo/SKILL.md「动态三维模型」一节把引擎"
-            f"原文整段内联进 script 块（贴进注释/页面文字不算）；② 这题确实没有可三维化的"
-            f"维度（纯判定卡/纯表格）⇒ 在报告里写一行「{DEMO_3D_EXEMPT_TOKEN}……」，把理由写出来。"]
+    return [f"{DEMO_HTML} 使用了 Scene3D/三维视图，但没有在 **script 块内**逐字内联三维内核"
+            f"（{DEMO_3D_ENGINE} 的整段原文，逐字、只折叠行尾）。"
+            f"按 skills/16Web-demo/SKILL.md「动态三维模型」重跑 ⑯：物理建模类必须内联引擎；"
+            f"非物理类如果不需要三维，就不要调用 Scene3D，直接用二维图表。"
+            f"把引擎贴进 HTML 注释/页面文字/`<style>` 不算内联。"]
 
 
 # 论文工程里的图是**副本**：`\paperfigure`/`\appfigure` 写的是 `figures/<stem>.pdf`
 # （见 `skills/9Paper-writing/templates/_base/macros.tex`），而编译目录是 `paper/` 与
 # `paper_appendix/` ⇒ LaTeX 实际读的是 `paper/figures/`、`paper_appendix/figures/`。
-# 根 `figures/` 才是登记簿与 `visualization.evidence.audit` 的对象；副本没同步时，
-# 论文编译进去的是**旧图**，而审计只看根目录 —— 一路绿到交付。示例工作区靠
-# `_tmp/` 脚本手工同步（`EDITORIAL_CHANGES.md` 里那笔 40 份对账），没有机械抓手。
+# 根 `figures/` 才是登记簿与 `lib.visualization.evidence.audit` 的对象；副本没同步时，
+# 论文编译进去的是**旧图**，而审计只看根目录 —— 一路绿到交付。副本同步靠手工脚本，
+# 没有机械保证，所以这里逐张比对。
 FIGURE_COPY_DIRS = ("paper/figures", "paper_appendix/figures")
 # 附录工程专有件：⑯ 的 headless 截图（`lib/web/appendix_demo_figure.py` 生成），
 # 不是数据图、不进根 `figures/manifest.json` ⇒ 不在"副本同源"的比对范围里。
@@ -174,7 +155,7 @@ def paper_figure_copy_issues(root):
     判据是逐张 `sha256`：同名但字节不同 ⇒ 论文编译用的是旧图；根目录没有同名源 ⇒
     副本来源不明（改名/残留）。`demo_shot.pdf` 是附录专有件，跳过。
 
-    为什么不能只靠 `visualization.evidence.audit`：它扫的是根 `figures/`（登记簿那一层），
+    为什么不能只靠 `lib.visualization.evidence.audit`：它扫的是根 `figures/`（登记簿那一层），
     而**编译真正读的是工程副本**。两者不一致时，登记、复核、审计全绿，PDF 里却是旧图。
     """
     root = Path(root).resolve()
@@ -367,6 +348,21 @@ def check(root, output_dir, items=None):
         if name not in allowed:
             issues.append(f"产物根目录出现不该提交的东西：{name!r} —— 应挪去 {_suggest(name)}")
 
+    # ①·2 解释器缓存不许藏在子目录里。只查顶层的话，`其余文件/辅助脚本/__pycache__`
+    #     会一路绿到交付；生成的 run_all.py 若没关字节码写入，用户跑一次就会生成它。
+    caches = sorted(p.relative_to(out).as_posix() for p in out.rglob("__pycache__")
+                    if p.is_dir())
+    if caches:
+        issues.append("提交包里出现解释器缓存：" + "、".join(caches[:8])
+                      + (" …" if len(caches) > 8 else "")
+                      + " —— 从提交件里删掉；生成的 run_all.py 应在导入前设 "
+                        "sys.dont_write_bytecode = True")
+    else:
+        pycs = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.pyc"))
+        if pycs:
+            issues.append("提交包里出现 .pyc：" + "、".join(pycs[:8])
+                          + (" …" if len(pycs) > 8 else ""))
+
     # ② 清单声明的每一项都要在产物里，且非空
     for name in declared:
         p = out / name
@@ -387,18 +383,19 @@ def check(root, output_dir, items=None):
 
     # ④ demo 必须自包含（白屏是"一路绿到交付、打开才发现"的那类故障）。
     #    判据对着**提交包里的** `out/demo.html`，不是工作区那份 —— 打包进去的是
-    #    旧版/残缺版时，只查工作区会放行（而交付出去的就是那份坏的）。
+    #    陈旧/残缺的提交件时，只查工作区会放行（而交付出去的就是那份坏的）。
     issues.extend(demo_html_issues(root, out / DEMO_HTML))
 
-    # ④·2 demo 主视图必须是数据驱动的三维（引擎逐字内联在 script 块内）或显式豁免 ——
-    #     与④同一个故障族：主视图悄悄退回二维曲线，打包/清单/页数检查全都不会报错。
+    # ④·2 物理建模类的 demo 主视图必须是数据驱动三维；非物理类默认二维，不要求引擎。
+    #     用了 Scene3D 就必须逐字内联引擎 —— 与④同一个故障族：主视图悄悄退回
+    #     二维曲线，打包/清单/页数检查全都不会报错。
     issues.extend(demo_3d_issues(root, out / DEMO_HTML))
 
     # ④·3 论文工程里的图件副本必须与根 figures/ 同源（编译读 paper/figures/，审计只看根目录）
     issues.extend(paper_figure_copy_issues(root))
 
     # ④·4 附录 PDF 的纸面与大小（主 PDF 的体检在 publication.inspect，只量 paper/main.pdf；
-    #     附录是另一个工程、另一个 PDF，此前没有任何机械判据）
+    #     附录是另一个工程、另一个 PDF，没有别的判据覆盖它）
     issues.extend(_appendix_pdf_issues(root))
 
     # ④·4b 第五类物理立体图的 QA 报告（⑦ 自写的报告不能被当成"自证"直接放行：
@@ -423,13 +420,13 @@ def check(root, output_dir, items=None):
             issues.append(f"这些 .py 既平铺在产物根目录、又留在 {OTHER_DIR}/辅助脚本/：{both} —— "
                           "提交件只能有一份，否则分不清哪个是提交的")
 
-    # ⑤·2 核心提交件必须在清单里（2026-10-17 审计：白名单只挡"多了什么"，
-    #   "少声明了正文 PDF/附录/运行说明/AI 说明"可以一路绿到交付）。
+    # ⑤·2 核心提交件必须在清单里：白名单只挡"多了什么"；
+    #   不补这一项，漏声明正文 PDF/附录/运行说明/AI 说明会一路绿到交付。
     issues.extend(required_items_issues(root, items))
 
-    # ⑥ 提交清单 ↔ 正文末页（P32）清单表 的名字集合（2026-10-17 解耦新增，
-    #   说明见 `checklist_consistency_issues`）—— 解耦后两边不再同源产出，
-    #   "两边必须一致"必须有人机械核。
+    # ⑥ 提交清单 ↔ 正文末页（P32）清单表 的名字集合 —— 两者都由 ⑨ 首产（末页表以清单为来源），
+    #   但 ⑬/⑭ 可能只改其中一边，不再天然一致，"两边必须一致"必须有人机械核
+    #   （说明见 `checklist_consistency_issues`）。
     issues.extend(checklist_consistency_issues(root))
     return issues
 
@@ -442,12 +439,12 @@ def precheck(root, items=None):
     """verify 那一关就能跑的**早期**校验：清单在不在、声明的东西到齐没有。
 
     为什么要早查：**严格对账**发生在整链收口时（中途的阶段性打包只收不判），
-    那时才发现「清单没写」或「清单里少了一个 .py」，已经白跑了好几个小时
+    那时才发现「清单没写」或「清单里少了一个 .py」，已经白跑很久
     （demo 之后还要再跑一遍 format → verify → rubric）。
     verify 是 demo 之前最后一关，在那里拦住最划算。
 
     `demo.html` 是例外 —— 它由排在 verify 之后的 `16Web-demo` 产出，此刻本就不该存在。
-    另核一件（2026-10-17 新增）：清单 ↔ 正文末页清单表的名字集合一致 ——
+    另核一件：清单 ↔ 正文末页清单表的名字集合一致 ——
     见 `checklist_consistency_issues`。
     """
     from .core import resolve_source
@@ -487,10 +484,11 @@ def precheck(root, items=None):
     return issues
 
 
-# ---- 提交清单 ↔ 正文末页清单表（P32）的一致性 —— 解耦后的机器判据 ----
-# 2026-10-17 之前，清单与末页表由同一个阶段（⑭）用同一份脚本产出、天然一致；
-#   解耦后 ⑨ 首产、⑬/⑭ 又都可能合法地只碰其中一边 ⇒ 「两边必须逐项一致」这条
-#   从"同源保证"变成必须**机械核**（规则写了、没人核，就等于没有 —— 14 SKILL 原话）。
+# 提交清单 ↔ 正文末页清单表（P32）的一致性 —— 解耦后的机器判据
+
+# 清单与末页表都由 ⑨ 首产（末页表以清单为来源），但 ⑬/⑭ 可能只碰其中一边 ⇒
+#   两边不再天然一致，「两边必须逐项一致」这条必须机械核对
+#   （规则写了、没人核，就等于没有）。
 A1_TABLE_REL = "paper/sections/A1_materials.tex"
 
 
@@ -511,7 +509,7 @@ def _a1_table_names(text):
     模板占位符（`<由 … 生成：文件名>` 这类尖括号片段）不算名字 —— 占位符没填
     恰恰是要抓的形态（"只剩占位符"是最严重的形态问题）。
 
-    2026-10-17 审计加固（原实现的假 FAIL 面）：先按**未转义的** `&`/`%` 切分
+    解析要处理这几类假 FAIL：先按**未转义的** `&`/`%` 切分
     （否则文件名里的 `\\&` 在主列切分时就被截断）；剥 `\\multicolumn`/`\\makecell`
     等包装命令；容忍行尾带空格的 `\\\\`；跳过表头词（`\\hline` 起表的稿子）。
     """
@@ -529,7 +527,7 @@ def _a1_table_names(text):
             continue
         first = _CELL_SPLIT_RE.split(s, 1)[0]
         # **先切列、再切行内注释**：`q1.py % 注 & 说明` 里注释符出现在列分隔之前，
-        #   先切注释会把 `&` 一起吃掉 ⇒ 整行被跳过（2026-10-17 自测抓到的解析 bug）。
+        #   先切注释会把 `&` 一起吃掉 ⇒ 整行被跳过。
         first = _INLINE_COMMENT_RE.split(first, 1)[0].strip()
         first = re.sub(r"\\+\s*$", "", first.strip()).strip()   # 行尾 `\\`（后面可能带空格）
         for rx in _CELL_WRAPPERS_RE:            # 允许两层包装（如带样式的 multicolumn）
@@ -545,8 +543,8 @@ def _a1_table_names(text):
     return names
 
 
-# 清单可以不声明任何东西也过白名单/对账 —— 2026-10-17 审计实测：清单只写 run_all.py 时，
-#   打包里没有正文 PDF / 附录A / 运行说明 / AI 工具说明，而 `check()` 仍 PASS（静默漏交付）。
+# 没有 required_items_issues 时，清单只写 run_all.py 也能过白名单/对账：
+#   打包里没有正文 PDF / 附录A / 运行说明 / AI 工具说明，仍会静默漏交付。
 
 
 def required_items_issues(root, items=None):

@@ -1,6 +1,9 @@
 {
   "title": "NewMathAgent Skills",
-  "description": "数学建模竞赛全流程 Skills：文献定向、建模设计、建模评审门禁、编码、结果可信度审计、稳健性、绘图、写作、排版版式、数学论证门禁、跨问一致性审查、验收、评分标终审、按评分判词返修。",
+  "description": "数学建模竞赛全流程 Skills：读题、文献定向、建模设计、评审门禁、编码、结果审计、稳健性、绘图、写作、数学论证、跨问一致性、评分终审、返修、排版、验收、交互 Demo；另含绘图/绘图模板/环境检查工具。",
+  "aliases": {
+    "research-figures": "figure-director"
+  },
   "sections": [
     {
       "title": "工作流 Skills（按顺序使用）",
@@ -11,7 +14,8 @@
     {
       "title": "工具 Skills",
       "skills": [
-        "figure-studio",
+        "research-figures",
+        "metaheuristic-optimization",
         "doctor"
       ]
     },

@@ -43,7 +43,7 @@ for extra in ["doctor", "_references"]:
     ck((SK / extra / "SKILL.md").exists(), f"缺辅助 skill {extra}")
 ck((SK / "_references" / "stage_discipline.md").exists(), "缺通用纪律文件 _references/stage_discipline.md")
 # 2) 模板：动态发现 `templates/<语言>/<族>/main.tex` —— 新增族自动进体检，
-#    不再维护一份和目录树会漂移的硬编码清单（2026-10-17 删掉失效的 default-latex 时改）。
+#    不维护一份会和目录树漂移的硬编码清单。
 _tpl_root = SK / "9Paper-writing" / "templates"
 _tpl_mains = sorted(_tpl_root.glob("*/*/main.tex"))
 ck(bool(_tpl_mains), "模板缺失：templates/<语言>/<族>/main.tex 一个都没有")
@@ -87,7 +87,8 @@ except Exception as e:
 try:
     import py_compile
     for f in ["server.py", "content_quality.py", "workflow_quality.py", "attest.py",
-              "healthcheck.py", "check_innovation.py"]:
+              "healthcheck.py", "check_innovation.py", "implementation_contract.py",
+              "check_implementation_contract.py"]:
         py_compile.compile(str(ROOT / "lib" / "web" / f), doraise=True)
     ck(True, "lib/web/*.py 全部编译通过")
     # 交付包模块：忘了建/写坏时这里直接红，而不是等到收口打包才发现。
@@ -108,7 +109,7 @@ try:
        == ("提交作品", "最新作品", "各阶段产物", "最新产物"),
        "两个「最新」指针的目录名变了（CLI、归档、前端都按这四个名字认）")
     try:
-        delivery_name("2026A", __import__("datetime").datetime(2026, 9, 18, 19, 13, 0))
+        delivery_name("TEST", __import__("datetime").datetime(2026, 9, 18, 19, 13, 0))
         ck(True, "归档目录名可生成")
     except Exception as e:
         ck(False, "归档目录名生成失败 " + str(e))

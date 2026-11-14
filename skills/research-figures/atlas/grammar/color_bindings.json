@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "notes": [
+    "binding 把颜色角色映射到 figure.py 的 STYLE 路径；路径不存在就跳过。",
+    "series/bars 是列表角色，按目标列表长度截断或循环；pair 只取锚点前两色。",
+    "statistical 覆盖 43 个共享 token 的 studio 图；flat 覆盖常见 bespoke 键；custom:Dxx 处理特殊图。",
+    "locked 不产生任何更新；magnitude 图的 quantity_cmap 不在 binding 里，避免换家族时改物理量色阶。"
+  ],
+  "bindings": {
+    "statistical": {
+      "series": ["palette.series"],
+      "bars": ["bars.series"],
+      "positive": ["palette.semantic.positive"],
+      "warn": ["palette.semantic.warn"],
+      "highlight": ["palette.semantic.highlight"],
+      "muted": ["palette.semantic.muted"],
+      "ink": ["palette.semantic.ink"],
+      "line": ["palette.semantic.line"],
+      "grid": ["palette.semantic.grid"],
+      "box": ["palette.semantic.box"],
+      "paper": ["palette.semantic.paper"]
+    },
+    "palette": {
+      "series": ["palette.series"],
+      "positive": ["palette.semantic.positive"],
+      "warn": ["palette.semantic.warn"],
+      "highlight": ["palette.semantic.highlight"],
+      "muted": ["palette.semantic.muted"],
+      "ink": ["palette.semantic.ink"],
+      "line": ["palette.semantic.line"],
+      "grid": ["palette.semantic.grid"],
+      "box": ["palette.semantic.box"],
+      "paper": ["palette.semantic.paper"]
+    },
+    "flat": {
+      "series": ["colors", "series_colors", "series", "dot_color", "point_color",
+                 "line_color", "profile_color", "group_colors"],
+      "bars": ["bar_colors", "colors"],
+      "bar_a": ["bar_color", "bar_fill"],
+      "bar_b": ["bar_edge"],
+      "positive": ["positive", "positive_color"],
+      "warn": ["warn", "warn_color", "front_color", "threshold_color"],
+      "highlight": ["highlight", "accent", "curve_color"],
+      "muted": ["muted", "aux_color"],
+      "ink": ["ink", "ink_color", "text_color"],
+      "grid": ["grid_color"],
+      "box": ["box_color", "frame_color"],
+      "paper": ["facecolor"]
+    },
+    "custom:D21": {
+      "pair": ["colors"],
+      "line": ["diagonal_color"]
+    },
+    "custom:D23": {
+      "series": ["colors"],
+      "positive": ["observed_color"],
+      "warn": ["ref_color"],
+      "muted": ["outer_color", "ray_color", "grid_color"]
+    },
+    "custom:D32": {
+      "series": ["node_palette"],
+      "box": ["sector_edge"]
+    },
+    "custom:D33": {
+      "series": ["group_palette"]
+    },
+    "custom:D50": {
+      "series": ["group_colors"],
+      "box": ["edge"]
+    },
+    "custom:D51": {
+      "bar_a": ["color_a"],
+      "bar_b": ["color_b"]
+    },
+    "custom:D52": {
+      "series": ["colors"]
+    },
+    "custom:D53": {
+      "series": ["colors"],
+      "bar_a": ["line_color"],
+      "bar_b": ["mean_color"],
+      "muted": ["median_color"]
+    },
+    "custom:D55": {
+      "bar_a": ["left_color"],
+      "bar_b": ["right_color"]
+    },
+    "custom:D56": {
+      "series": ["colors"],
+      "box": ["edge"]
+    },
+    "custom:D58": {
+      "series": ["colors"]
+    },
+    "custom:D59": {
+      "fill_pairs": ["palette"]
+    },
+    "custom:D61": {
+      "series": ["colors"]
+    },
+    "custom:D69": {
+      "series": ["series_colors"]
+    },
+    "custom:D74": {
+      "series": ["group_colors"],
+      "box": ["bar_edge"]
+    },
+    "custom:D76": {
+      "series": ["clade_palette"],
+      "muted": ["ink"]
+    },
+    "custom:D77": {
+      "series": ["group_colors"],
+      "bar_a": ["bar_color"],
+      "bar_b": ["bar_edge"]
+    },
+    "custom:D78": {
+      "series": ["bar_colors", "line_colors"],
+      "box": ["bar_edge_color"]
+    },
+    "custom:D80": {
+      "positive": ["positive_color"],
+      "warn": ["negative_color"],
+      "series": ["node_color"],
+      "box": ["node_edge"]
+    },
+    "custom:D81": {
+      "positive": ["positive_color"],
+      "warn": ["negative_color"],
+      "series": ["node_color"],
+      "box": ["node_edge"]
+    },
+    "custom:D101": {},
+    "locked": {}
+  }
+}

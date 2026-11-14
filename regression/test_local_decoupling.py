@@ -229,7 +229,10 @@ class NoMachinePathTests(unittest.TestCase):
         "仓内必须存成相对"这条**归一化**由 `regression/test_setup.py::StoreOutputDirTests` 钉。
         """
         import json
-        cfg = json.loads((PROJECT / "config/delivery.local.json").read_text(encoding="utf-8-sig"))
+        path = PROJECT / "config/delivery.local.json"
+        if not path.is_file():
+            self.skipTest("干净检出没有 config/delivery.local.json（本机配置不随仓库走）")
+        cfg = json.loads(path.read_text(encoding="utf-8-sig"))
         out = str(cfg.get("output_dir") or "")
         if not out:
             return
@@ -270,7 +273,8 @@ class ClaudeDiscoveryTests(unittest.TestCase):
         if self._old is not None:
             os.environ[self.cb.OVERRIDE_KEY] = self._old
 
-    # ---- 契约 ----
+    # 契约
+
 
     def test_the_override_is_honoured_and_a_typo_is_not_silently_worked_around(self):
         """指了就必须用；指错了要报错，**不许**悄悄换一个（悄悄换更坑人）。"""
@@ -300,7 +304,8 @@ class ClaudeDiscoveryTests(unittest.TestCase):
             self.assertNotIn("Users\\Cyl", src, f"{name} 里又写死了某个人的家目录")
             self.assertNotIn("Users/Cyl", src, f"{name} 里又写死了某个人的家目录")
 
-    # ---- 诊断信息（找不到时要**说清楚**）----
+    # 诊断信息（找不到时要**说清楚**）
+
 
     def test_a_missing_override_is_reported_as_such_not_as_no_claude(self):
         """`WEBDRIVER_CLAUDE` 填错时，不能报成"请在 .env 里设 WEBDRIVER_CLAUDE"—— 明明已经设了。
@@ -321,7 +326,8 @@ class ClaudeDiscoveryTests(unittest.TestCase):
         if r["status"] == "OK":
             self.assertTrue(Path(r["path"]).is_file(), r["path"])
 
-    # ---- 接进 doctor ----
+    # 接进 doctor
+
 
     def test_doctor_actually_reports_claude(self):
         """`runtime/doctor.py` 必须把 claude 报出来，且缺了就算 missing。

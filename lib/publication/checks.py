@@ -287,7 +287,7 @@ def style_hints(root):
         if not any(re.search(r"\d", b) for b in got):
             hints.append({"file": str(p.relative_to(Path(root))).replace("\\", "/"), "line": 0,
                           "message": "本小问**一处结果数字都没加粗** ⇒ 结论数字（带单位/百分号的那个值）"
-                                     "要 `\\textbf{}` 让评委一眼看到（用户 2026-09-27 口径）"})
+                                     "要 `\\textbf{}` 让评委一眼看到"})
     abstract_tex = Path(root) / "paper" / "blocks" / "abstract.tex"
     if not abstract_tex.is_file():
         abstract_tex = Path(root) / "paper" / "main.tex"
@@ -300,8 +300,7 @@ def style_hints(root):
             if n_num < len(problem_files):
                 hints.append({"file": abstract_tex.relative_to(Path(root)).as_posix(), "line": 0,
                               "message": f"摘要里含数字的加粗只有 {n_num} 处，少于小问数 "
-                                         f"{len(problem_files)} ⇒ 每个小问的结论数字在摘要里各要加粗一次"
-                                         f"（用户 2026-09-27 口径）"})
+                                         f"{len(problem_files)} ⇒ 每个小问的结论数字在摘要里各要加粗一次"})
     return hints
 
 
@@ -334,7 +333,8 @@ def formula_review_issues(root, hints, pdf_hash):
     return []
 
 
-# ---------- 「写满那一页」：版心填充率 ----------
+# 「写满那一页」：版心填充率
+
 # （另见 inspect 内的长注释：只设**字符数下限**不够 —— 阈值容易落在坏样本之下，又只出 warning。）
 FOOTER_BAND = 60.0        # 距纸底这么多 pt 以内只可能是页脚（页码），不算正文
 MIN_FRAME_HEIGHT = 400.0  # 版心高不足此数 ⇒ 量不准（单页样张/整页是图），判据自动让位
@@ -513,7 +513,7 @@ def appendix_pdf_issues(root):
     """附录 PDF（`paper_appendix/main.pdf`）的纸面与大小 —— 主 PDF 的那两条判据这里也要有。
 
     为什么单列：`inspect()` 只打开 `paper/main.pdf`。附录是**另一个工程、另一个 PDF**，
-    它的 A4 与 `max_pdf_bytes` 上限此前没有任何机械判据 —— 排成 Letter / 超 20MB
+    它的 A4 与 `max_pdf_bytes` 上限需要独立机械判据 —— 排成 Letter / 超 20MB
     会一路绿到交付。容差与主 PDF 共用 `A4_TOLERANCE_MM`，大小上限读同一份
     `config/publication.json` 的 `max_pdf_bytes`。
 
@@ -584,12 +584,9 @@ def inspect(root):
             # 看不出"某一页物理上横跨两个类别"。这一条就是来堵那个口子的。
             result["issues"].extend(boundary_page_issues(pdf, mapping, policy))
             # 「写满那一页」的机械判据：
-            # 只设字符数下限有两处致命伤：①阈值容易设在坏样本（919 字符 / 版心
-            # 78.4%）**之下** ⇒ 判据对病灶毫无反应；②它只出 warning，而 warning 在本仓库里
-            # 谁都不读 —— `_manual_checks` 与 `_mechanical_floor` 都是 `audit()` = `issues`。
-            # 于是 ⑨ 的返修单里从来没有这一条，"重跑还是没解决摘要少"就是这么来的
-            # （另一半原因在 ⑨ 的 SKILL/norms：那句「850–950 字内安全」读起来是个**上限**）。
-            # 现在直接量**版心填充率**，分两档：
+            # 字符数下限不能反映版心填充：阈值可能落在坏样本之下，而且 warning
+            # 在本仓库里不被消费 —— `_manual_checks` 与 `_mechanical_floor` 都只看
+            # `issues`。所以直接量**版心填充率**，分两档：
             #   < hard     ⇒ 进 `issues`，`lib/web/server.py::_mechanical_floor` 会判死；它据
             #                `prose_issues` 把回退目标由 ⑭排版改指 ⑨论文撰写（摘要文字只有 ⑨ 能改）
             #   [hard, target) ⇒ 只出 warning（差一点就别把小时级的链拖回去）

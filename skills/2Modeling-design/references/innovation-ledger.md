@@ -55,6 +55,8 @@
 
 `reports/INNOVATION_LEDGER.json`：
 
+示例（2026A，仅示意）：下面的 JSON 只演示 schema 与字段写法，题号、模型与数值都按本题替换。
+
 ```json
 {
   "schema_version": 1,
@@ -189,10 +191,37 @@
 // reports/INNOVATION_PAPER.json（⑨）
 {"schema_version": 1,
  "items": {"INN-1": {
-   "paper": {"section": "2.5", "claim_id": "C-INN-1",
+   "paper": {"section": "2.4", "claim_id": "C-INN-1",
              "wording": "把收缩从题给输入改为由失水预测的状态，预测半径与实测最大偏差 2.1%，t_dry 相应变化 3.1%"}
  }}}
 ```
+
+**无 adopted 时的诚实收口**：若 ④/⑤/⑥ 把全部 contribution 按预注册
+`kill_if` 降级，⑨ **不得**把它们改回 adopted；但可以把它们作为「关键处理」如实写进
+§2.4/2.5，并在 `INNOVATION_PAPER.json` 登记：
+
+```json
+// 首选：逐条 key_processing（只在合并后 adopted 为空时合法）
+{"schema_version": 1,
+ "items": {
+   "INN-3": {"key_processing": {"section": "2.4", "claim_id": "C-INN-3"}},
+   "INN-4": {"key_processing": {"section": "2.4", "claim_id": "C-INN-4"}}
+ },
+ "note": "论文 2.4 写了四条关键处理；INN-3/4/5 均在 ④/⑤/⑥ 触发 kill_if，adopted 为空，逐条披露代价，不宣称性能创新"}
+```
+
+退路：顶层 `note`/`unregistered_because` ≥60 字，点名小节编号、至少两处
+`关键处理X` 或降级项 id，并带一个读数或 `results/` 等证据 token。
+
+`key_processing` 的硬门：id 必须在合并视图里 `status=downgraded`，且 ④/⑥ 留下
+`measurement.passed=false` 或 `robustness.survives=false`；② 在台账里自己写
+`downgraded` 不算（会绕过实测）。有 adopted 时**不得**使用 key_processing。
+`check_innovation --stage write` 还会回正文核 §2.4/2.5 是否真有
+`\textbf{关键处理X：}` 标记（至少 2 条、覆盖所有降级 contribution）；只在 sidecar
+里补话不算。
+
+> `paper.section` 填正文实际编号：三问 2.4、四问 2.5；旧槽位名 `2.5` 也收，但三问写
+> `2.4` 更清楚。检查器按 `paper/structure.json` 的 `problem_count` 判槽位。
 
 ④ 若测失败，在 measurement sidecar 里加 `status: "downgraded"` 与 `downgrade_reason`；
 ⑥ 若 core 项不稳，在 robustness sidecar 里加 `core: false` / `status: "downgraded"` +
@@ -216,14 +245,14 @@
 
 ## 3b. 两类正面内容：innovation 与 contribution
 
-台账里的 `adopted` 项分两类，**论文 2.5 不能为空**：
+台账里的 `adopted` 项分两类，**论文创新点小节不能为空（三问 2.4、四问 2.5；旧槽位名 2.5）**：
 
 | `kind` | 基线 | 判据 | 论文写在哪 |
 |---|---|---|---|
-| `innovation`（默认） | **主模型** | 干预的实测 delta + `primary_guard`；不得把主答案带偏 | 2.5「本文主要创新点」，带数字 |
-| `contribution` | **朴素/不完整模型**（固定域、体积平均判据、把 R(t) 与 ρ(C) 同时当独立输入等） | 任务特定的闭合/结构/判据；用一致性、必要性或**差值**证明，不要求主答案变化 | 2.5「模型特点与关键处理」，写“朴素基线 → 本文处理 → 证据/差值” |
+| `innovation`（默认） | **主模型** | 干预的实测 delta + `primary_guard`；不得把主答案带偏 | 创新点小节「本文主要创新点」，带数字 |
+| `contribution` | **朴素/不完整模型**（固定域、体积平均判据、把 R(t) 与 ρ(C) 同时当独立输入等） | 任务特定的闭合/结构/判据；用一致性、必要性或**差值**证明，不要求主答案变化 | 创新点小节「模型特点与关键处理」，写“朴素基线 → 本文处理 → 证据/差值” |
 
-两类都有时，2.5 标题写「本文主要创新点与模型特点」；innovation 用 `\textbf{创新点X：}`，
+两类都有时，创新点小节的标题写「本文主要创新点与模型特点」；innovation 用 `\textbf{创新点X：}`，
 contribution 用 `\textbf{关键处理X：}`，两类都逐条计量（每条 3–5 行）。
 
 contribution 的必填字段（在 `DESIGN_FIELDS` 之外）：
@@ -251,9 +280,12 @@ contribution 的必填字段（在 `DESIGN_FIELDS` 之外）：
 - ④ 在 `INNOVATION_MEASUREMENT.json` 写 `kind / passed / source / evidence`；定量可写
   `baseline_value / intervention_value / delta / delta_unit`，不定性写 `evidence` 路径。
 - ⑤ 对 contribution 也逐条回源审计；⑥ 只对 `core=true` 做扰动（contribution `core` 必须 false）。
-- ⑨ 的 `INNOVATION_PAPER.json` 里 contribution 也登记 `paper.section`（2.5）与 `claim_id`。
-- `check_innovation --stage write` 要求至少 1 条 innovation 或 contribution；只有
-  `no_adoption_reason` 会让 2.5 为空，直接打回 ②。
+- ⑨ 的 `INNOVATION_PAPER.json` 里 contribution 也登记 `paper.section`（三问 2.4、四问 2.5；
+  旧槽位名 `2.5` 也收）与 `claim_id`。
+- `check_innovation --stage write`：有 adopted 时按 adopted 规则；**合并后 adopted 为空**
+  时，⑨ 必须用 `key_processing`（首选）或满足条件的 note 证明 §2.4/2.5 不是空的，
+  并回正文核 `\textbf{关键处理X：}` 标记。只有 `no_adoption_reason`、sidecar 空、
+  或论文只有标题都没有内容，仍然 FAIL（且证据缺口路由 ⑨，不再无条件打回 ②）。
 
 ## 4. 主答案护栏（最重要的一条，仅适用于 `kind=innovation`）
 
@@ -280,7 +312,7 @@ contribution 的必填字段（在 `DESIGN_FIELDS` 之外）：
 3. 如果超出 `allowed_relative_change`，必须有 `independent_evidence`
    （实验数据、文献量级、题面给定值、多模型一致、解析极限）；
 4. 没有独立证据 → `guard_passed=false`，该项只能 `downgraded`，写进局限/负结果，
-   **不能**放进 2.5 叫“创新”。
+   **不能**放进创新点小节叫“创新”。
 
 推荐的护栏写法：
 
@@ -296,7 +328,7 @@ contribution 的必填字段（在 `DESIGN_FIELDS` 之外）：
 
 | 字段 | 必填 | 说明 |
 |---|---|---|
-| `panel.lenses` | 是 | 至少 4 个不同视角；`closure` 与 `adversarial` 各至少要有一个（纯优化/决策题可用 `optimization` 顶替其中一项；不能两项都靠同一个 optimization 顶替） |
+| `panel.lenses` | 是 | 至少 4 个不同视角；`closure` 与 `adversarial` 各至少要有一个（纯优化/决策题可用 `optimization` 顶替其中一项；不能两项都靠同一个 optimization 顶替）。**每个声明的视角都要在 `items` 里有至少一条同 `lens` 的候选（rejected 也算）**；只在 lenses 里写名字、items 里没有该视角，视为该视角没跑完，检查不通过。 |
 | `panel.candidates` | 是 | 本轮候选总数，≥3 |
 | `baselines[]` | 是 | 每问的主基线卡；contribution 另建朴素基线卡（如 `BASE-Q4-N`）并让 `baseline_id` 指向它 |
 | `items[]` | 是 | 全部候选（含 rejected），≥3 条 |
@@ -320,9 +352,10 @@ contribution 的必填字段（在 `DESIGN_FIELDS` 之外）：
 | `measurement` | ④ 所有 adopted 必填；写 `INNOVATION_MEASUREMENT.json` | innovation：`baseline_value/intervention_value/delta/delta_unit/source/passed`；contribution：定量同上，或定性 `evidence`+`source`+`passed`，**不写 primary** |
 | `measurement.primary` | ④ `kind=innovation` 必填；contribution 不写 | `metric/baseline_value/intervention_value/relative_change/guard_passed`；超护栏时加 `independent_evidence`；定性主答案用 `kind=qualitative`，值可写文字 |
 | `audit` | ⑤ adopted 必填；写 `INNOVATION_AUDIT.json` | `items[id] = {verdict,evidence}`；`evidence` ≥12 字且含 `reports/`、`code/`、`results/`、`figures/`、`paper/` 之一的路径；非 PASS 必须降级 |
-| `robustness` | ⑥ core innovation 必填；写进 2.5 的 innovation 也必须 `survives=true`；contribution 不强制；写 `INNOVATION_ROBUSTNESS.json` | `survives/evidence/checks`；`checks` ≥2 项，每项 `what/result` 非空且 `what` 不重复；不稳时写 `claim_scope` 与 `core=false`/`downgraded`，且不能进 2.5 |
-| `paper` | ⑨ 所有 adopted（含 contribution）必填；写 `INNOVATION_PAPER.json` | `section/claim_id`；core innovation 必须写 `2.5`；contribution 也写 `2.5` |
-| `no_adoption_reason` | 无任何 adopted（innovation/contribution）时必填 | 为什么本题没有值得做的增量；⑨ 仍会因 2.5 为空打回 ② |
+| `robustness` | ⑥ core innovation 必填；写进创新点小节的 innovation 也必须 `survives=true`；contribution 不强制；写 `INNOVATION_ROBUSTNESS.json` | `survives/evidence/checks`；`checks` ≥2 项，每项 `what/result` 非空且 `what` 不重复；不稳时写 `claim_scope` 与 `core=false`/`downgraded`，且不能进创新点小节 |
+| `paper` | ⑨ 所有 adopted（含 contribution）必填；写 `INNOVATION_PAPER.json` | `section/claim_id`；三问写 `2.4`、四问写 `2.5`（旧槽位名 `2.5` 也收）；contribution 同 |
+| `key_processing` | 合并后 **adopted 为空** 时，⑨ 为降级 contribution 选填（首选）；写 `INNOVATION_PAPER.json` | `section/claim_id`；id 必须 `status=downgraded` 且 ④/⑥ 有失败证据；有 adopted 时禁用；正文必须有对应 `\textbf{关键处理X：}` |
+| `no_adoption_reason` | 无任何 adopted（innovation/contribution）时必填 | 为什么本题没有值得做的增量；⑨ 用 key_processing/note 证明小节非空，证据缺口回 ⑨，不再无条件打回 ② |
 
 ## 6. 阶段职责
 
@@ -333,7 +366,7 @@ contribution 的必填字段（在 `DESIGN_FIELDS` 之外）：
 | ④ 编码计算 | 跑 baseline 与 intervention；innovation 含 `primary`，contribution 写 delta/一致性证据 | `--stage code` |
 | ⑤ 结果审计 | 复核测量/主答案/贡献证据是否真实可复现，写 `reports/INNOVATION_AUDIT.json`（evidence 指认产物路径） | `--stage audit` |
 | ⑥ 稳健性 | 对 core 做 ≥2 类扰动/重抽样/口径对照，写 `INNOVATION_ROBUSTNESS.json` 的 `what/result` | `--stage robustness` |
-| ⑨ 论文撰写 | innovation 按 `adopted+passed+PASS+guard+survives` 写 2.5；contribution 按 `adopted+passed+PASS` 写「模型特点与关键处理」；写 `INNOVATION_PAPER.json` | `--stage write` |
+| ⑨ 论文撰写 | innovation 按 `adopted+passed+PASS+guard+survives` 写创新点小节；contribution 按 `adopted+passed+PASS` 写「模型特点与关键处理」；adopted 为空时把降级 contribution 登记为 `key_processing`（或 note）并写正文关键处理；写 `INNOVATION_PAPER.json` | `--stage write` |
 
 ## 7. 反模式
 
@@ -341,9 +374,10 @@ contribution 的必填字段（在 `DESIGN_FIELDS` 之外）：
 - **failure_mode 写“精度不够”**：这不是失败模式，是结果；要写清哪个方程/边界/判据/数据口径会错。
 - **test 写“做灵敏度分析”**：灵敏度不是证伪；要写“baseline vs intervention 的哪个数字、什么结果算失败”。
 - **predicted_delta 写“效果更好”**：没有方向与量级，④ 无法判断是否算通过。
-- **测失败还叫创新**：`passed=false` 必须 `downgraded`，可以在“模型评价/局限”里写负结果，不能放在 2.5。
+- **测失败还叫创新**：`passed=false` 必须 `downgraded`，不能冒充 adopted/创新；若论文
+  仍把它当「关键处理」如实写进 §2.4，必须用 `key_processing` 登记并披露代价/未达线处。
 - **主答案偏离大还叫创新（仅 kind=innovation）**：温度 33 ℃ → 5 ℃、空气 41 ℃ 这种，先查
-  能量/边界/口径是否闭合；没有独立证据就写进局限，不能放进 2.5。评委先看答案对不对，再看方法新不新。
+  能量/边界/口径是否闭合；没有独立证据就写进局限，不能放进创新点小节。评委先看答案对不对，再看方法新不新。
 - **把标准方法包装成 L3**：材料坐标、有限体积、Brent、PSO 本身都是 L0/L1。作为
   `kind=innovation` 仍需新结构 + 实测 delta；作为 `kind=contribution` 必须写成
   “朴素基线 → 本文处理 → 证据/差值”（如固定域 130.5 h → 材料坐标 51.2 h），且不能叫核心创新。

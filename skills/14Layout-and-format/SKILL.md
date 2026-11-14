@@ -1,6 +1,6 @@
 ---
 name: 14Layout-and-format
-description: "论文排版与版式验收阶段（9Paper-writing 与内容判据之后、15Verification 之前）。独占模板/排版层（paper/_base/ 与 main.tex 导言区）：统一字号字体行距标题图题表题、修浮体位置与溢出重叠、执行篇幅预算、维护正文/附录跨 PDF 的编号接续、编译并逐页视觉验收；对账并修补 9Paper-writing 首产的提交清单与正文末页清单表（版式事故与对账缺口归本阶段）。只做定点版式手术，不改一句话的措辞、不改任何数值 —— 需要动内容时写 HANDBACK_REQUEST.md 交回 write。"
+description: "论文排版与版式验收（9Paper-writing 之后、15Verification 之前）。独占模板/排版层（paper/_base/ 与 main.tex 导言区）：统一字号字体行距、修浮体/溢出/重叠、执行篇幅预算、维护编号接续、编译并逐页目检；对账并修补 ⑨ 首产的提交清单与末页清单表。只做版式手术，不改措辞/数值；需改内容时写 HANDBACK_REQUEST.md 回 write。"
 allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 ---
 
@@ -8,11 +8,9 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 
 > 通用执行纪律（增量返修 / 缩比预估 / 分段落盘 / 方法标记 / 返修只动清单内）见 `../_references/stage_discipline.md`。
 > 本阶段适用：一（增量返修，含 1.1 探针复用）、五（返修只动清单内）。
-> 探针/量测脚本要复用（通用纪律 一·1.1）：本轮写的取证/量测脚本一律留在 `_tmp/`
-> （另有散落的在 `tmp/`，两个都要看）；下一轮开工第一步 = `ls _tmp/ tmp/` → 把上一轮
-> 为同一批对象写过的脚本先原样重跑（秒级，确认数在当前版本里还成立）→ 只对本轮新出现或改过
-> 的对象写新脚本。别每轮从零重写 —— 全链 776 个自写脚本里 **683 个（88%）只被用过一次**
-> 就再也没人碰。复用探针 ≠ 跳过复核：探针只是取证手段，判定仍逐条对着当前版本做。
+> 探针留在 `_tmp/`；下一轮先 `ls _tmp/ tmp/` 复用，再补新探针。探针只作取证，判定仍逐条对当前版本核。
+
+> **示例边界**：本 SKILL 里的具体题号、图 id、数值与物理量都是示例，规则以「抽象要求」为准；换题时按本题重写，**不要照抄上一份论文的题号、图 id、数值或物理量**。标了「示例（2026A，仅示意）」的段落只作示意，不作通用要求。
 
 本阶段位于 13Repair-by-rubric-verdict 之后、15Verification 之前（链路：… → 12Rubric-final →
 13Repair-by-rubric-verdict → 14Layout-and-format → 15Verification → 16Web-demo）。
@@ -52,6 +50,46 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 判断准则：动手前先问「这是不是定点修改」。若是重写一段、换一个结论、改一个数 ——
 那不属于本阶段，写 `HANDBACK_REQUEST.md`（格式见本文末）交回对应阶段。
 
+## 必须产出
+
+版式层
+- `paper/` 的版式修改（导言区、各节 `.tex` 的浮体/表格/图宽）
+- 编译通过的 `paper/main.pdf`（= 提交件 `正文.pdf`，末页是清单表）
+- 编译通过的 `paper_appendix/main.pdf`（= 提交件 `附录A.pdf`，独立工程）
+
+交付层（**首产归 ⑨** —— 见「交付包」节；本阶段保底：漏了/坏了这几样，整链会在 `15Verification` 被拦下）
+- `reports/SUBMISSION_MANIFEST.json` —— 提交清单 / 打包依据 / 末页清单表的来源（对账、修补到与末页表、盘面一致）
+- `paper/sections/A1_materials.tex` —— 正文末页的清单表（⑨ 生成；本阶段修复塞不下/叠印这类版式事故并重新对账）
+- `运行说明.md`（项目根）—— 对账范围内；四段口径见 ⑨ 的「交付层」节，不符时修补
+- `paper/ai_tools/AI工具使用详情.pdf` —— 四件之一（⑨ 首产）；发现缺失且盘上造得出时补齐（内容 = 正文八节的展开，口径见 ⑨ 的「交付层」节 ④）
+
+报告
+- `reports/FORMAT_REPORT.md`：
+
+```markdown
+# 排版与版式验收报告
+
+## 整题结论：PASS / FAIL
+## 规范层核对
+（preamble 是否为当前版本、有无被绕过；正文是否都在用宏，列出仍手写 figure/table 的位置）
+（跑 `python lib/web/check_skeleton.py`，逐条列出它报的问题与处置：表并排与宏使用是版式，
+本阶段可改；骨架标题/章节结构交回 write（写 HANDBACK）；引号与解释型括号是措辞，交回 write
+或记在「未处理项」）
+## 行距与页边距量测
+（measure_layout.py 的输出：主行距、分布、页边距四项量测值）
+## 篇幅
+（publication check 输出：各类页数、是否超限、超限时迁了什么去附录）
+（跑 `python skills/7Route-diagram/scripts/check_figure_plan.py --root . --stage format`：
+`body_must` 图是否都在正文且不在附录、同一张图是否正文/附录各放了一次、
+有没有被吸收的 spec 又单独出现；可选图放正文或附录都不判错）
+## 版式缺陷与修复
+| # | 位置(页/文件:行) | 现象 | 修法 | 复验 |
+## 逐页视觉验收
+（页数、逐页发现或"逐页未见重叠/溢出/裁切/乱码"）
+## 未处理项
+（为何不能在本阶段处理；需要交回哪个阶段）
+```
+
 ## 模板层（`_base/`）—— 格式规则的唯一来源
 
 9Paper-writing 复制模板时把 `skills/9Paper-writing/templates/_base/` 一并复制到 `paper/_base/`。三层：
@@ -85,7 +123,7 @@ paper/_base/math-style.tex  数学字体与环境
 | `\xeCJKsetup{PunctStyle=plain}` | 行首标点悬挂出版心（左边界 22.1mm vs 版心 25.0mm） |
 | `\renewcommand{\emph}[1]{\textbf{#1}}` | ctex 把 `\emph` 映射到 KaiTi，正文出现第三种中文字体 |
 | 四值同取的 `14pt` 公式间距 | 短公式与长公式到上下文的距离不一致（原为 6pt 带伸缩，两行高公式会压住下文 7.64pt） |
-| `\jot=14pt` | `\jot` 是同一行间公式内相邻两行（`align`/`gather`/`cases`/`aligned`）的附加间距，LaTeX 默认只有 3pt —— 而正文行距是 19.9pt，于是"公式内部"比"公式↔文字"紧一个量级。模板实测抬到 **14pt** ⇒ 多行公式内部基线间距 26.1pt，与正文 19.9pt 同档（模板值是 14pt；旧稿的 8pt 已作废，别按它改回去） |
+| `\jot=14pt` | `\jot` 是同一行间公式内相邻两行（`align`/`gather`/`cases`/`aligned`）的附加间距，LaTeX 默认只有 3pt —— 而正文行距是 19.9pt，于是"公式内部"比"公式↔文字"紧一个量级。模板实测抬到 **14pt** ⇒ 多行公式内部基线间距 26.1pt，与正文 19.9pt 同档 |
 
 **表格内必须重置行距**：preamble 的全局刚性行距会让表内上下相邻两行落到同一基线（叠印）。
 凡多行单元格的表，表内加：
@@ -103,67 +141,6 @@ paper/_base/math-style.tex  数学字体与环境
 }
 ```
 
-## 两行表头的横线：**既要那条线，又不许叠印**（逐页目检项）
-
-数据表的 `时间/s` 应纵跨两行表头、且
-「到药材中心的距离/cm」与紧下的 `0/0.5/1/1.5/2` 之间要有一条只覆盖数据列的横线
-（`\cmidrule(lr){2-6}`）—— 不许因 booktabs 的行间胶问题把这条线撤掉。
-完整规则与已知坑见 `../9Paper-writing/SKILL.md`
-「数据表的两行表头」一节（含基线距数据 21.45pt → 5.41pt）。
-
-本阶段的把关动作：逐页渲染后亲眼看每张数据表的两行表头 ——
-判据是"标题行与子表头行不叠印、行标签竖直居中、局部横线只走数据列"。
-这一条机器查不出来（表格叠印在 PDF 里不报错），是这个阶段存在的理由之一。
-
-## 并排双表（`\papertablehalf`）—— **别把它拆回去**
-
-判据不是「表窄」，而是列结构与行数完全相同 —— 同一张网格的两种量。典型就是
-温度表 + 水分浓度表：同一批时刻 × 同一批距离，只是数值与单位不同。这类表要并排
-放在同一个 `table` 浮动体里，两半各用 `\papertablehalf{表 N\quad 标题}` 包起来、
-中间 `\hfill`：
-
-```latex
-\begin{table}[htbp]
-  \centering
-  \begin{papertablehalf}{表 2\quad 30 分钟内药材的温度（单位：$^\circ$C）}
-    \begin{tabular}{cccccc} ... \end{tabular}
-  \end{papertablehalf}\hfill
-  \begin{papertablehalf}{表 3\quad 30 分钟内药材的水分浓度（单位：kg/kg）}
-    \begin{tabular}{cccccc} ... \end{tabular}
-  \end{papertablehalf}
-\end{table}
-```
-
-**列结构或行数不同的表不要并排**（会挤）——参考件的「主要结果表 + 水分浓度表」列格式
-不同，就是分开排的。
-
-审版式时看到「两张表在同一个 `table` 里、各占半栏」，那是对的，不要因为
-「正文都该用 `\threelinetable`」就把它拆回两个独立表 —— 拆开会白占约一页高度，
-足以把正文顶到超页。判据与负对照由
-`python lib/web/check_skeleton.py` 机械核（含**假设条数≤5、标题下有引入语、符号说明不写开头总述段**），跑它，别凭印象动。
-
-## 重画图的口子（`figure_evidence_failed` 会路由到本阶段）
-
-`python -m lib.visualization audit` 报「图有问题」时，三类成因、三条不同的处置——
-不分清就会干出「只重新登记、没重画」这种把过期图洗成合规的事：
-
-| 成因 | 处置 |
-|---|---|
-| 资产过期：`lib/visualization/*.py`、`config/visualization.json` 或绘图脚本改了 | 可以在本阶段重跑纯渲染脚本（只重画，不重算），再重新登记 + 目检。数值一步不重算 |
-| 缺登记 / 缺目检复核（`未登记图表`、`缺少当前版本的视觉复核`） | 本阶段的活：登记来源 + `visualization review` 目检 |
-| `[lock:contract]`：spec 的 fields/claim/统计口径被改 | 交回 `drawio`（⑦ 把 spec 改回锁定值；要改语义它再交回 ④） |
-| `[lock:data]`：bundle/source 在锁之后变了 | 不是本阶段能修的 —— 写 `HANDBACK_REQUEST.md` 交回 `code`（重画要用新数据，那是它的产物） |
-
-**两条硬禁止**：
-1. **不得只重新登记而不重画**。资产过期意味着当前那张图不是按当前代码/配置生成的，
-   只补一条登记记录会让 `visualization audit` 变绿，但交付物里的图仍是旧的 —— 那是洗白，
-   也正是这个 audit 存在的意义。
-2. **不得借重画改数值**。重跑渲染脚本只允许读已落盘的 `code/outputs/*`；若发现脚本里
-   夹带了重新求解，那是 `code` 的活，交回。
-
-判断顺序：先看 `visualization audit` 的 issue 文案是哪一类 → 再看 `manifest.json` 里
-该图的 `sources` 有没有变 → 变了就是「数据变了」（交回 code），只有脚本/配置变了才是重画。
-
 ## 工具（都用现成的，不要另起炉灶）
 
 | 命令 | 用途 |
@@ -173,7 +150,7 @@ paper/_base/math-style.tex  数学字体与环境
 | `python -m lib.publication map <页面区段JSON>` | **重绑 `paper/page-map.json`**（按当前 `main.pdf` 的 SHA256）。重编译后只跑这一条就够，别从零手写那份 JSON —— 盘上通常已有一份，先看它是否仍匹配（`check` 会报"未绑定当前PDF"）：匹配就直接用；只需重跑 map 把新 PDF 的 SHA 绑上去。**区段必须按内容实际归属声明**：一页横跨两个类别时归前一类，或让后一类别另起一页。声明成"整页判给后一类"会被 `boundary_page_issues` 当场识破 —— `map` 直接拒绑，`check` 判 FAIL（判据：某类别的起始页上，它的起始标记必须就是这一页最上面那块文字，见 `config/publication.json` 的 `kind_start_markers`/`boundary_top_tol`）。一份声明正文 2–29 的映射会藏住"正文实际到 30 页"，机械检查算出 29 页判 PASS，超限被静默放行。 |
 | `python -m lib.publication report` | 同上但落盘 `reports/PUBLICATION_CHECK.json` |
 | `python -m lib.visualization audit` | 图已登记、资产不过期、目检复核有效 |
-| `python skills/figure-studio/scripts/figure_lock.py verify --root .` | 数据层契约：`[lock:data]` 交回 ④，`[lock:contract]` 交回 ⑦ |
+| `python skills/research-figures/data-figures/scripts/figure_lock.py verify --root .` | 数据层契约：`[lock:data]` 交 ⑤（由 ⑤ 回 ④），`[lock:contract]` 交回 ⑦ |
 | `xelatex -interaction=nonstopmode main.tex`（在 `paper/` 内跑两遍） | 编译 |
 
 ### 行距与页边距的机器判据
@@ -205,7 +182,7 @@ python skills/14Layout-and-format/scripts/measure_layout.py paper/main.pdf
 
 ```bash
 mkdir -p _tmp/pdf-pages
-pdftoppm -png -r 160 paper/main.pdf _tmp/pdf-pages/page   # 或 mutool draw / magick
+pdftoppm -png -r 160 paper/main.pdf _tmp/pdf-pages/page   # doctor 硬依赖；mutool/magick 仅人工应急
 ```
 
 别每轮整本重渲（重复渲染会在 `tmp/` 下积下成百张 PNG，而 ⑮验收 Step 8 又会把同一件事做第二遍）：
@@ -218,6 +195,45 @@ pdftoppm -png -r 160 paper/main.pdf _tmp/pdf-pages/page   # 或 mutool draw / ma
 逐页检查：表格是否超页边/单元格文字重叠、图片图题公式编号是否与正文重叠、公式是否越界、
 是否有孤立残行或异常大空白、标题是否被裁切、中文是否有缺字乱码。
 **发现问题要改 `.tex` 并重新编译，不要只在报告里说明。**
+
+## 两行表头的横线：**既要那条线，又不许叠印**（逐页目检项）
+
+数据表的 `时间/s` 应纵跨两行表头、且
+「到中心的距离/cm」与紧下的 `0/0.5/1/1.5/2` 之间要有一条只覆盖数据列的横线
+（`\cmidrule(lr){2-6}`）—— 不许因 booktabs 的行间胶问题把这条线撤掉。
+完整规则与已知坑见 `../9Paper-writing/SKILL.md`
+「数据表的两行表头」一节（含基线距数据 21.45pt → 5.41pt）。
+
+本阶段的把关动作：逐页渲染后亲眼看每张数据表的两行表头 ——
+判据是"标题行与子表头行不叠印、行标签竖直居中、局部横线只走数据列"。
+这一条机器查不出来（表格叠印在 PDF 里不报错），是这个阶段存在的理由之一。
+
+## 并排双表（`\papertablehalf`）—— **别把它拆回去**
+
+判据不是「表窄」，而是列结构与行数完全相同 —— 同一张网格的两种量。典型就是
+同构的两张表（同一批时刻 / 同一批位置）：只是数值与单位不同。这类表要并排
+放在同一个 `table` 浮动体里，两半各用 `\papertablehalf{表 N\quad 标题}` 包起来、
+中间 `\hfill`：
+
+```latex
+\begin{table}[htbp]
+  \centering
+  \begin{papertablehalf}{表 2\quad 30 分钟内样品的温度（单位：$^\circ$C）}
+    \begin{tabular}{cccccc} ... \end{tabular}
+  \end{papertablehalf}\hfill
+  \begin{papertablehalf}{表 3\quad 30 分钟内样品的浓度（单位：kg/kg）}
+    \begin{tabular}{cccccc} ... \end{tabular}
+  \end{papertablehalf}
+\end{table}
+```
+
+**列结构或行数不同的表不要并排**（会挤）——参考件的「主要结果表 + 浓度表」列格式
+不同，就是分开排的。
+
+审版式时看到「两张表在同一个 `table` 里、各占半栏」，那是对的，不要因为
+「正文都该用 `\threelinetable`」就把它拆回两个独立表 —— 拆开会白占约一页高度，
+足以把正文顶到超页。判据与负对照由
+`python lib/web/check_skeleton.py` 机械核（含**假设条数≤5、标题下有引入语、符号说明不写开头总述段**），跑它，别凭印象动。
 
 ## 篇幅预算与超页处置（两段式）
 
@@ -240,10 +256,22 @@ pdftoppm -png -r 160 paper/main.pdf _tmp/pdf-pages/page   # 或 mutool draw / ma
 关键结果图一律不在其中。** 下面那张
 「哪些图必须在正文」的分配表优先级高于本条 —— 即便正文超页，也不许把示意图赶进附录腾地方。
 赶走示意图是拆东墙补西墙：页数好看了，读者却再也看不懂模型是什么。
-例如 `fig_q4_material`（问题四的动边界与材料坐标）按分配表属正文，不许随其它图一起迁进附录。
+例如「问题四的动边界/坐标变换图，body_must=true 的那张」按分配表属正文，不许随其它图一起迁进附录。
 规则写了、没人核，就等于没有。
 
-判据：抽掉之后正文论证仍然完整。迁完重编译，重新跑 `publication check`。
+**逐图判据以 `reports/FIGURE_PLAN.md` 为准**（⑦ 定稿，⑨ 已按它排过图面）：
+
+- `body_must=true`（路线图、每问主图、题意/几何/流程示意图）：**禁止迁附录**；
+  如果它在正文里缺失或已经被放到 `paper_appendix/`，直接判 FAIL，先改回正文再谈页数。
+- `body_must=false` 的附加图：正文和附录**都可以**，`placement` 只是推荐位置；正文超页时
+  本阶段可以把它们从正文迁到附录（迁之前确认抽掉后正文论证仍完整），也可以在 ⑨ 已放
+  附录时保持不动。**同一张图不能正文和附录各放一次**；两边都有时删掉一处。
+- `absorbed_by≠—` 的 spec 不单独成图；不要把它插进正文，也不要在附录再补一张同源图。
+
+判据：抽掉之后正文论证仍然完整。迁完重编译，重新跑 `publication check`，并跑
+`python skills/7Route-diagram/scripts/check_figure_plan.py --root . --stage format`
+直到 PASS。**附录不计入 30 个计页** —— 正文低于 25 页时不要靠「把附录图搬回正文」凑页，
+那会把 ⑨ 的图面预算打乱；补页归 ⑨ 的实质内容。
 
 那正文装不下怎么办？ 按这个顺序，而不是动示意图：① 删逐字重复的段落；② 迁补充图 /
 补充表 / 推导块；③ 仍超页 → 走下面的 ② 回 write，由 write 决定重写哪一节。
@@ -256,11 +284,12 @@ pdftoppm -png -r 160 paper/main.pdf _tmp/pdf-pages/page   # 或 mutool draw / ma
 
 ## 哪些图必须在正文、哪些才进附录
 
-正文一张示意图都没有是典型错误 —— 圆柱几何与边界（`fig_geometry`）、求解流程
-（`fig_flow_solve`）、物质坐标与收缩（`fig_q4_material`）这类图全被放进附录即违规，
+正文一张示意图都没有是典型错误 —— 几何/边界图（`fig_geometry_*`）、求解流程图
+（`fig_flow_*`）、坐标变换与动边界这类示意图全被放进附录即违规，
 正文只剩数据图与路线图，读者读到"模型准备"时看不到模型长什么样。
 
-分配判据（写作阶段选图、本阶段核对）：
+分配判据（写作阶段选图、本阶段核对；**`reports/FIGURE_PLAN.md` 的 `body_must` 优先于本表**，
+本表是没有计划文件时的默认）：
 
 | 进正文 | 进附录 |
 |---|---|
@@ -293,7 +322,7 @@ pdftoppm -png -r 160 paper/main.pdf _tmp/pdf-pages/page   # 或 mutool draw / ma
   底下依次是 demo 首屏截图（图 A1）和一段介绍；原有的 `A.1`、`A.2`… 完整地跟在它后面。
 - 这一节不由本阶段插，也不该由本阶段插。 demo 阶段（16Web-demo）排在整链最后，
   首次跑 format 时 demo 还没做 —— 所以它由⑯ 自己在收尾时补进去（做法与理由见
-  `16Web-demo/SKILL.md` 第 6 步，命令是 `lib/web/appendix_demo_figure.py`）。
+  `skills/16Web-demo/SKILL.md` 第 6 步，命令是 `lib/web/appendix_demo_figure.py`）。
 - **本阶段不要再去动附录的 demo 节。**
   ① 收尾不复验对内容判官的重判（见 `server.py` 里那段
   「收尾不再对内容判官重判」），没有任何机制会把本阶段拉回来跑第二遍；
@@ -316,7 +345,9 @@ pdftoppm -png -r 160 paper/main.pdf _tmp/pdf-pages/page   # 或 mutool draw / ma
 提交件根下只放要提交的东西 —— 这条由 `python -m lib.delivery check` 的白名单机械校验，
 
 > 链跑到本阶段时，提交件根**已经存在**（⑨ 起每个阶段收尾都会同步一次）—— 里面只差
-> ⑯ 才产出的 `demo.html` ⇒ **不要把 `python -m lib.delivery check` 当本阶段的对账判据**：
+> ⑯ 才产出的 `demo.html` ⇒ **本阶段不要运行 `python -m lib.delivery check` /
+> `report` / `package`**（三条都会在链中途因 demo.html 尚未产出而报时序缺件），
+> **不要把 `python -m lib.delivery check` 当本阶段的对账判据**：
 > 它此刻可能报两类 —— ①「清单声明了 'demo.html'，但产物里没有」：那是**时序、不是缺件**，
 > **绝不许**为了让它变绿去删清单里 `demo.html` 那行（删了链尾对账也再抓不到它）；
 > ②「正文末页清单表少了/多了…」：那是**真问题**，把表或清单改到一致。
@@ -328,7 +359,7 @@ pdftoppm -png -r 160 paper/main.pdf _tmp/pdf-pages/page   # 或 mutool draw / ma
 > `cache/`（回退快照）—— 都不是提交件，不归本阶段管，也不许往那里写。换题时驱动把
 > 两个「最新」整目录改名成 `<题目标识_日期_时间>/` 再建两个空的。
 
-**交付层三件（提交清单 / 正文末页清单表 / `运行说明.md`）与 `AI工具使用详情.pdf` 的首产归 ⑨**（2026-10-17 解耦：用户要求「停在 ⑨ 就是完整稿」，正文末页 P32 不该等到本阶段才填）—— 产出规则见 `skills/9Paper-writing/SKILL.md` 的「交付层」节（**单一出处，这里不复制 —— 复制必然漂移**）。本阶段对它们只做两件事：
+**交付层三件（提交清单 / 正文末页清单表 / `运行说明.md`）与 `AI工具使用详情.pdf` 的首产归 ⑨**：停在 ⑨ 就应是完整稿，正文末页 P32 不应等到本阶段才填—— 产出规则见 `skills/9Paper-writing/SKILL.md` 的「交付层」节（**单一出处，这里不复制 —— 复制必然漂移**）。本阶段对它们只做两件事：
 
 - **对账（必做）**：清单 ↔ 工作区盘面 ↔ 末页表**三方逐项**核对 —— 清单每个 `path` 在盘上有源；末页表按名与说明都能在清单里找到；末页表覆盖全部支撑材料（`.py` 不许漏、`AI工具使用详情.pdf` 必须在、正文 PDF 不入表）；题目附件逐件有交代。差一处就修到对得上。
 - **修补（本阶段保留的"改文字"权）**：末页清单表塞不下 / 表题表头叠印 / 行数太长把表体顶出 P32 —— 那是**版式事故**、归本阶段：优先重跑 ⑨ 留下的生成脚本调行粒度（同类合并），脚本不在 / 不够用时就地修补；**改完必须重新对账**。清单缺项或有新增提交件时，同样就地补齐并让两边一致；**清单整份缺失**（回退把它暂存走了、而本轮不从 ⑨ 起跑）时按 ⑨ 的「交付层」节**整份重建** —— 那是保底，不是抢首产；内容口径（每件是什么、`desc` 怎么写）以 ⑨ 写的为准。名字集合的一致性另有机器判据（`lib/delivery` 的清单表核对：链尾终检必跑；⑮ 预检在启用交付配置（`config/delivery.local.json`）的工作区里跑），`desc`↔「说明」的文字对应仍需这里人核。
@@ -346,41 +377,27 @@ pdftoppm -png -r 160 paper/main.pdf _tmp/pdf-pages/page   # 或 mutool draw / ma
 >      ⑯ 跑完那次 `demo.html` 已就位，链尾 `final=True` 的 `package() + check()` 才逐项对账。
 > 本阶段不会被拉回来跑第二遍（它跑第二次时清单不会更准，只有 demo 那次重打包会让它准）。
 
-## 必须产出
+## 重画图的口子（`figure_evidence_failed` 会路由到本阶段）
 
-版式层
-- `paper/` 的版式修改（导言区、各节 `.tex` 的浮体/表格/图宽）
-- 编译通过的 `paper/main.pdf`（= 提交件 `正文.pdf`，末页是清单表）
-- 编译通过的 `paper_appendix/main.pdf`（= 提交件 `附录A.pdf`，独立工程）
+`python -m lib.visualization audit` 报「图有问题」时，三类成因、三条不同的处置——
+不分清就会干出「只重新登记、没重画」这种把过期图洗成合规的事：
 
-交付层（**首产归 ⑨** —— 见上面「交付包」节；本阶段保底：漏了/坏了这几样，整链会在 `15Verification` 被拦下）
-- `reports/SUBMISSION_MANIFEST.json` —— 提交清单 / 打包依据 / 末页清单表的来源（对账、修补到与末页表、盘面一致）
-- `paper/sections/A1_materials.tex` —— 正文末页的清单表（⑨ 生成；本阶段修复塞不下/叠印这类版式事故并重新对账）
-- `运行说明.md`（项目根）—— 对账范围内；四段口径见 ⑨ 的「交付层」节，不符时修补
-- `paper/ai_tools/AI工具使用详情.pdf` —— 四件之一（⑨ 首产）；发现缺失且盘上造得出时补齐（内容 = 正文八节的展开，口径见 ⑨ 的「交付层」节 ④）
+| 成因 | 处置 |
+|---|---|
+| 资产过期：`lib/visualization/*.py`、`config/visualization.json` 或绘图脚本改了 | 可以在本阶段重跑纯渲染脚本（只重画，不重算），再重新登记 + 目检。数值一步不重算 |
+| 缺登记 / 缺目检复核（`未登记图表`、`缺少当前版本的视觉复核`） | 本阶段的活：登记来源 + `visualization review` 目检 |
+| `[lock:contract]`：spec 的 fields/claim/统计口径被改 | 交回 `drawio`（⑦ 把 spec 改回锁定值；要改语义它再交回 ④） |
+| `[lock:data]`：bundle/source 在锁之后变了 | 不是本阶段能修的 —— 写 `HANDBACK_REQUEST.md` 交 ⑤（由 ⑤ 复核后回 ④ 重出数据/lock） |
 
-报告
-- `reports/FORMAT_REPORT.md`：
+**两条硬禁止**：
+1. **不得只重新登记而不重画**。资产过期意味着当前那张图不是按当前代码/配置生成的，
+   只补一条登记记录会让 `visualization audit` 变绿，但交付物里的图仍是旧的 —— 那是洗白，
+   也正是这个 audit 存在的意义。
+2. **不得借重画改数值**。重跑渲染脚本只允许读已落盘的 `code/outputs/*`；若发现脚本里
+   夹带了重新求解，那是 `code` 的活，交回。
 
-```markdown
-# 排版与版式验收报告
-
-## 整题结论：PASS / FAIL
-## 规范层核对
-（preamble 是否为当前版本、有无被绕过；正文是否都在用宏，列出仍手写 figure/table 的位置）
-（跑 `python lib/web/check_skeleton.py`，逐条列出它报的问题与处置：骨架与表并排是版式，
-本阶段可改；引号与解释型括号是措辞，交回 write 或记在「未处理项」）
-## 行距与页边距量测
-（measure_layout.py 的输出：主行距、分布、页边距四项量测值）
-## 篇幅
-（publication check 输出：各类页数、是否超限、超限时迁了什么去附录）
-## 版式缺陷与修复
-| # | 位置(页/文件:行) | 现象 | 修法 | 复验 |
-## 逐页视觉验收
-（页数、逐页发现或"逐页未见重叠/溢出/裁切/乱码"）
-## 未处理项
-（为何不能在本阶段处理；需要交回哪个阶段）
-```
+判断顺序：先看 `visualization audit` 的 issue 文案是哪一类 → 再看 `manifest.json` 里
+该图的 `sources` 有没有变 → 变了就是「数据变了」（交回 code），只有脚本/配置变了才是重画。
 
 ## 返修纪律
 

@@ -8,6 +8,10 @@ allowed-tools: PowerShell, Read, Write
 
 本 skill 检查完整数学建模工作流所需的所有工具是否已就绪，并帮助用户安装缺失项。本 skill 只在用户显式触发时运行，不自动执行。
 
+**优先跑仓库的机器判据**：`python runtime/doctor.py`。它按 `config/environment.lock.json`
+检查解释器身份、包版本、外部工具、字体与项目技能注册；硬依赖缺失返回非零，
+可选工具/补丁差异进 `warnings`。下面的手工清单是它的说明页，不是第二套口径。
+
 ## 检查项清单
 
 ### 核心工具
@@ -20,6 +24,9 @@ allowed-tools: PowerShell, Read, Write
 | `pdftoppm` | PDF 转 PNG 视觉检查（15Verification） | `command -v pdftoppm` |
 | `mutool` | PDF 转 PNG 备用（15Verification） | `command -v mutool` |
 | `magick` | PDF 转 PNG 备用（15Verification） | `command -v magick` |
+| `bash` | 15Verification 的 `writing_check.sh`（Windows 用 Git Bash） | `command -v bash` |
+| Edge/Chromium | 16Web-demo 的 demo 截图 | `command -v msedge` 或常见安装路径 |
+| SimSun/SimHei/KaiTi | 中文论文模板 / AI 工具说明 PDF | `fc-list` 或字体目录 |
 
 ### Python 包
 
@@ -31,6 +38,9 @@ allowed-tools: PowerShell, Read, Write
 | `matplotlib` | 图表生成 |
 | `scikit-learn` | 机器学习建模 |
 | `openpyxl` | 读写 Excel 数据附件 |
+
+完整清单以 `requirements.txt` 为准；`doctor.py` 会逐个实际导入（含 sympy、PyMuPDF、
+Pillow、FastAPI/uvicorn/pydantic、python-multipart、httpx）。
 
 ## 工作流程
 
@@ -45,7 +55,7 @@ case "$(uname -s)" in
 esac
 ```
 
-Windows 下优先使用 winget，备用 scoop 或 choco。Linux 下优先使用 apt（Debian/Ubuntu），备用 dnf（Fedora/RHEL）或 pacman（Arch）。  
+Windows 下优先使用 winget，备用 scoop 或 choco。Linux 下优先使用 apt（Debian/Ubuntu），备用 dnf（Fedora/RHEL）或 pacman（Arch）。
 检测包管理器：
 
 ```bash
@@ -76,18 +86,25 @@ check_cmd python3 || check_cmd python   # Windows 上可能是 python
 command -v drawio >/dev/null 2>&1 || command -v draw.io >/dev/null 2>&1 \
   && echo "OK  drawio" || echo "MISS drawio"
 check_cmd pdftoppm
+check_cmd bash
 check_cmd mutool
 check_cmd magick
 
 python3 - <<'PYEOF'
 import importlib
-pkgs = ["numpy", "scipy", "pandas", "matplotlib", "sklearn", "openpyxl"]
+import importlib.metadata as meta
+
+# 与 requirements.txt / runtime/doctor.py 的 PACKAGES 同一份清单
+pkgs = ["numpy", "scipy", "pandas", "matplotlib", "sympy", "sklearn",
+        "openpyxl", "fitz", "PIL", "fastapi", "uvicorn", "pydantic",
+        "multipart", "httpx"]
+dist = {"sklearn": "scikit-learn", "fitz": "PyMuPDF", "PIL": "Pillow",
+        "multipart": "python-multipart"}
 for p in pkgs:
     try:
         importlib.import_module(p)
-        import importlib.metadata as meta
         try:
-            ver = meta.version(p if p != "sklearn" else "scikit-learn")
+            ver = meta.version(dist.get(p, p))
         except Exception:
             ver = "?"
         print(f"OK  {p} ({ver})")
@@ -106,12 +123,14 @@ PYEOF
 OK     xelatex              论文编译
 MISS   drawio               DrawIO 导出 PDF（可选）
 OK     python3 3.11.x       数值计算
-MISS   scipy                科学计算（可选）
+MISS   scipy                科学计算
 ...
 ```
 
-必须项：xelatex（论文编译器）、python3、numpy、pandas、matplotlib  
-可选项：drawio、pdftoppm/mutool/magick 三选一、scipy、scikit-learn、openpyxl
+必须项：xelatex（论文编译器）、Python 3.11、pdftoppm、bash（Git Bash）、
+以及 `requirements.txt` 里的全部包（doctor 逐个实际导入，缺一即硬失败）
+可选项：drawio、pandoc、node、Edge/Chromium；mutool/magick 只是人工备用，
+不能替代 doctor 对 pdftoppm 的硬检查
 
 ### Step 4：提供安装命令（按平台）
 
@@ -166,6 +185,16 @@ pip3 install <缺失的包>
 | Linux (dnf) | `sudo dnf install poppler-utils` |
 | Windows | `winget install oschwartz10612.poppler` 或 `scoop install poppler` |
 
+#### Git Bash（Windows 的 bash）
+
+| 平台 | 命令 |
+| --- | --- |
+| Windows | `winget install Git.Git`（默认装在 `C:\Program Files\Git\bin\bash.exe`） |
+| macOS / Linux | 系统自带 `/bin/bash`，无需另装 |
+
+`runtime/doctor.py` 与 `run.ps1` 会自动查 `Git\bin` / `Git\usr\bin`；自定义安装目录不在 PATH 时，
+把它的 `bin` 目录加进 `config/runtime.local.json` 的 `tool_directories`。
+
 #### mutool（来自 mupdf）
 
 | 平台 | 命令 |
@@ -197,17 +226,17 @@ pip3 install <缺失的包>
 
 ```
 Doctor 检查完成（macOS）
-必须项：5/5
-可选项：2/4（drawio、scipy 缺失）
+必须项：齐全（解释器/包/外部工具）
+可选项：drawio、pandoc、node、Edge 按缺失情况列出
 
 工作流就绪状态：
   0Start-mathmodel   OK
   2Modeling-design OK
-  4Coding-and-computation     OK（scipy 缺失，部分功能受限）
-  7Route-diagram            drawio 未安装，PDF 导出将跳过
+  4Coding-and-computation     OK
+  7Route-diagram            drawio 未安装，PDF 导出将走 matplotlib（须留痕）
   9Paper-writing           OK（xelatex OK）
-  14Layout-and-format            无 PDF 转 PNG 工具（pdftoppm/mutool/magick），逐页视觉验收做不了
-  15Verification           同上，视觉检查将跳过
+  14Layout-and-format            pdftoppm 缺失，逐页视觉验收做不了
+  15Verification           pdftoppm 缺失，视觉检查做不了
 ```
 
 ## 注意事项
@@ -215,5 +244,7 @@ Doctor 检查完成（macOS）
 - 执行安装前必须获得用户明确确认，不得静默安装。
 - Windows 下建议在 PowerShell（管理员）或 Git Bash 中运行，部分命令需要管理员权限。
 - Linux 的 `sudo` 命令会请求密码，执行前告知用户。
-- drawio 和 PDF 转 PNG 工具缺失不影响核心工作流，仅影响导出质量。
+- drawio 缺失可走 matplotlib，但必须在 `DRAWIO_REPORT.md` 写 `renderer: matplotlib`；
+  `pdftoppm` 缺失会让 ⑭/⑮ 的逐页视觉验收做不了，`doctor` 会硬失败（mutool/magick
+  只是人工备用，不能替代）。
 - 如平台检测为 unknown，打印所有平台命令供用户手动选择。

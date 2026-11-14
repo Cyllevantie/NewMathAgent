@@ -49,8 +49,7 @@ APPENDIX_PDF = "附录A.pdf"
 DEMO_HTML = "demo.html"
 MANUAL = "运行说明.md"
 # 论文研究与写作过程中 AI 工具使用情况的说明（独立一件，平铺在提交件根）。
-#   由 9Paper-writing 在交付层产出（`skills/9Paper-writing/SKILL.md`「交付层」节，依参考样板补）——
-#   2026-10-17 起与提交清单/末页清单表一起从 ⑭ 前移到 ⑨（用户要求：停在 ⑨ 就是完整稿）；
+#   由 9Paper-writing 在交付层产出（`skills/9Paper-writing/SKILL.md`「交付层」节，依参考样板补）；
 #   排版阶段 14Layout-and-format 保有修补权。正文 §八 那句「详细使用情况见支撑材料」与
 #   末页清单表都指向它，缺了就是悬空引用。
 AI_TOOLS_PDF = "AI工具使用详情.pdf"
@@ -117,7 +116,7 @@ def delivery_name(problem_id, when=None):
     """cache 里的归档目录名：`<题目标识>_<YYYY.M.D_H.M.S>`；题目标识空则只有时间。
 
     归档名里的分隔符用下划线：**冒号在 Windows 上是保留字符**
-    （Win32 会把它当数据流分隔符），`2026A:2026.9.18:19.13.00` 这种名字建不出目录。
+    （Win32 会把它当数据流分隔符），`A题:2026.9.18:19.13.00` 这种名字建不出目录。
     """
     when = when or datetime.now()
     stamp = (f"{when.year}.{when.month}.{when.day}_"
@@ -146,7 +145,8 @@ def resolve_output_dir(root, output_dir):
     return p
 
 
-# ---------------- 两个「最新」指针 + 换题归档 ----------------
+# 两个「最新」指针 + 换题归档
+
 #
 # 产物根下多两层，各含一个**恒指向当前这道题**的指针目录：
 #     提交作品/最新作品/      ← 提交件（`package`/`check` 的对象）
@@ -201,7 +201,7 @@ def unique_boundary_name(parents, name):
     各查各的会让两边算出不同的名字，那条对应关系就断了。
     """
     # 必须**大小写不敏感**地比：Windows 上路径大小写不敏感，
-    # `2026A_x` 与 `2026a_x` 判为不撞名、盘上却是同一个目录 —— 那时
+    # `PROBLEM_x` 与 `problem_x` 判为不撞名、盘上却是同一个目录 —— 那时
     # `rotate_pointer` 会因为「归档目标已存在」抛错，把换题/归档**整个中止**。
     taken = set()
     for parent in parents:
@@ -379,7 +379,7 @@ def resolve_source(root, rel):
 def provisional_items(root):
     """清单还没写出 `reports/SUBMISSION_MANIFEST.json` 之前，**先按能认出来的提交件**收一批。
 
-    为什么还要留着它：清单由 **⑨ 收尾**时写（2026-10-17 从 ⑭ 前移），正常情况下每个
+    为什么还要留着它：清单由 **⑨ 收尾**时写，正常情况下每个
     收件点（≥⑨）盘上都有清单；但**旧工作区 / 清单写坏或被人工删掉 / 刚被回退暂存走**
     这些情形仍会碰上"盘上没有清单"⇒ 先收一批，总比那个文件夹一片空白强 ——
     翻那个文件夹时看到的是"白干了一天"。收完会记一行日志说明"这是临时的"。
@@ -461,7 +461,10 @@ def build_plan(root, items):
 def _copy(src, dst):
     dst.parent.mkdir(parents=True, exist_ok=True)
     if src.is_dir():
-        shutil.copytree(src, dst, dirs_exist_ok=True)
+        # 目录整体拷贝时不要把解释器缓存带进提交包：`code/__pycache__` 会随
+        # `其余文件/辅助脚本/` 整棵复制，既不是源码也让人分不清版本。
+        shutil.copytree(src, dst, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     else:
         shutil.copy2(src, dst)
 
@@ -540,7 +543,7 @@ def package(root, output_dir, items, *, clean_other_submitted=True, allow_missin
     # 允许缺项时**不要把"子集"整体顶掉已经交付的那一份**：
     # 口径是"已做好的先移入、后续阶段改动了就把旧的替代" —— **只增不减**。
     # 而 `_redo_from` 回退时会把 `demo/`（第一声明者 ⑯）、`运行说明.md` 与
-    # `reports/SUBMISSION_MANIFEST.json`（第一声明者 ⑨，2026-10-17 从 ⑭ 前移）搬进
+    # `reports/SUBMISSION_MANIFEST.json`（第一声明者 ⑨）搬进
     # cache ⇒ 工作区一时没有它们 ⇒ 若照旧整体替换，**刚交付的 `demo.html` / 运行说明.md
     # 会从 `最新作品/` 里消失**，而链若停在 ⑯ 之前就一直缺着、
     # 与论文末页的清单表对不上。处置：被跳过的项**从旧包里原样搬进 staging**（保留上一版），

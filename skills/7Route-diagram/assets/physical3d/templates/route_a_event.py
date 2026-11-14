@@ -7,7 +7,7 @@
 运行::
 
     python skills/7Route-diagram/assets/physical3d/templates/route_a_event.py \
-        --out-dir figures --stem fig_geometry_3d --width-mm 120
+        --out-dir figures --stem fig_geometry_3d --width-mm 180
 """
 from __future__ import annotations
 
@@ -37,7 +37,8 @@ def build(font: str, width_mm: float, out_dir: Path, stem: str):
     S.configure_style(font, 8.5)
     fig = plt.figure(figsize=(width_mm / 25.4, width_mm / 25.4 * 0.50))
 
-    # ---------------- (a) 3D 最坏点 ----------------
+    # (a) 3D 最坏点
+
     ax3 = fig.add_axes([0.00, 0.06, 0.47, 0.90], projection="3d")
     S.setup_ax(ax3, elev=18, azim=-62,
                xlim=(-3.0, 3.0), ylim=(-3.0, 3.0), zlim=(-0.2, 6.4))
@@ -50,14 +51,15 @@ def build(font: str, width_mm: float, out_dir: Path, stem: str):
     ax3.plot([0, 0], [0, 0], [0, 6], color=S.AMBER, lw=2.0,
              ls=(0, (3, 2)))
     ax3.plot([0], [0], [3], marker="o", ms=7, color=S.RED, zorder=10)
-    S.annotate3d(ax3, (0.0, 0.0, 3.0), "最坏点 $r=0$", xytext=(20, 14),
+    S.annotate3d(ax3, (0.0, 0.0, 3.0), "最坏点 $r$: 0", xytext=(20, 14),
                  color=S.RED, bold=True, size=8.6)
     S.annotate3d(ax3, (0.0, 0.0, 6.0), "$\\max_r C(r,t)$", xytext=(18, 8),
                  color=S.AMBER, size=8.2)
     fig.text(0.01, 0.02, "全场最坏点在轴心", fontsize=8.2,
              color=S.MUTED, ha="left", va="bottom")
 
-    # ---------------- (b) 事件求根 ----------------
+    # (b) 事件求根
+
     ax = fig.add_axes([0.55, 0.16, 0.43, 0.72])
     ax.set_xlim(0, 1)
     ax.set_ylim(-0.28, 0.30)
@@ -72,9 +74,9 @@ def build(font: str, width_mm: float, out_dir: Path, stem: str):
     ax.plot([xstar, xstar], [-0.26, 0.0], color=S.RED, lw=0.9,
             ls=(0, (3, 2)))
     ax.plot([xstar], [0], marker="o", ms=6, color=S.RED, zorder=5)
-    _halo_text(ax, xstar + 0.02, 0.055, "$t^*=57.1383$ h", S.RED,
+    _halo_text(ax, xstar + 0.02, 0.055, "$t^*$: 57.1383 h", S.RED,
                size=8.4, va="bottom")
-    _halo_text(ax, 0.50, 0.285, "$g(t)=\\max_r C-0.15$", S.SUB,
+    _halo_text(ax, 0.50, 0.285, "$g(t)$: $\\max_r C-0.15$", S.SUB,
                size=8.2, va="top")
     _halo_text(ax, 0.01, -0.02, "$0$", S.MUTED, size=8.0, va="top")
 
@@ -106,7 +108,7 @@ def main() -> int:
     ap.add_argument("--out-dir", type=Path, default=Path("figures"))
     ap.add_argument("--stem", default="fig_geometry_3d")
     ap.add_argument("--font", default="Microsoft YaHei")
-    ap.add_argument("--width-mm", type=float, default=120.0)
+    ap.add_argument("--width-mm", type=float, default=180.0)
     args = ap.parse_args()
     pdf, png = build(args.font, args.width_mm, args.out_dir, args.stem)
     print(pdf)

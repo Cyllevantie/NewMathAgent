@@ -266,7 +266,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertTrue(self.s.state["run_completed"])
 
-    # ---------------- 「从所选阶段重跑」= 真的从那里起跑 ----------------
+    # 「从所选阶段重跑」= 真的从那里起跑
+
     # 起点必须真的落在所选阶段：若 `run_all` 起点恒为 0，
     # "从 ⑨ 重跑"就变成"从 ① 走一遍、靠回执跳过" —— 而上游**门禁**若是裁决过期，
     # `run_all` 会当场把它真跑一遍（`if verdict == "UNVERIFIED"` 那段），于是链卡在 ⑤。
@@ -373,6 +374,27 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn("禁止使用任何 git 命令", prompt, st["id"])
             self.assertIn("只能读取当前工作区文件", prompt, st["id"])
 
+    def test_fix_prompt_names_the_judge_that_handed_off(self):
+        """⑬ 的 prompt 必须指名本轮判词来自 ⑪/⑫/⑮ 的哪一关。
+
+        ⑬ 的 SKILL 以前写死「读 RUBRIC_REVIEW.md」，但驱动也会把 ⑪/⑮ 的判词交给它。
+        不指名来源时 agent 会读一份早已 PASS/无关的评分报告，真正要处置的判词一条没看。
+        """
+        self.s.state["fix_loop_return"] = "cross"
+        self.s.state["fix_required"] = ["R7-01", "R8-01"]
+        prompt = self.s.prompt_for(self.stage("fix"), True)
+        self.assertIn("本轮交接单", prompt)
+        self.assertIn("跨问一致性", prompt)
+        self.assertIn("CROSS_QUESTION_REVIEW.md", prompt)
+        self.assertIn("R7-01", prompt)
+        self.assertIn("判词来源以此为准", prompt)
+
+        self.s.state["fix_loop_return"] = ""
+        self.s.state["fix_required"] = []
+        fallback = self.s.prompt_for(self.stage("fix"), True)
+        self.assertIn("没有门禁交接单", fallback)
+        self.assertIn("RUBRIC_REVIEW.md", fallback)
+
     def test_start_from_stage_drops_only_the_earlier_yellow_lights(self):
         """起点**之前**的黄灯作废（链不会走到它）；起点及之后的照留（链真会走到）。"""
         self.s.state["pending"] = {"stage": "audit", "kind": "paused", "actions": ["retry"]}
@@ -458,6 +480,138 @@ class WorkflowTests(unittest.TestCase):
         r = asyncio.run(self.s.decision(self.s.DecisionReq(action="rollback", stage="code")))
         self.assertEqual(seen["i"], self.s.STAGE_IDX["code"])
         self.assertEqual(r["resume_index"], self.s.STAGE_IDX["code"])
+
+    def test_retry_marks_fix_rounds_for_preservation(self):
+        """「再试一次」不是新链：轮数不能被清空（否则每次重试白送 3 轮）。"""
+        self.s.state["fix_rounds"] = {"cross": 2}
+        self.s.state["stages"]["cross"] = "failed"
+        self._pending("cross", "retry")
+        self.s._start_chain = Mock()
+        asyncio.run(self.s.decision(self.s.DecisionReq(action="retry")))
+        self.assertTrue(self.s.state.get("preserve_fix_rounds"),
+                        "retry 必须让 run_all 保留同一批的轮数")
+        # 反向对照：重试 write 时，上一关 cross 的轮数/清单与本阶段无关，必须清掉
+        self.s.state["preserve_fix_rounds"] = False
+        self.s.state["fix_rounds"] = {"cross": 2}
+        self.s.state["stages"]["write"] = "failed"
+        self._pending("write", "retry")
+        self.s._start_chain = Mock()
+        asyncio.run(self.s.decision(self.s.DecisionReq(action="retry")))
+        self.assertFalse(self.s.state.get("preserve_fix_rounds"),
+                         "重试生产阶段不该保留门禁的返修批")
+
+    def test_retry_of_a_failed_gate_keeps_the_same_recheck_batch(self):
+        """门禁失败后点「再试一次」：有上一轮判词就按同一批复评，不再全量重扫。
+
+        旧实现只保留 `fix_rounds[sid]`；而超时/骨架失败这类**没走过 ⑬**的轮次恒为 0，
+        于是每次重试都是首评。实测 ⑮ 连跑 4 次、每次 30–50 分钟。现在从 pending 的
+        issues 里把 id 接回来，并至少记 1 轮，`_rubric_recheck_hint` 才会注入。
+        """
+        self.s.state["fix_rounds"] = {}
+        self.s.state["fix_required"] = []
+        self.s.state["stages"]["verify"] = "failed"
+        self.s.state["pending"] = {
+            "stage": "verify", "kind": "failure", "status": "blocked", "actions": ["retry"],
+            "reason": "门禁未通过（NEEDS_FIX）：content_repair_required",
+            "issues": [{"id": "V-1", "severity": "hard", "category": "content"},
+                       {"id": "V-2", "severity": "soft", "category": "claim"}],
+        }
+        self.s._start_chain = Mock()
+        asyncio.run(self.s.decision(self.s.DecisionReq(action="retry")))
+        self.assertTrue(self.s.state.get("preserve_fix_rounds"),
+                        "重试同一批判词时不能让 run_all 清掉轮数/清单")
+        self.assertEqual(self.s.state.get("fix_required"), ["V-1", "V-2"])
+        self.assertEqual((self.s.state.get("fix_rounds") or {}).get("verify"), 1,
+                         "复评重试至少记 1 轮，复评提示才会注入")
+
+        # 反向对照：没有上一轮判词的普通失败重试，仍是首评（不能把首轮 soft 误降级）
+        self.s.state["fix_rounds"] = {}
+        self.s.state["fix_required"] = []
+        self.s.state["stages"]["code"] = "failed"
+        self.s.state["pending"] = {
+            "stage": "code", "kind": "failure", "actions": ["retry"],
+            "reason": "fixture", "issues": [],
+        }
+        self.s._start_chain = Mock()
+        asyncio.run(self.s.decision(self.s.DecisionReq(action="retry")))
+        self.assertFalse(self.s.state.get("preserve_fix_rounds"))
+        self.assertEqual(self.s.state.get("fix_required"), [])
+
+        # 协议级失败 / 机械地板失败不是“已完成的内容评审”，重试必须按首评跑：
+        # 不能把上一轮没有有效裁决的东西当成复评清单，否则新 soft 可能被降级成假 PASS。
+        self.s.state["preserve_fix_rounds"] = False
+        self.s.state["fix_rounds"] = {}
+        self.s.state["fix_required"] = []
+        self.s.state["fix_required_owner"] = ""
+        self.s.state["stages"]["verify"] = "failed"
+        self.s.state["pending"] = {
+            "stage": "verify", "kind": "failure", "status": "unverified", "actions": ["retry"],
+            "reason": "门禁未通过（FAIL）：verdict_conflict",
+            "issues": [{"id": "verdict_conflict", "severity": "hard"}],
+        }
+        self.s._start_chain = Mock()
+        asyncio.run(self.s.decision(self.s.DecisionReq(action="retry")))
+        self.assertFalse(self.s.state.get("preserve_fix_rounds"))
+        self.assertEqual(self.s.state.get("fix_required"), [])
+        self.assertEqual(self.s.state.get("fix_rounds"), {})
+
+        # 裁决过期（status=stale）也不能按复评：旧 findings 指向的正文已经不在，
+        # 必须在新正文上全量重判（_build_pending 自己就写着这句）。
+        self.s.state["preserve_fix_rounds"] = False
+        self.s.state["fix_rounds"] = {}
+        self.s.state["fix_required"] = []
+        self.s.state["fix_required_owner"] = ""
+        self.s.state["stages"]["cross"] = "failed"
+        self.s.state["pending"] = {
+            "stage": "cross", "kind": "failure", "status": "stale", "actions": ["retry"],
+            "reason": "门禁裁决过期：被审报告在这份裁决之后被改过",
+            "issues": [{"id": "C-OLD", "severity": "hard"}],
+        }
+        self.s._start_chain = Mock()
+        asyncio.run(self.s.decision(self.s.DecisionReq(action="retry")))
+        self.assertFalse(self.s.state.get("preserve_fix_rounds"))
+        self.assertEqual(self.s.state.get("fix_required"), [])
+        self.assertEqual(self.s.state.get("fix_rounds"), {})
+
+    def test_pending_persists_the_fix_batch_across_restart(self):
+        """复评批的 id 与轮数必须跨进程存活；否则重启后同一批被当成首轮。"""
+        st = self.stage("cross")
+        self.s.state["fix_required"] = ["R6-01", "R6-02"]
+        self.s.state["fix_rounds"] = {"cross": 2}
+        p = self.s._build_pending(st, "failure", "blocked", "x")
+        self.assertEqual(p["fix_required"], ["R6-01", "R6-02"])
+        self.assertEqual(p["fix_rounds"], {"cross": 2})
+        self.s.PENDING_FILE.parent.mkdir(parents=True, exist_ok=True)
+        self.s.PENDING_FILE.write_text(json.dumps(p, ensure_ascii=False), encoding="utf-8")
+        self.s.state["fix_required"] = []
+        self.s.state["fix_rounds"] = {}
+        self.s._load_pending()
+        self.assertEqual(self.s.state["fix_required"], ["R6-01", "R6-02"])
+        self.assertEqual(self.s.state["fix_rounds"], {"cross": 2})
+
+    def test_pending_persists_the_appendix_handoff_baseline(self):
+        """⑬ 只改附录的判据基线必须跨重启存活，否则暂停-重启后又跳过 ⑪/⑫ 复评。"""
+        st = self.stage("fix")
+        self.s.state["fix_loop_return"] = "cross"
+        self.s.state["fix_handoff_appendix"] = "appendix-before"
+        p = self.s._build_pending(st, "failure", "blocked", "x")
+        self.assertEqual(p["fix_handoff_appendix"], "appendix-before")
+        self.s.PENDING_FILE.parent.mkdir(parents=True, exist_ok=True)
+        self.s.PENDING_FILE.write_text(json.dumps(p, ensure_ascii=False), encoding="utf-8")
+        self.s.state["fix_handoff_appendix"] = ""
+        self.s.state["fix_loop_return"] = ""
+        self.s._load_pending()
+        self.assertEqual(self.s.state["fix_handoff_appendix"], "appendix-before")
+        self.assertEqual(self.s.state["fix_loop_return"], "cross")
+
+    def test_new_batch_requires_disjoint_issue_ids(self):
+        """上一批全关 + 新 id 才是新一批；有重叠 / 首轮都不算。"""
+        dec = {"issues": [{"id": "R7-01"}]}
+        self.assertTrue(self.s._new_fix_batch(["R6-01", "R6-02"], dec))
+        self.assertFalse(self.s._new_fix_batch(["R6-01", "R7-01"], dec),
+                         "有重叠 = 同一批没关完，不许重置")
+        self.assertFalse(self.s._new_fix_batch([], dec),
+                         "首轮没有上一批，不需要重置")
 
     def test_disclose_on_the_last_stage_starts_past_the_end(self):
         """最后一个阶段被披露 ⇒ 起点落在**链尾**（直接去收交付），不是回头重走一遍。"""
@@ -584,7 +738,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertGreater(len(before), 80)
 
         async def interrupted(prompt, sid, cap=None):
-            # 骨架 > 80 字节 ⇒ 旧判据会放过它
+            # 骨架 > 80 字节 ⇒ 只按大小判会放过它
             (self.s.REPORTS / st["report"]).write_text("骨架占位\n" * 40, encoding="utf-8")
             self.s.state["stopping"] = True
             return -1, "", False
@@ -798,6 +952,33 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("cross", calls[i + 1:],
                       f"⑬ 改了稿之后 ⑪ 没被拉回来复评，实际 {calls}")
 
+    def test_a_cross_verdict_comes_back_after_an_appendix_only_repair(self):
+        """⑬ 只改附录时 ⑪ 也必须回评 —— 不能因为输入指纹只看 paper/ 就跳过。
+
+        实测 R7-01/R8-01 两条判词都落在 `paper_appendix/sections/A_appendix.tex`；
+        ⑬ 改完后驱动判「paper/ 没动」直接 forward，⑪ 一次都没复评。这里用交接时
+        记下的附录基线补这一眼（不把附录并进长期指纹，避免 ⑯ 的合法附录改写造成永续环）。
+        """
+        calls = []
+
+        def after(sid):
+            calls.append(sid)
+            if sid == "fix":
+                p = self.root / "paper_appendix/sections/A_appendix.tex"
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("\\appfigure{x}{附录判词 R7-01 的定点改写}\n", encoding="utf-8")
+
+        self.install_successful_runner(after=after)
+        self.s._gate_decision = lambda st: (
+            {"status": "REVISE_CLAIM", "reason": "paper_repair_required", "target": "fix",
+             "issues": [{"id": "R7-01", "category": "claim", "tier": "must"}], "advisories": []}
+            if st["id"] == "cross"
+            else {"status": "PASS", "reason": "", "issues": [], "advisories": []})
+        asyncio.run(self.s.run_all())
+        i = calls.index("fix")
+        self.assertIn("cross", calls[i + 1:],
+                      f"⑬ 只改了附录之后 ⑪ 没被拉回来复评，实际 {calls}")
+
     def test_a_rejudge_with_no_advisories_clears_the_old_badge(self):
         """`adv_by_stage`（阶段行上那个建议角标）必须随每次复评更新，直到 ok 时清掉。
 
@@ -970,8 +1151,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual((self.s.state.get("fix_rounds") or {}).get("verify"), 1,
                          "来回一轮就该记一轮（按门禁分别计数）")
 
-    def _verify_handoff_runner(self, mutate_paper):
-        """⑮ 恒判 REVISE_CLAIM、⑬ 按 `mutate_paper` 决定改不改稿的夹具。"""
+    def _verify_handoff_runner(self, mutate_paper, mutate_appendix=False):
+        """⑮ 恒判 REVISE_CLAIM、⑬ 按 `mutate_paper` / `mutate_appendix` 决定改哪里的夹具。"""
         calls = []
 
         async def runner(prompt, sid, cap=None):
@@ -990,6 +1171,11 @@ class WorkflowTests(unittest.TestCase):
                 p = self.root / "paper/main.tex"
                 p.write_text((p.read_text(encoding="utf-8") if p.exists() else "")
                              + f"\n% 13 round {calls.count('fix')}\n", encoding="utf-8")
+            if sid == "fix" and mutate_appendix:
+                p = self.root / "paper_appendix/sections/A_appendix.tex"
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text((p.read_text(encoding="utf-8") if p.exists() else "")
+                             + f"\n% 13 appendix round {calls.count('fix')}\n", encoding="utf-8")
             if st.get("gate"):
                 (self.s.REPORTS / st["report"]).with_suffix(".verdict.json").write_text(
                     json.dumps({"schema_version": 1, "stage": sid,
@@ -1026,6 +1212,19 @@ class WorkflowTests(unittest.TestCase):
         self.assertLess(len(calls), 40, f"不许空转（原缺陷是 61 次仍不退出）：{calls}")
         self.assertTrue(self.s.state["run_completed"] or self.s.state["halt_gate"],
                         f"必须有终点，不能既不前进也不亮黄灯：{calls}")
+
+    def test_verify_rechecks_after_an_appendix_only_repair(self):
+        """⑬ 只改附录时 ⑮ 也要复评。
+
+        ⑮ 的输入虽含 `paper_appendix`，但 `A_appendix.tex` 在 `_DEMO_OWNED_PATHS` 里被排除
+        （防 ⑯ 的合法改写造成永续环）⇒ `_review_object_stale(verify)` 看不见 ⑬ 的附录改动。
+        用交接时的附录基线补这一眼；基线在交接→复评之间才存在，⑯ 不会误伤。
+        """
+        calls = self._verify_handoff_runner(mutate_paper=False, mutate_appendix=True)
+        asyncio.run(self.s.run_all())
+        self.assertGreaterEqual(calls.count("verify"), 2,
+                                f"⑬ 只改了附录，⑮ 也必须回评，实际 {calls}")
+        self.assertGreaterEqual((self.s.state.get("fix_rounds") or {}).get("verify", 0), 1)
 
     def test_a_repair_round_that_only_rewrites_its_report_does_not_send_us_back(self):
         """⑬ 只重写**自己的记录**不算"改过稿" —— 不该回 ⑮ 复评一轮。
@@ -1224,7 +1423,8 @@ class WorkflowTests(unittest.TestCase):
         全在盘上 / 内存里，什么都没删。但只有素材不够 —— `_back_to_judge` 把 index 指回 ⑫ 后，
         ⑫ 的输入指纹因 `paper/` 被 ⑬ 改过而失配 ⇒ 仍会从零重打一遍。
         判据：复评轮必须带上增量提示 —— 点名要复核的判词 id + 指向 `reports/_REVISION_DIFF.md`，
-        外加两条护栏（仍须给完整 status/逐项打分；新问题照旧报、该 FAIL 就 FAIL）。
+        外加两条护栏（仍须给完整 status/逐项打分；清单内 hard 未关闭照旧 FAIL）。
+        2026-10-29 收紧：复评轮**不扫新面**，清单外的新 soft/claim 只进 advisories。
         """
         prompts = []
 
@@ -1245,8 +1445,158 @@ class WorkflowTests(unittest.TestCase):
         for i, p in enumerate(prompts[:-1]):
             self.assertNotIn("复评", p, f"第 {i + 1} 条不是复评轮，不该带复评提示")
         again = prompts[-1]
-        for needle in ("复评", "走增量", "R-7", "_REVISION_DIFF.md", "完整", "照旧报"):
+        for needle in ("复评", "走增量", "R-7", "_REVISION_DIFF.md", "完整",
+                       "不扫新面", "advisories", "沿用原 ID",
+                       "清单里的 hard 未关闭照旧 FAIL"):
             self.assertIn(needle, again, f"复评提示里缺 {needle!r}")
+        self.assertNotIn("照旧报", again, "旧口径「新问题照旧报」会把环路变无限")
+
+    def test_recheck_demotes_only_brand_new_soft_issues(self):
+        """复评轮：清单外的新 soft 不拦链；同 ID 未关闭 / 新 hard / 首轮仍拦。
+
+        这是「首轮全量、复评增量」的机械兜底：即使门禁忘了 SKILL 的新口径，
+        也不能再让 R4→R5→R6→R7 那样每轮换一个扫描面、永远收敛不了。
+        """
+        st = self.stage("cross")
+        self.s.state["fix_required"] = ["R6-01"]
+        self.s.state["fix_required_owner"] = "cross"
+        self.s.state["fix_rounds"] = {"cross": 1}
+
+        new_soft = {"status": "REVISE_CLAIM", "reason": "x", "issues": [
+            {"id": "R7-01", "severity": "soft", "category": "claim",
+             "evidence": "题注互斥", "fix": "改题注"}]}
+        out = self.s._demote_new_soft_on_recheck(st, new_soft)
+        self.assertEqual(out["status"], "PASS", "清单外新 soft 应降为 advisory")
+        self.assertEqual(out["issues"], [])
+        self.assertEqual(len(out["advisories"]), 1)
+        self.assertTrue(out["advisories"][0].get("why_not_blocking"))
+
+        same_id = copy.deepcopy(new_soft)
+        same_id["issues"][0]["id"] = "R6-01"
+        self.assertEqual(
+            self.s._demote_new_soft_on_recheck(st, same_id)["status"], "REVISE_CLAIM",
+            "上一轮同 ID 仍未关闭，必须继续拦链")
+
+        mixed = copy.deepcopy(new_soft)
+        mixed["issues"] = [
+            {"id": "R6-01", "severity": "soft", "category": "claim",
+             "evidence": "旧项", "fix": "旧"},
+            {"id": "R8-01", "severity": "soft", "category": "claim",
+             "evidence": "新项", "fix": "新"},
+        ]
+        mixed_out = self.s._demote_new_soft_on_recheck(st, mixed)
+        self.assertEqual([i["id"] for i in mixed_out["issues"]], ["R6-01"],
+                         "只留上一轮未关闭的；清单外新 soft 不跟着拦")
+        self.assertTrue(any(a.get("id") == "R8-01"
+                            for a in mixed_out["advisories"]))
+
+        new_hard = copy.deepcopy(new_soft)
+        new_hard["status"] = "NEEDS_FIX"
+        new_hard["issues"][0]["severity"] = "hard"
+        new_hard["issues"][0]["category"] = "validation"
+        self.assertEqual(
+            self.s._demote_new_soft_on_recheck(st, new_hard)["status"], "NEEDS_FIX",
+            "新 hard 不能降级")
+
+        self.s.state["fix_required"] = []
+        self.s.state["fix_required_owner"] = ""
+        self.assertEqual(
+            self.s._demote_new_soft_on_recheck(st, new_soft)["status"], "REVISE_CLAIM",
+            "首轮必须先全量扫完，不能把首轮的 soft 降级")
+
+    def test_text_repair_stages_get_an_incremental_note(self):
+        """⑨/⑩/⑬/⑭ 的返修轮也要明确“只改点名处”，不能整篇重写/重排。"""
+        self.assertIn("不要重写全文", self.s._incremental_repair_note("write"))
+        self.assertIn("未变条目沿用上一轮", self.s._incremental_repair_note("mathproof"))
+        self.assertIn("不要重新通读全篇", self.s._incremental_repair_note("fix"))
+        self.assertIn("改动页 + 抽检", self.s._incremental_repair_note("format"))
+        self.assertEqual(self.s._incremental_repair_note("cross"), "")
+
+    def test_another_gates_fix_batch_cannot_demote_a_first_review(self):
+        """⑪ 留下的 `fix_required` 不许把 ⑫ 的**首评** soft 降级成 advisory。
+
+        实测 12:04 ⑫ 首评时 state["fix_required"] 还是 ⑪ 的 R7-01/R8-01；
+        旧代码把 ⑫ 自己的 R-01（AI 模板残留）/W-02 当“清单外新 soft”降级 ⇒ PASS，
+        ⑬ 被跳过，泄漏一直到 ⑮ 才被发现。判据：批的 owner 必须是本阶段、且本轮是复评。
+        """
+        dec = {"status": "NEEDS_FIX", "reason": "x", "issues": [
+            {"id": "R-01", "severity": "soft", "category": "claim",
+             "evidence": "AI 工具模板残留", "fix": "改成真实做过的事"}]}
+        self.s.state["fix_required"] = ["R7-01", "R8-01"]
+        self.s.state["fix_required_owner"] = "cross"
+        self.s.state["fix_rounds"] = {"cross": 1}
+        out = self.s._demote_new_soft_on_recheck(self.stage("rubric"), dec)
+        self.assertEqual(out["status"], "NEEDS_FIX",
+                         "别的门禁的返修批不能把 ⑫ 的首评 soft 降级")
+        self.assertEqual([i["id"] for i in out["issues"]], ["R-01"])
+        # 同一批但轮数为 0（首评）也不降级
+        self.s.state["fix_required_owner"] = "rubric"
+        self.s.state["fix_required"] = ["R-99"]
+        self.s.state["fix_rounds"] = {}
+        out2 = self.s._demote_new_soft_on_recheck(self.stage("rubric"), dec)
+        self.assertEqual(out2["status"], "NEEDS_FIX")
+
+    def test_new_batch_at_round_cap_is_handed_to_fix_not_halted(self):
+        """第 3 轮后复评又发现**新**判词 ⇒ 新一批，重新给 3 轮，不能直接 halt。
+
+        旧实现按总轮数计：第 3 轮刚把 R6 改完，复评发现 R7-01，`_done >= 3` 直接转黄灯，
+        R7-01 一次都没交给 ⑬。新口径按“同一批”计：id 完全不相交 ⇒ 轮数重置。
+        """
+        fixed = {"done": False, "preset": False}
+
+        def after(sid):
+            if sid == "fix":
+                fixed["done"] = True
+                path = self.root / "paper/blocks/abstract.tex"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                prior = path.read_text(encoding="utf-8") if path.exists() else ""
+                path.write_text(prior + "\n% fix R7\n", encoding="utf-8")
+
+        calls = self.install_successful_runner(after=after)
+
+        def gate(st):
+            if st["id"] == "cross" and not fixed["done"]:
+                if not fixed["preset"]:
+                    self.s.state["fix_rounds"] = {"cross": 3}
+                    self.s.state["fix_required"] = ["R6-01"]
+                    fixed["preset"] = True
+                return {"status": "REVISE_CLAIM", "reason": "x",
+                        "issues": [{"id": "R7-01", "category": "claim",
+                                    "severity": "soft", "evidence": "e", "fix": "f"}],
+                        "advisories": []}
+            return {"status": "PASS", "reason": "", "issues": [], "advisories": []}
+
+        self.s._gate_decision = gate
+        asyncio.run(self.s.run_all())
+        self.assertIn("fix", calls, "新一批判词必须交给 ⑬，不能因上一批的轮数到顶直接 halt")
+        self.assertEqual(calls.count("cross"), 2, "fix 后必须回 ⑪ 复评一次")
+        self.assertFalse(self.s.state.get("halt_gate"), self.s.state.get("halt_reason"))
+        self.assertTrue(self.s.state.get("run_completed"), self.s.state.get("halt_reason"))
+        self.assertEqual(self.s.state["fix_rounds"]["cross"], 1,
+                         "新一批重置为 0，复评返回后计为第 1 轮")
+
+    def test_same_batch_at_round_cap_still_halts(self):
+        """反向对照：**同一批**判词到第 3 轮仍未关 ⇒ 照旧转黄灯，不许无限续杯。"""
+        preset = {"done": False}
+
+        def gate(st):
+            if st["id"] == "cross":
+                if not preset["done"]:
+                    self.s.state["fix_rounds"] = {"cross": 3}
+                    self.s.state["fix_required"] = ["R6-01"]
+                    preset["done"] = True
+                return {"status": "REVISE_CLAIM", "reason": "x",
+                        "issues": [{"id": "R6-01", "category": "claim",
+                                    "severity": "soft", "evidence": "e", "fix": "f"}],
+                        "advisories": []}
+            return {"status": "PASS", "reason": "", "issues": [], "advisories": []}
+
+        self.s._gate_decision = gate
+        calls = self.install_successful_runner()
+        asyncio.run(self.s.run_all())
+        self.assertNotIn("fix", calls, "同一批已修 3 轮仍不过 ⇒ 不能再交给 ⑬")
+        self.assertTrue(self.s.state.get("halt_gate"))
+        self.assertFalse(self.s.state.get("run_completed"))
 
     def test_fix_must_hand_back_a_disposition_for_every_verdict(self):
         """13Repair-by-rubric-verdict 交不出逐条处置表 → 打回。
@@ -1418,7 +1768,8 @@ class WorkflowTests(unittest.TestCase):
         empty = [p.name for p in stamp.iterdir() if p.is_dir() and not any(p.iterdir())]
         self.assertEqual(empty, [], f"不该有空目录：{empty}")
 
-    # ---- 换题轮转：两个「最新」指针 ----
+    # 换题轮转：两个「最新」指针
+
 
     def _pointers(self):
         root = self.root / "产物"
@@ -1611,7 +1962,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue((self.root / "reports").is_dir(),
                         "reports/ 本身要重建 —— 后续阶段得往这里写")
 
-    # ---- 各阶段产物：每阶段跑完镜像一份 ----
+    # 各阶段产物：每阶段跑完镜像一份
+
 
     def test_stage_snapshot_mirrors_overwrites_and_deletes(self):
         """幂等 = **对齐**，不是累加：源改了就更新、源删了就跟着删、`__pycache__` 不进来。
@@ -2032,8 +2384,8 @@ class WorkflowTests(unittest.TestCase):
         (self.root / "paper/main.tex").write_text(r"\papertitle{测试标题}", encoding="utf-8")
         (self.root / "paper/main.pdf").write_bytes(b"%PDF-1.4\n" + b"x" * 50)
         self.assertTrue(self.s._real_collect_outputs(final=False), "没有清单也该能先收一批")
-        # 正式交付（final=True）不能吞 check 的硬问题：临时清单缺核心件 ⇒ 必须失败
-        # （2026-10-17 审计实测：这里曾把缺核心件的包报成「链完成并收集交付物」）。
+        # 正式交付（final=True）不能吞 check 的硬问题：临时清单缺核心件 ⇒ 必须失败，
+        # 不能把缺核心件的包报成「链完成并收集交付物」。
         self.assertFalse(self.s._real_collect_outputs(),
                          "final=True + 无清单 + 缺核心件 ⇒ 不许报成功")
         out = self.s._submission_dir()
@@ -2070,7 +2422,8 @@ class WorkflowTests(unittest.TestCase):
         leftovers = [p.name for p in sub.parent.iterdir() if p.name.startswith(".")]
         self.assertEqual(leftovers, [], f"打包失败留了中间件：{leftovers}")
 
-    # ---- 跨盘 / 被占用：暂存工作区原件 ----
+    # 跨盘 / 被占用：暂存工作区原件
+
 
     def test_a_full_wipe_also_clears_the_showcase_and_the_two_pointers(self):
         """整链清空（从 ① 重跑）必须把**展示区**与**两个「最新」指针**一并收走。
@@ -2211,7 +2564,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse((self.root / "runtime/quality/feedback").exists(),
                          "换题后上一题的返修回执还在 ⇒ 新一轮 ② 会挂在「缺返修台账」上")
 
-    # ---- 归档命名口径：自动只按时间；手动才用用户填的名称 ----
+    # 归档命名口径：自动只按时间；手动才用用户填的名称
+
 
     def test_automatic_archive_uses_time_only_and_manual_name_is_optional(self):
         """自动换题只按时间；手动归档才用用户填的名称（空则回落到时间）。"""
@@ -2245,7 +2599,8 @@ class WorkflowTests(unittest.TestCase):
                          "回了指向不存在目录的 archived_to —— 那是冒充成功")
         self.assertIn("note", resp)
 
-    # ---- 题目标识非法时不许把出口炸掉 ----
+    # 题目标识非法时不许把出口炸掉
+
 
     def test_start_rejects_an_illegal_problem_id(self):
         """落盘前必须校验题目标识。
@@ -2900,7 +3255,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(out["status"], "UNVERIFIED")
         self.assertEqual(out["reason"], "conflicting_verdict")
 
-    # ---- 裁决过期 ≠ 裁决写坏 ----
+    # 裁决过期 ≠ 裁决写坏
+
 
     def _gate_sidecar(self, digest, status="NEEDS_FIX", issues=None, advisories=None):
         """写一份 v2 门禁产物（报告 + 侧车），侧车声明 digest。"""
@@ -3485,7 +3841,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(caps, [self.s.CALL_PROTOCOL_CAP])
 
 
-    # ---------------- 人工决策（黄灯）----------------
+    # 人工决策（黄灯）
+
 
     def test_effective_limits_pure(self):
         """超时上限纯函数：默认 / 用户覆盖 / 协议修复优先级。"""
@@ -3504,7 +3861,7 @@ class WorkflowTests(unittest.TestCase):
         #   解耦的代价如实认：慢但在等 API 的阶段会每 STALL_CONN 亮一次黄灯问一次。
         self.assertEqual(s._effective_limits("code"), (1500, s.STALL_SILENT))
         self.assertEqual(s._effective_limits("code", has_conn=True), (1500, s.STALL_CONN))
-        # 天花板现在**高于**默认值：延长累积到 2400 秒应当照数生效（旧实现会被夹回 1800）
+        # 天花板高于默认值：延长累积到 2400 秒应当照数生效，不能被夹回 1800。
         s.state["retry_cap"]["code"] = 2400
         self.assertEqual(s._effective_limits("code"), (2400, s.STALL_SILENT))
         self.assertGreater(s.RETRY_CAP_MAX, s.RETRY_CAP_DEFAULT,
@@ -4135,14 +4492,14 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("rubric", calls,
                       f"forward 把没跑过的 ⑫ 跨过去了（落到 ⑭ 去了）：{calls}")
 
-    def test_the_handoff_marker_is_consumed_even_when_the_repair_fails(self):
-        """⑫→⑬ 的「回来复评」标志必须在 ⑬ 的**每一种出路**上被消费掉。
+    def test_the_handoff_marker_survives_failed_retry_but_not_abandonment(self):
+        """⑫→⑬ 的交接单在 13 暂停/失败后要留着，供「再试一次」回跳；放弃才清。
 
-        若 ⑬ 执行失败（rc≠0）→ 黄灯 → 标志还挂着 True，而唯一的消费点
-        （⑬ 跑完那段跳回 ⑫）永远走不到 ⇒ 人工修好、认证续跑时 ⑫ 一次都不复评，
-        链却照常跑完 ⑭⑮⑯ 并报成功，而 ⑫ 的 NEEDS_FIX 裁决从未被重新看过。
-        判定：标志在**进入 ⑬ 那一轮的开头**就取走（`run_all` 的 `_rubric_handoff`），
-        无论 ⑬ 走真跑 / 被接管 / 豁免 / stale / manual / 失败哪条路。
+        旧实现进入 ⑬ 就清空标志，导致暂停后点「再试一次」，⑬ 跑完直接去 ⑭，
+        跳过交接方 ⑪ 和其后的 ⑫（2026-10-29 实测）。现在：
+          · 失败/暂停 → 黄灯留在 ⑬，标志保留（retry 需要它）；
+          · retry 成功 → `_back_to_judge` 回跳并清标志；
+          · rollback/disclose/attest/stop → 显式清标志，防悬空。
         """
         self.install_successful_runner()
         asyncio.run(self.s.run_all())
@@ -4164,8 +4521,105 @@ class WorkflowTests(unittest.TestCase):
         asyncio.run(self.s.run_all())
         p = self.s.state.get("pending") or {}
         self.assertEqual(p.get("stage"), "fix", f"应停在 ⑬ 的黄灯上：{p.get('stage')}")
+        self.assertEqual(self.s.state["fix_loop_return"], "rubric",
+                         "失败/暂停时必须保留交接单 —— 「再试一次」靠它回跳 ⑫")
+        # 驱动重启后也必须从 pending 恢复 —— 内存态标志不能是唯一载体。
+        s2 = load_server(self.root)
+        self.assertEqual(s2.state["fix_loop_return"], "rubric",
+                         "重启后 pending 里的交接方必须恢复到内存态")
+
+    def test_retry_after_failed_repair_returns_to_the_handoff_judge(self):
+        """⑬ 失败后点「再试一次」：跑完必须回 ⑫，不能直接去 ⑭。"""
+        calls = []
+        fixed = {"done": False}
+
+        def after(sid):
+            calls.append(sid)
+            if sid == "fix":
+                fixed["done"] = True
+                path = self.root / "paper/blocks/abstract.tex"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                prior = path.read_text(encoding="utf-8") if path.exists() else ""
+                path.write_text(prior + "\n% retry repair\n", encoding="utf-8")
+
+        calls = self.install_successful_runner(after=after)
+        real = self.s._call
+        failed_once = {"done": False}
+
+        async def fail_first_fix(prompt, sid, cap=None):
+            if sid == "fix" and not failed_once["done"]:
+                failed_once["done"] = True
+                calls.append("fix")
+                return 1, "boom", False
+            return await real(prompt, sid, cap)
+
+        self.s._call = fail_first_fix
+        self.s._gate_decision = lambda st: (
+            {"status": "NEEDS_FIX", "reason": "paper_repair_required", "target": "fix",
+             "issues": [{"id": "r1", "category": "claim", "tier": "must"}], "advisories": []}
+            if st["id"] == "rubric" and not fixed["done"]
+            else {"status": "PASS", "reason": "", "issues": [], "advisories": []})
+        asyncio.run(self.s.run_all())
+        self.assertEqual(self.s.state.get("pending", {}).get("stage"), "fix")
+        self.assertEqual(self.s.state["fix_loop_return"], "rubric")
+
+        r = asyncio.run(self.s._apply_decision(self.s.DecisionReq(action="retry")))
+        self.s._set_start_index(r["resume_index"])
+        calls.clear()
+        asyncio.run(self.s.run_all())
+        self.assertIn("fix", calls, calls)
+        i_fix = calls.index("fix")
+        self.assertIn("rubric", calls[i_fix + 1:],
+                      f"⑬ 重试后必须回 ⑫ 复评，实际 {calls}")
         self.assertFalse(self.s.state["fix_loop_return"],
-                         "⑫ 的交接标志不许悬空 —— 它就是「还要回 ⑫ 复评一次」这个承诺")
+                         "回到交接方并处理完后，标志必须清掉")
+
+    def test_retry_after_failed_cross_repair_returns_to_cross(self):
+        """⑪→⑬ 失败后重试：13 跑完必须先回 11，再进 12。"""
+        fixed = {"done": False}
+        calls = []
+
+        def after(sid):
+            if sid == "fix":
+                fixed["done"] = True
+                p = self.root / "paper/blocks/abstract.tex"
+                p.parent.mkdir(parents=True, exist_ok=True)
+                old = p.read_text(encoding="utf-8") if p.exists() else ""
+                p.write_text(old + "\n% cross retry\n", encoding="utf-8")
+
+        calls = self.install_successful_runner(after=after)
+        real = self.s._call
+        failed_once = {"done": False}
+
+        async def fail_first_fix(prompt, sid, cap=None):
+            if sid == "fix" and not failed_once["done"]:
+                failed_once["done"] = True
+                calls.append("fix")
+                return 1, "boom", False
+            return await real(prompt, sid, cap)
+
+        self.s._call = fail_first_fix
+        claim = {"id": "R3-01", "severity": "soft", "category": "claim",
+                 "check_ids": ["narrative_consistency"], "evidence": "e",
+                 "fix": "f", "recheck": "r"}
+        self.s._gate_decision = lambda st: (
+            {"status": "REVISE_CLAIM", "reason": "content_repair_required",
+             "issues": [claim], "checks": []}
+            if st["id"] == "cross" and not fixed["done"]
+            else {"status": "PASS", "reason": "", "issues": [], "advisories": []})
+        asyncio.run(self.s.run_all())
+        self.assertEqual(self.s.state.get("pending", {}).get("stage"), "fix")
+        self.assertEqual(self.s.state["fix_loop_return"], "cross")
+
+        r = asyncio.run(self.s._apply_decision(self.s.DecisionReq(action="retry")))
+        self.s._set_start_index(r["resume_index"])
+        calls.clear()
+        asyncio.run(self.s.run_all())
+        i_fix = calls.index("fix")
+        self.assertIn("cross", calls[i_fix + 1:], f"必须先回 ⑪，实际 {calls}")
+        self.assertIn("rubric", calls[i_fix + 1:], f"再进 ⑫，实际 {calls}")
+        self.assertLess(calls.index("cross", i_fix), calls.index("rubric", i_fix),
+                        f"顺序必须是 13→11→12，实际 {calls}")
 
     def test_an_overtime_light_always_offers_extend(self):
         """超时黄灯**必须**带「延长」—— 哪怕那份裁决同时是"过期"的。
@@ -5275,11 +5729,11 @@ class RevivedPendingActionsTests(unittest.TestCase):
 
 
 class FigureGateDataLockRoutingTests(unittest.TestCase):
-    """⑧ 的机械地板：数据层问题直接回 ④，画法/契约问题回 ⑦。
+    """⑧ 的机械地板：数据层问题交 ⑤ 复核，画法/契约问题回 ⑦。
 
     ④/⑦ 解耦后，`[lock:data]` 意味着 bundle/source 在锁之后变了 —— ⑦ 只读数据，
-    重画多少次都是错的。驱动必须把这一类路由到 `code`（category=data_integrity），
-    不能让它跟“图丑”一样回 ⑦ 白跑一轮。
+    重画多少次都是错的。但 ⑧ 只判图，数据契约归 ⑤：驱动必须把这一类路由到
+    `audit`（category=data_integrity），再由 ⑤ 交回 ④，不能 ⑧→④ 直连。
     """
 
     def setUp(self):
@@ -5296,9 +5750,10 @@ class FigureGateDataLockRoutingTests(unittest.TestCase):
         stage = next(x for x in self.s.STAGES if x["id"] == "figreview")
         return self.s._gate_decision(stage)
 
-    def test_lock_data_goes_back_to_coding(self):
+    def test_lock_data_goes_to_audit_not_coding(self):
         out = self._decide("[lock:data] q3: bundle 的 sha256 与锁不一致")
-        self.assertEqual(out["target"], "code")
+        self.assertEqual(out["target"], "audit")
+        self.assertEqual(out["reason"], "data_contract_escape")
         self.assertEqual(out["issues"][0]["category"], "data_integrity")
 
     def test_lock_contract_and_visual_issues_go_back_to_drawio(self):
@@ -5308,8 +5763,63 @@ class FigureGateDataLockRoutingTests(unittest.TestCase):
 
     def test_mixed_data_and_visual_prefers_data(self):
         out = self._decide("[lock:data] q3: source 变了", visual=["q3: 图例压数据"])
-        self.assertEqual(out["target"], "code",
-                         "混在一起时必须先修数据；重画不会修好数据")
+        self.assertEqual(out["target"], "audit",
+                         "混在一起时必须先修数据；⑧ 交 ⑤，不直接回 ④")
+
+
+class AuditFigureLockFloorTests(unittest.TestCase):
+    """⑤ 的机械地板必须自己看到 `[lock:data]`/`[lock:contract]`。
+
+    否则 ⑧ 把数据问题转给 ⑤ 后，⑤ 只会查 spec claim 而放行，链会在
+    ⑤→⑦→⑧→⑤ 之间空转。`--no-meta` 是必须的：meta/manifest 是 ⑦ 的渲染产物。
+    """
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        (self.root / "config").mkdir(parents=True)
+        (self.root / "config/visualization.json").write_text("{}", encoding="utf-8")
+        (self.root / "figures/spec").mkdir(parents=True)
+        (self.root / "figures/spec/x.json").write_text("{}", encoding="utf-8")
+        # 让 helper 走到 subprocess 分支（否则它会因「脚本缺件」直接返回空）。
+        script = self.root / "skills/research-figures/data-figures/scripts/figure_lock.py"
+        script.parent.mkdir(parents=True)
+        script.write_text("", encoding="utf-8")
+        self.s = load_server(self.root)
+
+    def _floor(self):
+        stage = next(x for x in self.s.STAGES if x["id"] == "audit")
+        self.s._check_spec_claims_issues = lambda: []
+        return self.s._mechanical_floor(stage)
+
+    def test_lock_data_fails_audit_with_code_target(self):
+        self.s._check_figure_lock_issues = lambda: ["[lock:data] x: bundle 变了"]
+        out = self._floor()
+        self.assertEqual(out["target"], "code")
+        self.assertEqual(out["status"], "NEEDS_FIX")
+        self.assertEqual(out["issues"][0]["id"], "figure_lock")
+
+    def test_data_only_bundle_without_lock_is_not_a_hard_failure(self):
+        # 主图渲染器可能在 figures/make_figures.py 生成前就读这个 bundle。
+        from unittest import mock
+        import subprocess as _subprocess
+
+        payload = ('{"status":"FAIL","issues":["[lock:contract] q2_network: 有 figures/data/ '
+                   '产物但没有 figures/q2_network.lock.json"],"advisories":[]}')
+        proc = _subprocess.CompletedProcess(args=[], returncode=1, stdout=payload, stderr="")
+        with mock.patch.object(self.s.subprocess, "run", return_value=proc):
+            self.assertEqual(self.s._check_figure_lock_issues(), [])
+
+    def test_spec_without_lock_is_kept(self):
+        from unittest import mock
+        import subprocess as _subprocess
+
+        payload = ('{"status":"FAIL","issues":["[lock:contract] x: 有 figures/spec/ 产物但没有 '
+                   'figures/x.lock.json"],"advisories":[]}')
+        proc = _subprocess.CompletedProcess(args=[], returncode=1, stdout=payload, stderr="")
+        with mock.patch.object(self.s.subprocess, "run", return_value=proc):
+            self.assertEqual(len(self.s._check_figure_lock_issues()), 1)
 
 
 class FigureOnlyRollbackTests(unittest.TestCase):
@@ -5388,7 +5898,8 @@ class FigureOnlyRollbackTests(unittest.TestCase):
         self.assertFalse((self.root / "reports/ANALYSIS_MODELING_REPORT.md").is_file(),
                          "回退到 ② 却没搬它的产物 —— `_rels` 被改宽了")
 
-    # ---- 交回那一盏灯：pending 是空壳 ⇒ 回查它上一轮拿到的上游门禁回执 ----
+    # 交回那一盏灯：pending 是空壳 ⇒ 回查它上一轮拿到的上游门禁回执
+
     #  ⑦技术路线图 交回 ④ 时它**不是门禁** ⇒ pending 的 issues 天然为空
     #  ⇒ ① `_figure_only_defects([])` = False ⇒ 明明全是 diagram，也把整包
     #     数值产物搬走（④ 回来得自己 robocopy 搬回；想不起来就是从零重算）；
@@ -5823,7 +6334,7 @@ class MechanicalFloorWiringTests(unittest.TestCase):
         (self.root / "paper/sections").mkdir(parents=True)
         real = self.s.check_skeleton.skeleton_issues
         # 只观察结构那一条：把骨架判据隔离掉（否则它会先报“找不到模板骨架”）
-        self.s.check_skeleton.skeleton_issues = lambda root: []
+        self.s.check_skeleton.skeleton_issues = lambda root, **kwargs: []
         self.addCleanup(setattr, self.s.check_skeleton, "skeleton_issues", real)
         self.assertIsNone(self.s._mechanical_floor(self.stage("verify")),
                           "没有 paper/structure.json 却拿结构判据拦门禁")
@@ -5900,7 +6411,83 @@ class InnovationSidecarReceiptTest(unittest.TestCase):
 class InnovationFloorRoutingTests(unittest.TestCase):
     """⑮ 的创新地板要把“台账为空/2.5 为空”送回 ②，而不是让 ⑨ 反复重跑。"""
 
-    def test_an_empty_2_5_routes_back_to_modeling(self):
+    def test_an_empty_2_5_routes_to_paper_evidence(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "config").mkdir()
+            (root / "config/innovation.json").write_text("{}", encoding="utf-8")
+            (root / "reports").mkdir()
+            (root / "reports/ANALYSIS_MODELING_REPORT.md").write_text(
+                "# 建模报告\n", encoding="utf-8")
+            item = {
+                "question": "Q1", "lens": "closure", "type": "closure",
+                "baseline_id": "B1", "failure_mode": "f", "intervention": "i",
+                "claim": "c", "predicted_delta": "d", "test": "t", "kill_if": "k",
+                "status": "rejected", "reject_reason": "测试用",
+            }
+            ledger = {
+                "schema_version": 1,
+                "report": "reports/ANALYSIS_MODELING_REPORT.md",
+                "panel": {"lenses": ["mechanism", "data", "adversarial", "closure"],
+                          "candidates": 4},
+                "baselines": [{"id": "B1", "question": "Q1", "model": "m",
+                               "headline": "h"}],
+                "items": [dict(item, id=f"I{n}", lens=lens) for n, lens in
+                          enumerate(("mechanism", "data", "adversarial", "closure"), 1)],
+                "no_adoption_reason": "本题没有值得做的增量",
+            }
+            (root / "reports/INNOVATION_LEDGER.json").write_text(
+                json.dumps(ledger, ensure_ascii=False), encoding="utf-8")
+            s = load_server(root)
+            failed = s._innovation_floor("verify")
+            self.assertIsNotNone(failed)
+            self.assertEqual(failed["target"], "write",
+                             "台账已写 no_adoption_reason；缺的是 ⑨ 的论文侧证据")
+            self.assertIn("INNOVATION_PAPER.json", failed["issues"][0]["evidence"])
+            self.assertIn("回 ⑨", failed["issues"][0]["fix"])
+
+    def test_an_empty_2_4_slot_also_routes_to_paper_evidence(self):
+        """三问时实际编号是 2.4；缺 ⑨ 的论文侧证据，仍应送回 ⑨。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "config").mkdir()
+            (root / "config/innovation.json").write_text("{}", encoding="utf-8")
+            (root / "reports").mkdir()
+            (root / "reports/ANALYSIS_MODELING_REPORT.md").write_text(
+                "# 建模报告\n", encoding="utf-8")
+            (root / "paper").mkdir()
+            (root / "paper/structure.json").write_text(
+                json.dumps({"problem_count": 3}), encoding="utf-8")
+            item = {
+                "question": "Q1", "lens": "closure", "type": "closure",
+                "baseline_id": "B1", "failure_mode": "f", "intervention": "i",
+                "claim": "c", "predicted_delta": "d", "test": "t", "kill_if": "k",
+                "status": "rejected", "reject_reason": "测试用",
+            }
+            ledger = {
+                "schema_version": 1,
+                "report": "reports/ANALYSIS_MODELING_REPORT.md",
+                "panel": {"lenses": ["mechanism", "data", "adversarial", "closure"],
+                          "candidates": 4},
+                "baselines": [{"id": "B1", "question": "Q1", "model": "m",
+                               "headline": "h"}],
+                "items": [dict(item, id=f"I{n}", lens=lens) for n, lens in
+                          enumerate(("mechanism", "data", "adversarial", "closure"), 1)],
+                "no_adoption_reason": "本题没有值得做的增量",
+            }
+            (root / "reports/INNOVATION_LEDGER.json").write_text(
+                json.dumps(ledger, ensure_ascii=False), encoding="utf-8")
+            s = load_server(root)
+            failed = s._innovation_floor("verify")
+            self.assertIsNotNone(failed)
+            self.assertEqual(failed["target"], "write",
+                             "台账已写 no_adoption_reason；缺的是 ⑨ 的论文侧证据")
+            self.assertIn("2.4", failed["issues"][0]["evidence"])
+            self.assertIn("INNOVATION_PAPER.json", failed["issues"][0]["evidence"])
+            self.assertIn("回 ⑨", failed["issues"][0]["fix"])
+
+    def test_analysis_gate_rejects_panel_cut_short(self):
+        """② 自身也要闸：lenses 写了 4 个、items 少一个视角 ⇒ 不能绿灯等 ③。"""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             (root / "config").mkdir()
@@ -5922,17 +6509,87 @@ class InnovationFloorRoutingTests(unittest.TestCase):
                 "baselines": [{"id": "B1", "question": "Q1", "model": "m",
                                "headline": "h"}],
                 "items": [dict(item, id=f"I{n}") for n in (1, 2, 3)],
-                "no_adoption_reason": "本题没有值得做的增量",
+                "no_adoption_reason": "测试用",
+            }
+            (root / "reports/INNOVATION_LEDGER.json").write_text(
+                json.dumps(ledger, ensure_ascii=False), encoding="utf-8")
+            s = load_server(root)
+            st = next(x for x in s.STAGES if x["id"] == "analysis")
+            decision = s._gate_decision(st)
+            self.assertEqual(decision["status"], "NEEDS_FIX")
+            self.assertEqual(decision["target"], "analysis")
+            self.assertIn("没有这些视角的候选", " ".join(
+                str(i.get("evidence") or "") for i in decision["issues"]))
+
+    def test_no_no_adoption_reason_routes_to_modeling(self):
+        """台账没解释为什么没有 adopted ⇒ 这是 ② 的设计问题。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "config").mkdir()
+            (root / "config/innovation.json").write_text("{}", encoding="utf-8")
+            (root / "reports").mkdir()
+            (root / "reports/ANALYSIS_MODELING_REPORT.md").write_text(
+                "# 建模报告\n", encoding="utf-8")
+            item = {
+                "question": "Q1", "lens": "closure", "type": "closure",
+                "baseline_id": "B1", "failure_mode": "f", "intervention": "i",
+                "claim": "c", "predicted_delta": "d", "test": "t", "kill_if": "k",
+                "status": "rejected", "reject_reason": "测试用",
+            }
+            ledger = {
+                "schema_version": 1,
+                "report": "reports/ANALYSIS_MODELING_REPORT.md",
+                "panel": {"lenses": ["mechanism", "data", "adversarial", "closure"],
+                          "candidates": 4},
+                "baselines": [{"id": "B1", "question": "Q1", "model": "m",
+                               "headline": "h"}],
+                "items": [dict(item, id=f"I{n}", lens=lens) for n, lens in
+                          enumerate(("mechanism", "data", "adversarial", "closure"), 1)],
             }
             (root / "reports/INNOVATION_LEDGER.json").write_text(
                 json.dumps(ledger, ensure_ascii=False), encoding="utf-8")
             s = load_server(root)
             failed = s._innovation_floor("verify")
             self.assertIsNotNone(failed)
-            self.assertEqual(failed["target"], "analysis",
-                             "2.5 为空是 ② 的设计问题，送回 ⑨ 只会空转")
-            self.assertIn("2.5 不能为空", failed["issues"][0]["evidence"])
-            self.assertIn("回 ②", failed["issues"][0]["fix"])
+            self.assertEqual(failed["target"], "analysis")
+            self.assertIn("没有 adopted", failed["issues"][0]["evidence"])
+
+    def test_a_malformed_paper_sidecar_routes_to_writing(self):
+        """INNOVATION_PAPER.json 写坏了是 ⑨ 的文件，不能送回 ②。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "config").mkdir()
+            (root / "config/innovation.json").write_text("{}", encoding="utf-8")
+            (root / "reports").mkdir()
+            (root / "reports/ANALYSIS_MODELING_REPORT.md").write_text(
+                "# 建模报告\n", encoding="utf-8")
+            item = {
+                "question": "Q1", "lens": "closure", "type": "closure",
+                "baseline_id": "B1", "failure_mode": "f", "intervention": "i",
+                "claim": "c", "predicted_delta": "d", "test": "t", "kill_if": "k",
+                "status": "rejected", "reject_reason": "测试用",
+            }
+            ledger = {
+                "schema_version": 1,
+                "report": "reports/ANALYSIS_MODELING_REPORT.md",
+                "panel": {"lenses": ["mechanism", "data", "adversarial", "closure"],
+                          "candidates": 4},
+                "baselines": [{"id": "B1", "question": "Q1", "model": "m",
+                               "headline": "h"}],
+                "items": [dict(item, id=f"I{n}", lens=lens) for n, lens in
+                          enumerate(("mechanism", "data", "adversarial", "closure"), 1)],
+                "no_adoption_reason": "本题没有值得做的增量",
+            }
+            (root / "reports/INNOVATION_LEDGER.json").write_text(
+                json.dumps(ledger, ensure_ascii=False), encoding="utf-8")
+            (root / "reports/INNOVATION_PAPER.json").write_text(
+                json.dumps({"items": {}}, ensure_ascii=False), encoding="utf-8")
+            s = load_server(root)
+            failed = s._innovation_floor("verify")
+            self.assertIsNotNone(failed)
+            self.assertEqual(failed["target"], "write",
+                             "paper sidecar 是 ⑨ 的文件，不能送回 ②")
+            self.assertIn("INNOVATION_PAPER", failed["issues"][0]["evidence"])
 
     def test_a_missing_ledger_routes_back_to_modeling(self):
         with tempfile.TemporaryDirectory() as td:
@@ -5948,20 +6605,18 @@ class InnovationFloorRoutingTests(unittest.TestCase):
 
 
 class MechanicalCheckerLoggingTests(unittest.TestCase):
-    """⑧ 的机械检查器（selection / plate / studio / figure-mix）崩溃或缺件时必须留日志。
+    """⑧ 的机械检查器（selection / director gate / studio / figure-mix）崩溃或缺件时必须留日志。
 
     它们的行为相同，只是脚本路径与 wrapper 不同 —— 参数化成一个类，
     保留全部场景，不再维护多份复制。
     """
 
     CHECKERS = (
-        ("check_selection", "skills/figure-studio/scripts/check_selection.py",
-         "_check_selection_issues"),
-        ("check_plate", "skills/plate-figure/scripts/check_plate.py",
-         "_check_plate_issues"),
-        ("audit_studio", "skills/figure-studio/scripts/audit_studio.py",
+        ("director_gate", "skills/research-figures/director/gate.py",
+         "_check_director_issues"),
+        ("audit_studio", "skills/research-figures/data-figures/scripts/audit_studio.py",
          "_audit_studio_issues"),
-        ("check_figure_mix", "skills/figure-studio/scripts/check_figure_mix.py",
+        ("check_figure_mix", "skills/research-figures/data-figures/scripts/check_figure_mix.py",
          "_check_figure_mix_issues"),
     )
 
@@ -6024,11 +6679,11 @@ class MechanicalCheckerLoggingTests(unittest.TestCase):
             self.assertIn("check_roadmap_design", text)
             self.assertIn("没有输出", text)
 
-    def test_check_plate_is_invoked_with_json_output(self):
-        """check_plate 默认打印 PASS/FAIL 文本；不加 --json 时 json.loads 会静默吞掉整项检查。"""
+    def test_director_gate_is_invoked_with_project_root(self):
+        """director gate 以工程根为参数；它始终输出 JSON，不能靠 --json 开关。"""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            script = root / "skills/plate-figure/scripts/check_plate.py"
+            script = root / "skills/research-figures/director/gate.py"
             script.parent.mkdir(parents=True)
             script.write_text("", encoding="utf-8")
             s = load_server(root)
@@ -6039,15 +6694,17 @@ class MechanicalCheckerLoggingTests(unittest.TestCase):
                 return types.SimpleNamespace(stdout='{"issues": []}', returncode=0)
 
             s.subprocess = types.SimpleNamespace(run=run)
-            self.assertEqual(s._check_plate_issues(), [])
-            self.assertIn("--json", seen["cmd"],
-                          "check_plate 不加 --json 时输出不是 JSON，plate 检查会被当成崩溃跳过")
+            self.assertEqual(s._check_director_issues(), [])
+            self.assertIn(str(root), [str(x) for x in seen["cmd"]],
+                          "director gate 必须收到工程根，否则会去检查另一个工作区")
+            self.assertNotIn("--json", seen["cmd"],
+                             "director gate 默认输出 JSON，不应依赖 --json 开关")
 
-    def test_figure_policy_text_uses_the_checker_budget(self):
-        """提示词里的预算必须来自检查器/配置，不能手写一套过时数字。"""
+    def test_figure_policy_text_does_not_inject_recipe_budgets(self):
+        """⑦ prompt 不再带 recipe 数量上限；混排由候选池和家族统计决定。"""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            script = root / "skills/figure-studio/scripts/check_figure_mix.py"
+            script = root / "skills/research-figures/data-figures/scripts/check_figure_mix.py"
             script.parent.mkdir(parents=True)
             script.write_text(
                 "def check(root):\n"
@@ -6055,18 +6712,41 @@ class MechanicalCheckerLoggingTests(unittest.TestCase):
                 "            'distribution_figures': [], 'bar_figures': [],\n"
                 "            'line_panels': 0, 'field_panels': 0, 'field_map_panels': 0,\n"
                 "            'heatmap_panels': 0, 'annotated_heatmaps': 0,\n"
-                "            'distribution_panels': 0, 'issues': [], 'advisories': [],\n"
-                "            'min_line_panels': 4, 'max_line_panels': 6,\n"
-                "            'max_field_panels': 2, 'max_field_maps': 1, 'max_heatmaps': 1,\n"
-                "            'min_annotated_heatmaps': 1, 'max_distribution_panels': 1}\n"
+                "            'distribution_panels': 0, 'issues': [], 'advisories': []}\n"
                 "def duplicate_ids(root):\n"
                 "    return []\n", encoding="utf-8")
             s = load_server(root)
             text = s._figure_policy_text()
-            self.assertIn("4–6", text)
-            self.assertIn("场≤2", text)
-            self.assertIn("雨云≤1", text)
-            self.assertNotIn("3–6", text, "提示词里还留着旧预算 3–6")
+            for old in ("4–6", "场≤2", "分布图≤1", "3–6", "预算"):
+                self.assertNotIn(old, text, f"提示词里还留着旧预算：{old}")
+            self.assertIn("候选池", text)
+            self.assertIn("alternatives", text)
+            self.assertNotIn("删旧 PDF", text)
+
+    def test_figure_policy_text_reports_claim_first_family_counts(self):
+        """claim-first 只报 atlas 家族计数，不写 recipe 上限。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            script = root / "skills/research-figures/data-figures/scripts/check_figure_mix.py"
+            script.parent.mkdir(parents=True)
+            script.write_text(
+                "def check(root):\n"
+                "    return {'mode': 'claim_first', 'atlas_types': 18,\n"
+                "            'line_panels': 6, 'field_map_panels': 2,\n"
+                "            'heatmap_panels': 1, 'distribution_panels': 2,\n"
+                "            'bar_panels': 1, 'sensitivity_figures': 1,\n"
+                "            'issues': [], 'advisories': []}\n"
+                "def duplicate_ids(root):\n"
+                "    return []\n"
+                "def duplicate_panel_map(root):\n"
+                "    return {}\n", encoding="utf-8")
+            s = load_server(root)
+            text = s._figure_policy_text()
+            self.assertIn("atlas 型 18 种", text)
+            self.assertIn("family_panels", text)
+            self.assertIn("check_visual_repetition", text)
+            self.assertNotIn("4–6", text)
+            self.assertNotIn("场≤2", text)
 
 
 class ResultExitTests(unittest.TestCase):
@@ -6190,6 +6870,203 @@ class ResultExitTests(unittest.TestCase):
         self.assertTrue(self.s._result_exit_ready("figreview", now - 800, sh, now))
         sh_no_result = dict(sh, result_seen=False)
         self.assertFalse(self.s._result_exit_ready("figreview", now - 800, sh_no_result, now))
+
+
+class FigreviewDataContractDecouplingTests(unittest.TestCase):
+    """⑧ 只判图；data_integrity 由 ⑤/⑥ 负责，不能在 ⑧ 触发 ④ 回退。"""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.s = load_server(Path(self.temp.name))
+
+    def test_data_only_is_routed_to_audit_not_code(self):
+        out = self.s._route_figreview_data_issues_to_audit({
+            "status": "FAIL", "reason": "structured", "target": "code",
+            "issues": [{"id": "D1", "category": "data_integrity", "severity": "hard"}],
+            "advisories": [],
+        })
+        self.assertEqual(out["status"], "FAIL")
+        self.assertEqual(out["target"], "audit")
+        self.assertEqual([i["id"] for i in out["issues"]], ["D1"])
+
+    def test_data_and_diagram_only_the_diagram_fails_and_targets_drawio(self):
+        out = self.s._route_figreview_data_issues_to_audit({
+            "status": "FAIL", "reason": "structured", "target": "code",
+            "issues": [
+                {"id": "D1", "category": "data_integrity", "severity": "hard"},
+                {"id": "G1", "category": "diagram", "severity": "hard"},
+            ],
+            "advisories": [],
+        })
+        self.assertEqual(out["status"], "FAIL")
+        self.assertEqual([i["id"] for i in out["issues"]], ["G1"])
+        self.assertEqual(out["target"], "drawio")
+        self.assertEqual(out["advisories"][0]["id"], "D1")
+
+    def test_diagram_only_is_untouched(self):
+        decision = {"status": "FAIL", "target": "drawio",
+                    "issues": [{"id": "G1", "category": "diagram"}]}
+        self.assertIs(self.s._route_figreview_data_issues_to_audit(decision), decision)
+
+    def test_a_data_issue_cannot_ride_a_pass(self):
+        # figreview 不在 content_quality.REQUIRED 里，enforce() 不查
+        # 「PASS 与 issues 矛盾」；路由函数必须把这类侧车判回 FAIL。
+        out = self.s._route_figreview_data_issues_to_audit({
+            "status": "PASS", "target": "drawio",
+            "issues": [{"id": "D1", "category": "data_integrity"}],
+            "advisories": [],
+        })
+        self.assertEqual(out["status"], "FAIL")
+        self.assertEqual(out["target"], "audit")
+
+
+class UnsettledFeedbackTests(unittest.TestCase):
+    """重启恢复判据时，只看每个判官的**最新路由**。
+
+    真实场景：⑧ 先是 target=drawio 的 7 条旧判据，后来又出了 target=code 的新判据。
+    如果按 target 分别取最新，drawio 会一直认回那 7 条旧判据，面板就把 ⑧ 的判据挂到 ⑦ 头上。
+    """
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.s = load_server(self.root)
+        self.s._waived = lambda *args: False
+        self.routes = self.root / "runtime" / "quality" / "routes"
+        self.feedback = self.root / "runtime" / "quality" / "feedback"
+
+    def _route(self, run, uid, judge, target, mtime, issues):
+        route = self.routes / run / f"{uid}.json"
+        route.parent.mkdir(parents=True, exist_ok=True)
+        route.write_text(json.dumps({"judge": judge, "target": target,
+                                     "run_id": run, "at": "2026-10-26T00:00:00"}),
+                         encoding="utf-8")
+        os.utime(route, (mtime, mtime))
+        folder = self.feedback / run / uid
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "gate_decision.json").write_text(
+            json.dumps({"stage": judge, "status": "FAIL", "target": target,
+                        "issues": issues}), encoding="utf-8")
+
+    def test_an_older_route_to_drawio_is_superseded_by_a_newer_route_to_code(self):
+        now = time.time()
+        self._route("old", "aaaa", "figreview", "drawio", now - 600,
+                    [{"id": f"OLD-{i}"} for i in range(7)])
+        self._route("new", "bbbb", "figreview", "code", now,
+                    [{"id": "NEW-1"}])
+        self.assertIsNone(self.s._unsettled_feedback("drawio"))
+        found = self.s._unsettled_feedback("code")
+        self.assertIsNotNone(found)
+        judge, folder, decision = found
+        self.assertEqual(judge, "figreview")
+        self.assertIn("new/bbbb", str(folder).replace("\\", "/"))
+        self.assertEqual([i["id"] for i in decision["issues"]], ["NEW-1"])
+
+    def test_a_newer_judge_route_without_feedback_does_not_resurrect_an_old_route(self):
+        now = time.time()
+        self._route("old", "cccc", "figreview", "code", now - 600,
+                    [{"id": "OLD-1"}])
+        route = self.routes / "new" / "dddd.json"
+        route.parent.mkdir(parents=True, exist_ok=True)
+        route.write_text(json.dumps({"judge": "figreview", "target": "code",
+                                     "run_id": "new", "at": "x"}), encoding="utf-8")
+        os.utime(route, (now, now))
+        self.assertIsNone(self.s._unsettled_feedback("code"))
+
+    def test_a_judge_outside_a_shortened_stage_list_is_ignored(self):
+        """回归用例会把 STAGES 截短；旧路由的 judge（如 audit）不能拿全局下标去索引。"""
+        now = time.time()
+        self._route("run", "eeee", "audit", "code", now, [{"id": "A1"}])
+        self.s.STAGES = [s for s in self.s.STAGES
+                         if s["id"] in {"literature", "analysis", "code", "write"}]
+        self.assertIsNone(self.s._unsettled_feedback("code"))
+
+
+class AuditVerdictDisplayMergeTests(unittest.TestCase):
+    """⑤ 门禁地板先返回时，裁决侧车里的 typed issues 不能消失在前端之外。
+
+    用户 2026-10-28：HIL 只显示一条 `implementation_fidelity`，正文却让去
+    `IMPLEMENTATION_AUDIT.json` 里找 —— 必须把 `figure_spec_scope` 与 soft claim
+    一起带到 pending，面板/HIL 才能逐条显示。
+    """
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        (self.root / "reports").mkdir(parents=True)
+        self.s = load_server(self.root)
+        self.stage = next(s for s in self.s.STAGES if s["id"] == "audit")
+        self.floor = {"status": "NEEDS_FIX", "reason": "implementation_fidelity_failed",
+                      "target": "code",
+                      "issues": [{"id": "implementation_fidelity", "severity": "hard",
+                                  "category": "implementation", "evidence": "摘要"}]}
+        self.s._mechanical_floor = lambda stage: dict(self.floor, issues=list(self.floor["issues"]))
+
+    def _write_verdict(self, issues):
+        path = (self.root / "reports" / self.stage["report"]).with_suffix(".verdict.json")
+        path.write_text(json.dumps({"schema_version": 2, "stage": "audit",
+                                    "status": "NEEDS_FIX", "issues": issues},
+                                   ensure_ascii=False), encoding="utf-8")
+
+    def test_hard_verdict_issues_replace_the_single_floor_summary(self):
+        self._write_verdict([
+            {"id": "implementation_fidelity_gaps", "severity": "hard",
+             "category": "implementation", "evidence": "7 条缺口", "fix": "补契约"},
+            {"id": "figure_spec_scope", "severity": "hard",
+             "category": "data_integrity", "evidence": "图 spec 量名错", "fix": "重出 spec"},
+        ])
+        dec = self.s._gate_decision(self.stage)
+        self.assertEqual([i["id"] for i in dec["issues"]],
+                         ["implementation_fidelity_gaps", "figure_spec_scope"])
+        self.assertEqual(dec["target"], "code")
+        self.assertEqual(dec["floor_issues"][0]["id"], "implementation_fidelity")
+
+    def test_soft_verdict_issues_are_advisories_not_gate_issues(self):
+        self._write_verdict([
+            {"id": "implementation_fidelity_gaps", "severity": "hard",
+             "category": "implementation", "evidence": "7 条缺口", "fix": "补契约"},
+            {"id": "claim_m10_05_sample_in", "severity": "soft",
+             "category": "claim", "evidence": "样本内未标注", "fix": "⑨ 写作时限定"},
+        ])
+        dec = self.s._gate_decision(self.stage)
+        self.assertEqual([i["id"] for i in dec["issues"]], ["implementation_fidelity_gaps"])
+        self.assertEqual([i["id"] for i in dec["advisories"]], ["claim_m10_05_sample_in"])
+
+    def test_without_a_verdict_the_floor_issue_is_kept(self):
+        dec = self.s._gate_decision(self.stage)
+        self.assertEqual([i["id"] for i in dec["issues"]], ["implementation_fidelity"])
+
+    def test_mathproof_baseline_finds_cache_snapshot_and_previous_report(self):
+        """⑩ 的旧 SKILL 路径 `cache/*_paper` 根本不存在；驱动要按真实 cache 结构注入基线。"""
+        cache = self.root / "产物" / "cache" / "2026.10.28_18.01.28"
+        paper = cache / "论文撰写" / "paper"
+        paper.mkdir(parents=True)
+        (paper / "main.tex").write_text("x", encoding="utf-8")
+        report = cache / "数学论证门禁" / "MATH_PROOF_REPORT.md"
+        report.parent.mkdir(parents=True)
+        report.write_text("# prior\n", encoding="utf-8")
+        got_paper, got_report = self.s._latest_mathproof_baseline()
+        self.assertEqual(got_paper, "产物/cache/2026.10.28_18.01.28/论文撰写/paper")
+        self.assertEqual(got_report, "产物/cache/2026.10.28_18.01.28/数学论证门禁/MATH_PROOF_REPORT.md")
+
+    def test_hil_markdown_also_lists_the_gap_details(self):
+        """HIL_DECISION.md 不能只给一张摘要表；逐条明细要和面板同一份。"""
+        details = [{"id": "GAP-1", "kind": "GAP", "target": "code",
+                    "evidence": "§6.4.2 的规则未登记", "fix": "补契约，不改代码"}]
+        self.s._gate_decision = lambda stage: {
+            "status": "NEEDS_FIX", "reason": "implementation_fidelity_failed",
+            "target": "code",
+            "issues": [{"id": "implementation_fidelity", "severity": "hard",
+                        "category": "implementation", "evidence": "摘要",
+                        "fix": "补契约", "details": details}]}
+        self.s._write_hil_decision(self.stage, "implementation_fidelity_failed")
+        text = (self.root / "reports" / "HIL_DECISION.md").read_text(encoding="utf-8")
+        self.assertIn("## 逐条明细", text)
+        self.assertIn("**GAP-1**", text)
+        self.assertIn("§6.4.2 的规则未登记", text)
 
 
 if __name__ == "__main__":

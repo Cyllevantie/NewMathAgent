@@ -9,7 +9,7 @@
 运行::
 
     python skills/7Route-diagram/assets/physical3d/templates/route_a_shrinkage.py \
-        --out-dir figures --stem fig_geometry_3d --width-mm 120
+        --out-dir figures --stem fig_geometry_3d --width-mm 180
 """
 from __future__ import annotations
 
@@ -34,7 +34,8 @@ def build(font: str, width_mm: float, out_dir: Path, stem: str):
     Z0, Z1 = 0.0, 6.0
     fig = plt.figure(figsize=(width_mm / 25.4, width_mm / 25.4 * 0.46))
 
-    # ---------------- (a) 物理域 ----------------
+    # (a) 物理域
+
     axL = fig.add_axes([0.01, 0.12, 0.40, 0.80], projection="3d")
     S.setup_ax(axL, elev=18, azim=-60,
                xlim=(-3.0, 3.0), ylim=(-3.0, 3.0), zlim=(-0.2, 6.4))
@@ -50,7 +51,7 @@ def build(font: str, width_mm: float, out_dir: Path, stem: str):
         S.vertical_line(axL, Rt, th, Z0, Z1, color=S.BLUE, lw=0.9)
     axL.plot([0, 0], [0, 0], [Z0 - 0.1, Z1 + 0.1], color=S.AMBER, lw=1.4,
              ls=(0, (3, 2)))
-    S.annotate3d(axL, (0, 0, Z1 + 0.12), "$r=0$", xytext=(-8, 14),
+    S.annotate3d(axL, (0, 0, Z1 + 0.12), "$r$: 0", xytext=(-8, 14),
                  color=S.AMBER, bold=True, ha="right")
     S.annotate3d(axL, (R0, 0, Z1 * 0.72), "$R_0$",
                  xytext=(18, 6), color=S.MUTED)
@@ -63,7 +64,8 @@ def build(font: str, width_mm: float, out_dir: Path, stem: str):
     fig.text(0.01, 0.035, "物理域 $r\\in[0,R(t)]$", fontsize=8.2,
              color=S.MUTED, ha="left", va="bottom")
 
-    # ---------------- (b) 材料坐标 ----------------
+    # (b) 材料坐标
+
     axR = fig.add_axes([0.59, 0.12, 0.40, 0.80], projection="3d")
     S.setup_ax(axR, elev=18, azim=-60,
                xlim=(-3.0, 3.0), ylim=(-3.0, 3.0), zlim=(-0.2, 6.4))
@@ -76,9 +78,9 @@ def build(font: str, width_mm: float, out_dir: Path, stem: str):
         S.vertical_line(axR, 1.0, th, Z0, Z1, color=S.BLUE, lw=0.9)
     axR.plot([0, 0], [0, 0], [Z0 - 0.1, Z1 + 0.1], color=S.AMBER, lw=1.4,
              ls=(0, (3, 2)))
-    S.annotate3d(axR, (0, 0, Z1 + 0.12), "$\\xi=0$", xytext=(-8, 14),
+    S.annotate3d(axR, (0, 0, Z1 + 0.12), "$\\xi$: 0", xytext=(-8, 14),
                  color=S.AMBER, bold=True, ha="right")
-    S.annotate3d(axR, (1.0, 0, Z1 * 0.55), "$\\xi=1$", xytext=(16, 0),
+    S.annotate3d(axR, (1.0, 0, Z1 * 0.55), "$\\xi$: 1", xytext=(16, 0),
                  color=S.BLUE)
     fig.text(0.59, 0.035, "材料坐标 $\\xi\\in[0,1]$", fontsize=8.2,
              color=S.MUTED, ha="left", va="bottom")
@@ -88,7 +90,7 @@ def build(font: str, width_mm: float, out_dir: Path, stem: str):
                           transform=fig.transFigure, arrowstyle="-|>",
                           mutation_scale=12, color=S.PURPLE, lw=1.6)
     fig.add_artist(arr)
-    fig.text(0.500, 0.545, "$\\xi=r/R(t)$", color=S.PURPLE, fontsize=8.4,
+    fig.text(0.500, 0.545, "$\\xi$: $r/R(t)$", color=S.PURPLE, fontsize=8.4,
              ha="center", va="bottom")
     fig.text(0.500, 0.455, "动域 → 固定域", color=S.PURPLE, fontsize=7.8,
              ha="center", va="top")
@@ -104,7 +106,7 @@ def main() -> int:
     ap.add_argument("--out-dir", type=Path, default=Path("figures"))
     ap.add_argument("--stem", default="fig_geometry_3d")
     ap.add_argument("--font", default="Microsoft YaHei")
-    ap.add_argument("--width-mm", type=float, default=120.0)
+    ap.add_argument("--width-mm", type=float, default=180.0)
     args = ap.parse_args()
     pdf, png = build(args.font, args.width_mm, args.out_dir, args.stem)
     print(pdf)

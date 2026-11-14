@@ -2,14 +2,15 @@
 
 本目录是 NewMathAgent：分阶段 skill 链（答题姿态好、~1h 成稿）+ 专门化审查角色（统计严谨、门禁化）的数学建模全自动 agent。
 
-**代码在 `lib/` 下**（`lib/web/`、`lib/delivery/`、`lib/publication/`、`lib/visualization/`、`lib/result_contract/`）——
+**代码在 `lib/` 下**（`lib/web/`、`lib/delivery/`、`lib/publication/`、`lib/visualization/`、`lib/result_contract/`、`lib/problem_contract/`）——
 根目录只放入口、数据与配置；命令写 `python lib/web/…` / `python -m lib.<包> …`，别按老的 `web/…` 位置写
 （`regression/test_lib_layout.py` 是这条的哨兵）。
 
 ## 怎么开始
 
 1. 把赛题放好：`request/problem.md`（题面）、`request/attachments/`、`data/`。
-2. 运行总控 skill：让 Codex 调用 `0Start-mathmodel`（或直接说"开始跑 1start"）。
+2. 运行总控 skill：让 Codex 读取并执行 `skills/0Start-mathmodel/SKILL.md`
+   （或直接说"开始跑 1start"）。
 3. 按 `plan.md` + `todo.md` 顺序推进各阶段（阶段清单见 `docs/STAGE_CHAIN.md`）。
 
 ## 运行与巡检（盯 Web 驱动时）
@@ -20,7 +21,7 @@
   于是日志出现成段缺失（成段缺失的日志不能作为事后排查的依据）。
   要留 stdout 就导到别处（如 `<别的>.log`）；启动时会自检并在冲突时打警告。
 - 盯：`PYTHONIOENCODING=utf-8 python runtime/periodic_check.py` 打完整快照；`--line` 打一行紧凑快照。输出含阶段状态、控制台最近活动、串题残留词检查、关键产物时间戳。
-- 串题残留 = 把整段流水线日志按词表粗扫，防上一赛题领域词泄漏进本次（换题回归哨兵）。**换新题后更新** `runtime/periodic_check.py` 顶部 `DEFAULT_LEAK_WORDS`：把刚跑完那题的领域词 append 进去。
+- 串题残留 = 把整段流水线日志按词表粗扫，防上一赛题领域词泄漏进本次（换题回归哨兵）。**换新题后更新** `config/leak_words.json` 的 `leak_words`：把刚跑完那题的领域词 append 进去；当前题自己的领域词绝不加入。
 - 定时唤醒（cron/ScheduleWakeup）只在会话空闲触发、会被新消息顶掉；可靠兜底 = 链结束的后台通知，或随时喊一句"看下"手动查。
 
 > 每阶段该读哪些 docs：见 `CLAUDE.md` 的「阶段读取表（唯一权威）」（每阶段 ≤2 份）。 本节不重复。
@@ -87,7 +88,7 @@ running，每 10 分钟自动延长一次，只能靠人按暂停。
 > 标成 `done(stale-instr)` —— 面板一片黄条，而它对各阶段的实际工作毫无信息量。
 > 账本挪到 `docs/` 之后，改链不再产生 stale 噪音；真改 SKILL/规范才照旧触发。
 
-Web 驱动门禁：建模失败→analysis，结果审计失败→code，数学论证/跨问失败→write，终验失败→format；评分标终审的论文侧判词→13Repair-by-rubric-verdict 就地改写，不回退 write（模型/数值/实现类判词仍回退各自生产阶段）；有明确前序 target 时按回执返修。**每个阶段只跑一次**，失败或超时一律转黄灯等人决策（不再自动重试、不再自动回退）。缺失、冲突或版本不符的裁决标为未验证，不自动放行。审查阶段只写本阶段报告及裁决 JSON，不修改被审查对象，也不向建模报告追加 APPROVED。此 Web 协议优先于技能中旧的追加标记或耗尽重试后放行规则。直接调用技能时不视为已通过 Web 交付门禁。
+Web 驱动门禁：建模失败→analysis，结果审计失败→code（实现保真 FAIL 按根因回 code/analysis），数学论证/跨问失败→write，终验失败→format；⑪/⑫/⑮ 的论文侧判词→13Repair-by-rubric-verdict 就地改写，不回退 write（模型/数值/实现类判词仍回退各自生产阶段）；有明确前序 target 时按回执返修。门禁复评是**首轮全量、复评增量**：首轮扫完全部交付面（含附录图题与 manifest caption），复评只复核上一轮清单与改动块，清单外新 soft 进 advisories、不拦链（⑪ 机械清单 `caption_inventory.py`；驱动 `_demote_new_soft_on_recheck`，只降本门禁自己的批；⑪/⑫/⑮ 只改附录时用交接基线 `fix_handoff_appendix` 强制回评；门禁失败后的「再试一次」也从 pending issues 接回同一批，协议/机械地板失败除外）。创新台账：合并 ④/⑤/⑥ 后 adopted 为空时，⑨ 可用 `key_processing`/note 证明 §2.4 有关键处理并如实披露降级；证据缺口回 ⑨，不再无条件回 ②。⑮ 验收允许「收尾自修」白名单（解释型括号/表图编号/注释字面/符号表漏登/模板残留等纯文字项；不改数值、模型、公式、结论、图元、数据、代码），必须写 `FINAL_POLISH.json` 并重跑机械检查；白名单外仍交回。**每个阶段首次执行只跑一次**（例外：⑪/⑫/⑮ 的论文侧判词按 门禁↔⑬ 最多 3 轮自动复评），失败或超时一律转黄灯等人决策（不再自动重试、不再自动回退）。缺失、冲突或版本不符的裁决标为未验证，不自动放行。审查阶段只写本阶段报告及裁决 JSON，不修改被审查对象，也不向建模报告追加 APPROVED。此 Web 协议优先于技能中的追加标记或耗尽重试后放行规则。直接调用技能时不视为已通过 Web 交付门禁。
 
 **人工决策五选一**（黄灯面板 / `POST /api/decision`）：再试一次 / 回退到所选阶段 / 延长本次限时（仅超时）/ 接受并披露（认下残余，写进论文，标 🔶）/ 我已手工修好（以当前盘面重新认证某阶段，先跑客观校验并留审计痕，标 🔧）。后者是为「agent 反复改不过门禁、人手工改好了却被判失效要重跑」那个死结准备的，见 `lib/web/attest.py`。
 
@@ -103,7 +104,7 @@ check`，对象是提交件根不是产物根）。提交清单 `reports/SUBMISS
 收尾写（14Layout-and-format 保有对账与修补权），同时是论文末页清单表的来源。各阶段产物镜像在 `<产物根>/各阶段产物/最新产物/<阶段名>/`。
 换题时（输入源变更）驱动把这两个「最新」整目录改名成 `<题目标识_日期_时间>/`（题目标识
 留空只用日期）再建两个空的 —— 同一题反复重跑不需要任何清理。回退快照另落
-`cache/<题目标识_日期_时间>/<阶段名>/`。`current output/` 是旧位置，不再使用。
+`cache/<题目标识_日期_时间>/<阶段名>/`。
 
 维护 Web 编排、排查断点续跑或准备首次升级运行时，阅读 [驱动改动与验证说明](docs/WORKFLOW_RELIABILITY.md)。质量优先，不设全链总时长硬限制。
 
@@ -123,6 +124,11 @@ check`，对象是提交件根不是产物根）。提交清单 `reports/SUBMISS
 ## 依赖
 
 - 运行于 Codex（当前模型为 DeepSeek）。
-- 写作排版依赖 xelatex（跑 9Paper-writing 前可用 `doctor` 预检环境）。
+- 阶段只读仓库 `skills/<name>/SKILL.md`；不依赖用户级技能或用户级模型配置。
+  Claude 驱动侧由 `_call` 的 `--setting-sources project,local` + `--strict-mcp-config`
+  强制隔离；项目技能投影由 `runtime/sync_project_skills.py --write` 生成。
+- 写作排版依赖 xelatex；⑮ 还依赖 bash（Git Bash），⑯ 截图依赖 Edge/Chromium。
+  `runtime/doctor.py` 按 `config/environment.lock.json` 检查；drawio 缺失时
+  `DRAWIO_REPORT.md` 必须记录 `renderer: matplotlib`。
 
 **改文档 ≠ 全链重跑**：驱动把阶段输入拆成两半 —— 「产物所依据的事实」（题面/数据/前序报告/code/结果）变了自动重做；「做法要求」（SKILL / `_references` / `CLAUDE.md` / 驱动注入指令）变了只标记不重跑（面板上一条蓝条，阶段上标「按旧要求交付」），由人决定要不要按新要求重来。门禁也走同一条路：驱动在字节层面分不清「改了错别字」与「改了判据」，所以不替人做这个判断；要按新判据重判就从该阶段重跑。事实（被审对象）变了仍旧自动重判 —— 那是「论文里的数与你交出去的代码不是一回事」的唯一防线。

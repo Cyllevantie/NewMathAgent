@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "sphere",
+  "name": "球体",
+  "description": "球体或球壳；支持四分之一剖切与半剖。",
+  "params": {
+    "R": "外半径",
+    "r": "内半径；实心球省略"
+  },
+  "ops": [
+    {
+      "id": "quarter_cut",
+      "params": [
+        "quadrant"
+      ],
+      "description": "切掉一个象限，露出球心与两个剖切面"
+    },
+    {
+      "id": "half_section",
+      "params": [
+        "plane"
+      ],
+      "description": "沿平面半剖"
+    }
+  ],
+  "views": [
+    {
+      "id": "axonometric_wireframe",
+      "drawing_mode": [
+        "axonometric",
+        "wireframe"
+      ],
+      "style_pack": "mechanism_line",
+      "examples": [
+        "D104"
+      ],
+      "when": "看球体剖切面、经纬线与球心",
+      "view": "cutaway"
+    },
+    {
+      "id": "section",
+      "drawing_mode": [
+        "section"
+      ],
+      "style_pack": "mechanism_section",
+      "examples": [],
+      "when": "只需要二维圆/环截面",
+      "view": "section"
+    }
+  ],
+  "primitives": [
+    "sphere",
+    "quarter_cut",
+    "hidden_line",
+    "dimension"
+  ],
+  "annotations": [
+    "radius",
+    "diameter",
+    "center",
+    "cut_face"
+  ]
+}

@@ -7,7 +7,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob
 # ⓪ 题目读取（读题）
 
 > 通用执行纪律见 `../_references/stage_discipline.md`。本阶段适用：一（先看盘上有什么，别急着重写）、
-> 六（分段落盘）。不适用"返修只动清单内"那几条 —— 它不返修任何东西，只读。
+> 三（分段落盘）。不适用"返修只动清单内"那几条 —— 它不返修任何东西，只读。
 
 本阶段是整条链的第一步，也是唯一一步不产出论文/代码的阶段：它把上传进来的整个文件夹
 （题面 PDF/图片、Excel 模板、数据表、说明文档……）读一遍，把"题目到底在问什么、每份文件是什么、
@@ -58,7 +58,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob
 |---|---|---|
 | `problem` | 题面本身（全包只能有一份） | 会另存一份 `request/problem.<ext>` |
 | `attachment` | 附件（模板、图、说明文档…） | 默认 `request/attachments/<原相对路径>` |
-| `data` | 明显是数据集、且本来也当不了题意锚点的大文件（.mat/.npz/.zip/几百 MB 的表） | `data/<原相对路径>` |
+| `data` | 明显是数据集、且本来也当不了题意锚点的大文件（.mat/.npz/几百 MB 的表） | `data/<原相对路径>` |
 | `ignore` | 与本题目无关（别人的旧文件、系统垃圾） | 不动 |
 | `needs_manual` | 你处理不了的（`.zip`/`.rar` 压缩包、`.docx` 之类） | 不动，并在报告里说清"该怎么处理" |
 

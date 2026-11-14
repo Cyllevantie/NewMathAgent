@@ -8,7 +8,7 @@
 运行（项目根目录）::
 
     python skills/7Route-diagram/assets/physical3d/templates/route_b_cutaway.py \
-        --out-dir figures --stem fig_geometry_3d --width-mm 90
+        --out-dir figures --stem fig_geometry_3d --width-mm 180
 """
 from __future__ import annotations
 
@@ -75,11 +75,11 @@ def build(font: str, width_mm: float, out_dir: Path, stem: str) -> tuple[Path, P
              ((R - 0.02) * c, (R - 0.02) * s, z_arrow),
              color=S.BLUE, lw=1.0, style="<|-|>", head=7.0)
     sc.label(((R * 0.55) * c, (R * 0.55) * s, z_arrow),
-             "$R_0=2$ cm", offset=(30, -2), color=S.BLUE, ha="left",
+             "$R_0$: 2 cm", offset=(30, -2), color=S.BLUE, ha="left",
              auto=False)
 
     # 轴心 / 剖面标签
-    sc.label((0, 0, Z + 0.08), "轴心 $r=0$", offset=(-12, 18),
+    sc.label((0, 0, Z + 0.08), "轴心 $r$: 0", offset=(-12, 18),
              color=S.AMBER, bold=True, ha="right", auto=False)
     sc.label((0.90 * c, 0.90 * s, 2.2), "剖面", offset=(24, 0),
              color=S.SUB, auto=False)
@@ -88,7 +88,7 @@ def build(font: str, width_mm: float, out_dir: Path, stem: str) -> tuple[Path, P
     sc.fit(ax, margin=0.15)
     sc.draw(ax, fig)
     # 图内不写标题；截取说明放左下角，避免和几何抢位置
-    fig.text(0.02, 0.02, "$L=25$ cm，图中截取 12.5 cm", fontsize=7.6,
+    fig.text(0.02, 0.02, "$L$: 25 cm，图中截取 12.5 cm", fontsize=7.6,
              color=S.MUTED, ha="left", va="bottom")
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -102,7 +102,7 @@ def main() -> int:
     ap.add_argument("--out-dir", type=Path, default=Path("figures"))
     ap.add_argument("--stem", default="fig_geometry_3d")
     ap.add_argument("--font", default="Microsoft YaHei")
-    ap.add_argument("--width-mm", type=float, default=90.0)
+    ap.add_argument("--width-mm", type=float, default=180.0)
     args = ap.parse_args()
     pdf, png = build(args.font, args.width_mm, args.out_dir, args.stem)
     print(pdf)

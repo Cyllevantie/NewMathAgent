@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "paper_id": "demo_three_families",
+  "chrome": "paper",
+  "primary_family": "C1",
+  "secondary_family": "C2",
+  "tertiary_family": "C3",
+  "max_families": 3,
+  "exception_reason": "三个不同物理量的大色块图需要三个可区分的家族",
+  "figures": [
+    {
+      "ref": "D01",
+      "section": "3.1",
+      "semantic_key": "moisture",
+      "color_role": "magnitude"
+    },
+    {
+      "ref": "D16",
+      "section": "3.1",
+      "semantic_key": "scenario_a",
+      "color_role": "category"
+    },
+    {
+      "ref": "D52",
+      "section": "3.2",
+      "semantic_key": "scenario_b",
+      "color_role": "category"
+    },
+    {
+      "ref": "D21",
+      "section": "3.3",
+      "semantic_key": "model",
+      "color_role": "series"
+    }
+  ]
+}

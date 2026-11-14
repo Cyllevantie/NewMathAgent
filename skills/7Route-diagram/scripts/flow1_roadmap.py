@@ -1,55 +1,37 @@
 # -*- coding: utf-8 -*-
-"""flow1 样式的问题路由树——**本题的参考实现，不是必选模板**。
+"""flow1 样式的问题路由树——**示例（2026A）的参考实现，不是必选模板**。
 
 每题的输入、真实分支、支链数量都不同；可以改内容/列数/结果文档排布，甚至另写
 生成器，只要满足 `references/route-diagram.md` §5 的硬规则与 §6 的 8 条自检。
-本文件只负责当前题的一份合法构图（中文；英文模板按同一语法用英文重写），写成
-drawio 源；PNG/PDF 由 draw.io CLI 导出。
+本文件只负责该示例的一份合法构图（固定词走 `roadmap_style.T`，语言按
+`reports/FIGURE_CONTEXT.json`；本示例内容是 2026A 中文），写成 drawio 源；PNG/PDF 由 draw.io CLI 导出。文件内的题号、数值与节点只用于校验构图
+语法，换题时必须按本题证据链重排。
 
 结构（719 x 1015 units == 160 mm 宽；W:H≈0.71，按一页 A4 设计）：
   顶部：开始 -> 4 个输入平行四边形 -> 共用模型容器（2x3）
   中轴：D1（t<=1800 s?）-> 变物性 -> 环境 -> D2（加收缩?）-> Q2 -> D3（复用 Q2?）
   左列：Q1（D1 是）在上，Q3（D3 是）在下
   右列：Q4（D2 是）
-每条支链用 config/visualization.json 的 question_palette 着色；
-支链末端是结果文档 + 绿色「结果」胶囊。
+每条支链用 config/visualization.json 的 roadmap_question_palette 着色；
+支链末端是结果文档 + 绿色「结果」胶囊。颜色/字体/固定词表统一从
+`scripts/roadmap_style.py` 取，生成器里不再有第二套灰色样式。
 
 只写 figures/fig_roadmap.drawio；PNG/PDF 由 draw.io CLI 导出。
 """
 from __future__ import annotations
 
 import html
-import json
+import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 OUT = PROJECT_ROOT / "figures" / "fig_roadmap.drawio"
 
-INK = "#1F2937"
-MUTED = "#64748B"
-LINE = "#475569"
-FONT = "Microsoft YaHei"
+# 样式/字体/图内语言只有一个来源：scripts/roadmap_style.py。
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import roadmap_style as S  # noqa: E402
 
-_DEFAULT_Q = {
-    "Q1": ("#E8F5E9", "#A5C9A7", "#2E7D32"),
-    "Q2": ("#E8F0FE", "#A9C1ED", "#1D4ED8"),
-    "Q3": ("#FFF3E0", "#E2C08D", "#B45309"),
-    "Q4": ("#F3E8FF", "#C4B5FD", "#6D28D9"),
-}
-
-
-def _question_colors():
-    try:
-        cfg = json.loads((PROJECT_ROOT / "config" / "visualization.json")
-                         .read_text(encoding="utf-8"))
-        pal = cfg.get("roadmap_question_palette") or cfg["question_palette"]
-        return {q: (pal[q]["fill"], pal[q]["stroke"],
-                    pal[q].get("text", INK)) for q in _DEFAULT_Q}
-    except (OSError, ValueError, KeyError, TypeError):
-        return dict(_DEFAULT_Q)
-
-
-QCOL = _question_colors()
+INK, MUTED, LINE, FONT = S.INK, S.MUTED, S.LINE, S.FONT
 verts: list[tuple] = []
 edges: list[tuple] = []
 
@@ -91,98 +73,79 @@ def T(i, x, y, w, h, text, color=INK, size=12.2, bold=False, align="left"):
 
 
 def head(q, fs=12.7):
-    fill, stroke, text = QCOL[q]
-    return ("rounded=1;whiteSpace=wrap;html=1;arcSize=14;fillColor=%s;strokeColor=%s;"
-            "strokeWidth=0.9;fontColor=%s;fontFamily=%s;fontSize=%g;fontStyle=1;"
-            % (fill, stroke, text, FONT, fs))
+    return S.question_style(q, "head", fs)
 
 
 def proc(q, fs=12.2):
-    fill, stroke, _text = QCOL[q]
-    return ("rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=%s;strokeColor=%s;"
-            "strokeWidth=0.8;fontColor=%s;fontFamily=%s;fontSize=%g;"
-            % (fill, stroke, INK, FONT, fs))
+    return S.question_style(q, "proc", fs)
 
 
 def doc(q, fs=12.2):
-    fill, stroke, text = QCOL[q]
-    return ("shape=document;size=0.06;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=%s;"
-            "strokeColor=%s;fontColor=%s;fontFamily=%s;fontSize=%g;"
-            % (fill, stroke, text, FONT, fs))
+    return S.output_box(q, fs)
 
 
 def endcap():
-    return ("rounded=1;whiteSpace=wrap;html=1;arcSize=50;fillColor=#E8F5E9;"
-            "strokeColor=#2E7D32;strokeWidth=0.9;fontColor=%s;fontFamily=%s;fontSize=12.2;"
-            % (INK, FONT))
+    return S.start_end()
 
 
 def diamond():
-    return ("rhombus;whiteSpace=wrap;html=1;fillColor=#FFF7E6;strokeColor=#B45309;"
-            "strokeWidth=1.2;fontColor=%s;fontFamily=%s;fontSize=12.2;"
-            % (INK, FONT))
+    return S.decision()
 
 
 def model_box():
-    return ("rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#EEF2F7;"
-            "strokeColor=#64748B;strokeWidth=0.8;fontColor=%s;fontFamily=%s;fontSize=12.2;"
-            % (INK, FONT))
+    return S.model_box()
 
 
 def inp():
-    return ("shape=parallelogram;perimeter=parallelogramPerimeter;fixedSize=1;size=10;"
-            "whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#2E7D32;"
-            "strokeWidth=0.8;fontColor=%s;fontFamily=%s;fontSize=12.2;" % (INK, FONT))
+    return S.input_box()
+
+
+def test_box():
+    return S.test_box()
 
 
 def frame(color):
-    return ("rounded=1;whiteSpace=wrap;html=1;arcSize=6;dashed=1;dashPattern=4 4;"
-            "fillColor=none;strokeColor=%s;strokeWidth=0.8;fontFamily=%s;" % (color, FONT))
+    return S.frame(color)
 
 
-# ---------------------------------------------------------------------------
 # start (no in-figure figure title; the LaTeX caption / ⑨ owns it)
-# ---------------------------------------------------------------------------
-V("start", 262, 24, 80, 24, "开始",
-  "rounded=1;whiteSpace=wrap;html=1;arcSize=50;fillColor=#F1F5F9;"
-  "strokeColor=%s;fontColor=%s;fontFamily=%s;fontSize=12.2;" % (LINE, INK, FONT))
+V("start", 262, 24, 80, 24, S.T("开始", "Start"), S.start_end())
 E("e_start_in", [(302, 48), (302, 60)], color=LINE)
 
-# ---------------------------------------------------------------------------
 # input band
-# ---------------------------------------------------------------------------
-V("in_frame", 18, 60, 569, 76, "", frame("#2E7D32"))
+V("in_frame", 18, 60, 569, 76, "", frame(S.SEMANTIC["input"]["stroke"]))
 # 标签原在 (24,62)，正压在输入带虚线边框与第一个平行四边形的左上角上
 # （PNG 放大可见「入」被框线穿过）。移到带子上方，作为带的标题。
-T("in_label", 22, 42, 50, 14, "输入", color="#2E7D32", size=12.2, bold=True)
+T("in_label", 22, 42, 50, 14, S.T("输入", "Input"), color="#2563EB", size=12.2, bold=True)
 INS = [
     ("i1", 30, "环境序列<br>241 点 × 60 s<br>T_a(t), C_a(t)"),
     ("i2", 170, "半径序列<br>145 点 × 1800 s<br>2.000→1.198 cm"),
     ("i3", 310, "物性经验式<br>ρ, c_p, k, D(C,T)<br>附录 3"),
-    ("i4", 450, "几何与初值<br>L=25 cm, R0=2 cm<br>28 °C, 2.55 kg/kg"),
+    ("i4", 450, "几何与初值<br>L 25 cm，R0 2 cm<br>28 °C，2.55 kg/kg"),
 ]
 for iid, x, txt in INS:
     V(iid, x, 74, 130, 48, txt, inp())
 
 # 输入汇流：母线离卡底 10 units，四张卡各一条竖向短引线（读成大括号），
 # 母线中点一根主干直接穿过虚线带边进模型带（允许穿虚线，不要开白口/分段）。
-E("e_bus", [(94, 132), (516, 132)], color="#2E7D32", arrow=False, width=1.2)
+E("e_bus", [(94, 132), (516, 132)], color=S.SEMANTIC["input"]["stroke"],
+  arrow=False, width=1.2)
 for iid, xc in (("i1", 95), ("i2", 235), ("i3", 375), ("i4", 515)):
     # 引线画到母线下方 1 unit：_shrink 收完正好停在母线上。
-    E("e_tap_" + iid, [(xc, 122), (xc, 133)], color="#2E7D32", arrow=False)
-E("e_in_model", [(302, 132), (302, 149)], color="#2E7D32")
+    E("e_tap_" + iid, [(xc, 122), (xc, 133)],
+      color=S.SEMANTIC["input"]["stroke"], arrow=False)
+E("e_in_model", [(302, 132), (302, 149)], color=S.SEMANTIC["input"]["stroke"])
 
-# ---------------------------------------------------------------------------
 # shared model band
-# ---------------------------------------------------------------------------
 V("m_frame", 18, 149, 569, 108, "", frame("#94A3B8"))
-T("m_label", 24, 151, 220, 14, "共用模型：柱坐标一维径向 ξ",
-  color=MUTED, size=12.2, bold=True)
+T("m_label", 24, 151, 220, 14,
+  S.T("共用模型：柱坐标一维径向 ξ", "Shared model: 1-D radial coordinate ξ"),
+  color=S.SEMANTIC["model"]["stroke"], size=12.2, bold=True)
 MOD = [
     ("m1", 32, 164, "守恒基准<br>干物质 ρ_s、C 干基计"),
     ("m2", 212, 164, "控制方程<br>柱坐标 1D；热-质耦合"),
     ("m3", 392, 164, "表面边界<br>Robin 热/质通量"),
-    ("m4", 32, 212, "离散格式<br>FV N=800；Picard 2 次"),
+    ("m4", 32, 212, "离散格式<br>FV N 800；Picard 2 次"),
     ("m5", 212, 212, "物性处理<br>D(C,T) 查表；ρc_p、k"),
     ("m6", 392, 212, "事件定位<br>max C ≤ 0.15；400 细分"),
 ]
@@ -190,14 +153,14 @@ for mid, x, y, txt in MOD:
     V(mid, x, y, 168, 38, txt, model_box())
 E("e_model_d1", [(302, 257), (302, 270)], color=LINE)
 
-# ---------------------------------------------------------------------------
 # routing trunk
-# ---------------------------------------------------------------------------
 V("d1", 227, 270, 150, 48, "t ≤ 1800 s？", diamond())
 E("e_d1_q1", [(227, 294), (163, 294)], color="#2E7D32")
-T("l_d1_q1", 18, 258, 90, 14, "是 · 预热段", color="#2E7D32", size=12.2)
+T("l_d1_q1", 18, 258, 90, 14, S.T("是：预热段", "Yes: preheat"),
+  color="#2E7D32", size=12.2)
 E("e_d1_down", [(302, 318), (302, 332)], color=LINE)
-T("l_d1_down", 307, 318, 84, 14, "否 · 全过程", color=MUTED, size=12.2)
+T("l_d1_down", 307, 318, 84, 14, S.T("否：全过程", "No: full process"),
+  color=MUTED, size=12.2)
 
 V("c1", 245, 332, 114, 32, "变物性 D(C,T)", model_box())
 V("c2", 245, 372, 114, 32, "环境：4 h 后保持", model_box())
@@ -205,9 +168,11 @@ E("e_c1_c2", [(302, 364), (302, 372)], color=LINE)
 V("d2", 227, 414, 150, 48, "加入收缩与<br>材料坐标？", diamond())
 E("e_c2_d2", [(302, 404), (302, 414)], color=LINE)
 E("e_d2_q4", [(377, 438), (440, 438)], color="#6D28D9")
-T("l_d2_q4", 382, 390, 90, 14, "是 · 收缩", color="#6D28D9", size=12.2)
+T("l_d2_q4", 382, 390, 90, 14, S.T("是：收缩", "Yes: shrinkage"),
+  color="#6D28D9", size=12.2)
 E("e_d2_down", [(302, 462), (302, 476)], color=LINE)
-T("l_d2_down", 307, 462, 76, 14, "否 · 定域", color=MUTED, size=12.2)
+T("l_d2_down", 307, 462, 76, 14, S.T("否：定域", "No: fixed domain"),
+  color=MUTED, size=12.2)
 
 V("q2h", 245, 476, 114, 32, "Q2 定域 0–72 h", head("Q2"))
 V("c3", 245, 514, 114, 32, "双向耦合 T→D", proc("Q2"))
@@ -237,79 +202,73 @@ E("e_d3_doc2", [(302, 646), (302, 652), (353, 652), (353, 661)], color="#1D4ED8"
 # 原在 (338,642)：D3 到两个结果文档的分叉横线正好从文字中间穿过
 # （「否」「仅」被蓝线压住）。移到菱形右下方的空白处：上边避开菱形右下边
 # （y=630 处边缘 x≈340），下边离分叉横线 8 单位，右边不碰 Q4 支链（x=440）。
-T("l_d3_down", 382, 600, 54, 14, "否·仅Q2", color=MUTED, size=12.2)
+T("l_d3_down", 370, 600, 64, 14, S.T("否：仅Q2", "No: Q2 only"),
+  color=MUTED, size=12.2)
 E("e_doc1_end", [(251, 712), (251, 714), (302, 714)], color="#2E7D32",
   arrow=False)
 E("e_doc2_end", [(353, 712), (353, 714), (302, 714)], color="#2E7D32",
   arrow=False)
-V("q2end", 262, 726, 80, 22, "结果", endcap())
+V("q2end", 262, 726, 80, 22, S.T("结果", "Result"), endcap())
 E("e_doc_end", [(302, 714), (302, 726)], color="#2E7D32")
 
-# ---------------------------------------------------------------------------
 # Q1 branch (left, aligned with D1)
-# ---------------------------------------------------------------------------
 V("q1h", 18, 278, 145, 32, "Q1 预热段 0–1800 s", head("Q1"))
 V("q1b2", 18, 318, 145, 32, "常数物性，两场解耦", proc("Q1"))
-V("q1b3", 18, 358, 145, 32, "FV N=320，Δt=1 s", proc("Q1"))
+V("q1b3", 18, 358, 145, 32, "FV N 320，Δt 1 s", proc("Q1"))
 V("q1doc", 18, 398, 145, 68,
   "1800 s 中心/表面<br>33.58 / 36.79 °C<br>2.550 / 1.510 kg/kg<br>校验 4.2×10⁻⁶ K",
   doc("Q1"))
-V("q1end", 50, 476, 80, 22, "结果", endcap())
+V("q1end", 50, 476, 80, 22, S.T("结果", "Result"), endcap())
 for a, b in ((("q1h", 310), ("q1b2", 318)), (("q1b2", 350), ("q1b3", 358)),
              (("q1b3", 390), ("q1doc", 398)), (("q1doc", 466), ("q1end", 476))):
     E("e_%s_%s" % (a[0], b[0]), [(90.5, a[1]), (90.5, b[1])], color="#2E7D32")
 
-# ---------------------------------------------------------------------------
 # Q3 branch (left, aligned with D3)
-# ---------------------------------------------------------------------------
 V("q3h", 18, 606, 145, 32, "Q3 达标（复用 Q2）", head("Q3"))
 V("q3b2", 18, 646, 145, 32, "判据 max_r C ≤ 0.15", proc("Q3"))
 V("q3b3", 18, 686, 145, 32, "事件定位：扫描+细分", proc("Q3"))
 V("q3doc", 18, 726, 145, 68,
-  "t<sub>dry</sub> = 57.570 h<br>表面 12.55 h<br>滞后 45.02 h<br>GCI 0.40% · 表 5",
+  "t<sub>dry</sub> 57.570 h<br>表面 12.55 h<br>滞后 45.02 h<br>GCI 0.40%；表 5",
   doc("Q3"))
-V("q3end", 50, 804, 80, 22, "结果", endcap())
-# D3 的「是」出口必须真的连到 Q3 支链；旧版只有标签、没有箭头，
+V("q3end", 50, 804, 80, 22, S.T("结果", "Result"), endcap())
+# D3 的「是」出口必须真的连到 Q3 支链：只有标签、没有箭头时，
 # check_layout --flow 会把它判成「支链没有入口」。
 E("e_d3_q3", [(227, 622), (163, 622)], color="#B45309")
-T("l_d3_q3", 18, 586, 90, 14, "是 · 复用解", color="#B45309", size=12.2)
+T("l_d3_q3", 18, 586, 90, 14, S.T("是：复用解", "Yes: reuse solution"),
+  color="#B45309", size=12.2)
 for a, b in ((("q3h", 638), ("q3b2", 646)), (("q3b2", 678), ("q3b3", 686)),
              (("q3b3", 718), ("q3doc", 726)), (("q3doc", 794), ("q3end", 804))):
     E("e_%s_%s" % (a[0], b[0]), [(90.5, a[1]), (90.5, b[1])], color="#B45309")
 
-# ---------------------------------------------------------------------------
 # Q4 branch (right, aligned with D2)
-# ---------------------------------------------------------------------------
 # 单行 "Q4 收缩工况 0–51.23 h" 在 FS=1.08 下右留白只剩 0.7 px（居中探针判 <4 px）；
 # 改双行 + 把该框加高到 40（416→410 上移，底边仍在 450，与 q4b2 留 6 单位）。
 V("q4h", 440, 410, 145, 38, "Q4 收缩工况<br>0–51.23 h", head("Q4"))
 V("q4b2", 440, 456, 145, 32, "R(t)：2.000→1.198 cm", proc("Q4"))
 V("q4b3", 440, 496, 145, 32, "材料坐标 + 固定网格", proc("Q4"))
 V("q4b4", 440, 536, 145, 32, "max C(ξ,t) ≤ 0.15", proc("Q4"))
-V("q4b5", 440, 576, 145, 32, "FV N=200，Δt=2 s", proc("Q4"))
+V("q4b5", 440, 576, 145, 32, "FV N 200，Δt 2 s", proc("Q4"))
 V("q4b6", 440, 616, 145, 32, "固定 R 负控制 2/1.198", proc("Q4"))
 V("q4doc", 440, 656, 145, 68,
-  "t<sub>dry</sub> = 51.226 h<br>R(t<sub>dry</sub>) = 1.200 cm<br>固定 R 对照 130.5 h<br>表 6",
+  "t<sub>dry</sub> 51.226 h<br>R(t<sub>dry</sub>) 1.200 cm<br>固定 R 对照 130.5 h<br>表 6",
   doc("Q4"))
-V("q4end", 472, 734, 80, 22, "结果", endcap())
+V("q4end", 472, 734, 80, 22, S.T("结果", "Result"), endcap())
 for a, b in ((("q4h", 448), ("q4b2", 456)), (("q4b2", 488), ("q4b3", 496)),
              (("q4b3", 528), ("q4b4", 536)), (("q4b4", 568), ("q4b5", 576)),
              (("q4b5", 608), ("q4b6", 616)), (("q4b6", 648), ("q4doc", 656)),
              (("q4doc", 724), ("q4end", 734))):
     E("e_%s_%s" % (a[0], b[0]), [(512.5, a[1]), (512.5, b[1])], color="#6D28D9")
 
-# ---------------------------------------------------------------------------
 # emit
-# ---------------------------------------------------------------------------
 def esc(s):
-    return html.escape(str(s), quote=False)
+    return html.escape(str(s), quote=True)
 
 
 import re
 
 # SX/SY 把框与间距拉开（内容 bbox 612 units ≈ 160 mm）。字体必须同比放大：
 # FS=1.0 时 12.2 px 落在 612 units 的画布上只有 8.97 pt（160 mm 置入），
-# 低于「正文 ≥9 pt」的地板；FS=1.08 恢复设计比例 ⇒ 正文 9.69 pt、t_dry 下标 8.07 pt。
+# 低于「正文 ≥9 pt」的地板；FS=1.08 恢复设计比例 ⇒ 正文 9.69 pt、下标 8.07 pt。
 SX, SY, FS = 1.20, 1.22, 1.188
 
 
@@ -365,6 +324,7 @@ def _snap_vertical_endpoints():
 
 
 _snap_vertical_endpoints()
+S.assert_vertices(verts)
 
 parts = []
 parts.append('<mxfile host="app.diagrams.net" type="device">')

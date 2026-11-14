@@ -1,0 +1,542 @@
+{
+  "schema_version": 1,
+  "claim_types": [
+    "trend",
+    "spatial_structure",
+    "distribution_shift",
+    "contrast",
+    "ranking",
+    "composition",
+    "relationship",
+    "response_surface",
+    "threshold_event",
+    "sensitivity",
+    "convergence",
+    "mechanism"
+  ],
+  "evidence_shapes": [
+    "grid",
+    "series",
+    "groups",
+    "distribution",
+    "paired",
+    "matrix",
+    "ranking",
+    "composition",
+    "response_surface",
+    "geometry",
+    "event"
+  ],
+  "roles": [
+    "x",
+    "y",
+    "z",
+    "value",
+    "series",
+    "category",
+    "group",
+    "row",
+    "column",
+    "matrix",
+    "level",
+    "time",
+    "spatial",
+    "geometry",
+    "label"
+  ],
+  "claim_families": {
+    "trend": {
+      "default": [
+        "line",
+        "field3d"
+      ],
+      "grid": [
+        "field3d",
+        "line",
+        "distribution"
+      ],
+      "series": [
+        "line",
+        "field3d"
+      ],
+      "distribution": [
+        "distribution",
+        "line"
+      ],
+      "groups": [
+        "category",
+        "line"
+      ],
+      "event": [
+        "line",
+        "field3d"
+      ]
+    },
+    "spatial_structure": {
+      "default": [
+        "field3d",
+        "matrix",
+        "mechanism"
+      ],
+      "grid": [
+        "field3d",
+        "matrix",
+        "distribution"
+      ],
+      "geometry": [
+        "mechanism",
+        "field3d"
+      ],
+      "matrix": [
+        "matrix",
+        "field3d"
+      ],
+      "series": [
+        "line",
+        "field3d"
+      ]
+    },
+    "distribution_shift": {
+      "default": [
+        "distribution",
+        "line"
+      ],
+      "grid": [
+        "distribution",
+        "line"
+      ],
+      "series": [
+        "distribution",
+        "line"
+      ],
+      "distribution": [
+        "distribution",
+        "line"
+      ],
+      "groups": [
+        "distribution",
+        "category"
+      ]
+    },
+    "contrast": {
+      "default": [
+        "category",
+        "distribution"
+      ],
+      "groups": [
+        "category",
+        "distribution"
+      ],
+      "series": [
+        "line",
+        "category"
+      ],
+      "distribution": [
+        "distribution",
+        "category"
+      ],
+      "paired": [
+        "category",
+        "distribution"
+      ]
+    },
+    "ranking": {
+      "default": [
+        "category",
+        "line"
+      ],
+      "groups": [
+        "category"
+      ],
+      "series": [
+        "category",
+        "line"
+      ],
+      "matrix": [
+        "matrix",
+        "category"
+      ]
+    },
+    "composition": {
+      "default": [
+        "category",
+        "matrix",
+        "circular"
+      ],
+      "groups": [
+        "category",
+        "circular"
+      ],
+      "composition": [
+        "category",
+        "circular",
+        "matrix"
+      ],
+      "matrix": [
+        "matrix",
+        "category"
+      ]
+    },
+    "relationship": {
+      "default": [
+        "matrix",
+        "field3d"
+      ],
+      "matrix": [
+        "matrix",
+        "field3d"
+      ],
+      "response_surface": [
+        "field3d",
+        "matrix"
+      ],
+      "series": [
+        "line",
+        "matrix"
+      ]
+    },
+    "response_surface": {
+      "default": [
+        "field3d"
+      ],
+      "grid": [
+        "field3d"
+      ],
+      "response_surface": [
+        "field3d"
+      ]
+    },
+    "threshold_event": {
+      "default": [
+        "field3d",
+        "category"
+      ],
+      "grid": [
+        "field3d",
+        "category"
+      ],
+      "series": [
+        "line",
+        "category"
+      ],
+      "event": [
+        "field3d",
+        "line",
+        "category"
+      ]
+    },
+    "sensitivity": {
+      "default": [
+        "category"
+      ],
+      "groups": [
+        "category"
+      ],
+      "series": [
+        "line",
+        "category"
+      ],
+      "ranking": [
+        "category"
+      ]
+    },
+    "convergence": {
+      "default": [
+        "line"
+      ],
+      "series": [
+        "line"
+      ],
+      "groups": [
+        "line",
+        "category"
+      ]
+    },
+    "mechanism": {
+      "default": [
+        "mechanism",
+        "field3d"
+      ],
+      "geometry": [
+        "mechanism",
+        "field3d"
+      ],
+      "grid": [
+        "field3d",
+        "mechanism"
+      ]
+    }
+  },
+  "claim_min_data": {
+    "trend": {
+      "min_drawable": {
+        "mode": "any",
+        "checks": [
+          {
+            "ordered_points": 3
+          },
+          {
+            "grid": true
+          }
+        ]
+      },
+      "recommended": {},
+      "rule": "≥3 个有序点，或一个场",
+      "fallback": "④ 补点，或降级 claim"
+    },
+    "spatial_structure": {
+      "min_drawable": {
+        "mode": "any",
+        "checks": [
+          {
+            "grid_rows": 2,
+            "grid_cols": 2
+          },
+          {
+            "geometry": true
+          }
+        ]
+      },
+      "recommended": {},
+      "rule": "≥2×2 网格，或几何",
+      "fallback": "④ 补，或降级"
+    },
+    "distribution_shift": {
+      "min_drawable": {
+        "mode": "all",
+        "checks": [
+          {
+            "groups": 2
+          },
+          {
+            "per_group": 3
+          }
+        ]
+      },
+      "recommended": {
+        "per_group": 10
+      },
+      "rule": "每组 ≥3 个观测、≥2 组",
+      "fallback": "④ 补样本，或改成 trend/contrast"
+    },
+    "contrast": {
+      "min_drawable": {
+        "mode": "all",
+        "checks": [
+          {
+            "groups": 2
+          }
+        ]
+      },
+      "recommended": {},
+      "rule": "≥2 组，每组有值",
+      "fallback": "④ 补组，或降级"
+    },
+    "ranking": {
+      "min_drawable": {
+        "mode": "all",
+        "checks": [
+          {
+            "items": 3
+          }
+        ]
+      },
+      "recommended": {},
+      "rule": "≥3 项",
+      "fallback": "④ 补，或降级"
+    },
+    "composition": {
+      "min_drawable": {
+        "mode": "all",
+        "checks": [
+          {
+            "parts": 2
+          },
+          {
+            "summable": true
+          }
+        ]
+      },
+      "recommended": {},
+      "rule": "分量齐全、能加总",
+      "fallback": "④ 补，或降级"
+    },
+    "relationship": {
+      "min_drawable": {
+        "mode": "all",
+        "checks": [
+          {
+            "pairs": 5
+          }
+        ]
+      },
+      "recommended": {
+        "pairs": 10
+      },
+      "rule": "≥5 对观测",
+      "fallback": "④ 补样本，或降级"
+    },
+    "response_surface": {
+      "min_drawable": {
+        "mode": "all",
+        "checks": [
+          {
+            "rows": 3,
+            "cols": 3
+          }
+        ]
+      },
+      "recommended": {
+        "rows": 5,
+        "cols": 5
+      },
+      "rule": "≥3×3 网格",
+      "fallback": "④ 补网格，或降级"
+    },
+    "threshold_event": {
+      "min_drawable": {
+        "mode": "all",
+        "checks": [
+          {
+            "level": true
+          },
+          {
+            "crossing": true
+          }
+        ]
+      },
+      "recommended": {},
+      "rule": "有阈值 + 有穿越",
+      "fallback": "④ 补，或降级"
+    },
+    "sensitivity": {
+      "min_drawable": {
+        "mode": "all",
+        "checks": [
+          {
+            "perturbation_levels": 2
+          }
+        ]
+      },
+      "recommended": {},
+      "rule": "≥2 个扰动档",
+      "fallback": "④ 补，或降级"
+    },
+    "convergence": {
+      "min_drawable": {
+        "mode": "all",
+        "checks": [
+          {
+            "resolutions": 3
+          }
+        ]
+      },
+      "recommended": {},
+      "rule": "≥3 个分辨率",
+      "fallback": "④ 补，或降级"
+    },
+    "mechanism": {
+      "min_drawable": {
+        "mode": "all",
+        "checks": [
+          {
+            "geometry_or_labels": true
+          }
+        ]
+      },
+      "recommended": {},
+      "rule": "几何/标签",
+      "fallback": "④ 补，或降级"
+    }
+  },
+  "structure_roles": {
+    "grid": {
+      "all": [
+        "x",
+        "y",
+        "value"
+      ]
+    },
+    "series": {
+      "all": [
+        "x",
+        "series"
+      ]
+    },
+    "groups": {
+      "all": [
+        "category",
+        "value"
+      ]
+    },
+    "distribution": {
+      "all": [
+        "group",
+        "value"
+      ]
+    },
+    "paired": {
+      "all": [
+        "group"
+      ],
+      "value_fields": 2
+    },
+    "matrix": {
+      "all": [
+        "row",
+        "column",
+        "matrix"
+      ]
+    },
+    "ranking": {
+      "all": [
+        "category",
+        "value"
+      ]
+    },
+    "composition": {
+      "all": [
+        "category",
+        "value"
+      ]
+    },
+    "response_surface": {
+      "all": [
+        "x",
+        "y",
+        "value"
+      ]
+    },
+    "geometry": {
+      "all": [
+        "geometry",
+        "label"
+      ]
+    },
+    "event": {
+      "all": [
+        "level"
+      ],
+      "any": [
+        "time",
+        "spatial"
+      ]
+    }
+  },
+  "caption_units": [
+    "kg/kg",
+    "h",
+    "°C",
+    "cm",
+    "K",
+    "%"
+  ],
+  "classification_rules": {
+    "single_value_vs_bound": {
+      "claim_type": "threshold_event",
+      "evidence_shape": "series",
+      "rather_than": "contrast",
+      "note": "单值对上界（如某指标低于设定上界）按序列上的阈值穿越判，不按多组对照判。"
+    }
+  }
+}

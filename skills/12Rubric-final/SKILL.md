@@ -7,12 +7,8 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 # 评分标终审
 
 > 通用执行纪律（增量返修 / 缩比预估 / 分段落盘 / 方法标记 / 返修只动清单内）见 `../_references/stage_discipline.md`。
-> 本阶段适用：一（增量返修，含 1.1 探针复用）、五（返修只动清单内）、六·6.1（先落骨架再深挖）。
-> 探针/量测脚本要复用（通用纪律 一·1.1）：本轮写的取证/量测脚本一律留在 `_tmp/`
-> （另有散落的在 `tmp/`，两个都要看）；下一轮开工第一步 = `ls _tmp/ tmp/` → 把上一轮
-> 为同一批对象写过的脚本先原样重跑（秒级，确认数在当前版本里还成立）→ 只对本轮新出现或改过
-> 的对象写新脚本。别每轮从零重写 —— 全链 776 个自写脚本里 **683 个（88%）只被用过一次**
-> 就再也没人碰。复用探针 ≠ 跳过复核：探针只是取证手段，判定仍逐条对着当前版本做。
+> 本阶段适用：一（增量返修，含 1.1 探针复用）、五（返修只动清单内）、六·6.1（先落骨架再深挖）、六·6.2（裁决侧车自检）。
+> 探针留在 `_tmp/`；下一轮先 `ls _tmp/ tmp/` 复用，再补新探针。探针只作取证，判定仍逐条对当前版本核。
 > 豁免：二（缩比预估）、三（分段落盘）、四（方法标记）—— 本阶段不跑长计算，只读稿与报告。
 
 本阶段位于 11Cross-question-check 之后、13Repair-by-rubric-verdict 之前
@@ -21,8 +17,8 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 内容判据排在 ⑭排版（一次 ~2h）之前定稿，所以下表的 ⑭/⑮ 两项
 在跑的这一刻还没跑、报告还不存在 —— 见下表的分流说明。
 它是整链唯一的评委视角打分关，
-也是唯一有正向出路的门禁：判词里属于论文侧的（措辞/摘要/结论表述）交给紧随其后的
-`13Repair-by-rubric-verdict` 就地改写，不回退 write 重跑整篇。
+也有一条正向出路（与 ⑪/⑮ 共用同一个执行器）：判词里属于论文侧的（措辞/摘要/结论表述）
+交给紧随其后的 `13Repair-by-rubric-verdict` 就地改写，不回写整篇论文。
 
 ## 四份评分标与优先级仲裁
 
@@ -57,7 +53,8 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 |---|---|
 | 检验是否真的做了（误差/灵敏度/稳健性） | `6Robustness` 的报告 |
 | 图的产出（画错/缺图/与内容不符） | `8Figure-gate` 的 `FIGURE_REVIEW_REPORT.md` |
-| 题意契约、模型与实现一致 | `2Modeling-design` 的报告 |
+| 题意契约 | `2Modeling-design` 的 `ANALYSIS_MODELING_REPORT.md` |
+| 模型与实现一致 | `5Result-credibility-audit` 的 `IMPLEMENTATION_AUDIT.json`（只读其 verdict/evidence，不重做 ⑤ 审计） |
 
 **② 归属在排在 ⑫ 之后的阶段 ⇒ 它们的报告此刻还不存在，不许拿"归它管"当挡箭牌放过去**：
 你照样要判，只是判词的目标交给那个下游阶段（`presentation` → ⑭，数值/引用/编译 → ⑮）；
@@ -68,8 +65,6 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 | 页数口径、PDF 大小、A4 | ⑭ `14Layout-and-format`（在你之后；`python -m lib.publication check`） |
 | 全局格式统一、图表公式排版、编译、逐页视觉 | ⑭ + ⑮（在你之后） |
 | 数值与结果一致、图表引用、参考文献真实性 | ⑮ `15Verification` Step 5/6（在你之后） |
-| 检验是否真的做了（误差/灵敏度/稳健性） | `6Robustness` 的报告 |
-| 题意契约、模型与实现一致 | `3analysis` / `5Result-credibility-audit` |
 
 本阶段实查的无主面：AI 使用痕迹、第一人称用词、匿名合规、
 摘要字数与关键词数、假设条数、图表标题是否点明对象/对比（不是泛泛的「结果」）、引用模式、数据小数位与误差范围、
@@ -77,14 +72,14 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 
 ## 执行方式（拆维度，别堆在一个上下文里）
 
-开工第一步：先落骨架（§六·6.1）——写 `RUBRIC_REVIEW_REPORT.md` 与 `.verdict.json`
+开工第一步：先落骨架（§六·6.1）——写 `RUBRIC_REVIEW.md` 与 `.verdict.json`
 （`status=UNVERIFIED`、`issues: []`），**不要等打完分再写**。子 agent 极容易吃光整段时间；
 产物留到最后写，一旦跑到没气现场就是一片空白 —— 驱动只报「阶段未成功完成：failed」，
 读不出任何结论，本阶段那五条必查 ID（adaptation/originality/evidence/trace/redline）
 也就一条都拿不到。骨架是占位不是结论，每回来一个维度必须回填、并把该维度的必查 ID 一并写进侧车。
 
 照 `3Modeling-review-gate` 与 `10Math-proof-gate` 的既有做法 —— 审查维度堆在一起会互相稀释。
-用 Agent 工具 spawn **3 个独立子 agent**，各写各的结论，本会话只做汇总、分级与写报告：
+**仅首轮**用 Agent 工具 spawn **3 个独立子 agent**，各写各的结论，本会话只做汇总、分级与写报告：
 
 | 子 agent | 读哪几份 | 判分口径 |
 |---|---|---|
@@ -96,6 +91,22 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 结果的正确性 25 分由 `rubric-model` 与 `rubric-wording` 的实证部分共同支撑。
 
 每个子 agent 只输出它那一维的「结论 + 证据（文件:行/页）+ 判词」，禁止越界评其它维度。
+
+### 复评轮（第 2+ 轮）：不重开评分面板
+
+驱动把 ⑬ 的返修改完交回 ⑫ 时，会注入「上一轮点名 / 尚未关闭的判词 id」与上一版判词摘要；
+`reports/_REVISION_DIFF.md` **若存在**（仅当该轮带提示重跑）再对照 —— 正向交接
+（⑫→⑬→⑫）不保证生成它，不要因为找不到这份文件就退回全量重扫。这一轮**不是首评**：
+
+- **本阶段由单 agent 完成三项评分**，不重打整份评分标；
+- 只逐条复核 `fix_required` 里的判词是否关闭，并对照 diff 看有没有**由本轮改动直接引入**
+  的新矛盾；上一轮未点名的维度**沿用上一轮分数与结论**，在报告里写「沿用第 N 轮」；
+- 仍要给出**完整 status**（`PASS` / `NEEDS_FIX` / `UNVERIFIED`）与判词清单，清单内 hard
+  未关闭照旧 `NEEDS_FIX`；清单外的新 soft/claim 只进 `advisories`，不拦链；
+- 同一问题必须沿用原 ID。首轮没扫完的面不在复评轮补扫（记 `advisories`，下一轮首轮全量）。
+
+> 依据：`skills/_references/stage_discipline.md` 十一「首轮全量、复评增量」；
+> 驱动侧 `_rubric_recheck_hint` 只在这类复评轮注入，首轮不会出现。
 
 **不要自己造重算脚本去验证子 agent 的结论**——那是子 agent 的活，而且它会串行烧掉你在
 关键路径上的时间（门禁里只有报告不可替代，你的复算有替代品）。抽查只验子 agent 给出的
@@ -121,7 +132,7 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 
 | tier | 判据 | 去向 |
 |---|---|---|
-| `fatal` | 致命问题一票否决：摘要严重不合格 / 完全无创新 / 排版混乱图表粗糙 / 全文无检验 | 不可降级；报告标红 |
+| `fatal` | 致命问题一票否决：摘要严重不合格 / 完全无创新（且无任何模型特点或关键处理）/ 排版混乱图表粗糙 / 全文无检验 | 不可降级；报告标红 |
 | `must` | 严重 + 一般 | 走 category 路由 → `fix`（论文侧）或生产阶段（模型侧） |
 | `optional` | 轻微/可选（「加个对比会更好」这类） | 不进返修；报告里列明，**必须附成本估计** |
 
@@ -158,8 +169,10 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 （逐条列 fatal；无则写「无」）
 ## 判词清单
 | # | tier | category | 位置(页/节) | 判词 | 证据(原文摘录) | 证伪尝试与结论 | 成本估计(optional 必填) |
+|---|---|---|---|---|---|---|---|
 ## 各维度评价
 | 维度 | 结论（合格/存在问题/严重问题） | 理由 | 建议 |
+|---|---|---|---|
 ## 已改口径（precedence_override）
 （评分标原文与仓库口径冲突、按仓库执行的每一条）
 ## 未处理项

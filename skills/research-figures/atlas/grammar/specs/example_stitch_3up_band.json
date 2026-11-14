@@ -1,0 +1,32 @@
+{
+  "mode": "stitch",
+  "intent": "showcase",
+  "layout": "S3_1over2",
+  "panels": [
+    {
+      "ref": "D90",
+      "slot": "top",
+      "role": "case",
+      "label": "横带：曲线类型",
+      "fit": "contain"
+    },
+    {
+      "ref": "D22",
+      "slot": "bottom_left",
+      "role": "case",
+      "label": "案例 1",
+      "fit": "contain"
+    },
+    {
+      "ref": "D28",
+      "slot": "bottom_right",
+      "role": "case",
+      "label": "案例 2",
+      "fit": "contain"
+    }
+  ],
+  "notes": [
+    "示意：上横带只放 flat 图，下面两格放 square/轻图。",
+    "D53（2.0）放横带会留白，优先 S2_v 或主图区；D90（3.31）适合横带。"
+  ]
+}

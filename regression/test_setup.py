@@ -313,10 +313,9 @@ class WipeProblemTests(unittest.TestCase):
                          "阶段状态应当全部回到 idle（产物都删了，还显示 ✅ 就是撒谎）")
         # 阶段行上那个建议计数也是上一轮的，不清就会挂着一串不存在的建议
         self.assertEqual(self.s.state.get("adv_by_stage"), {})
-        # `waived` 的类型必须与初始化（`{}`）和写点（`state["waived"][sid] = rec`）一致 ——
-        #   写成 `set()` 时，删完之后第一次「接受并披露」会在**已落盘之后**抛 TypeError，
-        #   盘上多一条 waivers.json、内存与 pending 全没更新。这条断言原先钉的正是 `set()`
-        #   （把错误值钉死了），已于 2026-10-04 改正。
+        # `waived` 的类型必须与初始化（`{}`）和写点（`state["waived"][sid] = rec`）一致：
+        #   写成 `set()` 时，删完之后第一次「接受并披露」会在已落盘之后抛 TypeError，
+        #   盘上多一条 waivers.json、内存与 pending 全没更新。
         self.assertEqual(self.s.state.get("waived"), {})
         self.assertEqual(self.s.state.get("fix_required"), [])
 
@@ -386,8 +385,8 @@ class WipeEverythingTests(unittest.TestCase):
         self.assertFalse((self.s._delivery_dir() / "cache").exists(),
                          "cache 整棵都要没 —— 这条口径不区分本题与往届（确认框里写明了）")
         self.assertFalse((self.s._delivery_dir() / "其他产物").exists())
-        # 轮转留下的**兄弟目录**：它们与两个「最新」同级，不在任何指针里 ——
-        #   只清指针的实现会把它们留成"用户认不出来的旧归档"（盘上真出现过）。
+        # 轮转留下的兄弟目录：它们与两个「最新」同级，不在任何指针里 ——
+        #   只清指针的实现会把它们留成"用户认不出来的旧归档"。
         out = self.s._delivery_dir()
         self.assertFalse((out / "各阶段产物/2026A_2026.10.4_18.24.29").exists(),
                          "归档出来的兄弟目录没删 —— 面板空了、产物根里还躺着一摞旧归档")
@@ -399,6 +398,16 @@ class WipeEverythingTests(unittest.TestCase):
         # `web_run.log` **不断言"不存在"**：删除函数末尾自己还要 log 一行摘要，
         #   而 log() 就是往这个文件 append —— 删完必然又建回来（内容只剩那行摘要）。
         #   （这里也断言不了：`load_server` 把模块的 log 换成了 Mock，测不出真写盘行为。）
+
+    def test_the_legacy_root_cache_is_removed(self):
+        """旧版根 `cache/` 也是生成物；「删除全部内容」不能留下第二个 cache 根。"""
+        legacy = self.root / "cache/clear_7_20261023/figures"
+        legacy.mkdir(parents=True, exist_ok=True)
+        (legacy / "old.pdf").write_bytes(b"old")
+        _seed_a_run_workspace(self.s)
+        self.wipe()
+        self.assertFalse((self.root / "cache").exists(),
+                         "根 cache/ 是旧版暂存遗留，删除全部内容应一并清掉")
 
     def test_the_framework_the_scripts_and_the_local_config_stay(self):
         """反面：**框架与脚本一个都不许动**（用户 2026-10-04 明确要求）。
@@ -1661,9 +1670,7 @@ class DriverPidTests(unittest.TestCase):
         self.assertIn(str(os.getpid()), text, "阶段提示里没有驱动 pid")
         self.assertIn("driver.pid", text, "没告诉 agent 那份档案在哪")
         self.assertIn("TaskStop", text, "没给正确做法")
-        # 断言**口径**而不是某个固定措辞 —— 写死一句话，改一次措辞它就假红一次
-        #   （2026-10-15 就这么红过一次：'任何情况下都不许杀进程' 改成
-        #   '永不许按进程名杀进程' 之后，仍断言前者）。
+        # 断言口径而不是某个固定措辞 —— 写死一句话，改一次措辞它就假红一次。
         self.assertIn("按进程名", text, "没写清'永不许按进程名杀'")
 
     def test_the_reaper_skips_agents_owned_by_a_still_living_driver(self):

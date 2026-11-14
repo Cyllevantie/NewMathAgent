@@ -51,8 +51,8 @@ def style(config=CONFIG):
         "axes.axisbelow": True,
         # 图例**必须有底色**：`frameon: False` 时，调用方放在曲线区里的图例（如
         #   `legend(ncol=2, loc="upper left")`）会被红线与棕线直接从
-        #   `t = 1200 s` / `t = 1800 s` 两行字上穿过去，标签根本读不出来；
-        #   两列排布还让 `数值解 1800 s` 与 `级数解 1800 s` 挤成一行。
+        #   `t = t1` / `t = t2` 两行字上穿过去，标签根本读不出来；
+        #   两列排布还让两个时刻标签挤成一行。
         #   白色半透明底把线压在文字之下，且不像实心边框那么重；
         #   有底色也就不依赖"图附近正好有空白角落"这一偶然条件。
         #   `lib/visualization/quality.legend_data_overlap` 会把"图例压在稠密数据上"的图挡下，
@@ -94,13 +94,21 @@ def quantity_cmap(quantity, settings=None):
 
     `slice`：把色阶的**低端裁掉**（见 config 的 `_slice_note`）。为什么必须有它：
     ColorBrewer 顺序色阶的原始低端是**近白**（YlGnBu 的 `#ffffd9`），而场图里低值区常是
-    **一大片**（干区/平台）⇒ 整片米白底色把白网格线与白虚线全吃掉。
+    **一大片**（低值平台）⇒ 整片米白底色把白网格线与白虚线全吃掉。
     裁到 [0.375, 1.0] 后最浅处是青绿，白线重新可见，且"干↔湿"的方向不变。
     """
     if not quantity:
         return None
     cfg = settings or json.loads(Path(CONFIG).read_text(encoding="utf-8"))
     entry = (cfg.get("quantity_cmap") or {}).get(str(quantity))
+    if entry is None:
+        # A caller may pass a partial settings dict (e.g. style tokens);
+        # the quantity registry still lives in config/visualization.json.
+        try:
+            base = json.loads(Path(CONFIG).read_text(encoding="utf-8"))
+            entry = (base.get("quantity_cmap") or {}).get(str(quantity))
+        except (OSError, ValueError):
+            entry = None
     if entry is None:
         warnings.warn(
             f"quantity={quantity!r} 不在 config/visualization.json 的 quantity_cmap 登记处；"
@@ -123,8 +131,8 @@ def quantity_gamma(quantity):
     """该量的**非线性色标指数**（`quantity_cmap` 登记表里的 `gamma`，缺省 1.0=线性）。
 
     为什么要它：场图的低值平台常占一大片 —— 线性色标下
-    那一片被压成**一个颜色**（`q2_surface3d` 右栏 t≳22 h 占栏高 43.6% 是死色），
-    干前沿只能靠外加的判据线读 ⇒ "议题转移而非两全"。
+    那一片被压成**一个颜色**（某张 3D 曲面图右栏的低值平台占栏高 43.6% 是死色），
+    前沿只能靠外加的判据线读 ⇒ "议题转移而非两全"。
     `PowerNorm(γ<1)` 把色阶**低端拉开**：同一套色标、同一 vmin/vmax 不变，后段色差重新可见。
 
     与 `slice`（裁低端）分工不同：`slice` 解决"最低端近白、把白线吃掉"，
@@ -143,7 +151,7 @@ def _field_norm(gamma, z, vmin=None, vmax=None):
     """按 gamma 造 PowerNorm；gamma 为 1 且没给 vmin/vmax 时返回 None（走默认线性）。
 
     `vmin`/`vmax` 是给**同一张图的多栏**用的：各栏若各按自身数据
-    范围归一化，同一个颜色在两栏读出的值能差半个量级（`q2_field` 左 [0.53,2.55]、
+    范围归一化，同一个颜色在两栏读出的值能差半个量级（如左 [0.53,2.55]、
     右 [0.05,2.55] ⇒ 最深那色左读 0.53、右读 0.05）。同图同量必须**共用一套范围**。
     """
     a = np.asarray(z, dtype=float)
@@ -312,10 +320,11 @@ def bars(ax, labels, groups, *, low=None, high=None, unit="", ylabel=None,
 
 def contour(ax, x, y, z, *, colorbar_label, quantity=None, cmap=None, levels=14,
             lines=None, line_fmt="%.3g", highlight=None, highlight_color="#E41A1C",
-            highlight_label=None, label_lines=True, gamma=None, vmin=None, vmax=None):
+            highlight_label=None, label_lines=True, gamma=None, vmin=None, vmax=None,
+            legend_loc="upper right"):
     """填充等高线：与 `heatmap()` 同为二维场，但读的是**等值线的形状**而不是格子。
 
-    什么时候用它而不是 `heatmap`：场里有明确的**阈值/前沿/分区**（干前沿、相界、达标线）
+    什么时候用它而不是 `heatmap`：场里有明确的**阈值/前沿/分区**（前沿、相界、达标线）
     —— 等值线把"哪里是 0.15"画成一条线，而格子图只能靠读者比对色标。
     反过来，格子图更适合"逐格读数 + 锚定离散数据"（实验表、矩阵），等高线会把格子抹掉。
 
@@ -327,8 +336,8 @@ def contour(ax, x, y, z, *, colorbar_label, quantity=None, cmap=None, levels=14,
     - gamma / vmin / vmax：与 `heatmap` / `response` / `surface3d` **同口径**。
       本函数**必须**接这三个参数，否则 `quantity_cmap` 里登记的 `gamma`
       （moisture 0.5 / temperature 0.6，见 config 的 `_gamma_note`）在**所有场图上无从生效**
-      —— `q1_field` 右栏 77.6%、`q2_field` 左栏 56.4%、`q4_field` 右栏 54.2% 的
-      非白像素是同一个颜色，干前沿只能靠外加的白色等值线读出来 ⇒ 正是 `_gamma_note`
+      —— 多张场图里 77.6%、56.4%、54.2% 的非白像素是同一个颜色，
+      前沿只能靠外加的白色等值线读出来 ⇒ 正是 `_gamma_note`
       想避免的「议题转移」。
       `gamma=None` 时取登记值（缺省 1.0=线性）；`vmin`/`vmax` 留给"同一张图的多栏共用
       一套范围"（见 `_field_norm` 的注释）。
@@ -364,7 +373,7 @@ def contour(ax, x, y, z, *, colorbar_label, quantity=None, cmap=None, levels=14,
                    linewidths=1.6)
         if highlight_label:
             ax.plot([], [], color=highlight_color, linewidth=1.6, label=highlight_label)
-            ax.legend(loc="upper right")
+            ax.legend(loc=legend_loc)
     return ax
 
 
@@ -387,13 +396,15 @@ def _annotate_cells(ax, a, texts):
     for (i, j), text in np.ndenumerate(np.asarray(texts, dtype=object)):
         rgba = cmap(norm(a[i, j]))
         lum = 0.299 * rgba[0] + 0.587 * rgba[1] + 0.114 * rgba[2]
-        ax.text(j, i, text, ha="center", va="center", fontsize=7,
+        ax.text(j, i, text, ha="center", va="center",
+                fontsize=max(7.5, min(8.0, float(mpl.rcParams["font.size"]))),
                 color="black" if lum > .55 else "white")
 
 
 def heatmap(ax, values, rows, columns, *, colorbar_label, correlation=False,
             kind="auto", annotate=None, fmt="{:.3g}", square=None, rotate=None,
-            cmap=None, quantity=None, gamma=None, vmin=None, vmax=None):
+            cmap=None, quantity=None, gamma=None, vmin=None, vmax=None,
+            contour=None):
     """格子图。**先判数据是"连续量"还是"离散类别"，再选色阶**。
 
     这一步是必须的，不是可选的审美问题：把"离散类别"（如 0/1 指派矩阵、A/B/C 方案选择）
@@ -452,8 +463,8 @@ def heatmap(ax, values, rows, columns, *, colorbar_label, correlation=False,
         #   写死会让同一批交付里 8 张连续量热力图长得一模一样（蓝→黄）。
         #   单调只是表面问题，真正的问题是**语义反了**：温度场用 viridis 时
         #   冷=亮黄、热=暗紫，跟人对"热"的直觉相反，得读数值才知道哪边热。
-        #   物理量应交由调用方给一个与量纲/方向对齐的色阶：
-        #     温度（越大越热）→ 暖色阶 `inferno`/`magma`；含水率（越大越湿）→ `YlGnBu`。
+        #   物理量应交由调用方给一个与量纲/方向对齐的色阶，例如温度/浓度等
+        #   连续场：温度（越大越热）→ 暖色阶 `inferno`/`magma`；浓度（越大越浓）→ `YlGnBu`。
         #   默认仍取 `viridis` —— 它是感知均匀的默认色阶，不指定时是安全的。
         _g = quantity_gamma(quantity) if gamma is None else gamma
         # matplotlib **不允许**同时给 norm 与 vmin/vmax（会抛 `ValueError: Passing a
@@ -468,11 +479,11 @@ def heatmap(ax, values, rows, columns, *, colorbar_label, correlation=False,
         #   连续量这一支就不画色标（只有 `correlation=True` 与**分类**两支会画）。
         #   更要命的是配套：格子数 > 60 时 `annotate` 默认关闭（见本函数末尾）——
         #   143/121 格的两类图于是**既无色标又无格内数字**，读者没有任何途径把颜色读回数值。
-        #   （绘图门禁会逮这种图：`q1_field`/`q2_field`/`q3_field`/`q4_field` 四张场图
-        #   一个色标都没有，而 `code/make_figures.py` 在 7 处都传了 `colorbar_label`。）
+        #   （绘图门禁会逮这种图：四张场图一个色标都没有，而绘图脚本
+        #   在 7 处都传了 `colorbar_label`。）
         #   同一批交付里 `response()` 是画色标的 → 前后不一致本身就是缺陷信号。
         ax.figure.colorbar(im, ax=ax, label=colorbar_label, shrink=.85)
-        if uniques.size <= 10:
+        if uniques.size <= 10 and contour is not False:
             # 层数少时，色阶本身梯度弱 → 叠等值线把层次显出来
             if nrows > 1 and ncols > 1:
                 ax.contour(a, levels=uniques, colors="white", linewidths=.5, alpha=.6)
@@ -520,7 +531,7 @@ def response(ax, x, y, z, *, colorbar_label, cmap=None, quantity=None, levels=14
     im = ax.contourf(x, y, z, levels=levels, cmap=cmap or quantity_cmap(quantity) or "viridis",
                      **({"norm": norm} if norm is not None else {"vmin": vmin, "vmax": vmax}))
     # 色标与色带**对齐**：非等距层要用 proportional，否则刻度按等高度块排布、颜色却取自
-    # 非线性 norm ⇒ 同一个 RGB 在两张图里读出不同的值（低端差 0.1 kg/kg）。
+    # 非线性 norm ⇒ 同一个 RGB 在两张图里读出不同的值（低端差 0.1 个量纲单位）。
     cb = ax.figure.colorbar(im, ax=ax, label=colorbar_label, shrink=.85,
                             spacing="proportional" if norm is not None else "uniform")
     if norm is not None:
@@ -542,8 +553,8 @@ def _warn_color():
 
 
 def surface3d(ax, x, y, z, *, colorbar_label=None, colorbar=True, quantity=None, cmap=None,
-              gamma=None, vmin=None, vmax=None,
-              level=None, level_color=None, box_aspect=None, view=None, settings=None,
+              gamma=None, vmin=None, vmax=None, edgecolor=None, linewidth=None,
+              shade=None, antialiased: bool | None = None, level=None, level_color=None, box_aspect=None, view=None, settings=None,
               label=None):
     """三维**数据曲面**：z 是 (len(y), len(x)) 网格上的量，画在调用方建好的三维轴上。
 
@@ -557,11 +568,11 @@ def surface3d(ax, x, y, z, *, colorbar_label=None, colorbar=True, quantity=None,
 
     - quantity：物理量名（同 `heatmap`），到 `quantity_cmap` 取色阶；给了 `cmap=` 以它为准。
     - colorbar：默认画。**并排的图共用一套色阶时传 `colorbar=False`** —— 同一张画布上
-      两个色标会让人以为有两套刻度（`q2_surface3d`：三维曲面与二维投影同色阶，
+      两个色标会让人以为有两套刻度（同一张画布上的三维曲面与二维投影同色阶，
       色标只画在二维那侧）。`colorbar=True` 时 `colorbar_label` 必填 —— 没有数值可读的
       色标等于没画（这与 `heatmap` 的口径一致）。
     - level：可选，画"该量等于 level"的**交线** —— 判据线/阈值线的常见需求
-      （如"水分降到 C = 0.15 的那一刻"），语义与二维图上的等值线一致。
+      （如"某量降到阈值的那一刻"），语义与二维图上的等值线一致。
       实现**不是** `ax.contour`：mplot3d 的等值线集合会被曲面本身遮住
       （画了、层数也在，但眼睛看不见 —— 而这条线正是这张图的关键信息）。
       改为**逐列求交、连成三维折线**：线在 mplot3d 里的前后关系比面可靠得多。
@@ -578,7 +589,11 @@ def surface3d(ax, x, y, z, *, colorbar_label=None, colorbar=True, quantity=None,
     if np.any(np.diff(x) <= 0) or np.any(np.diff(y) <= 0):
         raise ValueError("Surface grid coordinates must increase")
     s = settings or json.loads(Path(CONFIG).read_text(encoding="utf-8"))
-    st = s.get("surface") or {}
+    st = dict(s.get("surface") or {})
+    if edgecolor is not None:
+        st["edgecolor"] = edgecolor
+    if linewidth is not None:
+        st["linewidth"] = linewidth
     X, Y = np.meshgrid(x, y)
     v = view or st.get("view")
     if v:
@@ -590,16 +605,17 @@ def surface3d(ax, x, y, z, *, colorbar_label=None, colorbar=True, quantity=None,
     _scale = {"norm": _norm} if _norm is not None else {"vmin": vmin, "vmax": vmax}
     # `ccount` 不许**写死** `len(x)`：`rcount` 能从 config 调，列方向却
     #   没有任何口子 —— 于是"网格边让平台重新可见"这条默认在**采样点多的那根轴**上失控。
-    #   `q2_surface3d`：len(x)=865 个时间列 × 20 行 ⇒ SVG `<path>` 计数 **17 328**
+    #   某张 3D 曲面图：len(x)=865 个时间列 × 20 行 ⇒ SVG `<path>` 计数 **17 328**
     #   （同批数据图只有 42–77），平台区被 `edgecolor` #5A5A5A 整片盖成灰板，
     #   色标上任何一档都读不到平台值 ⇒ 从"淡色平台糊在白底上"翻成了"平台糊成线色板"。
     #   `surface.ccount`（config）给上限；不给时维持原行为（画满）。
     _cc = int(st.get("ccount") or 0) or len(x)
     mesh = ax.plot_surface(
         X, Y, z, cmap=cmap or quantity_cmap(quantity) or "viridis", **_scale,
-        antialiased=True, rcount=int(st.get("rcount", 37)), ccount=_cc,
+        antialiased=(antialiased if antialiased is not None else True),
+        rcount=int(st.get("rcount", 37)), ccount=_cc,
         edgecolor=st.get("edgecolor", "#5A5A5A"), linewidth=float(st.get("linewidth", 0.35)),
-        label=label)
+        shade=shade if shade is not None else True, label=label)
     if colorbar:
         if not colorbar_label:
             raise ValueError("Colorbar requires a label; pass colorbar=False when a "

@@ -45,9 +45,7 @@ from matplotlib.path import Path as MplPath
 from matplotlib.colors import to_rgb, Normalize
 from matplotlib.cm import ScalarMappable
 
-# ---------------------------------------------------------------------------
 # 语义色（与论文其他图同一套）
-# ---------------------------------------------------------------------------
 INK = "#1F2937"
 SUB = "#475569"
 MUTED = "#64748B"
@@ -109,9 +107,7 @@ def _unit(v: np.ndarray) -> np.ndarray:
     return v / n if n > EPS else v
 
 
-# ---------------------------------------------------------------------------
 # 相机
-# ---------------------------------------------------------------------------
 @dataclass
 class Camera:
     """正交/透视相机。``azim``/``elev`` 为度，``center`` 为世界坐标。
@@ -161,9 +157,7 @@ class Camera:
         return np.column_stack([x, y]) * self.zoom, depth
 
 
-# ---------------------------------------------------------------------------
 # 面 / 线 / 标签
-# ---------------------------------------------------------------------------
 @dataclass
 class Face:
     verts: np.ndarray
@@ -248,9 +242,7 @@ class Note2D:
     zorder: float = 45.0
 
 
-# ---------------------------------------------------------------------------
 # 场景
-# ---------------------------------------------------------------------------
 class Scene:
     """一个 3D 场景：面、线、箭头、标签；负责投影、排序、绘制与记录。"""
 
@@ -263,9 +255,7 @@ class Scene:
         self.notes: list[Note2D] = []
         self.records: dict = {}
 
-    # ------------------------------------------------------------------
     # 图元：圆柱 / 环 / 剖面
-    # ------------------------------------------------------------------
     def cylinder(self, r: float, z0: float, z1: float, inner: float = 0.0,
                  cut: tuple[float, float] | None = None,
                  segments: int = 96, color: str = FILL_BLUE,
@@ -543,9 +533,7 @@ class Scene:
                     layer=layer, name=f"{name}:{i},{j}", avoid_label=False))
         return self
 
-    # ------------------------------------------------------------------
     # 线 / 箭头 / 标签
-    # ------------------------------------------------------------------
     def line(self, pts: Iterable[Sequence[float]], color: str = SUB,
              lw: float = 1.0, ls: str | tuple = "-", alpha: float = 1.0,
              layer: int = 10, name: str = "line") -> "Scene":
@@ -602,9 +590,7 @@ class Scene:
                                  ha=ha, va=va, bold=bold))
         return self
 
-    # ------------------------------------------------------------------
     # 投影 / 适配 / 绘制
-    # ------------------------------------------------------------------
     def _all_points(self) -> np.ndarray:
         pts = []
         for f in self.faces:
@@ -738,9 +724,7 @@ class Scene:
         }
         return self.records
 
-    # ------------------------------------------------------------------
     # 标签布局
-    # ------------------------------------------------------------------
     def _draw_labels(self, ax, fig) -> list[dict]:
         if not self.labels:
             return []
@@ -923,9 +907,7 @@ class Scene:
         t = min(ts)
         return cx + t * dx, cy + t * dy
 
-    # ------------------------------------------------------------------
     # 导出 / QA
-    # ------------------------------------------------------------------
     def save(self, fig, stem: str, out_dir: str | Path,
              width_mm: float | None = None, dpi: int = 600,
              write_json: bool = True) -> tuple[Path, Path]:

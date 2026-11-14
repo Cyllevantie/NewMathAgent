@@ -1,0 +1,27 @@
+{
+  "index": "D200",
+  "name": "示例薄壁圆筒",
+  "id": "example_thin_tube",
+  "folder": "示例_薄壁圆筒",
+  "blueprint": "cylinder",
+  "view": "axonometric_wireframe",
+  "reference": "透明线框结构图",
+  "params": {
+    "R": 1.8,
+    "r": 1.35,
+    "L": 6.4,
+    "w0": 2.2,
+    "w1": 5.2
+  },
+  "labels": {
+    "label_length": "长度 L = 64 mm",
+    "label_diameter": "外径 D = 36 mm",
+    "label_wall": "壁厚 t = 9 mm",
+    "label_core": "内孔",
+    "label_window": "开窗"
+  },
+  "description": "薄壁空心圆筒的透明线框示意：前/后轮廓分实虚，中部开窗露出内孔。",
+  "when": "需要看薄壁圆筒的三维外形与内部贯通关系时",
+  "avoid": "只需要二维剖面时用 D99；只需要整体外观时用 D101",
+  "style_pack": "mechanism_line"
+}

@@ -1,6 +1,6 @@
 # AI 工具使用详情 PDF：统一生成模板
 
-> 2026-10-20 用户确认：`paper/ai_tools/AI工具使用详情.pdf` 统一按本模板生成。
+> 当前口径：`paper/ai_tools/AI工具使用详情.pdf` 统一按本模板生成。
 > 生成器：`skills/9Paper-writing/scripts/make_ai_tools_pdf.py`。
 > **不要手写 PDF，也不要手改生成后的 `.tex`**；改内容就改 `reports/AI_TOOL_USAGE.json` 后重跑脚本。
 
@@ -22,7 +22,7 @@
 ```json
 {
   "competition": "全国大学生数学建模竞赛（2026 年）",
-  "problem": "A 题：药材的烘干问题",
+  "problem": "A 题：<题目名称>",
   "tools": [
     {
       "name": "ChatGPT-6 Astra",

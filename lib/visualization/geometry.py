@@ -76,6 +76,6 @@ def sphere_section(fig, *, radius, height):
     right.set(xlim=(-1.15*radius, 1.15*radius), ylim=(-1.15*radius, 1.15*radius))
     right.set_aspect("equal")
     right.set_axis_off()
-    left.set_title("(a) 空间结构", fontsize=9, pad=0)
-    right.set_title("(b) 子午截面", fontsize=9)
+    left.set_title("空间结构", fontsize=9, pad=0)
+    right.set_title("子午截面", fontsize=9)
     return left, right

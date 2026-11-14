@@ -46,8 +46,8 @@ class StageNumberingDriftTest(unittest.TestCase):
     """
 
     # 只钉**语义上必然错误**的组合（「排版」只能指 ⑭、「验收」只能指 ⑮…）。
-    #   2026-10-17 审计：原先把 `⑩ 无权/既不能/会打转` 也钉进来，会误伤事实正确的
-    #   「⑩（数学论证）只审不改，既不能改论文」这类句子 —— 泛用动词不能绑阶段号。
+    #   不钉带泛用动词的组合：`⑩ 无权/既不能/会打转` 会误伤事实正确的
+    #   「⑩（数学论证）只审不改，既不能改论文」这类句子 —— 动词不能绑阶段号。
     STALE = [
         re.compile(r"⑩\s*排版"), re.compile(r"⑩\s*独占"),
         re.compile(r"⑬\s*验收"), re.compile(r"⑭\s*评分标"),
@@ -173,7 +173,7 @@ class MethodMarkCopyDriftTest(unittest.TestCase):
     def test_canon_and_prompt_copy_agree(self):
         canon = (PROJECT / "skills/_references/stage_discipline.md").read_text(encoding="utf-8")
         src = (PROJECT / "lib/web/server.py").read_text(encoding="utf-8")
-        # 只扫**注入块本身**：扫整份文件时，把关键句挪进注释也能骗过哨兵（2026-10-17 审计）。
+        # 只扫注入块本身：扫整份文件时，把关键句挪进注释也能骗过哨兵。
         start = src.index('if sid in ("code", "robustness"):')
         end = src.index('if stage.get("gate"):', start)
         prompt = src[start:end]
@@ -242,19 +242,19 @@ class FigureStudioDependencyTest(unittest.TestCase):
                 return ast.literal_eval(node.value)
         self.fail(f"没找到 {name} —— 锚点变了？")
 
-    def test_figure_studio_is_an_instruction_dependency(self):
+    def test_research_figures_is_an_instruction_dependency(self):
         table = self._table("_LIB_INSTRUCTION_USERS")
-        self.assertEqual(table.get("skills/figure-studio"),
+        self.assertEqual(table.get("skills/research-figures/data-figures"),
                          {"code", "drawio", "figreview", "verify"},
-                         "改 figure-studio 的 SKILL/tokens/studio.py 必须让 ④/⑦/⑧/⑮ stale")
+                         "改 research-figures/data-figures 的 README/tokens/studio.py 必须让 ④/⑦/⑧/⑮ stale")
 
-    def test_figure_brief_is_an_input_of_drawio_and_figreview(self):
+    def test_claim_artifacts_are_inputs_of_drawio_and_figreview(self):
         table = self._table("_EXTRA_INPUT_PATHS")
         for stage in ("drawio", "figreview"):
-            self.assertIn("reports/FIGURE_BRIEF.json", table.get(stage, []),
-                          f"{stage} 的输入必须包含 FigureBrief")
-            self.assertIn("reports/figure_briefs", table.get(stage, []),
-                          f"{stage} 的输入必须包含 figure_briefs/")
+            self.assertIn("reports/CLAIMS.json", table.get(stage, []),
+                          f"{stage} 的输入必须包含 CLAIMS.json")
+            self.assertIn("reports/panel_candidates.json", table.get(stage, []),
+                          f"{stage} 的输入必须包含 panel_candidates.json")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "notes": [
+    "面板画像只用于 stitch 版式校验，不改变单图自己的画布。",
+    "aspect 由 example.png 的宽高比自动计算：>= flat_min 为 flat，< tall_max 为 tall，其余 square。",
+    "min_panel_mm 是建议下限；standard 用于左右 2 拼、1+2、单主图；compact 用于 2×2、1×3、4 行等密集版式。",
+    "flat 面板优先用 flat_strip 的高度下限，不再套用 light/medium 的通用高度。"
+  ],
+  "aspect": {
+    "flat_min": 1.8,
+    "tall_max": 0.9
+  },
+  "min_panel_mm": {
+    "standard": {
+      "heavy": [85, 70],
+      "medium": [65, 50],
+      "light": [55, 40],
+      "flat_strip": [120, 30]
+    },
+    "compact": {
+      "heavy": null,
+      "medium": [45, 40],
+      "light": [40, 32],
+      "flat_strip": [100, 24]
+    }
+  },
+  "coverage": {
+    "slot_min": 0.72,
+    "content_min": 0.68,
+    "target": [0.8, 0.9]
+  },
+  "distortion": {
+    "warn": 1.5,
+    "max": 1.6
+  },
+  "canvas_mm": {
+    "width": 160,
+    "height": 120
+  },
+  "gutter_mm": 5,
+  "margin_mm": 7
+}

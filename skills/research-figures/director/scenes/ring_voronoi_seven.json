@@ -1,0 +1,15 @@
+{
+  "name": "ring_voronoi_seven",
+  "xlim": [-2050.0, 2050.0],
+  "ylim": [-2050.0, 2050.0],
+  "label_layout": "auto",
+  "objects": [
+    {"id": "V", "type": "ring_voronoi",
+     "center": [0.0, 0.0], "ring_r": 1130.0, "n": 6,
+     "start_angle": 90.0, "boundary_r": 1800.0,
+     "center_label": "$V_0$",
+     "labels": ["$V_1$", "$V_2$", "$V_3$", "$V_4$", "$V_5$", "$V_6$"],
+     "face": "blue", "alpha": 0.10, "edge": "slate", "lw": 0.9,
+     "boundary_label": "1800 m 边界"}
+  ]
+}

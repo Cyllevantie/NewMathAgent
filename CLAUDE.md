@@ -5,7 +5,7 @@
 ## 代码在哪
 
 **根目录只放入口、数据与配置；框架代码一律在 `lib/` 下**：`lib/web/`（驱动 + 门禁 + 前端）、
-`lib/delivery/`、`lib/publication/`、`lib/visualization/`、`lib/result_contract/`。
+`lib/delivery/`、`lib/publication/`、`lib/visualization/`、`lib/result_contract/`、`lib/problem_contract/`。
 `runtime/` 是入口脚本与运行期状态，`skills/` 是阶段指令，`regression/` 是测试。
 ⇒ 命令一律写 `python lib/web/…`、`python -m lib.publication …`；**别再按老的 `web/…` 位置写**。
 `regression/test_lib_layout.py` 会扫全部 skill 与文档，断言"点名的路径真的在、且没人按旧位置写"
@@ -19,7 +19,8 @@
    右栏是渲染后的题面（点「✎ 改文字」可直接改），下面那张表逐行核对"每份原件去哪"，
    有意见就在「更正说明」里写；确认后才从 ① 起跑。
    （也可以手工摆：`request/problem.md`（题面）、`request/attachments/`、`data/`。）
-2. 运行总控 skill：让 Claude 调用 `0Start-mathmodel`（或直接说"开始跑 1start"）。
+2. 运行总控 skill：让 Claude 读取并执行 `skills/0Start-mathmodel/SKILL.md`
+   （`.claude/skills` 已注册时也可说“调用 0Start-mathmodel”；或直接说"开始跑 1start"）。
 3. 按 `plan.md` + `todo.md` 顺序推进各阶段（阶段清单见 `docs/STAGE_CHAIN.md`）。
 
 ## 运行与巡检（盯 Web 驱动时）
@@ -30,14 +31,14 @@
   于是日志出现成段缺失（成段缺失的日志不能作为事后排查的依据）。
   要留 stdout 就导到别处（如 `<别的>.log`）；启动时会自检并在冲突时打警告。
 - 盯：`PYTHONIOENCODING=utf-8 python runtime/periodic_check.py` 打完整快照；`--line` 打一行紧凑快照。输出含阶段状态、控制台最近活动、串题残留词检查、关键产物时间戳。
-- 串题残留 = 把整段流水线日志按词表粗扫，防上一赛题领域词泄漏进本次（换题回归哨兵）。**换新题后更新** `runtime/periodic_check.py` 顶部 `DEFAULT_LEAK_WORDS`：把刚跑完那题的领域词 append 进去。
+- 串题残留 = 把整段流水线日志按词表粗扫，防上一赛题领域词泄漏进本次（换题回归哨兵）。**换新题后更新** `config/leak_words.json` 的 `leak_words`：把刚跑完那题的领域词 append 进去；当前题自己的领域词绝不加入。
 - 定时唤醒（cron/ScheduleWakeup）只在会话空闲触发、会被新消息顶掉；可靠兜底 = 链结束的后台通知，或随时喊一句"看下"手动查。
 
 ## 绝不许杀进程（硬红线，与"资源占用"无关）
 
 **默认一个都不杀**：`taskkill` / `Stop-Process` / `kill` / `pkill` / `wmic process delete` 一律不要用，
 包括看起来最无害的那种："清掉残留的 stray python"。**唯一例外**是你自己起的进程跑飞了 ——
-那种情况也有严格三步（按 pid、先跳过驱动、拿不准就别杀），见 `skills/_references/stage_discipline.md` 第七节 7.3。
+那种情况也有严格三步（按 pid、先跳过驱动、拿不准就别杀），见 `skills/_references/stage_discipline.md` 第七节 7.2 第 3 条。
 
 **为什么**：**驱动本身就是个 `python.exe`**（`lib/web/server.py`），在 `tasklist` 里跟你自己起的
 后台计算进程长得一模一样。2026-10-15 真发生过一次：④编码计算的 agent 想清掉"残留 python"，
@@ -98,17 +99,17 @@ git 命令，主 agent 的版本管理不受影响）与 `prompt_for()` 的注�
 | ① literature | norms「模型大分类与选型速查」 | |
 | ② analysis | `docs/CONTENT_QUALITY.md`「题意契约」；norms「题型防错速查」 | **必须写 `reports/TASK_CONTRACT.json`** |
 | ③ review | `docs/CONTENT_QUALITY.md`「阶段责任 + 问题分类与机器裁决」；norms 评审 Checklist A/B/C | 必查 ID 由驱动注入 |
-| ④ code | `python -m lib.result_contract` / `python -m lib.visualization` 的报错即规范 | 环境用 `config/runtime.local.json` 的 python |
+| ④ code | `python -m lib.result_contract` / `python -m lib.visualization` 的报错即规范 | 环境用 `config/runtime.local.json` 的 python；**必交 `IMPLEMENTATION_CONTRACT.json` / `IMPLEMENTATION_EVIDENCE.json` / `PROBLEM_CONTRACT.json`**，收尾跑 `check_implementation_contract.py --stage code` 与 `python -m lib.problem_contract --stage code` |
 | ⑥ robustness | 同上（两个 CLI） | 排在 ⑤ 结果可信度审计之后：便宜的结果可信度审计先筛一遍，不可信就不白跑昂贵的扰动计算 |
-| ⑤ audit | `docs/CONTENT_QUALITY.md`；`python -m lib.result_contract audit` | |
-| ⑦ drawio | `docs/VISUALIZATION.md`；`docs/GEOMETRY.md` | |
-| ⑨ write（9Paper-writing） | `docs/PUBLICATION.md`；`docs/VISUALIZATION.md`；`docs/PAPER_ROLES.md` | 篇幅预算见 `config/publication.json`；**写 `sections/`、`blocks/` 与结构生成物 `paper-structure.tex`，不碰 `paper/_base/` 与 `main.tex` 稳定外壳**；步骤 2.5 先跑 `lib.paper_structure assemble`；收尾产出提交清单 `reports/SUBMISSION_MANIFEST.json` 与正文末页清单表、运行说明.md、AI工具使用详情.pdf |
+| ⑤ audit | `docs/CONTENT_QUALITY.md`「实现保真契约」；`docs/PROBLEM_CONTRACT.md`；`python -m lib.result_contract audit` | **先做实现保真**：逐条独立复核 `IMPLEMENTATION_CONTRACT.json`，写 `IMPLEMENTATION_AUDIT.json`；不采信 ④ 的自检；收尾跑 `check_implementation_contract.py --stage audit` 与 `python -m lib.problem_contract --stage audit` |
+| ⑦ drawio | `docs/VISUALIZATION.md`；`docs/GEOMETRY.md`；`docs/PROBLEM_CONTRACT.md` | 收尾跑 `python -m lib.problem_contract --stage drawio`（图字段/轴/空间剖面/可加量百分比） |
+| ⑨ write（9Paper-writing） | `docs/PUBLICATION.md`；`docs/VISUALIZATION.md`；`docs/PAPER_ROLES.md`；`docs/PROBLEM_CONTRACT.md` | 篇幅预算见 `config/publication.json`；**写 `sections/`、`blocks/` 与结构生成物 `paper-structure.tex`，不碰 `paper/_base/` 与 `main.tex` 稳定外壳**；步骤 2.5 先跑 `lib.paper_structure assemble`；收尾跑 `python -m lib.problem_contract --stage write`；产出提交清单 `reports/SUBMISSION_MANIFEST.json` 与正文末页清单表、运行说明.md、AI工具使用详情.pdf |
 | ⑭ format（14Layout-and-format） | 模板层即规范（`paper/_base/*.tex` 的注释）；`docs/PUBLICATION.md`；`docs/VISUALIZATION.md` | **独占排版层（`paper/_base/` 与 `main.tex` 稳定外壳）**；`paper/paper-structure.tex` 归 ⑨，只读；对账并修补 ⑨ 首产的提交清单与末页清单表（塞不下/叠印归它）；机器判据 `skills/14Layout-and-format/scripts/measure_layout.py` |
-| ⑩ mathproof（10Math-proof-gate） | `docs/CONTENT_QUALITY.md`「最优性与数学论证」；norms「证明-措辞契约」 | |
-| ⑪ cross（10cross） | `docs/CONTENT_QUALITY.md`；norms 评审 Checklist | |
-| ⑮ verify（15Verification） | `docs/PUBLICATION.md`（CLI）；`docs/VISUALIZATION.md`（CLI） | 必查 ID 由驱动注入 |
+| ⑩ mathproof（10Math-proof-gate） | `docs/CONTENT_QUALITY.md`「最优性与数学论证」；norms「证明-措辞契约」 | **只审论文**：论文公式/措辞 vs ⑤ 已认证设计/代码 + 论文推导；不重做代码实现审计；认证缺失/过期回 audit/code |
+| ⑪ cross（11Cross-question-check） | `docs/CONTENT_QUALITY.md`；`docs/PROBLEM_CONTRACT.md`；norms 评审 Checklist | 收尾跑 `python -m lib.problem_contract --stage cross`（跨问单位/口径/窗口/坐标） |
+| ⑮ verify（15Verification） | `docs/PUBLICATION.md`（CLI）；`docs/VISUALIZATION.md`（CLI）；`docs/PROBLEM_CONTRACT.md` | 必查 ID 由驱动注入；收尾跑 `python -m lib.problem_contract --stage verify` |
 | ⑫ rubric（12Rubric-final） | `skills/12Rubric-final/references/precedence.md`（先读它）；四份 `rubric_*.md` 按子 agent 分读 | 必查 ID 由驱动注入；判词带 `tier`；每条先证伪再报。**版式/编译/数值一致/文献真实类不重复判**，只读 ⑭/⑮ 的报告结论 |
-| ⑬ fix（13Repair-by-rubric-verdict） | `reports/RUBRIC_REVIEW.md` 的判词清单；`skills/_references/stage_discipline.md` 第五节 | **只改论文侧**；动手前逐条复核判词属实；建议加第一人称的一律写「本文」 |
+| ⑬ fix（13Repair-by-rubric-verdict） | 驱动注入的【本轮交接单】：⑪ `CROSS_QUESTION_REVIEW.md` / ⑫ `RUBRIC_REVIEW.md` / ⑮ `VERIFY_REPORT.md` 中**交出判词的那一份**；`skills/_references/stage_discipline.md` 第五节 | **只改论文侧**；按交接单点名的 id 逐条复核属实；建议加第一人称的一律写「本文」 |
 
 ## 阶段链
 
@@ -120,7 +121,7 @@ git 命令，主 agent 的版本管理不受影响）与 `prompt_for()` 的注�
 > 标成 `done(stale-instr)` —— 面板一片黄条，而它对各阶段的实际工作毫无信息量。
 > 账本挪到 `docs/` 之后，改链不再产生 stale 噪音；真改 SKILL/规范才照旧触发。
 
-Web 驱动门禁：建模失败→analysis，结果审计失败→code，数学论证/跨问失败→write，终验失败→format（版式/引用/编译/超页是 format 的活，不该重跑整篇写作）；评分标终审的论文侧判词→13Repair-by-rubric-verdict 就地改写，不回退 write（写是小时级，为几句摘要措辞重跑整篇不值当），模型/数值/实现类判词仍回退各自生产阶段；有明确前序 target 时按回执返修。**每个阶段只跑一次**，失败或超时一律转黄灯等人决策（不再自动重试、不再自动回退）。缺失、冲突或版本不符的裁决标为未验证，不自动放行。审查阶段只写本阶段报告及裁决 JSON，不修改被审查对象，也不向建模报告追加 APPROVED。此 Web 协议优先于技能中旧的追加标记或耗尽重试后放行规则。直接调用技能时不视为已通过 Web 交付门禁。
+Web 驱动门禁：建模失败→analysis，结果审计失败→code（实现保真 FAIL 按根因回 code/analysis），数学论证/跨问失败→write，终验失败→format（版式/引用/编译/超页是 format 的活，不该重跑整篇写作）；⑪/⑫/⑮ 的论文侧判词→13Repair-by-rubric-verdict 就地改写，不回退 write（写是小时级，为几句摘要措辞重跑整篇不值当），模型/数值/实现类判词仍回退各自生产阶段；有明确前序 target 时按回执返修。门禁复评是**首轮全量、复评增量**：首轮扫完全部交付面（含附录图题与 manifest caption），复评只复核上一轮清单与改动块，清单外新 soft 进 advisories、不拦链（⑪ 机械清单 `caption_inventory.py`；驱动 `_demote_new_soft_on_recheck`，只降**本门禁自己**交出的批；⑪/⑫/⑮ 只改附录时用交接基线 `fix_handoff_appendix` 强制回评；门禁失败后的「再试一次」也从 pending issues 接回同一批，协议/机械地板失败除外）。创新台账：合并 ④/⑤/⑥ 后 adopted 为空时，⑨ 可用 `key_processing`/note 证明 §2.4 有关键处理并如实披露降级；证据缺口回 ⑨，不再无条件回 ②。⑮ 验收允许「收尾自修」白名单（解释型括号/表图编号/注释字面/符号表漏登/模板残留等纯文字项；不改数值、模型、公式、结论、图元、数据、代码），必须写 `FINAL_POLISH.json` 并重跑机械检查；白名单外仍交回。**每个阶段首次执行只跑一次**（例外：⑪/⑫/⑮ 的论文侧判词按 门禁↔⑬ 最多 3 轮自动复评），失败或超时一律转黄灯等人决策（不再自动重试、不再自动回退）。缺失、冲突或版本不符的裁决标为未验证，不自动放行。审查阶段只写本阶段报告及裁决 JSON，不修改被审查对象，也不向建模报告追加 APPROVED。此 Web 协议优先于技能中的追加标记或耗尽重试后放行规则。直接调用技能时不视为已通过 Web 交付门禁。
 
 **人工决策五选一**（黄灯面板 / `POST /api/decision`）：再试一次 / 回退到所选阶段 / 延长本次限时（仅超时灯）/ 接受并披露（认下残余，写进论文，标 🔶）/ 我已手工修好（以当前盘面重新认证某阶段，先跑客观校验并留审计痕，标 🔧）。后者是为「agent 反复改不过门禁、人手工改好了却被判失效要重跑」那个死结准备的，见 `lib/web/attest.py`。
 
@@ -135,7 +136,7 @@ check`，对象是提交件根不是产物根）。提交清单 `reports/SUBMISS
 收尾写（14Layout-and-format 保有对账与修补权），同时是论文末页清单表的来源。各阶段产物镜像在 `<产物根>/各阶段产物/最新产物/<阶段名>/`。
 换题时（输入源变更）驱动把这两个「最新」整目录改名成 `<题目标识_日期_时间>/`（题目标识
 留空只用日期）再建两个空的 —— 同一题反复重跑不需要任何清理。回退快照另落
-`cache/<题目标识_日期_时间>/<阶段名>/`。`current output/` 是旧位置，不再使用。
+`cache/<题目标识_日期_时间>/<阶段名>/`。
 
 维护 Web 编排、排查断点续跑或准备首次升级运行时，阅读 [驱动改动与验证说明](docs/WORKFLOW_RELIABILITY.md)。质量优先，不设全链总时长硬限制。
 
@@ -169,4 +170,9 @@ check`，对象是提交件根不是产物根）。提交清单 `reports/SUBMISS
 ## 依赖
 
 - 运行于 Claude Code（当前模型为 DeepSeek）。
-- 写作排版依赖 xelatex（跑 9Paper-writing 前可用 `doctor` 预检环境）。
+- 每个阶段由 `_call` 以 `--setting-sources project,local` + `--strict-mcp-config` 启动，
+  默认加 `--disable-slash-commands`：**只读仓库 `skills/`，不加载用户级 skills/settings/MCP**。
+  项目技能投影由 `runtime/sync_project_skills.py --write` 生成到 `.claude/skills`。
+- 写作排版依赖 xelatex；⑮ 还依赖 bash（Git Bash），⑯ 截图依赖 Edge/Chromium。
+  跑 `runtime/doctor.py` 会按 `config/environment.lock.json` 检查，
+  硬依赖缺失返回非零；drawio 可选但缺了必须在 `DRAWIO_REPORT.md` 记录 `renderer: matplotlib`。

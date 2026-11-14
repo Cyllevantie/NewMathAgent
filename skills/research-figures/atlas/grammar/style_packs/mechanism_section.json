@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "name": "mechanism_section",
+  "use": "2D 剖切/截面：只画剖面构造、壁厚与关键尺寸，不画立体外形。",
+  "source": "figures/data/2D 剖切结构图、收敛-扩张喷管剖面、同心多层圆筒截面",
+  "colors": {
+    "section": "#DCEBF7",
+    "hatch": "#94A3B8",
+    "ink": "#374151",
+    "paper": "#FFFFFF",
+    "centerline": "#9DB4C8",
+    "dim": "#5B7FA6",
+    "dim_text": "#1F3A5F",
+    "accent": "#C77700"
+  },
+  "hatch": {
+    "pattern": "////",
+    "width": 0.4
+  },
+  "line": {
+    "edge_width": 1.0,
+    "dim_width": 0.8,
+    "centerline_dash": [0, [7, 2, 1.2, 2]]
+  },
+  "text": {
+    "dim_pt": 8.8,
+    "note_pt": 9.0,
+    "min_pt": 7.5
+  },
+  "layout": {
+    "figsize": [6.8, 4.2],
+    "dpi": 300,
+    "facecolor": "white",
+    "aspect": "equal",
+    "pad": 0.10
+  },
+  "rules": [
+    "剖切面用浅蓝填充 + 灰色斜线；同一张图斜线方向一致。",
+    "中心线用点划线，贯穿整个剖面，不压在文字上。",
+    "外径/内径/壁厚/长度至少给出与题目相关的三项，不堆无关尺寸。",
+    "不画立体线框；需要外形时改用 mechanism_line 或 mechanism_solid。"
+  ]
+}

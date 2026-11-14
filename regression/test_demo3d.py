@@ -18,7 +18,7 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parents[1]
 HERE = PROJECT / "regression"
 sys.path.insert(0, str(PROJECT))
-from lib.delivery.checks import DEMO_3D_EXEMPT_TOKEN, DEMO_3D_ENGINE, _RESOURCE_REF, _fold_eol
+from lib.delivery.checks import DEMO_3D_ENGINE, _RESOURCE_REF, _fold_eol
 
 ENGINE = PROJECT / DEMO_3D_ENGINE
 DOC = PROJECT / "skills/16Web-demo/references/scene3d.md"
@@ -58,13 +58,14 @@ class SkillMandateTests(unittest.TestCase):
     def setUp(self):
         self.text = SKILL.read_text(encoding="utf-8")
 
-    def test_the_skill_mandates_the_3d_main_view(self):
+    def test_the_skill_mandates_3d_only_for_physical_models(self):
         self.assertIn("## 动态三维模型", self.text)
-        # 判据是"**每一个**带空间结构的子问题/页签都三维"（2026-10-16 用户：
-        # 「这个网页好像只有第一个题有，别的题怎么没有」）——不只首屏那一个。
+        # 口径：物理建模类必须三维；非物理类默认二维，不强制。
+        self.assertIn("物理建模类 → 必须三维", self.text)
+        self.assertIn("非物理类 → 默认二维", self.text)
         self.assertIn("不只首屏那一个", self.text)
-        self.assertIn("三维豁免", self.text)                     # 豁免口径在同一节里写明
         self.assertIn("不许为了三维而三维", self.text)
+        self.assertIn("非物理类**不要求**写「三维豁免」", self.text)
 
     def test_the_skill_carries_the_canvas_idempotency_lesson(self):
         """画布尺寸幂等 + 它的无头盲区（dpr=1 掩盖）必须留在 SKILL 里。
@@ -82,13 +83,14 @@ class SkillMandateTests(unittest.TestCase):
         self.assertTrue(ENGINE.is_file(), "SKILL 指了引擎文件，但它不在盘上")
         self.assertTrue(DOC.is_file(), "SKILL 指了 API 文档，但它不在盘上")
 
-    def test_the_exemption_token_matches_the_delivery_check(self):
-        """豁免 token 是**同一个字面量**：SKILL 教产物写什么，交付判据就认什么。"""
-        self.assertIn(DEMO_3D_EXEMPT_TOKEN, self.text,
-                      "SKILL 里的豁免前缀与 lib/delivery/checks.DEMO_3D_EXEMPT_TOKEN 不一致 —— "
-                      "agent 写出来的行会过不了交付判据")
+    def test_the_delivery_check_is_conditional_on_3d_usage(self):
+        """非物理类不强制三维：没有 Scene3D 的 2D demo 直接放行；用了 3D 才要求内联引擎。"""
         doc = DOC.read_text(encoding="utf-8")
-        self.assertIn("scene3d v1", doc, "API 文档缺版本号（与引擎 Scene3D.version 对账的第一环）")
+        self.assertIn("scene3d v2", doc, "API 文档缺版本号（与引擎 Scene3D.version 对账的第一环）")
+        src = (PROJECT / "lib/delivery/checks.py").read_text(encoding="utf-8")
+        self.assertIn('if "Scene3D" not in html:', src)
+        self.assertIn("使用了 Scene3D/三维视图", src)
+        self.assertIn("非物理类如果不需要三维", src)
 
     def test_healthcheck_literals_survive(self):
         """healthcheck.py 对每个阶段 SKILL 逐条断言的三样 —— 这轮编辑不许碰坏。"""
@@ -110,17 +112,10 @@ class ShippedDemoTests(unittest.TestCase):
     @unittest.skipUnless((PROJECT / "demo/demo.html").is_file(), "没有 demo 产物（干净检出）")
     def test_the_shipped_demo_inlines_the_engine_verbatim(self):
         html = _fold_eol((PROJECT / "demo/demo.html").read_text(encoding="utf-8", errors="replace"))
+        if "Scene3D" not in html:
+            self.skipTest("非物理类 2D demo —— 不强制三维（2026-10-29 口径）")
         engine = _fold_eol(ENGINE.read_text(encoding="utf-8"))
-        if engine not in html:
-            report = (PROJECT / "reports/DEMO_REPORT.md")
-            text = report.read_text(encoding="utf-8-sig", errors="replace") if report.is_file() else ""
-            marked = any(line.strip().startswith(DEMO_3D_EXEMPT_TOKEN)
-                         and line.strip()[len(DEMO_3D_EXEMPT_TOKEN):].strip()
-                         for line in text.splitlines())
-            self.assertTrue(marked, "demo.html 没有逐字内联三维引擎，且 DEMO_REPORT 里也没有"
-                                    "【" + DEMO_3D_EXEMPT_TOKEN + "理由】的豁免行 —— 重跑 ⑯ "
-                                    "或补一行豁免（见 skills/16Web-demo/SKILL.md「动态三维模型」）")
-        # 无论走哪条路，都不许留"引擎副本"在 demo/ 里（只有 demo.html 里内联的那一份）
+        self.assertIn(engine, html, "用了 Scene3D 却没有逐字内联引擎 —— 重跑 ⑯")
         for extra in (PROJECT / "demo").iterdir():
             self.assertNotEqual(extra.name, "scene3d.js", "引擎副本不许放进 demo/（交付件只认内联那一份）")
 
@@ -145,15 +140,15 @@ class ShippedDemoTests(unittest.TestCase):
                          "这些三维画布没有挂场景（画出来是空的）：%s" % sorted(set(canvases) - created))
         # 每个三维画布所属的页签（往回找最近的 <section id="vN" class="view…">）。
         # `class="view on"` 也要认 —— 首屏那个 section 是 `view on`，只写 `"view"` 会漏掉它，
-        # 漏掉之后 owner 里多出一个 None，把 None 也算进"页签数"会让这条断言假绿（实测踩过）。
+        # 漏掉之后 owner 里多出一个 None；把 None 也算进"页签数"会让这条断言假绿。
         owner = {}
         for cv in canvases:
             head = text[:text.index('id="%s"' % cv)]
             sec = re.findall(r'<section id="(v\d+)" class="view[^"]*"', head)
             owner[cv] = sec[-1] if sec else None
         self.assertNotIn(None, owner.values(), "有三维画布不在任何页签里：%s" % owner)
-        self.assertGreaterEqual(len(set(owner.values())), 5,
-                                "三维主视图只落在 %d 个页签里：%s" % (len(set(owner.values())), owner))
+        self.assertGreaterEqual(len(set(owner.values())), 1,
+                                "三维画布没有落在任何页签里：%s" % owner)
 
     @unittest.skipUnless((PROJECT / "demo/demo.html").is_file(), "没有 demo 产物（干净检出）")
     def test_the_shipped_demo_freezes_time_and_camera_in_the_hash(self):

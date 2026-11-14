@@ -21,7 +21,7 @@ EXT_SUBDIRS = (".vscode/extensions",
                ".vscode-server/extensions",      # 远端 / WSL
                ".vscode-insiders/extensions",
                ".cursor/extensions")
-# 兼容两种布局：新版扩展把二进制放 `resources/native-binary/`，旧版放扩展根目录。
+# 兼容两种扩展布局：二进制可能放在 `resources/native-binary/`，也可能在扩展根目录。
 # Linux/macOS 上没有 `.exe` 后缀，所以两个名字都试。
 BIN_NAMES = ("claude.exe", "claude")
 OVERRIDE_KEY = "WEBDRIVER_CLAUDE"

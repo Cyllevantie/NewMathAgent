@@ -78,6 +78,25 @@ class FrontendRenderTests(unittest.TestCase):
         rc, out = _run("frontend_redo_check.js")
         self.assertEqual(rc, 0, "「从所选阶段重跑」夹具失败：\n" + out[-1500:])
 
+    def test_hil_expands_audit_gaps_and_verdict_issues(self):
+        """「🛠 手工修复」必须逐条显示 ⑤ 的契约缺口/图 spec/soft 建议。
+
+        2026-10-28 用户报：面板只有一条 `implementation_fidelity` 摘要，让人去
+        `IMPLEMENTATION_AUDIT.json` 里看 —— 等于把“7 条缺口 + 2 类问题”藏进文件。
+        夹具同时覆盖旧驱动的摘要 issue 与新驱动的 details。
+        """
+        rc, out = _run("frontend_hil_check.js")
+        self.assertEqual(rc, 0, "HIL 逐条明细夹具失败：\n" + out[-1500:])
+
+    def test_intake_surfaces_keep_theme_colors_after_inline_style_serialization(self):
+        """确认页的深色块按 class 上色，不按内联色值；改 style.display 后 #0d1117 会变成 rgb(...)。"""
+        html = (PROJECT / "lib/web/static/index.html").read_text(encoding="utf-8")
+        self.assertIn('id="ik_view" class="markdown ik-surface"', html)
+        self.assertIn('class="ik-field"', html)
+        for theme in ("sketch", "blueprint", "pixel", "editorial"):
+            self.assertIn(f'html[data-theme="{theme}"] #dc_intake .ik-surface', html)
+            self.assertIn(f'html[data-theme="{theme}"] #dc_intake .ik-field', html)
+
     def test_the_github_badge_sits_centered_with_a_closable_card(self):
         """第二排正中的 GitHub 标识 + 赠言浮层。
 

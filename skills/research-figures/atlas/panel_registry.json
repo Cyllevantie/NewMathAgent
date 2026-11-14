@@ -1,0 +1,2132 @@
+{
+  "2D 剖切结构图": {
+    "index": "D99",
+    "name": "2D 剖切结构图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "3D 二次曲面": {
+    "index": "D94",
+    "name": "3D 二次曲面",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "3D 分组柱图": {
+    "index": "D75",
+    "name": "3D 分组柱图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "3D 响应面": {
+    "index": "D25",
+    "name": "3D 响应面",
+    "axes": "ax",
+    "projection": "3d",
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "3D 曲面 + 投影": {
+    "index": "D26",
+    "name": "3D 曲面 + 投影",
+    "axes": "fig",
+    "projection": "3d",
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "3D 柱状矩阵": {
+    "index": "D73",
+    "name": "3D 柱状矩阵",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "3D 瀑布剖面": {
+    "index": "D96",
+    "name": "3D 瀑布剖面",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "CV ROC + 波动带": {
+    "index": "D30",
+    "name": "CV ROC + 波动带",
+    "axes": "fig",
+    "projection": null,
+    "medium": "figure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "ROC 曲线": {
+    "index": "D22",
+    "name": "ROC 曲线",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "diagnostic",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "SHAP 组合图": {
+    "index": "D31",
+    "name": "SHAP 组合图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "mechanism",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "SHAP 蜂群图": {
+    "index": "D57",
+    "name": "SHAP 蜂群图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "STL 分解图": {
+    "index": "D48",
+    "name": "STL 分解图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "diagnostic",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "Taylor 图": {
+    "index": "D23",
+    "name": "Taylor 图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "上下限轨迹图": {
+    "index": "D132",
+    "name": "上下限轨迹图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "下三角相关矩阵": {
+    "index": "D50",
+    "name": "下三角相关矩阵",
+    "axes": "fig",
+    "projection": null,
+    "medium": "figure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "主图 + 残差条带": {
+    "index": "D47",
+    "name": "主图 + 残差条带",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "diagnostic",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "事件时间轴": {
+    "index": "D29",
+    "name": "事件时间轴",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "mechanism",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "二维密度等高线": {
+    "index": "D97",
+    "name": "二维密度等高线",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "全小提琴": {
+    "index": "D36",
+    "name": "全小提琴",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "distribution",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "几何构造图": {
+    "index": "D119",
+    "name": "几何构造图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "分布总装图": {
+    "index": "D35",
+    "name": "分布总装图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "distribution",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "分步流程示意图": {
+    "index": "D125",
+    "name": "分步流程示意图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "分类分组散点图": {
+    "index": "D138",
+    "name": "分类分组散点图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "分组云雨": {
+    "index": "D10",
+    "name": "分组云雨",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "distribution",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "分组散点均值图": {
+    "index": "D137",
+    "name": "分组散点均值图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "分组柱": {
+    "index": "D16",
+    "name": "分组柱",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "comparison",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "分组箱线": {
+    "index": "D09",
+    "name": "分组箱线",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "distribution",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "分组配对云雨图": {
+    "index": "D59",
+    "name": "分组配对云雨图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "分面小倍图": {
+    "index": "D06",
+    "name": "分面小倍图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "comparison",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "分面柱状图": {
+    "index": "D140",
+    "name": "分面柱状图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "前后对比条形图": {
+    "index": "D128",
+    "name": "前后对比条形图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "剖面曲线 + 背景柱": {
+    "index": "D62",
+    "name": "剖面曲线 + 背景柱",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "动域物理场": {
+    "index": "D04",
+    "name": "动域物理场",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "区域交叠图": {
+    "index": "D115",
+    "name": "区域交叠图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "半径展开有限体积图": {
+    "index": "D131",
+    "name": "半径展开有限体积图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "半球壳剖切": {
+    "index": "D105",
+    "name": "半球壳剖切",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "单因素敏感性小倍图": {
+    "index": "D139",
+    "name": "单因素敏感性小倍图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "双分布直方图 + KDE 对比": {
+    "index": "D58",
+    "name": "双分布直方图 + KDE 对比",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "双热图对比": {
+    "index": "D135",
+    "name": "双热图对比",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "双甘特对比": {
+    "index": "D136",
+    "name": "双甘特对比",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "双轴折线图": {
+    "index": "D111",
+    "name": "双轴折线图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "comparison",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "双轴柱线组合图": {
+    "index": "D78",
+    "name": "双轴柱线组合图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "受力分析图": {
+    "index": "D88",
+    "name": "受力分析图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "叠加直方图": {
+    "index": "D37",
+    "name": "叠加直方图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "distribution",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "同心多层圆筒截面": {
+    "index": "D108",
+    "name": "同心多层圆筒截面",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "和弦图": {
+    "index": "D32",
+    "name": "和弦图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "figure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "四象限分组散点": {
+    "index": "D122",
+    "name": "四象限分组散点",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "回归散点图": {
+    "index": "D49",
+    "name": "回归散点图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "圆截面控制体图": {
+    "index": "D130",
+    "name": "圆截面控制体图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "圆柱体径向场剖切": {
+    "index": "D109",
+    "name": "圆柱体径向场剖切",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "圆柱体斜切剖": {
+    "index": "D102",
+    "name": "圆柱体斜切剖",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "圆柱径向传递双联图": {
+    "index": "D114",
+    "name": "圆柱径向传递双联图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "圆环体四分之一剖切": {
+    "index": "D106",
+    "name": "圆环体四分之一剖切",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "圆锥截面": {
+    "index": "D91",
+    "name": "圆锥截面",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "圆锥曲线": {
+    "index": "D90",
+    "name": "圆锥曲线",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "场分窗半小提琴": {
+    "index": "D13",
+    "name": "场分窗半小提琴",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "distribution",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "场分组云雨": {
+    "index": "D11",
+    "name": "场分组云雨",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "distribution",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "场剖面瀑布": {
+    "index": "D03",
+    "name": "场剖面瀑布",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "comparison",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "场图 + 前沿曲线": {
+    "index": "D66",
+    "name": "场图 + 前沿曲线",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "场热力图": {
+    "index": "D01",
+    "name": "场热力图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "场等高线": {
+    "index": "D02",
+    "name": "场等高线",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "均值点图": {
+    "index": "D70",
+    "name": "均值点图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "堆叠组成": {
+    "index": "D17",
+    "name": "堆叠组成",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "comparison",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "多分类 SHAP 组合": {
+    "index": "D61",
+    "name": "多分类 SHAP 组合",
+    "axes": "fig",
+    "projection": null,
+    "medium": "figure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "多序列折线图": {
+    "index": "D69",
+    "name": "多序列折线图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "多时刻剖面族": {
+    "index": "D05",
+    "name": "多时刻剖面族",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "多系列水平堆叠条形图": {
+    "index": "D56",
+    "name": "多系列水平堆叠条形图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "多面板时序总装图": {
+    "index": "D134",
+    "name": "多面板时序总装图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "多面板点区间图": {
+    "index": "D63",
+    "name": "多面板点区间图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "实体关系示意图": {
+    "index": "D42",
+    "name": "实体关系示意图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "mechanism",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "密度散点 + 拟合线": {
+    "index": "D65",
+    "name": "密度散点 + 拟合线",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "小型散点矩阵": {
+    "index": "D60",
+    "name": "小型散点矩阵",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "小车轨道": {
+    "index": "D87",
+    "name": "小车轨道",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "山脊线": {
+    "index": "D39",
+    "name": "山脊线",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "distribution",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "带数值标签的条形图": {
+    "index": "D72",
+    "name": "带数值标签的条形图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "带数字矩阵热力图": {
+    "index": "D18",
+    "name": "带数字矩阵热力图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "弧形网络图": {
+    "index": "D80",
+    "name": "弧形网络图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "figure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "弹簧振子": {
+    "index": "D86",
+    "name": "弹簧振子",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "径向离散双联图": {
+    "index": "D110",
+    "name": "径向离散双联图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "悬挂平衡": {
+    "index": "D89",
+    "name": "悬挂平衡",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "截面场云图": {
+    "index": "D113",
+    "name": "截面场云图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "扇形区间图": {
+    "index": "D117",
+    "name": "扇形区间图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "抽样柱": {
+    "index": "D15",
+    "name": "抽样柱",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "comparison",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "收敛-扩张喷管剖面": {
+    "index": "D107",
+    "name": "收敛-扩张喷管剖面",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "收敛曲线": {
+    "index": "D28",
+    "name": "收敛曲线",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "diagnostic",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "敏感性点图": {
+    "index": "D71",
+    "name": "敏感性点图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "敏感性点图小倍图": {
+    "index": "D68",
+    "name": "敏感性点图小倍图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "敏感性龙卷风": {
+    "index": "D46",
+    "name": "敏感性龙卷风",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "diagnostic",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "散点矩阵": {
+    "index": "D20",
+    "name": "散点矩阵",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "diagnostic",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "斜面受力图": {
+    "index": "D82",
+    "name": "斜面受力图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "时间分解条形图": {
+    "index": "D123",
+    "name": "时间分解条形图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "时间片条带图": {
+    "index": "D133",
+    "name": "时间片条带图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "时频占用图": {
+    "index": "D121",
+    "name": "时频占用图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "极坐标图": {
+    "index": "D92",
+    "name": "极坐标图",
+    "axes": "ax",
+    "projection": "polar",
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "comparison",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "横向数值条形图": {
+    "index": "D141",
+    "name": "横向数值条形图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "正负堆叠柱图": {
+    "index": "D142",
+    "name": "正负堆叠柱图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "残差图": {
+    "index": "D40",
+    "name": "残差图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "diagnostic",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "气泡矩阵图": {
+    "index": "D64",
+    "name": "气泡矩阵图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "水平受力图": {
+    "index": "D83",
+    "name": "水平受力图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "水平堆积条形图": {
+    "index": "D51",
+    "name": "水平堆积条形图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "注释折线图": {
+    "index": "D95",
+    "name": "注释折线图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "流线场": {
+    "index": "D41",
+    "name": "流线场",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "渐变蓝结构图": {
+    "index": "D101",
+    "name": "渐变蓝结构图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "滑轮组": {
+    "index": "D84",
+    "name": "滑轮组",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "滚轮轨迹图": {
+    "index": "D93",
+    "name": "滚轮轨迹图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "火山图": {
+    "index": "D44",
+    "name": "火山图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "diagnostic",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "点区间图": {
+    "index": "D14",
+    "name": "点区间图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "comparison",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "热图 + 侧条形图": {
+    "index": "D77",
+    "name": "热图 + 侧条形图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "环形条形图": {
+    "index": "D74",
+    "name": "环形条形图",
+    "axes": "ax",
+    "projection": "polar",
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "comparison",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "环形树 + 注释环": {
+    "index": "D76",
+    "name": "环形树 + 注释环",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "环形热图": {
+    "index": "D33",
+    "name": "环形热图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "figure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "环形网络图": {
+    "index": "D81",
+    "name": "环形网络图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "figure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "球体四分之一剖切": {
+    "index": "D104",
+    "name": "球体四分之一剖切",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "直方图 + 密度曲线": {
+    "index": "D54",
+    "name": "直方图 + 密度曲线",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "相关矩阵": {
+    "index": "D19",
+    "name": "相关矩阵",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "diagnostic",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "相关矩阵 + Mantel 连线": {
+    "index": "D79",
+    "name": "相关矩阵 + Mantel 连线",
+    "axes": "fig",
+    "projection": null,
+    "medium": "figure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "相关矩阵 + 半边小提琴": {
+    "index": "D34",
+    "name": "相关矩阵 + 半边小提琴",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "comparison",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "相图 + 时间轨迹": {
+    "index": "D67",
+    "name": "相图 + 时间轨迹",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "相轨迹": {
+    "index": "D27",
+    "name": "相轨迹",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "mechanism",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "空心圆筒剖切": {
+    "index": "D103",
+    "name": "空心圆筒剖切",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "等轴测线框结构图": {
+    "index": "D100",
+    "name": "等轴测线框结构图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "箱线均值折线图": {
+    "index": "D53",
+    "name": "箱线均值折线图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "经验累计分布": {
+    "index": "D38",
+    "name": "经验累计分布",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "distribution",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "背靠背半小提琴": {
+    "index": "D12",
+    "name": "背靠背半小提琴",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "distribution",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "行列点阵": {
+    "index": "D43",
+    "name": "行列点阵",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "diagnostic",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "覆盖布局图": {
+    "index": "D116",
+    "name": "覆盖布局图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "调度甘特图": {
+    "index": "D127",
+    "name": "调度甘特图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "贡献瀑布": {
+    "index": "D45",
+    "name": "贡献瀑布",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "mechanism",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "路径规划图": {
+    "index": "D118",
+    "name": "路径规划图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "轴测几何草图": {
+    "index": "D129",
+    "name": "轴测几何草图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "连接体": {
+    "index": "D85",
+    "name": "连接体",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "透明线框结构图": {
+    "index": "D98",
+    "name": "透明线框结构图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "配对云雨": {
+    "index": "D07",
+    "name": "配对云雨",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "distribution",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "配对半小提琴组图": {
+    "index": "D55",
+    "name": "配对半小提琴组图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "配对哑铃": {
+    "index": "D08",
+    "name": "配对哑铃",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "comparison",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "阶段划分时序图": {
+    "index": "D112",
+    "name": "阶段划分时序图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "雨云图": {
+    "index": "D52",
+    "name": "雨云图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "雷达图": {
+    "index": "D24",
+    "name": "雷达图",
+    "axes": "ax",
+    "projection": "polar",
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "comparison",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "预测-观测边缘图": {
+    "index": "D21",
+    "name": "预测-观测边缘图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "网格占用图": {
+    "index": "D143",
+    "name": "网格占用图",
+    "axes": "ax",
+    "projection": null,
+    "medium": "panel",
+    "figure_level": "candidate",
+    "role": "hero",
+    "required_margins_mm": {
+      "left": 12,
+      "right": 6,
+      "bottom": 10,
+      "top": 6
+    }
+  },
+  "全场局部放大图": {
+    "index": "D144",
+    "name": "全场局部放大图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  },
+  "图论计数图": {
+    "index": "D145",
+    "name": "图论计数图",
+    "axes": "fig",
+    "projection": null,
+    "medium": "subfigure",
+    "figure_level": "candidate",
+    "role": "",
+    "required_margins_mm": {
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "top": 0
+    }
+  }
+}

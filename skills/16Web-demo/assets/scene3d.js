@@ -1,31 +1,12 @@
-/*! scene3d v1 — 16Web-demo 内联三维内核（源文件 skills/16Web-demo/assets/scene3d.js）
- *
- * 为什么存在这个文件：⑯ 的交付件是一个**离线单文件** `demo/demo.html`（交付检查机械拒绝
- * 一切外链引用），而"数据驱动的动态三维模型"是本阶段主视图的默认形态。引 Three.js 这类库
- * 不划算（~600 KB 量级、ESM 不好整段内联），WebGL 在无头截图（msedge --headless
- * --disable-gpu，SKILL 第 5 步就是它）下也不保证；Canvas 2D 自绘与这个仓库既有 demo
- * 同一条路：零依赖、可回归、截图稳。
- *
- * 怎么用：把本文件**整段原文**原样复制进 demo.html 的 script 块里 —— 一个字符都不改。
- *   delivery 的 demo_3d_issues 会拿这个文件的整段原文在 demo.html 里做包含比对；
- *   改引擎请改**本文件**再重跑 ⑯，不要在产物里就地改（改了过不了交付检查）。
- * 用法速查与两种计算架构的接数据示范：skills/16Web-demo/references/scene3d.md。
- *
- * 确定性契约（回归夹具 regression/demo3d_check.js 按它钉）：本文件不读系统时钟、
- * 不用随机数，也不在加载时碰 document / window ——
- * 时间由调用方传入（动画归调用方驱动），所以同一个 URL hash 永远截出同一张图。
- * 另外：本文件里不出现任何 HTML 标签字面量（尖括号的 script/link 之类）——
- * 整段内联进 HTML 时那类文本会撞上解析器与交付检查。
- *
- * 坐标系：世界坐标 x/y/z，z 向上（数学模型的响应轴通常是 z）。相机是球坐标轨道式：
- * az（绕 z 轴方位角，度）、el（仰角，度，±88 夹紧 —— 再往上去 up 向量与视线共线，
- * 叉积退化）、dist（到中心距离，不给就按边界自动取景，边界不变则取景不变）。
- * 透视投影，fov 是竖直视场角。
+/*! scene3d v2 — 16Web-demo 内联三维内核（Canvas 2D）
+ * 源文件 skills/16Web-demo/assets/scene3d.js；demo.html 必须整段逐字内联。
+ * 契约：无时钟/随机数/加载期 document 访问；时间由调用方传入；不出现 HTML 标签字面量。
+ * 坐标、相机与 API 用法见 skills/16Web-demo/references/scene3d.md。
  */
 var Scene3D = (function () {
   'use strict';
 
-  // ---------------- 小工具 ----------------
+  // 小工具
   function _fin(v) { return typeof v === 'number' && isFinite(v); }
   function _clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function _lerp(a, b, t) { return a + (b - a) * t; }
@@ -46,7 +27,7 @@ var Scene3D = (function () {
     return s;
   }
 
-  // ---------------- 色映射 ----------------
+  // 色映射
   // 控制点 + 分段线性。viridis/plasma/coolwarm 是常识配色方案的近似采样：不追求与
   // matplotlib 逐位一致，只保住两件可读性底线 —— ①亮度单调（低/高一眼分得开；
   // 色阶方向反了是最难发现的一类错：温度场用 viridis 会让冷=亮黄、热=暗紫）；
@@ -76,7 +57,7 @@ var Scene3D = (function () {
   function _asColor(c) { return Array.isArray(c) ? _css(c) : c; }
   var _FONT = '12px system-ui, "Segoe UI", "Microsoft YaHei", sans-serif';
 
-  // ---------------- 边界 / 缩放 / 取景 ----------------
+  // 边界 / 缩放 / 取景
   // bounds 支持三种写法：数字（±b 的立方）、{x:[a,b],y:[..],z:[..]}、{lo:[..],hi:[..]}。
   function _bounds(b) {
     if (_fin(b)) return {lo: [-b, -b, -b], hi: [b, b, b]};
@@ -125,7 +106,7 @@ var Scene3D = (function () {
             d: d};
   }
 
-  // ---------------- 画笔画手 ----------------
+  // 画笔画手
   // 显示表里每件东西一个类型标签（q 四边形 / seg 线段 / dot 圆点 / text / cbar / triad），
   // 全部经这一个函数落笔 —— 深度排序体与 HUD 才能走同一条绘制路径。
   function _paint(ctx, it) {
@@ -213,7 +194,7 @@ var Scene3D = (function () {
     }
   }
 
-  // ---------------- 场景 ----------------
+  // 场景
   function create(canvas, opts) {
     opts = opts || {};
     var S = {
@@ -228,13 +209,14 @@ var Scene3D = (function () {
       dist: _fin(opts.dist) ? opts.dist : null,             // null ⇒ 每帧按边界自动取景
       fov: _fin(opts.fov) ? opts.fov : 35,                  // 竖直视场角（度）
       light: _norm3(opts.light || [0.45, -0.6, 0.75]),      // 世界坐标光源方向（会归一化）
-      maxQuads: opts.maxQuads || 5000,                      // 每帧四边形预算（性能纪律的抓手）
+      maxQuads: opts.maxQuads || 12000,                     // 每帧四边形预算（物理曲面 ≥64×64 也要 stride=1）
+      bg: opts.bg == null ? '#ffffff' : opts.bg,             // 每帧先铺底色；null/'' 只清屏不填色
       _items: [], _seq: 0, _stat: null
     };
 
     function _push(emit) { S._items.push(emit); return api; }
 
-    // ---- 曲面：两种网格 ----
+    // 曲面：两种网格
     //   rect（默认）: x[nx]、y[ny]、z[i][j]（i 沿 x、j 沿 y，行=x 列=y，别转置）
     //   polar       : x 给半径 r[nr]、y 给辐角 th[nth]（弧度）、z[j][i]（j 沿 th、i 沿 r）
     //                 —— 圆膜/圆盘/极坐标场必须用它，方网格去凑圆会在圆边出锯齿。
@@ -306,7 +288,7 @@ var Scene3D = (function () {
       });
     }
 
-    // ---- 点云：ps 里每项是 [x,y,z] 或 {p:[x,y,z], color, size} ----
+    // 点云：ps 里每项是 [x,y,z] 或 {p:[x,y,z], color, size}
     function points(ps, o) {
       o = o || {};
       return _push(function (S, B, list, hud, stat) {
@@ -322,7 +304,7 @@ var Scene3D = (function () {
       });
     }
 
-    // ---- 折线：**逐段**进深度排序。整条线共用一个深度时，光路从曲面背后穿到前面
+    // 折线：**逐段**进深度排序。整条线共用一个深度时，光路从曲面背后穿到前面
     //      会被整根排错（这正是 ⑯ 最常见的场景：光束穿过振动面）。----
     function polyline(ps, o) {
       o = o || {};
@@ -341,7 +323,7 @@ var Scene3D = (function () {
       });
     }
 
-    // ---- 三轴 + 刻度 + 轴名（盒边式：三条轴沿"最小角"出发）----
+    // 三轴 + 刻度 + 轴名（盒边式：三条轴沿"最小角"出发）
     function axes(o) {
       o = o || {};
       var col = _asColor(o.color || '#64748b'), lw = o.width || 1.2;
@@ -388,7 +370,7 @@ var Scene3D = (function () {
       });
     }
 
-    // ---- 状态指示：当前参数所在的三维点（可带竖直虚线读数线 + 标签）----
+    // 状态指示：当前参数所在的三维点（可带竖直虚线读数线 + 标签）
     function marker(p, o) {
       o = o || {};
       var col = _asColor(o.color || '#e11d48'), r = o.size || 4.5;
@@ -410,7 +392,7 @@ var Scene3D = (function () {
       });
     }
 
-    // ---- HUD：画布坐标的平面文字（读数/图例），永远压最上层 ----
+    // HUD：画布坐标的平面文字（读数/图例），永远压最上层
     function text2d(x, y, s, o) {
       o = o || {};
       return _push(function (S, B, list, hud, stat) {
@@ -421,7 +403,7 @@ var Scene3D = (function () {
       });
     }
 
-    // ---- 色标：曲面没有它读不出数（label 与两端数值都要画）----
+    // 色标：曲面没有它读不出数（label 与两端数值都要画）
     function colorbar(o) {
       o = o || {};
       return _push(function (S, B, list, hud, stat) {
@@ -432,7 +414,7 @@ var Scene3D = (function () {
       });
     }
 
-    // ---- 角标三叉：看三维图最容易迷向，给一个"现在 x/y/z 朝哪"的小罗盘 ----
+    // 角标三叉：看三维图最容易迷向，给一个"现在 x/y/z 朝哪"的小罗盘
     function triad(o) {
       o = o || {};
       var px = o.x == null ? 46 : o.x, py = o.y == null ? S.H - 34 : o.y, L = o.size || 24;
@@ -451,9 +433,13 @@ var Scene3D = (function () {
       });
     }
 
-    // ---- 渲染：投影 → 深度排序（远的先画，同深度按入表序）→ 落笔 → HUD ----
+    // 渲染：投影 → 深度排序（远的先画，同深度按入表序）→ 落笔 → HUD
     function render() {
       var ctx = S.ctx, B = _basis(S), i;
+      // 每帧先清整块画布再画；少清一帧，转相机/拖参数会留下上一帧的线段与曲面。
+      // 清屏由引擎负责，不能让调用方自己记得。
+      ctx.clearRect(0, 0, S.W, S.H);
+      if (S.bg) { ctx.fillStyle = S.bg; ctx.fillRect(0, 0, S.W, S.H); }
       S._stat = {quads: 0, segs: 0, dots: 0, texts: 0, skipped: 0, stride: 1, items: S._items.length};
       S._seq = 0;
       var list = [], hud = [];
@@ -550,7 +536,7 @@ var Scene3D = (function () {
   }
 
   return {
-    version: 'v1',
+    version: 'v2',
     create: create,
     cmaps: CMAPS,                    // 页面可自加：Scene3D.cmaps.名称 = [[r,g,b],…]
     cmap: _rgbAt,

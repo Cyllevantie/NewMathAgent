@@ -1,0 +1,19 @@
+{
+  "mode": "stitch",
+  "intent": "compare",
+  "layout": "S5_3over2",
+  "shared_scale": true,
+  "shared_legend": true,
+  "overflow_reason": "同一对象的三视图 + 两个补充对照，4 个面板放不下；用 3+2 保持成组。",
+  "panels": [
+    {"ref": "D03", "slot": "top1", "role": "case", "label": "视图 1", "fit": "redraw"},
+    {"ref": "D69", "slot": "top2", "role": "case", "label": "视图 2", "fit": "redraw"},
+    {"ref": "D38", "slot": "top3", "role": "case", "label": "视图 3", "fit": "redraw"},
+    {"ref": "D16", "slot": "bottom1", "role": "case", "label": "对照 1", "fit": "redraw"},
+    {"ref": "D62", "slot": "bottom2", "role": "case", "label": "对照 2", "fit": "redraw"}
+  ],
+  "notes": [
+    "示意：上排三视图、下排两个补充对照。",
+    "只在 4 个面板放不下时用；只收轻图。"
+  ]
+}

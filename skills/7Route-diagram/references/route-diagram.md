@@ -2,8 +2,6 @@
 
 > 适用：`fig_roadmap`（论文图 1「分析流程图」）。它说明建模、方法、操作与判断，
 > 不是代码 I/O，也不是把正文一句话画成三格直串。
-> **停用**：时间轴版式；`roadmap-5band` / `roadmap-3phase` / `framework-3col` /
-> `stageflow-3col` / `taskflow-land` 五个线性模板。
 
 ## 0.0 先看用户给的参考模板
 
@@ -17,33 +15,36 @@
 模板只提供**结构与阅读顺序**，不提供固定坐标。每题的输入、真实分支、支链数量和结果
 文档都不一样，**构图必须按本题重新设计**；`flow1.png` 不是要逐像素复刻的底图。
 **图中数值必须逐项取自当前 `reports/`**，不得抄参考图旧值。
-每个问的颜色取 `config/visualization.json` 的 `question_palette` 对应项，不要从 PNG 取色；
+每个问的颜色优先取 `config/visualization.json` 的 `roadmap_question_palette`（路线图低饱和版：
+浅填充 + 灰化描边 + 深色文字）；没有它才回退 `question_palette`，不要从 PNG 取色。
 问数超过现有 Q1–Q4 时按同一语义色阶补色，不要把「四问」当成固定结构。
-`../scripts/flow1_roadmap.py` 是本题的一份参考实现（内容槽位在文件顶部）；可以改写、
-重排或另写生成器，但必须满足 §5 硬规则与 §6 的 8 条自检。它输出
-`figures/fig_roadmap.drawio`，再用 `check_layout.py --flow` + draw.io 导出 PNG/PDF。
+非问节点的语义色（输入/共用模型/检验/输出/判断/起止）和固定词表统一从
+`../scripts/roadmap_style.py` 取，不要在生成器里另写 hex 或灰阶；
+`../scripts/flow1_roadmap.py` 是示例（2026A）的一份参考实现（内容槽位在文件顶部），
+它已经 import 该模块；可以改写、重排或另写生成器，但必须满足 §5 硬规则与 §6 的
+8 条自检。文件里的题号/数值只是示例，换题时按本题证据链重排。它输出 `figures/fig_roadmap.drawio`，再用 `check_layout.py --flow` +
+draw.io 导出 PNG/PDF。
 
 ## 0. 字体 / 语言 / 宽度：跟论文其他图完全一致
 
 `fig_roadmap` 不是独立画风。开工先跑：
 
 ```bash
-python skills/figure-studio/scripts/resolve_context.py --write
+python skills/research-figures/data-figures/scripts/resolve_context.py --write
 ```
 
 按它解析出的 `language` / `font` / `width_mm` 画：中文论文 → 微软雅黑、中文标签、160 mm；
 英文论文 → Arial、英文、183 mm。字号与数据图同一套（正文 ≥9 pt，最小 8 pt）。
-**图内不混用中英文**（变量、单位、专有名词除外）；不要沿用旧模板的 16 px 大字号或 954 px 画布，
+**图内不混用中英文**（变量、单位、专有名词除外）；不要沿用屏幕稿的大字号或过宽画布，
 也不要因为换了结构就单独换字体。`fig_roadmap` 与数据图、其他示意图放在一起时，字体/字号/语言必须看不出差别。
 
 **按最终印刷宽度定画布，不要按屏幕稿缩**：中文 160 mm ≈ 605 px（96 dpi），路线图占
 0.85–1.0 栏宽时画布 515–605 px；节点正文 12–14 px（≈9–10.5 pt），标题 15–17 px。
-不要画 1500 px 的屏幕稿再塞进 160 mm —— 10 px 字会缩成约 3 pt；
-也不要沿用 954 px 竖版 + 16 px 字再整体缩到 0.85 栏宽（≈6.5 pt）。
+不要画 1500 px 的屏幕稿再塞进 160 mm —— 10 px 字会缩成约 3 pt。
 
 ## 1. 先定结构，再动笔
 
-从 `reports/ANALYSIS_MODELING_REPORT.md`、`reports/RESULTS_REPORT.md`、`reports/FIGURE_PLAN.md`
+从 `reports/ANALYSIS_MODELING_REPORT.md`、`reports/RESULTS_REPORT.md`、`reports/FIGURE_TASKS.md`
 和题面里列出四类东西：
 
 - 输入：题面给的数据、序列、几何、初值；
@@ -58,7 +59,7 @@ python skills/figure-studio/scripts/resolve_context.py --write
 | 存在至少一个真实条件，能把各问路由开 | **问题路由树**（首选） |
 | 各问是并列切片，没有真实路由条件 | **X 问泳道**（备选） |
 
-没有第三种。不要退回五带/三阶段/三栏/横版流水线；不要画时间轴。
+没有第三种。
 
 ## 2. 问题路由树（首选）
 
@@ -75,12 +76,12 @@ python skills/figure-studio/scripts/resolve_context.py --write
        └─ …（问数由题面决定，不固定四问）
 ```
 
-> 上面的 Q1–Q4 是 2026A 的示例。换题时先数题面有几个问、有几个真实二选一，
+> 上面的 Q1–Q4 只是示例。换题时先数题面有几个问、有几个真实二选一，
 > 再决定支链数；**不要为了凑“四问”把两问拆成四问，也不要少画一问**。
 
 规则：
 
-- 每个菱形出口必须有真实标签（「是 · 预热段」「否 · 全过程」「是 · 加收缩」）；
+- 每个菱形出口必须有真实标签（「是：预热段」「否：全过程」「是：加收缩」）；
   没有真实二选一就不画菱形，改画处理框。
 - 每条支链是一列**独立小框**，一个框只放一个事实；不要把「方法 + 判据 + 结果」塞进一个大框。
 - 支链末端用文档形放关键结果；每条支链各自有结束胶囊，对准末框中心。
@@ -127,7 +128,7 @@ python skills/figure-studio/scripts/resolve_context.py --write
 ```
 开始（对准第一条输入中心）
   → 输入组（3–5 个平行四边形，按题面实际输入）→ 共享模型链（5–6 个小框，横向母线）
-  → X 条纵向泳道（X = 题目问数；每问一条，互不穿插）
+  → X 条纵向泳道（X 为题面问数；每问一条，互不穿插）
        每条：问号 + 问名（着色标题条）
              → 窗口/输入（平行四边形）
              → 2–4 个方法小框
@@ -138,27 +139,42 @@ python skills/figure-studio/scripts/resolve_context.py --write
 
 规则：
 
-- 各条泳道用同一套纵向节奏（同层同高），读者可以横向比较；泳道数 = 题目问数。
-- 每问的判据必须真实（用本题的阈值/时间点，不要抄示例里的 `t = 1800 s?`），
+- 各条泳道用同一套纵向节奏（同层同高），读者可以横向比较；泳道数取题面问数。
+- 每问的判据必须真实（用本题的阈值/时间点，不要抄示例里的 `某时刻?`），
   出口标「是/否」；「否」回到本泳道的上游框，不跨泳道。
 - 泳道之间不画交叉箭头；复用前一问的解用「输入：复用 Qx 解」的平行四边形表达。
 - 顶部输入/模型与底部检验各用一条母线统一进出，不要每问各画一条长箭头。
 - 图宽同 §0（中文 515–605 px）；各泳道等宽，间距 8–15 px。
 
-## 4. 形状与颜色（语义固定，色值从 config 取）
+## 4. 形状与颜色（语义固定；脚本里只取 `roadmap_style.py`）
 
-本节只定形状与语义；具体色值一律从 `config/visualization.json` 的语义键取，不在文档里写死。
+本节只定形状与语义；具体色值一律从 `config/visualization.json` 的语义键取，
+再由 `scripts/roadmap_style.py` 封装。**不要在生成器里手写第二套色值**：
+`scripts/roadmap_style.py` 已经按语义封装好，`flow1_roadmap.py` 和自定义
+`figures/make_roadmap.py` 都 import 它。
+改配色只改这一处，所有路线图一起变；`config/visualization.json` 的
+`roadmap_question_palette` 仍然优先用于问色。
 
-| 语义 | 形状 | 填充 / 边框（语义键） |
+| 语义 | 形状 | 脚本入口 |
 |---|---|---|
-| 输入 / 数据 | 平行四边形 | `grid` 浅底 / `line` 边 |
-| 处理 / 方法 | 圆角矩形（rx 8–10） | `grid` 浅底 / `palette[0]` 边 |
-| 判断 | 菱形 | `grid` 浅底 / `warn` 边（仅阈值/异常/警示；普通二选一用 `line`） |
-| 输出 / 结论 | 文档形（下沿波浪） | `box` 浅底 / `line` 边，文字 `ink` |
-| 检验 | 圆角矩形 | `grid` 浅底 / `line` 边 |
-| 开始 / 结束 | 胶囊 | `box` 浅底 / `line` 边 |
+| 输入 / 数据 | 平行四边形 | `roadmap_style.input_box()`：蓝底蓝边 |
+| 处理 / 方法 | 圆角矩形（rx 8–10） | `roadmap_style.question_style(q, "proc")`：问色 |
+| 判断 | 菱形 | `roadmap_style.decision()`：浅琥珀底 / 琥珀边；**不要用红色** |
+| 输出 / 结论 | 文档形（下沿波浪） | `roadmap_style.output_box(q)`：问色 |
+| 检验 / 校核 | 圆角矩形 | `roadmap_style.test_box()`：青绿底青绿边 |
+| 共用模型 | 圆角矩形 | `roadmap_style.model_box()`：浅紫底紫边 |
+| 开始 / 结束 | 胶囊 | `roadmap_style.start_end()`：绿底绿边 |
 
-文字用 `ink`；不要把颜色当装饰。`warn` 只用于阈值/异常/警示，不拿它给普通分支上色。
+**灰色不是语义色**：有文字的节点一律用上表的语义色；灰色只允许用于虚线容器、
+箭头和辅助线。生成器在写 `.drawio` 前先跑 `roadmap_style.assert_vertices(verts)`：
+它会拦住灰框、等号、`·`、内部文件名、面板字母和来源注脚；`check_roadmap_design.py`
+是渲染后的第二道。
+判断菱形统一用琥珀，红色只用于真正的失败/告警；问色用
+`roadmap_question_palette` 的低饱和描边，不要拿数据图的 `question_palette` 高饱和边框。
+
+图内固定词（开始/输入/共用模型/检验/结果/是/否）用 `roadmap_style.T("中文", "English")`，
+它读 `reports/FIGURE_CONTEXT.json` 的 `language`；字体也由同一文件决定。题目专有文字
+仍要在生成时按模板语言写，不能指望脚本自动翻译。
 
 ## 5. 硬规则（违反任何一条都不算完成）
 
@@ -187,10 +203,9 @@ python skills/figure-studio/scripts/resolve_context.py --write
 7. 并列项都拆成了小框。
 8. 行列对齐、间距一致、没有大片空白。
 
-`../paper-diagram/scripts/check_layout.py` 只能查溢出/重叠/穿盒，**不查文字居中**；
+`../../research-figures/diagrams/scripts/check_layout.py` 只能查溢出/重叠/穿盒，**不查文字居中**；
 第 1 条必须靠打开 PNG 量框与文字包围盒。
 
 如果走 SVG / 自绘而不是 draw.io：`text-anchor` 只认 `start` / `middle` / `end`。
-把 `center` 写进去会被浏览器与 PyMuPDF 当成 `start`，表现是「文字从框中心起排、右半边溢出」——
-2026A 的 D03 就栽在这上面，代码里写的是 `anchor="middle"`，底层却传成了 `center`。
+把 `center` 写进去会被浏览器与 PyMuPDF 当成 `start`，表现是「文字从框中心起排、右半边溢出」。
 **判据只能是渲染后量包围盒，不能只看代码里写了 middle。**

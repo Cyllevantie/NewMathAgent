@@ -58,9 +58,10 @@ class InstructionConsistencyTests(unittest.TestCase):
         self.assertNotIn("负责生成所有依赖计算结果或实验输出的数据图", t)
         self.assertIn("数据图的唯一渲染者", t)
 
-    def test_figure_gate_data_layer_goes_to_code(self):
+    def test_figure_gate_data_layer_goes_to_audit(self):
         t = text("skills/0Start-mathmodel/SKILL.md")
-        self.assertIn("数据层 `[lock:data]` 由驱动直接回 4Coding-and-computation", t)
+        self.assertIn("数据层 `[lock:data]` 由驱动转 5Result-credibility-audit 复核", t)
+        self.assertNotIn("由驱动直接回 4Coding-and-computation", t)
 
     def test_gate_list_is_current(self):
         t = text("skills/_references/stage_discipline.md")
@@ -71,12 +72,178 @@ class InstructionConsistencyTests(unittest.TestCase):
         t = text("skills/15Verification/SKILL.md")
         self.assertIn("其后只有一段", t)
         self.assertNotIn("其后还有三段", t)
-        self.assertIn("检查（发现问题只记录，不修改论文）", t)
+        self.assertIn("检查（发现问题只记录；仅「收尾自修」白名单内的文字/格式项可直接改）", t)
+        self.assertIn("除「收尾自修」白名单外，本阶段不改稿", t)
         self.assertNotIn("编译用 xelatex 跑两遍", t)
 
-    def test_demo_3d_screenshot_has_exemption_and_correct_name(self):
+    def test_multi_agent_is_limited_to_independence_steps(self):
+        """多 agent 只给关键独立性步骤；顺序生产/返修默认单 agent（2026-10-29）。
+
+        用户观察：⑨/⑬ 的返修轮各自再起 2 路/多轮复核，只重复门禁判词，拖慢 20–40 分钟。
+        """
+        d = text("skills/_references/stage_discipline.md")
+        self.assertIn("## 十、多 agent 的适用边界", d)
+        self.assertIn("⑨ 的回执返修轮", d)
+        self.assertIn("⑬ 按判词返修", d)
+        self.assertIn("不得为“自证”再起 Agent/Workflow", d)
+
+        nine = text("skills/9Paper-writing/SKILL.md")
+        self.assertIn("仅完整首写使用", nine)
+        self.assertIn("跳过这两个审稿子 agent", nine)
+
+        fix = text("skills/13Repair-by-rubric-verdict/SKILL.md")
+        self.assertIn("这是返修，不是复审", fix)
+        self.assertIn("不得为自证再开 Agent/Workflow", fix)
+        self.assertIn("allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob\n",
+                      fix, "⑬ 不应再声明 Agent 工具")
+
+    def test_gate_recheck_is_full_first_then_incremental_only(self):
+        """⑪ 首轮必须扫完所有交付面；复评只复核清单，不扫新面（2026-10-29）。
+
+        病根：旧提示写着「发现清单外的新问题照旧报，该 FAIL 就 FAIL」⇒ 门禁每轮扩大
+        扫描面，R4→R5→R6→R7 永远收敛不了。新口径：首轮全量（含附录图题），
+        复评轮清单外的新 soft/claim 只进 advisories。
+        """
+        cross = text("skills/11Cross-question-check/SKILL.md")
+        for needle in ("首轮全量、复评增量", "paper_appendix/sections/*.tex",
+                       "\\appfigure", "figures/manifest.json", "advisories",
+                       "沿用原 ID", "caption_inventory.py", "不得写进 `issues`"):
+            self.assertIn(needle, cross, f"⑪ SKILL 缺复评口径：{needle!r}")
+        self.assertTrue(
+            (PROJECT / "skills/11Cross-question-check/scripts/caption_inventory.py").is_file(),
+            "⑪ 首轮全量的机械图题清单脚本不存在")
+        d = text("skills/_references/stage_discipline.md")
+        self.assertIn("## 十一、门禁复评：首轮全量、复评增量", d)
+        self.assertIn("复评轮只做两件事，不扫新面", d)
+        self.assertIn("hard 但属首轮漏扫的既有项", d)
+        src = text("lib/web/server.py")
+        self.assertIn("_demote_new_soft_on_recheck", src)
+        self.assertIn("preserve_fix_rounds", src)
+        self.assertIn("首轮全量、复评增量", src)
+
+    def test_text_gates_do_not_reopen_full_panels_on_recheck(self):
+        """⑪/⑫/⑮ 的复评轮：不重开子 agent 面板，只复核上一轮清单 + diff（2026-10-29）。
+
+        用户观察：⑪/⑮ 这类文字门禁每轮把全篇重扫、重开维度子 agent，20–40 分钟一轮，
+        而大部分判词上一轮已经判过。复评轮必须由主 agent 做增量复核；首轮才拆维度。
+        """
+        twelve = text("skills/12Rubric-final/SKILL.md")
+        self.assertIn("复评轮（第 2+ 轮）", twelve)
+        self.assertIn("本阶段由单 agent 完成三项评分", twelve)
+        self.assertIn("沿用上一轮分数", twelve)
+
+        eleven = text("skills/11Cross-question-check/SKILL.md")
+        self.assertIn("复评轮不得再 spawn", eleven)
+        self.assertIn("仅首轮", eleven)
+
+        fifteen = text("skills/15Verification/SKILL.md")
+        self.assertIn("不要重开这四个", fifteen)
+        self.assertIn("仅首轮", fifteen)
+
+        d = text("skills/_references/stage_discipline.md")
+        self.assertIn("⑪ 跨问一致性（仅首轮）", d)
+        self.assertIn("⑫ 评分标（仅首轮）", d)
+        self.assertIn("⑮ 验收（仅首轮）", d)
+        self.assertIn("复评轮**（第 2+ 轮", d)
+
+        src = text("lib/web/server.py")
+        for needle in ("fix_required_owner", "fix_handoff_appendix",
+                       "_handoff_appendix_moved", "_is_recheckable_failure",
+                       "不要为复评重开子 agent 面板"):
+            self.assertIn(needle, src, f"驱动缺复评/交接判据：{needle!r}")
+
+    def test_fix_stage_accepts_all_three_judge_handoffs(self):
+        """⑬ 不再只服务 ⑫：交接单写 ⑪/⑫/⑮ 任一关，且不默认读 RUBRIC_REVIEW。"""
+        fix = text("skills/13Repair-by-rubric-verdict/SKILL.md")
+        for needle in ("CROSS_QUESTION_REVIEW.md", "RUBRIC_REVIEW.md",
+                       "VERIFY_REPORT.md", "判词来源以驱动注入", "不要默认读"):
+            self.assertIn(needle, fix, f"⑬ SKILL 缺交接来源：{needle!r}")
+        src = text("lib/web/server.py")
+        self.assertIn("本轮交接单（驱动注入，判词来源以此为准）", src)
+
+    def test_code_stage_forbids_decorative_comment_banners(self):
+        """④ 生成代码的注释要简洁，禁止 `# ----- 标题 -----` 装饰横幅（2026-10-29）。"""
+        code = text("skills/4Coding-and-computation/SKILL.md")
+        for needle in ("代码风格：注释简洁", "禁止", "# --------------------------------------------------------------------------- #",
+                       "check_comment_style.py", "不要为了统一风格重写整份代码"):
+            self.assertIn(needle, code, f"④ SKILL 缺注释风格规则：{needle!r}")
+        self.assertTrue((PROJECT / "skills/4Coding-and-computation/scripts/"
+                         "check_comment_style.py").is_file())
+        src = text("lib/web/server.py")
+        self.assertIn("【注释风格（硬要求）】", src)
+        self.assertIn("check_comment_style.py", src)
+
+    def test_code_stage_optional_tools_self_degrade(self):
+        """平铺提交件不带 skills/lib/config；可选图数据层脚本必须缺工具自动跳过。"""
+        code = text("skills/4Coding-and-computation/SKILL.md")
+        for needle in ("平铺提交件兼容", "studio = None", "return 0",
+                       "不要伪造一个假 studio", "不要为此打印"):
+            self.assertIn(needle, code, f"④ SKILL 缺平铺兼容规则：{needle!r}")
+        src = text("lib/web/server.py")
+        self.assertIn("【平铺提交件兼容（硬要求）】", src)
+        self.assertIn("静默 return 0", src)
+
+    def test_text_stages_get_incremental_repair_note(self):
+        """⑨/⑩/⑬/⑭ 的返修轮也要明确只改点名处，不整篇重做。"""
+        src = text("lib/web/server.py")
+        self.assertIn("_incremental_repair_note", src)
+        for needle in ("不要重写全文", "未变条目沿用上一轮", "不要重新通读全篇",
+                       "改动页 + 抽检"):
+            self.assertIn(needle, src)
+
+    def test_innovation_no_adoption_key_processing_is_wired(self):
+        """⑮ 允许“无 adopted 但有关键处理”的诚实论文（2026-10-29）。
+
+        四条 contribution 被 ④/⑤/⑥ 按 kill_if 降级后，⑨ 不应被逼着 post-hoc 改回
+        adopted；用 key_processing/note 证明 §2.4 有关键处理，证据缺口回 ⑨。
+        """
+        chk = text("lib/web/check_innovation.py")
+        for needle in ("key_processing", "_paper_key_processing", "_downstream_failed",
+                       "_paper_note_ok"):
+            self.assertIn(needle, chk)
+        paper = text("skills/9Paper-writing/SKILL.md")
+        for needle in ("key_processing", "关键处理X", "不要再回 ②"):
+            self.assertIn(needle, paper, f"⑨ SKILL 缺 {needle!r}")
+        model = text("skills/2Modeling-design/SKILL.md")
+        self.assertIn("key_processing", model)
+        ledge = text("skills/2Modeling-design/references/innovation-ledger.md")
+        self.assertIn("key_processing", ledge)
+        self.assertIn("完全无创新", text("skills/12Rubric-final/references/precedence.md"))
+        self.assertIn("key_processing", text("skills/12Rubric-final/references/precedence.md"))
+        src = text("lib/web/server.py")
+        self.assertIn("key_processing", src)
+
+    def test_verify_has_a_narrow_final_polish_whitelist(self):
+        """⑮ 可以在收尾改文字/格式，但白名单外仍然只审不改（2026-10-29）。
+
+        用户口径：都收尾了，为了一个括号回 ⑨ 重跑整条链不合适。但自修不能变成
+        自证/洗白：数值、模型、公式、结论、图元、数据、代码一律不许动。
+        """
+        t = text("skills/15Verification/SKILL.md")
+        for needle in ("## 收尾自修（仅限文字/格式白名单）",
+                       "解释型括号", "名称/符号与实现或公式指标不一致",
+                       "图表浮动越界", "FINAL_POLISH.json",
+                       "任何数值、单位、阈值、模型、公式、结论",
+                       "除「收尾自修」白名单外，本阶段不改稿",
+                       "不要回滚改动", "输入指纹"):
+            self.assertIn(needle, t, f"⑮ 收尾自修白名单缺 {needle!r}")
+
+    def test_write_and_fix_prompts_carry_the_repair_boundary(self):
+        src = text("lib/web/server.py")
+        self.assertIn("【返修轮边界】", src)
+        self.assertIn("【返修边界】", src)
+        self.assertIn("不得 spawn Agent/Workflow 做自证", src)
+
+    def test_demo_3d_is_physical_only_and_has_clear_mesh_rules(self):
+        """2026-10-29：物理建模类才强制三维；非物理类默认二维；引擎每帧清屏、网格 ≥64。"""
         t = text("skills/16Web-demo/SKILL.md")
-        self.assertIn("若本页有三维主视图", t)
+        self.assertIn("物理建模类 → 必须三维", t)
+        self.assertIn("非物理类 → 默认二维", t)
+        self.assertIn("不要求", t)
+        self.assertIn("每帧四边形 ≤ 12000", t)
+        self.assertIn("≥64×64", t)
+        self.assertIn("残影", t)
+        self.assertIn("若本页有物理三维主视图", t)
         self.assertIn("shot_1_default.png", t)
         self.assertNotIn("shot_default.png", t)
 
@@ -158,18 +325,39 @@ class InstructionConsistencyTests(unittest.TestCase):
         self.assertIn("flow2.png", t)
         self.assertIn("优先按 flow1", t)
 
-    def test_plate_figure_is_wired_into_stage7(self):
-        """Main figures must use the Nature-style plate skill, not only charts."""
+    def test_figure_director_is_wired_into_stage7(self):
+        """主图必须走 claim → figure_map → figure-director 流水线，不再有 plate 脚本。"""
         t = text("skills/7Route-diagram/SKILL.md")
-        self.assertIn("plate-figure", t)
-        self.assertIn("figures/plate_q1.py", t)
-        self.assertIn("figures/plate_q4.py", t)
-        self.assertTrue((PROJECT / "skills/plate-figure/SKILL.md").is_file())
-        self.assertTrue((PROJECT / "skills/plate-figure/assets/plate_common.py").is_file())
-        for name in ("plate_q1_schematic.py", "plate_q2_surface.py",
-                     "plate_q3_results.py", "plate_q4_crosssections.py"):
-            self.assertTrue((PROJECT / "skills/plate-figure/templates" / name).is_file(), name)
-        self.assertIn("plate", text("skills/4Coding-and-computation/SKILL.md"))
+        for needle in ("reports/figure_map.json", "director/build_specs.py",
+                       "director/build_panel_plan.py", "reports/panel_plan.json",
+                       "VISUAL_REVIEW.md", "director/render_panels.py", "assert_fit"):
+            self.assertIn(needle, t, f"⑦ SKILL 缺 figure-director 口径：{needle!r}")
+        for rel in ("skills/research-figures/director/gate.py",
+                    "skills/research-figures/director/build_specs.py",
+                    "skills/research-figures/director/build_panel_plan.py",
+                    "skills/research-figures/director/check_panel_plan.py",
+                    "skills/research-figures/director/check_visual_review.py",
+                    "skills/research-figures/director/check_visual_repetition.py",
+                    "skills/research-figures/director/render_panels.py",
+                    "skills/research-figures/data-figures/assets/recipe_atlas_map.json",
+                    "skills/research-figures/data-figures/scripts/check_recipe_atlas.py",
+                    "skills/research-figures/data-figures/scripts/atlas_adapter.py",
+                    "skills/research-figures/director/page.py",
+                    "skills/research-figures/PHASE1C_CONTRACT.md"):
+            self.assertTrue((PROJECT / rel).is_file(), rel)
+        self.assertIn("figure_map", text("skills/4Coding-and-computation/SKILL.md"))
+
+    def test_stage7_driver_prompt_uses_panel_candidates(self):
+        """驱动注入的 ⑦ prompt 也要先跑候选池，不能只写在 SKILL 里。"""
+        t = text("lib/web/server.py")
+        start = t.index("图导演链·硬顺序")
+        end = t.index("【视觉编码权·硬要求】", start)
+        block = t[start:end]
+        self.assertIn("director/recommend_panels.py", block)
+        self.assertIn("reports/panel_candidates.json", block)
+        self.assertIn("候选池不是 figure_map", block)
+        self.assertLess(block.index("recommend_panels.py"),
+                        block.index("director/build_specs.py"))
 
     def test_reference_images_are_vendored_inside_the_project(self):
         """Skills must not depend on reference images outside the repo.
@@ -186,26 +374,42 @@ class InstructionConsistencyTests(unittest.TestCase):
             if pattern.search(body):
                 offenders.append(str(path.relative_to(PROJECT)))
         self.assertEqual(offenders, [], f"仍引用项目外参考图：{offenders}")
-        for name in ("composite_1.png", "composite_2.png", "composite_3.png"):
-            self.assertTrue((PROJECT / "skills/plate-figure/assets/references" / name).is_file(),
-                            name)
         for name in ("flow1.png", "flow2.png"):
             self.assertTrue((PROJECT / "skills/7Route-diagram/assets/roadmap_templates"
                              / name).is_file(), name)
 
     def test_figure_selection_is_claim_driven_not_quota_driven(self):
-        """旧 quota 不许回流；候选检查器必须存在。"""
+        """旧 quota 不许回流；候选池与 hero 检查器必须存在。"""
         import json
         cfg = json.loads(text("config/visualization.json"))
         cm = cfg["chart_mix"]
         self.assertNotIn("require_one_non_line_per_question", cm)
         self.assertNotIn("min_data_figures_per_question", cm)
-        self.assertEqual(cm["selection"]["mode"], "claim_driven")
-        self.assertTrue((PROJECT / "skills/figure-studio/scripts/check_selection.py").is_file())
-        schema = json.loads(text("skills/figure-studio/assets/figure-brief.schema.json"))
-        self.assertEqual(schema["properties"]["candidates"]["minItems"], 2)
+        self.assertNotIn("selection", cm)
+        self.assertIn("recipe_groups", cm)
+        contract = json.loads(text("config/figure_contract.json"))
+        self.assertEqual(len(contract["claim_types"]), 12)
+        self.assertTrue((PROJECT / "skills/research-figures/director/check_figure_map.py").is_file())
+        self.assertTrue((PROJECT / "skills/research-figures/director/check_atlas_reachability.py").is_file())
         for q in ("Q1", "Q2", "Q3", "Q4"):
             self.assertIn("stroke", cfg["question_palette"][q])
+
+    def test_modeling_verification_and_evidence_contract_is_wired(self):
+        """2/3 必须把数值路线、验证阶梯与证据尺度写成同一套口径。"""
+        two = text("skills/2Modeling-design/SKILL.md")
+        for needle in ("Step 3.4b", "数值路线卡", "验证阶梯", "证据层",
+                       "单因子", "负控制", "公平对照", "敏感性计划",
+                       "派生诊断", "坐标"):
+            self.assertIn(needle, two, f"② 缺建模验证口径：{needle!r}")
+        three = text("skills/3Modeling-review-gate/SKILL.md")
+        for needle in ("数值方案与事件/守恒审查", "事件/输出语义",
+                       "敏感性覆盖", "归因是否单因子", "派生诊断",
+                       "公平对照", "证据尺度"):
+            self.assertIn(needle, three, f"③ 缺建模验证审计：{needle!r}")
+        norms = text("skills/_references/math_modeling_norms.md")
+        self.assertIn("## D. 建模验证与证据尺度", norms)
+        self.assertIn("敏感性计划", norms)
+        self.assertIn("派生诊断", norms)
 
 
 if __name__ == "__main__":

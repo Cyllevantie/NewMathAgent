@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "C1",
+  "label": "蓝赭",
+  "role": "reference",
+  "description": "当前库默认：主蓝 + 赭，低饱和、出版级克制。C1 与现有 statistical 风格包逐值一致，作为零迁移基线。",
+  "source": "grammar/style_packs/statistical.json",
+  "anchor_pair": ["#1D4ED8", "#B45309"],
+  "anchor_pair_fill": ["#60A5FA", "#F59E0B"],
+  "categorical_line": [
+    "#1D4ED8",
+    "#0F766E",
+    "#6D28D9",
+    "#B45309",
+    "#4D7C0F",
+    "#475569",
+    "#60A5FA",
+    "#BE123C"
+  ],
+  "categorical_fill": [
+    "#5B8FF9",
+    "#61DDAA",
+    "#F6BD16",
+    "#7262FD",
+    "#78D3F8",
+    "#F08BB4",
+    "#60A5FA",
+    "#BE123C"
+  ],
+  "bar_series": ["#5B8FF9", "#61DDAA", "#F6BD16", "#7262FD", "#78D3F8", "#F08BB4"],
+  "semantic": {
+    "ink": "#1F2937",
+    "line": "#475569",
+    "grid": "#E2E8F0",
+    "box": "#CBD5E1",
+    "warn": "#EF4444",
+    "positive": "#15803D",
+    "highlight": "#D97706",
+    "muted": "#94A3B8",
+    "paper": "#FFFFFF"
+  },
+  "sequential": "viridis",
+  "diverging": "RdBu_r",
+  "surface": "coolwarm",
+  "notes": [
+    "第 1 色是主结果，第 2 色是主要对照；>=3 条序列仍必须同时用线型/标记区分。",
+    "C1 的 #60A5FA 对白对比度约 2.54:1，线/文字场景不要单独用它；它是历史基线色，新生成的家族必须 >=3:1。",
+    "连续量仍按物理量取 cmap；家族不覆盖 quantity_cmap。"
+  ]
+}

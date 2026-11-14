@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """Reports / 图 侧栏：按 mtime 倒序 + 报告标生成阶段。
 
-用户 2026-10-20：最新报告放最上；报告后面标阶段（如 WRITING_PLAN.md ⑨ 论文撰写）；
-图不用标阶段（图都由 ⑦ 生成）。这里钉住服务端排序/映射与前端渲染钩子。
+最新报告放最上；报告后面标阶段（如 WRITING_PLAN.md ⑨ 论文撰写）；图不用标阶段
+（图都由 ⑦ 生成）。这里钉住服务端排序/映射与前端渲染钩子。
 """
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -35,7 +36,8 @@ class FileListTests(unittest.TestCase):
     def test_reports_are_stage_order_desc_and_carry_stage(self):
         # mtime 故意与阶段顺序相反：排序必须按阶段号，而不是文件时间。
         self.touch("reports/ANALYSIS_MODELING_REPORT.md", 9000)
-        self.touch("reports/FIGURE_PLAN.md", 8000)
+        self.touch("reports/FIGURE_TASKS.md", 8000)
+        self.touch("reports/FIGURE_PLAN.md", 8500)
         self.touch("reports/WRITING_PLAN.md", 7000)
         self.touch("reports/VERIFY_REPORT.md", 2000)
         self.touch("reports/DEMO_REPORT.md", 1000)
@@ -46,7 +48,8 @@ class FileListTests(unittest.TestCase):
             "reports/VERIFY_REPORT.md",               # 验收置顶
             "reports/DEMO_REPORT.md",                 # ⑯
             "reports/WRITING_PLAN.md",                # ⑨
-            "reports/FIGURE_PLAN.md",                 # ④
+            "reports/FIGURE_PLAN.md",                 # ⑦ 的最终图计划
+            "reports/FIGURE_TASKS.md",                # ④ 的图任务清单
             "reports/ANALYSIS_MODELING_REPORT.md",    # ②
             "reports/HIL_DECISION.md",                # 无阶段，排最后
         ])
@@ -54,7 +57,8 @@ class FileListTests(unittest.TestCase):
         self.assertEqual(by["reports/DEMO_REPORT.md"], "demo")
         self.assertEqual(by["reports/VERIFY_REPORT.md"], "verify")
         self.assertEqual(by["reports/WRITING_PLAN.md"], "write")
-        self.assertEqual(by["reports/FIGURE_PLAN.md"], "code")
+        self.assertEqual(by["reports/FIGURE_PLAN.md"], "drawio")
+        self.assertEqual(by["reports/FIGURE_TASKS.md"], "code")
         self.assertEqual(by["reports/ANALYSIS_MODELING_REPORT.md"], "analysis")
         self.assertIsNone(by["reports/HIL_DECISION.md"])
         hil = next(f for f in files if f["name"] == "reports/HIL_DECISION.md")
@@ -126,6 +130,24 @@ class FileListTests(unittest.TestCase):
                          "前端不能把报告按 mtime 重排，否则阶段顺序失效")
         self.assertNotIn("function figNo", html,
                          "图已改为按 mtime 倒序，旧的 figN 排序函数不该再留着")
+
+    def test_comments_are_current_rules_not_history(self):
+        """注释写当前规则和原因，不写日期、用户原话或事故经过。"""
+        html = (PROJECT / "lib/web/static/index.html").read_text(encoding="utf-8")
+        comments = "\n".join(re.findall(
+            r"<!--[\s\S]*?-->|/\*[\s\S]*?\*/|(?m:^\s*//[^\n]*(?:\n\s*//[^\n]*)*)",
+            html))
+        for pattern in (r"20\d{2}[-/.]\d{1,2}", r"用户\s*20\d{2}", r"★",
+                        r"事故|返工|审查抓|排查抓|实测|原来|原先|以前|曾经|旧版|旧稿"):
+            self.assertNotRegex(comments, pattern)
+
+    def test_style_comments_are_closed(self):
+        """未闭合的 /* 会把后面的 CSS 规则一起注释掉。"""
+        html = (PROJECT / "lib/web/static/index.html").read_text(encoding="utf-8")
+        for n, block in enumerate(re.findall(
+                r"<style[^>]*>([\s\S]*?)</style>", html), 1):
+            self.assertEqual(block.count("/*"), block.count("*/"),
+                             f"第 {n} 个 <style> 的注释没闭合")
 
 
 if __name__ == "__main__":

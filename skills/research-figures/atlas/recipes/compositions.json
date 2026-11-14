@@ -1,0 +1,637 @@
+{
+  "version": 1,
+  "notes": [
+    "overlay：两张图共用同一坐标系，坐标轴必须同量纲或允许双轴。",
+    "stitch：2–4 个独立面板；按 weight 决定主/辅与面积。",
+    "stitch 配方带 intent / layout_id / panel_count；版式定义在 grammar/layouts.json。",
+    "4 拼禁止 heavy；3 拼最多 1 个 heavy 且单独一边；横带只收 flat（≥1.8），2.0 左右的图会留白。",
+    "主图规则：field3d/3D/大矩阵/大网络占 55–70%；重图不缩成小图。",
+    "全轻图可以 1×3 或 2×2 等分；2 个以上重图不要硬拼。",
+    "机理图可以单独成图，也可以当左侧解释面板（30–40%）+ 右侧数据图（60–70%）。"
+  ],
+  "recipes": [
+    {
+      "id": "overlay_bar_line",
+      "label": "柱 + 线双轴",
+      "mode": "overlay",
+      "example": "D78",
+      "components": [
+        "D16 分组柱",
+        "D28 收敛曲线"
+      ],
+      "layout": "共享 x 轴，左 y 柱、右 y 线",
+      "constraints": [
+        "柱在前、线在后",
+        "两轴都标单位",
+        "图例合并且区分柱/线"
+      ],
+      "use_when": "同一 x 上同时看总量与比率/趋势"
+    },
+    {
+      "id": "overlay_hist_kde",
+      "label": "直方图 + 密度曲线",
+      "mode": "overlay",
+      "example": "D54",
+      "components": [
+        "直方图",
+        "密度曲线"
+      ],
+      "layout": "同一 x 轴，密度按样本量缩放到频数",
+      "constraints": [
+        "直方图半透明或浅填充",
+        "密度线用深色",
+        "不要重复图例"
+      ],
+      "use_when": "一组数值的分布形状 + 平滑趋势"
+    },
+    {
+      "id": "overlay_scatter_fit",
+      "label": "散点 + 拟合线",
+      "mode": "overlay",
+      "example": "D49",
+      "components": [
+        "散点",
+        "拟合线/置信带"
+      ],
+      "layout": "同一坐标系",
+      "constraints": [
+        "拟合线只覆盖数据范围",
+        "相关指标放角标或图注"
+      ],
+      "use_when": "两变量关系 + 趋势/不确定性"
+    },
+    {
+      "id": "overlay_box_mean",
+      "label": "箱线 + 均值折线",
+      "mode": "overlay",
+      "example": "D53",
+      "components": [
+        "箱线",
+        "均值折线"
+      ],
+      "layout": "共享类别轴",
+      "constraints": [
+        "均值点/线用对比色",
+        "箱体半透明"
+      ],
+      "use_when": "分布 + 组间均值趋势"
+    },
+    {
+      "id": "overlay_profile_bars",
+      "label": "剖面曲线 + 背景柱",
+      "mode": "overlay",
+      "example": "D62",
+      "components": [
+        "剖面曲线",
+        "背景柱"
+      ],
+      "layout": "共享 x 轴，柱在底层、线在上层",
+      "constraints": [
+        "柱用浅色/低透明",
+        "线用主色"
+      ],
+      "use_when": "连续剖面 + 离散频数/基数"
+    },
+    {
+      "id": "overlay_field_front",
+      "label": "场 + 前沿/等值线",
+      "mode": "overlay",
+      "example": "D66",
+      "components": [
+        "场热力/等高线",
+        "前沿曲线"
+      ],
+      "layout": "同一网格/坐标系",
+      "constraints": [
+        "场图做主视觉",
+        "前沿线用高对比色并加标注"
+      ],
+      "use_when": "连续场 + 关键边界"
+    },
+    {
+      "id": "overlay_phase_trajectory",
+      "label": "相图 + 轨迹",
+      "mode": "overlay",
+      "example": "D67",
+      "components": [
+        "相图场/等值线",
+        "轨迹曲线"
+      ],
+      "layout": "共享相平面",
+      "constraints": [
+        "轨迹用高对比色",
+        "场图降饱和"
+      ],
+      "use_when": "相空间结构 + 实际演化路径"
+    },
+    {
+      "id": "overlay_hist_kde_groups",
+      "label": "两组直方图 + KDE",
+      "mode": "overlay",
+      "example": "D58",
+      "components": [
+        "两组直方图",
+        "两组 KDE"
+      ],
+      "layout": "同一 x 轴，两组错位/半透明",
+      "constraints": [
+        "两组同色系但可区分",
+        "共用图例"
+      ],
+      "use_when": "两组分布对比"
+    },
+    {
+      "id": "stitch_main_marginals",
+      "label": "主散点 + 边缘分布",
+      "mode": "stitch",
+      "example": "D21",
+      "components": [
+        "主散点",
+        "顶部直方图/KDE",
+        "右侧直方图/KDE"
+      ],
+      "layout": "主面板 + 顶部/右侧边缘",
+      "constraints": [
+        "边缘面板与主图共享轴范围",
+        "边缘不放标题"
+      ],
+      "use_when": "预测-观测/两变量关系 + 各自分布",
+      "intent": "views",
+      "layout_id": "custom",
+      "panel_count": 3
+    },
+    {
+      "id": "stitch_importance_beeswarm",
+      "label": "重要度条形 + 蜂群",
+      "mode": "stitch",
+      "example": "D31",
+      "components": [
+        "D56 堆叠条形",
+        "D57 SHAP 蜂群"
+      ],
+      "layout": "左侧条形 35–40% + 右侧 3 列蜂群 60–65%",
+      "constraints": [
+        "共用特征顺序与类别颜色",
+        "只保留一个图例"
+      ],
+      "use_when": "多特征重要度 + 分布解释",
+      "requires": [
+        "D56",
+        "D57"
+      ],
+      "intent": "views",
+      "layout_id": "S2_h",
+      "panel_count": 2
+    },
+    {
+      "id": "stitch_multiclass_shap",
+      "label": "多分类 SHAP 组合",
+      "mode": "stitch",
+      "example": "D61",
+      "components": [
+        "D56 堆叠重要度",
+        "D57 蜂群（每类一列）"
+      ],
+      "layout": "左侧总重要度 + 右侧每类一列",
+      "constraints": [
+        "类顺序固定",
+        "共用特征轴与颜色"
+      ],
+      "use_when": "多分类模型的特征重要度 + 类别差异",
+      "requires": [
+        "D56",
+        "D57"
+      ],
+      "intent": "views",
+      "layout_id": "S2_h_hero_right",
+      "panel_count": 2
+    },
+    {
+      "id": "stitch_heatmap_sidebar",
+      "label": "热图 + 侧条形",
+      "mode": "stitch",
+      "example": "D77",
+      "components": [
+        "带数字矩阵热力图",
+        "侧向条形"
+      ],
+      "layout": "热图 60–65% + 侧条 20% + 色标 8%",
+      "constraints": [
+        "共享行顺序",
+        "侧条与热图同高"
+      ],
+      "use_when": "矩阵 + 行/列汇总",
+      "intent": "views",
+      "layout_id": "custom",
+      "panel_count": 2
+    },
+    {
+      "id": "stitch_distribution_triptych",
+      "label": "分布三联",
+      "mode": "stitch",
+      "example": "D35",
+      "components": [
+        "构成柱",
+        "分布/云雨",
+        "箱线比较"
+      ],
+      "layout": "1×3 等分",
+      "constraints": [
+        "三面板共享分组颜色",
+        "各自 y 轴范围可不同"
+      ],
+      "use_when": "同一组数据的构成、分布、组间比较",
+      "intent": "views",
+      "layout_id": "S3_h3",
+      "panel_count": 3
+    },
+    {
+      "id": "stitch_profile_facets",
+      "label": "折线分面",
+      "mode": "stitch",
+      "example": "D06",
+      "components": [
+        "3 个折线分面"
+      ],
+      "layout": "1×3 等分，共享 y 轴",
+      "constraints": [
+        "分面标题短",
+        "共享图例"
+      ],
+      "use_when": "同一曲线在 3 个阶段/条件下的对比",
+      "intent": "compare",
+      "layout_id": "S3_h3",
+      "panel_count": 3
+    },
+    {
+      "id": "stitch_stl",
+      "label": "STL 纵向分解",
+      "mode": "stitch",
+      "example": "D48",
+      "components": [
+        "观测",
+        "趋势",
+        "季节",
+        "残差"
+      ],
+      "layout": "4 行纵向，共享时间轴",
+      "constraints": [
+        "只最底下一行标 x 轴",
+        "各行 y 轴独立"
+      ],
+      "use_when": "时间序列分解",
+      "intent": "views",
+      "layout_id": "S4_stack",
+      "panel_count": 4
+    },
+    {
+      "id": "stitch_paired_violin_grid",
+      "label": "配对半小提琴小倍图",
+      "mode": "stitch",
+      "example": "D55",
+      "components": [
+        "1–8 个配对半小提琴面板"
+      ],
+      "layout": "≤5 个一行；>5 个 2×N",
+      "constraints": [
+        "面板数由特征数决定，不写死",
+        "共享图例"
+      ],
+      "use_when": "多个特征的两组分布对照",
+      "intent": "compare",
+      "layout_id": "custom",
+      "panel_count": "dynamic"
+    },
+    {
+      "id": "stitch_multi_dot_interval",
+      "label": "多面板点区间",
+      "mode": "stitch",
+      "example": "D63",
+      "components": [
+        "2–4 个点区间面板"
+      ],
+      "layout": "横向 1×N，共享左侧类别列",
+      "constraints": [
+        "各面板 x 轴独立",
+        "只保留一套类别标签"
+      ],
+      "use_when": "同一批对象在多个指标上的估计与区间",
+      "intent": "compare",
+      "layout_id": "custom",
+      "panel_count": "dynamic"
+    },
+    {
+      "id": "stitch_sensitivity_grid",
+      "label": "敏感性小倍图",
+      "mode": "stitch",
+      "example": "D68",
+      "components": [
+        "2×2 敏感性点图"
+      ],
+      "layout": "2×2",
+      "constraints": [
+        "每个面板有参照线",
+        "共享 x 含义"
+      ],
+      "use_when": "多组敏感性/稳健性对照",
+      "intent": "compare",
+      "layout_id": "S4_grid",
+      "panel_count": 4
+    },
+    {
+      "id": "stitch_pairplot",
+      "label": "小型散点矩阵",
+      "mode": "stitch",
+      "example": "D60",
+      "components": [
+        "D49 回归散点",
+        "D54 直方图+KDE"
+      ],
+      "layout": "N×N 网格，对角分布、下三角散点",
+      "constraints": [
+        "变量 3–4 个",
+        "共享变量顺序"
+      ],
+      "use_when": "3–4 个变量的两两关系",
+      "requires": [
+        "D49",
+        "D54"
+      ],
+      "intent": "views",
+      "layout_id": "custom",
+      "panel_count": "dynamic"
+    },
+    {
+      "id": "stitch_3d_projection",
+      "label": "3D 曲面 + 2D 投影",
+      "mode": "stitch",
+      "example": "D26",
+      "components": [
+        "D25 3D 响应面",
+        "2D 投影/等高线"
+      ],
+      "layout": "3D 主图 55–60% + 2D 投影 25–30%",
+      "constraints": [
+        "共用色标与视角说明"
+      ],
+      "use_when": "三维响应面 + 二维可读投影",
+      "requires": [
+        "D25"
+      ],
+      "intent": "views",
+      "layout_id": "S2_h_hero",
+      "panel_count": 2
+    },
+    {
+      "id": "stitch_main_residual",
+      "label": "主图 + 残差条带",
+      "mode": "stitch",
+      "example": "D47",
+      "components": [
+        "主图",
+        "残差条带"
+      ],
+      "layout": "上主图 75% + 下残差 20%",
+      "constraints": [
+        "共享 x 轴",
+        "残差用零线"
+      ],
+      "use_when": "拟合/观测主图 + 残差诊断",
+      "intent": "views",
+      "layout_id": "S2_band_bottom",
+      "panel_count": 2
+    },
+    {
+      "id": "stitch_conic_panels",
+      "label": "圆锥曲线三联",
+      "mode": "stitch",
+      "example": "D90",
+      "components": [
+        "椭圆",
+        "抛物线",
+        "双曲线"
+      ],
+      "layout": "1×3 等分",
+      "constraints": [
+        "各面板等比例",
+        "焦点/准线/渐近线样式统一"
+      ],
+      "use_when": "三类圆锥曲线对照",
+      "intent": "compare",
+      "layout_id": "S3_h3",
+      "panel_count": 3
+    },
+    {
+      "id": "stitch_mechanism_data",
+      "label": "机理图 + 数据图",
+      "mode": "stitch",
+      "example": "new",
+      "components": [
+        "机理示意（D82–D89 等）",
+        "数据图（D28/D16/D54 等）"
+      ],
+      "layout": "左机理 30–40% + 右数据 60–70%",
+      "constraints": [
+        "机理图只保留关键箭头/标注",
+        "数据图不重复机理图文字"
+      ],
+      "use_when": "需要先解释机理、再给数据证据",
+      "intent": "showcase",
+      "layout_id": "S2_h_hero_right",
+      "panel_count": 2
+    },
+    {
+      "id": "stitch_state_three_views",
+      "label": "状态三视图横排",
+      "mode": "stitch",
+      "example": "new",
+      "components": [
+        "时程曲线",
+        "空间剖面",
+        "变化量/累计曲线"
+      ],
+      "layout": "1×3 等分，共享图例",
+      "constraints": [
+        "三面板同一物理量",
+        "各面板自己的 x 量纲，但刻度风格一致",
+        "各面板写一行短描述（状态/口径）",
+        "共用一条图例"
+      ],
+      "use_when": "同一量的时间、空间、变化量三视角并列（如温度/水分的三视图）",
+      "intent": "views",
+      "layout_id": "S3_h3",
+      "panel_count": 3
+    },
+    {
+      "id": "stitch_overflow_3over2",
+      "label": "5 拼：上 3 下 2",
+      "mode": "stitch",
+      "example": "new",
+      "components": [
+        "上排 3 个轻图",
+        "下排 2 个轻图"
+      ],
+      "layout": "上 3 下 2；只在 4 个放不下时用",
+      "constraints": [
+        "只在 4 个面板放不下时用",
+        "只收轻图",
+        "上下两行各自成组",
+        "plan 写 overflow_reason"
+      ],
+      "use_when": "同一对象的三视图 + 两个补充面板，4 拼放不下但 6 拼又空",
+      "intent": "compare",
+      "layout_id": "S5_3over2",
+      "panel_count": 5
+    },
+    {
+      "id": "stitch_overflow_2over3",
+      "label": "5 拼：上 2 下 3",
+      "mode": "stitch",
+      "example": "new",
+      "components": [
+        "上排 2 个轻图",
+        "下排 3 个轻图"
+      ],
+      "layout": "上 2 下 3；只在 4 个放不下时用",
+      "constraints": [
+        "只在 4 个面板放不下时用",
+        "只收轻图",
+        "上下两行各自成组",
+        "plan 写 overflow_reason"
+      ],
+      "use_when": "两个前提/对照 + 三个结果视图，4 拼放不下的情况",
+      "intent": "compare",
+      "layout_id": "S5_2over3",
+      "panel_count": 5
+    },
+    {
+      "id": "stitch_paired_grid_3x2",
+      "label": "6 拼：3×2 配对总装",
+      "mode": "stitch",
+      "example": "new",
+      "components": [
+        "上行三视图（量 A）",
+        "下行同三视图（量 B）"
+      ],
+      "layout": "3 列 × 2 行；同列同视角，上下行换量；只在 5 个仍放不下时用",
+      "constraints": [
+        "只在 5 个仍放不下时用",
+        "上下行同列共享 x 轴/刻度",
+        "每行共用图例",
+        "列标题只写一次",
+        "只收轻图",
+        "plan 写 overflow_reason",
+        "不把 6 个无关 claim 硬拼"
+      ],
+      "use_when": "同一对象的两类量各有三视图（时程/剖面/变化量），需要按列对齐比较",
+      "intent": "compare",
+      "layout_id": "S6_grid_3x2",
+      "panel_count": 6
+    },
+    {
+      "id": "stitch_radial_discretization",
+      "label": "径向离散双联",
+      "mode": "stitch",
+      "example": "new",
+      "components": [
+        "D130 圆截面控制体图",
+        "D131 半径展开有限体积图"
+      ],
+      "layout": "1×2 等宽；左圆截面控制体、右半径展开条带，共享半径与节点口径",
+      "constraints": [
+        "左图半径与右图半径一致",
+        "n_rings 与 n_cells 分开声明",
+        "只保留一个图例或各自图内标注",
+        "不要再用 D110 双联模板"
+      ],
+      "use_when": "要同时说明径向控制体与有限体积展开，但想让两块各自可替换",
+      "intent": "views",
+      "layout_id": "S2_h",
+      "panel_count": 2
+    },
+    {
+      "id": "stitch_compare_regions",
+      "label": "两幅几何区域并排",
+      "mode": "stitch",
+      "example": "new",
+      "components": [
+        "覆盖布局图/区域交叠图",
+        "覆盖布局图/区域交叠图"
+      ],
+      "layout": "1×2 等宽；两幅共享 x/y 量程与图例，左为基线、右为方案",
+      "constraints": [
+        "两幅 xlim/ylim 必须一致",
+        "覆盖圆/目标边界用同一颜色语义",
+        "只保留一个图例",
+        "面板名写方案或时刻，不写 a/b"
+      ],
+      "use_when": "前后方案、两个时刻或两个候选布局的覆盖/交集对比",
+      "intent": "compare",
+      "layout_id": "S2_h",
+      "panel_count": 2
+    },
+    {
+      "id": "stitch_compare_routes",
+      "label": "三幅路径并排",
+      "mode": "stitch",
+      "example": "new",
+      "components": [
+        "路径规划图",
+        "路径规划图",
+        "路径规划图"
+      ],
+      "layout": "1×3 等宽；共享目标边界与图例，三幅用同一量程",
+      "constraints": [
+        "三幅 xlim/ylim 必须一致",
+        "目标边界只画一次或三幅同款",
+        "共享图例",
+        "面板名写试验/方案名"
+      ],
+      "use_when": "多次运行、三种策略或三个时刻的路径对比",
+      "intent": "compare",
+      "layout_id": "S3_h3",
+      "panel_count": 3
+    },
+    {
+      "id": "stitch_process_steps",
+      "label": "六步几何流程",
+      "mode": "stitch",
+      "example": "new",
+      "components": [
+        "几何构造图",
+        "几何构造图",
+        "几何构造图",
+        "几何构造图",
+        "几何构造图",
+        "几何构造图"
+      ],
+      "layout": "2×3 六格，按阅读顺序编号；每格只回答一步",
+      "constraints": [
+        "每格只保留该步的辅助线",
+        "跨格共享同一坐标系与尺度",
+        "箭头只标步间推进方向",
+        "不把六步塞进一个面板"
+      ],
+      "use_when": "策略实施步骤、算法阶段或证明分解需要逐步画几何关系",
+      "intent": "showcase",
+      "layout_id": "S6_grid_3x2",
+      "panel_count": 6
+    },
+    {
+      "id": "custom_new",
+      "label": "自造图型",
+      "mode": "custom",
+      "example": "new",
+      "components": [
+        "按 7 族原语自造"
+      ],
+      "layout": "自定义，但遵守 weight/aspect/min_panel_mm/label_capacity 规则",
+      "constraints": [
+        "必须能单独运行",
+        "标签数量遵守 min/max",
+        "登记为 custom recipe"
+      ],
+      "use_when": "现有 142 型都不匹配时"
+    }
+  ]
+}

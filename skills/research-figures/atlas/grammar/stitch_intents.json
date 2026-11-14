@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "notes": [
+    "intent 放在组合配方 / composition plan 里，不放在单图 manifest 里；同一张图可以当视图，也可以当对比项。",
+    "views 管同一个对象怎么从不同坐标/切面看；compare 管几个对象怎么在同一量程下比；showcase 管几个对象并列展示但不要求数值可比。",
+    "mixed 是同一张图里同时出现上述关系时的兜底，按更严的规则走。"
+  ],
+  "intents": {
+    "views": {
+      "label": "同体多视",
+      "description": "同一对象的不同投影、切面或视角；坐标可以不同，共享变量要对齐。",
+      "scale_policy": "shared_if_same_encoding",
+      "legend_policy": "shared_if_same_encoding",
+      "equal_weight": true,
+      "hero_allowed": false,
+      "hero_exception": "heavy_or_detail",
+      "label_kind": "view",
+      "shared_var_alignment": true,
+      "layout_preference": [
+        "S2_h",
+        "S2_v",
+        "S2_band_top",
+        "S2_band_bottom",
+        "S2_h_hero",
+        "S2_h_hero_right",
+        "S3_1p2",
+        "S3_2p1",
+        "S3_1over2",
+        "S3_2over1",
+        "S3_h3",
+        "S3_v3",
+        "S4_grid",
+        "S4_stack"
+      ]
+    },
+    "compare": {
+      "label": "多体对比",
+      "description": "不同数据集、方案、模型或情景；同类面板要统一量程和色标。",
+      "scale_policy": "shared",
+      "legend_policy": "shared",
+      "equal_weight": false,
+      "hero_allowed": true,
+      "hero_exception": null,
+      "label_kind": "case",
+      "shared_var_alignment": false,
+      "layout_preference": [
+        "S2_h",
+        "S2_v",
+        "S2_h_hero",
+        "S2_h_hero_right",
+        "S2_band_top",
+        "S2_band_bottom",
+        "S3_1p2",
+        "S3_2p1",
+        "S3_1over2",
+        "S3_2over1",
+        "S3_h3",
+        "S4_grid",
+        "S4_1p3"
+      ]
+    },
+    "showcase": {
+      "label": "并列展示",
+      "description": "多个案例/示例并列展示，不强调数值可比；各自量程，统一画风。",
+      "scale_policy": "free",
+      "legend_policy": "free",
+      "equal_weight": false,
+      "hero_allowed": true,
+      "hero_exception": null,
+      "label_kind": "case",
+      "shared_var_alignment": false,
+      "layout_preference": [
+        "S2_h",
+        "S2_v",
+        "S2_h_hero",
+        "S2_h_hero_right",
+        "S2_band_top",
+        "S2_band_bottom",
+        "S3_1p2",
+        "S3_2p1",
+        "S3_1over2",
+        "S3_2over1",
+        "S3_h3",
+        "S3_v3",
+        "S4_grid",
+        "S4_stack",
+        "S4_1p3"
+      ]
+    },
+    "mixed": {
+      "label": "混合关系",
+      "description": "同一张图里既有同体多视又有多体对比；按更严的规则走。",
+      "scale_policy": "shared",
+      "legend_policy": "shared",
+      "equal_weight": true,
+      "hero_allowed": false,
+      "hero_exception": null,
+      "label_kind": "mixed",
+      "shared_var_alignment": true,
+      "layout_preference": [
+        "S2_h",
+        "S3_1p2",
+        "S3_2p1",
+        "S3_h3",
+        "S4_grid"
+      ]
+    }
+  }
+}

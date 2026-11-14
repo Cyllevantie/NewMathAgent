@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "name": "mechanism_line",
+  "use": "等轴测/透明线框：看得见外形，也看得见内部贯通或开窗；不填色或只极淡填充。",
+  "source": "figures/data/透明线框结构图、等轴测线框结构图、圆柱体斜切剖、空心圆筒剖切、球体四分之一剖切、半球壳剖切、圆环体四分之一剖切",
+  "colors": {
+    "visible": "#2F5F8F",
+    "hidden": "#9DB4C8",
+    "ink": "#1F3A5F",
+    "paper": "#FFFFFF",
+    "fill": "#EAF2FA",
+    "fill_alpha": 0.55,
+    "dim": "#5B7FA6",
+    "dim_text": "#1F3A5F",
+    "accent": "#C77700"
+  },
+  "line": {
+    "edge_width": 0.9,
+    "hidden_width": 0.7,
+    "dash": [0, [3, 2]],
+    "dim_width": 0.8,
+    "centerline_dash": [0, [7, 2, 1.2, 2]]
+  },
+  "text": {
+    "dim_pt": 8.8,
+    "note_pt": 9.0,
+    "min_pt": 7.5
+  },
+  "layout": {
+    "figsize": [7.0, 4.2],
+    "dpi": 300,
+    "facecolor": "white",
+    "aspect": "equal",
+    "pad": 0.10
+  },
+  "rules": [
+    "可见边实线，被遮挡边虚线；虚线不能盖住实线。",
+    "透明线框可以有极淡填充；等轴测线框默认不填色。",
+    "橙色只留给一处关键注释（剖切面/内孔/开窗），不要当第二主色。",
+    "尺寸线用蓝灰，文字用深蓝灰；尺寸不压轮廓。",
+    "轴测投影固定 kx=0.45、ky=0.28，跨图保持一致。"
+  ]
+}

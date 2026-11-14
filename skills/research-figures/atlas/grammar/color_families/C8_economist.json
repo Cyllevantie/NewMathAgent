@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "C8",
+  "label": "砖青",
+  "role": "reference",
+  "description": "Economist 红青八色：砖红/深青/灰/琥珀/灰绿/浅灰/浅红/深灰，取自“暖色”画风测试；米白底与横向网格属于画风，不在家族内。",
+  "source": "test2/颜色测试 画风“暖色”；系列色 = Economist",
+  "anchor_pair": ["#E3120B", "#006767"],
+  "anchor_pair_fill": ["#D94F4F", "#5B8C85"],
+  "categorical_line": [
+    "#E3120B",
+    "#006767",
+    "#8C8C8C",
+    "#F2A900",
+    "#5B8C85",
+    "#A6A6A6",
+    "#D94F4F",
+    "#4A4A4A"
+  ],
+  "categorical_fill": [
+    "#E3120B",
+    "#006767",
+    "#8C8C8C",
+    "#F2A900",
+    "#5B8C85",
+    "#A6A6A6",
+    "#D94F4F",
+    "#4A4A4A"
+  ],
+  "bar_series": [
+    "#E3120B",
+    "#006767",
+    "#8C8C8C",
+    "#F2A900",
+    "#5B8C85",
+    "#A6A6A6",
+    "#D94F4F",
+    "#4A4A4A"
+  ],
+  "semantic": {
+    "ink": "#1F2937",
+    "line": "#475569",
+    "grid": "#E2E8F0",
+    "box": "#CBD5E1",
+    "warn": "#EF4444",
+    "positive": "#15803D",
+    "highlight": "#D97706",
+    "muted": "#94A3B8",
+    "paper": "#FFFFFF"
+  },
+  "sequential": "YlOrRd",
+  "diverging": "RdYlBu_r",
+  "surface": "YlOrRd",
+  "notes": [
+    "锚点 #E3120B 4.8:1、#006767 6.7:1，适合两序列对照；#F2A900 2.0、#A6A6A6 2.4 偏低。",
+    "CVD 最小 ΔE 5.7，接近 6 的门槛；红绿相邻时仍要线型/标记。"
+  ]
+}

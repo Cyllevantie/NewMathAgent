@@ -10,11 +10,10 @@
 > 核心纪律：**按问判重**——先判断这一问的几何是否真的与前面不同，再决定
 > 画、合并、还是不画；不要每个问都套一张同构的 3D 图。
 
-> **2026-10-22 用户口径（覆盖“合并双面板 ≈120 mm”）**：按**模型**拆图。
-> 同模型（如 Q1–Q3 共用固定域）⇒ 合并成一张，内部放**多个视角**
+> 物理立体图按**模型**拆图：同模型（如 Q1–Q3 共用固定域）⇒ 合并成一张，内部放**多个视角**
 > （轴向剖切 + 径向网格），宽 180 mm；模型不同（Q4 收缩动域）⇒ **单独一张**，
-> 内部同样多视角（动域剖切 + ξ 截面），宽 180 mm。不要为了凑 120 mm 把不同模型
-> 硬塞进一张，也不要把同模型拆成多张同构图。
+> 内部同样多视角（动域剖切 + ξ 截面），宽 180 mm。不要把不同模型硬塞进一张，
+> 也不要把同模型拆成多张同构图。
 
 ## 0. 先决定：这一问到底要不要画
 
@@ -47,7 +46,7 @@
 |---|---|---|---|
 | **A 透明线框 + 2D 剖切** | 要讲内部径向分层、坐标映射、场量位置；实体不透明会挡住内部；想快 | `assets/physical3d/style3d.py` | Matplotlib mplot3d + 2D 面板，矢量 PDF |
 | **B 实心剖切** | 对象是实体（圆柱/球/多层），要真的“剖开”看内部；隐藏面和剖面填充重要 | `assets/physical3d/solid3d.py` | 自写矢量投影 + 深度排序，矢量 PDF |
-| **C 数据场曲面/切片** | 要画计算结果 T(r,t)/C(r,t)、响应面、三维轨迹 | `figure-studio` + `solid3d.surface()` 或 mplot3d | 数据图管线，必须读 `figures/data` |
+| **C 数据场曲面/切片** | 要画计算结果 T(r,t)/C(r,t)、响应面、三维轨迹 | `research-figures/data-figures` + `solid3d.surface()` 或 mplot3d | 数据图管线，必须读 `figures/data` |
 | **D 交互 3D** | 网页 demo、答辩演示，不是论文静态图 | 交 ⑯，用 `skills/16Web-demo/assets/scene3d.js` 整段内联 | `demo/demo.html`（由 ⑯ 产出） |
 
 ### 1.1 选型判据（按顺序问）
@@ -56,7 +55,7 @@
 是网页交互 / demo 吗？
   是 → Route D（交 ⑯，用 scene3d.js 内联），同时给一张 A/B/C 的静态图进论文
   否 → 有真实三维物理对象吗？
-         否 → 2D 几何图（paper-diagram / visualization.geometry），不要硬上 3D
+         否 → 2D 几何图（research-figures/diagrams / lib.visualization.geometry），不要硬上 3D
          是 → 是计算结果场吗？
                 是 → Route C（读 figures/data，不重算）
                 否 → 第三维承载信息吗？
@@ -152,7 +151,7 @@ Route A 与 Route B 的分界：
   `code/outputs` 另取一份。
 - 三维曲面只用于“第三维是数值”的场；轴和色标保留物理单位。
 - 低值区一片死色时先加 `gamma`/PowerNorm，再考虑换切片。
-- 数据场图仍走 `figure-studio` 的登记/审计，不走 `solid3d` 的 scene.json。
+- 数据场图仍走 `research-figures/data-figures` 的登记/审计，不走 `solid3d` 的 scene.json。
 
 ### 4.2 Route D 交互
 
@@ -177,12 +176,14 @@ Route A 与 Route B 的分界：
 
 ## 6. 字体 / 语言 / 宽度
 
-- 开工先跑 `python skills/figure-studio/scripts/resolve_context.py --write`。
+- 开工先跑 `python skills/research-figures/data-figures/scripts/resolve_context.py --write`。
 - 中文论文 → 微软雅黑、中文标签、正文 ≥8 pt；英文 → Arial。
 - **3D 图的字体和字号必须与其他图完全一致**：不要因为换了 3D 后端就用另一套
   rcParams；`configure_style(font, base_size)` 只设一次。
-- 画布按最终印刷宽度定：单模型多视角 ≈180 mm；半栏 ≈80 mm；
-  不要画 1500 px 屏幕稿再缩。
+- 画布按多视角排版定：物理立体图按 §0 每张 **180 mm 设计画布、多视角**；CUMCM 正文以
+  `\textwidth`（正文实测 163.2 mm）置入，置入后最小字号仍须 ≥8 pt；如果不想缩放，直接用
+  163.2 mm 画布。半栏 ≈80 mm 只用于普通小图，**不用于 `fig_geometry_<part>`**；不要画
+  1500 px 屏幕稿再缩。
 - 图内不写长解释、不写主标题；标题交 LaTeX caption。
 
 ## 7. 后端调用
@@ -195,12 +196,12 @@ sys.path.insert(0, "skills/7Route-diagram/assets/physical3d")
 import style3d as S
 
 S.configure_style(None, 8.5)      # None = 读 reports/FIGURE_CONTEXT.json 的字体
-fig = plt.figure(figsize=(120/25.4, 120/25.4*0.56))
+fig = plt.figure(figsize=(180/25.4, 180/25.4*0.56))
 ax = fig.add_axes([...], projection="3d")
 S.setup_ax(ax, elev=18, azim=-62, ...)
 S.half_cyl(ax, 2.0, 0, 6, 0, 2*np.pi, color=S.FILL_BLUE, alpha=0.15)
 S.annotate3d(ax, (0,0,6), "轴心", xytext=(18,12), color=S.AMBER)
-S.save_fixed(fig, "fig_geometry_shared", "figures", width_mm=120)
+S.save_fixed(fig, "fig_geometry_shared", "figures", width_mm=180)
 ```
 
 ### 7.2 Route B
@@ -215,10 +216,10 @@ sc = S.Scene(S.Camera(azim=-58, elev=20, zoom=1.10))
 sc.cylinder(r=2.0, z0=0, z1=12.5, cut=(70, -35),
             color="#DBEAFE", cut_hatch="///")
 sc.label((0,0,12.6), "轴心 $r=0$", offset=(-12,18), ha="right", auto=False)
-fig, ax = plt.subplots(figsize=(90/25.4, 90/25.4*1.05))
+fig, ax = plt.subplots(figsize=(180/25.4, 180/25.4*1.05))
 sc.fit(ax, margin=0.12)
 sc.draw(ax, fig)
-sc.save(fig, "fig_geometry_shared", "figures", width_mm=90)
+sc.save(fig, "fig_geometry_shared", "figures", width_mm=180)
 ```
 
 > 画布宽度必须在 `draw()` 前定死（`figsize=(width_mm/25.4, ...)`）；
@@ -245,7 +246,7 @@ sc.save(fig, "fig_geometry_shared", "figures", width_mm=90)
 6. **字体/语言**：与数据图/路线图同一字体、字号、语言；中文图不夹整句英文。
 7. **越界/裁切**：文字完整落在画布内；最小字号 ≥8 pt；不在最终宽度下糊掉。
 8. **比例/尺寸**：半径、长度、角度按真实比例；截取段注明；单位齐全。
-9. **版面**：单模型多视角 ≈180 mm；没有大片空白；同构问已合并，不同模型已拆开。
+9. **版面**：单模型多视角设计画布 ≈180 mm；正文置入后仍 ≥8 pt；没有大片空白；同构问已合并，不同模型已拆开。
 10. **不重复**：同一几何不在两问各画一张；一张图只讲一件事；没有解释性长句。
 
 量化工具：`qa_physical3d.py` 会查 PDF 矢量/字体/宽度、标签越界/压实体/互相重叠；
@@ -256,7 +257,7 @@ python skills/7Route-diagram/assets/physical3d/qa_physical3d.py \
     --pdf figures/fig_geometry_shared.pdf \
     --png figures/fig_geometry_shared.png \
     --scene figures/fig_geometry_shared.scene.json \
-    --width-mm 90 --font "Microsoft YaHei" \
+    --width-mm 180 --font "Microsoft YaHei" \
     --report reports/FIG_GEOMETRY_3D_QA.json
 ```
 

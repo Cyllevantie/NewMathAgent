@@ -1,0 +1,100 @@
+{
+  "name": "two_station_common",
+  "xlim": [
+    -6.0,
+    6.0
+  ],
+  "ylim": [
+    -4.0,
+    7.0
+  ],
+  "xlabel": "x / m",
+  "ylabel": "y / m",
+  "grid": "xy",
+  "objects": [
+    {
+      "id": "S1",
+      "type": "sector",
+      "center": [
+        -3.0,
+        -2.0
+      ],
+      "r": 9.0,
+      "theta1": 20.0,
+      "theta2": 80.0,
+      "face": "blue",
+      "alpha": 0.12,
+      "edge": "blue",
+      "label": "S1 视域",
+      "label_pos": [
+        -5.4,
+        1.2
+      ]
+    },
+    {
+      "id": "S2",
+      "type": "sector",
+      "center": [
+        3.0,
+        -2.0
+      ],
+      "r": 9.0,
+      "theta1": 100.0,
+      "theta2": 160.0,
+      "face": "teal",
+      "alpha": 0.12,
+      "edge": "teal",
+      "label": "S2 视域",
+      "label_pos": [
+        5.4,
+        1.2
+      ]
+    },
+    {
+      "id": "K",
+      "type": "intersection",
+      "of": [
+        "S1",
+        "S2"
+      ],
+      "face": "red",
+      "alpha": 0.42,
+      "label": "公共区域"
+    },
+    {
+      "id": "P1",
+      "type": "point",
+      "at": [
+        -3.0,
+        -2.0
+      ],
+      "color": "blue",
+      "text": "S1",
+      "dx": 0.18,
+      "dy": -0.35
+    },
+    {
+      "id": "P2",
+      "type": "point",
+      "at": [
+        3.0,
+        -2.0
+      ],
+      "color": "teal",
+      "text": "S2",
+      "dx": 0.18,
+      "dy": -0.35
+    },
+    {
+      "id": "note",
+      "type": "text",
+      "at": [
+        -4.8,
+        6.0
+      ],
+      "text": "两个视域的交集即公共区域",
+      "bbox": true,
+      "fontsize": 7.6
+    }
+  ]
+}

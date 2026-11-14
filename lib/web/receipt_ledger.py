@@ -121,11 +121,9 @@ def _receipts(root):
     """`runtime/quality/feedback/**` 下带 issues 的回执，按 mtime 升序。
 
     **只认 `gate_decision.json`**（回执的唯一写者见 `server._save_feedback`）。
-    原先是 `*/*/*.json` 无差别收 —— 与 docstring 说的"带 issues 的回执"不符，
-    而且只要那个目录里多出任何一个 `.json`（例如 2026-10-15 加的路由档），
-    下面 `receipts[-1]` 就会把它当成"最近一次回执"，台账声明的 receipt 恒判"指错了"、
-    ②建模设计收尾当场硬挂。多写一个文件不该能废掉整条链，所以这里收紧到按名字认。
-    (那条路由档后来也挪出了 `feedback/` —— 两处都改，是因为这一条是**别人的**坑。)
+    不按 `*/*/*.json` 无差别收：目录里多出任何 `.json`（路由档等）都会被
+    `receipts[-1]` 当成"最近一次回执"，台账声明的 receipt 恒判"指错了"、
+    ②建模设计收尾当场硬挂。多写一个文件不该能废掉整条链。
     """
     base = root / "runtime/quality/feedback"
     if not base.is_dir():
@@ -138,6 +136,25 @@ def _receipts(root):
         except (OSError, UnicodeError, ValueError, AttributeError):
             continue
     return [p for _, p in sorted(found)]
+
+
+def _issue_ids(path):
+    """Issue ids in one feedback receipt; empty for an unreadable file."""
+    try:
+        obj = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeError, ValueError, AttributeError):
+        return set()
+    return {str(i.get("id")) for i in (obj.get("issues") or [])
+            if isinstance(i, dict) and i.get("id")}
+
+
+def _receipt_stage(path):
+    """Stage id of one feedback receipt; None for old receipts without ``stage``."""
+    try:
+        obj = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeError, ValueError, AttributeError):
+        return None
+    return str(obj.get("stage") or "").strip() or None
 
 
 def receipt_ledger_issues(root, require=False):
@@ -170,8 +187,18 @@ def receipt_ledger_issues(root, require=False):
 
     problems, seen = [], []
 
-    # ---- 回执对账：声明的 receipt 必须存在、且就是最近那一份 ----
+    # 回执对账只看同一阶段的那一份。
+    # 后续阶段（如 ⑤ 审计）也会写回执；拿全局最新那份对账会让 ② 的旧台账恒判“答错回执”。
     declared = led.get("receipt")
+    declared_stage = None
+    if isinstance(declared, str) and declared.strip():
+        rp0 = (root / declared).resolve()
+        if rp0.is_file():
+            declared_stage = _receipt_stage(rp0)
+    relevant = [p for p in receipts if declared_stage and _receipt_stage(p) == declared_stage]
+    newest_receipt = (relevant or receipts)[-1] if (relevant or receipts) else None
+
+    # 回执对账：声明的 receipt 必须存在、且就是最近那一份
     receipt_obj = None
     if not isinstance(declared, str) or not declared.strip():
         problems.append("返修台账缺 receipt 字段：必须写明这一轮答的是哪份回执")
@@ -189,8 +216,8 @@ def receipt_ledger_issues(root, require=False):
                 receipt_obj = json.loads(rp.read_text(encoding="utf-8-sig"))
             except (OSError, UnicodeError, ValueError) as exc:
                 problems.append(f"receipt 不可读：{declared}（{exc}）")
-        if receipts:
-            newest = receipts[-1].relative_to(root).as_posix()
+        if newest_receipt is not None:
+            newest = newest_receipt.relative_to(root).as_posix()
             if declared.strip() != newest:
                 problems.append(f"receipt 指错了：台账写 {declared}，最近一次回执是 {newest}"
                                 "（答错回执 = 答非所问）")
@@ -238,7 +265,7 @@ def receipt_ledger_issues(root, require=False):
             if not isinstance(why, str) or not why.strip():
                 problems.append(f"[{iid}] 标了 {disp}，必须写 reason（为什么没做）")
             continue
-        # ---- 以下是 applied / partial：必须有可证伪的探针，**且复合判词要逐小项给** ----
+        # 以下是 applied / partial：必须有可证伪的探针，**且复合判词要逐小项给**
         n = need.get(iid, 1)
         if not probes:
             problems.append(f"[{iid}] 标了 {disp}，必须给 probes —— 每个 ≥2 字符、"

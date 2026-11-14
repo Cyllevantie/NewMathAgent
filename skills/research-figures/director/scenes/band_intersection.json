@@ -1,0 +1,20 @@
+{
+  "name": "band_intersection",
+  "xlim": [-4.8, 5.0],
+  "ylim": [-2.4, 3.2],
+  "xlabel": "x / m",
+  "ylabel": "y / m",
+  "grid": "xy",
+  "objects": [
+    {"id": "A", "type": "polygon",
+     "points": [[-4.2, -0.5], [-4.2, 0.7], [4.2, 2.3], [4.2, 1.1]],
+     "face": "blue", "alpha": 0.20, "edge": "blue", "label": "条带 A"},
+    {"id": "B", "type": "polygon",
+     "points": [[-4.2, 2.0], [-4.2, 0.8], [4.2, -1.0], [4.2, 0.2]],
+     "face": "teal", "alpha": 0.20, "edge": "teal", "label": "条带 B"},
+    {"id": "K", "type": "intersection", "of": ["A", "B"],
+     "face": "red", "alpha": 0.45, "label": "交集"},
+    {"id": "D", "type": "dim", "p0": [-4.2, 2.0], "p1": [4.2, 0.2],
+     "text": "交叠长度", "offset": 8}
+  ]
+}

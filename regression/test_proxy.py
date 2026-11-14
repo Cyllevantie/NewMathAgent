@@ -68,7 +68,8 @@ class ProxyPolicyTests(unittest.TestCase):
             else:
                 os.environ[k] = v
 
-    # ---------- 主机从配置推导（不是写死的厂商域名） ----------
+    # 主机从配置推导（不是写死的厂商域名）
+
 
     def test_no_vendor_host_is_hardcoded(self):
         """回归钉：厂商域名不许以**代码字面量**的形式出现在 server.py 里。
@@ -108,7 +109,8 @@ class ProxyPolicyTests(unittest.TestCase):
         self.assertEqual(self.m._api_no_proxy_extra(),
                          ["mirrors.aliyun.com", "pypi.tuna.tsinghua.edu.cn", "x.com"])
 
-    # ---------- 落到 NO_PROXY 上 ----------
+    # 落到 NO_PROXY 上
+
 
     def test_apply_appends_without_clobbering_and_is_idempotent(self):
         os.environ["ANTHROPIC_BASE_URL"] = "https://api.deepseek.com/anthropic"
@@ -152,7 +154,8 @@ class ProxyPolicyTests(unittest.TestCase):
         os.environ["FMA_API_PROXY"] = "什么鬼"
         self.assertEqual(self.m._api_proxy_mode(), "auto")
 
-    # ---------- 日志行 ----------
+    # 日志行
+
 
     def test_note_says_what_it_did(self):
         os.environ["ANTHROPIC_BASE_URL"] = "https://api.deepseek.com/anthropic"

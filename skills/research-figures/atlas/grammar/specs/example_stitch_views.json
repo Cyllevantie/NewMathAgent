@@ -1,0 +1,29 @@
+{
+  "mode": "stitch",
+  "intent": "views",
+  "layout": "S2_h",
+  "panels": [
+    {
+      "ref": "D22",
+      "slot": "left",
+      "role": "view",
+      "label": "AB",
+      "shared_var": "B",
+      "axis": {"x": "A", "y": "B"},
+      "fit": "contain"
+    },
+    {
+      "ref": "D28",
+      "slot": "right",
+      "role": "view",
+      "label": "BC",
+      "shared_var": "B",
+      "axis": {"x": "C", "y": "B"},
+      "fit": "contain"
+    }
+  ],
+  "notes": [
+    "示意：同一对象的 AB、BC 两个二维投影；不同坐标，不 overlay。",
+    "B 在两张图都放 y 轴，左右相邻时共享变量落在相邻竖边。"
+  ]
+}

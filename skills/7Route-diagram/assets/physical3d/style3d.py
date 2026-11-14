@@ -26,9 +26,7 @@ from matplotlib.patches import Circle
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from mpl_toolkits.mplot3d import proj3d
 
-# ---------------------------------------------------------------------------
-# 语义色（与 figure-studio / 论文其他图同一套低饱和色）
-# ---------------------------------------------------------------------------
+# 语义色（与 research-figures/data-figures / 论文其他图同一套低饱和色）
 INK = "#1F2937"
 SUB = "#475569"
 MUTED = "#64748B"
@@ -113,9 +111,7 @@ def setup_ax(ax, elev=18, azim=-62, box=None,
     return ax
 
 
-# ---------------------------------------------------------------------------
 # 3D 图元
-# ---------------------------------------------------------------------------
 def half_cyl(ax, r, z0, z1, t0=0.0, t1=np.pi, color=FILL_BLUE,
              alpha=0.32, edge=None, lw=0.0, n=72):
     """圆柱侧面（可只画一段角度）。透明填充；不要用它画实心体。"""
@@ -273,9 +269,7 @@ def dimension3d(ax, p0, p1, text, color=SUB, size=8.0, offset=(0, 0),
                 annotation_clip=False, zorder=25)
 
 
-# ---------------------------------------------------------------------------
 # 2D 面板（横截面、事件示意）——Route A/B 共用
-# ---------------------------------------------------------------------------
 def panel_2d(ax, xlim, ylim, equal=True):
     ax.set_aspect("equal" if equal else "auto")
     ax.set_xlim(*xlim)
@@ -303,10 +297,10 @@ def cross_section(ax, R, rings=(), theta_arrows=(), color=FILL_BLUE,
 
 def boundary_arrow(ax, angle_deg, R, text, color, inward=True,
                    text_offset=(0.06, 0.0), text_size=8.4):
-    """表面边界箭头。``inward=True`` 表示热/质流向表面内部（对流加热）。
+    """表面边界箭头。``inward=True`` 表示通量指向表面内部（对流加热）。
 
-    2026A 的 F1 曾把热流画成向外——这是物理方向错误。对流边界的热量
-    从环境进入药材，箭头应指向表面内部；水分从表面向外蒸发，箭头向外。
+    物理方向必须如实标出：对流边界的热量从环境进入表面，箭头指向内部；
+    蒸发/传质从表面向外，箭头向外。
     """
     a = np.deg2rad(angle_deg)
     c, s = np.cos(a), np.sin(a)
@@ -328,9 +322,7 @@ def boundary_arrow(ax, angle_deg, R, text, color, inward=True,
             ha=ha, va="center", zorder=6.0)
 
 
-# ---------------------------------------------------------------------------
 # 导出
-# ---------------------------------------------------------------------------
 def save(fig, stem, out_dir, dpi=600):
     """固定画布导出 PDF + PNG；不要用 bbox_inches='tight' 改最终尺寸。"""
     out_dir = Path(out_dir)

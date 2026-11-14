@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from lib.visualization.evidence import audit as audit_figures
 
 
-def _checker_json(proc, name, what):
+def _checker_json(proc, name, what, label="⑧ 绘图门禁"):
     """Parse a checker's JSON stdout; empty output is an environment gap, not PASS.
 
     `json.loads(proc.stdout or "{}")` used to turn a pre-print crash (missing
@@ -34,7 +34,7 @@ def _checker_json(proc, name, what):
     """
     raw = (proc.stdout or "").strip()
     if not raw:
-        log(f"⚠️ ⑧ 绘图门禁：{name} 没有输出（rc={getattr(proc, 'returncode', '?')}）"
+        log(f"⚠️ {label}：{name} 没有输出（rc={getattr(proc, 'returncode', '?')}）"
             f"—— 本次机械地板**少跑**了{what}")
         return None
     return json.loads(raw)
@@ -47,11 +47,11 @@ def _audit_studio_issues():
     Missing script / non-JSON output is not a figure failure: it is an
     environment gap and must not block the chain.
     """
-    script = ROOT / "skills/figure-studio/scripts/audit_studio.py"
+    script = ROOT / "skills/research-figures/data-figures/scripts/audit_studio.py"
     if not script.is_file():
         # 缺脚本 = 这项机械检查没跑，不是"图没问题"。⑧ 的结论因此少了一条依据，
         #   必须在日志里看得见（否则从面板上完全读不出"这一类检查根本没跑"）。
-        log("⚠️ ⑧ 绘图门禁：找不到 skills/figure-studio/scripts/audit_studio.py —— "
+        log("⚠️ ⑧ 绘图门禁：找不到 skills/research-figures/data-figures/scripts/audit_studio.py —— "
             "本次机械地板**少跑**了绘图静态检查（环境缺件，不是图不合格）")
         return []
     try:
@@ -71,59 +71,33 @@ def _audit_studio_issues():
         return []
 
 
-def _check_selection_issues():
-    """Run the ④→⑦ candidate/choice record check for the ⑧ mechanical floor.
+def _check_director_issues():
+    """Run figure-director's claim / figure_map / panel / evidence gate for ⑧.
 
-    `audit_studio` checks meta/claim/source-data wiring; it does not know whether
-    each figure had two visual encodings and a recorded choice.  The ⑧ SKILL
-    lists `check_selection.py` as part of the floor, so the driver must run it
-    here rather than trusting the agent to remember.
+    ``reports/CLAIMS.json`` is ④'s claim table and ``reports/figure_map.json``
+    is ⑦'s routing artifact.  When neither exists this is a legacy workspace
+    and the gate is skipped; when one exists the pair is required, so a
+    half-written map cannot silently pass.
     """
-    script = ROOT / "skills/figure-studio/scripts/check_selection.py"
+    script = ROOT / "skills/research-figures/director/gate.py"
     if not script.is_file():
-        log("⚠️ ⑧ 绘图门禁：找不到 skills/figure-studio/scripts/check_selection.py —— "
-            "本次机械地板**少跑**了候选/选中记录检查（环境缺件，不是图不合格）")
+        log("⚠️ ⑧ 绘图门禁：找不到 skills/research-figures/director/gate.py"
+            "（director_gate）—— "
+            "本次机械地板**少跑**了 figure_map/claim/panel 检查（环境缺件，不是图不合格）")
         return []
     try:
         proc = subprocess.run(
-            [sys.executable, "-X", "utf8", str(script), "--root", str(ROOT)],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+            [sys.executable, "-X", "utf8", str(script), str(ROOT)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180,
         )
-        data = _checker_json(proc, "check_selection", "候选/选中记录检查")
+        data = _checker_json(proc, "director_gate", "figure_map/claim/panel 检查")
         if data is None:
             return []
-        return list(data.get("issues") or [])
+        return [str(x) for x in (data.get("issues") or [])]
     except Exception as exc:                # noqa: BLE001
-        log(f"⚠️ ⑧ 绘图门禁：check_selection 未能运行"
-            f"（{type(exc).__name__}: {exc}）—— 本次机械地板**少跑**了候选/选中记录检查")
-        return []
-
-
-def _check_plate_issues():
-    """Run the Nature-style plate check for the ⑧ mechanical floor.
-
-    The plate generators are the main paper figures; a run that only re-renders
-    the small `figure-studio` charts must not pass ⑧.  Each
-    ``figures/plate_<id>.py`` must have a registered ``fig_<id>_plate`` with
-    existing artifacts and a current visual review.
-    """
-    script = ROOT / "skills/plate-figure/scripts/check_plate.py"
-    if not script.is_file():
-        log("⚠️ ⑧ 绘图门禁：找不到 skills/plate-figure/scripts/check_plate.py —— "
-            "本次机械地板**少跑**了主图 plate 检查（环境缺件，不是图不合格）")
-        return []
-    try:
-        proc = subprocess.run(
-            [sys.executable, "-X", "utf8", str(script), "--root", str(ROOT), "--json"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
-        )
-        data = _checker_json(proc, "check_plate", "主图 plate 检查")
-        if data is None:
-            return []
-        return list(data.get("issues") or [])
-    except Exception as exc:                # noqa: BLE001
-        log(f"⚠️ ⑧ 绘图门禁：check_plate 未能运行"
-            f"（{type(exc).__name__}: {exc}）—— 本次机械地板**少跑**了主图 plate 检查")
+        log(f"⚠️ ⑧ 绘图门禁：director gate 未能运行"
+            f"（{type(exc).__name__}: {exc}）—— 本次机械地板**少跑**了 "
+            f"figure_map/claim/panel 检查")
         return []
 
 
@@ -134,37 +108,137 @@ def _check_figure_mix_issues():
     that the support set drifted into an all-line batch.  Those are selection
     failures, so they must fail the gate with an actionable list.
     """
-    script = ROOT / "skills/figure-studio/scripts/check_figure_mix.py"
+    script = ROOT / "skills/research-figures/data-figures/scripts/check_figure_mix.py"
     if not script.is_file():
-        log("⚠️ ⑧ 绘图门禁：找不到 skills/figure-studio/scripts/check_figure_mix.py —— "
-            "本次机械地板**少跑**了重复图/折线预算检查（环境缺件，不是图不合格）")
+        log("⚠️ ⑧ 绘图门禁：找不到 skills/research-figures/data-figures/scripts/check_figure_mix.py —— "
+            "本次机械地板**少跑**了重复图/图型混排检查（环境缺件，不是图不合格）")
         return []
     try:
         proc = subprocess.run(
             [sys.executable, "-X", "utf8", str(script), "--root", str(ROOT), "--json"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
         )
-        data = _checker_json(proc, "check_figure_mix", "重复图/折线预算检查")
+        data = _checker_json(proc, "check_figure_mix", "重复图/图型混排检查")
         if data is None:
             return []
         return list(data.get("issues") or [])
     except Exception as exc:                # noqa: BLE001
         log(f"⚠️ ⑧ 绘图门禁：check_figure_mix 未能运行"
-            f"（{type(exc).__name__}: {exc}）—— 本次机械地板**少跑**了重复图/折线预算检查")
+            f"（{type(exc).__name__}: {exc}）—— 本次机械地板**少跑**了重复图/图型混排检查")
         return []
 
 
-def _figure_policy_text():
-    """Per-run duplicate/line-heavy hint for the ⑦ prompt.
+def _check_figure_plan_issues():
+    """Run the ⑦ figure-plan coverage/placement check for the ⑧ floor.
 
-    The figure ids change with the problem, so the prompt must not carry a
-    hard-coded ``q2_props``/``q3_dryfront`` list.  Read the current specs and
-    let the same checker that guards ⑧ produce the names.
+    A missing plan is not an environment gap: ⑦ is required to write it.  A
+    plan that omits a manifest figure, marks a main figure as appendix-eligible,
+    or points ``absorbed_by`` at a non-existent figure is a hard figure-gate
+    failure -- otherwise ⑨/⑭ each invent a different allocation.
     """
-    generic = ("同一 bundle + 同一视觉编码只出现一次；plate hero 已画的 3D 曲面不再出"
-               "同源支撑图。`render_specs.py` 默认跳过这类重复图，不要用 "
-               "`--include-duplicates` 绕开。")
-    script = ROOT / "skills/figure-studio/scripts/check_figure_mix.py"
+    script = ROOT / "skills/7Route-diagram/scripts/check_figure_plan.py"
+    if not script.is_file():
+        log("⚠️ ⑧ 绘图门禁：找不到 skills/7Route-diagram/scripts/check_figure_plan.py —— "
+            "本次机械地板**少跑**了图计划检查（环境缺件，不是图不合格）")
+        return []
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-X", "utf8", str(script), "--root", str(ROOT),
+             "--stage", "drawio", "--json"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+        )
+        data = _checker_json(proc, "check_figure_plan", "图计划检查")
+        if data is None:
+            return []
+        return list(data.get("issues") or [])
+    except Exception as exc:                # noqa: BLE001
+        log(f"⚠️ ⑧ 绘图门禁：check_figure_plan 未能运行"
+            f"（{type(exc).__name__}: {exc}）—— 本次机械地板**少跑**了图计划检查")
+        return []
+
+
+def _check_spec_claims_issues():
+    """Run ④'s figure data-contract check at ⑤, before ⑥/⑦.
+
+    With a manifest this checks ``DATA_MANIFEST.json`` (claim/statistics/fields/
+    supported encodings); legacy workspaces fall back to ``figures/spec``.  ⑤ is
+    the data-contract gate before the figure stages; ⑦ only draws, and ⑧ is
+    visual-only, so data issues must route to ④ through ⑤.
+    """
+    script = ROOT / "skills/research-figures/data-figures/scripts/check_spec_claims.py"
+    if not script.is_file():
+        log("⚠️ ⑤ 图契约：找不到 skills/research-figures/data-figures/scripts/check_spec_claims.py —— "
+            "本次机械地板**少跑**了 spec claim/statistics 检查（环境缺件，不是图不合格）")
+        return []
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-X", "utf8", str(script), "--root", str(ROOT),
+             "--stage", "audit", "--json"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+        )
+        data = _checker_json(proc, "check_spec_claims", "spec claim/statistics 检查",
+                             label="⑤ 图契约")
+        if data is None:
+            return []
+        return list(data.get("issues") or [])
+    except Exception as exc:                # noqa: BLE001
+        log(f"⚠️ 图契约：check_spec_claims 未能运行"
+            f"（{type(exc).__name__}: {exc}）—— 本次机械地板**少跑**了这项检查")
+        return []
+
+
+def _check_figure_lock_issues():
+    """Run the data-lock check at ⑤, before ⑦ re-renders.
+
+    ``--no-meta`` is deliberate: ``figures/<id>.meta.json`` and the manifest
+    claim are **⑦'s rendering products**.  At ⑤ they still describe the
+    previous render, so checking them would blame ④ for a claim it has just
+    re-signed (⑦ rewrites meta when it re-renders).
+
+    A data-only bundle without a lock is also filtered out: it may be read
+    directly by a figure renderer (``director/render_panels.py``); on a first
+    run that script does not exist yet, so ``figure_lock.verify`` cannot tell
+    it from a broken ④ delivery.  A **DATA_MANIFEST entry** without a lock is
+    always a real ④ failure; a spec is ⑦'s and is judged by ⑧ instead.
+    """
+    script = ROOT / "skills/research-figures/data-figures/scripts/figure_lock.py"
+    if not script.is_file():
+        log("⚠️ ⑤ 图契约：找不到 skills/research-figures/data-figures/scripts/figure_lock.py —— "
+            "本次机械地板**少跑**了数据锁检查（环境缺件，不是图不合格）")
+        return []
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-X", "utf8", str(script), "verify", "--root", str(ROOT),
+             "--no-meta", "--json"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+        )
+        data = _checker_json(proc, "figure_lock", "数据锁检查", label="⑤ 图契约")
+        if data is None:
+            return []
+        problems = [str(x) for x in (data.get("issues") or [])]
+    except Exception as exc:                # noqa: BLE001
+        log(f"⚠️ 图契约：figure_lock verify 未能运行"
+            f"（{type(exc).__name__}: {exc}）—— 本次机械地板**少跑**了数据锁检查")
+        return []
+    return [p for p in problems
+            if not ("[lock:contract]" in p and "有 figures/data/" in p
+                    and "没有 figures/" in p)]
+
+
+def _figure_policy_text():
+    """Per-run claim-first hint for the ⑦ prompt.
+
+    Reads the same checker as ⑧ so the prompt names the current mix instead of
+    a hard-coded figure list.
+    """
+    generic = ("claim-first：主图面板必须来自 `reports/panel_candidates.json` 的候选池；"
+               "hero 的 atlas 家族要匹配 `primary_claim` 的 `claim_type × evidence_shape`"
+               "（不匹配写 `hero_exception`）；主图至少记录 2 个不同家族的 `alternatives` "
+               "和淘汰理由。同一 `(claim_id, atlas, fields)` 证据只出现一次。"
+               "数据不足不回 ④：先用 allowed op 或换编码，仍不够就图级 "
+               "`claim_support: limited` + `limitation`。⑦ 只画图，不改 claim、"
+               "不写数据/实验 backlog。")
+    script = ROOT / "skills/research-figures/data-figures/scripts/check_figure_mix.py"
     if not script.is_file():
         return generic
     try:
@@ -173,63 +247,33 @@ def _figure_policy_text():
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         result = mod.check(ROOT)
-        dupes = mod.duplicate_ids(ROOT)
     except Exception:                       # noqa: BLE001 - prompt must still build
         return generic
     parts = [generic]
-    if dupes:
-        parts.append("当前判定为重复 3D 的图：" + "、".join(f"`{x}`" for x in dupes)
-                     + "（与 plate 同源）。跳过它们的渲染/登记，从 manifest 移除并删旧 "
-                       "PDF/SVG/PNG；bundle 保留给 plate 读。")
-    rows = result.get("line_figures") or []
-    field_rows = result.get("field_figures") or []
-    dist_rows = result.get("distribution_figures") or []
-    bar_rows = result.get("bar_figures") or []
-    if rows or field_rows or dist_rows or bar_rows:
-        def _detail(items):
-            return "、".join(f"`{fid}` {n}/{total}" for fid, n, total in items) or "0"
+    if str(result.get("mode") or "") == "claim_first":
         parts.append(
-            f"当前混排：折线 {result.get('line_panels')}（{_detail(rows)}，预算 "
-            f"{result.get('min_line_panels')}–{result.get('max_line_panels')}）；"
-            f"场图+热力图 {result.get('field_panels')}（场图 "
-            f"{result.get('field_map_panels')}/≤{result.get('max_field_maps')}、"
-            f"热力图 {result.get('heatmap_panels')}/≤{result.get('max_heatmaps')}；"
-            f"带数字 {result.get('annotated_heatmaps')}/≥"
-            f"{result.get('min_annotated_heatmaps')}）；雨云/分布 "
-            f"{result.get('distribution_panels')}（{_detail(dist_rows)}，≤"
-            f"{result.get('max_distribution_panels')}）。"
-            f"折线不是全删：连续剖面/历史序列保留 `profiles`/`field_waterfall`；"
-            f"收敛/离散网格用点图；场分布才用 `field_raincloud`/`raincloud`；"
-            f"离散检查点用 `sampled_bars`/`grouped_bars`/`dot_interval`。"
-            f"场图、雨云、柱超预算时改回折线剖面/点图，不要把所有图压成同一种。")
+            f"当前混排：atlas 型 {result.get('atlas_types') or 0} 种；"
+            f"claim 类型计数 {result.get('claim_type_counts') or {}}。"
+            f"按候选池的 when/avoid 和 `director/check_visual_repetition.py` 的 "
+            f"family_panels 判断，不要为凑配额硬换图。")
     all_field = [x for x in (result.get("issues") or []) if "全是场图" in str(x)]
     if all_field:
         parts.append("当前整张图都是场图：" + "；".join(all_field)
-                     + "。把其中一个面板改成 `field_raincloud`（sci-box 半小提琴 + "
-                       "箱线 + 散点）或一个分布/比较面板。")
-    geom = [x for x in (result.get("issues") or []) if "fig_geometry_3d" in str(x)]
+                     + "。换一个分布/比较面板，或在 VISUAL_REVIEW 说明为什么全用场图。")
+    geom = [x for x in (result.get("issues") or [])
+            if "旧几何图仍在" in str(x) or "几何图重复" in str(x)]
     if geom:
         parts.append("几何图重复：" + "；".join(geom))
-    balance = [x for x in (result.get("advisories") or [])
-               if "占 " in str(x) and "子类" not in str(x)]
-    if balance:
-        parts.append("子类均分提示（数据不支持就不用硬换）：" + "；".join(balance))
-    heat_hint = [x for x in (result.get("advisories") or [])
-                 if "annotated_heatmap" in str(x)]
-    if heat_hint:
-        parts.append("热力图格子提示（不强制）：" + "；".join(heat_hint))
     excluded = [x for x in (result.get("advisories") or [])
                 if "included=false" in str(x)]
     if excluded:
         parts.append("支撑图去留：" + "；".join(excluded)
-                     + "。保留的支撑图按 claim 用折线/点图，不要再交热力图或雨云；"
-                       "不保留的从 manifest 和磁盘一起移除，不要只把 included 改 false。")
-    parts.append("不要沿用 `figures/choice/*.json` 里旧的“≤2 个折线”预算——"
-                 "那是上一轮的错误口径；以 `config/visualization.json` 的 "
-                 f"{result.get('min_line_panels')}–{result.get('max_line_panels')} / "
-                 f"场≤{result.get('max_field_panels')} / "
-                 f"雨云≤{result.get('max_distribution_panels')} 为准。")
-    parts.append("改完跑 `python skills/figure-studio/scripts/check_figure_mix.py "
+                     + "。有独立 claim 的必须保留并登记；确认全量覆盖后才按 absorbed 处理"
+                       "（保留 bundle/spec，移除旧产物），不要只把 included 改 false 来藏图。")
+    parts.append("图内解释性文字必须用 `reports/FIGURE_CONTEXT.json` 的模板语言"
+                 "（数据名/化学名/方法名可保留原文）；英文说明句会被 ⑧ 打回。"
+                 "多 agent 的图全部回来后再由主 agent 判重/登记。")
+    parts.append("改完跑 `python skills/research-figures/data-figures/scripts/check_figure_mix.py "
                  "--root .` 直到 PASS。")
     return "\n".join(parts)
 
@@ -258,6 +302,36 @@ def _check_roadmap_design_issues():
         return []
 
 
+def _check_roadmap_renderer_issues():
+    """Require DRAWIO_REPORT.md to name the actual roadmap renderer.
+
+    DrawIO is optional; the matplotlib fallback is allowed.  What is not allowed
+    is switching renderers without a trace: the same project then produces a
+    different flowchart on a machine without DrawIO and nobody can tell why.
+    """
+    script = ROOT / "skills/7Route-diagram/scripts/check_renderer.py"
+    if not ((ROOT / "figures" / "fig_roadmap.drawio").is_file()
+            or (ROOT / "figures" / "fig_roadmap.pdf").is_file()):
+        return []
+    if not script.is_file():
+        log("⚠️ ⑧ 绘图门禁：找不到 skills/7Route-diagram/scripts/check_renderer.py —— "
+            "本次机械地板**少跑**了渲染器留痕检查（环境缺件，不是图不合格）")
+        return []
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-X", "utf8", str(script), "--root", str(ROOT), "--json"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+        )
+        data = _checker_json(proc, "check_renderer", "渲染器留痕检查")
+        if data is None:
+            return []
+        return list(data.get("issues") or [])
+    except Exception as exc:                # noqa: BLE001
+        log(f"⚠️ ⑧ 绘图门禁：check_renderer 未能运行"
+            f"（{type(exc).__name__}: {exc}）—— 本次机械地板**少跑**了渲染器留痕检查")
+        return []
+
+
 def _check_flowchart_issues():
     """Run the connectivity check on ``figures/fig_roadmap.drawio``.
 
@@ -267,11 +341,11 @@ def _check_flowchart_issues():
     already caught by the figure audit.
     """
     drawio = ROOT / "figures" / "fig_roadmap.drawio"
-    script = ROOT / "skills/paper-diagram/scripts/check_layout.py"
+    script = ROOT / "skills/research-figures/diagrams/scripts/check_layout.py"
     if not drawio.is_file():
         return []
     if not script.is_file():
-        log("⚠️ ⑧ 绘图门禁：找不到 skills/paper-diagram/scripts/check_layout.py —— "
+        log("⚠️ ⑧ 绘图门禁：找不到 skills/research-figures/diagrams/scripts/check_layout.py —— "
             "本次机械地板**少跑**了流程图连通性检查（环境缺件，不是图不合格）")
         return []
     try:
@@ -294,10 +368,12 @@ def _check_flowchart_issues():
 
 from lib.publication.checks import audit as audit_publication
 from lib.result_contract.core import audit as audit_results
+from lib.problem_contract import core as problem_contract
 from lib.paper_structure import check as check_paper_structure
 import check_innovation
 import check_skeleton
 import content_quality, workflow_quality
+import implementation_contract as impl_contract
 import upload_guard                      # 上传路径/体量守卫（纯函数，见 lib/web/upload_guard.py）
 # 去哪儿找 claude 可执行文件 —— 实现单独一个模块，好让 `runtime/doctor.py` 共用（无副作用）
 from claude_bin import find_claude, explain as explain_claude
@@ -306,7 +382,8 @@ from content_quality import (enforce as enforce_content, REQUIRED as CONTENT_CHE
                              TARGETS as CONTENT_TARGETS, task_contract_issues,
                              fix_disposition_issues)
 
-# ---------------- 项目自己的模型配置：`.env` ----------------
+# 项目自己的模型配置：`.env`
+
 # 模型、地址、密钥来自项目根目录的 `.env`：启动时读进来塞进 `os.environ`，
 # 调 `claude -p` 时再以 `--settings` 一并递给子进程（`_model_settings_args`）。
 # **两条缺一不可**：CLI 读的是它自己的 settings 链，用户级 `~/.claude/settings.json`
@@ -323,9 +400,12 @@ DOTENV = ROOT / ".env"
 _DOTENV_KNOWN = ("ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY",
                  "ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL",
                  "ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL",
-                 "ANTHROPIC_DEFAULT_OPUS_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL",
+                 "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_FABLE_MODEL",
+                 "CLAUDE_CODE_SUBAGENT_MODEL",
                  # 出站代理策略，见下面「出站代理」那段
                  "FMA_API_PROXY", "FMA_NO_PROXY_EXTRA",
+                 # 阶段技能隔离（默认 1；调试项目 Skill 工具时设 0）
+                 "FMA_DISABLE_SKILLS",
                  # claude 可执行文件的显式路径（不填就按 ~/.vscode 等目录动态找，见 _find_claude）
                  "WEBDRIVER_CLAUDE")
 
@@ -502,7 +582,8 @@ def _write_dotenv_keys(values):
     return sorted(done)
 
 
-# ---------------- 出站代理：只把 **API 端点** 摘出代理 ----------------
+# 出站代理：只把 **API 端点** 摘出代理
+
 # 目标：API 端点直连，其余（外网搜索等）照旧走系统/环境代理。
 # 方向要记清：项目里**没有**任何"允许 7897 端口"的适配（7897 只出现在这段注释里）；
 # 策略是**反过来的** —— 把 API 主机从代理里**摘出去**。
@@ -674,13 +755,14 @@ LOG_DIR = ROOT / "runtime"; LOG_DIR.mkdir(exist_ok=True)
 
 MODEL = os.environ.get("WEBDRIVER_MODEL", "")          # 空=用 claude 默认（取 CLI 自己的配置）
 # 阶段推理档位：默认 max；可用 FMA_EFFORT=low/medium/high/xhigh/max 覆盖。
-# 2026-10-19 实测 DeepSeek 代理下 effort 无可观测效果，但用户要求统一用 max。
+# 某些代理环境下 effort 档位可能没有可观测差异；这里仍统一用 max，保证行为一致。
 STAGE_EFFORT = (os.environ.get("FMA_EFFORT", "max") or "max").strip().lower()
 if STAGE_EFFORT not in ("low", "medium", "high", "xhigh", "max"):
     STAGE_EFFORT = "max"
 PERMS = os.environ.get("WEBDRIVER_PERMS", "bypass")     # bypass|acceptEdits
 
-# ---------------- 阶段链（与 skills/ 一致） ----------------
+# 阶段链（与 skills/ 一致）
+
 STAGES = [
     # ⓪ 读题：上传的原件交给 AI 读一遍、亮黄灯等人确认了才往下跑。
     #   插在**下标 0**，①…⑯ 的 id 与显示编号**一个都不动**（重排编号会牵连全仓引用）。
@@ -694,9 +776,10 @@ STAGES = [
     {"id": "analysis", "name": "建模设计",    "skill": "2Modeling-design",     "report": "ANALYSIS_MODELING_REPORT.md","gate": None},
     {"id": "review", "name": "建模评审门禁",      "skill": "3Modeling-review-gate",          "report": "MODELING_REVIEW_REPORT.md", "gate": "REVISE->analysis"},
     {"id": "code", "name": "编码计算",        "skill": "4Coding-and-computation",         "report": "RESULTS_REPORT.md",         "gate": None},
-    # audit 排在 robustness **之前**：audit 只读 + 小脚本复核（便宜），robustness 要跑
-    #   扰动/bootstrap（贵）。audit 审的是「这份结果可不可信」（泄漏/分析单位/样本量/标签口径），
-    #   结果不可信时 robustness 在它上面做的所有扰动全是白做 —— 便宜的放前面先筛废品。
+    # audit 排在 robustness 之前：audit 只读 + 小脚本复核（便宜），robustness 要跑
+    #   扰动/bootstrap（贵）。audit 先审实现保真（代码实现 == 建模报告的中心公式/规则），
+    #   再审「这份结果可不可信」（泄漏/分析单位/样本量/标签口径）。
+    #   实现错或结果不可信时，robustness 在它上面做的所有扰动全是白做 —— 便宜的放前面先筛废品。
     #   关于 experiment 路由：audit 的 7 个必查项**全部**在 RESULT_CHECK_CATEGORY
     #     反推表里，所以 audit 上任何 failed 的 category 都会被掰回 analysis/code ——
     #     `TARGETS["experiment"]="robustness"` 在 audit 上**根本不可达**。
@@ -714,6 +797,9 @@ STAGES = [
     #   修不了数据；让 ⑦ 重画只会白跑一轮。
     {"id": "figreview", "name": "绘图门禁", "skill": "8Figure-gate", "report": "FIGURE_REVIEW_REPORT.md", "gate": "FAIL->drawio"},
     {"id": "write", "name": "论文撰写",       "skill": "9Paper-writing",               "report": "paper/main",                "gate": None},
+    # ⑩ 只审论文文本：论文公式/措辞 vs ⑤ 已认证的设计/代码 + 论文自己的推导/前提/结论范围。
+    #   “代码实现 == 公式”已前移到 ⑤（⑩ 之前一整条 ⑥⑦⑧⑨），否则代码 bug 要等论文写完
+    #   才被发现、回退 ④ 会作废整条下游。认证缺失/FAIL/指纹过期由 mathproof_floor 先拦。
     {"id": "mathproof", "name": "数学论证门禁",   "skill": "10Math-proof-gate",             "report": "MATH_PROOF_REPORT.md",      "gate": "REVISE->write"},
     {"id": "cross", "name": "跨问一致性",       "skill": "11Cross-question-check",         "report": "CROSS_QUESTION_REVIEW.md",  "gate": "FAIL->write"},
     {"id": "rubric", "name": "评分标终审",      "skill": "12Rubric-final",               "report": "RUBRIC_REVIEW.md",          "gate": "FAIL->fix"},
@@ -723,9 +809,9 @@ STAGES = [
     #   它本身就是门禁的产物；跑完由 ⑫↔⑬ 环路把判词交回 ⑫ 复评（见 `_back_to_judge`）。
     {"id": "fix", "name": "按评分判词返修",         "skill": "13Repair-by-rubric-verdict",                  "report": "FIX_REPORT.md",             "gate": None},
     # format 独占模板/排版层（`paper/_base/` 与 main.tex 导言区），写作者不碰。
-    #   提交清单 / 正文末页清单表 / 运行说明 由 ⑨ 收尾首产（2026-10-17 解耦：
-    #   用户要求「停在 ⑨ 就是完整稿」；见 `ARTIFACTS["write"]`）—— 本阶段对它们
-    #   **对账与版式层修补**（塞不下 / 叠印 / 合并行这类版式事故仍是它的活），不再从零写。
+    #   提交清单 / 正文末页清单表 / 运行说明 由 ⑨ 收尾首产（见 `ARTIFACTS["write"]`）——
+    #   停在 ⑨ 就是完整稿，本阶段对它们只做对账与版式层修补
+    #   （塞不下 / 叠印 / 合并行这类版式问题仍是它的活），不再从零写。
     #   它排在**内容判据之后**：先把内容判据定稿，再排这一道 ~2h 的工序，
     #   否则每改一句措辞都要重排一次。它改过 `paper/` 之后那几个内容判官的**回执会失配，
     #   但那不算"判决过期"** —— 见 `_review_object_stale` 的例外与 `state["layout_superseded"]`
@@ -762,7 +848,8 @@ STAGES = [
 #   · 谁在什么时候被打磨过，痕迹留在 `state["layout_superseded"]`（面板可见），需要时手动重跑。
 # （原 SKIP_OPTIONAL 已删：全项目无读取方，且 7Route-diagram 早已接入正式链。）
 
-# ---------------- 运行状态 ----------------
+# 运行状态
+
 app = FastAPI(title="NewMathAgent Web Driver")
 state = {"running": False, "stopping": False, "run_id": None, "cur": None,
          "log": deque(maxlen=4000),
@@ -774,7 +861,8 @@ state = {"running": False, "stopping": False, "run_id": None, "cur": None,
          # start_index：本轮 **从第几个阶段起跑**（`/api/start` 带 `from_stage` 时置）。
          # 一次性：`run_all` 读走就归零（与 seed_hints 同一范式），免得下一次点「开始全链」被陈旧起点带走。
          "start_index": 0,
-         # ---- 人工决策（黄灯）----
+         # 人工决策（黄灯）
+
          # pending：待决策上下文，前端全靠它渲染面板。None = 无待决策
          "pending": None,
          # retry_cap: sid → 本次生效的墙钟上限覆盖值（面板点「延长」时写）。run_all 绝不可清它
@@ -806,16 +894,29 @@ state = {"running": False, "stopping": False, "run_id": None, "cur": None,
          #     存一份之后，阶段行上的建议角标既能看建议、也能看判据，且**判据还在**这件事本身就有信息量。
          #   口径与 `adv_by_stage` 对齐：门禁没过就留着、过了就撤。
          "issues_by_stage": {},
-         # verdict_by_stage: sid → 该阶段**最后一次门禁裁决**的留档（过没过都记）。
-         #   与 issues_by_stage 的口径**故意不同**：那个只留"没结清的"（过了就撤，否则
-         #   读面板的人会以为还没修）；这个什么都留 —— 用户 2026-10-16 要的就是
-         #   「门禁过了以后，📝 里还看得到这一关最终判了什么」（⑤⑫ 那样的留档要看得到）。
+         # verdict_by_stage: sid → 该阶段最后一次门禁裁决的留档（过没过都记）。
+         #   与 issues_by_stage 的口径故意不同：那个只留"没结清的"（过了就撤，否则
+         #   读面板的人会以为还没修）；这个什么都留 —— 门禁过了以后，
+         #   面板里仍要看得到这一关最终判了什么（⑤⑫ 那样的留档要看得到）。
          #   落盘 `runtime/quality/verdict_by_stage.json`，重启后面板照旧。
          "verdict_by_stage": {},
          # fix_required: 12Rubric-final 判词里 must/fatal 的 issue id，供 13Repair-by-rubric-verdict 交处置表时逐条对账。
          #   必须**在 rubric 那一关就地**存下：13Repair-by-rubric-verdict 一改 paper/，rubric 的 input_digest
          #     就变了，事后重读裁决只会读到 UNVERIFIED。
          "fix_required": [],
+         # fix_required_owner: 这批 `fix_required` 是哪一个门禁交下来的。
+         #   没有 owner 时，⑪ 留下的清单会被 ⑫ 的**首评**误当成“上一轮清单”，
+         #   `_demote_new_soft_on_recheck` 把 ⑫ 自己的首评 soft 全部降成 advisory ⇒ 假 PASS，
+         #   ⑫ 的 AI 模板残留判据会被跳过 ⑬。
+         "fix_required_owner": "",
+         # fix_handoff_appendix: ⑪/⑫ 把判词交给 ⑬ 时，记下附录正文的基线指纹。
+         #   ⑪/⑫ 的输入指纹只看 paper/，⑬ 只改附录时 `_review_object_stale` 看不见；
+         #   交接回来时用它补判一次（见 `_appendix_sections_digest`）。
+         "fix_handoff_appendix": "",
+         # preserve_fix_rounds: 「再试一次」是同一批判词换一轮，不是新链。
+         #   `_apply_decision` 的 retry 置位，`run_all` 消费后清掉 —— 否则每次重试都把
+         #   `fix_rounds` 清空、又白送 3 轮（⑪ 每轮扩一个扫描面就成了无限续杯）。
+         "preserve_fix_rounds": False,
          # pause_to_halt: 按了「暂停」—— 从当前阶段停下后**转黄灯**，把出口留好。
          #   与「停止」（硬停、不给决策入口）是两件事，见 /api/pause 与 /api/stop。
          "pause_to_halt": False,
@@ -825,18 +926,16 @@ state = {"running": False, "stopping": False, "run_id": None, "cur": None,
          #   其余挂起（没有可自动执行的动作）照旧留给人 —— 托管不是"无条件放行"。
          # `autopilot_armed`：本轮挂起后要不要在 `run_all` 收尾时落实（见 `_autopilot_fire`）。
          "autopilot": False, "autopilot_armed": False,
-         # 托管**自动回退**的时刻表。**跨 run 累计**（`run_all` 刻意不清它）—— 每次回退都会
-         #   起一条新链，而新链会清 `fix_rounds` ⇒ 各门禁自己的"最多 3 轮"挡不住跨 run 的循环
-         #   （不设闸时曾 30 秒起 22 条链）。闸只能加在这里，见 `AUTOPILOT_SPIN_WINDOW`。
-         #   闸拦的是**速率**不是**次数**：慢循环（一轮一小时、每轮都在真干活）与快自旋（门禁秒判
-         #     失败、一轮几秒）**都是 3 次**，次数分不开这两者，却会把前者掐死。曾用次数闸把
-         #     audit→code 挡住 3 次，而每一轮 ④ 都把被点名的那条**真修好了**（5 个 hard id 无一重复，
-         #     每轮点名的项都被下一轮独立复验确认落地）。所以只留"窗口内回退过密"这一条。
-         #   另外：**不许再按键分桶计数**。曾有一版 `auto_rollback_counts` 按 "sid->target" 分桶，
-         #     从来没生效过 —— 写计数在 `_autopilot_fire` 里、`await _apply_decision(req)`
-         #     **之后**才求键，而那一刻 `_redo_from` 已经把 `state["pending"]` 清成 None
-         #     ⇒ 写进 `"None->code"`；判据读的却是 `"audit->code"` ⇒ 两个桶永不相等、`n >= 3`
-         #     恒假，闸是死的。不按键分桶 ⇒ 这一类错不可能再犯。
+         # 托管自动回退的时刻表。跨 run 累计（`run_all` 刻意不清它）—— 每次回退都会
+         #   起一条新链，而新链会清 `fix_rounds` ⇒ 各门禁自己的"最多 3 轮"挡不住跨 run 的循环，
+         #   所以闸只能加在这里，见 `AUTOPILOT_SPIN_WINDOW`。
+         #   闸拦的是速率不是次数：慢循环（一轮一小时、每轮都在真干活）与快自旋（门禁秒判
+         #   失败、一轮几秒）都是 3 次，次数分不开这两者，却会把前者掐死。所以只留
+         #   "窗口内回退过密"这一条。
+         #   计数也不能按键分桶：`_autopilot_fire` 写计数在 `await _apply_decision(req)`
+         #   之后，而那一刻 `_redo_from` 已经把 `state["pending"]` 清成 None ⇒ 键会变成
+         #   `"None->code"`，判据读的却是 `"audit->code"` ⇒ 两个桶永不相等、`n >= 3` 恒假，
+         #   闸是死的。不按键分桶 ⇒ 这一类错不可能再犯。
          "auto_rollback_times": []}
 _sub = []          # SSE 订阅者
 
@@ -943,6 +1042,46 @@ def _paper_template_id():
     return None
 
 
+def _latest_mathproof_baseline():
+    """⑩ 的上一版 paper 快照 / 上一轮报告（不依赖 `reports/` 还在不在）。
+
+    回退到 ⑨ 时 `reports/MATH_PROOF_REPORT.md` 会被移进 cache；旧 SKILL 的
+    `cache/*_paper` 又早就不是实际路径（实际是 `<产物根>/cache/<时间>/论文撰写/paper`）。
+    这段只找路径并注入提示，不读内容；找不到就明确告诉 ⑩ 按首轮走，别让它自己猜。
+    """
+    try:
+        cache = _cache_dir()
+    except Exception:  # noqa: BLE001 —— 产物配置坏掉时退回默认产物根
+        cache = ROOT / "产物" / "cache"
+
+    def newest(items, *, dirs=False):
+        found = []
+        for p in items:
+            try:
+                if (p.is_dir() if dirs else p.is_file()):
+                    found.append((p.stat().st_mtime, p))
+            except OSError:
+                continue
+        return max(found, default=(0, None))[1]
+
+    paper = newest(cache.glob("*/论文撰写/paper"), dirs=True)
+    report = newest([
+        REPORTS / "MATH_PROOF_REPORT.md",
+        *cache.glob("*/数学论证门禁/MATH_PROOF_REPORT.md"),
+        *(LOG_DIR / "quality" / "feedback").glob("*/*/MATH_PROOF_REPORT.md"),
+    ])
+
+    def rel(p):
+        if p is None:
+            return ""
+        try:
+            return p.relative_to(ROOT).as_posix()
+        except ValueError:
+            return str(p)
+
+    return rel(paper), rel(report)
+
+
 def prompt_for(stage, first):
     sid, skill, rep = stage["id"], stage["skill"], stage["report"]
     base = f"""你在工作区 {ROOT} 执行「NewMathAgent」建模工作流。
@@ -951,12 +1090,19 @@ def prompt_for(stage, first):
 输入契约（若存在）来自 reports/ 下前序报告；README/CLAUDE.md 里有每个报告含义。
 【硬红线】驱动此刻的 pid 是 {os.getpid()}（也写在 runtime/driver.pid）。**永不许按进程名杀进程**
 （taskkill /IM、Stop-Process -Name python 之类一律不行）：驱动本身就是个 python.exe，
-在 tasklist 里跟你起的后台计算长得一模一样，杀掉它这一轮白跑、不留任何诊断（2026-10-15 真发生过）。
+在 tasklist 里跟你起的后台计算长得一模一样，杀掉它这一轮白跑、不留任何诊断（真实发生过）。
 要停自己的后台任务只用 TaskStop；它之后底层子进程还在跑是正常的、不归你管。
 **你自己起的进程真跑飞了**是唯一例外，且只能「按 pid、且先读 runtime/driver.pid 跳过它」
 （读不到那个文件 ⇒ 一个都不杀）—— 完整三步见 skills/_references/stage_discipline.md 第七节。"""
-    # 所有阶段统一硬红线：禁止从 Git 历史恢复用户已删除的归档/旧版本。
-    #   这条不是某一个 SKILL 的局部纪律 —— ② 曾用 `git show HEAD:2026A试跑示例/...`
+    # 技能边界：项目自己的阶段技能是 `skills/<name>/SKILL.md` 文件，不是 Claude 的
+    #   用户级 Skill 工具。把这条写死进每个阶段，避免“本机恰好装了 scibox-diagram 之类”
+    #   时 agent 改走另一套做法（会踩环境依赖坑）。
+    base += ("\n\n【技能边界】本阶段的全部做法依据都在工作区 `skills/` 下；"
+             "需要某个技能时**直接读 `skills/<name>/SKILL.md`**。"
+             "禁止调用、读取或模仿用户级 `~/.claude/skills` 下的技能，也禁止调用任何项目外 skill。"
+             "如果本机没有某个技能，按仓库内对应 SKILL.md 的兜底路径做，不要去找替代技能。")
+    # 所有阶段统一硬红线：禁止从 Git 历史恢复用户已删除的归档/历史文件。
+    #   这条不是某一个 SKILL 的局部纪律 —— 阶段 agent 可能用 `git show HEAD:...`
     #   把工作区已删掉的旧报告/旧 core.py 捞回来复用，必须由驱动对每个阶段注入。
     base += ("\n\n【硬红线·Git 历史】本阶段**禁止使用任何 git 命令**"
              "（尤其 git show / git log / git cat-file / git ls-tree / git checkout / "
@@ -964,9 +1110,9 @@ def prompt_for(stage, first):
              "只能读取当前工作区文件；用户已经删除的归档不得用 git 恢复，"
              "历史版本也不得作为本轮结论、模型结构或探针内核的依据。"
              "需要规范/文献时读 skills/ 与 docs/，不要读 Git 历史。")
-    # Workflow 是**后台任务**，结束回合不会取消它；交卷时还挂着，`claude -p` 就不退出。
-    #   2026-10-23 ⑧ 实测：19:59 已写完裁决，后台还留 5 个 verify agent，阶段空转 80 分钟，
-    #   日志里只有每 10 分钟一条「自动延长」。所有阶段统一注入，别只写在 ⑧ 的 SKILL 里。
+    # Workflow 是后台任务，结束回合不会取消它；交卷时还挂着，`claude -p` 就不退出。
+    #   报告已写完、后台还留着 verify agent 时，阶段会继续空转，日志里只有
+    #   每 10 分钟一条「自动延长」。所有阶段统一注入，别只写在 ⑧ 的 SKILL 里。
     base += ("\n\n【后台 Workflow 必须收尾】`Workflow` 工具调用后会在后台继续跑，"
              "**结束回合不会取消它**。如果你用它做交叉复核/验证，必须在写最终报告、输出最终答复"
              "**之前**等它结束（收到完成通知，或 journal 里 `started` 条数 == `result` 条数）；"
@@ -978,31 +1124,257 @@ def prompt_for(stage, first):
     #   （除非环境类错误重试），而且它把 attempt 当"轮次"，语义也不对。真要按轮次提示，
     #   数据源是 state["rounds"]；而门禁回执已经通过 _save_feedback 落盘并由 seed_hint 送达，
     #   不缺这一句。
+    if sid == "code":
+        base += ("\n\n【图数据契约·交付前自检】本阶段写 `reports/CLAIMS.json`（`studio.save_claims`）"
+                 "与 `figures/DATA_MANIFEST.json` v2（`studio.save_data`）后，必须跑 "
+                 "`python skills/research-figures/data-figures/scripts/check_spec_claims.py --root . --stage code` "
+                 "与 `python lib/web/check_claim_data_sufficiency.py --root .` 并修到 PASS。"
+                 "claim 必须有 `claim_type`（12 类）与 `evidence_shape`（11 种）；"
+                 "manifest 写 `claims` / `structures` / `fields.roles` / `statistics` / `sources`；"
+                 "不写 panels、recipe、layout、宽高、field_mapping 等视觉键。"
+                 "claim 里的 p 值必须在 `statistics.test` 登记且不能混用两个口径；"
+                 "写「第 1 名/名次」要说明是 π 名次还是交付 AggRank；"
+                 "`structures` 只能引用 bundle 里真实存在的字段；"
+                 "`min_drawable` 不满足就补数据或降级 claim，不能等到 ⑦ 才发现。"
+                 "【派生量口径自检】每条 claim 的 statement/字段单位/statistics.unit 必须写出实际"
+                 "分子/分母/变换；凡写「率/比例/占比/均值」，先在 `code/` 里找生成该字段的表达式"
+                 "并逐字对照。manifest/CLAIMS/lock 三处一致不等于正确：三处一起把"
+                 "「每列最小值细胞占比」写成「列级删失率」也必须在本阶段改掉并重签 lock；"
+                 "若代码本身与题意不符，先修代码/重算，不能把错误代码固化成 manifest；"
+                 "结果报告里的口径措辞不作数，以代码计算为准，但必须同步 RESULTS_REPORT 里"
+                 "同名图数据口径（如 FIG-06）。不要等 ⑤ 的图数据契约复核。"
+                 "失败在本阶段修并重签 lock，不要交给 ⑦、也不要等到 ⑧。"
+                 "【返修重跑】读当前 gate_decision 的全部 issues（含 soft），并回溯 ⑤/⑥ 回执里"
+                 "指向 figures/DATA_MANIFEST.json、CLAIMS、统计口径的 AUD/ADV；能在数据层一次改完的"
+                 "全部清掉，不要只修 hard，否则 ⑧ 会继续回退。"
+                 "【独立验证图】结果报告里已有、但目前只有表格的独立证据（模型对照/消融/负控制、"
+                 "TSTR/生成评价负控制、已算过的敏感性扫描），若现有 manifest 条目没有覆盖同一 claim，"
+                 "必须补独立支撑 bundle + claim；不要重复主图证据，也不要为凑图硬造数据。"
+                 "补完跑 `check_spec_claims` 与 `check_claim_data_sufficiency`；"
+                 "图级判重/混排由 ⑦ 选完编码后跑 `check_figure_mix`。")
+    if sid == "code":
+        base += ("\n\n【实现保真契约（硬要求）】从 "
+                 "`reports/ANALYSIS_MODELING_REPORT.md` 提取每问**会进论文的中心公式/选择规则**，"
+                 "写 `reports/IMPLEMENTATION_CONTRACT.json`：每条给 "
+                 "`id/problem/label/statement/invariant/check_kind/tolerance/model_anchor`。"
+                 "`check_kind` 用 `identity|selection_min|space|scope|equation|inequality|custom`；"
+                 "`identity/selection_min/equation/inequality` 必须给正数 `tolerance`；"
+                 "`model_anchor.quote` 必须是建模报告里逐字存在的原文。实现后写 "
+                 "`reports/IMPLEMENTATION_EVIDENCE.json`：每条给 "
+                 "`code_anchor{file,symbol}`、`probe`（能在当前 code/ 上重跑的 .py）、"
+                 "`passed`、`evidence`（实际残差/集合/端点值）、`code_fingerprint`"
+                 "（用驱动注入的 code/ 指纹原样抄）。中心公式实现不出来、或与题面/设计矛盾 → "
+                 "写 `reports/HANDBACK_REQUEST.md` 回 `analysis`，**不要**用一个“看起来像”的"
+                 "公式糊过去。收尾跑 `python lib/web/check_implementation_contract.py --stage code` "
+                 "到 PASS；FAIL 项就是本轮要修的代码 bug，不是措辞问题。")
+    if sid == "code":
+        base += ("\n\n【注释风格（硬要求）】参考 EasyRead / MathModelAgent："
+                 "注释只解释非显然的“为什么 / 口径 / 单位 / 坑”，不要复述代码。"
+                 "**禁止装饰性横幅/分隔线**："
+                 "`# --------------------------------------------------------------------------- #`、"
+                 "`# ===== 标题 =====`、`# ----- 数据质量 -----`、`/** ... **/` 大块框一律不要；"
+                 "文件头只写 1–2 行模块用途，函数/类 docstring 1–3 行说明输入输出与口径，"
+                 "不写 ASCII art。**不把事故编年史写进代码**：`20xx-xx` 日期、`事故`、`旧版`、"
+                 "`以前`、`曾经`、`之前` 这类历史复盘放 `docs/` 或阶段报告，代码里只留一句"
+                 "“这里必须 X，否则 Y”。新写/改动的文件收尾跑 "
+                 "`python skills/4Coding-and-computation/scripts/check_comment_style.py "
+                 "--root . --strict --files <本轮新写/改动的 code/*.py>`，issues 必须为 0。"
+                 "返修只改点名处，不要为了统一风格重写整份代码。")
+    if sid == "code":
+        base += ("\n\n【平铺提交件兼容（硬要求）】提交包不带 `skills/`、`lib/`、"
+                 "`config/`；`figures_data.py` 这类需要 `studio` / `lib.visualization` / "
+                 "`config/visualization.json` 的**可选图数据层工具**必须自降级：顶部 "
+                 "`try: import studio` / `except ImportError: studio = None`；`main()` 先取 root，"
+                 "`studio is None or not (root/'config'/'visualization.json').is_file()` 时"
+                 "**静默 return 0**，再调 `studio.context`。不要伪造假 studio，不要把项目工具"
+                 "塞进包，也不要打印一段“缺少什么所以跳过”的说明；数值主链 q1/q2/q3/t0 不受影响。"
+                 "`run_all.py` 捕获这个可选层的 ImportError 时同样只记一行或静默跳过，"
+                 "不要向用户解释缺少什么。")
+    if sid == "code":
+        base += ("\n\n【提交包字节码（硬要求）】生成的 `run_all.py` 以及"
+                 "用户会直接运行的 `figures_data.py` / `validate_results.py` / `innovation.py`，"
+                 "必须在**导入项目模块之前**写 `sys.dont_write_bytecode = True`。否则用户在"
+                 "提交包根目录跑一次就会生成 `__pycache__/`，随后 `lib.delivery check` 判"
+                 "“根目录出现不该提交的东西”。`其余文件/辅助脚本/` 同样会生成嵌套缓存，"
+                 "交付检查会扫。不要靠运行说明让用户手动设环境变量，代码里的这一行才是硬保证。")
+    if sid in ("audit", "robustness"):
+        base += ("\n\n【图数据充分性归本阶段】`figures/DATA_MANIFEST.json` v2 是 ④ 的图数据契约；"
+                 "逐条确认 claim 需要的字段/网格/单位确实在 `figures/data/<id>.npz` 里，"
+                 "`structures` / `fields.roles` 与数据一致。缺字段、claim 与数据不符、"
+                 "manifest 与 lock 语义不一致 → `implementation_fidelity` 回 ④（冻结前）；"
+                 "**不要留给 ⑦ 或 ⑧**：⑦ 只作图，不判数据充分性。"
+                 "跑 `check_spec_claims.py --stage audit`、`check_claim_data_sufficiency.py` 与 "
+                 "`figure_lock.py verify --no-meta`；三者都要过。")
+    if sid == "audit":
+        base += ("\n\n【实现保真：本阶段第一必做项（从 ⑩ 前移）】读 "
+                 "`reports/IMPLEMENTATION_CONTRACT.json`、`IMPLEMENTATION_EVIDENCE.json` 与建模报告，"
+                 "逐条**独立复核**，不得直接采信 ④ 的 `passed/evidence`："
+                 "① 先按建模报告每问的中心公式/规则做**覆盖检查**，确认 ④ 没漏登记会进论文的"
+                 "关键项；漏项写在 IMPLEMENTATION_AUDIT.json 的 gaps（不要塞进 entries），"
+                 "回 ④ 补契约+证据（公式本身错才回 ②）；"
+                 "② 自己写独立探针（`_tmp/audit_impl_<id>.py`，先 "
+                 "`sys.path.insert(0, 'code')`），在**当前 code/** 上重跑；"
+                 "`identity` 重算残差，`selection_min` 与穷举最小集对照，`space` 检查 λ=0/1 端点"
+                 "与插值空间，`scope` 检查阈值/拟合范围是否与声明一致，`equation/inequality` "
+                 "重算两边或界；③ 每条写 `reports/IMPLEMENTATION_AUDIT.json`："
+                 "`verdict`（PASS/FAIL/UNVERIFIED）、`independent_probe`、`evidence`（实际数值）、"
+                 "`target`（PASS=none；实现错/证据缺=code；设计公式错/含糊=analysis；"
+                 "UNVERIFIED 也要写 code 或 analysis，不能写 none）、`code_fingerprint`；"
+                 "④ 结论写进 `RESULT_AUDIT_REPORT.md` 的「实现保真」节；侧车 "
+                 "`implementation_fidelity` 必须与 audit 一致：有 FAIL 就 failed + NEEDS_FIX，"
+                 "不能写 PASS；⑤ 代码实际表达式与报告公式冲突时，以题面/建模报告为事实基准："
+                 "代码错回 ④，公式错回 ②；**不要用改论文措辞掩盖**。收尾跑 "
+                 "`python lib/web/check_implementation_contract.py --stage audit`；"
+                 "`[FINDING]` 是你的审计结论，不是格式错。")
+    if sid == "mathproof":
+        base += ("\n\n【职责拆分】代码是否实现了设计公式，由 ⑤ 的 "
+                 "`reports/IMPLEMENTATION_AUDIT.json` 认证；本阶段**不再重做代码实现审计**。"
+                 "先跑 `python lib/web/check_implementation_contract.py --stage mathproof`："
+                 "① ⑤ 认证缺失/FAIL/指纹过期 → 不审受影响公式的证明，报告写 "
+                 "REVISE_HARD/REVISE_SOFT（或 UNVERIFIED），写明根因在 ⑤/④；"
+                 "机器路由由实现保真地板处理（缺失→audit，FAIL/过期→code/analysis），"
+                 "侧车按实质填 category=implementation（→code）或 task_interpretation（→analysis），"
+                 "不要自造 target=audit 类别；"
+                 "② 认证 PASS → 逐条把 contract id 写进 `MATH_PROOF_REPORT.md` 的对照表"
+                 "（论文位置 / 论文公式与措辞 / ⑤认证 / 判定），再按 SKILL 审论文自己的推导、"
+                 "前提、余项与结论范围；③ 论文公式与 ⑤ 认证的设计/代码不一致 → NEED_REPAIR "
+                 "回 `write`；只有设计本身错才回 `analysis`。不要把“论文写错”判成 code。"
+                 "收尾跑 `python lib/web/check_implementation_contract.py --stage mathproof-final`"
+                 "（额外验本报告的契约对照表；开工前那次 `--stage mathproof` 只验 ⑤ 认证）。")
+        _paper_snap, _prev_report = _latest_mathproof_baseline()
+        if _paper_snap:
+            base += ("\n\n【增量基线（驱动注入，别自己猜路径）】"
+                     f"上一版 paper 快照：`{_paper_snap}`；"
+                     + (f"上一轮报告：`{_prev_report}`。" if _prev_report else
+                        "上一轮报告：未找到（按首轮补全，但仍先用快照 diff）。")
+                     + "开工先 diff（`paper/` 与 `paper_appendix/` 两边都要）列出改动文件/行；"
+                     "只重审上轮 flagged 所在小节 + diff 命中行。未变条目直接沿用上轮结论"
+                     "与探针结果，不再重跑全套 19 条契约/28 条断言/6 路复核；"
+                     "本轮独立复核体总数 ≤2，只对改动/flag 起，不要为未变条目新起 Workflow。")
+        else:
+            base += ("\n\n【增量基线（驱动注入）】没有找到上一版 paper 快照/上一轮报告 —— "
+                     "按首轮全文审计；但先 `ls -dt 产物/cache/*/论文撰写/paper` 与 "
+                     "`runtime/quality/feedback/*/*/MATH_PROOF_REPORT.md` 再判定，"
+                     "不要因为 `reports/MATH_PROOF_REPORT.md` 不在就误判成首轮。")
+    if sid == "fix":
+        base += ("\n\n【返修边界】本阶段是**执行器**，不是复审：⑪/⑫/⑮ 已经独立判过，"
+                 "**不得 spawn Agent/Workflow 做自证、对抗复核或 post-edit audit**。"
+                 "判词真实性只用一次 grep/diff/读原文核对；不属实写 not_reproduced，"
+                 "模型/数值/实现类写 out_of_scope，都不改稿。批量改完再编译（正文两遍、"
+                 "附录两遍），不要每改一条就 xelatex；页数涨了按 SKILL 压或交 ⑭，"
+                 "不要用再开复核体找压缩点。")
+        # 交接单必须写进 prompt：⑬ 的 SKILL 以 ⑫ 为主，但驱动现在也会把 ⑪/⑮ 的判词
+        # 交给它。不指名来源，agent 会去读 RUBRIC_REVIEW.md（可能早已 PASS/不是当前版本），
+        # 而真正要处置的 CROSS/VERIFY 判词一条都没看 —— 或者拿错报告去复核。
+        _src = str(state.get("fix_loop_return") or "")
+        _src_stage = next((s for s in STAGES if s["id"] == _src), None)
+        _ids = [str(x) for x in (state.get("fix_required") or []) if str(x).strip()]
+        if _src_stage is not None:
+            base += (f"\n\n【本轮交接单（驱动注入，判词来源以此为准）】本阶段由"
+                     f"「{_src_stage['name']}」把判词交下来，判词原文在 "
+                     f"`reports/{_src_stage['report']}` 及其 `.verdict.json`。"
+                     f"上一轮点名要你处置的 id："
+                     + ("、".join(_ids) if _ids else "（裁决里的 issues，没记到具体 id）")
+                     + "。只按这份交接裁决逐条处置；**不要把其它门禁的报告当成本轮判词来源**"
+                       "（⑫ 的 RUBRIC_REVIEW 只有在交接方就是 ⑫ 时才读）。"
+                       "改完由驱动跳回该门禁复评；不要自己改裁决侧车。")
+        else:
+            base += ("\n\n【本轮交接单（驱动注入）】本轮没有门禁交接单（或交接方已丢弃）—— "
+                     "按 SKILL 读 ⑫ 的 `reports/RUBRIC_REVIEW.md` 与 "
+                     "`RUBRIC_REVIEW.verdict.json` 里的 must/fatal 判词处置。")
     if sid == "drawio":
-        base += ("\n\n【主图 plate（硬要求）】本阶段除了 `figures/spec` 的支撑图，还必须先读 "
-                 "`skills/plate-figure/SKILL.md`，按每一问自己的证据链**设计**一张 "
-                 "Nature-style 主图（hero 面板、不等宽马赛克、KPI 条；图内不写整图标题）；"
-                 "`skills/plate-figure/templates/` 只是参考实现，**不要整份套模板**——"
-                 "每问一张 plate，问数=题目实际问数（不固定四张）；任意两张的 `axes_mm` 矩形不能雷同；"
-                 "图内语言=模板语言（`reports/FIGURE_CONTEXT.json`：当前 CUMCM→中文，英文模板→英文），"
-                 "不要硬写中文或中文字体；不放 `Panel a: …` 说明句或来源脚注；"
-                 "**图内不写 a/b/c 字母**（面板字母已全面取消）；需要时只在每个面板下方写一行"
-                 "短描述（如「三时刻截面」），不要漂浮在左上角；"
-                 "KPI 2–4 项只要横向放得下就**排成一行**（值在上、标签在下，无框无底板，"
-                 "参照本套 plate 里已经排成一行的 KPI），不要 2×2 宫格；KPI 要放在它所"
-                 "总结的面板 caption 正下方（如「三时刻截面」这行描述下面），不要甩到整图底部/"
-                 "顶部，值/标签成组贴近；只有侧栏窄到 4×17 mm 以下才竖排。先跑 `python figures/make_plates.py`，再跑 "
-                 "`python skills/plate-figure/scripts/check_plate.py --root .`；"
-                 "`figures/manifest.json` 必须登记 `fig_<id>_plate` 并通过视觉复核。"
-                 "只重画 `figure-studio` 支撑图、没有 plate 的 ⑦ 会被 ⑧ 的机械地板打回。"
-                 "【图级判重与线预算·硬要求】" + _figure_policy_text() +
+        base += ("\n\n【图导演链·硬顺序】先读 ④ 已写的 `reports/CLAIMS.json`、"
+                 "`figures/DATA_MANIFEST.json` 的 claim 与 `reports/FIGURE_TASKS.md`（不重写 CLAIMS）："
+                 "每条 claim 一个命题，"
+                 "`claim_type` 取 trend/spatial_structure/distribution_shift/contrast/ranking/"
+                 "composition/relationship/response_surface/threshold_event/sensitivity/"
+                 "convergence/mechanism，"
+                 "`evidence_refs` 指向 bundle 字段或 results，`falsifier` 写可证伪条件；"
+                 "schema 见 `skills/research-figures/PHASE1C_CONTRACT.md`。写 figure_map 前先跑 "
+                 "`python skills/research-figures/director/recommend_panels.py --claims reports/CLAIMS.json "
+                 "--out reports/panel_candidates.json`，候选池默认 `--pool-mode intent`："
+                 "claim 从 statement/claim_type/structure/字段名打用途标签，模板从 "
+                 "name/when/description/primitives 打同一套标签；`atlas_applicability` 只作排序先验，"
+                 "不先砍池。`adapt_panel` 再判 bind/degrade/derive/synthesize，只有 blocked 出池；"
+                 "读候选的 `adapt.mode/missing/drop/fallback` 与 `when/avoid`/`data_shape` 选型。"
+                 "`--pool-mode applicability`/`family` 只作对照或调试。hero 默认选 "
+                 "`applicable=\"hero\"` 的候选（跨级要写 `hero_exception`）；有合适 `support` 级候选时优先配一个，"
+                 "不要拿 hero 级模板硬当 support；保持家族和模板多样；候选池不是 figure_map，"
+                 "**不要手填模板**。再写 "
+                 "`reports/figure_map.json`：按 claim 分组，figure 写 "
+                 "`figure_id/figure_level/primary_claim/supporting_claim_ids/width_mm/height_mm/"
+                 "absorbed_bundles`，panel 写 `panel_id/role/claim_id/atlas/fields/why`。最后跑 "
+                 "`python skills/research-figures/director/build_specs.py --claims reports/CLAIMS.json "
+                 "--map reports/figure_map.json --out figures/spec`，再跑 "
+                 "`python skills/research-figures/director/build_panel_plan.py --claims reports/CLAIMS.json "
+                 "--map reports/figure_map.json --out reports/panel_plan.json`。"
+                 "figure_map 用 `layout.mode` 声明版式（single/side_by_side/stack）；"
+                 "stack 由生成器按模板 axes_rect 对齐上下排 axes 左右边，不要手改 panel_plan。"
+                 "写 `reports/VISUAL_REVIEW.md`（可先跑 "
+                 "`python skills/research-figures/director/build_visual_review.py --map reports/figure_map.json "
+                 "--plan reports/panel_plan.json --out reports/VISUAL_REVIEW.md` 生成骨架，再把 "
+                 "`_待填_` 全部换成具体理由）；有 scene 面板时骨架会自动生成 `## 设计检查` 表"
+                 "（渲染前编译+审计），不要手改，改过 scene/rect 后用 `--refresh-design` "
+                 "只刷新该节；跑 "
+                 "`python skills/research-figures/director/check_visual_repetition.py --map reports/figure_map.json "
+                 "--plan reports/panel_plan.json`，重复的视觉家族在图 `why_repeated` 写理由，"
+                 "重复布局写 `layout_exception`。⑧ 的 `director/gate.py` 会检查 panel_plan 与 "
+                 "VISUAL_REVIEW。**figure_map 必须在 spec 之前**；"
+                 "没有 figure_map 归属的 spec 不许存在（build_specs 会报错，⑧ 的 "
+                 "`director/gate.py` 也会打回）；盘上遗留的旧 bundle 名 spec 要先删除或迁移到新 "
+                 "figure_id，不能留成 orphan。"
+                 "【视觉编码权·硬要求】`figures/DATA_MANIFEST.json` v2 + `reports/CLAIMS.json` 是 "
+                 "④ 交的数据与事实契约；`reports/figure_map.json` 与 `figures/spec/*.json` 是"
+                 "**本阶段的产物**。面板只能从 `reports/panel_candidates.json` 的候选池选；"
+                 "hero 必须落在 primary_claim 的首发家族（否则写 `hero_exception`），主图写 "
+                 "`alternatives`（≥2 个不同家族 + 淘汰理由）。"
+                 "spec 带 `bundle` + `field_map`，用 `director/render_panels.py::render_bound` 渲染。"
+                 "不许改 manifest 的 claims/structures/fields/statistics、`reports/CLAIMS.json`、"
+                 "lock。**支撑图走 `composite_plan` v2**：在 `figures/composite_plan.json` 写 "
+                 "`schema_version: 2` 的 `composites`，每张 1–4 个面板（面板可来自不同 bundle，"
+                 "写 `bundle/recipe/fields/field_mapping/options/axes_mm`，并写 `absorbed`），"
+                 "跑 `render_composites.py` 渲这份计划；没有 v2 计划时不生成合成图，"
+                 "不存在固定图库。超过 4 个面板会被拒绝，多出的证据另起一张。"
+                 "**排版默认参考视觉重量**："
+                 "线/柱/点/哑铃可 4 个挤一张；场图、矩阵、3D、瀑布建议一张只放 1 个并占大块"
+                 "（面积 ≥28% 画布，宽或高 ≥50%），最多再配 2 个轻面板；云雨算轻面板，建议 ≤3 个面板；"
+                 "3D 响应面用 quantity=response_surface（coolwarm）。以上排版/配比/数量只是"
+                 "默认参考，实际由你按 claim 和版面决定，目标是美观、种类多、颜色协调；"
+                 "画面尽量填满，不要留大片空白。缺 bundle/字段的合成图会跳过并点名，"
+                 "不要为了凑图改数据。图库覆盖不到的 claim 先判断能否用 Scene IR："
+                 "在 figure_map 面板写 `atlas:\"custom:scene\"` + `scene:{...}`（对象+关系，"
+                 "不写像素），先跑 `python skills/research-figures/director/check_scene.py "
+                 "--scene <file> --width-mm <面板宽>`；预设与机制 schematic 都不贴合时才自写，"
+                 "并写 `off_pool_reason`，写法见 `skills/research-figures/director/scenes/README.md`。"
+                 "只有 Scene IR 也表达不了时才在 `figures/make_figures.py` 的 custom "
+                 "分支里用 `studio`/`charts` 直接画，spec 只锁语义。"
+                 "**数据充分性不归本阶段判**：claim 需要的字段/网格是否真的存在"
+                 "由 ⑤/⑥ 审计；锁报 `[lock:data]` 或 manifest 与锁不一致时，停止数据图渲染并在 "
+                 "`DRAWIO_REPORT.md` 记账，不要写 HANDBACK_REQUEST，也不要从 `code/outputs` 另取数据。"
+                 "\n\n【主图·按 figure_map 生成】每问主图不再是独立 plate 脚本："
+                 "`reports/figure_map.json` 的每个 main figure 由 1–4 个 atlas 面板组成，"
+                 "hero 面板承担该问主 claim；面板只能从 `reports/panel_candidates.json` 的候选池选，"
+                 "池外要写 `off_pool_reason`。在 `figures/make_figures.py` 里用 "
+                 "`director/render_panels.py::render_bound`（spec 带 `bundle` + `field_map`）"
+                 "或 `render`（面板已带 `data`）按 spec 的 panels 渲染，面板 `rect_mm` 取 "
+                 "`reports/panel_plan.json`（由 `director/build_panel_plan.py` 生成），"
+                 "不要另写 plate 脚本。"
+                 "画布默认 160×100 mm，内容多时最高 120 mm；超了先拆面板/拆图。"
+                 "所有图保存前调 `director/page.py::assert_fit(width,height)`"
+                 "（A4 210×297 mm、正文实测内容框 163.2×259.3 mm），超框直接报错。"
+                 "图内语言=模板语言（`reports/FIGURE_CONTEXT.json`；例如 CUMCM 当前模板解析为中文），"
+                 "不要硬写中文或中文字体；图内只写面板短描述（如「三时刻截面」）；"
+                 "保存前 `figure_text_guard` 会拦截整图标题、面板字母、`Panel a: …` 说明句和来源脚注。"
+                 "面板的 role/why/atlas 必须写进 figure_map；⑧ 的 `director/gate.py` 会查 "
+                 "claim 覆盖、panel role、重复证据和 spec 归属。只重画数据图、没有 figure_map "
+                 "的 ⑦ 会被 ⑧ 的机械地板打回。"
+                 "【图级判重与混排·硬要求】" + _figure_policy_text() +
                  "【sci-box 部件拼接】模板不是整张用或整张不用：只适配一个面板时，"
                  "就把那个面板（05 拆半小提琴 / 08 半小提琴 / 10 云雨+箱线 / 07 3D 面）"
                  "与本题的场图/折线拼成一张，不适配的部件（相关矩阵/分组树/ROC/Taylor）不画。"
                  "每个面板仍要写清 claim/字段/口径，不能借模板造假统计。"
-                 "【图内标题】所有图（plate/流程图/几何）都不写整图标题，正式标题交 ⑨ 的 LaTeX "
-                 "caption；需要一句 claim 补充时用 6–7 pt 常规字，放在图内空位/中间/下边，"
-                 "不要放顶部、不要加粗、不要做成 header。"
+                 "【图内标题】正式标题交 ⑨ 的 LaTeX caption；需要一句 claim 补充时用 6–7 pt 常规字，"
+                 "放在图内空位/中间/下边，顶部留给标题、不要加粗、不要做成 header。"
                  "【技术路线图·构图自己设计】flow1/flow2 是**语法参考**（输入带 → 共用模型 → "
                  "条件菱形 → 各问支链 → 结果文档/胶囊），不是要逐像素复刻的底图；每题的输入、真实"
                  "分支、支链数量和结果都不同，按本题证据链自己排。先修排版再谈字号：不许有悬空节点、"
@@ -1010,19 +1382,124 @@ def prompt_for(stage, first):
                  "输入母线要画成汇流大括号（卡底下方一条横线 + 每卡一条可见短引线 + 中点一根主干），"
                  "不要贴着卡底变成下划线；主干直接穿过容器虚线边是允许的，不要为它开白口或分段。"
                  "框间距要够长，箭头头不能吃掉箭杆（否则只剩三角形，check_layout --flow 会判 FAIL）。"
-                 "`scripts/flow1_roadmap.py` 只是本题的一份参考实现，节点数量/顺序/列数不能当填空模板；"
+                 "`scripts/flow1_roadmap.py` 只是示例（2026A）的一份参考实现，节点数量/顺序/列数不能当填空模板；"
                  "先在 `reports/ROADMAP_DESIGN.md` 写本题的问数、真实分支、支链步数和结果文档数，"
                  "再按它重排/另写。导出前必须跑 "
-                 "`python skills/paper-diagram/scripts/check_layout.py figures/fig_roadmap.drawio --flow`"
+                 "`python skills/research-figures/diagrams/scripts/check_layout.py figures/fig_roadmap.drawio --flow`"
                  "（0 FAIL）；⑧ 会把这个检查当机械地板。**按一页 A4 的宽高比设计**"
                  "（W:H≈0.68–0.71；160 mm 宽时高约 226 mm），不要画成 0.59 的窄长条；"
                  "宽度不够先加宽列/横向间距，不要只往下堆框。不要只把画布放大来掩盖拥挤。"
                  "【几何图】按**模型**拆，不按问数凑：几何不同的模型各一张，几何相同的问合并。"
                  "若本题正好有共用域/动域两套，可跑 `python figures/make_geometry_split.py`"
-                 "（当前题产物 `fig_geometry_shared` / `fig_geometry_q4`）；只有一套模型就只画一张，"
-                 "不要硬拆。每张 180 mm、多视角；分别跑 `qa_physical3d.py`，QA 合并写 "
+                 "（实际图 id 以本题 manifest 为准，如 `fig_geometry_shared` / `fig_geometry_q4`）；"
+                 "只有一套模型就只画一张，不要硬拆。每张 180 mm、多视角；分别跑 "
+                 "`qa_physical3d.py`，QA 合并写 "
                  "`reports/FIG_GEOMETRY_3D_QA.json`（ok=true）。旧合图/被拆分后的旧几何图是"
-                 "**重复图**：删掉 PDF/SVG/PNG/scene.json 并从 manifest 移除，不要 included=false 留档。")
+                 "**重复图**：删掉 PDF/SVG/PNG/scene.json 并从 manifest 移除，不要 included=false 留档。"
+                 "【图计划·硬要求】所有图登记/复核完后，跑 "
+                 "`python skills/7Route-diagram/scripts/build_figure_plan.py --root . --write` "
+                 "生成 `reports/FIGURE_PLAN.md` 初稿；**若它已存在（返修轮），必须加 `--force` "
+                 "重建**——旧计划的 `absorbed_by`/尺寸会过期，不能直接沿用。再按实际复核结果修 "
+                 "`章节`/`放置`/`备注`；"
+                 "表头必须是 `| id | 类型 | claim | 放置 | 章节 | 尺寸 | body_must | absorbed_by | 备注 |`。"
+                 "路线图、每问主图（数据图或可选综合图）、题意/几何示意图 `body_must=true`，永远不能放附录；"
+                 "被 figure_map 吸收的 spec 也要一行（`absorbed_by` 指向承载图，`尺寸=—`），"
+                 "不要把它的 PDF 再插进论文；**只有全部 panel 都被主图/合成图覆盖的 spec 才能 "
+                 "absorbed_by**，部分重复的 spec 要保留其余 panel、继续渲染。跑 "
+                 "`python skills/7Route-diagram/scripts/check_figure_plan.py --root . --stage drawio` "
+                 "直到 PASS；⑧ 的机械地板也会跑它。`reports/FIGURE_TASKS.md` 是 ④ 的任务清单，"
+                 "只读不写。")
+    if sid == "figreview":
+        base += ("\n\n【director 机械地板】驱动会跑 `python skills/research-figures/director/gate.py .`："
+                 "查 `reports/CLAIMS.json` + `reports/figure_map.json` 的 claim 覆盖、每面板一个 role、"
+                 "`(claim_id, atlas, fields)` 重复证据、`reports/panel_plan.json` 的 rect/布局签名、"
+                 "`reports/VISUAL_REVIEW.md` 的每图理由，以及 `figures/spec/*.json` 的 figure_map 归属。"
+                 "两份文件都没有 = legacy 工作区直接跳过；只有一份或 panel_plan/VISUAL_REVIEW 缺失 = 硬失败。"
+                 "`check_visual_repetition.py` 只做软统计，重复家族/布局要在 figure_map 写 `why_repeated`、"
+                 "panel_plan 写 `layout_exception`。"
+                 "【数据契约·不是 ⑧ 的判据】manifest 的 claims/structures/fields/statistics、"
+                 "bundle/lock 问题**不判 FAIL、不路由**：写 `reports/KNOWN_DATA_ISSUES.json`，"
+                 "严重到影响主 claim 时该图 `withheld`（不进论文）。只有图面/画法问题写 "
+                 "`category: diagram`、`target: drawio`。`spec` 的 claim/statistics 与 manifest "
+                 "不一致属于 ⑦ 的图面问题，写 `diagram` 交 ⑦，不要写成数据问题。"
+                 "冻结后没有 ⑧→⑤ 的边；数据层问题由用户收尾时决定是否开新一轮。")
+    if sid == "robustness":
+        base += ("\n\n【子 agent 并发硬上限】同时最多 3 个；超过的排队，等前一批收齐再开下一批，"
+                 "不要按「结论 × 扰动」一次开一排。每批开之前查可用内存（PowerShell："
+                 "`[math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB)`）："
+                 "小于 2 GB 只开 1 个，2–4 GB 最多 2 个，4 GB 以上才用 3 个；内存不足宁可顺序跑。"
+                 "子 agent 只写 `_tmp/robust/<lens>/`，主 agent 串行收口后再开下一批；用 Workflow 时"
+                 "同样分批 pipeline，不要一次 parallel 铺十几路。")
+    if sid == "write":
+        base += ("\n\n【图计划·先扣图面】先读 `reports/FIGURE_PLAN.md`（⑦ 定稿）与 "
+                 "`figures/manifest.json`：`body_must=true` 的图**必须进正文、不能进附录**；"
+                 "`absorbed_by` 非 `—` 的 spec 不单独插入；`body_must=false` 的可选图正文/附录都可以，"
+                 "`placement` 只是推荐位置，不能同一张图两边各放一次。在 `reports/WRITING_PLAN.md` "
+                 "写「图面预算」：表头必须有 `正文承载` 列，按你实际放正文的图取 Σ(W×H)，按版心 "
+                 "163.2×259.3 mm 折页，先从 30 个计页扣掉，再分配文字额度。附录图的 `正文承载` "
+                 "填 `正文句：<章节>｜<正文原句>`、`正文图：<正文图 id>`、`正文表：<表号>` 或 "
+                 "`细节补充：<章节>`；claim 含限制性结论（不能把/不能当作/不能宣称/不能据此/"
+                 "不能作/不足/方向相反/未达/失效/不可识别/"
+                 "不成立/负结果/代价/偏离/未通过/失败）时，**必须用 `正文句` 且原句逐字在正文**，"
+                 "不能只写细节补充；不要求每张附录图都搬进正文。缺计划或计划与 manifest 对不上，"
+                 "写 `reports/HANDBACK_REQUEST.md` 交回 ⑦，不要自己猜。写完跑 "
+                 "`python skills/7Route-diagram/scripts/check_figure_plan.py --root . --stage write`。")
+    if sid == "write":
+        base += ("\n\n【行文硬规矩】①摘要只写方法/结果/结论，**不写局限、不足、"
+                 "未达线、代价、负面结果**（这些只写第七节）；②正文、图注、表题与表格单元格"
+                 "**都不许解释型括号**（`（主）`、`（平均…）`、`（对照…）` 等；主方案用加粗行/"
+                 "单独列，指标名放列头）；③正文段落**不用 `\\paragraph{}`/`\\subparagraph{}` "
+                 "段首标签**，直接进入内容。④正文**不写代码/实现层话语**（`登记表`、`登记`、"
+                 "`只读`、`存储底数`、`CSV`、`T0`、`transform_base`、`字段`、`脚本`、`代码`、"
+                 "`工作流`/`pipeline`、`台账`）与**内部流程/判据话术**（`判据`、`门槛`、`预注册`、`预先声明`、`主口径`、"
+                 "`审计`、`门禁`、`回执`、`关卡`、`同源`、`判合规`、`缺陷合规`、`不合规`、`检出限合规`、"
+                 "`套绝对阈值`），"
+                 "用“列定义表/列定义、共用、存储形式、数据准备、支撑材料表、参考线、判定条件、预设、"
+                 "由同一套计算得到、是否合格/是否达标/是否满足约束/缺陷不恶化”等读者语言；"
+                 "`合规` 只在法律/监管语境保留，模型判据不要写“判合规/缺陷合规/不合规”；⑤2_analysis 的创新点/关键处理小节（三问 2.4、四问 2.5）、"
+                 "5_problemN 的模型求解/结果分析小节、6_check、7 的承载结论正文至少 **8 处关键加粗**，"
+                 "其中至少 **4 处主指标/关键差值/区间端点数字 + 1 处方向性结论词**"
+                 "（显著/不显著/未达线/过度典型化/稳健；8 处只是下限，主指标/关键差值/区间端点/P 值"
+                 "这些读者要判断的数字都要加粗；**每个含结果数字的段落至少 1 处加粗**；"
+                 "表格、图注、条目标签里的加粗不算，每段 ≤4 处，单段节允许 8 处），"
+                 "用 `\\ResultValue{...}` 时主指标写成 `\\textbf{\\ResultValue{...}}`；"
+                 "摘要每问主数字继续加粗。⑥正文**不写附件/文件清单**（`附件`、`空白模板`、`已填写`、"
+                 "`标准化评分表`、`主表`、`阈值表`、`数据说明`、`描述符表`、`校准参考表`）：附件是给定的，正文只写建模输入"
+                 "与它对模型的影响，例如“标签只给标准化值，因此分级只能作相对比较”，"
+                 "不写“哪个文件里有什么”；问题重述只写任务与建模输入。"
+                 "写完全文跑 `python lib/web/check_skeleton.py`，这几类必须 PASS。")
+    if sid == "write":
+        base += ("\n\n【正文边界】只写模型、结果、验证与重要限制；不写题目/附件的数据覆盖说明、"
+                 "项目交付/门禁/图登记/披露话术。若存在 `reports/_KNOWN_WRITING_RESIDUALS.md`，"
+                 "只写影响结论或适用范围的重要项；小问题、图登记与交付类问题不写。")
+        base += ("\n\n【返修轮边界】若本阶段是带回执的返修轮（提示/feedback 里有 "
+                 "⑩/⑪/⑫ 判词），**跳过 6.5 的 claims/format 两个审稿子 agent**：只按回执逐条落地、"
+                 "一次 diff/引用核对、批量改完再编译；不要把“首写审稿面板”当返修默认。"
+                 "返修轮开面板会重复门禁已做的审查，只会拖慢。")
+    if sid == "write":
+        base += ("\n\n【公式来源·实现保真】写中心公式/选择规则前，读 "
+                 "`reports/IMPLEMENTATION_CONTRACT.json` 与 "
+                 "`reports/IMPLEMENTATION_AUDIT.json`：论文里的公式/规则必须逐条对齐 ⑤ 已认证的"
+                 "条目（PASS），不得把 FAIL/UNVERIFIED 的条目写成已成立结论；论文措辞与 "
+                 "⑤ 认证的代码/设计不一致时，⑩ 会按 NEED_REPAIR 回 ⑨。需要新公式/改公式 → "
+                 "写 `reports/HANDBACK_REQUEST.md` 回 `audit` 或 `analysis`，不要自创一个"
+                 "“论文里好看”的式子。")
+    if sid == "format":
+        base += ("\n\n【图计划·保正文主图】读 `reports/FIGURE_PLAN.md`：`body_must=true` 的图"
+                 "（路线图/每问主图/题意示意）**禁止**迁附录；正文超页时可以迁 `body_must=false` "
+                 "的可选图，`placement` 只是推荐位置。迁完跑 "
+                 "`python skills/7Route-diagram/scripts/check_figure_plan.py --root . --stage format`，"
+                 "并确认同一张图没有正文/附录各放一次。")
+        # ⑭ 反复跑 `python -m lib.delivery check` 时，清单里声明了 ⑯ 才产出的 demo.html
+        # ⇒ 每次都报「demo.html 不在产物里」，反复触发「延长」。
+        # SKILL 已写“不要当对账判据”，这里再由驱动钉死命令层。
+        base += ("\n\n【不要跑整包 delivery check（硬要求）】本阶段**不要**运行 "
+                 "`python -m lib.delivery check` / `report` / `package`：清单声明了 "
+                 "`demo.html`，而它要等链尾 ⑯ 才产出；链中途这三条命令必然报"
+                 "「清单声明了 'demo.html'，但产物里没有」——那是**时序、不是缺件**。"
+                 "本阶段只按 `reports/SUBMISSION_MANIFEST.json` ↔ 工作区盘面 ↔ 正文末页清单表"
+                 "三方对账；打包由驱动在每个阶段收尾统一做，链尾 `final=True` 才严格 check。"
+                 "**绝不许**为了让它变绿去删清单里的 demo.html 行。")
     if sid == "write" and (REPORTS / "RESULT_AUDIT_REPORT.md").exists():
         # audit 可能给出 REVISE_CLAIM / 写作红线：写论文前必须读 audit 报告并按其"写作红线/§结论表述"落实
         base += ("\n\n注意：reports/RESULT_AUDIT_REPORT.md 是 5Result-credibility-audit 审计报告。若其整题结论为 REVISE_CLAIM 或含"
@@ -1035,7 +1512,7 @@ def prompt_for(stage, first):
                  "依赖整周期/均匀加权等理想化的结论补一致余项上界，或把『恒等于零』改称『有界可忽略』）；"
                  "对需降级的断言按清单建议措辞改写（删去或替换『定理|证明|命题』字样，改称数值观测/经验断言并如实披露）。"
                  "数值仿真/合成谱只作推导后的一致性校验，不得充当证明。修改清单给出的可替换句/式必须逐字采纳或写成逐字等价的 LaTeX，"
-                 "禁止意译重述（意译是此前引入斜率写反等新错误的根源）；只改动 M-清单列出的文件/行，不重写其它小节。"
+                 "禁止意译重述；只改动 M-清单列出的文件/行，不重写其它小节。"
                  "改完自检镜像一致性：命题正文/图注/摘要/后文引用/代码回归的斜率、系数、符号、方向、量级须与修复后方程自洽（修 A 不许引 B 翻转反转），"
                  "定量归因不靠放宽参数凑界。改完重编译 paper/main.pdf；保留其余正确内容，不推倒重写。")
     if sid == "analysis" and (REPORTS / "MODELING_REVIEW_REPORT.md").exists():
@@ -1052,6 +1529,11 @@ def prompt_for(stage, first):
                  "source_semantics/model_semantics 的 quantifier/scope/unit/time_reference 如实对照且一致。"
                  "题面『每年相对 2023 ±5%』是固定基期波动而非逐年连乘；『所有土地/全部面积』不得弱化为『种过即可/发生过一次』。"
                  "写完后自测 quotes 能在对应文件中逐字命中（子串匹配）。")
+    if sid == "analysis":
+        base += ("\n\n【多视角面板硬规则】`panel.lenses` 里声明的每个视角，`items` 里都至少要有"
+                 "一条同 `lens` 的候选（rejected 也算）；某个视角超时/中断没交回候选时，"
+                 "不得把它写进 `panel.lenses` 充数——删掉后不足 4 个不同视角仍然不通过，"
+                 "要重跑缺口视角。`check_innovation --stage design` 会逐视角核对。")
     if sid == "write":
         _tpl = _paper_template_id() or "<template>"
         base += ("\n\n【结构计划（P1）】本阶段按角色计划生成正文：复制模板后先运行 "
@@ -1062,11 +1544,19 @@ def prompt_for(stage, first):
                  "`paper/main.tex` 是 14Layout-and-format 的稳定外壳，不要改。"
                  "收尾写标题后运行 `python -m lib.paper_structure sync-title --root . --out paper`，"
                  "再重编译两遍。")
+    if sid in ("audit", "mathproof"):
+        # ⑤ 要独立写 IMPLEMENTATION_AUDIT 的 code_fingerprint；⑩ 要核对 ⑤ 认证的是不是
+        #   当前代码。驱动只在 code/robustness 注入过 .meta.json 那段，这里单独给一个值，
+        #   口径与 `implementation_contract.code_fingerprint()` / `_code_fp()` 完全一致。
+        base += (f"\n\n【实现保真·当前 code/ 指纹】`{_code_fp()}`。"
+                 "⑤ 写 `IMPLEMENTATION_AUDIT.json` 的 `code_fingerprint` 时**原样抄这个值**"
+                 "（不是抄 ④ evidence 里的旧值）；⑩ 用它判断 ⑤ 认证的是不是当前代码。"
+                 "代码在认证之后改过 ⇒ 认证过期，必须重审，不能给论文背书。")
     if sid in ("code", "robustness"):
         # 【方法标记】纪律（_references/stage_discipline.md 第四节）要求凡落盘到
         # code/outputs/ 的中间产物都写同名 .meta.json，并把「驱动注入的 code/ 指纹」抄进
         # `_code_fp`，好让「改了脚本」这一最常见的方法变更在**产物层可机器比对**。
-        # 这里必须真把 `_code_fp()` 注入 prompt：以前只定义了函数却没注入，纪律文档与实现是断的，
+        # 这里必须真把 `_code_fp()` 注入 prompt：只定义函数而不注入，纪律文档与实现是断的，
         #   `.meta.json` 里那个字段无从填写。
         #   ⚠ 下面这段是 stage_discipline.md §4 的**注入副本**：改 §4 必须同步改这里
         #   （`regression/test_doc_drift.py` 有逐字哨兵；只改一处 = 两份口径打架）。
@@ -1141,8 +1631,17 @@ def _artifact_ok(stage):
             if not plan.get("enabled"):
                 return False
     if rep == "RESULTS_REPORT.md":
-        # 编码阶段要求：结果报告 + code/ 非空
-        return m.stat().st_size > 200 and (ROOT / "code").exists() and any((ROOT / "code").iterdir())
+        # 编码阶段要求：结果报告 + code/ 非空；启用内容质量时还必须交实现契约与自检证据。
+        #   这两份是 ⑤ 做“代码实现 == 公式/规则”独立复核的输入。
+        ok = m.stat().st_size > 200 and (ROOT / "code").exists() and any((ROOT / "code").iterdir())
+        if ok and impl_contract.enabled(ROOT):
+            ok = ((ROOT / impl_contract.CONTRACT_REL).is_file()
+                  and (ROOT / impl_contract.EVIDENCE_REL).is_file())
+        return ok
+    if stage["id"] == "audit" and (impl_contract.enabled(ROOT)
+                                   or (ROOT / impl_contract.CONTRACT_REL).is_file()):
+        # ⑤ 启用契约时必须交独立复核；否则门禁无法区分“审过了”与“只扫了一眼”。
+        return m.stat().st_size > 80 and (ROOT / impl_contract.AUDIT_REL).is_file()
     return m.stat().st_size > 80
 
 
@@ -1251,9 +1750,9 @@ def _prepare_workspace():
                            "problem_id": _delivery_config()["problem_id"]})
         log("首次建立版本记录或输入已变更：两个「最新」已归档，当前轮使用独立输入版本。")
     elif not str(previous.get("problem_id") or "").strip():
-        # 旧版 workspace.json 只有 source_digest/run_id。
+        # 缺少 problem_id 的 workspace.json 只有 source_digest/run_id。
         #   在这里补记一次题目标识，否则**手动归档**与下一次自动轮转都会拿到空标识 ——
-        #   归档名只剩时间戳，与既有 `2026A_…` 的命名及「提交件归档 / 阶段产物归档 /
+        #   归档名只剩时间戳，与既有 `A题_…` 的命名及「提交件归档 / 阶段产物归档 /
         #   工作区原件 三处同名」那条对账约定都不符。
         pid = _delivery_config()["problem_id"]
         if pid:
@@ -1307,7 +1806,8 @@ def _prompt_fingerprint():
 
 def _gate_logic_fingerprint():
     """门禁裁决逻辑指纹——同样取已加载模块（理由同上）。"""
-    return (_module_fingerprint(content_quality) + _module_fingerprint(workflow_quality))[:12]
+    return (_module_fingerprint(content_quality) + _module_fingerprint(workflow_quality)
+            + _module_fingerprint(impl_contract))[:12]
 
 
 # 库/规范 → **真正依赖它的阶段**。为什么要有这张表：
@@ -1325,9 +1825,8 @@ def _gate_logic_fingerprint():
 #
 # 表的依据 = **会话原始记录里的每一次工具调用**（`tmp/deps_classify.py` 读
 # `~/.claude/projects/<本工作区>/*.jsonl`，**含 PowerShell/Grep/Glob**）。
-#   **别用 `runtime/web_run.log` 当依据**：日志渲染器有个**工具名白名单**，
-#      只记 Read/Write/Edit/WebSearch/WebFetch/Task 七个名字 ⇒ `PowerShell` 的调用
-#      **一条都不进日志**（白名单已删，但按旧日志挖出来的结论是残的）。
+#   **别拿只记七个工具名的旧日志当依据**：那种日志里 `PowerShell` 的调用一条都没有
+#      （当前渲染器对每个 `tool_use` 都记；白名单已删）。按旧日志挖出来的结论是残的。
 #   按完整记录重挖 + 分类（`tmp/deps_classify.py`：`Get-Item`/`Test-Path`/列目录这类
 #   **只探文件**的不算，只算真读了内容 / 真跑了那个模块）——
 #     ⑤ 结果可信度审计：`visualization` **5 次**（`& $py -m lib.visualization audit` 真在跑它）、
@@ -1335,8 +1834,8 @@ def _gate_logic_fingerprint():
 #     ⑥ 稳健性：`visualization` 1 次、`result_contract` 4 次（`-m lib.result_contract audit/validate`）
 #     ⑭ 排版与版式：`result_contract` 1 次（`Select-String lib/result_contract/*.py` 真读）
 #     ⑦ 技术路线图：`config/result_contract.json` 1 次（python 里真的 open 了它）
-#   ⇒ 按日志挖出来的"0 命中 ⇒ 摘"有三条是错的（⑤ 的 `visualization`、⑥ 的两条都在
-#     那三条里）—— 根因就是白名单漏记：它们**全是经 PowerShell 用的**。
+#   ⇒ 按日志挖出来的"0 命中 ⇒ 摘"会漏掉三条真依赖（⑤ 的 `visualization`、⑥ 的两条）
+#     —— 根因就是白名单漏记：它们**全是经 PowerShell 用的**。
 #
 # 两条纪律：
 #   ① **没有运行证据的阶段保守给全**（⑬按评分判词返修/⑭排版与版式/⑮验收/⑯交互Demo 等）。给多了只是多跑
@@ -1344,7 +1843,7 @@ def _gate_logic_fingerprint():
 #   ② 只在**有足够访问量且零命中**时才敢摘（本表用的门槛是 ≥50 次记录访问）。样本太小的
 #      "没读到"分不清"不需要"还是"这次恰好没读"。摘错了的代价同上。
 # 改动这张表后，跑一次 `tmp/deps_classify.py`（读**会话原始记录**，不是日志）与表对照
-# —— 那是它的对账单。从 `runtime/web_run.log` 挖的旧脚本已删：日志只记七个工具名，
+# —— 那是它的对账单。不要从只记七个工具名的旧日志里挖：
 # 拿它当依据会**系统性漏掉经 PowerShell 的访问**，那样会摘错条。
 # `results/` 下**派生的登记/校验件**：**两侧都不进指纹** —— 与 `figures/` 同一条理由
 # （见 `_output_digest` 里那段论证）：负责它们的机制是 `python -m lib.result_contract audit`
@@ -1380,7 +1879,7 @@ _CONTENT_SIDE_STAGES = {"mathproof", "cross", "rubric", "fix"}
 # ⑯ demo 按契约会**合法改写**这些附录路径（`lib/web/appendix_demo_figure.py`：整段插入
 #   demo 展示块 + 把 13 处图号顺延；随后重编 `附录A.pdf`）。而 `write`/`format` 的产物与
 #   `verify` 的输入都含 `paper_appendix` —— 不排除它们，每次重启都会把这些回执判失配，
-#   重跑 ⑨（无 fix 回执时）/⑭/⑮；若 ⑨ 重跑又重写附录 ⇒ 永续循环（2026-10-17 A/B 实测）。
+#   重跑 ⑨（无 fix 回执时）/⑭/⑮；若 ⑨ 重跑又重写附录 ⇒ 永续循环。
 #   与 `_LAYOUT_OWNED_PATHS` 对内容判官是同一条思路：**后序阶段的合法打磨，不算前序产物被改**；
 #   demo 的改动由 demo 自己的回执负责。
 _DEMO_OWNED_PATHS = ("paper_appendix/sections/A_appendix.tex",
@@ -1403,28 +1902,25 @@ RUBRIC_FIX_MAX_ROUNDS = 3
 #     不但停下，还因为 kind=driver 把「接受并披露」那个出口一起收掉了。
 #     而它的判词全是文稿措辞，⑬ 正是干这个的；⑬ 在 ⑪ 之后 ⇒ 顺理成章。
 _FIX_HANDOFF_JUDGES = {"rubric", "cross", "verify"}
-# 一键托管**自动回退**的「自旋闸」。
-#   为什么必须有闸：托管看到"有推荐回退目标"就回退，而**每一次回退都会起一条新的 `run_all`**，
-#     新链开头把 `state["fix_rounds"]`（⑫/⑮ 的"最多 3 轮"）清空 ⇒ **上限永远从 0 重数**。
-#     （⑮ 恒判 REVISE_CLAIM + 托管开：30 秒起了 **22 条链、194 次 agent 调用**仍在继续，
-#     每 cycle 是 1×⑭（~2h）+ 4×⑮（89min/次）+ 3×⑬ —— 无人值守会一直烧下去。）
-#   而且**不止 ⑮**：凡是 `_default_repair_target` 指向合法前序的门禁（review→analysis、
+# 一键托管自动回退的「自旋闸」。
+#   为什么必须有闸：托管看到"有推荐回退目标"就回退，而每一次回退都会起一条新的 `run_all`，
+#     新链开头把 `state["fix_rounds"]`（⑫/⑮ 的"最多 3 轮"）清空 ⇒ 上限永远从 0 重数，
+#     无人值守时会一直烧下去（例如 ⑮ 的 claim 循环每轮都要重跑 ⑭/⑮/⑬，一轮就是小时级）。
+#   而且不止 ⑮：凡是 `_default_repair_target` 指向合法前序的门禁（review→analysis、
 #     audit→code、mathproof→write、cross→write、verify→format、figreview→drawio）都中招，
-#     **普通失败（非 claim、根本没有轮数计数器）也一样循环**（review 恒判 NEEDS_FIX 时
-#     12 秒起了 75 条链）。⑫ 是唯一安全的 —— 它的默认目标是后序的 ⑬，会被 `_target_index` 拒掉。
-#   ⇒ 闸只能加在**托管自己**的动作上，**不能**指望各门禁自己的轮数。
-#   闸拦的是**速率**，不是"总次数 ≤ 3"：要防的是**自旋**（门禁秒判失败 ⇒ 一轮几秒），
-#     而慢循环（一轮一小时、每轮都在真干活）与快自旋**都是 3 次** —— 次数分不开这两者，
-#     却把慢循环掐死了：audit→code 曾被次数闸挡住 3 次，而那三次 ④ 都把被点名的那条
-#     **修好了**（R1/R2/R3 共 5 个 hard id 无一重复，每轮点名的项都被下一轮独立复验确认落地）。
-#     ⇒ 只拦**速率**：窗口内回退过密才算自旋。
+#     普通失败（非 claim、根本没有轮数计数器）也一样循环。
+#     ⑫ 是唯一安全的 —— 它的默认目标是后序的 ⑬，会被 `_target_index` 拒掉。
+#   ⇒ 闸只能加在托管自己的动作上，不能指望各门禁自己的轮数。
+#   闸拦的是速率，不是"总次数 ≤ 3"：要防的是自旋（门禁秒判失败 ⇒ 一轮几秒），
+#     而慢循环（一轮一小时、每轮都在真干活）与快自旋都是 3 次 —— 次数分不开这两者，
+#     只拦次数会把慢循环掐死。⇒ 只拦速率：窗口内回退过密才算自旋。
 #     判据用"窗内次数"而不是"两条之间的间隔"，是因为**一轮跑多久**取决于阶段本身（④ 一小时、
 #     门禁几分钟），固定间隔阈值会把"正常的快门禁"误判成自旋。
 # `state["auto_rollback_times"]` **刻意不在 run_all 里清** —— 清了就等于没闸（见上）。
 #   守着这条的是 `regression/test_workflow.py::test_the_spin_guard_survives_a_new_run`
 #   （AST 找 run_all 的赋值目标 + 一条"它确实会清 fix_rounds"的正对照）。
 # 两个字面量（不读环境变量）：`_num` 定义在 2217 行、比这一段**晚**，模块级用不了它。
-#   与旧的 `AUTOPILOT_ROLLBACK_MAX = 3` 同一风格 —— 要调就改这里。
+#   要调就改这里。
 AUTOPILOT_SPIN_WINDOW = 1800     # 观察窗（秒）= 30 分钟
 AUTOPILOT_SPIN_MAX = 4           # 窗内允许的自动回退次数；到第 5 次判自旋
 
@@ -1439,7 +1935,15 @@ _LIB_INSTRUCTION_USERS = {
     "docs/GEOMETRY.md": {"drawio", "figreview"},
     # 共享绘图方法库：④ 出图、⑦ 改图、⑧ 判图都直接读它。改了 SKILL/tokens/
     # catalog/studio.py 而这三段不标 stale，旧回执就会按旧画风/旧语言继续跑。
-    "skills/figure-studio": {"code", "drawio", "figreview", "verify"},
+    "skills/research-figures/data-figures": {"code", "drawio", "figreview", "verify"},
+    # ⑤ 的机械地板现在也跑数据锁（④/⑤ 用 `--no-meta`）。文件不在上面的整目录
+    #   entry 的 audit 成员里，不单列的话改锁校验后 ⑤ 的旧回执会原样复用。
+    "skills/research-figures/data-figures/scripts/figure_lock.py":
+        {"code", "audit", "drawio", "figreview", "verify"},
+    # 图 spec claim/statistics 判据：④ 交付前自检、⑤ 机械地板、⑮ 终验共用。
+    # ⑧ 只判图，不再跑这个数据契约检查（否则会 ⑧→④→⑤⑥⑦ 循环）。
+    "skills/research-figures/data-figures/scripts/check_spec_claims.py":
+        {"code", "audit", "verify"},
     "lib/result_contract": {"code", "audit", "robustness", "drawio", "format",
                         "write", "verify"},
     "config/result_contract.json": {"code", "audit", "drawio", "verify"},
@@ -1447,11 +1951,20 @@ _LIB_INSTRUCTION_USERS = {
     # 骨架/版式判据：⑨/⑭/⑦ 的 SKILL 都要求 agent 手工运行它。
     # 它不在任何阶段的包导入链上，也不被 `_prompt_fingerprint()` 哈希（那只哈希 server.py）——
     # 不显式放进这张表，改完检查器后旧回执会被原样复用，新判据一次都没跑过
-    # （2026-10-17 用户要求修；守它的是 `regression/test_doc_drift.py`）。
+    # （守它的是 `regression/test_doc_drift.py`）。
     "lib/web/check_skeleton.py": {"write", "format", "drawio"},
+    # 图计划判据：⑦ 写计划、⑧ 机械地板、⑨ 排图面、⑭ 判哪些可选图可迁、⑮ 终验都要跑同一份。
+    # 不显式列入，改判据后旧回执会按旧判据复用（同 check_skeleton 的教训）。
+    "skills/7Route-diagram/scripts/check_figure_plan.py":
+        {"drawio", "figreview", "write", "format", "verify"},
     # 创新台账判据：② 写、③ 审、④ 测、⑤ 复核、⑥ 稳健性、⑨ 引用。改它必须让这些阶段失配，
     # 否则旧回执会按旧 schema 复用（同 check_skeleton 的教训）。
     "lib/web/check_innovation.py": {"analysis", "review", "code", "audit", "robustness", "write"},
+    # 实现保真契约：④ 写契约/证据、⑤ 独立复核、⑩ 引用认证、⑮ 终验抽查。
+    # 判据本身进入这些阶段的 instructions 指纹，改检查逻辑后旧回执不会静默复用。
+    "lib/web/implementation_contract.py": {"code", "audit", "mathproof", "verify"},
+    "lib/web/check_implementation_contract.py": {"code", "audit", "mathproof", "verify"},
+    "config/implementation_contract.json": {"code", "audit", "mathproof", "verify"},
     # 创新门禁的**开关**：文件存在 = 这三个门禁的机械地板要跑台账核对。
     #   开关本身也是判据 —— 加/删它必须让 ③⑤⑮ 的裁决失配（否则旧回执会按"没开"的
     #   旧结论复用，台账再坏也拦不住）。
@@ -1516,7 +2029,8 @@ _REFERENCE_USERS = {f: users | _REFERENCE_USERS_DEFAULT
                     for f, users in _REFERENCE_USERS.items()}
 
 
-# ---------- 前序报告：哪些**不必**进本阶段的输入指纹 ----------
+# 前序报告：哪些**不必**进本阶段的输入指纹
+
 # `_input_split` 的默认是"**所有**前序阶段的报告全收"（保守，见下面的纪律）。这条默认
 # 有一个代价：**上游阶段写自己的报告，会把所有后继阶段一起作废** —— 哪怕它报告里说的
 # 那件事一个字没变。⑬⑭ 正卡在 ⑮ 前面，于是每次 ⑬/⑭ 落笔（哪怕它判"判词不属实、不动稿"，
@@ -1544,38 +2058,84 @@ _REPORT_INPUT_EXCLUDE = {
     "verify": {"FIX_REPORT.md", "FORMAT_REPORT.md"},  # ⑮ 的两份"都只是扫过一眼"
 }
 
-# 阶段 → 除前序报告外**还要算进输入**的路径（补的是"真在看、但以前没进指纹"的东西）。
-# ⑮ 验收逐项对账的就是提交件本身，可 `paper_appendix/`（附录A.pdf 的 LaTeX 工程）、
-#   `reports/SUBMISSION_MANIFEST.json`（提交清单）、`运行说明.md` **此前谁都没进指纹** ——
-#   改了附录，⑮ 的回执照样判"新鲜"，这是**漏**（给少了那一侧），与上面的"给多了"一起修。
+# 阶段 → 除前序报告外还要算进输入的路径（补的是"真在看、但不在指纹里"的东西）。
+# ⑮ 验收逐项对账的就是提交件本身，而 `paper_appendix/`（附录A.pdf 的 LaTeX 工程）、
+#   `reports/SUBMISSION_MANIFEST.json`（提交清单）、`运行说明.md` 原本不在指纹里 ——
+#   改了附录，⑮ 的回执照样判"新鲜"；下表把它们补进来（给少了那一侧，与上面的"给多了"一起修）。
 _EXTRA_INPUT_PATHS = {
     # 创新台账拆成四份：② design / ④ measurement / ⑥ robustness / ⑨ paper，
     #   ⑤ 的复核仍是独立的 INNOVATION_AUDIT.json。这里只把**该阶段只读**的那几份
     #   放进输入指纹：每份文件只由它的拥有者写，所以不会出现"跑完自己失配"。
     "review": ["reports/INNOVATION_LEDGER.json"],
     "code": ["reports/INNOVATION_LEDGER.json"],
-    "audit": ["reports/INNOVATION_LEDGER.json", "reports/INNOVATION_MEASUREMENT.json"],
+    # ⑤ 也做图 spec claim/statistics 的早期核对：spec/brief/lock 变了必须重审，
+    # 否则旧回执会按旧 claim 放行（这正是 FIG-06/07 到 ⑧ 才暴露的那条缝）。
+    "audit": ["reports/INNOVATION_LEDGER.json", "reports/INNOVATION_MEASUREMENT.json",
+              "reports/IMPLEMENTATION_CONTRACT.json", "reports/IMPLEMENTATION_EVIDENCE.json",
+              "reports/PROBLEM_CONTRACT.json",
+              "figures/DATA_MANIFEST.json", "figures/*.lock.json",
+              "reports/CLAIMS.json", "reports/panel_candidates.json"],
     "robustness": ["reports/INNOVATION_LEDGER.json", "reports/INNOVATION_MEASUREMENT.json",
-                   "reports/INNOVATION_AUDIT.json"],
-    # ⑨ 的结构计划来自读题事实与运行期 profile；两者以前都没进指纹。
+                   "reports/INNOVATION_AUDIT.json", "reports/PROBLEM_CONTRACT.json",
+                   "figures/DATA_MANIFEST.json", "figures/*.lock.json",
+                   "reports/CLAIMS.json"],
+    # ⑨ 的结构计划来自读题事实与运行期 profile；两者原先不在指纹里，这里补上。
     "write": ["reports/INTAKE.json", "runtime/effective_profile.json",
               "reports/INNOVATION_LEDGER.json", "reports/INNOVATION_MEASUREMENT.json",
-              "reports/INNOVATION_ROBUSTNESS.json", "reports/INNOVATION_AUDIT.json"],
+              "reports/INNOVATION_ROBUSTNESS.json", "reports/INNOVATION_AUDIT.json",
+              "reports/IMPLEMENTATION_CONTRACT.json", "reports/IMPLEMENTATION_AUDIT.json",
+              "reports/PROBLEM_CONTRACT.json", "reports/FIGURE_PLAN.md"],
+    # ⑩ 只审论文，但它必须读 ⑤ 已认证的实现契约/证据/复核；这几份变了，旧论文裁决
+    #   可能仍在给旧代码背书 —— 必须重判。⑩ 自己不再把 code/ 当主要审计对象。
+    "mathproof": ["reports/IMPLEMENTATION_CONTRACT.json",
+                  "reports/IMPLEMENTATION_EVIDENCE.json",
+                  "reports/IMPLEMENTATION_AUDIT.json"],
+    # ⑬ 现在会按 IMPLEMENTATION_AUDIT 判断“中心公式能不能改”；⑪ 也可能核对跨问公式。
+    #   不让它们随认证变化重跑，就会拿旧认证改新公式。
+    "cross": ["reports/IMPLEMENTATION_CONTRACT.json", "reports/IMPLEMENTATION_AUDIT.json",
+              "reports/PROBLEM_CONTRACT.json"],
+    "fix": ["reports/IMPLEMENTATION_CONTRACT.json", "reports/IMPLEMENTATION_AUDIT.json"],
+    # ⑭ 只读 ⑦ 的图计划（正文/附录归属），不能自己改 plan；plan 变了必须重判排版。
+    "format": ["reports/FIGURE_PLAN.md", "reports/PROBLEM_CONTRACT.json"],
     # ⑦/⑧ 的图清单与图意契约：改了 task list / claim / recipe，图和门禁都必须重判。
     # ④/⑦ 解耦后还要看数据包与 spec：④ 重出 bundle、改了字段/claim，⑦ 必须重渲。
     # 锁文件按图逐个存在，下面 `_input_paths` 里用 glob 动态补（不能写死名单）。
-    "drawio": ["reports/FIGURE_PLAN.md", "reports/FIGURE_BRIEF.json",
-               "reports/figure_briefs", "reports/FIGURE_POLISH_QUEUE.json",
-               "figures/data", "figures/spec", "figures/plate_*.py",
-               "skills/plate-figure", "skills/mathmodel-figure-templates"],
-    "figreview": ["reports/FIGURE_PLAN.md", "reports/FIGURE_BRIEF.json",
-                  "reports/figure_briefs", "figures/data", "figures/spec",
-                  "figures/plate_*.py", "skills/plate-figure",
-                  "skills/mathmodel-figure-templates"],
+    # ④ 的任务清单是 ⑦ 的输入；⑦ 自己的 FIGURE_PLAN.md 是输出，不能列进 ⑦ 的输入
+    # （否则 ⑦ 写完 plan 就把自己的输入指纹改了，run_stage 会判 unverified）。
+    "drawio": ["reports/FIGURE_TASKS.md", "reports/CLAIMS.json",
+               "reports/PROBLEM_CONTRACT.json",
+               "reports/panel_candidates.json", "reports/FIGURE_POLISH_QUEUE.json",
+               "figures/data", "figures/DATA_MANIFEST.json",
+               "skills/research-figures/director",
+               "skills/research-figures/atlas/atlas_runtime",
+               "skills/research-figures/atlas/figures/data",
+               "skills/research-figures/atlas/panel_registry.json",
+               "skills/research-figures/PHASE1C_CONTRACT.md",
+               "skills/research-figures/diagrams"],
+    "figreview": ["reports/FIGURE_TASKS.md", "reports/FIGURE_PLAN.md",
+                  "reports/PROBLEM_CONTRACT.json",
+                  "reports/panel_candidates.json",
+                  "figures/data", "figures/DATA_MANIFEST.json", "figures/spec",
+                  "figures/composite_plan.json",
+                  "figures/make_composites.py",
+                  "reports/CLAIMS.json", "reports/figure_map.json",
+                  "reports/panel_plan.json", "reports/VISUAL_REVIEW.md",
+                  "skills/research-figures/director",
+                  "skills/research-figures/atlas/atlas_runtime",
+                  "skills/research-figures/atlas/figures/data",
+                  "skills/research-figures/atlas/panel_registry.json",
+                  "skills/research-figures/PHASE1C_CONTRACT.md",
+                  "skills/research-figures/diagrams"],
     "verify": ["paper_appendix", "reports/SUBMISSION_MANIFEST.json", "运行说明.md",
-               "figures/data", "figures/spec", "reports/INNOVATION_LEDGER.json",
+               "reports/FIGURE_PLAN.md",
+               "figures/data", "figures/DATA_MANIFEST.json", "figures/spec",
+               "figures/composite_plan.json",
+               "figures/make_composites.py",
+               "reports/INNOVATION_LEDGER.json",
                "reports/INNOVATION_MEASUREMENT.json", "reports/INNOVATION_ROBUSTNESS.json",
-               "reports/INNOVATION_PAPER.json", "reports/INNOVATION_AUDIT.json"],
+               "reports/INNOVATION_PAPER.json", "reports/INNOVATION_AUDIT.json",
+               "reports/IMPLEMENTATION_CONTRACT.json", "reports/IMPLEMENTATION_EVIDENCE.json",
+               "reports/IMPLEMENTATION_AUDIT.json", "reports/PROBLEM_CONTRACT.json"],
 }
 
 
@@ -1640,6 +2200,15 @@ def _stage_index(sid, stages=None):
     return None
 
 
+def _has_figure_manifest() -> bool:
+    """New data contract is active once ④ writes ``figures/DATA_MANIFEST.json``.
+
+    Legacy workspaces (only ``figures/spec``) keep the old ownership until ④
+    reruns, so their receipts and ⑦ inputs do not suddenly lose the spec.
+    """
+    return (ROOT / "figures" / "DATA_MANIFEST.json").is_file()
+
+
 def _input_paths(stage):
     """本阶段「产物所依据的事实」的**路径清单** —— `_input_split` 那半份指纹就是它的哈希。
 
@@ -1659,6 +2228,13 @@ def _input_paths(stage):
             continue
         art.append("paper" if rep.startswith("paper") else "reports/" + rep)
     art += _expand_rels(_EXTRA_INPUT_PATHS.get(stage["id"], []))
+    # Legacy workspaces have only spec (④ wrote it).  Keep it in the figure
+    # stages' inputs until the next ④ run emits DATA_MANIFEST.json; otherwise
+    # old receipts would look stale for a contract they never ran under.
+    if not _has_figure_manifest():
+        art = [p for p in art if p != "figures/DATA_MANIFEST.json"]
+        if stage["id"] in ("audit", "robustness", "drawio", "figreview"):
+            art.append("figures/spec")
     if stage["id"] in ("drawio", "figreview", "verify"):
         # 一图一锁，名单由盘上现算；新增/删除一张图也会让指纹变。
         art += [p.relative_to(ROOT).as_posix()
@@ -1677,7 +2253,7 @@ def _input_paths(stage):
         # `figures/` **刻意不在**这里（`skills/8Figure-gate/SKILL.md` 说的"它搬过家"就是这件）：
         #   画图脚本住 `figures/make_figures.py`，而图的内容里没有任何数值结论 ——
         #   把它算进输入指纹，改一行配色就要连锁重跑 ⑤⑥⑦⑧。图谱自己靠
-        #   `visualization.evidence` 的登记表（脚本/数据/配置的签名）判"过期了要重渲"，
+        #   `lib.visualization.evidence` 的登记表（脚本/数据/配置的签名）判"过期了要重渲"，
         #   比整目录哈希精确。脚本若被写进 `code/` 就落回这个指纹里 ⇒
         #   `regression/test_stale_noise.py::test_the_data_figure_script_lives_under_figures` 抓它。
     if i_code is not None and index >= i_code:
@@ -1722,10 +2298,12 @@ def _input_split(stage):
     i_write = _stage_index("write")
     i_code = _stage_index("code")
 
-    # ---------- artifacts：题目给的事实 + 上游产物 + 环境 ----------
+    # artifacts：题目给的事实 + 上游产物 + 环境
+
     art = _input_paths(stage)
 
-    # ---------- instructions：做法要求 ----------
+    # instructions：做法要求
+
     ins = ["skills/" + stage["skill"], "CLAUDE.md", "AGENTS.md"]
     # `skills/_references` **按文件**给，不再是整目录—— 见 _REFERENCE_USERS
     #   上面那段：整目录进指纹会让该目录下任何一次编辑命中**全部 16 个阶段**，而门禁不享受
@@ -1779,7 +2357,8 @@ def _input_digest(stage):
     return art + ":" + ins
 
 
-# ---------------- 版式改动不作废内容判据 ----------------
+# 版式改动不作废内容判据
+
 # ⑭排版只做版式手术（浮体/间距/表宽/页数压缩），它改完**不该**把
 # ⑩数学论证门禁 / ⑪跨问一致性 / ⑫评分标终审 拉回来重判 —— 排版不改正确性。
 # 代价：⑭ 每次落笔 `paper/sections/*.tex`（例如式(14) 后的 `\par\vspace{9pt}`），
@@ -1862,6 +2441,40 @@ def _layout_superseded(stage):
     return _later_paper_owner(stage, owners=_polisher_owners(sid)) is not None
 
 
+_APPENDIX_SECTIONS = ("paper_appendix/sections", "paper_appendix/main.tex")
+
+
+def _appendix_sections_digest():
+    """附录正文的当前指纹（只给“⑬ 只改了附录”这条交接判据用）。
+
+    为什么不把 `paper_appendix/sections` 加进 ⑪/⑫ 的**输入指纹**：
+    ⑯ demo 会合法改写 `paper_appendix/sections/A_appendix.tex`（插入展示节、顺延图号）。
+    一旦进指纹，每次完整重跑都会让 ⑪/⑫ 失效 ⇒ ⑪→⑫→⑬→…→⑯ 永续环，
+    正是 `_DEMO_OWNED_PATHS` 当初要堵的那条。这里改成**只在交接那一刻记基线**：
+    ⑬ 真改了附录、而该门禁的输入指纹又只看 `paper/` 时，用基线强制它回评一次。
+    """
+    try:
+        return fingerprint(ROOT, list(_APPENDIX_SECTIONS))
+    except Exception:                       # noqa: BLE001 —— 判据算不出来时不要拦住返修
+        return ""
+
+
+def _handoff_appendix_moved(ret_sid):
+    """⑬ 是否改过附录，而当前门禁的输入指纹看不到它？
+
+    ⑮ 的输入虽然含 `paper_appendix`，但 `A_appendix.tex` 在 `_DEMO_OWNED_PATHS`
+    里被排除（防 ⑯ 的合法改写造成永续环）⇒ ⑬ 只改这个文件时 ⑮ 也看不见。
+    交接基线只在“⑪/⑫/⑮ → ⑬ → 回来”这段存在，⑯ 在其后，故不会误伤 demo。
+    """
+    if ret_sid not in ("cross", "rubric", "verify"):
+        return False
+    before = str(state.get("fix_handoff_appendix") or "")
+    if not before:
+        return False
+    now = _appendix_sections_digest()
+    return bool(now and now != before)
+
+
 def _review_object_stale(stage):
     """该阶段的**审查对象**（artifacts + 自己的产物）是否已变 —— **不看 instructions**。
 
@@ -1912,6 +2525,15 @@ def _save_receipt(stage, manual=False):
 
 def _output_digest(stage):
     rels = _expand_rels(ARTIFACTS.get(stage["id"], []))
+    # A legacy ④ receipt includes figures/spec because ④ wrote it.  Keep that
+    # hash stable until the next ④ run switches the workspace to DATA_MANIFEST;
+    # the legacy ⑦ never owned it, so it must not enter ⑦'s output digest.
+    if not _has_figure_manifest():
+        rels = [r for r in rels if r != "figures/DATA_MANIFEST.json"]
+        if stage["id"] == "code":
+            rels.append("figures/spec")
+        elif stage["id"] == "drawio":
+            rels = [r for r in rels if r != "figures/spec"]
     # `figures/` 里**渲染出来的成品**刻意不进任何阶段指纹（输入侧见 _input_digest）：
     #   若把整目录 figures/ 塞进 code 的产物，再按 `ARTIFACTS["drawio"]` 白名单去排除
     #   drawio 写的图 —— 那个白名单是静态的，而**画什么图由题目决定**：
@@ -1919,8 +2541,8 @@ def _output_digest(stage):
     #   fig_coupling / fig_geometry / fig_mesh / fig_shrink_coord 一个都没被排除。
     #   后果是第一轮跑完 drawio 后，续跑 code 时输出指纹必然失配 → 最重的阶段
     #   （小时级优化/仿真）从零重跑，并级联拖垮整条下游。
-    #   ④/⑦ 解耦后**数据图层**是例外：`figures/data` / `figures/spec` / `*.lock.json`
-    #   是 ④ 的交付物（不含像素），必须进 ④ 的产物指纹 —— 否则 bundle 被改了 ④ 的
+    #   ④/⑦ 解耦后**数据图层**是例外：`figures/data` / `figures/DATA_MANIFEST.json` /
+    #   `*.lock.json` 是 ④ 的交付物（不含像素），必须进 ④ 的产物指纹 —— 否则 bundle 被改了 ④ 的
     #   回执照样算新鲜；`figure_lock.py verify` 再从语义上兜一层。
     #   成品图的**完整性 + 新鲜度**仍由 figures/manifest.json 逐张 sha256 + `python -m
     #   visualization audit` 负责（15Verification 会跑它）。
@@ -1983,6 +2605,18 @@ def _write_hil_decision(stage, reason, pending=None):
             L.append(f"| {i.get('id')} | {i.get('severity')} | {i.get('category')} | "
                      f"{CONTENT_TARGETS.get(i.get('category'), '?')} | {str(i.get('evidence'))[:90]} |")
         L.append("")
+        details = [(i, d) for i in issues for d in (i.get("details") or [])
+                   if isinstance(d, dict)]
+        if details:
+            L += ["## 逐条明细（面板的「🛠 手工修复」里同一份）", ""]
+            for i, d in details:
+                L.append(f"- **{d.get('id')}**（{d.get('kind') or '条目'}，"
+                         f"→ {CONTENT_TARGETS.get(i.get('category'), d.get('target') or '?')}）")
+                if d.get("evidence"):
+                    L.append(f"  - 依据：{d['evidence']}")
+                if d.get("fix"):
+                    L.append(f"  - 怎么改：{d['fix']}")
+            L.append("")
     if pending:
         rec = pending.get("recommended")
         src_label = {"handback": "agent 主动交回", "verdict": "门禁裁决给出",
@@ -2020,7 +2654,8 @@ def _write_hil_decision(stage, reason, pending=None):
     log("已生成人工决策清单 reports/HIL_DECISION.md")
 
 
-# ---------------- ⓪ 读题：上传原件 → AI 读 → 人确认 ----------------
+# ⓪ 读题：上传原件 → AI 读 → 人确认
+
 # 契约：上传题目就是**上传一个文件夹**，交给 AI 自己读取并分析，AI 读完之后
 #   把读到的东西展示给用户、让用户核对"读得对不对"，核对通过才进链。
 #
@@ -2150,7 +2785,7 @@ def _intake_ai_facts():
 def _intake_panel_fields():
     """确认页要的数据。**每次都从盘上现算**，不靠 pending 快照。
 
-    为什么不能只存快照：`_load_pending()` 的"旧版本驱动写的快照"分支（:2500）会调
+    为什么不能只存快照：`_load_pending()` 的"缺字段的快照"分支（:2500）会调
       `_build_pending(...)` 整份重算 —— 只存在于快照里的字段会被静默丢掉，用户重启之后
       看到一个只有「再试一次」的空面板，而且**看不出少了东西**。
     长文本（题面、机械抽取、AI 报告）**不进这里**：`/api/state` 每 4 秒轮询一次，
@@ -2557,7 +3192,8 @@ def _halt(stage, reason, status="blocked", *, kind="failure", decision=None, tai
     except Exception:
         pass
 
-# ---------------- Windows 存活探测（ctypes，无第三方依赖） ----------------
+# Windows 存活探测（ctypes，无第三方依赖）
+
 # 目的：区分「子进程真在远程长推理（握着 ESTABLISHED 连接）」与「代理静默掐断连接后子进程干等假死」。
 _tcp_pid_cache = None
 def _established_tcp_pids():
@@ -2654,23 +3290,54 @@ def _kill_tree(pid):
     except Exception:
         pass
 
-# ---------------- claude 调用（线程读 stdout + 异步看门狗判活/强杀） ----------------
-def _model_settings_args(env):
-    """把模型三键做成 `--settings` 的两个参数；一个键都没配就返回空表。
+# claude 调用（线程读 stdout + 异步看门狗判活/强杀）
 
-    为什么**只**放子进程 env 不管用（2026-10-04 实测）：`claude` 读的是**它自己的
+#: 模型相关环境变量：全部要随 `--settings` 递进去，否则用户级
+#: `~/.claude/settings.json` 的 `env` 会压过子进程环境。
+#: API_KEY 与 AUTH_TOKEN 二选一；子 agent / 后台小活也必须由项目配置，
+#: 不能靠“本机恰好有这么一份 settings”。
+MODEL_ENV_KEYS = (
+    "ANTHROPIC_BASE_URL",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_MODEL",
+    "ANTHROPIC_SMALL_FAST_MODEL",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL",
+    "ANTHROPIC_DEFAULT_FABLE_MODEL",
+    "CLAUDE_CODE_SUBAGENT_MODEL",
+)
+
+
+def _model_settings_args(env, project_keys=None):
+    """把项目 `/.env` 里的模型键做成 `--settings` 的两个参数。
+
+    为什么**只**放子进程 env 不管用（实测）：`claude` 读的是**它自己的
       settings 链**，用户级 `~/.claude/settings.json` 里的 `env` 块压得过继承来的环境变量。
       把 `ANTHROPIC_BASE_URL` 指到一个本地监听再 spawn，claude **一个请求都不发**、
       照样把话答完 —— 也就是说 `.env` 里那把钥匙从来没被用过（面板上「测试连接」通了、
       真跑也出结果，走的却全是 settings 里那套）。命令行 `--settings` 是唯一压得过它的
       通道：同一把令牌，从这里递进去才会真的出现在请求头上。
-    只带**非空**的键，且**没有令牌就一概不插手**：订阅/登录态用户（以及从仓库克隆下来
-      还没配 `.env` 的人）靠 claude 自己的凭据跑；塞一份空 env 等于把人家的登录顶掉，
-      而只把端点强指过去、又没有令牌可用，只会把他们从"能跑"变成 401 —— 比不改更坏。
+
+    **档位别名只认 `.env` 里写过的键**（`_DOTENV_KEYS`）：驱动进程可能继承 Claude Code
+      自己的用户级 env（本机 `~/.claude/settings.json` 就有 `ANTHROPIC_DEFAULT_*` /
+      `CLAUDE_CODE_SUBAGENT_MODEL`）。把继承来的值原样塞进 `--settings` 等于又把机器
+      配置带了回来 —— 换台机器结果就会变。基础四键仍沿用“环境变量优先”的旧口径
+      （临时 `$env:` 调试时要生效）。
+
+    只带**非空**的键；**没有令牌/API_KEY 就一概不插手**：订阅/登录态用户（以及从仓库
+      克隆下来还没配 `.env` 的人）靠 claude 自己的凭据跑；塞一份空 env 等于把人家的登录
+      顶掉，而只把端点强指过去、又没有令牌可用，只会把他们从"能跑"变成 401 —— 比不改更坏。
     """
-    cfg = {k: (env.get(k) or "").strip()
-           for k in ("ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_MODEL")}
-    if not cfg["ANTHROPIC_AUTH_TOKEN"]:
+    base_keys = {"ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN",
+                 "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL"}
+    keys = set(_DOTENV_KEYS if project_keys is None else project_keys)
+    cfg = {k: (env.get(k) or "").strip() for k in MODEL_ENV_KEYS
+           if k in base_keys or k in keys}
+    # 两种凭据二选一都算“配了”：只看 AUTH_TOKEN 的话，只填 API_KEY 的用户
+    #   的 `.env` 完全没进 `--settings`，最后仍走用户级 settings/CLI 登录。
+    if not (cfg.get("ANTHROPIC_AUTH_TOKEN") or cfg.get("ANTHROPIC_API_KEY")):
         return []
     cfg = {k: v for k, v in cfg.items() if v}
     return ["--settings", json.dumps({"env": cfg})]
@@ -2680,8 +3347,8 @@ def _claude_worker(cmd, sh):
     """在线程里跑 claude。Windows 事件循环对管道 readline 的 wait_for 取消不可靠，
     故把阻塞读取移出事件循环；看门狗在外部用 ctypes 探测子进程是否真在干活。
     线程内只往 sh 里写（GIL 保护下安全），日志交给主循环定时排空（emit 只能在事件循环线程）。"""
-    # 出站代理：**只把 API 端点摘出代理**（规则、真因与原来那版的毛病见上面
-    # `_apply_proxy_policy()` 那段）。模块级已经改过 `os.environ`，这里这份拷贝自然带着；
+    # 出站代理：只把 API 端点摘出代理（规则与理由见上面 `_apply_proxy_policy()` 那段）。
+    #   模块级已经改过 `os.environ`，这里这份拷贝自然带着；
     # 再调一次是**幂等**的兜底 —— `_claude_worker` 是可被单测直接调用的入口，
     # 而单测（以及任何 import 后才设 `ANTHROPIC_BASE_URL` 的用法）晚于模块级那次。
     env = os.environ.copy()
@@ -2701,7 +3368,7 @@ def _claude_worker(cmd, sh):
     #   _effective_limits 默认 30 分钟 → 同样转黄灯（OVERTIME_KILL=False 不杀，等你决定）；
     #   /api/stop 与「取消并重试」随时强杀进程树。这些都比 CLI 那个 600s 更懂"慢但在干活"。
     env["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] = "0"
-    # hook 的 tool_calls.jsonl 用 FMA_STAGE 归属阶段；以前这里没注入，
+    # hook 的 tool_calls.jsonl 用 FMA_STAGE 归属阶段；不注入的话，
     # 日志里 stage 永远为空，工具调用证据无法按阶段归档。
     env["FMA_STAGE"] = str(sh.get("sid") or "")
     # 模型三键随 `--settings` 走：光在 env 里递，claude 会用它自己 settings 里那套
@@ -2712,7 +3379,7 @@ def _claude_worker(cmd, sh):
     sh["pid"] = p.pid
     # 登记 pid：服务被外部强杀时子进程会变孤儿，下次启动靠这份登记把它们收掉。
     _register_stage_pid(p.pid)
-    # 工具调用日志的展示长度：原来 110 字符在宽屏日志面板里只占左半行，
+    # 工具调用日志的展示长度：110 字符在宽屏日志面板里只占左半行，
     #   后半截命令被吞掉，看起来像“前端截断”。500 与 hook 的 tool_calls.jsonl
     #   上限对齐；前端 LOG_LINE_MAX=3000 仍是最后一道保险。
     short = lambda s, n=500: (s or "").replace("\n", " ")[:n]
@@ -2784,7 +3451,8 @@ def _claude_worker(cmd, sh):
     sh["tail"] = tail
     sh["done"] = True
 
-# ---------------- 运行参数：默认值在代码里，可被 `.env` / 环境变量覆盖 ----------------
+# 运行参数：默认值在代码里，可被 `.env` / 环境变量覆盖
+
 # 为什么放 `.env` 而**不是** `config/runtime.local.json`：后者被整份哈希进 ④ 及下游的
 #   **输入指纹**（见 `_env_identity`）—— 往那儿加一个旋钮 = 动一下就让 ④ 起整链重跑。
 #   `.env` 不进任何阶段的指纹 ⇒ 改它只影响驱动自己，重启即生效。
@@ -2822,7 +3490,8 @@ STALL_SILENT = _num("FMA_STALL_SILENT", 300)   # 无输出+无连接+无CPU 连�
 STALL_CONN = _num("FMA_STALL_CONN", 1200)      # 仅有半开连接而无输出/CPU 的最长容忍
 STALL_SAMPLE = _num("FMA_STALL_SAMPLE", 5)     # 看门狗采样间隔（秒）
 
-# ---- 人工决策（黄灯）----
+# 人工决策（黄灯）
+
 MAX_ATTEMPTS_PER_STAGE = 1   # 每阶段只执行 1 次：失败即转黄灯交用户决定（见 CLAUDE.md 工作流说明）
 # 「延长本次限时」的口径：
 #     默认 30 分钟 → 到点亮黄灯问 → 你**追加** 10 分钟 ⇒ 本次临时上限 40 分钟
@@ -2856,10 +3525,11 @@ CALL_HARD_CAP = _num("FMA_CALL_HARD_CAP", 10800)   # 单次 claude 调用硬上�
                         # 代价远超多等 30 分钟。改需重启生效。
 CALL_PROTOCOL_CAP = _num("FMA_CALL_PROTOCOL_CAP", 900)  # 协议级修复（只补写 .verdict.json）的短上限
 WAIT_AFTER_KILL = _num("FMA_WAIT_AFTER_KILL", 60)       # 看门狗强杀后最多再等读循环结束多久（秒）
-# ---- 「主 agent 已交卷，但后台任务还持有进程」的收尾 ----
-#   Workflow/后台 Agent 会让 `claude -p` 在**所有**后台任务结束后才退出。主 agent 已经
-#   输出最终答复、报告也已落盘时，继续等只会陪后台复核空转（2026-10-23 ⑧：25-agent
-#   Workflow 还剩 5 个 verify，进程空转 80 分钟，日志里只有每 10 分钟一次自动延长）。
+# 「主 agent 已交卷，但后台任务还持有进程」的收尾
+
+#   Workflow/后台 Agent 会让 `claude -p` 在所有后台任务结束后才退出。主 agent 已经
+#   输出最终答复、报告也已落盘时，继续等只会陪后台复核空转（只剩少数 verify agent
+#   时进程仍会空转，日志里只有每 10 分钟一次自动延长）。
 #   看门狗按 `_result_exit_ready` 结束进程树，并按**正常完成**（rc=0）收尾 —— 不是
 #   被打断，不走回滚/还原快照那条路。
 RESULT_EXIT_QUIET = _num("FMA_RESULT_EXIT_QUIET", 60)   # 收到最终 result 后再等多久（秒）
@@ -2884,8 +3554,8 @@ def _note_stream_event(obj, sh):
         sh["turn_end_at"] = time.time()
     elif obj.get("type") == "system" and obj.get("subtype") in (
             "hook_response", "stop_hook_summary"):
-        # Stop hook 的收尾事件 = 主 agent 的回合结束。实测（2026-10-23，与阶段同一组
-        # --include-hook-events 参数）流里是 `system/hook_response` + `hook_event:"Stop"`；
+        # Stop hook 的收尾事件 = 主 agent 的回合结束。开启 --include-hook-events 后，
+        # 流里是 `system/hook_response` + `hook_event:"Stop"`；
         # `stop_hook_summary` 是会话转录里的同义事件，保留兼容。
         if obj.get("subtype") == "hook_response":
             if obj.get("hook_event") != "Stop" and obj.get("hook_name") != "Stop":
@@ -2948,18 +3618,29 @@ def _result_exit_ready(sid, t0, sh, now):
         return False
 
 
-# ---------------- 人工决策（黄灯）：上限、预估解析、待决策上下文 ----------------
+# 人工决策（黄灯）：上限、预估解析、待决策上下文
 
-# 单次墙钟上限的**按阶段默认值**。只有一个全局默认（30 分钟）时，
-#   各阶段的固有耗时差着一个量级：④ 编码计算实测一轮 **51.9 min**（`tmp/repair/run_all_r3.log`
-#   的「== 完成：总用时 3113.7 s ==」）⇒ **每轮必然**弹一次超时黄灯要人点「延长」
-#   而「🛑 停止」就在同一面板上 —— 离丢掉整段重算只差一次点错，所以这个默认值必须按阶段给。
-#   这里只给**有实测证据**的阶段抬高默认值；用户点过「延长」仍以他的值为准，
+
+# 单次墙钟上限的按阶段默认值。只有一个全局默认（30 分钟）时，
+#   各阶段的固有耗时差着一个量级：④ 编码计算一轮约 52 分钟 ⇒ 每轮必然弹一次超时黄灯
+#   要人点「延长」，而「停止」就在同一面板上 —— 离丢掉整段重算只差一次点错，
+#   所以这个默认值必须按阶段给。
+#   这里只给有长尾证据的阶段抬高默认值；用户点过「延长」仍以他的值为准，
 #   天花板仍是 `RETRY_CAP_MAX`。
 #   **别因此关掉这盏灯**：它管的是"长时间没动静"，该看见的时候还得看见（假死由
 #      `STALL_SILENT`/`STALL_CONN` 管，比它灵敏得多）。想全局调就改 `.env` 的
 #      `FMA_RETRY_CAP_DEFAULT`；想给别的阶段也抬，往这张表里加。
-STAGE_CAP_DEFAULT = {"code": 5400}          # ④：90 分钟（实测 51.9 min 的 1.7 倍）
+STAGE_CAP_DEFAULT = {
+    "code": 5400,       # ④：90 分钟（约为实际一轮耗时的 1.7 倍）
+    # 下面几个是文字/版式阶段的耗时依据：
+    #   · ⑪ cross：单轮 30–41 分钟，默认 30 分钟会频繁触发延长；
+    #   · ⑭ format：常被连续延长，按 2h 给；
+    #   · ⑮ verify：长跑可达 89 分钟（见 SKILL 注释），按 2.5h 给。
+    # 只抬“不延长时的默认值”，天花板仍是 RETRY_CAP_MAX；假死由 STALL_SILENT/CONN 判。
+    "cross": 5400,
+    "format": 7200,
+    "verify": 9000,
+}
 
 
 def _default_cap(sid):
@@ -3014,7 +3695,7 @@ def _code_fp():
     使「方法变没变」在产物层面可机器比对（详见 _references/stage_discipline.md 第四节）。
 
     必须排除 `code/outputs/`：那是**产物**，写一个 npz 就会改整目录指纹 ⇒ 该值退化成
-    批次戳，每轮都把上一版产物全判成「方法变了」（2026-10-17 实测：注入值
+    批次戳，每轮都把上一版产物全判成「方法变了」（实测：注入值
     cb5256c098fe，盘上 6 份 .meta.json 记的是 e3f944903258 ⇒ scan_reuse 永远 stale）。
     """
     try:
@@ -3060,7 +3741,8 @@ def _rubric_hands_off():
     return bool(decision.get("issues"))
 
 
-# ---------------- 人工定点修复后的重新认证（attest）----------------
+# 人工定点修复后的重新认证（attest）
+
 # 问题：回执答的是「盘面跟上次成功时一样吗」。人工修好的产物，答案必然是「不一样」——
 # 于是驱动认为该阶段需要重做，而重做恰恰要**推翻刚做好的人工修正**。回执模型在
 # 「人工修改」这一种情况下是反的。
@@ -3071,7 +3753,8 @@ MANUAL_DIR = LOG_DIR / "quality" / "manual"
 
 
 # 每个阶段对应哪些**客观校验**。空列表 = 该阶段本来就没有客观可验的东西
-# （纯文稿类：文献方向、数学论证、跨问一致性）—— 那时由人来担这个判断，不阻塞。
+# （纯文稿类：文献方向、跨问一致性）—— 那时由人来担这个判断，不阻塞。
+# 数学论证现在也要核实现契约的结构（⑩ 只审论文，但必须逐条登记 ⑤ 的认证项）。
 #
 # 必须**按阶段**选，不能一把梭全跑：这几个校验都是**全工作区级**的
 #   （result_contract 查 results/、publication 查 paper/、visualization 查 figures/）。
@@ -3081,14 +3764,17 @@ MANUAL_DIR = LOG_DIR / "quality" / "manual"
 _MANUAL_CHECK_FOR = {
     "analysis":   ["task_contract", "receipt_ledger"],
     "review":     ["task_contract"],
-    "code":       ["result_contract", "visualization"],
-    "robustness": ["result_contract"],
-    "audit":      ["result_contract"],
-    "drawio":     ["visualization"],
-    "write":      ["publication", "visualization"],
-    "format":     ["publication", "visualization"],
-    "mathproof":  [], "cross": [],
-    "verify":     ["publication", "visualization", "result_contract"],
+    "code":       ["result_contract", "visualization", "implementation_contract",
+                   "problem_contract"],
+    "robustness": ["result_contract", "problem_contract"],
+    "audit":      ["result_contract", "implementation_contract", "problem_contract"],
+    "drawio":     ["visualization", "problem_contract"],
+    "figreview":  ["problem_contract"],
+    "write":      ["publication", "visualization", "problem_contract"],
+    "format":     ["publication", "visualization", "problem_contract"],
+    "mathproof":  ["implementation_contract"], "cross": ["problem_contract"],
+    "verify":     ["publication", "visualization", "result_contract",
+                   "implementation_contract", "problem_contract"],
     "fix":        ["publication", "visualization"],
     "literature": [], "demo": [],
 }
@@ -3098,8 +3784,8 @@ def _manual_checks(stage_id):
     """人工认证前必跑的**客观校验**（按阶段选，见 `_MANUAL_CHECK_FOR`）。
 
     返回 {"ran": [...], "failed": [...]}。原则：**能客观验的必须验，验不过就不许认证** ——
-    否则等于替驱动撒谎，重演 `reports/_KNOWN_WRITING_RESIDUALS.md` §0 记的那次
-    「人手改 verdict 洗成 PASS」。但**没得验的就不验**，不能拿无关阶段的检查当门。
+    否则等于替驱动撒谎，把人手改过的 verdict 洗成 PASS。但**没得验的就不验**，
+    不能拿无关阶段的检查当门。
     """
     ran, failed = [], []
     want = _MANUAL_CHECK_FOR.get(stage_id, [])
@@ -3116,6 +3802,15 @@ def _manual_checks(stage_id):
 
     if "result_contract" in want and (ROOT / "config/result_contract.json").exists():
         run("result_contract audit", lambda: audit_results(ROOT, rendered=False))
+    if "implementation_contract" in want and (impl_contract.enabled(ROOT)
+                                               or (ROOT / impl_contract.CONTRACT_REL).is_file()):
+        _impl_stage = stage_id if stage_id in ("code", "audit", "mathproof") else "audit"
+        # 人工认证只跑**结构/覆盖**；实质 FAIL 是 ⑤ 的判词，不能由 attest 洗成通过。
+        run("implementation contract", lambda: impl_contract.structural_issues(ROOT, _impl_stage))
+    if "problem_contract" in want and problem_contract.enabled(ROOT):
+        _pc_stage = stage_id if stage_id in problem_contract.CHECK_STAGES else "all"
+        run("problem contract",
+            lambda: problem_contract.hard_problems(ROOT, _pc_stage))
     if "publication" in want and (ROOT / "config/publication.json").exists() \
             and (ROOT / "paper" / "main.pdf").exists():
         run("publication check", lambda: audit_publication(ROOT))
@@ -3140,7 +3835,7 @@ def _taken_over(idx, store):
       · 面板会永久把 `产物已改` 挂在 write 头上（本文件自己的注释说这个标记的用途是
         「人工改过哪个阶段」的机器判据）；
       · `_attest_default` 会默认把 attest 指向 write，诱导人去认证一份自己没动过的东西。
-    （此前靠「接管路径顺手重存一次 write 回执」把标记压掉；那条重存又会抹掉「人工认证」标记，
+    （接管路径顺手重存回执会把标记压掉，也会抹掉「人工认证」标记；
     所以改成在**读取侧**解释，两边都不牺牲。）
 
     判据：存在后序阶段 T，其回执有效，且 T 的产物集与本阶段的产物集有交集。
@@ -3155,7 +3850,7 @@ def _taken_over(idx, store):
             # 与 `_later_paper_owner` / `_taken_over_by` 同一套判据：**只比事实半份**
             #   （artifacts + outputs）。拿整份 digest（含 instructions）比时，改一条共享的
             #   `CLAUDE.md` 就会让所有 owner 的匹配落空 ⇒ 面板误报「产物已改」、
-            #   attest 默认指错阶段（2026-10-17 审计实测）。
+            #   attest 默认指错阶段。
             if (orec.get("artifacts") == _input_digest(t)
                     and orec.get("outputs") == _output_digest(t)):
                 return t["id"]
@@ -3211,8 +3906,8 @@ def _do_attest(target, note, cur_sid=None):
 
     所有校验都在这儿，缺一不可：
       · 目标必须是已知阶段（且当有黄灯时，必须是当前阶段或其**前序**）
-      · **门禁阶段不能认证** —— 要放行门禁请用 disclose，否则重演
-        `_KNOWN_WRITING_RESIDUALS.md` §0 记的那次「手改 verdict 洗成 PASS」
+      · **门禁阶段不能认证** —— 要放行门禁请用 disclose，否则会把人工改过的
+        verdict 洗成 PASS
       · 产物必须真的在盘上 —— 对不存在的产物写回执等于撒谎
       · 客观校验（页数/结果契约/图证据）必须过 —— 过不了就不许认证
       · 写盘后**重新读盘**自检，确认落盘的是它自己算的那份
@@ -3225,7 +3920,7 @@ def _do_attest(target, note, cur_sid=None):
     st = STAGES[ti]
     if st.get("gate"):
         raise HTTPException(400, "门禁阶段不能人工认证 —— 要放行门禁请用「接受并披露」"
-                                 "（人工把 verdict 洗成 PASS 那次污染就是这么来的）")
+                                 "（人工把 verdict 洗成 PASS 会造成同样污染）")
     if target == "intake":
         # ⓪ 读题用「确认」而不是「人工认证」：认证的语义是"产物没坏、只是被手工重做了"，
         #   它会写 manual 回执并把这一阶段直接标完成 —— 那就把"这批上传原件还没被人核对过"
@@ -3365,7 +4060,7 @@ def _action_set(sid, kind, status, has_artifact, attest_default,
 def _borrowed_upstream_issues(stage):
     """非门禁阶段**交回**时，把它上一轮拿到的**上游门禁回执**里的未解决项借过来。
 
-    为什么需要它：⑦技术路线图 交回 ④编码计算 时，
+    为什么需要它：⑥稳健性 交回 ④编码计算 时，
     它自己**不是门禁**（`gate=None`）⇒ `_build_pending` 给它 `{}` ⇒ pending 的 `issues`
     天然为空，两个消费者于是**一起失明**：
 
@@ -3496,8 +4191,8 @@ def _build_pending(stage, kind, status, reason, *, verdict="", decision=None, ta
         #   挂上「产物已改」（demo 全链跑完后就会这样）。
         _cur = store.records.get(sid) or {}
         try:
-            _oc = bool(_cur) and _cur.get("outputs") != out_digest
-        except Exception:
+            _oc = bool(_cur) and _cur.get("outputs") != _output_digest(stage)
+        except (OSError, TypeError, ValueError):
             _oc = False
         candidates.append({"id": attest_default, "unchanged": False, "out_changed": _oc,
                            "attestable": not stage.get("gate"),
@@ -3543,9 +4238,26 @@ def _build_pending(stage, kind, status, reason, *, verdict="", decision=None, ta
             "attempts": dict(state.get("attempts") or {}), "tail": (tail or "")[-1500:],
             "has_artifact": bool(has_artifact),
             "estimate": _parse_scale_estimate(tail),
+            # ⑬ 暂停/失败时把交接方一起落进 pending：驱动重启后
+            # `_load_pending` 据此恢复 `fix_loop_return`，否则「再试一次」还是会
+            # 从 ⑬ 直接走去 ⑭，跳过 ⑪/⑫。
+            "fix_handoff": (str(state.get("fix_loop_return") or "")
+                            if sid == "fix" else ""),
+            # 交接时的附录基线也要跨进程存活：否则暂停-重启后 ⑬ 只改附录，
+            # ⑪/⑫ 仍然会被“输入指纹只看 paper/”骗过去、跳过复评。
+            "fix_handoff_appendix": (str(state.get("fix_handoff_appendix") or "")
+                                     if sid == "fix" else ""),
+            # 复评批的 id 与轮数也要落盘：驱动重启后 `_load_pending` 靠它恢复
+            # 「上一轮清单」与「同一批已修几轮」，否则重启会把同一批当成首轮
+            # （新 soft 被错降级 / 已到顶的批次又白送 3 轮）。
+            "fix_required": [str(x) for x in (state.get("fix_required") or [])
+                             if str(x).strip()],
+            "fix_required_owner": str(state.get("fix_required_owner") or ""),
+            "fix_rounds": {str(k): int(v) for k, v in (state.get("fix_rounds") or {}).items()
+                           if isinstance(v, (int, float))},
             "created_at": datetime.now().isoformat()}
     # ⓪ 读题的面板字段**从盘上现算**合进来，不靠快照：
-    #   `_load_pending()` 的"旧版本驱动写的快照"分支会调本函数**整份重算** ——
+    #   `_load_pending()` 的"早期驱动写下的快照"分支会调本函数**整份重算** ——
     #   只存在于快照里的字段会被静默丢掉 ⇒ 重启之后用户看到一个只有「再试一次」的空面板，
     #   而且**看不出少了东西**。现算既修这个，也让重启前后的黄灯内容一致。
     if sid == "intake" and kind == "intake":
@@ -3556,7 +4268,8 @@ def _build_pending(stage, kind, status, reason, *, verdict="", decision=None, ta
     return out
 
 
-# ---------------- 披露豁免（机器可读）----------------
+# 披露豁免（机器可读）
+
 # 「接受并披露」必须落成显式标记，不能靠写 reason 散文 ——
 # reports/_KNOWN_WRITING_RESIDUALS.md §0 记着这条：机器只读 status 不读 reason ——
 # 只靠写 reason 散文的话，人只能去手改 .verdict.json 把 REVISE 洗成 PASS。
@@ -3612,29 +4325,25 @@ def _append_residual(stage, reason, verdict, issues, note, run_id):
     return p
 
 
-# ---------------- 阶段 agent 的 pid 登记 + 孤儿收容 ----------------
+# 阶段 agent 的 pid 登记 + 孤儿收容
+
 # 为什么需要：驱动把每个阶段 spawn 成 `claude -p` **子进程**。走界面上的「停止」时驱动
 #   会 `taskkill /T` 强杀进程树；但用 `taskkill /F` 杀**服务本身**（外部强杀、任务管理器
 #   结束进程、崩溃）时，**子进程不会被一起杀** —— 它们变成孤儿继续跑、继续往 reports/ 写。
 #   孤儿的危害：它和新起一轮的 analysis 会并发改写**同一份报告与题意契约**，
 #   结果是契约锚点对不上、门禁判 task_contract_failed —— 现场看起来只是"随机失败"。
 STAGE_PIDS = LOG_DIR / "quality" / "stage_pids.json"
-# ---------------------------------------------------------------------------
 # 驱动自己的 pid 档案（`runtime/driver.pid`）。
 #
-# 2026-10-15 的事故催生了它：④编码计算的 agent 想清掉"残留的 stray python"，于是
-#   `tasklist | grep python` 数出两个 python.exe、`taskkill /F` 两个一起杀 —— 其中一个
-#   **就是驱动本体**（`lib/web/server.py` 也是个 python.exe，跟它的后台计算长得一模一样）。
-#   现场：控制台窗口当场消失（launch.py 直接跑 python.exe，进程一死窗口就没了）、
-#   日志断在半句、这一轮从 ④ 白跑。而 `taskkill /F` 不给对方任何写日志的机会 ⇒
-#   事后只能靠翻阶段 agent 的会话转录才查得出是谁干的。
+# 阶段 agent 要清进程时必须按 pid 操作，并先读这份档案跳过驱动：驱动本体也是 python.exe，
+#   跟阶段自己的后台计算长得一模一样；按进程名 `taskkill /F` 会把驱动一起杀掉，
+#   控制台与日志随之中断，而且不给对方写日志的机会，事后很难判断是谁杀的。
 #
-# 于是留这份档案，两个用途：
+# 档案两个用途：
 #   ① 阶段 agent 的纪律里点名"`runtime/driver.pid` 里那个 pid 永远不许碰"
 #      （`CLAUDE.md` / `AGENTS.md` / `skills/_references/stage_discipline.md` 三处都写了）；
 #   ② 下一任驱动启动时能说出**上一任没有正常退出**（而不是只留一句泛泛的"被外部强杀"），
 #      并把 pid 打进就绪横幅 —— 下次再出这种事，一眼就知道死的是哪个 pid。
-# ---------------------------------------------------------------------------
 DRIVER_PID = LOG_DIR / "driver.pid"
 
 
@@ -3676,7 +4385,7 @@ def _console_ctrl(event):
     """控制台事件处理器：**用来把"人关窗口"和"被强杀"分开**。
 
     Windows 给控制台进程发的事件里：`2`=关闭窗口、`5`=注销、`6`=关机。
-    而 **`taskkill /F` 一个事件都不发** —— 这就是那条分水岭：2026-10-15 的现场是
+    而 **`taskkill /F` 一个事件都不发** —— 这就是那条分水岭：现场是
     阶段 agent 把驱动当 stray python `taskkill /F` 掉，什么痕迹都没留下，下一任驱动
     只能看到"pid 档案还在、而那个 pid 死了"，于是那句话只能写成含糊的"被杀/崩了/断电"。
     收到事件 ⇒ **是人手动关的**（那是最常见的重启方式）⇒ 如实记一行、并把 pid 档案撤掉
@@ -3723,7 +4432,7 @@ def _register_stage_pid(pid):
     为什么要记 driver：这份登记表是**跨实例共享**的一个文件。同时活着两个驱动时
       （例如手动 `python lib/web/server.py --port 8902` 再起一个做试验 —— `run.bat`
       有端口探测会挡，手动起挡不住），第二实例启动时的收容会把**第一实例正在用的阶段 agent**
-      当成孤儿杀掉。这与"自己人杀自己人"是同一族事故（见下面 `_reap_orphan_agents` 的说明）。
+      当成孤儿杀掉。这与"自己人杀自己人"是同一类问题（见下面 `_reap_orphan_agents` 的说明）。
       记下 spawn 者之后，收容前先看它还在不在：还在 ⇒ 那不是孤儿，跳过。
     只留最近 50 条，防无限增长。
     """
@@ -3777,7 +4486,7 @@ def _reap_orphan_agents(kill=None):
     **也不杀"别人正在用的"**：登记表是跨实例共享的，条目里记着 spawn 它的那个驱动。
       收容前先看那个驱动还在不在 —— 还在 ⇒ 那不是孤儿，跳过。
       没有这一条时：手动再起一个驱动（`--port 8902`）就会把第一个实例正在跑的阶段 agent 杀掉，
-      与"自己人杀自己人"是同一族事故。老格式（纯 int，不知道谁 spawn 的）按孤儿处理。
+      与"自己人杀自己人"是同一类问题。老格式（纯 int，不知道谁 spawn 的）按孤儿处理。
     """
     try:
         if not STAGE_PIDS.is_file():
@@ -3816,7 +4525,8 @@ def _reap_orphan_agents(kill=None):
     return len(killed)
 
 
-# ---------------- 待决策项的落盘（重启存活）----------------
+# 待决策项的落盘（重启存活）
+
 PENDING_FILE = LOG_DIR / "quality" / "pending_decision.json"
 
 
@@ -3856,15 +4566,15 @@ def _set_pending(p):
 
 
 # `_build_pending` **总会**算出来的字段。重启时从盘上复活的那份 pending 若缺其中任何一个，
-# 说明它是**旧版本驱动**序列化下来的 —— 那时它剩下的字段（截断上限、默认值、推荐的落点…）
-# 都是旧口径，照原样复活等于把旧代码的判断当成现状显示给用户。
+# 说明它是**旧驱动**序列化下来的 —— 缺的字段（截断上限、默认值、推荐的落点…）
+# 仍是过时判断，照原样复活等于把旧代码的判断当成现状显示给用户。
 # 缺字段的三种典型形态：`retry_cap_max=1800`（实际已是 10800）、`retry_extra_default` 缺失
 # （面板算不出"追加 N 分钟后上限 = …"）、`advisories_total` 缺失（面板把 12 条说成全部）。
 PENDING_FRESH_KEYS = ("advisories_total", "retry_extra_default", "retry_extra_max")
 
 
 def _pending_from_an_older_driver(p):
-    """这份复活的 pending 是旧版本驱动写的吗？（缺任一 PENDING_FRESH_KEYS 即判是）"""
+    """这份复活的 pending 缺新字段吗？（缺任一 PENDING_FRESH_KEYS 即判是）"""
     return any(k not in (p or {}) for k in PENDING_FRESH_KEYS)
 
 
@@ -3924,6 +4634,23 @@ def _load_pending():
     try:
         if PENDING_FILE.exists():
             p = json.loads(PENDING_FILE.read_text(encoding="utf-8"))
+            # 驱动重启后恢复 ⑬ 的交接方：pending 是跨进程落盘的，内存态
+            # `fix_loop_return` 不是。没有这一步，暂停-重启-再试一次仍会跳过 ⑪/⑫。
+            if p and p.get("stage") == "fix" and p.get("fix_handoff"):
+                state["fix_loop_return"] = str(p["fix_handoff"])
+            if p and p.get("stage") == "fix" and p.get("fix_handoff_appendix"):
+                state["fix_handoff_appendix"] = str(p["fix_handoff_appendix"])
+            # 复评批跨进程恢复：`fix_required` 用来识别「上一轮清单」，
+            # `fix_rounds` 用来延续同一批的 3 轮上限。早期版本写下的 pending 没有这两个字段
+            # —— 那就当首轮处理，不报错（与「旧快照整份重算」同一保守方向）。
+            if p and isinstance(p.get("fix_required"), list):
+                state["fix_required"] = [str(x) for x in p["fix_required"] if str(x).strip()]
+            if p and p.get("fix_required_owner"):
+                state["fix_required_owner"] = str(p["fix_required_owner"])
+            if p and isinstance(p.get("fix_rounds"), dict):
+                state["fix_rounds"] = {
+                    str(k): int(v) for k, v in p["fix_rounds"].items()
+                    if isinstance(v, (int, float))}
             if p and p.get("kind") == "overtime" and p.get("stage") in STAGE_IDX:
                 # 超时黄灯的语义是「**进程还在跑**，只是超了限时，等你决定延长还是取消」。
                 #   进程一死这个语义就不成立了 —— 原样复活会给出两个**报成功却什么都不做**的
@@ -3936,9 +4663,9 @@ def _load_pending():
                 p = {k: v for k, v in p.items()
                      if k not in ("limit_kind", "estimate", "retry_cap_default")}
                 p = dict(p, kind="failure", status="interrupted",
-                         # 降级后要**和普通失败黄灯一样能选**。原来想「保留原 actions 里的
-                         # disclose」，但 overtime 的 actions 是 ["retry","extend"](+attest)，
-                         # 永远不含 disclose —— 于是重启后拿不到「接受并披露」这个最省的出口。
+                         # 降级后要和普通失败黄灯一样能选：overtime 的 actions 只有
+                         # ["retry","extend"](+attest)，永远不含 disclose —— 必须直接补上，
+                         # 否则重启后拿不到「接受并披露」这个最省的出口。
                          # 中断的产物能不能披露本来就是人判断的事，直接给。
                          actions=["retry", "rollback", "disclose"],
                          reason=("【进程已不在】" + str(p.get("reason") or "")
@@ -3989,10 +4716,10 @@ def _load_pending():
                 _mark(p)
                 log(f"⚠️ 复活的黄灯所依据的裁决已过期（判据/输入变过）→ 已按当前盘面重算：{_note}")
             elif p and p.get("stage") in STAGE_IDX and _pending_from_an_older_driver(p):
-                # 旧版本驱动序列化下来的 pending：它剩下的字段都是**旧口径**，照原样复活
-                #   等于把旧代码的判断当成现状显示给用户（`retry_cap_max=1800`
-                #   而实际已是 10800、缺 `retry_extra_default` 导致面板算不出追加后的上限、
-                #   缺 `advisories_total` 导致面板把"带下来的 12 条"说成全部）。
+                # 缺少新字段的 pending 不能照原样复活，否则会把过时判断当成现状显示给用户
+                #   （`retry_cap_max=1800` 而实际已是 10800、缺 `retry_extra_default`
+                #   导致面板算不出追加后的上限、缺 `advisories_total` 导致面板把
+                #   "带下来的 12 条"说成全部）。
                 #   按当前盘面重算一份 —— 黄灯本身留着，只是字段换成本版的。
                 st = STAGES[STAGE_IDX[p["stage"]]]
                 p = _build_pending(st, p.get("kind") or "failure", p.get("status") or "blocked",
@@ -4000,7 +4727,7 @@ def _load_pending():
                 _set_pending(p)
                 state["halt_gate"] = True
                 _mark(p)
-                log("⚠️ 复活的黄灯是旧版本驱动写的（缺新字段）→ 已按当前盘面重算，"
+                log("⚠️ 复活的黄灯缺新字段 → 已按当前盘面重算，"
                     "避免用旧口径的值渲染面板。")
             elif p and p.get("stage") in STAGE_IDX:
                 # `actions` 必须**按当前驱动现算**。
@@ -4057,6 +4784,18 @@ async def _call(prompt, sid, cap=None):
         log("⚠️ 未找到 claude.exe（VSCode 扩展可能正在更新），本次调用放弃。")
         return (-1, "claude.exe not found (extension updating?)", False)
     cmd = [str(cbin), "-p", prompt, "--output-format", "stream-json", "--verbose"]
+    # 项目级隔离：
+    #   · 只加载仓库 `.claude/settings.json` 与 `.claude/settings.local.json`，
+    #     不读用户级 `~/.claude/**`（settings / CLAUDE.md / skills / agents）。
+    #     否则同一份仓库在“装过别的技能”的机器上会换一套做法 —— 这是环境依赖的典型表现。
+    #   · MCP 只认本阶段 `--mcp-config` 显式给的文件；用户自己的 MCP server 不再
+    #     偷偷挂到所有阶段上。
+    #   · 默认连 Skill 工具一起关：阶段 agent 的输入是 `skills/<name>/SKILL.md` 文件，
+    #     不靠技能发现；要调试项目技能可设 FMA_DISABLE_SKILLS=0。
+    cmd += ["--setting-sources", "project,local"]
+    cmd += ["--strict-mcp-config"]
+    if os.environ.get("FMA_DISABLE_SKILLS", "1") != "0":
+        cmd += ["--disable-slash-commands"]
     if MODEL: cmd += ["--model", MODEL]
     if STAGE_EFFORT:
         cmd += ["--effort", STAGE_EFFORT]
@@ -4067,9 +4806,8 @@ async def _call(prompt, sid, cap=None):
     if mcp_file and mcp_file.is_file():
         cmd += ["--mcp-config", str(mcp_file)]
     # Stop hook 事件是“主 agent 的回合结束”在流里的唯一信号（`_result_exit_ready`
-    # 靠它收掉后台 Workflow 留下的进程）——**必须始终加**。实测（2026-10-23）：
-    # 不加这个 flag 时流里只有 result；而 result 恰好在后台任务未结束时不会发出，
-    # 兜底就永远不触发。
+    # 靠它收掉后台 Workflow 留下的进程）——必须始终加。不加这个 flag 时流里只有
+    # result；而 result 恰好在后台任务未结束时不会发出，兜底就永远不触发。
     cmd += ["--include-hook-events"]
     # 面板排障开关：只控制子 agent 文本转发（这个才会把 web_run.log 撑爆）。
     if os.environ.get("FMA_STREAM_DETAIL") == "1":
@@ -4256,7 +4994,8 @@ async def _call(prompt, sid, cap=None):
     stalled = bool(sh["stalled"]) and not sh.get("early_exit")
     return (sh["rc"] if sh["rc"] is not None else -1), sh["tail"], stalled
 
-# ---------------- 计时：跨重跑/跨重启累计 ----------------
+# 计时：跨重跑/跨重启累计
+
 # 规则：阶段 elapsed = 该阶段历次运行片段的累计；总耗时 = elapsed_base + 本次 run_all 的墙钟。
 # run_all 完整收口(run_completed)后，下一次 start 才整体归零（换题/重跑起点）；中途 stop/关机/挂起一律续跑累计。
 CLOCK_FILE = LOG_DIR / ".runclock.json"
@@ -4486,6 +5225,15 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
             if state["stopping"]:
                 break
             note = round_hint
+            # ⑨/⑩/⑬/⑭ 的返修轮：除了门槛提示，再钉一条“只改点名处、不重做全篇”。
+            # 只在**确实是返修**时加（有回执/交接单）；「人工重试」可能是上次写到一半
+            # 崩了、根本没有可复评的清单，不能拿增量提示拦住它正常重写。
+            _repair_round = bool(fix_handoff) or bool(
+                note and not note.lstrip().startswith("【人工重试】"))
+            if sid in _TEXT_REPAIR_STAGES and _repair_round:
+                _inc = _incremental_repair_note(sid)
+                if _inc and _inc.strip() not in note:
+                    note = (note + _inc).strip()
             if attempt > 1:
                 note += f"\n第 {attempt} 次执行：上次失败或未生成有效产物。失败摘要：{tail[-1500:]}"
             state["attempts"][sid] = int((state.get("attempts") or {}).get(sid, 0)) + 1
@@ -4587,7 +5335,7 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
             #     ② 回执已被写下（`_produced`）
             #     ③ 进程正常退出、产物在盘上、且门禁的裁决侧车**不是** UNVERIFIED
             #        —— 兜住"agent 刚写完就被按暂停"那一瞬间：那种新产物是完整的，
-            #        不该被旧版换回去。骨架会被 ③ 排除（骨架的 status 就是 UNVERIFIED）。
+            #        不该被旧产物换回去。骨架会被 ③ 排除（骨架的 status 就是 UNVERIFIED）。
             _produced = bool(_receipt_store().records.get(sid))
             _keep_new = _succeeded or _produced or (
                 rc == 0 and not stalled and _artifact_ok(stage)
@@ -4601,7 +5349,7 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
                 #   （裁决侧车也在 `_stage_rels` 里、一并搬回 ⇒ 裁决与产物仍然对应）。
                 #   不补这一步的后果：**暂停一次**，该阶段从此**永远没有回执**
                 #   ⇒ 之后每一轮点「开始全链」都重跑它（③ 建模评审门禁 会被反复重判）。
-                #   只在**这一条路**补：产物已原路搬回、盘面确实等于旧版 ⇒ 如实；
+                #   只在**这一条路**补：产物已原路搬回、盘面确实等于旧产物 ⇒ 如实；
                 #   失败/部分产出那条路**照旧不回填**（「不出产物就不许拿旧产物冒充完成」，
                 #   由 `test_noop_cannot_reuse_old_completion_marker` 钉着）。
                 _save_receipt(stage)
@@ -4697,11 +5445,11 @@ def check_handback(cur_idx):
         # 落点必须走**选定产物目录**下的 cache：不传 `dest_root`
         #   会落到旧常量 `CACHE = ROOT/"cache"` —— 那是**项目根**下的第二个 cache 根，
         #   不在 `CLEANUP_RELS` 里 ⇒ 🧹清理永远不动它、面板的产物视图也看不见它。
-        #   这曾是改版漏搬的最后一个默认落点调用者。
+        #   所有默认落点调用者都必须传 `dest_root`。
         from lib.delivery.core import delivery_name
         # `delivery_name` 对含 `\/:*?"<>|` 的题目标识**会抛 ValueError**（它自己的约定），
         #   而题目标识是 `.env`/面板可填的。这里不设防的话 ⇒ 一个手滑的标识（例如
-        #   `2026A:B`）会把链炸成"驱动异常"，而不是一条能看懂的提示。照 `_delivery_status`
+        #   `A题:B`）会把链炸成"驱动异常"，而不是一条能看懂的提示。照 `_delivery_status`
         #   与 `_redo_from` 那两处的处置一致（同一类问题）。
         try:
             _stamp = delivery_name(_recorded_problem_id())
@@ -4737,7 +5485,8 @@ def _innovation_floor(stage_id):
     没有这个文件时一律跳过 —— 那批全链用例大多不碰台账，拿新判据去拦会把它们成片打红
     （它们测的是编排，不是创新台账）。
     """
-    check_stage = {"review": "design", "audit": "audit", "verify": "write"}.get(stage_id)
+    check_stage = {"analysis": "design", "review": "design",
+                   "audit": "audit", "verify": "write"}.get(stage_id)
     if check_stage is None or not (ROOT / "config/innovation.json").exists():
         return None
     problems = check_innovation.validate(ROOT, check_stage)
@@ -4745,14 +5494,36 @@ def _innovation_floor(stage_id):
         return None
     # 目标按**谁有权改**分：③ 只审设计，台账归 ②；⑤ 的实测/复核归 ④（⑤ 是门禁，
     #   不能改自己的输入）；⑮ 默认核对成稿引用（归 ⑨），但 write 阶段现在还会报
-    #   “2.5 为空 / 没有模型层 / 缺 closure”这类设计问题 —— 那不是 ⑨ 能补的，
+    #   “创新点小节为空 / 没有模型层 / 缺 closure”这类设计问题 —— 那不是 ⑨ 能补的，
     #   必须回 ②，否则 ⑨ 会带着同一份台账反复重跑。
     design_markers = ("panel", "schema_version", "`report`", "`items` 必须", "`items` 至少",
-                      "items[", "`baselines` 至少", "baselines[", "模型层", "2.5 不能为空",
+                      "items[", "`baselines` 至少", "baselines[", "模型层", "不能为空",
                       "没有 adopted", "core 必须是", "primary_guard", "baseline_id", "kind=",
                       "缺创新台账", "创新台账不可读")
     text = " ".join(problems)
-    if stage_id == "review" or any(marker in text for marker in design_markers):
+    measurement_markers = ("INNOVATION_MEASUREMENT", "measurement 缺失",
+                           "measurement 未", "measurement 的")
+    robustness_markers = ("INNOVATION_ROBUSTNESS", "survives=false",
+                          "robustness 缺失", "robustness 未", "core=false")
+    audit_markers = ("INNOVATION_AUDIT", "审计缺失", "复核缺失",
+                     "audit 未", "audit 缺")
+    paper_markers = ("INNOVATION_PAPER", "paper.section", "paper.claim_id",
+                     "key_processing", "关键处理X", "2.5 只写", "2.5 引用")
+    # 设计台账自己的缺口（没有 no_adoption_reason / 基线卡 / panel 不全）优先回 ②；
+    # 否则「台账没解释 + 论文侧也没证据」会被 paper_markers 抢走、错送 ⑨。
+    design_blockers = ("no_adoption_reason", "缺创新台账", "创新台账不可读",
+                       "`baselines`", "panel.lenses", "没有 adopted")
+    if stage_id == "verify" and any(m in text for m in design_blockers):
+        target = "analysis"
+    elif stage_id == "verify" and any(m in text for m in measurement_markers):
+        target = "code"
+    elif stage_id == "verify" and any(m in text for m in robustness_markers):
+        target = "robustness"
+    elif stage_id == "verify" and any(m in text for m in audit_markers):
+        target = "audit"
+    elif stage_id == "verify" and any(m in text for m in paper_markers):
+        target = "write"
+    elif stage_id == "review" or any(marker in text for marker in design_markers):
         target = "analysis"
     elif stage_id == "audit":
         target = "code"
@@ -4771,14 +5542,21 @@ def _innovation_floor(stage_id):
                  "delta/source/passed/primary；contribution：delta 或定性 evidence）；"
                  "reports/INNOVATION_AUDIT.json 由 ⑤ 复核后写，④ 不要代写；"
                  "测失败就改 downgraded + downgrade_reason",
-        "verify": "回 ⑨ 论文撰写补齐台账 paper.section/claim_id；2.5 只写 ⑤ 复核 PASS 的"
-                  "innovation/contribution（innovation 另需 ⑥ survives=true），"
-                  "rejected/downgraded 只能进局限/负结果",
-        "verify_analysis": "回 ② 建模设计补模型贡献：2.5 不能为空，至少 1 条可 adopted 的"
-                           "innovation 或 contribution；候选里要有 closure/structure/criterion，"
+        "verify": "回 ⑨ 论文撰写补齐台账 paper.section/claim_id。"
+                  "若合并 ④/⑤/⑥ 后 adopted 为空（测失败后全部 downgraded）："
+                  "在 INNOVATION_PAPER.json 为这些 contribution 写 "
+                  "key_processing={section,claim_id}，或在 note 里点名小节与每一条关键处理并给证据；"
+                  "论文 §2.4/2.5 必须真有「关键处理X：」正文，不能只在 sidecar 补话。"
+                  "若有 adopted，仍只写 ⑤ PASS 的 innovation/contribution"
+                  "（innovation 另需 ⑥ survives=true）；rejected/downgraded 不能冒充 adopted 创新。",
+        "verify_analysis": "回 ② 建模设计补台账：若没有 adopted，写 no_adoption_reason"
+                           "（或至少 1 条可 adopted 的 innovation/contribution）；"
+                           "候选里要有 closure/structure/criterion，"
                            "panel.lenses 至少 4 个，closure 与 adversarial 各需其一"
-                           "（纯优化题可用 optimization 顶替其中一项）；"
-                           "schema 见 skills/2Modeling-design/references/innovation-ledger.md",
+                           "（纯优化题可用 optimization 顶替其中一项）。"
+                           "若 ④/⑤/⑥ 已把全部候选降级，② 只需如实写 no_adoption_reason，"
+                           "论文侧由 ⑨ 用 key_processing 收口；schema 见 "
+                           "skills/2Modeling-design/references/innovation-ledger.md",
     }
     if target == "analysis":
         fix = fixes["verify_analysis"] if stage_id == "verify" else fixes["review"]
@@ -4827,7 +5605,7 @@ def _skeleton_floor():
     """
     if not (ROOT / "paper/sections").is_dir():
         return None
-    problems = check_skeleton.skeleton_issues(ROOT)
+    problems = check_skeleton.skeleton_issues(ROOT, stage="verify")
     if not problems:
         return None
     # `skeleton_issues` 把「模板没装 / 正文目录没找到 / 结构配置坏了」也当问题返回（CLI rc=2）。
@@ -4855,9 +5633,9 @@ def _mechanical_floor(stage):
       又因为那条路刻意不重存回执 ⇒ 之后每一轮都还是 stale ⇒ **永远不跑**。
     返回一个 decision dict（不返回 = 地板通过）或 None。
     """
-    if not stage.get("gate"):
+    if not stage.get("gate") and stage["id"] != "analysis":
         return None
-    if stage["id"] in {"review", "audit", "verify"}:
+    if stage["id"] in {"analysis", "review", "audit", "verify"}:
         failed = _innovation_floor(stage["id"])
         if failed is not None:
             return failed
@@ -4875,6 +5653,87 @@ def _mechanical_floor(stage):
                     "issues": [{"id": "result_contract", "severity": "hard", "evidence": "; ".join(problems),
                                 "fix": "按 docs/RESULT_CONTRACT.md 补全或刷新结构化结果及独立校验；先复用已保存结果，不默认重跑优化器",
                                 "recheck": "python -m lib.result_contract audit"}]}
+    if (ROOT / "config/problem_contract.json").exists() and stage["id"] in problem_contract.CHECK_STAGES:
+        failed = problem_contract.floor(ROOT, stage["id"])
+        if failed is not None:
+            return failed
+    # 实现保真：④ 交契约+自检证据，⑤ 独立复核；
+    #   ⑤ 的门禁由机械地板再兜一层，防“审计文件写了 FAIL、报告却写 PASS”被放行。
+    #   ⑩ 只核对论文与 ⑤ 已认证的代码/设计，不再重做代码实现审计；但认证过期/未通过时
+    #   不得给论文背书 —— 由 mathproof_floor 在下游再拦一次。
+    if stage["id"] == "audit":
+        failed = impl_contract.audit_floor(ROOT)
+        if failed is not None:
+            return failed
+    if stage["id"] == "mathproof":
+        # 先看契约在不在：没有契约是 ④ 没交，直接回 ④，不要让 ⑤ 空跑一趟。
+        if (impl_contract.enabled(ROOT)
+                and not (ROOT / impl_contract.CONTRACT_REL).is_file()
+                and not (state.get("waived") or {}).get("audit")):
+            return {"status": "NEEDS_FIX", "reason": "implementation_contract_missing",
+                    "target": "code",
+                    "issues": [{"id": "implementation_contract", "severity": "hard",
+                                "category": "implementation",
+                                "evidence": "启用了实现保真契约，但缺 reports/IMPLEMENTATION_CONTRACT.json",
+                                "fix": "回 ④ 从建模报告提取中心公式/选择规则并写契约/证据；"
+                                       "⑩ 不能在无契约时给论文背书",
+                                "recheck": "python lib/web/check_implementation_contract.py --stage code"}]}
+        # ⑤ 被人工「接受并披露」时，不因为它没写审计而卡 ⑩；否则 ⑩ 必须拿到认证。
+        if (impl_contract.enabled(ROOT)
+                and not (ROOT / impl_contract.AUDIT_REL).is_file()
+                and not (state.get("waived") or {}).get("audit")):
+            return {"status": "NEEDS_FIX", "reason": "implementation_audit_missing",
+                    "target": "audit",
+                    "issues": [{"id": "implementation_audit", "severity": "hard",
+                                "category": "implementation",
+                                "evidence": "缺 reports/IMPLEMENTATION_AUDIT.json："
+                                            "⑤ 没有交付实现保真的独立复核",
+                                "fix": "回 ⑤ 按契约逐条独立复推并写审计；"
+                                       "⑩ 不能在无认证时给论文背书",
+                                "recheck": "python lib/web/check_implementation_contract.py --stage audit"}]}
+        if not (state.get("waived") or {}).get("audit"):
+            failed = impl_contract.mathproof_floor(ROOT)
+            if failed is not None:
+                return failed
+    # 图 spec 的 claim/statistics/unit 与数据锁是 ④ 的契约，不是 ⑦ 的画布；由 **⑤ 的机械地板**
+    # 在 ⑥/⑦ 之前抓住。⑧ 不再重复判数据契约（否则又会走 ⑧→④→⑤⑥⑦ 的整链循环）；
+    # robustness 依赖的 claim（κ/敏感性）由 ⑥ 在拿到 ROBUSTNESS_REPORT 后交回 ④。
+    if (stage["id"] == "audit"
+            and (ROOT / "config/visualization.json").exists()
+            and (any((ROOT / "figures" / "spec").glob("*.json"))
+                 or any((ROOT / "figures" / "data").glob("*.npz"))
+                 or any((ROOT / "figures").glob("*.lock.json")))):
+        problems = _check_figure_lock_issues()
+        if problems:
+            return {"status": "NEEDS_FIX",
+                    "reason": "figure_lock_failed", "target": "code",
+                    "issues": [{"id": "figure_lock", "severity": "hard",
+                                "category": "data_integrity",
+                                "evidence": "; ".join(problems),
+                                "fix": "回 ④ 重出 figures/data + spec + lock"
+                                       "（`studio.save_bundle` 会一起重签），再跑 "
+                                       "`figure_lock.py verify --no-meta`；⑤ 只判、不代改 spec，"
+                                       "也不要在 ⑦ 渲染之后再补锁。",
+                                "recheck": "python skills/research-figures/data-figures/scripts/"
+                                           "figure_lock.py verify --root . --no-meta"}]}
+        if ((ROOT / "figures" / "DATA_MANIFEST.json").is_file()
+                or any((ROOT / "figures" / "spec").glob("*.json"))):
+            problems = _check_spec_claims_issues()
+            if problems:
+                return {"status": "NEEDS_FIX",
+                        "reason": "figure_spec_claims_failed", "target": "code",
+                        "issues": [{"id": "figure_spec_claims", "severity": "hard",
+                                    "category": "data_integrity",
+                                    "evidence": "; ".join(problems),
+                                    "fix": "回 ④ 修 DATA_MANIFEST.json 的 claims/structures/"
+                                           "fields/statistics，并同步 reports/CLAIMS.json "
+                                           "与 figures/<id>.lock.json；这是 ④ 的锁内契约，"
+                                           "⑦ 只作图不能改，⑤ 只判、不代改，⑧ 也不再判数据。"
+                                           "修完重跑 check_spec_claims、"
+                                           "check_claim_data_sufficiency 与 "
+                                           "figure_lock verify --no-meta。",
+                                    "recheck": "python skills/research-figures/data-figures/scripts/"
+                                               "check_spec_claims.py --root . --stage audit"}]}
     if stage["id"] == "verify" and (ROOT / "config/publication.json").exists():
         report = audit_publication(ROOT, detail=True)
         problems = report["issues"]
@@ -4889,8 +5748,8 @@ def _mechanical_floor(stage):
             #   宁可多跑一轮 ⑨，也不能让链子转不出去。
             _prose = set(report.get("prose_issues") or [])
             _has_prose = bool(_prose) and not set(problems).isdisjoint(_prose)
-            # 返修文案里的阈值**现读 config**（2026-10-17：散文里写死的 ≥90% 是又一处副本，
-            #   改 config 后它会漂 —— `regression/test_doc_drift.py` 对散文有同类哨兵）。
+            # 返修文案里的阈值现读 config：散文里写死的 ≥90% 是又一处副本，
+            #   改 config 后它会漂 —— `regression/test_doc_drift.py` 对散文有同类哨兵。
             try:
                 _policy = json.loads((ROOT / "config/publication.json").read_text(encoding="utf-8-sig"))
                 _fill_target = float(_policy["min_kind_fill"]["abstract"]["target"])
@@ -4920,26 +5779,29 @@ def _mechanical_floor(stage):
     #   就直接判失败，不看 agent 的裁决 —— 免得一个宽松的审查者把机器已判死的图放行。
     #   通过时**不返回**，落到下面读 agent 的侧车：它可能因为"选型不合适、可读性差"这类
     #   程序看不见的理由判 FAIL（那正是这一阶段存在的意义）。
-    #   默认只回 ⑦（画法/契约/登记）；`[lock:data]` 是动态例外，直接回 ④。
+    #   默认只回 ⑦（画法/契约/登记）；`[lock:data]` 是动态例外，交 ⑤ 复核（不经 ④）。
     if stage["id"] == "figreview" and (ROOT / "config/visualization.json").exists():
         problems = (audit_figures(ROOT) + _audit_studio_issues()
-                    + _check_selection_issues() + _check_plate_issues()
-                    + _check_figure_mix_issues() + _check_flowchart_issues()
-                    + _check_roadmap_design_issues())
+                    + _check_director_issues()
+                    + _check_figure_mix_issues() + _check_figure_plan_issues()
+                    + _check_flowchart_issues()
+                    + _check_roadmap_design_issues()
+                    + _check_roadmap_renderer_issues())
         if problems:
             # ④/⑦ 解耦后，`[lock:data]` 是**数据的**问题（bundle/source 在锁之后变了），
-            #   ⑦ 修不了：它只能读 bundle，不能改数据。直接回 ④ 重出 bundle + lock；
+            #   ⑦ 修不了：它只能读 bundle，不能改数据。⑧ 只判图，交 ⑤ 复核并由 ⑤ 交 ④；
             #   其余（画法/契约/登记/过期资产）仍回 ⑦。混在一起时按数据优先 —— 数据不对，
             #   重画多少次都是错的。
             data_bad = any(str(p).startswith("[lock:data]") for p in problems)
-            target = "code" if data_bad else "drawio"
+            target = "audit" if data_bad else "drawio"
             return {"status": "FAIL", "reason": "figure_evidence_failed", "target": target,
                     "issues": [{"id": "figures", "severity": "hard",
                                 "category": "data_integrity" if data_bad else "diagram",
                                 "evidence": "; ".join(problems),
-                                "fix": ("数据层的问题（[lock:data]）：bundle/source 在 lock 之后变了。"
-                                        "**回 ④ 重新生成 figures/data 与 lock，不要重画了事**；"
-                                        "④ 修好后 ⑦ 会因输入变化自动重渲。"
+                                "fix": ("数据层的问题（[lock:data]）：bundle/source 在 lock 之后变了，"
+                                        "或 DATA_MANIFEST 的 claim/statistics/字段/可用编码与锁不一致。"
+                                        "**交 ⑤ 复核，由 ⑤ 回 ④ 重新生成 figures/data、manifest 与 lock，"
+                                        "不要重画了事**；④ 修好后 ⑦ 会因输入变化自动重渲。"
                                         if data_bad else
                                         "按 docs/VISUALIZATION.md 修复。**先分清是哪一类**："
                                         "① 过期资产/复核签名失效（多半是改了 `config/visualization.json` "
@@ -4947,8 +5809,8 @@ def _mechanical_floor(stage):
                                         "重渲染、重新登记、重新目检，绝不要重算数值**（重算是小时级，"
                                         "而图的内容没变）；② 位图质量/图例压数据 → 改画图脚本的那一张；"
                                         "③ drawio 版式体检不过 → 改 .drawio 的形状/位置；"
-                                        "④ `[lock:contract]` → spec 的字段/claim/统计口径被改过，"
-                                        "改回锁定的值（要改数据/claim 就交回 ④）。"
+                                        "④ `[lock:contract]` → spec 的 claim/statistics 与 manifest 不一致，"
+                                        "改回 manifest 的值。"
                                         "**别只补登记记录** —— 那是洗白。"),
                                 "recheck": "python -m lib.visualization audit"}]}
     # ⑮ 的结构与骨架判据：程序能机械核的那两份（`lib.paper_structure.check` /
@@ -4996,12 +5858,171 @@ def _read_sidecar_digest(report_path):
         return None
 
 
+def _route_figreview_data_issues_to_audit(decision):
+    """⑧ is visual-only; a data-contract issue is an escape owned by ⑤/⑥.
+
+    It must not be silently passed.  For a data-only failure, route to ⑤ (audit)
+    rather than ④; ⑤ can confirm and, if real, send ④ a proper data-contract
+    repair.  For a mixed data+diagram failure, keep the diagram issue for ⑦ and
+    move the data item to advisories; after ⑦ the data escape is re-checked by
+    ⑧ and, if still present, routed to ⑤.  Neither path targets ④ directly.
+    """
+    if not isinstance(decision, dict):
+        return decision
+    issues = [i for i in (decision.get("issues") or []) if isinstance(i, dict)]
+    data = [i for i in issues
+            if str(i.get("category") or "").strip().lower() == "data_integrity"]
+    if not data:
+        return decision
+    rest = [i for i in issues if i not in data]
+    advisories = list(decision.get("advisories") or [])
+    if rest:
+        for item in data:
+            adv = dict(item)
+            adv.setdefault("why_not_blocking",
+                           "数据契约由 ⑤/⑥ 负责；本轮先让 ⑦ 修图面，⑧ 下一轮再对数据做转交")
+            advisories.append(adv)
+        out = dict(decision, issues=rest, advisories=advisories, target="drawio",
+                   status="FAIL")
+        log(f"⚠️ ⑧ 绘图门禁：{len(data)} 条 data_integrity 先随图面修复记为 advisory；"
+            f"若仍在，下一轮交 ⑤ 处理，不回退 ④")
+        return out
+    # ⑧ 不在 `content_quality.REQUIRED` 里，`enforce()` 不会替它校验
+    #   「PASS 与 issues 不能自相矛盾」。数据项既然进了 issues，就必须拦链 ——
+    #   否则一份 status=PASS + data_integrity issues 的侧车会被原样放行。
+    out = dict(decision, issues=data, target="audit", status="FAIL",
+               reason="data_contract_escape")
+    log(f"⚠️ ⑧ 绘图门禁：{len(data)} 条 data_integrity 是 ⑤/⑥ 的漏检，"
+        f"转 ⑤ 审计（不直接回 ④）")
+    return out
+
+
+def _stage_verdict_issues(stage):
+    """读这一阶段的裁决侧车，返回 (hard, soft) 两组 typed issues。
+
+    为什么门禁地板之外还要读它：⑤ 的 `audit_floor` 只按契约/GAP 造一条
+    `implementation_fidelity` 摘要，`_gate_decision` 一旦在地板处早返回，
+    `RESULT_AUDIT_REPORT.verdict.json` 里的 `figure_spec_scope`（图 spec 量名/分母）
+    和 soft claim 就**永远进不了 HIL / 面板** —— 用户看到的是“去某个文件里没通过”。
+    这里只补展示与返修清单，不改地板的 status/target（路由仍以地板为准）。
+    """
+    report = str(stage.get("report") or "").strip()
+    if not report:
+        return [], []
+    path = (REPORTS / report).with_suffix(".verdict.json")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeError, ValueError):
+        return [], []
+    rows = [i for i in (data.get("issues") or []) if isinstance(i, dict)]
+    hard = [i for i in rows if str(i.get("severity") or "").lower() == "hard"]
+    soft = [i for i in rows if str(i.get("severity") or "").lower() != "hard"]
+    return hard, soft
+
+
+def _new_fix_batch(prev_ids, decision):
+    """当前 issues 是不是**新一批**（与上一轮判词 id 完全不相交）？
+
+    用于把 `RUBRIC_FIX_MAX_ROUNDS` 从「整条链的总轮数」改回「同一批判词的轮数」。
+    上一批已全部关闭、本轮是新判词时，给新的 3 轮；否则沿用旧轮数。
+    """
+    prev = {str(x).strip() for x in (prev_ids or []) if str(x).strip()}
+    cur = {str(i.get("id") or "").strip()
+           for i in (decision.get("issues") or []) if isinstance(i, dict)}
+    cur.discard("")
+    return bool(prev and cur and not (prev & cur))
+
+
+def _demote_new_soft_on_recheck(stage, decision):
+    """复评轮只拦「上一轮清单里的问题」和本轮改动直接引入的 hard。
+
+    首轮必须全量扫完所有交付面（见 ⑪ SKILL 的「首轮全量、复评增量」）。复评轮若再
+    发现清单外的 soft/claim，说明它属于首轮漏扫的既有项 —— 这不是 ⑬ 修坏了，也不该
+    把整链停在这上面：每轮都能找到一个新面，永远收敛不了（实测 R4→R5→R6→R7 四轮）。
+
+    只降 soft/claim；hard 仍拦链（尤其 ⑬ 的改动引入的回归）。判据用 id 是否在上一轮
+    `fix_required` 里 —— 所以复评必须沿用原 id，SKILL 与复评提示里都写死了。
+    """
+    if not isinstance(decision, dict):
+        return decision
+    sid = str(stage.get("id") or "")
+    prior = {str(x).strip() for x in (state.get("fix_required") or []) if str(x).strip()}
+    if sid not in _FIX_HANDOFF_JUDGES or not prior:
+        return decision
+    # 只降级**本门禁自己**交出去的上一批。否则 ⑪ 留下的 id 会让 ⑫ 的首评
+    # 把 R-01/W-02 这类自己的 soft 全当“清单外新 soft”降成 advisory ⇒ 直接 PASS，
+    # ⑬ 被跳过。轮数 >0 是“复评轮”的机械判据（重试会播种 1）。
+    if str(state.get("fix_required_owner") or "") != sid:
+        return decision
+    if int((state.get("fix_rounds") or {}).get(sid, 0)) <= 0:
+        return decision
+    if str(decision.get("status") or "").upper() not in {"REVISE_CLAIM", "NEEDS_FIX", "FAIL"}:
+        return decision
+    issues = [i for i in (decision.get("issues") or []) if isinstance(i, dict)]
+    if not issues:
+        return decision
+    fresh = [i for i in issues
+             if str(i.get("severity") or "").lower() == "soft"
+             and str(i.get("id") or "").strip() not in prior]
+    if not fresh:
+        return decision
+    kept = [i for i in issues if i not in fresh]
+    advisories = list(decision.get("advisories") or [])
+    for item in fresh:
+        advisories.append(dict(
+            item,
+            why_not_blocking=str(item.get("why_not_blocking") or
+                "复评轮新发现的 soft/claim 项，不在上一轮清单内；按「首轮全量、复评增量」"
+                "不拦链，记入下一轮首轮全量扫描")))
+    if not kept:
+        out = dict(decision, issues=[], status="PASS",
+                   reason="only_new_soft_advisories", advisories=advisories)
+        out.pop("target", None)
+    else:
+        out = dict(decision, issues=kept, advisories=advisories)
+    log(f"{stage['name']} 复评轮发现 {len(fresh)} 条清单外 soft 判词 ⇒ 降为 advisories"
+        f"（首轮全量、复评增量；上一轮未关闭的 {len(kept)} 条/hard 仍拦链）")
+    return out
+
+
 def _gate_decision(stage):
     if not stage.get("gate"):
+        # ② 没有 agent 评审门禁，但创新台账是它自己的硬产物：缺 lens 候选时
+        # 当场判 NEEDS_FIX，不能等 ③ 才发现“多视角其实没跑完”。
+        if stage["id"] == "analysis":
+            floor = _mechanical_floor(stage)
+            if floor is not None:
+                return floor
         return {"status": "PASS", "reason": "not_gate", "issues": []}
     # 先过机械地板 —— 程序说了算的那几条，与 agent 的裁决分开（见 _mechanical_floor）。
     floor = _mechanical_floor(stage)
     if floor is not None:
+        if stage["id"] == "figreview":
+            floor = _route_figreview_data_issues_to_audit(floor)
+        if stage["id"] == "audit" and floor.get("reason") == "implementation_fidelity_failed":
+            # 地板只给一条契约摘要；⑤ 的 typed 裁决里还有图 spec / 措辞两类。
+            # 把 hard 放进 issues（面板与 HIL 都渲染），soft 放 advisories
+            # （不拦链，但决策卡默认折叠显示）。
+            hard, soft = _stage_verdict_issues(stage)
+            if hard:
+                old = list(floor.get("issues") or [])
+                covers_impl = any(str(i.get("category") or "") == "implementation"
+                                  for i in hard)
+                if covers_impl:
+                    # 地板的 details 是逐条 GAP；裁决 issue 是汇总句。两者拼起来：
+                    # 面板显示裁决的完整 fix/evidence，展开后仍能逐条看 7 条。
+                    details = next((i.get("details") for i in old
+                                    if isinstance(i, dict) and i.get("details")), None)
+                    if details:
+                        hard = [dict(i, details=details)
+                                if str(i.get("id") or "").startswith("implementation_fidelity")
+                                else i for i in hard]
+                merged = hard if covers_impl else old + hard
+                floor = dict(floor, issues=merged, floor_issues=old)
+                if soft:
+                    floor["advisories"] = soft
+            elif soft:
+                floor = dict(floor, advisories=soft)
         return floor
     strict = (ROOT / "config/content_quality.json").exists()
     # 门禁裁决也享受「只有做法要求变了 ⇒ 不重判」那条宽待（与回执同口径）。
@@ -5031,6 +6052,9 @@ def _gate_decision(stage):
                                        "并保证 v2 侧车含 checks 与 typed issues",
                                 "recheck": "重读报告末尾裁决行与侧车 JSON"}]}
         decision = enforce_content(ROOT, stage["id"], decision, [s["id"] for s in STAGES])
+    decision = _demote_new_soft_on_recheck(stage, decision)
+    if stage["id"] == "figreview":
+        decision = _route_figreview_data_issues_to_audit(decision)
     return decision
 
 
@@ -5060,6 +6084,31 @@ def gate_result(stage):
 # 门禁「**没跑完**」而不是「判你不合格」时的 reason。这类裁决里没有可执行的修法 ——
 # 它们说的是「裁决侧车缺了 / 格式错了 / 根本没报告」，而那是**门禁自己**该交的东西。
 PROTOCOL_REASONS = {"no_report", "verdict_malformed", "verdict_conflict", "verdict_stale"}
+
+# 机械地板失败 = 程序判的“材料没交齐/没过”，不是门禁已经做完了一次内容评审。
+# 这类失败后的「再试一次」必须按**首评**跑，不能按复评增量：
+# 上一轮根本没有可复核的完整裁决，按复评浅查会把新 soft 全降成 advisory 而假 PASS。
+_MECHANICAL_FLOOR_REASONS = {
+    "paper_structure_failed", "skeleton_check_failed", "result_contract_failed",
+    "publication_check_failed", "figure_evidence_failed", "delivery_manifest_incomplete",
+}
+
+
+def _is_recheckable_failure(p):
+    """黄灯里的失败是否有“上一轮完整内容裁决”可复评？
+
+    只有 `kind=failure`、技术状态不是 unverified/failed/interrupted、且原因不是协议/机械
+    地板失败的，才算。普通超时（overtime）有单独的强制重跑路径，不走这里。
+    """
+    if not isinstance(p, dict) or p.get("kind") != "failure":
+        return False
+    # 内容门禁判否统一用 `blocked`（见 `_halt(... "blocked", kind="failure")`）；
+    # unverified / failed / interrupted / stale / paused 都不是“已完成的内容评审”。
+    if str(p.get("status") or "").lower() != "blocked":
+        return False
+    reason = str(p.get("reason") or "")
+    bad = set(PROTOCOL_REASONS) | _MECHANICAL_FLOOR_REASONS
+    return not any(r in reason for r in bad)
 
 
 def _fold_in_deferred_advisories(hints, stage, target, sid):
@@ -5138,7 +6187,7 @@ def _save_feedback(stage, target=None):
     """把门禁的回执落盘，并在同一个目录里记下**路由**（这份回执要求谁返修）。
 
     为什么连路由一起写：`round_hint` / `state["hint_src"]` / `seed_hints` **全是内存态** ——
-      驱动一旦在返修中途被杀（2026-10-15 真发生过：⑤ 判 NEEDS_FIX(6 条) → 托管自动回退 ④ →
+      驱动一旦在返修中途被杀（真实发生过：⑤ 判 NEEDS_FIX(6 条) → 托管自动回退 ④ →
       ④ 跑到一半驱动被杀），重启后提示就没了，被退回来的阶段会被当成**普通重跑**：
       它照样跑、门禁照样重判，但它**不知道上一轮被点名的 6 条是什么** ⇒ 大概率原样再犯、白烧一轮。
       把 target 写进 `route.json` 之后，这一条就能从盘上认回来（见 `_recovered_repair_hint`）。
@@ -5210,7 +6259,7 @@ def _save_feedback(stage, target=None):
 
 
 def _unsettled_feedback(sid):
-    """这一阶段**还没有结清**的那份门禁回执（每个目标只取最新的一条）；没有返回 None。
+    """这一阶段**还没有结清**的那份门禁回执（每个判官只认最新的一条路由）；没有返回 None。
 
     返回 `(判官, 回执目录的相对路径, 裁决 dict)` 或 None。
 
@@ -5232,6 +6281,8 @@ def _unsettled_feedback(sid):
         判据只认"记录在不在"，不要去挑记录里的字段：`StageReceipts.save` 存的是
         `inputs`/`outputs`，而 `_save_receipt` 存的是拆开的 `artifacts`/`instructions`，
         挑字段会漏掉一半回执。
+      · **同一判官只认最新路由** —— 一个判官后来改判给 `code`，它旧的 `drawio` 路由就作废；
+        否则重启会把 ⑧ 已经修完的 7 条旧判据重新挂到 ⑦ 头上（见 前端角标）。
       另外：人工「接受并披露」过的直接跳过 —— 那是人的显式决定，优先级高于一份旧回执。
 
     **只读** `runtime/quality/`，**一个字节都不往 `reports/` 写** —— 往 `reports/` 放交回单
@@ -5244,25 +6295,42 @@ def _unsettled_feedback(sid):
     if not base.is_dir():
         return None
     fb_base = LOG_DIR / "quality" / "feedback"
-    best = None
+    # Only the **latest route of each judge** counts.  A judge may have an
+    # older route to drawio and a newer one to code (or vice versa); selecting
+    # per target would resurrect the stale one and show ⑧'s old findings on
+    # ⑦'s panel after a restart.  If the newest route has no feedback folder,
+    # treat that judge as having no unsettled receipt -- do not fall back to
+    # an older route.
+    latest_by_judge: dict[str, tuple[float, Path, dict]] = {}
     for route in base.glob("*/*.json"):
         try:
             d = json.loads(route.read_text(encoding="utf-8-sig"))
             key = route.stat().st_mtime
         except (OSError, ValueError):
             continue
+        judge = str(d.get("judge") or "") if isinstance(d, dict) else ""
+        # 不能写 `STAGES[STAGE_IDX[judge]]`：回归用例会把 STAGES 截短（例如只留
+        #   ①/②/④/⑨），而 `STAGE_IDX` 仍是**全局 17 阶段**的下标 —— 一个 judge=audit
+        #   的旧路由会让 STAGES[5] 越界，整个驱动记成「IndexError」黄灯。
+        judge_stage = next((s for s in STAGES if s["id"] == judge), None)
+        if judge_stage is None or not judge_stage.get("gate"):
+            continue                                   # 边界①：只认门禁的裁决
+        previous = latest_by_judge.get(judge)
+        if previous is None or key > previous[0]:
+            latest_by_judge[judge] = (key, route, d)
+    best = None
+    for key, route, d in latest_by_judge.values():
+        if str(d.get("target") or "") != sid:
+            continue
         if not (fb_base / route.parent.name / route.stem).is_dir():
             continue                                   # 回执被轮转搬走/清理掉了
-        if not isinstance(d, dict) or str(d.get("target") or "") != sid:
-            continue
-        judge = str(d.get("judge") or "")
-        if judge not in STAGE_IDX or not STAGES[STAGE_IDX[judge]].get("gate"):
-            continue                                   # 边界①：只认门禁的裁决
         if best is None or key > best[0]:
-            best = (key, route, judge)
+            best = (key, route, str(d.get("judge") or ""))
     if best is None:
         return None
-    if _waived(sid, STAGES[STAGE_IDX[sid]]):
+    # 同 `judge` 那条：`STAGES` 可能被回归/裁剪成短链，不能用全局 STAGE_IDX 去索引。
+    sid_stage = next((s for s in STAGES if s["id"] == sid), None)
+    if sid_stage is None or _waived(sid, sid_stage):
         return None
     # 边界②：`invalidate()` 是 pop ⇒ "记录不在"才是"退活还没交付"
     #   （attest 不必单独挡：认证会把 `manual` 标记写进**回执**里 ⇒ 落在这一条上 ✓）
@@ -5280,7 +6348,7 @@ def _recovered_repair_hint(sid):
     """重启之后，把"这一阶段还欠一次返修"从**盘上**认回成提示词；认不出返回 None。
 
     为什么需要它：返修提示（`round_hint` / `state["hint_src"]` / `state["seed_hints"]`）
-      全是**内存态**。2026-10-15 的事故链：⑤ 结果可信度审计 判 NEEDS_FIX（6 条）→
+      全是**内存态**。返修中途被杀时：⑤ 结果可信度审计 判 NEEDS_FIX（6 条）→
       托管自动回退 ④编码计算 → ④ 跑到一半**驱动被阶段 agent 误杀** ⇒ 重启后提示没了，
       ④ 会被当成一次**普通重跑**：它照样跑、⑤ 照样重判，但它不知道上一轮
       被点名的 6 条是什么 ⇒ 大概率原样再犯、白烧一整轮。
@@ -5352,8 +6420,8 @@ def _restore_verdicts_by_stage():
                    if str(k) in gates and isinstance(v, dict)}
         state["verdict_by_stage"] = cleaned
         if cleaned != data:
-            # 旧版本把非门禁阶段的 `PASS/not_gate` 占位也写进来了 —— 启动时顺手清盘，
-            # 否则 📝 里那句"最终判词"会一直留着。
+            # 非门禁阶段的 `PASS/not_gate` 占位不留在留档里 —— 启动时顺手清盘，
+            # 否则面板里那句"最终判词"会一直留着。
             _save_verdicts()
 
 
@@ -5361,7 +6429,7 @@ def _restore_issues_by_stage():
     """启动时从**盘上**把那批"未结清的门禁判据"填回 `state["issues_by_stage"]`（面板上的 📝 角标）。
 
     为什么必须反推：`issues_by_stage` 是**内存态**（门禁没过时写、过了就 pop），而那份回执
-      **在盘上**。驱动在返修中途被杀（2026-10-15：⑤ 判 NEEDS_FIX(6 条) → 回退 ④ → 驱动被杀）
+      **在盘上**。驱动在返修中途被杀（返修中途被杀：⑤ 判 NEEDS_FIX(6 条) → 回退 ④ → 驱动被杀）
       之后重启，面板上那个 📝 角标与点开的判词会**整批消失** —— 人看到的是一排干净的阶段，
       实际上有一关判了 6 条、活还没干完。
       与 `_restore_stale_instr` 同一范式、同一个理由：**重启不该抹掉"还有活没干完"这个事实**。
@@ -5384,11 +6452,11 @@ def _restore_issues_by_stage():
 def _write_revision_diff(sid, before_path):
     """返修跑完后，把「改前 / 改后」两版报告 diff 成一页，落到 reports/_REVISION_DIFF.md。
 
-    为什么要有它：返修最典型的坏法不是"没改对"，而是**改 A 时顺手弄坏了本来正确的 B**
-    （已独立验证正确的 4.14×10⁻³ 曾在返修中被改错）。评审回执里虽然写了
-    「可放行部分／保留，勿重写」，但那是散文——下一轮评审得重读整份报告才可能发现越界改动，
-    极容易漏。这里把两版逐行对比**落成一页**，门禁和人工都能直接看到「清单外的改动」在哪，
-    也正好配合 `_references/math_modeling_norms.md` 的「返修只动清单内」纪律（agent 自证 + 驱动留证）。
+    为什么要有它：返修最典型的坏法不是"没改对"，而是**改 A 时顺手弄坏了本来正确的 B**。
+    评审回执里虽然写了「可放行部分／保留，勿重写」，但那是散文——下一轮评审得重读整份报告
+    才可能发现越界改动，极容易漏。这里把两版逐行对比**落成一页**，门禁和人工都能直接看到
+    「清单外的改动」在哪，也正好配合 `_references/stage_discipline.md` 第五节的
+    「返修只动清单内」纪律（agent 自证 + 驱动留证）。
     """
     stage = next((s for s in STAGES if s["id"] == sid), None)
     if stage is None or str(stage["report"]).startswith("paper"):
@@ -5461,7 +6529,7 @@ def _locate_targets(*texts, limit=4):
         # 滤掉短引文：`不动任何数值` 这类只有 6 个字的通用短语会命中文件随便一处，
         # 而真正要改的那句（`**Δr 口径**（网格，V10）`、`比 3analysis §17.2 …`）都长得多。
         # 匹配前两边都要归一化：判词引的常是**加粗**或**行内代码**里的原句
-        #   （`**Δr 口径**（网格，V10）`、`` `t_dry` ``…），而报告里那行**带着标记**。
+        #   （`**Δr 口径**（网格，V10）`、`` `主指标` ``…），而报告里那行**带着标记**。
         #   只去引文一侧的标记 = 粗体引文永远匹配不上（⑤ 那条判词引的正是带 `**` 的
         #   句子，只归一化一侧就会一处都定位不到）。展示的上下文仍用**原文**，不动它。
         norm = lambda s: re.sub(r"[*`]", "", s)          # noqa: E731
@@ -5542,49 +6610,122 @@ def _adv_text(adv):
     return (f"[{aid}] {body}" if aid else body)
 
 
-def _rubric_recheck_hint(sid="rubric"):
-    """⑫ 的**复评轮**提示：只复核上一轮判词的落实情况，不必重打整份评分标。
+_TEXT_REPAIR_STAGES = {"write", "mathproof", "fix", "format"}
 
-    为什么要有增量复评：⑫ 之前判过一次，⑬ 修完再回 ⑫ 重判本该快很多 ——
-      （担心的是"判完交给 ⑬ 就删了"）。
-      · **没删** —— ⑫ 上一次的回执、裁决、以及 `state["fix_required"]`（上一轮点名要 ⑬ 处置的
-        判词 id）全都还在，不存在"判完就删、逼人重判"这回事。
-      · 但**驱动做不到增量**：`_back_to_judge` 把 index 指回 ⑫ 后，⑫ 的输入指纹
-        因为 `paper/` 被 ⑬ 动过而失配 ⇒ `run_stage` 照旧**从零重打整份评分标**。
-      · 而 ⑬ 的 SKILL 明写「只动清单内」⇒ 变更面是**已知且很小**的，增量复核在语义上成立。
-      两条护栏，防止它拿"这是复评"当放水的借口：① 结论仍须是**完整**的 status 与逐项打分
-        口径；② 若发现清单外的新问题（含越界改动引入的）**照旧报**，该 FAIL 就 FAIL。
+
+def _incremental_repair_note(sid):
+    """非门禁文字阶段的返修轮：只改点名处，不从头重做。
+
+    ⑪/⑫/⑮ 走 `_rubric_recheck_hint`；这里补 ⑨/⑩/⑬/⑭ —— 它们的 prompt 只说了
+    “返修边界”，没写“不要重写/重排/重扫全篇”。实际表现是：一个括号判词也把整篇
+    重读一遍、整本重排/重渲，和门禁复评一样拖时间。
+    """
+    if sid == "write":
+        return ("\n\n【增量返修（驱动注入）】只改回执/判词**点名的段落**；未点名段落原样保留，"
+                "不要重写全文、不要重开 claims/format 审稿面板；批量改完只编译一次。")
+    if sid == "mathproof":
+        return ("\n\n【增量返修（驱动注入）】只复查上一轮 flagged 项 + diff 命中的公式/小节；"
+                "未变条目沿用上一轮结论与探针结果；独立复核体 ≤2，不要重跑全套。")
+    if sid == "fix":
+        return ("\n\n【增量返修（驱动注入）】只处置交接单点名的 id 与相邻句；"
+                "不要重新通读全篇、不要重开 Agent/Workflow 复核；批量改完只编译一次。")
+    if sid == "format":
+        return ("\n\n【增量返修（驱动注入）】只重排被点名页/浮体；视觉只重渲**改动页 + 抽检 2–3 页**，"
+                "其余页沿用上一轮已签结论；不要重做全篇版式或整本逐页重看。")
+    return ""
+
+
+def _rubric_recheck_hint(sid="rubric"):
+    """⑫/⑪/⑮ 的**复评轮**提示：只复核上一轮清单，不再扫新面。
+
+    为什么必须收紧（实测）：
+      · ⑬ 每一轮都把拿到的判词改完了，下一轮门禁也确认关闭了；
+      · 但旧提示写着「发现清单外的新问题照旧报，该 FAIL 就 FAIL」⇒ 门禁每轮都扩大
+        扫描面（第 4 轮才第一次扫附录图题），又报一条**首轮漏扫的既有 soft**；
+      · 驱动按"总轮数"计，第 3 轮后直接转黄灯，那条新判词一次都没交给 ⑬；
+      · 用户点「再试一次」又会清空轮数，于是 10→1→3→1 无限续杯。
+    ⇒ 首轮必须**全量扫完所有交付面**；复评轮只做两件事：复核上一轮 `fix_required`
+      里的判词是否关闭、看 `_REVISION_DIFF.md` 的改动块有没有引入新矛盾。
+      复评轮新发现的 soft/claim 一律进 `advisories`，不进 `issues`；hard 只有由本轮
+      diff 直接引入才拦链。同一问题沿用原 id —— 驱动按 id 判"是不是上一轮的"。
     """
     ids = [str(x) for x in (state.get("fix_required") or []) if str(x).strip()]
-    tail = (("上一轮点名要 ⑬ 处置的是：" + "、".join(ids) + "（判词原文在上一版裁决里）。")
+    tail = (("上一轮点名 / 尚未关闭的判词是：" + "、".join(ids)
+             + "（判词原文在上一版裁决里；本轮不是首评，不要再全量扫一遍）。")
             if ids else
-            "上一轮未记录具体判词 id —— 直接读上一版裁决，逐条复核它点名的那些项。")
+            "上一轮未记录具体判词 id —— 直接读上一版裁决，逐条复核它点名的那些项；"
+            "仍不要重开首轮那套全量审查。")
+    # 把上一版判词的 id + 证据摘要直接放进提示：`run_stage` 开场会把
+    # `reports/<REPORT>.verdict.json` 搬进 `runtime/quality/_pending_markers/<sid>/`
+    # （防打断时丢旧产物），复评时盘上那份可能不在；让 agent 去翻暂存/cache 会浪费十几分钟，
+    # 也容易拿错版本。这里给摘要，原文仍可按 id 在旧报告/暂存里定位。
+    _prev = (state.get("verdict_by_stage") or {}).get(sid) or {}
+    _prev_issues = [i for i in (_prev.get("issues") or []) if isinstance(i, dict)][:8]
+    if _prev_issues:
+        _lines = []
+        for _it in _prev_issues:
+            _iid = str(_it.get("id") or "").strip() or "(无 id)"
+            _why = str(_it.get("fix") or _it.get("evidence") or "").strip().replace("\n", " ")
+            _lines.append(f"- [{_iid}] {_why[:180]}")
+        _rep = next((s.get("report") for s in STAGES if s.get("id") == sid), "") or ""
+        tail += ("\n上一版判词摘要（只按这些 id / 证据复核；不要为了找原文重读全篇）：\n"
+                 + "\n".join(_lines)
+                 + (f"\n若需要判词原文：先读 `reports/{_rep}.verdict.json`；若它在本轮运行中被"
+                    f"暂存（盘上不在），副本在 `runtime/quality/_pending_markers/{sid}/` 下，"
+                    f"不要为此翻 `产物/cache/` 或重扫全篇。" if _rep else ""))
     # 增量到什么程度，**按门禁分档**：
     #   ⑮ 判出来后交给 ⑬ 处理，⑬ 处理完交回 ⑮，然后 ⑮ **不重新全部审核、只审查改过的**，
     #   不然太浪费时间 —— ⑮ 一条实测 **89 分钟**，全量重跑一遍纯属浪费。
     n = int((state.get("fix_rounds") or {}).get(sid, 0))
+    policy = (
+        "**本轮只做两件事，不扫新面**：① 逐条复核上一轮清单里的判词是否真的落实"
+        "（重跑上一轮探针 / grep 旧串 / 读当前文件）；② 对照 `reports/_REVISION_DIFF.md` "
+        "与 `reports/FIX_REPORT.json` 的改动块，看有没有**由本轮改动直接引入**的新矛盾；"
+        "若本轮不是 ⑬ 改稿（没有 diff / FIX_REPORT），就直接对照上一轮判词的证据锚点。"
+        "**先确认 `_REVISION_DIFF.md` 的 fromfile 是论文改动而不是上一份门禁报告** ——"
+        "⑬ 正向交接不保证生成论文 diff，拿错对象比不看更糟。"
+        "`FIX_REPORT.json` 是 ⑬ 的**自证**，不能单独作为关闭依据；必须对当前文件重新取证"
+        "（grep 旧串/读原文/重跑上一轮探针），必要时用 ⑬ 留下的 `_tmp/*.before` 做真实 diff。"
+        "**不要**重扫首轮没覆盖的面，**不要**新增检查族，**不要**对全篇做第二轮全量审查——"
+        "那会让每轮都发现一个首轮漏掉的既有项，永远收敛不了。"
+        "**不要为复评重开子 agent 面板**：首轮才允许按维度 spawn；复评轮由主 agent 自己"
+        "按清单 + diff 复核（重开面板会把同一批判词再审一遍，实测是 20–40 分钟的纯浪费）。"
+        "复评轮新发现的问题：soft/claim（措辞、口径、图注、表述不自洽）**一律写进 "
+        "`advisories`**，不得写进 `issues`、不得判 FAIL；hard（数值/模型/实现）只有"
+        "**由本轮 diff 直接引入**才写进 `issues`，否则也进 `advisories`。"
+        "同一问题复评时必须沿用原 ID；新问题才用新 ID。"
+    )
     if sid == "verify":
         head = (f"【这是第 {n} 轮**复评**，不是首评 —— 只审改动波及的范围】"
-                "上一轮你已判过并交 ⑬ 定点改写，本轮**不必重跑全部检查项**。")
+                "上一轮你已判过（可能交过 ⑬ 定点改写），本轮**不必重跑全部检查项**。")
         # ⑮ 独有的「不许省」：它判的是**成品 PDF**，而 ⑬ 改的是 `.tex` ——
         # 少了重编译，它审的就是一份与正文不符的旧 PDF（那是它存在的主要理由）。
         scope = ("**仍必须做的三件（不能省）**：① 重新编译（`Step 7`，两遍 xelatex）——"
                  "⑬ 改的是 `.tex`，不重编译就是在审一份旧 PDF；② 核页数/版心（`publication check`）；"
                  "③ 只对**改动落到的那几页**重跑逐页视觉（其余页沿用上一轮已签的结论，"
-                 "在报告里写明哪些页是复用的）。")
-        guard = ("⚠️ 三条不许省的：结论仍须是**完整**的 status；发现新问题（含越界改动引入的）"
-                 "**照旧报**，该 FAIL 就 FAIL；**编译与计页不是可选项** —— 复评不是放行通道。")
-    else:
+                 "在报告里写明哪些页是复用的）。**复评轮不重开 `verify-*` 四个维度子 agent**。")
+        guard = ("⚠️ 两条不许省的：结论仍须是**完整**的 status；**编译与计页不是可选项**；"
+                 "上一轮清单里的 hard 未关闭照旧 FAIL。")
+    elif sid == "rubric":
         head = (f"【这是第 {n} 轮**复评**，不是首评 —— 走增量】上一轮你已判过并交 ⑬ 按判词定点改写，"
                 "本轮**不必重打整份评分标**。")
-        scope = ""
-        guard = ("⚠️ 两条不许省的：结论仍须是**完整**的 status 与逐项打分；发现新问题"
-                 "（含越界改动引入的）**照旧报**，该 FAIL 就 FAIL —— 复评不是放行通道。")
+        scope = ("**复评轮不重开 3 个评分维度子 agent**：上一轮未点名的维度沿用上一轮分数/结论，"
+                 "只对 `fix_required` 项和 diff 命中的维度重新取证；仍须给完整 status，"
+                 "但逐项分数可以是“上一轮分数 + 本轮变更说明”。")
+        guard = ("⚠️ 两条不许省的：结论仍须是**完整**的 status；"
+                 "上一轮清单里的 hard 未关闭照旧 FAIL。")
+    else:  # cross
+        head = (f"【这是第 {n} 轮**复评**，不是首评 —— 走增量】上一轮你已判过（可能交过 ⑬ 定点改写），"
+                "本轮**不必重盘全篇**。")
+        scope = ("**复评轮不重开独立跨问审查子 agent**：只复核 `fix_required` 项与 diff 命中的"
+                 "章节/图题；未点名的章节沿用上一轮结论。")
+        guard = ("⚠️ 结论仍须是**完整**的 status；上一轮清单里的 hard 未关闭照旧 FAIL。")
     return (head + tail
-            + "再对照 `reports/_REVISION_DIFF.md`（驱动自动生成的改动前后一页对照）确认："
+            + "再对照 `reports/_REVISION_DIFF.md`（若存在；驱动自动生成的改动前后一页对照）确认："
               "① 点名的那几项是否真的落实；② 有没有**清单外**的越界改动"
-              "（动了清单外的东西 = 修 A 坏 B，要单独指出）。"
-            + scope + guard)
+              "（动了清单外的东西 = 修 A 坏 B，要单独指出；但清单外的既有 soft 只记 "
+              "advisories，不拦链）。"
+            + scope + policy + guard)
 
 
 def _looks_like_a_skeleton(stage):
@@ -5770,9 +6911,22 @@ async def run_all():
     _start_i = int(state.get("start_index") or 0)
     state["stale_instr"] = {s for s in (state.get("stale_instr") or ())
                             if s in STAGE_IDX and STAGE_IDX[s] < _start_i}
-    state["fix_rounds"] = {}            # 各门禁↔⑬ 自动来回修的轮数（见 RUBRIC_FIX_MAX_ROUNDS）
+    # 各门禁↔⑬ 自动来回修的轮数（见 RUBRIC_FIX_MAX_ROUNDS）。
+    # 「再试一次」不是新链：它只是同一批判词换一轮，轮数不能清空 ——
+    #   否则每次重试都白送 3 轮，⑪ 每轮扩一个扫描面就成了无限续杯。
+    #   只有用户显式「开始全链 / 从所选阶段重跑」才清（`preserve_fix_rounds` 默认 False）。
+    _preserve_rounds = state.pop("preserve_fix_rounds", False)
+    if not _preserve_rounds:
+        state["fix_rounds"] = {}
+        # 全新一条链没有“上一轮判词”可复评；旧 id 留着会让首轮 soft 被误降级。
+        state["fix_required"] = []
+        state["fix_required_owner"] = ""
     # ⑬ 的交接单：哪一关把「论文侧定点改写」交给了它。取值见 `_FIX_HANDOFF_JUDGES`。
-    state["fix_loop_return"] = ""
+    # 从 ⑬ 重试（start_index == fix）时必须保留 —— 暂停/失败后「再试一次」靠它回跳；
+    # 其余起点才清（新链没有可回跳的对象）。
+    if _start_i != STAGE_IDX["fix"]:
+        state["fix_loop_return"] = ""
+        state["fix_handoff_appendix"] = ""
     # 只被 ⑭ 版式改过、因此免于重判的内容判官（见 _layout_superseded）
     state["layout_superseded"] = set()
     # 清掉可能泄漏下来的两个「一次性信号」：`force_retry` 只被 `_call` 的看门狗**循环体内**
@@ -5859,6 +7013,25 @@ async def run_all():
                 emit("state", state2dict())
                 return
 
+        def _reset_rounds_for_new_batch(j, decision):
+            """上一轮判词已全部关闭、本轮是**新一批** ⇒ 轮数重新计。
+
+            口径：`RUBRIC_FIX_MAX_ROUNDS` 管的是「同一批判词改 3 轮还不过」，
+            不是「整条链一共只许修 3 轮」。旧实现只按总轮数计，会出现两种错：
+              · 第 3 轮刚把上一批改完，复评又发现一条**新**判词 → 直接转黄灯，
+                新判词一次都没交给 ⑬（本次 R7-01 就是这样被卡住的）；
+              · 点一次「再试一次」清空轮数 → 又白送 3 轮（`preserve_fix_rounds` 已堵）。
+            判据：当前 issues 的 id 与上一轮 `fix_required` **完全不相交** ⇒ 上一批已关闭，
+            这是新一批。复评轮的新 soft 已由 `_demote_new_soft_on_recheck` 降为 advisory，
+            所以这里主要是新 hard / 回归；给它们独立的 3 轮。
+            """
+            sid = str(j.get("id") or "")
+            if _new_fix_batch(state.get("fix_required"), decision):
+                state.setdefault("fix_rounds", {})[sid] = 0
+                n = len([i for i in (decision.get("issues") or []) if isinstance(i, dict)])
+                log(f"{j['name']} 上一轮判词已全部关闭，本轮 {n} 条是**新一批**"
+                    f" ⇒ 轮数重新计（第 1 / {RUBRIC_FIX_MAX_ROUNDS} 轮）")
+
         def _back_to_judge(ret_sid):
             """⑬ 处理完这一轮 ⇒ **回到把它交下来的那一关复评**。返回 True = 已指回 `index`。
 
@@ -5895,7 +7068,14 @@ async def run_all():
                          f"—— 判词没被处置完，交人决定", "blocked", kind="failure")
                 return "halt"
             state.setdefault("fix_rounds", {})[ret_sid] = rounds + 1
-            if not _review_object_stale(j):
+            _stale = _review_object_stale(j)
+            # ⑪/⑫ 的输入指纹只看 `paper/`（见 `_appendix_sections_digest` 的说明）。
+            # ⑬ 若只改了 `paper_appendix/`，`_review_object_stale` 会返回 False；不补这一眼
+            # 就会把它当成“没动稿、回去空转”，直接 forward 越过 ⑪/⑫ —— 而它们的 SKILL
+            # 明确把附录题注/附录正文算在审查面里。实测 R7-01/R8-01 两条都落在附录，
+            # ⑬ 改完后驱动没回 ⑪，就是这条缝。
+            _appendix_moved = (not _stale) and _handoff_appendix_moved(ret_sid)
+            if not _stale and not _appendix_moved:
                 # 两种原因**必须分开说**：
                 #   一律报"没有改动"是错的，实际有两种情形 ——
                 #   ① ⑬ 真没动稿；② ⑬ 动了稿，但**按内容判官豁免口径**不算数
@@ -5915,6 +7095,12 @@ async def run_all():
                     log(f"13 这一轮没有改动 {j['name']} 的审查对象（paper/ 的正文）⇒ "
                         f"它的裁决不会变，不复评，越过它继续往下（这一轮已计入上限）。")
                 return "forward"
+            if _appendix_moved:
+                # 刚才是 `_layout_superseded` 把它标成“只被版式打磨”了；附录正文变了，
+                # 这个豁免不成立，把痕迹撤掉（否则面板会显示一条假的“版式覆盖”）。
+                state.setdefault("layout_superseded", set()).discard(j["id"])
+                log(f"13 只改到了附录，而 {j['name']} 的输入指纹只看 paper/ ⇒ "
+                    f"按交接时的附录基线强制回评（第 {rounds + 1} / {RUBRIC_FIX_MAX_ROUNDS} 轮）")
             index = STAGE_IDX[ret_sid]
             log(f"13 处理完成 ⇒ 回 {j['name']} 复评（第 {rounds + 1} / {RUBRIC_FIX_MAX_ROUNDS} 轮）")
             return "back"
@@ -5944,28 +7130,20 @@ async def run_all():
                     and int((state.get("fix_rounds") or {}).get(stage["id"], 0)) > 0):
                 round_hint = (round_hint + "\n" + _rubric_recheck_hint(stage["id"])).strip()
 
-            # 「⑫ 交接时置的复评意向」在这里**取走**：它只对**紧接其后的 ⑬**
-            #   有意义，而且必须在**每一条**出路（真跑 / 被接管 / 豁免 / stale / manual / 失败）
-            #   上被消费掉，否则会留下一个悬空标志 —— ⑬ 那几条 `continue` 早返回正好都跳过
-            #   唯一的消费点（下面 fix 跑完那段跳回），后果：⑬ 失败挂黄灯 → 人工修好后
-            #   认证续跑 ⇒ ⑫ 一次都不复评、`fix_loop_return` 却还挂着，链
-            #   照样跑完 ⑭⑮⑯ 并报成功，而 ⑫ 的 NEEDS_FIX 裁决从未被重新看过。
-            # 用「读 + 显式置 False」而不是 `state.pop(...)`：pop 会把键**从 state 里删掉**
-            #   （`and` 的右操作数在 ⑬ 那一轮必然被求值），于是跑完一轮后 `/api/state` 里
-            #   时有时无 —— 状态字典的形状不该随跑到哪而变（首轮与后续轮不一致的坑）。
-            # 交接单：**哪一关**把"论文侧定点改写"交给了 ⑬。取走即清空（一次性）。
-            #   口径：⑮ 判完给 ⑬ 改，正如 ⑫ 判完给 ⑬ 改一样，⑬ 改完后直接跳回 ⑮。
+            # 交接单：**哪一关**把“论文侧定点改写”交给了 ⑬。
+            # **不在 ⑬ 开工时清空**：⑬ 被暂停/失败后用户点「再试一次」时，
+            # `run_all` 会重新进入 ⑬，这时交接单必须还在 —— 否则 ⑬ 跑完会
+            # 直接走到 ⑭，跳过交接方（⑪）和它后面的 ⑫。
+            # 清空时机：
+            #   · ⑬ 真正跑完并走 `_back_to_judge` 之后（back/forward/halt 都清）；
+            #   · 用户在黄灯上选择 retry 以外的动作（rollback/disclose/attest/stop）；
+            #   · 新链不是从 ⑬ 起跑（run_all 顶部，说明这次重试不成立）。
+            # 交接单同时落进 pending（`fix_handoff`），驱动重启也能恢复。
             _fix_handoff = ""
             if stage["id"] == "fix":
-                # 这里**就地清空**是刻意设计，有用例钉着（`test_the_handoff_marker_is_
-                #   consumed_even_when_the_repair_fails`：「标志不许悬空」）。试过
-                #   改成"跑完才消费"以救「⑬ 被打断后重试会跳过 ⑫」，那条用例当场变红 ⇒ 只能撤回。
-                #   代价如实记下：**⑬ 被暂停/失败后人工点「再试一次」，跑完不会回跳本门禁**，
-                #     于是 `index` 从 ⑬ 直接走到 ⑭ —— 若交接方是 ⑪（⑫ 从没跑过），⑫ 就被跨过。
-                #     要补 ⑫ 得手动从它起跑一次。
                 _fix_handoff = str(state.get("fix_loop_return") or "")
-                state["fix_loop_return"] = ""
-            # ---- 13Repair-by-rubric-verdict 无事可做时跳过 ----
+            # 13Repair-by-rubric-verdict 无事可做时跳过
+
             # rubric 明确通过、没有 must/fatal 判词时，fix 没有任何东西要改 ——
             # 每次干净跑都白调一次 agent 不值当。带 hint（面板上点了「再试一次」）时不跳。
             #   `and not _fix_handoff`：带着交接单来的 ⑬ **必须真跑** ——
@@ -6105,6 +7283,11 @@ async def run_all():
                 _halt(stage, "未获得当前版本的明确有效裁决", "unverified", kind="failure")
                 break
             decision = _gate_decision(stage)
+            if verdict == "ok" and str(state.get("fix_required_owner") or "") == stage["id"]:
+                # 本关已通过，这一批判词关闭；不清的话下一个门禁的首评会继承它
+                # （`_demote_new_soft_on_recheck` 另有 owner 闸，这里再把状态收干净）。
+                state["fix_required"] = []
+                state["fix_required_owner"] = ""
             _record_quality(stage, verdict, decision["reason"], issues=decision.get("issues", []))
             # 门禁的镜像/阶段性打包**不在这里**（见下面 `index += 1` 之前那段）：
             #   这里只算出了 `decision`，**裁决还没被处置** —— FAIL/stale/到顶的交回都排在
@@ -6175,9 +7358,9 @@ async def run_all():
                 state["issues_by_stage"][stage["id"]] = decision["issues"]
             else:
                 state["issues_by_stage"].pop(stage["id"], None)
-            # 判词留档：**过没过都记**（用户 2026-10-16：「门禁过了以后 📝 也要显示最终的判词」）。
+            # 判词留档：过没过都记（门禁过了以后，面板也要显示最终的判词）。
             #   不动上面那条"过了就撤"的语义 —— 那是防误读"还没修"；这一条只是把
-            #   「这一关最终判了什么」留一份给 📝 浮层（用户点名 ⑤⑫ 那两关要看得到）。
+            #   「这一关最终判了什么」留一份给面板浮层（⑤⑫ 那两关要看得到）。
             _note_verdict(stage["id"], {
                 "status": str(decision.get("status") or ("PASS" if verdict == "ok" else "FAIL")),
                 "reason": str(decision.get("reason") or ""),
@@ -6185,7 +7368,8 @@ async def run_all():
                 "passed": verdict == "ok",
                 "at": datetime.now().strftime("%Y-%m-%d %H:%M"),
             })
-            # ---- 门禁失败 / agent 交回上游 ----
+            # 门禁失败 / agent 交回上游
+
             # 不能按默认映射**自动回退**：那条路把最坏耗时放大到 6 次执行，
             # 且人在关键决策上插不上手。现在一律转黄灯，把「agent 推荐退到哪个阶段」
             # 算出来交给用户定（界面上的下拉默认选中它就是）。
@@ -6194,7 +7378,8 @@ async def run_all():
                 _halt(stage, f"{stage['id']} 按 SKILL 交回上游：建议退到 `{STAGES[hb]['id']}`",
                       "blocked", kind="failure", handback=hb, decision=decision)
                 break
-            # ---- rubric 的正向出路 ----
+            # rubric 的正向出路
+
             # 其余四个门禁只有"回退"一条路；rubric 多一条：claim 类判词（措辞/摘要/结论表述/
             # 创新点的表达）交给紧随其后的 13Repair-by-rubric-verdict 就地改写，不回退 write 重跑整篇。
             # 这里**不停机**：裁决仍留在 RUBRIC_REVIEW.verdict.json 里，13Repair-by-rubric-verdict 读它当判词。
@@ -6204,6 +7389,7 @@ async def run_all():
                     and verdict not in {"ok", "claim_revision"}):
                 # 自动来回修到了上限 ⇒ 不再前进给 13，落到下面的通用 `_halt` 转黄灯交人
                 #   （口径：「先最多 3 轮…还不过就转黄灯问人」）。
+                _reset_rounds_for_new_batch(stage, decision)
                 _done = int((state.get("fix_rounds") or {}).get(stage["id"], 0))
                 if _done >= RUBRIC_FIX_MAX_ROUNDS:
                     log(f"{stage['name']} 已自动来回修 {_done} 轮仍未过 ⇒ "
@@ -6218,6 +7404,12 @@ async def run_all():
                                              if str(i.get("id") or "").strip()]
                     state["stages"][stage["id"]] = "done(conditional)"
                     state["fix_loop_return"] = stage["id"]   # 13 跑完据此跳回本门禁
+                    state["fix_required_owner"] = stage["id"]
+                    # ⑪/⑫ 的输入指纹只覆盖 `paper/`，但它们的审查面含附录；⑬ 只改附录时
+                    # `_review_object_stale` 会误判“没动审查对象”。记下交接时的附录基线，
+                    # `_back_to_judge` 用它补这一眼（不把附录并进长期指纹，避免 ⑯ 的合法
+                    # 附录改写造成永续环，见 `_appendix_sections_digest`）。
+                    state["fix_handoff_appendix"] = _appendix_sections_digest()
                     _save_receipt(stage)
                     _tick(stage["id"])
                     # 用 `STAGE_IDX["fix"]` 而不是 `index += 1`：对 ⑫ 是等价的（⑬ 紧跟其后），
@@ -6259,6 +7451,7 @@ async def run_all():
                     #   （SKILL 的 Step 7 编译 + Step 8 逐页视觉），所以跳过 ⑭ 不会留下一份
                     #   旧 PDF；万一 ⑬ 那一改把版式弄坏（补一行表格顶超页），⑮ 判出的
                     #   presentation 类判词目标正是 ⑭ ⇒ 那时才去跑 ⑭，自纠正。
+                    _reset_rounds_for_new_batch(stage, decision)
                     _done = int((state.get("fix_rounds") or {}).get(stage["id"], 0))
                     if stage["id"] in _FIX_HANDOFF_JUDGES and _done < RUBRIC_FIX_MAX_ROUNDS:
                         log(f"{stage['id']} 判词全为论文侧（{len(decision.get('issues') or [])} 项）"
@@ -6269,6 +7462,8 @@ async def run_all():
                                                  if str(i.get("id") or "").strip()]
                         state["stages"][stage["id"]] = "done(conditional)"
                         state["fix_loop_return"] = stage["id"]
+                        state["fix_required_owner"] = stage["id"]
+                        state["fix_handoff_appendix"] = _appendix_sections_digest()
                         _save_receipt(stage)
                         _tick(stage["id"])
                         index = STAGE_IDX["fix"]
@@ -6319,7 +7514,8 @@ async def run_all():
                 _snapshot_stage(stage, fig_before)
                 _maybe_collect_outputs(stage)
             index += 1
-            # ---- 3analysis 收尾自检：题意契约的锚点还指得到原文吗 ----
+            # 3analysis 收尾自检：题意契约的锚点还指得到原文吗
+
             # 契约（先写）与建模报告（后定稿）是**同一个阶段的两个产物**，却以必然互相
             # 矛盾的顺序产出 —— 报告一改，契约里逐字引用的原文就找不到了。撞过这种情况：
             # 门禁 4review 在 40 分钟后才拦下，那时 agent 上下文早没了、人也被卡在下一个阶段。
@@ -6338,12 +7534,13 @@ async def run_all():
                     for p in problems[:6]:
                         log(f"  · {p}")
                     break
-            # ---- 返修台账：返修记录**不许自证** ----
+            # 返修台账：返修记录**不许自证
+
             # 「本轮返修复验记录」里写「§15.1 该句改『≤0.98%』」时，那句话本身就是 `≤0.98%`
             # 的一次出现 —— 拿"全文检索"当自检，记录自己把自己证明了。
             # 同一份报告里可能有三处这类假命中：`≤0.98%` / `66600 s` / `M3`+`热供给` 全在版本表
             # 或返修记录里，正文一处未改；还有一种前缀碰撞（要 `q4.moist_max_at_tend`，只加了
-            # `..._minus_60s`）。后果是 review 每轮重查、每轮打回，白烧几十分钟。
+            # `..._minus_60s`）。后果是 review 每轮重查、每轮打回，反复返工。
             # 前移到阶段收尾：当场挂起、指名哪条探针是"自证"，不用白跑一轮 review。
             # 与题意契约自检同一个开关约定：只在启用严格模式时生效。
             if (stage["id"] == "analysis" and _ran_now and not state["stopping"]
@@ -6355,7 +7552,8 @@ async def run_all():
                     for p in problems[:6]:
                         log(f"  · {p}")
                     break
-            # ---- 13Repair-by-rubric-verdict 的逐条处置对账 ----
+            # 13Repair-by-rubric-verdict 的逐条处置对账
+
             # 没有这道校验，一份「什么都没做、也没说为什么」的 FIX_REPORT 与一份
             # 「逐条核过、两条判词被证伪所以没改」的在驱动眼里完全一样。
             # 与其它 content-quality 检查一致：只在启用严格模式时生效。
@@ -6376,8 +7574,14 @@ async def run_all():
                 #   `and not fix_handoff` 挡住 ⇒ 那四份是死代码，还打着"越过它继续往下"的日志
                 #   骗人）。
                 _act = _back_to_judge(_fix_handoff)
+                # ⑬ 已经真的走完一轮并处理了交接单 —— 现在才消费标记。
+                state["fix_loop_return"] = ""
+                state["fix_handoff_appendix"] = ""
                 if _act == "back":
                     continue
+                # forward / halt：这一批已经收口（或到顶），别让它污染下一个门禁的首评。
+                state["fix_required"] = []
+                state["fix_required_owner"] = ""
                 if _act == "halt":
                     break                # 到轮数上限 ⇒ 已 _halt 转黄灯，别再往前走
                 # "forward"（⑬ 没动稿：判词不属实 / 判它 not_reproduced）⇒ **越过**刚交接的
@@ -6494,13 +7698,14 @@ def state2dict():
             "attempts": dict(state.get("attempts") or {}),
             "log": list(state["log"])[-200:]}
 
-# ---------------- 质量护栏清单（前端"质量护栏"面板；以后加护栏=在此加一行） ----------------
+# 质量护栏清单（前端"质量护栏"面板；以后加护栏=在此加一行）
+
 GUARDRAILS = [
     {"g": "门禁/审查", "items": [
         {"n": "建模门禁 ③ review", "d": "数学/题意/机理/数据 4 维独立子 agent 评审；两轮修复仍失败则挂起，缺失或冲突裁决不放行"},
-        {"n": "结果审计 5Result-credibility-audit", "d": "拦泄漏(训练/测试)、小样本高 AUC 虚高、非识别点值当结论、可复现性抽查"},
+        {"n": "结果审计 5Result-credibility-audit", "d": "先独立复核代码实现是否等于建模公式/规则，再拦泄漏(训练/测试)、小样本高 AUC 虚高、非识别点值当结论、可复现性抽查"},
         {"n": "跨问一致 ⑪ cross", "d": "全链符号/口径/数值自洽；抓论文与 code 矛盾"},
-        {"n": "数学论证 10Math-proof-gate", "d": "成稿定理/命题/证明字样须带可复核等式推导+前提声明；禁仿真代证明；独立复推后 APPROVED / REVISE(回 write)；不自动重试，失败转黄灯由人决定"},
+        {"n": "数学论证 10Math-proof-gate", "d": "只审论文：论文公式/措辞 vs ⑤ 已认证设计/代码；定理/命题/证明字样须带可复核等式推导+前提声明；禁仿真代证明；不重做代码实现审计；REVISE(回 write)"},
         {"n": "终验 15Verification", "d": "编译/结构/图表引用/文本门禁/数值溯源终检"},
         {"n": "评分终审 12Rubric-final", "d": "四份评委视角评分标（适配性15维/AI痕迹10维/合规红线25条/官方四大项16维）"
                                        "逐项打分，产出严重/中等/轻微三级判词；只报证伪不掉的项；"
@@ -6673,21 +7878,28 @@ ARTIFACTS = {
                  "reports/RECEIPT_LEDGER.json", "reports/INNOVATION_LEDGER.json"],
     # 下游各写自己的 sidecar：design 台账不再被 ④⑥⑨ 改写（否则 ② 回执每轮自失效）。
     "review": ["reports/MODELING_REVIEW_REPORT.md"],
-    # ④ 的数据图层（与 ⑦ 解耦）：数据包 / 图 spec / 数据锁。画布与 PDF 属于 ⑦，
-    #   不在这里。`figures/*.lock.json` 是**通配**，`_expand_rels()` 会展开成具体文件；
-    #   没有锁时它不产生记录，第一份锁出现时 ④ 的产物指纹才变化。
-    "code": ["reports/RESULTS_REPORT.md", "reports/FIGURE_PLAN.md",
-             "reports/FIGURE_BRIEF.json", "reports/figure_briefs",
+    # ④ 的数据与事实层（与 ⑦ 解耦）：数据包 / DATA_MANIFEST / 数据锁。spec 是 ⑦ 的
+    #   视觉契约，不在 ④ 这里；`figures/*.lock.json` 是**通配**，`_expand_rels()` 会
+    #   展开成具体文件，没有锁时它不产生记录。
+    "code": ["reports/RESULTS_REPORT.md", "reports/FIGURE_TASKS.md",
+             "reports/CLAIMS.json", "reports/panel_candidates.json",
              "reports/INNOVATION_MEASUREMENT.json",
-             "figures/data", "figures/spec", "figures/*.lock.json",
+             "reports/IMPLEMENTATION_CONTRACT.json", "reports/IMPLEMENTATION_EVIDENCE.json",
+             "reports/PROBLEM_CONTRACT.json",
+             "figures/data", "figures/DATA_MANIFEST.json", "figures/*.lock.json",
              "code", "results"],
-    # ⑦ 的产物是**非数据图 + 数据图的渲染**（④/⑦ 解耦后 ⑦ 是唯一渲染者）。
-    # 这里只列报告：具体画了哪些图由题目决定（实测画过 fig_roadmap / fig_coupling /
-    # fig_geometry / fig_mesh / fig_shrink_coord 这些名字），图的完整性由
-    # figures/manifest.json 管；`figures/data`/`spec`/`*.lock.json` 是 ④ 的产物，
-    # 不在 ⑦ 这里（回退 ⑦ 不该搬数据层）。
-    "drawio": ["reports/DRAWIO_REPORT.md",
-               "figures/fig_*_plate.png", "figures/fig_*_plate.pdf",
+    # ⑦ 的产物是**视觉编码 + 数据图渲染 + 非数据图**。spec 归 ⑦；数据包/manifest/lock
+    #   是 ④ 的产物，不在 ⑦ 这里（回退 ⑦ 不该搬数据层）。
+    "drawio": ["reports/DRAWIO_REPORT.md", "reports/FIGURE_PLAN.md",
+               "reports/CLAIMS.json", "reports/figure_map.json",
+               "reports/panel_plan.json", "reports/VISUAL_REVIEW.md",
+               "figures/spec",
+               "figures/make_figures.py", "figures/make_composites.py",
+               "figures/composite_plan.json",
+               "figures/make_geometry_3d.py", "figures/make_roadmap.py",
+               "figures/manifest.json", "figures/source_data",
+               "figures/*.meta.json", "figures/*.pdf", "figures/*.png",
+               "figures/*.svg",
                "figures/fig_roadmap.png", "figures/fig_roadmap.pdf",
                "figures/fig_geometry*.png", "figures/fig_geometry*.pdf"],
     # `FIGURE_POLISH_QUEUE.json` 是 ⑧ 写给 ⑦ 的**跨阶段交办单**，刻意不列在这里：
@@ -6695,12 +7907,13 @@ ARTIFACTS = {
     #   它由 `_EXTRA_INPUT_PATHS["drawio"]` 进 ⑦ 的输入；整链清理时随 reports/ 一起归档。
     "figreview": ["reports/FIGURE_REVIEW_REPORT.md"],
     "robustness": ["reports/ROBUSTNESS_REPORT.md", "reports/INNOVATION_ROBUSTNESS.json"],
-    "audit": ["reports/RESULT_AUDIT_REPORT.md", "reports/INNOVATION_AUDIT.json"],
+    "audit": ["reports/RESULT_AUDIT_REPORT.md", "reports/INNOVATION_AUDIT.json",
+              "reports/IMPLEMENTATION_AUDIT.json"],
     # write/format 现在管**两个** LaTeX 工程：paper/（正文）与 paper_appendix/（附录A）。
     # 附录是独立编译的第二个 PDF，`A_code`/`\appendixBcn` 那条「源码排进论文」的路已按用户
     # 要求去掉（源码改以散装 .py 提交）。
-    # 提交清单与运行说明.md 也在这里：**⑨ 是第一声明者**（2026-10-17 从 ⑭ 前移 ——
-    # 用户要求「停在 ⑨ 就是完整稿」，正文末页 P32 的清单表不该等到 ⑭ 才填）。
+    # 提交清单与运行说明.md 也在这里：⑨ 是第一声明者（停在 ⑨ 就是完整稿，
+    # 正文末页 P32 的清单表不该等到 ⑭ 才填）。
     # 回退到 ≤⑨（或整链清空）时会连它们一起暂存；⑭ 的「读着清单再修补」重跑不搬。
     "write": ["paper", "paper_appendix", "reports/SUBMISSION_MANIFEST.json", "运行说明.md",
               "reports/AI_TOOL_USAGE.json", "reports/INNOVATION_PAPER.json"],
@@ -6714,6 +7927,10 @@ ARTIFACTS = {
     "cross": ["reports/CROSS_QUESTION_REVIEW.md"],
     "verify": ["reports/VERIFY_REPORT.md"],
     "rubric": ["reports/RUBRIC_REVIEW.md"],
+    # ⑬ 的判词可能落在附录（实测 R7-01/R8-01 都在 A_appendix.tex）。这里仍只声明
+    # `paper/`：附录归 write/format 的产物，且 ⑯ 会合法改写它；⑬ 改附录的“是否要回评”
+    # 由 `fix_handoff_appendix` 交接基线判（见 `_appendix_sections_digest`），
+    # 不靠把整个附录并进 ⑬ 的产物指纹（那会被 ⑯ 的改写误伤）。
     "fix": ["reports/FIX_REPORT.md", "reports/FIX_REPORT.json", "paper"],
     # demo 也写 `paper_appendix/`：把首屏截图安成附录第一页的图 A1 并重编
     # 附录A.pdf。这是本阶段唯一的"越界"产物（契约如此要求）；正文 `paper/` 仍然不碰。
@@ -6728,7 +7945,8 @@ STAGE_IDX = {s["id"]: i for i, s in enumerate(STAGES)}
 # 加阶段时若它的 ARTIFACTS 里也有 `paper`，必须加进这里 —— 否则它会每轮被无谓重跑。
 _PAPER_OWNED_STAGES = {"write", "fix"}
 
-# ---------- 非破坏性暂存：回退/打断前把产物移入 cache/，绝不删除（可恢复） ----------
+# 非破坏性暂存：回退/打断前把产物移入 cache/，绝不删除（可恢复）
+
 CACHE = ROOT / "cache"
 DELIVERY_CFG = ROOT / "config" / "delivery.local.json"
 
@@ -7054,7 +8272,8 @@ def _rotate_pointers(reason, problem_id):
             "orphaned": orphaned_moved_paths}
 
 
-# ---------------- 各阶段产物：每阶段跑完镜像一份 ----------------
+# 各阶段产物：每阶段跑完镜像一份
+
 #
 # 落点 `<产物根>/各阶段产物/最新产物/<中文阶段名>/`，供人按阶段翻账。
 # 换题时整个「最新产物」被 `_rotate_pointers` 改名归档 —— 所以这里只管往里写。
@@ -7076,14 +8295,30 @@ def _expand_rels(rels):
     return list(dict.fromkeys(out))
 
 
+_FIGURE_RENDER_SUFFIXES = {".pdf", ".svg", ".png"}
+
+
+def _is_figure_render(rel):
+    """Rendered figure files are owned by the registry/attribution diff, not ARTIFACTS.
+
+    The glob `figures/*.png|pdf|svg` is only for **stashing on redo**; if the
+    snapshot mirror also used it, a figure retired from the manifest but still
+    on disk would be copied back into the showcase after being deleted.
+    """
+    p = Path(str(rel))
+    return (len(p.parts) > 1 and p.parts[0] == "figures"
+            and p.suffix.lower() in _FIGURE_RENDER_SUFFIXES)
+
+
 def _stage_rels(sid, *, figure_only=False, own_only=False):
     """该阶段该有的产物相对路径。**单一事实来源** —— 回退暂存与阶段镜像共用这一份。
 
     依据是 `ARTIFACTS`，而它自己的注释就写着「这是归档提示、**不是穷举清单**」——
       渲染成品（`figures/*.pdf|svg|png`）一个阶段都没列（完整性由 `figures/manifest.json` 管），
       所以**成品图不走这张表**，由 `_figure_paths_changed()` 从登记表差分里现算。
-      ④/⑦ 解耦后 `figures/data` / `figures/spec` / `figures/*.lock.json` 是 ④ 的
-      数据层交付物，列在 `ARTIFACTS["code"]` 里，回退 ④ 时随它一起暂存。
+      ④/⑦ 解耦后 `figures/data` / `figures/DATA_MANIFEST.json` / `figures/*.lock.json`
+      是 ④ 的数据层交付物，列在 `ARTIFACTS["code"]` 里，回退 ④ 时随它一起暂存；
+      `figures/spec` 是 ⑦ 的视觉契约，列在 `ARTIFACTS["drawio"]`。
 
     `own_only=True`（**回退暂存**用）：**只留"本阶段是它的第一声明者"的那些路径**。
 
@@ -7102,6 +8337,12 @@ def _stage_rels(sid, *, figure_only=False, own_only=False):
     if figure_only and sid == "code":
         return []
     rels = _expand_rels(ARTIFACTS.get(sid, []))
+    if not _has_figure_manifest():
+        rels = [r for r in rels if r != "figures/DATA_MANIFEST.json"]
+        if sid == "code":
+            rels.append("figures/spec")
+        elif sid == "drawio":
+            rels = [r for r in rels if r != "figures/spec"]
     stage = next((s for s in STAGES if s["id"] == sid), None)
     if stage and stage.get("gate"):
         rels += [r[:-3] + ".verdict.json" for r in rels if r.startswith("reports/")]
@@ -7386,7 +8627,8 @@ def _snapshot_stage(stage, fig_before=None):
         sid = stage["id"]
         declared = list(dict.fromkeys(_stage_rels(sid)))
         missing = [r for r in declared if not (ROOT / r).exists()]
-        present = [r for r in declared if (ROOT / r).exists()]
+        present = [r for r in declared
+                   if (ROOT / r).exists() and not _is_figure_render(r)]
         name = str(stage.get("name") or sid).strip()
         if not name or any(c in name for c in '\\/:*?"<>|'):
             name = sid                              # 防御性：展示名不该带保留字符
@@ -7706,9 +8948,9 @@ def _collect_outputs(final=True):
         if problems:
             if provisional:
                 if final:
-                    # **正式交付不能吞**：没有清单时 provisional 只是"先收一批"，
-                    #   它 check 出来的硬问题必须上抛 —— 2026-10-17 审计实测：
-                    #   缺核心件的临时包曾在这里被报成「链完成并收集交付物」（fail-open）。
+                    # 正式交付不能吞：没有清单时 provisional 只是"先收一批"，
+                    #   它 check 出来的硬问题必须上抛 —— 否则缺核心件的临时包会被报成
+                    #   「链完成并收集交付物」（fail-open）。
                     log(f"打包产物失败：无提交清单的临时包未通过校验（{len(problems)} 条，"
                         f"例如 {problems[0]}）—— 先补 reports/SUBMISSION_MANIFEST.json 再收口")
                     return False
@@ -7859,11 +9101,10 @@ def _redo_from(sid, keep_rounds=False, figure_only=False):
     # 而不是每个 rel 一个 `cache/<ts>_<名>/`。这样从 cache 里一眼能看出是哪一轮、哪几个阶段。
     from lib.delivery.core import delivery_name
     # 题目标识非法时**退化**，绝不为一个名字把整条回退路炸掉：
-    #   形态 —— 面板里填了 `2026A:2026.9.18`（`delivery_name` 文档里记的原始
-    #   写法），而 `/api/start` 只 `except OSError` 没校验就落了盘，于是之后每一次
-    #   `/api/redo`、每一次「回退到 X」都是 ValueError → FastAPI 500；而黄灯那条路在
-    #   调用本函数**之前**就把 pending 清了 ⇒ **面板消失、产物没搬、链也没起**，
-    #   人只看到一个 500，还被告知「请先停止」（链根本没在跑）。
+    #   面板可能填出 `题目标识:日期.时间` 这类非法名，而 `/api/start` 只
+    #   `except OSError` 没校验就落了盘；若这里抛 ValueError，之后每次
+    #   `/api/redo` 或「回退到 X」都会 500，而黄灯那条路在调用本函数**之前**
+    #   就清了 pending ⇒ 面板消失、产物没搬、链也没起。
     try:
         # 用**记录值**（这道题的标识），与两个「最新」的归档、以及面板显示的落点同口径；
         #   用面板框里的值的话 ⇒ 在面板改了标识后，提示写 A 而实际建的是 B。
@@ -7884,11 +9125,11 @@ def _redo_from(sid, keep_rounds=False, figure_only=False):
     #   不会再建议回 ④。但用户仍可在面板上手动选 ④；若回执全是 `diagram`，那说明
     #   只是图面问题，不该把 `code/outputs/*.npz` 与 `results/*.xlsx` 整包搬走逼它重算。
     #   而 `ARTIFACTS["code"]` 现在含 `figures/data`/`spec`/`*.lock.json` —— `figure_only=True`
-    #   时连数据层也不搬（数据没变，重算/重出 bundle 都是白烧）。
+    #   时连数据层也不搬（数据没变，重算/重出 bundle 都是白跑）。
     #   交回单 §4 的口径不变：「这一单**一条都不许触发重算**」。
     #
     #   判据由 `_figure_only_defects` 给（**每一条**未解决项都是 diagram）。此时：
-    #     · 该阶段的**产物一件不搬** —— 数值没问题，搬走只会白烧小时级；
+    #     · 该阶段的**产物一件不搬** —— 数值没问题，搬走只会白跑小时级；
     #     · 但它的**回执照样作废**（下面的 `_invalidate_from`）→ 它仍会重跑
     #       （重跑 ≠ 重算：提示会明确要求只改画图脚本、只重渲染）。
     #   非纯图缺陷（混进 implementation / data_integrity / validation 等）走原路，照搬不误。
@@ -7908,11 +9149,9 @@ def _redo_from(sid, keep_rounds=False, figure_only=False):
     #   `test_full_wipe_archives_artifacts_and_receipts` 当场变红）。
     _from_top = start_i <= STAGE_IDX["literature"]
     cleared = []
-    for s in STAGES[start_i:]:
-        cleared += _stash_paths(_rels(s), dest_root=dest / s["name"])
-    _invalidate_from(start_i)
     for s in STAGES[start_i:]:                       # 非破坏性：移入 cache/，可恢复
         cleared += _stash_paths(_rels(s), dest_root=dest / s["name"])
+    _invalidate_from(start_i)
     if _from_top:
         # **整链清空**（从 ① 文献定向 重跑）时必须把**回执**一起收走，否则新的一轮会当场卡死：
         #   回执留在 runtime/quality/feedback/ 里，而新的一轮 ② 建模设计 是**没有回执**的一轮
@@ -8104,7 +9343,9 @@ WIPE_ALL_CONFIRM_WORD = "删除全部"
 #:   ① 的输入清单就有 `plan.md`）；`tmp/`（**不带下划线**那个）是各阶段探针与"改前副本"的落点
 #:   （`skills/_references/stage_discipline.md` 与 7/9/13/14/15 的 SKILL 都明写往这儿写），
 #:   与 `_tmp/` 是**两个**目录，两个都要收（`stage_discipline.md` 自己就提醒过"另有散落的在 tmp/"）。
-WIPE_ALL_EXTRA_RELS = ["request", "data", "_tmp", "tmp", "plan.md", "todo.md"]
+# `cache` 也可能出现在根目录；当前暂存都传 `dest_root`，但根级目录仍可能残留。
+# 既然「删除全部内容」承诺回到刚 clone，就不能留下第二个 cache 根。
+WIPE_ALL_EXTRA_RELS = ["request", "data", "_tmp", "tmp", "cache", "plan.md", "todo.md"]
 
 
 @app.post("/api/wipe-problem")
@@ -8122,7 +9363,7 @@ async def wipe_everything(req: WipeReq):
       `产物/cache/` 里**全部**归档（含往届，不可恢复）、`runtime/quality/` 整棵
       （含 `intake/kept/` 那份"不动它"的原件副本）、`runtime/.watch_*.json`。
     `__pycache__` **不删**：那是 Python 给项目自己的代码做的缓存，不是题的产物
-      （用户 2026-10-04 明确要求"只删题的产物，别动项目自己的东西"）。
+      （用户明确要求"只删题的产物，别动项目自己的东西"）。
     保留面只剩框架本体与本机配置 —— 也就是说，删完**下一次要重新上传赛题**。
     另立端点而不给 `wipe-problem` 加参数：两条路的暗号、确认文案、删除面都不同，
       共用一个入口时面板少传一个字段就从"删产物"变成"连题面一起删"。
@@ -8137,7 +9378,7 @@ async def _wipe(req: WipeReq, scope: str):
       「清空全部」也是移进 cache）—— 所以这里三道闸：运行中 409、必须原样打暗号、
       每一步删了什么逐条回给面板并写日志（人要能看出"到底动了什么"）。
     边界随 `scope` 分两档，**框架本体两档都不碰**（`lib/ skills/ docs/ regression/ config/`、
-      `CLAUDE.md`、`.env`、`config/*.local.json`、`2026A试跑示例/` 都是项目自己的东西，不是题的产物）：
+      `CLAUDE.md`、`.env`、`config/*.local.json`、项目自带的试跑示例目录 都是项目自己的东西，不是题的产物）：
       · `products`（不归档删除本题）：删产物 + 删状态，**保留题面与附件** ——
         `request/`（题面、附件、`_inbox/`）与 `data/` 一个字节都不动，那是传进来的原件；
       · `everything`（删除全部内容）：连 `request/`、`data/`、`_tmp/`、`产物/cache/` 的全部归档、
@@ -8189,7 +9430,7 @@ async def _wipe(req: WipeReq, scope: str):
             f"—— 只清指针本身，不整棵删 cache/ 与其他归档目录")
     removed = []
     failed = []          # 删不掉的项：必须回给面板（下面 `runtime/web_run.log` 会被本函数删掉，
-                         #   只写日志的话警告自己也会被冲掉 —— 2026-10-17 `_tmp/` 就是这样无声留下的）
+                         #   只写日志的话警告自己也会被冲掉）
 
     def _rm(p, label):
         """删一个文件/目录，**删不掉也不算失败**（记进 `failed` 回给面板）—— 被别的程序
@@ -8222,7 +9463,7 @@ async def _wipe(req: WipeReq, scope: str):
     #     换题轮转与「📦 归档本题并换新」都是把两个「最新」**就地改名**成同级目录 ——
     #     上面的循环只清两个指针本身，这些兄弟一个都碰不到。不清的话，"删除全部内容"
     #     跑完之后面板上是空的、`产物/` 里却躺着一摞用户认不出来的旧归档
-    #     （2026-10-04 用户原话：「我也不知道要删什么产物」）。
+    #     （否则用户认不出这些归档是什么、也不知道该删哪些）。
     #     **只在 `everything` 口径下删**：`products` 的承诺是"删本题的产物"，
     #     而这些归档正是用户当初**特意**点「📦 归档本题并换新」留下来的东西，
     #     连坐删掉就与那个按钮上的字和确认框里的承诺都不符（与 cache 那条同一个道理）。
@@ -8299,7 +9540,7 @@ async def _wipe(req: WipeReq, scope: str):
     # ⑤ 重建工作区记录（digest 记成**现在**的 —— 见上面第 ③ 条）
     if every:
         # 题目标识是**每题**的，不是本机配置：删干净后必须清零，否则下一题会继承上一题的
-        #   `seeing-sound-…`（面板 2026-10-17 起已不再提供编辑入口，留着就再也改不掉）。
+        #   `seeing-sound-…`（面板已不提供编辑入口，留着就再也改不掉）。
         #   `output_dir` / `template` 是本机偏好，保留。
         try:
             _cfg = _delivery_config()
@@ -8342,6 +9583,7 @@ async def _wipe(req: WipeReq, scope: str):
     #   support item assignment`）⇒ 盘上多一条 waivers.json、内存与 pending 全没更新。
     state["waived"] = {}
     state["fix_required"] = []          # 同样是类型对齐：初始化 `:529` 是 `[]`，写点也一律赋列表
+    state["preserve_fix_rounds"] = False
     state["elapsed_base"] = 0.0
     for value in state["stage_t"].values():
         value.update(elapsed=0.0, start=None)
@@ -8355,7 +9597,7 @@ async def _wipe(req: WipeReq, scope: str):
             f"{'…' if len(removed) > 8 else ''}）{fail_txt}；"
             f"**保留**框架本体与本机配置 —— 下次要重新上传赛题")
         kept_txt = ["框架本体（lib/ skills/ docs/ regression/ config/）", ".env 与本机配置",
-                    "2026A试跑示例/"]
+                    "项目自带的试跑示例目录"]
     else:
         log(f"🗑 不归档删除本题：删了 {len(removed)} 项（{', '.join(removed[:8])}"
             f"{'…' if len(removed) > 8 else ''}）{fail_txt}；"
@@ -8393,14 +9635,16 @@ async def cleanup():
     return {"ok": True, "moved": moved, "dest": str(dest_root)}
 
 
-# ---------------- 人工决策（黄灯）入口 ----------------
+# 人工决策（黄灯）入口
+
 
 class DecisionReq(BaseModel):
     action: str                       # retry | rollback | disclose | extend | attest | confirm
     stage: str | None = None          # rollback / attest 的目标阶段
     extra_seconds: int | None = None  # extend：**追加**多少秒（不是新的总上限，见 RETRY_CAP_* 注释）
     note: str = ""
-    # ---- 只有 `confirm`（⓪ 读题确认）用得上；缺省一律不影响既有调用方 ----
+    # 只有 `confirm`（⓪ 读题确认）用得上；缺省一律不影响既有调用方
+
     problem_text: str | None = None   # 人核对/改过的题面正文（None = 不改，用 AI/机械那份）
     roles: list | None = None         # 逐份原件的去向：[{path, role, target}, …]
     corrections: str | None = None    # 人工更正说明（会进 ① 的提示）
@@ -8591,6 +9835,13 @@ async def _apply_decision(req: DecisionReq) -> dict:
         raise HTTPException(400, f"当前场景不支持动作 {req.action}（可用：{p.get('actions') or []}）")
     sid = p["stage"]
     stage = next(s for s in STAGES if s["id"] == sid)
+    # ⑬ 的交接单只在「再试一次 / 延长」时保留 —— 这两种动作会让同一轮 ⑬ 继续跑，
+    # 跑完必须回跳交接方。回退/披露/认证/停止则放弃这次回跳，标记必须清掉，防止悬空。
+    if sid == "fix" and req.action not in ("retry", "extend"):
+        state["fix_loop_return"] = ""
+        state["fix_handoff_appendix"] = ""
+        state["fix_required"] = []
+        state["fix_required_owner"] = ""
     eff = None
     if req.extra_seconds is not None:
         eff = max(RETRY_CAP_EXTRA_MIN, min(RETRY_CAP_EXTRA_MAX, int(req.extra_seconds)))
@@ -8647,6 +9898,31 @@ async def _apply_decision(req: DecisionReq) -> dict:
         state["seed_hints"] = {sid: hint}
         if eff:
             state["retry_cap"][sid] = eff
+        # 这是同一批判词的下一轮，不是新链：`run_all` 不要清 `fix_rounds`。
+        # 只有**本阶段确实有未结的返修批**才保留；重试 write 这类生产阶段时，
+        # 上一关的 `fix_required`/轮数与本阶段无关，留着会让它的首评 soft 被误降级。
+        #
+        # 门禁重试（尤其是超时/骨架失败后的「再试一次」）若只在 `fix_rounds[sid]`
+        # 已经存在时才保留轮数：这类失败没走过 ⑬，轮数恒为 0，
+        # 于是每次重试都被当成首评，把整篇重扫一遍（⑮ 可能连跑多次、每次 30–50 分钟）。
+        # 只要黄灯里带着上一轮的 issues，就按“同一批复评”接上：把 id 记进
+        # `fix_required`、轮数至少记 1，`_rubric_recheck_hint` 才会注入增量提示。
+        _recheck_ids = []
+        if sid in _FIX_HANDOFF_JUDGES and _is_recheckable_failure(p):
+            _recheck_ids = [str(i.get("id")).strip()
+                            for i in (p.get("issues") or [])
+                            if isinstance(i, dict) and str(i.get("id") or "").strip()]
+        if _recheck_ids:
+            state["fix_required"] = _recheck_ids
+            state["fix_required_owner"] = sid
+            state.setdefault("fix_rounds", {})[sid] = max(
+                1, int((state.get("fix_rounds") or {}).get(sid, 0)))
+            state["preserve_fix_rounds"] = True
+            log(f"🔁 [{sid}] 复评重试：沿用上一轮 {len(_recheck_ids)} 条判词 id，"
+                f"只做增量复核（不再全量重扫）")
+        else:
+            state["preserve_fix_rounds"] = bool(
+                sid == "fix" or (state.get("fix_rounds") or {}).get(sid))
         _set_pending(None)
         log(f"🔁 [{sid}] 用户选择再试一次（本次限时 {eff or '默认'}）")
         return {"ok": True, "action": "retry", "effective_seconds": eff,
@@ -8782,6 +10058,9 @@ async def hil():
         issues.append({
             "id": it.get("id"), "severity": it.get("severity"), "category": it.get("category"),
             "evidence": it.get("evidence"), "fix": it.get("fix"), "recheck": it.get("recheck"),
+            # 逐条明细（契约 GAP 等）必须原样带到面板；只传摘要会让 HIL 又退回
+            # “去 IMPLEMENTATION_AUDIT.json 里没通过”的一句话。
+            "details": it.get("details") if isinstance(it.get("details"), list) else [],
             "targets": _locate_targets(it.get("evidence"), it.get("fix"), it.get("recheck")),
         })
     try:
@@ -8825,6 +10104,12 @@ async def stop():
     """
     state["stopping"] = True
     state["pause_to_halt"] = False    # 硬停：即使之前请求过暂停，也不建黄灯
+    # 硬停=放弃这轮交接，避免 ⑬ 的“回跳某门禁”标记悬空到下一次开始。
+    state["fix_loop_return"] = ""
+    state["fix_handoff_appendix"] = ""
+    # 硬停=放弃这轮交接，连“上一批”一起收掉；否则下一次首评会继承旧 owner。
+    state["fix_required"] = []
+    state["fix_required_owner"] = ""
     # 硬停同样不许托管在收尾时再起一条链（与暂停同一处置）。
     state["autopilot"] = False
     state["autopilot_armed"] = False
@@ -8872,7 +10157,8 @@ async def get_state(): return state2dict()
 _REPORT_STAGE_EXTRA = {
     "WRITING_PLAN.md": "write",          # ⑨ 写作前分配篇幅预算
     "EDITORIAL_CHANGES.md": "write",     # ⑨ 的删移/改写依据
-    "FIGURE_PLAN.md": "code",            # ④ 的数据图任务清单（⑦ 读它）
+    "FIGURE_TASKS.md": "code",           # ④ 的数据图任务清单（⑦ 读它）
+    "FIGURE_PLAN.md": "drawio",          # ⑦ 的最终图计划（⑨/⑭/⑮ 读它）
 }
 # 不是阶段产物、但会出现在 reports/ 的说明文件：给一个人类可读标签，不硬套阶段号。
 _REPORT_STAGE_LABEL_EXTRA = {
@@ -9145,7 +10431,7 @@ async def upload(kind: str = Form(...), files: list[UploadFile] = File(...),
             if name.endswith((".pdf",)):
                 pdf_path = target / "problem.pdf"
                 # 流式落盘：`await f0.read()` 会把整份 PDF 读进内存（无上限）
-                # `reject_empty` 把原来的 `raw.strip()` 判据补回来：空 PDF 也走 400，
+                # `reject_empty` 等价于 `raw.strip()` 判据：空 PDF 也走 400，
                 #   而不是留给 fitz 抛一个 500。
                 await _stream_upload_to(
                     f0, pdf_path, upload_guard.MAX_TOTAL_BYTES - 0,
@@ -9472,7 +10758,7 @@ async def read(path: str, request: Request):
     # 必须用**路径包含关系**，不能用字符串前缀：`str(fp).startswith(str(ROOT))` 会把
     #   名字以工作区名开头的**兄弟目录**放进来 —— ROOT=`…\w` 时
     #   `GET /api/read?path=../w-evil/secret.txt` 返回 200 并吐出目录外的文件内容。
-    #   原来的 `exists()` 也不够：`path=""` 时 `ROOT/"" == ROOT`，读到的是**目录**，
+    #   只查 `exists()` 也不够：`path=""` 时 `ROOT/"" == ROOT`，读到的是**目录**，
     #   抛 PermissionError → 未捕获的 500。改成要求「非空 + 在根内 + 是文件」。
     if not _read_host_ok(request.headers.get("host")):
         raise HTTPException(403, "Host 不是本机地址，已拒绝")
@@ -9528,7 +10814,7 @@ app.mount("/static", StaticFiles(directory=str(ROOT/"lib"/"web"/"static")), name
 @app.get("/", response_class=HTMLResponse)
 async def index():
     # 必须 `no-store`：整个前端是**内联**在这一个文件里的，浏览器一旦
-    #   缓存住旧版，驱动换了新逻辑、面板却还在发老请求 —— 用户会看到"功能没生效"，
+    #   缓存住旧页面，驱动换了新逻辑、面板却还在发老请求 —— 用户会看到"功能没生效"，
     #   而重启驱动**不会**让浏览器重新取页面（修好的「自动开始」按了没反应）。
     #   面板本身每次都要 `/api/state`，多这几百字节的 HTML 传输没有代价。
     return HTMLResponse((ROOT/"lib"/"web"/"static"/"index.html").read_text(encoding="utf-8"),
@@ -9698,7 +10984,7 @@ if __name__ == "__main__":
         log(f"⚠️ 上一任驱动（pid {_prev.get('pid')}，起于 {_prev.get('started_at') or '?'}）"
             f"**没有留下正常退出的记录** —— 既不是 Ctrl+C 停的（那会撤档），也不是**关窗口**停的"
             f"（那会留一行「控制台窗口被关闭」）⇒ 多半是被 **taskkill 之类强杀**，或者崩溃/断电。"
-            f"2026-10-15 那次就是阶段 agent 误把驱动当成 stray python 杀掉（见 CLAUDE.md「绝不许杀进程」）。"
+            f"阶段 agent 误把驱动当成 stray python 杀掉（见 CLAUDE.md「绝不许杀进程」）。"
             f"紧接着那条「收掉孤儿」就是它留下的；这一轮从哪接着跑由面板决定。")
     _recover_pending_markers()
     _load_pending()          # 幂等：按 PENDING_FILE 重建 pending 与阶段状态

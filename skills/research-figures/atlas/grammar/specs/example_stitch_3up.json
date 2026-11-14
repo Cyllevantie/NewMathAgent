@@ -1,0 +1,32 @@
+{
+  "mode": "stitch",
+  "intent": "showcase",
+  "layout": "S3_1p2",
+  "panels": [
+    {
+      "ref": "D25",
+      "slot": "left",
+      "role": "hero",
+      "label": "3D 曲面",
+      "fit": "contain"
+    },
+    {
+      "ref": "D28",
+      "slot": "right_top",
+      "role": "case",
+      "label": "收敛",
+      "fit": "contain"
+    },
+    {
+      "ref": "D49",
+      "slot": "right_bottom",
+      "role": "case",
+      "label": "散点",
+      "fit": "contain"
+    }
+  ],
+  "notes": [
+    "示意：3D/heavy 单独占左边，右侧两格放轻图。",
+    "3 拼最多 1 个 heavy；两个 heavy 要拆图。"
+  ]
+}

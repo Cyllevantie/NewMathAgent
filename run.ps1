@@ -18,9 +18,33 @@ if (-not (Test-Path -LiteralPath $projectPython -PathType Leaf)) {
 if (-not $PythonArgs) { $PythonArgs = @('runtime/doctor.py') }
 $previousPath = $env:PATH
 $previousVenv = $env:VIRTUAL_ENV
-$env:VIRTUAL_ENV = Split-Path (Split-Path $projectPython -Parent) -Parent
+$projectPythonDir = Split-Path $projectPython -Parent
+# VIRTUAL_ENV is the environment root, not its Scripts/bin directory.  bootstrap.py
+# writes .venv\Scripts\python.exe on Windows; conda envs keep python.exe at the root.
+$projectVenv = $projectPythonDir
+if ((Split-Path $projectPythonDir -Leaf) -in @('Scripts', 'bin')) {
+    $projectVenv = Split-Path $projectPythonDir -Parent
+}
+$env:VIRTUAL_ENV = $projectVenv
 $toolDirectories = @($runtimeConfig.tool_directories | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
-$env:PATH = (@((Split-Path $projectPython -Parent)) + $toolDirectories + @($env:PATH)) -join [IO.Path]::PathSeparator
+# Git for Windows puts only Git\cmd on PATH, while writing_check.sh needs bash.exe
+# from Git\bin (or Git\usr\bin).  If bash is already reachable, keep that one;
+# otherwise add the first standard install we find.
+$gitBashDirs = @()
+if (-not (Get-Command bash -ErrorAction SilentlyContinue)) {
+    foreach ($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) {
+        if (-not $root) { continue }
+        foreach ($rel in @('Git\bin', 'Git\usr\bin', 'Programs\Git\bin')) {
+            $candidate = Join-Path $root $rel
+            if ((Test-Path -LiteralPath (Join-Path $candidate 'bash.exe') -PathType Leaf) -and
+                ($gitBashDirs -notcontains $candidate)) {
+                $gitBashDirs += $candidate
+            }
+        }
+    }
+}
+if ($gitBashDirs.Count -gt 0) { $toolDirectories = @($gitBashDirs[0]) + $toolDirectories }
+$env:PATH = (@($projectPythonDir) + $toolDirectories + @($env:PATH)) -join [IO.Path]::PathSeparator
 Push-Location $PSScriptRoot
 try {
     & $projectPython @PythonArgs

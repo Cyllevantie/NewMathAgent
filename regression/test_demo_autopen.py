@@ -67,7 +67,8 @@ class DemoAutoOpenTests(unittest.TestCase):
         d.mkdir(parents=True, exist_ok=True)
         (d / "demo.html").write_text("<!doctype html><title>demo</title>", encoding="utf-8")
 
-    # ---- 正路 ----
+    # 正路
+
 
     def test_the_demo_is_opened_as_a_file_uri(self):
         self._demo()
@@ -86,7 +87,8 @@ class DemoAutoOpenTests(unittest.TestCase):
         self.assertFalse(m._open_demo_page())
         self.assertEqual(self.calls, [])
 
-    # ---- 对照组 ----
+    # 对照组
+
 
     def test_the_env_switch_silences_it(self):
         """不想被弹窗打扰时 `NEWMATHAGENT_NO_OPEN=1` 整条关掉。"""

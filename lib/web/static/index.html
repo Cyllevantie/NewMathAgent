@@ -4,11 +4,11 @@
 <meta charset="utf-8"/>
 <title>NewMathAgent</title>
 <script>
-/* 主题**预绘**：必须比样式与正文先跑，否则刷新时会先闪一下默认皮肤再跳成用户选的。
-   默认「手绘」（用户 2026-10-16 指定）；localStorage 记不住时同样落回手绘。
-   不带 data-theme 属性时页面就是原来那套深色皮 —— 它原样保留，是第五个画风。
-   ★ 防御式写法：前端夹具会把脚本片段放进**桩 DOM** 里跑（有的桩没有
-     documentElement/dataset/localStorage）—— 这里一个都不许抛，否则整段挂掉。 */
+/* 主题预绘：必须比样式与正文先跑，否则刷新时会先闪一下默认皮肤再跳成用户选的。
+   默认「手绘」；localStorage 记不住时同样落回手绘。
+   不带 data-theme 属性时页面用深色皮，它原样保留，是第五个画风。
+   前端夹具会把脚本片段放进桩 DOM 里跑（有的桩没有 documentElement/dataset/localStorage），
+   这里一个都不许抛，否则整段挂掉。 */
 try {
   if (document.documentElement && document.documentElement.dataset) {
     document.documentElement.dataset.theme = localStorage.getItem('nma_theme_default') || 'sketch';
@@ -23,7 +23,7 @@ try {
   .stage.wait{color:var(--wait)}
   .stage.manual .dot{background:var(--manual)}.stage.manual{color:#cbb0ff}
   /* 披露放行与「按旧要求交付」也要有自己的色 —— 只靠 emoji 区分太弱，
-     而把这两种画成和干净通过同色，正是本文件自己禁止的「撒谎」。 */
+     而把这两种画成和干净通过同色，等于对读报告的人撒谎。 */
   .stage.disclosed .dot{background:#e67e22}.stage.disclosed{color:#f0b27a}
   .stage.stale .dot{background:#95a5a6}.stage.stale{color:#b6c2c9}
   #decide{display:none;padding:12px 18px;border-bottom:2px solid var(--wait);background:#241d0e}
@@ -35,13 +35,11 @@ try {
   button{background:#26303a;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:7px 14px;cursor:pointer}
   button:hover{background:#2f3b47}button.primary{background:var(--acc);color:#062}
   #status{font-size:13px;margin-left:auto;color:var(--dim)}
-  /* ★ 第二排（产物 chip 靠左、**GitHub 标识居中**、🤖托管 靠右 —— 用户 2026-09-29 / 2026-09-30）。
-     `flex-basis:100%` 让它**必然独占一行**：不用"内容长了自己掉下去"那种概率写法，
-     这里要的是确定性。
-     ★ 2026-09-30 由 `space-between` 改成**三栏 grid**（用户要求 GitHub 标识在「第二行的正中间」）：
-       `space-between` 只在左右两件**一样宽**时中间那件才真居中，而产物 chip 是变宽的
-       （`🏁 全国大学生数学建模竞赛（电子版）` 这类模板名能有 20+ 字符），一长就把标识推偏。
-       `1fr auto 1fr` 让两侧等分、中间那栏恒在正中，与两侧内容多宽无关。 */
+  /* 第二排：产物 chip 靠左、GitHub 标识居中、🤖托管靠右。
+     `flex-basis:100%` 让它必然独占一行：不用"内容长了自己掉下去"那种概率写法。
+     三栏 grid（`1fr auto 1fr`）让中间那栏恒在正中：产物 chip 是变宽的
+     （`🏁 全国大学生数学建模竞赛（电子版）` 这类模板名能有 20+ 字符），
+     `space-between` 只在左右两件等宽时中间才真居中，chip 一长就把标识推偏。 */
   .auxrow{flex-basis:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
           gap:14px;min-width:0}
   .auxrow > #delivchip{justify-self:start}
@@ -62,26 +60,21 @@ try {
   #dv_template_desc{line-height:1.35}
   .auxrow > #ghbadge{justify-self:center}
   .auxrow > #autopilot{justify-self:end}
-  /* 第二排那两个（产物 chip / 🤖托管）**量高钉成同一个值**（用户 2026-09-29：「托管中那个按钮
-     向上一点，和产物…一行」）。
-     ★ 为什么光"同字号同内边距"不够：两个盒子里都有 emoji（📁 / 🤖），而 emoji 字形的上下伸
-       比正文字体大，浏览器会把行盒撑高 —— 于是**同样写法长出的高度不一样**。实测用户截图：
-       chip 框 34 设备像素、按钮 32，中心都是 47.5 ⇒ 同一行且居中，但按钮的**上边缘低了 1–2px**，
-       肉眼就是"按钮往下坠一点"。
-     ⇒ 用显式 `height` + `inline-flex` 居中，把字体度量彻底排除在外：两个盒子逐像素等高。
-     ★ 只作用于 `.auxrow` 里的这两个，不动全站按钮（`header button` 那种成片改法上次被否过）。 */
+  /* 第二排的产物 chip 与 🤖托管量高钉成同一个值。
+     光"同字号同内边距"不够：两个盒子里都有 emoji（📁 / 🤖），emoji 字形的上下伸
+     比正文字体大，浏览器会把行盒撑高，同样写法长出的高度不一样。
+     用显式 `height` + `inline-flex` 居中，把字体度量排除在外，两个盒子逐像素等高。
+     只作用于 `.auxrow` 里的这两个，不动全站按钮。 */
   .auxrow > *{height:24px;display:inline-flex;align-items:center}
-  /* 🤖托管 比 chip **上移 3px**（用户 2026-09-29 最后定：撤过一次又要求恢复，就按他说的来）。
-     ★ 用 `position:relative` + `top` 而不是 margin：相对定位**不占布局**，
-       不撑高这一行、也不挪动 chip。想调幅度只改这一个数字。
-     ★ 实测（用户截图，设备像素）：两个盒子都是 `height:24px` 等高、中心同 y；
-       加上这一行之后按钮的边框外沿会整体高于 chip 3px —— 这是**刻意**错开，不是没对齐。 */
+  /* 🤖托管比 chip 上移 3px，这是刻意错开，不是没对齐。
+     用 `position:relative` + `top` 而不是 margin：相对定位不占布局，
+     不撑高这一行、也不挪动 chip。想调幅度只改这一个数字。 */
   #autopilot{padding:0 10px;font-size:11.5px;line-height:1;position:relative;top:-3px}
   /* 注：chip 的左右内边距写在它自己的行内 style 里（`padding:2px 9px`），行内胜出，
-     这里不再重复声明 —— 上下那 2px 被 `height` + `border-box` 吸收，内容照样居中。 */
+     这里不重复声明 —— 上下那 2px 被 `height` + `border-box` 吸收，内容照样居中。 */
 
-  /* ---- GitHub 标识（第二排正中）：流光 + 荧光（用户 2026-09-30：「字体炫酷一点，要流光的，
-     荧光的颜色」）。★ 只作用在这两个 id 上，不动全站。 ---- */
+  /* GitHub 标识（第二排正中）：字体流光 + 荧光。
+     只作用在这两个 id 上，不动全站。 */
   #ghbadge{cursor:pointer;gap:6px;padding:0 10px;border-radius:999px;
            border:1px solid rgba(57,255,20,.30);
            background:linear-gradient(100deg,#39ff14 0%,#00e5ff 30%,#c77dff 55%,#39ff14 100%);
@@ -90,7 +83,7 @@ try {
            animation:ghflow 6s linear infinite;
            filter:drop-shadow(0 0 5px rgba(0,229,255,.45))}
   @keyframes ghflow{from{background-position:0% 50%}to{background-position:300% 50%}}
-  /* ★ 图标**不能**用 `currentColor`：上面把文字设成了 transparent 来做渐变裁切，
+  /* 图标**不能**用 `currentColor`：上面把文字设成了 transparent 来做渐变裁切，
      图标跟着 transparent 就整个看不见了。给它自己的荧光绿 + 光晕。 */
   #ghbadge svg{fill:#39ff14;filter:drop-shadow(0 0 4px rgba(57,255,20,.85))}
   #ghbadge:hover{border-color:rgba(57,255,20,.7);filter:drop-shadow(0 0 9px rgba(57,255,20,.6))}
@@ -118,38 +111,37 @@ try {
   main{display:grid;grid-template-columns:300px 1fr;gap:0;height:calc(100vh - 120px)}
   aside{border-right:1px solid var(--line);overflow:auto;padding:10px}
   .sec{font-size:12px;color:var(--dim);margin:12px 4px 6px;text-transform:uppercase}
-  /* 外层改 block、内层 .dotline 才是那行 flex：因为建议面板要挂在**行下面**
-     （2026-09-28 用户要求 📝 改成点击展开，不再用悬停提示）。 */
+  /* 外层改 block、内层 .dotline 才是那行 flex：建议面板要挂在行下面，
+     而不是继续撑开这一行。 */
   .stage{padding:6px 8px;border-radius:6px;margin:2px 0;display:block;cursor:default}
   /* 返修行右侧会同时出现 📝 徽章 + 状态 + 计时章；蓝图/像素的徽章带框，最容易把
      最后一项挤到第二行。名字吃剩余宽度并在极窄时省略，右栏固定不换行。 */
   .stage .dotline{display:flex;gap:8px;align-items:center;min-width:0}
   .stage .sname{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .stage .dotline > span:last-child{flex:0 0 auto;white-space:nowrap}
-  /* 📝 徽章：改成**可点**的开关（点一下展开建议、再点收起），不再依赖悬停 */
+  /* 📝 徽章是可点开关：点一下展开建议、再点收起，不依赖悬停。 */
   .advtag{cursor:pointer;border-bottom:1px dotted var(--dim);margin-right:2px}
   .advtag:hover{color:var(--fg)}
-  /* 只有"判词留档"、没有待办时的**安静档**（2026-10-16）：它回答的是「这一关最终判了什么」，
-     不是「还没修」—— 所以不带数字、也不走告警色（同 2026-09-29「别让人以为这里贴的是判据」的教训）。 */
+  /* 只有"判词留档"、没有待办时的安静档：它回答「这一关最终判了什么」，
+     不是「还没修」—— 所以不带数字、也不走告警色。 */
   .advtag.advvd{color:#4da3ff;border-bottom-style:solid}
   /* 📝 浮层最上面那段：这一关的最终判词（过没过都留）。 */
   #advpop .advhead.vdhead{margin-bottom:4px}
-  /* 建议浮层：**黑框白字**（用户 2026-09-28 指定）。单条一行，id 用暖黄标出来。
-     ★ 必须是 `position:fixed` 挂在 body 上、**不能**塞进阶段行里：
-       塞进行里会**把下面的行顶下去**（用户：「像之前一样展开一个框，而不是向下展开」），
-       而挂在侧栏里又会被 `aside` 的溢出裁掉 ⇒ 只能浮在最外层。 */
+  /* 建议浮层：黑框白字，单条一行，id 用暖黄标出来。
+     必须是 `position:fixed` 挂在 body 上，不能塞进阶段行里：
+     塞进去会把下面的行顶下去；挂在侧栏里又会被 `aside` 的溢出裁掉。 */
   #advpop{position:fixed;display:none;z-index:60;max-width:min(620px,62vw);max-height:62vh;
           overflow:auto;background:#000;border:1px solid #000;color:#fff;border-radius:6px;
           padding:7px 11px;font-size:11.5px;line-height:1.6;white-space:pre-wrap;
           box-shadow:0 6px 22px rgba(0,0,0,.75)}
   .advitem{margin:3px 0}
   .advitem b{color:#ffd45e}
-  /* ★ 建议浮层的表头 + 严重度着色（用户 2026-09-29：「搞得还以为 📝 这里贴的是判据呢」）。
+  /* 建议浮层的表头 + 严重度着色。
      这一层装的全是 `advisories` —— **建议**，不阻断链、不进返修单；门禁的正式判据在黄灯
      面板与门禁报告里。表头先把这件事说清，每条前面再挂一个按 severity 上色的标签。 */
   #advpop .advhead{color:#e6edf3;border-bottom:1px solid #3a3a3a;padding-bottom:6px;margin-bottom:6px}
-  /* ★ 下半段（建议）不再画分隔线（用户 2026-09-30：「面板没合并，导致现在看起来是**两个面板**」）——
-     那条 `border-top` 正是"看起来像两块"的原因。只留一点垂直间距，读起来是一块里的两个小标题。 */
+  /* 下半段（建议）不画分隔线：那条 `border-top` 会让它看起来像两个面板。
+     只留一点垂直间距，读起来是一块里的两个小标题。 */
   #advpop .advhead.advsecond{margin-top:10px;padding-top:0;border-top:0}
   #advpop .advlegend{display:block;margin-top:4px;color:#9aa4ae;font-size:10.5px;line-height:1.9}
   .advsev{display:inline-block;border-radius:3px;padding:0 5px;margin-right:6px;
@@ -157,9 +149,9 @@ try {
   .advsev.hard{background:#ff9f1a;color:#241a06}
   .advsev.soft{background:#2ecc71;color:#052b16}
   .advsev.info{background:#4da3ff;color:#04223f}
-  /* 图例那一行的三个标签要**跟前一句说明拉开**（用户 2026-09-29：「这三个框离上一个框的
-     文字有点近」）—— 靠 `margin-right` 只推开右边，左边仍贴着上一组的说明文字。
-     只加在 `.advlegend` 里：每条建议前面那个标签是**行首**，加左外边距会无端缩进。 */
+  /* 图例那一行的三个标签要跟前一句说明拉开：靠 `margin-right` 只推开右边，
+     左边仍贴着上一组的说明文字。只加在 `.advlegend` 里：每条建议前面那个标签是行首，
+     加左外边距会无端缩进。 */
   #advpop .advlegend .advsev{margin-left:14px}
   #advpop .advlegend .advsev:first-child{margin-left:0}
   /* 徽章：有 hard 建议时用暖黄（与 --wait 同色系，一眼看出"这次有分量重的"）；
@@ -175,22 +167,21 @@ try {
   .file.withstage .fname{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .filestage{flex:0 0 auto;font-size:10.5px;line-height:1.5;font-weight:600;color:var(--stage,var(--acc));border:1px solid var(--stage,var(--acc));border-radius:9px;padding:0 5px;white-space:nowrap}
   .file:hover{background:#26303a;color:var(--fg)}
-  /* 侧栏两组的展开/收起表头（2026-09-28 用户要求）。caret 固定宽度，展开收起时标题不左右跳。 */
+  /* 侧栏两组的展开/收起表头。caret 固定宽度，展开收起时标题不左右跳。 */
   .grp{font-size:11px;color:var(--dim);padding:6px 8px 3px;cursor:pointer;user-select:none;border-top:1px solid var(--line);margin-top:4px}
   .grp:hover{color:var(--fg)}
   .grp .caret{display:inline-block;width:1.1em}
   /* `min-height:0` 不能省：报告/图片页签的 #view 是 flex 子项，默认 min-height:auto
-     会让它按内容撑高、把 section 撑出 main 的固定高度，整页跟着变长（日志页签因为
-     #view 被改成 overflow:hidden + 绝对定位内层，所以没暴露这个问题）。 */
+     会让它按内容撑高、把 section 撑出 main 的固定高度，整页跟着变长。
+     日志页签的 #view 是 overflow:hidden + 绝对定位内层，所以没有这个问题。 */
   section{display:flex;flex-direction:column;min-width:0;min-height:0}
   .tabs{display:flex;border-bottom:1px solid var(--line);background:var(--panel)}
   .tabs button{border:0;border-radius:0;background:none;color:var(--dim);padding:9px 16px}
   .tabs button.on{color:var(--acc);box-shadow:inset 0 -2px 0 var(--acc)}
   #view{flex:1;overflow:auto;padding:14px 18px;white-space:pre-wrap;font:13px/1.6 Consolas,Menlo,monospace}
-  /* ★ 选择器从 `#view.markdown` 放宽到 `.markdown`（2026-09-29）：读题确认页新增的
-     `#ik_view` 也要吃这套渲染样式（它渲染的是同一份 markdown 题面）。 */
-  /* #view 的 ID 选择器会压过 .markdown：不显式写 #view.markdown，
-     `white-space:pre-wrap` 与 1.6 行高会继续生效，mdToHtml 的换行会变成大段空行。 */
+  /* `.markdown` 选择器要覆盖读题确认页的 `#ik_view`（它渲染同一份 markdown 题面）。
+     `#view` 的 ID 选择器会压过 `.markdown`，所以下面显式写 `#view.markdown`：
+     否则 `white-space:pre-wrap` 与 1.6 行高会继续生效，mdToHtml 的换行会变成大段空行。 */
   #view.markdown{white-space:normal;line-height:1.55;font-family:inherit;font-size:14px;color:var(--fg)}
   .markdown{white-space:normal;font-family:inherit;font-size:14px;line-height:1.55;color:var(--fg)}
   .markdown h1{font-size:20px;line-height:1.35;margin:18px 0 10px}
@@ -225,10 +216,10 @@ try {
   .mathraw{font-family:var(--mono,monospace);background:rgba(77,163,255,.10);
     padding:0 4px;border-radius:3px}
   img.grid{max-width:45%;margin:6px}
-  /* 图片页：**固定卡片槽**，不是平铺 img。用户 2026-10-18：图片平铺、缺一张后面的就往前挤，
+  /* 图片页：**固定卡片槽**，不是平铺 img。图片平铺、缺一张后面的就往前挤，
      看着很怪。现在每张图占一个固定 16:10 槽；图缺了也留槽并显示占位，网格不重排。 */
   #view.figview{white-space:normal}
-  /* 一行三张：用户 2026-10-18 明确不要一行五张，图要大一些。 */
+  /* 一行三张，图要大一些。 */
   .figgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
   @media(max-width:1100px){.figgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
   @media(max-width:760px){.figgrid{grid-template-columns:1fr}}
@@ -271,24 +262,21 @@ try {
   #pwrap{height:6px;background:#222;margin:0 18px;border-radius:3px;overflow:hidden;flex:1;min-width:120px}
   #pbar{height:100%;width:0;background:linear-gradient(90deg,#2ecc71,#4da3ff);transition:width .5s}
   #ptext{font:11px var(--mono,monospace);color:var(--dim);white-space:nowrap}
-  /* 上传入口是**唯一的**入口（选文件夹与拖放合一），所以做大、用强调色 —— 用户 2026-09-29 要求。 */
+  /* 上传入口是唯一入口（选文件夹与拖放合一），所以做大、用强调色。 */
   #updrop{margin-top:10px;padding:18px 16px;border:2px dashed var(--acc);border-radius:10px;
     background:rgba(77,163,255,.10);text-align:center;cursor:pointer;
     transition:background .15s,border-color .15s,box-shadow .15s}
   #updrop:hover{background:rgba(77,163,255,.18)}
   #updrop.hot{background:rgba(77,163,255,.28);border-color:#8cc4ff;box-shadow:0 0 0 3px rgba(77,163,255,.25)}
-  /* ---- 开屏页：终端窗口 + 玻璃霓虹 + 微动效（2026-09-30 用户从 7 版样稿里选定 v10）----
-     ★ 换的只是**皮**。`#splash` / `#splash_inner` / `.hero-title` / `.hero-kicker` /
-       `.ht-line` / `.ht-indent` / `#cf_*` 这些 id 与 class 是回归用例钉住的契约，一个都没改名。
-     ★ 下面**每一条都缩在 `#splash` 里**，而且关键帧全部带 `spl-` 前缀 —— 页面别处已经有
-       `blink`（阶段圆点在用）、`pop`、`spin` 之类的名字，不缩不前缀就会把它们一起改掉。 */
-  /* ★ 开屏页**不许滚动**（用户 2026-09-30：「v10 那个就不能滚动，进去之后才可以滚动」）——
-     它是"进门那一屏"，不是可翻阅的内容。窗口太矮时按下面的媒体查询压内边距，
-     而不是让它冒出滚动条。 */
+  /* 开屏页：终端窗口 + 玻璃霓虹 + 微动效。
+     `#splash` / `#splash_inner` / `.hero-title` / `.hero-kicker` / `.ht-line` / `.ht-indent` /
+     `#cf_*` 这些 id 与 class 是回归用例钉住的契约，一个都不改名。
+     下面每一条都缩在 `#splash` 里，关键帧全部带 `spl-` 前缀：页面别处已有
+     `blink`（阶段圆点在用）、`pop`、`spin` 这类名字，不缩不前缀会一起改掉。
+     默认不滚动；窗口太矮、内容装不下时才允许纵向滚（见下面的媒体查询），横向永远不滚。 */
   #splash{position:fixed;inset:0;z-index:100;display:none;overflow:hidden;background:var(--bg);
-    /* ★ 字体**必须在 `#splash` 里定义**（用户 2026-09-30：「这些字体和 V10 完全不一样」）：
-       本页的 :root **没有** `--mono` / `--font`，所以 v10 那套 `ui-monospace,"Cascadia Code",…`
-       与 `"Segoe UI Variable Display",…` 全落到了兜底的 `monospace` / 页面默认字体上。
+    /* 字体必须在 `#splash` 里定义：本页的 :root 没有 `--mono` / `--font`，
+       否则这里会落到兜底的 `monospace` / 页面默认字体上。
        缩在 #splash 里定义而不是写进 :root —— 页面别处也在用 `var(--mono, monospace)`，
        写进 :root 会把它们一起改掉。 */
     --mono:ui-monospace,"Cascadia Code",Consolas,Menlo,"PingFang SC","Microsoft YaHei",monospace;
@@ -375,10 +363,8 @@ try {
   #splash .ht-line{display:block;background:linear-gradient(96deg,#f2f8ff 0%,#c9dcef 42%,#93aec6 100%);
     -webkit-background-clip:text;background-clip:text;color:transparent;
     -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;animation:spl-type .30s steps(4,end) .22s both}
-  /* ★ 「一键」压在「建模」下面（用户 2026-09-30：「一键放在建模的下面」，与 v10 一致）。
-     中日韩字形每字约 1em，缩进 2em ⇒ 「一」对「建」、「键」对「模」，正好压住这两个字。
-     （我一度改成 3em 让「一」对「模」，用户要的是 v10 原样 ⇒ 改回 2em。）
-     实测（headless 量 Range 坐标）：数@197.1 学@258.8 建@320.5 模@382.2；2em 时「一」@320.5、「键」@382.2 ✓ */
+  /* 「一键」压在「建模」下面：中日韩字形每字约 1em，缩进 2em ⇒
+     「一」对「建」、「键」对「模」，正好压住这两个字。 */
   #splash .ht-indent{padding-left:2em;
     background:linear-gradient(92deg,var(--acc) 6%,var(--manual) 96%);
     -webkit-background-clip:text;background-clip:text;color:transparent;
@@ -389,7 +375,7 @@ try {
   }
   #splash .hero-sub{margin:16px 0 0;font-size:14px;line-height:1.8;color:var(--dim);
     animation:spl-rise-sm .38s cubic-bezier(.16,1,.3,1) .70s both}
-  /* boot 模式：只播一眼品牌 + 过渡动画，表单收起（用户："如果配置好 env 就直接放过渡的小动画进"） */
+  /* boot 模式：只播一眼品牌 + 过渡动画，表单收起。 */
   #splash[data-mode="boot"] .cfg{display:none}
   #splash[data-mode="boot"] .hero-sub{opacity:.45;transition:opacity .4s}
   #splash .hero-boot{display:none;margin-top:20px;color:var(--acc);font-size:13px;letter-spacing:.06em}
@@ -404,14 +390,14 @@ try {
   #splash .cfg h2{margin:0 0 20px;font-size:14px;font-weight:600;letter-spacing:.06em;color:var(--fg);
     padding-left:11px;border-left:3px solid var(--acc);line-height:1.2;
     text-shadow:0 0 20px rgba(77,163,255,.28);animation:spl-rise-sm .32s cubic-bezier(.16,1,.3,1) .38s both}
-  /* 三个字段的容器：**间距靠容器的 gap**，不靠每个字段的下边距
-     （见 markup 里那段：`:last-of-type` 的坑实测把三行间距变成 71/53px）。 */
+  /* 三个字段的容器：间距靠容器的 gap，不靠每个字段的下边距。
+     `.field:last-of-type` 会误伤 AUTH_TOKEN（它成了最后一个 label），三行间距不再相等。 */
   #splash .cfg .fields{display:flex;flex-direction:column;gap:20px}
   /* 每个字段一行： KEY = ____ ，中文字注在输入框下面 */
   #splash .cfg .field{display:grid;grid-template-columns:minmax(196px,max-content) 1ch minmax(0,1fr);
     column-gap:10px;row-gap:6px;align-items:center;margin:0;font-size:12.5px;color:var(--dim)}
-  /* 注释行 + 勾选框放在**同一格**里：勾选框跟在「# 模型」后面、只空一点点，
-     而不是被推到行的最右边（用户 2026-09-30）。 */
+  /* 注释行 + 勾选框放在同一格：勾选框跟在「# 模型」后面、只空一点点，
+     而不是被推到行的最右边。 */
   #splash .cfg .field .notecell{grid-column:3;display:flex;align-items:center;gap:14px;min-width:0}
   #splash .cfg .fields .field:nth-child(1){animation:spl-rise-sm .30s cubic-bezier(.16,1,.3,1) .40s both}
   #splash .cfg .fields .field:nth-child(2){animation:spl-rise-sm .30s cubic-bezier(.16,1,.3,1) .46s both}
@@ -498,13 +484,11 @@ try {
   @media (prefers-reduced-motion:reduce){
     #splash *,#splash *::before,#splash *::after{animation:none !important;transition:none !important}
   }
-  /* ★ 因为开屏页**不许滚动**，窗口矮时只能压尺寸（而不是让它冒滚动条）。
+  /* 开屏页默认不滚动，窗口矮时先压尺寸（而不是让它冒滚动条）。
      两档：先压内边距/间距，再压标题字号。 */
-  /* ★ 兜底（2026-09-30 自查找出来的真 bug）：`overflow:hidden` 之下，视口一矮
-     （实测视口 ≤ ~640 时窗口底部 573 > 视口 542），**「保存并进入」会被裁掉且够不着
-     —— 人就被锁在开屏页外面了**（1366×768 的笔记本正好中招）。
-     v10 是 `overflow-x:hidden`（纵向本来就能滚），它"看着不能滚"只是因为装得下、没冒滚动条。
-     所以这里照同一个口径：**装得下就不滚，装不下才允许纵向滚**；横向永远不滚。 */
+  /* 兜底：`overflow:hidden` 之下，视口一矮「保存并进入」会被裁掉且够不着，
+     人就被锁在开屏页外面（1366×768 的笔记本最容易中招）。
+     装得下就不滚，装不下才允许纵向滚；横向永远不滚。 */
   @media (max-height:700px){ #splash{overflow-y:auto} }
   @media (max-height:820px){
     #splash.on{padding:2.5vh 20px 3vh}
@@ -523,7 +507,8 @@ try {
     #splash .cfg-row{margin-top:12px;padding-top:10px}
     #splash #cf_msg{margin-top:10px}
   }
-  /* ---- 目录选择器（固定浮层，照 #advpop 的先例）---- */
+  /* 目录选择器（固定浮层，照 #advpop 的先例） */
+
   #dirpop{position:fixed;z-index:110;display:none;left:50%;top:11%;transform:translateX(-50%);
     width:min(580px,93vw);max-height:72vh;overflow:auto;background:var(--panel);
     border:1px solid var(--acc);border-radius:10px;padding:13px 15px;
@@ -536,20 +521,20 @@ try {
   #dirpop .dp-empty{padding:8px 9px;color:var(--dim);font-size:12px}
 </style>
 <style id="theme-skins">
-  /* ============================================================
-     主题皮肤层（2026-10-16）。两套皮肤：
+  /* 主题皮肤层。五套画风：
        · 默认 `data-theme="sketch"` —— 《16 手绘草图》：笔记本纸 + 手写字体
          + 钢笔蓝/荧光黄 + 抖动圆角与横格纸。**逐组件映射**到真面板的每个面。
-       · 不带属性（或 "dark"）—— 原深色皮，本文件上方那段样式**一字未动**，
-         它就是保留下来的第五个画风。
+       · `blueprint` / `pixel` / `editorial` —— 各自的设计稿翻译，见下方分块。
+       · 不带属性（或 "dark"）—— 基础深色皮，保留为第五个画风。
      本块的两条硬纪律：
        · **不改任何布局**：槽位、宽高、padding、格子一个不动；只动颜色/字体/
          边框/圆角/阴影/背景纹理与少数卡片上的微旋转（签名笔迹感）。
        · 面板里大量**行内 style 硬编码了深色**（含脚本拼的 HTML），
          逐个用 id 或 [style*="…"] 定向 `!important` 收拾，见各段落注释。
-     ============================================================ */
+ */
 
-  /* ---- 🎨 主题按钮的落位（与皮肤无关，两套都要）：🎨 与 🤖托管 同槽居右；🎚 默认主题在产物 chip 右边 ---- */
+  /* 🎨 主题按钮的落位（与皮肤无关，两套都要）：🎨 与 🤖托管 同槽居右；🎚 默认主题在产物 chip 右边 */
+
   #auxbtns{justify-self:end;display:inline-flex;align-items:center;gap:8px}
   #auxleft{justify-self:start;display:inline-flex;align-items:center;gap:8px;min-width:0}
   #theme_btn,#dtheme_btn,#template_btn{padding:0 10px;font-size:11.5px;line-height:1;position:relative;top:-3px;
@@ -563,7 +548,8 @@ try {
   #dtheme_pop .dt-row:hover{background:rgba(77,163,255,.14)}
   #dtheme_pop .dt-row.on{color:var(--acc);font-weight:700}
 
-  /* ======================= 手绘 · 基础 ======================= */
+  /* 手绘 · 基础 */
+
   html[data-theme="sketch"]{
     --paper:#f9f5e7; --paper2:#fffdf4; --paper3:#f1ead6;
     --ink:#33302a; --ink2:#5f594a; --pencil:#9b9481; --pencil2:#c2baa4;
@@ -608,14 +594,15 @@ try {
     transform:rotate(-.6deg);
     background:linear-gradient(180deg,transparent 58%,rgba(255,226,89,.8) 58% 95%,transparent 95%)}
   html[data-theme="sketch"] header h1:hover{color:var(--pen-dk)}
-  /* 进度条：纸槽 + 蓝色荧光笔斜纹；计时器从荧光绿改成钢笔蓝 */
+  /* 进度条：纸槽 + 蓝色荧光笔斜纹；计时器用钢笔蓝。 */
   html[data-theme="sketch"] #pwrap{background:var(--paper2);border:1px solid var(--ink);height:6px}
   html[data-theme="sketch"] #pbar{background:repeating-linear-gradient(105deg,var(--marker-b) 0 8px,#e2ecff 8px 13px)}
   html[data-theme="sketch"] #ptext{color:var(--pencil);font-family:var(--mono)}
   html[data-theme="sketch"] #timer{color:var(--pen)!important;text-shadow:none!important;font-family:var(--mono)}
   html[data-theme="sketch"] #status{color:var(--ink2)}
 
-  /* ---- C 行三个元素：产物 chip / GitHub / 托管+主题 ---- */
+  /* C 行三个元素：产物 chip / GitHub / 托管+主题 */
+
   html[data-theme="sketch"] #delivchip{color:var(--ink2)!important;background:var(--paper2);
     border:1px solid var(--ink)!important;border-radius:10px 4px 11px 5px/5px 11px 4px 10px;
     box-shadow:2px 2px 0 rgba(51,48,42,.12);transform:rotate(-.3deg)}
@@ -628,20 +615,20 @@ try {
   html[data-theme="sketch"] #ghbadge .gh-name{font-weight:700}
   html[data-theme="sketch"] #theme_btn,
   html[data-theme="sketch"] #template_btn{color:var(--pen);border-color:var(--ink);background:var(--paper2)}
-  /* 第二排**放宽行高**（用户 2026-10-16：「图标被你压扁了」）——24px 定高在纸面上显得挤，
-     手绘皮里放到 30px；深色皮仍按它原来的 24px（两套各自成立，互不影响）。 */
+  /* 第二排放宽行高：24px 定高在纸面上显得挤，手绘皮里放到 30px；
+     深色皮仍按 24px（两套各自成立，互不影响）。 */
   html[data-theme="sketch"] .auxrow > *{height:30px}
   html[data-theme="sketch"] #autopilot,
   html[data-theme="sketch"] #theme_btn,
   html[data-theme="sketch"] #dtheme_btn,
   html[data-theme="sketch"] #template_btn{padding:0 12px;font-size:12px;top:0;height:26px}
-  /* ★ 四个盒子**同高**（用户 2026-10-16：「这几个按钮太小了，调为和产物 chip 一样大」）——
-     上一版的坑：30px 只加在包装层（.auxrow > *），按钮自己是自然高（~16px），
+  /* 四个盒子同高：30px 只加在包装层（.auxrow > *）时，按钮自己是自然高（~16px），
      比 chip 矮一截。这里把四个实际盒子统一成 26px 显式高度。 */
   html[data-theme="sketch"] #delivchip{padding:0 12px!important;font-size:12px!important;
     height:26px;display:inline-flex;align-items:center;box-sizing:border-box}
 
-  /* ---- 可折叠面板区（上传 / 产物设置 / 决策 / 手工修复 / 残留条）---- */
+  /* 可折叠面板区（上传 / 产物设置 / 决策 / 手工修复 / 残留条） */
+
   html[data-theme="sketch"] #uppanel,
   html[data-theme="sketch"] #delivpanel{border-bottom-color:var(--ink)}
   html[data-theme="sketch"] #updrop{border-color:var(--pen)!important;
@@ -669,11 +656,9 @@ try {
   html[data-theme="sketch"] #hil_body div[style*="#3a2f10"]{background:rgba(255,226,89,.5)!important}
   html[data-theme="sketch"] #hil_body div[style*="#e67e22"]{color:#a3611a!important}
   /* 残留提示带：深蓝底 → 贴纸条（格纹背景也换纸） */
-  /* 残留提示带：做成模板里的**贴纸条** —— 四周墨框 + 抖动圆角 + 错位实影 + 两片胶带（伪元素）。
-     原来只有一条底边线，看着像横幅不像纸条。 */
-  /* ★ `!important` 必须有：这个 div 的行内样式写了 `border-bottom:1px solid var(--line)`，
-     而行内 > 样式表 —— 不带 !important 时上/左/右是墨线、**底下剩一条 1px 浅铅笔线**
-     （用户 2026-10-16：「只有上面左边和右边」，字面意义上的三边框）。 */
+  /* 残留提示带：做成模板里的贴纸条 —— 四周墨框 + 抖动圆角 + 错位实影 + 两片胶带（伪元素）。 */
+  /* `!important` 必须有：这个 div 的行内样式写了 `border-bottom:1px solid var(--line)`，
+     而行内 > 样式表 —— 不带 !important 时上/左/右是墨线、底下剩一条浅铅笔线。 */
   html[data-theme="sketch"] #stalebar{position:relative;background:#fdf6dd!important;
     border:2.4px solid var(--ink)!important;border-radius:12px 5px 14px 7px/7px 14px 5px 12px;
     box-shadow:3px 4px 0 rgba(51,48,42,.10);color:var(--ink2);font-size:13px!important;
@@ -685,8 +670,7 @@ try {
   html[data-theme="sketch"] #stalebar::after{right:64px;transform:rotate(2deg)}
   html[data-theme="sketch"] #stalebar b{color:var(--ink)}
   html[data-theme="sketch"] #stalebar .fine,html[data-theme="sketch"] #stalebar > div{line-height:1.85}
-  /* 小字正文：先试过楷体打头，用户仍嫌"看不太清"（2026-10-16）——
-     改成**微软雅黑**：小字号下笔画最清晰；这是"读得清"优先于"像手写"的一处让步。 */
+  /* 小字正文用微软雅黑：小字号下笔画最清晰；这是"读得清"优先于"像手写"的一处让步。 */
   html[data-theme="sketch"] #stalebar .fine{font-family:"Microsoft YaHei","微软雅黑",system-ui,sans-serif;
     font-size:12px;line-height:1.8}
   html[data-theme="sketch"] #stalebar code{font-family:var(--mono);background:rgba(207,224,255,.55);
@@ -698,9 +682,9 @@ try {
   html[data-theme="sketch"] #stale_chips button:nth-child(3){transform:rotate(-.15deg)}
   html[data-theme="sketch"] #ws{color:var(--pencil)}
 
-  /* ---- E 左栏：横格纸 + 手写阶段表 ---- */
-  /* 左栏与阅读区补成模板那样的**墨框卡片**（用户 2026-10-16：「阶段进度那里和报告的哪些框没圈起来」）：
-     左栏原先是"一条右边线"的通栏，阅读区原先无框。边框是内缩绘制，轨道宽度不变 ⇒ 右区不挪位。 */
+  /* E 左栏：横格纸 + 手写阶段表 */
+
+  /* 左栏与阅读区做成模板那样的墨框卡片。边框是内缩绘制，轨道宽度不变 ⇒ 右区不挪位。 */
   html[data-theme="sketch"] aside{background-color:var(--paper2);
     background-image:repeating-linear-gradient(180deg,transparent 0 26px,rgba(178,205,232,.3) 26px 27px);
     border:2.4px solid var(--ink);
@@ -712,18 +696,18 @@ try {
   html[data-theme="sketch"] .stage{padding:6px 8px;border-radius:8px}
   html[data-theme="sketch"] .stage:hover{background:rgba(255,226,89,.16)}
   html[data-theme="sketch"] .stage.run{background:linear-gradient(180deg,transparent 40%,rgba(255,226,89,.72) 40% 96%,transparent 96%)}
-  /* 阶段表贴近手绘稿：**名字用墨色**（原来的浅绿/浅灰读起来像"禁用"），状态色只留在
-     圆点上；圆点从实心改成**手绘描边小圈**（形状语言对齐模板里的编号圈）。 */
+  /* 阶段表贴近手绘稿：名字用墨色，状态色只留在圆点上；
+     圆点用手绘描边小圈，形状语言对齐模板里的编号圈。 */
   html[data-theme="sketch"] .stage.done{color:var(--ink)}
   html[data-theme="sketch"] .stage.stale{color:var(--ink2)}
   html[data-theme="sketch"] .stage.disclosed{color:#a3611a}
   html[data-theme="sketch"] .stage.manual{color:#6b4fa0}
-  /* 圆点改成**把序号圈在里面**的手绘圈（用户 2026-10-16：「圈是圈在序号上面的」）——
-     行结构是 [圆点][带圈数字+名字]，不让动 DOM ⇒ 用「去掉间距 + 负外边距把名字左拉」，
-     让名字开头的编号字符落在圈里：DOM 里文字在圆点之后，天然画在圈上层。
-     dotline 的 gap 归零、圆点透明底，编号就"穿"进圈里了。 */
+  /* 圆点把序号圈在里面：行结构是 [圆点][带圈数字+名字]，不动 DOM ⇒
+     用「去掉间距 + 负外边距把名字左拉」，让名字开头的编号字符落在圈里。
+     DOM 里文字在圆点之后，天然画在圈上层。dotline 的 gap 归零、圆点透明底，
+     编号就"穿"进圈里。 */
   html[data-theme="sketch"] .stage .dotline{gap:0}
-  /* 圈再放大（用户 2026-10-16：「圈变大一些太小了」）：21px、编号在圈里居中。
+  /* 圈再放大：21px、编号在圈里居中。
      文字起点 = 圈宽 + 负外边距 = 21-17 = 4px，编号字宽 ~13px ⇒ 圈内四周留白 4px。 */
   html[data-theme="sketch"] .stage .dot{background:transparent!important;border:2.4px solid #333;
     width:21px;height:21px;margin-right:-17px;
@@ -747,10 +731,10 @@ try {
   html[data-theme="sketch"] .file:hover{background:var(--marker-b);color:var(--ink)}
   html[data-theme="sketch"] .grp{border-top-color:var(--pencil2);font-family:var(--hand)}
 
-  /* ---- F 页签条 + G 阅读区：页签做成手绘卡片，活动页签垫荧光笔 ---- */
+  /* F 页签条 + G 阅读区：页签做成手绘卡片，活动页签垫荧光笔 */
+
   html[data-theme="sketch"] .tabs{background:var(--paper3);border-bottom:2px solid var(--ink)}
-  /* ★ 页签**四边全画、只掐底边**（用户 2026-10-16：「这四个地方上面的圈好像没有」）——
-     上一版只画了左右两条，顶上是开口的；模板 `.tab` 是 `border:2px` + `border-bottom:none`，
+  /* 页签四边全画、只掐底边：模板 `.tab` 是 `border:2px` + `border-bottom:none`，
      顶沿有墨线才像贴在那的本子标签。 */
   html[data-theme="sketch"] .tabs button{color:var(--ink2);background:var(--paper3);font-family:var(--hand);
     border:2px solid var(--ink);border-bottom:0;
@@ -788,9 +772,10 @@ try {
     border-left-color:var(--pen);color:var(--ink2)}
   html[data-theme="sketch"] a{color:var(--pen)}
 
-  /* ---- 运行日志（节点类名由脚本加上：.logpane / .logjump）---- */
+  /* 运行日志（节点类名由脚本加上：.logpane / .logjump） */
+
   html[data-theme="sketch"] .logpane{color:var(--ink)!important;font-family:var(--mono)!important;
-    /* 字号/行高对齐手绘稿的日志（原来行内 cssText 是 13px/1.6，纸上读着太挤） */
+    /* 字号/行高对齐手绘稿的日志：11.5px / 20.5px，纸上读着不挤。 */
     font-size:11.5px!important;line-height:20.5px!important;
     background-color:var(--paper2)!important;
     background-image:linear-gradient(rgba(197,214,236,.38) 1px,transparent 1px),
@@ -814,7 +799,8 @@ try {
   html[data-theme="sketch"] .logpane .lx .log-warn{color:#b5761f;font-weight:700}
   html[data-theme="sketch"] .logpane .lx .log-ok{color:#4f7d4a;font-weight:700}
 
-  /* ---- 浮层：📝 判词 / 目录选择 / 赠言（黑框 → 贴纸条）---- */
+  /* 浮层：📝 判词 / 目录选择 / 赠言（黑框 → 贴纸条） */
+
   html[data-theme="sketch"] #advpop{background:var(--paper2);border:1px solid var(--ink);color:var(--ink);
     border-radius:14px 6px 16px 8px/8px 16px 6px 14px;
     box-shadow:4px 5px 0 rgba(51,48,42,.14),0 16px 34px rgba(86,68,26,.18);font-family:var(--hand)}
@@ -851,21 +837,26 @@ try {
   html[data-theme="sketch"] #gh_close{color:var(--pencil)}
   html[data-theme="sketch"] #gh_close:hover{color:var(--ink)}
 
-  /* ---- ⓪ 读题确认面板（脚本拼的 HTML：暗色行内样式靠 [style*=] 定向收拾）---- */
+  /* ⓪ 读题确认面板（脚本拼的 HTML：暗色行内样式用 class 与 [style*=] 定向收拾） */
+
+  /* 皮肤按 class 上色，不按内联色值：改 style.display 会把 #0d1117 序列化成 rgb(...)。 */
   html[data-theme="sketch"] #dc_intake{font-family:var(--hand)}
-  html[data-theme="sketch"] #dc_intake div[style*="#0d1117"]{background:var(--paper3)!important;
+  html[data-theme="sketch"] #dc_intake div[style*="#0d1117"],
+  html[data-theme="sketch"] #dc_intake .ik-surface{background:var(--paper3)!important;
     border-color:var(--pencil)!important}
-  html[data-theme="sketch"] #dc_intake input[style*="#0d1117"]{background:var(--paper2)!important;
+  html[data-theme="sketch"] #dc_intake input[style*="#0d1117"],
+  html[data-theme="sketch"] #dc_intake .ik-field{background:var(--paper2)!important;
     color:var(--ink)!important;border-color:var(--pencil)!important}
   html[data-theme="sketch"] #dc_intake textarea{background:var(--paper2)!important;color:var(--ink)!important;
     border:1.5px dashed var(--pencil)!important;font-family:var(--mono)!important}
   html[data-theme="sketch"] #dc_intake table{border:1px solid var(--ink2)}
   html[data-theme="sketch"] #dc_intake td{border-top-color:var(--pencil2)!important}
 
-  /* ======================= 手绘 · 开屏页 ======================= */
+  /* 手绘 · 开屏页 */
+
   html[data-theme="sketch"] #splash{--mono:"Cascadia Mono",Consolas,"Courier New",monospace;
     --font:var(--hand);
-    /* 背景对齐手绘稿：米黄笔记本纸 + 横格线（原来只是纯色，和模板差在这一层） */
+    /* 背景对齐手绘稿：米黄笔记本纸 + 横格线。 */
     background-color:var(--paper);
     background-image:repeating-linear-gradient(180deg,transparent 0 27px,rgba(178,205,232,.44) 27px 28px)}
   /* 背景三层：色斑换成荧光笔晕、网格换铅笔格、暗角换成纸光；都是装饰，不算动布局 */
@@ -897,7 +888,7 @@ try {
     -webkit-text-fill-color:var(--ink);-webkit-background-clip:border-box;background-clip:border-box;
     -webkit-mask-image:none;mask-image:none;animation:none}
   html[data-theme="sketch"] #splash .ht-indent{color:var(--pen);-webkit-text-fill-color:var(--pen);
-    /* ★ width:fit-content 必须写：.ht-line 是 display:block，块级盒子会被拉满行宽 ——
+    /* width:fit-content 必须写：.ht-line 是 display:block，块级盒子会被拉满行宽 ——
        荧光笔条就成了通栏大黄条（模板里正是靠 fit-content 把条收在字下面）。 */
     width:fit-content;
     background:linear-gradient(180deg,transparent 62%,rgba(255,226,89,.85) 62% 95%,transparent 95%);
@@ -957,12 +948,11 @@ try {
     border:1px dashed var(--pencil);border-left:2px solid var(--pen);color:var(--ink)}
   html[data-theme="sketch"] #splash #cf_msg:not(:empty)::before{content:"▸ ";color:var(--pen)}
 
-  /* ============================================================
-     主题「蓝图工程」（来源：设计稿 13-blueprint.html，逐区翻译到真选择器）。
+  /* 主题「蓝图工程」（来源：设计稿 13-blueprint.html，逐区翻译到真选择器）。
      图纸语言：深蓝底 + 24/120px 双层网格、四角制图标记、等宽字做标签、
      发光状态点、标尺进度条、无边框页签 + 发光下划线、📝 浮层带引线标注。
      纪律同手绘版：不动布局、行内样式带 !important、装饰走伪元素。
-     ============================================================ */
+ */
   html[data-theme="blueprint"]{
     --paper:#0a1c34; --paper2:#0d2340; --deep:#071629;
     --ink:#e8f2ff; --ink2:#c6d8ee; --dim2:#93b2d4; --faint:#5d7da3;
@@ -1026,7 +1016,7 @@ try {
   html[data-theme="blueprint"] #ptext{color:var(--faint);font-family:var(--mono)}
   html[data-theme="blueprint"] #timer{color:var(--mint)!important;text-shadow:none!important;font-family:var(--mono)}
   html[data-theme="blueprint"] #status{color:var(--dim2)}
-  /* C 行：chip 等宽小胶囊 / GitHub 青色胶囊 / 按钮与 chip 同高（沿用用户定过的 26px 口径） */
+  /* C 行：chip 等宽小胶囊 / GitHub 青色胶囊 / 按钮与 chip 同高（26px）。 */
   html[data-theme="blueprint"] #delivchip{color:var(--dim2)!important;
     border:1px solid var(--line2)!important;border-radius:11px;background:rgba(8,24,44,.5)!important;
     font-family:var(--mono)!important}
@@ -1195,7 +1185,9 @@ try {
   html[data-theme="blueprint"] #ghcard a.gh-link:hover{color:#bfeaff;border-bottom-color:rgba(191,234,255,.6)}
   html[data-theme="blueprint"] #gh_close{color:var(--faint)}
   /* ⓪ 读题确认面板（脚本拼的行内样式定向收拾） */
-  html[data-theme="blueprint"] #dc_intake div[style*="#0d1117"]{background:rgba(4,15,30,.75)!important;border-color:var(--line2)!important}
+  html[data-theme="blueprint"] #dc_intake div[style*="#0d1117"],
+  html[data-theme="blueprint"] #dc_intake .ik-surface{background:rgba(4,15,30,.75)!important;border-color:var(--line2)!important}
+  html[data-theme="blueprint"] #dc_intake .ik-field{background:rgba(4,15,30,.75)!important;color:var(--ink)!important;border-color:var(--line2)!important}
   html[data-theme="blueprint"] #dc_intake textarea{background:rgba(4,15,30,.75)!important;color:var(--ink)!important;
     border:1px solid var(--line2)!important;font-family:var(--mono)!important}
   html[data-theme="blueprint"] #dc_intake td{border-top-color:var(--line2)!important}
@@ -1284,12 +1276,13 @@ try {
   html[data-theme="blueprint"] #splash #cf_msg:not(:empty){background:none;border:0;padding:0}
   html[data-theme="blueprint"] #splash #cf_msg:not(:empty)::before{content:"▸ ";color:var(--cyan)}
 
-  /* ---- 日志的"双身图标"：emoji 一份（.em）+ 像素画一份（.pxa）。
+  /* 日志的"双身图标"：emoji 一份（.em）+ 像素画一份（.pxa）。
+
        默认只显示 emoji；像素主题里换成 box-shadow 拼的像素图——画法照设计稿 15 原样。
        日志行还被切成 .lt/.tk/.cmd/.lx 四段（renderLog 负责），配色见各主题块。 */
   .pxa{display:none;position:relative;font-size:2px;width:8em;height:8em;flex:none}
   .pxa::before{content:'';position:absolute;left:0;top:0;width:1em;height:1em}
-  /* 日志配色：**每个主题都要有自己的一套**（用户 2026-10-18：日志内容都是黑色，看着难受）。
+  /* 日志配色：**每个主题都要有自己的一套**。
      基础层给默认深色皮一套；sketch/blueprint 在各自主题块里补 .tk/.cmd/.lx，
      pixel/editorial 本来就有。`.lx` 是正文，不能只靠父级继承 —— 继承在浅色皮上就是墨黑。 */
   .logpane{color:var(--fg)}
@@ -1353,12 +1346,10 @@ try {
   .pxa.px-star{width:5em;height:5em}
   .pxa.px-star::before{box-shadow:2em 0em currentColor,2em 1em currentColor,0em 2em currentColor,1em 2em currentColor,2em 2em currentColor,3em 2em currentColor,4em 2em currentColor,2em 3em currentColor,2em 4em currentColor}
 
-  /* ============================================================
-     主题「像素复古 8-bit」（来源：设计稿 15-pixel-8bit.html，逐区翻译）。
+  /* 主题「像素复古 8-bit」（来源：设计稿 15-pixel-8bit.html，逐区翻译）。
      语言：**零圆角**（一条 `*{border-radius:0!important}` 管全站，连圆点都变方块）、
      2–3px 硬边 + 3px 硬投影、按钮内嵌亮/暗斜面（按下 translate(2,2) + 斜面反转）、
-     金币黄主色、等宽字贯穿、黄灯卡 = 琥珀**标题条**、开屏页 = 像素星星 + 地面条。
-     ============================================================ */
+     金币黄主色、等宽字贯穿、黄灯卡 = 琥珀**标题条**、开屏页 = 像素星星 + 地面条。 */
   html[data-theme="pixel"]{
     --bg:#0a0e26; --bg2:#0d1330; --bg3:#080c22;
     --panel:#121b40; --panel2:#182352;
@@ -1373,7 +1364,7 @@ try {
     --acc:#ffd23f; --ok:#5be07a; --fail:#ff5d5d; --run:#ffb02e; --wait:#ffb02e; --manual:#b48cff;
     --stage:var(--acc2);
   }
-  /* ★ 零圆角是全站的签名：一条规则管到底（圆点也会变方块，正是我们要的） */
+  /* 零圆角是全站的签名：一条规则管到底（圆点也会变方块，正是我们要的） */
   html[data-theme="pixel"] *{border-radius:0!important}
   html[data-theme="pixel"] ::selection{background:var(--acc);color:#1c1404}
   html[data-theme="pixel"] body{
@@ -1548,7 +1539,9 @@ try {
   html[data-theme="pixel"] #ghcard a.gh-link:hover{color:#fff}
   html[data-theme="pixel"] #gh_close{color:var(--faint)}
   /* ⓪ 读题确认面板 */
-  html[data-theme="pixel"] #dc_intake div[style*="#0d1117"]{background:#0a1030!important;border-color:var(--line)!important}
+  html[data-theme="pixel"] #dc_intake div[style*="#0d1117"],
+  html[data-theme="pixel"] #dc_intake .ik-surface{background:#0a1030!important;border-color:var(--line)!important}
+  html[data-theme="pixel"] #dc_intake .ik-field{background:#0a1030!important;color:var(--ink)!important;border-color:var(--line)!important}
   html[data-theme="pixel"] #dc_intake textarea{background:#0a1030!important;color:var(--ink)!important;
     border:2px solid var(--line)!important;font-family:var(--mono)!important}
   html[data-theme="pixel"] #dc_intake td{border-top-color:var(--line2)!important}
@@ -1649,12 +1642,11 @@ try {
   html[data-theme="pixel"] .logpane .lx .log-ok{color:#a8ff60;font-weight:700}
   html[data-theme="pixel"] .logpane .lt{color:#6f88c9}
 
-  /* ============================================================
-     主题「杂志编辑版式」（来源：设计稿 18-editorial.html，逐区翻译）。
+  /* 主题「杂志编辑版式」（来源：设计稿 18-editorial.html，逐区翻译）。
      语言：台面纸+版心纸、刊头（红顶线 + 双线底）、衬线大标题 + **杂志红**强调、
      贴纸角标（微旋转的描边小签）、勘误栏（斜纹底）、**印版**日志块（印刷黑 + 网点）、
      硬投影卡片、点线分隔的阶段表。
-     ============================================================ */
+ */
   html[data-theme="editorial"]{
     --paper:#e7dfcc; --sheet:#f8f4e9; --card:#fffdf6;
     --ink:#1d1813; --ink2:#4a4136; --mut:#7d7261;
@@ -1800,10 +1792,9 @@ try {
   html[data-theme="editorial"] .tabs button.on{color:var(--ink);font-weight:700;background:var(--card);
     border-color:var(--ink);border-bottom:1.2px solid var(--card);position:relative;top:1.5px;
     box-shadow:3px -3px 0 rgba(29,24,19,.10)}
-  /* G 内容区：版心 = **亮纸**（报告查看/原文的文件以墨字读）。
-     ★ 原来把整块 #view 铺成印版深底 ⇒ 报告里的墨色标题看不见（用户 2026-10-16：
-       「点报告查看后里面的文字有些看不清」）。印版只留给**日志**：.logpane 自己铺底，
-       它铺满整块 ⇒ 日志页签的观感一字不变。 */
+  /* G 内容区：版心 = 亮纸（报告查看/原文的文件以墨字读）。
+     `#view` 不铺印版深底，否则报告里的墨色标题看不见。印版只留给日志：
+     .logpane 自己铺底，它铺满整块。 */
   html[data-theme="editorial"] #view{background:var(--sheet);color:var(--ink);border:0;border-radius:0}
   html[data-theme="editorial"] .logpane{color:#e7ddc6!important;font-family:var(--mono)!important;
     background-color:var(--plate)!important;
@@ -1877,7 +1868,9 @@ try {
   html[data-theme="editorial"] #ghcard a.gh-link:hover{color:var(--red2)}
   html[data-theme="editorial"] #gh_close{color:var(--mut)}
   /* ⓪ 读题确认面板 */
-  html[data-theme="editorial"] #dc_intake div[style*="#0d1117"]{background:#f6f1e3!important;border-color:var(--rule2)!important}
+  html[data-theme="editorial"] #dc_intake div[style*="#0d1117"],
+  html[data-theme="editorial"] #dc_intake .ik-surface{background:#f6f1e3!important;border-color:var(--rule2)!important}
+  html[data-theme="editorial"] #dc_intake .ik-field{background:var(--card)!important;color:var(--ink)!important;border-color:var(--rule2)!important}
   html[data-theme="editorial"] #dc_intake textarea{background:var(--card)!important;color:var(--ink)!important;
     border:1px solid var(--rule2)!important;font-family:var(--mono)!important}
   html[data-theme="editorial"] #dc_intake td{border-top-color:var(--rule2)!important}
@@ -1955,9 +1948,8 @@ try {
   html[data-theme="editorial"] #splash #cf_msg:not(:empty){background:none;border:0;padding:0}
   html[data-theme="editorial"] #splash #cf_msg:not(:empty)::before{content:"▸ ";color:var(--red)}
 
-  /* 第二排四件（模板框 / 默认主题 / GitHub / 🎨+托管）**同高、同底边**（用户 2026-10-17）。
-     旧规则里托管/主题带 top:-3px，且 sketch 把 GitHub 撑到 30px 而右侧按钮是 26px，
-     底边自然对不齐；这里统一覆盖，保留各自的皮肤颜色/字体。 */
+  /* 第二排四件（模板框 / 默认主题 / GitHub / 🎨+托管）同高、同底边：
+     统一覆盖 `top` 与高度（sketch 30px、其余 26px），保留各自的皮肤颜色/字体。 */
   /* 模板框本体只做布局壳；可见的边框/底色/内边距由 #template_btn 按同一套主题按钮规则画，
      这样它和 🎚 默认主题 / 🎨 / 🤖托管 是同一个“框”，不是框套框。 */
   #delivchip,html[data-theme] #delivchip{padding:0!important;border:0!important;background:none!important;
@@ -1990,23 +1982,21 @@ try {
   <div id="pwrap"><div id="pbar"></div></div><span id="ptext" style="color:var(--dim);font-size:12px"></span>
   <span id="timer" style="color:#39ff14;font-size:12px;font-family:var(--mono,monospace);margin-left:6px;text-shadow:0 0 6px rgba(57,255,20,.6)"></span>
   <span id="status">未运行</span>
-  <!-- ★ 第二排：**左边**产物 chip、**右边** 🤖托管（用户 2026-09-29 指定）。
-       这两个原本都挤在第一排右端，于是「计时器那栏一变长就把托管顶到下一排」。
-       请下第一排之后：第一排不用再压缩、宽度也宽裕了，两个各占第二排一头，谁也不再挤谁。
-       产物落到哪**必须在收起面板时也看得见**：它是用户选的、又决定提交件去哪，
-       藏在面板里等于没设。点它可直接展开面板。
-       一键托管（用户 2026-09-28）：开着的两个行为见 /api/autopilot 的 docstring。 -->
+  <!-- 第二排：左边产物 chip、右边 🤖托管。
+       产物落到哪必须在收起面板时也看得见：它是用户选的、又决定提交件去哪，
+       藏在面板里等于没设。点 chip 可直接展开面板。
+       一键托管的两个行为见 /api/autopilot 的 docstring。 -->
   <span class="auxrow">
-  <!-- 左槽：产物 chip + 🎚 默认主题 包一层（用户 2026-10-16：「这个按钮的右边加个设置
-       默认主题的按钮」）—— 包 span 是为了不动 .auxrow 的三栏网格结构（同右槽的处置）。 -->
+  <!-- 左槽：产物 chip + 🎚 默认主题 包一层；包 span 是为了不动 .auxrow 的三栏网格结构
+       （同右槽的处置）。 -->
   <span id="auxleft"><span id="delivchip" style="font-size:11.5px;color:var(--dim);border:1px solid var(--line);border-radius:10px;padding:2px 8px;white-space:nowrap;position:relative"><button id="template_btn" type="button" title="选择比赛/输出模板">选择比赛/输出模板 <span class="tpl-caret">▾</span></button><select id="dv_template" title="选择比赛/输出模板" style="display:none"></select><div id="template_pop" style="display:none"></div></span><button id="dtheme_btn" title="选择默认主题">🎚 默认主题</button></span>
-  <!-- ★ 第二排**正中**的 GitHub 标识（用户 2026-09-30）。点它：弹赠言浮层 + 新开项目标签页。
+  <!-- 第二排**正中**的 GitHub 标识。点它：弹赠言浮层 + 新开项目标签页。
        整链跑完（⑯ 结束）时也会自动「点」它一次，见 showGhCard 的调用点。 -->
   <span id="ghbadge" title="点这里：项目主页 + 一句想说的话">
     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
     <span class="gh-name">Cyllevantie</span>
   </span>
-  <!-- 🎨 主题切换（用户 2026-10-16：「在托管中的左边加个切换主题的按钮」）：
+  <!-- 🎨 主题切换：
        与 🤖托管 包在同一个右槽里（不动 .auxrow 的三栏网格结构，也保住
        「delivchip → ghbadge → autopilot」的元素顺序 —— 那条被回归夹具钉着）。 -->
   <span id="auxbtns"><button id="theme_btn" title="切换主题——点一下换下一套">🎨</button><button id="autopilot">🤖 托管</button></span>
@@ -2017,9 +2007,8 @@ try {
   <span style="color:var(--dim);font-size:12px">选<b>整个文件夹</b>（题面 + 附件 + 数据一起，保留子目录）——
     AI 会自己读一遍并分类，读完<b>停下等你核对</b>；你确认后才从 ① 文献定向 开始跑链。</span>
   <span id="up_close" title="收起这个面板" style="float:right;cursor:pointer;color:var(--dim);padding:0 4px">✕</span>
-  <!-- 入口只留一个：这块**同时是按钮和拖放区**（点它直接开文件夹选择框）。
-       原先这里还有"或：选零散文件"，已按用户 2026-09-29 要求删掉 —— 散文件只能拍平，
-       而本题的 `附件3/` 就是子目录，拍平等于丢结构。 -->
+  <!-- 入口只留一个：这块同时是按钮和拖放区（点它直接开文件夹选择框）。
+       散文件只能拍平，而附件的子目录结构要保留，所以不另设"选零散文件"入口。 -->
   <div id="updrop">
     <div style="font-size:17px;font-weight:700;color:var(--acc)">📂 点这里选整个文件夹</div>
     <div style="font-size:14px;color:var(--acc);margin-top:6px;opacity:.85">—— 或者把文件夹<b>直接拖进这块区域</b> ——</div>
@@ -2055,10 +2044,9 @@ try {
   <div id="dc_issues" style="font-size:12px;color:var(--dim);margin-bottom:9px;white-space:pre-wrap"></div>
   <!-- ⓪ 读题的确认区：分类表 + 题面并排 + 事实对照。只在 kind=intake 时填充。 -->
   <div id="dc_intake" style="display:none;margin-bottom:9px"></div>
-  <!-- 最后输出：驱动一直在抓（pending.tail，末 1500 字），但**从来没渲染过** ——
-       于是「进程非零退出」这类失败，面板只给一句派生的 `verdict_schema`（缺必查项…），
-       真正死因（如 `API Error: 402 Insufficient Balance`）藏在看不见的地方。
-       实测 2026-09-22：用户连着几轮"为什么又不行"，答案其实一直在 tail 里。 -->
+  <!-- 最后输出：驱动一直在抓（pending.tail，末 1500 字），这里渲染出来。
+       否则「进程非零退出」只剩一句派生的 `verdict_schema`（缺必查项…），
+       真正死因（如 `API Error: 402 Insufficient Balance`）藏在看不见的地方。 -->
   <div id="dc_tailwrap" style="display:none;margin-bottom:9px">
     <div id="dc_tailhead" style="font-size:12px;color:var(--dim);cursor:pointer;user-select:none"></div>
     <pre id="dc_tail" style="display:none;font-size:11.5px;color:var(--dim);white-space:pre-wrap;word-break:break-all;max-height:280px;overflow:auto;border-left:2px solid #333;padding-left:8px;margin:4px 0 0"></pre>
@@ -2070,7 +2058,7 @@ try {
   </div>
   <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
     <label id="dc_stagewrap">目标阶段 <select id="dc_stage"></select></label>
-    <!-- ★ min/max 只是**首帧**的兜底值（渲染时会由 /api/hil 的 retry_extra_default/max 覆盖，
+    <!-- min/max 只是**首帧**的兜底值（渲染时会由 /api/hil 的 retry_extra_default/max 覆盖，
          见下面 fillDelivery 里的 `$('dc_cap').min/max`）。真正的上限出处是
          server.py 的 RETRY_CAP_EXTRA_MIN/MAX —— 别在这里写死一个与它不同的数。 -->
     <label id="dc_capwrap" style="display:none">再延长 <input id="dc_cap" type="number" min="10" max="60" step="5" value="10" style="width:64px"> 分钟<span id="dc_caphint" style="color:var(--dim);font-size:11.5px"></span></label>
@@ -2090,7 +2078,7 @@ try {
     （先跑客观校验、留审计痕），**不让生产阶段重跑**。
   </div>
 </div>
-<!-- 手工修复面板（用户 2026-09-23 要求）：黄灯上只说"§8 第 5 条"这类章节坐标，人得去
+<!-- 手工修复面板：黄灯上只说"§8 第 5 条"这类章节坐标，人得去
      1700 行的报告里自己找 —— 这里把位置机械地算出来，判词并排放旁边。 -->
 <div id="hilpanel" style="display:none;padding:12px 18px;border-bottom:2px solid var(--wait);background:#241d0e">
   <div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap">
@@ -2121,15 +2109,11 @@ try {
   <aside>
     <div class="sec">阶段进度</div>
     <div id="stages"></div>
-    <!-- 🛡 质量护栏 面板已按用户 2026-09-27 要求删除（服务端 /api/guardrails 端点保留，
-         需要时仍可直接调接口看）。 -->
+    <!-- 质量护栏面板已移除（服务端 /api/guardrails 端点保留，需要时可直接调接口）。 -->
     <div class="sec">Reports / 图</div>
-    <!-- ★ 这里原先挂着一行 `<div class="file" data-kind="reports">📄 加载报告列表…</div>`，
-         是**旧版设计的残留**：`data-kind` 全文件只有它一个地方出现、**没有任何代码读它**
-         （实测 grep 只命中这一行），而列表在页面加载时就被 `loadFiles('reports')` 拉进
-         `#files` 了。于是那行永远停在"加载报告列表…"，长得像按钮、点了没反应
-         （2026-09-27 用户报「点加载报告列表…好像没反应」）。删掉 —— 假的可点控件比不显示更糟。
-         拉取失败时的提示与重试由 `loadFiles` 自己往 `#files` 里写。 -->
+    <!-- 这里不再挂"加载报告列表…"占位行：列表在页面加载时由 loadFiles('reports')
+         拉进 #files；那行没有代码读它，点了也没反应。拉取失败时的提示与重试由
+         loadFiles 自己往 #files 里写。 -->
     <div id="files"></div>
   </aside>
   <section>
@@ -2138,29 +2122,27 @@ try {
       <button data-v="md">报告查看</button>
       <button data-v="fig">图片</button>
       <button data-v="pdf">📕 PDF</button>
-      <!-- 「原始 markdown」页签已按用户 2026-09-27 要求删除：它与「报告查看」原先显示同一个
-           东西（渲染器当时根本没实现，见 renderFile 那段的说明），留着只会让人以为有得选。
-           非 .md 的文件（.json/.txt）在「报告查看」里仍然按**原文**显示 —— renderFile 按扩展名分流，
-           所以删掉这个页签没有丢掉任何能力。想看确切字串请用「报告查看」里的非 md 文件或直接读盘。 -->
+      <!-- 「原始 markdown」页签已移除：它与「报告查看」显示同一份内容，留着只会让人
+           以为有得选。非 .md 的文件（.json/.txt）在「报告查看」里仍按原文显示 ——
+           renderFile 按扩展名分流。 -->
     </div>
     <div id="view"></div>
   </section>
 </main>
 <div id="splash">
-  <!-- ★ 三层背景（模糊色斑 / 细线网格 / 暗角）—— 纯装饰，不接任何事件 -->
+  <!-- 三层背景（模糊色斑 / 细线网格 / 暗角）—— 纯装饰，不接任何事件 -->
   <div class="orb orb-a" aria-hidden="true"></div>
   <div class="orb orb-b" aria-hidden="true"></div>
   <div class="orb orb-c" aria-hidden="true"></div>
   <div class="grid-lines" aria-hidden="true"></div>
   <div class="vignette" aria-hidden="true"></div>
-  <!-- ★ `#splash_inner` **就是那个终端窗口**（皮挂在 term 上）。
-       ⚠️ 里面每一个 id / class 都是**回归用例钉住的契约**：splash_inner、hero-title、hero-kicker
+  <!-- `#splash_inner` 就是那个终端窗口（皮挂在 term 上）。
+       里面每一个 id / class 都是回归用例钉住的契约：splash_inner、hero-title、hero-kicker
        （必须在中文标题之前）、第二行的 ht-line + ht-indent 组合，以及 cf_base / cf_key / cf_model /
-       cf_1m / cf_test / cf_save / cf_back / cf_msg —— 换皮时**一个都不许改名**，
+       cf_1m / cf_test / cf_save / cf_back / cf_msg —— 换皮时一个都不许改名，
        `regression/test_setup.py` 与 `frontend_splash_check.js` 盯着它们。
-       ★ 本注释里刻意**不写出那两个 class 属性的字面形态** ——
-         `test_the_english_name_sits_above_the_chinese_title` 是按属性字面量在整份文件里定位元素的，
-         注释里先出现一次，它就会把锚点指到注释上而不是元素上（我在这条注释上连踩两次）。 -->
+       本注释不写出那两个 class 属性的字面形态：`test_the_english_name_sits_above_the_chinese_title`
+       按属性字面量在整份文件里定位元素，注释里先出现一次就会把锚点指到注释上而不是元素上。 -->
   <div id="splash_inner" class="term">
     <header class="term-bar" aria-hidden="true">
       <span class="dots"><i class="d1"></i><i class="d2"></i><i class="d3"></i></span>
@@ -2168,7 +2150,7 @@ try {
     </header>
     <div class="term-body">
       <div class="hero">
-        <!-- 英文名在标题**上面**（用户 2026-09-29）；点它也一样回主界面（`#splash_brand` 是标题那行） -->
+        <!-- 英文名在标题**上面**；点它也一样回主界面（`#splash_brand` 是标题那行） -->
         <div class="hero-kicker">NewMathAgent</div>
         <div class="hero-title" id="splash_brand" title="点一下进入主界面">
           <span class="ht-line">数学建模</span>
@@ -2179,14 +2161,13 @@ try {
       </div>
       <div class="cfg">
         <h2>模型配置</h2>
-        <!-- ★ 三个字段包在 `.fields` 里（v10 的做法：容器 `gap:20px`，而不是每个字段各带下边距）——
-             原先用 `.field:last-of-type{margin-bottom:0}` 收尾，但勾选框搬进模型那行之后
-             `.cfg` 下直接的 `<label>` 只剩两个 ⇒ AUTH_TOKEN 成了 last-of-type、下边距被清成 0，
-             实测三行间距变成 71/53px。容器 gap 没有这个坑。 -->
+        <!-- 三个字段包在 `.fields` 里：容器 `gap:20px`，而不是每个字段各带下边距。
+             `.field:last-of-type` 会误伤 AUTH_TOKEN（勾选框搬进模型行后它成了最后一个
+             label），三行间距不再相等。 -->
         <div class="fields">
         <label class="field"><span class="k"><code>ANTHROPIC_BASE_URL</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_base" class="input" type="text" spellcheck="false" placeholder="https://…"><em>端点</em></label>
         <label class="field"><span class="k"><code>ANTHROPIC_AUTH_TOKEN</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_key" class="input" type="password" spellcheck="false" placeholder="留空保持不变"><em>密钥</em></label>
-        <!-- ★ 这一行是 div 不是 label：勾选框要跟在「# 模型」后面（用户 2026-09-30），
+        <!-- 这一行是 div 不是 label：勾选框要跟在「# 模型」后面，
              而 label 套 label 是非法 HTML ⇒ 改用 aria-label 给输入框挂名字。 -->
         <div class="field field-model"><span class="k"><code>ANTHROPIC_MODEL</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_model" class="input" type="text" spellcheck="false" aria-label="ANTHROPIC_MODEL" placeholder="deepseek-flash"><span class="notecell"><em>模型</em><label class="check cb"><input id="cf_1m" type="checkbox"><span class="box" aria-hidden="true"></span><span class="lbl">声明支持 1M</span></label></span></div>
         </div>
@@ -2217,14 +2198,13 @@ try {
   <div class="dp-list" id="dp_list"></div>
 </div>
 
-<!-- ★ 赠言浮层（用户 2026-09-30）：三条关闭路径 —— ×、点框外、Esc。
+<!-- 赠言浮层：三条关闭路径 —— ×、点框外、Esc。
      字体走流光渐变 + 荧光光晕，与第二排那个标识共用同一个 keyframes（`ghflow`）。
-     ★★ 必须放在**脚本标签之前**：脚本顶层就有 `$('gh_close').onclick=…`，
-        放在脚本后面时 `$('gh_close')` 是 null，那一行抛 TypeError 会**把整段脚本连同
-        `boot()` 一起带走** —— 症状是面板"什么都没了"（阶段列表空、日志空、SSE 不建）。
-        这文件的老规矩就是「标记在前、脚本在最后」（`const $=…, view=$('view')` 那一行就靠它）。
-        ★ 注释里**别写出那个标签的字面量** —— `frontend_id_order_check.js` 按它定位脚本起点，
-        注释里先出现一个的话会把起点定到注释里（这一版就是这么把自己绊倒的）。 -->
+     必须放在脚本标签之前：脚本顶层就有 `$('gh_close').onclick=…`，放在脚本后面时
+     `$('gh_close')` 是 null，那一行抛 TypeError 会把整段脚本连同 `boot()` 一起带走。
+     这文件的老规矩是「标记在前、脚本在最后」（`const $=…, view=$('view')` 那一行就靠它）。
+     注释里不写出那个标签的字面量：`frontend_id_order_check.js` 按它定位脚本起点，
+     注释里先出现一个会把起点定到注释里。 -->
 <div id="ghmodal">
   <div id="ghcard">
     <button id="gh_close" title="关闭（也可以点框外或按 Esc）">×</button>
@@ -2237,15 +2217,16 @@ try {
 
 <script>
 const $=id=>document.getElementById(id), view=$('view');
-// ===== 上传 =====
-// 用户 2026-09-29：点这个**直接开文件夹选择框**，不再只是把面板翻出来。
-// 面板顺带展开（要露出拖放区/消息），收起改由面板右上角的 ✕ 负责。
-//   点「⬆ 上传赛题」时**顺带把「产物」也展开**：换题时这两件事总是连着做
-//   （先选好产物落到哪、比赛/输出模板，再传题），分两次点是把一件活拆成两步。
+// 上传
+
+// 点「⬆ 上传赛题」直接开文件夹选择框，并顺带把「产物」也展开：换题时这两件事
+//   总是连着做（先选好产物落到哪、比赛/输出模板，再传题），分两次点是把一件活拆成两步。
+//   面板展开后由右上角的 ✕ 收起。
 $('upbtn').onclick=()=>{ $('uppanel').style.display='block'; dvPanel(true); $('up_folder').click(); refreshWS(); };
 $('dv_close').onclick=()=>dvPanel(false);
 
-// ---------------- 产物设置（落地路径 + 归档目录名） ----------------
+// 产物设置（落地路径 + 归档目录名）
+
 // 回退/重跑会把残留移到哪 —— 让用户在按下按钮**之前**就看清落点，而不是按完去猜。
 function deliveryCacheHint(){
   const d=(lastSt&&lastSt.delivery)||{};
@@ -2259,13 +2240,11 @@ function fillDelivery(d){
   if(!d) return;
   const dir=$('dv_dir');
   // 正在输入时不回写，否则轮询会把用户打了一半的路径冲掉。
-  // ★ 这里必须是**配置原值**（`output_dir`）：填成解析后的绝对路径会让「留空 = 用默认」
-  //   这个语义在界面上消失。`/api/delivery` 与 `/api/state` 两个 payload 的口径已统一。
-  // ★ 只有**用户没在编辑、且这一格没被改脏**时才回写（2026-09-28 审出来的 medium）：
-  //   原先只挡"当前正聚焦"—— 用户打完路径**失焦**之后，4 秒一次的轮询会把
-  //   服务端那份**旧值**写回去 ⇒ 面板上显示的还是老路径 ⇒ 点 ▶ 时 `dvPayload()` 读到的是
-  //   被回写过的旧值 ⇒ **产物落到旧目录** ✗（而且用户以为自己已经改了）。
-  //   改脏标记在 `input` 事件里置上、在保存成功时清掉。
+  // 这里必须是配置原值（`output_dir`）：填成解析后的绝对路径会让「留空 = 用默认」在界面上消失。
+  // `/api/delivery` 与 `/api/state` 两个 payload 的口径已统一。
+  // 只有用户没在编辑、且这一格没被改脏时才回写；否则用户打完路径失焦后，
+  // 4 秒一次的轮询会把服务端那份旧值写回去，点 ▶ 时 `dvPayload()` 读到旧值，产物落到旧目录。
+  // 改脏标记在 `input` 事件里置上、在保存成功时清掉。
   if(document.activeElement!==dir && !dir.dataset.dirty) dir.value=d.output_dir||'';
   $('dv_msg').textContent = d.error ? ('⚠ '+d.error)
     : ('提交件 → '+(d.submission_dir||'(未知)')+(d.submission_exists?'（已生成）':'（尚未生成）')
@@ -2326,14 +2305,10 @@ function fillDelivery(d){
     +'\n下一个归档名：'+d.archive_name+'\n点一下展开/收起';
   $('delivbtn').title=title;
 }
-// ★ 产物面板的开关**只有一个出口**（2026-09-27 用户报「点一下展开，再点一次应该收起」）。
-//   原先 `delivchip`（工具栏那个 `📁 产物 ·未生成 (归档 …)`）写死 `display='block'`
-//   —— 点它只会**开**，再点一次什么都不发生；只有旁边那个 `📁 产物` **按钮**才是真开关。
-//   同一个面板、两个长得几乎一样的入口、行为却不一样，用户当然会以为坏了。
-//   现在两者都走 `toggleDelivery()`：点一下开、再点一下收，行为一致。
-//   展开/收起「产物」面板的**统一出口**：`📁 产物` 按钮与 `delivchip` 的开关、
-//   右上角那个 ✕、以及「点上传赛题时顺带展开」「⓪ 确认后自动收起」全走它 ——
-//   三处各写一遍 `display=…` 的话，迟早有一处忘了同步 `refreshDelivery()`。
+// 产物面板的开关只有一个出口。
+//   展开/收起「产物」面板统一走 `toggleDelivery()`：`📁 产物` 按钮、`delivchip`、
+//   右上角 ✕、「点上传赛题时顺带展开」「⓪ 确认后自动收起」全走它。
+//   三处各写一遍 `display=…` 会漏同步 `refreshDelivery()`；两个入口行为不一致时用户会以为坏了。
 function dvPanel(show){
   const p=$('delivpanel'); if(!p) return;
   const wasOpen=(p.style.display!=='none' && p.style.display!=='');
@@ -2356,7 +2331,7 @@ const _tplBtn=$('template_btn'), _tplPop=$('template_pop');
 if(_tplBtn && _tplPop) _tplBtn.onclick=async(e)=>{
   e.stopPropagation();
   if(_tplPop.style.display==='block'){ _tplPop.style.display='none'; return; }
-  // 第一次点开前必须先拉一次模板列表；否则浮层是空的（用户看到“点开没有 CUMCM”）。
+  // 第一次点开前必须先拉一次模板列表；否则浮层是空的，看起来像没有 CUMCM 模板。
   try{ await refreshDelivery(); }catch(err){}
   _tplPop.style.display='block';
 };
@@ -2370,16 +2345,16 @@ document.addEventListener('keydown',(e)=>{
 async function refreshDelivery(){
   try{ fillDelivery(await (await fetch('/api/delivery')).json()); }catch(e){}
 }
-// from：起了「从所选阶段重跑」时把**起点**一并交给后端（缺省 = ① 全链）。
-//   为什么必须交：`run_all` 原先恒从 ① 走、靠回执跳过，而上游**门禁**若是"裁决过期"，
-//   它会被当场真跑一遍 —— 于是「从 ⑨ 重跑」实际卡在 ⑤。用户要的就是从 ⑨ 开始。
+// from：起了「从所选阶段重跑」时把起点一并交给后端（缺省 = ① 全链）。
+//   必须交：`run_all` 默认从 ① 走、靠回执跳过；上游门禁若是"裁决过期"会被当场真跑一遍，
+//   「从 ⑨ 重跑」就会卡在 ⑤。
 function dvPayload(from){ const o={output_dir:$('dv_dir').value};
   const sel=$('dv_template'); if(sel) o.template=sel.value;
   if(from) o.from_stage=from; return JSON.stringify(o); }
 $('delivbtn').onclick=toggleDelivery;      // 与 delivchip 同一出口，见 toggleDelivery 的说明
 
-// 产物设置两个输入框的「改脏」标记（见 fillDelivery 里那段：失焦后被轮询回写成旧值，
-// 会让 ▶ 把产物落到旧目录）。用户一敲键盘就置脏，保存成功/归档成功时清掉。
+// 产物设置两个输入框的「改脏」标记（见 fillDelivery：失焦后被轮询回写会让 ▶ 落到旧目录）。
+// 用户一敲键盘就置脏，保存成功/归档成功时清掉。
 ['dv_dir'].forEach(id=>{ const el=$(id); if(el) el.addEventListener('input',()=>{ el.dataset.dirty='1'; }); });
 function clearDeliveryDirty(){ ['dv_dir'].forEach(id=>{ const el=$(id); if(el) delete el.dataset.dirty; }); }
 
@@ -2394,9 +2369,6 @@ $('autopilot').onclick=async()=>{
   }catch(e){ alert('托管开关请求失败：'+e.message); }
   loadState();                                        // 立刻回读，按钮以服务端为准
 };
-// （原「✓ 保存」按钮已删：它只是"存下设置不启链"，而 `开始全链` 与 `归档到 cache`
-//   本来就会存，用户看不出它跟那两处有什么分别。归档那条**同时存两个框**，
-//   所以删掉保存之后"改完路径再归档"也不会丢。）
 $('dv_archive').onclick=async()=>{
   const raw=prompt('归档名（可留空：留空 = 只用时间；非空 = 名称_时间）','');
   if(raw===null) return;                       // 取消
@@ -2411,7 +2383,7 @@ $('dv_archive').onclick=async()=>{
     body:JSON.stringify({output_dir:$('dv_dir').value, name})});
   const d=await r.json();
   if(r.ok) clearDeliveryDirty();      // 归档会把产物路径存下来 ⇒ 脏标记清掉，轮询可以放心回写
-  // ★ 后端会如实回 `created`：两个「最新」都空时只建骨架、**没有**归档目录，
+  // 后端会如实回 `created`：两个「最新」都空时只建骨架、**没有**归档目录，
   //   这时不能再打「✓ 已归档 → X/」——那是冒充成功（假目录名会指向不存在的路径）。
   $('dv_msg').textContent = !r.ok ? ('⚠ '+(d.detail||'归档失败'))
     : (d.created ? ('✓ 已归档 → '+d.name+'/（'+(d.rotated||[]).length+' 项改名为该时间戳）')
@@ -2425,7 +2397,7 @@ async function uploadOne(kind,input){
   const r=await fetch('/api/upload',{method:'POST',body:fd}); const d=await r.json();
   if(!d.ok) throw new Error(JSON.stringify(d)); return d.saved||[];
 }
-// ★ 一键传文件夹。浏览器**只把基名放进 `File.name`**，相对路径在
+// 一键传文件夹。浏览器**只把基名放进 `File.name`**，相对路径在
 //   `webkitRelativePath` 里、且**不会自动进 multipart** ⇒ 必须显式成对 append（两串各自保序，
 //   后端按位置一一对应）。这是"保住目录结构"的唯一办法 —— 而本题的 `附件3/` 就是子目录。
 function folderFiles(input){
@@ -2445,7 +2417,7 @@ async function uploadPairs(pairs, withRelative){
 // 那样自带 `webkitRelativePath` —— 只有 FileSystemEntry API 能一层层读下去，
 // 而相对路径得自己用 `fullPath` 拼（拼错了后端就会把子目录拍平）。
 function _entryPairs(entry, prefix, out, depth, seen){
-  // ★ 深度上限 + 环检测（2026-09-28 审查抓出来的 low）：`webkitGetAsEntry` 在自指目录/极深
+  // 深度上限 + 环检测：`webkitGetAsEntry` 在自指目录/极深
   //   目录上会让这条 Promise 无限递归下去（浏览器卡死，用户只能强关标签页）。
   depth = depth || 0;
   seen = seen || new Set();
@@ -2476,10 +2448,9 @@ async function dropPairs(dt){
   }
   return out;
 }
-// ★ 单一入口 = **先暂存、再确认**（用户 2026-09-29："这几个都删了，留个确认就好了"）。
+// 单一入口 = 先暂存、再确认。
 //   选文件夹与拖放走同一条路：都只把结果放进 `_pend`，由 `#up_go` 那一下真正发出去。
-//   代价是拖完还得多点一次；好处是两条路行为一致，而且**发出去之前你能看见到底选到了什么**
-//   （原先拖进来是当即上传的，选错了只能等它传完再重来）。
+//   代价是拖完还得多点一次；好处是两条路行为一致，而且发出去之前你能看见到底选到了什么。
 let _pend=null;
 function _stagePairs(pairs, name){
   const msg=$('up_msg'), R=$('up_result'); msg.textContent=''; R.style.display='none';
@@ -2512,7 +2483,7 @@ function _stagePairs(pairs, name){
   p.addEventListener('drop',async e=>{
     e.preventDefault(); depth=0; dz.classList.remove('hot');
     const dt=e.dataTransfer;
-    // ★ 文件夹名必须在 await **之前**取：`dropPairs` 里面有 await，而 DataTransfer 的
+    // 文件夹名必须在 await **之前**取：`dropPairs` 里面有 await，而 DataTransfer 的
     //   items 在事件处理器的 await 之后就可能被清空/不可读了（读出来是空数组）。
     const first=[...(dt.items||[])][0];
     const ent=first&&first.webkitGetAsEntry&&first.webkitGetAsEntry();
@@ -2549,7 +2520,7 @@ async function refreshWS(){
   }catch(e){}
 }
 
-// ★ 必须与 lib/web/server.py 的 STAGES 顺序一致 —— 下面是 map 遍历，漏加一个阶段
+// 必须与 lib/web/server.py 的 STAGES 顺序一致 —— 下面是 map 遍历，漏加一个阶段
 //   面板上根本不显示它（后端在跑、界面却像没这个阶段）。audit 排在 robustness 之前
 //   （便宜的先跑，结果不可信时不白跑昂贵的稳健性计算），format 排在三个门禁之前。
 const STAGE_ORDER=["intake","literature","analysis","review","code","audit","robustness","drawio","figreview","write","mathproof","cross","rubric","fix","format","verify","demo"];
@@ -2559,14 +2530,12 @@ const STAGE_GATE={"review":1,"audit":1,"figreview":1,"mathproof":1,"cross":1,"ve
 // 里面的引号会把属性截断，然后整段文本跑到标签外面去。
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
   .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/\n/g,'&#10;');}
-// ★ 序号**只来自 `STAGE_NAME`**（它自带 ⓪①…⑯）：原先这里又拼了个 `i+1.`
-//   ⇒ 下拉里逐行成了「1. ⓪ 读题」「2. ① 文献定向」两套编号并存（2026-09-28 审查抓出来的 low）。
+// 序号只来自 `STAGE_NAME`（它自带 ⓪①…⑯）；再拼 `i+1.` 会变成「1. ⓪ 读题」两套编号并存。
 function fillStageSel(){ const el=$('stage_sel'); if(!el) return; el.innerHTML=STAGE_ORDER.map(id=>`<option value="${id}">${STAGE_NAME[id]||id}</option>`).join(''); }
-// ★ 失败必须把**真实原因**说出来。
-//   原先直接 `await r.json()` 然后读 `d.cleared` —— 而 `/api/redo` 在**链正在跑**时返回
-//   **409** `{"detail": "运行中不能移动阶段产物，请先停止并等待执行结束"}`，这份错误被吞掉，
-//   面板显示成「已清空：无」+「点 ▶ 开始全链」，而 ▶ 在运行中也点不动 ⇒ 用户看到的是
-//   **"点了没反应"**（实测那一发：⑭ 排版与版式正在跑，点两次都被静默拒绝）。
+// 失败必须把真实原因说出来。
+//   `/api/redo` 在链正在跑时返回 409 `{"detail": "运行中不能移动阶段产物，请先停止并等待执行结束"}`；
+//   直接读 `d.cleared` 会把这份错误吞掉，面板显示「已清空：无」而 ▶ 在运行中点不动，
+//   用户看到的只是"点了没反应"。
 async function postRedo(stage){
   const r=await fetch('/api/redo',{method:'POST',headers:{'Content-Type':'application/json'},
                                   body:JSON.stringify({stage})});
@@ -2574,19 +2543,17 @@ async function postRedo(stage){
   if(!r.ok) return {ok:false, why:(d&&d.detail)||('HTTP '+r.status)};
   return {ok:true, cleared:d.cleared||[]};
 }
-// ★ 清空之前先问后端：输入变了的话，这一轮**不可能**从所选阶段起跑
-//   （`/api/start` 会 409）。必须在用户点「确定」之前说清楚 ——
-//   否则确认框一关、产物已经进了 cache，才弹出「没能开始」。
-//   查不通时**不冒充“能跑”**：仍然允许用户清空，但清空后不自动起跑
-//   （旧版驱动的 `/api/start` 未必有 409 兜底）；真正的兜底仍是 `/api/start`。
+// 清空之前先问后端：输入变了的话，这一轮不可能从所选阶段起跑（`/api/start` 会 409）。
+//   必须在用户点「确定」之前说清楚，否则确认框一关、产物已经进了 cache，才弹出「没能开始」。
+//   查不通时不冒充“能跑”：仍然允许清空，但清空后不自动起跑；真正的兜底仍是 `/api/start`。
 async function lateStartPreflight(stage){
   try{
     const r=await fetch('/api/start/preflight?from_stage='+encodeURIComponent(stage));
     let d={}; try{ d=await r.json(); }catch(_){}
     if(!r.ok){
-      // 旧版驱动没有这个端点（404）或接口报错：**不能假装“输入没变”**。
-      //   仍然允许用户清空，但清空后不自动起跑 —— 否则旧的 `/api/start`
-      //   可能没有 409 兜底，会真的拿新输入从中间阶段跑。
+      // 预检端点不可用（404）或接口报错：不能假装“输入没变”。
+      //   仍然允许清空，但清空后不自动起跑 —— `/api/start` 可能没有 409 兜底，
+      //   会真的拿新输入从中间阶段跑。
       return {ok:false, verified:false,
               why:'无法核对输入版本（预检接口不可用：'+((d&&d.detail)||('HTTP '+r.status))+'）'};
     }
@@ -2609,9 +2576,8 @@ function redoStageNames(stage){
   const i=STAGE_ORDER.indexOf(stage);
   return i<0?[]:STAGE_ORDER.slice(i);
 }
-// ★ 链正在跑时，**一键**走完「暂停当前阶段 → 清空 → 从选定阶段重跑」（2026-09-23 用户要求）。
-//   原先只回一句"请先停止"，用户得手动 ⏹ → 清空 → ▶ 三步，且运行中那一步还会被静默拒绝 ✗。
-//   顺序不能颠倒：暂停要等**真的停下**（暂停是"请求中断"，收尾要几秒到几十秒）才清空，
+// 链正在跑时，一键走完「暂停当前阶段 → 清空 → 从选定阶段重跑」。
+//   顺序不能颠倒：暂停要等真的停下（暂停是"请求中断"，收尾要几秒到几十秒）才清空，
 //   否则 /api/redo 仍会被 `state["running"]` 挡回；清空后再 /api/start，前序自动跳过。
 async function pauseAndWait(){
   const p=await fetch('/api/pause',{method:'POST'});
@@ -2627,7 +2593,7 @@ async function redoFromSelected(){
   const nm=STAGE_NAME[id]||id;
   const tail=redoStageNames(id);
   const list=tail.map(s=>STAGE_NAME[s]||s).join('、');
-  // ★ 先问后端能不能从该阶段起跑，再决定确认框怎么写。
+  // 先问后端能不能从该阶段起跑，再决定确认框怎么写。
   //   输入已变更（或预检不可用）时，确认框必须把「清空之后怎么办」一起说清：
   //   用户点取消 ⇒ 一个文件都不动；点确定 ⇒ 只清空，不自动起跑
   //   （不能拿一个注定 409 的 from_stage 再去撞一次）。
@@ -2646,8 +2612,8 @@ async function redoFromSelected(){
       +(pre.ok ? ('清空后从「'+nm+'」重跑。') : redoConsequence(nm,pre)))) return;
     const pw=await pauseAndWait();
     if(!pw.ok){ alert('暂停失败 —— '+pw.why+'\n请手动 ⏹ 停止后再点本按钮'); loadState(); return; }
-    // 暂停期间输入也可能被改：只在原先允许从该阶段起跑时重问一次；
-    // 原先就不允许的保持不允许（用户已经按「只清空、不自动起跑」确认过）。
+    // 暂停期间输入也可能被改：只对允许从该阶段起跑的目标重问一次；
+    // 本来就不允许的保持不允许（用户已经按「只清空、不自动起跑」确认过）。
     if(pre.ok) pre=await lateStartPreflight(id);
     res=await postRedo(id);
     if(!res.ok){ alert('清空失败 —— '+res.why); loadState(); return; }
@@ -2667,12 +2633,9 @@ async function redoFromSelected(){
       +(pre.verified?'（点 ▶ 开始全链 会从 ⓪ 读题 起跑）':'（清空后不会自动起跑；请点 ▶ 开始全链）'));
     loadState(); return;
   }
-  // ★ 清空之后**自动开始**（2026-09-27 用户：「从所选阶段重跑点完后应该自动开始才对」）——
-  //   原先只弹一句「点 ▶ 开始全链」，白让用户多点一次；而"链条正在跑"那条分支**早就**是
-  //   清空完直接 /api/start ✓ ⇒ 这里补齐，两条路径行为一致。
-  //   产物设置随本轮一起提交（与 ▶ 同一个 `dvPayload()`：用户可能先填了路径、没点保存 ✓）。
-  //   ★ 并且**把起点交给后端**：从 ⑨ 重跑就该从 ⑨ 起跑，不再从 ① 走一遍
-  //     让上游那盏"裁决过期"的门禁把链拦下来（用户原话：「回到 9 才对」「赶紧跳到 9」）。
+  // 清空之后自动开始：产物设置随本轮一起提交（与 ▶ 同一个 `dvPayload()`），
+  //   并把起点交给后端 —— 从 ⑨ 重跑就从 ⑨ 起跑，不再从 ① 走一遍、
+  //   让上游那盏"裁决过期"的门禁把链拦下来。
   const r2=await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:dvPayload(id)});
   if(!r2.ok){
     const d=await r2.json().catch(()=>({}));
@@ -2689,7 +2652,7 @@ $('wipe_btn').onclick=async()=>{
   if(t!=='清空'){ alert('已取消。'); return; }
   const res=await postRedo('literature');
   if(!res.ok){ alert('没能清空 —— '+res.why); loadState(); return; }
-  // 与「从所选阶段重跑」同款：清空完**自动开始**（用户 2026-09-27 的口径：「点完后应该自动开始」）。
+  // 与「从所选阶段重跑」同款：清空完**自动开始**。
   // 这个按钮前面已经要求手输「清空」二次确认 ⇒ 起点明确，再让用户多点一次 ▶ 没有意义。
   const r2=await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:dvPayload()});
   if(!r2.ok){
@@ -2709,19 +2672,18 @@ function stageSec(st,id,s){
   if(s==='running' && stt.start){ return (stt.elapsed||0) + (Date.now()/1000 - stt.start); }
   return stt.elapsed||0;
 }
-// ★ 逐行**原地更新**，不再整块 `innerHTML=`（2026-09-28 修用户报的「📝 悬停不显示判词」）。
-//   原先是 `$('stages').innerHTML = STAGE_ORDER.map(...)`：每次状态轮询都把**全部**行节点
-//   重建一遍。而原生 `title` 提示要求**同一个节点**被连续悬停约半秒才弹出 —— 节点每隔
-//   一两秒就被换掉，提示永远来不及出现（不是没写 title，是根本没机会显示）。
-//   现在：行按 `data-sid` 认领、只在**内容真的变了**时改 `innerHTML`；不变的行连节点都不动
-//   ⇒ 悬停稳定，提示正常；顺带省掉每秒重建 16 个节点的无谓开销。
+// 逐行原地更新，不整块 `innerHTML=`。
+//   每次状态轮询重建全部行节点的话，原生 `title` 提示要求同一节点连续悬停约半秒，
+//   节点每隔一两秒就被换掉，提示永远来不及出现。
+//   行按 `data-sid` 认领、只在内容真的变了时改 `innerHTML`；不变的行连节点都不动，
+//   悬停稳定，也省掉每秒重建 16 个节点的开销。
 let _stageHtml={};        // sid → 上次写进该行的 innerHTML（用来跳过无变化的重画）
-// ---------------- 📝 建议浮层（2026-09-28 用户：点一下弹一个框，别再往下撑开、也别用悬停） ----------------
-// 三条设计约束，都是踩过的：
-//   ① 用**点击**而不是悬停 —— 原生 `title` 要求同一节点连续悬停半秒，而状态轮询每 1~2 秒
-//      就把阶段行重建一遍，提示永远来不及弹出（用户实测"悬停什么都不显示"）；
-//   ② 用**浮层**而不是行内展开 —— 行内展开会把下面 15 行顶下去（用户：「像之前一样展开一个框，
-//      而不是向下展开」）。而这里一条建议就有 1400+ 字符，撑开对侧栏是灾难；
+// 📝 建议浮层
+
+// 三条设计约束：
+//   ① 用点击而不是悬停 —— 原生 `title` 要求同一节点连续悬停半秒，而状态轮询每 1~2 秒
+//      就把阶段行重建一遍，提示永远来不及弹出；
+//   ② 用浮层而不是行内展开 —— 行内展开会把下面 15 行顶下去，而一条建议就有 1400+ 字符；
 //   ③ 浮层挂 `document.body` + `position:fixed` —— 挂侧栏里会被 `aside` 的溢出裁掉。
 function advPanel(){
   let p=document.getElementById('advpop');
@@ -2747,7 +2709,7 @@ function showAdv(sid,badge){
   const p=advPanel();
   const adv=(lastSt&&lastSt.advisories?lastSt.advisories[sid]:null)||[];
   const iss=(lastSt&&lastSt.issues?lastSt.issues[sid]:null)||[];
-  // 判词留档：门禁**过了也留**（用户 2026-10-16）—— 这一屏先回答"这一关最终判了什么"。
+  // 判词留档：门禁**过了也留** —— 这一屏先回答"这一关最终判了什么"。
   const vd=(lastSt&&lastSt.verdicts?lastSt.verdicts[sid]:null)||null;
   if(!adv.length&&!iss.length&&!vd) return;
   const nH=a=>a.filter(x=>advSev(x)==='hard').length;
@@ -2755,18 +2717,16 @@ function showAdv(sid,badge){
   const item=a=>'<div class="advitem"><span class="advsev '+advSev(a)+'">'+advSev(a)+'</span>'
       +'<b>'+esc(a.id||'')+'</b> '+esc(a.fix||a.evidence||'')
       +(a.cost?(' <i>（成本：'+esc(a.cost)+'）</i>'):'')+'</div>';
-  // ★ 两段的分账**合并写在一个表头里**（用户 2026-09-30：「（hard 0 · soft 1 · 纯建议 3）这里
-  //   应该删掉，在「🚧 门禁判据 3 条（hard 0 · soft 3）」的后面加到一起写」）——
-  //   判据与建议合起来数，一眼看得出这一关一共积了多少条。
+  // 两段的分账合并写在一个表头里：判据与建议合起来数，一眼看得出这一关一共积了多少条。
   const all=[...iss,...adv];
   const legend='<span class="advlegend">'
     +'<span class="advsev hard">hard</span>分量重、建议修'
     +'<span class="advsev soft">soft</span>可修可不修'
-    // ★ 标签写 `info`（severity 的原值）而不是"建议"：每条前面的小标签印的就是 `info`，
-    //   图例跟它对上才看得懂；右边那句才是中文解释（用户 2026-09-29 指定）。
+    // 标签写 `info`（severity 的原值）而不是"建议"：每条前面的小标签印的就是 `info`，
+    //   图例跟它对上才看得懂；右边那句才是中文解释。
     +'<span class="advsev info">info</span>纯建议</span>';
   let html='';
-  // ★ 最上面一段：**这一关的最终判词**（过没过都留，2026-10-16 用户点名要）。
+  // 最上面一段：**这一关的最终判词**。
   //   它只是留档、不参与任何处置 —— 处置看下面两段（门禁判据 / 建议）。
   if(vd){
     html+='<div class="advhead vdhead">📋 <b>这一关的最终判词</b>：'
@@ -2780,8 +2740,7 @@ function showAdv(sid,badge){
         +vdIss.map(item).join('');
     }
   }
-  // ★ 上半段：**门禁判据**（会阻断的那批）。原先它们只活在黄灯面板上，黄灯一收就没了
-  //   （用户 2026-09-29：「把黄灯面板里的那个复制过来」）。放上面是因为它们才是要命的那批。
+  // 上半段：门禁判据（会阻断的那批）。放上面是因为它们才是要命的那批。
   if(iss.length){
     html+='<div class="advhead">🚧 <b style="color:#fff">门禁判据 '+iss.length+' 条</b>'
       +'（hard '+nH(all)+' · soft '+nS(all)+' · 纯建议 '+(all.length-nH(all)-nS(all))+'）<br>'
@@ -2789,7 +2748,7 @@ function showAdv(sid,badge){
       +'<b style="color:#ff9f1a">会阻断链、进返修单</b>。'
       + legend + '</div>'+iss.map(item).join('');
   }
-  // ★ 下半段：**建议**。不是判据、不阻断 —— 表头先把这件事说清楚，免得又被当成判据。
+  // 下半段：**建议**。不是判据、不阻断 —— 表头先把这件事说清楚，免得又被当成判据。
   //   它自己**不再重复计数**（合并到上面那个表头里了）；图例也只出现一次（在上面）。
   if(adv.length){
     html+='<div class="advhead'+(iss.length?' advsecond':'')+'">📝 '
@@ -2815,7 +2774,7 @@ function toggleAdv(sid,ev){
   p.dataset.sid=sid;
   showAdv(sid, ev&&ev.currentTarget);
 }
-// 一键托管按钮的显示。★ 状态**以服务端为准**（`/api/state` 的 `autopilot`）——
+// 一键托管按钮的显示。状态**以服务端为准**（`/api/state` 的 `autopilot`）——
 // 前端自己记一个变量的话，刷新页面 / 换标签页之后两边就对不上了。
 function fillAutopilot(on){
   const b=$('autopilot'); if(!b) return;
@@ -2827,11 +2786,11 @@ function fillAutopilot(on){
     + '阶段超时自动延长、有推荐目标（agent 说该退到哪）时自动按其回退，'
     + '再点一次取消。没有可自动执行的动作时照旧留给你决定。';
 }
-// 上一次看到的 `run_completed`，用来认**跳变**（见 renderStages 末尾那两行）。
-// ★ 必须声明在 `renderStages` **之前**：`let` 在声明执行前处于暂时性死区，声明放到文件
-//   末尾（我第一版就在那儿）时，任何早于它的 `renderStages(st)` 调用都会
-//   `ReferenceError: Cannot access '_lastDone' before initialization` —— 而那是"整段脚本
-//   停摆、面板全空"的同一类事故。声明在使用点之前，这类窗口就根本不存在。
+// 上一次看到的 `run_completed`，用来认跳变（见 renderStages 末尾那两行）。
+// 必须声明在 `renderStages` 之前：`let` 在声明执行前处于暂时性死区，
+//   放在文件末尾时任何早于它的 `renderStages(st)` 调用都会
+//   `ReferenceError: Cannot access '_lastDone' before initialization`，
+//   整段脚本停摆、面板全空。声明在使用点之前，这类窗口就不存在。
 let _lastDone=null;
 function renderStages(st){
   if(!st || typeof st!=='object' || !st.stages) return;
@@ -2842,18 +2801,18 @@ function renderStages(st){
   const rows=STAGE_ORDER.map(id=>{
     const s=st&&st.stages?st.stages[id]:'idle';
     const wait=s==='awaiting_user';
-    // ★ 三种「完成」必须长得不一样：干净通过 ✅ / 披露放行 🔶 / 人工认证 🔧。
+    // 三种「完成」必须长得不一样：干净通过 ✅ / 披露放行 🔶 / 人工认证 🔧。
     //   把披露或人工认证画成和干净通过一模一样，等于对读报告的人撒谎。
     const disclosed=String(s).startsWith('done(disclosed)');
     const manual=String(s).startsWith('done(manual)');
     const stale=String(s).startsWith('done(stale-instr)');
     // ⓪ 读题「人核对过」：与"干净通过"要分得开 —— 它的产物是 AI 读的，但**结论经过人工点头**，
-    //   面板上要能一眼看出"这一步有人把关过"（用户 2026-09-28）。
+    //   面板上要能一眼看出"这一步有人把关过"。
     const confirmed=String(s).startsWith('done(confirmed)');
     const cls=wait?'wait':manual?'manual':disclosed?'disclosed':confirmed?'done':stale?'stale':(String(s).startsWith('done'))?'done':isFailed(s)?'fail':(s==='running'?'run':'');
     const sec=stageSec(st,id,s);
-    // 时间包一层 `.tsk`（2026-10-16 用户：「时间这里还没改」——设计稿里运行行的
-    // 时间是**带框的计时章**：琥珀描边 + 底纹。纯文本没法只给它上风格，得有个抓手）。
+    // 时间包一层 `.tsk`：设计稿里运行行的时间是带框的计时章（琥珀描边 + 底纹）。
+    // 纯文本没法只给它上风格，得有个抓手。
     const ts=sec>1?(' <span class="tsk">⏱'+fmtHMS(Math.round(sec))+'</span>'):'';
     // 四种「完成」必须长得不一样：✅ 干净通过 / 🔶 披露放行 / 🔧 人工认证 / ⚠ 按旧要求交付。
     // 把后者画成 ✅ 等于对读报告的人撒谎 —— 它是在**旧的做法要求下**做出来的。
@@ -2862,21 +2821,19 @@ function renderStages(st){
       :isFailed(s)?'❌':(s==='running')?'🟡':['needs_fix','awaiting_review','stopped'].includes(s)?'⏸':'';
     // 轻微建议（tier=optional）：不拦链也不进返修，得在阶段行上留个可见入口，
     // 否则它们只躺在 RUBRIC_REVIEW.md 里 —— 而"看成本决定加不加"正是它们的用途。
-    // ★ 徽章改成**点击开关**（2026-09-28 用户：「别用鼠标悬停了，点一下显示、再点折叠」）。
-    //   原先挂在原生 `title` 上 —— 而 `title` 提示要求同一个节点被连续悬停约半秒，
-    //   状态轮询一来节点就被换掉，提示永远来不及弹出（用户实测"悬停什么都不显示"）。
-    //   点击开关没有这个时序问题，而且长文本（这里有 1400+ 字符）悬停提示本来也难读。
+    // 入口用点击开关：原生 `title` 要求同一节点连续悬停约半秒，状态轮询一来节点就被换掉，
+    // 提示永远来不及弹出；长文本（这里有 1400+ 字符）悬停提示本来也难读。
     const adv=(st&&st.advisories?st.advisories[id]:null)||[];
     const iss=(st&&st.issues?st.issues[id]:null)||[];
-    // ★ 判词留档（`verdicts`，2026-10-16 用户：「门禁过了以后 📝 也要显示最终的判词」）——
+    // 判词留档——
     //   就是 ⑤⑫ 那种"跑完了还看得到判词"的形态，现在**每一关门禁**过没过都留一份。
     const vd=(st&&st.verdicts?st.verdicts[id]:null)||null;
-    // ★ 徽章上的数字**只数 hard**（用户 2026-09-29：原先印的是总数，看着像"这里有 6 条判据"）。
+    // 徽章上的数字**只数 hard**。
     //   判据和建议里的 hard 都算进来 —— 只数判据的话，"一条 hard 建议"就再也没有入口了。
     //   一条 hard 都没有时徽章不带数字（不是 📝0），但仍可点开看 soft / 纯建议。
     const nHard=[...iss,...adv].filter(a=>advSev(a)==='hard').length;
     // 只有判词留档、没有待办（判据/建议都空）时，徽章走**安静档**（`advvd`，青色不带数字）：
-    //   它只是"这一关最终判了什么"的存档，不是"还没修" —— 用告警红会误导（同 2026-09-29 那次的教训）。
+    //   它只是"这一关最终判了什么"的存档，不是"还没修" —— 用告警红会误导。
     const onlyVd=!iss.length&&!adv.length&&!!vd;
     const advTag=(iss.length||adv.length||vd)
       ?`<span class="advtag${nHard?' advhard':''}${onlyVd?' advvd':''}" `
@@ -2916,14 +2873,13 @@ function renderStages(st){
     pend?('⏳ 等待你决策 · '+(STAGE_NAME[pend.stage]||pend.stage||'')):
     st.running?('运行中 · '+(st.cur||'')):
     st.halt_gate?('已挂起 · '+(st.halt_reason||'待处理')):
-    // ★ 跑完**不再显示**「run xxx 已完成交付」那一行（用户 2026-10-16：「这一行删掉」）。
-    //   元素保留（别处状态还要用），只是完成态不再写字。
+    // 完成态不显示「run xxx 已完成交付」那一行；元素保留（别处状态还要用）。
     st.run_completed?'':
     st.run_id?'已停止，未完成本轮交付':'未运行';
   $('status').style.color=pend?'var(--wait)':'var(--dim)';
   _iconizeEl($('status'));   // 状态行开头的 ⏱/⏳ 也拆双身
-  // 整链跑完（⑯ 结束）→ 自动「点」一次第二排正中那个 GitHub 标识（用户 2026-09-30）。
-  // ★ 认**跳变**（false→true）而不是"当前是 true"：后者会让每次刷新页面都再弹一遍。
+  // 整链跑完（⑯ 结束）→ 自动「点」一次第二排正中那个 GitHub 标识。
+  // 认**跳变**（false→true）而不是"当前是 true"：后者会让每次刷新页面都再弹一遍。
   //   `_lastDone` 初值 null ⇒ 打开面板时若链早已跑完，不补弹（驱动那时已经把 demo 开过了）。
   if(_lastDone===false&&st.run_completed) showGhCard(true);
   _lastDone=!!st.run_completed;
@@ -2936,7 +2892,7 @@ function renderStages(st){
   _tickTimer();
 }
 
-// 「做法要求变过、但产物没重跑」的已完成阶段。★ 必须显眼 —— 不显眼就是静默放行。
+// 「做法要求变过、但产物没重跑」的已完成阶段。必须显眼 —— 不显眼就是静默放行。
 let _staleSig=null;
 function renderStale(st){
   const list=(st&&st.stale_instr)||[], pol=(st&&st.layout_superseded)||[], el=$('stalebar');
@@ -2951,16 +2907,16 @@ function renderStale(st){
   if(list.length) parts.push(
     list.length+' 个已完成阶段的「做法要求」（SKILL / 规范 / 工作区说明 / 驱动注入指令）'
     +'在它们交付之后变过 —— 产物仍在盘上，只是按「旧的」要求做的。');
-  // ★ 「打磨之后未复评」的内容判官（用户 2026-09-27 口径：⑫⑬⑭ 打磨措辞与版式**不作废**
-  //   ⑩⑪⑫ 的内容判决）—— 它们**不是** stale_instr，但同样必须看得见：不显示就是静默放行。
+  // 「打磨之后未复评」的内容判官（⑫⑬⑭ 打磨措辞与版式不作废 ⑩⑪⑫ 的内容判决）——
+  //   它们不是 stale_instr，但同样必须看得见：不显示就是静默放行。
   if(pol.length) parts.push(
     pol.length+' 个内容判官（数学论证 / 跨问一致性 / 评分标终审）的裁决是在**版式或措辞打磨之前**'
     +'下的，此后只有 ⑬按评分判词返修 / ⑭排版与版式 动过论文 —— 按你的口径**不自动复评**；'
     +'要按现在这一版重判，就点它。');
   $('stale_txt').textContent=parts.join(' ');
-  // ★ 每个阶段一个**独立**的芯片，带它上次实际耗时 —— 让人看得见代价再决定。
+  // 每个阶段一个独立的芯片，带它上次实际耗时 —— 让人看得见代价再决定。
   //   绝不给「一键重跑全部」：那会从最早的 stale 阶段回滚，改一次绘图代码就把小时级的
-  //   code 带上（实测差点这么设计，被用户一眼看穿）。
+  //   code 带上。
   $('stale_chips').innerHTML=[...new Set([...list,...pol])].map(id=>{
     const t=(st&&st.stage_t&&st.stage_t[id]&&st.stage_t[id].elapsed)||0;
     const cost=t>1?(' <span style="color:var(--dim)">'+fmtHMS(Math.round(t))+'</span>'):'';
@@ -2985,7 +2941,7 @@ function renderStale(st){
   });
 }
 
-// 决策面板。★ 必须幂等：renderStages 被 SSE + 4 秒轮询 + 高频 log 事件反复触发，
+// 决策面板。必须幂等：renderStages 被 SSE + 4 秒轮询 + 高频 log 事件反复触发，
 // 不加签名守卫会在用户正选下拉/填限时的时候被每秒冲掉。
 let _decSig=null;
 // 当前黄灯卡在哪个阶段 —— `decide()` 要拿它判「回退目标是不是真在前序」。
@@ -2994,12 +2950,11 @@ let _curStage='';
 // 最近一次渲染的 pending —— 下拉改选时要拿它重算「哪个按钮是推荐的」（见 syncDecideButtons）。
 let _lastP=null;
 
-// ★ 蓝框（`primary`）**只给推荐的那一个动作**（用户 2026-09-27：
-//   「蓝色的比较显眼，让人知道推荐的哪个」）：
+// 蓝框（`primary`）只给推荐的那一个动作：
 //   · 有推荐的回退目标时 → 「↩ 回退到「X」（推荐）」用蓝框，「🔁 再试一次」退回灰框（与其它按钮同款）；
 //   · 没有推荐时 → 蓝框回到「再试一次」（它是"继续做下去"的那一个）。
-//   ⚠️ **超时灯不套这条**：那盏灯的推荐语义是"延长 / 不延长"，把回退标成蓝的会被读成"建议放弃"。
-//   ⚠️ 下拉改选之后必须重算 —— 否则蓝框会停在一个**已经不是推荐**的目标上（所以绑 onchange）。
+//   **超时灯不套这条**：那盏灯的推荐语义是"延长 / 不延长"，把回退标成蓝的会被读成"建议放弃"。
+//   下拉改选之后必须重算 —— 否则蓝框会停在一个**已经不是推荐**的目标上（所以绑 onchange）。
 function syncDecideButtons(p, acts){
   p = p || {}; acts = acts || (p.actions || []);
   const t = $('dc_stage') ? $('dc_stage').value : '';
@@ -3022,18 +2977,17 @@ function renderDecision(st){
   const p=st&&st.pending, el=$('decide');
   if(!p){
     if(el.style.display!=='none'){ el.style.display='none'; _decSig=null; }
-    // ★ **必须在这里也把读题面板清一次**（2026-09-29 排查抓出来的 high）。
-    //   原先这里直接 return，于是 `renderIntakePanel` 的"灯灭了 ⇒ 清空 + 清脏标记"那一段
-    //   **永远不会执行**（那句只在 `p.kind!=='intake'` 时跑到，而灯灭时函数压根没被调用）。
-    //   后果：点「🔁 再试一次」后 pending 变 null → 停下 ⓪ 重跑 → 新灯回来时
-    //   `box.dataset.dirty==='1' && box.children.length` 判真 ⇒ **直接 return 不重画**
-    //   ⇒ 用户在新这盏灯上看到的分类表与题面**全是上一轮的**，而 `_ikCollect` 会把那份旧题面
-    //   当 `problem_text` 提交 ⇒ 写进 `request/problem.md`（①–⑯ 全链的题意锚点）。
+    // 必须在这里也把读题面板清一次。
+    //   否则 `renderIntakePanel` 的"灯灭了 ⇒ 清空 + 清脏标记"那一段永远不执行
+    //   （那句只在 `p.kind!=='intake'` 时跑到，而灯灭时函数压根没被调用）。
+    //   后果：⓪ 重跑后新灯回来时 `box.dataset.dirty==='1' && box.children.length` 判真，
+    //   直接 return 不重画 ⇒ 用户在新这盏灯上看到上一轮的分类表与题面，
+    //   而 `_ikCollect` 会把那份旧题面当 `problem_text` 提交，写进 `request/problem.md`。
     renderIntakePanel(null);
     return;
   }
   const acts=p.actions||[];
-  // ★ 签名要覆盖**所有会被渲染的字段**，不能只算 issues 的长度 —— 否则「同一阶段第二次
+  // 签名要覆盖**所有会被渲染的字段**，不能只算 issues 的长度 —— 否则「同一阶段第二次
   //   黄灯、issue 条数相同但内容/原因不同」时面板不重画，用户看到的是上一条的旧文本
   //   （面板撒谎，比不显示更糟）。tail 是易变的原始输出，排除掉免得高频重画。
   const sig=JSON.stringify([p.stage,p.kind,p.status,p.verdict,acts,p.reason,p.recommended,
@@ -3043,18 +2997,17 @@ function renderDecision(st){
                             // （例如用户在别处改了盘上的原件）时面板不重画，显示的是旧表。
                             p.files,p.facts,
                             p.estimate,p.issues,p.advisories_total,
-                            // ★ 刻意**不**放 p.tail（745 行那句注释就是这么说的）：它是每轮都变的
-                            //   原始输出，进签名会让面板每几十秒整段重画一次 —— 而重画会把用户正在填的
-                            //   「再延长 N 分钟」冲回默认值（2026-09-29 审查抓出来的 low）。
+                            // 刻意不放 p.tail：它是每轮都变的原始输出，进签名会让面板每几十秒
+                            //   整段重画一次 —— 而重画会把用户正在填的「再延长 N 分钟」冲回默认值。
                             (p.advisories||[]).map(a=>a.id),
                             (p.candidates||[]).map(c=>[c.id,c.out_changed,c.unchanged])]);
   if(sig===_decSig) return;
   _decSig=sig;
   _curStage=p.stage;
   _lastP=p;
-  // ★ 必须写 'block'，不能写 '' —— `#decide` 的初始隐藏是在 **CSS 规则**里
+  // 必须写 'block'，不能写 '' —— `#decide` 的初始隐藏是在 **CSS 规则**里
   //   （`#decide{display:none}`），写 '' 只是**删掉内联声明**，级联回落到样式表后仍是 none，
-  //   面板永远出不来（实测：pending 已就绪、页头显示「等待你决策」，面板却整块不可见）。
+  //   面板永远出不来（pending 已就绪、页头显示「等待你决策」，面板却整块不可见）。
   //   对照 `#stalebar`：它的隐藏是 **HTML 内联属性**，写 '' 能回落到默认 block，所以没这问题。
   el.style.display='block';
   const over=p.kind==='overtime';
@@ -3064,10 +3017,10 @@ function renderDecision(st){
   $('dc_title').textContent = over?'⏱ 超时，任务仍在运行'
     : halted?'⏸ 已暂停 — 接着选下一步':'⏳ 等待你决策';
   _iconizeEl($('dc_title'));
-  // ★ 超时黄灯**不是**「它判你不合格」：主语是**当前这个阶段**（要延长的是它的限时），
-  //   「回退」只是"不延长时的另一条路"。原先这句一律写成「推荐回退 X（默认映射）」——
-  //   在超时灯上读起来像"这盏灯是关于 X 的"（实测 2026-09-26：⑤结果可信度审计 超时，
-  //   面板写着"推荐回退 编码计算"，被读成"给 ④ 延长"，而实际上延长按钮作用的是 ⑤）。
+  // 超时黄灯不是「它判你不合格」：主语是当前这个阶段（要延长的是它的限时），
+  //   「回退」只是"不延长时的另一条路"。文案一律写成「推荐回退 X（默认映射）」时，
+  //   在超时灯上会被读成"这盏灯是关于 X 的"（例如 ⑤ 结果可信度审计超时、面板写
+  //   "推荐回退 编码计算"，会被读成"给 ④ 延长"，而延长按钮作用的是 ⑤）。
   $('dc_sub').textContent = (STAGE_NAME[p.stage]||p.stage)+' · 状态 '
     +(over?'超时':(p.status||'—'))
     +(p.verdict?(' · 裁决 '+p.verdict):'')
@@ -3079,13 +3032,16 @@ function renderDecision(st){
   $('dc_issues').textContent = (p.issues||[]).slice(0,6).map(i=>
       '· ['+(i.severity||'')+'] '+(i.id||'')+'：'+(i.fix||i.evidence||'')).join('\n')
     + (p.estimate?('\n· 缩比预估：约 '+(p.estimate.total_est_s/60).toFixed(0)+' 分钟'):'');
+  // ⑤ 的契约缺口/图 spec 都写在报告与审计 JSON 里；卡片只显示门禁给的那一条会让人
+  // 以为“只有一个文件没通过”。这里异步补一行**真实条数**（点 🛠 手工修复看逐条依据）。
+  _maybeAuditSummary(p);
   // ⓪ 读题的确认区：只在读题那盏灯上出现，其余情况**清空**（同一块 div 被复用，
   //   不清理的话下一次普通黄灯下面会挂着上一次的分类表）。
   renderIntakePanel(p);
-  // ★ 轻微/可选项单独一块：它们**不拦链、不进返修**，所以不能混在 issues 里吓人；
+  // 轻微/可选项单独一块：它们**不拦链、不进返修**，所以不能混在 issues 里吓人；
   //   但也不能只躺在报告里 —— 用户要拿成本估计决定加不加。
-  //   ★ 默认**折叠**：一轮定点返修会留下几十条文字痕迹（实测一轮 23 条，全是"只改一句/
-  //     不改任何数值"级），全铺开会把面板淹掉、还让人误以为"问题这么多"。
+  //   默认**折叠**：一轮定点返修会留下几十条文字痕迹，全是"只改一句、不改任何数值"级，
+  //     全铺开会把面板淹掉、还让人误以为"问题这么多"。
   //     折叠行只说**共几条 + 按类别分布**，点开才看明细。
   const advs=p.advisories||[], advTotal=(p.advisories_total!=null?p.advisories_total:advs.length);
   const advWrap=$('dc_advwrap'), advEl=$('dc_adv'), advHead=$('dc_advhead');
@@ -3103,7 +3059,7 @@ function renderDecision(st){
   } else {
     advWrap.style.display='none'; advEl.style.display='none';
   }
-  // ★ 最后输出：**进程非零退出**这类失败没有裁决、`issues` 是空的，这一栏就是唯一线索。
+  // 最后输出：**进程非零退出**这类失败没有裁决、`issues` 是空的，这一栏就是唯一线索。
   //   所以那种情况下默认**展开**（别的黄灯默认折叠，别占地方）。
   const tailTxt=(p.tail||'').trim();
   const tailWrap=$('dc_tailwrap'), tailEl=$('dc_tail'), tailHead=$('dc_tailhead');
@@ -3124,13 +3080,13 @@ function renderDecision(st){
       +(STAGE_GATE[c.id]?'（门禁）':'')
       +(c.out_changed?' ✎产物已改':'')
       +(c.unchanged?'（未变，回退会直接跳过）':'')
-      // ★ 只给「人工认证」用的那项要写明：非门禁阶段失败时，服务端会把
+      // 只给「人工认证」用的那项要写明：非门禁阶段失败时，服务端会把
       //   `attest_default`（可能是**当前阶段自己**，或已不是前序）补进 candidates，好让
       //   认证下拉预选得中。它**不是**合法的回退目标 —— 不写明的话，用户会看到一个
       //   点下去必然被拒的回退选项（服务端 400「返修目标必须是有效前序阶段」）。
       +(c.only_attest?'（仅用于人工认证）':'')
       +`</option>`).join('');
-  // ★ 下拉同时服务「回退」与「认证」，但默认值只能有一个，而两者要的目标不同：
+  // 下拉同时服务「回退」与「认证」，但默认值只能有一个，而两者要的目标不同：
   //   回退要**推荐的返修目标**（副标题已宣告），认证要**你改过产物的那个阶段**。
   //   早先按黄灯种类取（失败黄灯取 attest_default），于是「不动下拉直接点回退」会打到一个
   //   不是推荐值的阶段上；没有推荐值时更糟 —— 下拉静默停在第一项「① 文献定向」，
@@ -3141,14 +3097,13 @@ function renderDecision(st){
     $('dc_stage').insertAdjacentHTML('afterbegin','<option value="">— 请选择目标阶段 —</option>');
     $('dc_stage').value='';
   }
-  // ★ 超时面板里的「目标阶段」下拉与延长**毫不相干** —— 延长的是**正在跑的那个阶段**，
-  //   不是下拉里选的阶段（用户 2026-09-27：「目前在跑 10，前面却写的 4 或者别的阶段超时延长」
-  //   「延长又不是他，选他没啥用」）。⇒ **延时时把下拉收起**，并把「再延长 N 分钟 + 延长按钮」
-  //   挪到它原来的位置上（用户：「仅在延长时把这个选项删了，把后面这个延长移到选项的位置」）。
-  //   回退的目标仍是**推荐值**（`dflt` 上面已设、副标题也已宣告），并写进回退按钮文案，
+  // 超时面板里的「目标阶段」下拉与延长毫不相干 —— 延长的是正在跑的那个阶段，
+  //   不是下拉里选的阶段。⇒ 延时时把下拉收起，并把「再延长 N 分钟 + 延长按钮」
+  //   挪回原位。
+  //   回退的目标仍是推荐值（`dflt` 上面已设、副标题也已宣告），并写进回退按钮文案，
   //   免得收了下拉之后看不见要回退到谁。
-  // 只在**超时且已有预选目标**时收起：没有预选值时留着下拉（否则回退按钮会变成死路 ——
-  // 点下去只会提示"请先选一个阶段"，而下拉又看不见）
+  // 只在超时且已有预选目标时收起：没有预选值时留着下拉（否则回退按钮会变成死路 ——
+  //   点下去只会提示"请先选一个阶段"，而下拉又看不见）。
   $('dc_stagewrap').style.display = ((over && dflt) || !(p.candidates||[]).length) ? 'none' : '';
   $('dc_capwrap').style.display = over ? '' : 'none';
   {                       // 位置固定成「再延长 N 分钟 → 延长按钮」；两者在非超时面板里本就是隐藏的
@@ -3156,13 +3111,13 @@ function renderDecision(st){
     anchor.parentNode.insertBefore($('dc_capwrap'), anchor);
     $('dc_capwrap').insertAdjacentElement('afterend', $('dc_extend'));
   }
-  // ★ 框里填的是**追加量**，不是新的总上限（见 server.py 的 RETRY_CAP_* 注释）。
-  //   默认 30 → 到点问 → 你加 10 ⇒ 临时上限 40 → 40 到点**再问一次** → 再加…
-  //   原先默认值取的是「当前上限」，读起来像"新的上限"，用户填 10 就把 30 缩短成了 10。
+  // 框里填的是追加量，不是新的总上限（见 server.py 的 RETRY_CAP_* 注释）。
+  //   默认 30 → 到点问 → 你加 10 ⇒ 临时上限 40 → 40 到点再问一次 → 再加…
+  //   若默认值取「当前上限」，读起来像"新的上限"，填 10 就会把 30 缩短成 10。
   if(over){
-    // ★ 兜底值必须与后端常量一致：`retry_extra_max` 缺失时原来兜 1800 秒
-    //   （30 分钟，那是**已废弃**的旧 RETRY_CAP_MAX）⇒ 面板把"一次最多追加 60 分钟"悄悄压回
-    //   30 分钟。后端现在是 `RETRY_CAP_EXTRA_MAX = 3600`（见 lib/web/server.py）。
+    // 兜底值必须与后端常量一致：`retry_extra_max` 缺失时兜 1800 秒会把
+    //   "一次最多追加 60 分钟"悄悄压回 30 分钟。后端是 `RETRY_CAP_EXTRA_MAX = 3600`
+    //   （见 lib/web/server.py）。
     const emin=Math.round((p.retry_extra_default||600)/60), emax=Math.round((p.retry_extra_max||3600)/60);
     $('dc_cap').min=emin; $('dc_cap').max=emax; $('dc_cap').step=5; $('dc_cap').value=emin;
     const cur=Math.round((p.retry_cap_default||1800)/60);
@@ -3185,18 +3140,18 @@ function renderDecision(st){
   $('dc_disclose').style.display = acts.includes('disclose')?'':'none';
   // attest 没有可认证的目标（例如卡在门禁上、前面又没有任何可认证阶段）时必须藏起来 ——
   // 否则按钮可点但只会拿到 400「未知的认证目标 None」，界面上没有任何可行动提示。
-  // ★ 判据从 `attest_default` 改成「有没有未解决项」（2026-09-23，用户实测报的 bug）。
-  //   旧写法有两个毛病：① `attest_default` 是**黄灯亮起那一刻**的快照，而人**总是先改文件、
-  //   再回来点按钮** —— 改完文件之后它反而变成 none，按钮整个消失（实测：我把 ⑤ 判词
-  //   要求的三处改完，按钮不见了）；② "手工修复"该在**有东西可修**时出现，
-  //   而那正是"有 issues"这件事。真正能不能认证由面板里的现算值决定（见 /api/hil）。
+  // 判据用「有没有未解决项」：`attest_default` 是黄灯亮起那一刻的快照，
+  //   人先改文件再回来点按钮时它反而变成 none，按钮会整个消失；
+  //   而"手工修复"该在有东西可修时出现，那正是"有 issues"这件事。
+  //   真正能不能认证由面板里的现算值决定（见 /api/hil）。
   $('dc_attest').style.display   = (p.issues && p.issues.length)?'':'none';
   $('dc_msg').textContent='';
 }
-// ---- ⓪ 读题的确认区----
+// ⓪ 读题的确认区
+
 // 三块：① 分类表（每份原件去哪，逐行可改）② 题面并排（机械抽取 vs AI 读的，都可看、AI 那份可改）
 //       ③ 更正说明 + 完整报告入口。
-// ★ 长文本（AI 报告、机械抽取）**不进 pending 快照** —— `/api/state` 每 4 秒轮询一次，
+// 长文本（AI 报告、机械抽取）**不进 pending 快照** —— `/api/state` 每 4 秒轮询一次，
 //   把几万字的正文塞进每一轮会把面板拖慢；这里按服务端给的 paths 现取现渲染。
 const IK_ROLES=[["problem","题面"],["attachment","附件"],["data","数据"],
                 ["ignore","忽略（不动它）"],["needs_manual","需人工处理"]];
@@ -3209,27 +3164,26 @@ function renderIntakePanel(p){
     delete box.dataset.dirty;                  // 灯灭了 ⇒ 脏标记跟着清（下一盏灯从零开始）
     return;
   }
-  // ★ 用户正在这张表/这个框上改东西时**不许重画**（2026-09-28，我自己审出来的）：
+  // 用户正在这张表/这个框上改东西时**不许重画**：
   //   这是唯一一个带**可编辑输入**的黄灯面板，而 `/api/state` 每 4 秒轮询一次 ——
   //   状态一变就 `innerHTML=h` 会把已经打了一半的题面/路径/说明**整段冲掉**，
-  //   用户只会觉得"面板老在吃我打的字"。手法照 `fillDelivery` 那条现成的 `dataset.dirty`：
+  //   用户只会觉得面板在吞掉自己刚输入的内容。手法照 `fillDelivery` 那条现成的 `dataset.dirty`：
   //   动过就置脏、重画跳过；这盏灯灭了（或确认成功）时清掉。
   const rows=p.files||[], a=(p.facts&&p.facts.ai)||{};
   // 这一盏灯对应的那份读题结果的**身份**（题面长度 + 文件数）—— 见下面脏标记那条
   const ikKey=p.stage+'|'+(a.chars||0)+'|'+rows.length;
-  // ★ 脏标记只对**同一份读题结果**有效（2026-09-29 排查抓出来的 high）：
-  //   原先只判"脏 + 有子节点"就不重画 —— 于是"⓪ 重跑后带回新的一份读题"时，面板会继续显示
-  //   **上一轮**的分类表与题面（`renderDecision` 的 `!p` 分支现已补清，但那条只在轮询恰好
-  //   落在 pending 为 null 的窗口里才生效）。把身份并进判据之后，**换了那份结果就一定重画**，
-  //   不再依赖"有没有撞上那个窗口"。
+  // 脏标记只对同一份读题结果有效：
+  //   只判"脏 + 有子节点"就不重画时，⓪ 重跑带回新的一份读题，面板会继续显示
+  //   上一轮的分类表与题面（`renderDecision` 的 `!p` 分支只在轮询恰好落在
+  //   pending 为 null 的窗口里才生效）。把身份并进判据之后，换了那份结果就一定重画。
   if(box.dataset.dirty==='1' && box.children.length && box.dataset.ikFor===ikKey) return;
   box.dataset.ikFor=ikKey;
-  let h='<div style="border:1px solid var(--line);border-radius:6px;padding:8px;background:#0d1117">';
+  let h='<div class="ik-surface" style="border:1px solid var(--line);border-radius:6px;padding:8px;background:#0d1117">';
   h+='<div style="font-size:12.5px;margin-bottom:6px">AI 读到了 <b>'+rows.length+'</b> 份原件'
     +'。逐行核对"去哪"；右栏是 AI 读到的题面，<b>对着左栏的原 PDF 看它读得对不对</b>'
     +'—— 不对就直接改（「✎ 改文字」），改完点「✓ 确认并开始跑链」。</div>';
-  // AI **自称**的几个量：纯信息，不再是"机械 vs AI"的绿/黄对照（机械读题已拆，没有对照物）。
-  // ★ 值一律转义：它们来自 **AI 写的** INTAKE.json，是不可信输入。
+  // AI **自称**的几个量：纯信息，不做"机械 vs AI"的绿/黄对照。
+  // 值一律转义：它们来自 **AI 写的** INTAKE.json，是不可信输入。
   const info=(label,v)=>'<span style="border:1px solid var(--line);color:var(--dim);'
     +'border-radius:9px;padding:1px 7px;margin-right:6px;font-size:11.5px">'
     +label+'：'+((v==null)?'—':esc(v))+'</span>';
@@ -3245,11 +3199,12 @@ function renderIntakePanel(p){
       +'</select></td>'
       +'<td style="padding:3px 6px;border-top:1px solid var(--line)">'
       +'<input data-ik-target="'+i+'" value="'+esc(r.target||'')+'" '
-      +'style="width:100%;background:#0d1117;color:#dfe6ee;border:1px solid var(--line);font:11.5px Consolas,monospace"></td>'
+      +'class="ik-field" style="width:100%;background:#0d1117;color:#dfe6ee;border:1px solid var(--line);font:11.5px Consolas,monospace"></td>'
       +'</tr>';
   });
   h+='</table>';
-  // ---- 分栏：左 = 原 PDF，右 = 渲染后的题面 ----
+  // 分栏：左 = 原 PDF，右 = 渲染后的题面
+
   // 题面那一行（`role=problem`）优先；没标出来就退而取第一份 .pdf；都没有就不开这一栏。
   const pdfRow=rows.find(r=>r.role==='problem'&&/\.pdf$/i.test(r.path||''))
              ||rows.find(r=>/\.pdf$/i.test(r.path||''));
@@ -3267,7 +3222,7 @@ function renderIntakePanel(p){
     +'justify-content:space-between;align-items:baseline"><span>AI 读到的题面'
     +(pdfUrl?'（对着左边这份 PDF 核）':'')+'</span>'
     +'<button id="ik_edit" onclick="ikToggleEdit()" style="font-size:11.5px;padding:1px 8px">✎ 改文字</button></div>'
-    +'<div id="ik_view" class="markdown" style="height:340px;overflow:auto;background:#0d1117;'
+    +'<div id="ik_view" class="markdown ik-surface" style="height:340px;overflow:auto;background:#0d1117;'
     +'border:1px solid var(--line);padding:8px;font-size:13px"></div>'
     +'<textarea id="ik_text" spellcheck="false" style="display:none;width:100%;height:340px;'
     +'background:#0d1117;color:#dfe6ee;border:1px solid var(--line);'
@@ -3290,11 +3245,10 @@ function renderIntakePanel(p){
     box.addEventListener('input',()=>{ box.dataset.dirty='1'; });
     box.addEventListener('change',()=>{ box.dataset.dirty='1'; });
   }
-  // ★ 重画之后节点是**空的**，必须重取（2026-09-28 审查抓出来的 medium）：
+  // 重画之后节点是空的，必须重取：
   //   重画走 `box.innerHTML=h`（同步清空 #ik_text/#ik_view），而长文本只在"换了一盏灯"时才取
-  //   ⇒ 状态一变（轮询 4 秒一次）面板重画后题面**全空**，而用户正要靠它核对。判据：灯变了**或**节点空着。
-  //   key 里带 `a.chars`：⓪ 重跑（点了「再试一次」）后 AI 的题面会变，长度变了就该重取；
-  //   原先靠 `p.mechanical_path` 当指纹，那个字段随机械读题一起没了。
+  //   ⇒ 状态一变（轮询 4 秒一次）面板重画后题面全空，而用户正要靠它核对。
+  //   判据：灯变了或节点空着。key 里带 `a.chars`：⓪ 重跑后 AI 的题面长度会变，变了就该重取。
   const key=ikKey;                             // 与上面脏标记那条判据共用同一个身份，别各写一份
   const _emptyNode=!($('ik_text')&&$('ik_text').value);
   if(_ikLoadedFor!==key || _emptyNode){
@@ -3310,7 +3264,7 @@ function renderIntakePanel(p){
   }
 }
 function ikToggleEdit(){
-  // 「渲染态 ⇄ markdown 原文」的开关。渲染态是默认（用户 2026-09-29：读完要生成**渲染后的**
+  // 「渲染态 ⇄ markdown 原文」的开关。渲染态是默认（读完要生成**渲染后的**
   // md 让他对照 PDF 检查）；要改就切到原文，改完切回来看效果。
   const v=$('ik_view'), ta=$('ik_text'), b=$('ik_edit');
   if(!v||!ta) return;
@@ -3339,7 +3293,7 @@ async function decide(action){
   const body={action, note:''};
   if(action==='rollback'||action==='attest') body.stage=stage;
   // ⓪ 读题确认：把核对过的分类表、题面正文、更正说明一并交上去。
-  // ★ 服务端会**再校验一遍**（`_validate_roles`）—— 前端只是收集，不做判定。
+  // 服务端会**再校验一遍**（`_validate_roles`）—— 前端只是收集，不做判定。
   if(action==='confirm'){
     const ik=_ikCollect();
     if(!ik.roles.length){ msg.textContent='确认表读不出来 —— 刷新一下再试。'; return; }
@@ -3350,10 +3304,10 @@ async function decide(action){
                +'题面读错了就点右栏的「✎ 改文字」直接改，或在「更正说明」里写清。')) return;
     body.roles=ik.roles; body.problem_text=ik.problem_text; body.corrections=ik.corrections;
   }
-  // ★ 限时输入框只有在**超时黄灯**时才是可见、有意义的。普通失败重试时它是隐藏的，
-  //   但里面的值还留着默认的 1（或上一次超时留下的旧值）—— 照读会把该阶段的墙钟上限
-  //   从 CALL_HARD_CAP(3h) 悄悄压到 1h，于是 code 这种实测要 ~112 分钟的阶段
-  //   会在 60 分钟时弹一次**假超时黄灯**。只在真超时时才带上这个字段。
+  // 限时输入框只有在超时黄灯时才可见、有意义。普通失败重试时它是隐藏的，
+  //   但里面的值还留着默认的 1（或上一次超时留下的值）—— 照读会把该阶段的墙钟上限
+  //   从 CALL_HARD_CAP(3h) 悄悄压到 1h，于是 code 这种需要小时级的阶段
+  //   会在 60 分钟时弹一次假超时黄灯。只在真超时时才带上这个字段。
   if(action==='extend' || (action==='retry' && $('dc_capwrap').style.display!=='none')){
     const m=parseFloat($('dc_cap').value);          // 单位是**分钟**
     // 钳位照**输入框自己的 max**（它来自 server.py 的 RETRY_CAP_EXTRA_MAX）——
@@ -3363,12 +3317,12 @@ async function decide(action){
     if(m>0) body.extra_seconds=Math.round(Math.min(capMin, m)*60);
   }
   if(action==='rollback'||action==='attest'){
-    // ★ 空值必须拦住：没有推荐值时不预选，下拉停在一个占位项上；照发会让服务端拿到空 stage。
+    // 空值必须拦住：没有推荐值时不预选，下拉停在一个占位项上；照发会让服务端拿到空 stage。
     if(!stage){ msg.textContent='请先在「目标阶段」里选一个阶段。'; return; }
-    // ★ 回退目标必须是**严格前序**：同一只下拉也服务于「人工认证」，
-    //   而认证的目标可以是**当前阶段自己**（服务端为它补了一条 candidates，见 only_attest）。
-    //   原先照发 ⇒ 服务端 `_target_index` 抛「必须是有效前序阶段」→ 400，
-    //   用户看到的是一个**必然失败**的按钮。这里先拦下来并说清为什么。
+    // 回退目标必须是严格前序：同一只下拉也服务于「人工认证」，
+    //   而认证的目标可以是当前阶段自己（服务端为它补了一条 candidates，见 only_attest）。
+    //   照发会让服务端 `_target_index` 抛「必须是有效前序阶段」→ 400，
+    //   用户看到的是一个必然失败的按钮。这里先拦下来并说清为什么。
     if(action==='rollback'){
       const cur=(typeof STAGE_ORDER!=='undefined'?STAGE_ORDER:[]).indexOf(_curStage);
       const tgt=(typeof STAGE_ORDER!=='undefined'?STAGE_ORDER:[]).indexOf(stage);
@@ -3442,23 +3396,20 @@ function logPane(){
     d.className='logpane';   // 换皮抓手：主题层按这个类给日志上纸面（行内样式用 !important 压）
     d.style.cssText='position:absolute;inset:0;overflow-y:auto;white-space:pre-wrap;word-break:break-word;box-sizing:border-box;padding:10px 14px;font:13px/1.6 Consolas,Menlo,monospace;';
     d.onscroll=()=>{ syncLogJump(d); if(logAtBottom(d) && logBuf.join('\n').length!==_logPainted) renderLog(false); };
-    // ★ 「↓ 回到最新」浮动按钮（用户 2026-09-28：「经常往上翻，然后回到下面还得往下翻」）。
+    // 「↓ 回到最新」浮动按钮。
     //   日志是**贴底才自动滚动**的（见 renderLog：不贴底就暂停重画，让你安心翻历史），
     //   于是往上翻之后就没有回底部的入口了 —— 这个按钮补上。
-    //   ★ 它挂在 `view` 上、**不是**挂在滚动容器 `d` 里：挂在 `d` 里会跟着内容一起滚走。
+    //   它挂在 `view` 上、**不是**挂在滚动容器 `d` 里：挂在 `d` 里会跟着内容一起滚走。
     //     `view` 是 `position:relative` 的，所以 `position:absolute` 正好浮在右下角。
-    //   ★ 只在**离开底部**时出现：贴在底部还杵着它，会挡住最新几行。
+    //   只在**离开底部**时出现：贴在底部还杵着它，会挡住最新几行。
     const b=document.createElement('div');
     b.className='logjump';   // 换皮抓手（同 .logpane）；hover 的行内样式会被主题的 !important 压住
     b.textContent='↓ 回到最新';
     b.title='滚到最底下';
-    // 配色：**蓝色框 + 黄字**（用户 2026-09-28 拍板；黄字用 `--run` #f1c40f，比纯白更醒目）。
-    // 配色：**蓝框 + 荧光黄字**（用户 2026-09-28 拍板）。
+    // 配色：蓝框 + 荧光黄字。
     //   · 框 `--acc` #4da3ff —— 主题里"可点"的信号色（`a{color:var(--acc)}`）
-    //   · 字 `#eaff00` 荧光黄 + 黄色 text-shadow 辉光，在几乎全黑的日志底色上最跳
-    // ★ 走过的弯路记一下（免得再退回去）：最初是 `--panel` 底 + `--line` 边框
-    //   （#1a2027 / #2a323b），而日志底色 `--bg` 是 #0f1419 —— 三者几乎同色，
-    //   按钮在暗底上根本看不见（用户：「现在有点暗」）。
+    //   · 字 `#eaff00` 荧光黄 + 黄色 text-shadow 辉光，在几乎全黑的日志底色上最跳。
+    // 不能用 `--panel` 底 + `--line` 边框：它们和日志底色 `--bg` 几乎同色，按钮在暗底上看不见。
     b.style.cssText='position:absolute;right:16px;bottom:14px;display:none;cursor:pointer;'
       +'background:rgba(77,163,255,.12);border:1.5px solid var(--acc);border-radius:14px;'
       +'padding:4px 12px;font-size:12px;font-weight:700;color:#eaff00;'
@@ -3484,14 +3435,14 @@ function syncLogJump(d){
 }
 function exitLogPane(){
   if(view._lp){ view._lp.remove(); view._lp=null; }
-  if(view._lb){ view._lb.remove(); view._lb=null; }   // ★ 按钮也要跟着走，否则切到别的页签它还在
+  if(view._lb){ view._lb.remove(); view._lb=null; }   // 按钮也要跟着走，否则切到别的页签它还在
   view.style.position=''; view.style.padding='14px 18px'; view.style.overflow='auto';
 }
 function scheduleLog(){ if(curTab!=='log'||_logTimer) return; _logTimer=setTimeout(()=>{ _logTimer=null; renderLog(false); },120); }
 function appendLog(t){ logBuf.push(sanitizeLog(t)); if(logBuf.length>LOG_MAX) logBuf.shift(); scheduleLog(); }
 // 日志行拆段（纯函数，便于回归）：时间 / 缩进 / 图标 / 工具标签 / 动作词 / 正文。
 // 真实 server 日志常见 `  🛠 [sid] Tool: …` 与 `  ✗ [sid] 工具报错: …`：
-// 旧 renderLog 只剥一个空格、且要求 rest 以 `[` 开头，整行会掉进 .lx —— 主题的
+// 只剥一个空格、并要求 rest 以 `[` 开头的话，整行会掉进 .lx —— 主题的
 // .tk/.cmd 配色永远吃不到。这里先把缩进留下来，再认图标，再认标签/动作词。
 function logParts(line){
   let rest=String(line==null?'':line);
@@ -3552,11 +3503,10 @@ function renderLog(forceScroll){ forceScroll=(forceScroll===undefined)?true:forc
     const text=logBuf.join('\n');
     if(!forceScroll && text.length===_logPainted) return;       // 无新内容，跳过重画
     _logPainted=text.length;
-    /* 逐行建 DOM：行首 `[时:分:秒]` 拆进 `.lt` —— 主题据此给时间戳上钢笔蓝 + 荧光笔底
-       （用户 2026-10-16：「日志这里是有颜色和底下有颜色线的」）。原先整块 textContent，
-       没法给局部上色。
-       ★ 一律 `textContent` 写入、**绝不 innerHTML**：日志是 agent 输出，
-         走 HTML 解析就是注入面（sanitizeLog 只去控制字符、不负责转义标签）。 */
+    /* 逐行建 DOM：行首 `[时:分:秒]` 拆进 `.lt` —— 主题据此给时间戳上钢笔蓝 + 荧光笔底；
+       整块 textContent 没法给局部上色。
+       一律 `textContent` 写入、绝不 innerHTML：日志是 agent 输出，
+       走 HTML 解析就是注入面（sanitizeLog 只去控制字符、不负责转义标签）。 */
     /* 行结构（全部 textContent 拼装，零注入面）：
          [时间] → .lt ｜ 行首图标 → .ic（emoji 一份 + 像素画一份，CSS 决定显示哪个）
          ｜ `[demo]` 工具标签 → .tk ｜ 动作词 `Read:/Bash:/Edit:` → .cmd ｜ 正文 → .lx
@@ -3597,10 +3547,10 @@ async function loadState(){
     s=await r.json();
     if(!s||typeof s!=='object') throw new Error('响应不是 JSON 对象');
   }catch(e){
-    // ★ 原先没有 try/catch：驱动死掉/重启时这个 4 秒轮询会**静默失败**，
-    //   页头一直停在最后一次的「运行中」，用户以为任务还在跑。现在明确说出读不到状态；
+    // 轮询必须包 try/catch：驱动死掉/重启时 fetch 会静默失败，
+    //   页头一直停在最后一次的「运行中」，用户以为任务还在跑。失败时明确说出读不到状态，
     //   下一轮成功时 renderStages 会把状态行覆盖回去（能自愈，不粘死）。
-    //   ★ try 只包"取数和解析"：renderStages 自己的 bug 不该被误报成"驱动已停止"。
+    //   try 只包"取数和解析"：renderStages 自己的 bug 不该被误报成"驱动已停止"。
     const el=$('status');
     if(el){ el.textContent='⚠ 读不到运行状态（驱动可能已停止）—— 正在重试'; el.style.color='var(--fail)'; }
     return;
@@ -3608,22 +3558,16 @@ async function loadState(){
   renderStages(s);
   if(s.log&&Array.isArray(s.log)){ logBuf=s.log.slice(-LOG_MAX).map(sanitizeLog); if(curTab==='log') renderLog(false); }
 }
-// 质量护栏面板已按用户 2026-09-27 要求删除（`toggleGuard`/`loadGuard` 一并移除；
-// 服务端 `/api/guardrails` 端点保留，需要时可直接调接口）。
-// 侧栏 = **报告 + 图**两份清单（标题本来就写着「Reports / 图」）。
-// ★ 2026-09-27 的三次返工都发生在这个小函数上，一并记下免得再踩：
-//   ① 原先没有 try/catch：`/api/files` 一失败，`d.files.map` 当场抛错 ⇒ 侧栏**静默留空**，
-//      用户看到的是"什么都没有"而不是"拉取失败了、点这里重试"。
-//   ② 「图片」页签原先复用同一个 `#files` 容器 ⇒ 切过去把**报告列表冲掉**成 png 列表，
-//      切回来没有入口恢复。我第一版加 `quiet` 只取数据、不动侧栏 —— 结果**把用户本来
-//      在用的能力也掐掉了**（他在「图片」页签下靠侧栏那份 png 清单翻图）。
-//   ③ 现在**两样同时列**，谁也不冲谁：报告进「报告查看」、图进「图片」。
+// 质量护栏面板已移除（`toggleGuard`/`loadGuard` 一并移除；服务端 `/api/guardrails`
+// 端点保留，需要时可直接调接口）。
+// 侧栏 = 报告 + 图两份清单：报告进「报告查看」、图进「图片」，两样同时列，谁也不冲谁。
+//   列表拉取失败时给一行"点这里重试"；两样都空是合法状态（⑨ 还没跑、或用户清过工作区），
+//   不能报成"读不出来"。
 async function fetchList(kind){
   try{ const r=await fetch('/api/files?kind='+kind); const d=await r.json();
        return Array.isArray(d.files)?d.files:null; }catch(_){ return null; }
 }
-// ★ 两组各自**可展开/收起**（用户 2026-09-28：「图和报告都加那个展开和收缩的功能，
-//   这样就不用直接展开堆在一起」）—— 报告 18 条 + 图 19 条平铺 = 37 行，侧栏被顶得很长。
+// 两组各自可展开/收起：报告 18 条 + 图 19 条平铺 = 37 行，侧栏会被顶得很长。
 //   状态存 `localStorage`：刷新页面 / 重启驱动之后不用每次重新点（这台机器是单人使用，
 //   没有多用户隔离的问题）。缺省见 SIDE_DEFAULT —— 报告是要天天看的，图不是。
 const SIDE_OPEN_KEY='fma_side_open';
@@ -3641,10 +3585,10 @@ function toggleSide(key){
   try{ localStorage.setItem(SIDE_OPEN_KEY, JSON.stringify(o)); }catch(_){}
   renderSidebar();
 }
-// 上一次拉列表**是不是失败了**（区别于"拉到了、但真的是空的"）。
-// ★ 没有它就会谎报（2026-09-28 审出来的 low）：`filesList` 与 `figList` 都空时原先是直接
-//   报「列表读不出来」—— 可**空是合法的**（⑨ 还没跑时 reports/ 和 figures/ 本来就没有
-//   东西，用户清理过工作区之后更是如此）⇒ 面板把"还没跑"说成"读不出来"，还让人去点重试。
+// 上一次拉列表是不是失败了（区别于"拉到了、但真的是空的"）。
+// 没有它就会谎报：`filesList` 与 `figList` 都空时直接报「列表读不出来」，
+//   而空是合法的（⑨ 还没跑时 reports/ 和 figures/ 本来就没有东西，用户清理过工作区后更是如此）
+//   ⇒ 面板把"还没跑"说成"读不出来"，还让人去点重试。
 let _sideFetchFailed=false;
 let _figFetchFailed=false;
 function renderSidebar(){
@@ -3678,20 +3622,19 @@ function renderSidebar(){
            + `<span class="fname">${ico} ${esc(f.name.split('/').pop())}</span>${badge}</div>`;
     }).join('');
   };
-  // ★ 拉到了、但两样都空：给一行**能刷新**的说明（2026-09-28 审出来的 low）。
-  //   原先这里是整块空白 —— 用户分不清"还没跑"还是"坏了"，而且整轮运行期间这份清单
-  //   本来就不会自己刷新，连一个手动入口都没有。
+  // 拉到了、但两样都空：给一行能刷新的说明。
+  //   整块空白会让人分不清"还没跑"还是"坏了"，而且整轮运行期间这份清单不会自己刷新，
+  //   需要一个手动入口。
   if(!filesList.length && !figList.length){
     el.innerHTML='<div class="file" style="color:var(--dim)" onclick="loadFiles()">'
       +'（还没有报告或图 —— ⑨ 跑完这里会列出来。点一下刷新）</div>';
     return;
   }
   el.innerHTML = group('reports','报告',filesList,'📄',n=>`openFile('${n}',false)`)
-               // 图标是 `🖼️` = U+1F5BC **+ U+FE0F（变体选择符 VS16）**。
-               // ⚠️ 那个 VS16 **不能省**：U+1F5BC 同时有"文本呈现"和"表情呈现"两种形态，
-               // 不跟 VS16 时浏览器按**文本呈现**走 ⇒ 渲染成单色细线稿，夹在 `📄`（U+1F4C4，
-               // 永远是彩色）旁边又细又灰（用户 2026-09-28「🖼这个符号有点丑啊」就是这个原因）。
-               // 编辑这一行时别把后面那个不可见的 U+FE0F 删掉 —— 删了就退回原来那个丑样子。
+               // 图标是 `🖼️` = U+1F5BC + U+FE0F（变体选择符 VS16）。
+               // 那个 VS16 不能省：U+1F5BC 同时有"文本呈现"和"表情呈现"两种形态，
+               // 不跟 VS16 时浏览器按文本呈现走 ⇒ 渲染成单色细线稿，夹在 `📄`（U+1F4C4，
+               // 永远是彩色）旁边又细又灰。编辑这一行时别把后面那个不可见的 U+FE0F 删掉。
                + group('figs','图',figList,'🖼️',n=>`openFigure('${n}')`);
 }
 function sortByMtime(list){
@@ -3712,14 +3655,11 @@ async function loadFiles(){
   _sideFetchFailed = (!reps&&!figs);
   renderSidebar();
 }
-// ---------------- 报告查看：markdown 粗渲染 ----------------
-// ★ 这两个页签原先**没有区别**（用户 2026-09-27 问「有什么区别」时查出来的真缺陷）。
-//   证据：CSS 里那三条 `#view.markdown h1/h2/table` 说明**渲染器是设计里就该有的**，
-//   但全文件搜 `mdToHtml|marked|md2html` **0 命中** —— 从来没实现过；
-//   而 `openFile` 无条件 `curTab='raw'` + `textContent` ⇒ 点「报告查看」也会被立刻拽回原文，
-//   于是两个页签长得一模一样。
-//   现在补上：**先整体转义、再做白名单替换**（agent 写的 md 直接 innerHTML = 把仓库内容当
-//   代码执行），支持标题 / 粗体 / 行内码 / 链接 / 无序列表 / 管道表 / 围栏代码块 ——
+// 报告查看：markdown 粗渲染
+
+// 「报告查看」走渲染，非 .md 文件在同一个页签里按原文显示。
+//   渲染器先整体转义、再做白名单替换（agent 写的 md 直接 innerHTML = 把仓库内容当代码执行），
+//   支持标题 / 粗体 / 行内码 / 链接 / 无序列表 / 管道表 / 围栏代码块 ——
 //   报告里实际用到的就这几种，不值得引一个 40KB 的 md 库进来。
 let curText='';                          // 当前文件原文：切页签时复用，不重发 /api/read
 let curError='';                         // 打开失败的原因（detail/HTTP 状态）：非空时 renderFile 显示错误态
@@ -3891,14 +3831,14 @@ async function openFile(name,img){
     // 404 的响应体是 `{detail}`（没有 text），非 JSON 时也不该把后面的逻辑炸掉。
     try{ d=await r.json(); }catch(_){ d=null; }
   }catch(e){ why=(e&&e.message)||'网络错误'; }
-  // ★ `await` 期间 SSE 可能**又建了一个**日志面板（`renderLog` → `logPane()`），而下面
-  //   写 `view.innerHTML` / `view.textContent` 会把那个节点从 DOM 里摘掉、却**不清
-  //   `view._lp`** ⇒ 之后 `logPane()` 以为它还在、直接返回那个孤儿 ⇒ 运行日志页签**
-  //   永久空白**、"↓ 回到最新"也一起消失 ✗（2026-09-28 审出来的）。所以再清一次。
+  // `await` 期间 SSE 可能**又建了一个**日志面板（`renderLog` → `logPane()`），而下面
+  //   写 `view.innerHTML` / `view.textContent` 会把那个节点从 DOM 里摘掉、却不清
+  //   `view._lp` ⇒ 之后 `logPane()` 以为它还在、直接返回那个孤儿 ⇒ 运行日志页签
+  //   永久空白、"↓ 回到最新"也一起消失。所以再清一次。
   if(view._lp) exitLogPane();
-  // ★ 必须看 `r.ok`：原先直接 `curText=d.text||''`，/api/read 返回 404 `{detail}` 时
-  //   这行把 curText 清成空串，renderFile 渲染一份空 markdown ⇒ 页面整块空白。
-  //   失败一律进错误态（带 detail / HTTP 状态），不要再静默清屏。
+  // 必须看 `r.ok`：/api/read 返回 404 `{detail}` 时，直接 `curText=d.text||''`
+  //   会把 curText 清成空串，renderFile 渲染一份空 markdown ⇒ 页面整块空白。
+  //   失败一律进错误态（带 detail / HTTP 状态），不静默清屏。
   if(!r||!r.ok||!d||typeof d!=='object'){
     why=why||(d&&(d.detail||d.error))||(r?('HTTP '+r.status):'请求失败');
     curText=''; curError='打不开 '+name+'：'+why;
@@ -3907,34 +3847,23 @@ async function openFile(name,img){
   }
   curError='';
   curText=d.text||'';
-  // ⚠️ 直接改 `curTab`，**不能**调 `setTab(...)`：setTab 的 'md' 分支会回调 openFile，
-  // 而 openFile 又调 setTab —— 无终止条件，点一次报告就会无限循环发 /api/read
-  // （历史实测每秒数百次，拖慢 /api/state 与 SSE），只能刷新页面才停。
-  // ★ 点左边「报告」= **明确要看这份报告** ⇒ 一律切到「报告查看」页签。
-  //   原先这里是"保留用户当前选的页签（报告查看/图片/PDF）"，于是【先开图片或 PDF、再点报告】
-  //   会停在旧页签上、内容还是未渲染的原文 —— 用户 2026-10-16 报的就是这个。
+  // 直接改 `curTab`，不能调 `setTab(...)`：setTab 的 'md' 分支会回调 openFile，
+  // 而 openFile 又调 setTab —— 无终止条件，点一次报告就会无限循环发 /api/read。
+  // 点左边「报告」= 明确要看这份报告 ⇒ 一律切到「报告查看」页签。
   //   走 openFile 的入口（侧栏 📄 报告、⓪ 面板的"看完整读题报告"、判词里的"打开报告"按钮）
-  //   **全部**是这个意图，按什么页签进来都该跳过去。
+  //   全部是这个意图；保留旧页签会让内容停在未渲染的原文上。
   if(curTab!=='md') curTab='md';
   markTabs(curTab);
   renderFile();
 }
 function markTabs(t){ document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===t)); }
 // 图片标题：文件名 → 人话；未收录的退回文件名。只影响图片页的 caption，不动侧栏。
-const FIG_TITLES={
-  'fig1_analysis_flow.png':'图 1 · 分析流程图',
-  'fig2_geometry.png':'图 2/3 · 药材几何与传热传质耦合结构',
-  'fig4_temperature_moisture.png':'图 4 · 问题1的温度场与水分浓度场',
-  'fig5_dry_front.png':'图 5 · 问题2的含水率场与干前沿推进',
-  'fig6_temperature_radial.png':'图 6 · 问题2的温度场与径向温差时程',
-  'fig8_judgement_zero.png':'图 8 · 问题3的判据函数与零点',
-  'fig9_late_moisture.png':'图 9 · 问题3末段的含水率场与干前沿',
-  'fig11_material_coord.png':'图 11 · 问题4在材料坐标下的含水率场',
-};
-// 图按修改时间倒序（2026-10-20 用户要求：最新生成的放最上面）；旧版按 figN 自然序。
+// 不内置任何题目专属标题；需要时按 `'<文件名>':'<标题>'` 在本题配置里补。
+const FIG_TITLES={};
+// 图按修改时间倒序，最新生成的放最上面。
 function sortFigList(list){ return sortByMtime(list); }
 // 会话内“见过的图”：/api/files 只列盘上现有的 png；某张暂时不在列表里时，
-// 用上次见过的名字留一个缺图槽，别让后面的图往前挤（用户 2026-10-18 的原话）。
+// 用上次见过的名字留一个缺图槽，别让后面的图往前挤。
 let _figSeen=[];
 let _figLoadToken=0;
 function mergeFigList(figs,seen){
@@ -4002,7 +3931,7 @@ function openFigure(name){
 }
 function setTab(t){ curTab=t; markTabs(t);
   if(t!=='log') exitLogPane();
-  // ★ 切页签**只重渲染、不重新拉文件**（`renderFile` 用已缓存的 `curText`）——
+  // 切页签**只重渲染、不重新拉文件**（`renderFile` 用已缓存的 `curText`）——
   //   否则每点一次页签就多发一次 /api/read，而且「上次读的」与「现在在看的」可能不是同一份。
   if(t==='md'){
     if(curFile) renderFile();
@@ -4030,8 +3959,8 @@ async function loadPDF(){
     const r=await fetch('/api/pdf'); d=await r.json();
     if(!r.ok) throw new Error((d&&(d.detail||d.error))||('HTTP '+r.status));
   }catch(e){
-    // ★ 原先没有 catch：驱动停止/接口挂掉时 fetch 一直 reject ⇒ 页面永远停在
-    //   「加载论文 PDF…」。换成错误态 + 重试入口，别让 UI 假装还在加载。
+    // fetch 必须包 catch：驱动停止/接口挂掉时 fetch 一直 reject ⇒ 页面永远停在
+    //   「加载论文 PDF…」。失败进错误态 + 重试入口，别让 UI 假装还在加载。
     view.innerHTML='<div class="fileerr">⚠ 论文 PDF 读不出来：'+esc((e&&e.message)||'请求失败')
       +'<br><button onclick="setTab(\'pdf\')">重试</button></div>';
     return;
@@ -4045,7 +3974,7 @@ async function loadPDF(){
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.v));
 $('start').onclick=async()=>{
   $('stop').style.display='';
-  // ★ 先看一眼模型配置再开跑：三键不齐时**别闷头起链** —— 用户会等半小时才发现
+  // 先看一眼模型配置再开跑：三键不齐时**别闷头起链** —— 用户会等半小时才发现
   //   某个阶段在报"密钥无效"。判据与开屏页同一个（`/api/model_config`，看的是生效值）。
   //   **只提示、不硬拦**：机器上的 Claude Code 自己已登录是合法路径（新克隆的仓库
   //   本来就可能是这种），那种情况 `.env` 与环境里都没键、但照样跑得动。
@@ -4062,9 +3991,9 @@ $('start').onclick=async()=>{
   // 产物设置随本轮一起提交 —— 用户可能是先填了路径、没点保存就点开始。
   const r=await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:dvPayload()});
   if(!r.ok){ const d=await r.json().catch(()=>({})); alert('无法开始：'+(d.detail||r.status)); }
-  // ★ `/api/start` 会把这两个框的设置**落盘**（见它的实现）⇒ 服务端那份已经等于用户填的，
+  // `/api/start` 会把这两个框的设置**落盘**（见它的实现）⇒ 服务端那份已经等于用户填的，
   //   脏标记到此为止。不在这里清的话，它会在本次会话里**再也不回填**，而且每次 ▶
-  //   都把用户手填的那个值原样回写一遍（2026-09-28 审出来的 low）。
+  //   都把用户手填的那个值原样回写一遍。
   else clearDeliveryDirty();
   loadState();
 };
@@ -4102,9 +4031,9 @@ $('cleanup').onclick=async()=>{
     +'会搬：reports/ code/ results/ figures/ paper/ paper_appendix/ demo/ 运行说明.md\n'
     +'（框架本体：lib/ skills/ docs/ regression/ config/ 不动）\n\n'
     +'移动后项目根就干净了；提交件与已归档的内容不受影响。\n\n'
-    // ★ 用户 2026-09-27：这里原来只夸"项目根干净了"，**没说代价** —— 而搬走的正是
-    //   stage_discipline 第一节要求"返修时直接复用"的那批产物；且回退暂存（cache/）与这里
-    //   是两个地方 ⇒ 清理之后若再回退重跑，代理会以为盘上什么都没有，重算受影响的量（④ 是小时级）。
+    // 清理不是"项目根干净了"这么简单：搬走的正是 stage_discipline 第一节要求
+    //   "返修时直接复用"的那批产物；且回退暂存（cache/）与这里两个地方 ⇒
+    //   清理之后再回退重跑，代理会以为盘上什么都没有，重算受影响的量（④ 是小时级）。
     +'⚠️ 代价：清理后再「回退/从某阶段重跑」，上一版产物**不在工作区里**了 ——\n'
     +'   驱动的回退暂存只找 cache/，找不到这里的。要复用就先手动捞回来：\n'
     +'   cp -r "'+L+'\\其他产物\\<阶段中文名>"/* <对应工作区目录>/\n'
@@ -4114,7 +4043,7 @@ $('cleanup').onclick=async()=>{
   if(!r.ok){ alert('清理失败：'+(d.detail||r.status)); return; }
   alert(d.moved && d.moved.length ? ('已移入：'+d.moved.join('、')+'\n→ '+d.dest)
                                   : '没有可清理的残留');
-  // ★ 清理把 reports/ figures/ 这些**搬走**了：原先只 `loadState()` ⇒ 侧栏还列着旧报告，
+  // 清理把 reports/ figures/ 这些搬走了：只 loadState() 的话侧栏还列着旧报告，
   //   点开就是 /api/read 404（现在至少显示错误态，但那份文件根本不该还挂在侧栏上）。
   //   所以同时刷新列表、清掉正在看的文件/内容；`_figSeen` 也要清 —— 它是"会话内见过的图"
   //   缓存，清理后继续留着会变成一串"图片缺失"的幽灵槽。
@@ -4146,12 +4075,58 @@ $('dc_tailhead').onclick =()=>{
 };
 $('dc_rollback').onclick =()=>decide('rollback');
 
-// ---- 手工修复面板（用户 2026-09-23 要求）------------------------------------
+// 手工修复面板
+
 //   黄灯上的判词说的是「§8 第 5 条」「§5.6 的 (v) 行」这类**章节坐标**，而报告 1700+ 行 ——
 //   光有按钮等于让人拿判词去整篇里翻。这里把位置机械地算出来：每条给「文件:行 + 上下文 + 判词」。
 //   位置**每次打开都现算**（人每改一处，下面的行号就挪了）；`attest_default` 同理现算
 //   —— 那个字段的 docstring 早就写着「人总是先改文件、再点认证」，可面板一直读的是快照。
 const _esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function _readReportJson(rel){
+  // HIL 的「逐条明细」直接读报告侧车：⑤ 的 typed issues / IMPLEMENTATION_AUDIT.json
+  // 已经是结构化数据，不能再让用户只看一句“去某个文件里看没通过”。
+  try{
+    const r=await fetch('/api/read?path='+encodeURIComponent(rel));
+    if(!r.ok) return null;
+    const j=await r.json();
+    return JSON.parse(String(j.text||'null').replace(/^﻿/,''));
+  }catch(e){ return null; }
+}
+function _reportRel(rel){
+  rel=String(rel||'').trim();
+  if(!rel) return '';
+  return rel.includes('/')?rel:('reports/'+rel);
+}
+var _auditSummarySig='';
+async function _auditSummary(p){
+  if(!p || p.stage!=='audit') return '';
+  const audit=await _readReportJson('reports/IMPLEMENTATION_AUDIT.json');
+  const gaps=(audit&&Array.isArray(audit.gaps))?audit.gaps.length:0;
+  const vp=_reportRel(String(p.report||'RESULT_AUDIT_REPORT.md').replace(/\.md$/i,'.verdict.json'));
+  const v=vp?await _readReportJson(vp):null;
+  const rows=(v&&Array.isArray(v.issues))?v.issues:[];
+  const hard=rows.filter(i=>i && String(i.severity||'').toLowerCase()==='hard'
+      && !(gaps && String(i.id||'').startsWith('implementation_fidelity'))).length;
+  const soft=rows.filter(i=>i && String(i.severity||'').toLowerCase()!=='hard').length;
+  const bits=[];
+  if(gaps) bits.push(gaps+' 条契约缺口');
+  if(hard) bits.push(hard+' 条硬问题');
+  if(soft) bits.push(soft+' 条建议');
+  if(!bits.length) return '';
+  return '⑤ 审计明细：'+bits.join(' + ')+'（点「🛠 手工修复」逐条看依据）';
+}
+function _maybeAuditSummary(p){
+  if(!p || p.stage!=='audit') return;
+  const sig=[p.stage,p.reason,p.status,p.report,(p.issues||[]).length].join('|');
+  if(sig===_auditSummarySig) return;
+  _auditSummarySig=sig;
+  _auditSummary(p).then(t=>{
+    if(!t || sig!==_auditSummarySig) return;
+    const el=$('dc_issues');
+    if(!el || el.textContent.includes('⑤ 审计明细')) return;
+    el.textContent += '\n· '+t;
+  }).catch(()=>{});
+}
 async function openHil(){
   $('hilpanel').style.display='';
   $('hil_body').textContent='正在定位…'; $('hil_msg').textContent='';
@@ -4160,12 +4135,66 @@ async function openHil(){
   $('hil_sub').textContent=`卡在「${d.stage_name||d.stage||''}」`+(tgt
       ? `｜改完将重新认证「${STAGE_NAME[tgt]||tgt}」（不让它重跑）`
       : '｜没有可认证的产物改动，改完将直接重试');
+  let issues=(d.issues||[]).slice();
+  const soft=[];
+  if(d.stage==='audit'){
+    // ⑤ 的契约覆盖缺口是逐条的（本轮 7 条）。优先用 issue.details；
+    //   没有时读 IMPLEMENTATION_AUDIT.json 的 gaps，别退化成一句摘要。
+    let gapDetails=[];
+    const impl=issues.find(i=>i && (i.id==='implementation_fidelity'
+                                   || i.id==='implementation_fidelity_gaps'));
+    if(impl && Array.isArray(impl.details) && impl.details.length){
+      gapDetails=impl.details;
+    }else{
+      const audit=await _readReportJson('reports/IMPLEMENTATION_AUDIT.json');
+      if(audit && Array.isArray(audit.gaps)){
+        gapDetails=audit.gaps.map(g=>({
+          id:g.id, kind:'GAP', target:g.target, evidence:g.evidence,
+          fix:'在 reports/IMPLEMENTATION_CONTRACT.json 补登记该条并给 IMPLEMENTATION_EVIDENCE '
+              +'写探针；⑤ 已独立验证实现正确 ⇒ 不改代码、不重算。'
+        }));
+      }
+    }
+    if(!impl && gapDetails.length){
+      issues.unshift({id:'implementation_fidelity', severity:'hard', category:'implementation',
+        evidence:`⑤ 覆盖检查发现 ${gapDetails.length} 条会进论文的中心规则未登记（实现均已独立验证正确）。`,
+        fix:'补契约+证据；不改代码、不重算。', details:gapDetails});
+    }else if(impl && gapDetails.length){
+      impl.details=gapDetails;
+    }
+    // ⑤ 的 typed 裁决里还有图 spec / 措辞两类；门禁地板早返回时它们不会进 issues。
+    const vp=_reportRel(String(d.report||'').replace(/\.md$/i,'.verdict.json'));
+    const v=await _readReportJson(vp);
+    if(v && Array.isArray(v.issues)){
+      const vImpl=v.issues.some(i=>i && String(i.id||'').startsWith('implementation_fidelity'));
+      if(vImpl && !gapDetails.length){
+        issues=issues.filter(i=>i && i.id!=='implementation_fidelity');
+      }
+      v.issues.forEach(it=>{
+        if(!it || !it.id) return;
+        if(issues.some(x=>x && x.id===it.id)) return;
+        if(String(it.id||'').startsWith('implementation_fidelity') && gapDetails.length) return;
+        if(String(it.severity||'').toLowerCase()==='hard') issues.push(it);
+        else soft.push(it);
+      });
+    }
+  }
   const out=[`<div style="color:var(--dim);font-size:12px">判词：${_esc(d.reason||'')}</div>`];
-  (d.issues||[]).forEach((it,k)=>{
+  issues.forEach((it,k)=>{
     out.push(`<div style="margin:10px 0;padding:9px;background:#0d1117;border:1px solid var(--line);border-radius:6px">
       <div><b>${k+1}. [${_esc(it.severity)}/${_esc(it.category)}] ${_esc(it.id)}</b></div>`);
     if(it.fix)      out.push(`<div style="margin-top:5px"><b>怎么改：</b>${_esc(it.fix)}</div>`);
     if(it.evidence) out.push(`<div style="margin-top:5px;color:var(--dim)"><b>依据：</b>${_esc(it.evidence)}</div>`);
+    if(Array.isArray(it.details) && it.details.length){
+      out.push(`<div style="margin-top:7px"><b>逐条明细（${it.details.length} 条）：</b></div>`);
+      it.details.forEach((g,j)=>{
+        out.push(`<div style="margin:6px 0 0 8px;padding:7px;background:#0b0f14;border-left:2px solid #5a4520">
+          <div><b>${j+1}. ${_esc(g.id||'')}</b> <span style="color:var(--dim)">${_esc(g.kind||g.verdict||'')}${g.target?(' → '+_esc(g.target)):''}</span></div>
+          ${g.evidence?`<div style="margin-top:4px;color:var(--dim)"><b>依据：</b>${_esc(g.evidence)}</div>`:''}
+          ${g.fix?`<div style="margin-top:4px"><b>怎么改：</b>${_esc(g.fix)}</div>`:''}
+        </div>`);
+      });
+    }
     if((it.targets||[]).length){
       it.targets.forEach(t=>{
         out.push(`<div style="margin-top:7px"><b>改这里：</b><code>${_esc(t.file)}:${t.line}</code>
@@ -4181,6 +4210,17 @@ async function openHil(){
     if(it.recheck) out.push(`<div style="margin-top:5px;color:var(--dim)"><b>怎么算改好了：</b>${_esc(it.recheck)}</div>`);
     out.push('</div>');
   });
+  if(soft.length){
+    out.push(`<div style="margin-top:14px;padding-top:8px;border-top:1px solid var(--line);color:#d9b84a;font-size:12px">
+      <b>⑤ 的轻微建议（${soft.length} 条，不拦链，写作/报告侧）</b></div>`);
+    soft.forEach((it,k)=>{
+      out.push(`<div style="margin:8px 0;padding:8px;background:#14120b;border:1px solid #3a2f10;border-radius:6px">
+        <div><b>${k+1}. [${_esc(it.severity||'soft')}/${_esc(it.category||'')}] ${_esc(it.id||'')}</b></div>
+        ${it.evidence?`<div style="margin-top:4px;color:var(--dim)"><b>依据：</b>${_esc(it.evidence)}</div>`:''}
+        ${it.fix?`<div style="margin-top:4px"><b>建议：</b>${_esc(it.fix)}</div>`:''}
+      </div>`);
+    });
+  }
   $('hil_body').innerHTML=out.join('');
   $('hil_body').querySelectorAll('button[data-open]').forEach(b=>{
     b.onclick=()=>openFile(b.getAttribute('data-open'));
@@ -4203,7 +4243,8 @@ $('hil_close').onclick  =()=>{$('hilpanel').style.display='none';};
 $('hil_apply').onclick  =hilApply;
 $('dc_disclose').onclick =()=>decide('disclose');
 
-// ---------------- 目录选择器：产物路径"点着选" ----------------
+// 目录选择器：产物路径"点着选"
+
 // 浏览器出于安全**不会**把本地绝对路径交给网页（`webkitdirectory` 只给相对路径）⇒ 只能让
 // 服务端列目录（`GET /api/browse`）。这里只管渲染与跳转；路径合不合法由服务端说
 // （`is_dir` + 不跟随软链 + 只回目录名）。
@@ -4242,14 +4283,15 @@ $('dp_out').onclick=()=>dpBrowse((lastSt&&lastSt.delivery&&lastSt.delivery.resol
 $('dp_use').onclick=()=>{
   const p=$('dp_path').textContent||''; if(!p) return;
   $('dv_dir').value=p;
-  // ★ 必须置脏：不置脏的话，4 秒一次的 `fillDelivery` 会把刚选的值**冲回旧值**（它只在
+  // 必须置脏：不置脏的话，4 秒一次的 `fillDelivery` 会把刚选的值**冲回旧值**（它只在
   //   元素没聚焦且没改脏时才回写 —— 见它的注释）。
   $('dv_dir').dataset.dirty='1';
   $('dv_msg').textContent='选中：'+p+'（点「📦 归档本题并换新」或开始跑链时会一起存下来）';
   dpClose();
 };
 
-// ---------------- 不归档删除本题（不可逆） ----------------
+// 不归档删除本题（不可逆）
+
 $('dv_wipe').onclick=async()=>{
   const nm=((lastSt&&lastSt.delivery&&lastSt.delivery.problem_id)||'本题');
   if(!confirm('**不归档**，直接删掉「'+nm+'」的产物与状态？\n\n'
@@ -4263,7 +4305,7 @@ $('dv_wipe').onclick=async()=>{
   const r=await fetch('/api/wipe-problem',{method:'POST',
     headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:word})});
   const d=await r.json();
-  // ★ 顺序：**先刷新、再写摘要**。反过来的话 `loadState→renderStages→fillDelivery`
+  // 顺序：**先刷新、再写摘要**。反过来的话 `loadState→renderStages→fillDelivery`
   //   会在同一 tick 之内把 dv_msg 改写成「提交件 → …」，用户根本看不到删了什么、留了什么
   //   （后端特意回传 removed/kept 就是为了给他看的）。
   if(r.ok){ clearDeliveryDirty(); await loadState(); await refreshDelivery(); }
@@ -4272,7 +4314,8 @@ $('dv_wipe').onclick=async()=>{
        +((d.failed&&d.failed.length)?('；⚠ 没删掉 '+d.failed.length+' 项：'+d.failed.join('、')):''));
 };
 
-// ---------------- 删除全部内容（比上面那条更彻底：连题面一起删） ----------------
+// 删除全部内容（比上面那条更彻底：连题面一起删）
+
 //   两条为什么不是一个按钮两种力度：暗号不同、删的面不同，混在一起时"手滑点错"
 //   的代价从"重跑一遍"变成"题面没了"。所以各有各的按钮、各有各的确认文案。
 $('dv_wipe_all').onclick=async()=>{
@@ -4283,7 +4326,7 @@ $('dv_wipe_all').onclick=async()=>{
     +'      request/（你传的**题面与附件**）、data/、_tmp/ 与 tmp/（阶段草稿与探针）、\n'
     +'      plan.md / todo.md（每道题的规划件）、runtime 下的日志与 .watch_*.json、\n'
     +'      runtime/quality（回执、黄灯、读题快照，以及标为「不动它」的原件副本）。\n\n'
-    +'会留：框架与脚本（lib/ skills/ docs/ regression/ config/）、.env 与本机配置、2026A试跑示例/。\n\n'
+    +'会留：框架与脚本（lib/ skills/ docs/ regression/ config/）、.env 与本机配置、项目自带的试跑示例目录。\n\n'
     +'删完**要重新上传赛题**才能再跑。这一步**不可恢复**（不是归档、不进 cache）。')) return;
   const word=prompt('确认删除全部：请原样输入「删除全部」四个字。');
   if(word===null) return;
@@ -4297,14 +4340,14 @@ $('dv_wipe_all').onclick=async()=>{
        +((d.failed&&d.failed.length)?('；⚠ 没删掉 '+d.failed.length+' 项：'+d.failed.join('、')):''));
 };
 
-// ---------------- 开屏页（品牌 + 配置向导） ----------------
+// 开屏页（品牌 + 配置向导）
+
 let _cfgSuffix='[1m]', _mainStarted=false, _inMain=false, _cfgProbeFailed=false;
 function splShow(mode){
   const s=$('splash');
   s.dataset.mode=mode;                       // boot = 只看一眼动画；config = 表单模式
-  // 「直接进入」：**配置页上常驻**（用户 2026-09-29 把它改叫"直接进入"——
-  // 一个只在异常情况下才出现的按钮不该叫这个名字）。它也是"机器上 claude CLI 已登录、
-  // 没有 .env"那条路的出口：那种情况下三个键本来就是空的，没有它就会被**锁死在开屏页**。
+  // 「直接进入」：配置页上常驻。它也是"机器上 claude CLI 已登录、没有 .env"那条路的出口：
+  //   那种情况下三个键本来就是空的，没有它就会被锁死在开屏页。
   $('cf_back').style.display=(mode==='config')?'inline-block':'none';
   s.classList.remove('leaving'); s.classList.add('on');
 }
@@ -4316,20 +4359,19 @@ function splHide(){
 function fillCfg(st){
   $('cf_base').value=st.base_url||'';
   const m=/\[[^\]]*\]\s*$/.exec(st.model||'');
-  _cfgSuffix=m?m[0].trim():'[1m]';           // ★ 保留**原来的写法**（盘上现在是 [1M]，别悄悄改大小写）
+  _cfgSuffix=m?m[0].trim():'[1m]';           // 保留盘上的写法（[1M]），别悄悄改大小写
   $('cf_model').value=(st.model||'').replace(/\[[^\]]*\]\s*$/,'');
   $('cf_1m').checked=!!m;
-  // ★ 装载时**也要把后缀写进框里**（2026-09-30 用户报的：「刷新页面后 [1M] 就不显示在模型后面了」）。
-  //   原先这里只把后缀剥掉，写回只发生在勾选框 change 时 ⇒ 刷新后框里是 `deepseek-flash`、
-  //   勾选框却勾着。**这不只是显示问题**：`modelFromForm()` 取的是**框里的值**，
+  // 装载时也要把后缀写进框里。
+  //   只把后缀剥掉、写回只发生在勾选框 change 时 ⇒ 刷新后框里是 `deepseek-flash`、
+  //   勾选框却勾着。这不只是显示问题：`modelFromForm()` 取的是框里的值，
   //   在这个状态下点「保存并进入」会把 `[1M]` 悄悄丢掉（写回 .env 的模型名少了后缀）。
   syncSuffixBox();
   $('cf_key').value='';
   $('cf_key').placeholder=st.has_key?('已设置（'+st.key_masked+'）—— 留空保持不变'):'留空保持不变';
   $('cf_msg').textContent='';
 }
-// 勾选框：**当场把后缀写进模型框**（用户 2026-09-29：「点这个的时候模型后面会出现 [1m]」）
-// ⇒ 看到的就是会存下去的，不再是"勾了但框里没变"。取消勾选就摘掉。
+// 勾选框：当场把后缀写进模型框，看到的就是会存下去的；取消勾选就摘掉。
 // `_cfgSuffix` 是从原值里**原样**取的后缀（盘上现在是 `[1M]` 大写），不会把大小写改掉。
 function syncSuffixBox(){
   const el=$('cf_model'), cb=$('cf_1m');
@@ -4353,8 +4395,8 @@ $('cf_test').onclick=async()=>{
     $('cf_msg').innerHTML = d.ok
       ? ('<b style="color:#2ecc71">✓ 连通正常</b>（'+(d.ms||0)+' ms）')
       : ('<b style="color:#e74c3c">✗ 不通</b>'+((d.detail||d.reply)?'<br>'+esc((d.detail||d.reply).slice(0,300)):''));
-    // 「配置来源」那行用户要求去掉了（2026-09-29）⇒ 只在**测试失败**时把代理策略附在错因后面，
-    // 那是排查"不通"最有用的一条信息；成功时不显示任何多余的话。
+    // 只在测试失败时把代理策略附在错因后面，那是排查"不通"最有用的一条信息；
+    //   成功时不显示任何多余的话。
     if(!d.ok && d.proxy) $('cf_msg').innerHTML+='<br><span style="color:var(--dim)">'+esc(d.proxy)+'</span>';
   }catch(e){ $('cf_msg').textContent='⚠ '+e.message; }
   btn.disabled=false;
@@ -4370,7 +4412,7 @@ $('cf_save').onclick=async()=>{
     const d=await r.json();
     if(!r.ok){ $('cf_msg').textContent='⚠ '+(d.detail||('HTTP '+r.status)); return; }
     fillCfg(d);
-    // ★ 保存成功 ≠ 配好了：`POST` 的 `None` 语义是"留空 = 不改"，所以用户只填了模型、
+    // 保存成功 ≠ 配好了：`POST` 的 `None` 语义是"留空 = 不改"，所以用户只填了模型、
     //   没填密钥时这一趟照样 200，但 `configured` 仍是 false。不看这一条就进主界面，
     //   等于**从侧门绕过 boot() 的门控**（没密钥也能进去，第一次跑阶段才炸）。
     if(!d.configured){
@@ -4382,9 +4424,9 @@ $('cf_save').onclick=async()=>{
     setTimeout(()=>{ splHide(); setTimeout(startMain,520); },420);
   }catch(e){ $('cf_msg').textContent='⚠ '+e.message; }
 };
-// ★ 「← 回主界面」必须**先把主界面起起来**再隐层（2026-09-29 排查抓出来的 medium）：
-//   原先只有 `splHide()` ⇒ 主界面从没 `startMain()` 过（不建 SSE、不起 4 秒轮询、也不 loadFiles），
-//   用户进去看到的是一个**死界面**，而且回不到配置页。`startMain` 自己有 `_mainStarted` 幂等守卫，
+// 「← 回主界面」必须先把主界面起起来再隐层：
+//   只调 `splHide()` 的话主界面从没 `startMain()` 过（不建 SSE、不起 4 秒轮询、也不 loadFiles），
+//   用户进去看到的是一个死界面，而且回不到配置页。`startMain` 自己有 `_mainStarted` 幂等守卫，
 //   重复调用无害（这正是"配置状态读不到"那个出口的安全前提）。
 $('cf_back').onclick=()=>{ startMain(); splHide(); };
 $('brand').onclick=()=>{ if(_inMain) splShow('config'); };   // 主界面标题 → 回展示页
@@ -4403,28 +4445,30 @@ function startMain(){
   loadState(); loadFiles();
   setInterval(loadState,4000);
 }
-// ★ 启动时**先问一次配置**，再决定进不进主界面：没配好就先停在开屏页，**不**建 SSE、**不**起轮询
+// 启动时**先问一次配置**，再决定进不进主界面：没配好就先停在开屏页，**不**建 SSE、**不**起轮询
 //   —— 否则主界面会在配置页后面同时活着（轮询照跑、日志照刷），"没配好"这件事就只是个摆设。
-// ---------------- GitHub 标识：赠言浮层 + 项目链接（用户 2026-09-30） ----------------
+// GitHub 标识：赠言浮层 + 项目链接
+
 // 点标识 = ①弹浮层 ②新开项目标签页。整链跑完（⑯ 结束）时也自动走一次同样的动作。
 const GH_URL='https://github.com/Cyllevantie/NewMathAgent';
 function showGhCard(openTab){
   $('ghmodal').style.display='flex';
   if(!openTab) return;
-  // ★ 链尾自动那一下**没有用户手势**，这一句可能被浏览器拦掉 —— **不提示**（用户 2026-09-30
-  //   明确要求删掉那句提示）。浮层里那个链接本来就能点，够用了。
+  // 链尾自动那一下没有用户手势，这一句可能被浏览器拦掉 —— 不提示。
+  //   浮层里那个链接本来就能点，够用了。
   try{ window.open(GH_URL,'_blank','noopener'); }catch(e){}
 }
 $('ghbadge').onclick=()=>showGhCard(true);
-/* ---- 🎨 主题切换 ----
-   默认「手绘」（用户 2026-10-16 指定）；「深色」= 页面原来那套皮，**原样保留**（第五个画风）。
+/* 🎨 主题切换
+
+   默认「手绘」；「深色」= 页面基础深色皮，原样保留（第五个画风）。
    选哪套记进 localStorage（与侧栏展开状态同一处置）；<head> 里的预绘脚本先把它套到
    `<html data-theme=…>` 上再让样式生效，所以刷新页面不会先闪一下另一套皮。 */
 const THEMES=[['sketch','手绘'],['blueprint','蓝图'],['pixel','像素'],['editorial','杂志'],['dark','深色']];
-/* 全部防御式：前端夹具把本脚本放进**桩 DOM** 里跑，桩里没有 documentElement /
+/* 全部防御式：前端夹具把本脚本放进桩 DOM 里跑，桩里没有 documentElement /
    localStorage / theme_btn —— 一个都不许抛（抛了整段脚本连同 boot() 一起没）。
-   两套语义（用户 2026-10-16）：
-     · 🎨（图标）＝**临时**切换，只管本次会话，刷新回默认 —— 不动 localStorage；
+   两套语义：
+     · 🎨（图标）＝临时切换，只管本次会话，刷新回默认 —— 不动 localStorage；
      · 🎚 默认主题 ＝ 选「每次进入先显示哪套」，存 `nma_theme_default`，
        <head> 的预绘脚本照它上色（首帧就是对的，不闪）。 */
 function _themeNow(){ try{ return (document.documentElement&&document.documentElement.dataset
@@ -4464,7 +4508,8 @@ if(_db) _db.onclick=(e)=>{ e.stopPropagation();
   p.style.display='block'; p.style.left=r.left+'px'; p.style.top=(r.bottom+6)+'px'; };
 setTheme(_themeNow(),false);   // 启动时把两个按钮的提示对齐当前皮/默认主题
 
-/* ---- 图标语言（2026-10-16 用户：「这些图标能不能随主题变化，像素的变了但没变全」）----
+/* 图标语言
+
    机制 = "双身图标"：有映射的 emoji 被包成 `<span class="ic"><span class="em">emoji</span>
    <i class="pxa px-xxx"></i></span>` —— 一份 emoji + 一份 box-shadow 拼的像素画。
    CSS 决定谁出场：默认只显示 emoji（深色皮原样）；像素主题 emoji 退场换像素画；
@@ -4476,7 +4521,7 @@ const ICON_ART={'▶':'px-tplay','⏸':'px-pause','⏹':'px-stop','⬆':'px-up',
   '❌':'px-warn','⚠':'px-warn','🔧':'px-plug','🔌':'px-plug','📝':'px-note','💬':'px-note',
   '📄':'px-tdoc','📕':'px-book','🖼':'px-pic','📸':'px-tcam','✍':'px-tpen','🧩':'px-tgem',
   '♻':'px-redo','🧨':'px-warn','🐙':'px-git','🎬':'px-tplay',
-  // 2026-10-18：server 真实日志行首还有这 6 个，缺映射时整行会掉进 .lx，主题配色吃不到。
+  // server 真实日志行首还有这 6 个，缺映射时整行会掉进 .lx，主题配色吃不到。
   '✗':'px-warn','🔴':'px-warn','🟢':'px-tcheck','↪':'px-redo','📥':'px-tbox','ℹ':'px-note'};
 function _icEl(em){
   const cls=ICON_ART[em]; if(!cls) return null;
@@ -4512,7 +4557,7 @@ addEventListener('keydown',(e)=>{ if(e.key==='Escape') $('ghmodal').style.displa
 (async function boot(){
   let st={configured:false};
   try{ st=await (await fetch('/api/model_config')).json(); }
-  catch(e){ _cfgProbeFailed=true; }        // ★ 读不到配置状态 ⇒ **不能**把用户锁在开屏页
+  catch(e){ _cfgProbeFailed=true; }        // 读不到配置状态 ⇒ 不能把用户锁在开屏页
   fillCfg(st);
   if(_cfgProbeFailed){
     $('cf_msg').textContent='⚠ 读不到配置状态（服务端 /api/model_config 没响应）'

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "C4",
+  "label": "紫琥珀",
+  "role": "reference",
+  "description": "D21 的 LightGBM 双色对提升为库级家族：紫 + 琥珀，适合两序列对照和类别图。",
+  "source": "D21 原 LightGBM 双色对，现作为 C4 家族锚点",
+  "anchor_pair": ["#6D28D9", "#B45309"],
+  "anchor_pair_fill": ["#A86CBA", "#E8C65D"],
+  "categorical_line": [
+    "#6D28D9",
+    "#B45309",
+    "#1F77B4",
+    "#B91C1C",
+    "#15803D",
+    "#7E22CE",
+    "#8C564B",
+    "#BE185D"
+  ],
+  "categorical_fill": [
+    "#A86CBA",
+    "#E8C65D",
+    "#9ECAE1",
+    "#FC9272",
+    "#A1D99B",
+    "#DADAEB",
+    "#C7BCA8",
+    "#FCCDE5"
+  ],
+  "bar_series": ["#A86CBA", "#E8C65D", "#9ECAE1", "#FC9272", "#A1D99B", "#DADAEB"],
+  "semantic": {
+    "ink": "#1F2937",
+    "line": "#475569",
+    "grid": "#E2E8F0",
+    "box": "#CBD5E1",
+    "warn": "#EF4444",
+    "positive": "#15803D",
+    "highlight": "#D97706",
+    "muted": "#94A3B8",
+    "paper": "#FFFFFF"
+  },
+  "sequential": "plasma",
+  "diverging": "RdBu_r",
+  "surface": "plasma",
+  "notes": [
+    "紫/琥珀的 fill 档适合分布图和柱；line 档用深紫/深琥珀。",
+    "连续场仍按物理量取 cmap；plasma 只作为候选，不覆盖 quantity 表。"
+  ]
+}

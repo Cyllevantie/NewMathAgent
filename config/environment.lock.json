@@ -1,0 +1,61 @@
+{
+  "_说明": "项目运行环境清单。runtime/doctor.py 按它检查；不自动安装。required=true 缺失时 doctor 返回非零；required=false 缺失只记 warning（相关阶段必须显式降级/记录）。",
+  "schema_version": 1,
+  "python": {
+    "major": 3,
+    "minor": 11,
+    "reason": "requirements.lock.txt 在本机 Python 3.11 上测过；3.12+ 未认证。"
+  },
+  "requirements_lock": "requirements.lock.txt",
+  "packages": {
+    "policy": "warn_patch",
+    "reason": "主/次版本不符是硬问题；同一主次版本的补丁差异可能只是本机热修，先记 warning。"
+  },
+  "tools": {
+    "claude": {
+      "required": true,
+      "why": "每个阶段以 claude -p 启动；缺了驱动 import 期即退出。"
+    },
+    "xelatex": {
+      "required": true,
+      "why": "论文/附录/AI 工具说明的 LaTeX 编译（⑨/⑭/⑮/⑯）。"
+    },
+    "pdftoppm": {
+      "required": true,
+      "why": "PDF 逐页转 PNG 目检（⑭/⑮）。没有它无法完成版式视觉验收。"
+    },
+    "bash": {
+      "required": true,
+      "why": "⑮ 的 skills/15Verification/scripts/writing_check.sh 以 bash 运行；Windows 用 Git Bash。"
+    },
+    "drawio": {
+      "required": false,
+      "why": "fig_roadmap 的首选渲染器；缺失时允许 matplotlib 兜底，但 DRAWIO_REPORT.md 必须记录 renderer=matplotlib 与原因。"
+    },
+    "pandoc": {
+      "required": false,
+      "why": "可选导出；不参与论文主链。"
+    },
+    "node": {
+      "required": false,
+      "why": "lib/web/healthcheck.py 的 JS 语法检查；不参与生成主链。"
+    },
+    "msedge": {
+      "required": false,
+      "why": "⑯ demo 无头截图；没有 Edge 时可用 chromium/chrome，仍缺则 ⑯ 无法交截图。"
+    }
+  },
+  "fonts": {
+    "latex": [
+      "SimSun",
+      "SimHei",
+      "KaiTi"
+    ],
+    "matplotlib": [
+      "Microsoft YaHei",
+      "SimHei",
+      "Noto Sans CJK SC"
+    ],
+    "reason": "ctex 论文模板要 SimSun/SimHei/KaiTi；matplotlib 需要至少一个含 CJK 字形的字体链。缺了会变方框或编译失败。"
+  }
+}

@@ -4,7 +4,7 @@
 输入：`reports/AI_TOOL_USAGE.json`
 输出：`paper/ai_tools/AI工具使用详情.tex` + `.pdf`
 
-设计口径（2026-10-20 用户确认的模板）：
+设计口径：
 - 12pt 宋体、行距 1.375、页边距与论文正文模板一致；
 - 不写队伍信息、使用起止时间、记录方式；
 - 不写“问题重述由 AI 改写”；
@@ -41,7 +41,7 @@ except Exception:
 DEFAULT_DATA = "reports/AI_TOOL_USAGE.json"
 DEFAULT_OUT = "paper/ai_tools"
 
-# 正文口径（2026-10-20 用户确认）：普通文本不得出现“我”，也不得出现这些禁用短语。
+# 正文口径：普通文本不得出现“我”，也不得出现这些禁用短语。
 FORBIDDEN_WORDS = ("我",)
 FORBIDDEN_PHRASES = ("本参赛队", "使用起止时间", "未保留完整聊天截图", "问题重述")
 CN_SECTION_NO = ("一", "二", "三", "四", "五", "六", "七", "八", "九", "十")

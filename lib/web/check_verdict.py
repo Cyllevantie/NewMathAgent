@@ -169,7 +169,8 @@ def main(argv=None):
         if not a.json:
             print(msg)
 
-    # ---- 定位侧车 ----
+    # 定位侧车
+
     if a.verdict:
         side = Path(a.verdict)
         if not side.is_absolute():
@@ -237,7 +238,8 @@ def main(argv=None):
     def fail(*msgs):
         result["problems"].extend(msgs)
 
-    # ---- ① 侧车本身的格式（驱动用同一函数读） ----
+    # ① 侧车本身的格式（驱动用同一函数读）
+
     # 传侧车**自己记的** digest：本工具校验格式与规则，不校验"过期"。
     digest = str(data.get("input_digest") or "")
     # 缺 / 空 `input_digest` 必须**当场报**：本工具传的是
@@ -267,9 +269,10 @@ def main(argv=None):
         if not decision.get("issues"):
             fail(f"侧车不可用（reason={reason}）")
 
-    # ---- ② 规则校验（覆盖、锚点、分类、路由） —— 全在 enforce 里，这里只调它 ----
+    # ② 规则校验（覆盖、锚点、分类、路由） —— 全在 enforce 里，这里只调它
+
     dec = decision
-    if not (reason == "verdict_conflict"):
+    if strict and reason != "verdict_conflict":
         try:
             dec = enforce(root, sid, decision, order)
         except Exception as exc:                        # noqa: BLE001 —— enforce 自己兜了，兜不住就如实报
@@ -288,7 +291,8 @@ def main(argv=None):
                   target=dec.get("target"))
     result["ok"] = not result["problems"]
 
-    # ---- ③ 输出 ----
+    # ③ 输出
+
     if a.json:
         print(json.dumps(result, ensure_ascii=False))
         return 0 if result["ok"] else 1

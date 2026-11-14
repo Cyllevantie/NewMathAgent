@@ -1,8 +1,8 @@
-# scene3d v1 速查（16Web-demo 三维内核）
+# scene3d v2 速查（16Web-demo 三维内核）
 
-> 版本串 `scene3d v1` 与资产里 `Scene3D.version`、本文件、SKILL 三处对账（回归夹具钉着）。
+> 版本串 `scene3d v2` 与资产里 `Scene3D.version`、本文件、SKILL 三处对账（回归夹具钉着）。
 
-**源文件**：`skills/16Web-demo/assets/scene3d.js`（零依赖、Canvas 2D、约 17 KB）。
+**源文件**：`skills/16Web-demo/assets/scene3d.js`（零依赖、Canvas 2D，约 28 KB）。
 **用法**：读它，把**整段原文**原样复制进 `demo/demo.html` 的 script 块里 —— 一个字符都不改。
 交付检查（`lib/delivery/checks.py` 的 `demo_3d_issues`）会拿源文件的整段原文在 demo.html 里
 做包含比对；回归夹具 `regression/demo3d_check.js` 对同一份资产做行为测试。
@@ -38,9 +38,9 @@ function draw() {
 ### 场景
 | 调用 | 说明 |
 |---|---|
-| `Scene3D.create(canvas, opts)` | `opts`: `bounds`（数字 / `{x,y,z}` / `{lo,hi}`）、`az` `el` `dist` `fov`、`scale`、`light`、`maxQuads`（默认 5000）。`canvas` 只要有 `width/height/getContext('2d')`（所以 node 桩也能跑） |
+| `Scene3D.create(canvas, opts)` | `opts`: `bounds`（数字 / `{x,y,z}` / `{lo,hi}`）、`az` `el` `dist` `fov`、`scale`、`light`、`maxQuads`（默认 12000）、`bg`（默认 `#ffffff`；`null`/空串只清屏不铺底）。`canvas` 只要有 `width/height/getContext('2d')`（所以 node 桩也能跑） |
 | `scene.clear()` | 清空显示表（每次重画第一步） |
-| `scene.render()` | 投影 → 深度排序 → 落笔 → HUD；返回 stats |
+| `scene.render()` | **先清整块画布**（clearRect + bg）→ 投影 → 深度排序 → 落笔 → HUD；返回 stats。转相机/改参数不会留残影 |
 | `scene.project([x,y,z])` | 世界坐标 → 画布像素 `{x,y,d}`；不可见/非有限返回 `null` |
 | `scene.stats()` | 最近一次 render 的 `{quads, segs, dots, texts, skipped, stride, items, drawn, hud}` —— 自检与 DEMO_REPORT 的网格数从这里来 |
 | `scene.setCamera({az, el, dist})` | `el` 自动夹到 ±88；`dist: null` 恢复自动取景 |
@@ -51,7 +51,7 @@ function draw() {
 ### 图元（都追加进当前帧，`render()` 统排深度）
 | 调用 | 说明 |
 |---|---|
-| `scene.surface({x, y, z, grid, cmap, cmin, cmax, shade, wire, alpha})` | `z` 是二维数组——rect：`z[i][j]`（i 沿 x、j 沿 y，**行=x 列=y，别转置**）；`grid:'polar'`：`x` 给半径 `r[nr]`、`y` 给辐角 `th[nth]`（弧度）、`z[j][i]`（j 沿 th、i 沿 r），顶点落在 `(r·cosθ, r·sinθ)`。圆膜/圆盘/极坐标场必须用 polar，方网格凑圆会在圆边出锯齿。也可传 `z` 为函数 `f(x,y)`。超过 `maxQuads` 自动跨步降采样（stats.stride 可见） |
+| `scene.surface({x, y, z, grid, cmap, cmin, cmax, shade, wire, alpha})` | `z` 是二维数组——rect：`z[i][j]`（i 沿 x、j 沿 y，**行=x 列=y，别转置**）；`grid:'polar'`：`x` 给半径 `r[nr]`、`y` 给辐角 `th[nth]`（弧度）、`z[j][i]`（j 沿 th、i 沿 r），顶点落在 `(r·cosθ, r·sinθ)`。圆膜/圆盘/极坐标场必须用 polar，方网格凑圆会在圆边出锯齿。也可传 `z` 为函数 `f(x,y)`。物理主视图网格 ≥64×64（极坐标 ≥64 径向×48 角向），`stats.stride` 必须为 1；96×96=9025 片在默认 12000 预算内。超过 `maxQuads` 才自动降采样（stats.stride 可见），粗网格不能只靠引擎兜底 |
 | `scene.points(ps, {color, size})` | `ps` 每项 `[x,y,z]` 或 `{p, color, size}`；坏点跳过并计数 |
 | `scene.polyline(ps, {color, lw, dash})` | **逐段**进深度排序——光束从曲面背后穿到前面才会正确穿插 |
 | `scene.axes({labels, ticks, color, labelEvery})` | 三轴 + 刻度短线 + 数值标签（标签走 HUD 层，永远可读；写的是真实数据值） |
@@ -92,8 +92,9 @@ function rebuild() {
 
 ## 性能预算
 
-- 每帧四边形 ≤ 5000（`maxQuads` 默认值；超了引擎自动降采样并在 `stats.stride` 里如实标注）。
-  动画（每帧重算+重画）建议 40×40 左右；滑杆式静态视图可以到 80×80。
+- 每帧四边形 ≤ 12000（`maxQuads` 默认值；超了引擎自动降采样并在 `stats.stride` 里如实标注）。
+  物理曲面主视图 ≥64×64（3969 片）；96×96（9025 片）仍 stride=1；动画建议 64×64，
+  静态滑杆视图可到 96×96。**交付的物理主视图 `stats.stride` 必须是 1** —— 粗网格就是粗糙，不要用降采样掩盖。
 - 拖动/滚轮只重投影（引擎只做这个）；**参数变化才重建数据**——把贵的那部分缓存在闭包里。
 - 点云多的时候优先 `points` 一次给完（引擎一次遍历），别开几十个 `points()` 调用。
 - 不够流畅时的降格顺序：先减网格 → 再关网格线（`wire:false`）→ 最后冻结动画。**不许静默掉帧**；
@@ -121,7 +122,7 @@ function curHash() {
 ## 已知边界（诚实清单）
 
 - 画家算法对**互相穿插**的大四边形会画错（z-buffer 才根治）。缓解：网格别太粗
-  （默认 37 格量级起），穿插明显的场景把网格加密。
+  （物理主视图 ≥64 格量级；37 格量级太粗），穿插明显的场景把网格加密。
 - 光照是世界坐标固定光；相机转到背面时明暗会变（两面都取 |cos|，不会全黑）。
 - 色阶是近似采样，与 matplotlib 同名色阶观感一致但**不逐位相同**；论文里的正式图仍由
   matplotlib 出，本引擎服务交互 demo。

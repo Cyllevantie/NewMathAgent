@@ -1,4 +1,6 @@
 """Export vector PDF/SVG and PNG preview at the intended physical size."""
+import os
+import uuid
 import warnings
 
 from matplotlib.text import Text
@@ -62,7 +64,13 @@ def export(fig, root, figure_id, *, sources, script, claim, caption, settings, i
             rel = f"figures/{figure_id}{suffix}"
             out = path_in(root, rel)
             out.parent.mkdir(parents=True, exist_ok=True)
-            fig.savefig(out, dpi=settings["dpi"], facecolor="white")
+            # Draw to a sibling temp file and replace atomically: Windows
+            # viewers keep a read handle on an open PNG, and a direct
+            # ``savefig`` then fails with OSError.
+            tmp = out.with_name(f"{out.stem}.{uuid.uuid4().hex}.tmp{suffix}")
+            fig.savefig(tmp, dpi=settings["dpi"], facecolor="white",
+                        format=suffix.lstrip("."))
+            os.replace(tmp, out)
             artifacts.append(rel)
             if suffix == ".png":
                 # 位图三查。**error 进 auto_issues 挡复核**，
@@ -95,4 +103,5 @@ def export(fig, root, figure_id, *, sources, script, claim, caption, settings, i
                       or "constrained_layout" in str(w.message))
     return register(root, figure_id, artifacts=artifacts, sources=sources, script=script,
                     claim=claim, caption=caption, width_mm=float(fig.get_figwidth() * 25.4),
+                    height_mm=float(fig.get_figheight() * 25.4),
                     auto_issues=sorted(set(issues)), included=included)

@@ -1,0 +1,27 @@
+{
+  "mode": "stitch",
+  "intent": "compare",
+  "layout": "S2_band_top",
+  "panels": [
+    {
+      "ref": "D90",
+      "slot": "band",
+      "role": "case",
+      "label": "曲线类型",
+      "fit": "contain"
+    },
+    {
+      "ref": "D53",
+      "slot": "main",
+      "role": "case",
+      "label": "箱线均值折线",
+      "fit": "contain"
+    }
+  ],
+  "shared_scale": true,
+  "shared_legend": true,
+  "notes": [
+    "示意：上方横带 + 下方主图；两张图要比较，统一量程和图例。",
+    "横带只收 flat（≥1.8）；D53 这种 2.0 的图放横带会留白，优先主图区。"
+  ]
+}

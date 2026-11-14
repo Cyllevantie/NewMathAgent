@@ -207,6 +207,15 @@ class DefectCatchTest(unittest.TestCase):
         self.assertEqual(out["status"], "NEEDS_FIX")
         self.assertEqual(out["target"], "write")
 
+    def test_C_proof_applicability_rooted_in_code_routes_to_code(self):
+        """⑩ 的“前提不适用”若是代码实现/认证问题，不能被当成论文措辞改掉。"""
+        root = make_root()
+        write_contract(root, demand_time="fixed_base", legume_scope="all land of each plot")
+        out = enforce(root, "mathproof",
+                      decision(root, "mathproof", "proof_applicability", "implementation"), STAGES)
+        self.assertEqual(out["status"], "NEEDS_FIX")
+        self.assertEqual(out["target"], "code")
+
     def test_C_optimality_rooted_in_model_cannot_be_waved_as_claim(self):
         root = make_root()
         write_contract(root, demand_time="fixed_base", legume_scope="all land of each plot")

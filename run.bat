@@ -28,6 +28,20 @@ if not exist "%LAUNCH%" (
   exit /b 2
 )
 
+rem First run: create .venv, install requirements, write runtime.local.json.
+rem Kept out of this .bat: setup.bat calls runtime\bootstrap.py (UTF-8 messages there).
+if not exist "config\runtime.local.json" (
+  echo First run: setting up the project environment...
+  set "SETUP_NO_PAUSE=1"
+  call "%~dp0setup.bat"
+  if errorlevel 1 (
+    echo.
+    echo [x] First-run setup failed. Run setup.bat and read the messages above.
+    pause
+    exit /b 2
+  )
+)
+
 rem Only *a* Python is needed here: launch.py re-execs itself with the project's
 rem own interpreter from config\runtime.local.json. Try the py launcher, then PATH.
 where py >nul 2>nul
@@ -43,7 +57,7 @@ if not errorlevel 1 (
 
 echo.
 echo [x] No Python found (tried: py -3, python).
-echo     Install Python 3.11+ or create the project venv, then put its path in
+echo     Install Python 3.11 or create the project venv, then put its path in
 echo     config\runtime.local.json -- see docs/ENVIRONMENT.md.
 echo.
 pause

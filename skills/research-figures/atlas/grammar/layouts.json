@@ -1,0 +1,1277 @@
+{
+  "schema_version": 1,
+  "notes": [
+    "rect = [x, y, w, h]，归一化到 content box，原点左上；rect 已包含槽间空隙，互不重叠。",
+    "size_class: standard / compact；compact 用于 2×2、1×3、4 行等密集版式。",
+    "max_heavy=0 表示该版式禁止任何 heavy 图；max_heavy=1 表示最多一张。",
+    "每个 layout 的 canvas_mm 可覆盖顶层默认；S2_h 用 160×90，S3_h3 用 160×70。",
+    "requires: all_flat = 所有面板 aspect 必须 flat；band_flat = band 槽的面板必须 flat。",
+    "custom 版式不在此文件里；在 composition plan 里写 layout: custom，并手工过同样的尺寸/重量规则。"
+  ],
+  "canvas_mm": {
+    "width": 160,
+    "height": 120,
+    "gap": 0.04
+  },
+  "layouts": [
+    {
+      "id": "S2_h",
+      "label": "左右 2 拼（等宽）",
+      "panel_count": 2,
+      "orientation": "horizontal",
+      "canvas_mm": {
+        "width": 160,
+        "height": 90
+      },
+      "slots": [
+        {
+          "id": "left",
+          "rect": [
+            0.0,
+            0.0,
+            0.48,
+            1.0
+          ],
+          "kind": "equal",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "standard"
+        },
+        {
+          "id": "right",
+          "rect": [
+            0.52,
+            0.0,
+            0.48,
+            1.0
+          ],
+          "kind": "equal",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "standard"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 0,
+        "equal_weight": true,
+        "requires": [],
+        "band_min_aspect": null,
+        "notes": [
+          "两张都轻/中；有重图改用 S2_h_hero",
+          "左右并排对 aspect 最宽容"
+        ]
+      }
+    },
+    {
+      "id": "S2_h_hero",
+      "label": "左主右辅 2 拼",
+      "panel_count": 2,
+      "orientation": "horizontal",
+      "canvas_mm": {
+        "width": 160,
+        "height": 90
+      },
+      "slots": [
+        {
+          "id": "left",
+          "rect": [
+            0.0,
+            0.0,
+            0.6,
+            1.0
+          ],
+          "kind": "hero",
+          "weights": [
+            "heavy",
+            "medium",
+            "light"
+          ],
+          "size_class": "standard"
+        },
+        {
+          "id": "right",
+          "rect": [
+            0.64,
+            0.0,
+            0.36,
+            1.0
+          ],
+          "kind": "support",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "standard"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 1,
+        "equal_weight": false,
+        "requires": [],
+        "band_min_aspect": null,
+        "notes": [
+          "左图 60%，右图 36%；重图只放左槽",
+          "镜像用 S2_h_hero_right"
+        ]
+      }
+    },
+    {
+      "id": "S2_h_hero_right",
+      "label": "左辅右主 2 拼",
+      "panel_count": 2,
+      "orientation": "horizontal",
+      "canvas_mm": {
+        "width": 160,
+        "height": 90
+      },
+      "slots": [
+        {
+          "id": "left",
+          "rect": [
+            0.0,
+            0.0,
+            0.36,
+            1.0
+          ],
+          "kind": "support",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "standard"
+        },
+        {
+          "id": "right",
+          "rect": [
+            0.4,
+            0.0,
+            0.6,
+            1.0
+          ],
+          "kind": "hero",
+          "weights": [
+            "heavy",
+            "medium",
+            "light"
+          ],
+          "size_class": "standard"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 1,
+        "equal_weight": false,
+        "requires": [],
+        "band_min_aspect": null,
+        "notes": [
+          "左图 36%，右图 60%；重图只放右槽"
+        ]
+      }
+    },
+    {
+      "id": "S2_v",
+      "label": "上下 2 拼（等宽）",
+      "panel_count": 2,
+      "orientation": "vertical",
+      "canvas_mm": {
+        "width": 160,
+        "height": 120
+      },
+      "slots": [
+        {
+          "id": "top",
+          "rect": [
+            0.0,
+            0.0,
+            1.0,
+            0.48
+          ],
+          "kind": "equal",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "standard"
+        },
+        {
+          "id": "bottom",
+          "rect": [
+            0.0,
+            0.52,
+            1.0,
+            0.48
+          ],
+          "kind": "equal",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "standard"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 0,
+        "equal_weight": true,
+        "requires": [
+          "all_flat"
+        ],
+        "band_min_aspect": null,
+        "notes": [
+          "只允许两张都 flat；两个 square/tall 上下拼会被压扁",
+          "一扁一方的组合改用 S2_band_top / S2_band_bottom 或左右"
+        ]
+      }
+    },
+    {
+      "id": "S2_band_top",
+      "label": "上横带 + 下主图",
+      "panel_count": 2,
+      "orientation": "vertical",
+      "canvas_mm": {
+        "width": 160,
+        "height": 120
+      },
+      "slots": [
+        {
+          "id": "band",
+          "rect": [
+            0.0,
+            0.0,
+            1.0,
+            0.32
+          ],
+          "kind": "band",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "standard"
+        },
+        {
+          "id": "main",
+          "rect": [
+            0.0,
+            0.36,
+            1.0,
+            0.64
+          ],
+          "kind": "hero",
+          "weights": [
+            "heavy",
+            "medium",
+            "light"
+          ],
+          "size_class": "standard"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 1,
+        "equal_weight": false,
+        "requires": [
+          "band_flat"
+        ],
+        "band_min_aspect": 1.8,
+        "notes": [
+          "上带 32%，下主图 64%；上带必须是 flat（宽高比 ≥1.8）",
+          "适合 D90/D93 这类横条 + 一张主图；D53 可放但会留白，优先 S2_v"
+        ]
+      }
+    },
+    {
+      "id": "S2_band_bottom",
+      "label": "上主图 + 下横带",
+      "panel_count": 2,
+      "orientation": "vertical",
+      "canvas_mm": {
+        "width": 160,
+        "height": 120
+      },
+      "slots": [
+        {
+          "id": "main",
+          "rect": [
+            0.0,
+            0.0,
+            1.0,
+            0.64
+          ],
+          "kind": "hero",
+          "weights": [
+            "heavy",
+            "medium",
+            "light"
+          ],
+          "size_class": "standard"
+        },
+        {
+          "id": "band",
+          "rect": [
+            0.0,
+            0.68,
+            1.0,
+            0.32
+          ],
+          "kind": "band",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "standard"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 1,
+        "equal_weight": false,
+        "requires": [
+          "band_flat"
+        ],
+        "band_min_aspect": 1.8,
+        "notes": [
+          "下带 32%，上主图 64%；下带必须是 flat（宽高比 ≥1.8）",
+          "适合主图 + 很扁的残差/说明条带；D53 可放但会留白"
+        ]
+      }
+    },
+    {
+      "id": "S3_1p2",
+      "label": "左 1 + 右 2",
+      "panel_count": 3,
+      "orientation": "horizontal",
+      "canvas_mm": {
+        "width": 160,
+        "height": 120
+      },
+      "slots": [
+        {
+          "id": "left",
+          "rect": [
+            0.0,
+            0.0,
+            0.56,
+            1.0
+          ],
+          "kind": "solo",
+          "weights": [
+            "heavy",
+            "medium",
+            "light"
+          ],
+          "size_class": "standard"
+        },
+        {
+          "id": "right_top",
+          "rect": [
+            0.6,
+            0.0,
+            0.4,
+            0.48
+          ],
+          "kind": "stack",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "right_bottom",
+          "rect": [
+            0.6,
+            0.52,
+            0.4,
+            0.48
+          ],
+          "kind": "stack",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 1,
+        "equal_weight": false,
+        "requires": [],
+        "band_min_aspect": null,
+        "notes": [
+          "重图/带颜色/3D 单独放左槽",
+          "右两格只放轻/中图"
+        ]
+      }
+    },
+    {
+      "id": "S3_2p1",
+      "label": "左 2 + 右 1",
+      "panel_count": 3,
+      "orientation": "horizontal",
+      "canvas_mm": {
+        "width": 160,
+        "height": 120
+      },
+      "slots": [
+        {
+          "id": "left_top",
+          "rect": [
+            0.0,
+            0.0,
+            0.4,
+            0.48
+          ],
+          "kind": "stack",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "left_bottom",
+          "rect": [
+            0.0,
+            0.52,
+            0.4,
+            0.48
+          ],
+          "kind": "stack",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "right",
+          "rect": [
+            0.44,
+            0.0,
+            0.56,
+            1.0
+          ],
+          "kind": "solo",
+          "weights": [
+            "heavy",
+            "medium",
+            "light"
+          ],
+          "size_class": "standard"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 1,
+        "equal_weight": false,
+        "requires": [],
+        "band_min_aspect": null,
+        "notes": [
+          "重图/带颜色/3D 单独放右槽",
+          "左两格只放轻/中图"
+        ]
+      }
+    },
+    {
+      "id": "S3_1over2",
+      "label": "上 1 + 下 2",
+      "panel_count": 3,
+      "orientation": "vertical",
+      "canvas_mm": {
+        "width": 160,
+        "height": 120
+      },
+      "slots": [
+        {
+          "id": "top",
+          "rect": [
+            0.0,
+            0.0,
+            1.0,
+            0.32
+          ],
+          "kind": "band",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "standard"
+        },
+        {
+          "id": "bottom_left",
+          "rect": [
+            0.0,
+            0.36,
+            0.48,
+            0.64
+          ],
+          "kind": "grid",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "bottom_right",
+          "rect": [
+            0.52,
+            0.36,
+            0.48,
+            0.64
+          ],
+          "kind": "grid",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 0,
+        "equal_weight": false,
+        "requires": [
+          "band_flat"
+        ],
+        "band_min_aspect": 1.8,
+        "notes": [
+          "上带 32%，下两格 64%；上带必须是 flat（宽高比 ≥1.8）",
+          "上带放 D90/D93 这类横条；D53 可放但会留白，先看覆盖率"
+        ]
+      }
+    },
+    {
+      "id": "S3_2over1",
+      "label": "上 2 + 下 1",
+      "panel_count": 3,
+      "orientation": "vertical",
+      "canvas_mm": {
+        "width": 160,
+        "height": 120
+      },
+      "slots": [
+        {
+          "id": "top_left",
+          "rect": [
+            0.0,
+            0.0,
+            0.48,
+            0.64
+          ],
+          "kind": "grid",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "top_right",
+          "rect": [
+            0.52,
+            0.0,
+            0.48,
+            0.64
+          ],
+          "kind": "grid",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "bottom",
+          "rect": [
+            0.0,
+            0.68,
+            1.0,
+            0.32
+          ],
+          "kind": "band",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "standard"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 0,
+        "equal_weight": false,
+        "requires": [
+          "band_flat"
+        ],
+        "band_min_aspect": 1.8,
+        "notes": [
+          "下带 32%，上两格 64%；下带必须是 flat（宽高比 ≥1.8）",
+          "上两格不要放重图；D53 可放但会留白"
+        ]
+      }
+    },
+    {
+      "id": "S3_h3",
+      "label": "1×3 等分",
+      "panel_count": 3,
+      "orientation": "horizontal",
+      "canvas_mm": {
+        "width": 160,
+        "height": 70
+      },
+      "slots": [
+        {
+          "id": "left",
+          "rect": [
+            0.0,
+            0.0,
+            0.3067,
+            1.0
+          ],
+          "kind": "column",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "middle",
+          "rect": [
+            0.3467,
+            0.0,
+            0.3067,
+            1.0
+          ],
+          "kind": "column",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "right",
+          "rect": [
+            0.6933,
+            0.0,
+            0.3067,
+            1.0
+          ],
+          "kind": "column",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 0,
+        "equal_weight": true,
+        "requires": [],
+        "band_min_aspect": null,
+        "notes": [
+          "三张等权；每格约 49 mm 宽",
+          "flat 图不要放 1×3，改用 S3_v3 或 S3_1over2"
+        ]
+      }
+    },
+    {
+      "id": "S3_v3",
+      "label": "3 行等分",
+      "panel_count": 3,
+      "orientation": "vertical",
+      "canvas_mm": {
+        "width": 160,
+        "height": 120
+      },
+      "slots": [
+        {
+          "id": "top",
+          "rect": [
+            0.0,
+            0.0,
+            1.0,
+            0.3067
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "middle",
+          "rect": [
+            0.0,
+            0.3467,
+            1.0,
+            0.3067
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "bottom",
+          "rect": [
+            0.0,
+            0.6933,
+            1.0,
+            0.3067
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 0,
+        "equal_weight": true,
+        "requires": [
+          "all_flat"
+        ],
+        "band_min_aspect": null,
+        "notes": [
+          "三张扁平图纵向排；每行约 37 mm 高",
+          "适合横向条形/时间条/说明条"
+        ]
+      }
+    },
+    {
+      "id": "S4_grid",
+      "label": "2×2 四宫格",
+      "panel_count": 4,
+      "orientation": "grid",
+      "canvas_mm": {
+        "width": 160,
+        "height": 120
+      },
+      "slots": [
+        {
+          "id": "top_left",
+          "rect": [
+            0.0,
+            0.0,
+            0.48,
+            0.48
+          ],
+          "kind": "grid",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "top_right",
+          "rect": [
+            0.52,
+            0.0,
+            0.48,
+            0.48
+          ],
+          "kind": "grid",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "bottom_left",
+          "rect": [
+            0.0,
+            0.52,
+            0.48,
+            0.48
+          ],
+          "kind": "grid",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "bottom_right",
+          "rect": [
+            0.52,
+            0.52,
+            0.48,
+            0.48
+          ],
+          "kind": "grid",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "compact"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 0,
+        "equal_weight": true,
+        "requires": [],
+        "band_min_aspect": null,
+        "notes": [
+          "四张都轻/中；禁止 heavy（场图/热力图/3D/密集网络）",
+          "四格同等重要时才用；有 hero 改 3 拼"
+        ]
+      }
+    },
+    {
+      "id": "S4_stack",
+      "label": "4 行等分",
+      "panel_count": 4,
+      "orientation": "vertical",
+      "canvas_mm": {
+        "width": 160,
+        "height": 120
+      },
+      "slots": [
+        {
+          "id": "row1",
+          "rect": [
+            0.0,
+            0.0,
+            1.0,
+            0.22
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "row2",
+          "rect": [
+            0.0,
+            0.26,
+            1.0,
+            0.22
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "row3",
+          "rect": [
+            0.0,
+            0.52,
+            1.0,
+            0.22
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "row4",
+          "rect": [
+            0.0,
+            0.78,
+            1.0,
+            0.22
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 0,
+        "equal_weight": true,
+        "requires": [
+          "all_flat"
+        ],
+        "band_min_aspect": null,
+        "notes": [
+          "四张扁平图纵向排；每行约 26 mm 高",
+          "适合龙卷风/条形/残差条等扁图"
+        ]
+      }
+    },
+    {
+      "id": "S4_1p3",
+      "label": "左 1 + 右 3",
+      "panel_count": 4,
+      "orientation": "horizontal",
+      "canvas_mm": {
+        "width": 160,
+        "height": 120
+      },
+      "slots": [
+        {
+          "id": "left",
+          "rect": [
+            0.0,
+            0.0,
+            0.56,
+            1.0
+          ],
+          "kind": "solo",
+          "weights": [
+            "light",
+            "medium"
+          ],
+          "size_class": "standard"
+        },
+        {
+          "id": "right_top",
+          "rect": [
+            0.6,
+            0.0,
+            0.4,
+            0.3067
+          ],
+          "kind": "stack",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "right_middle",
+          "rect": [
+            0.6,
+            0.3467,
+            0.4,
+            0.3067
+          ],
+          "kind": "stack",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "right_bottom",
+          "rect": [
+            0.6,
+            0.6933,
+            0.4,
+            0.3067
+          ],
+          "kind": "stack",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 0,
+        "equal_weight": false,
+        "requires": [],
+        "band_min_aspect": null,
+        "notes": [
+          "左图 56%，右侧三格各约 37 mm 高",
+          "只允许轻/中图；右侧只放轻图"
+        ]
+      }
+    },
+    {
+      "id": "S5_3over2",
+      "label": "上 3 下 2",
+      "panel_count": 5,
+      "orientation": "grid",
+      "canvas_mm": {
+        "width": 160,
+        "height": 110
+      },
+      "slots": [
+        {
+          "id": "top1",
+          "rect": [
+            0.0,
+            0.0,
+            0.3067,
+            0.32
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "top2",
+          "rect": [
+            0.3467,
+            0.0,
+            0.3067,
+            0.32
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "top3",
+          "rect": [
+            0.6933,
+            0.0,
+            0.3067,
+            0.32
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "bottom1",
+          "rect": [
+            0.0,
+            0.36,
+            0.48,
+            0.6
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "bottom2",
+          "rect": [
+            0.52,
+            0.36,
+            0.48,
+            0.6
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 0,
+        "equal_weight": true,
+        "requires": [],
+        "band_min_aspect": null,
+        "notes": [
+          "5 拼只在 4 拼放不下时用；只收轻图",
+          "上 3 下 2；画布 160×110"
+        ]
+      }
+    },
+    {
+      "id": "S5_2over3",
+      "label": "上 2 下 3",
+      "panel_count": 5,
+      "orientation": "grid",
+      "canvas_mm": {
+        "width": 160,
+        "height": 110
+      },
+      "slots": [
+        {
+          "id": "top1",
+          "rect": [
+            0.0,
+            0.0,
+            0.48,
+            0.36
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "top2",
+          "rect": [
+            0.52,
+            0.0,
+            0.48,
+            0.36
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "bottom1",
+          "rect": [
+            0.0,
+            0.4,
+            0.3067,
+            0.6
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "bottom2",
+          "rect": [
+            0.3467,
+            0.4,
+            0.3067,
+            0.6
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "bottom3",
+          "rect": [
+            0.6933,
+            0.4,
+            0.3067,
+            0.6
+          ],
+          "kind": "row",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 0,
+        "equal_weight": true,
+        "requires": [],
+        "band_min_aspect": null,
+        "notes": [
+          "5 拼只在 4 拼放不下时用；只收轻图",
+          "上 2 下 3；画布 160×110"
+        ]
+      }
+    },
+    {
+      "id": "S6_grid_3x2",
+      "label": "3 列 × 2 行",
+      "panel_count": 6,
+      "orientation": "grid",
+      "canvas_mm": {
+        "width": 160,
+        "height": 100
+      },
+      "slots": [
+        {
+          "id": "top1",
+          "rect": [
+            0.0,
+            0.0,
+            0.3067,
+            0.48
+          ],
+          "kind": "grid",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "top2",
+          "rect": [
+            0.3467,
+            0.0,
+            0.3067,
+            0.48
+          ],
+          "kind": "grid",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "top3",
+          "rect": [
+            0.6933,
+            0.0,
+            0.3067,
+            0.48
+          ],
+          "kind": "grid",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "bottom1",
+          "rect": [
+            0.0,
+            0.52,
+            0.3067,
+            0.48
+          ],
+          "kind": "grid",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "bottom2",
+          "rect": [
+            0.3467,
+            0.52,
+            0.3067,
+            0.48
+          ],
+          "kind": "grid",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        },
+        {
+          "id": "bottom3",
+          "rect": [
+            0.6933,
+            0.52,
+            0.3067,
+            0.48
+          ],
+          "kind": "grid",
+          "weights": [
+            "light"
+          ],
+          "size_class": "compact"
+        }
+      ],
+      "constraints": {
+        "max_heavy": 0,
+        "equal_weight": true,
+        "requires": [],
+        "band_min_aspect": null,
+        "notes": [
+          "6 拼只在 5 拼仍放不下时用；只收轻图",
+          "上下行同列同视角；画布 160×100；每格约 49×46 mm"
+        ]
+      }
+    }
+  ]
+}

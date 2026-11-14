@@ -1,0 +1,15 @@
+{
+  "mode": "stitch",
+  "intent": "showcase",
+  "layout": "S4_grid",
+  "panels": [
+    {"ref": "D22", "slot": "top_left", "role": "case", "label": "案例 1", "fit": "contain"},
+    {"ref": "D28", "slot": "top_right", "role": "case", "label": "案例 2", "fit": "contain"},
+    {"ref": "D49", "slot": "bottom_left", "role": "case", "label": "案例 3", "fit": "contain"},
+    {"ref": "D54", "slot": "bottom_right", "role": "case", "label": "案例 4", "fit": "contain"}
+  ],
+  "notes": [
+    "示意：四张轻/中图并列展示，不做数值比较，各自量程。",
+    "4 拼禁止 field / heatmap / 3D / 密集网络；这些图缩到 1/4 会读不清。"
+  ]
+}

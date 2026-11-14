@@ -1,0 +1,303 @@
+{
+  "schema_version": 1,
+  "description": "P1 slot graphs for the temporary-template synthesizer; line, distribution and matrix only.",
+  "families": {
+    "line": {
+      "core_roles": ["position", "series"],
+      "optional_roles": ["band", "reference", "annotation", "label"],
+      "marks": ["line", "step", "area", "marker", "band", "rule", "text"],
+      "slot_graph": {
+        "position": {
+          "accepts": ["field:x", "field:time", "field:spatial", "structure.series.x", "structure.grid.x"]
+        },
+        "series": {
+          "accepts": ["structure.series", "fields:series+position"],
+          "arity": "1..max_series"
+        },
+        "reference": {
+          "accepts": ["field:level", "option:literal"],
+          "optional": true
+        }
+      },
+      "direct_bindings": ["bind_series", "bind_grid", "bind_events", "bind_interval"],
+      "transforms": [
+        {
+          "id": "grid_to_profiles",
+          "op": "derive",
+          "derive_op": "profiles",
+          "produces": ["series"],
+          "requires": ["structure:grid", "slot:series"],
+          "cost": 2
+        },
+        {
+          "id": "groups_to_interval",
+          "op": "derive",
+          "derive_op": "interval",
+          "produces": ["labels", "values", "low", "high"],
+          "requires": ["structure:groups", "slot:interval"],
+          "cost": 2
+        },
+        {
+          "id": "literal_scalar",
+          "op": "literal",
+          "produces": ["scalar"],
+          "requires": ["option:literal"],
+          "cost": 1
+        }
+      ],
+      "constraints": [
+        "x_monotonic",
+        "equal_length_series",
+        "same_unit_series",
+        "series_cap",
+        "no_dual_axis_without_recipe"
+      ]
+    },
+    "distribution": {
+      "core_roles": ["group", "value"],
+      "optional_roles": ["reference", "order", "interval", "label"],
+      "marks": ["box", "violin", "raincloud", "strip", "half_violin", "dumbbell", "histogram", "kde", "ecdf", "ridgeline", "interval"],
+      "slot_graph": {
+        "groups": {
+          "accepts": ["structure.groups", "structure.paired", "structure.matrix.columns"],
+          "arity": "1..max_groups"
+        },
+        "features": {
+          "accepts": ["structure.paired"],
+          "arity": "1..max_features"
+        },
+        "interval": {
+          "accepts": ["structure.groups", "fields:labels+values+low+high"]
+        }
+      },
+      "direct_bindings": ["bind_groups", "bind_paired", "bind_features", "bind_grid", "bind_interval"],
+      "transforms": [
+        {
+          "id": "grid_to_groups",
+          "op": "derive",
+          "derive_op": "groups",
+          "produces": ["groups"],
+          "requires": ["structure:grid", "slot:groups"],
+          "cost": 2
+        },
+        {
+          "id": "grid_to_groups_split",
+          "op": "derive",
+          "derive_op": "split_groups",
+          "produces": ["groups"],
+          "requires": ["structure:grid", "slot:groups", "option:split_at"],
+          "cost": 3
+        },
+        {
+          "id": "matrix_to_groups",
+          "op": "derive",
+          "derive_op": "groups",
+          "produces": ["groups"],
+          "requires": ["structure:matrix", "slot:groups"],
+          "cost": 3
+        },
+        {
+          "id": "paired_to_groups",
+          "op": "derive",
+          "derive_op": "concat",
+          "produces": ["groups"],
+          "requires": ["structure:paired", "slot:groups"],
+          "cost": 2
+        },
+        {
+          "id": "series_to_groups",
+          "op": "derive",
+          "derive_op": "concat",
+          "produces": ["groups"],
+          "requires": ["structure:series", "slot:groups"],
+          "cost": 3
+        },
+        {
+          "id": "groups_to_interval",
+          "op": "derive",
+          "derive_op": "interval",
+          "produces": ["labels", "values", "low", "high"],
+          "requires": ["structure:groups", "slot:interval"],
+          "cost": 2
+        },
+        {
+          "id": "literal_scalar",
+          "op": "literal",
+          "produces": ["scalar"],
+          "requires": ["option:literal"],
+          "cost": 1
+        }
+      ],
+      "constraints": [
+        "min_group_size",
+        "paired_same_length",
+        "same_unit_groups",
+        "preserve_category_order",
+        "group_cap"
+      ]
+    },
+    "field3d": {
+      "core_roles": ["position", "value", "points", "boundary"],
+      "optional_roles": ["scalar", "boundary"],
+      "marks": ["field_heatmap", "field_contour", "field_front", "surface3d",
+                "waterfall3d", "bars3d", "bars3d_grouped", "density_contour"],
+      "slot_graph": {
+        "position": {"accepts": ["structure.grid.x", "structure.grid.y",
+                                 "structure.matrix.column", "structure.matrix.row"]},
+        "value": {"accepts": ["structure.grid.value", "structure.matrix.matrix"]},
+        "points": {"accepts": ["structure.grid.value"]},
+        "boundary": {"accepts": ["derived.front", "field:mask_boundary"]}
+      },
+      "direct_bindings": ["bind_grid", "bind_series", "bind_points"],
+      "transforms": [
+        {"id": "grid_to_bars3d", "op": "derive", "derive_op": "matrix_view",
+         "produces": ["columns", "rows", "matrix"],
+         "requires": ["structure:grid", "slot:matrix"], "cost": 2},
+        {"id": "matrix_to_bars3d", "op": "derive", "derive_op": "matrix_view",
+         "produces": ["columns", "rows", "matrix"],
+         "requires": ["structure:matrix", "slot:matrix"], "cost": 2},
+        {"id": "grid_to_points", "op": "derive", "derive_op": "points",
+         "produces": ["points"],
+         "requires": ["structure:grid", "slot:points"], "cost": 2},
+        {"id": "grid_to_front", "op": "derive", "derive_op": "front",
+         "produces": ["mask_boundary", "front"],
+         "requires": ["structure:grid", "slot:boundary", "option:level"], "cost": 2},
+        {"id": "literal_scalar", "op": "literal", "produces": ["scalar"],
+         "requires": ["option:literal"], "cost": 1}
+      ],
+      "constraints": ["grid_shape", "color_scale", "surface_axes", "moving_radius",
+                      "matrix_shape", "points_min", "front_level"]
+    },
+    "circular": {
+      "core_roles": ["group"],
+      "optional_roles": ["label", "value"],
+      "marks": ["circular_bars", "radar"],
+      "slot_graph": {
+        "groups": {"accepts": ["structure.groups"]}
+      },
+      "direct_bindings": ["bind_groups"],
+      "transforms": [
+        {"id": "groups_to_circular_groups", "op": "derive", "derive_op": "concat",
+         "produces": ["groups"],
+         "requires": ["structure:groups", "slot:groups"], "cost": 2},
+        {"id": "literal_scalar", "op": "literal", "produces": ["scalar"],
+         "requires": ["option:literal"], "cost": 1}
+      ],
+      "constraints": ["group_order", "group_cap", "circular_scale",
+                      "grouped_angle_cap"]
+    },
+    "category": {
+      "core_roles": ["group", "series", "label", "value"],
+      "optional_roles": ["interval", "reference"],
+      "marks": ["lollipop", "step", "grouped_bar", "tornado", "dot_rank",
+                "bar_label", "dual_axis", "waterfall", "stacked_bar"],
+      "slot_graph": {
+        "groups": {"accepts": ["structure.groups", "structure.paired"]},
+        "series": {"accepts": ["structure.series", "structure.paired"]},
+        "interval": {"accepts": ["structure.groups", "derived.interval"]}
+      },
+      "direct_bindings": ["bind_groups", "bind_series"],
+      "transforms": [
+        {
+          "id": "groups_to_interval",
+          "op": "derive",
+          "derive_op": "interval",
+          "produces": ["labels", "values", "low", "high"],
+          "requires": ["structure:groups", "slot:interval"],
+          "cost": 2
+        },
+        {
+          "id": "groups_to_panels",
+          "op": "derive",
+          "derive_op": "panels",
+          "produces": ["panels"],
+          "requires": ["structure:groups", "slot:panels"],
+          "cost": 2
+        },
+        {
+          "id": "dual_series_to_dual_axis",
+          "op": "derive",
+          "derive_op": "dual_bands",
+          "produces": ["bars", "lines"],
+          "requires": ["structure:series", "slot:series"],
+          "cost": 2
+        },
+        {
+          "id": "literal_scalar",
+          "op": "literal",
+          "produces": ["scalar"],
+          "requires": ["option:literal"],
+          "cost": 1
+        }
+      ],
+      "constraints": ["category_order", "interval_contains_center",
+                      "composition_additive", "dual_axis_only_when_needed"]
+    },
+    "matrix": {
+      "core_roles": ["matrix", "matrix_axis"],
+      "optional_roles": ["encoding", "side_values", "column_groups"],
+      "marks": ["heatmap", "cell_text", "bubble", "dot", "side_bar", "group_strip", "colorbar"],
+      "slot_graph": {
+        "matrix": {
+          "accepts": ["structure.matrix", "structure.grid", "structure.response_surface", "structure.series.correlation"]
+        },
+        "matrix_axis": {
+          "accepts": ["structure.matrix.row+column", "derived.matrix_view"]
+        },
+        "side_values": {
+          "accepts": ["structure.matrix.side", "derived.matrix_view.side"],
+          "optional": true
+        }
+      },
+      "direct_bindings": ["bind_matrix"],
+      "transforms": [
+        {
+          "id": "grid_to_matrix",
+          "op": "derive",
+          "derive_op": "matrix_view",
+          "produces": ["matrix", "rows", "columns", "size", "color", "side_values", "column_groups"],
+          "requires": ["structure:grid", "slot:matrix"],
+          "cost": 2
+        },
+        {
+          "id": "matrix_enhanced",
+          "op": "derive",
+          "derive_op": "matrix_view",
+          "produces": ["matrix", "rows", "columns", "size", "color", "side_values", "column_groups"],
+          "requires": ["structure:matrix", "slot:matrix"],
+          "cost": 2
+        },
+        {
+          "id": "series_to_correlation",
+          "op": "derive",
+          "derive_op": "correlation",
+          "produces": ["matrix", "variables", "corr"],
+          "requires": ["structure:series", "slot:matrix"],
+          "cost": 3
+        },
+        {
+          "id": "series_to_data_bundle",
+          "op": "derive",
+          "derive_op": "columns",
+          "produces": ["data"],
+          "requires": ["structure:series", "slot:bundle"],
+          "cost": 2
+        },
+        {
+          "id": "literal_scalar",
+          "op": "literal",
+          "produces": ["scalar"],
+          "requires": ["option:literal"],
+          "cost": 1
+        }
+      ],
+      "constraints": [
+        "shape_matches_labels",
+        "cell_print_min",
+        "one_sided_no_diverging",
+        "sample_keeps_extrema",
+        "correlation_requires_aligned_series"
+      ]
+    }
+  }
+}

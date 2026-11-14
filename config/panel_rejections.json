@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "description": "Panels that are explicitly not allowed in composed figures; compose drops them before layout. no_replacement also freezes that figure so the intent layer does not fill the freed slot.",
+  "reject": [
+    {
+      "atlas": "D16",
+      "claim_id": "Q4.4",
+      "reason": "2x2 factor table duplicates the bar/raincloud encoding and is unreadable at panel size",
+      "no_replacement": true
+    },
+    {
+      "atlas": "D109",
+      "claim_id": "Q1.2",
+      "reason": "geometry schematic is not readable at panel size; keep the profile and shrinkage bar panels",
+      "no_replacement": true
+    }
+  ]
+}

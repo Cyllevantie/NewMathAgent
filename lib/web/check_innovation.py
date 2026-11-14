@@ -18,7 +18,8 @@
 adopted 是否真的测过、测失败是否降级、核心创新是否经过审计与稳健性检验、主答案
 是否守住护栏。`kind="contribution"`（模型贡献）与 `kind="innovation"`（性能增量）分开：
 contribution 用“朴素基线 + 一致性/差值证据”，不套主答案护栏，但同样要 ⑤ 复核；
-⑨ 的 2.5 至少要有一条 innovation 或 contribution，不能为空。它**不**判断创新是否“新”
+⑨ 的创新点小节至少要有一条 innovation 或 contribution，不能为空
+（台账槽位名 2.5；三问时正文实际编号是 2.4，检查器两者都收）。它**不**判断创新是否“新”
 （那是 ③ 建模评审门禁的活），只保证“创新/贡献”这句话是**可证伪、可追踪、不会把主答案
 带偏**的。⑤ 的复核结论写在独立的 `reports/INNOVATION_AUDIT.json`，不写回任何台账。
 
@@ -39,6 +40,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -55,11 +57,15 @@ PAPER_REL = "reports/INNOVATION_PAPER.json"
 AUDIT_REL = "reports/INNOVATION_AUDIT.json"
 # 设计台账只归 ②；下游三份 sidecar 各归 ④/⑥/⑨。把下游字段写回设计台账会让
 #   ② 的产物指纹被下游合法写入打断（② 每轮重跑），所以这里显式禁止。
-DESIGN_ONLY = ("measurement", "robustness", "paper", "audit", "claim_scope")
+DESIGN_ONLY = ("measurement", "robustness", "paper", "key_processing",
+               "audit", "claim_scope")
 SIDE_ALLOWED = {
     MEASUREMENT_REL: {"measurement", "status", "downgrade_reason"},
     ROBUSTNESS_REL: {"robustness", "claim_scope", "core", "status", "downgrade_reason"},
-    PAPER_REL: {"paper"},
+    # key_processing 是 ⑨ 的论文侧登记：只在“合并后没有任何 adopted”时合法，
+    #   用来证明 §2.4 仍有关键处理。它必须留在 PAPER_REL，
+    #   不能写进设计台账，否则会绕过 ⑨ 的证据并打断 ② 的回执指纹。
+    PAPER_REL: {"paper", "key_processing"},
 }
 STAGES = ("design", "code", "audit", "robustness", "write", "all")
 TYPES = {"mechanism", "structure", "criterion", "evidence", "closure"}
@@ -80,6 +86,18 @@ AUDIT_EVIDENCE_MIN_CHARS = 12
 AUDIT_EVIDENCE_PATH_TOKENS = ("reports/", "code/", "results/", "figures/", "paper/")
 # ⑥ SKILL 要求 core 项至少做 2 类扰动/重抽样/口径对照，并逐项记 what/result。
 ROBUSTNESS_MIN_CHECKS = 2
+# 合并 ④/⑤/⑥ 后 adopted 为空时，⑨ 仍可交“诚实的无采纳论文”。
+#   首选 INNOVATION_PAPER.json 的 items[<id>].key_processing = {section, claim_id}；
+#   退路是顶层 note/unregistered_because。空论文、只写一句空话、把降级项冒充 adopted
+#   仍然必须失败（论文不能啥都没有）。
+KEY_PROCESSING_MIN_NOTE_CHARS = 60
+KEY_PROCESSING_MIN_MENTIONS = 2
+KEY_PROCESSING_LABEL_RE = re.compile(r"关键处理[一二三四五六七八九十百0-9]+")
+PAPER_KEY_PROCESSING_TITLE = "模型特点与关键处理"
+PAPER_KEY_PROCESSING_MARK_RE = re.compile(
+    r"\\textbf\{\s*关键处理[一二三四五六七八九十百0-9]+\s*[：:]")
+KEY_PROCESSING_EVIDENCE_TOKENS = ("reports/", "results/", "code/",
+                                  "figures/", "paper/")
 
 
 def _text(value) -> bool:
@@ -158,7 +176,8 @@ def _check_design_ownership(data, issues):
                     f"items[{idx}].{field} 不属于设计台账："
                     "measurement→INNOVATION_MEASUREMENT.json（④）、"
                     "robustness/claim_scope→INNOVATION_ROBUSTNESS.json（⑥）、"
-                    "paper→INNOVATION_PAPER.json（⑨）、audit→INNOVATION_AUDIT.json（⑤）；"
+                    "paper/key_processing→INNOVATION_PAPER.json（⑨）、"
+                    "audit→INNOVATION_AUDIT.json（⑤）；"
                     "写回设计台账会让 ② 的回执每轮自失效"
                 )
 
@@ -167,21 +186,21 @@ def _merge_sidecar(root: Path, rel: str, data, issues):
     """把某阶段自己的 sidecar 合并进内存视图；不改盘上的设计台账。"""
     path = root / rel
     if not path.is_file():
-        return
+        return None
     try:
         doc = json.loads(path.read_text(encoding="utf-8-sig"))
     except Exception as exc:  # noqa: BLE001
         issues.append(f"`{rel}` 不可读：{exc}")
-        return
+        return None
     if not isinstance(doc, dict):
         issues.append(f"`{rel}` 根节点必须是对象")
-        return
+        return None
     if type(doc.get("schema_version")) is not int or doc.get("schema_version") != 1:
         issues.append(f"`{rel}` 的 `schema_version` 必须是整数 1")
     raw = doc.get("items")
     if not isinstance(raw, dict):
         issues.append(f"`{rel}` 必须含 `items`（id → 该阶段字段）")
-        return
+        return None
     items = data.get("items")
     items = items if isinstance(items, list) else []
     by_id = {i.get("id"): i for i in items
@@ -198,7 +217,20 @@ def _merge_sidecar(root: Path, rel: str, data, issues):
             if field not in allowed:
                 issues.append(f"`{rel}` 的 id={key!r} 含不属于本阶段的字段 {field!r}")
                 continue
+            if field == "status":
+                old = str(by_id[key].get("status") or "")
+                # Downstream sidecars may only echo the design status or
+                # downgrade an adopted item.  A rejected/downgraded candidate
+                # must never be flipped to adopted by ④/⑥/⑨.
+                if value != old and not (old == "adopted" and value == "downgraded"):
+                    issues.append(
+                        f"`{rel}` 的 id={key!r} 不能把 status 从 {old!r} 改为 {value!r}："
+                        f"下游只能降级（adopted→downgraded），不能翻案")
+                    continue
+                by_id[key][field] = value
+                continue
             by_id[key][field] = value
+    return doc
 
 
 def _check_schema(data, root: Path, issues):
@@ -230,7 +262,7 @@ def _check_schema(data, root: Path, issues):
                 issues.append(
                     "`panel.lenses` 必须含 closure（闭合/输入过定）视角；"
                     "纯优化/决策题可用 optimization 代替。"
-                    "本题的输入常把同一物理量重复定义（如 R(t) 与 ρ(C) 同时定干物质存量），"
+                    "题面输入常把同一物理量重复定义（如同一存量同时由两条关系定出），"
                     "不查闭合就只能提出机制假设，提不出模型层贡献"
                 )
         candidates = panel.get("candidates")
@@ -262,6 +294,20 @@ def _check_schema(data, root: Path, issues):
         items = []
     elif len(items) < 3:
         issues.append("`items` 至少要有 3 个候选（含 rejected），不能只记采用项")
+    # A panel that was cut short (stage timeout / a lens agent still running)
+    # must not pass just because `panel.lenses` lists four names: every declared
+    # lens has to leave at least one candidate in `items`.
+    lens_list = (panel.get("lenses") if isinstance(panel, dict) else None) or []
+    declared = {str(x) for x in lens_list if str(x).strip()}
+    produced = {str(it.get("lens")) for it in items
+                if isinstance(it, dict) and _text(it.get("lens"))}
+    missing_lenses = sorted(declared - produced)
+    if missing_lenses:
+        issues.append(
+            "`panel.lenses` 声明了 " + "、".join(missing_lenses) +
+            "，但 items 里没有这些视角的候选 —— 该视角没跑完/超时被跳过，"
+            "不能算多视角通过。重跑缺口视角，或把它从 panel.lenses 删掉"
+            "（删后不足 4 个不同视角仍然不通过）")
     return seen_base, items
 
 
@@ -341,7 +387,7 @@ def _check_design(data, root: Path, issues, stage="design"):
                     )
                 else:
                     if not _text(guard.get("metric")):
-                        issues.append(f"{gtag}.metric 必须写明哪个主答案（如 1800 s 中心温度、t_dry）")
+                        issues.append(f"{gtag}.metric 必须写明哪个主答案（如 关键事件时刻、主指标）")
                     allowed = guard.get("allowed_relative_change")
                     if not _num(allowed) or allowed < 0 or allowed > 1:
                         issues.append(
@@ -387,8 +433,9 @@ def _check_design(data, root: Path, issues, stage="design"):
             and _text(i.get("downgrade_reason"))
         ]
         if _text(data.get("no_adoption_reason")):
-            # ② 明确声明“本题没有值得做的增量”：机械上允许 ②-⑥ 收尾，但 ③ 会退回
-            # 补模型贡献，⑨ 仍会因 2.5 为空打回 ②；这不是“论文可以没有贡献”的许可证。
+            # ② 明确声明“本题没有值得做的增量”：机械上允许 ②-⑥ 收尾。⑨ 要用已降级
+            # contribution 的 key_processing（或满足条件的 note）在 §2.4/2.5 写「关键处理X」；
+            # 只有台账本身缺 contribution/证据（design blocker）才回 ②，不是“2.4 为空”就回 ②。
             pass
         elif stage == "design":
             issues.append(
@@ -412,7 +459,7 @@ def _source_exists(root: Path, source: str) -> bool:
 def _check_contribution_measurement(root: Path, issues, item):
     """contribution 的验证：不要求主答案 primary/guard，只要求有来源、有结论。
 
-    它可以是定量（朴素基线 vs 本文结构的差值，如干物质漂移 −10.98% → 0、t_dry 差 −0.0052 h），
+    它可以是定量（朴素基线 vs 本文结构的差值，如某状态量漂移 −10.98% → 0、某关键指标差 −0.0052 h），
     也可以是定性（一致性/必要性证据）。关键是不能只写一句“更好”。
     """
     tag = f"{item.get('id', '?')}.measurement"
@@ -702,22 +749,168 @@ def _check_robustness(issues, adopted, core):
             issues.append(
                 f"{tag}.survives=false 的 core 项不能继续保留 core=true："
                 "⑥ 必须把它改为 core=false（supporting/关键处理）或 status=downgraded，"
-                "否则 ⑨ 无法把它放进 2.5"
+                "否则 ⑨ 无法把它放进创新点小节"
             )
 
 
-def _check_write(issues, adopted, all_items=()):
+def _innovation_slot(root: Path) -> str:
+    """创新点小节的实际编号 = `2.(问题数+1)`：三问 2.4、四问 2.5。
+
+    取不到问题数时沿用旧槽位名 `2.5`（检查器与旧台账的约定）。
+    """
+    n = 0
+    try:
+        data = json.loads((root / "paper" / "structure.json")
+                          .read_text(encoding="utf-8-sig"))
+        if not isinstance(data, dict):
+            data = {}
+        raw = data.get("problem_count") or data.get("intake_subquestion_count") or 0
+        n = 0 if isinstance(raw, bool) else int(raw)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        n = 0
+    if not n:
+        nums = []
+        sections = root / "paper" / "sections"
+        if sections.is_dir():
+            for p in sections.glob("5_problem*.tex"):
+                m = re.match(r"5_problem(\d+)", p.name)
+                if m:
+                    nums.append(int(m.group(1)))
+        n = max(nums or [0])
+    return f"2.{n + 1}" if n else "2.5"
+
+
+def _in_innovation_section(section, slot: str) -> bool:
+    """接受实际编号（如 2.4）或旧台账槽位名 2.5；不要匹配到 2.40/2.45。"""
+    s = str(section or "").strip()
+    for key in (slot, "2.5"):
+        if s == key or s.startswith(key + "."):
+            return True
+    return False
+
+
+def _mentions_id(text, iid):
+    """按 id 边界匹配，避免 INN-1 命中 INN-10。"""
+    return re.search(r"(?<![A-Za-z0-9_])" + re.escape(str(iid)) + r"(?![A-Za-z0-9_])",
+                     str(text)) is not None
+
+
+def _names_slot(text, slot):
+    """note 里的 2.4/2.5 必须是小节编号，不能命中 2.40 / 12.4。"""
+    return re.search(r"(?<![\d.])" + re.escape(str(slot)) + r"(?![\d])",
+                     str(text)) is not None
+
+
+def _downstream_failed(item):
+    """④/⑥ 是否留下了失败证据。
+
+    设计台账里自己写一个 status=downgraded 不算：那会绕过 ④/⑤/⑥ 的实测。
+    只有 measurement.passed=false 或 robustness.survives=false 才算“测失败后降级”。
+    """
+    measurement = item.get("measurement")
+    if isinstance(measurement, dict) and measurement.get("passed") is False:
+        return True
+    robustness = item.get("robustness")
+    if isinstance(robustness, dict) and robustness.get("survives") is False:
+        return True
+    return False
+
+
+def _downgraded_contribution_ids(all_items):
+    """合并视图里“下游测失败后降级”的 contribution id。"""
+    ids = set()
+    for item in all_items:
+        if not isinstance(item, dict):
+            continue
+        iid = item.get("id")
+        if (isinstance(iid, str) and _text(iid)
+                and item.get("kind") == "contribution"
+                and item.get("status") == "downgraded"
+                and _text(item.get("downgrade_reason"))
+                and _downstream_failed(item)):
+            ids.add(iid)
+    return ids
+
+
+def _paper_note_ok(text, slot, downgraded_ids):
+    """退路：note/unregistered_because 必须点名小节与至少两处关键处理。
+
+    只看“非空”会被一句“2.4 有关键处理”骗过；这里要求：
+      · ≥60 字；· 含小节编号；· 含「关键处理」；
+      · ≥2 个不同的「关键处理X」标签或 downgraded 候选 id；
+      · 至少一个证据 token（数字，或 reports/results/... 路径）。
+    """
+    if not _text(text):
+        return False
+    text = str(text).strip()
+    mentions = set(KEY_PROCESSING_LABEL_RE.findall(text))
+    mentions |= {iid for iid in downgraded_ids if _mentions_id(text, iid)}
+    # 小节编号本身也是数字，不能拿它当“证据 token”：先把它从文本里去掉再找数字。
+    evidence_text = re.sub(r"(?<![\d.])" + re.escape(str(slot)) + r"(?![\d])",
+                           " ", text)
+    has_evidence = bool(re.search(r"\d", evidence_text)) or any(
+        tok in text for tok in KEY_PROCESSING_EVIDENCE_TOKENS)
+    return (len(text) >= KEY_PROCESSING_MIN_NOTE_CHARS
+            and _names_slot(text, slot)
+            and "关键处理" in text
+            and len(mentions) >= KEY_PROCESSING_MIN_MENTIONS
+            and has_evidence)
+
+
+def _paper_key_processing(root, slot):
+    """论文里是否真有「模型特点与关键处理」小节与足够的「关键处理X：」标签。
+
+    只看 sidecar 的 note 会被“sidecar 说有、论文里没有”骗过；必须回正文核。
+    返回 (找到小节标题, 标签数)；标签用固定标记 \textbf{关键处理X：}。
+    """
+    if root is None:
+        return False, 0
+    root = Path(root)
+    texts = []
+    for base in (root / "paper", root / "paper_appendix"):
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*.tex")):
+            try:
+                texts.append(path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeError):
+                continue
+    body = "\n".join(texts)
+    found = PAPER_KEY_PROCESSING_TITLE in body
+    return found, len(PAPER_KEY_PROCESSING_MARK_RE.findall(body))
+
+
+def _check_write(issues, adopted, all_items=(), slot="2.5", *,
+                 root=None, paper_doc=None, no_adoption_reason=None):
     all_items = all_items if isinstance(all_items, list) else []
+    slot_label = "2.5" if slot == "2.5" else f"{slot}（台账槽位 2.5）"
+    kp_items = [item for item in all_items
+                if isinstance(item, dict) and "key_processing" in item]
+
+    # key_processing 只在“合并后一条 adopted 都没有”时才是合法收口；
+    #   有 adopted 时它是把 downgraded 项混进创新点小节的后门。
+    if adopted and kp_items:
+        issues.append(
+            "只有在合并后没有任何 adopted 时才允许 key_processing："
+            f"当前有 {len(adopted)} 条 adopted，downgraded 项不能和 adopted 创新"
+            "一起混进创新点小节；请删除 key_processing，或按现规则把降级项写进局限/负结果"
+        )
+
     for item in all_items:
         if not isinstance(item, dict) or item.get("status") == "adopted":
             continue
+        if "key_processing" in item:
+            continue
         paper = item.get("paper")
         paper = paper if isinstance(paper, dict) else {}
-        if str(paper.get("section", "")).startswith("2.5"):
+        if _in_innovation_section(paper.get("section"), slot):
             issues.append(
-                f"{item.get('id', '?')} 的状态是 {item.get('status')!r}，却登记在 2.5："
-                "rejected/downgraded 的项不能写进“本文主要创新点”，只能进局限/负结果"
+                f"{item.get('id', '?')} 的状态是 {item.get('status')!r}，却用 paper 登记在 "
+                f"{slot_label}：rejected/downgraded 的项不能算作 adopted 创新；"
+                "若要在正文里作为「关键处理」如实写，请改用 key_processing"
+                "（section/claim_id），否则只能进局限/负结果"
             )
+
     for item in adopted:
         tag = f"{item.get('id', '?')}.paper"
         paper = item.get("paper")
@@ -726,7 +919,7 @@ def _check_write(issues, adopted, all_items=()):
                 f"{tag} 缺失：⑨ 必须在 {PAPER_REL} 登记它写进哪一节、哪个 claim")
             continue
         if not _text(paper.get("section")):
-            issues.append(f"{tag}.section 必须非空（如 2.5）")
+            issues.append(f"{tag}.section 必须非空（如 {slot_label}）")
         if not _text(paper.get("claim_id")):
             issues.append(f"{tag}.claim_id 必须非空（正文里可核对的 claim 标识）")
         if (item.get("kind") or "innovation") == "contribution":
@@ -736,9 +929,9 @@ def _check_write(issues, adopted, all_items=()):
                 issues.append(
                     f"{tag} 的 ⑤ 复核不是 PASS（{audit.get('verdict')!r}）："
                     "contribution 也不能绕过 ⑤；先回 ②/④ 修")
-            if not str(paper.get("section", "")).startswith("2.5"):
+            if not _in_innovation_section(paper.get("section"), slot):
                 issues.append(
-                    f"{tag}.section 必须写到 2.5（「模型特点与关键处理」），"
+                    f"{tag}.section 必须写到 {slot_label}（「模型特点与关键处理」），"
                     "不要塞进负结果/局限")
             continue
         measurement = item.get("measurement")
@@ -750,37 +943,99 @@ def _check_write(issues, adopted, all_items=()):
         if audit.get("verdict") != "PASS":
             issues.append(
                 f"{tag} 的 ⑤ 复核不是 PASS（{audit.get('verdict')!r}）："
-                "adopted 项不能进入论文 2.5；先回 ④/② 修，或降级为 downgraded"
+                f"adopted 项不能进入论文 {slot_label}；先回 ④/② 修，或降级为 downgraded"
             )
         if (primary.get("guard_passed") is False
-                and str(paper.get("section", "")).startswith("2.5")):
+                and _in_innovation_section(paper.get("section"), slot)):
             issues.append(
-                f"{tag} 的主答案偏离超 guard：即使有独立证据，也不能写进 2.5；"
+                f"{tag} 的主答案偏离超 guard：即使有独立证据，也不能写进 {slot_label}；"
                 "只能作为条件性对照/局限，或先降级为 downgraded/关键处理"
             )
         rob_any = item.get("robustness")
         rob_any = rob_any if isinstance(rob_any, dict) else {}
-        if (str(paper.get("section", "")).startswith("2.5")
+        if (_in_innovation_section(paper.get("section"), slot)
                 and rob_any.get("survives") is not True):
             issues.append(
-                f"{tag} 写进 2.5 但 robustness.survives 不是 true："
-                "2.5 的每一项都必须有通过的稳健性检验；不稳的只能进关键处理/局限"
+                f"{tag} 写进 {slot_label} 但 robustness.survives 不是 true："
+                f"{slot_label} 的每一项都必须有通过的稳健性检验；不稳的只能进关键处理/局限"
             )
         if item.get("core") is True:
-            if not str(paper.get("section", "")).startswith("2.5"):
-                issues.append(f"{tag}.section 必须是 2.5（核心创新写在“本文主要创新点”）")
+            if not _in_innovation_section(paper.get("section"), slot):
+                issues.append(
+                    f"{tag}.section 必须是 {slot_label}（核心创新写在“本文主要创新点”）")
             rob = item.get("robustness")
             rob = rob if isinstance(rob, dict) else {}
             if rob.get("survives") is False:
                 issues.append(
                     f"{tag} 是 core 但 robustness.survives=false："
-                    "不能继续放在 2.5，降级为 supporting/关键处理"
+                    f"不能继续放在 {slot_label}，降级为 supporting/关键处理"
                 )
-    if not adopted:
+    if adopted:
+        return
+
+    # 合并后 adopted 为空：允许“诚实的无采纳论文”，但要有论文侧证据
+
+    covered = set()
+    for item in kp_items:
+        iid = str(item.get("id") or "?")
+        if item.get("status") != "downgraded":
+            issues.append(
+                f"{iid}.key_processing 只对 status=downgraded 的项有效；"
+                "adopted/rejected 项不要用 key_processing")
+            continue
+        reason = str(item.get("downgrade_reason") or "").strip()
+        if len(reason) < 12:
+            issues.append(
+                f"{iid}.downgrade_reason 必须写清降级原因（至少 12 字），不能写 'x'")
+        if not _downstream_failed(item):
+            issues.append(
+                f"{iid}.key_processing 缺少 ④/⑥ 的失败证据"
+                "（measurement.passed=false 或 robustness.survives=false）："
+                "设计期自述降级不能算关键处理")
+            continue
+        kp = item.get("key_processing")
+        if not isinstance(kp, dict):
+            issues.append(f"{iid}.key_processing 必须是对象")
+            continue
+        if not _in_innovation_section(kp.get("section"), slot):
+            issues.append(
+                f"{iid}.key_processing.section 必须写 {slot_label}（模型特点与关键处理）")
+            continue
+        if not _text(kp.get("claim_id")):
+            issues.append(f"{iid}.key_processing.claim_id 必须非空")
+            continue
+        covered.add(iid)
+
+    note = ""
+    if isinstance(paper_doc, dict):
+        note = str(paper_doc.get("note") or paper_doc.get("unregistered_because") or "")
+    downgraded_ids = _downgraded_contribution_ids(all_items)
+    note_ok = _paper_note_ok(note, slot, downgraded_ids)
+
+    missing = [iid for iid in sorted(downgraded_ids)
+               if iid not in covered and not _mentions_id(note, iid)]
+    if missing:
         issues.append(
-            "论文 2.5 不能为空：至少要有 1 条 adopted innovation 或 adopted contribution"
-            "（kind=contribution，写「模型特点与关键处理」）；"
-            "只有 no_adoption_reason 不够——那会让读者觉得整篇没有贡献"
+            "INNOVATION_PAPER.json 没有覆盖这些降级 contribution："
+            + "、".join(missing)
+            + "；每一条要么写 key_processing（section/claim_id），要么在 note 里点名")
+    if not covered and not note_ok:
+        issues.append(
+            "INNOVATION_PAPER.json 无法证明论文 "
+            f"{slot_label} 非空：既没有 key_processing，也没有满足条件的 note/"
+            "unregistered_because（≥60 字、点名小节与至少两处关键处理、带证据 token）"
+        )
+
+    required = max(2, len(covered) or 2)
+    found_section, n_marks = _paper_key_processing(root, slot)
+    if not found_section:
+        issues.append(
+            "INNOVATION_PAPER.json 声称论文有关键处理，但论文里找不到"
+            f"「{PAPER_KEY_PROCESSING_TITLE}」小节；不能在 sidecar 里补一段话代替正文")
+    elif n_marks < required:
+        issues.append(
+            f"论文 {slot_label} 只有 {n_marks} 个「关键处理X：」标记，"
+            f"至少要有 {required} 个；空小节/只有标题不算"
         )
 
 
@@ -804,8 +1059,9 @@ def validate(root, stage="design"):
         _merge_sidecar(root, MEASUREMENT_REL, data, issues)
     if stage in ("robustness", "write", "all"):
         _merge_sidecar(root, ROBUSTNESS_REL, data, issues)
+    paper_doc = None
     if stage in ("write", "all"):
-        _merge_sidecar(root, PAPER_REL, data, issues)
+        paper_doc = _merge_sidecar(root, PAPER_REL, data, issues)
     adopted, core = _check_design(data, root, issues, stage=stage)
     if stage in ("code", "audit", "robustness", "write", "all"):
         _check_measurement(root, issues, adopted)
@@ -821,7 +1077,10 @@ def validate(root, stage="design"):
     if stage in ("robustness", "write", "all"):
         _check_robustness(issues, adopted, core)
     if stage in ("write", "all"):
-        _check_write(issues, adopted, data.get("items", []))
+        _check_write(issues, adopted, data.get("items", []),
+                     slot=_innovation_slot(root), root=root,
+                     paper_doc=paper_doc,
+                     no_adoption_reason=data.get("no_adoption_reason"))
     return issues
 
 

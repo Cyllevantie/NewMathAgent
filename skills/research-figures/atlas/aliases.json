@@ -1,0 +1,34 @@
+{
+  "distribution_strip": {
+    "target": "distribution_box",
+    "index": "D09"
+  },
+  "forest_plot": {
+    "target": "dot_interval",
+    "index": "D14"
+  },
+  "ablation_bars": {
+    "target": "grouped_bars",
+    "index": "D16"
+  },
+  "feature_importance": {
+    "target": "grouped_bars",
+    "index": "D16"
+  },
+  "composition_heatmap": {
+    "target": "annotated_heatmap",
+    "index": "D18"
+  },
+  "table_heatmap": {
+    "target": "annotated_heatmap",
+    "index": "D18"
+  },
+  "taylor": {
+    "target": "taylor_diagram",
+    "index": "D23"
+  },
+  "surface3d_response": {
+    "target": "surface3d",
+    "index": "D25"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "C5",
+  "label": "青红",
+  "role": "reference",
+  "description": "D21 的 CatBoost 双色对提升为库级家族：青 + 红，适合两序列对照和类别图。",
+  "source": "D21 原 CatBoost 双色对，现作为 C5 家族锚点",
+  "anchor_pair": ["#0F766E", "#B91C1C"],
+  "anchor_pair_fill": ["#62BCB2", "#D96961"],
+  "categorical_line": [
+    "#0F766E",
+    "#B91C1C",
+    "#1B9E77",
+    "#D95F02",
+    "#7570B3",
+    "#E7298A",
+    "#4D7C0F",
+    "#B45309"
+  ],
+  "categorical_fill": [
+    "#62BCB2",
+    "#D96961",
+    "#A6D854",
+    "#FC8D62",
+    "#8DA0CB",
+    "#E78AC3",
+    "#B3DE69",
+    "#FDB462"
+  ],
+  "bar_series": ["#62BCB2", "#D96961", "#A6D854", "#FC8D62", "#8DA0CB", "#E78AC3"],
+  "semantic": {
+    "ink": "#1F2937",
+    "line": "#475569",
+    "grid": "#E2E8F0",
+    "box": "#CBD5E1",
+    "warn": "#EF4444",
+    "positive": "#15803D",
+    "highlight": "#D97706",
+    "muted": "#94A3B8",
+    "paper": "#FFFFFF"
+  },
+  "sequential": "YlOrRd",
+  "diverging": "RdBu_r",
+  "surface": "YlOrRd",
+  "notes": [
+    "青/红对红绿色盲相对安全，但红仍只用于强调/警示，不要和 positive 混用。",
+    "连续场仍按物理量取 cmap；YlOrRd 的低端偏浅，使用时给 under 色或裁掉近白端。"
+  ]
+}

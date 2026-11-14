@@ -4,10 +4,10 @@
 附录第 1 页的版式形状是：
 
     demo 交互式网页与工程实现展示          ← 与 A.x 同级的小节标题（14.9pt 粗体）
-    图A1：药材烘干交互式网页截图            ← 图
+    图A1：交互式网页截图                    ← 图
     页面把论文的建模链路（统一建模内核→…）   ← 几段介绍
     ……
-    A.1  问题一、二的误差与守恒汇总          ← 原有的 A.x 小节**跟在后面**
+    A.1  原有附录小节                        ← 原有的 A.x 小节**跟在后面**
 
 **demo 段必须整段放在 A.1 之前**：若把图插在 `\\subsection*{A.1 …}` 标题**之后**、正文之前，
 A.1 的标题会与它自己的正文被一张图劈开。demo 自成一段、整段放在 A.1 之前，
@@ -139,10 +139,12 @@ def ensure_demo_figure(root, png, intro, caption=DEMO_CAPTION):
 
     text = tex.read_text(encoding="utf-8")
 
-    # ---- 1) 摘掉上一轮那一段（幂等）----
+    # 1) 摘掉上一轮那一段（幂等）
+
     text, n_dropped = _strip_demo_block(text)
 
-    # ---- 2) 剩下的图按文中先后重新编号：第 i 张（0 基）→ A(i+2)（demo 占 A1）----
+    # 2) 剩下的图按文中先后重新编号：第 i 张（0 基）→ A(i+2)（demo 占 A1）
+
     #    旧号从**每个 `\appfigure` 的图题**里取（那才是图真正出现的先后）。
     old_nums = []
     for m in APPFIGURE_RE.finditer(text):
@@ -155,13 +157,15 @@ def ensure_demo_figure(root, png, intro, caption=DEMO_CAPTION):
         text = FIG_LABEL_RE.sub(
             lambda m: f"图 A{mapping.get(int(m.group(1)), int(m.group(1)))}", text)
 
-    # ---- 3) 图件落盘（.pdf 供 LaTeX，.png 留档，与根 figures/ 的惯例一致）----
+    # 3) 图件落盘（.pdf 供 LaTeX，.png 留档，与根 figures/ 的惯例一致）
+
     figdir = root / APPENDIX_FIGDIR
     figdir.mkdir(parents=True, exist_ok=True)
     _png_to_pdf(png, figdir / f"{DEMO_FIGURE_ID}.pdf")
     shutil.copy2(png, figdir / f"{DEMO_FIGURE_ID}.png")
 
-    # ---- 4) 整段插到**所有 A.x 小节之前** ----
+    # 4) 整段插到**所有 A.x 小节之前
+
     lines = text.split("\n")
     at = next((i for i, l in enumerate(lines) if SUBSECTION_RE.match(l)), 0)
     block = _build_block(intro, caption)

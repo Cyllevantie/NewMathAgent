@@ -1,10 +1,10 @@
 # 几何图分支
 
-用于一般数学物理、空间结构与教学示意。7Route-diagram 负责解释性几何图；由计算结果驱动的实际曲面（数值场/响应面）由 4Coding-and-computation 只交数据层（figures/data + spec + lock），仍由 7Route-diagram 渲染并写成品，④ 不写画布。图怎么排（嵌入尺寸、图注格式、浮体位置）归 14Layout-and-format —— 也就是：图画得对不对归 7Route-diagram（category=diagram），图排得好不好归 14Layout-and-format（category=presentation）。两者复用 docs/VISUALIZATION.md 的登记、导出和实际目检流程。
+用于一般数学物理、空间结构与教学示意。7Route-diagram 负责解释性几何图；由计算结果驱动的实际曲面（数值场/响应面）由 4Coding-and-computation 只交数据层（figures/data + lock），仍由 7Route-diagram 渲染并写成品，④ 不写画布。图怎么排（嵌入尺寸、图注格式、浮体位置）归 14Layout-and-format —— 也就是：图画得对不对归 7Route-diagram（category=diagram），图排得好不好归 14Layout-and-format（category=presentation）。两者复用 docs/VISUALIZATION.md 的登记、导出和实际目检流程。
 
 ## 选型
 
-先在 FIGURE_PLAN 中列出对象、必要关系、坐标/单位、图中符号、用途和是否按比例。图必须对应已确认的模型关系，而非漂亮但未经核实的猜想。
+⑦ 从建模报告（§3.4「图：」清单、§6.3 动域、§7–10 各问模型）提取对象与必要关系，把决策写进 `reports/DRAWIO_REPORT.md` 的「几何/机理图决策」表：一行一个视图，写清 `回答什么 / 与谁互补 / 不画会怎样 / 比例 / claim / 决策`，多视图图另写 `chain`。④ 的 `FIGURE_TASKS.md` 只列数据图任务，不再承担几何图清单。⑦ 渲染后的正文/附录归属写进 `reports/FIGURE_PLAN.md`。图必须对应已确认的模型关系，而非漂亮但未经核实的猜想；不要按模板数量堆图。
 
 - 局部角度、截面、尺寸和共面关系：二维等比例矢量图。
 - 必须理解空间结构：三维整体图，搭配需要的截面或投影。示意投影注明类型；不能把正交投影当透视关系或遮挡判断。
@@ -12,14 +12,16 @@
   对象本身有三维结构（圆柱/球/多层介质/空间坐标与方位）、或量随两个参数变化（响应面、
   多变量关系、优化地形）时，硬压成二维会把一整层信息丢掉。判据只有"第三维真有变量含义"
   一条 —— 不是"图好看"。配齐三件：视角可读、遮挡交代、**投影有歧义就配一张二维投影/切片**。
-  非数据示意图仍守"半栏以内"；流程图/结构图/物理立体图都可以沿用正文图 1
+  普通非数据示意图守"半栏以内"；**第五类物理立体图例外**：按
+  `skills/7Route-diagram/references/physical-3d.md` 的 2026-10-22 口径，同模型合并、
+  不同模型分开，每张 180 mm 多视角。流程图/结构图/物理立体图都可以沿用正文图 1
   `fig_roadmap` 的同一套低饱和语义色（灰度可读），不再强制黑白。
 - 数值场、响应曲面：复用实际计算网格；轴和色标保留物理单位。
-- 流程与模块关系：继续使用 paper-diagram/DrawIO，避免将几何解释改画成文字框图。
+- 流程与模块关系：继续使用 research-figures 的 draw.io 模块，避免将几何解释改画成文字框图。
 
 ## 第五类：物理立体 / 3D 剖切示意图（`fig_geometry_3d`）
 
-三维几何不再只有 `visualization.geometry.orthographic()` 这一条投影工具。
+三维几何不再只有 `lib.visualization.geometry.orthographic()` 这一条投影工具。
 第五类图有专用后端，完整规范（按问判重、四条路线、10 条自检）见
 `../skills/7Route-diagram/references/physical-3d.md`。要点：
 
@@ -27,7 +29,7 @@
 |---|---|---|
 | A 透明线框 + 2D 剖切 | 内部径向分层、坐标映射、边界；实体不透明会挡住内部 | `skills/7Route-diagram/assets/physical3d/style3d.py` |
 | B 实心剖切 | 实体圆柱/球/多层介质的楔形/半剖；隐藏面、剖面填充 | `skills/7Route-diagram/assets/physical3d/solid3d.py` |
-| C 数据场曲面/切片 | 计算结果场 $T(r,t)$ / $C(r,t)$；读 `figures/data`，不重算 | `figure-studio` + `solid3d.surface()` |
+| C 数据场曲面/切片 | 计算结果场 $T(r,t)$ / $C(r,t)$；读 `figures/data`，不重算 | `research-figures` 数据图模块 + `solid3d.surface()` |
 | D 交互 3D | 网页 demo，不是论文静态图；交 ⑯ | ⑯ 用 `skills/16Web-demo/assets/scene3d.js` 整段内联实现 |
 
 **画几张**：每个子问题先判“几何是否真的不同”。只差时间窗/参数/输出的两个问合成一张
@@ -39,7 +41,7 @@ Route B 还会写 `*.scene.json`（投影、相机、面片数、标签 bbox）�
 
 ## 公共工具
 
-`visualization.geometry` 提供：
+`lib.visualization.geometry` 提供：
 
 - orthographic(points, azimuth=30, elevation=20)：Nx3 坐标到二维视平面，返回投影坐标；不计算遮挡或物理判据。
 - angle_marker(ax, vertex, ray1, ray2, radius=..., label=...)：给定三点标注较小夹角，拒绝退化射线。

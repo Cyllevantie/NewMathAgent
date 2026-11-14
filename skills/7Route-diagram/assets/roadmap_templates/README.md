@@ -9,8 +9,8 @@
 
 1. 图内数值必须来自**当前题目**的 `ANALYSIS_MODELING_REPORT.md` / `RESULTS_REPORT.md`；
    不得把参考图里的旧数值抄进来。
-2. Q1–Q4 的语义色取 `config/visualization.json` 的 `question_palette`，不用参考图像素值。
+2. Q1–Q4 的语义色优先取 `config/visualization.json` 的 `roadmap_question_palette`（低饱和）；没有这个键才回退 `question_palette`，不用参考图像素值。
 3. 先按 `flow1` 的“路由树 + Q 分色 + 结果文档”生成；若内容/页面放不下，改用 `flow2` 泳道；
    两者都不适合时才回退到紧凑 route tree，并在 `DRAWIO_REPORT.md` 写清原因。
 4. 参考图只用于结构、层级和配色语义；文字、数值、方法名、判据必须逐项对当前报告核实。
-5. 生成后跑 `skills/paper-diagram/scripts/check_layout.py`，并打开 PNG 目检；不能用“XML 看起来对”代替目检。
+5. 生成后跑 `skills/research-figures/diagrams/scripts/check_layout.py`，并打开 PNG 目检；不能用“XML 看起来对”代替目检。

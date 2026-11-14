@@ -355,9 +355,10 @@ F-5 抽稀+去边线）让 ④ 回退一轮，连带 ⑤结果可信度审计 37
    - **四条硬判据**（缺一 ⇒ 说明要动数值/口径 ⇒ 才走交回）：
      ① `figures/data`·`figures/spec`·`*.lock.json`·`code/`·`results/`·`*.npz`·`sources` 逐字节相同；
      ② 重渲 + 重新登记 + 重新目检；③ `python -m lib.visualization audit` PASS；
-     ④ `python skills/figure-studio/scripts/figure_lock.py verify --root .` PASS。
+     ④ `python skills/research-figures/data-figures/scripts/figure_lock.py verify --root .` PASS。
    - `skills/8Figure-gate/SKILL.md` 的三处去向：画法/契约（`[lock:contract]`）由 ⑦ 就地改；
-     数据层 `[lock:data]` 由驱动直接回 ④；每条 issue 必须带 `figure_id`，⑦ 只重渲被点名的图。
+     数据层 `[lock:data]` 由驱动转 ⑤（`target=audit`），由 ⑤ 确认后回 ④，⑧ 不直接回 ④；
+     每条 issue 必须带 `figure_id`，⑦ 只重渲被点名的图。
    - 未打回但可优化的项写入 `reports/FIGURE_POLISH_QUEUE.json`；不阻塞链，⑦ 下次运行时按图处理。
 2. 守卫：`regression/test_stale_noise.py::FigurePolishAuthorityTests`（4 条）钉住上面这些措辞
    —— 授权只写在文本里，文本被改回去 = 结构被改回去。
@@ -407,7 +408,7 @@ G12 关掉之后，一次"画法类 FAIL"的代价已从 2h51m 降到 ~50 min �
 |---|---|---|
 | 1 | 阈值低于坏样本 | 当时那份摘要实测 919 个非空白字符，下限设的是 900 ⇒ 判据对它毫无反应。（坏样本的数 990/78.6% 已经量过并写进了注释，然后设了一个能从它下面穿过去的阈值 —— 这是本条最该记的一笔） |
 | 2 | warning 在本仓库无人消费 | `_manual_checks` 与 `_mechanical_floor` 都是 `audit()` = `inspect()["issues"]`；`reports/PUBLICATION_CHECK.json` 的 `warnings` 全仓库没有一处读（grep 确认）⇒ 提示级判据等于没写 |
-| 3 | 规则层反向指标 | `norms`「摘要写作要点」与 ⑨ 的 SKILL 都写着「约 850–950 字内安全」—— 读起来是上限，实践上每份摘要都收在 900 上下 |
+| 3 | 规则层反向指标 | 当时 `norms`「摘要写作要点」与 ⑨ 的 SKILL 都写着「约 850–950 字内安全」—— 读起来是上限，实践上每份摘要都收在 900 上下 |
 | 4 | 就算判死也回错人 | `publication` 类问题的回退目标被 `_mechanical_floor` 写死 ⑩排版，而摘要文字是 ⑨ 的产出（⑩ 无权改内容）⇒ 判给 ⑩ 必然下一轮同样 FAIL |
 
 最硬的一条证据：⑨ 自己的报告 `reports/WRITING_REPORT.md:115` 白纸黑字写着 ——
@@ -452,8 +453,7 @@ G12 关掉之后，一次"画法类 FAIL"的代价已从 2h51m 降到 ~50 min �
 - 目检结论：整栏目检可读、无叠印/缺字/裁切，作已知披露项（详见 `reports/FORMAT_REPORT.md` 未处理项 1）。
 
 怎么彻底解决（留下轮 ⑦）：把自然宽从 242.4 mm 压到 **≤235 mm**（或把字号抬到 ≈11.9 pt）⇒
-整张重排 + 重新登记 + 重新目检。生成器是 `skills/paper-diagram/scripts/roadmap_5band.py`
-（改它等于改下一轮）。⑦ 已实测：只提字号会触发 drawio 版式体检 14/24/38/49 条失败，
+整张重排 + 重新登记 + 重新目检。⑦ 已实测：只提字号会触发 drawio 版式体检 14/24/38/49 条失败，
 所以这不是"改一个数"的事。
 
 ---
@@ -523,5 +523,4 @@ G12 关掉之后，一次"画法类 FAIL"的代价已从 2h51m 降到 ~50 min �
 | 13 | 中文文献支线进 ① | 已写进 `skills/1Literature-orientation/SKILL.md` |
 
 `待修台账.md` 的 P1–P10 全部闭环（P1–P6、P8、P8b、P9、P10 早先已做；P7 即上表第 1 条）。
-其中 P5（流程图那个 L 形灰底块）的病因与守卫写在 `skills/paper-diagram/scripts/roadmap_5band.py`
-的注释与 `lib/visualization/quality.py::_edge_band_width` 里 —— 知识跟着代码走，不需要台账。
+其中 P5（流程图那个 L 形灰底块）的守卫在 `lib/visualization/quality.py::_edge_band_width`。

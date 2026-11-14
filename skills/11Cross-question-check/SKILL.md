@@ -8,12 +8,8 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 > 一致性核对口径可参考 `../_references/math_modeling_norms.md` 的符号/数据口径相关小节。
 > 通用执行纪律（增量返修 / 缩比预估 / 分段落盘 / 方法标记 / 返修只动清单内）见 `../_references/stage_discipline.md`。
-> 本阶段适用：一（增量返修，含 1.1 探针复用）、五（返修只动清单内）、六·6.1（先落骨架再深挖）。
-> 探针/量测脚本要复用（通用纪律 一·1.1）：本轮写的取证/量测脚本一律留在 `_tmp/`
-> （另有散落的在 `tmp/`，两个都要看）；下一轮开工第一步 = `ls _tmp/ tmp/` → 把上一轮
-> 为同一批对象写过的脚本先原样重跑（秒级，确认数在当前版本里还成立）→ 只对本轮新出现或改过
-> 的对象写新脚本。别每轮从零重写 —— 全链 776 个自写脚本里 **683 个（88%）只被用过一次**
-> 就再也没人碰。复用探针 ≠ 跳过复核：探针只是取证手段，判定仍逐条对着当前版本做。
+> 本阶段适用：一（增量返修，含 1.1 探针复用）、五（返修只动清单内）、六·6.1（先落骨架再深挖）、六·6.2（裁决侧车自检）。
+> 探针留在 `_tmp/`；下一轮先 `ls _tmp/ tmp/` 复用，再补新探针。探针只作取证，判定仍逐条对当前版本核。
 
 
 本阶段是完整工作流的第 11 步，位于论文撰写（9Paper-writing）与数学论证门禁（10Math-proof-gate）之后、评分标终审（12Rubric-final）之前。排版（14Layout-and-format）排在内容判据之后：本关与 ⑫ 都在排版之前判内容。排版只动版式、不改内容，所以驱动不会因此把本关拉回来重判 —— 被版式打磨过的内容判官会被标进 `state["layout_superseded"]`（面板上可见），需要时手动重跑该阶段。要害在于：每个子问题局部合理，合在一起可能互相矛盾（符号撞名、数据口径不一、前问结论被后问用错、时点/阈值跨问不一致）。本门禁在论文成稿后、评分标终审与 ⑭ 排版之前做一次全局一致性审查。
@@ -30,20 +26,35 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 在当前工作目录的 `reports/` 下创建 `CROSS_QUESTION_REVIEW.md`：
 
 - 逐检查项的结论与证据
-- 若 FAIL：明确"哪个子问题 × 哪个符号/口径/结论"需要改、退回哪个阶段（通常是 3analysis 改符号/口径后重跑 5coding/6Robustness 对应问，或仅 9Paper-writing 措辞修正）
+- 若 FAIL：明确"哪个子问题 × 哪个符号/口径/结论"需要改、退回哪个阶段（通常是 2Modeling-design 改符号/口径后重跑 4Coding-and-computation/6Robustness 对应问，或仅 9Paper-writing 措辞修正）
 - 末尾整题结论：PASS（可进终验）/ FAIL（退回）
 
-Web 裁决侧车（content-quality 启用时）：另写 `reports/CROSS_QUESTION_REVIEW.verdict.json`（v2；本阶段必查 ID 由驱动注入：
+Web 裁决侧车（content-quality 启用时）：另写 `reports/CROSS_QUESTION_REVIEW.verdict.json`（v2；本阶段必查 ID 由驱动注入：`task_fidelity` / `comparison_validity` / `narrative_consistency`）。
 
 > 判词挂在哪个检查项上，决定了它会不会拦链：
 > 驱动按 `check_ids` 反推类别（`lib/web/content_quality.py` 的 `RESULT_CHECK_CATEGORY`），
-> 而只有纯 `claim` 类判词会走「交给写作、不拦链」那条路（REVISE_CLAIM ⇒ 清单塞进 ⑨ 的提示 +
-> 后续终验核查）。所以：
+> 而只有纯 `claim` 类判词会走「交给 ⑬ 定点改写、改完回 ⑪ 复评」那条路
+> （REVISE_CLAIM ⇒ `fix_required` 交给 13Repair-by-rubric-verdict，**不是**塞给 ⑨ ——
+> ⑨ 排在 ⑪ 之前，提示送不到）。所以：
 > - 数字/单位/口径/图表与正文不符（能复算证伪）⇒ 挂在 `comparison_validity`（→ validation）
 >   或 `task_fidelity`（→ task_interpretation）上 ⇒ 实质类、该拦就拦；
 > - 只是表述不自洽/前后措辞矛盾（结论没错）⇒ 挂 `narrative_consistency` + `category: claim`。
-> 判词若全挂在 `narrative_consistency` 上 ⇒ 每一轮都会因为措辞级问题把整链停下
-> （而驱动里 `severity` 算出来没人读 ⇒ soft 与 hard 一样拦链）。该拦的拦、该放行的放行，靠这一栏分。task_fidelity/comparison_validity/narrative_consistency）。结构、category 路由与锚点要求见 `docs/CONTENT_QUALITY.md`「问题分类与机器裁决」——跨问若暴露题意/模型层不一致（同一约束语义不同、随机过程口径漂移）→ 返修 `analysis`，不能只交给写作措辞。 报告末尾裁决行与 JSON `status` 必须一致；程序校验不通过一律 UNVERIFIED，重试或披露不构成放行。
+> 判词若全挂在 `narrative_consistency` 上 ⇒ 会交给 ⑬ 改写并回 ⑪ 复评，不会因为措辞级
+> 问题把整链无限停下；复评仍按上一轮清单 + diff 判。该拦的拦、该放行的放行，靠这一栏分。
+
+结构、category 路由与锚点要求见 `docs/CONTENT_QUALITY.md`「问题分类与机器裁决」——跨问若暴露题意/模型层不一致（同一约束语义不同、随机过程口径漂移）→ 返修 `analysis`，不能只交给写作措辞。 报告末尾裁决行与 JSON `status` 必须一致；程序校验不通过一律 UNVERIFIED，重试或披露不构成放行。
+
+## 问题契约的跨问核对
+
+先跑 `python -m lib.problem_contract --root . --stage cross`，把机械结果并入 §1 覆盖表：
+
+- 同一指标在不同问的单位、绝对/相对口径、精度是否与 `PROBLEM_CONTRACT.json` 的 `claims` 一致；
+- 某问的交付窗口/全过程承载是否在另一问被正确引用（`delivery` 的 `series`/`model_scope`）；
+- 坐标表/图注的列义是否跨问混用（`coordinates`/`figures` 的 `system`、`mapping`）；
+- 事件阈值/步长是否被后问改口径（`events` 的 `threshold`/`output_step`）。
+
+`write` 目标的问题交 ⑬ 定点改；`code` 目标的结果/契约问题回 ④；不要用跨问“表述自洽”
+掩盖两问实际用了不同口径。
 
 ## 检查项
 
@@ -54,23 +65,80 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/CROSS_QUESTION
 5. 数值量级协调：不同问报告的同一指标量级是否一致；可疑跳变要标记。
 6. 对"跨问复用结果"做反向抽查：若某问结论强依赖另一问的中间值，独立口算/复核该中间值是否成立。
 
+## 首轮全量、复评增量（硬规则）
+
+> 复评若每次都「对当前盘面重审」，每轮还会新增一个扫描面，就永远收敛不了：
+> ⑬ 把拿到的判词改完了，门禁又翻出**首轮没扫过**的既有 soft。
+> **首轮必须一次扫完；复评只复核清单，不扫新面。**
+
+### 首轮（没有上一轮 verdict，或上一轮不是「交 ⑬ 后回来的」）
+
+必须**一次性扫完所有交付面**，并在 `CROSS_QUESTION_REVIEW.md` 的 §1 留下覆盖表：
+
+| 交付面 | 必查内容 |
+|---|---|
+| `paper/sections/*.tex`、`paper/blocks/abstract.tex` | 符号/口径/结论/数值；所有正文图题 |
+| `paper_appendix/sections/*.tex` | 同上；**所有 `\appfigure` 题注**（附录最容易漏） |
+| 全部 `\paperfigure` / `\paperfigurepair` / `\paperfigurepairw` / `\paperfigurestack` / `\appfigure` | 题注 vs 图内文字 vs `figures/manifest.json` 的 `caption`/`claim` 三者口径 |
+| `figures/manifest.json` | 每个图的 `caption`/`claim` 与正文/附录称法 |
+| `paper/main.pdf`、`paper_appendix/main.pdf` | `pdftotext -enc UTF-8` 文本层：题注与正文两句话是否同时印在交付件里 |
+| `results/*.json`、三份 reports | 跨问数值与口径 |
+
+开工先跑机械清单（只枚举、不判真伪；判真伪仍是你的活）：
+
+```text
+python skills/11Cross-question-check/scripts/caption_inventory.py --root . > _tmp/caption_inventory.json
+```
+
+它会把正文/附录所有图题与 manifest caption 列全；**逐条过一遍**，覆盖表里写明
+「题注 vs 图内文字 vs manifest」三处是否一致。首轮没扫完的面，复评轮**不许**补扫。
+
+### 复评轮（上一轮 verdict 存在，且是 ⑬ 交接回来的）
+
+只做两件事，**不扫新面、不新增检查族、不做第二轮全量审查**。
+**复评轮不得再 spawn 独立跨问审查子 agent**（首轮才允许那 1 个）：主 agent 按清单 + diff
+自己复核即可；重开面板会把同一批判词再审一遍，纯属浪费。
+
+1. **逐条复核上一轮 `fix_required` 里的判词是否真的落实**：重跑上一轮探针、grep 旧串、
+   读当前文件；关闭的从 `issues` 删除，没关闭的**沿用原 ID**留在 `issues`。
+2. **看 ⑬ 的改动块有没有引入新矛盾**：对照 `reports/_REVISION_DIFF.md`、
+   `reports/FIX_REPORT.json` 与 `tmp/*.before`；只有**由本轮 diff 直接引入**的新
+   hard（数值/模型/实现）才算 `issues`。
+
+复评轮**新发现**的问题按下面处置，不得扩大扫描面：
+
+| 新发现 | 写到哪 | 拦不拦链 |
+|---|---|---|
+| soft / `claim`（措辞、口径、图注、表述不自洽） | `advisories` | 不拦 |
+| hard（数值/模型/实现）且**由本轮 diff 直接引入** | `issues` | 拦 |
+| hard 但属于首轮漏扫的既有项（不在 diff 里） | `advisories`，注明「首轮漏扫」 | 不拦 |
+
+**soft/claim 不得写进 `issues`、不得判 FAIL**；只有上一轮清单里未关闭的项和本轮 diff
+直接引入的 hard 才配拦链。这不是放水：首轮已经把该扫的面扫完了，复评轮再冒出来的
+soft 是首轮漏扫的既有项，不是 ⑬ 修坏的。
+
+> 同一问题复评时**必须沿用原 ID**；新问题才用新 ID。驱动按 ID 判「是不是上一轮的」——
+> 改了 ID 会被当成新 soft 降级，等于把没关闭的问题静默放行。
+>
+> 如果复评时发现首轮漏了一整面：**不要**在这一轮补扫，记 `advisories` 并写明
+> 「首轮漏扫：<面>」，交下一轮首轮全量。这是为了让环路有终点，不是放行缺陷。
+
 ## 执行方式
 
 1. 先落骨架（§六·6.1）：开工第一步就写 `CROSS_QUESTION_REVIEW.md` 与 `.verdict.json`（`status=UNVERIFIED`、`issues: []`），**不要等查完再写**。子 agent + 复算极容易吃光整段时间；产物留到最后写，一旦跑到没气现场就是一片空白——驱动只报「阶段未成功完成：failed」，读不出任何结论。骨架是占位不是结论，每查完一项必须回填。
 2. 通读各 reports，建立全局符号与口径表。
 3. 逐检查项核对，记录证据行号。
-4. 用 Agent 工具 spawn 一个独立审查子 agent 复核关键项（尤其结论自洽与数值协调）。
+4. **仅首轮**用 Agent 工具 spawn 一个独立审查子 agent 复核关键项（尤其结论自洽与数值协调）；
+   复评轮跳过这一步（见上「复评轮」）。
 5. 汇总定稿 `CROSS_QUESTION_REVIEW.md`。
 
 > **不要自己造重算脚本去验证子 agent 的结论**——那是子 agent 的活，而且它会串行烧掉你在关键路径上的时间（报告只有你能写，你的复算有替代品）。抽查只验子 agent 给出的具体数字，用几分钟内跑得完的短脚本。
 
 ### 取证要批量、判词写作要按严重度分档（成本账）
 
-本阶段的成本画像：**207 次 PowerShell/python 调用、82 个写文件、80 次改文件**，
-比另一轮（385 次工具调用）多了 46%，整段花了 **41.5 分钟**（同等深度的工作本可 15~23 分钟）。
-其中很大一块一次结论都没多出来：
+本阶段的成本主要来自反复起进程和反复写小脚本：结论没多出几条，时间却耗在冷启动上。
 
-- 每次 `python.exe` 启动 + import fitz/pandas/matplotlib 是 **3~8 秒**。207 次 ⇒ **约 17 分钟纯启动开销**。
+- 每次 `python.exe` 启动 + import fitz/pandas/matplotlib 都有固定启动开销；调用越多，纯启动成本越高。
 - 每条判词各写一个 `.py`、各起一个进程 ⇒ 脚本目录爆炸、进程反复冷启动。
 
 所以：
@@ -85,12 +153,12 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/CROSS_QUESTION
    - `hard`（会拦链、要回退上游）：写完整证伪链 —— 多路证据、给读数、给反解；
    - `soft` 与 `advisories`（不拦链）：只写一条最直接的证据（`文件:行` + 读数）与打算怎么改。
      侧车不是论文，堆字数不增信，只增生成时间。
-4. 报告与侧车边查边回填（§六·6.1），但回填的是结论，不是草稿的反复重写 —— 改文件次数
-   计入上面的成本账：80 次里有一部分是同一段话改三遍。
+4. 报告与侧车边查边回填（§六·6.1），但回填的是结论，不是草稿的反复重写 ——
+   同一段话反复改三遍会明显拖长本阶段；改文件次数要计入成本账。
 
 ## 门禁动作
 
-- PASS：标记后可进入 15Verification。终验可引用本报告说明"全局一致，已核对"。
+- PASS：标记后可进入 12Rubric-final（评分标终审）。终验时可引用本报告说明"全局一致，已核对"。
 - FAIL：给修改清单退回对应子问题修复；修复后复跑本审查。
 
 ## 阶段边界

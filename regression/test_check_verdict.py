@@ -109,6 +109,13 @@ class CheckVerdictTests(unittest.TestCase):
         self.assertEqual(rc, 2, f"找不到侧车是环境问题，应当 2，实际 {rc}\n{out}")
         self.assertIn("verdict.json", out)
 
+    def test_non_strict_root_does_not_run_content_quality(self):
+        self._mk("cross", self._passing_checks("cross"))
+        (self.root / "config/content_quality.json").unlink()
+        rc, out = _run(["--stage", "cross", "--root", str(self.root)])
+        self.assertNotIn("内容审查需要 version 2", out,
+                         "没开 content_quality 的 root 不能先拒 v2、又要求 v2")
+
     def test_stage_field_is_used_to_find_the_sidecar(self):
         """按侧车里的 `stage` 找，不维护"阶段→报告名"第二张表（少一处会漂的知识）。"""
         self._mk("cross", self._passing_checks("cross"))

@@ -1,0 +1,96 @@
+{
+  "zh": {
+    "font": "Microsoft YaHei",
+    "fallback": [
+      "Microsoft YaHei",
+      "SimHei",
+      "Noto Sans CJK SC",
+      "DejaVu Sans"
+    ],
+    "body_pt": 9.0,
+    "axis_pt": 9.0,
+    "tick_pt": 8.0,
+    "legend_pt": 8.0,
+    "panel_title_pt": 9.0,
+    "small_pt": 7.5,
+    "min_pt": 7.5
+  },
+  "en": {
+    "font": "Arial",
+    "fallback": [
+      "Arial",
+      "Helvetica",
+      "Liberation Sans",
+      "DejaVu Sans"
+    ],
+    "body_pt": 7.0,
+    "axis_pt": 7.2,
+    "tick_pt": 6.5,
+    "legend_pt": 6.5,
+    "panel_title_pt": 7.5,
+    "small_pt": 6.0,
+    "min_pt": 6.0
+  },
+  "zh_half": {
+    "font": "Microsoft YaHei",
+    "fallback": [
+      "Microsoft YaHei",
+      "SimHei",
+      "Noto Sans CJK SC",
+      "DejaVu Sans"
+    ],
+    "body_pt": 8.0,
+    "axis_pt": 8.0,
+    "tick_pt": 7.0,
+    "legend_pt": 7.0,
+    "panel_title_pt": 8.0,
+    "small_pt": 7.0,
+    "min_pt": 7.0
+  },
+  "en_half": {
+    "font": "Arial",
+    "fallback": [
+      "Arial",
+      "Helvetica",
+      "Liberation Sans",
+      "DejaVu Sans"
+    ],
+    "body_pt": 7.0,
+    "axis_pt": 7.0,
+    "tick_pt": 6.0,
+    "legend_pt": 6.0,
+    "panel_title_pt": 7.0,
+    "small_pt": 6.0,
+    "min_pt": 6.0
+  },
+  "serif": {
+    "font": "Times New Roman",
+    "fallback": [
+      "SimSun",
+      "DejaVu Serif"
+    ],
+    "body_pt": 9.0,
+    "axis_pt": 9.0,
+    "tick_pt": 8.0,
+    "legend_pt": 8.0,
+    "panel_title_pt": 10.0,
+    "small_pt": 7.0,
+    "min_pt": 6.5,
+    "display_pt": 20.0
+  },
+  "serif_display": {
+    "font": "Times New Roman",
+    "fallback": [
+      "SimSun",
+      "DejaVu Serif"
+    ],
+    "body_pt": 18.0,
+    "axis_pt": 20.0,
+    "tick_pt": 19.0,
+    "legend_pt": 18.0,
+    "panel_title_pt": 20.0,
+    "small_pt": 16.0,
+    "min_pt": 14.0,
+    "display_pt": 20.0
+  }
+}

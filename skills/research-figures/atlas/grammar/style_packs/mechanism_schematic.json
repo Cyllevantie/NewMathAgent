@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "name": "mechanism_schematic",
+  "use": "2D 机理示意：受力图、斜面/滑轮/连接体/弹簧/小车，以及圆锥曲线、极坐标、滚轮轨迹这类构造图。",
+  "source": "figures/data/斜面受力图、水平受力图、滑轮组、连接体、弹簧振子、小车轨道、受力分析图、悬挂平衡、圆锥曲线、圆锥截面、极坐标图、滚轮轨迹图",
+  "colors": {
+    "ink": "#1F2937",
+    "edge": "#374151",
+    "wedge_fill": "#F3EFE6",
+    "block_fill": "#E8EEF7",
+    "hatch": "#B6C2CF",
+    "force": "#C0504D",
+    "angle": "#64748B",
+    "paper": "#FFFFFF",
+    "accent": "#C77700"
+  },
+  "line": {
+    "edge_width": 1.4,
+    "ground_width": 1.2,
+    "hatch_width": 0.8,
+    "arrow_width": 1.3,
+    "arrow_head": 11.0,
+    "arc_width": 1.0
+  },
+  "text": {
+    "label_pt": 9.0,
+    "angle_pt": 8.5,
+    "min_pt": 7.5
+  },
+  "layout": {
+    "figsize": [6.0, 4.4],
+    "dpi": 300,
+    "facecolor": "white",
+    "aspect": "equal",
+    "pad": 0.08
+  },
+  "rules": [
+    "力箭头从质心或接触点出发，箭头长度按同一比例；不要为了好看改长度。",
+    "角度弧只标题目要的角度；角度文字放在弧外侧。",
+    "地面/墙面用短斜线或浅填充，不能比主体更抢眼。",
+    "一个面板只讲一个力学/几何关系；需要多个对象时分面板，不叠在一张上。"
+  ]
+}

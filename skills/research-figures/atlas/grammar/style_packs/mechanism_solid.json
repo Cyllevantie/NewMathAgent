@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "name": "mechanism_solid",
+  "use": "渐变实体：只表现物理对象的外观整体，不剖切、不开窗。",
+  "source": "figures/data/渐变蓝结构图",
+  "colors": {
+    "body_stops": [
+      [0.0, "#0B3159"],
+      [0.18, "#14508F"],
+      [0.36, "#2E73B4"],
+      [0.46, "#8FC7E8"],
+      [0.5, "#E8F7FF"],
+      [0.54, "#8FC7E8"],
+      [0.64, "#2E73B4"],
+      [0.82, "#14508F"],
+      [1.0, "#0B3159"]
+    ],
+    "soft_stops": [
+      [0.0, "#7FB6D8"],
+      [0.42, "#CFE8F7"],
+      [0.5, "#E8F7FF"],
+      [0.58, "#CFE8F7"],
+      [1.0, "#7FB6D8"]
+    ],
+    "edge": "#123E6B",
+    "end_fill": "#14508F",
+    "paper": "#FFFFFF",
+    "dim": "#5B7FA6",
+    "dim_text": "#1F3A5F",
+    "accent": "#C77700"
+  },
+  "fill": {
+    "body_alpha": 0.94,
+    "end_alpha": 0.9
+  },
+  "line": {
+    "edge_width": 1.1,
+    "dim_width": 0.8
+  },
+  "text": {
+    "dim_pt": 8.8,
+    "note_pt": 9.0,
+    "min_pt": 7.5
+  },
+  "layout": {
+    "figsize": [6.8, 4.0],
+    "dpi": 300,
+    "facecolor": "white",
+    "aspect": "equal",
+    "pad": 0.10
+  },
+  "rules": [
+    "深蓝—亮青白—深蓝竖向渐变，中段一条窄高光带。",
+    "只用于整体外观；任何剖切/截面/内部构造都改用 mechanism_line 或 mechanism_section。",
+    "端面用深一档的纯色，不画可见母线；轮廓用细深蓝线。",
+    "渐变只裁在轮廓内，不溢出；端面孔口可保留，但不能画成剖切。"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "mode": "stitch",
+  "intent": "compare",
+  "layout": "S6_grid_3x2",
+  "shared_scale": true,
+  "shared_legend": true,
+  "overflow_reason": "两类量各三视图，4 个面板放不下；6 拼仍按列成组。",
+  "panels": [
+    {"ref": "D03", "slot": "top1", "role": "case", "label": "量 A：时程", "fit": "contain"},
+    {"ref": "D69", "slot": "top2", "role": "case", "label": "量 A：剖面", "fit": "contain"},
+    {"ref": "D38", "slot": "top3", "role": "case", "label": "量 A：变化量", "fit": "contain"},
+    {"ref": "D16", "slot": "bottom1", "role": "case", "label": "量 B：时程", "fit": "contain"},
+    {"ref": "D62", "slot": "bottom2", "role": "case", "label": "量 B：剖面", "fit": "contain"},
+    {"ref": "D46", "slot": "bottom3", "role": "case", "label": "量 B：变化量", "fit": "contain"}
+  ],
+  "notes": [
+    "示意：同一对象的两类量（A/B）各有三视图，按列对齐。",
+    "只收轻图；上下行同列同视角，行内共享图例，不把 6 个无关 claim 硬拼。"
+  ]
+}

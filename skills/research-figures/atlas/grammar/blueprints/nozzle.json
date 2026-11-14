@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "nozzle",
+  "name": "收敛-扩张喷管",
+  "description": "轴对称回转体：收敛段 + 喉部 + 扩张段；2D 剖面最常用。",
+  "params": {
+    "inlet_R": "入口半径",
+    "throat_R": "喉部半径",
+    "exit_R": "出口半径",
+    "L": "总长",
+    "wall_t": "壁厚",
+    "profile": "型线函数/控制点；收敛段余弦、扩张段幂律"
+  },
+  "ops": [
+    {
+      "id": "revolve_profile",
+      "params": [
+        "profile"
+      ],
+      "description": "型线绕轴回转"
+    },
+    {
+      "id": "section",
+      "params": [
+        "plane"
+      ],
+      "description": "沿轴线剖开，上下对称"
+    }
+  ],
+  "views": [
+    {
+      "id": "section",
+      "drawing_mode": [
+        "section"
+      ],
+      "style_pack": "mechanism_section",
+      "examples": [
+        "D107"
+      ],
+      "when": "看喉部、进出口与壁厚",
+      "view": "section"
+    },
+    {
+      "id": "axonometric_wireframe",
+      "drawing_mode": [
+        "axonometric",
+        "wireframe"
+      ],
+      "style_pack": "mechanism_line",
+      "examples": [],
+      "when": "需要立体外形时",
+      "view": "whole"
+    }
+  ],
+  "primitives": [
+    "revolve_profile",
+    "section_hatch",
+    "centerline",
+    "dimension"
+  ],
+  "annotations": [
+    "inlet_diameter",
+    "throat_diameter",
+    "exit_diameter",
+    "length",
+    "wall_thickness"
+  ]
+}

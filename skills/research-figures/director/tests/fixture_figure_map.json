@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "figures": [
+    {
+      "figure_id": "F1",
+      "section": "Q1",
+      "figure_level": "main",
+      "primary_claim": "Q1.1",
+      "supporting_claim_ids": ["Q1.2"],
+      "absorbed_bundles": ["q1_field"],
+      "panels": [
+        {
+          "panel_id": "a",
+          "role": "hero",
+          "claim_id": "Q1.1",
+          "atlas": "D01",
+          "fields": ["r_cm", "t", "T_C"],
+          "why": "温度场直接给出中心到表面的径向梯度，是 Q1.1 的主证据。"
+        },
+        {
+          "panel_id": "b",
+          "role": "support",
+          "claim_id": "Q1.2",
+          "atlas": "D02",
+          "fields": ["r_cm", "t", "C"],
+          "why": "含水率等值线在 0.15 kg/kg 附近的移动给出低含水区收缩的平面证据。"
+        }
+      ]
+    },
+    {
+      "figure_id": "F2",
+      "section": "Q1",
+      "figure_level": "support",
+      "primary_claim": "Q1.2",
+      "supporting_claim_ids": [],
+      "absorbed_bundles": [],
+      "panels": [
+        {
+          "panel_id": "c",
+          "role": "distribution",
+          "claim_id": "Q1.2",
+          "atlas": "D16",
+          "fields": ["t", "C_area_fraction"],
+          "why": "低含水率面积占比随时间的变化直接量化 Q1.2 的收缩幅度。"
+        }
+      ]
+    }
+  ]
+}

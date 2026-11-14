@@ -314,7 +314,7 @@ def _main():
 
     if event == "PreToolUse":
         # ★ 阶段 agent 一律不许碰 git：否则它会用 `git show HEAD:...` 把用户已经删掉的
-        #   旧归档（如 2026A试跑示例）从历史里捞回来，当作本轮依据。主 agent 不设
+        #   旧归档（如往届试跑示例）从历史里捞回来，当作本轮依据。主 agent 不设
         #   FMA_STAGE，仍可正常用 git 做版本管理。
         if os.environ.get("FMA_STAGE") and tool in ("Bash", "PowerShell"):
             cmd = str((ev.get("tool_input") or {}).get("command") or "")
@@ -355,7 +355,7 @@ def _main():
         if suffix == ".py":
             _run_check([sys.executable, "-m", "py_compile", str(p)], "py_compile " + p.name)
         elif suffix == ".drawio":
-            checker = ROOT / "skills" / "paper-diagram" / "scripts" / "check_layout.py"
+            checker = ROOT / "skills" / "research-figures/diagrams" / "scripts" / "check_layout.py"
             if checker.exists():
                 _run_check([sys.executable, str(checker), str(p)], "check_layout " + p.name)
         return 0

@@ -1,0 +1,279 @@
+{
+  "schema_version": 1,
+  "fonts": [
+    "Microsoft YaHei",
+    "Noto Sans CJK SC",
+    "SimHei",
+    "DejaVu Sans"
+  ],
+  "_palette_note": "现代克制的 scientific figure 配色。三层视觉层级：\n  主文字 `ink` #1F2937（14.7:1）、主结构线 `line` #475569（7.6:1）、辅助 `grid` #E2E8F0（1.23:1，只当背景级）。\n  数据主色是**蓝色的同族明度阶**（不是单一蓝！）—— 本项目多序列图（多个时刻的剖面族、多档参数、多口径）\n  靠明度阶 + 线型区分；单一蓝只能靠线型，灰度下读不出来。\n  `warn` #EF4444 **只用于阈值/异常/警示**（判据线、阈值线），不当普通序列色。\n  红蓝在**灰度**下只差 1.37:1 —— 两者并列时必须再叠线型或标记形状（颜色之外要有第二重区分）。\n  分组框/框线要用 `box` #CBD5E1（≈1.5:1）；`grid` 1.23:1 当框线会在打印/投影时消失。\n  这套是**离散图**的配色；**场图**用连续色阶（`quantity_cmap`：温度 inferno、浓度 viridis）——两者别混。\n  **硬约束一**：最浅那档 `#60A5FA`（2.54:1）**只许用于线与大标记**，不许当文字色（当文字色读起来发虚，更浅的 `#93C5FD` 对白只有 1.80:1）；数值标注一律用 `ink`。\n  **硬约束二**：相邻两档蓝的色差**较小**（#1D4ED8↔#2563EB |ΔRGB|₁=48、#2563EB↔#3B82F6 = 64）—— 它们必须在**线型/标记形状**上也有区别才能同图并用；若某张图出现**同线型**的相邻档序列，那对色分不开。",
+  "palette": [
+    "#1D4ED8",
+    "#2563EB",
+    "#3B82F6",
+    "#60A5FA",
+    "#475569",
+    "#94A3B8"
+  ],
+  "markers": [
+    "o",
+    "s",
+    "^",
+    "D",
+    "v",
+    "P",
+    "X",
+    "*"
+  ],
+  "linestyles": [
+    "-",
+    "--",
+    ":",
+    "-.",
+    [
+      0,
+      [
+        3,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    ],
+    [
+      0,
+      [
+        6,
+        1,
+        1,
+        1
+      ]
+    ],
+    [
+      0,
+      [
+        1,
+        1
+      ]
+    ],
+    [
+      0,
+      [
+        7,
+        2,
+        1,
+        2
+      ]
+    ]
+  ],
+  "font_size": 9,
+  "min_font_size": 8,
+  "_line_width_note": "线宽。`style()` 按本键设 `lines.linewidth`，`trend(..., linewidth=)` 可逐条覆盖（此前 `trend()` 里写死了 1.8pt，在 110 mm 这类紧凑图上明显偏粗，且调用方无从覆盖）。改它会改变**所有**数据图的外观 ⇒ 改完必须重渲染 + 重新目检；图的外观变了，原有目检结论不再有效。",
+  "line_width": 1.2,
+  "width_mm": 160,
+  "height_mm": 100,
+  "dpi": 220,
+  "_quantity_cmap_note": "语义 ↔ 色阶的**登记处**。连续量热力图/曲面的色阶按**物理量**选，不要按审美选 —— 语义反了的色阶比难看的色阶更糟：温度用 viridis 时冷=亮黄、热=暗紫，跟人对'热'的直觉相反，读者得读数值才知道哪边热。约定：**名字 + 哪一端是'大'**，方向写在这里而不是散在各脚本里。`charts.heatmap(..., quantity=...)` / `charts.response(..., quantity=...)` / `charts.surface3d(..., quantity=...)` 会来这里取（给了 `cmap=` 则以 `cmap=` 为准）。表里没有的量：**加一行**（并写清方向），别在脚本里就地编一个 —— 那样跨小问、跨图就会换色，'颜色语义跨小问一致'。",
+  "quantity_cmap": {
+    "value": {
+      "cmap": "viridis",
+      "direction": "大=亮黄，小=暗紫",
+      "why": "未指定物理量时的通用连续色阶；有明确语义的量应另登记一项。",
+      "gamma": 1.0
+    },
+    "temperature": {
+      "cmap": "inferno",
+      "direction": "大=热=亮/橙黄，小=冷=暗紫",
+      "why": "温度与'亮/暖'同向，读数前就能看出哪边热。",
+      "gamma": 0.6
+    },
+    "moisture": {
+      "cmap": "viridis",
+      "direction": "大=湿=亮黄，小=干=暗紫",
+      "why": "与 temperature 同族观感（**深底 + 亮前沿**），但色相不同、不会混淆；低端是深紫 ⇒ 白网格线与白虚线天然可见。不用 YlGnBu 的原因：ColorBrewer 顺序色阶的低端**近白**，一大片低值区铺开就是米白底，会把白线吃掉。",
+      "gamma": 0.5
+    },
+    "concentration": {
+      "cmap": "viridis",
+      "direction": "大=浓=亮黄，小=稀=暗紫",
+      "why": "与 moisture 同族同向，避免同族量在同一张图里用不同色阶。",
+      "gamma": 0.5
+    },
+    "diffusivity": {
+      "cmap": "viridis",
+      "direction": "大=扩散快=亮黄，小=扩散慢=暗紫",
+      "why": "同一量跨图同色；与 moisture 同向，避免同族量在相邻图里用不同色阶。",
+      "gamma": 0.45
+    },
+    "residual": {
+      "cmap": "Reds",
+      "slice": [
+        0.35,
+        1.0
+      ],
+      "direction": "大=误差大=深红，0=近白",
+      "why": "误差量单向、零值该退成底色；但纯白底会把白网格线吃掉，故低端也裁一点。"
+    },
+    "dry_time": {
+      "cmap": "YlOrRd",
+      "slice": [
+        0.22,
+        0.95
+      ],
+      "direction": "大=时间更长（深橙红），小=时间更短（浅黄）",
+      "gamma": 0.75,
+      "why": "时长为单向量，与 residual 的 Reds 同属暖色但色相不同（YlOrRd 低端偏黄、Reds 低端偏粉白）；低端裁到 0.22 让低值格仍与白格线分开，同时低端亮度降到 0.87 以下，不会被白网格线吃掉。"
+    },
+    "participation": {
+      "cmap": "Blues",
+      "slice": [
+        0.3,
+        1.0
+      ],
+      "direction": "大=该模态参与强（|ξ_mn|/max 大）=深蓝；0=无参与=近白（低端已裁到 0.30，防白网格线被吃掉）",
+      "why": "参与模态集合是「有没有 m≥1 模态」这一维度判据的输入，量纲是**相对幅值比**，只有一端有意义（0 是无参与），故用单向顺序色阶；与 moisture/temperature 的 viridis 族刻意不同色，免得与场图混淆。",
+      "gamma": 0.7
+    },
+    "axis_ratio": {
+      "cmap": "YlOrRd",
+      "slice": [
+        0.3,
+        1.0
+      ],
+      "direction": "大=相量轴比 σ₂/σ₁ 大（屏上图案用得到二维）=深红；0=退化为线段=近白（低端已裁到 0.30）",
+      "why": "轴比是「图案是一维线段还是二维图案」的连续度量，判据阈值 1e-3 在低端，故低端必须拉开（gamma<1）且裁掉近白；用暖色阶与 participation 的蓝族区分。",
+      "gamma": 0.6
+    },
+    "temperature_table": {
+      "cmap": "hot",
+      "direction": "大=热=亮黄，小=冷=黑",
+      "why": "旧 gallery 的温度矩阵用 hot（黑-红-黄）；与温度场同向，但矩阵没有空间插值，近黑低端仍能读出格子边界。"
+    },
+    "response_surface": {
+      "cmap": "coolwarm",
+      "direction": "高=红、低=蓝、中间=白",
+      "why": "三维响应面用 coolwarm（蓝-白-红）；蓝-白-红在 3D 曲面上比 viridis 更能读出高低起伏，也避免整片暗紫。"
+    }
+  },
+  "_slice_note": "色阶**低端必须裁到实色**。ColorBrewer 顺序色阶（YlGnBu 等）的原始低端是**近白**（`#ffffd9`），而场图里低值区往往是**一大片**（低值平台）⇒ 整片变成米白底色，把白网格线与白虚线全部吃掉。裁到 [0.375, 1.0] 后最浅处是青绿 `#7fcdbb`，白线重新可见，且'干↔湿'的方向不变。**别把 slice 去掉** —— 去掉就是把米白底色放回来。",
+  "_surface_note": "三维**数据曲面**的默认样式：`charts.surface3d()` 取这里。默认值都有明确理由，别改回去 —— ① `edgecolor/linewidth`：曲面低值区常是一大片平台，而感知均匀色阶的低端多是**淡色**（YlGnBu 的浅黄、viridis 的暗紫），淡色平台铺在白底上就**糊成一块、形状读不出来**，细网格边让起伏与走向重新可见。② `zoom`：mplot3d 默认把盒子缩在面板正中一小块、四周大片空白。③ `rcount`：抽稀行数，画满会密成一片灰。",
+  "_surface_edge_note": "网格边的颜色别往浅里调：浅灰（如 `#A8A8A8` + 0.3pt）在**深色区**的衬底下发白、在**淡黄区**上又几乎看不见，两头不讨好。`#5A5A5A` + 0.35pt + `rcount` 37 能同时在深色与淡黄两头上读出格线。`ccount`（40）：`rcount` 只管行方向，列方向若写死 `len(x)`，网格边会把平台整片盖成 (88,88,88) 灰板（非白像素 35.8% 是这个色），色标上读不出平台值 —— 与 `_surface_note` 要解决的「淡色平台糊在白底上」是同一件事的另一头；`ccount: 40` 是平台面色重新可见的一档。",
+  "surface": {
+    "edgecolor": "#5A5A5A",
+    "linewidth": 0.35,
+    "rcount": 37,
+    "ccount": 40,
+    "zoom": 1.3,
+    "view": {
+      "elev": 25,
+      "azim": 45
+    }
+  },
+  "_quality_note": "位图闸门。error（分辨率不足/近似纯色）并入 auto_issues 挡复核；warning（边界暗像素偏多）只报不挡。",
+  "quality": {
+    "minimum_width_px": 800,
+    "minimum_height_px": 480,
+    "maximum_dark_border_ratio": 0.35,
+    "require_automated_pass": true,
+    "require_visual_review": true
+  },
+  "_chart_mix_note": "选型按 claim 与数据形态决定，折线是最后手段而不是默认；场分布优先 field_raincloud/raincloud，离散时刻优先 grouped_bars/dot_interval，只有真正需要连续轨迹时才用 profiles。每个主图至少给 2 个不同视觉编码的候选，由 ⑦ 渲染后按 claim 支持/信息密度/可读性选择；淘汰理由必须写进报告。同一 (claim_id, atlas, fields) 证据只出一张图。",
+  "chart_mix": {
+    "field_over_spacetime": [
+      "heatmap",
+      "contour"
+    ],
+    "note_on_field": "场图不是默认选项；只有 claim 需要空间结构（阈值前沿、分区、二维响应面）时才用",
+    "encouraged_when_semantically_useful": [
+      "heatmap",
+      "contour",
+      "response",
+      "scatter",
+      "surface3d",
+      "trajectory3d",
+      "small_multiples",
+      "dot_interval",
+      "grouped_bars"
+    ],
+    "preferred_use_cases": [
+      "场结构（有真实空间 claim）",
+      "响应面",
+      "轨迹",
+      "多变量关系",
+      "参数敏感性",
+      "时间序列/剖面比较"
+    ],
+    "_three_d_note": "物理/数学相关的内容可以考虑三维，但只有第三维真有变量含义时才用；三维必须配二维投影/切片/等高线。",
+    "recipe_groups": {
+      "line_recipes": [
+        "profiles",
+        "field_waterfall",
+        "small_multiples",
+        "paired_dumbbell",
+        "roc_curve"
+      ],
+      "_note": "图的混排统计按图计，不按面板数；当前按候选池的 when/avoid 和 check_visual_repetition 的 family_panels/field_figures 判断，不设固定张数。",
+      "sensitivity_recipes": [
+        "sensitivity_dot",
+        "sensitivity-tornado",
+        "sensitivity_tornado"
+      ]
+    }
+  },
+  "question_palette": {
+    "Q1": {
+      "fill": "#E8F5E9",
+      "stroke": "#2E7D32",
+      "label": "问题一"
+    },
+    "Q2": {
+      "fill": "#E8F0FE",
+      "stroke": "#1D4ED8",
+      "label": "问题二"
+    },
+    "Q3": {
+      "fill": "#FFF3E0",
+      "stroke": "#B45309",
+      "label": "问题三"
+    },
+    "Q4": {
+      "fill": "#F3E8FF",
+      "stroke": "#6D28D9",
+      "label": "问题四"
+    },
+    "_note": "流程图每个问的语义色。Q1–Q4 是当前题的示例；问数=题面实际问数，超过四项时按同一语义色阶补色，不要把四问当固定结构。数据图仍用 style.tokens.json 的 series palette，不把 Q 色当装饰。"
+  },
+  "roadmap_question_palette": {
+    "Q1": {
+      "fill": "#E8F5E9",
+      "stroke": "#A5C9A7",
+      "text": "#2E7D32"
+    },
+    "Q2": {
+      "fill": "#E8F0FE",
+      "stroke": "#A9C1ED",
+      "text": "#1D4ED8"
+    },
+    "Q3": {
+      "fill": "#FFF3E0",
+      "stroke": "#E2C08D",
+      "text": "#B45309"
+    },
+    "Q4": {
+      "fill": "#F3E8FF",
+      "stroke": "#C4B5FD",
+      "text": "#6D28D9"
+    },
+    "_note": "路线图的低对比问色：描边比填充只深一档，标题文字用问色；数据图的 question_palette 仍用深描边。"
+  },
+  "_gamma_note": "非线性色标指数（`PowerNorm`）。场图的低值平台常占一大片，线性色标下那一片被压成**一个颜色**，阈值前沿只能靠外加的判据线读 —— 这是把问题从'色阶'转移到'另加判据线'，不算解决。`PowerNorm(γ<1)` 把**低端拉开**：同一套色标、同一 vmin/vmax 不变，后段色差重新可见。与 `slice` 分工不同 —— `slice` 治「最低端近白、吃白线」，`gamma` 治「低值区占一大片、后段压平」；两者可同时用。改它会改变所有场图外观 ⇒ 改完必须重渲 + 重新目检。",
+  "ink": "#1F2937",
+  "line": "#475569",
+  "grid": "#E2E8F0",
+  "box": "#CBD5E1",
+  "warn": "#EF4444",
+  "_grid_note": "网格改用 `grid` 后**别再叠 alpha**：浅灰再乘 0.16 就等于没有了（各图不要写 `ax.grid(alpha=.16)`）。`axes.axisbelow: True` 已保证网格在数据之下。\n  权衡：#E2E8F0 对白 1.23:1 ≈「若有若无」——这正是「辅助退后」要的效果，但若某张图**要靠网格读值**，把它换深一档（#CBD5E1）。",
+  "aux": "#94A3B8",
+  "_aux_note": "次要辅助色：给**实画出来的**辅助元素用 —— 示意图里的虚线对照线、次要标注。**不能拿 `grid`(1.23:1) 当它**：网格只是背景，而画出来的线要 ≥2:1，否则打印/投影下整条消失。"
+}

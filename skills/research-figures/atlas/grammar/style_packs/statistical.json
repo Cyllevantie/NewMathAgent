@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "name": "statistical",
+  "use": "数据图：线/点/分布/类别/矩阵/场/统计拼图；配色按角色，不按审美。",
+  "source": "原生 figure-studio/assets/style.tokens.json（palette / canvas / lines / surface3d / bars / composition）；字体与字号仍以 styles/typography.json 为唯一来源，本文件不重复定义字体。",
+  "palette": {
+    "series": [
+      "#1D4ED8",
+      "#0F766E",
+      "#6D28D9",
+      "#B45309",
+      "#4D7C0F",
+      "#475569",
+      "#60A5FA",
+      "#BE123C"
+    ],
+    "semantic": {
+      "ink": "#1F2937",
+      "line": "#475569",
+      "grid": "#E2E8F0",
+      "box": "#CBD5E1",
+      "warn": "#EF4444",
+      "positive": "#15803D",
+      "highlight": "#D97706",
+      "muted": "#94A3B8",
+      "paper": "#FFFFFF",
+      "wet": "#0F4D92",
+      "dry": "#B45309"
+    },
+    "quantity": {
+      "temperature": "inferno",
+      "moisture": "viridis",
+      "concentration": "viridis",
+      "diffusivity": "viridis",
+      "residual": "Reds",
+      "participation": "Blues",
+      "axis_ratio": "YlOrRd"
+    }
+  },
+  "canvas": {
+    "zh": {"width_mm": 160, "half_width_mm": 80, "height_mm": 100, "dpi": 300},
+    "en": {"width_mm": 183, "half_width_mm": 88, "height_mm": 110, "dpi": 300}
+  },
+  "lines": {
+    "markers": ["o", "s", "^", "D", "v", "P", "X", "*"],
+    "linestyles": ["-", "--", ":", "-.", [0, [3, 1, 1, 1, 1, 1]], [0, [6, 1, 1, 1]]]
+  },
+  "surface3d": {
+    "view": {"elev": 25, "azim": 45},
+    "edgecolor": "#5A5A5A",
+    "linewidth": 0.35,
+    "rcount": 37,
+    "ccount": 40,
+    "zoom": 1.3
+  },
+  "bars": {
+    "series": ["#5B8FF9", "#61DDAA", "#F6BD16", "#7262FD", "#78D3F8", "#F08BB4"]
+  },
+  "composition": {
+    "panel_title": "regular",
+    "hero_fraction": [0.42, 0.6],
+    "gutter_mm": 4.0,
+    "margin_mm": 6.0
+  },
+  "rules": [
+    "第 1 色是本文方法/主结果，第 2 色是主要对照，第 3 色是正向/第二方法，第 4 色是基线/反差。",
+    "颜色不是唯一编码：>=5 条序列必须同时用线型 + 标记区分。",
+    "连续量按物理量取色阶：温度 inferno、水分/浓度/扩散 viridis、残差 Reds。",
+    "只保留左/下 spine；网格只画 y 向（类别横条画 x 向）。",
+    "3D 只在第三维真有变量时用，并且必须配二维投影/切片。",
+    "图内只写面板短描述；标题和图注交给论文。"
+  ]
+}

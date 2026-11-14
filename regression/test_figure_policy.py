@@ -1,12 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Figure-level policy tests: KPI row, duplicate 3D, line budget, flow wiring.
+"""Figure-level policy tests: chart mix, language rules, flow wiring.
 
 These are the failure modes that per-figure checks missed in the 2026-10 run:
 
-* a 4-item KPI block laid out as 2x2 even though the block was wide enough
-  for one row (``fig_q4_plate``);
-* the same D(C,T) surface rendered twice — as plate hero and as ``q2_props``;
 * a support set where almost every figure was a family of line profiles;
+* a paper figure whose panels were all field maps;
+* stale geometry duplicates left on disk after a model switch;
 * a route tree whose Q3 branch had a "是" label but no incoming arrow.
 
 The tests build tiny temporary workspaces; they do not read or rewrite the
@@ -25,9 +24,7 @@ import numpy as np
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
-sys.path.insert(0, str(PROJECT / "skills" / "plate-figure" / "scripts"))
-sys.path.insert(0, str(PROJECT / "skills" / "plate-figure" / "assets"))
-sys.path.insert(0, str(PROJECT / "skills" / "figure-studio" / "scripts"))
+sys.path.insert(0, str(PROJECT / "skills" / "research-figures/data-figures" / "scripts"))
 sys.path.insert(0, str(PROJECT / "skills" / "7Route-diagram" / "scripts"))
 
 import matplotlib  # noqa: E402
@@ -37,81 +34,11 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 import check_figure_mix  # noqa: E402
 import check_roadmap_design  # noqa: E402
-import check_plate  # noqa: E402
-import check_selection  # noqa: E402
-import plate_common as P  # noqa: E402
+import figure_text_guard  # noqa: E402
+import roadmap_style  # noqa: E402
+import language_check  # noqa: E402
+import render_specs  # noqa: E402
 import studio  # noqa: E402
-
-
-class KpiOneRowTests(unittest.TestCase):
-    def test_a_wide_block_expands_four_tiles_to_one_row(self):
-        fig = P.canvas(210, 150)
-        P.kpi_block(fig, 5, 8, 94, 30,
-                    [("51.2 h", "烘干时间"), ("1.200 cm", "半径"),
-                     ("130.5 h", "固定 R 对照"), ("-11.0%", "干物质漂移")],
-                    cols=2)
-        values = [t for t in fig.axes[0].texts[0::2]]
-        ys = {round(t.get_position()[1], 4) for t in values}
-        self.assertEqual(len(ys), 1, f"KPI 应排成一行，实际 y={ys}")
-        plt.close(fig)
-
-    def test_a_full_width_block_keeps_a_compact_pitch(self):
-        fig = P.canvas(210, 150)
-        P.kpi_block(fig, 5, 12, 200, 22,
-                    [("51.2 h", "烘干时间"), ("1.200 cm", "半径"),
-                     ("130.5 h", "固定 R 对照"), ("-11.0%", "漂移")],
-                    cols=4)
-        xs = [t.get_position()[0] for t in fig.axes[0].texts[0::2]]
-        self.assertLessEqual(max(xs) - min(xs), 3 * P.KPI_MAX_TILE_MM + 1e-6,
-                             "KPI 不应横跨整张图；保持 Q1 那种紧凑间距")
-        plt.close(fig)
-
-    def test_check_plate_rejects_rows_that_would_fit_one_line(self):
-        src = ('P.kpi_block(fig, 5, 8, 94, 30,\n'
-               '  [("a", "A"), ("b", "B"), ("c", "C"), ("d", "D")],\n'
-               '  cols=2)\n')
-        issues = check_plate._kpi_layout_issues(src, "fig_q4_plate")
-        self.assertTrue(issues, "宽块里的 2×2 KPI 没有被判失败")
-        self.assertIn("一行", issues[0])
-
-    def test_check_plate_rejects_a_kpi_row_stretched_across_the_plate(self):
-        src = ('P.kpi_block(fig, 5, 12, 200, 22,\n'
-               '  [("a", "A"), ("b", "B"), ("c", "C"), ("d", "D")],\n'
-               '  cols=4)\n')
-        issues = check_plate._kpi_layout_issues(src, "fig_q4_plate")
-        self.assertTrue(any("跨度过大" in x for x in issues), issues)
-
-    def test_check_plate_accepts_a_narrow_sidebar(self):
-        src = ('P.kpi_block(fig, 157, 78, 48, 50,\n'
-               '  [("a", "A"), ("b", "B"), ("c", "C"), ("d", "D")],\n'
-               '  cols=1)\n')
-        self.assertEqual(check_plate._kpi_layout_issues(src, "fig_q2_plate"), [])
-
-
-class LanguageDecouplingTests(unittest.TestCase):
-    def test_check_plate_reads_the_template_language(self):
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            (root / "reports").mkdir()
-            (root / "reports" / "FIGURE_CONTEXT.json").write_text(
-                json.dumps({"language": "en", "font": "Arial"}), encoding="utf-8")
-            self.assertEqual(check_plate._language(root), "en")
-
-    def test_plate_setup_uses_the_context_font_instead_of_a_hard_coded_one(self):
-        old_root = P.ROOT
-        old_rc = matplotlib.rcParams["font.sans-serif"]
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            (root / "reports").mkdir()
-            (root / "reports" / "FIGURE_CONTEXT.json").write_text(
-                json.dumps({"language": "en", "font": "Arial"}), encoding="utf-8")
-            P.ROOT = root
-            try:
-                P.setup()
-                self.assertEqual(matplotlib.rcParams["font.sans-serif"][0], "Arial")
-            finally:
-                P.ROOT = old_root
-                matplotlib.rcParams["font.sans-serif"] = old_rc
 
 
 class _Workspace(unittest.TestCase):
@@ -122,25 +49,14 @@ class _Workspace(unittest.TestCase):
         (self.root / "config").mkdir()
         (self.root / "figures" / "spec").mkdir(parents=True)
         (self.root / "figures" / "data").mkdir(parents=True)
-        (self.root / "figures" / "choice").mkdir()
-        (self.root / "reports" / "figure_briefs").mkdir(parents=True)
-        self._config(max_line=2)
+        self._config()
 
-    def _config(self, max_line=6, min_line=0, max_field=99, max_dist=99, max_bar=99,
-                max_field_maps=99, max_heatmaps=99, min_annotated=0):
-        # Focused tests disable the other budgets unless they are the subject.
+    def _config(self, line_recipes=None):
+        mix = {}
+        if line_recipes is not None:
+            mix["line_recipes"] = line_recipes
         (self.root / "config" / "visualization.json").write_text(json.dumps({
-            "chart_mix": {
-                "selection": {"min_candidates_per_figure": 2},
-                "line_budget": {"max_line_panels": max_line,
-                                "min_line_panels": min_line,
-                                "max_field_panels": max_field,
-                                "max_distribution_panels": max_dist,
-                                "max_bar_panels": max_bar,
-                                "max_field_maps": max_field_maps,
-                                "max_heatmaps": max_heatmaps,
-                                "min_annotated_heatmaps": min_annotated},
-            }
+            "chart_mix": mix,
         }, ensure_ascii=False), encoding="utf-8")
 
     def _spec(self, fid, recipe, data="figures/data/x.npz"):
@@ -158,40 +74,228 @@ class _Workspace(unittest.TestCase):
             json.dumps({"figures": figures}, ensure_ascii=False), encoding="utf-8")
 
 
+class LanguageRuleTests(unittest.TestCase):
+    def setUp(self):
+        self.rules = language_check.load_rules(PROJECT)
+        self.labels = {"flanders old brown", "tripel", "m4-ester"}
+
+    def test_chinese_template_rejects_english_explanatory_labels(self):
+        for text in ("held at source", "binding", "macro (n≥10)", "SD", "generic"):
+            self.assertTrue(language_check.span_problems(text, "zh", self.rules, self.labels),
+                            text)
+
+    def test_chinese_template_allows_data_labels_and_technical_names(self):
+        for text in ("Flanders old brown", "A_hops", "M4-ester", "DMS", "StyleFid",
+                     "rank-Gaussian copula", "LOSO Jaccard"):
+            self.assertEqual(language_check.span_problems(text, "zh", self.rules, self.labels),
+                             [], text)
+
+    def test_english_template_rejects_cjk(self):
+        self.assertTrue(language_check.span_problems("含水量", "en", self.rules, self.labels))
+
+    def test_equals_descriptions_are_rejected_in_both_languages(self):
+        for text in ("迁移后 = 源值", "J = 0.5", "n=12,500", "λ=1",
+                     "点位置=值", "p = 0.411"):
+            problems = language_check.span_problems(text, "zh", self.rules, self.labels)
+            self.assertTrue(any("等号" in p for p in problems), (text, problems))
+        problems = language_check.span_problems("after = source", "en",
+                                                self.rules, self.labels)
+        self.assertTrue(any("等号" in p for p in problems), problems)
+
+    def test_figure_text_guard_catches_equals(self):
+        fig = plt.figure(figsize=(1.2, 0.9))
+        fig.text(0.1, 0.1, "迁移后 = 源值")
+        self.assertTrue(studio.figure_equals_texts(fig))
+        plt.close(fig)
+
+    def test_figure_text_guard_catches_whole_figure_titles(self):
+        for make in (lambda f: f.suptitle("不同时刻含水率剖面"),
+                     lambda f: f.text(0.01, 0.995, "不同时刻含水率剖面",
+                                      ha="left", va="top", fontweight="bold")):
+            fig = plt.figure(figsize=(2.0, 1.4))
+            make(fig)
+            problems = figure_text_guard.text_problems(fig, PROJECT)
+            self.assertTrue(any("整图标题" in p for p in problems), problems)
+            plt.close(fig)
+
+    def test_figure_text_guard_catches_panel_letter_with_description(self):
+        fig = plt.figure(figsize=(1.2, 0.9))
+        fig.text(0.1, 0.1, "(a) 初始时刻")
+        problems = figure_text_guard.text_problems(fig, PROJECT)
+        self.assertTrue(any("a/b/c" in p for p in problems), problems)
+        plt.close(fig)
+
+    def test_figure_text_guard_catches_corner_panel_letter(self):
+        fig, ax = plt.subplots(figsize=(1.2, 0.9))
+        ax.text(-0.058, 1.012, "(a)", transform=ax.transAxes)
+        problems = figure_text_guard.text_problems(fig, PROJECT)
+        self.assertTrue(any("a/b/c" in p for p in problems), problems)
+        plt.close(fig)
+
+    def test_middle_dot_separators_are_rejected_but_units_allowed(self):
+        for text in ("是·达标", "1−|ρ| · k 15", "A · B",
+                     "M4·alcohol", "M1·ester"):
+            problems = language_check.span_problems(text, "zh", self.rules, self.labels)
+            self.assertTrue(any("·" in p for p in problems), (text, problems))
+        for text in ("kg·kg⁻¹", "N·m", "m·s⁻¹", "D / (kg·kg⁻¹)"):
+            self.assertEqual(
+                language_check.span_problems(text, "zh", self.rules, self.labels),
+                [], text)
+
+    def test_internal_filenames_are_rejected_in_figure_text(self):
+        for text in ("1.csv 丰度矩阵", "3.xlsx 感官卡", "2026A 试算",
+                     "figures/fig_q1.png", "result3.xlsx"):
+            problems = language_check.span_problems(text, "zh", self.rules, self.labels)
+            self.assertTrue(any("内部文件名" in p for p in problems), (text, problems))
+        self.assertEqual(
+            language_check.span_problems("csv 与 xlsx 是文件格式", "zh",
+                                         self.rules, self.labels), [])
+
+    def test_raw_data_labels_must_use_the_chinese_map(self):
+        raw = {"Tripel", "DMS", "isopentyl_acetate", "alcohol"}
+        mapping = {"Tripel": "三料", "DMS": "二甲基硫",
+                   "isopentyl_acetate": "乙酸异戊酯", "alcohol": "酒精感"}
+        for text in ("Tripel", "DMS", "isopentyl_acetate", "alcohol",
+                     "StyleFid（Tripel 概率）"):
+            problems = language_check.span_problems(
+                text, "zh", self.rules, self.labels, raw, mapping)
+            self.assertTrue(any("应显示为" in p for p in problems), (text, problems))
+        for text in ("三料", "二甲基硫（DMS）", "乙酸异戊酯", "酒精感",
+                     "StyleFid（三料概率）"):
+            self.assertEqual(
+                language_check.span_problems(
+                    text, "zh", self.rules, self.labels, raw, mapping),
+                [], text)
+
+    def test_unit_products_with_cubic_and_prefixed_units_are_allowed(self):
+        for text in ("W·m⁻²·K⁻¹", "mg·L⁻¹·h⁻¹", "mol·m⁻³·s⁻¹",
+                     "kJ·kg⁻¹·K⁻¹"):
+            self.assertEqual(
+                language_check.span_problems(text, "zh", self.rules, self.labels),
+                [], text)
+        self.assertTrue(
+            language_check.span_problems("m3·K", "zh", self.rules, self.labels))
+
+    def test_label_map_allows_longer_parenthetical_traceability(self):
+        raw = {"Brown", "alcohol", "Low/No alcohol", "Flanders old brown"}
+        mapping = {"Brown": "棕色", "alcohol": "酒精感",
+                   "Low/No alcohol": "低醇/无醇",
+                   "Flanders old brown": "弗兰德老棕"}
+        for text in ("低醇/无醇（Low/No alcohol）",
+                     "弗兰德老棕（Flanders old brown）"):
+            self.assertEqual(
+                language_check.span_problems(text, "zh", self.rules,
+                                             self.labels, raw, mapping),
+                [], text)
+
+    def test_internal_filename_immediately_after_cjk_is_rejected(self):
+        for text in ("来源1.csv", "见figures/fig_q1.png",
+                     "数据来自result3.xlsx"):
+            problems = language_check.span_problems(
+                text, "zh", self.rules, self.labels)
+            self.assertTrue(any("内部文件名" in p for p in problems),
+                            (text, problems))
+
+    def test_script_guard_ignores_comments_and_tmp_previews(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "make.py"
+            p.write_text(
+                "# fig.suptitle('x'); bbox_inches='tight'; cmap='jet'\n"
+                "fig.savefig('tmp/preview.png', bbox_inches='tight')\n",
+                encoding="utf-8")
+            self.assertEqual(figure_text_guard.script_problems(p), [])
+            p.write_text(
+                "fig.savefig('figures/out.pdf', bbox_inches='tight')\n",
+                encoding="utf-8")
+            self.assertTrue(figure_text_guard.script_problems(p))
+
+
 class FigureMixTests(_Workspace):
-    def _plate(self, bundle="q2_props.npz", three_d=True):
-        body = f'import numpy as np\nnp.load("figures/data/{bundle}")\n'
-        if three_d:
-            body += 'ax.plot_surface(x, y, z)\n'
-        (self.root / "figures" / "plate_q2.py").write_text(body, encoding="utf-8")
-
-    def test_a_surface_owned_by_a_plate_is_reported_when_still_registered(self):
-        self._plate()
-        self._spec("q2_props", "surface3d", "figures/data/q2_props.npz")
-        self._manifest(["q2_props"])
+    def test_duplicate_panel_ids_are_not_treated_as_full_coverage(self):
+        (self.root / "figures" / "spec" / "dupids.json").write_text(json.dumps({
+            "figure_id": "dupids",
+            "data": {"path": "figures/data/q2_props.npz"},
+            "panels": [
+                {"id": "a", "recipe": "surface3d", "fields": ["x", "y", "z"]},
+                {"id": "a", "recipe": "surface3d", "fields": ["x", "y", "z"]},
+            ],
+        }, ensure_ascii=False), encoding="utf-8")
+        self._manifest([])
+        self.assertEqual(check_figure_mix.duplicate_ids(self.root), [])
         result = check_figure_mix.check(self.root)
         self.assertEqual(result["status"], "FAIL")
-        self.assertTrue(any("同源同图型" in x for x in result["issues"]))
+        self.assertIn("panel id 重复", " ".join(result["issues"]))
 
-    def test_an_unregistered_duplicate_is_only_skipped(self):
-        self._plate()
-        self._spec("q2_props", "surface3d", "figures/data/q2_props.npz")
+    def test_non_object_spec_fails_instead_of_crashing(self):
+        (self.root / "figures" / "spec" / "bad.json").write_text(
+            json.dumps([{"figure_id": "bad"}], ensure_ascii=False),
+            encoding="utf-8")
         self._manifest([])
-        result = check_figure_mix.check(self.root)
-        self.assertEqual(result["status"], "PASS")
-        self.assertEqual(check_figure_mix.duplicate_ids(self.root), ["q2_props"])
-
-    def test_an_old_duplicate_png_must_be_deleted_too(self):
-        self._plate()
-        self._spec("q2_props", "surface3d", "figures/data/q2_props.npz")
-        self._manifest([])
-        (self.root / "figures" / "q2_props.png").write_bytes(b"old")
+        self.assertEqual(check_figure_mix.duplicate_ids(self.root), [])
         result = check_figure_mix.check(self.root)
         self.assertEqual(result["status"], "FAIL")
-        self.assertIn("仍有旧产物", result["issues"][0])
+        self.assertIn("spec 不是对象", " ".join(result["issues"]))
+
+    def test_legacy_list_data_does_not_crash_the_detector(self):
+        (self.root / "figures" / "spec" / "legacy.json").write_text(json.dumps({
+            "figure_id": "legacy",
+            "data": [{"path": "figures/data/legacy.npz"}],
+            "panels": [{"id": "a", "recipe": "profiles", "fields": ["x"]}],
+        }, ensure_ascii=False), encoding="utf-8")
+        self._manifest([])
+        try:
+            duplicate_ids = check_figure_mix.duplicate_ids(self.root)
+        except Exception as exc:          # noqa: BLE001
+            self.fail(f"legacy data list crashed the detector: {exc}")
+        self.assertEqual(duplicate_ids, [])
+
+    def test_capitalized_time_and_radius_are_still_space_time(self):
+        (self.root / "figures" / "spec" / "capital.json").write_text(json.dumps({
+            "figure_id": "capital",
+            "data": {"path": "figures/data/capital.npz"},
+            "panels": [{"id": "a", "recipe": "surface3d",
+                        "fields": ["Time", "Radius", "C"]}],
+        }, ensure_ascii=False), encoding="utf-8")
+        result = check_figure_mix.check(self.root)
+        self.assertTrue(any("时空场" in str(x) for x in result["issues"]),
+                        result["issues"])
+
+    def test_recipe_alias_is_normalized_before_budget_counting(self):
+        # `trend-line` must count as a line panel, not slip past the budget.
+        self._spec("alias", "trend-line", "figures/data/alias.npz")
+        self._manifest(["alias"])
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["status"], "PASS", result["issues"])
+        self.assertEqual(result["line_panels"], 1)
+
+    def test_narrowed_line_recipes_does_not_readd_defaults(self):
+        self._config(line_recipes=["profiles"])
+        self._spec("roc", "roc_curve")
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["line_panels"], 0)
+
+    def test_surface3d_temperature_T_is_not_a_space_time_field(self):
+        (self.root / "figures" / "spec" / "response.json").write_text(json.dumps({
+            "figure_id": "response",
+            "data": {"path": "figures/data/response.npz"},
+            "panels": [{"id": "a", "recipe": "surface3d",
+                        "fields": ["C", "T", "D"]}],
+        }, ensure_ascii=False), encoding="utf-8")
+        result = check_figure_mix.check(self.root)
+        self.assertFalse(any("时空场" in str(x) for x in result["issues"]),
+                         result["issues"])
+
+    def test_field_heatmap_and_annotated_heatmap_are_counted(self):
+        self._spec("field", "field_heatmap")
+        self._spec("matrix", "annotated_heatmap")
+        self._manifest([])
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["status"], "PASS", result["issues"])
+        self.assertEqual(result["field_map_panels"], 1)
+        self.assertEqual(result["heatmap_panels"], 1)
+        self.assertEqual(result["annotated_heatmaps"], 1)
 
     def test_excluded_support_figures_still_count_in_the_visual_mix(self):
-        self._config(min_line=0, max_field=0, max_dist=0, max_bar=0)
         self._spec("support", "field_contour")
         (self.root / "figures" / "manifest.json").write_text(json.dumps({
             "figures": {"support": {"included": False,
@@ -199,20 +303,21 @@ class FigureMixTests(_Workspace):
         }, ensure_ascii=False), encoding="utf-8")
         result = check_figure_mix.check(self.root)
         self.assertEqual(result["status"], "FAIL")
-        self.assertIn("场图+热力图", " ".join(result["issues"]))
+        self.assertEqual(result["field_map_panels"], 1)
+        self.assertIn("有 spec 的图不能 included=false",
+                      " ".join(result["issues"]))
 
-    def test_balanced_budget_flags_too_few_lines_and_too_many_fields(self):
-        self._config(max_line=6, min_line=2, max_field=1, max_dist=1)
+    def test_family_counts_are_reported_without_fixed_limits(self):
         for fid in ("f1", "f2"):
             self._spec(fid, "field_contour")
         for fid in ("d1", "d2"):
             self._spec(fid, "field_raincloud")
         self._manifest(["f1", "f2", "d1", "d2"])
         result = check_figure_mix.check(self.root)
-        text = " ".join(result["issues"])
-        self.assertIn("低于下限", text)
-        self.assertIn("场图+热力图", text)
-        self.assertIn("雨云/分布面板", text)
+        self.assertEqual(result["status"], "PASS", result["issues"])
+        self.assertEqual(result["field_map_panels"], 2)
+        self.assertEqual(result["distribution_panels"], 2)
+        self.assertFalse(any("预算" in item for item in result["advisories"]))
 
     def test_a_lingering_combined_geometry_figure_is_reported(self):
         for name in ("fig_geometry_shared.png", "fig_geometry_q4.png",
@@ -226,15 +331,44 @@ class FigureMixTests(_Workspace):
         self._manifest([])
         self.assertEqual(check_figure_mix.check(self.root)["status"], "PASS")
 
-    def test_line_budget_counts_panels_not_figures(self):
+    def test_line_family_counts_panels_per_figure(self):
         for fid in ("a", "b", "c"):
             self._spec(fid, "profiles")
         self._manifest(["a", "b", "c"])
         result = check_figure_mix.check(self.root)
-        self.assertEqual(result["status"], "FAIL")
-        self.assertIn("折线面板共 3 个", result["issues"][0])
-        self._config(max_line=3)
-        self.assertEqual(check_figure_mix.check(self.root)["status"], "PASS")
+        self.assertEqual(result["status"], "PASS", result["issues"])
+        self.assertEqual(result["line_panels"], 3)
+
+    def test_sensitivity_figures_are_counted(self):
+        self._spec("s1", "sensitivity_dot")
+        self._spec("s2", "sensitivity_dot")
+        self._manifest([])
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["status"], "PASS", result["issues"])
+        self.assertEqual(result["sensitivity_figures"], 2)
+
+    def test_multiple_sensitivity_panels_in_one_figure_are_allowed(self):
+        (self.root / "figures" / "spec" / "s1.json").write_text(json.dumps({
+            "figure_id": "s1",
+            "data": {"path": "figures/data/x.npz"},
+            "panels": [
+                {"id": "a", "recipe": "sensitivity_dot", "fields": ["x"]},
+                {"id": "b", "recipe": "sensitivity_dot", "fields": ["y"]},
+            ],
+        }, ensure_ascii=False), encoding="utf-8")
+        self._manifest([])
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["sensitivity_figures"], 1)
+        self.assertFalse(any("敏感性/龙卷风图" in x for x in result["issues"]),
+                         result["issues"])
+
+    def test_raincloud_counts_distribution_family(self):
+        for fid in ("d1", "d2"):
+            self._spec(fid, "paired_raincloud")
+        self._manifest([])
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["status"], "PASS", result["issues"])
+        self.assertEqual(result["distribution_panels"], 2)
 
     def test_field_raincloud_is_not_a_line_panel(self):
         self._spec("q3_dryfront", "field_raincloud")
@@ -242,6 +376,130 @@ class FigureMixTests(_Workspace):
         result = check_figure_mix.check(self.root)
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["line_panels"], 0)
+
+    def test_claim_first_counts_come_from_figure_map_even_if_spec_is_stale(self):
+        (self.root / "reports").mkdir(parents=True, exist_ok=True)
+        (self.root / "reports" / "figure_map.json").write_text(json.dumps({
+            "figures": [{
+                "figure_id": "F1",
+                "panels": [
+                    {"panel_id": "a", "atlas": "D01", "fields": ["r", "t", "T"]},
+                    {"panel_id": "b", "atlas": "D05", "fields": ["r", "T"]},
+                    {"panel_id": "c", "atlas": "D18", "fields": ["C", "T", "D"]},
+                ],
+            }],
+        }, ensure_ascii=False), encoding="utf-8")
+        # Stale v2 spec still points at D04; the map is the claim-first authority.
+        (self.root / "figures" / "spec" / "F1.json").write_text(json.dumps({
+            "figure_id": "F1",
+            "panels": [{"panel_id": "a", "atlas": "D04", "fields": ["xi"]}],
+        }, ensure_ascii=False), encoding="utf-8")
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["status"], "PASS", result["issues"])
+        self.assertEqual(result["mode"], "claim_first")
+        self.assertEqual(result["atlas_types"], 3)
+        self.assertEqual(result["line_panels"], 1)
+        self.assertEqual(result["heatmap_panels"], 1)
+        self.assertEqual(result["annotated_heatmaps"], 1)
+        self.assertEqual(result["field_map_panels"], 1)
+        self.assertFalse(any("折线面板只有 0" in x
+                             for x in result["advisories"]),
+                         result["advisories"])
+
+    def _write_map(self, panels, fid="F1"):
+        (self.root / "reports").mkdir(parents=True, exist_ok=True)
+        (self.root / "reports" / "figure_map.json").write_text(json.dumps({
+            "figures": [{"figure_id": fid, "panels": panels}],
+        }, ensure_ascii=False), encoding="utf-8")
+
+    def test_claim_first_single_field_panel_is_not_an_all_field_figure(self):
+        self._write_map([{"panel_id": "a", "atlas": "D25",
+                          "fields": ["C", "T", "D"]}])
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["status"], "PASS", result["issues"])
+        self.assertEqual(result["field_map_panels"], 1)
+        self.assertFalse(any("全是" in item for item in result["issues"]))
+
+    def test_legacy_spec_with_recipe_and_atlas_stays_recipe_mode(self):
+        (self.root / "figures" / "spec" / "F1.json").write_text(json.dumps({
+            "figure_id": "F1",
+            "panels": [{"panel_id": "a", "recipe": "profiles",
+                        "atlas": "D05", "fields": ["t", "T"]}],
+        }, ensure_ascii=False), encoding="utf-8")
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["mode"], "recipe")
+        self.assertEqual(result["line_panels"], 1)
+
+    def test_claim_first_map_ignores_stale_spec_visual_checks(self):
+        self._write_map([{"panel_id": "a", "atlas": "D05", "fields": ["t"]}])
+        (self.root / "figures" / "spec" / "F1.json").write_text(json.dumps({
+            "figure_id": "F1",
+            "panels": [
+                {"panel_id": "a", "atlas": "D04", "fields": ["xi"]},
+                {"panel_id": "b", "atlas": "D04", "fields": ["xi"]},
+            ],
+        }, ensure_ascii=False), encoding="utf-8")
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["status"], "PASS", result["issues"])
+        self.assertEqual(result["line_panels"], 1)
+        self.assertEqual(result["field_map_panels"], 0)
+
+    def test_legacy_dot_interval_is_not_in_the_bar_bucket(self):
+        for fid in ("a", "b"):
+            self._spec(fid, "dot_interval")
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["bar_panels"], 0)
+
+    def test_custom_scene_is_not_an_unknown_atlas(self):
+        self._write_map([
+            {"panel_id": "a", "atlas": "custom:scene", "fields": ["r"]},
+            {"panel_id": "b", "atlas": "D02", "fields": ["C"]},
+        ])
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["status"], "PASS", result["issues"])
+
+    def test_unknown_atlas_id_is_an_issue(self):
+        self._write_map([{"panel_id": "a", "atlas": "D999",
+                          "fields": ["t"]}])
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["status"], "FAIL")
+        self.assertIn("atlas 编号不在 taxonomy", " ".join(result["issues"]))
+
+    def test_missing_atlas_taxonomy_is_reported(self):
+        original = check_figure_mix._ATLAS_META
+        check_figure_mix._ATLAS_META = {}
+        try:
+            self._write_map([{"panel_id": "a", "atlas": "D05",
+                              "fields": ["t"]}])
+            result = check_figure_mix.check(self.root)
+        finally:
+            check_figure_mix._ATLAS_META = original
+        self.assertEqual(result["status"], "FAIL")
+        self.assertIn("atlas 编号不在 taxonomy", " ".join(result["issues"]))
+
+    def test_claim_first_bar_bucket_excludes_dot_interval(self):
+        self._write_map([
+            {"panel_id": "a", "atlas": "D15", "fields": ["x"]},
+            {"panel_id": "b", "atlas": "D14", "fields": ["x"]},
+            {"panel_id": "c", "atlas": "D16", "fields": ["x"]},
+            {"panel_id": "d", "atlas": "D17", "fields": ["x"]},
+        ])
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["bar_panels"], 1)
+
+    def test_claim_first_scatter_and_annotated_line_are_not_misclassified(self):
+        (self.root / "reports").mkdir(parents=True, exist_ok=True)
+        (self.root / "reports" / "figure_map.json").write_text(json.dumps({
+            "figures": [
+                {"figure_id": "F1", "panels": [
+                    {"panel_id": "a", "atlas": "D47", "fields": ["t"]}]},
+                {"figure_id": "F2", "panels": [
+                    {"panel_id": "a", "atlas": "D95", "fields": ["t"]}]},
+            ],
+        }, ensure_ascii=False), encoding="utf-8")
+        result = check_figure_mix.check(self.root)
+        self.assertEqual(result["line_panels"], 1)
+        self.assertEqual(result["annotated_heatmaps"], 0)
 
     def test_an_all_field_paper_figure_needs_a_distribution_or_comparison_panel(self):
         (self.root / "figures" / "spec" / "q3.json").write_text(json.dumps({
@@ -255,38 +513,14 @@ class FigureMixTests(_Workspace):
         self.assertIn("全是场图", result["issues"][0])
 
 
-class SelectionTests(_Workspace):
-    def _brief(self, fid, recipes):
-        (self.root / "reports" / "figure_briefs" / f"{fid}.json").write_text(
-            json.dumps({"figure_id": fid,
-                        "candidates": [{"recipe": r} for r in recipes]},
-                       ensure_ascii=False), encoding="utf-8")
-
-    def _choice(self, fid, selected, candidates=()):
-        payload = {"figure_id": fid, "selected": selected}
-        if candidates:
-            payload["candidates"] = [{"recipe": r} for r in candidates]
-        (self.root / "figures" / "choice" / f"{fid}.json").write_text(
-            json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-
-    def test_a_line_winner_needs_a_non_line_candidate(self):
-        self._spec("h", "profiles")
-        self._brief("h", ["profiles", "field_waterfall"])
-        self._choice("h", "profiles")
-        problems = check_selection.check(self.root)
-        self.assertTrue(any("没有非折线编码" in p for p in problems), problems)
-
-    def test_adding_a_raincloud_candidate_clears_it(self):
-        self._spec("h", "profiles")
-        self._brief("h", ["profiles", "raincloud"])
-        self._choice("h", "profiles")
-        self.assertEqual(check_selection.check(self.root), [])
-
-    def test_the_renderer_may_add_a_candidate_the_brief_did_not_foresee(self):
-        self._spec("h", "field_raincloud")
-        self._brief("h", ["profiles", "field_waterfall"])
-        self._choice("h", "field_raincloud", ["profiles", "field_raincloud"])
-        self.assertEqual(check_selection.check(self.root), [])
+class RecipeAliasRenderTests(unittest.TestCase):
+    def test_documented_aliases_reach_the_renderer(self):
+        self.assertEqual(studio._resolved_recipe_name({"recipe": "boxplot"}),
+                         "distribution_box")
+        self.assertEqual(studio._resolved_recipe_name({"recipe": "tuning-surface-3d"}),
+                         "surface3d")
+        self.assertEqual(studio._resolved_recipe_name({"recipe": "field-raincloud"}),
+                         "field_raincloud")
 
 
 class RoadmapDesignTests(unittest.TestCase):
@@ -331,9 +565,42 @@ class RoadmapDesignTests(unittest.TestCase):
         issues = check_roadmap_design.check(self.root)
         self.assertTrue(any("ROADMAP_DESIGN.md" in x for x in issues), issues)
 
+    def test_english_explanation_and_red_diamond_are_rejected(self):
+        self._script()
+        cells = ('<mxCell id="d1" value="缺陷 binding" vertex="1" '
+                 'style="rhombus;fillColor=#FFF7E6;strokeColor=#EF4444;">'
+                 '<mxGeometry x="0" y="0" width="1" height="1"/></mxCell>')
+        (self.root / "figures" / "fig_roadmap.drawio").write_text(
+            f'<mxfile><diagram><mxGraphModel><root><mxCell id="0"/>{cells}</root>'
+            f'</mxGraphModel></diagram></mxfile>', encoding="utf-8")
+        (self.root / "reports" / "ROADMAP_DESIGN.md").write_text("design", encoding="utf-8")
+        issues = check_roadmap_design.check(self.root)
+        text = " ".join(issues)
+        self.assertIn("红色描边", text)
+        self.assertIn("binding", text)
+
+    def _one_box(self, style: str):
+        cells = (f'<mxCell id="b1" value="检验" vertex="1" style="{style}">'
+                 '<mxGeometry x="0" y="0" width="1" height="1"/></mxCell>')
+        (self.root / "figures" / "fig_roadmap.drawio").write_text(
+            f'<mxfile><diagram><mxGraphModel><root><mxCell id="0"/>{cells}</root>'
+            f'</mxGraphModel></diagram></mxfile>', encoding="utf-8")
+        (self.root / "reports" / "ROADMAP_DESIGN.md").write_text("design", encoding="utf-8")
+
+    def test_a_gray_labeled_box_is_rejected(self):
+        self._script()
+        self._one_box("rounded=1;fillColor=#EEF2F7;strokeColor=#64748B;")
+        issues = check_roadmap_design.check(self.root)
+        self.assertTrue(any("灰色填充" in x for x in issues), issues)
+
+    def test_a_semantic_test_box_is_not_gray(self):
+        self._script()
+        self._one_box(roadmap_style.test_box())
+        self.assertEqual(check_roadmap_design.check(self.root), [])
+
 
 class FlowWiringTests(unittest.TestCase):
-    SCRIPT = PROJECT / "skills" / "paper-diagram" / "scripts" / "check_layout.py"
+    SCRIPT = PROJECT / "skills" / "research-figures/diagrams" / "scripts" / "check_layout.py"
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -580,6 +847,64 @@ class FieldRaincloudSmokeTests(unittest.TestCase):
         self.assertEqual(len(ax.get_yticks()), 4)
         plt.close(fig)
 
+    def test_declarative_dot_interval_forwards_global_interval_scope(self):
+        ctx = studio.context(PROJECT)
+        panel = {
+            "id": "a", "recipe": "dot_interval",
+            "fields": ["labels", "values", "low", "high"],
+            "field_mapping": {"labels": "labels", "values": "values",
+                              "low": "low", "high": "high"},
+            "options": {"interval_scope": "global",
+                        "interval_note": "统一 ±0.5 h"},
+        }
+        bundle = {"labels": np.array(["A", "B", "C"]),
+                  "values": np.array([1.0, 2.0, 3.0]),
+                  "low": np.array([0.5, 1.5, 2.5]),
+                  "high": np.array([1.5, 2.5, 3.5])}
+        fig, ax = plt.subplots(figsize=(4, 3))
+        with studio.style(ctx):
+            studio._render_panel(ax, panel, bundle, ctx)
+        self.assertIn("统一 ±0.5 h", [t.get_text() for t in ax.texts])
+        plt.close(fig)
+
+    def test_dot_interval_highlight_threshold_colors_outliers(self):
+        ctx = studio.context(PROJECT)
+        panel = {
+            "id": "a", "recipe": "dot_interval",
+            "fields": ["labels", "values"],
+            "field_mapping": {"labels": "labels", "values": "values"},
+            "options": {"reference": 0.0, "sort": False,
+                        "highlight_threshold": 5.0},
+        }
+        bundle = {"labels": np.array(["inside", "above", "below"]),
+                  "values": np.array([1.0, 7.0, -6.0])}
+        fig, ax = plt.subplots(figsize=(4, 3))
+        with studio.style(ctx):
+            studio._render_panel(ax, panel, bundle, ctx)
+        colors = [tuple(c.get_facecolor()[0][:3]) for c in ax.collections]
+        self.assertNotEqual(colors[0], colors[1])
+        self.assertEqual(colors[1], colors[2])
+        plt.close(fig)
+
+    def test_dot_interval_highlight_threshold_uses_reference(self):
+        ctx = studio.context(PROJECT)
+        panel = {
+            "id": "a", "recipe": "dot_interval",
+            "fields": ["labels", "values"],
+            "field_mapping": {"labels": "labels", "values": "values"},
+            "options": {"reference": 1.0, "sort": False,
+                        "highlight_threshold": 0.05},
+        }
+        bundle = {"labels": np.array(["a", "b", "c"]),
+                  "values": np.array([0.97, 1.03, 1.06])}
+        fig, ax = plt.subplots(figsize=(4, 3))
+        with studio.style(ctx):
+            studio._render_panel(ax, panel, bundle, ctx)
+        colors = [tuple(c.get_facecolor()[0][:3]) for c in ax.collections]
+        self.assertEqual(colors[0], colors[1])
+        self.assertNotEqual(colors[1], colors[2])
+        plt.close(fig)
+
     def test_the_declarative_dispatch_routes_field_raincloud(self):
         ctx = studio.context(PROJECT)
         x = np.linspace(0, 2, 21)
@@ -600,29 +925,56 @@ class FieldRaincloudSmokeTests(unittest.TestCase):
 
 
 class PanelRuleConsistencyTests(unittest.TestCase):
-    """图内字母/虚线穿框这两条规则，提示词、SKILL 与检查器必须同一口径。
-
-    2026-10-23 冲突实例：`check_plate` 把 `(a)` 判 FAIL，而 ⑦ 的提示词还在教
-    “面板标识写在每个面板下方 `(a) 短描述`”；`check_layout` 已允许穿容器虚线，
-    而 7Route 的复查单还写着“不穿框”。
-    """
+    """Server prompt and checkers must agree on panel letters and dashed containers."""
 
     def test_server_prompt_does_not_teach_panel_letters(self):
         text = (PROJECT / "lib/web/server.py").read_text(encoding="utf-8")
         self.assertNotIn("(a) 短描述", text)
-        self.assertIn("图内不写 a/b/c", text)
-
-    def test_plate_skill_bans_letters(self):
-        text = (PROJECT / "skills/plate-figure/SKILL.md").read_text(encoding="utf-8")
-        self.assertNotIn("写 `(a) 短描述`", text)
-        self.assertIn("不写 a/b/c", text)
+        self.assertIn("figure_text_guard", text)
 
     def test_roadmap_checks_allow_crossing_the_dashed_container(self):
-        layout = (PROJECT / "skills/paper-diagram/scripts/check_layout.py").read_text(encoding="utf-8")
+        layout = (PROJECT / "skills/research-figures/diagrams/scripts/check_layout.py").read_text(encoding="utf-8")
         self.assertNotIn("连线穿过容器虚线框", layout)
         ref = (PROJECT / "skills/7Route-diagram/references/route-diagram.md").read_text(encoding="utf-8")
         self.assertIn("容器虚线边允许", ref)
         self.assertIn("大括号", ref)
+
+
+class VendoredFigureCopyTests(unittest.TestCase):
+    def test_vendored_checker_is_a_thin_wrapper(self):
+        path = (PROJECT / "skills/research-figures/atlas/atlas_runtime"
+                / "check_figure_mix.py")
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("data-figures", text)
+        for needle in ("max_line_panels", "line_budget", "预算参考"):
+            self.assertNotIn(needle, text)
+
+    def test_vendored_server_copy_is_removed(self):
+        path = (PROJECT / "skills/research-figures/atlas/atlas_lib/web"
+                / "server.py")
+        self.assertFalse(path.exists(),
+                         "vendored 旧驱动副本不应留在 atlas_lib/web")
+
+    def test_atlas_charts_prefers_the_project_config(self):
+        path = (PROJECT / "skills/research-figures/atlas/atlas_lib"
+                / "visualization/charts.py")
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("_PROJECT_CONFIG", text)
+        self.assertIn("_ATLAS_CONFIG", text)
+
+    def test_visualization_configs_have_no_recipe_budget_keys(self):
+        old = ("max_line_panels", "min_line_panels", "max_field_panels",
+               "max_field_maps", "max_heatmaps", "min_annotated_heatmaps",
+               "max_distribution_panels", "max_bar_panels",
+               "max_sensitivity_figures", "subfamily_balance_share")
+        for rel in ("config/visualization.json",
+                    "skills/research-figures/atlas/config/visualization.json"):
+            data = json.loads((PROJECT / rel).read_text(encoding="utf-8"))
+            chart_mix = data["chart_mix"]
+            self.assertNotIn("line_budget", chart_mix)
+            self.assertIn("recipe_groups", chart_mix)
+            for key in old:
+                self.assertNotIn(key, chart_mix["recipe_groups"])
 
 
 if __name__ == "__main__":

@@ -27,6 +27,7 @@ function stubCanvas(w, h) {
   const props = {};
   const ctx = {
     canvas: {width: w, height: h},
+    clearRect(x, y, w2, h2) { ops.push(['call', 'clearRect', x, y, w2, h2]); },
     beginPath() { ops.push(['call', 'beginPath']); },
     moveTo(x, y) { ops.push(['call', 'moveTo', x, y]); },
     lineTo(x, y) { ops.push(['call', 'lineTo', x, y]); },
@@ -158,6 +159,39 @@ function near(a, b, tol) { return Math.abs(a - b) <= (tol == null ? 0.02 : tol);
   sc.setCamera({dist: 0.01});
   const p2 = sc.project([0, 0, 0]);
   ck(Number.isFinite(p2.x) && Number.isFinite(p2.y), 'B6c 视距极小不产生 NaN');
+}
+
+// ---------------- C0. 每帧清屏（残影/拖尾）与物理网格清晰度 ----------------
+{
+  const st = stubCanvas(800, 600);
+  const sc = S3.create(st.canvas, {bounds: 1, az: 0, el: 0, dist: 10});
+  sc.points([[0, 0, 0]], {color: '#ff0000'});
+  st.ops.length = 0;
+  sc.render();
+  const first = st.ops[0];
+  ck(first && first[0] === 'call' && first[1] === 'clearRect'
+     && first[2] === 0 && first[3] === 0 && first[4] === 800 && first[5] === 600,
+     'C0 render 第一笔是清整块画布（clearRect 0,0,800,600）—— 转相机/改参数不留上一帧');
+  const clearAt = firstIndex(st.ops, (o) => o[0] === 'call' && o[1] === 'clearRect');
+  const bgAt = firstIndex(st.ops, (o) => o[0] === 'call' && o[1] === 'fillRect');
+  ck(clearAt === 0 && bgAt > clearAt, 'C0b 清屏后铺 bg 底色，再画几何（底不是几何）');
+  // 对照组：第二次 render 仍从 clearRect 开始 —— 不是只在第一帧清
+  st.ops.length = 0;
+  sc.setCamera({az: 40});
+  sc.render();
+  ck(st.ops[0] && st.ops[0][1] === 'clearRect', 'C0c 对照组：改相机后的第二次 render 仍先清屏');
+}
+{
+  const st = stubCanvas(800, 600);
+  const sc = S3.create(st.canvas, {bounds: 1});
+  const xs64 = lin(-1, 1, 65), ys64 = lin(-1, 1, 65);
+  const s64 = sc.render.call(sc.clear().surface({x: xs64, y: ys64, z: grid(xs64, ys64, (x, y) => x * y)}));
+  ck(s64.quads === 4096 && s64.stride === 1,
+     'C0d 64×64 物理曲面 = 4096 片且 stride=1（最低清晰度，不是 37 格粗网格）');
+  const xs96 = lin(-1, 1, 97), ys96 = lin(-1, 1, 97);
+  const s96 = sc.render.call(sc.clear().surface({x: xs96, y: ys96, z: grid(xs96, ys96, (x, y) => x * y)}));
+  ck(s96.quads === 9216 && s96.stride === 1,
+     'C0e 96×96 物理曲面 = 9216 片仍 stride=1（默认 maxQuads 12000 内）');
 }
 
 // ---------------- C. 深度排序（画家算法）与控制组 ----------------

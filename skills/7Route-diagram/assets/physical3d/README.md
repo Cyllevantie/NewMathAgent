@@ -25,11 +25,11 @@ import solid3d as S
 S.configure_style("Microsoft YaHei", 8.5)
 sc = S.Scene(S.Camera(azim=-58, elev=20, zoom=1.10))
 sc.cylinder(r=2.0, z0=0, z1=12.5, cut=(70, -35), cut_hatch="///")
-sc.label((0, 0, 12.6), "轴心 $r=0$", offset=(-12, 18), ha="right", auto=False)
+sc.label((0, 0, 12.6), "轴心 $r$: 0", offset=(-12, 18), ha="right", auto=False)
 fig, ax = plt.subplots(figsize=(90 / 25.4, 90 / 25.4 * 1.05))
 sc.fit(ax, margin=0.12)
 sc.draw(ax, fig)
-sc.save(fig, "fig_geometry_shared", "figures", width_mm=90)
+sc.save(fig, "fig_geometry_shared", "figures", width_mm=180)
 ```
 
 ```bash
@@ -37,7 +37,7 @@ python skills/7Route-diagram/assets/physical3d/qa_physical3d.py \
     --pdf figures/fig_geometry_shared.pdf \
     --png figures/fig_geometry_shared.png \
     --scene figures/fig_geometry_shared.scene.json \
-    --width-mm 90 --font "Microsoft YaHei"
+    --width-mm 180 --font "Microsoft YaHei"
 ```
 
 ## 两条纪律

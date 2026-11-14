@@ -66,7 +66,8 @@ class DemoSectionTests(unittest.TestCase):
         return sorted(int(m.group(1)) for m in
                       adf.FIG_LABEL_RE.finditer(self.tex.read_text(encoding="utf-8")))
 
-    # ---- ① 整段必须在 A.x 之前，且不劈开 A.1 ----
+    # ① 整段必须在 A.x 之前，且不劈开 A.1
+
 
     def test_the_demo_section_sits_before_every_a_x_section(self):
         self.run_it()
@@ -103,7 +104,8 @@ class DemoSectionTests(unittest.TestCase):
         self.assertEqual(t.count(adf.BLOCK_END), 1)
         self.assertLess(t.index(adf.BLOCK_BEGIN), t.index(adf.BLOCK_END))
 
-    # ---- ② 编号顺延 ----
+    # ② 编号顺延
+
 
     def test_every_old_figure_number_shifts_by_one(self):
         self.run_it()
@@ -118,7 +120,8 @@ class DemoSectionTests(unittest.TestCase):
         self.run_it()
         self.assertEqual(len(re.findall(r"表\s*A\d+", self.tex.read_text(encoding="utf-8"))), 1)
 
-    # ---- ③ 幂等 / 迁移 / 边界 ----
+    # ③ 幂等 / 迁移 / 边界
+
 
     def test_running_twice_changes_nothing(self):
         """⑯ 会重跑：第二次必须**不**再插一段、也不把号再顺延一遍。"""

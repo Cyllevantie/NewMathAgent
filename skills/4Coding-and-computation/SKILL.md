@@ -1,6 +1,6 @@
 ---
 name: 4Coding-and-computation
-description: "数学建模编程实现与数据交付阶段。根据 ANALYSIS_MODELING_REPORT.md 编写可复现代码、运行求解、验证约束、输出 RESULTS_REPORT.md，并把每张数据图的只读数据包、图 spec 与 figure lock 交给 7Route-diagram 渲染。"
+description: "数学建模编程实现与数据交付阶段。根据 ANALYSIS_MODELING_REPORT.md 编写可复现代码、运行求解、验证约束、输出 RESULTS_REPORT.md，交付中心公式/规则的实现契约与自检证据（IMPLEMENTATION_CONTRACT/EVIDENCE），并把每张数据图的只读数据包、数据清单（DATA_MANIFEST）与 figure lock 交给 7Route-diagram 选择视觉编码并渲染。"
 allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebFetch
 ---
 
@@ -8,17 +8,174 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 > 通用执行纪律（增量返修 / 缩比预估 / 分段落盘 / 方法标记 / 返修只动清单内）见 `../_references/stage_discipline.md`。
 > 本阶段适用：一（增量返修，含 1.1 探针复用）、二（缩比预估）、三（分段落盘）、四（方法标记）、五（返修只动清单内）。
-> **探针/量测脚本要复用（通用纪律 一·1.1）**：本轮写的取证/量测脚本一律留在 `_tmp/`
-> （另有散落的在 `tmp/`，两个都要看）；下一轮开工第一步 = `ls _tmp/ tmp/` → 把上一轮
-> 为同一批对象写过的脚本先原样重跑（秒级，确认数在当前版本里还成立）→ 只对本轮新出现或改过
-> 的对象写新脚本。别每轮从零重写 —— 全链 776 个自写脚本里 **683 个（88%）只被用过一次**
-> 就再也没人碰。复用探针 ≠ 跳过复核：探针只是取证手段，判定仍逐条对着当前版本做。
+> 探针留在 `_tmp/`；下一轮先 `ls _tmp/ tmp/` 复用，再补新探针。探针只作取证，判定仍逐条对当前版本核。
 
-本 skill 承接 `2Modeling-design`。目标是把 `reports/ANALYSIS_MODELING_REPORT.md` 里的模型和算法落实为可复现程序，跑出可信结果，并生成论文中需要的数据型图表。
+本 skill 承接 `2Modeling-design`。目标是把 `reports/ANALYSIS_MODELING_REPORT.md` 里的模型和算法落实为可复现程序，跑出可信结果，并交付数据型图表所需的只读数据包/清单/锁（成品图由 `7Route-diagram` 渲染）。
+
+## 代码风格：注释简洁，不写装饰横幅
+
+参考 EasyRead / MathModelAgent 的写法：**注释是给维护者解释“为什么”，不是事故复盘，也不是代码复述。**
+
+```python
+# ❌ 不要这种
+# --------------------------------------------------------------------------- #
+# 数据质量
+# --------------------------------------------------------------------------- #
+# 20xx-xx 之前这里出过事故：……（十行长文）
+```
+
+```python
+# ✅ 这样即可
+# 缺失率按列统计：后续插补只对缺失列启用，避免把全空列当异常。
+```
+
+- **文件头**只写 1–2 行模块用途；**函数/类 docstring** 1–3 行，说明输入输出与口径；
+  只有非显然时才加一行 `why`。不写 ASCII art、不写长篇设计说明。
+- 行内注释只写 **为什么 / 单位 / 口径 / 坑**，不复述代码。
+- **禁止装饰性横幅**：`# =====`、`# ****`、`# ---- 标题 ----`、`/** ... **/` 大块框；
+  不要每个函数/每段都加装饰分割线。
+- **代码里不留历史复盘**：日期戳、版本对比、往事经过放 `docs/` 或阶段报告；
+  代码里只留一句可执行的“这里必须 X，否则 Y”。
+- 返修时只改判词点名处，**不要为了统一风格重写整份代码**；历史文件里的旧横幅在本轮改动到的文件内顺手清理。
+- 收尾自查（至少对本轮新写/改动的文件）：
+  `python skills/4Coding-and-computation/scripts/check_comment_style.py --root . --strict --files code/q1.py code/q2.py`
+  的 issues 必须为 0；不传 `--files` 会扫整个 `code/`（用于集中清理历史横幅，
+  未改到的历史文件可以留到下次返修）。
+
+## 平铺提交件兼容：可选工具必须自降级
+
+提交包是**平铺**的：只带 `code/*.py`（及少量结果/数据），**不带** `skills/`、`lib/`、
+`config/`。所以代码不能硬依赖项目里才有的工具。特别是图数据层 `figures_data.py`：
+它用 `studio.save_data` / `studio.context`，而 `studio` 又依赖 `lib.visualization`、
+`resolve_context` 和 `config/visualization.json` —— 这些都不会进提交包。
+
+写这类**可选工具脚本**时必须自降级，不要伪造一个假 studio，也不要把项目工具塞进包：
+
+```python
+try:
+    import studio
+except ImportError:
+    studio = None
+
+def main():
+    root = core.find_root()[0]
+    if studio is None or not (root / "config" / "visualization.json").is_file():
+        return 0          # 静默跳过：数值结果不受影响
+    ctx = studio.context(root)
+    ...
+```
+
+- `run_all.py` 对 `figures_data` 的调用本来就在 `try/except ImportError` 里，可选；
+- 数值主链 q1/q2/q3/t0 不依赖 `studio`，跳过图数据层不影响结果；
+- 不要为此打印一整段“缺少什么、为什么跳过”的说明，也不要生成假模块占位；
+- 如果题目要求提交后还能重建图数据层，那才需要把依赖作为**显式支撑件**打包，
+  否则默认按上面的自降级处理。
+
+## 提交包运行不得写 `__pycache__`
+
+提交件根目录是白名单：`python run_all.py` 在包内导入 `core` / `t0` / `q1` … 时
+会生成 `__pycache__/`，随后 `lib.delivery check` 会判“根目录出现不该提交的东西”。
+生成的 `run_all.py`（以及用户会直接运行的 `figures_data.py` / `validate_results.py` /
+`innovation.py`）必须在使用项目模块**之前**关掉字节码写入：
+
+```python
+import sys
+sys.dont_write_bytecode = True   # 提交包在用户目录运行，不许留下 __pycache__
+```
+
+- 不要把 `__pycache__` 当成可提交的“辅助文件”；
+- 包内 `其余文件/辅助脚本/` 也会生成缓存，delivery 检查现在会扫嵌套目录；
+- 运行说明可同时建议 `PYTHONDONTWRITEBYTECODE=1`，但代码里的这一行才是硬保证。
 
 ## 结构化数值与独立校验
 
 本阶段：`python -m lib.result_contract build`（产出结构化结果与独立校验）；报错信息即规范，需要细节才读 docs/RESULT_CONTRACT.md。
+
+## 问题契约（通用，必交）
+
+除了实现保真契约，还要从 `ANALYSIS_MODELING_REPORT.md` 提取**本题的产物语义**，写
+`reports/PROBLEM_CONTRACT.json`。它只放数据，不放检查逻辑：
+
+- `coordinates`：结果表的坐标系（physical/material/index）、符号、换算、定义域、表头/表注要求；
+- `events`：事件阈值、bracket、细化步长、输出网格、论文必须出现的步长词；
+- `delivery`：交付窗口、行数、全程序列、模型覆盖范围；
+- `claims`：会进论文的指标 id、单位、绝对/相对、精度、误差依据；
+- `benchmarks`：外部参考值、来源、口径与容差；
+- `red_team`：针对每条 claim 的攻击、证据与裁决（survived/refuted/open）；
+- `physical`：守恒/边界/热力学/非负等可求值约束（`expr` + `inputs`）；
+- `figures`：关键面板的字段绑定、轴标题、空间剖面横轴、可加量不得画百分比。
+
+不适用的家族写 `[]`，不能整份缺省；`model_anchor.quote` 必须逐字指向建模报告。
+写完运行：
+
+```bash
+python -m lib.problem_contract --root . --stage code
+```
+
+有 hard 问题先修结果或契约；检查器不会替你判断物理/建模是否正确，只核对声明与产物是否一致。
+字段与示例见 `docs/PROBLEM_CONTRACT.md`。换题只改这份 JSON，不改 `lib/problem_contract/`。
+
+## 实现保真契约（必交）
+
+⑤ 现在负责“代码实现是否等于建模报告的中心公式/选择规则”。它要逐条独立复核，所以本阶段必须先把**可核对的契约**交出来；否则 ⑤ 只能读散文，会漏掉“代码算的是另一个量”的错。
+
+1. 从 `reports/ANALYSIS_MODELING_REPORT.md` 提取**会进论文、且代码可能悄悄实现错**的中心公式/选择规则，写 `reports/IMPLEMENTATION_CONTRACT.json`：
+
+```json
+{"schema_version": 1,
+ "entries": [{
+   "id": "Q3-OT-MAP",
+   "problem": "Q3",
+   "label": "高斯 OT 映射",
+   "statement": "A=...，T(z)=mu_t+A(z-mu_S)",
+   "invariant": "A Sigma_S A^T = Sigma_t",
+   "check_kind": "identity",
+   "tolerance": 1e-8,
+   "model_anchor": {"file": "reports/ANALYSIS_MODELING_REPORT.md",
+                    "quote": "建模报告里逐字存在的该公式原文"}
+ }]}
+```
+
+- 每问至少一条；只登记**中心**公式/规则，不要把每个中间量都塞进来（否则 ⑤ 被噪声淹没）。
+- `check_kind`：`identity`（矩阵/向量恒等式）、`selection_min`（Top-k = 指标最小的 k 个，含并列规则）、
+  `space`（λ 插值/变换所在空间）、`scope`（阈值/拟合/统计口径的作用域）、`equation`/`inequality`、
+  `custom`。`identity/selection_min/equation/inequality` 必须给正数 `tolerance`。
+  探针要按类型给出**可复核的实际值**，不是只打印 `True`：
+
+  | check_kind | 探针至少证明 |
+  |---|---|
+  | `identity` | 两侧独立构造后的相对残差；OT 映射要验 `A Σ_S A^T = Σ_t`（目标协方差），不是逆映射 |
+  | `selection_min` | 代码选出的 k 元集 == 该维穷举最小的 k 元集；并列规则按契约写死（如 π 降序、名称） |
+  | `space` | λ=0 恒等、λ=1 完整变换，且中间 λ 的插值空间与声明一致（latent vs 浓度） |
+  | `scope` | 阈值/拟合/统计口径实际在哪个集合上算（全量/折内/训练/测试）；与契约声明一致 |
+  | `equation`/`inequality` | 两边独立重算的数值与残差/界；给出容差内/外的实际数 |
+- `model_anchor.quote` 必须是建模报告里**逐字存在**的原文；报告改写后契约锚点要同步更新。
+- 公式在代码里实现不出来、或与题面/设计矛盾 → 写 `reports/HANDBACK_REQUEST.md` 回 `analysis`，
+  **不要**用一个“看起来像”的公式糊过去（这正是 ⑩ 之前漏掉 Q3 反向 OT 的那类错）。
+
+2. 实现后写 `reports/IMPLEMENTATION_EVIDENCE.json`：
+
+```json
+{"schema_version": 1, "stage": "code", "code_fingerprint": "<驱动注入的 code/ 指纹>",
+ "entries": {
+   "Q3-OT-MAP": {
+     "code_anchor": {"file": "code/q3.py", "symbol": "gaussian_ot"},
+     "probe": "code/verify_implementation.py",
+     "passed": true,
+     "evidence": "code/verify_implementation.py: ||A Sigma_S A^T - Sigma_t||_F/||Sigma_t||_F=1.1e-13",
+     "tolerance": 1e-8
+   }}}
+```
+
+- `probe` 放 `code/verify_implementation.py`（或分问的 `code/verify_*.py`），必须能在**当前 code/** 上重跑
+  （交付代码是平铺裸 import：探针里先 `sys.path.insert(0, "code")`，不要改 code/ 的 import 写法）；
+  输出实际残差/集合/端点，不要只打印 `True`。
+- `code_fingerprint` 抄驱动注入的 `code/` 指纹（与 `.meta.json` 的 `_code_fp` 同口径，排除 `code/outputs/`）。
+  代码改了必须重跑探针并重写本文件；旧指纹会被 ⑤/⑩ 判成“拿旧认证给新代码背书”。
+- `passed=false` 就是本轮没修完的代码 bug：先修代码，不要靠把 `evidence` 写成“基本一致”过自检。
+
+3. 收尾跑 `python lib/web/check_implementation_contract.py --stage code` 到 PASS。
+   失败项是**代码 bug**，不是措辞问题；⑤ 会独立重跑同样的契约，别指望它采信你的 `passed`。
 
 ## 计算后端：CPU 串行 / CPU 并行 / GPU（先量测再选）
 
@@ -71,10 +228,13 @@ test 真跑 baseline 与 intervention，把结果如实写进自己的 sidecar**
    - `intervention` 只改该候选声明的那一处（方程/边界/判据/状态量），其余口径、网格、
      时间步、参数、随机种子与 baseline 完全一致；否则 delta 不可归因。
    - 两边都走同一套结果导出与校验；结果文件写到 `results/`，不得只写 `_tmp/`。
+   - 题面给 `resultN.xlsx` 模板时，把行数、首末时间、列义与空白规则写进
+     `reports/PROBLEM_CONTRACT.json` 的 `delivery`/`coordinates`；⑤/⑮ 按它核对结果文件，
+     不另造第二份清单。
    - 对 `kind="contribution"` 的项：`baseline` 用 `baseline_id` 指向的**朴素基线卡**
-     （如 `BASE-Q4-N`：固定域、体积平均判据、把 R(t) 与 ρ_s(C) 同时当独立输入等），
+     （如朴素基线：固定域或简化判据，不把两个相关输入同时当独立量），
      不是主模型；`intervention` 只换那一处闭合/结构/判据。两边同网格/同参数，报 `delta`
-     或一致性证据（干物质漂移、守恒残差、t_dry 变化）。**不写 `primary`/`primary_guard`**
+     或一致性证据（守恒残差、主指标变化）。**不写 `primary`/`primary_guard`**
      ——contribution 的基线不是主答案，主答案护栏不适用。
 2. 在主 agent（单写者）里把实测值写进 **`reports/INNOVATION_MEASUREMENT.json`** 的
    `items[<id>].measurement`（不要改设计台账）：
@@ -91,7 +251,7 @@ test 真跑 baseline 与 intervention，把结果如实写进自己的 sidecar**
      "passed": true,
      "note": "预测 R(t) 最大相对误差 2.1%",
      "primary": {
-       "metric": "t_dry",
+       "metric": "主指标",
        "baseline_value": 50.8333,
        "intervention_value": 52.4,
        "relative_change": 0.0308,
@@ -137,79 +297,254 @@ test 真跑 baseline 与 intervention，把结果如实写进自己的 sidecar**
 
 ## 数据图交付协议（与 ⑦ 解耦）
 
-数据图先读 `../figure-studio/SKILL.md`。本阶段**只交数据层，不画布**：
-每张主图写 FigureBrief，然后用 `studio.save_bundle(...)` 落三件——
-`figures/data/<id>.npz`、`figures/spec/<id>.json`、`figures/<id>.lock.json`。
+数据图先读 `../research-figures/data-figures/README.md`；二维场/时空过程题读
+`references/evidence-derivation.md`：按数据**结构**（grid / series / sweep / models /
+groups）把视图一次交齐。本阶段只交**事实与结构**，不交视觉方案：
+
+- `figures/data/<id>.npz`：数组；
+- `figures/DATA_MANIFEST.json` v2 条目：`claims` / `structures` / `fields.roles`；
+- `figures/<id>.lock.json`：数据锁；
+- `reports/CLAIMS.json` v2：每条 claim 的 `claim_type` + `evidence_shape`。
+
+视觉编码、面板、布局、宽高、配色全部由 ⑦ 决定；④ 不写 `recipe`、`panels`、
+`supported_encodings`、`layout`、`width_mm`、`height_mm`、`render`、`field_mapping`。
+manifest 里出现这些键直接判失败。
+
+`studio.save_data(...)` 的调用口径：
+
+```python
+studio.save_data(
+    root, "q3_dryfront", arrays,
+    claims=["Q3.1"],
+    sources=["results/q3.json", "code/q3.py"],
+    structures=[{"kind": "event", "field": "C", "level": 0.15,
+                 "time": "t", "spatial": "r"}],
+    statistics={"interval": {"kind": "none", "method": "不适用"},
+                "test": {"kind": "none", "p_values": False},
+                "unit": "每条曲线是一个确定性时刻", "paired": False},
+    field_roles={"r": ["x", "spatial"], "t": ["y", "time"], "C": ["value"]},
+    units={"r": "cm", "t": "h", "C": "kg/kg"},
+)
+```
+
+manifest 条目示例：
+
+```json
+{
+  "claims": ["Q3.1"],
+  "statistics": {"interval": {}, "test": {}, "unit": "每条曲线是一个确定性时刻", "paired": false},
+  "data": {"path": "figures/data/q3_dryfront.npz",
+           "fields": {"r": {"unit": "cm", "shape": [81]},
+                      "t": {"unit": "h", "shape": [3444]},
+                      "C": {"unit": "kg/kg", "shape": [3444, 81]}}},
+  "fields": {"r": {"unit": "cm", "shape": [81], "roles": ["x", "spatial"]},
+             "t": {"unit": "h", "shape": [3444], "roles": ["y", "time"]},
+             "C": {"unit": "kg/kg", "shape": [3444, 81], "roles": ["value"]}},
+  "structures": [{"kind": "event", "field": "C", "level": 0.15,
+                  "time": "t", "spatial": "r"}],
+  "sources": ["results/q3.json", "code/q3.py"]
+}
+```
+
+- `structures` 说明数据是什么形态；`kind` 取 `grid / series / groups / distribution /
+  paired / matrix / ranking / composition / response_surface / geometry / event`。
+- `fields.roles` 是字段的语义角色（x/y/value/series/category/group/...）；候选池按
+  claim 的用途描述打分，`binder` 才用它匹配模板的 `required_fields`（适配/绑定阶段，
+  不是候选池的先验砍池）。
+- 同一张图的数组放同一 bundle；算过的状态量都进 bundle（T/C 双场、响应面网格等）。
+- **证据图 bundle 字段**：⑦ 若用 `custom:ablation` / `bracket` / `time_budget` /
+  `invariance` / `table` / `contrast2x2`，④ 必须在 bundle 里直接交下表字段，不能让 ⑦
+  现算或手填：
+
+  | 面板 | bundle 字段 |
+  |---|---|
+  | `custom:ablation` | `categories`、`values`；可选 `baseline`、`low`、`high` |
+  | `custom:bracket` | `levels`、`lower`、`upper`；可选 `feasible` |
+  | `custom:time_budget` | `stages`、`durations`；可选 `total`（分段之和必须等于它） |
+  | `custom:invariance` | `parameters`、`values`、`baseline`；可选 `flip` |
+  | `custom:table` | `columns`、`rows`；可选 `highlight`（0-based 行号）、`align`、`col_widths` |
+  | `custom:contrast2x2` | `row_labels`、`col_labels`、`values`；可选 `baseline`、`oracle`、`selected`、`capture`、`direction`（`lower`/`higher`，默认 `lower`） |
+
+  数值来自已有结果数组的切片/汇总，不在图数据层重算模型；标签与表格单元格不要写
+  `x=y`（`figure_text_guard` 会拦，用「：」或空格）。
+
+`reports/CLAIMS.json` v2 由 `studio.save_claims(...)` 写：每条至少 `claim_id`、`statement`、
+`claim_type`（12 类）、`evidence_shape`、`importance`、`evidence_refs`、`falsifier`。
+claim_type 由证据结构定，不由句子语法定（例：Q3.1 单值 vs 上界 = `threshold_event(series)`）。
+
+### 数据图任务清单 `reports/FIGURE_TASKS.md`（本阶段必写）
+
+`reports/FIGURE_TASKS.md` 是**交给 ⑦ 的人读索引**，不是最终图计划；最终
+`reports/FIGURE_PLAN.md` 由 ⑦ 渲染完成后写（尺寸、正文/附录、被哪张主图/合成图吸收只有 ⑦ 知道）。
+本阶段至少写一张表，一行一个 manifest 条目：
+
+```text
+| id | 类型 | claim | bundle | structures | 区间/口径 | 备注 |
+```
+
+- `类型`：`main`（该问主图）/`support`（支撑面板）/`schematic`（非数据示意图）。
+- `structures`：与 `DATA_MANIFEST.json` 的 `structures` 一致（grid / series / ...）。
+- `区间/口径`：区间定义、排除规则、n。
+- 动过 `config/visualization.json` 配色时，再加一行「受影响的非数据图资产」，
+  逐个列 `.drawio` 名与重画判据（见本文件后面「换了配色」那节）。
+- **不要**在任务清单里写最终 `placement`/`absorbed_by`：主图/合成图合并与正文/附录分配由 ⑦
+  按实际渲染结果定稿；④ 只声明“这张图画什么、claim 是什么、有哪些可用编码”。
+
+### 独立验证图：有证据就必须出图，不能只放表
+
+每问一张主图，但主图不是全部。这里说的“补图”是**补 bundle + draft**，不是补成品；
+④ 不按视觉混排删包。结果报告里已有、但当前只有表格的下列**独立证据**，
+如果对应结果已经算出来、且现有 manifest 条目没有覆盖同一 claim，必须补一张独立支撑图：
+
+1. **模型对照 / 消融 / 负控制**：如 `q1_metrics.sensitivity.models`、
+   `sensitivity.ablation`、`sensitivity.negative_controls`；
+2. **生成评价对照 / TSTR / 负控制**：如 `q3_metrics.tstr`、
+   `negative_control_*`、`derived_model_residual_*`；
+3. **多参数/多阈值敏感性扫描**：只要 ④ 已经算过，且结论不是主图内一个摘要面板能讲清。
+
+规则：
+
+- 每张只回答**一个独立 claim**；同类证据（多个模型/多个指标/多个扰动档）作为一个
+  结构交出去，不要一个指标一个 bundle。**④ 不按图型配额砍包**：数据支撑且 claim 独立
+  就先交 bundle，视觉混排由 ⑦ 在选编码/吸收时执行，不在数据层删图。
+- 先写 CLAIMS/manifest/bundle，再跑 `check_spec_claims`。图级判重/混排
+  （`check_figure_mix`）是 ⑦ 选完视觉编码之后的检查，④ 不在数据层做；④ 只保证
+  `structures` / `fields.roles` 与真实数据一致。
+- **敏感性/龙卷风类面板优先合并**：同类敏感性/多指标对照
+  合并到一个多面板条目；若主图已有敏感性摘要面板，就不要再出同 claim 的支撑图
+  （主图合并由 ⑦ 执行，④ 不写主图）；其余敏感性面板的可用编码用 `grouped_bars` /
+  `paired_dumbbell` / 配对区间或表，不要按指标/模型拆成多张 `sensitivity_dot` 图。
+- 这是**有证据才画**：结果不存在、样本量不足或结论只是描述性时，在 `FIGURE_TASKS.md`
+  写「不出图：理由」，不要造数据。
+
+> 例：若 `q1_metrics` 有 `sensitivity.models` / `ablation`，`q3_metrics` 有 `tstr` /
+> `negative_control_*`，就各补一张独立验证图；没有这些结果块就不要硬造。
+> 这两类图与主图的 claim 不同，能补上「主图 + 验证图」的缺口；
+> 不要把它们塞进主图的摘要面板。
+
 成品 PDF/SVG/PNG、`figures/make_figures.py`、`figures/source_data/*`、`figures/<id>.meta.json`
-全部由 `7Route-diagram` 渲染和写。**论文主图**还要写 plate 叙事（title / subtitle / hero claim /
-2–3 个 supporting claim），⑦ 按 `../plate-figure/SKILL.md` 生成
-`figures/fig_<id>_plate.png/.pdf`；`spec` 小图是支撑面板，不直接替代 plate。
-plate 叙事用**模板语言**（`reports/FIGURE_CONTEXT.json` 的 language；CUMCM→中文，
-英文模板→英文）：title 是结论句，subtitle 只写数据口径（≤ 约 40 字），
-说明性句子写进 FigureBrief 的 caption，**不要**写进图内。每问一张 plate，问数=题目
-实际问数（不固定四问）；构图由 ⑦ 按各自的证据链自己设计，不套模板；只要求任意两张
-不要是同一骨架换数据。
+全部由 `7Route-diagram` 渲染和写。**论文主图不由 ④ 规划**：④ 只交 claim（manifest 的
+`claim` 与 `reports/FIGURE_TASKS.md`）；`reports/CLAIMS.json` 由 ④ 的
+`studio.save_claims` 写（每条 claim 一个命题、`claim_type`、`evidence_refs`、`falsifier`），
+⑦ 只读它并写 `reports/figure_map.json`（`figure_level=main|support`、`primary_claim`、
+`supporting_claim_ids`、`absorbed_bundles`，面板的 `role`/`atlas`/`fields`/`why`），
+再跑 `python skills/research-figures/director/build_specs.py --claims reports/CLAIMS.json --map reports/figure_map.json --out figures/spec` 生成 `figures/spec`，并生成 `reports/panel_plan.json` 与 `reports/VISUAL_REVIEW.md`（⑦ 填具体构图/配色理由；有 scene 面板时骨架自动带 `## 设计检查` 表，改 scene 后用 `--refresh-design` 刷新），主图在
+`figures/make_figures.py` 里用 `director/render_panels.py::render_bound`（spec 带 `bundle` + `field_map`）渲染；manifest 里的
+支撑条目由 ⑦ 渲染成主图面板、合成图或独立支撑图。几何关系面板可由 ⑦ 直接写
+`custom:scene`（对象 + 关系，不写像素），④ 只给 claim/字段；场景文件放
+`figures/scenes/`，先跑 `director/check_scene.py`，写法见
+`skills/research-figures/director/scenes/README.md`。
+图内语言随模板（`reports/FIGURE_CONTEXT.json` 的 `language`；例如 CUMCM 当前模板解析为中文），
+构图与图内文字由 ⑦ 按 `research-figures/SKILL.md` 执行；④ 只交 claim 和数据。问数=题目实际问数（不固定四问），每问至少一张主图。
 
 1. 解析模板语言与画布（CUMCM → 中文、160 mm、微软雅黑）：
 
    ```powershell
-   python skills/figure-studio/scripts/resolve_context.py --write
+   python skills/research-figures/data-figures/scripts/resolve_context.py --write
    ```
 
-2. 每张主图写 `reports/FIGURE_BRIEF.json`（或 `reports/figure_briefs/<id>.json`），
-   至少写 claim、数据字段/单位/n、**至少 2 个不同视觉编码的候选 recipe**、区间定义、退路；
-   候选要能用 bundle 里已有的字段渲染，不能只在 brief 里写一个数据层没有的图型。
-   若选中项是折线族，候选里**必须有一个非折线编码**（`raincloud` /
-   `field_raincloud` / `grouped_bars` / `dot_interval`）；同一 bundle + 同一视觉编码
-   只出一张图，plate hero 已经画的 3D 曲面不再写同源支撑 spec。校验：
-
-   ```powershell
-   python skills/figure-studio/scripts/check_brief.py reports/FIGURE_BRIEF.json --context reports/FIGURE_CONTEXT.json
-   ```
+2. 写 `reports/CLAIMS.json` v2（`studio.save_claims`）与 `figures/DATA_MANIFEST.json` v2
+   （`studio.save_data`）。每条 claim 写 `claim_type` + `evidence_shape`；每个 bundle 写
+   `structures` + `fields.roles`。不写任何视觉键。
 
 3. 把**图要用的数组**原样存进 bundle，不在这里做“为了好看”的裁剪/平滑/抽稀；
-   claim 的数字、面板字段、统计口径一次性写进 spec：
+   claim 引用、数据结构、字段角色、统计口径一次性写进 manifest：
 
    ```python
    import sys
-   sys.path.insert(0, "skills/figure-studio/scripts")
+   sys.path.insert(0, "skills/research-figures/data-figures/scripts")
    import studio
-   ctx = studio.context(".")
-   studio.save_bundle(
-       ".", "q3_dryfront", {"r": r, "t": t, "C": C}, ctx,
-       claim="干前沿由表面推进到中心，表面与中心达标相差约 46 h。",
+   studio.save_claims(".", [
+       {"claim_id": "Q3.1",
+        "statement": "目标量由表面推进到中心，表面与中心达到阈值相差约 T。",
+        "claim_type": "threshold_event", "evidence_shape": "series",
+        "section": "Q3", "importance": "primary",
+        "evidence_refs": [{"bundle": "q3_front", "structure": "series",
+                           "fields": {"x": "t", "series": "front"}}],
+        "falsifier": "若设定时间窗内前沿没有推进到中心，则 claim 不成立。"},
+   ])
+   studio.save_data(
+       ".", "q3_dryfront", {"r": r, "t": t, "C": C},
+       claims=["Q3.1"],
        sources=["results/q3.json", "code/q3.py"],
-       panels=[{"id": "a", "role": "hero", "recipe": "field_contour",
-                "fields": ["r", "t", "C"],
-                "field_mapping": {"x": "r", "y": "t", "z": "C"},
-                "claim": "干前沿随时间向内推进。",
-                "options": {"quantity": "moisture", "level": 0.15}}],
+       structures=[{"kind": "grid", "x": "r", "y": "t", "value": "C"}],
        statistics={"interval": {"kind": "none", "method": "不适用"},
                    "test": {"kind": "none", "p_values": False},
                    "unit": "每条曲线是一个确定性模拟时刻", "paired": False},
+       field_roles={"r": ["x", "spatial"], "t": ["y", "time"], "C": ["value"]},
+       units={"r": "cm", "t": "h", "C": "kg/kg"},
    )
    ```
 
-   字段名就是 ⑦ 能用的名字；`field_mapping` 必须覆盖 recipe 的 `required_fields`
-   （`assets/recipes.json`）。同一张图的所有数组放同一个 bundle，不要跨文件引用。
-   **算过的状态量都要进 bundle**：一个问同时解了温度 T 和含水率 C，就同时存
-   `T_field`/`C_field`（含对应的 `r`/`t`），哪怕本轮只想画 C。只存 C 会让 ⑦
-   永远画不出温度/双场对照，事后为补一个字段回 ④ 重出 bundle + lock 很贵。
+   字段名就是 ⑦ 能用的名字；`field_roles` 决定模板匹配，`structures` 决定候选池。
+   只作坐标/索引、不作为绘图目标的序列标 `auxiliary`（如半径列、时间列本身）；
+   渲染器不会把它当目标 series。同一张图的所有数组放同一个 bundle，不要跨文件引用。
+   **算过的状态量都要进 bundle**：一个问同时解了状态量 A 和 B，就同时存
+   `A_field`/`B_field`（含对应的坐标/时间），哪怕本轮只想画 B。只存 B 会让 ⑦
+   永远画不出 A/B 双场对照或 3D 响应面，事后为补一个字段回 ④ 重出 bundle + lock 很贵。
 
-4. 交付前跑数据锁与 FigureBrief 两道检查：
+4. 交付前跑数据锁与 **claim/statistics 自检**：
 
    ```powershell
-   python skills/figure-studio/scripts/figure_lock.py verify --root .
-   python skills/figure-studio/scripts/check_brief.py reports/FIGURE_BRIEF.json --context reports/FIGURE_CONTEXT.json
+   python skills/research-figures/data-figures/scripts/figure_lock.py verify --root . --no-meta
+   python skills/research-figures/data-figures/scripts/check_spec_claims.py --root . --stage code
    ```
 
-   `figure_lock` 应 PASS（旧图迁移期的 `[lock:advisory]` 不算失败）。**不要**在这里跑
-   `python -m lib.visualization audit` —— 那是 ⑦ 渲染完之后的检查；④ 交完数据层就结束。
+   `figure_lock` 应 PASS（旧图迁移期的 `[lock:advisory]` 不算失败）。**必须加 `--no-meta`**：
+   `figures/<id>.meta.json` 与 `figures/manifest.json` 的 claim 是 ⑦ 的渲染产物，④ 改了
+   claim 后它们仍写着上一轮的值；带 meta 的默认校验留给 ⑦/⑧/⑮。
+   例外：若 `[lock:contract]` 只说「`有 figures/data/ 产物但没有 lock`」而**没有对应的
+   `figures/DATA_MANIFEST.json` 条目**，这是可能由主图渲染器直接读取的 bundle
+   （`figures/make_figures.py` 还没生成时验锁认不出来），不要硬给它编一个条目；**有 manifest 条目却没有 lock** 才是
+   ④ 的硬失败。
+   **不要**在这里跑 `python -m lib.visualization audit` —— 那是 ⑦ 渲染完之后的检查；
+   ④ 交完数据层就结束。
 
-**边界**：FigureBrief 里的 claim/数值/统计口径属于本阶段；⑦ 只能改图面与构图（recipe、
-layout、配色、caption 文字），不能改字段映射、统计口径、claim 或 bundle。
-如果 recipe 与数据契约不匹配（如没有配对 ID、没有真实区间），在本阶段就降级并写清退路，
-不要到 ⑦ 才发现。
+   `check_spec_claims` 是 ④ 的图契约主闸（⑤ 会独立复核，但只判、不替 ④ 改；⑧ 只判图）。
+   有 `DATA_MANIFEST.json` 时它查 manifest；旧工作区才回退查 spec。查的是 ⑦ 只能照抄、
+   ⑤ 只判不改的事实字段：
+
+   - claim statement 里的 p 值必须在 `statistics.test` 登记，且**一个 claim 不能混用两个 p 口径**
+     （例如 226 单列 `p=0.411` 与 73 细胞 `p=0.344` 只能二选一，或分开写清作用域）；
+   - `statistics.unit` 必须写出观测单位；多面板图由 ⑦ 决定面板，④ 在 claim 里写清口径
+     （需要分面板粒度时用 `statistics.panel_units`，键是数据层可核对的口径名）；
+   - claim 写「第 1 名 / 名次」时，必须说明是 **π 名次**还是交付 **AggRank**；
+   - `manifest.claims` 里的每个 id 必须在 `reports/CLAIMS.json` 中存在；claim 的
+     `claim_type` / `evidence_shape` 必须在 `config/figure_contract.json` 的词表里；
+   - `structures` 只能引用 bundle 里真实存在的字段；`fields` 必须覆盖全部 bundle 字段并带
+     `roles`；manifest 里出现 `panels` / `recipe` / `supported_encodings` / `layout` /
+     宽高 / `render` / `field_mapping` 任一视觉键即判失败；
+   - **派生量口径自检**：每个 claim 的 statement、字段单位、`statistics.unit` 必须写出实际
+     计算量（分子、分母、变换、统计量）。凡写「率 / 比例 / 占比 / 均值」等词，先在 `code/`
+     里找到生成该字段的表达式（通常在 `code/figures_data.py`），逐字对照；
+     **manifest/CLAIMS/lock 三处一致不等于正确** —— 三处一起把「每列最小值细胞占比」写成
+     「列级删失率」时，机械检查会 PASS，但图与代码/结果是矛盾的。**代码实际表达式 + 结果
+     报告里的数值/复算结果是事实基准；报告里的口径措辞不作数（措辞与代码冲突时以代码计算
+     为准）。若代码本身与题意不符，先修代码并重算，不能把错误代码固化成 manifest。**
+     `figures/<id>.meta.json` 是 ⑦ 的产物，只作旁证：它若与 manifest 相反，先确认它对应当前
+     bundle（不是上一轮的旧 meta），再按事实基准修 manifest、重签 lock；不要反过来改 meta
+     或让 ⑦ 改锁内语义。**若代码/结果经题意核对无误、且与 manifest 一致，只有当前 meta
+     caption 相反，才判为 meta-only 错：meta 归 ⑦，不要为对齐它改 manifest，在
+     `FIGURE_TASKS.md` 标给 ⑦ 修 caption。** 不要等 ⑤ 的图数据契约复核才发现。
+
+   失败就在本阶段修 manifest/CLAIMS/statistics 并重签 lock（`studio.save_data` 会一起
+   重签），同时同步 `reports/RESULTS_REPORT.md` 里同名图数据口径（如 FIG-06）；
+   **返修重跑时读当前 `gate_decision` 的全部 issues（含 soft），并回溯 ⑤/⑥ 回执里指向
+   `figures/DATA_MANIFEST.json` / claim / 统计口径的 AUD/ADV；不要只修 hard。** 能在数据层
+   一次改完的全部清掉再交 ⑦/⑧，否则 ⑧ 会再挖出下一层，形成 8→4 循环。
+   **若根因是代码/数值，先修代码并重算，再重签 manifest/lock**，不要只改文字。
+   若改了字段/量的单位或口径，在 `reports/FIGURE_TASKS.md` 里点名 ⑦：
+   `figures/make_figures.py` 的 xlabel/ylabel 与 `source_data/<id>__<panel>.csv`
+   表头必须同步改；只重跑渲染不会自动把旧词换掉。
+   **不要交给 ⑦，也不要等到 ⑧**。这条规则的教训：⑦ 只能改图面，改不了锁内 claim；⑤ 会
+   独立复核图契约（必做项），但它只判、不替你改；如果 ④ 不自检，问题会经 ⑤ 再回到 ④，
+   返修链会被拉长。
+
+**边界**：manifest/CLAIMS 里的 claim/数值/统计口径/字段/结构属于本阶段；⑦ 决定视觉编码、
+面板、布局、配色、宽高与 caption 文字，不能改 claim、统计口径、字段集合或 bundle。若数据本身
+撑不起某类图（没有配对 ID、没有真实区间、没有响应面网格），在本阶段就把该限制写进 claim 的
+`falsifier`/统计口径或不要立这条 claim；⑦ 不写 HANDBACK：缺字段/数据时停止渲染并在
+`DRAWIO_REPORT.md` 记账，由 ⑧/⑤ 按数据路由处理，不直接回 ④。
 
 ## 数学建模规范参考
 
@@ -217,10 +552,12 @@ layout、配色、caption 文字），不能改字段映射、统计口径、cla
 
 ## 阶段边界
 
-- 本阶段负责：代码、实验运行、结果、结果表、数据图的数据包/spec/lock（`figures/data`、
-  `figures/spec`、`figures/*.lock.json`）与 FigureBrief，以及
+- 本阶段负责：代码、实验运行、结果、结果表、数据图的数据包/manifest/lock（`figures/data`、
+  `figures/DATA_MANIFEST.json`、`figures/*.lock.json`）与 `reports/CLAIMS.json`，以及
   `reports/INNOVATION_MEASUREMENT.json`（innovation：baseline/intervention 与主答案护栏；
-  contribution：delta 或一致性证据）。
+  contribution：delta 或一致性证据），以及 **`IMPLEMENTATION_CONTRACT.json` /
+  `IMPLEMENTATION_EVIDENCE.json`**（中心公式/规则的代码锚点与自检证据；⑤ 独立复核，
+  ⑩ 只对照论文，不重做代码审计）。
 - 本阶段**不负责画布**：成品 PDF/SVG/PNG、`figures/make_figures.py`、`figures/source_data/*`、
   `figures/<id>.meta.json` 全部由 `7Route-diagram` 渲染和写。
 - 本阶段不负责：技术路线图、算法流程图、系统架构图、概念示意图。这些交给 `7Route-diagram`。
@@ -234,8 +571,7 @@ layout、配色、caption 文字），不能改字段映射、统计口径、cla
 
 ## 被退回重跑时：上一版的 `code/`+`results/` 就在盘上，先捞回来（别重算）
 
-④ 被下游门禁退回后，上一版的产物已经被驱动整包暂存走了，
-而 SKILL 从没说过它们在哪 ⇒ 每轮都靠 agent 自己想到 `Copy-Item`；想不起来就是小时级重算。
+④ 被下游门禁退回后，上一版产物在驱动的回退暂存区（移走，不删除）：
 
 **事实（驱动侧现成能力）**：任何回退/换题/清理都会把本阶段的产物移（不是删）到
 
@@ -245,8 +581,11 @@ layout、配色、caption 文字），不能改字段映射、统计口径、cla
 ```
 
 捞法：`ls -dt 产物/cache/*/编码计算 | head -1`（取最新一份），再 `cp -r` 回来；
-`results/*.json` 与 `code/outputs/*.json` 都在里面，先复用它们，只在清单要求时才重算受影响的量
+`results/*.json`、`code/outputs/*.json` 与 `IMPLEMENTATION_CONTRACT.json` /
+`IMPLEMENTATION_EVIDENCE.json` 都在里面，先复用它们，只在清单要求时才重算受影响的量
 （增量重算清单见 `../_references/stage_discipline.md` 第一节）。报告里如实写「复用上一版（未受影响：〈理由〉）」。
+复用时仍要核对 `IMPLEMENTATION_EVIDENCE.json` 的 `code_fingerprint` 与当前 code/ 一致；
+改了代码就重跑探针、重写证据，不能拿旧证据给新代码背书。
 
 ## 返修只动清单内（被门禁退回时必读）
 
@@ -258,7 +597,8 @@ layout、配色、caption 文字），不能改字段映射、统计口径、cla
 
 ### 返修编排：诊断可并行，写入只有一个
 
-返修问题多时，**不要**把 `code/`、`results/`、`figures/data|spec` 拆给多个子 agent 同时改 —— 多个写者会互相覆盖，也会让「改 A 坏 B」无法逐条归因。正确分工：
+返修问题多时，**不要**把 `code/`、`results/`、`figures/data`、`DATA_MANIFEST.json` 拆给多个
+子 agent 同时改 —— 多个写者会互相覆盖，也会让「改 A 坏 B」无法逐条归因。正确分工：
 
 1. 主 agent 先按回执把问题拆成互不重叠的文件/子问题组。只有 **≥2 组确实互不依赖**
    （不同 `q*.py`、不同结果文件、不同图 bundle）时才考虑并行。
@@ -275,6 +615,10 @@ layout、配色、caption 文字），不能改字段映射、统计口径、cla
 5. 只有一条问题、或问题都在同一个数值链上时，**不要开子 agent**：直接主 agent 修，
    省下的协调时间比并行多。
 
+**结果报告推荐结构**：
+
+```markdown
+# 计算结果
 ## 运行环境
 ## 数据读取与预处理
 ## 问题一结果
@@ -288,90 +632,50 @@ layout、配色、caption 文字），不能改字段映射、统计口径、cla
 
 所有数据和图表结果都必须出现在 `reports/RESULTS_REPORT.md` 中引用
 
-### Step 4: 交付数据图 bundle / spec / lock
+### Step 4: 交付数据图 bundle / DATA_MANIFEST / lock
 
 根据 `reports/ANALYSIS_MODELING_REPORT.md` 和 `reports/RESULTS_REPORT.md` 规划图，按
-`../figure-studio/SKILL.md` 的 3.1 节把每张主图拆成：
+`../research-figures/data-figures/README.md` 的 3.1 节把每张主图拆成：
 
 ```text
 figures/data/<id>.npz       # 图要用的数组，原样
-figures/spec/<id>.json      # recipe + fields/field_mapping + claim/stats + layout
-figures/<id>.lock.json      # bundle/spec 语义/source/claim 的哈希
+figures/DATA_MANIFEST.json  # claim/stats/字段/单位/可用视觉编码
+figures/<id>.lock.json      # bundle/manifest 语义/source/claim 的哈希
 ```
 
-> **分工**：本阶段负责数据、claim、统计口径、字段映射和数据锁；⑦ 负责画布与构图。
-> 数据/口径变更（`sources` 的 npz 变了、claim 语义要改、色标口径要按新判据定）由本阶段
-> **重出 bundle + lock**；图画得好不好（图例、遮挡、档界、标注、caption 文字）由 ⑦ 就地改，
-> 不再回退本阶段。本阶段交出的数据层不必一次就尽善尽美，但**数值、字段、claim、统计口径
-> 必须是对的**。
+> **分工**：本阶段负责数据、claim、统计口径、字段集合和数据锁；⑦ 负责视觉编码、
+> 画布与构图。数据/口径变更（`sources` 的 npz 变了、claim 语义要改、字段不够）由本阶段
+> **重出 bundle + manifest + lock**；图画得好不好（图型、图例、遮挡、档界、标注、caption
+> 文字）由 ⑦ 就地改，不再回退本阶段。本阶段交出的数据层不必一次就尽善尽美，但**数值、
+> 字段、claim、统计口径、可用编码必须是对的**。
 
-> **不要写 `figures/make_figures.py`，也不要生成 PDF/PNG。** 渲染脚本归 ⑦；
-> 它住在 `figures/` 而不是 `code/`，改配色不会连锁触发 ⑤⑥ 重跑。
+> **不要写 `figures/spec`、`figures/make_figures.py`，也不要生成 PDF/PNG。** spec 与渲染
+> 脚本归 ⑦；它住在 `figures/` 而不是 `code/`，改配色不会连锁触发 ⑤⑥ 重跑。
 > 本阶段若把绘图代码写进 `code/`，或在 `figures/` 里直接画成品，都会破坏这条解耦：
 > 前者把“改一行配色”变成“改了数值代码”，后者让 ⑦ 没有可改的渲染层。
-> 数据包与 spec 落在 `figures/` 下，但它们**不含像素**，不会触发 ⑤⑥ 的输入指纹。
+> 数据包与 manifest 落在 `figures/` 下，但它们**不含像素**，不会触发 ⑤⑥ 的输入指纹。
 
-图型选择仍由本阶段在 spec 里声明（⑦ 可以换图型，但不能换字段/claim）。典型图表：
+视觉编码由 ⑦ 决定；④ 只交数据结构和字段角色。判断依据是“这个量在几个维度上有结构”：
 
-- 预测类：真实值-预测值对比、误差分布、指标对比。
-- 优化类：收敛曲线、成本对比、资源利用率、方案前后对比。
-- 评价类：综合得分排序、雷达图、热力图、敏感性曲线。
-- 数据理解：分布图、趋势图、相关性图、箱线图。
+- 场：`structures: [{"kind": "grid", ...}]`；
+- 沿某轴的切片/时程：`series`；
+- 多组观测：`groups` / `distribution`；
+- 参数扫描：`response_surface`（敏感性结论用 `claim_type: sensitivity`，不是 structure kind）；
+- 多模型/多指标：`matrix` / `paired`；
+- 类别/组成：`ranking` / `composition`；
+- 几何/结构：`geometry`；
+- 阈值穿越：`event`。
 
-spec 要求（画布由 ⑦ 执行）：
+manifest 只写 `claims` / `structures` / `fields` / `statistics` / `sources`；
+出现 `recipe`、`panels`、`supported_encodings`、`layout`、宽高、`render`、
+`field_mapping` 任一视觉键即判失败。图上标题、面板短描述、配色、3D 视角、
+图例位置全部由 ⑦ 决定。
 
-- 每个面板写清 `fields` / `field_mapping` / `claim`；字段映射必须覆盖 recipe 的
-  `required_fields`。中文模板的坐标轴/图例词由 `studio` 的 labels 提供，不在 spec 里
-  手写英文解释句。
-- 图上不放大标题，标题交给论文 caption（LaTeX 的 `\caption{}`）；spec 里的 `title`
-  只作面板短标题。
-- 不把流程图/架构图/路线图塞进数据图 spec；那类走 ⑦（`skills/7Route-diagram/references/route-diagram.md`）。
-- 宽高按模板：CUMCM 全宽 160 mm、半栏 80 mm；英文 183/88 mm。spec 里写宽度，⑦ 按它排版。
+**别只交折线需要的字段**：二维场题如果只存“六个时刻的剖面”，穿透深度、阈值前沿推进、
+热点移动这些只有从场里才看得见的结论就没有数据支撑。④ 应把 `A_field`/`B_field`
+和对应的坐标/时间一并交出去；⑦ 才能在场图、分布、剖面之间选。
 
-**别把每张图都画成折线**（典型错误：一整批图里绝大多数是 trend/comparison，
-热力图/等高线一张没有）。先问"我要画的量在几个维度上有结构"：
-
-| 量的结构 | 该用的图 | 别用什么 |
-|---|---|---|
-| 场 —— 标量在 (空间 × 时间) 或 (空间 × 空间) 上，且空间结构本身是 claim | 热力图（`charts.heatmap`，逐格读数）或填充等高线（`charts.contour`，有阈值/前沿时它把"哪里是 0.15"画成一条线） | 折线：一条线只能切出一片剖面，场本身的结构看不见 |
-| 场 —— 但 claim 是"分布怎么移动/变窄/整体下移" | `field_raincloud`（把每个时刻或每个半径带切成一组，sci-box 半小提琴 + 箱线 + 散点） | 一整墙 `profiles`/`field_waterfall`；也不要只靠一张热力图让读者自己找分布 |
-| 多组分布（每组多个观测） | `raincloud` / `distribution_box` | 每组 <3 个观测硬画小提琴；用线把类别连起来 |
-| 每个时间窗内两组空间带的分布差 | `field_split_raincloud`（sci-box 05 背靠背半小提琴） | 硬做相关矩阵；确定性场的空间自相关不是独立样本 |
-| 沿某个 x 或 t 的切片，且只需比较少数检查点 | `sampled_bars`（按 x 抽样成柱）或 `grouped_bars` | 为了“连续感”画整条折线；抽样点要在图注写清 |
-| 沿某个 x 或 t 的切片，且连续变化/斜率/交点是 claim | 折线（`charts.trend`；要画不确定度就传 `low=/high=` 加区间带） | —— 这才是折线的位置 |
-| 类别间比较 / 排序 | 柱状（`charts.bars`，2–5 个类别、要直接读数）、误差棒（`charts.comparison`，十几个类别横排） | 折线（类别不是连续量，连起来是假的） |
-| 两变量的关系 / 响应面 | 散点、`charts.response`、三维 `charts.surface3d` | 折线 |
-| 分布 | 直方图（`charts.distribution`，看形状）、箱线（`charts.boxplot`，多组同图比较、可 `log_scale`）、累积分布（`charts.ecdf`，直接读"小于某值的比例"） | 折线；小提琴图库里没有（要核密度估计）——要那层信息就用箱线 + ECDF 顶上 |
-
-本类问题的状态量 —— 温度 $T(r,t)$、水分浓度 $C(r,t)$ —— 各是一张二维场。
-典型失手：整题只给了"六个时刻的剖面族"，于是穿透深度、干前沿推进、热点移动这些
-只有从场里才看得见的东西全都没画出来。场用热力图/等高线，再配一两张关键切片折线，
-信息量比六张折线大得多。
-
-选型权仍在画图者（配置里的 `encouraged_when_semantically_useful`），但
-二维场默认先想热力图/等高线，折线是它的补充而不是默认。
-
-三维：物理/数学相关的内容可以且应当考虑。判据只有一条 ——
-第三维真有变量含义，不是"图好看"：空间结构（圆柱/球/多层介质里的场）、响应面
-（两个参数 → 一个指标）、三维轨迹、多变量关系、优化地形。这类内容硬压成折线或热力图，
-会把"两个参数怎么共同影响结果"这层信息丢掉。
-
-用三维时在 spec 里声明 `recipe: surface3d`（或 `surface3d-response`）与
-`options.view`/`options.level`；渲染由 ⑦ 用 `charts.surface3d()` 执行，并配一张二维
-投影/切片（`projection` 面板或另开一栏）。**③ 维没有真实变量含义时不要为了好看选 3D**：
-空间结构、响应面、三维轨迹、多变量关系、优化地形才算。视角可读、遮挡交代、投影配图
-这三条是 ⑦ 的验收项，④ 只需在 spec 里把“为什么是三维”写进面板 claim。
-
-现成工具：`visualization.geometry.orthographic()`（Nx3 → 二维视平面）与
-`sphere_section()`；画法与验收标准见 `docs/GEOMETRY.md`。
-`config/visualization.json` 的 `chart_mix.selection` 是**候选制**：每张图至少给 2 个不同视觉编码的候选，由 ⑦ 渲染后按 claim 选择。**折线不是“最后手段”，也不是“全都不要”**：支撑图折线族（`profiles` / `field_waterfall` / `small_multiples`）保留 4–6 个面板；场图/热力图共 2（1 张场图 + 1 张带数字的矩阵热力图），雨云/分布 ≤1，柱/抽样柱 ≤3。连续剖面/历史序列用折线；收敛/离散网格用点图；场分布才用 `field_raincloud`/`raincloud`；只在少数检查点比较才用 `sampled_bars`。空间结构本身是 claim 时才用场图；同一 bundle + 同一视觉编码只出一张图（plate hero 已画的 3D 曲面不再出同源支撑图）。
-
-**渲染细节由 ⑦ 按 `figure-studio` 执行**：图例底色/不压数据、8 色序列、连续量 `quantity=`
-色阶、线型不误用、注记不重叠、位图分辨率 —— 都是画布层的事。④ 只需在 spec 里声明
-`quantity`/`level`/`series`/`view`，不要把渲染参数硬编码进数据层，也不要为了图好看
-在 bundle 里改数值（裁剪、平滑、抽稀都要在图注写清，并交给 ⑦ 在渲染层做）。
-
-**换了配色，就要在 `reports/FIGURE_PLAN.md` 里点名受影响的非数据图资产**
+**换了配色，就要在 `reports/FIGURE_TASKS.md` 里点名受影响的非数据图资产**
 
 本阶段是图规划的作者 —— 而**配色改动不会自动传到 `.drawio` 资产**：那些图的颜色是
 「烤」在文件里的，`config/visualization.json` 怎么改都碰不到它们。全局换了现代配色后，
@@ -388,9 +692,10 @@ spec 要求（画布由 ⑦ 执行）：
 一个 4:3、一个 16:9 并排放会一高一矮。同构的两张图（如两个时刻、两种口径）
 优先做成一对，别各发一张整栏的。
 
-本阶段不生成成品图。数据来源与字段记录由 `figures/data/<id>.npz` + `figures/spec/<id>.json`
-+ `figures/<id>.lock.json` 承担；生成记录（PDF/SVG/PNG、source data、meta）由 ⑦ 在渲染时写。
-若本阶段需要临时看一眼数据形状，把诊断图渲染到 `tmp/`，不要写进 `figures/` 的登记路径。
+本阶段不生成成品图。数据来源与字段记录由 `figures/data/<id>.npz` +
+`figures/DATA_MANIFEST.json` + `figures/<id>.lock.json` 承担；生成记录
+（PDF/SVG/PNG、source data、meta、spec）由 ⑦ 在渲染时写。若本阶段需要临时看一眼数据
+形状，把诊断图渲染到 `tmp/`，不要写进 `figures/` 的登记路径。
 
 
 ## 项目运行环境
@@ -414,5 +719,5 @@ reason: <一句话说清：哪里不对、期望改什么>
 编排器会把它作为回退建议交给用户决策（黄灯面板），确认后才补跑；补跑完自动回到本阶段续跑（届时 `HANDBACK_REQUEST.md` 已被清除）。**不再自动回退** —— 失败/超时一律转黄灯等人。
 
 > 机制事实：驱动对每一个阶段都调 `check_handback()`，并为「阶段写了 HANDBACK」专门开了
-> 非失败通道 —— 所以交回不等于本阶段失败，不会污染回执。已用上它的 7 个阶段：
-> 5coding / 6Robustness / 7Route-diagram / 14Layout-and-format / 9Paper-writing / 11Cross-question-check / 15Verification。
+> 非失败通道 —— 所以交回不等于本阶段失败，不会污染回执。已用上它的 6 个阶段：
+> 4Coding-and-computation / 6Robustness / 14Layout-and-format / 9Paper-writing / 11Cross-question-check / 15Verification。

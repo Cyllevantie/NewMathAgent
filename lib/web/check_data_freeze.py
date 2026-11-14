@@ -1,0 +1,104 @@
+# -*- coding: utf-8 -*-
+"""Verify ``figures/DATA_FREEZE.json`` before ⑦ renders.
+
+The freeze is the zero-backward boundary: after ⑥ signs it, source bundles,
+transform code and the registered claim ids may not change.  A mismatch means
+the workspace must go back to ⑤ before any figure is rendered.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+PROJECT = Path(__file__).resolve().parents[2]
+FREEZE_REL = "figures/DATA_FREEZE.json"
+SECTIONS = ("source_hash", "derived_contract", "transform_code",
+            "robustness_outputs", "robustness_evidence")
+
+
+def _load(path: Path, default=None):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return default
+
+
+def _sha(path: Path) -> str:
+    h = hashlib.sha256()
+    with Path(path).open("rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def _hash_matches(root: Path, rel: str, expected: str) -> list[str]:
+    path = root / str(rel)
+    if not path.is_file():
+        return [f"{rel} 不存在（冻结清单登记了它）"]
+    expected = str(expected or "").strip()
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", expected):
+        return [f"{rel} 的 sha256 缺失或格式非法（冻结清单必须写完整哈希）"]
+    actual = _sha(path)
+    if actual != expected.lower():
+        return [f"{rel} 的 sha256 与冻结清单不一致（数据/代码已变，拒绝渲染）"]
+    return []
+
+
+def check(root: str | Path = PROJECT) -> dict:
+    root = Path(root)
+    path = root / FREEZE_REL
+    if not path.is_file():
+        return {"checker": "data_freeze",
+                "issues": [f"{FREEZE_REL} 缺失：⑥ 之后、⑦ 之前必须签数据冻结"],
+                "counts": {}, "ok": False}
+    data = _load(path, {})
+    if not isinstance(data, dict):
+        return {"checker": "data_freeze", "issues": [f"{FREEZE_REL} 不可读"],
+                "counts": {}, "ok": False}
+    issues: list[str] = []
+    counts: dict[str, int] = {}
+    source = data.get("source_hash") or {}
+    if not isinstance(source, dict) or not source:
+        issues.append("source_hash 必须是非空对象（源 bundle/results 的 sha256）")
+    for section in ("derived_contract", "transform_code",
+                    "robustness_outputs", "robustness_evidence"):
+        value = data.get(section)
+        if value is None:
+            continue
+        if not isinstance(value, dict):
+            issues.append(f"{section} 必须是对象")
+            continue
+        for rel, expected in value.items():
+            issues.extend(_hash_matches(root, rel, str(expected)))
+            counts[section] = counts.get(section, 0) + 1
+    for rel, expected in source.items() if isinstance(source, dict) else []:
+        issues.extend(_hash_matches(root, rel, str(expected)))
+        counts["source_hash"] = counts.get("source_hash", 0) + 1
+    claims = data.get("claims")
+    if not isinstance(claims, list) or not claims:
+        issues.append("claims 必须是非空数组（冻结时认证的 claim ids）")
+    return {"checker": "data_freeze", "issues": issues, "counts": counts,
+            "ok": not issues}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--root", type=Path, default=PROJECT)
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+    result = check(args.root)
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print("PASS" if result["ok"] else "FAIL")
+        for issue in result["issues"]:
+            print(" -", issue)
+    return 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

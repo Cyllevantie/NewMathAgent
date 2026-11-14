@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "description": "Budget for temporary synthesis candidates; keeps the pool from growing without bound. pool_enabled defaults on; set FMA_SYNTHESIS_POOL=0 to disable without editing this file. p4_enabled stays off unless explicitly requested.",
+  "per_claim": 6,
+  "per_family": 3,
+  "max_templates": 101,
+  "pool_enabled": true,
+  "p4_enabled": false
+}

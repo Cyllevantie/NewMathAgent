@@ -36,7 +36,8 @@ class IntakeTests(unittest.TestCase):
             shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
 
-    # ---- 夹具（`install_successful_runner` 是 `test_workflow` 里测试类的方法，
+    # 夹具（`install_successful_runner` 是 `test_workflow` 里测试类的方法，
+
     #      这里照它的口径重写一份最小的：桩掉 `_call`、写报告、记下阶段调用顺序）----
 
     def stage(self, sid):
@@ -81,7 +82,8 @@ class IntakeTests(unittest.TestCase):
         self.s._call = runner
         return calls
 
-    # ---- 夹具 ----
+    # 夹具
+
 
     def inbox(self, *rels, body=b"x"):
         for rel in rels:
@@ -135,7 +137,8 @@ class IntakeTests(unittest.TestCase):
                                  corrections=corrections, note=note)
         return asyncio.run(self.s._apply_decision(req))
 
-    # ---- 1. 没确认就把链停在 ⓪ ----
+    # 1. 没确认就把链停在 ⓪
+
 
     def test_an_unconfirmed_upload_stops_the_chain_at_intake(self):
         """有未确认的原件 ⇒ 跑完 ⓪ 必须停下等人核对；没有确认就不许往下跑。"""
@@ -162,7 +165,8 @@ class IntakeTests(unittest.TestCase):
                         f"⓪ 应当照常跑完并标 done：{self.s.state['stages'].get('intake')}")
         self.assertIn("intake", calls)
 
-    # ---- 2. 这盏灯的出路只有「确认 / 重读」 ----
+    # 2. 这盏灯的出路只有「确认 / 重读」
+
 
     def test_the_intake_light_only_offers_confirm_and_retry(self):
         """不给 rollback（链首、点了必然 400）、不给 disclose（会写"已知残余"污染审计）、
@@ -179,7 +183,8 @@ class IntakeTests(unittest.TestCase):
         p = self.s._build_pending(self.stage("literature"), "failure", "failed", "随便失败一下")
         self.assertIn("rollback", p["actions"])
 
-    # ---- 3. 确认按"人改过的表"落盘 ----
+    # 3. 确认按"人改过的表"落盘
+
 
     def test_confirm_materializes_where_the_table_says(self):
         """落点必须照**确认页那张表**，不是 AI 的原提案。"""
@@ -263,7 +268,8 @@ class IntakeTests(unittest.TestCase):
         self.assertFalse((self.root / "request/attachments/附件1.xlsx").exists(),
                          "半路落盘了 —— 必须「全成或全不动」")
 
-    # ---- 4. 确认过就不重跑（省钱的那条） ----
+    # 4. 确认过就不重跑（省钱的那条）
+
 
     def test_a_confirmed_intake_is_not_re_run(self):
         """已确认且输入没变 ⇒ 不重跑 AI；产物还能从快照恢复回来（发现②）。"""
@@ -290,7 +296,8 @@ class IntakeTests(unittest.TestCase):
         self.inbox("题目.pdf", "新的附件.xlsx", body="不一样的内容".encode("utf-8"))
         self.assertTrue(self.s._intake_unconfirmed(), "换了输入还认为已确认 —— 会拿旧读法开跑")
 
-    # ---- 4b. 确认之后不许整链重跑 ----
+    # 4b. 确认之后不许整链重跑
+
 
     def test_confirming_does_not_make_the_next_run_redo_everything(self):
         """确认之后**再点一次「开始全链」不许整链重跑**。
@@ -343,7 +350,8 @@ class IntakeTests(unittest.TestCase):
         self.assertNotEqual(self.s._input_digest(st), before,
                             "读题报告不在后续阶段的输入指纹里 —— 那这条链路的前提就变了")
 
-    # ---- 5. 发现 A 的哨兵 ----
+    # 5. 发现 A 的哨兵
+
 
     def test_writing_into_request_during_a_stage_is_unverified(self):
         """**发现 A 的哨兵**：阶段执行期间改 `request/` 会被判 unverified（硬挂）。
@@ -367,7 +375,8 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(out, "unverified",
                          "阶段执行期间改 request/ 竟然没被判 unverified —— 发现 A 的防线没了")
 
-    # ---- 端点级：`kind=folder` ----
+    # 端点级：`kind=folder`
+
 
     def test_the_upload_endpoint_keeps_the_folder_structure(self):
         """端点级：`files` + `paths` 成对提交时必须**保住子目录**，并自动起链读题。
@@ -402,7 +411,8 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(r.status_code, 400)
         self.assertIn("对不上", r.json()["detail"])
 
-    # ---- 确认表的校验 ----
+    # 确认表的校验
+
 
     def test_a_target_inside_the_inbox_is_rejected(self):
         """目标不能还在 `_inbox` 里：确认的最后一步会把 `_inbox` 整个删掉 ⇒ 原件静默消失。
@@ -462,7 +472,8 @@ class IntakeTests(unittest.TestCase):
         hint = self.s.state.get("seed_hints", {}).get("literature", "")
         self.assertIn("第 3 问的单位是万元", hint, f"更正说明没进 ① 的提示：{hint[:200]}")
 
-    # ---- 前端一致性哨兵 ----
+    # 前端一致性哨兵
+
 
     def test_every_action_the_driver_can_emit_has_a_button(self):
         """哨兵：服务端 `_action_set` 能给出的每个动作，前端都得有对应按钮。
@@ -548,7 +559,8 @@ class IntakeTests(unittest.TestCase):
         self.assertIn("acts.includes('confirm')", html,
                       "确认按钮没有跟着动作集显隐 ⇒ 别的黄灯上也会挂着一个点了必然 400 的按钮")
 
-    # ---- 7. ⓪ 的绿 / 灰：它的「通过」不写回执 ----
+    # 7. ⓪ 的绿 / 灰：它的「通过」不写回执
+
 
     def confirmed_intake(self):
         """造一个「⓪ 已人工确认过」的盘面：读题报告在盘、题面已落盘、inbox 空。"""
@@ -634,7 +646,8 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(self.s.state["stages"]["intake"], "done(skip)",
                          "同一轮里轮转过工作区之后，确认过的 ⓪ 被刷成灰的了")
 
-    # ---- 6. 顺序与编号 ----
+    # 6. 顺序与编号
+
 
     def test_adding_intake_renumbered_nothing(self):
         """⓪ 只许插在链首：①…⑯ 的 id **逐项不变**（重排编号会牵连全仓上千处引用）。"""

@@ -35,7 +35,8 @@ class Scene:
         self.fonts = list(fonts or [])
         self._color_i = 0
 
-    # ---------- 投影 ----------
+    # 投影
+
     def project(self, p):
         a = np.asarray(p, dtype=float)
         if self.camera is None:
@@ -68,7 +69,8 @@ class Scene:
                          fontweight="bold" if bold else "normal",
                          ha="center", va="center", zorder=6)
 
-    # ---------- 图元 ----------
+    # 图元
+
     def point(self, p, *, label=None, offset=(8, 8), color=None, size=26, halo=True):
         """一个点 + 文字标签。halo 给标签加白描边，压在线上也读得清。"""
         xy = self.project(p)
@@ -197,7 +199,7 @@ def scene2d_panels(rows, cols, *, xlim, ylim, equal=True, show_frame=False, sett
 
     所有面板必须**共享同一坐标范围**（这里由 xlim/ylim 统一给定）：每个面板各自 autoscale
     会让两幅图的比例不一致，读者没法比较"变了多少"——对比图也就白画了。
-    titles 按行优先给每个面板一个小标题（如 "(a) $t=0$"、"(b) $t=T$"）。
+    titles 按行优先给每个面板一个小标题（如 "$t=0$"、"$t=T$"）。
     """
     if not all(isinstance(v, int) and v >= 1 for v in (rows, cols)):
         raise ValueError("rows/cols must be positive integers")

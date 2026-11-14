@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "problem_id": "synthetic-2d-plate",
+  "model_anchor": {
+    "file": "reports/MODEL.md",
+    "quote": "2D plate with Cartesian coordinates"
+  },
+  "registry": "results/registry.json",
+  "figure_map": "reports/figure_map.json",
+  "paper": "paper/sections",
+  "coordinate_fields": ["x_mm", "y_mm", "t_s"],
+  "coordinates": [
+    {
+      "id": "plate-table",
+      "artifact": "results/plate.xlsx",
+      "system": "physical",
+      "symbol": "x",
+      "axis_column": 1,
+      "header_row": 1,
+      "data_start_row": 2,
+      "coordinate_columns": {"start": 2, "end": 3},
+      "domain": {"min": 0, "max": 20, "unit": "mm"},
+      "header_contains": ["time", "x"]
+    }
+  ],
+  "events": [
+    {
+      "id": "first-hot",
+      "record": {"artifact": "results/event.json", "pointer": "/first_hot"},
+      "bracket": {
+        "artifact": "results/event.json",
+        "lo": "/bracket/lo",
+        "hi": "/bracket/hi",
+        "value_lo": "/bracket/value_lo",
+        "value_hi": "/bracket/value_hi"
+      },
+      "relation": "first_above",
+      "threshold": 0.8,
+      "refine_step": 1,
+      "output_step": {"artifact": "results/event.json", "pointer": "/output_step"},
+      "table_step": {
+        "artifact": "results/plate.xlsx",
+        "sheet": "Sheet1",
+        "header_row": 1,
+        "axis_column": 1
+      }
+    }
+  ],
+  "delivery": [
+    {
+      "id": "plate-window",
+      "artifact": "results/plate.xlsx",
+      "sheet": "Sheet1",
+      "header_row": 1,
+      "data_start_row": 2,
+      "axis_column": 1,
+      "window": {"start": 0, "end": 7200, "unit": "s"},
+      "expected_rows": 25,
+      "model_scope": {
+        "artifact": "results/scope.json",
+        "pointer": "/end",
+        "required_min": 7200
+      }
+    }
+  ],
+  "claims": [
+    {
+      "id": "peak",
+      "metric": "peak_temp",
+      "unit": "K",
+      "absolute": true,
+      "precision": 2
+    }
+  ],
+  "benchmarks": [
+    {
+      "id": "peak-reference",
+      "metric": "peak_temp",
+      "reference_value": 300.0,
+      "mode": "relative",
+      "tolerance": 0.01,
+      "source": {"file": "reports/MODEL.md", "quote": "T in K"}
+    }
+  ],
+  "red_team": [
+    {
+      "id": "peak-perturbation",
+      "claim_id": "peak",
+      "attack": "perturb the initial temperature by 1%",
+      "evidence": "results/plate.json T peak remains below 400 K",
+      "verdict": "survived"
+    }
+  ],
+  "physical": [
+    {
+      "id": "nonnegative",
+      "expr": "min(T) >= 0",
+      "inputs": {
+        "T": {"artifact": "results/plate.json", "pointer": "/T"}
+      }
+    }
+  ],
+  "figures": [
+    {
+      "id": "plate-field",
+      "figure_id": "fig_plate",
+      "panel_id": "a",
+      "x_field": "x_mm",
+      "y_field": "y_mm",
+      "z_field": "T_K",
+      "xlabel_contains": ["x", "mm"],
+      "ylabel_contains": ["y", "mm"],
+      "role": "field",
+      "additive": true,
+      "forbid_percent": true
+    }
+  ]
+}

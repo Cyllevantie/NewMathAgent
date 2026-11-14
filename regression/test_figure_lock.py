@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 PROJECT = Path(__file__).resolve().parents[1]
-SCRIPTS = PROJECT / "skills/figure-studio/scripts"
+SCRIPTS = PROJECT / "skills/research-figures/data-figures/scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
@@ -105,6 +105,19 @@ class FigureLockTests(unittest.TestCase):
         self.assertEqual(lock["data"]["fields"]["C"]["shape"], [8, 12])
         self.assertIn("results/q3.json", lock["sources"])
 
+    def test_no_meta_skips_stale_rendered_meta(self):
+        """④ 改 claim 并重签 lock 后、⑦ 还没重渲：meta.claim 仍是上一轮的。
+
+        ④/⑤ 在 ⑦ 之前验锁必须用 `check_meta=False`，否则会把 ⑦ 的旧渲染产物
+        算成 ④ 的失败。
+        """
+        (self.root / "figures/q3_demo.meta.json").write_text(json.dumps({
+            "figure_id": "q3_demo", "claim": "旧 claim。",
+            "language": "zh", "width_mm": 160, "height_mm": 90,
+        }, ensure_ascii=False), encoding="utf-8")
+        self.assertIn("contract", _issue_kinds(figure_lock.verify(self.root)))
+        self.assertEqual(figure_lock.verify(self.root, check_meta=False), [])
+
     def test_save_bundle_rejects_the_reserved_field_name_file(self):
         with self.assertRaises(ValueError) as caught:
             studio.save_bundle(
@@ -143,51 +156,6 @@ class FigureLockTests(unittest.TestCase):
                 statistics={"interval": {"kind": "none", "method": "不适用"}},
             )
         self.assertIn("level", str(caught.exception))
-
-    def test_brief_is_hashed_and_must_match_the_spec(self):
-        brief_dir = self.root / "reports/figure_briefs"
-        brief_dir.mkdir(parents=True)
-        brief = {
-            "figure_id": "q3_demo",
-            "claim": "含水率场在 5 h 内向内推进。",
-            "panels": [{"id": "a", "fields": ["r", "t", "C"],
-                        "claim": "含水率随时间向内推进。"}],
-            "data": [{"fields": ["r", "t", "C"]}],
-        }
-        path = brief_dir / "q3_demo.json"
-        path.write_text(json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8")
-        self._bundle()                       # re-cut with the brief present
-        lock = json.loads((self.root / "figures/q3_demo.lock.json").read_text(encoding="utf-8"))
-        self.assertEqual(lock["brief"]["path"], "reports/figure_briefs/q3_demo.json")
-        self.assertEqual(figure_lock.verify(self.root), [])
-        brief["claim"] = "含水率场在 1 h 内向内推进。"
-        path.write_text(json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8")
-        issues = figure_lock.verify(self.root)
-        self.assertIn("contract", _issue_kinds(issues))
-        self.assertTrue(any("FigureBrief" in i["message"] for i in issues))
-
-    def test_an_explicit_brief_with_the_wrong_id_is_rejected(self):
-        path = self.root / "reports/figure_briefs/wrong.json"
-        path.parent.mkdir(parents=True)
-        path.write_text(json.dumps({
-            "figure_id": "another_figure",
-            "claim": "含水率场在 5 h 内向内推进。",
-        }, ensure_ascii=False), encoding="utf-8")
-        with self.assertRaises(ValueError) as caught:
-            studio.save_bundle(
-                self.root, "q3_demo", {"r": self.r, "t": self.t, "C": self.C},
-                self.ctx,
-                claim="含水率场在 5 h 内向内推进。", sources=["results/q3.json"],
-                panels=[{"id": "a", "recipe": "field_contour",
-                         "fields": ["r", "t", "C"],
-                         "field_mapping": {"x": "r", "y": "t", "z": "C",
-                                           "level": 0.15},
-                         "claim": "含水率随时间向内推进。",
-                         "options": {"quantity": "moisture", "level": 0.15}}],
-                statistics={"interval": {"kind": "none", "method": "不适用"}},
-                brief="reports/figure_briefs/wrong.json",
-            )
-        self.assertIn("figure_id", str(caught.exception))
 
     def test_bundle_edit_without_relocking_is_a_data_issue(self):
         path = self.root / "figures/data/q3_demo.npz"

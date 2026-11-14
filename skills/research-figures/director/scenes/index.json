@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "scenes": [
+    {
+      "id": "three_circle_common",
+      "file": "three_circle_common.json",
+      "grammar": "region_scene",
+      "use_when": "三个圆/三集合的公共交集",
+      "keywords": [
+        "三圆",
+        "三集合",
+        "公共区域",
+        "交集",
+        "Venn",
+        "韦恩"
+      ],
+      "core": [
+        "三圆",
+        "三集合",
+        "Venn",
+        "韦恩"
+      ],
+      "ops": [
+        "circle",
+        "intersection",
+        "point",
+        "text"
+      ]
+    },
+    {
+      "id": "band_intersection",
+      "file": "band_intersection.json",
+      "grammar": "region_scene",
+      "use_when": "两条带/两个凸多边形的交叠区域",
+      "keywords": [
+        "条带",
+        "交叠",
+        "交集",
+        "上界",
+        "带"
+      ],
+      "core": [
+        "条带",
+        "交叠"
+      ],
+      "ops": [
+        "polygon",
+        "intersection",
+        "dim"
+      ]
+    },
+    {
+      "id": "tangent_construction",
+      "file": "tangent_construction.json",
+      "grammar": "construction_scene",
+      "use_when": "从外点向圆作切线并标切点",
+      "keywords": [
+        "切线",
+        "切点",
+        "相切",
+        "外点"
+      ],
+      "core": [
+        "切线",
+        "切点",
+        "相切"
+      ],
+      "ops": [
+        "circle",
+        "point",
+        "tangent",
+        "dim"
+      ]
+    },
+    {
+      "id": "two_station_common",
+      "file": "two_station_common.json",
+      "grammar": "region_scene",
+      "use_when": "两个检测点/两站的公共视域",
+      "keywords": [
+        "两个检测点",
+        "两站",
+        "视域",
+        "公共区域"
+      ],
+      "core": [
+        "两个检测点",
+        "两站"
+      ],
+      "ops": [
+        "sector",
+        "intersection",
+        "point"
+      ]
+    },
+    {
+      "id": "three_station_common",
+      "file": "three_station_common.json",
+      "grammar": "region_scene",
+      "use_when": "三个检测点/三站的公共视域",
+      "keywords": [
+        "三个检测点",
+        "三站",
+        "视域",
+        "公共区域",
+        "收窄"
+      ],
+      "core": [
+        "三个检测点",
+        "三站"
+      ],
+      "ops": [
+        "sector",
+        "intersection",
+        "point"
+      ]
+    },
+    {
+      "id": "coverage_union",
+      "file": "coverage_union.json",
+      "grammar": "region_scene",
+      "use_when": "多个覆盖域合并成总覆盖范围",
+      "keywords": [
+        "并集",
+        "总覆盖",
+        "覆盖范围",
+        "合并",
+        "覆盖域"
+      ],
+      "core": [
+        "并集",
+        "总覆盖",
+        "覆盖范围",
+        "覆盖域"
+      ],
+      "ops": [
+        "circle",
+        "union",
+        "dim",
+        "point"
+      ]
+    },
+    {
+      "id": "occlusion_ray",
+      "file": "occlusion_ray.json",
+      "grammar": "construction_scene",
+      "use_when": "视线/射线穿过圆形遮挡体并标出入射与出射点",
+      "keywords": [
+        "遮挡",
+        "视线",
+        "射线",
+        "入射",
+        "出射",
+        "穿过"
+      ],
+      "core": [
+        "遮挡",
+        "入射",
+        "出射",
+        "穿过"
+      ],
+      "ops": [
+        "circle",
+        "ray",
+        "line_circle",
+        "point"
+      ]
+    },
+    {
+      "id": "shadow_difference",
+      "file": "shadow_difference.json",
+      "grammar": "region_scene",
+      "use_when": "从可视范围中扣除遮挡区，得到剩余可视区",
+      "keywords": [
+        "扣除",
+        "遮挡区",
+        "剩余",
+        "差集",
+        "阴影区",
+        "可视范围"
+      ],
+      "core": [
+        "扣除",
+        "遮挡区",
+        "差集",
+        "阴影区"
+      ],
+      "ops": [
+        "circle",
+        "difference",
+        "intersection",
+        "point"
+      ]
+    },
+    {
+      "id": "inner_obstacle",
+      "file": "inner_obstacle.json",
+      "grammar": "region_scene",
+      "use_when": "遮挡体完全位于视场内部，扣除后得到带孔的环形区域",
+      "keywords": [
+        "内部遮挡",
+        "中心遮挡",
+        "环形",
+        "带孔",
+        "视场"
+      ],
+      "core": [
+        "内部遮挡",
+        "中心遮挡",
+        "带孔"
+      ],
+      "ops": [
+        "circle",
+        "difference",
+        "point"
+      ]
+    },
+    {
+      "id": "ring_voronoi_seven",
+      "file": "ring_voronoi_seven.json",
+      "grammar": "partition_scene",
+      "use_when": "中心站加六个环向站点的 Voronoi 分区，圆形责任区被分成中心六边形和六个外围胞",
+      "keywords": [
+        "voronoi",
+        "泰森多边形",
+        "站点分区",
+        "责任区",
+        "邻接分区",
+        "检测站",
+        "中心站"
+      ],
+      "core": [
+        "voronoi",
+        "泰森多边形",
+        "站点分区"
+      ],
+      "ops": [
+        "ring_voronoi"
+      ]
+    }
+  ]
+}

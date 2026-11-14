@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "hemisphere_shell",
+  "name": "半球壳",
+  "description": "带壁厚的半球壳；常做轴向剖切，显示内外球面与空腔。",
+  "params": {
+    "R": "外半径",
+    "r": "内半径",
+    "H": "高度；通常 H = R",
+    "t": "壁厚 = R - r"
+  },
+  "ops": [
+    {
+      "id": "axial_cut",
+      "params": [
+        "plane"
+      ],
+      "description": "沿直径平面剖开，露出空腔"
+    },
+    {
+      "id": "rim",
+      "params": [],
+      "description": "保留底缘环形剖切面"
+    }
+  ],
+  "views": [
+    {
+      "id": "axonometric_wireframe",
+      "drawing_mode": [
+        "axonometric",
+        "wireframe"
+      ],
+      "style_pack": "mechanism_line",
+      "examples": [
+        "D105"
+      ],
+      "when": "看内外球面、壁厚与剖切面",
+      "view": "cutaway"
+    },
+    {
+      "id": "section",
+      "drawing_mode": [
+        "section"
+      ],
+      "style_pack": "mechanism_section",
+      "examples": [],
+      "when": "只需要二维半圆环剖面",
+      "view": "section"
+    }
+  ],
+  "primitives": [
+    "hemisphere_shell",
+    "axial_cut",
+    "hidden_line",
+    "dimension"
+  ],
+  "annotations": [
+    "height",
+    "diameter",
+    "wall_thickness",
+    "inner_surface"
+  ]
+}

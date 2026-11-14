@@ -1,0 +1,29 @@
+{
+  "name": "three_circle_common",
+  "xlim": [-5.0, 6.0],
+  "ylim": [-4.0, 5.0],
+  "xlabel": "x / m",
+  "ylabel": "y / m",
+  "grid": "xy",
+  "objects": [
+    {"id": "A", "type": "circle", "center": [-1.2, 0.0], "r": 3.0,
+     "face": "blue", "alpha": 0.18, "label": "区域 A",
+     "label_pos": [-3.2, 2.3]},
+    {"id": "B", "type": "circle", "center": [1.6, 0.0], "r": 3.0,
+     "face": "teal", "alpha": 0.18, "label": "区域 B",
+     "label_pos": [3.5, 2.3]},
+    {"id": "C", "type": "circle", "center": [0.2, 2.2], "r": 2.6,
+     "face": "orange", "alpha": 0.16, "label": "区域 C",
+     "label_pos": [0.2, 4.5]},
+    {"id": "K", "type": "intersection", "of": ["A", "B", "C"],
+     "face": "red", "alpha": 0.42, "label": "公共区域"},
+    {"id": "O1", "type": "point", "at": [-1.2, 0.0],
+     "color": "blue", "text": "O1"},
+    {"id": "O2", "type": "point", "at": [1.6, 0.0],
+     "color": "teal", "text": "O2"},
+    {"id": "O3", "type": "point", "at": [0.2, 2.2],
+     "color": "orange", "text": "O3"},
+    {"id": "note", "type": "text", "at": [4.4, 4.2],
+     "text": "公共区域由三圆交集确定", "bbox": true, "fontsize": 7.6}
+  ]
+}

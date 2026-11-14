@@ -1,0 +1,1196 @@
+{
+  "schema_version": 1,
+  "source": "data-figures/assets/recipes.json",
+  "atlas": "atlas/taxonomy.json",
+  "note": "旧 recipe / 别名 → atlas D 编号的逐条映射。same-id 表示 atlas 模板 id 与旧 recipe 相同；remap 表示换到更贴切的 atlas 模板；composite 表示没有单一原子模板，由 director 组合多个 D。medium 说明该 D 能否作为面板嵌入：panel/subfigure/figure；figure 只能整图使用。注意 D98–D108 虽是 panel，但 draw 不是 (ax,data)，要按 data 列逐参传入；D109 是 (ax,data)。",
+  "recipes": {
+    "field_heatmap": {
+      "atlas": "D01",
+      "medium": "panel",
+      "target": "field_heatmap",
+      "mode": "same-id",
+      "data": "x,y,z → r,t,C",
+      "note": "二维标量场热图；atlas 与旧 recipe 同走 field_panel(kind='heatmap')。"
+    },
+    "field_waterfall": {
+      "atlas": "D03",
+      "medium": "panel",
+      "target": "field_waterfall",
+      "mode": "same-id",
+      "data": "x,y,z → r,t,C",
+      "note": "场剖面瀑布；同走 field_waterfall_panel。"
+    },
+    "field_contour": {
+      "atlas": "D02",
+      "medium": "panel",
+      "target": "field_contour",
+      "mode": "same-id",
+      "data": "x,y,z,level → r,t,C,level",
+      "note": "场等高线；同走 field_panel(kind='contour')。"
+    },
+    "field_moving": {
+      "atlas": "D04",
+      "medium": "panel",
+      "target": "field_moving",
+      "mode": "same-id",
+      "data": "x,y,z,radius → xi,t,z,radius",
+      "note": "动域物理场；同走 field_moving。"
+    },
+    "profiles": {
+      "atlas": "D05",
+      "medium": "panel",
+      "target": "profiles",
+      "mode": "same-id",
+      "data": "x,series 矩阵,series_labels → r,series 字典",
+      "note": "多时刻/多位置剖面族；同走 profile_panel。"
+    },
+    "small_multiples": {
+      "atlas": "D06",
+      "medium": "subfigure",
+      "target": "small_multiples",
+      "mode": "same-id",
+      "data": "x,series,facet → r,series,facets",
+      "note": "分面小倍图；同走 small_multiples。"
+    },
+    "paired_raincloud": {
+      "atlas": "D07",
+      "medium": "panel",
+      "target": "paired_raincloud",
+      "mode": "same-id",
+      "data": "before,after → before,after；subject_id 只用于配对校验",
+      "note": "配对云雨；同走 paired_raincloud，D07 用 labels 代替 subject_id。"
+    },
+    "paired_dumbbell": {
+      "atlas": "D08",
+      "medium": "panel",
+      "target": "paired_dumbbell",
+      "mode": "same-id",
+      "data": "before,after → before,after；subject_id 只用于配对校验",
+      "note": "配对哑铃；同走 paired_dumbbell，D08 用 row_labels。"
+    },
+    "distribution_box": {
+      "atlas": "D09",
+      "medium": "panel",
+      "target": "distribution_box",
+      "mode": "same-id",
+      "data": "groups → groups",
+      "note": "箱线 + 散点；同走 distribution_box。"
+    },
+    "raincloud": {
+      "atlas": "D10",
+      "medium": "panel",
+      "target": "raincloud",
+      "mode": "same-id",
+      "data": "groups → groups",
+      "note": "分组云雨；同走 raincloud_groups。"
+    },
+    "field_raincloud": {
+      "atlas": "D11",
+      "medium": "panel",
+      "target": "field_raincloud",
+      "mode": "same-id",
+      "data": "x,y,z → r,t,C",
+      "note": "场分组云雨；同走 field_raincloud。"
+    },
+    "split_raincloud": {
+      "atlas": "D12",
+      "medium": "panel",
+      "target": "split_raincloud",
+      "mode": "same-id",
+      "data": "options.groups 两字段对 + options.split_labels → groups 二元组 + labels",
+      "note": "背靠背半小提琴；同走 split_raincloud。"
+    },
+    "field_split_raincloud": {
+      "atlas": "D13",
+      "medium": "panel",
+      "target": "field_split_raincloud",
+      "mode": "same-id",
+      "data": "x,y,z → r,t,C",
+      "note": "场分窗半小提琴；同走 field_split_raincloud。"
+    },
+    "distribution_violin": {
+      "atlas": "D36",
+      "medium": "panel",
+      "target": "distribution_violin",
+      "mode": "same-id",
+      "data": "groups → groups",
+      "note": "全小提琴；同走 distribution_violin。"
+    },
+    "distribution_strip": {
+      "atlas": "D09",
+      "medium": "panel",
+      "target": "distribution_box",
+      "mode": "remap",
+      "data": "groups → groups",
+      "note": "旧实现就是 distribution_box（箱+散点），现已接入 dispatch；单点条带没有独立 atlas 模板，迁移目标 D09。"
+    },
+    "dot_interval": {
+      "atlas": "D14",
+      "medium": "panel",
+      "target": "dot_interval",
+      "mode": "same-id",
+      "data": "labels,values,low,high → labels,values,low,high",
+      "note": "点区间图；同走 dot_interval。"
+    },
+    "forest_plot": {
+      "atlas": "D14",
+      "medium": "panel",
+      "target": "dot_interval",
+      "mode": "remap",
+      "data": "labels,values,low,high,reference → labels,values,low,high；reference 线由 options 传",
+      "note": "森林图是带参考线的点区间；共用 D14，不另出模板。"
+    },
+    "sampled_bars": {
+      "atlas": "D15",
+      "medium": "panel",
+      "target": "sampled_bars",
+      "mode": "same-id",
+      "data": "x,series,series_labels → x,series,times（times 是抽样位置，不是 series_labels）",
+      "note": "抽样柱；D15 需要 times 抽样时刻。"
+    },
+    "grouped_bars": {
+      "atlas": "D16",
+      "medium": "panel",
+      "target": "grouped_bars",
+      "mode": "same-id",
+      "data": "categories,series → categories,series",
+      "note": "分组柱；同走 grouped_bars。"
+    },
+    "ablation_bars": {
+      "atlas": "D16",
+      "medium": "panel",
+      "target": "grouped_bars",
+      "mode": "remap",
+      "data": "labels,values → categories,series（单系列字典）+ horizontal=True",
+      "note": "消融柱是横向单系列分组柱；同走 grouped_bars(horizontal=True)。"
+    },
+    "stacked_composition": {
+      "atlas": "D17",
+      "medium": "panel",
+      "target": "stacked_composition",
+      "mode": "same-id",
+      "data": "categories,components → categories,components",
+      "note": "堆叠组成；同走 stacked_composition。"
+    },
+    "composition_heatmap": {
+      "atlas": "D18",
+      "medium": "panel",
+      "target": "annotated_heatmap",
+      "mode": "remap",
+      "data": "rows,columns,matrix → rows,cols,vals",
+      "note": "组成矩阵热图；D18 的 heatmap_panel 是唯一 atlas 热图模板。"
+    },
+    "annotated_heatmap": {
+      "atlas": "D18",
+      "medium": "panel",
+      "target": "annotated_heatmap",
+      "mode": "same-id",
+      "data": "rows,columns,matrix → rows,cols,vals",
+      "note": "带数字矩阵热图；同走 heatmap_panel(annotate=True)。"
+    },
+    "correlation_matrix": {
+      "atlas": "D19",
+      "medium": "panel",
+      "target": "correlation_matrix",
+      "mode": "same-id",
+      "data": "variables,matrix → variables,matrix",
+      "note": "相关矩阵；同走 correlation_matrix。"
+    },
+    "scatter_matrix": {
+      "atlas": "D20",
+      "medium": "subfigure",
+      "target": "scatter_matrix",
+      "mode": "same-id",
+      "data": "observations → data 字典/二维矩阵",
+      "note": "散点矩阵；同走 scatter_matrix。"
+    },
+    "prediction_marginal": {
+      "atlas": "D21",
+      "medium": "subfigure",
+      "target": "prediction_marginal",
+      "mode": "same-id",
+      "data": "observed,predicted → data 字典（Test/Train）",
+      "note": "预测-观测边缘图；D21 是图级模板。"
+    },
+    "residual_panel": {
+      "atlas": "D40",
+      "medium": "panel",
+      "target": "residual_panel",
+      "mode": "same-id",
+      "data": "observed,predicted → observed,predicted",
+      "note": "残差图；同走 residual_panel。"
+    },
+    "roc_curve": {
+      "atlas": "D22",
+      "medium": "panel",
+      "target": "roc_curve",
+      "mode": "same-id",
+      "data": "y_true,y_score → curves 字典",
+      "note": "ROC 曲线；D22 先由 y_true/y_score 算 ROC。"
+    },
+    "taylor_diagram": {
+      "atlas": "D23",
+      "medium": "panel",
+      "target": "taylor_diagram",
+      "mode": "same-id",
+      "data": "models,correlation,std_ratio → points",
+      "note": "Taylor 图；同走 taylor_panel。"
+    },
+    "radar": {
+      "atlas": "D24",
+      "medium": "panel",
+      "target": "radar",
+      "mode": "same-id",
+      "data": "categories,series,metrics → categories,series",
+      "note": "雷达图；同走 radar_panel。"
+    },
+    "surface3d": {
+      "atlas": "D25",
+      "medium": "panel",
+      "target": "surface3d",
+      "mode": "same-id",
+      "data": "x,y,z → x,y,z",
+      "note": "3D 响应面；同走 surface3d_panel。"
+    },
+    "surface3d_projection": {
+      "atlas": "D26",
+      "medium": "subfigure",
+      "target": "surface3d_projection",
+      "mode": "same-id",
+      "data": "x,y,z → x,y,z",
+      "note": "3D 曲面 + 投影；D26 是图级模板。"
+    },
+    "trajectory": {
+      "atlas": "D27",
+      "medium": "panel",
+      "target": "trajectory",
+      "mode": "same-id",
+      "data": "x,y → t,x,y",
+      "note": "相轨迹；D27 需要时间列 t（旧 recipe 可由 order/time 补）。"
+    },
+    "streamfield": {
+      "atlas": "D41",
+      "medium": "panel",
+      "target": "streamfield",
+      "mode": "same-id",
+      "data": "x,y,u,v → x,y,u,v",
+      "note": "流线场；同走 streamfield。"
+    },
+    "feature_importance": {
+      "atlas": "D16",
+      "medium": "panel",
+      "target": "grouped_bars",
+      "mode": "remap",
+      "data": "features,importance → categories,series（单系列字典）+ horizontal=True",
+      "note": "特征重要性排序；旧 recipe 用 grouped_bars(horizontal=True)，迁移目标 D16。"
+    },
+    "sensitivity_dot": {
+      "atlas": "D71",
+      "medium": "subfigure",
+      "target": "sensitivity_dot",
+      "mode": "same-id",
+      "data": "labels,values,reference → labels,values,reference",
+      "note": "敏感性点图；D71 是图级专用模板，旧 panel 版走 dot_interval 语法。"
+    },
+    "convergence": {
+      "atlas": "D28",
+      "medium": "panel",
+      "target": "convergence",
+      "mode": "same-id",
+      "data": "resolution,values,reference → resolution,values,reference",
+      "note": "收敛曲线；同走 convergence_panel。"
+    },
+    "timeline": {
+      "atlas": "D29",
+      "medium": "panel",
+      "target": "timeline",
+      "mode": "same-id",
+      "data": "events,times → events 字典",
+      "note": "事件时间轴；D29 需要 events 字典（旧 recipe 可由 labels/times 合并）。"
+    },
+    "schematic_cylinder": {
+      "atlas": "D109",
+      "medium": "panel",
+      "target": "cylinder_field_cutaway",
+      "mode": "remap",
+      "data": "geometry,field,labels → radius_cm,profile,length_cm,labels",
+      "note": "圆柱纵剖 + 径向场 + 边界/尺寸；D109 是 draw(ax,data)，由 atlas_adapter 搬 options.radius_cm/length_cm 与 profile 字段。只要纯几何时用 D102/D103。"
+    },
+    "schematic_generic": {
+      "atlas": "D42",
+      "medium": "panel",
+      "target": "schematic_generic",
+      "mode": "same-id",
+      "data": "entities,relations → entities,relations",
+      "note": "实体关系示意图；同走 schematic_generic。"
+    },
+    "hero_evidence": {
+      "atlas": null,
+      "medium": null,
+      "target": null,
+      "mode": "composite",
+      "note": "hero + evidence 多面板组合；由 director.render_panels 按面板 D 拼接，没有单一原子模板。"
+    },
+    "quantitative_grid": {
+      "atlas": null,
+      "medium": null,
+      "target": null,
+      "mode": "composite",
+      "note": "等权多面板网格；由 director.render_panels 组合，没有单一原子模板。"
+    },
+    "main_composite": {
+      "atlas": null,
+      "medium": null,
+      "target": null,
+      "mode": "composite",
+      "note": "主图组合（hero_layout）；由 director 的主图计划组合，没有单一原子模板。"
+    },
+    "diagnostic_strip": {
+      "atlas": "D47",
+      "medium": "subfigure",
+      "target": "diagnostic_strip",
+      "mode": "same-id",
+      "data": "main{x,y},diagnostics{residual} → x,y,residual",
+      "note": "主图 + 残差条带；D47 是图级模板。"
+    },
+    "table_heatmap": {
+      "atlas": "D18",
+      "medium": "panel",
+      "target": "annotated_heatmap",
+      "mode": "remap",
+      "data": "rows,columns,values → rows,cols,vals",
+      "note": "表格/矩阵热图；共用 D18 的 heatmap_panel。"
+    },
+    "decomposition-stl": {
+      "atlas": "D48",
+      "medium": "subfigure",
+      "target": "decomposition_stl",
+      "mode": "remap",
+      "data": "time,observed,trend,seasonal,residual → 同名",
+      "note": "STL 分解图；atlas id 用下划线 decomposition_stl。"
+    },
+    "ecdf": {
+      "atlas": "D38",
+      "medium": "panel",
+      "target": "ecdf",
+      "mode": "same-id",
+      "data": "groups → groups",
+      "note": "经验累计分布；同走 ecdf。"
+    },
+    "ridgeline": {
+      "atlas": "D39",
+      "medium": "panel",
+      "target": "ridgeline",
+      "mode": "same-id",
+      "data": "groups,order → groups",
+      "note": "山脊线；同走 ridgeline。"
+    },
+    "dotplot-matrix": {
+      "atlas": "D43",
+      "medium": "panel",
+      "target": "dotplot_matrix",
+      "mode": "remap",
+      "data": "rows,columns,size,color → rows,columns,size,color",
+      "note": "行列点阵/气泡矩阵；同走 dotplot_matrix。"
+    },
+    "volcano-plot": {
+      "atlas": "D44",
+      "medium": "panel",
+      "target": "volcano_plot",
+      "mode": "remap",
+      "data": "features,effect_size,adjusted_p → features,effect,p",
+      "note": "火山图；同走 volcano_plot。"
+    },
+    "cylinder_schematic": {
+      "atlas": "D109",
+      "medium": "panel",
+      "target": "cylinder_field_cutaway",
+      "mode": "remap",
+      "data": "geometry,field,labels → radius_cm,profile,length_cm,labels",
+      "note": "旧 dispatch 的 radius_cm + 径向 profile 场；D109 用同一数据契约画纵剖圆柱与镜像场。纯几何时用 D102/D103。"
+    },
+    "histogram-distribution": {
+      "atlas": "D37",
+      "medium": "panel",
+      "target": "histogram_distribution",
+      "mode": "remap",
+      "data": "groups → groups",
+      "note": "叠加直方图；同走 histogram_distribution。"
+    },
+    "waterfall-contribution": {
+      "atlas": "D45",
+      "medium": "panel",
+      "target": "waterfall_contribution",
+      "mode": "remap",
+      "data": "steps,deltas → steps,deltas",
+      "note": "贡献瀑布；同走 waterfall_contribution。"
+    },
+    "sensitivity-tornado": {
+      "atlas": "D46",
+      "medium": "panel",
+      "target": "sensitivity_tornado",
+      "mode": "remap",
+      "data": "parameters,low,high,baseline → params,low,high,baseline",
+      "note": "敏感性龙卷风；同走 sensitivity_tornado。"
+    },
+    "roc-curve-ci": {
+      "atlas": "D30",
+      "medium": "figure",
+      "target": "roc_curve_ci",
+      "mode": "remap",
+      "data": "fpr,tpr,model,fold → curves 字典（每模型多折）",
+      "note": "CV ROC + 波动带；D30 是图级模板。"
+    },
+    "shap-combo": {
+      "atlas": "D31",
+      "medium": "subfigure",
+      "target": "shap_combo",
+      "mode": "remap",
+      "data": "features,contributions,feature_values → 同名",
+      "note": "SHAP 组合图；同走 shap_combo。"
+    },
+    "chord-diagram": {
+      "atlas": "D32",
+      "medium": "figure",
+      "target": "chord_diagram",
+      "mode": "remap",
+      "data": "links → nodes,links",
+      "note": "和弦图；D32 需要节点表 + 连线表。"
+    },
+    "circular-heatmap": {
+      "atlas": "D33",
+      "medium": "figure",
+      "target": "circular_heatmap",
+      "mode": "remap",
+      "data": "categories,metrics,values → values,items",
+      "note": "环形热图；同走 circular_heatmap。"
+    },
+    "split-violin-corr-matrix": {
+      "atlas": "D34",
+      "medium": "subfigure",
+      "target": "split_violin_corr_matrix",
+      "mode": "remap",
+      "data": "features,groups,corr_matrix → features,groups",
+      "note": "相关矩阵 + 半边小提琴；D34 是图级模板。"
+    },
+    "distribution-composite": {
+      "atlas": "D35",
+      "medium": "subfigure",
+      "target": "distribution_composite",
+      "mode": "remap",
+      "data": "categories,components,observations → 同名",
+      "note": "分布总装图；同走 distribution_composite。"
+    }
+  },
+  "aliases": {
+    "trend-line": {
+      "atlas": "D05",
+      "medium": "panel",
+      "target": "profiles",
+      "mode": "alias",
+      "via": "profiles",
+      "note": "趋势线别名；落到 profiles。"
+    },
+    "parameter-sweep": {
+      "atlas": "D05",
+      "medium": "panel",
+      "target": "profiles",
+      "mode": "alias",
+      "via": "profiles",
+      "note": "参数扫描别名；落到 profiles。"
+    },
+    "optimization-convergence": {
+      "atlas": "D28",
+      "medium": "panel",
+      "target": "convergence",
+      "mode": "alias",
+      "via": "convergence",
+      "note": "优化收敛别名；落到 convergence。"
+    },
+    "wavelet-scalogram": {
+      "atlas": "D01",
+      "medium": "panel",
+      "target": "field_heatmap",
+      "mode": "alias",
+      "via": "field_heatmap",
+      "note": "小波尺度图别名；落到场热力图。"
+    },
+    "trajectory-2d": {
+      "atlas": "D27",
+      "medium": "panel",
+      "target": "trajectory",
+      "mode": "alias",
+      "via": "trajectory",
+      "note": "二维轨迹别名；落到 trajectory。"
+    },
+    "multi-metric-bar-panel": {
+      "atlas": "D16",
+      "medium": "panel",
+      "target": "grouped_bars",
+      "mode": "alias",
+      "via": "grouped_bars",
+      "note": "多指标柱面板别名；落到 grouped_bars。"
+    },
+    "log-scale-bars": {
+      "atlas": "D16",
+      "medium": "panel",
+      "target": "grouped_bars",
+      "mode": "alias",
+      "via": "grouped_bars",
+      "note": "对数柱别名；落到 grouped_bars。"
+    },
+    "matrix-heatmap": {
+      "atlas": "D18",
+      "medium": "panel",
+      "target": "annotated_heatmap",
+      "mode": "alias",
+      "via": "table_heatmap",
+      "note": "矩阵热图别名；落到 table_heatmap/D18。"
+    },
+    "correlation-heatmap": {
+      "atlas": "D19",
+      "medium": "panel",
+      "target": "correlation_matrix",
+      "mode": "alias",
+      "via": "correlation_matrix",
+      "note": "相关热图别名；落到 correlation_matrix。"
+    },
+    "signed-error-heatmap": {
+      "atlas": "D18",
+      "medium": "panel",
+      "target": "annotated_heatmap",
+      "mode": "alias",
+      "via": "table_heatmap",
+      "note": "带符号误差热图别名；落到 table_heatmap/D18。"
+    },
+    "faceted-heatmap": {
+      "atlas": "D01",
+      "medium": "panel",
+      "target": "field_heatmap",
+      "mode": "alias",
+      "via": "field_heatmap",
+      "note": "分面热图别名；落到场热力图。"
+    },
+    "correlation-pairgrid": {
+      "atlas": "D20",
+      "medium": "subfigure",
+      "target": "scatter_matrix",
+      "mode": "alias",
+      "via": "scatter_matrix",
+      "note": "相关散点矩阵别名；落到 scatter_matrix。"
+    },
+    "split-violin-corr-matrix": {
+      "atlas": "D34",
+      "medium": "subfigure",
+      "target": "split_violin_corr_matrix",
+      "mode": "alias-shadowed",
+      "via": "split-violin-corr-matrix",
+      "declared_target": "correlation_matrix",
+      "note": "recipes.json 同时把它列为 recipe 和 alias；studio 精确 id 优先，实际走 D34。"
+    },
+    "contour-field": {
+      "atlas": "D02",
+      "medium": "panel",
+      "target": "field_contour",
+      "mode": "alias",
+      "via": "field_contour",
+      "note": "等高线场别名；落到 field_contour。"
+    },
+    "field-contour": {
+      "atlas": "D02",
+      "medium": "panel",
+      "target": "field_contour",
+      "mode": "alias",
+      "via": "field_contour",
+      "note": "连字符写法；落到 field_contour。"
+    },
+    "field-raincloud": {
+      "atlas": "D11",
+      "medium": "panel",
+      "target": "field_raincloud",
+      "mode": "alias",
+      "via": "field_raincloud",
+      "note": "连字符写法；落到 field_raincloud。"
+    },
+    "split-raincloud": {
+      "atlas": "D12",
+      "medium": "panel",
+      "target": "split_raincloud",
+      "mode": "alias",
+      "via": "split_raincloud",
+      "note": "连字符写法；落到 split_raincloud。"
+    },
+    "field-split-raincloud": {
+      "atlas": "D13",
+      "medium": "panel",
+      "target": "field_split_raincloud",
+      "mode": "alias",
+      "via": "field_split_raincloud",
+      "note": "连字符写法；落到 field_split_raincloud。"
+    },
+    "sampled-bars": {
+      "atlas": "D15",
+      "medium": "panel",
+      "target": "sampled_bars",
+      "mode": "alias",
+      "via": "sampled_bars",
+      "note": "连字符写法；落到 sampled_bars。"
+    },
+    "heatmap": {
+      "atlas": "D18",
+      "medium": "panel",
+      "target": "annotated_heatmap",
+      "mode": "alias",
+      "via": "table_heatmap",
+      "note": "heatmap 别名；落到 table_heatmap/D18。"
+    },
+    "moving-field": {
+      "atlas": "D04",
+      "medium": "panel",
+      "target": "field_moving",
+      "mode": "alias",
+      "via": "field_moving",
+      "note": "移动场别名；落到 field_moving。"
+    },
+    "field-moving": {
+      "atlas": "D04",
+      "medium": "panel",
+      "target": "field_moving",
+      "mode": "alias",
+      "via": "field_moving",
+      "note": "连字符写法；落到 field_moving。"
+    },
+    "response-surface-2d": {
+      "atlas": "D02",
+      "medium": "panel",
+      "target": "field_contour",
+      "mode": "alias",
+      "via": "field_contour",
+      "note": "二维响应面别名；落到 field_contour。"
+    },
+    "surface3d-response": {
+      "atlas": "D25",
+      "medium": "panel",
+      "target": "surface3d",
+      "mode": "alias",
+      "via": "surface3d",
+      "note": "三维响应面别名；落到 surface3d。"
+    },
+    "tuning-surface-3d": {
+      "atlas": "D25",
+      "medium": "panel",
+      "target": "surface3d",
+      "mode": "alias",
+      "via": "surface3d",
+      "note": "调参曲面别名；落到 surface3d。"
+    },
+    "prediction-diagnostics": {
+      "atlas": "D21",
+      "medium": "subfigure",
+      "target": "prediction_marginal",
+      "mode": "alias",
+      "via": "prediction_marginal",
+      "note": "预测诊断别名；落到 prediction_marginal。"
+    },
+    "marginal-joint-scatter": {
+      "atlas": "D21",
+      "medium": "subfigure",
+      "target": "prediction_marginal",
+      "mode": "alias",
+      "via": "prediction_marginal",
+      "note": "边缘联合散点别名；落到 prediction_marginal。"
+    },
+    "taylor-diagram": {
+      "atlas": "D23",
+      "medium": "panel",
+      "target": "taylor_diagram",
+      "mode": "alias",
+      "via": "taylor_diagram",
+      "note": "Taylor 图连字符写法；落到 taylor_diagram。"
+    },
+    "multipanel-grid": {
+      "atlas": null,
+      "medium": null,
+      "target": null,
+      "mode": "alias",
+      "via": "hero_evidence",
+      "note": "多面板网格别名；hero_evidence 是组合，落到 director 组合层。"
+    },
+    "horizontal-dot-interval": {
+      "atlas": "D14",
+      "medium": "panel",
+      "target": "dot_interval",
+      "mode": "alias",
+      "via": "dot_interval",
+      "note": "横向点区间别名；落到 dot_interval。"
+    },
+    "stacked-composition": {
+      "atlas": "D17",
+      "medium": "panel",
+      "target": "stacked_composition",
+      "mode": "alias",
+      "via": "stacked_composition",
+      "note": "堆叠组成连字符写法；落到 stacked_composition。"
+    },
+    "grouped-bars": {
+      "atlas": "D16",
+      "medium": "panel",
+      "target": "grouped_bars",
+      "mode": "alias",
+      "via": "grouped_bars",
+      "note": "分组柱连字符写法；落到 grouped_bars。"
+    },
+    "ablation-bars": {
+      "atlas": "D16",
+      "medium": "panel",
+      "target": "grouped_bars",
+      "mode": "alias",
+      "via": "ablation_bars",
+      "note": "消融柱连字符写法；落到 ablation_bars/D16。"
+    },
+    "paired-raincloud": {
+      "atlas": "D07",
+      "medium": "panel",
+      "target": "paired_raincloud",
+      "mode": "alias",
+      "via": "paired_raincloud",
+      "note": "配对云雨连字符写法；落到 paired_raincloud。"
+    },
+    "paired-dumbbell": {
+      "atlas": "D08",
+      "medium": "panel",
+      "target": "paired_dumbbell",
+      "mode": "alias",
+      "via": "paired_dumbbell",
+      "note": "配对哑铃连字符写法；落到 paired_dumbbell。"
+    },
+    "boxplot": {
+      "atlas": "D09",
+      "medium": "panel",
+      "target": "distribution_box",
+      "mode": "alias",
+      "via": "distribution_box",
+      "note": "箱线图别名；落到 distribution_box。"
+    },
+    "hero-evidence": {
+      "atlas": null,
+      "medium": null,
+      "target": null,
+      "mode": "alias",
+      "via": "hero_evidence",
+      "note": "hero+evidence 连字符写法；落到组合层。"
+    },
+    "quantitative-grid": {
+      "atlas": null,
+      "medium": null,
+      "target": null,
+      "mode": "alias",
+      "via": "quantitative_grid",
+      "note": "等权网格连字符写法；落到组合层。"
+    },
+    "diagnostic-strip": {
+      "atlas": "D47",
+      "medium": "subfigure",
+      "target": "diagnostic_strip",
+      "mode": "alias",
+      "via": "diagnostic_strip",
+      "note": "诊断条带连字符写法；落到 diagnostic_strip。"
+    },
+    "schematic-generic": {
+      "atlas": "D42",
+      "medium": "panel",
+      "target": "schematic_generic",
+      "mode": "alias",
+      "via": "schematic_generic",
+      "note": "通用示意图连字符写法；落到 schematic_generic。"
+    },
+    "cylinder-schematic": {
+      "atlas": "D109",
+      "medium": "panel",
+      "target": "cylinder_field_cutaway",
+      "mode": "alias",
+      "via": "cylinder_schematic",
+      "note": "圆柱示意连字符写法；落到 cylinder_schematic/D109。"
+    },
+    "distribution-strip": {
+      "atlas": "D09",
+      "medium": "panel",
+      "target": "distribution_box",
+      "mode": "alias",
+      "via": "distribution_strip",
+      "note": "分布条带连字符写法；落到 distribution_strip/D09。"
+    },
+    "small-multiples": {
+      "atlas": "D06",
+      "medium": "subfigure",
+      "target": "small_multiples",
+      "mode": "alias",
+      "via": "small_multiples",
+      "note": "小倍图连字符写法；落到 small_multiples。"
+    },
+    "forest-plot": {
+      "atlas": "D14",
+      "medium": "panel",
+      "target": "dot_interval",
+      "mode": "alias",
+      "via": "forest_plot",
+      "note": "森林图连字符写法；落到 forest_plot/D14。"
+    },
+    "shap_contrib": {
+      "atlas": "D31",
+      "medium": "subfigure",
+      "target": "shap_combo",
+      "mode": "alias",
+      "via": "shap-combo",
+      "note": "SHAP 贡献别名；落到 shap-combo/D31。"
+    },
+    "chord": {
+      "atlas": "D32",
+      "medium": "figure",
+      "target": "chord_diagram",
+      "mode": "alias",
+      "via": "chord-diagram",
+      "note": "和弦图简写；落到 chord-diagram/D32。"
+    },
+    "circular_heatmap": {
+      "atlas": "D33",
+      "medium": "figure",
+      "target": "circular_heatmap",
+      "mode": "alias",
+      "via": "circular-heatmap",
+      "note": "环形热图下划线写法；落到 circular-heatmap/D33。"
+    },
+    "distribution_composite": {
+      "atlas": "D35",
+      "medium": "subfigure",
+      "target": "distribution_composite",
+      "mode": "alias",
+      "via": "distribution-composite",
+      "note": "分布总装下划线写法；落到 distribution-composite/D35。"
+    }
+  },
+  "dispatch_aliases": {
+    "field-heatmap": {
+      "atlas": "D01",
+      "target": "field_heatmap",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "field_heatmap",
+      "note": "旧 dispatch 内部拼写；解析到 field_heatmap。"
+    },
+    "heatmap-field": {
+      "atlas": "D01",
+      "target": "field_heatmap",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "field_heatmap",
+      "note": "旧 dispatch 内部拼写；解析到 field_heatmap。"
+    },
+    "field-waterfall": {
+      "atlas": "D03",
+      "target": "field_waterfall",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "field_waterfall",
+      "note": "旧 dispatch 内部拼写；解析到 field_waterfall。"
+    },
+    "feature-importance": {
+      "atlas": "D16",
+      "target": "grouped_bars",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "feature_importance",
+      "note": "旧 dispatch 内部拼写；解析到 feature_importance。"
+    },
+    "profile": {
+      "atlas": "D05",
+      "target": "profiles",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "profiles",
+      "note": "旧 dispatch 内部拼写；解析到 profiles。"
+    },
+    "trend_line": {
+      "atlas": "D05",
+      "target": "profiles",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "profiles",
+      "note": "旧 dispatch 内部拼写；解析到 profiles。"
+    },
+    "parameter_sweep": {
+      "atlas": "D05",
+      "target": "profiles",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "profiles",
+      "note": "旧 dispatch 内部拼写；解析到 profiles。"
+    },
+    "distribution-box": {
+      "atlas": "D09",
+      "target": "distribution_box",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "distribution_box",
+      "note": "旧 dispatch 内部拼写；解析到 distribution_box。"
+    },
+    "distribution-violin": {
+      "atlas": "D36",
+      "target": "distribution_violin",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "distribution_violin",
+      "note": "旧 dispatch 内部拼写；解析到 distribution_violin。"
+    },
+    "group-raincloud": {
+      "atlas": "D10",
+      "target": "raincloud",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "raincloud",
+      "note": "旧 dispatch 内部拼写；解析到 raincloud。"
+    },
+    "group_raincloud": {
+      "atlas": "D10",
+      "target": "raincloud",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "raincloud",
+      "note": "旧 dispatch 内部拼写；解析到 raincloud。"
+    },
+    "dot-interval": {
+      "atlas": "D14",
+      "target": "dot_interval",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "dot_interval",
+      "note": "旧 dispatch 内部拼写；解析到 dot_interval。"
+    },
+    "sensitivity-dot": {
+      "atlas": "D71",
+      "target": "sensitivity_dot",
+      "mode": "dispatch-alias",
+      "medium": "subfigure",
+      "via": "sensitivity_dot",
+      "note": "旧 dispatch 内部拼写；解析到 sensitivity_dot。"
+    },
+    "residual-panel": {
+      "atlas": "D40",
+      "target": "residual_panel",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "residual_panel",
+      "note": "旧 dispatch 内部拼写；解析到 residual_panel。"
+    },
+    "dotplot_matrix": {
+      "atlas": "D43",
+      "target": "dotplot_matrix",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "dotplot-matrix",
+      "note": "旧 dispatch 内部拼写；解析到 dotplot-matrix。"
+    },
+    "volcano_plot": {
+      "atlas": "D44",
+      "target": "volcano_plot",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "volcano-plot",
+      "note": "旧 dispatch 内部拼写；解析到 volcano-plot。"
+    },
+    "histogram_distribution": {
+      "atlas": "D37",
+      "target": "histogram_distribution",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "histogram-distribution",
+      "note": "旧 dispatch 内部拼写；解析到 histogram-distribution。"
+    },
+    "waterfall_contribution": {
+      "atlas": "D45",
+      "target": "waterfall_contribution",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "waterfall-contribution",
+      "note": "旧 dispatch 内部拼写；解析到 waterfall-contribution。"
+    },
+    "sensitivity_tornado": {
+      "atlas": "D46",
+      "target": "sensitivity_tornado",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "sensitivity-tornado",
+      "note": "旧 dispatch 内部拼写；解析到 sensitivity-tornado。"
+    },
+    "multi_metric_bar_panel": {
+      "atlas": "D16",
+      "target": "grouped_bars",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "grouped_bars",
+      "note": "旧 dispatch 内部拼写；解析到 grouped_bars。"
+    },
+    "log_scale_bars": {
+      "atlas": "D16",
+      "target": "grouped_bars",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "grouped_bars",
+      "note": "旧 dispatch 内部拼写；解析到 grouped_bars。"
+    },
+    "correlation-matrix": {
+      "atlas": "D19",
+      "target": "correlation_matrix",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "correlation_matrix",
+      "note": "旧 dispatch 内部拼写；解析到 correlation_matrix。"
+    },
+    "matrix_heatmap": {
+      "atlas": "D18",
+      "target": "annotated_heatmap",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "table_heatmap",
+      "note": "旧 dispatch 内部拼写；解析到 table_heatmap。"
+    },
+    "annotated-heatmap": {
+      "atlas": "D18",
+      "target": "annotated_heatmap",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "annotated_heatmap",
+      "note": "旧 dispatch 内部拼写；解析到 annotated_heatmap。"
+    },
+    "table-heatmap": {
+      "atlas": "D18",
+      "target": "annotated_heatmap",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "table_heatmap",
+      "note": "旧 dispatch 内部拼写；解析到 table_heatmap。"
+    },
+    "signed_error_heatmap": {
+      "atlas": "D18",
+      "target": "annotated_heatmap",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "table_heatmap",
+      "note": "旧 dispatch 内部拼写；解析到 table_heatmap。"
+    },
+    "composition-heatmap": {
+      "atlas": "D18",
+      "target": "annotated_heatmap",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "composition_heatmap",
+      "note": "旧 dispatch 内部拼写；解析到 composition_heatmap。"
+    },
+    "roc-curve": {
+      "atlas": "D22",
+      "target": "roc_curve",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "roc_curve",
+      "note": "旧 dispatch 内部拼写；解析到 roc_curve。"
+    },
+    "roc": {
+      "atlas": "D22",
+      "target": "roc_curve",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "roc_curve",
+      "note": "旧 dispatch 内部拼写；解析到 roc_curve。"
+    },
+    "taylor": {
+      "atlas": "D23",
+      "target": "taylor_diagram",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "taylor_diagram",
+      "note": "旧 dispatch 内部拼写；解析到 taylor_diagram。"
+    },
+    "trajectory_2d": {
+      "atlas": "D27",
+      "target": "trajectory",
+      "mode": "dispatch-alias",
+      "medium": "panel",
+      "via": "trajectory",
+      "note": "旧 dispatch 内部拼写；解析到 trajectory。"
+    }
+  },
+  "custom_aliases": {
+    "chord_diagram": {
+      "atlas": "D32",
+      "target": "chord_diagram",
+      "mode": "custom-alias",
+      "medium": "figure",
+      "via": "chord-diagram",
+      "note": "旧 _CUSTOM_ONLY 内部拼写；解析到 chord-diagram。"
+    },
+    "decomposition_stl": {
+      "atlas": "D48",
+      "target": "decomposition_stl",
+      "mode": "custom-alias",
+      "medium": "subfigure",
+      "via": "decomposition-stl",
+      "note": "旧 _CUSTOM_ONLY 内部拼写；解析到 decomposition-stl。"
+    },
+    "prediction-marginal": {
+      "atlas": "D21",
+      "target": "prediction_marginal",
+      "mode": "custom-alias",
+      "medium": "subfigure",
+      "via": "prediction_marginal",
+      "note": "旧 _CUSTOM_ONLY 内部拼写；解析到 prediction_marginal。"
+    },
+    "roc_curve_ci": {
+      "atlas": "D30",
+      "target": "roc_curve_ci",
+      "mode": "custom-alias",
+      "medium": "figure",
+      "via": "roc-curve-ci",
+      "note": "旧 _CUSTOM_ONLY 内部拼写；解析到 roc-curve-ci。"
+    },
+    "scatter-matrix": {
+      "atlas": "D20",
+      "target": "scatter_matrix",
+      "mode": "custom-alias",
+      "medium": "subfigure",
+      "via": "scatter_matrix",
+      "note": "旧 _CUSTOM_ONLY 内部拼写；解析到 scatter_matrix。"
+    },
+    "shap_combo": {
+      "atlas": "D31",
+      "target": "shap_combo",
+      "mode": "custom-alias",
+      "medium": "subfigure",
+      "via": "shap-combo",
+      "note": "旧 _CUSTOM_ONLY 内部拼写；解析到 shap-combo。"
+    },
+    "split_violin_corr_matrix": {
+      "atlas": "D34",
+      "target": "split_violin_corr_matrix",
+      "mode": "custom-alias",
+      "medium": "subfigure",
+      "via": "split-violin-corr-matrix",
+      "note": "旧 _CUSTOM_ONLY 内部拼写；解析到 split-violin-corr-matrix。"
+    },
+    "schematic-cylinder": {
+      "atlas": "D109",
+      "target": "cylinder_field_cutaway",
+      "mode": "custom-alias",
+      "medium": "panel",
+      "via": "schematic_cylinder",
+      "note": "旧 _CUSTOM_ONLY 内部拼写；解析到 schematic_cylinder/D109。"
+    },
+    "surface3d-projection": {
+      "atlas": "D26",
+      "target": "surface3d_projection",
+      "mode": "custom-alias",
+      "medium": "subfigure",
+      "via": "surface3d_projection",
+      "note": "旧 _CUSTOM_ONLY 内部拼写；解析到 surface3d_projection。"
+    }
+  }
+}

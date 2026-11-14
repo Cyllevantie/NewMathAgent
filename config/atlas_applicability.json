@@ -1,0 +1,1356 @@
+{
+  "schema_version": 1,
+  "enforce": true,
+  "claim_types": [
+    "trend",
+    "spatial_structure",
+    "distribution_shift",
+    "contrast",
+    "ranking",
+    "composition",
+    "relationship",
+    "response_surface",
+    "threshold_event",
+    "sensitivity",
+    "convergence",
+    "mechanism"
+  ],
+  "note": "逐模板语义层：hero=单独可承载该 claim type，support=只能当陪衬。enforce=true 时 check_panel_roles 要求 hero 必须标为 hero（hero_exception 可放行）；--pool-mode applicability 用它代替家族过滤。",
+  "templates": {
+    "D01": {
+      "hero": [
+        "spatial_structure"
+      ],
+      "support": [
+        "trend"
+      ],
+      "why": "逐格颜色编码二维场数值，可读梯度与分区；若一轴为时间可看升降",
+      "confidence": "high"
+    },
+    "D02": {
+      "hero": [
+        "spatial_structure",
+        "threshold_event"
+      ],
+      "support": [],
+      "why": "填色等值线编码二维场梯度与分区，判据线标出阈值穿越",
+      "confidence": "high"
+    },
+    "D03": {
+      "hero": [
+        "spatial_structure",
+        "contrast"
+      ],
+      "support": [
+        "trend"
+      ],
+      "why": "多条时刻剖面给出空间分布与阈值前沿，也能读不同位置差随时间的变化",
+      "confidence": "high"
+    },
+    "D04": {
+      "hero": [
+        "trend",
+        "spatial_structure",
+        "threshold_event"
+      ],
+      "support": [
+        "mechanism"
+      ],
+      "why": "时间-空间场给出移动边界、空间梯度与判据线穿越，兼作动域几何示意",
+      "confidence": "high"
+    },
+    "D05": {
+      "hero": [
+        "spatial_structure"
+      ],
+      "support": [
+        "trend"
+      ],
+      "why": "多条时刻剖面把沿半径的梯度与剖面形状直接画出来",
+      "confidence": "high"
+    },
+    "D06": {
+      "hero": [
+        "trend"
+      ],
+      "support": [],
+      "why": "分面共享坐标下各序列随 x 的升降、峰值与转折可直接比较",
+      "confidence": "high"
+    },
+    "D07": {
+      "hero": [
+        "contrast",
+        "distribution_shift"
+      ],
+      "support": [],
+      "why": "配对点连线给出配对差，前后半小提琴给出分布位置移动",
+      "confidence": "high"
+    },
+    "D08": {
+      "hero": [
+        "contrast"
+      ],
+      "support": [],
+      "why": "哑铃两端连同一对象的前后值，逐对编码差值与方向",
+      "confidence": "high"
+    },
+    "D09": {
+      "hero": [
+        "distribution_shift"
+      ],
+      "support": [],
+      "why": "按组箱线给出各组分布位置、四分位与离群点。",
+      "confidence": "high"
+    },
+    "D10": {
+      "hero": [
+        "distribution_shift"
+      ],
+      "support": [],
+      "why": "按组云雨同显密度形状、中位数与原始点，比较分布位置和宽度",
+      "confidence": "high"
+    },
+    "D100": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "带中心孔与均布螺栓孔法兰的等轴测线框及尺寸标注",
+      "confidence": "high"
+    },
+    "D101": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "渐变立体外观给出空心圆筒的整体几何与尺寸",
+      "confidence": "high"
+    },
+    "D102": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "斜切圆柱的切面位置、可见母线与轴长外径由图形直接给出",
+      "confidence": "high"
+    },
+    "D103": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "空心圆筒等轴测剖切，标注壁厚、内孔与开窗位置",
+      "confidence": "high"
+    },
+    "D104": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "四分之一剖切编码球体内部与两个剖切面位置",
+      "confidence": "high"
+    },
+    "D105": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "等轴测线框示半球壳剖切、内外球面与壁厚。",
+      "confidence": "high"
+    },
+    "D106": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "圆环体四分之一剖切的管径、环半径与剖切面线框",
+      "confidence": "high"
+    },
+    "D107": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "轴对称剖面与尺寸线给出喷管喉部及进出口几何",
+      "confidence": "high"
+    },
+    "D108": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "同心各层的半径、壁厚与内外径尺寸由截面图直接标出",
+      "confidence": "high"
+    },
+    "D109": {
+      "hero": [
+        "mechanism",
+        "spatial_structure"
+      ],
+      "support": [],
+      "why": "纵剖圆柱叠加镜像径向场，几何与径向梯度同屏可读",
+      "confidence": "high"
+    },
+    "D11": {
+      "hero": [
+        "distribution_shift"
+      ],
+      "support": [
+        "spatial_structure"
+      ],
+      "why": "按时间或半径带分组的雨云给出分布位置与宽度的移动",
+      "confidence": "medium"
+    },
+    "D12": {
+      "hero": [
+        "distribution_shift"
+      ],
+      "support": [
+        "contrast"
+      ],
+      "why": "每个类别并置两组分布，位置的错位即分布随条件变化，也可读组间差",
+      "confidence": "high"
+    },
+    "D13": {
+      "hero": [
+        "distribution_shift",
+        "spatial_structure"
+      ],
+      "support": [
+        "trend"
+      ],
+      "why": "按时间窗劈开中心与表面区的分布，直读空间差与逐窗移动",
+      "confidence": "high"
+    },
+    "D14": {
+      "hero": [
+        "ranking",
+        "contrast"
+      ],
+      "support": [
+        "sensitivity",
+        "threshold_event",
+        "distribution_shift"
+      ],
+      "why": "分类点估计与区间并列排序；参照线/阈值高亮可读越界，也可看组间位置迁移",
+      "confidence": "medium"
+    },
+    "D15": {
+      "hero": [
+        "trend"
+      ],
+      "support": [
+        "contrast"
+      ],
+      "why": "检查点柱值可读升降，同点多序列可并排比较。",
+      "confidence": "high"
+    },
+    "D16": {
+      "hero": [
+        "contrast"
+      ],
+      "support": [
+        "ranking"
+      ],
+      "why": "分组柱可直接读出各序列在各类别上的数值差与高低",
+      "confidence": "high"
+    },
+    "D17": {
+      "hero": [
+        "composition"
+      ],
+      "support": [],
+      "why": "堆叠条按类别给出各组分的占比与构成",
+      "confidence": "high"
+    },
+    "D18": {
+      "hero": [
+        "sensitivity",
+        "contrast"
+      ],
+      "support": [
+        "response_surface"
+      ],
+      "why": "2×2 数值表直接给出因子效应、净效应与交互项，可读对比与敏感性",
+      "confidence": "medium"
+    },
+    "D19": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [],
+      "why": "下三角相关矩阵编码多变量两两相关的强度与方向",
+      "confidence": "high"
+    },
+    "D20": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [],
+      "why": "散点矩阵逐对编码变量间相关、非线性与离群",
+      "confidence": "high"
+    },
+    "D21": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [],
+      "why": "预测-观测散点配R²/RMSE，直接读一致性。",
+      "confidence": "high"
+    },
+    "D22": {
+      "hero": [
+        "ranking"
+      ],
+      "support": [
+        "contrast"
+      ],
+      "why": "分类任务中 ROC 曲线与图例 AUC 给出分类器排序与两两差距",
+      "confidence": "medium"
+    },
+    "D23": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [],
+      "why": "极坐标同时编码模型与观测的标准差比和相关系数",
+      "confidence": "high"
+    },
+    "D24": {
+      "hero": [
+        "contrast"
+      ],
+      "support": [],
+      "why": "少数类别的多维归一化指标并置，各维度上的高低差可直接读出",
+      "confidence": "medium"
+    },
+    "D25": {
+      "hero": [
+        "response_surface",
+        "relationship"
+      ],
+      "support": [],
+      "why": "三维曲面把响应随两个自变量的变化编码为高度与颜色",
+      "confidence": "high"
+    },
+    "D26": {
+      "hero": [
+        "response_surface"
+      ],
+      "support": [],
+      "why": "三维曲面配二维投影编码双自变量响应面",
+      "confidence": "high"
+    },
+    "D27": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [],
+      "why": "有序相轨迹编码两个状态变量的依赖与演化方向。",
+      "confidence": "medium"
+    },
+    "D28": {
+      "hero": [
+        "convergence"
+      ],
+      "support": [],
+      "why": "指标随分辨率变化并附参考值，直接看是否进入平台",
+      "confidence": "high"
+    },
+    "D29": {
+      "hero": [
+        "threshold_event"
+      ],
+      "support": [],
+      "why": "时间轴把各事件的时刻与先后顺序直接标出",
+      "confidence": "high"
+    },
+    "D30": {
+      "hero": [
+        "ranking"
+      ],
+      "support": [],
+      "why": "多模型 ROC 与折间波动带并置，可直接读出判别力高低与模型差",
+      "confidence": "medium"
+    },
+    "D31": {
+      "hero": [
+        "ranking"
+      ],
+      "support": [
+        "relationship"
+      ],
+      "why": "重要性条按影响排序，蜂群以颜色显示特征值与贡献的依赖",
+      "confidence": "high"
+    },
+    "D32": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [
+        "composition"
+      ],
+      "why": "弧宽编码节点间关联强度与流向，弧长给出各自占比",
+      "confidence": "medium"
+    },
+    "D33": {
+      "hero": [
+        "ranking"
+      ],
+      "support": [],
+      "why": "同心环双向色阶同时比较大量对象的多项指标，按环读出高低",
+      "confidence": "medium"
+    },
+    "D34": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [
+        "distribution_shift"
+      ],
+      "why": "下三角相关矩阵编码特征间相关，对角半边小提琴对比两组分布",
+      "confidence": "high"
+    },
+    "D35": {
+      "hero": [
+        "composition",
+        "distribution_shift"
+      ],
+      "support": [],
+      "why": "三面板并列给出组分堆叠、分组分布与箱线对比",
+      "confidence": "medium"
+    },
+    "D36": {
+      "hero": [
+        "distribution_shift"
+      ],
+      "support": [
+        "contrast"
+      ],
+      "why": "组间完整分布并列，位置与形状差异即分布随条件的变化",
+      "confidence": "high"
+    },
+    "D37": {
+      "hero": [
+        "distribution_shift"
+      ],
+      "support": [
+        "contrast",
+        "trend"
+      ],
+      "why": "多组叠加直方图同屏显示分布位置、宽度与形状差异",
+      "confidence": "high"
+    },
+    "D38": {
+      "hero": [
+        "distribution_shift",
+        "threshold_event"
+      ],
+      "support": [],
+      "why": "分组累计曲线可直接读阈值以下比例，也示分布左右移动",
+      "confidence": "medium"
+    },
+    "D39": {
+      "hero": [
+        "distribution_shift"
+      ],
+      "support": [
+        "trend"
+      ],
+      "why": "有序多组分布逐层堆叠，可见位置与宽度的迁移。",
+      "confidence": "high"
+    },
+    "D40": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [],
+      "why": "残差随预测值的变化编码预测-观测一致性与系统偏差",
+      "confidence": "medium"
+    },
+    "D41": {
+      "hero": [
+        "spatial_structure"
+      ],
+      "support": [],
+      "why": "流线同时编码向量场的方向与强度空间结构",
+      "confidence": "high"
+    },
+    "D42": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "实体与关系图给出流程、结构、边界条件，是机理的示意证据",
+      "confidence": "high"
+    },
+    "D43": {
+      "hero": [
+        "ranking"
+      ],
+      "support": [],
+      "why": "行列点阵逐格比较对象×指标的取值高低与排序",
+      "confidence": "medium"
+    },
+    "D44": {
+      "hero": [
+        "ranking"
+      ],
+      "support": [
+        "sensitivity"
+      ],
+      "why": "效应量与显著性散点编码各特征的影响幅度和重要性",
+      "confidence": "medium"
+    },
+    "D45": {
+      "hero": [
+        "composition"
+      ],
+      "support": [
+        "contrast"
+      ],
+      "why": "增量逐级累加成总量，读各分量贡献与差额分解。",
+      "confidence": "high"
+    },
+    "D46": {
+      "hero": [
+        "sensitivity"
+      ],
+      "support": [],
+      "why": "龙卷风编码各参数相对基准的正负偏移与量级，直接读敏感性大小",
+      "confidence": "high"
+    },
+    "D47": {
+      "hero": [
+        "trend"
+      ],
+      "support": [
+        "relationship"
+      ],
+      "why": "主图给趋势线，下方残差条带给出偏差随 x 的分布",
+      "confidence": "medium"
+    },
+    "D48": {
+      "hero": [
+        "trend"
+      ],
+      "support": [],
+      "why": "分解出的趋势分量直接给出序列的升降、速率与转折",
+      "confidence": "high"
+    },
+    "D49": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [],
+      "why": "散点加线性拟合与置信带，直接编码两变量的相关与一致性",
+      "confidence": "high"
+    },
+    "D50": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [],
+      "why": "下三角色块编码变量两两相关强度与分组结构",
+      "confidence": "high"
+    },
+    "D51": {
+      "hero": [
+        "composition"
+      ],
+      "support": [],
+      "why": "每类两段堆叠，可同时读出总量与内部构成。",
+      "confidence": "high"
+    },
+    "D52": {
+      "hero": [
+        "distribution_shift"
+      ],
+      "support": [],
+      "why": "半小提琴加箱线与散点，比较各组分布位置、宽度与离群点",
+      "confidence": "high"
+    },
+    "D53": {
+      "hero": [
+        "distribution_shift",
+        "trend"
+      ],
+      "support": [],
+      "why": "有序组箱线示分布位置与宽度，均值折线连出组间趋势",
+      "confidence": "high"
+    },
+    "D54": {
+      "hero": [
+        "distribution_shift"
+      ],
+      "support": [],
+      "why": "单变量直方图叠 KDE，给出分布的位置、宽度与偏态基线",
+      "confidence": "medium"
+    },
+    "D55": {
+      "hero": [
+        "contrast",
+        "distribution_shift"
+      ],
+      "support": [],
+      "why": "每特征左右半小提琴并列，给出两组分布与配对差异",
+      "confidence": "high"
+    },
+    "D56": {
+      "hero": [
+        "composition"
+      ],
+      "support": [
+        "ranking"
+      ],
+      "why": "堆叠段编码各类别的构成，条长给出总量",
+      "confidence": "high"
+    },
+    "D57": {
+      "hero": [
+        "sensitivity",
+        "ranking"
+      ],
+      "support": [],
+      "why": "按特征分行示SHAP值与特征值着色，读影响与排序。",
+      "confidence": "high"
+    },
+    "D58": {
+      "hero": [
+        "distribution_shift"
+      ],
+      "support": [],
+      "why": "两组直方图叠加 KDE 曲线，直接比较分布位置与形状",
+      "confidence": "high"
+    },
+    "D59": {
+      "hero": [
+        "distribution_shift",
+        "contrast"
+      ],
+      "support": [],
+      "why": "前后两条件的半小提琴与均值连线直接给出配对差",
+      "confidence": "high"
+    },
+    "D60": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [],
+      "why": "下三角回归散点配上三角相关系数，逐对给出变量间相关强度",
+      "confidence": "high"
+    },
+    "D61": {
+      "hero": [
+        "composition"
+      ],
+      "support": [
+        "relationship"
+      ],
+      "why": "堆叠重要性条给出各类别的特征重要性构成，蜂群示依赖",
+      "confidence": "medium"
+    },
+    "D62": {
+      "hero": [
+        "trend",
+        "spatial_structure"
+      ],
+      "support": [
+        "contrast",
+        "threshold_event"
+      ],
+      "why": "剖面折线编码沿有序维度的走势，基线与判据线供对照",
+      "confidence": "medium"
+    },
+    "D63": {
+      "hero": [
+        "contrast",
+        "ranking"
+      ],
+      "support": [],
+      "why": "点估计加区间逐面板对照，可读配对差与对象排序。",
+      "confidence": "high"
+    },
+    "D64": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [],
+      "why": "行列交叉颜色编码变量间关联强度与正负，按相关型矩阵使用",
+      "confidence": "medium"
+    },
+    "D65": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [],
+      "why": "密集散点、拟合线与 y=x 参考线直接给出两变量关系",
+      "confidence": "high"
+    },
+    "D66": {
+      "hero": [
+        "spatial_structure",
+        "threshold_event"
+      ],
+      "support": [],
+      "why": "填色场给出域内梯度，阈值前沿曲线标出穿越位置与分区",
+      "confidence": "high"
+    },
+    "D67": {
+      "hero": [
+        "threshold_event"
+      ],
+      "support": [
+        "trend"
+      ],
+      "why": "相区填色与判据等值线上叠加轨迹，可读越界与状态转折",
+      "confidence": "medium"
+    },
+    "D68": {
+      "hero": [
+        "sensitivity"
+      ],
+      "support": [
+        "contrast",
+        "convergence"
+      ],
+      "why": "小倍图逐面板给方案落点与参照线，可读敏感性偏差与随网格的收敛",
+      "confidence": "high"
+    },
+    "D69": {
+      "hero": [
+        "trend",
+        "contrast",
+        "convergence"
+      ],
+      "support": [
+        "threshold_event"
+      ],
+      "why": "多条命名序列同屏，可读升降、序列间差与随分辨率收敛；带参考线时也可作为阈值事件的多序列支撑",
+      "confidence": "medium"
+    },
+    "D70": {
+      "hero": [
+        "ranking"
+      ],
+      "support": [
+        "threshold_event"
+      ],
+      "why": "按均值降序的均值与须线点图，参考线可判达标与越界",
+      "confidence": "high"
+    },
+    "D71": {
+      "hero": [
+        "sensitivity",
+        "ranking"
+      ],
+      "support": [],
+      "why": "水平点图逐项给出同一指标的值并标出参照水平",
+      "confidence": "medium"
+    },
+    "D72": {
+      "hero": [
+        "ranking",
+        "contrast"
+      ],
+      "support": [],
+      "why": "带数值标签的条形图按对象排序，直接读各因子/类别的数值与相对大小；也可读两两差值",
+      "confidence": "high"
+    },
+    "D73": {
+      "hero": [
+        "trend"
+      ],
+      "support": [
+        "contrast"
+      ],
+      "why": "月份×年份的柱高与柱色编码序列值，可读季节升降与年际差",
+      "confidence": "medium"
+    },
+    "D74": {
+      "hero": [
+        "ranking"
+      ],
+      "support": [],
+      "why": "环形条长编码数十类别的指标大小并带误差须",
+      "confidence": "medium"
+    },
+    "D75": {
+      "hero": [
+        "response_surface"
+      ],
+      "support": [],
+      "why": "两维格点柱高构成离散响应面，可读双变量响应。",
+      "confidence": "medium"
+    },
+    "D76": {
+      "hero": [
+        "composition"
+      ],
+      "support": [],
+      "why": "圆周叶节点外挂相对丰度条与检出比例色块，展示类群组成",
+      "confidence": "medium"
+    },
+    "D77": {
+      "hero": [
+        "spatial_structure",
+        "ranking"
+      ],
+      "support": [],
+      "why": "列分组热图显出块状分区，右侧汇总条形给出逐行高低排序",
+      "confidence": "medium"
+    },
+    "D78": {
+      "hero": [
+        "trend"
+      ],
+      "support": [],
+      "why": "折线沿月份序列展开，可直接读出该量纲的升降、峰值与转折",
+      "confidence": "medium"
+    },
+    "D79": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [],
+      "why": "下三角相关矩阵与 Mantel 连线共同编码变量及组间关联",
+      "confidence": "high"
+    },
+    "D80": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [
+        "ranking"
+      ],
+      "why": "正负连线编码关联方向与强度，节点大小给出枢纽",
+      "confidence": "high"
+    },
+    "D81": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [
+        "ranking"
+      ],
+      "why": "环形网络按符号与权重编码关联，节点大小示枢纽。",
+      "confidence": "high"
+    },
+    "D82": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "斜面物块及重力、支持力、摩擦力箭头与倾角几何",
+      "confidence": "high"
+    },
+    "D83": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "受力示意标出 N、mg、f、F 与 θ，说明水平物块平衡",
+      "confidence": "high"
+    },
+    "D84": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "定滑轮与动滑轮的绕绳方式和受力关系由图形直接给出",
+      "confidence": "high"
+    },
+    "D85": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "物块-滑轮连接体示意图，标注加速度与摩擦力的方向",
+      "confidence": "high"
+    },
+    "D86": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "弹簧-物块示意编码平衡位置、水平位移与回复力",
+      "confidence": "high"
+    },
+    "D87": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "小车、速度箭头与位移标记给出水平运动示意。",
+      "confidence": "high"
+    },
+    "D88": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "单物体受力：力箭头按角度与长度从中心向外画出",
+      "confidence": "high"
+    },
+    "D89": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "两绳汇于 C 点悬挂重物的几何与夹角，说明静力平衡",
+      "confidence": "high"
+    },
+    "D90": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "椭圆、抛物线与双曲线的焦点、准线和渐近线由图形直接标出",
+      "confidence": "high"
+    },
+    "D91": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "双圆锥二维投影加斜截面，几何示意截面曲线形状",
+      "confidence": "high"
+    },
+    "D92": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "极坐标网格编码曲线 r(θ) 的几何构造与关键点",
+      "confidence": "high"
+    },
+    "D93": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "滚动圆与摆线轨迹说明滚轮几何参数关系。",
+      "confidence": "high"
+    },
+    "D94": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "标准二次曲面几何形体示意，不是数据响应面",
+      "confidence": "high"
+    },
+    "D95": {
+      "hero": [
+        "trend",
+        "threshold_event"
+      ],
+      "support": [],
+      "why": "两条趋势线配参考水平与关键区间，可读升降、转折与越界",
+      "confidence": "high"
+    },
+    "D96": {
+      "hero": [
+        "spatial_structure"
+      ],
+      "support": [
+        "trend"
+      ],
+      "why": "多条剖面沿位置展开，剖面形态随位置可见，峰值随批次漂移",
+      "confidence": "medium"
+    },
+    "D97": {
+      "hero": [
+        "relationship"
+      ],
+      "support": [
+        "spatial_structure"
+      ],
+      "why": "二维KDE等高线编码两变量联合密度，显出聚集、分区与多峰",
+      "confidence": "medium"
+    },
+    "D98": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "透明线框编码圆筒外形、内孔贯通与开窗位置",
+      "confidence": "high"
+    },
+    "D99": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [],
+      "why": "二维纵剖示壁厚、内外径与长度，表达圆筒构造。",
+      "confidence": "high"
+    },
+    "D110": {
+      "hero": [
+        "mechanism",
+        "spatial_structure"
+      ],
+      "support": [],
+      "why": "圆截面控制体与半径展开的有限体积网格并置，直接交代径向离散、边界与节点编号。",
+      "confidence": "high"
+    },
+    "D111": {
+      "hero": [
+        "trend",
+        "convergence"
+      ],
+      "support": [
+        "sensitivity"
+      ],
+      "why": "同一有序 x 上两条不同量纲折线，共享趋势但各自读左/右轴。",
+      "confidence": "high"
+    },
+    "D112": {
+      "hero": [
+        "trend"
+      ],
+      "support": [
+        "threshold_event"
+      ],
+      "why": "连续时序曲线叠加阶段底色、顶部区间括号与转折线，直接交代阶段划分。",
+      "confidence": "high"
+    },
+    "D113": {
+      "hero": [
+        "spatial_structure",
+        "response_surface"
+      ],
+      "support": [
+        "distribution_shift"
+      ],
+      "why": "径向剖面还原为圆截面填色等值线，单时刻空间分布与色标同屏。",
+      "confidence": "high"
+    },
+    "D114": {
+      "hero": [
+        "mechanism",
+        "spatial_structure"
+      ],
+      "support": [],
+      "why": "左圆柱右圆截面，同时交代几何、传递方向与环形微元，是机理示意证据。",
+      "confidence": "high"
+    },
+    "D115": {
+      "hero": [
+        "mechanism",
+        "spatial_structure"
+      ],
+      "support": [
+        "threshold_event",
+        "contrast"
+      ],
+      "why": "半透明区域叠加后，交集/公共区域本身可被单独高亮，直接支撑“两条件同时满足”的几何 claim。",
+      "confidence": "high"
+    },
+    "D116": {
+      "hero": [
+        "mechanism",
+        "spatial_structure"
+      ],
+      "support": [
+        "composition",
+        "ranking"
+      ],
+      "why": "站点、覆盖圆与目标边界同屏，能回答“这组布点是否覆盖目标区域”。",
+      "confidence": "high"
+    },
+    "D117": {
+      "hero": [
+        "mechanism",
+        "spatial_structure"
+      ],
+      "support": [
+        "threshold_event"
+      ],
+      "why": "扇形/环带把角度与径向范围同时编码，直接支撑按方位筛选的可行域 claim。",
+      "confidence": "high"
+    },
+    "D118": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [
+        "ranking",
+        "contrast"
+      ],
+      "why": "带方向的路径与起终点标记能支撑访问顺序/清扫过程的几何 claim。",
+      "confidence": "high"
+    },
+    "D119": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [
+        "spatial_structure",
+        "threshold_event"
+      ],
+      "why": "辅助线、垂足、切线与角度弧是几何证明的构造层，支撑“作辅助线后得到关系”的 claim。",
+      "confidence": "high"
+    },
+    "D121": {
+      "hero": [
+        "threshold_event",
+        "composition"
+      ],
+      "support": [
+        "ranking",
+        "spatial_structure"
+      ],
+      "why": "时间-资源平面上的占用块直接显示冲突/空档，全局加局部放大支撑阈值与重叠判断。",
+      "confidence": "high"
+    },
+    "D122": {
+      "hero": [
+        "relationship",
+        "contrast"
+      ],
+      "support": [
+        "threshold_event",
+        "ranking"
+      ],
+      "why": "横纵阈值把样本分成四类，组中心所在象限就是二维分型 claim 的证据。",
+      "confidence": "high"
+    },
+    "D123": {
+      "hero": [
+        "composition",
+        "ranking"
+      ],
+      "support": [
+        "contrast",
+        "sensitivity"
+      ],
+      "why": "横向堆叠条把各阶段贡献与总计同时给出，支撑构成与方案排序 claim。",
+      "confidence": "high"
+    },
+    "D125": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [
+        "composition",
+        "spatial_structure"
+      ],
+      "why": "2×3 个几何小步按顺序讲完策略，直接支撑“分步构造/逐步筛选”的 mechanism claim。",
+      "confidence": "high"
+    },
+    "D127": {
+      "hero": [
+        "composition",
+        "threshold_event"
+      ],
+      "support": [
+        "ranking",
+        "contrast"
+      ],
+      "why": "任务行加时间条能直接读出先后、重叠、空档与里程碑，支撑调度/占用 claim。",
+      "confidence": "high"
+    },
+    "D128": {
+      "hero": [
+        "contrast",
+        "composition"
+      ],
+      "support": [
+        "ranking",
+        "sensitivity"
+      ],
+      "why": "改前/改后两根堆叠条加总差值箭头，直接支撑前后对比与构成变化 claim。",
+      "confidence": "high"
+    },
+    "D129": {
+      "hero": [
+        "mechanism",
+        "spatial_structure"
+      ],
+      "support": [
+        "contrast"
+      ],
+      "why": "斜投影把三维点/线/面关系压成线稿，支撑空间几何构造 claim，不需要真实相机。",
+      "confidence": "high"
+    },
+    "D130": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [
+        "spatial_structure"
+      ],
+      "why": "圆截面控制体单独成图，直接支撑“中心/内部/表面如何离散”的机理 claim。",
+      "confidence": "high"
+    },
+    "D131": {
+      "hero": [
+        "mechanism"
+      ],
+      "support": [
+        "spatial_structure"
+      ],
+      "why": "半径展开条带单独成图，直接支撑节点/界面/边界条件的离散 claim。",
+      "confidence": "high"
+    },
+    "D132": {
+      "hero": [
+        "trend",
+        "threshold_event"
+      ],
+      "support": [
+        "spatial_structure"
+      ],
+      "why": "轨迹与上下限同屏，直接支撑“是否越过安全区间”的趋势/阈值 claim。",
+      "confidence": "high"
+    },
+    "D133": {
+      "hero": [
+        "composition",
+        "threshold_event"
+      ],
+      "support": [
+        "spatial_structure",
+        "ranking"
+      ],
+      "why": "离散时间片按状态着色，直接支撑可用窗口/占用构成的 claim。",
+      "confidence": "high"
+    },
+    "D134": {
+      "hero": [
+        "trend",
+        "composition"
+      ],
+      "support": [
+        "spatial_structure"
+      ],
+      "why": "多面板共享时间轴，直接支撑多量纲时序的联动趋势 claim。",
+      "confidence": "high"
+    },
+    "D135": {
+      "hero": [
+        "spatial_structure",
+        "contrast"
+      ],
+      "support": [
+        "threshold_event"
+      ],
+      "why": "上下两幅同 x 热图各自色标，直接支撑两个指标的空间结构对比。",
+      "confidence": "high"
+    },
+    "D136": {
+      "hero": [
+        "composition",
+        "contrast"
+      ],
+      "support": [
+        "ranking"
+      ],
+      "why": "两幅甘特并排，直接支撑两种调度方案的阶段/占用对比。",
+      "confidence": "high"
+    },
+    "D137": {
+      "hero": [
+        "distribution_shift",
+        "trend"
+      ],
+      "support": [
+        "contrast"
+      ],
+      "why": "原始观测抖动散点 + 组均值/误差棒，直接支撑组间分布与均值趋势 claim。",
+      "confidence": "high"
+    },
+    "D138": {
+      "hero": [
+        "contrast",
+        "ranking"
+      ],
+      "support": [
+        "distribution_shift"
+      ],
+      "why": "同类别下多组 marker 并列，直接支撑多方案在类别上的对比 claim。",
+      "confidence": "high"
+    },
+    "D139": {
+      "hero": [
+        "sensitivity",
+        "trend"
+      ],
+      "support": [
+        "contrast"
+      ],
+      "why": "每个单因素独立 x 轴 + 误差棒 + 零线，直接支撑单因素敏感性 claim。",
+      "confidence": "high"
+    },
+    "D140": {
+      "hero": [
+        "distribution_shift",
+        "composition"
+      ],
+      "support": [
+        "contrast"
+      ],
+      "why": "多面板柱/直方图并列，直接支撑多个分布/指标的形状对比 claim。",
+      "confidence": "high"
+    },
+    "D141": {
+      "hero": [
+        "ranking",
+        "composition"
+      ],
+      "support": [
+        "contrast"
+      ],
+      "why": "横向条形 + 条端数值，直接支撑长类别名的排名/构成 claim。",
+      "confidence": "high"
+    },
+    "D142": {
+      "hero": [
+        "composition",
+        "contrast"
+      ],
+      "support": [
+        "ranking"
+      ],
+      "why": "正负分量分向堆叠 + 总变化菱形，直接支撑有正有负的构成 claim。",
+      "confidence": "high"
+    },
+    "D143": {
+      "hero": [
+        "spatial_structure",
+        "composition"
+      ],
+      "support": [
+        "threshold_event",
+        "ranking"
+      ],
+      "why": "行列分类格直接展示离散占用与分组边界，能读出周期结构与占用构成；不表达连续梯度。",
+      "confidence": "medium"
+    },
+    "D144": {
+      "hero": [
+        "spatial_structure",
+        "response_surface"
+      ],
+      "support": [
+        "threshold_event",
+        "convergence"
+      ],
+      "why": "主图标整体场结构，放大窗读局部最优点/边界；两套色标分别服务全局与局部。",
+      "confidence": "high"
+    },
+    "D145": {
+      "hero": [
+        "mechanism",
+        "composition"
+      ],
+      "support": [
+        "relationship",
+        "ranking"
+      ],
+      "why": "几个小图直接展示覆盖选择与分组计数，底部求和行支撑“总数=各组之和”的结论。",
+      "confidence": "high"
+    }
+  }
+}

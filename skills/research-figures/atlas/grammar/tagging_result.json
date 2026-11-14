@@ -1,0 +1,1406 @@
+[
+  {
+    "index": "D01",
+    "name": "场热力图",
+    "drawing_mode": [
+      "field"
+    ],
+    "view": "matrix",
+    "primitives": [
+      "heatmap",
+      "colorbar",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "整幅图是 x×y 网格上连续渐变的色块，右侧色标读值，无等值线或散点；主形是二维场热力，按网格显示故 view 记 matrix。"
+  },
+  {
+    "index": "D02",
+    "name": "场等高线",
+    "drawing_mode": [
+      "field"
+    ],
+    "view": "2d",
+    "primitives": [
+      "contour",
+      "colorbar",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "分档填色的等值带铺满坐标面，叠加一条红色判据等值线与图例，右侧色标；主形是等高线场而非逐格热力。"
+  },
+  {
+    "index": "D03",
+    "name": "场剖面瀑布",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "line",
+      "axis",
+      "annotation",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "五条不同线型的剖面曲线按时刻叠放，右端直接标注 t 值，无数据点标记；是典型多序列曲线族。"
+  },
+  {
+    "index": "D04",
+    "name": "动域物理场",
+    "drawing_mode": [
+      "field"
+    ],
+    "view": "matrix",
+    "primitives": [
+      "heatmap",
+      "colorbar",
+      "line",
+      "annotation",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "收缩三角域内铺连续色块，右缘有黑色域界线和红色判据线并配色标；主形仍是二维场热力网格。"
+  },
+  {
+    "index": "D05",
+    "name": "多时刻剖面族",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "line",
+      "marker",
+      "axis",
+      "annotation",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "六条剖面曲线各带不同形状的采样标记，线型与标记共同区分系列，右端直标时刻；主形是线+点。"
+  },
+  {
+    "index": "D06",
+    "name": "分面小倍图",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "line",
+      "axis",
+      "annotation",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "三个并列分面共享刻度，每面两条曲线（实线/虚线）并带分面标题；是小倍多面板而非热力网格。"
+  },
+  {
+    "index": "D07",
+    "name": "配对云雨",
+    "drawing_mode": [
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "distribution_shape",
+      "jitter",
+      "line",
+      "dot_interval",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "两组竖直半小提琴密度云、抖动散点、细配对连线与均值±误差标记同屏；主形是分布形状，连线为辅。"
+  },
+  {
+    "index": "D08",
+    "name": "配对哑铃",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "marker",
+      "line",
+      "grid",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "八行类别各一对彩色圆点，用不同线型的水平线段连接，浅色竖线为参考网格；主形是点+连线，没有分布轮廓。"
+  },
+  {
+    "index": "D09",
+    "name": "分组箱线",
+    "drawing_mode": [
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "box",
+      "jitter",
+      "axis",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "五组箱体与须线叠加抖动散点，配浅色横向网格线；箱体编码分布，点层显示原始观测。"
+  },
+  {
+    "index": "D10",
+    "name": "分组云雨",
+    "drawing_mode": [
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "distribution_shape",
+      "jitter",
+      "dot_interval",
+      "line",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "五行水平雨云：抖动点在上、KDE 半小提琴在下、黑色中位区间条居中，另有红色判据虚线与竖网格；主形是分布形状。"
+  },
+  {
+    "index": "D11",
+    "name": "场分组云雨",
+    "drawing_mode": [
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "distribution_shape",
+      "jitter",
+      "dot_interval",
+      "line",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "每个时刻一行：点列+细半小提琴+黑色点划区间条，红色判据虚线贯穿全图；按分布形状读取，不是场热力。"
+  },
+  {
+    "index": "D12",
+    "name": "背靠背半小提琴",
+    "drawing_mode": [
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "distribution_shape",
+      "dot_interval",
+      "axis",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "三个时段各一对镜像半小提琴（绿上蓝下），中间以竖向虚线区间标记；主形是背靠背分布形状。"
+  },
+  {
+    "index": "D13",
+    "name": "场分窗半小提琴",
+    "drawing_mode": [
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "distribution_shape",
+      "ridge",
+      "jitter",
+      "box",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "四行时间窗各叠一条浅绿水平半小提琴密度带，左侧配窄条抖动点与虚线区间块，主形是分布形状而非普通柱或线。"
+  },
+  {
+    "index": "D14",
+    "name": "点区间图",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "dot_interval",
+      "error_bar",
+      "axis",
+      "grid",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "八个方案各一个蓝色点估计配水平误差线，红虚线为参考基线，属点/线类区间图。"
+  },
+  {
+    "index": "D15",
+    "name": "抽样柱",
+    "drawing_mode": [
+      "category"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "axis",
+      "grid",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "在 0 与 2 cm 两个抽样位置上并排五根彩色单值柱，柱顶标数值，属类别柱。"
+  },
+  {
+    "index": "D16",
+    "name": "分组柱",
+    "drawing_mode": [
+      "category"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "axis",
+      "grid",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "四个 N 档位上两两并排的蓝/绿分组柱，柱顶标数值，属类别柱。"
+  },
+  {
+    "index": "D17",
+    "name": "堆叠组成",
+    "drawing_mode": [
+      "category"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "stack",
+      "axis",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "四个时间点各为一根三段堆叠柱（纯色、斜线、点纹），合计到 100%，属类别堆叠。"
+  },
+  {
+    "index": "D18",
+    "name": "带数字矩阵热力图",
+    "drawing_mode": [
+      "matrix"
+    ],
+    "view": "matrix",
+    "primitives": [
+      "heatmap",
+      "cell_label",
+      "colorbar",
+      "grid",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "4×5 色块矩阵每格写具体数值，右侧配色条，是典型带标注热力矩阵。"
+  },
+  {
+    "index": "D19",
+    "name": "相关矩阵",
+    "drawing_mode": [
+      "matrix"
+    ],
+    "view": "matrix",
+    "primitives": [
+      "heatmap",
+      "cell_label",
+      "colorbar",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "6 变量的下三角相关系数矩阵，逐格标数值并用蓝白色条表示正负相关。"
+  },
+  {
+    "index": "D20",
+    "name": "散点矩阵",
+    "drawing_mode": [
+      "matrix",
+      "line"
+    ],
+    "view": "matrix",
+    "primitives": [
+      "grid",
+      "marker",
+      "bars",
+      "cell_label",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "4×4 矩阵式排布：对角为直方图、下三角为散点云、上三角为相关系数数字，整体是矩阵布局加散点。"
+  },
+  {
+    "index": "D21",
+    "name": "预测-观测边缘图",
+    "drawing_mode": [
+      "line",
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "marker",
+      "fit_line",
+      "distribution_shape",
+      "kde",
+      "annotation",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "中央空心散点沿灰色恒等线分布，顶部与右侧嵌直方图加 KDE 边缘分布，并带 R²/RMSE 文字框。"
+  },
+  {
+    "index": "D22",
+    "name": "ROC 曲线",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "line",
+      "axis",
+      "grid",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "两条阶梯状 ROC 曲线加一条对角虚线基准，图例标 AUC，纯线类图。"
+  },
+  {
+    "index": "D23",
+    "name": "Taylor 图",
+    "drawing_mode": [
+      "polar_ring"
+    ],
+    "view": "radial",
+    "primitives": [
+      "polar_grid",
+      "ring",
+      "radial_label",
+      "contour",
+      "marker",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "左上四分之一极坐标：标准差同心圆弧、相关系数射线、RMS 等值虚线弧，模型以彩色圆点落在其上。"
+  },
+  {
+    "index": "D24",
+    "name": "雷达图",
+    "drawing_mode": [
+      "polar_ring"
+    ],
+    "view": "radial",
+    "primitives": [
+      "polar_grid",
+      "ring",
+      "radial_label",
+      "line",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "五个指标轴呈放射状，同心环为刻度网格，两个方案以折线多边形并填充半透明色。"
+  },
+  {
+    "index": "D25",
+    "name": "3D 响应面",
+    "drawing_mode": [
+      "surface3d"
+    ],
+    "view": "3d",
+    "primitives": [
+      "surface",
+      "mesh",
+      "colorbar",
+      "axis",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "单个三维轴测视角下的彩色响应曲面，表面带网格线，右侧竖直色标指示 z 值；无二维投影面板，故只标 surface3d。"
+  },
+  {
+    "index": "D26",
+    "name": "3D 曲面 + 投影",
+    "drawing_mode": [
+      "surface3d",
+      "field"
+    ],
+    "view": "3d",
+    "primitives": [
+      "surface",
+      "mesh",
+      "contour",
+      "projection",
+      "colorbar",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "左面板为三维曲面（网格+色带），右面板为同一数据的二维填色等高线投影，两图共用色标；曲面与二维场两种主形并存。"
+  },
+  {
+    "index": "D27",
+    "name": "相轨迹",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "line",
+      "marker",
+      "colorbar",
+      "axis",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "状态点按时间顺序连成螺旋轨迹，采样点用圆点标记、按时间着色并配色标；视觉主形是点线轨迹而非分布或场。"
+  },
+  {
+    "index": "D28",
+    "name": "收敛曲线",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "line",
+      "marker",
+      "annotation",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "以折线连接少数分辨率节点并逐点标注数值，另有一条水平虚线作参考；属于线图而非分布图。"
+  },
+  {
+    "index": "D29",
+    "name": "事件时间轴",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "axis",
+      "marker",
+      "annotation",
+      "line"
+    ],
+    "style_pack": "statistical",
+    "rationale": "一条水平时间轴为主线，事件以带色圆点和上下竖线标出，旁附事件名与时刻文字；无坐标系网格，本质是线+点+标注的示意排布。"
+  },
+  {
+    "index": "D30",
+    "name": "CV ROC + 波动带",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "line",
+      "band",
+      "grid",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "五条阶梯状交叉验证 ROC 曲线叠加深浅不一的半透明折间波动带，另加虚线对角线参考；主形为线族与置信带。"
+  },
+  {
+    "index": "D31",
+    "name": "SHAP 组合图",
+    "drawing_mode": [
+      "category",
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "jitter",
+      "marker",
+      "colorbar",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "左面板是横向重要性条形（类别比较），右面板是按特征分行的蜂群散点（抖动展示贡献值分布）并以色标编码特征值；两主形并列。"
+  },
+  {
+    "index": "D32",
+    "name": "和弦图",
+    "drawing_mode": [
+      "network",
+      "polar_ring"
+    ],
+    "view": "radial",
+    "primitives": [
+      "chord",
+      "ring",
+      "radial_label",
+      "edge"
+    ],
+    "style_pack": "statistical",
+    "rationale": "节点沿圆周排成彩色弧段，内部用宽窄不一的弦带表示流向强度，节点名沿径向标注；是环形布局的节点-连线结构。"
+  },
+  {
+    "index": "D33",
+    "name": "环形热图",
+    "drawing_mode": [
+      "matrix",
+      "polar_ring"
+    ],
+    "view": "radial",
+    "primitives": [
+      "heatmap",
+      "ring",
+      "colorbar",
+      "polar_grid",
+      "cell_label"
+    ],
+    "style_pack": "statistical",
+    "rationale": "对象沿圆周分组排布，多个指标作为同心环，每环由逐格色块组成热图并配独立双向色标；同时具备矩阵热图与环形布局特征。"
+  },
+  {
+    "index": "D34",
+    "name": "相关矩阵 + 半边小提琴",
+    "drawing_mode": [
+      "matrix",
+      "distribution"
+    ],
+    "view": "matrix",
+    "primitives": [
+      "heatmap",
+      "cell_label",
+      "kde",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "下三角为按相关系数着色的方格并写数值，对角为半边小提琴密度；矩阵格与密度形状两种语汇共同构成。"
+  },
+  {
+    "index": "D35",
+    "name": "分布总装图",
+    "drawing_mode": [
+      "category",
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "stack",
+      "jitter",
+      "distribution_shape",
+      "box",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "三面板拼装：左为分组堆叠柱（组成），中为抖动点叠加半边小提琴（分布），右为箱线图（比较）；柱形与分布形状并存。"
+  },
+  {
+    "index": "D36",
+    "name": "全小提琴",
+    "drawing_mode": [
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "distribution_shape",
+      "jitter",
+      "box",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "四组完整小提琴展示分布形状，内部叠加抖动散点与内嵌箱线/须线；核心是分布形态而非类别比较。"
+  },
+  {
+    "index": "D37",
+    "name": "叠加直方图",
+    "drawing_mode": [
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "三组半透明直方柱叠在同一坐标上，视觉主体是分布柱，不是普通分类柱；带图例和密度纵轴。"
+  },
+  {
+    "index": "D38",
+    "name": "经验累计分布",
+    "drawing_mode": [
+      "line",
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "ecdf",
+      "line",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "实际视觉是两条单调上升的阶梯曲线（实线/虚线），属于累计分布函数的折线画法。"
+  },
+  {
+    "index": "D39",
+    "name": "山脊线",
+    "drawing_mode": [
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "ridge",
+      "distribution_shape",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "多组核密度曲线沿 y 轴按时间顺序错位堆叠，填充区域形成山脊状；每组一条基线与组标签。"
+  },
+  {
+    "index": "D40",
+    "name": "残差图",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "marker",
+      "line",
+      "band",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "预测值对残差的散点云，含 y=0 实线与上下对称虚线容差界，属有序坐标上的散点图。"
+  },
+  {
+    "index": "D41",
+    "name": "流线场",
+    "drawing_mode": [
+      "field"
+    ],
+    "view": "2d",
+    "primitives": [
+      "streamline",
+      "colorbar",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "x-y 平面上的旋涡流线，按流速着色并配色标，是典型二维向量场/流线场。"
+  },
+  {
+    "index": "D43",
+    "name": "行列点阵",
+    "drawing_mode": [
+      "matrix"
+    ],
+    "view": "matrix",
+    "primitives": [
+      "marker",
+      "grid",
+      "colorbar",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "工况行 × 参数列的规则网格，每格一个圆点，颜色与面积同时编码数值，配色标。"
+  },
+  {
+    "index": "D44",
+    "name": "火山图",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "marker",
+      "line",
+      "annotation",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "效应量对 -log10(p) 的散点图，红/蓝/灰三色点加水平和竖直虚线阈值，显著点带文字标注。"
+  },
+  {
+    "index": "D45",
+    "name": "贡献瀑布",
+    "drawing_mode": [
+      "category"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "line",
+      "annotation",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "按因素排列的悬浮柱，正负贡献蓝/橙分色，柱间点线连接并逐项标数值，末柱为合计。"
+  },
+  {
+    "index": "D46",
+    "name": "敏感性龙卷风",
+    "drawing_mode": [
+      "category"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "marker",
+      "line",
+      "annotation",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "参数名纵排、水平双向条形从中线向左右伸展，端点带圆点，条内标正负数值，中线为虚线。"
+  },
+  {
+    "index": "D47",
+    "name": "主图 + 残差条带",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "line",
+      "marker",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "上下两面板共享时间轴：上面是平滑拟合曲线，下面是围绕零线的残差散点条带。"
+  },
+  {
+    "index": "D48",
+    "name": "STL 分解图",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "line",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "三个纵向堆叠面板共享时间轴，分别画观测值+趋势虚线、周期正弦、残差折线，均为线序列。"
+  },
+  {
+    "index": "D49",
+    "name": "回归散点图",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "marker",
+      "fit_line",
+      "band",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "散点云叠加线性拟合直线及粉紫色 95% 置信带，是散点+拟合线的典型回归图。"
+  },
+  {
+    "index": "D50",
+    "name": "下三角相关矩阵",
+    "drawing_mode": [
+      "matrix"
+    ],
+    "view": "matrix",
+    "primitives": [
+      "heatmap",
+      "marker",
+      "colorbar",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "下三角布局的彩色方块矩阵，方块大小与颜色共同编码相关系数；右侧有分组括号，最右为连续性色条。"
+  },
+  {
+    "index": "D51",
+    "name": "水平堆积条形图",
+    "drawing_mode": [
+      "category"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "stack",
+      "axis",
+      "annotation",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "8 个类别各一条横向条形，按两种构成分段堆叠，段内标注数值，底部数量轴配竖向网格。"
+  },
+  {
+    "index": "D52",
+    "name": "雨云图",
+    "drawing_mode": [
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "distribution_shape",
+      "kde",
+      "box",
+      "jitter",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "每组一行：上方半小提琴密度，基线处箱线，下方抖动散点，整体按组纵向排列。"
+  },
+  {
+    "index": "D53",
+    "name": "箱线均值折线图",
+    "drawing_mode": [
+      "distribution",
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "box",
+      "marker",
+      "line",
+      "axis",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "12 个有序箱线并排，红色三角均值点由一条折线贯穿，强调组间趋势。"
+  },
+  {
+    "index": "D54",
+    "name": "直方图 + 密度曲线",
+    "drawing_mode": [
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "kde",
+      "distribution_shape",
+      "axis",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "单变量频数直方图叠加一条平滑 KDE 曲线，横轴为连续取值。"
+  },
+  {
+    "index": "D55",
+    "name": "配对半小提琴组图",
+    "drawing_mode": [
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "distribution_shape",
+      "kde",
+      "line",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "2×2 分面小倍图，每个特征一栏，蓝红两条半小提琴背靠背对照，并标分位数虚线。"
+  },
+  {
+    "index": "D56",
+    "name": "多系列水平堆叠条形图",
+    "drawing_mode": [
+      "category"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "stack",
+      "axis",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "横向条形按三个组成部段堆叠，颜色由浅到深，类别之间共享同一数值轴比较总量与构成。"
+  },
+  {
+    "index": "D57",
+    "name": "SHAP 蜂群图",
+    "drawing_mode": [
+      "matrix"
+    ],
+    "view": "2d",
+    "primitives": [
+      "jitter",
+      "marker",
+      "colorbar",
+      "line",
+      "axis",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "每个特征一行的彩色散点蜂群，点沿 SHAP 值方向按密度抖动，颜色映射特征值并配色条；无零值竖参考线以外的网格。"
+  },
+  {
+    "index": "D58",
+    "name": "双分布直方图 + KDE 对比",
+    "drawing_mode": [
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "kde",
+      "distribution_shape",
+      "axis",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "两组半透明直方图叠在同一坐标系，各自叠加一条 KDE 曲线，右上角有分组图例。"
+  },
+  {
+    "index": "D59",
+    "name": "分组配对云雨图",
+    "drawing_mode": [
+      "distribution"
+    ],
+    "view": "2d",
+    "primitives": [
+      "distribution_shape",
+      "box",
+      "jitter",
+      "marker",
+      "line",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "处理前/后两簇内各放两组：外侧半小提琴，内侧抖动散点、箱线与均值菱形，均值以跨条件连线相连，底部有条件括号。"
+  },
+  {
+    "index": "D60",
+    "name": "小型散点矩阵",
+    "drawing_mode": [
+      "matrix",
+      "line",
+      "distribution"
+    ],
+    "view": "matrix",
+    "primitives": [
+      "heatmap",
+      "cell_label",
+      "colorbar",
+      "marker",
+      "fit_line",
+      "bars"
+    ],
+    "style_pack": "statistical",
+    "rationale": "3×3 配对矩阵：对角为直方图+KDE，下三角散点加拟合线与置信带，上三角为带数值的相关系数色块，右侧配色条。"
+  },
+  {
+    "index": "D61",
+    "name": "多分类 SHAP 组合",
+    "drawing_mode": [
+      "matrix",
+      "category"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "stack",
+      "jitter",
+      "marker",
+      "colorbar",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "左侧每个特征一条按类别分段的水平堆叠重要性条，右侧并排四个类别各一个 SHAP 蜂群面板，点色映射特征值并有色条。"
+  },
+  {
+    "index": "D62",
+    "name": "剖面曲线 + 背景柱",
+    "drawing_mode": [
+      "line",
+      "category"
+    ],
+    "view": "2d",
+    "primitives": [
+      "line",
+      "marker",
+      "bars",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "两条带圆点的剖面折线（蓝色实线 + 灰色虚线）压在浅蓝背景柱上，另有红色阈值竖线；主形是折线，背景柱是次要的条形层。"
+  },
+  {
+    "index": "D63",
+    "name": "多面板点区间图",
+    "drawing_mode": [
+      "category"
+    ],
+    "view": "2d",
+    "primitives": [
+      "dot_interval",
+      "error_bar",
+      "marker",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "三块共享左侧配方类别标签的面板，每行一个点估计加横向须线，另有空心单批抽检点和红色零线；类别轴决定布局。"
+  },
+  {
+    "index": "D64",
+    "name": "气泡矩阵图",
+    "drawing_mode": [
+      "matrix"
+    ],
+    "view": "matrix",
+    "primitives": [
+      "marker",
+      "grid",
+      "colorbar",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "8 行 × 22 列的等距网格，每格一枚颜色编码 z 值的小圆点，右侧配发散色标；没有柱高或面积编码。"
+  },
+  {
+    "index": "D65",
+    "name": "密度散点 + 拟合线",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "marker",
+      "fit_line",
+      "line",
+      "annotation",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "半透明蓝色密集散点云叠加棕色拟合直线与灰色 45° 虚线，右下角为统计量文字注记；主形是散点加拟合线。"
+  },
+  {
+    "index": "D66",
+    "name": "场图 + 前沿曲线",
+    "drawing_mode": [
+      "field",
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "contour",
+      "colorbar",
+      "line",
+      "annotation",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "蓝色填色等值场（左密右疏）加灰色掩膜区，深红前沿曲线把域分成两部分，顶部横向色标；场是底色、前沿是叠加曲线。"
+  },
+  {
+    "index": "D67",
+    "name": "相图 + 时间轨迹",
+    "drawing_mode": [
+      "field",
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "contour",
+      "line",
+      "annotation",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "对数浓度轴上的蓝色填充相区与白色虚线等值线构成二维场，红色折返粗线是随时间推进的轨迹。"
+  },
+  {
+    "index": "D68",
+    "name": "敏感性点图小倍图",
+    "drawing_mode": [
+      "category"
+    ],
+    "view": "2d",
+    "primitives": [
+      "marker",
+      "axis",
+      "annotation",
+      "grid",
+      "line"
+    ],
+    "style_pack": "statistical",
+    "rationale": "2×2 小倍图，每格按方案 1–6 的类别行排列横向圆点，红色竖虚线为参照值；只有点、没有区间须线。"
+  },
+  {
+    "index": "D69",
+    "name": "多序列折线图",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "line",
+      "marker",
+      "axis",
+      "annotation",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "六条按名次变化的折线，用颜色、标记和线型（实线/虚线/点划）区分，左下角为图例，带浅色横向网格。"
+  },
+  {
+    "index": "D70",
+    "name": "均值点图",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "marker",
+      "error_bar",
+      "line",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "50 个按均值降序排列的圆点，每点带上下须线表示范围，橙色横虚线为参考线，另有顶部两处文字注记。"
+  },
+  {
+    "index": "D71",
+    "name": "敏感性点图",
+    "drawing_mode": [
+      "category"
+    ],
+    "view": "2d",
+    "primitives": [
+      "marker",
+      "axis",
+      "annotation",
+      "grid",
+      "line"
+    ],
+    "style_pack": "statistical",
+    "rationale": "单面板水平点图：左侧为方案类别标签、右侧为折外平均秩相关，红色竖虚线标出参照值，背景仅浅色竖网格。"
+  },
+  {
+    "index": "D72",
+    "name": "带数值标签的条形图",
+    "drawing_mode": [
+      "category"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "annotation",
+      "axis",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "24 个有序类别的竖向柱，柱顶直接标注数值，配浅色横向网格；编码方式是柱高。"
+  },
+  {
+    "index": "D73",
+    "name": "3D 柱状矩阵",
+    "drawing_mode": [
+      "surface3d",
+      "category"
+    ],
+    "view": "3d",
+    "primitives": [
+      "bars",
+      "mesh",
+      "grid",
+      "axis",
+      "annotation"
+    ],
+    "style_pack": "statistical",
+    "rationale": "月份 × 年份两个离散维度铺成三维网格，每格一根有高度的柱，柱色随温度连续变化；三维轴与浅色墙面网格构成空间框架。"
+  },
+  {
+    "index": "D74",
+    "name": "环形条形图",
+    "drawing_mode": [
+      "polar_ring"
+    ],
+    "view": "radial",
+    "primitives": [
+      "bars",
+      "error_bar",
+      "polar_grid",
+      "radial_label",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "视觉是沿圆周放射排布的细条，条端带误差须，外有虚线同心环、顶部留白处有径向刻度，属环形条而非普通类别柱。"
+  },
+  {
+    "index": "D75",
+    "name": "3D 分组柱图",
+    "drawing_mode": [
+      "category",
+      "surface3d"
+    ],
+    "view": "3d",
+    "primitives": [
+      "bars",
+      "axis",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "两个离散维度铺成 3D 网格墙上的竖直柱，柱高读第三变量、按类别着色；主形仍是柱，只是用了三维投影，而非连续曲面。"
+  },
+  {
+    "index": "D76",
+    "name": "环形树 + 注释环",
+    "drawing_mode": [
+      "network",
+      "polar_ring"
+    ],
+    "view": "radial",
+    "primitives": [
+      "tree",
+      "ring",
+      "bars",
+      "heatmap",
+      "colorbar",
+      "radial_label"
+    ],
+    "style_pack": "statistical",
+    "rationale": "中心留白的径向层次树，外圈依次挂一条丰度条形环和一条比例色块环，右侧配类群图例与检出比例色标。"
+  },
+  {
+    "index": "D77",
+    "name": "热图 + 侧条形图",
+    "drawing_mode": [
+      "matrix",
+      "category"
+    ],
+    "view": "matrix",
+    "primitives": [
+      "heatmap",
+      "band",
+      "bars",
+      "colorbar",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "左为主热图、顶部一条列分组色带，右侧同一行序的水平条形读逐行汇总值，带独立热图色标。"
+  },
+  {
+    "index": "D78",
+    "name": "双轴柱线组合图",
+    "drawing_mode": [
+      "category",
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "bars",
+      "line",
+      "marker",
+      "axis",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "分组柱读左轴、带圆/方标记的折线读右轴，同一横轴上叠加两种量纲，仅保留浅色横向网格。"
+  },
+  {
+    "index": "D79",
+    "name": "相关矩阵 + Mantel 连线",
+    "drawing_mode": [
+      "matrix",
+      "network"
+    ],
+    "view": "matrix",
+    "primitives": [
+      "heatmap",
+      "node_link",
+      "edge",
+      "colorbar",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "下三角为按 Pearson r 着色和大小的方块矩阵，右侧四个分组节点用彩色曲线连到各变量，连线颜色与线宽另编码 Mantel 显著性。"
+  },
+  {
+    "index": "D80",
+    "name": "弧形网络图",
+    "drawing_mode": [
+      "network"
+    ],
+    "view": "network",
+    "primitives": [
+      "node_link",
+      "edge",
+      "marker",
+      "radial_label"
+    ],
+    "style_pack": "statistical",
+    "rationale": "节点沿半圆弧排布、标签呈放射状，弧内曲线按正负相关着色，点径随节点度变化。"
+  },
+  {
+    "index": "D81",
+    "name": "环形网络图",
+    "drawing_mode": [
+      "network"
+    ],
+    "view": "network",
+    "primitives": [
+      "node_link",
+      "edge",
+      "marker",
+      "radial_label"
+    ],
+    "style_pack": "statistical",
+    "rationale": "节点围成整圆、圆内曲线连边按正负相关着色，点径表节点度，是环形布局的节点-连线图。"
+  },
+  {
+    "index": "D95",
+    "name": "注释折线图",
+    "drawing_mode": [
+      "line"
+    ],
+    "view": "2d",
+    "primitives": [
+      "line",
+      "marker",
+      "band",
+      "annotation",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "两条趋势折线为主，叠加水平参考虚线、竖条半透明关键区间色带、转折点空心圆加竖虚线和文字框注释。"
+  },
+  {
+    "index": "D96",
+    "name": "3D 瀑布剖面",
+    "drawing_mode": [
+      "surface3d",
+      "line"
+    ],
+    "view": "3d",
+    "primitives": [
+      "line",
+      "surface",
+      "axis",
+      "grid"
+    ],
+    "style_pack": "statistical",
+    "rationale": "多条剖面曲线沿第二维错位排开，每条曲线下方用半透明填充幕布落到基线，形成三维瀑布式剖面。"
+  },
+  {
+    "index": "D97",
+    "name": "二维密度等高线",
+    "drawing_mode": [
+      "field"
+    ],
+    "view": "2d",
+    "primitives": [
+      "contour",
+      "colorbar",
+      "marker",
+      "axis"
+    ],
+    "style_pack": "statistical",
+    "rationale": "平面坐标上是二维 KDE 的多级填色等高线加细等值线，配密度色标，并以星形标出一个候选点。"
+  }
+]

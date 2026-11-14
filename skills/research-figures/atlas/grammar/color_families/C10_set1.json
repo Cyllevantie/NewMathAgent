@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "C10",
+  "label": "红蓝",
+  "role": "reference",
+  "description": "ColorBrewer Set1 八色：红/蓝/绿/紫/橙/黄/棕/粉，取自“高对比”画风测试；只换系列色，灰底白网格不随家族走。",
+  "source": "test2/颜色测试 画风“高对比”；系列色 = ColorBrewer Set1",
+  "anchor_pair": ["#E41A1C", "#377EB8"],
+  "anchor_pair_fill": ["#E41A1C", "#377EB8"],
+  "categorical_line": [
+    "#E41A1C",
+    "#377EB8",
+    "#4DAF4A",
+    "#984EA3",
+    "#FF7F00",
+    "#FFFF33",
+    "#A65628",
+    "#F781BF"
+  ],
+  "categorical_fill": [
+    "#E41A1C",
+    "#377EB8",
+    "#4DAF4A",
+    "#984EA3",
+    "#FF7F00",
+    "#FFFF33",
+    "#A65628",
+    "#F781BF"
+  ],
+  "bar_series": [
+    "#E41A1C",
+    "#377EB8",
+    "#4DAF4A",
+    "#984EA3",
+    "#FF7F00",
+    "#FFFF33",
+    "#A65628",
+    "#F781BF"
+  ],
+  "semantic": {
+    "ink": "#1F2937",
+    "line": "#475569",
+    "grid": "#E2E8F0",
+    "box": "#CBD5E1",
+    "warn": "#EF4444",
+    "positive": "#15803D",
+    "highlight": "#D97706",
+    "muted": "#94A3B8",
+    "paper": "#FFFFFF"
+  },
+  "sequential": "plasma",
+  "diverging": "Spectral_r",
+  "surface": "plasma",
+  "notes": [
+    "四色低于 3:1：#4DAF4A 2.8、#FF7F00 2.5、#F781BF 2.4、#FFFF33 1.1；黄档只做填充/大标记。",
+    "原画风的 turbo 已换成 plasma（顺序）与 Spectral_r（发散）；turbo 在禁用色阶表里。",
+    "#E41A1C 与 #4DAF4A 在红绿色盲下接近，红绿并列时叠加线型/标记。"
+  ]
+}

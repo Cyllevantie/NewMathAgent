@@ -1,0 +1,276 @@
+{
+  "schema_version": 1,
+  "problem_id": "2026A-herb-drying",
+  "model_anchor": {
+    "file": "reports/ANALYSIS_MODELING_REPORT.md",
+    "quote": "列标 = 干燥开始时到药材中心的距离"
+  },
+  "registry": "results/registry.json",
+  "figure_map": "reports/figure_map.json",
+  "paper": "paper/sections",
+  "coordinate_fields": ["r_cm", "xi", "t_s", "t_h", "R_cm"],
+  "material_fields": ["xi"],
+  "coordinates": [
+    {
+      "id": "q1-q2-physical-table",
+      "artifact": "results/result1.xlsx",
+      "system": "physical",
+      "symbol": "r",
+      "axis_column": 1,
+      "header_row": 1,
+      "data_start_row": 2,
+      "coordinate_columns": {"start": 2, "end": 22},
+      "domain": {"min": 0, "max": 2, "unit": "cm"},
+      "header_contains": ["时间", "到药材中心的距离"],
+      "paper_caption_contains": ["到药材中心的距离", "cm"]
+    },
+    {
+      "id": "q2-physical-table",
+      "artifact": "results/result2.xlsx",
+      "system": "physical",
+      "symbol": "r",
+      "axis_column": 1,
+      "header_row": 1,
+      "data_start_row": 2,
+      "coordinate_columns": {"start": 2, "end": 22},
+      "domain": {"min": 0, "max": 2, "unit": "cm"},
+      "header_contains": ["时间", "到药材中心的距离"],
+      "paper_caption_contains": ["到药材中心的距离", "cm"]
+    },
+    {
+      "id": "q3-physical-table",
+      "artifact": "results/result3.xlsx",
+      "system": "physical",
+      "symbol": "r",
+      "axis_column": 1,
+      "header_row": 1,
+      "data_start_row": 2,
+      "coordinate_columns": {"start": 2, "end": 22},
+      "domain": {"min": 0, "max": 2, "unit": "cm"},
+      "header_contains": ["时间", "到药材中心的距离"],
+      "paper_caption_contains": ["到药材中心的距离", "cm"]
+    },
+    {
+      "id": "q4-material-table",
+      "artifact": "results/result4.xlsx",
+      "system": "material",
+      "symbol": "r0",
+      "mapping": "r(t) = r0 * R(t) / R0; xi = r0 / R0",
+      "axis_column": 1,
+      "header_row": 1,
+      "data_start_row": 2,
+      "coordinate_columns": {"start": 2, "end": 21},
+      "domain": {"min": 0, "max": 1.9, "unit": "cm"},
+      "surface_header": "药材表面",
+      "header_ambiguous": true,
+      "header_contains": ["时间", "药材"],
+      "paper_caption_contains": ["材料坐标", "R(t)"]
+    }
+  ],
+  "events": [
+    {
+      "id": "q3-dry-time",
+      "record": {"artifact": "results/q3.json", "pointer": "/t_dry_s"},
+      "bracket": {
+        "artifact": "results/q3.json",
+        "lo": "/bracket_s/lo",
+        "hi": "/bracket_s/hi",
+        "value_lo": "/bracket_s/maxC_lo",
+        "value_hi": "/bracket_s/maxC_hi"
+      },
+      "relation": "first_below",
+      "threshold": 0.15,
+      "refine_step": 1,
+      "output_step": {"artifact": "results/q3.json", "pointer": "/dt_s"},
+      "table_step": {
+        "artifact": "results/result3.xlsx",
+        "sheet": "Sheet1",
+        "header_row": 1,
+        "axis_column": 1
+      },
+      "paper_tokens": ["60 s", "1 s"]
+    },
+    {
+      "id": "q4-dry-time",
+      "record": {"artifact": "results/q4.json", "pointer": "/t_dry_s"},
+      "bracket": {
+        "artifact": "results/q4.json",
+        "lo": "/bracket_s/lo",
+        "hi": "/bracket_s/hi",
+        "value_lo": "/bracket_s/maxC_lo",
+        "value_hi": "/bracket_s/maxC_hi"
+      },
+      "relation": "first_below",
+      "threshold": 0.15,
+      "refine_step": 1,
+      "output_step": {"artifact": "results/q4.json", "pointer": "/dt_s"},
+      "table_step": {
+        "artifact": "results/result4.xlsx",
+        "sheet": "Sheet1",
+        "header_row": 1,
+        "axis_column": 1
+      },
+      "paper_tokens": ["60 s", "1 s"]
+    }
+  ],
+  "delivery": [
+    {
+      "id": "q2-window",
+      "artifact": "results/result2.xlsx",
+      "sheet": "温度",
+      "header_row": 1,
+      "data_start_row": 2,
+      "axis_column": 1,
+      "window": {"start": 1, "end": 10800, "unit": "s"},
+      "expected_rows": 10800,
+      "model_scope": {
+        "artifact": "results/q3.json",
+        "pointer": "/t_dry_s",
+        "required_min": 172800
+      },
+      "series": {
+        "artifact": "results/result3.xlsx",
+        "sheet": "Sheet1",
+        "axis_column": 1
+      },
+      "full_series": false,
+      "paper_tokens": ["3 h", "整个烘干过程"]
+    }
+  ],
+  "claims": [
+    {
+      "id": "q3-t-dry",
+      "metric": "q3_t_dry",
+      "unit": "h",
+      "absolute": true,
+      "precision": 4,
+      "error_basis": "GCI",
+      "paper_required_tokens": ["GCI"],
+      "paper_forbidden_patterns": ["四位小数[^。；]{0,12}(精度|精确|稳定)"]
+    },
+    {
+      "id": "q4-t-dry",
+      "metric": "q4_t_dry",
+      "unit": "h",
+      "absolute": true,
+      "precision": 4,
+      "error_basis": "GCI",
+      "paper_required_tokens": ["GCI"],
+      "paper_forbidden_patterns": ["四位小数[^。；]{0,12}(精度|精确|稳定)"]
+    },
+    {
+      "id": "q4-vs-q3",
+      "metric": "q4_vs_q3",
+      "unit": "%",
+      "absolute": false,
+      "precision": 2,
+      "paper_required_tokens": ["相对"],
+      "paper_forbidden_patterns": ["绝对误差[^。；]{0,12}q4_vs_q3"]
+    }
+  ],
+  "benchmarks": [],
+  "red_team": [],
+  "physical": [
+    {
+      "id": "q1-water-balance",
+      "expr": "relative_residual <= 1e-9",
+      "inputs": {
+        "relative_residual": {
+          "artifact": "results/q1.json",
+          "pointer": "/water_balance/relative_residual"
+        }
+      }
+    },
+    {
+      "id": "q2-water-balance",
+      "expr": "relative_residual <= 1e-9",
+      "inputs": {
+        "relative_residual": {
+          "artifact": "results/q2.json",
+          "pointer": "/water_balance/relative_residual"
+        }
+      }
+    },
+    {
+      "id": "q1-surface-above-wetbulb",
+      "expr": "T_surface >= wetbulb",
+      "inputs": {
+        "T_surface": {
+          "artifact": "results/q1.json",
+          "pointer": "/T_1800_detail/T_surface"
+        },
+        "wetbulb": {
+          "artifact": "results/sensitivity.json",
+          "pointer": "/q1_latent/wetbulb_window_C"
+        }
+      }
+    },
+    {
+      "id": "q2-surface-above-wetbulb",
+      "expr": "T_surface >= wetbulb",
+      "inputs": {
+        "T_surface": {
+          "artifact": "results/q2.json",
+          "pointer": "/T_3h_detail/T_surface"
+        },
+        "wetbulb": {
+          "artifact": "results/sensitivity.json",
+          "pointer": "/q1_latent/wetbulb_window_C"
+        }
+      }
+    },
+    {
+      "id": "q4-drymatter-closure",
+      "expr": "abs(relative_gap) <= 0.15",
+      "inputs": {
+        "relative_gap": {
+          "artifact": "results/q4.json",
+          "pointer": "/dry_matter_audit/relative_gap"
+        }
+      },
+      "severity": "soft"
+    }
+  ],
+  "figures": [
+    {
+      "id": "q1-moisture-field",
+      "figure_id": "fig_q1_moisture",
+      "panel_id": "a",
+      "x_field": "r_cm",
+      "y_field": "t_s",
+      "z_field": "C_field",
+      "xlabel_contains": ["距离", "cm"],
+      "ylabel_contains": ["含水率", "kg/kg"],
+      "role": "field",
+      "additive": true,
+      "forbid_percent": true
+    },
+    {
+      "id": "q1-moisture-profile",
+      "figure_id": "fig_q1_moisture",
+      "panel_id": "c",
+      "x_field": "r_cm",
+      "x_kind": "physical",
+      "xlabel_contains": ["半径", "cm"],
+      "ylabel_contains": ["含水率", "kg/kg"],
+      "role": "spatial_profile",
+      "additive": true,
+      "forbid_percent": true
+    },
+    {
+      "id": "q4-shrinkage-field",
+      "figure_id": "fig_q4_shrinkage",
+      "panel_id": "c",
+      "x_field": "xi",
+      "y_field": "t_h",
+      "z_field": "C_field",
+      "x_kind": "physical",
+      "mapping": "r = xi * R(t)",
+      "xlabel_contains": ["物理半径", "cm"],
+      "colorbar_contains": ["C", "kg/kg"],
+      "role": "field_mapped",
+      "additive": true,
+      "forbid_percent": true
+    }
+  ]
+}

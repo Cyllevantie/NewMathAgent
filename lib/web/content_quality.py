@@ -59,7 +59,8 @@ RESULT_CHECK_CATEGORY = {
     "rubric_adaptation": "constraint_model",
 }
 
-# ---------------- 评分标终审（rubric / 13Repair-by-rubric-verdict）专用 ----------------
+# 评分标终审（rubric / 13Repair-by-rubric-verdict）专用
+
 # rubric 的"论文侧"发现走**正向**到紧随其后的 13Repair-by-rubric-verdict 定点改写，而不是回退 write 重跑整篇
 # （write 是小时级，改一句话不值当）。只有 claim 算论文侧：措辞、摘要、结论表述、
 # 创新点的**表达**。其余类别一律仍回退各自的生产阶段 —— 措辞改不掉一个错的模型。
@@ -381,7 +382,7 @@ def enforce(root, stage, decision, stage_order):
     # 「报告裁决行与侧车 status 冲突」也要**原样放行 + 给对处方**：
     #   若落到下面那条 `!= "structured"` 分支 ⇒ 会被改写成 `verdict_malformed`
     #   + 「按 docs/CONTENT_QUALITY.md 修正裁决 JSON」—— 而这条路上**改 JSON 永远无效**：
-    #   冲突的定义就是"两边不一致"，只改一边仍然是冲突。agent 照着办会白烧一轮门禁重跑
+    #   冲突的定义就是"两边不一致"，只改一边仍然是冲突。agent 照着办会白跑一轮门禁重跑
     #   再转黄灯（`workflow_quality.read_verdict` 早就把 reason 定成了 `conflicting_verdict`，
     #   是这里没认它）。
     if decision.get("reason") == "conflicting_verdict":

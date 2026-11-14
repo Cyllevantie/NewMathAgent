@@ -94,6 +94,18 @@ def base_ledger():
                 "status": "rejected",
                 "reject_reason": "当前附件没有平衡含水率数据，参数不可辨识",
             },
+            {
+                "id": "INN-CLOSE", "question": "Q4", "lens": "closure",
+                "type": "closure", "core": False, "baseline_id": "BASE-Q4",
+                "failure_mode": "R(t) 与失水量各自成表，干物质闭合未被检验",
+                "intervention": "用干物质守恒把 R(t) 与 C(r,t) 绑成一条闭合约束",
+                "claim": "若闭合成立，则两种写法给出的干物质存量差应小于 1%",
+                "predicted_delta": "t_dry 变化小于 1%",
+                "test": "同一组结果分别按几何体积与干物质守恒计算存量，比较差值",
+                "kill_if": "两种写法存量差超过 1%",
+                "status": "rejected",
+                "reject_reason": "闭合差已经在 ⑤ 的实现证据里核对，作为创新点重复",
+            },
         ],
         "no_adoption_reason": None,
     }
@@ -109,6 +121,15 @@ class InnovationLedgerTests(unittest.TestCase):
             "# 建模报告\n", encoding="utf-8")
         (self.tmp / "results" / "innovation_checks.json").write_text(
             '{"ok": true}\n', encoding="utf-8")
+        # ⑨ 的论文正文：无 adopted 时 checker 会回正文核「关键处理X：」标记。
+        # 这里放四条，和真实论文 §2.4 同形；单个用例可以覆盖成 heading-only。
+        (self.tmp / "paper/sections").mkdir(parents=True)
+        (self.tmp / "paper/sections/2_analysis.tex").write_text(
+            "\\subsection{模型特点与关键处理}\n"
+            + "".join(
+                f"\\textbf{{关键处理{cn}：}}本文的处理与证据。\n"
+                for cn in ("一", "二", "三", "四")),
+            encoding="utf-8")
         self.ledger = base_ledger()
 
     def write(self, data=None):
@@ -137,8 +158,9 @@ class InnovationLedgerTests(unittest.TestCase):
                     r[key] = item[key]
             if r:
                 rob[iid] = r
-            if "paper" in item:
-                paper[iid] = {"paper": item["paper"]}
+            side = {k: item[k] for k in ("paper", "key_processing") if k in item}
+            if side:
+                paper[iid] = side
             for key in ci.DESIGN_ONLY:
                 item.pop(key, None)
         (self.tmp / ci.LEDGER_REL).write_text(
@@ -327,6 +349,12 @@ class InnovationLedgerTests(unittest.TestCase):
         self.ledger["panel"]["lenses"] = ["mechanism", "data", "adversarial"]
         self.assert_has(self.validate("design"), "至少要有 4 个不同视角")
 
+    def test_declared_lens_without_candidate_fails(self):
+        """声明了 4 个视角、但某个视角超时没交候选 ⇒ 不能算多视角通过。"""
+        self.ledger["items"] = [it for it in self.ledger["items"]
+                                if it.get("lens") != "closure"]
+        self.assert_has(self.validate("design"), "没有这些视角的候选")
+
     def test_panel_needs_three_candidates(self):
         self.ledger["panel"]["candidates"] = 2
         self.assert_has(self.validate("design"), "panel.candidates")
@@ -406,11 +434,11 @@ class InnovationLedgerTests(unittest.TestCase):
             item["reject_reason"] = "测试用"
         self.assert_has(self.validate("code"), "downgraded")
 
-    def test_no_adoption_reason_is_allowed_until_write_but_2_5_cannot_be_empty(self):
-        """no_adoption_reason 允许 ②-⑥ 诚实收尾；但 ⑨ 不能把 2.5 写空。
+    def test_no_adoption_reason_still_requires_paper_sidecar_evidence(self):
+        """no_adoption_reason 允许 ②-⑥ 诚实收尾；⑨ 仍必须证明 2.5 不是空的。
 
-        2026-10-24 用户口径：论文不能“啥都没有”。只写 no_adoption_reason 会让 2.5 空着，
-        write 阶段必须打回 ② 补一条 contribution（模型特点与关键处理）。
+        2026-10-29 口径：证据由 ⑨ 的 INNOVATION_PAPER.json 提供（key_processing 或
+        满足条件的 note），不再无条件打回 ②；空 sidecar 仍然失败。
         """
         for item in self.ledger["items"]:
             item["status"] = "rejected"
@@ -419,7 +447,107 @@ class InnovationLedgerTests(unittest.TestCase):
         for stage in ("design", "code", "audit", "robustness"):
             self.assertEqual(self.validate(stage), [], stage)
         for stage in ("write", "all"):
-            self.assert_has(self.validate(stage), "2.5 不能为空")
+            issues = self.validate(stage)
+            self.assert_has(issues, "INNOVATION_PAPER.json")
+            self.assert_has(issues, "无法证明论文")
+
+    def _downgrade_all_contributions(self, count=3):
+        """造出真实形状：INN-1 innovation + count 条 contribution，全部 ④ 测失败。"""
+        self.reject_all()
+        first = self.ledger["items"][0]
+        first["status"] = "downgraded"
+        first["downgrade_reason"] = "④ 实测触发预注册 kill_if（负控制零差异）"
+        first["measurement"] = {
+            "kind": "quantitative", "source": "results/innovation_checks.json",
+            "passed": False,
+        }
+        for i in range(count):
+            item = self.add_contribution(f"INN-{4 + i}")
+            item["status"] = "downgraded"
+            item["downgrade_reason"] = "④ 实测触发预注册 kill_if（0.767<0.80）"
+            item["measurement"] = {
+                "kind": "quantitative", "source": "results/innovation_checks.json",
+                "passed": False,
+            }
+            item["key_processing"] = {"section": "2.5",
+                                      "claim_id": f"C-{item['id']}"}
+        self.ledger["no_adoption_reason"] = "全部候选在 ④/⑤/⑥ 触发 kill_if"
+        return self.ledger["items"][-count:]
+
+    def test_no_adoption_with_key_processing_passes_write(self):
+        """无 adopted，但 ④ 测失败的 contribution 在 §2.4 有 key_processing ⇒ 通过。"""
+        self._downgrade_all_contributions()
+        self.assertEqual(self.validate("write"), [])
+
+    def test_design_only_downgrade_cannot_use_key_processing(self):
+        """② 自己写一个 downgraded 不算；必须有 ④/⑥ 的失败证据。"""
+        items = self._downgrade_all_contributions()
+        for item in items:
+            item["measurement"] = {
+                "kind": "quantitative", "source": "results/innovation_checks.json",
+                "passed": True,
+            }
+        self.assert_has(self.validate("write"), "缺少 ④/⑥ 的失败证据")
+
+    def test_partial_key_processing_coverage_is_rejected(self):
+        """三条降级 contribution 只登记两条 ⇒ 必须点名缺的那条。"""
+        items = self._downgrade_all_contributions()
+        items[-1].pop("key_processing", None)
+        self.assert_has(self.validate("write"), "没有覆盖这些降级 contribution")
+
+    def test_heading_only_paper_section_fails_write(self):
+        """sidecar 说有 key_processing，正文只有标题 ⇒ 仍然失败。"""
+        self._downgrade_all_contributions()
+        (self.tmp / "paper/sections/2_analysis.tex").write_text(
+            "\\subsection{模型特点与关键处理}\n", encoding="utf-8")
+        self.assert_has(self.validate("write"), "只有 0 个「关键处理X：」标记")
+
+    def test_missing_paper_section_file_fails_write(self):
+        self._downgrade_all_contributions()
+        (self.tmp / "paper/sections/2_analysis.tex").unlink()
+        self.assert_has(self.validate("write"), "找不到「模型特点与关键处理」小节")
+
+    def test_note_without_evidence_token_fails_write(self):
+        """note 有 2.5 + 两个关键处理标签，但没有读数/路径 ⇒ 不能当证据。"""
+        for item in self._downgrade_all_contributions():
+            item.pop("key_processing", None)
+            item["measurement"] = {
+                "kind": "quantitative", "source": "results/innovation_checks.json",
+                "passed": False,
+            }
+        # 先让 harness 写 ledger/measurement；再单独写带 note 的 paper sidecar
+        # （validate() 会重写 paper sidecar，所以不能提前写）。
+        self.write()
+        (self.tmp / "reports/INNOVATION_PAPER.json").write_text(json.dumps({
+            "schema_version": 1,
+            "items": {},
+            "note": ("论文 2.5「模型特点与关键处理」写了关键处理一与关键处理二两节，"
+                     "逐条给出朴素基线、本文处理与证据差值，并如实披露各自代价；"
+                     "本文不宣称性能创新，只保留可复核的模型处理说明。"),
+        }, ensure_ascii=False), encoding="utf-8")
+        issues = ci.validate(self.tmp, "write")
+        self.assert_has(issues, "无法证明论文")
+
+    def test_cached_style_note_fallback_passes_write(self):
+        """真实盘面的形状：adopted 为空，sidecar 用 note 点名四条关键处理 ⇒ 通过。"""
+        for item in self._downgrade_all_contributions():
+            item.pop("key_processing", None)
+        self.write()
+        (self.tmp / "reports/INNOVATION_PAPER.json").write_text(json.dumps({
+            "schema_version": 1,
+            "items": {},
+            "note": ("论文 2.5「模型特点与关键处理」写四条关键处理；"
+                     "INN-4 维内秩相关 0.767<0.80、INN-5 合成删失负控制 0.176>0.05、"
+                     "INN-6 稳定成员 26%<70%，全部 downgraded，adopted 为空；"
+                     "逐条给朴素基线、本文处理与证据差值，不宣称性能创新。"),
+        }, ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(ci.validate(self.tmp, "write"), [])
+
+    def test_adopted_cannot_mix_with_key_processing(self):
+        self.add_contribution("INN-9")
+        self.ledger["items"][-1]["key_processing"] = {
+            "section": "2.4", "claim_id": "C9"}
+        self.assert_has(self.validate("write"), "只有在合并后没有任何 adopted")
 
     def test_code_requires_measurement(self):
         self.assert_has(self.validate("code"), "measurement")
@@ -670,6 +798,34 @@ class InnovationLedgerTests(unittest.TestCase):
             "survives": True, "evidence": "三组扰动方向一致", "checks": robust_checks()}
         self.ledger["items"][0]["paper"] = {"section": "2.5", "claim_id": "C-INN-1"}
         self.assertEqual(self.validate("write"), [])
+
+    def test_write_accepts_actual_2_4_slot_for_a_three_question_paper(self):
+        """三问时创新点小节实际是 2.4，不能只认台账槽位名 2.5。"""
+        self.add_measurement()
+        self.ledger["items"][0]["audit"] = {"verdict": "PASS", "evidence": AUDIT_EVIDENCE}
+        self.ledger["items"][0]["robustness"] = {
+            "survives": True, "evidence": "三组扰动方向一致", "checks": robust_checks()}
+        self.ledger["items"][0]["paper"] = {"section": "2.4", "claim_id": "C-INN-1"}
+        (self.tmp / "paper").mkdir(exist_ok=True)
+        (self.tmp / "paper" / "structure.json").write_text(
+            json.dumps({"problem_count": 3}), encoding="utf-8")
+        self.assertEqual(self.validate("write"), [])
+
+    def test_innovation_slot_falls_back_to_2_5_without_a_structure(self):
+        self.assertEqual(ci._innovation_slot(self.tmp), "2.5")
+        (self.tmp / "paper").mkdir(exist_ok=True)
+        (self.tmp / "paper" / "structure.json").write_text("[]", encoding="utf-8")
+        self.assertEqual(ci._innovation_slot(self.tmp), "2.5")
+        sections = self.tmp / "paper" / "sections"
+        sections.mkdir(exist_ok=True)
+        for n in (1, 2, 3):
+            (sections / f"5_problem{n}.tex").write_text("", encoding="utf-8")
+        self.assertEqual(ci._innovation_slot(self.tmp), "2.4",
+                         "没有 structure.json 时按 5_problemN 文件数推编号")
+        self.assertTrue(ci._in_innovation_section("2.5", "2.4"))
+        self.assertTrue(ci._in_innovation_section("2.4", "2.4"))
+        self.assertFalse(ci._in_innovation_section("2.3", "2.4"))
+        self.assertFalse(ci._in_innovation_section("2.45", "2.4"))
 
     def test_fake_relative_change_is_recomputed_and_rejected(self):
         self.add_measurement()

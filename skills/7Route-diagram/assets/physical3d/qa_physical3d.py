@@ -8,7 +8,7 @@
         --pdf figures/fig_geometry_shared.pdf \
         --png figures/fig_geometry_shared.png \
         --scene figures/fig_geometry_shared.scene.json \
-        --width-mm 80 --font "Microsoft YaHei"
+        --width-mm 180 --font "Microsoft YaHei"
 
 退出码：0 = 全部通过；1 = 有硬缺陷；2 = 文件缺失/无法读取。
 Route A（mplot3d）没有 ``.scene.json`` 时只查 PDF/PNG；标签由 5.1 目检兜底。

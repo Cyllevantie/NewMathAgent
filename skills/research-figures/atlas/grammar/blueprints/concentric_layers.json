@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "concentric_layers",
+  "name": "同心多层圆筒",
+  "description": "由内到外多层同心环；横截面最常用。",
+  "params": {
+    "radii": "n+1 个分界半径，围成 n 层",
+    "labels": "内径、外径、各层壁厚"
+  },
+  "ops": [
+    {
+      "id": "concentric_annuli",
+      "params": [
+        "radii"
+      ],
+      "description": "按分界半径生成同心环"
+    },
+    {
+      "id": "section",
+      "params": [
+        "plane"
+      ],
+      "description": "横截面或纵剖"
+    }
+  ],
+  "views": [
+    {
+      "id": "section",
+      "drawing_mode": [
+        "section"
+      ],
+      "style_pack": "mechanism_section",
+      "examples": [
+        "D108"
+      ],
+      "when": "看各层壁厚与内外径",
+      "view": "section"
+    },
+    {
+      "id": "axonometric_wireframe",
+      "drawing_mode": [
+        "axonometric",
+        "wireframe"
+      ],
+      "style_pack": "mechanism_line",
+      "examples": [],
+      "when": "需要立体外形时",
+      "view": "whole"
+    }
+  ],
+  "primitives": [
+    "concentric_annuli",
+    "section_hatch",
+    "centerline",
+    "dimension"
+  ],
+  "annotations": [
+    "inner_diameter",
+    "outer_diameter",
+    "layer_thickness"
+  ]
+}

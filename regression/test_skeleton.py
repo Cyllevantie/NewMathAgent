@@ -97,7 +97,8 @@ class SkeletonTests(unittest.TestCase):
     def check(self):
         return cs.skeleton_issues(self.tmp)
 
-    # ---- 通过基线 ----
+    # 通过基线
+
 
     def test_a_paper_that_matches_the_skeleton_passes(self):
         self.assertEqual(self.check(), [])
@@ -125,7 +126,8 @@ class SkeletonTests(unittest.TestCase):
                                      "量级内，口径与对照见第五节的表。\n")
         self.assertEqual(self.check(), [])
 
-    # ---- 五处典型形状，各一个 ----
+    # 五处典型形状，各一个
+
 
     def test_a_renamed_subsection_is_reported(self):
         """二、问题分析：丢了「本文主要创新点」，换成自有一节。"""
@@ -159,7 +161,8 @@ class SkeletonTests(unittest.TestCase):
         self.write("9_bonus.tex", "\\section{额外一章}\n")
         self.assertTrue(any("多出文件" in p and "9_bonus" in p for p in self.check()))
 
-    # ---- 放宽的两处（别误报） ----
+    # 放宽的两处（别误报）
+
 
     def test_a_fourth_problem_file_is_allowed_even_if_the_skeleton_has_three(self):
         """模板注释：「题目不止三问时按同样的命名往后加 5_problem4…」。不许当多出。"""
@@ -170,7 +173,8 @@ class SkeletonTests(unittest.TestCase):
         self.write("2_analysis.tex", analysis(4))
         self.assertEqual(self.check(), [])
 
-    # ---- 问题分析的节数 = 子问题数（模板里的三节只是举例） ----
+    # 问题分析的节数 = 子问题数（模板里的三节只是举例）
+
 
     def test_a_fourth_analysis_section_is_not_reported_as_extra(self):
         """写到「问题四的分析」不该被判「多出骨架里没有的标题」。"""
@@ -212,7 +216,8 @@ class SkeletonTests(unittest.TestCase):
                                      "\\subsubsection{结果分析}\n")
         self.assertEqual(self.check(), [])
 
-    # ---- 模型假设：条数 3–5（最多 5 条）、每条不长 ----
+    # 模型假设：条数 3–5（最多 5 条）、每条不长
+
 
     def test_an_overlong_assumption_is_reported(self):
         """一条 322 字的假设必须报出来。参考件 `框架模板.pdf` 是 40–70 字。"""
@@ -247,7 +252,8 @@ class SkeletonTests(unittest.TestCase):
         self.assertTrue(any("开头总述" in p for p in self.check()),
                         f"总述段应当被报出，实际 {self.check()}")
 
-    # ---- 符号表：三列、单位单独成列 ----
+    # 符号表：三列、单位单独成列
+
     #
     # 写成两列 `\textbf{符号} & \textbf{含义（单位）}`、把单位塞进含义的括号里，
     # 与参考件 `基于变物性耦合传热传质与动域模型的.pdf` 的三列形制不符。
@@ -328,7 +334,8 @@ class SkeletonTests(unittest.TestCase):
                                             spec="p{2.8cm}p{9.2cm}p{2.4cm}"))
         self.assertEqual(self.check(), [])
 
-    # ---- 同构的两张表要并排 ----
+    # 同构的两张表要并排
+
     #
     # 判据照参考件 `基于变物性耦合传热传质与动域模型的.pdf` 反推：**列格式与数据行数
     # 完全相同**的两张表（表 2/表 3 温度与水分浓度、表 4/表 5 同）并排放在同一个 table
@@ -405,7 +412,8 @@ class SkeletonTests(unittest.TestCase):
         self.write("5_problem1.tex", tl + tbl("2"))
         self.assertTrue(any("表1" in p and "表2" in p for p in self.pairs()))
 
-    # ---- 图 1（分析流程图）的位置与栏宽 ----
+    # 图 1（分析流程图）的位置与栏宽
+
     #
     # 图 1 该放在问题重述之后、问题分析之前，而且**只该有那一个**。两种放错要报：
     # ① 整张漏掉；② 塞进 2_analysis.tex 并缩到 0.7\textwidth（954×1297 的竖版大图
@@ -458,7 +466,8 @@ class SkeletonTests(unittest.TestCase):
                    "\\paperfigure[\\textwidth]{fig_roadmap}{又一张}{fig_roadmap2}\n")
         self.assertTrue(any("只该出现一次" in p for p in self.roadmap()))
 
-    # ---- 两张同宽非整栏的图该并排 ----
+    # 两张同宽非整栏的图该并排
+
 
     def test_two_figures_of_equal_partial_width_are_reported(self):
         """两张同宽、非整栏、相邻 → 该并成一个 `\\paperfigurepair`。"""
@@ -547,7 +556,8 @@ class SkeletonTests(unittest.TestCase):
                    "\\paperfigure{b}{问题 1 的温度场与水分浓度场}{qb}\n")
         self.assertEqual(cs._caption_problems(self.tmp), [])
 
-    # ---- 双图命令里的图注同样要查 ----
+    # 双图命令里的图注同样要查
+
 
     def test_captions_inside_a_pair_or_stack_are_checked_too(self):
         """写在 `\\paperfigurepair` / `\\paperfigurestack` 里的图注**也**受图题规矩管。
@@ -631,7 +641,8 @@ class SkeletonTests(unittest.TestCase):
         self.assertEqual(cs._figure_pairing_problems(self.tmp), [])
         self.assertEqual(cs._roadmap_placement_problems(self.tmp), [])
 
-    # ---- 配置类失败要和内容类失败分开 ----
+    # 配置类失败要和内容类失败分开
+
 
     def test_missing_template_is_its_own_kind_of_problem(self):
         shutil.rmtree(self.tmp / cs.TEMPLATES_REL)
@@ -646,7 +657,8 @@ class SkeletonTests(unittest.TestCase):
                                      "\\subsection{本文主要创新点}\n")
         self.assertEqual(self.check(), [])
 
-    # ---- 问题分析：**全节 ≤ 一页半**、**每个问题的分析 ≤ 3 行** ----
+    # 问题分析：**全节 ≤ 一页半**、**每个问题的分析 ≤ 3 行
+
     #
     # 三个上限都按参考件 `基于变物性耦合传热传质与动域模型的.pdf` 量出来：它的 2.1~2.4
     # 各占 3 行、创新点每条 3 行、全节 1.23 页。本模板排版下 1 行 ≈ 38 字、1 页 ≈ 989 字。
@@ -771,6 +783,392 @@ class SkeletonTests(unittest.TestCase):
         head, tail = "水分下降约 31\\% 与 47\\%，", "两处都带转义百分号。"
         self.assertEqual(cs._prose_len(head + tail), cs._prose_len(head) + cs._prose_len(tail),
                          "转义百分号后面的字被当成注释截掉了")
+
+
+class WritingStyleChecksTests(unittest.TestCase):
+    """2026-10-27：摘要局限、表格/表题解释括号、`\\paragraph` 段首标签。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        (self.tmp / "paper" / "sections").mkdir(parents=True)
+        (self.tmp / "paper" / "blocks").mkdir(parents=True)
+
+    def _write(self, rel, text):
+        p = self.tmp / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+
+    def test_paragraph_heading_is_rejected(self):
+        self._write(
+            "paper/sections/5_problem2.tex",
+            "\\section{模型的建立与求解}\n\n"
+            "\\paragraph{相关矩阵与名称映射}化合物相关矩阵为 $231\\times231$。\n")
+        probs = cs._topic_label_problems(self.tmp)
+        self.assertTrue(any("\\paragraph" in p for p in probs), probs)
+
+    def test_explanatory_parentheses_in_table_and_caption_are_rejected(self):
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "\\begin{tableblock}\n"
+            "{\\bfseries 表 5\\quad 四组敏感性（平均Spearman）}\n"
+            "226 列（主） & 0.4068 \\\\\n"
+            "\\end{tableblock}\n")
+        probs = cs._wording_problems(self.tmp)
+        self.assertTrue(any("（主）" in p or "（平均Spearman）" in p
+                            for p in probs), probs)
+
+    def test_numeric_and_appendix_parentheses_are_allowed(self):
+        self._write("paper/sections/5_problem1.tex",
+                    "精度为 $0.4$（$n=21$），见附录（附录3）。\n")
+        self.assertEqual(cs._wording_problems(self.tmp), [])
+
+    def test_generic_chinese_explanatory_parentheses_are_rejected(self):
+        self._write(
+            "paper/sections/5_problem2.tex",
+            "由 0.682 降到 0.440（若只控制风格则为 0.519）；"
+            "主表含 226 个单列特征（215 个化合物与 11 个基础理化参数）。\n")
+        shown = " ".join(cs._wording_problems(self.tmp))
+        self.assertIn("若只控制风格", shown)
+        self.assertIn("215 个化合物", shown)
+
+    def test_units_acronyms_and_numeric_units_are_allowed(self):
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "单位（kg/m$^3$）、（无量纲）、（50 维）、（MSE）、（附录3）。\n")
+        self.assertEqual(cs._wording_problems(self.tmp), [])
+
+    def test_single_letter_parenthesis_is_rejected(self):
+        self._write("paper/sections/5_problem1.tex", "所需时间（h）另列。\n")
+        self.assertIn("（h）", " ".join(cs._wording_problems(self.tmp)))
+
+    def test_implementation_words_are_rejected(self):
+        self._write("paper/sections/2_analysis.tex", "三问只读同一份登记表。\n")
+        self._write("paper/blocks/abstract.tex",
+                    "\\abstractcn{%\n先统一 231 列存储底数。\n}{关键词}\n")
+        shown = " ".join(cs._implementation_word_problems(self.tmp))
+        self.assertIn("登记", shown)
+        self.assertIn("存储底数", shown)
+
+    def test_clean_column_definition_wording_passes(self):
+        self._write("paper/sections/2_analysis.tex",
+                    "三问共用一套列定义：每列的存储形式、检出限、标签映射与派生属性公式只定义一次。\n")
+        self._write("paper/blocks/abstract.tex",
+                    "\\abstractcn{%\n先统一 231 列的存储形式。\n}{关键词}\n")
+        self.assertEqual(cs._implementation_word_problems(self.tmp), [])
+
+    def test_materials_manifest_is_exempt_from_implementation_words(self):
+        self._write("paper/sections/A1_materials.tex",
+                    "transform_base.csv、registry.json & 支撑材料。\n")
+        self.assertEqual(cs._implementation_word_problems(self.tmp), [])
+
+    def test_emphasis_requires_eight_prose_bolds(self):
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "\\section{模型的建立与求解}\n"
+            "结果如表 1。\n"
+            "\\begin{tableblock}\n"
+            "\\textbf{0.1} & \\textbf{0.2} & \\textbf{0.3} \\\\\n"
+            "\\end{tableblock}\n"
+            "结果为 0.4058。\\textbf{关键处理一：}方法。\n")
+        self.assertTrue(any("关键加粗" in p for p in cs._emphasis_problems(self.tmp)),
+                        cs._emphasis_problems(self.tmp))
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "\\section{模型的建立与求解}\n"
+            "主结果为 \\textbf{0.4058}，差值为 \\textbf{0.05}，区间端点为 \\textbf{0.42}，"
+            "对照为 \\textbf{0.1153}，方向为 \\textbf{未达线}，另一组为 \\textbf{稳健}，"
+            "第三组为 \\textbf{显著}，第四组为 \\textbf{稳定}。\n"
+            "\\begin{tableblock}\n"
+            "\\textbf{0.1} & \\textbf{0.2} \\\\\n"
+            "\\end{tableblock}\n")
+        self.assertEqual(cs._emphasis_problems(self.tmp), [])
+
+    def test_each_numeric_paragraph_needs_at_least_one_bold(self):
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "主结果为 \\textbf{0.4058}，差值为 \\textbf{0.05}，区间端点为 \\textbf{0.42}，"
+            "对照为 \\textbf{0.1153}，方向为 \\textbf{未达线}，另一组为 \\textbf{稳健}，"
+            "第三组为 \\textbf{显著}，第四组为 \\textbf{稳定}。\n\n"
+            "第二段给出 0.24 与 0.86，但没有加粗。\n")
+        shown = " ".join(cs._emphasis_problems(self.tmp))
+        self.assertIn("个含结果数字的段落没有加粗", shown)
+
+    def test_emphasis_needs_four_numbers_and_a_direction_word(self):
+        self._write("paper/sections/5_problem1.tex",
+                    "\\textbf{0.1}、\\textbf{0.2}、\\textbf{0.3}、\\textbf{0.4}、"
+                    "\\textbf{0.5}、\\textbf{0.6}、\\textbf{0.7}、\\textbf{0.8}。\n")
+        shown = " ".join(cs._emphasis_problems(self.tmp))
+        self.assertIn("没有加粗方向性结论词", shown)
+        self._write("paper/sections/5_problem1.tex",
+                    "结果为 0.4058。\\textbf{未达线}、\\textbf{稳健}、\\textbf{显著}、"
+                    "\\textbf{稳定}、\\textbf{成立}、\\textbf{不成立}、\\textbf{优于}、"
+                    "\\textbf{低于}。\n")
+        shown = " ".join(cs._emphasis_problems(self.tmp))
+        self.assertIn("加粗的主指标/关键数字只有 0 处", shown)
+
+    def test_abstract_limitation_is_rejected(self):
+        self._write(
+            "paper/blocks/abstract.tex",
+            "\\abstractcn{%\n方法。结果。主要局限是有效单位是风格。\n}{关键词}\n")
+        probs = cs._abstract_limit_problems(self.tmp)
+        self.assertTrue(any("主要局限" in p for p in probs), probs)
+
+    def test_clean_abstract_passes(self):
+        self._write(
+            "paper/blocks/abstract.tex",
+            "\\abstractcn{%\n方法。结果 0.4058。\n}{关键词}\n")
+        self.assertEqual(cs._abstract_limit_problems(self.tmp), [])
+
+    def test_bold_starting_with_biao_or_wenti_is_content_not_a_label(self):
+        """`\\textbf{表面…}`/`\\textbf{问题一…}` 是正文结论，不能按条目标签丢掉。"""
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "结果 0.4058。\\textbf{表面温度显著升高}，"
+            "\\textbf{问题一的平均 Spearman 为 0.4058}，\\textbf{0.42}，"
+            "\\textbf{0.05}，\\textbf{0.24}，\\textbf{0.1153}，"
+            "\\textbf{稳健}，\\textbf{稳定}。\n")
+        self.assertEqual(cs._emphasis_problems(self.tmp), [])
+
+    def test_resultvalue_bold_counts_as_a_number(self):
+        """`\\textbf{\\ResultValue{ID}}` 展开后是主指标数字，检查器要认。"""
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "主结果 \\textbf{\\ResultValue{q1_spearman}}，"
+            "差值 \\textbf{\\ResultValue{q1_delta}}，"
+            "区间 \\textbf{\\ResultValue{q1_ci_low}}，"
+            "上界 \\textbf{\\ResultValue{q1_ci_high}}，"
+            "端点 \\textbf{0.05}，"
+            "方向 \\textbf{稳健}，"
+            "对照 \\textbf{显著}，"
+            "第三组 \\textbf{稳定}。\n")
+        self.assertEqual(cs._emphasis_problems(self.tmp), [])
+
+    def test_resultvalue_without_bold_is_still_checked(self):
+        """没有字面数字、只有 `\\ResultValue` 时也不能跳过加粗检查。"""
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "主结果 \\ResultValue{q1_spearman}，方向稳健。\n")
+        self.assertTrue(any("关键加粗" in p for p in cs._emphasis_problems(self.tmp)),
+                        cs._emphasis_problems(self.tmp))
+
+    def test_paragraph_not_at_line_start_is_rejected(self):
+        self._write(
+            "paper/sections/5_problem2.tex",
+            "正文。\\paragraph{相关矩阵与名称映射}后文。\n")
+        probs = cs._topic_label_problems(self.tmp)
+        self.assertTrue(any("\\paragraph" in p for p in probs), probs)
+
+    def test_abstract_falls_back_to_main_tex_when_block_is_a_placeholder(self):
+        self._write("paper/blocks/abstract.tex", "% 只有模板占位，没有摘要环境\n")
+        self._write(
+            "paper/main.tex",
+            "\\begin{document}\\abstractcn{主要局限是有效单位是风格}{关键词}\\end{document}\n")
+        probs = cs._abstract_limit_problems(self.tmp)
+        self.assertTrue(any("主要局限" in p for p in probs), probs)
+
+    def test_ai_statement_and_references_are_exempt_from_implementation_words(self):
+        self._write("paper/blocks/ai_statement.tex", "主要用于代码调试。\n")
+        self._write("paper/blocks/references.tex",
+                    "\\bibitem{x} 代码生成方法[J]. 2024.\n")
+        self.assertEqual(cs._implementation_word_problems(self.tmp), [])
+
+    def test_internal_criterion_words_are_rejected(self):
+        self._write(
+            "paper/sections/5_problem2.tex",
+            "成员占比 24\\%，远低于预注册的 70\\% 门槛；"
+            "最大模块占比 11.2\\%，低于 30\\% 的软判据。\n")
+        shown = " ".join(cs._meta_word_problems(self.tmp))
+        self.assertIn("预注册", shown)
+        self.assertIn("软判据", shown)
+
+    def test_project_criterion_and_synonym_words_are_rejected(self):
+        self._write(
+            "paper/sections/6_check.tex",
+            "稳定性判据对阈值很敏感；70\\% 的门槛；三者同源；主口径下为 0.78；"
+            "风格族预先声明为四组。\n")
+        shown = " ".join(cs._meta_word_problems(self.tmp))
+        self.assertIn("判据", shown)
+        self.assertIn("门槛", shown)
+        self.assertIn("同源", shown)
+        self.assertIn("主口径", shown)
+        self.assertIn("预先声明", shown)
+
+    def test_domain_threshold_is_not_flagged_as_project_word(self):
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "门框高度为 2 m，入口门槛高度为 0.1 m，二者都按题目实体处理。\n")
+        shown = " ".join(cs._meta_word_problems(self.tmp))
+        self.assertNotIn("门槛", shown)
+
+    def test_soft_criterion_is_shown_even_after_plain_criterion_hits(self):
+        """同页先出现两个普通 `判据` 时，`软判据` 不能被前 3 条截掉。"""
+        self._write(
+            "paper/sections/5_problem2.tex",
+            "稳定性判据为一条；入选频率这一判据是第二条；\\n\\n"
+            "最大模块占比 11.2\\%，低于 30\\% 的软判据。\n")
+        shown = " ".join(cs._meta_word_problems(self.tmp))
+        self.assertIn("软判据", shown)
+
+    def test_threshold_reader_language_passes(self):
+        self._write(
+            "paper/sections/5_problem2.tex",
+            "成员占比 24\\%，低于预设的 70\\% 参考线；"
+            "最大模块占比 11.2\\%，模块规模较均衡。\n")
+        self.assertEqual(cs._meta_word_problems(self.tmp), [])
+
+    def test_project_delivery_and_scope_meta_are_rejected(self):
+        cases = (
+            ("交付窗口是 3 h 内的表值。", "交付窗口"),
+            ("披露性对照使时长增加。", "披露性"),
+            ("不需要重写求解器。", "不需要重写"),
+            ("结果文件与正文表值一一对应。", "结果文件"),
+            ("环境序列只覆盖前 4 h。", "只覆盖"),
+            ("1800 s 全部落在数据覆盖区间内。", "数据覆盖"),
+            ("提交清单另行说明。", "提交清单"),
+            ("验收记录另行说明。", "验收"),
+            ("题面提供的数据已足够。", "题面提供"),
+            ("题面只给出一套参数。", "题面只给"),
+            ("题面没有给出轴向位移。", "题面没有给出"),
+            ("附件给出全部参数。", "附件给出"),
+            ("全过程由问题三承载。", "由问题三承载"),
+            ("无需再补充。", "无需再"),
+            ("不必展开。", "不必展开"),
+        )
+        for text, needle in cases:
+            self._write("paper/sections/5_problem2.tex", text + "\n")
+            shown = " ".join(cs._meta_word_problems(self.tmp))
+            self.assertIn(needle, shown, (text, shown))
+
+    def test_scope_meta_does_not_reject_normal_negation(self):
+        self._write(
+            "paper/sections/5_problem2.tex",
+            "这个问题在给定参数下不需要额外假设即可求解。\n")
+        self.assertEqual(cs._meta_word_problems(self.tmp), [])
+
+    def test_model_compliance_phrases_are_rejected(self):
+        self._write(
+            "paper/sections/5_problem3.tex",
+            "这组数字是描述性参照，不套绝对阈值判合规。\n"
+            "这 3 个源样本在迁移前就不合规；迁移路径的缺陷合规按四类计数分列；"
+            "检出限合规比例为 19.5\\%。\n")
+        shown = " ".join(cs._jargon_phrase_problems(self.tmp))
+        for phrase in ("判合规", "不合规", "缺陷合规", "检出限合规", "套绝对阈值"):
+            self.assertIn(phrase, shown)
+
+    def test_appendix_compliance_phrase_is_rejected_too(self):
+        self._write(
+            "paper_appendix/sections/A_appendix.tex",
+            "这与正文对生成路径不计算缺陷合规的处理一致。\n")
+        shown = " ".join(cs._jargon_phrase_problems(self.tmp))
+        self.assertIn("缺陷合规", shown)
+
+    def test_legal_compliance_word_is_not_flagged(self):
+        """只收窄固定搭配：法律/监管语境里单独一个“合规”不误伤。"""
+        self._write(
+            "paper/sections/7_evaluation.tex",
+            "方案满足合同条款与监管合规要求。\n")
+        self.assertEqual(cs._jargon_phrase_problems(self.tmp), [])
+
+    def test_attachment_inventory_sentences_are_rejected(self):
+        self._write(
+            "paper/sections/1_restatement.tex",
+            "赛题给出八份附件。评分卡本身是空白模板，已填写的标签在标准化评分表中。\n")
+        shown = " ".join(cs._attachment_word_problems(self.tmp))
+        self.assertIn("附件", shown)
+        self.assertIn("空白模板", shown)
+        self.assertIn("已填写", shown)
+        self.assertIn("标准化评分表", shown)
+
+    def test_restatement_file_inventory_words_are_rejected(self):
+        self._write(
+            "paper/sections/1_restatement.tex",
+            "赛题给出八份附件，主表实为 250 行；另有一份消费者描述符表和一份校准参考表；"
+            "评分卡是空白模板，已填写的标签在标准化评分表中。\n")
+        shown = " ".join(cs._attachment_word_problems(self.tmp))
+        for word in ("附件", "主表", "描述符表", "校准参考表",
+                     "空白模板", "已填写", "标准化评分表"):
+            self.assertIn(word, shown)
+
+    def test_file_table_names_in_body_are_rejected(self):
+        self._write(
+            "paper/sections/5_problem2.tex",
+            "231 个全部映射到主表；97 个经阈值表的名称字典转写；"
+            "题面所称 Pearson 与数据说明不符。\n")
+        shown = " ".join(cs._attachment_word_problems(self.tmp))
+        self.assertIn("主表", shown)
+        self.assertIn("阈值表", shown)
+        self.assertIn("数据说明", shown)
+
+    def test_data_wording_without_attachment_inventory_passes(self):
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "数据只给标准化后的连续评分，因此分级只能作相对比较。\n")
+        self.assertEqual(cs._attachment_word_problems(self.tmp), [])
+
+    def test_figure_caption_bold_does_not_count_as_body_emphasis(self):
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "结果 0.4058。\\begin{figure}\\caption{\\textbf{0.4058} 显著}"
+            "\\end{figure}\\textbf{0.42}，\\textbf{稳健}。\n")
+        probs = cs._emphasis_problems(self.tmp)
+        self.assertTrue(any("只有 2 处" in p for p in probs), probs)
+
+    def test_paperfigure_caption_bold_does_not_count_as_body_emphasis(self):
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "结果 0.4058。\\paperfigure{fig_a}{\\textbf{0.4058} 显著}{fig_a}"
+            "\\textbf{0.42}，\\textbf{稳健}。\n")
+        probs = cs._emphasis_problems(self.tmp)
+        self.assertTrue(any("只有 2 处" in p for p in probs), probs)
+
+    def test_paperfigurepair_caption_bold_does_not_count_either(self):
+        """pair 的两个子图共用宏起点；逐子图删区间会切错正文。"""
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "结果 0.4058。"
+            "\\paperfigurepair{fig_a}{\\textbf{0.4058} 显著}{a}"
+            "{fig_b}{\\textbf{0.24} 稳健}{b}"
+            "\\textbf{0.42}，\\textbf{稳健}。\n")
+        probs = cs._emphasis_problems(self.tmp)
+        self.assertTrue(any("只有 2 处" in p for p in probs), probs)
+
+    def test_problem_emphasis_is_measured_in_the_result_subsection(self):
+        """模型建立里的常数加粗不能替模型求解的结果交差。"""
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "\\section{模型的建立与求解}\n"
+            "\\subsection{问题一的模型的建立和求解}\n"
+            "\\subsubsection{模型建立}\n"
+            "常数取 0.5，\\textbf{0.5}、\\textbf{显著}、\\textbf{稳健}。\n"
+            "\\subsubsection{模型求解}\n"
+            "结果 0.4058 但没有加粗。\n")
+        probs = cs._emphasis_problems(self.tmp)
+        self.assertTrue(any("只有 0 处" in p for p in probs), probs)
+
+    def test_qualitative_contribution_without_numbers_is_exempt(self):
+        """contribution 可以只有定性证据；2.4 自己没实数值时别硬要数字加粗。"""
+        self._write(
+            "paper/sections/2_analysis.tex",
+            "\\section{问题分析}\n"
+            "\\subsection{问题一的分析}\n"
+            "\\textbf{0.4058}、\\textbf{显著}、\\textbf{稳健}。\n"
+            "\\subsection{模型特点与关键处理}\n"
+            "\\textbf{关键处理一：}用一致性证据说明闭合，没有可报的数值。\n")
+        self.assertEqual(cs._emphasis_problems(self.tmp), [])
+
+    def test_analysis_emphasis_is_measured_in_the_innovation_subsection(self):
+        """2.1 的加粗不能替 2.4 创新点小节交差。"""
+        self._write(
+            "paper/sections/2_analysis.tex",
+            "\\section{问题分析}\n"
+            "\\subsection{问题一的分析}\n"
+            "\\textbf{0.4058}、\\textbf{显著}、\\textbf{稳健}。\n"
+            "\\subsection{模型特点与关键处理}\n"
+            "这里有 0.4058 但没有加粗。\n")
+        probs = cs._emphasis_problems(self.tmp)
+        self.assertTrue(any("2_analysis.tex" in p and "只有 0 处" in p
+                            for p in probs), probs)
 
 
 if __name__ == "__main__":

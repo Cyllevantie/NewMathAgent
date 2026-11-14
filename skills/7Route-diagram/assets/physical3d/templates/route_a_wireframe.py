@@ -9,7 +9,7 @@
 运行（项目根目录）::
 
     python skills/7Route-diagram/assets/physical3d/templates/route_a_wireframe.py \
-        --out-dir figures --stem fig_geometry_3d --width-mm 120
+        --out-dir figures --stem fig_geometry_3d --width-mm 180
 """
 from __future__ import annotations
 
@@ -31,7 +31,8 @@ def build(font: str, width_mm: float, out_dir: Path, stem: str) -> tuple[Path, P
     S.configure_style(font, 8.5)
     fig = plt.figure(figsize=(width_mm / 25.4, width_mm / 25.4 * 0.56))
 
-    # ---------------- (a) 2D 横截面 ----------------
+    # (a) 2D 横截面
+
     ax2 = fig.add_axes([0.015, 0.10, 0.34, 0.82])
     S.panel_2d(ax2, (-1.65, 1.65), (-1.55, 1.55))
     S.cross_section(ax2, 1.0, rings=(0.25, 0.5, 0.75), theta_arrows=(0,))
@@ -45,13 +46,14 @@ def build(font: str, width_mm: float, out_dir: Path, stem: str) -> tuple[Path, P
                      inward=True, text_offset=(0.06, 0.14))
     S.boundary_arrow(ax2, 62, 1.0, "湿：$h_m,\\ C_\\infty$", S.TEAL,
                      inward=False, text_offset=(0.06, -0.16))
-    ax2.text(0.0, -0.16, "$r=0$", color="white", fontsize=9.0, ha="center",
+    ax2.text(0.0, -0.16, "$r$: 0", color="white", fontsize=9.0, ha="center",
              va="top", zorder=6.9)
-    ax2.text(0.0, -0.16, "$r=0$", color=S.AMBER, fontsize=8.2, ha="center",
+    ax2.text(0.0, -0.16, "$r$: 0", color=S.AMBER, fontsize=8.2, ha="center",
              va="top", zorder=7.0)
     ax2.text(-1.52, -1.42, "横截面", fontsize=8.2, color=S.MUTED)
 
-    # ---------------- (b) 3D 透明圆柱 ----------------
+    # (b) 3D 透明圆柱
+
     ax3 = fig.add_axes([0.34, 0.03, 0.64, 0.94], projection="3d")
     S.setup_ax(ax3, elev=18, azim=-62,
                xlim=(-3.0, 3.0), ylim=(-3.0, 3.0), zlim=(-0.2, 6.4))
@@ -72,11 +74,11 @@ def build(font: str, width_mm: float, out_dir: Path, stem: str) -> tuple[Path, P
     # 轴心
     ax3.plot([0, 0], [0, 0], [0, 6], color=S.AMBER, lw=1.5,
              ls=(0, (3, 2)))
-    S.annotate3d(ax3, (0, 0, 6.05), "轴心 $r=0$", xytext=(18, 12),
+    S.annotate3d(ax3, (0, 0, 6.05), "轴心 $r$: 0", xytext=(18, 12),
                  color=S.AMBER, bold=True)
-    S.annotate3d(ax3, (2.0, 0.0, 3.0), "$R_0=2$ cm", xytext=(24, 0),
+    S.annotate3d(ax3, (2.0, 0.0, 3.0), "$R_0$: 2 cm", xytext=(24, 0),
                  color=S.BLUE)
-    S.annotate3d(ax3, (0.0, -2.0, 0.0), "$L=25$ cm（示意截取）",
+    S.annotate3d(ax3, (0.0, -2.0, 0.0), "$L$: 25 cm（示意截取）",
                  xytext=(-8, -22), color=S.MUTED, ha="right", size=8.0)
     ax3.text2D(0.78, 0.04, "三维透视", transform=ax3.transAxes,
                fontsize=8.2, color=S.MUTED)
@@ -92,7 +94,7 @@ def main() -> int:
     ap.add_argument("--out-dir", type=Path, default=Path("figures"))
     ap.add_argument("--stem", default="fig_geometry_3d")
     ap.add_argument("--font", default="Microsoft YaHei")
-    ap.add_argument("--width-mm", type=float, default=120.0)
+    ap.add_argument("--width-mm", type=float, default=180.0)
     args = ap.parse_args()
     pdf, png = build(args.font, args.width_mm, args.out_dir, args.stem)
     print(pdf)

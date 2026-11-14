@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "C9",
+  "label": "海蓝",
+  "role": "reference",
+  "description": "Seaborn 蓝阶八色：深蓝到浅蓝加灰，取自“冷色”画风测试；明度本身表达顺序，只适合有序序列，不适合无序类别。",
+  "source": "test2/颜色测试 画风“冷色”；系列色 = Seaborn blues",
+  "anchor_pair": ["#1F77B4", "#17BECF"],
+  "anchor_pair_fill": ["#6BAED6", "#9ECAE1"],
+  "categorical_line": [
+    "#1F77B4",
+    "#17BECF",
+    "#6BAED6",
+    "#3182BD",
+    "#9ECAE1",
+    "#7F7F7F",
+    "#08519C",
+    "#4292C6"
+  ],
+  "categorical_fill": [
+    "#1F77B4",
+    "#17BECF",
+    "#6BAED6",
+    "#3182BD",
+    "#9ECAE1",
+    "#7F7F7F",
+    "#08519C",
+    "#4292C6"
+  ],
+  "bar_series": [
+    "#1F77B4",
+    "#17BECF",
+    "#6BAED6",
+    "#3182BD",
+    "#9ECAE1",
+    "#7F7F7F",
+    "#08519C",
+    "#4292C6"
+  ],
+  "semantic": {
+    "ink": "#1F2937",
+    "line": "#475569",
+    "grid": "#E2E8F0",
+    "box": "#CBD5E1",
+    "warn": "#EF4444",
+    "positive": "#15803D",
+    "highlight": "#D97706",
+    "muted": "#94A3B8",
+    "paper": "#FFFFFF"
+  },
+  "sequential": "PuBu",
+  "diverging": "coolwarm",
+  "surface": "PuBu",
+  "notes": [
+    "相邻色最小 ΔE 4.6、CVD 4.7，三色低于 3:1；同色系靠明度排序，颜色不是唯一编码。",
+    "只用于有序序列（时间/档位/分位）；无序类别请用 C1–C8 或 C10。",
+    "线图必须叠加线型与标记，否则浅蓝档在白底上分不开。"
+  ]
+}

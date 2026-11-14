@@ -175,12 +175,10 @@
 % 并排双表的一半（表的 \paperfigurepair）。
 %
 % 判据不是「窄」，而是同构：列结构一模一样、只是数值与单位不同 —— 例如
-% 「30 分钟内药材的温度（°C）」与「30 分钟内药材的水分浓度（kg/kg）」，同一批时刻、
-% 同一批距离，读起来就是同一张网格的两种量。这类表**必须并排**：各自独占一个
-% table 浮动体会白占一页高度（正文 31 页里，温度表与水分浓度表共 4 对，
-% 拆开排是超页的主因之一）。参考件 `基于变物性耦合传热传质与动域模型的.pdf`
-% 就是这么做的：表 2/3、表 4/5 各并排，而「主要结果表 + 水分浓度表」列结构不同、
-% 不并排。
+% 「某时段内样品的温度（°C）」与「某时段内样品的浓度（kg/kg）」，同一批时刻、
+% 同一批位置，读起来就是同一张网格的两种量。这类表**必须并排**：各自独占一个
+% table 浮动体会白占一页高度。参考件就是这么做的：同构的两张表并排，而
+% 「主要结果表 + 浓度表」列结构不同、不并排。
 %
 % 表体直接写在环境里，不像 \paperfigurepair 那样当参数传 —— 并排表的表头常是
 % `\multirow` + `\cmidrule` 的两行结构，塞进宏参数既难写又易错。
@@ -189,10 +187,10 @@
 %
 %   \begin{table}[htbp]
 %     \centering
-%     \begin{papertablehalf}{表 2\quad 30 分钟内药材的温度（单位：$^\circ$C）}
+%     \begin{papertablehalf}{表 2\quad 某时段内样品的温度（单位：$^\circ$C）}
 %       \begin{tabular}{cccccc}
 %         \toprule
-%         \multirow{2}{*}{时间/s} & \multicolumn{5}{c}{到药材中心的距离/cm} \\
+%         \multirow{2}{*}{时间/s} & \multicolumn{5}{c}{到中心的距离/cm} \\
 %         \cmidrule(lr){2-6}
 %          & 0 & 0.5 & 1 & 1.5 & 2 \\
 %         \midrule
@@ -200,7 +198,7 @@
 %         \bottomrule
 %       \end{tabular}
 %     \end{papertablehalf}\hfill
-%     \begin{papertablehalf}{表 3\quad 30 分钟内药材的水分浓度（单位：kg/kg）}
+%     \begin{papertablehalf}{表 3\quad 某时段内样品的浓度（单位：kg/kg）}
 %       \begin{tabular}{cccccc}
 %         ... 与左表列结构完全相同 ...
 %       \end{tabular}

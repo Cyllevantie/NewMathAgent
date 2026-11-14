@@ -51,7 +51,8 @@ class ReceiptLedgerTests(unittest.TestCase):
         (self.tmp / "reports").mkdir()
         (self.tmp / "runtime/quality/feedback/run1/abc123").mkdir(parents=True)
         (self.tmp / "reports/ANALYSIS_MODELING_REPORT.md").write_text(REPORT, encoding="utf-8")
-        self.receipt(RECEIPT_REL, {"issues": [{"id": i} for i in RECEIPT_IDS]})
+        self.receipt(RECEIPT_REL, {"stage": "review",
+                                   "issues": [{"id": i} for i in RECEIPT_IDS]})
 
     def receipt(self, rel, obj):
         p = self.tmp / rel
@@ -67,7 +68,8 @@ class ReceiptLedgerTests(unittest.TestCase):
     def check(self, **kw):
         return receipt_ledger.receipt_ledger_issues(self.tmp, **kw)
 
-    # ---- 核心：记录不许自证 ----
+    # 核心：记录不许自证
+
 
     def test_probe_only_in_the_record_section_is_rejected(self):
         """核心判据：探针只出现在版本表/返修记录里 → 记录自己把自己证明了，必须判失败。
@@ -96,7 +98,8 @@ class ReceiptLedgerTests(unittest.TestCase):
         ])
         self.assertEqual(self.check(), [])
 
-    # ---- 前缀碰撞 ----
+    # 前缀碰撞
+
 
     def test_ascii_probe_is_not_fooled_by_a_longer_identifier(self):
         """回执要的是 `q4.moist_max_at_tend`，只加了 `..._minus_60s` —— 不许算命中。
@@ -123,7 +126,8 @@ class ReceiptLedgerTests(unittest.TestCase):
         ev, _ = receipt_ledger._probe_hits(lines, receipt_ledger._record_zone(lines), "对照模型")
         self.assertEqual(ev, [4])
 
-    # ---- 诚实登记的口子必须留着 ----
+    # 诚实登记的口子必须留着
+
 
     def test_honest_not_applied_passes_without_a_probe(self):
         """没做就写没做 —— 不逼人撒谎。review 下一轮照样会查，但那是它的活。"""
@@ -154,7 +158,8 @@ class ReceiptLedgerTests(unittest.TestCase):
         probs = self.check()
         self.assertTrue(any("remaining" in p for p in probs), probs)
 
-    # ---- 回执对账 ----
+    # 回执对账
+
 
     def test_every_receipt_item_must_be_answered(self):
         """不许挑着答：回执 3 条只交代 1 条 → 报出漏的那两条。"""
@@ -170,9 +175,16 @@ class ReceiptLedgerTests(unittest.TestCase):
     def test_ledger_pointing_at_the_wrong_receipt_is_rejected(self):
         """答错回执 = 答非所问：给了更新的回执却还在答旧的。"""
         self.receipt("runtime/quality/feedback/run2/def456/gate_decision.json",
-                     {"issues": [{"id": "rv3_new"}]})
+                     {"stage": "review", "issues": [{"id": "rv3_new"}]})
         self.ledger([{"id": i, "disposition": "not_applied", "reason": "x"} for i in RECEIPT_IDS])
         self.assertTrue(any("指错了" in p for p in self.check()))
+
+    def test_a_later_receipt_from_another_stage_does_not_invalidate_the_ledger(self):
+        """⑤ 审计的后续回执不该让 ② 的返修台账变成“答错回执”。"""
+        self.receipt("runtime/quality/feedback/run2/def456/gate_decision.json",
+                     {"stage": "audit", "issues": [{"id": "audit_x"}]})
+        self.ledger([{"id": i, "disposition": "not_applied", "reason": "x"} for i in RECEIPT_IDS])
+        self.assertEqual(self.check(), [])
 
     def test_an_unrelated_json_in_the_feedback_dir_is_not_a_receipt(self):
         """`feedback/` 里多出**别的** `.json`（路由档、调试档…）不许被当成一份回执。
@@ -207,7 +219,8 @@ class ReceiptLedgerTests(unittest.TestCase):
             self.assertTrue(self.check(), f"{bad!r} 应当报问题而不是崩")
 
 
-# ---------------- 复合判词：一个探针不能签整条 ----------------
+# 复合判词：一个探针不能签整条
+
 #
 # 回执的 `fix` 里是 ①②③④ 四小项（补假设 / 改写理由 / 换论证方式 / 补披露清单）时，
 # 只给一个探针（对应其中一个小项）就签 `applied`，会让「改了一半、记 applied」照样过关，

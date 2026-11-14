@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "figure-lab color family",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "label",
+    "role",
+    "description",
+    "anchor_pair",
+    "anchor_pair_fill",
+    "categorical_line",
+    "categorical_fill",
+    "bar_series",
+    "semantic",
+    "sequential",
+    "diverging",
+    "surface"
+  ],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "id": {"type": "string", "pattern": "^C[0-9]+$"},
+    "label": {"type": "string", "minLength": 1},
+    "role": {"type": "string", "enum": ["reference", "generated"]},
+    "description": {"type": "string"},
+    "source": {"type": "string"},
+    "anchor_pair": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "items": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}
+    },
+    "anchor_pair_fill": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "items": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}
+    },
+    "categorical_line": {
+      "type": "array", "minItems": 6, "maxItems": 12,
+      "items": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}
+    },
+    "categorical_fill": {
+      "type": "array", "minItems": 6, "maxItems": 12,
+      "items": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}
+    },
+    "bar_series": {
+      "type": "array", "minItems": 6, "maxItems": 12,
+      "items": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}
+    },
+    "semantic": {
+      "type": "object",
+      "required": ["ink", "line", "grid", "box", "warn", "positive", "highlight", "muted", "paper"],
+      "additionalProperties": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}
+    },
+    "sequential": {"type": "string"},
+    "diverging": {"type": "string"},
+    "surface": {"type": "string"},
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "seed": {"type": "string"},
+        "rotation_deg": {"type": "number"},
+        "categorical_base": {"type": "string"},
+        "paper_id": {"type": "string"}
+      }
+    },
+    "notes": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": false
+}

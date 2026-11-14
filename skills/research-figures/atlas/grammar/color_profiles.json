@@ -1,0 +1,2250 @@
+{
+  "schema_version": 1,
+  "source": "manifest family/drawing_mode + AST STYLE keys; review auto",
+  "families": [
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5",
+    "C6",
+    "C7",
+    "C8",
+    "C9",
+    "C10"
+  ],
+  "figures": {
+    "D99": {
+      "name": "2D 剖切结构图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D94": {
+      "name": "3D 二次曲面",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D75": {
+      "name": "3D 分组柱图",
+      "family": "field3d",
+      "scope": "category",
+      "binding": "flat",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D25": {
+      "name": "3D 响应面",
+      "family": "field3d",
+      "scope": "magnitude",
+      "binding": "statistical",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": "response_surface",
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D26": {
+      "name": "3D 曲面 + 投影",
+      "family": "field3d",
+      "scope": "magnitude",
+      "binding": "statistical",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": "response_surface",
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D73": {
+      "name": "3D 柱状矩阵",
+      "family": "field3d",
+      "scope": "magnitude",
+      "binding": "locked",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D96": {
+      "name": "3D 瀑布剖面",
+      "family": "field3d",
+      "scope": "magnitude",
+      "binding": "locked",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D30": {
+      "name": "CV ROC + 波动带",
+      "family": "line",
+      "scope": "series",
+      "binding": "flat",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D22": {
+      "name": "ROC 曲线",
+      "family": "line",
+      "scope": "series",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D31": {
+      "name": "SHAP 组合图",
+      "family": "matrix",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D57": {
+      "name": "SHAP 蜂群图",
+      "family": "matrix",
+      "scope": "magnitude",
+      "binding": "locked",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": "shap",
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D48": {
+      "name": "STL 分解图",
+      "family": "line",
+      "scope": "series",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D23": {
+      "name": "Taylor 图",
+      "family": "circular",
+      "scope": "series",
+      "binding": "custom:D23",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D132": {
+      "name": "上下限轨迹图",
+      "family": "line",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D50": {
+      "name": "下三角相关矩阵",
+      "family": "matrix",
+      "scope": "magnitude",
+      "binding": "custom:D50",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": "correlation",
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D47": {
+      "name": "主图 + 残差条带",
+      "family": "line",
+      "scope": "locked",
+      "binding": "statistical",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D29": {
+      "name": "事件时间轴",
+      "family": "line",
+      "scope": "locked",
+      "binding": "statistical",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D97": {
+      "name": "二维密度等高线",
+      "family": "field3d",
+      "scope": "magnitude",
+      "binding": "locked",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D144": {
+      "name": "全场局部放大图",
+      "family": "field3d",
+      "scope": "magnitude",
+      "binding": "locked",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D36": {
+      "name": "全小提琴",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D119": {
+      "name": "几何构造图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D35": {
+      "name": "分布总装图",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D125": {
+      "name": "分步流程示意图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D138": {
+      "name": "分类分组散点图",
+      "family": "distribution",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D10": {
+      "name": "分组云雨",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D137": {
+      "name": "分组散点均值图",
+      "family": "distribution",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D16": {
+      "name": "分组柱",
+      "family": "category",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D09": {
+      "name": "分组箱线",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D59": {
+      "name": "分组配对云雨图",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "custom:D59",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D06": {
+      "name": "分面小倍图",
+      "family": "line",
+      "scope": "locked",
+      "binding": "statistical",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D140": {
+      "name": "分面柱状图",
+      "family": "category",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D128": {
+      "name": "前后对比条形图",
+      "family": "category",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D62": {
+      "name": "剖面曲线 + 背景柱",
+      "family": "line",
+      "scope": "category",
+      "binding": "flat",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D04": {
+      "name": "动域物理场",
+      "family": "field3d",
+      "scope": "magnitude",
+      "binding": "statistical",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D115": {
+      "name": "区域交叠图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D131": {
+      "name": "半径展开有限体积图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D105": {
+      "name": "半球壳剖切",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D139": {
+      "name": "单因素敏感性小倍图",
+      "family": "line",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D58": {
+      "name": "双分布直方图 + KDE 对比",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "custom:D58",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D135": {
+      "name": "双热图对比",
+      "family": "matrix",
+      "scope": "magnitude",
+      "binding": "locked",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D136": {
+      "name": "双甘特对比",
+      "family": "category",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D111": {
+      "name": "双轴折线图",
+      "family": "line",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D78": {
+      "name": "双轴柱线组合图",
+      "family": "category",
+      "scope": "category",
+      "binding": "custom:D78",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D88": {
+      "name": "受力分析图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D37": {
+      "name": "叠加直方图",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D108": {
+      "name": "同心多层圆筒截面",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D32": {
+      "name": "和弦图",
+      "family": "circular",
+      "scope": "category",
+      "binding": "custom:D32",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D122": {
+      "name": "四象限分组散点",
+      "family": "line",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D49": {
+      "name": "回归散点图",
+      "family": "line",
+      "scope": "locked",
+      "binding": "flat",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D145": {
+      "name": "图论计数图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D130": {
+      "name": "圆截面控制体图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D109": {
+      "name": "圆柱体径向场剖切",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D102": {
+      "name": "圆柱体斜切剖",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D114": {
+      "name": "圆柱径向传递双联图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D106": {
+      "name": "圆环体四分之一剖切",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D91": {
+      "name": "圆锥截面",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D90": {
+      "name": "圆锥曲线",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D13": {
+      "name": "场分窗半小提琴",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D11": {
+      "name": "场分组云雨",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D03": {
+      "name": "场剖面瀑布",
+      "family": "line",
+      "scope": "locked",
+      "binding": "statistical",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D66": {
+      "name": "场图 + 前沿曲线",
+      "family": "field3d",
+      "scope": "magnitude",
+      "binding": "locked",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D01": {
+      "name": "场热力图",
+      "family": "field3d",
+      "scope": "magnitude",
+      "binding": "statistical",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D02": {
+      "name": "场等高线",
+      "family": "field3d",
+      "scope": "magnitude",
+      "binding": "statistical",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D70": {
+      "name": "均值点图",
+      "family": "line",
+      "scope": "locked",
+      "binding": "flat",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D17": {
+      "name": "堆叠组成",
+      "family": "category",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D61": {
+      "name": "多分类 SHAP 组合",
+      "family": "matrix",
+      "scope": "category",
+      "binding": "custom:D61",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D69": {
+      "name": "多序列折线图",
+      "family": "line",
+      "scope": "series",
+      "binding": "custom:D69",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D05": {
+      "name": "多时刻剖面族",
+      "family": "line",
+      "scope": "locked",
+      "binding": "statistical",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D56": {
+      "name": "多系列水平堆叠条形图",
+      "family": "category",
+      "scope": "category",
+      "binding": "custom:D56",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D134": {
+      "name": "多面板时序总装图",
+      "family": "line",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D63": {
+      "name": "多面板点区间图",
+      "family": "category",
+      "scope": "series",
+      "binding": "flat",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D42": {
+      "name": "实体关系示意图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D65": {
+      "name": "密度散点 + 拟合线",
+      "family": "line",
+      "scope": "locked",
+      "binding": "flat",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D60": {
+      "name": "小型散点矩阵",
+      "family": "matrix",
+      "scope": "magnitude",
+      "binding": "locked",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": "correlation",
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D87": {
+      "name": "小车轨道",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D39": {
+      "name": "山脊线",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D72": {
+      "name": "带数值标签的条形图",
+      "family": "category",
+      "scope": "category",
+      "binding": "flat",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D18": {
+      "name": "带数字矩阵热力图",
+      "family": "matrix",
+      "scope": "magnitude",
+      "binding": "statistical",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D80": {
+      "name": "弧形网络图",
+      "family": "circular",
+      "scope": "series",
+      "binding": "custom:D80",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D86": {
+      "name": "弹簧振子",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D110": {
+      "name": "径向离散双联图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D89": {
+      "name": "悬挂平衡",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D113": {
+      "name": "截面场云图",
+      "family": "field3d",
+      "scope": "magnitude",
+      "binding": "locked",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D117": {
+      "name": "扇形区间图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D15": {
+      "name": "抽样柱",
+      "family": "category",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D107": {
+      "name": "收敛-扩张喷管剖面",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D28": {
+      "name": "收敛曲线",
+      "family": "line",
+      "scope": "series",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D71": {
+      "name": "敏感性点图",
+      "family": "category",
+      "scope": "series",
+      "binding": "flat",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D68": {
+      "name": "敏感性点图小倍图",
+      "family": "category",
+      "scope": "series",
+      "binding": "flat",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D46": {
+      "name": "敏感性龙卷风",
+      "family": "category",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D20": {
+      "name": "散点矩阵",
+      "family": "matrix",
+      "scope": "magnitude",
+      "binding": "statistical",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D82": {
+      "name": "斜面受力图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D123": {
+      "name": "时间分解条形图",
+      "family": "category",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D133": {
+      "name": "时间片条带图",
+      "family": "category",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D121": {
+      "name": "时频占用图",
+      "family": "category",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D92": {
+      "name": "极坐标图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D141": {
+      "name": "横向数值条形图",
+      "family": "category",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D142": {
+      "name": "正负堆叠柱图",
+      "family": "category",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D40": {
+      "name": "残差图",
+      "family": "line",
+      "scope": "locked",
+      "binding": "statistical",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D64": {
+      "name": "气泡矩阵图",
+      "family": "matrix",
+      "scope": "magnitude",
+      "binding": "locked",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D83": {
+      "name": "水平受力图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D51": {
+      "name": "水平堆积条形图",
+      "family": "category",
+      "scope": "category",
+      "binding": "custom:D51",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D95": {
+      "name": "注释折线图",
+      "family": "line",
+      "scope": "series",
+      "binding": "flat",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D41": {
+      "name": "流线场",
+      "family": "field3d",
+      "scope": "magnitude",
+      "binding": "statistical",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D101": {
+      "name": "渐变蓝结构图",
+      "family": "mechanism",
+      "scope": "fixed",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D84": {
+      "name": "滑轮组",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D93": {
+      "name": "滚轮轨迹图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D44": {
+      "name": "火山图",
+      "family": "line",
+      "scope": "locked",
+      "binding": "statistical",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D14": {
+      "name": "点区间图",
+      "family": "category",
+      "scope": "series",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D77": {
+      "name": "热图 + 侧条形图",
+      "family": "matrix",
+      "scope": "magnitude",
+      "binding": "custom:D77",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": "heatmap",
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D74": {
+      "name": "环形条形图",
+      "family": "circular",
+      "scope": "category",
+      "binding": "custom:D74",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D76": {
+      "name": "环形树 + 注释环",
+      "family": "circular",
+      "scope": "category",
+      "binding": "custom:D76",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D33": {
+      "name": "环形热图",
+      "family": "circular",
+      "scope": "magnitude",
+      "binding": "custom:D33",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D81": {
+      "name": "环形网络图",
+      "family": "circular",
+      "scope": "series",
+      "binding": "custom:D81",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D104": {
+      "name": "球体四分之一剖切",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D54": {
+      "name": "直方图 + 密度曲线",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "flat",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D19": {
+      "name": "相关矩阵",
+      "family": "matrix",
+      "scope": "magnitude",
+      "binding": "statistical",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": "correlation",
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D79": {
+      "name": "相关矩阵 + Mantel 连线",
+      "family": "matrix",
+      "scope": "magnitude",
+      "binding": "locked",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": "correlation",
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D34": {
+      "name": "相关矩阵 + 半边小提琴",
+      "family": "matrix",
+      "scope": "magnitude",
+      "binding": "statistical",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": "correlation",
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D67": {
+      "name": "相图 + 时间轨迹",
+      "family": "field3d",
+      "scope": "magnitude",
+      "binding": "locked",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D27": {
+      "name": "相轨迹",
+      "family": "line",
+      "scope": "locked",
+      "binding": "statistical",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D103": {
+      "name": "空心圆筒剖切",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D100": {
+      "name": "等轴测线框结构图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D53": {
+      "name": "箱线均值折线图",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "custom:D53",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D38": {
+      "name": "经验累计分布",
+      "family": "line",
+      "scope": "series",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D143": {
+      "name": "网格占用图",
+      "family": "category",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D12": {
+      "name": "背靠背半小提琴",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D43": {
+      "name": "行列点阵",
+      "family": "matrix",
+      "scope": "magnitude",
+      "binding": "statistical",
+      "families": [
+        "C1"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [
+        "quantity_cmap"
+      ],
+      "review": "auto"
+    },
+    "D116": {
+      "name": "覆盖布局图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D127": {
+      "name": "调度甘特图",
+      "family": "category",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D45": {
+      "name": "贡献瀑布",
+      "family": "category",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D118": {
+      "name": "路径规划图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D129": {
+      "name": "轴测几何草图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D85": {
+      "name": "连接体",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D98": {
+      "name": "透明线框结构图",
+      "family": "mechanism",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D07": {
+      "name": "配对云雨",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D55": {
+      "name": "配对半小提琴组图",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "custom:D55",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D08": {
+      "name": "配对哑铃",
+      "family": "distribution",
+      "scope": "series",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D112": {
+      "name": "阶段划分时序图",
+      "family": "line",
+      "scope": "locked",
+      "binding": "locked",
+      "families": [],
+      "default": null,
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D52": {
+      "name": "雨云图",
+      "family": "distribution",
+      "scope": "category",
+      "binding": "custom:D52",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D24": {
+      "name": "雷达图",
+      "family": "circular",
+      "scope": "series",
+      "binding": "statistical",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    },
+    "D21": {
+      "name": "预测-观测边缘图",
+      "family": "line",
+      "scope": "series",
+      "binding": "custom:D21",
+      "families": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "default": "C1",
+      "semantic_key": null,
+      "locked": [],
+      "review": "auto"
+    }
+  }
+}

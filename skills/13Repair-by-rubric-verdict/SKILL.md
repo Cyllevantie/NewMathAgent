@@ -1,41 +1,47 @@
 ---
 name: 13Repair-by-rubric-verdict
-description: "按评分标判词定点返修（12Rubric-final 之后）。只做论文侧修改——措辞、结构、摘要与结论表述、创新点的表达、图文编辑；动手前逐条复核判词属实，不属实的记 not_reproduced 不动稿；评分标建议加的主观第一人称一律写成「本文」。模型/数值/实现类判词不在这里改，回退各自生产阶段。改完由驱动对当前版本重跑 12Rubric-final 复评一次。"
-allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
+description: "按内容门禁判词定点返修（⑪/⑫/⑮ 交下的论文侧判词）。只改论文侧：措辞、结构、摘要与结论表述、创新点表达、图文编辑；动手前逐条复核判词，不属实记 not_reproduced 不动稿；评分标建议的主观第一人称统一写「本文」。模型/数值/实现类判词回各生产阶段。改完由驱动对交出判词的那一关复评一次。"
+allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob
 ---
 
-# 按评分判词定点返修
+# 按内容门禁判词定点返修
 
 > 通用执行纪律（增量返修 / 缩比预估 / 分段落盘 / 方法标记 / 返修只动清单内）见 `../_references/stage_discipline.md`。
 > 本阶段适用：一（增量返修，含 1.1 探针复用）、五（返修只动清单内）。
-> 探针/量测脚本要复用（通用纪律 一·1.1）：本轮写的取证/量测脚本一律留在 `_tmp/`
-> （另有散落的在 `tmp/`，两个都要看）；下一轮开工第一步 = `ls _tmp/ tmp/` → 把上一轮
-> 为同一批对象写过的脚本先原样重跑（秒级，确认数在当前版本里还成立）→ 只对本轮新出现或改过
-> 的对象写新脚本。别每轮从零重写 —— 全链 776 个自写脚本里 **683 个（88%）只被用过一次**
-> 就再也没人碰。复用探针 ≠ 跳过复核：探针只是取证手段，判定仍逐条对着当前版本做。
+> 探针留在 `_tmp/`；下一轮先 `ls _tmp/ tmp/` 复用，再补新探针。探针只作取证，判定仍逐条对当前版本核。
 > 豁免：二（缩比预估）、三（分段落盘）、四（方法标记）—— 本阶段只改文稿，不跑长计算。
 
-本阶段位于 12Rubric-final 之后，是「找漏洞 → 改漏洞」里的「改」。
-它的输入是 `reports/RUBRIC_REVIEW.md` 与 `reports/RUBRIC_REVIEW.verdict.json` 里的判词清单。
+本阶段是「找漏洞 → 改漏洞」里的「改」，由驱动按交接单调用。
+它可以接三个内容门禁的论文侧判词，**判词来源以驱动注入的【本轮交接单】为准**：
 
-> 没事时不会跑你：`12Rubric-final` 明确通过（只剩轻微项）时，驱动会跳过本阶段 ——
-> 没有判词可处置，白调一次 agent 不值当。真的想强制跑，从 `12Rubric-final` 重跑
-> （它会重新判词，判出东西来本阶段自然就跑了）。
+| 交接方 | 判词原文 |
+|---|---|
+| ⑪ `11Cross-question-check` | `reports/CROSS_QUESTION_REVIEW.md` + `.verdict.json` |
+| ⑫ `12Rubric-final` | `reports/RUBRIC_REVIEW.md` + `.verdict.json` |
+| ⑮ `15Verification` | `reports/VERIFY_REPORT.md` + `.verdict.json` |
+
+**不要默认读 `RUBRIC_REVIEW.md`**：交接方不是 ⑫ 时，那份报告可能早已 PASS 或与本次判词无关；
+按交接单里的路径读，只处置 `fix_required` / 交接单点名的 id。
+
+> 没事时不会跑你：**没有 ⑪/⑫/⑮ 的交接单**、且 `12Rubric-final` 明确通过（只剩轻微项）时，
+> 驱动会跳过本阶段 —— 没有判词可处置，白调一次 agent 不值当。若 ⑪/⑮ 交下了论文侧判词，
+> 即使 ⑫ 已 PASS 也会跑。真的想强制跑，从 `12Rubric-final` 重跑（它会重新判词，
+> 判出东西来本阶段自然就跑了）。
 
 ## 它不是 `write` 的替代品
 
 `write` 在别处的回退边（`10Math-proof-gate→write`、`11Cross-question-check→write`）一字未动。
-本阶段只服务 `12Rubric-final` 一家。这决定了下面的边界是硬的。
+本阶段只执行 ⑪/⑫/⑮ 已经判过的**论文侧**判词，不重新判、不重写整篇。这决定了下面的边界是硬的。
 
 ## 边界：只能改论文侧
 
 | 归本阶段（改文稿即可） | 不归本阶段（改了就是洗白） |
 |---|---|
-| 措辞、句式、段落结构 | 模型选错 / 假设不合理 → `3analysis` |
-| 摘要、结论的表述（不改变其数值口径） | 数值、指标、口径错了 → `5coding` |
-| 创新点的表达（把已有的创新讲清楚） | 创新点本身不存在（模型确实没改进）→ `3analysis` |
+| 措辞、句式、段落结构 | 模型选错 / 假设不合理 → `2Modeling-design` |
+| 摘要、结论的表述（不改变其数值口径） | 结果/数值本身错 → `4Coding-and-computation`；论文抄错但结果正确 → `9Paper-writing` 按结果订正 |
+| 创新点的表达（把已有的创新讲清楚） | 创新点本身不存在（模型确实没改进）→ `2Modeling-design` |
 | 可解释性叙述、优缺点表述 | 检验没做 → `6Robustness` |
-| 图文编辑、图注、图表标题 | 图画错了 → `7Route-diagram` |
+| 图注/图表标题的**文字表述**（不改编号、位置、浮体与图元） | 版式/图文编辑 → `14Layout-and-format`；图画错了 → `7Route-diagram` |
 | 引用位置与格式 | 版式（浮体/超页/编译）→ `14Layout-and-format` |
 
 判据：动手前问「这只是换一种说法，还是换了事实？」若是换了事实 —— 停手，
@@ -57,6 +63,14 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 
 四条都要落进 `reports/FIX_REPORT.json` 的 `items`，驱动会逐条对账（见「必须产出」）。
 
+**中心公式/选择规则的特殊边界**：判词若要求改中心公式、选择规则或阈值口径，先读
+`reports/IMPLEMENTATION_AUDIT.json`。`verdict=PASS` 的契约项**不得在本阶段改数学含义**
+（改措辞、换符号、重排公式可以，必须与认证的 statement/invariant 等价）。分两种情形：
+论文与 PASS 契约不一致（设计本身正确）→ 记 `out_of_scope`，回 `9Paper-writing` 按认证
+statement/invariant 改写；只有要改认证的 statement/invariant（设计本身错）才回
+`audit`/`analysis`。不要把“论文抄错公式”当成“要改设计”送上去重审。
+⑩ 不会在本阶段之后重跑；任何数学含义变化都必须走 `out_of_scope` 交回对应阶段，不要指望门禁兜底。
+
 `not_reproduced` 这一栏是防「照着判词改坏本来对的东西」的机械手段 ——
 与 `stage_discipline.md` 第五节「改前留副本、改后 diff、清单外一律回退」同源。
 它和"改好了"一样是合格的产出，不要为了显得有产出而硬改。
@@ -73,15 +87,29 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 
 这一条不做全文禁词扫描：只在按判词改写时遵守，不加到 `15Verification` 的文本门禁里。
 
+## 硬规则三：这是返修，不是复审——不得为自证再开 Agent/Workflow
+
+本阶段是**执行器**：⑪/⑫/⑮ 已经独立判过，判词的可信度不由你再组织一轮审查来证明。
+
+- **禁止** spawn Agent、Workflow，或自建 `independent-review` / 对抗复核 / post-edit audit；
+  这些会重复判词、把短返修拖成整轮重跑。
+- 判词真实性只用**一次** `grep`/`diff`/读原文复核；不属实就写 `not_reproduced`，
+  属模型/数值/实现类就写 `out_of_scope`，都不改稿。
+- 有**争议**的单条判词，允许做一次只读核对（读文件/跑一条短命令），**不允许**再拆多个
+  复核体或做多轮对抗验证。
+- 批量改完再编译（正文两遍、附录两遍），不要每改一条就 `xelatex`；编译后按 SKILL
+  的页数顺序核一次。页数涨了按 §6 压或交 ⑭，不要用“再开 agent 找压缩点”。
+
 ## 执行方式
 
-1. 读 `reports/RUBRIC_REVIEW.md` 的判词清单，按 tier 从高到低处理（`fatal` → `must`；
-   `optional` 默认不动）。
+1. 读**交接单指定的**判词报告（⑪ `CROSS_QUESTION_REVIEW.md` / ⑫ `RUBRIC_REVIEW.md` /
+   ⑮ `VERIFY_REPORT.md`）及其 `.verdict.json`，按 tier / severity 从高到低处理；
+   不要默认去读 `RUBRIC_REVIEW.md`。
 2. 只处理 `claim` 类判词（论文侧）。清单里若混着模型类判词，说明驱动本该回退而不是
-   调起本阶段 —— 停手，在报告里写明并把 `target` 交回。
-3. 逐条复核 → 属实才改。修的时候要确认 12 说的是真的再修，**别把正确的改错了** —— 判词说的位置/数字，先自己到
-   `paper/` 与 `results/` 里核一遍：复核不属实（或已被别处修过）就在处置表里记
-   `not_reproduced` + 依据，一个字都不改；只有核实属实才动笔。宁可少改一条，
+   调起本阶段 —— 模型类项逐条记 `out_of_scope` 交回对应阶段，claim 类项照常修，不要整单停手。
+3. 逐条复核 → 属实才改。修的时候要确认**交接方**说的是真的再修，**别把正确的改错了** ——
+   判词说的位置/数字，先自己到 `paper/` 与 `results/` 里核一遍：复核不属实（或已被别处修过）
+   就在处置表里记 `not_reproduced` + 依据，一个字都不改；只有核实属实才动笔。宁可少改一条，
    不可凭判词转述去改一条本来是对的。
 4. 改前留副本：`cp paper/sections/X.tex tmp/X.tex.before`；改完 `diff` 出全部改动行，
    逐行确认每一处都对应判词清单里的某一条；清单外的改动一律回退。
@@ -119,8 +147,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
      "evidence": "paper/sections/5_problem2.tex:88 —— 原「在此基础上，本文进一步分析了…」已按判词改写",
      "recheck": "grep -c \"在此基础上\" paper/sections/*.tex → 0；xelatex 两遍通过"},
     {"id": "R-7",  "disposition": "not_reproduced",
-     "evidence": "判词称「全文无灵敏度分析」，实际 paper/sections/6_check.tex:12 有 6.2 灵敏度分析整节，"
-                 "含 3 组参数扰动表与 1 张可视化",
+     "evidence": "判词称「全文无灵敏度分析」，实际 paper/sections/6_check.tex:12 有 6.2 灵敏度分析整节，含 3 组参数扰动表与 1 张可视化",
      "recheck": ""},
     {"id": "R-11", "disposition": "deferred",
      "evidence": "判词为 optional：建议补一组与 XX 方法的对比实验。估计需 code 跑 40–60 min + 重出 2 张图 + 改摘要与结论各一句",
@@ -144,7 +171,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 ### ② `reports/FIX_REPORT.md`（人读）
 
 ```markdown
-# 按评分判词返修报告
+# 按内容门禁判词返修报告
 
 ## 整题结论：DONE / PARTIAL
 ## 逐条处置

@@ -32,7 +32,7 @@ def _is_paper_build_output(p):
     ② write 的回执下一轮必然失配 → 整篇论文被无谓重写。
     main.tex 保留（改 tex 才是真的改论文），figures/ 里的图保留（不是 main 的构建产物）。
     `paper_appendix/` 同理：它的 main.pdf/.aux/.log 也是编译副产物 —— ⑯ demo 会重编
-    `附录A.pdf`，若这些字节进指纹，重启就会连锁重跑 ⑨/⑭/⑮（2026-10-17 审计实测）。
+    `附录A.pdf`，若这些字节进指纹，重启就会连锁重跑 ⑨/⑭/⑮。
     """
     if p.name.endswith(".synctex.gz"):
         return True

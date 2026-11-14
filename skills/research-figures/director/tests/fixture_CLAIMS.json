@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "bundles": {
+    "q1_field": ["Q1.1", "Q1.2"]
+  },
+  "claims": [
+    {
+      "claim_id": "Q1.1",
+      "statement": "预热段温度由中心 28.0 °C 升到表面 36.8 °C，径向梯度随时间增大。",
+      "claim_type": "trend",
+      "section": "Q1",
+      "bundle": "q1_field",
+      "importance": "primary",
+      "evidence_refs": ["figdata_q1.npz:T_C", "figdata_q1.npz:table1"],
+      "falsifier": "若 1800 s 时表面温度不高于中心，则 claim 不成立。"
+    },
+    {
+      "claim_id": "Q1.2",
+      "statement": "低含水率区域占比在 0.15 kg/kg 判据下随预热时间由 62 % 收缩到 18 %。",
+      "claim_type": "trend",
+      "section": "Q1",
+      "bundle": "q1_field",
+      "importance": "secondary",
+      "evidence_refs": ["figdata_q1.npz:C", "figdata_q1.npz:area_fraction"],
+      "falsifier": "若 1800 s 时低含水率区域占比仍高于 40 %，则 claim 不成立。"
+    }
+  ]
+}

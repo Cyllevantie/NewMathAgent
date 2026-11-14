@@ -274,10 +274,9 @@ class StyleDefaultsTests(unittest.TestCase):
         self.assertIn("heatmap", cfg["chart_mix"]["field_over_spacetime"])
         self.assertNotIn("require_one_non_line_per_question", cfg["chart_mix"])
         self.assertNotIn("min_data_figures_per_question", cfg["chart_mix"])
-        sel = cfg["chart_mix"]["selection"]
-        self.assertEqual(sel["mode"], "claim_driven")
-        self.assertGreaterEqual(sel["min_candidates_per_figure"], 2)
-        self.assertTrue(sel["require_distinct_visual_encodings"])
+        self.assertNotIn("selection", cfg["chart_mix"],
+                         "候选数量不是配额；claim 类型与证据结构决定候选池")
+        self.assertIn("recipe_groups", cfg["chart_mix"])
         self.assertEqual(cfg["quality"]["minimum_width_px"], 800)
 
 
@@ -295,7 +294,7 @@ class DrawioLayoutTests(unittest.TestCase):
     同时**必须保住另外两条豁免**（背景块、文字压文字），否则会全量误报。
     """
 
-    CHECKER = PROJECT / "skills/paper-diagram/scripts/check_layout.py"
+    CHECKER = PROJECT / "skills/research-figures/diagrams/scripts/check_layout.py"
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -598,7 +597,7 @@ class DrawioCheckerCrashTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         (self.root / "figures").mkdir()
-        (self.root / "skills/paper-diagram/scripts").mkdir(parents=True)
+        (self.root / "skills/research-figures/diagrams/scripts").mkdir(parents=True)
         (self.root / "figures/x.drawio").write_text("<mxfile/>", encoding="utf-8")
 
     def _entry(self):
@@ -616,7 +615,7 @@ class DrawioCheckerCrashTests(unittest.TestCase):
                     "    sys.stdout.reconfigure(encoding='utf-8', errors='replace')\n"
                     "except Exception:\n"
                     "    pass\n")
-        (self.root / "skills/paper-diagram/scripts/check_layout.py").write_text(
+        (self.root / "skills/research-figures/diagrams/scripts/check_layout.py").write_text(
             prologue + body, encoding="utf-8")
 
     def test_a_crashing_checker_passes_and_warns_on_stderr(self):
@@ -909,8 +908,9 @@ class ColormapLowEndTests(unittest.TestCase):
     def test_every_registered_scale_starts_at_a_visible_colour(self):
         """**登记表里每个量**的低端都不许近白 —— 不限带 slice 的那些。
 
-        水分/浓度现在用 `viridis`（低端深紫），`slice` 只剩 residual 用；
-        但判据与实现无关：任何色阶只要低端近白，一大片低值区就会变成米白底、吃掉白线。
+        水分/浓度/扩散用 `viridis`（低端深紫）；residual/dry_time/participation/axis_ratio
+        用 `slice` 裁掉近白低端。判据与实现无关：任何色阶只要低端近白，一大片低值区
+        就会变成米白底、吃掉白线。
         """
         import json
         cfg = json.loads((PROJECT / "config/visualization.json").read_text(encoding="utf-8"))

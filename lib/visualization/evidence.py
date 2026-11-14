@@ -107,14 +107,15 @@ def stray_script_note(script):
 
 
 def register(root, figure_id, *, artifacts, sources, script, claim, caption, width_mm,
-             auto_issues=(), included=True):
+             height_mm=None, auto_issues=(), included=True):
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", figure_id):
         raise ValueError("Use a stable semantic figure id (letters/digits/_/-)")
     if not sources or not artifacts or not claim.strip() or not caption.strip() or width_mm <= 0:
         raise ValueError("Sources, assets, claim, caption and positive final width are required")
     entry = dict(artifacts=list(artifacts), sources=list(sources), script=script,
-                 claim=claim, caption=caption, width_mm=width_mm, included=included,
-                 auto_issues=list(auto_issues), review={"status": "pending"})
+                 claim=claim, caption=caption, width_mm=width_mm, height_mm=height_mm,
+                 included=included, auto_issues=list(auto_issues),
+                 review={"status": "pending"})
     entry["snapshot"] = snapshot(root, entry)
     _mutate(root, lambda data: data["figures"].__setitem__(figure_id, entry))
     note = stray_script_note(script)
@@ -146,7 +147,7 @@ def review(root, figure_id, *, reviewer, note):
     _mutate(root, _apply)     # `_apply` 里抛错 → 不落盘（write 在 change 之后）
 
 
-LAYOUT_CHECKER = "skills/paper-diagram/scripts/check_layout.py"
+LAYOUT_CHECKER = "skills/research-figures/diagrams/scripts/check_layout.py"
 
 
 def _drawio_layout_issues(root, key, entry):
@@ -212,8 +213,8 @@ def audit(root):
         for key, entry in data["figures"].items():
             registered.update(entry["artifacts"])
             # 已经写在盘上的"脚本住 code/"也要**每次都报一次**（只提醒、不进 issues）：
-            # 光靠 register() 那次提醒，对**已经登记过**的旧账就再也不响了 ——
-            # 而它正是不改就会一直拖着连锁重跑的那一笔。
+            # 只在 register() 时提醒一次，对已经登记过的图就不再报 ——
+            # 脚本留在 code/ 会让后续阶段反复重跑，所以每次 audit 都要再报。
             note = stray_script_note(entry.get("script"))
             if note and note not in stray_seen:
                 stray_seen.add(note)

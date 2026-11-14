@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "C6",
+  "label": "蓝橙",
+  "role": "reference",
+  "description": "Okabe-Ito 色盲友好八色：蓝/朱红/绿/粉/橙/天蓝/黄/黑，取自“科研”画风测试；只换系列色，白底细轴的画风不变。",
+  "source": "test2/颜色测试 画风“科研”；系列色 = Okabe-Ito",
+  "anchor_pair": ["#0072B2", "#D55E00"],
+  "anchor_pair_fill": ["#56B4E9", "#E69F00"],
+  "categorical_line": [
+    "#0072B2",
+    "#D55E00",
+    "#009E73",
+    "#CC79A7",
+    "#E69F00",
+    "#56B4E9",
+    "#F0E442",
+    "#000000"
+  ],
+  "categorical_fill": [
+    "#0072B2",
+    "#D55E00",
+    "#009E73",
+    "#CC79A7",
+    "#E69F00",
+    "#56B4E9",
+    "#F0E442",
+    "#000000"
+  ],
+  "bar_series": [
+    "#0072B2",
+    "#D55E00",
+    "#009E73",
+    "#CC79A7",
+    "#E69F00",
+    "#56B4E9",
+    "#F0E442",
+    "#000000"
+  ],
+  "semantic": {
+    "ink": "#1F2937",
+    "line": "#475569",
+    "grid": "#E2E8F0",
+    "box": "#CBD5E1",
+    "warn": "#EF4444",
+    "positive": "#15803D",
+    "highlight": "#D97706",
+    "muted": "#94A3B8",
+    "paper": "#FFFFFF"
+  },
+  "sequential": "viridis",
+  "diverging": "RdBu_r",
+  "surface": "viridis",
+  "notes": [
+    "对白对比度：前四色 5.2/3.9/3.4/3.1，过 3:1；#E69F00 2.3、#56B4E9 2.3、#F0E442 1.3 偏低。",
+    "浅色档只用于柱/面积/大标记；线/文字用前四色，或叠加线型与标记。",
+    "黑色是 Okabe-Ito 的第八色，只当数据色，不替代 semantic.ink。"
+  ]
+}

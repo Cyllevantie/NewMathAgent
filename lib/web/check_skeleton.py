@@ -1,20 +1,30 @@
 # -*- coding: utf-8 -*-
-"""骨架与版式对账：正文小节的标题、符号表的列、表的并排、措辞。
+r"""骨架与版式对账：正文小节的标题、符号表的列、表的并排、措辞。
 
 **给 `9Paper-writing` 收尾自检用**（也给人工排查用）。
 
-四类检查：
+五类检查：
 
 1. **骨架**（`skeleton_issues`）——章节标题序列对不对。
 2. **符号表形制**（`_symbols_problems`）——`4_symbols.tex` 必须是**三列：符号 / 含义 / 单位**，
-   单位**单独成列**，不得塞进含义列的括号里（参考件
-   `基于变物性耦合传热传质与动域模型的.pdf` 即此形制）。写成两列
-   `$\rho$ & 湿基密度（kg/m$^3$）` 即版式不符，故机械核。
+   单位**单独成列**，不得塞进含义列的括号里（参考件的符号表即此形制）。写成两列
+   `$\rho$ & 密度（kg/m$^3$）` 即版式不符，故机械核。
 3. **表的并排**（`_table_pairing_problems`）——列结构与行数**完全相同**的两张表
-   （典型：温度表与水分浓度表，同一批时刻 × 同一批距离）必须并排，各自独占会白占
-   约一页高度（参考件的表 2/3、表 4/5 即如此）。
-4. **措辞**（`_wording_problems`）——**全文不要引号**（`""` `“”` `「」` `『』`）、
-   **括号里不写解释**。
+   （典型：同构的两张表，共用同一批行标签与列标签）必须并排，各自独占会白占
+   约一页高度（参考件里的同构表即如此）。
+4. **措辞**（`_wording_problems` / `_topic_label_problems` / `_abstract_limit_problems`）——
+   **全文不要引号**（`""` `“”` `「」` `『』`）；**正文、图注、表题与表格单元格里不写解释**；
+   段首不用 `\paragraph{}`/`\subparagraph{}` 总结标签；**摘要不写局限/不足/未达线/代价/负面结果**；
+   **正文不写代码/实现层话语**（登记表/只读/存储底数/CSV/T0/字段/脚本/代码…）；
+   **正文不写建模阶段的内部判据话术**（软判据/硬判据/预注册/判合规/缺陷合规/不合规/套绝对阈值）；
+   **正文不写附件/文件清单**（附件/空白模板/已填写/标准化评分表…）；
+   承载结论的正文节/文件（创新点/关键处理小节，三问 2.4、四问 2.5；
+   5_problemN/6_check/7）至少 8 处关键加粗，其中 ≥4 个主指标/关键数字 + ≥1 个方向词
+   （表格与图注加粗不算；无实数值的纯方法/定性小节不要求）。
+5. **图计划**（`_figure_plan_problems`）——`reports/FIGURE_PLAN.md` 的
+   `body_must` 图必须在正文且不能进附录；`body_must=false` 的可选图正文/附录都可以
+   （同一张不能两边各放一次）；被吸收 spec 不单独出现。由
+   `skills/7Route-diagram/scripts/check_figure_plan.py` 统一判。
 
 为什么要有它：模板 `sections/*.tex` 是**骨架** ——
 `\\subsection{}`/`\\subsubsection{}` 的**名称、层级、顺序都是给定的**，`9Paper-writing` 只能往里填内容。
@@ -41,6 +51,7 @@
 返回码 `0 = 通过`、`1 = 与骨架不一致`、`2 = 找不到模板骨架（配置问题）`。
 """
 import argparse
+import importlib.util
 import json
 import re
 import sys
@@ -66,9 +77,9 @@ ASSUMPTION_INTRO = "为了适当地对模型进行合理简化"   # 标题下必
 ASSUMPTION_CHARS_WARN, ASSUMPTION_CHARS_FAIL = 120, 200
 
 # `2_analysis.tex` 的篇幅：**全节 ≤ 一页半**，且**每个问题的分析 ≤ 3 行**、**每条创新点 ≤ 5 行**。
-#   「3 行」「1.23 页」都是按参考件 `基于变物性耦合传热传质与动域模型的.pdf` 量出来的 ——
+#   「3 行」「1.23 页」都是按参考件量出来的 ——
 #   它的 2.1~2.4 各占 2~3 行、创新点每条 4~5 行、全节 1.23 页。本模板排版下 1 行 ≈ 38 字，
-#   所以 3 行 ≈ 100 字。没有机械抓手时实测写出过 2205 字 = 2.23 页（四问分析各 400+ 字）。
+#   所以 3 行 ≈ 100 字；实测四问分析合计写到过 2205 字 = 2.23 页（各 400+ 字）。
 # 定标（同一把尺子 `_prose_len`）：本模板正文页 ≈ **989 字**（2205 字 ÷ 2.23 页）。
 ANALYSIS_FILE = "2_analysis.tex"
 ANALYSIS_CHARS_PER_PAGE = 989   # 页↔字的换算基准；改它等于改下面的阈值
@@ -242,11 +253,20 @@ def _collapse(titles):
     return out
 
 
+def _shape_pairs(items):
+    out = []
+    for level, title in items:
+        if title in OPTIONAL_HEADINGS:
+            continue
+        pair = (level, _norm_title(title))
+        if not out or out[-1] != pair:
+            out.append(pair)
+    return out
+
+
 def _same_headings(expected, actual):
-    """两个标题序列算不算「一致」—— 「选加」的小节两边都不计（见 OPTIONAL_HEADINGS）。"""
-    e = _collapse([t for _, t in expected if t not in OPTIONAL_HEADINGS])
-    a = _collapse([t for _, t in actual if t not in OPTIONAL_HEADINGS])
-    return e == a
+    """两个标题序列算不算「一致」—— 标题与**层级**都必须一致。"""
+    return _shape_pairs(expected) == _shape_pairs(actual)
 
 
 def _display_title(t):
@@ -264,7 +284,12 @@ def _diff(expected, actual, label, problems):
     `_question_count_problems` 按子问题数核。
     """
     e, a = [t for _, t in expected], [t for _, t in actual]
+    if _shape_pairs(expected) == _shape_pairs(actual):
+        return
     if _collapse(e) == _collapse(a):
+        problems.append(
+            f"{label}: 标题文字齐全但**层级**与骨架不同（section/subsection "
+            f"被提升或降级）")
         return
     e_cmp = _collapse([t for t in e if t not in OPTIONAL_HEADINGS])
     a_cmp = _collapse([t for t in a if t not in OPTIONAL_HEADINGS])
@@ -283,13 +308,41 @@ def _diff(expected, actual, label, problems):
                             f"只能往它里面填内容）")
 
 
-def _content_checks(root):
+def _figure_plan_problems(root, stage="format"):
+    """Validate ``reports/FIGURE_PLAN.md`` and its body/appendix placement.
+
+    The plan is the contract between ⑦ (what exists), ⑨ (where it goes) and ⑭
+    (what may be moved).  ``check_figure_plan.py`` is the single implementation;
+    this hook makes the final skeleton/verification gate run the same check
+    instead of relying on the agent remembering to call it.
+
+    Missing checker (e.g. a bare test workspace without ``skills/``) is not a
+    paper defect -- return [] and let the stage's own checklist handle it.
+    """
+    script = Path(root) / "skills" / "7Route-diagram" / "scripts" / "check_figure_plan.py"
+    if not script.is_file():
+        return []
+    try:
+        spec = importlib.util.spec_from_file_location("fma_check_figure_plan", script)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        result = mod.check(Path(root), stage=stage)
+    except Exception as exc:                # noqa: BLE001 - a broken plan is a finding
+        return [f"图计划检查器未能运行（{type(exc).__name__}: {exc}）"]
+    return [f"图计划：{issue}" for issue in (result.get("issues") or [])]
+
+
+def _content_checks(root, stage="format"):
     """骨架之外的内容/版式检查（role 模式与 legacy 共用）。"""
     return (_assumption_problems(root) + _symbols_problems(root)
             + _table_pairing_problems(root) + _wording_problems(root)
             + _topic_label_problems(root) + _nested_cell_problems(root)
+            + _abstract_limit_problems(root) + _implementation_word_problems(root)
+            + _meta_word_problems(root) + _jargon_phrase_problems(root)
+            + _attachment_word_problems(root)
+            + _emphasis_problems(root)
             + _question_count_problems(root) + _analysis_length_problems(root)
-            + _roadmap_placement_problems(root)
+            + _roadmap_placement_problems(root) + _figure_plan_problems(root, stage)
             + _figure_pairing_problems(root) + _caption_problems(root))
 
 
@@ -299,12 +352,68 @@ def _load_structure(root):
     if not p.is_file():
         return None, None
     try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        data = json.loads(p.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         return None, f"结构配置错误：paper/structure.json 不可读（{exc}）"
     if not isinstance(data, dict):
         return None, "结构配置错误：paper/structure.json 顶层必须是对象"
     return data, None
+
+
+def _template_roles(root: Path, data: dict) -> dict:
+    tpl = str(data.get("template") or "").strip()
+    if not tpl:
+        try:
+            profile = json.loads((root / "runtime" / "effective_profile.json")
+                                 .read_text(encoding="utf-8-sig"))
+            tpl = str(profile.get("template") or "").strip()
+        except (OSError, ValueError, UnicodeDecodeError):
+            tpl = ""
+    if not tpl:
+        found = sorted((root / TEMPLATES_REL).glob("*/*/roles.json"))
+        if len(found) == 1:
+            tpl = found[0].parent.relative_to(root / TEMPLATES_REL).as_posix()
+    if not tpl:
+        return {}
+    try:
+        return json.loads((root / TEMPLATES_REL / tpl / "roles.json")
+                          .read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return {}
+
+
+def _role_heading_problems(root: Path, data: dict) -> list[str]:
+    """Require every role file to contain the headings its roles.json declares.
+
+    The old role branch only checked files/inputs/orphans, so deleting
+    `\\subsection{本文主要创新点}` or promoting a subsection to a section
+    still passed ⑮.
+    """
+    roles = _template_roles(root, data).get("roles")
+    if not isinstance(roles, dict):
+        return []
+    problems: list[str] = []
+    for rid in data.get("enabled") or []:
+        spec = roles.get(rid)
+        if not isinstance(spec, dict):
+            continue
+        rel = spec.get("file")
+        if not rel:
+            continue
+        path = root / "paper" / rel
+        if not path.is_file():
+            continue
+        have = {_norm_title(t) for _, t in headings_of(path)}
+        expected = list(spec.get("source_headings") or [])
+        expected += list(spec.get("source_headings_after") or [])
+        for title in expected:
+            if not isinstance(title, str) or not title:
+                continue
+            if _norm_title(title) not in have:
+                problems.append(
+                    f"角色 {rid} 的 paper/{rel} 缺标题「{_display_title(_norm_title(title))}」"
+                    f"（roles.json 的 source_headings 要求）")
+    return problems
 
 
 def _role_issues(root, data):
@@ -363,14 +472,16 @@ def _role_issues(root, data):
     pc = data.get("problem_count")
     if not isinstance(pc, int) or isinstance(pc, bool) or pc < 1:
         problems.append("结构配置错误：structure.json.problem_count 不是正整数")
+    problems.extend(_role_heading_problems(root, data))
     return problems
 
 
-def skeleton_issues(root):
+def skeleton_issues(root, stage="format"):
     """比对正文结构与模板。返回问题串列表（空 = 通过）。
 
     双路径：有 `paper/structure.json` 时按角色计划校验；没有时保留旧的
     “文件集合 + 标题序列等于某一族骨架”逻辑（旧工作区、⑦ 在 ⑨ 之前都能跑）。
+    ``stage`` 透传给图计划检查；写作期的正文承载规则只在 ``stage="write"`` 跑。
     """
     root = Path(root).resolve()
     structure, err = _load_structure(root)
@@ -380,7 +491,7 @@ def skeleton_issues(root):
         problems = _role_issues(root, structure)
         if problems:
             return problems
-        return _content_checks(root)
+        return _content_checks(root, stage)
 
     skels = _skeletons(root)
     if not skels:
@@ -397,7 +508,7 @@ def skeleton_issues(root):
         if set(skel) == set(actual) and all(_same_headings(skel[k], actual[k]) for k in skel):
             # 骨架对得上 → 只报「骨架之外」的版式问题（假设条数/长度、符号表列数），
             # 不套「与骨架对不上」那句标题（否则读起来像骨架又错了）。
-            return _content_checks(root)
+            return _content_checks(root, stage)
     # 都不完全一致 → 报**最接近**那一族的差异（差得最少 = 最可能是它）
     def distance(item):
         _, raw = item
@@ -413,7 +524,7 @@ def skeleton_issues(root):
             problems.append(f"  · **多出文件** {name}（骨架里没有）")
         else:
             _diff(skel[name], actual[name], f"  · {name}", problems)
-    problems += _content_checks(root)
+    problems += _content_checks(root, stage)
     return problems
 
 
@@ -532,7 +643,7 @@ def _symbols_problems(root):
         if len(_prose) > PROSE_HEAD_MAX:
             problems.append(
                 f"{p.name}: 标题下有一段的开头总述（约 {len(_prose)} 字散文）—— "
-                f"用户 2026-09-27 明确要求**不要开头总结**，标题下直接出表；"
+                f"**不要开头总结**，标题下直接出表；"
                 f"单位口径若确要交代，写进表注或正文该量出现处")
         blocks = _table_blocks(text)
         if not blocks:
@@ -550,8 +661,8 @@ def _symbols_problems(root):
             continue
         if ncol != 3:
             problems.append(
-                f"{p.name}: 符号表是 **{ncol} 列**（表头「{shown}」）—— 参考件"
-                f" `基于变物性耦合传热传质与动域模型的.pdf` 是**三列**，列头依次为"
+                f"{p.name}: 符号表是 **{ncol} 列**（表头「{shown}」）—— 参考件的符号表"
+                f"是**三列**，列头依次为"
                 f"「符号 / 含义 / 单位」，**单位单独成列**（不要塞进含义的括号里）")
             continue
         if "单位" not in header[2]:
@@ -660,16 +771,16 @@ def _table_num(blk):
 def _table_pairing_problems(root):
     """两张**同构**的表各自独占一处 → 该并排（两个 `papertablehalf` 装进一个 `table`）。
 
-    判据照参考件 `基于变物性耦合传热传质与动域模型的.pdf` 自己的做法反推，
+    判据照参考件自己的做法反推，
     三条同时成立才报：
 
     1. 两个表单元在文档里**相邻**，且中间没有 `\\section`/`\\subsection`（隔了小标题就不是一处）；
     2. 各自**只含一张** tabular —— 已经用 minipage 并排过的单元含两张，自动跳过；
     3. 两张的**列格式与数据行数完全相同** —— 即同一张网格的两种量。
 
-    参考件里：表 2/表 3（温度 / 水分浓度）列格式同为 `cccccc`、行数同 → **并排**；
-    表 6/表 7、表 8/表 9 的列格式不同（`L{0.38}L{0.58}` vs `cccccc`）→ **不并排**。
-    生成稿把 4 对温度/水分表全拆成独立表，白占约一页高度（正文超页的主因之一）。
+    参考件里：两张同构表列格式相同、行数相同 → **并排**；
+    两张列格式不同（`L{0.38}L{0.58}` vs `cccccc`）→ **不并排**。
+    生成稿把多对同构表全拆成独立表，白占约一页高度（正文超页的主因之一）。
     """
     d = Path(root) / PAPER_SECTIONS_REL
     if not d.is_dir():
@@ -697,15 +808,36 @@ def _table_pairing_problems(root):
 
 # 全文不要引号：直的、弯的、直角的全在内。
 QUOTE_RE = re.compile(r'["“”「」『』]|``|\'\'')
-# 解释型括号：括号里是补充/限定/对比/点名/换算，而不是单位或首次定义。
-# 只收能枚举的几种字面（而非…、一律…、只在…成立、…档、单位：），不做语义判断，
-# 所以不会误伤 `（kg/m$^3$）` 之外的正常括号 —— 代价是漏报，可以接受。
-#
-# `档` 不能写成 `\d+\s*档`（要求档字前有数字）⇒ 那样 **`（对照档）`、`（主档）`
-#   一个都抓不到**，而这两处正是会写进摘要的形态。9Paper-writing 的硬判据④原文是
-#   「…档」这类补充/限定/对比小句，**没限定必须有数字**；要求数字就是把判据收窄了。
-#   现在 `档` 单字命中：合法括号里不会出现「档」（它是档位/口径的专名），误报面可以忽略。
-EXPLAIN_PAREN_RE = re.compile(r"（[^）]{0,40}(?:而非|一律|只在|仅当|只对|单位：|档)[^）]{0,40}）")
+# 解释型括号：括号里是补充/限定/对比/点名/换算，而不是数字、附录引用或单位。
+# `（主）`、`（平均Spearman）` 这类表格/表题标签，
+# 以及 `（215 个化合物与…）`、`（若只控制风格则为 0.519）` 这类中文补充说明，都不要。
+_PAREN_CONTENT_RE = re.compile(r"（([^（）]*)）")
+_ALLOWED_PAREN_UNITS = {"无量纲", "细胞级", "列级", "行级", "记录级", "个体级", "样本级"}
+_NUMERIC_UNIT_RE = re.compile(r"\d+\s*(?:维|个|块|次|组|折|类|种|档|%|％)")
+_RANGE_RE = re.compile(r"～|~|\\sim|至|到")
+
+
+def _paren_is_explanatory(body: str) -> bool:
+    """True = 这个全角括号该删。
+
+    放行：数字/误差、附录引用、纯符号单位、缩写，以及 `无量纲`/`细胞级` 这类单位词。
+    拦截：中文补充/限定/对比/点名、`（主）`/`（平均…）` 标签、`（h）` 单字母、范围/窗口。
+    """
+    body = body.strip()
+    if not body:
+        return False
+    if re.fullmatch(r"(?:附录|附表|附图)\s*[A-Za-z0-9.]+", body):
+        return False
+    if body in _ALLOWED_PAREN_UNITS:
+        return False
+    if re.fullmatch(r"[A-Za-z]", body):       # `（h）`/`（a）`：单位或面板字母，不留在括号里
+        return True
+    if not re.search(r"[一-鿿]", body):
+        # 纯数字/公式/单位/缩写：允许；范围/窗口写法仍按 SKILL 的硬判据拦。
+        return bool(_RANGE_RE.search(body))
+    if _NUMERIC_UNIT_RE.fullmatch(body):      # `（50 维）`、`（12 块）` 这类纯单位
+        return False
+    return True
 
 
 def _topic_label_problems(root):
@@ -725,15 +857,22 @@ def _topic_label_problems(root):
     if not d.is_dir():
         return []
     lead = re.compile(r"^\s*\\(?:textbf|emph)\{([^{}]{1,40})\}")
+    para_lead = re.compile(r"\\(?:paragraph|subparagraph)\s*\{")
     hits = []
     for p in sorted(d.glob("*.tex")):
-        text = "\n".join(_strip_comment(l) for l in
-                         p.read_text(encoding="utf-8", errors="replace").splitlines())
+        raw_lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+        text = "\n".join(_strip_comment(l) for l in raw_lines)
+        for n, raw in enumerate(raw_lines, 1):
+            if para_lead.search(_strip_comment(raw)):
+                hits.append(
+                    f"{p.name}:{n}: 正文用了 `\\paragraph{{...}}`/`\\subparagraph{{...}}` "
+                    f"段首标签 —— 直接进入内容，不写总结标签；"
+                    f"要分段用空行，要层级用模板给定的 `\\subsubsection`")
         for para in text.split("\n\n"):
             m = lead.match(para)
             if m and m.group(1).rstrip().endswith("。"):
                 hits.append(f"{p.name}: 段首标签以句号收尾 —— 「{m.group(1)}」"
-                            f"（用户 2026-09-27 明确要求：段首标签用名词短语 + 全角冒号，"
+                            f"（段首标签用名词短语 + 全角冒号，"
                             f"句号收尾的就是被禁的「总结的一句话」）")
     return hits
 
@@ -743,7 +882,7 @@ def _nested_cell_problems(root):
 
     格内嵌套 tabular 不带位置参数时，会在行的基线上**竖直居中** ⇒
     同行数据落在两行中间（表 6 偏 8.58pt、表 7 偏 8.58pt，正常行距 18.x pt），
-    看上去就是「烘干结束时间下面那一排数字不对齐」。唯一正确写法是带 `[t]`（或模板宏 `\\twolinecell`）。
+    看上去就是「合并表头下面那一排数字不对齐」。唯一正确写法是带 `[t]`（或模板宏 `\\twolinecell`）。
     """
     d = Path(root) / PAPER_SECTIONS_REL
     if not d.is_dir():
@@ -753,13 +892,18 @@ def _nested_cell_problems(root):
         depth = 0
         for n, raw in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             line = _strip_comment(raw)
-            opens = len(re.findall(r"\\begin\{(?:tabular|longtable|tabularx)\}", line))
-            closes = len(re.findall(r"\\end\{(?:tabular|longtable|tabularx)\}", line))
-            if depth + opens > 1:
-                problems.append(f"{p.name}:{n}: 表格里嵌套了第二层 tabular —— "
-                                f"改用模板宏 `\\twolinecell{{第一行}}{{第二行}}`（或带 `[t]` 的嵌套）"
-                                f"；不带位置参数的嵌套会在基线上竖直居中，把同行数据挤到两行中间 ✗")
-            depth += opens - closes
+            for m in re.finditer(
+                    r"\\(begin|end)\{(?:tabular|longtable|tabularx)\}(\[[^\]]*\])?",
+                    line):
+                if m.group(1) == "end":
+                    depth = max(0, depth - 1)
+                    continue
+                if depth >= 1 and (m.group(2) or "").replace(" ", "") != "[t]":
+                    problems.append(
+                        f"{p.name}:{n}: 表格里嵌套了第二层 tabular —— "
+                        f"改用模板宏 `\\twolinecell{{第一行}}{{第二行}}`（或带 `[t]` 的嵌套）"
+                        f"；不带位置参数的嵌套会在基线上竖直居中，把同行数据挤到两行中间 ✗")
+                depth += 1
     return problems
 
 
@@ -793,9 +937,9 @@ def _wording_problems(root):
                 continue
             if QUOTE_RE.search(line):
                 quotes.append((n, line.strip()))
-            m = EXPLAIN_PAREN_RE.search(line)
-            if m:
-                parens.append((n, m.group(0)))
+            for m in _PAREN_CONTENT_RE.finditer(line):
+                if _paren_is_explanatory(m.group(1)):
+                    parens.append((n, m.group(0)))
         if quotes:
             shown = "；".join(f"L{n} {t[:34]}" for n, t in quotes[:3])
             problems.append(
@@ -804,8 +948,454 @@ def _wording_problems(root):
         if parens:
             shown = "；".join(f"L{n} {t}" for n, t in parens[:3])
             problems.append(
-                f"{p.name}: {len(parens)} 处**解释型括号**（括号只放单位与首次定义，"
-                f"解释/限定/对比/点名一律不要）—— 例：{shown}")
+                f"{p.name}: {len(parens)} 处**解释型括号**（括号只放数字/误差、附录引用、"
+                f"单位/缩写；解释/限定/对比/点名一律不要）—— 例：{shown}")
+    return problems
+
+
+# 摘要里的局限/负面表述：摘要只写方法、结果、结论；局限只进第七节。
+# 不用裸「不足」/「失败」以外的宽词，避免把「误差不足 0.01」这类结果句误判成局限；
+# 但「样本量不足」「负控制失败」这类确实属于摘要不该写的负面结果。
+ABSTRACT_LIMIT_RE = re.compile(
+    r"主要局限|局限是|局限在于|局限性|缺点|不足之处|不足是|不足在于|"
+    r"样本量不足|数据量不足|证据不足|未达线|未达到|不可识别|不可比|无法识别|"
+    r"只能作|只能读|只能视|只能当|仅能|不宣称|未宣称|代价是|代价为|"
+    r"负面结果|负结果|失败"
+)
+
+
+def _abstract_limit_problems(root):
+    """摘要不要写局限/不足/未达线/代价/负面结果 —— 这些只写在第七节。"""
+    root = Path(root)
+    # 先找 blocks/abstract.tex；它若只是模板占位（没有 \abstractcn），再回落 main.tex。
+    # 只看"文件存在"会把旧稿里写在 main.tex 的摘要整段漏掉。
+    path = text = m = None
+    for cand in (root / "paper" / "blocks" / "abstract.tex",
+                 root / "paper" / "main.tex"):
+        if not cand.is_file():
+            continue
+        try:
+            raw = cand.read_text(encoding="utf-8-sig", errors="replace")
+        except OSError:
+            continue
+        found = re.search(r"\\abstractcn\s*\{", raw)
+        if found:
+            path, text, m = cand, raw, found
+            break
+    if path is None:
+        return []
+    raw_body = _balanced(text, m.end())
+    body = "\n".join(_strip_comment(l) for l in raw_body.splitlines())
+    found = []
+    seen = set()
+    for hit in ABSTRACT_LIMIT_RE.finditer(body):
+        phrase = hit.group(0)
+        if phrase in seen:
+            continue
+        seen.add(phrase)
+        idx = raw_body.find(phrase)
+        line = (text[:m.end()].count("\n")
+                + (raw_body[:idx].count("\n") if idx >= 0 else 0) + 1)
+        found.append(f"「{phrase}」L{line}")
+    if not found:
+        return []
+    return [f"{path.relative_to(root).as_posix()}: 摘要里出现局限/负面表述 "
+            f"{'；'.join(found[:6])} —— 摘要只写方法、结果、结论；"
+            f"局限/不足/未达线/代价/负面结果只写在第七节「模型的评价与推广」"]
+
+
+# 正文不出现的代码/实现层话语。`A1_materials.tex` 是支撑材料清单表，按文件名登记，豁免。
+IMPLEMENTATION_WORDS = (
+    "登记表", "登记", "只读", "存储底数", "T0", "transform_base",
+    "lod_table", "dim_id", "name_map", "oav_map", "derived_map",
+    "CSV", ".csv", "字段", "变量名", "脚本", "代码", "工作流",
+    "pipeline", "台账",
+)
+
+
+def _implementation_word_problems(root):
+    """正文不写代码/实现层话语 —— 读者要的是列定义、存储形式、数据处理约定。"""
+    root = Path(root)
+    files = []
+    d = root / PAPER_SECTIONS_REL
+    if d.is_dir():
+        files.extend(sorted(d.glob("*.tex")))
+    blocks = root / BLOCKS_REL
+    if blocks.is_dir():
+        files.extend(sorted(blocks.glob("*.tex")))
+    main_tex = root / "paper" / "main.tex"
+    if main_tex.is_file():
+        files.append(main_tex)
+    problems = []
+    for p in files:
+        # A1 是支撑材料清单表；AI 说明按赛事要求写“代码调试”；参考文献条目
+        # 可以原样保留题名里的“代码/脚本”。这些都不是正文行文。
+        if p.name in {"A1_materials.tex", "materials_list.tex", "ai_statement.tex", "references.tex"}:
+            continue
+        hits, seen = [], set()
+        for n, raw in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            line = _strip_comment(raw)
+            for word in IMPLEMENTATION_WORDS:
+                if word in line and (n, word) not in seen:
+                    seen.add((n, word))
+                    hits.append((n, word, line.strip()))
+        if hits:
+            shown = "；".join(f"L{n} [{w}] {s[:42]}" for n, w, s in hits[:3])
+            problems.append(
+                f"{p.name}: 出现代码/实现层话语（{shown}）——正文改用"
+                f"「列定义表/列定义、共用、存储形式、数据准备、支撑材料表」等读者语言；"
+                f"不要把登记表/只读/存储底数/CSV/T0/字段/脚本/代码写进论文")
+    return problems
+
+
+# 建模阶段的内部流程/判据话术：读者不需要知道 ② 的判据、门槛、预注册、审计等。
+# `软阈值`/`硬阈值` 是方法术语，不在这个表里；题目本身的实体门槛（如门框高度）
+# 由写手按语境保留，这里禁的是项目流程用法。
+META_WORDS = (
+    "软判据", "硬判据", "预注册", "预先声明", "判据", "门槛", "同源", "主口径",
+    "审计", "门禁", "回执", "关卡", "降级放行", "披露项",
+    "复核记录", "脚本分工", "格式位", "有效位", "未舍入",
+)
+# 题目/附件的数据覆盖说明、项目交付/披露/追溯话术：这些不是论文内容。
+# 用短语而不是单字，避免误伤“不需要额外假设”这类正常论证。
+SCOPE_META_PATTERNS = (
+    r"交付(?:窗口|范围|口径|件|要求|结果|物|包)",
+    r"提交(?:件|包|清单)|验收(?:报告|清单)?|门禁|回执|审计|复核记录|登记表|登记|清单|manifest|spec|结果文件|随附程序|结果追溯|逐项复核|项目(?:侧|层|流程)|工作流|管线|pipeline|脚本分工",
+    r"披露(?:性|项|对照|要求|说明)|接受并披露|豁免|waivers?",
+    r"(?:题面|附件)(?:提供|给出|只给|仅给|未给|没有给出|未给出)",
+    r"(?:数据|资料)(?:只覆盖|覆盖|提供|不足|缺失|未给)",
+    r"(?:数据|序列|附件|题面|资料|样本|观测)[^。；]{0,8}(?:只|仅)覆盖",
+    r"数据覆盖|覆盖区间",
+    r"由问题[一二三四1-4][^。；]{0,12}承载",
+    r"不需要(?:重写|再|补充|单独|重复|解释|说明|给出|列出|展开|讨论|作为|纳入|进入|写|列|改|重|交代|声明|强调)",
+    r"无需(?:重写|再|补充|单独|重复|解释|说明|给出|列出|展开|讨论|作为|纳入|进入|写|列|改|重|交代|声明|强调)",
+    r"不必(?:重写|再|补充|单独|重复|解释|说明|给出|列出|展开|讨论|作为|纳入|进入|写|列|改|重|交代|声明|强调)",
+    r"超出范围|未要求|不属于本题|不在[^。；]{0,12}范围",
+)
+# 题目本身的实体“门槛”（门框高度/入口门槛）不是项目话术，按题目语言保留。
+_META_DOMAIN_ALLOW = {
+    "门槛": ("门框", "门槛高度", "入口门槛"),
+}
+
+
+def _meta_word_problems(root):
+    """正文不写建模阶段的软/硬判据、预注册等内部流程话语。"""
+    root = Path(root)
+    files = []
+    d = root / PAPER_SECTIONS_REL
+    if d.is_dir():
+        files.extend(sorted(d.glob("*.tex")))
+    blocks = root / BLOCKS_REL
+    if blocks.is_dir():
+        files.extend(sorted(blocks.glob("*.tex")))
+    main_tex = root / "paper" / "main.tex"
+    if main_tex.is_file():
+        files.append(main_tex)
+    problems = []
+    for p in files:
+        if p.name in {"A1_materials.tex", "materials_list.tex", "ai_statement.tex", "references.tex"}:
+            continue
+        hits = []
+        for n, raw in enumerate(
+                p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            line = _strip_comment(raw)
+            matched = [w for w in META_WORDS if w in line]
+            # 题目本身的实体门槛（门框高度/入口门槛）除外。
+            matched = [w for w in matched
+                       if not (w in _META_DOMAIN_ALLOW
+                               and any(x in line for x in _META_DOMAIN_ALLOW[w]))]
+            # `软判据` 命中时不要再报一遍子串 `判据`。
+            matched = [w for w in matched
+                       if not any(w != other and w in other for other in matched)]
+            for pattern in SCOPE_META_PATTERNS:
+                m = re.search(pattern, line)
+                if m:
+                    matched.append(m.group(0))
+            matched = list(dict.fromkeys(matched))
+            for word in matched:
+                hits.append((n, word, line.strip()))
+        if hits:
+            # 每个不同的词至少露一条：只截前 3 条时，`软判据` 可能被同页的
+            # 两个普通 `判据` 挤掉，写手就会漏改用户指的那一句。
+            shown_hits, seen_words = [], set()
+            for hit in hits:
+                if hit[1] not in seen_words:
+                    shown_hits.append(hit)
+                    seen_words.add(hit[1])
+            for hit in hits:
+                if hit not in shown_hits and len(shown_hits) < 6:
+                    shown_hits.append(hit)
+            shown = "；".join(f"L{n} [{w}] {s[:42]}" for n, w, s in shown_hits[:6])
+            problems.append(
+                f"{p.name}: 出现内部流程/判据/交付/披露/题面覆盖话语（{shown}）——"
+                f"项目/交付/披露话术直接删；数据只写建模输入与值，不写“题目给没给、覆盖到哪”；"
+                f"判据/门槛改“参考线/判定条件”，或直接报结果")
+    return problems
+
+
+# 模型判据的“合规/套阈值”口语：来自建模报告内部话术（例如
+# “作为描述性参照，不套绝对阈值判合规”）。正文应写“是否合格/是否达标/
+# 是否满足约束/缺陷不恶化”，不要用“判合规/缺陷合规/不合规”。
+# 只收窄到这些固定搭配，不误伤法律、监管语境里合法的“合规”单独用法。
+JARGON_PHRASES = (
+    (re.compile(r"判合规"), "判定是否合格"),
+    (re.compile(r"缺陷合规"), "缺陷约束满足情况 / 缺陷不恶化"),
+    (re.compile(r"不合规"), "不满足绝对阈值 / 已超阈"),
+    (re.compile(r"检出限合规"), "检出限达标"),
+    (re.compile(r"套[^。；，\n]{0,8}绝对阈值"), "按绝对阈值 / 以绝对阈值为标准"),
+)
+
+
+def _jargon_phrase_problems(root):
+    """正文不写“判合规/缺陷合规/不合规/套绝对阈值”这类模型判据口语。"""
+    root = Path(root)
+    files = []
+    d = root / PAPER_SECTIONS_REL
+    if d.is_dir():
+        files.extend(sorted(d.glob("*.tex")))
+    blocks = root / BLOCKS_REL
+    if blocks.is_dir():
+        files.extend(sorted(blocks.glob("*.tex")))
+    main_tex = root / "paper" / "main.tex"
+    if main_tex.is_file():
+        files.append(main_tex)
+    # 附录 A 也是提交文本；它单独编译，但同样不该出现“判合规/缺陷合规”口语。
+    app = root / "paper_appendix" / "sections"
+    if app.is_dir():
+        files.extend(sorted(app.glob("*.tex")))
+    problems = []
+    for p in files:
+        if p.name in {"A1_materials.tex", "materials_list.tex", "ai_statement.tex", "references.tex"}:
+            continue
+        hits = []
+        for n, raw in enumerate(
+                p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            line = _strip_comment(raw)
+            seen = set()
+            for rx, repl in JARGON_PHRASES:
+                m = rx.search(line)
+                if m and m.group(0) not in seen:
+                    seen.add(m.group(0))
+                    hits.append((n, m.group(0), repl, line.strip()))
+        if hits:
+            shown = "；".join(
+                f"L{n} [{phrase}]→{repl}（{s[:34]}）" for n, phrase, repl, s in hits[:6])
+            problems.append(
+                f"{p.name}: 出现模型判据口语（{shown}）——论文正文/附录不要写"
+                f"“判合规/缺陷合规/不合规/套绝对阈值”；改成"
+                f"“判定是否合格/是否达标/是否满足约束/缺陷不恶化/按绝对阈值”。")
+    return problems
+
+
+# 附件/文件清单话术：附件是给定的，正文只写建模输入与影响。
+ATTACHMENT_WORDS = (
+    "附件", "空白模板", "已填写", "标准化评分表",
+    "主表", "阈值表", "数据说明",
+)
+# 问题重述里另禁“哪份表有什么”的目录式写法。
+ATTACHMENT_RESTATEMENT_WORDS = ("描述符表", "校准参考表")
+
+
+def _attachment_word_problems(root):
+    """正文不写附件/文件清单；问题重述里也不列“主表/描述符表/参考表”。"""
+    root = Path(root)
+    files = []
+    d = root / PAPER_SECTIONS_REL
+    if d.is_dir():
+        files.extend(sorted(d.glob("*.tex")))
+    blocks = root / BLOCKS_REL
+    if blocks.is_dir():
+        files.extend(sorted(blocks.glob("*.tex")))
+    main_tex = root / "paper" / "main.tex"
+    if main_tex.is_file():
+        files.append(main_tex)
+    problems = []
+    for p in files:
+        if p.name in {"A1_materials.tex", "materials_list.tex", "ai_statement.tex", "references.tex"}:
+            continue
+        words = list(ATTACHMENT_WORDS)
+        if p.name == "1_restatement.tex":
+            words += list(ATTACHMENT_RESTATEMENT_WORDS)
+        hits = []
+        for n, raw in enumerate(
+                p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            line = _strip_comment(raw)
+            for word in words:
+                if word in line:
+                    hits.append((n, word, line.strip()))
+        if hits:
+            # 每个不同的词至少露一条：1_restatement 里 `附件/主表` 在前面时，
+            # `描述符表/校准参考表` 不能被截掉。
+            shown_hits, seen_words = [], set()
+            for hit in hits:
+                if hit[1] not in seen_words:
+                    shown_hits.append(hit)
+                    seen_words.add(hit[1])
+            for hit in hits:
+                if hit not in shown_hits and len(shown_hits) < 8:
+                    shown_hits.append(hit)
+            shown = "；".join(f"L{n} [{w}] {s[:42]}" for n, w, s in shown_hits[:8])
+            problems.append(
+                f"{p.name}: 出现附件/文件清单话术（{shown}）——附件是给定的，"
+                f"正文只写建模输入与它对模型的影响，不要写“哪个文件里有什么/"
+                f"空白模板/已填写/标准化评分表”；问题重述里也不要列主表/描述符表/参考表")
+    return problems
+
+
+_TABLE_ENV_RE = re.compile(
+    r"\\begin\{(table\*?|tableblock|longtable|tabularx|tabular)\}.*?"
+    r"\\end\{\1\}", re.S)
+_FIGURE_ENV_RE = re.compile(r"\\begin\{figure\*?\}.*?\\end\{figure\*?\}", re.S)
+# 条目标签：`\textbf{优点一：}`、`\textbf{关键处理二：}`、`\textbf{表 3}`。
+# 只看“词 + 中文/阿拉伯序号 + 冒号（或到结尾）”，不要把 `\textbf{表面温度显著升高}`、
+# `\textbf{问题一的平均 Spearman 为 0.4058}` 这类正文结论误当成标签。
+_LABEL_BOLD_RE = re.compile(
+    r"^(?:问题|关键处理|创新点|优点|缺点|假设|分析|控制方程)"
+    r"[零一二三四五六七八九十百\d]*(?:[：:]|$)"
+    r"|^(?:表|图|注)[~\s]*\d+\s*(?:[：:]|$)"
+    r"|^注[：:]"
+)
+_DIRECTION_WORDS = ("显著", "不显著", "未达", "稳健", "过度", "欠典型", "不足",
+                    "优于", "低于", "高于", "持平", "成立", "不成立", "稳定", "不稳",
+                    "候选清单", "不可识别", "不可比", "只能")
+# 正文里有没有实际结果的数字：带小数/百分号/倍数，或走结果登记宏。
+_RESULT_NUMBER_RE = re.compile(
+    r"\d+\.\d+|\d+(?:\.\d+)?\s*(?:\\%|%|倍|个百分点)|\\ResultValue\s*\{")
+# 重要数据和结论要写密：每个承载结论的节/文件至少 8 处加粗，
+# 其中至少 4 处是主指标/关键差值/区间端点数字，且至少有方向词。
+EMPHASIS_MIN_BOLDS = 8
+EMPHASIS_MIN_NUMBERS = 4
+
+
+def _strip_float_envs(text: str) -> str:
+    """去掉表格/图浮动体：表内与图注里的加粗不算正文关键加粗。"""
+    prev = None
+    while prev != text:
+        prev = text
+        text = _TABLE_ENV_RE.sub("", text)
+        text = _FIGURE_ENV_RE.sub("", text)
+    return text
+
+
+def _strip_figure_commands(text: str) -> str:
+    """去掉 `\\paperfigure...` 整条命令 —— 它的第 2 个参数是图注，不是正文。
+
+    `_paperfigures` 在文件后部定义；这里运行时才调用，模块加载顺序不影响。
+    解析失败（命令写坏）时原样返回，让图题检查去报那条。
+    """
+    try:
+        figs = _paperfigures(text)
+    except Exception:                       # noqa: BLE001 - 坏命令交给图题检查
+        return text
+    # pair/stack 的每个子图都从同一个宏起点开始；先把重叠区间并起来，
+    # 否则按子图逐个删除会用已经移位过的下标切到正文。
+    spans = sorted({(fig["start"], fig["end"]) for fig in figs})
+    merged = []
+    for start, end in spans:
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    for start, end in reversed(merged):
+        text = text[:start] + text[end:]
+    return text
+
+
+def _bold_contents(text: str) -> list[str]:
+    """按配对花括号取 `\\textbf{...}` 的内容；`\\textbf{\\ResultValue{ID}}` 也算一处。"""
+    out = []
+    pos = 0
+    while pos < len(text):
+        m = re.search(r"\\textbf\s*\{", text[pos:])
+        if not m:
+            break
+        start = pos + m.end()
+        body = _balanced(text, start)
+        out.append(body)
+        # `_balanced` 从 `{` 后开始，返回配对 `}` 前的内容；跳过这个 `}` 继续找。
+        pos = start + len(body) + 1
+    return out
+
+
+def _subsection_bodies(text: str, needles) -> list[str]:
+    """取标题含 `needles` 之一的 `\\subsubsection` 正文（不含标题本身）。"""
+    heads = list(re.finditer(r"\\subsubsection\*?\{([^{}]*)\}", text))
+    out = []
+    for i, m in enumerate(heads):
+        end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
+        if any(n in m.group(1) for n in needles):
+            out.append(text[m.end():end])
+    return out
+
+
+def _emphasis_problems(root):
+    """承载结论的正文节/文件至少 8 处关键加粗（其中 ≥4 个数字、≥1 个方向词）；表格/图注/标签不算。"""
+    d = Path(root) / PAPER_SECTIONS_REL
+    if not d.is_dir():
+        return []
+    problems = []
+    for p in sorted(d.glob("*.tex")):
+        if not (p.name in {"2_analysis.tex", "6_check.tex", "7_evaluation.tex"}
+                or p.name.startswith("5_problem")):
+            continue
+        text = "\n".join(_strip_comment(l) for l in
+                         p.read_text(encoding="utf-8", errors="replace").splitlines())
+        text = _strip_figure_commands(text)
+        prose = _strip_float_envs(text)
+        # `2_analysis.tex` 的加粗要落在创新点/关键处理小节里：2.1~2.N 的
+        # 分析段写得好，不能替代这一节的关键数字。没有该小节时退回全文，
+        # 由骨架检查单独报「缺标题」。
+        if p.name == ANALYSIS_FILE:
+            innovation = [body for title, body in _analysis_sections(text)
+                          if title in ANALYSIS_25_TITLES]
+            if innovation:
+                prose = _strip_float_envs("\n".join(innovation))
+        # `5_problemN.tex` 的加粗要落在结果小节，别拿「模型建立」里的常数交差。
+        elif p.name.startswith("5_problem"):
+            results = _subsection_bodies(text, ("模型求解", "结果分析"))
+            if results:
+                prose = _strip_float_envs("\n".join(results))
+        # 方法/骨架小节没有实数值：不要求加粗（否则纯方法节会被误伤）。
+        # contribution 可以只有定性证据；`\ResultValue{...}` 也算数值。
+        if not _RESULT_NUMBER_RE.search(prose):
+            continue
+        bolds = _bold_contents(prose)
+        content = [b.strip() for b in bolds
+                   if b.strip() and not _LABEL_BOLD_RE.match(b.strip())]
+        # `\ResultValue{ID}` 展开后是主指标数字；不能只认字面数字。
+        numbers = [b for b in content
+                   if re.search(r"\d", b) or "\\ResultValue" in b]
+        has_direction = any(any(w in b for w in _DIRECTION_WORDS) for b in content)
+        missing = []
+        if len(content) < EMPHASIS_MIN_BOLDS:
+            missing.append(f"只有 {len(content)} 处（目标 ≥{EMPHASIS_MIN_BOLDS}）")
+        if len(numbers) < EMPHASIS_MIN_NUMBERS:
+            missing.append(
+                f"加粗的主指标/关键数字只有 {len(numbers)} 处"
+                f"（目标 ≥{EMPHASIS_MIN_NUMBERS}）")
+        if not has_direction:
+            missing.append("没有加粗方向性结论词")
+        # 每个含结果数字的段落至少 1 处加粗：总量够 8 处，但数据散在
+        # 十几个段落里、只有开头两段加粗，读者仍会觉得“加粗很少”。
+        unbolded = []
+        for para in re.split(r"\n\s*\n", prose):
+            if not para.strip() or not _RESULT_NUMBER_RE.search(para):
+                continue
+            pb = [b.strip() for b in _bold_contents(para)
+                  if b.strip() and not _LABEL_BOLD_RE.match(b.strip())]
+            if not pb:
+                clean = re.sub(r"\s+", " ", para).strip()[:36]
+                unbolded.append(clean)
+        if unbolded:
+            missing.append(
+                f"{len(unbolded)} 个含结果数字的段落没有加粗"
+                f"（例：{'；'.join(unbolded[:2])}）")
+        if missing:
+            problems.append(
+                f"{p.name}: 正文关键加粗不足：{'；'.join(missing)} ——"
+                f"承载结论的正文节/文件要把主指标、关键差值/区间端点、方向性结论词"
+                f"（显著/不显著/未达线/过度典型化/稳健）加粗；表格/图注/条目标签里的"
+                f"加粗不算，方法名/表号/章节名不要加粗")
     return problems
 
 
@@ -1024,10 +1614,11 @@ def _paperfigures(text):
     return out
 
 
-# ---------------- 图题只能是**短名词短语** ----------------
+# 图题只能是**短名词短语
+
 # 不合格的图题形如：「图 1：分析流程图；图中结果框标注的结果时长为 N=320、
-# Δt=60 s 对照档，与正文主档的 57.1661 h 与 50.8238 h 不同档」「图 4：问题1 的温度场与
-# 水分浓度场：1800 s 时表面 36.79 °C、中心 33.58 °C」—— 都是把解释塞进了图题。
+# Δt=60 s 对照档，与正文主档的数值不同档」「图 4：某指标对比：
+# 某时刻表面读数与中心读数」—— 都是把解释塞进了图题。
 #
 # 根因是**两条规矩打架**（门禁自己的 advisory 都写出来过：
 #   「图注一行的纪律 与 图内数字须与正文主档区分 这两条要求目前互相冲突」）：
@@ -1043,12 +1634,12 @@ def _paperfigures(text):
 # 口径：档位/主档对照、关键读数这些**一律不进图题** —— 放**图内标注**或**正文**。
 MAX_CAPTION_CHARS = 40
 # 「图题里不报读数」的判据是**数字带单位**，不是"有几个数字"：
-#   按"数字出现 ≥2 次就报"判，「问题 3 与问题 4 的烘干时长对比」有**两个编号**
-#   就会被误报（而它正是 `q4_effects` 的正确改法）。
+#   按"数字出现 ≥2 次就报"判，「问题 3 与问题 4 的某指标对比」有**两个编号**
+#   就会被误报（而它正是这类对比图的正确改法）。
 #   编号、尺寸参数、`\cite{}` 里的年份都不该算读数 —— 读数一定有单位。
 CAPTION_READING_RE = re.compile(
     r"[0-9]+(?:\.[0-9]+)?\s*(?:h|s|min|℃|°C|K|cm|mm|kg|g|%|倍)")
-# 图题里的冒号只该引出**短标签**（「图 2：圆柱形药材的几何…」那种冒号是排版加的，不在 caption 参数里）。
+# 图题里的冒号只该引出**短标签**（「图 2：研究对象几何…」那种冒号是排版加的，不在 caption 参数里）。
 # 冒号后面接一整个小句（≥12 字）就是在图题里写句子了。
 CAPTION_CLAUSE_MIN = 12
 # 长度统计要剥掉的 LaTeX：`\alpha`、`\,`、`\%`、`\\`、`\{` 全都算排版噪声，不算字
@@ -1109,9 +1700,8 @@ def _caption_problems(root):
                 problems.append(
                     f"{p.name}: 图 `{fig['file']}` 的图题不合格 —— {'；'.join(why)}。"
                     f"原图题：「{cap[:70]}{'…' if len(cap) > 70 else ''}」。"
-                    f"图题只写**短名词短语**（如「问题 1 的温度场与水分浓度场」）；"
-                    f"档位/主档对照、关键读数一律**不进图题** —— 放图内标注或正文"
-                    f"（用户 2026-09-28 明确要求，别再塞回图题）")
+                    f"图题只写**短名词短语**（如「问题 1 的目标量场」）；"
+                    f"档位/主档对照、关键读数一律**不进图题** —— 放图内标注或正文")
     return problems
 
 
@@ -1196,13 +1786,14 @@ def _assumption_problems(root):
     if its and not (ASSUMPTION_MIN <= len(its) <= ASSUMPTION_MAX):
         problems.append(f"{ASSUMPTIONS_FILE}: 假设 {len(its)} 条，骨架要求 "
                         f"{ASSUMPTION_MIN}–{ASSUMPTION_MAX} 条"
-                        f"（用户 2026-09-27：「模型假设最多5条」；篇幅上限一页）")
+                        f"（模型假设最多 5 条；篇幅上限一页）")
     # 标题下必须先写引入语再出列表。
     # 只在本节**确实有假设**时才查（没写假设的草稿不该被这条拦）。
-    body = "\n".join(_strip_comment(l) for l in p.read_text(encoding="utf-8").splitlines())
+    body = "\n".join(_strip_comment(l) for l in
+                     p.read_text(encoding="utf-8", errors="replace").splitlines())
     if its and ASSUMPTION_INTRO not in body:
         problems.append(f"{ASSUMPTIONS_FILE}: 缺标题下的引入语 —— 列表前要先写一句"
-                        f"「{ASSUMPTION_INTRO}，本文给出如下假设：」（用户 2026-09-27 要求）")
+                        f"「{ASSUMPTION_INTRO}，本文给出如下假设：」")
     elif its:
         # 引入语必须**顶格**（照参考件
         #   `框架模板.pdf` / `模型假设.txt`）—— 正文段落的 `\parindent` 会给它缩进两格，
@@ -1210,7 +1801,7 @@ def _assumption_problems(root):
         _line = next((l for l in body.splitlines() if ASSUMPTION_INTRO in l), "")
         if not _line.lstrip().startswith("\\noindent"):
             problems.append(f"{ASSUMPTIONS_FILE}: 引入语没有顶格 —— 该行要以 `\\noindent` 开头"
-                            f"（用户 2026-09-27：这句左边不空格；参考件 `框架模板.pdf`）")
+                            f"（这句左边不空格；参考件 `框架模板.pdf`）")
     # 条目编号用「假设 N：」、**不要项目符号**（不要「• 假设 1」这种）。
     #   判据：本节不得出现 itemize（那是圆点列表），
     #   且 enumerate 要带 `label=假设 …`。
@@ -1221,10 +1812,10 @@ def _assumption_problems(root):
         elif not re.search(r"\\begin\{enumerate\}\[[^\]]*假设", body):
             problems.append(f"{ASSUMPTIONS_FILE}: 条目编号不是「假设一：/假设二：…」—— "
                             f"enumerate 要写 `[label=\\textbf{{假设\\chinese{{enumi}}：}}]`"
-                            f"（用户 2026-09-27：中文数字、**标签与冒号加粗**，照「优点一：」的写法）")
+                            f"（中文数字、**标签与冒号加粗**，照「优点一：」的写法）")
         elif "\\textbf{假设" not in body:
             problems.append(f"{ASSUMPTIONS_FILE}: 「假设N：」这个标签没有加粗 —— "
-                            f"要写 `\\textbf{{假设\\chinese{{enumi}}：}}`（用户 2026-09-27，照「优点一：」）")
+                            f"要写 `\\textbf{{假设\\chinese{{enumi}}：}}`（照「优点一：」）")
     for n, body in enumerate(its, 1):
         # 只数中文字与拉丁词，别把 LaTeX 命令算进长度（与问题分析节同一把尺子）
         words = _prose_len(body)
@@ -1243,10 +1834,13 @@ def _assumption_problems(root):
 def main():
     ap = argparse.ArgumentParser(description="正文小节与模板骨架的对账")
     ap.add_argument("--root", type=Path, default=Path.cwd())
+    ap.add_argument("--stage", default="format",
+                    choices=("write", "format", "verify", "drawio"),
+                    help="write 时额外核对正文对附录图的承载")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     root = args.root.resolve()
-    problems = skeleton_issues(root)
+    problems = skeleton_issues(root, stage=args.stage)
     if args.json:
         print(json.dumps({"root": str(root), "status": "PASS" if not problems else "FAIL",
                           "issues": problems}, ensure_ascii=False, indent=2))
@@ -1261,7 +1855,7 @@ def main():
               "  并进骨架已有的小节里（例如每问的「模型准备/模型建立」），而不是另开一节。\n"
               "  符号表照模板 `4_symbols.tex` 的**三列**（符号 / 含义 / 单位）排，"
               "单位单独成列，不塞进含义的括号。\n"
-              "  列结构与行数完全相同的两张表（如温度表与水分浓度表）并排放进同一个 "
+              "  列结构与行数完全相同的两张表（如两张同构表）并排放进同一个 "
               "`table`\n"
               "  （两个 `papertablehalf` 环境 + `\\hfill`），别各占一个浮动体。")
     else:

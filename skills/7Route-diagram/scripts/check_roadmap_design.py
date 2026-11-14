@@ -29,6 +29,11 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+STUDIO_SCRIPTS = Path(__file__).resolve().parents[2] / "research-figures" / "data-figures" / "scripts"
+if str(STUDIO_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(STUDIO_SCRIPTS))
+import language_check  # noqa: E402
+
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
@@ -51,13 +56,31 @@ def _plain(value: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def _infer_page(tree) -> tuple[float, float]:
+    max_x = max_y = 1.0
+    for cell in tree.iter("mxCell"):
+        if cell.get("vertex") != "1":
+            continue
+        g = cell.find("mxGeometry")
+        if g is None:
+            continue
+        try:
+            max_x = max(max_x, float(g.get("x", 0)) + float(g.get("width", 0)))
+            max_y = max(max_y, float(g.get("y", 0)) + float(g.get("height", 0)))
+        except (TypeError, ValueError):
+            continue
+    return max_x, max_y
+
+
 def _boxes(path: Path):
     tree = ET.parse(path)
     model = next(tree.iter("mxGraphModel"))
     pw = float(model.get("pageWidth", 0) or 0)
     ph = float(model.get("pageHeight", 0) or 0)
     if not pw or not ph:
-        return []
+        # The SKILL's own minimal template omits pageWidth/pageHeight; infer
+        # the content extent instead of silently disabling the anti-copy check.
+        pw, ph = _infer_page(tree)
     out = []
     for cell in tree.iter("mxCell"):
         if cell.get("vertex") != "1":
@@ -122,6 +145,100 @@ def _layout_copy_hits(root: Path, drawio: Path) -> list[str]:
     return []
 
 
+
+
+def _load_context(root: Path) -> dict:
+    try:
+        return json.loads((root / "reports" / "FIGURE_CONTEXT.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        try:
+            return json.loads((root / "config" / "visualization.json").read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            return {}
+
+
+def _palette(root: Path) -> dict:
+    try:
+        c = json.loads((root / "config" / "visualization.json").read_text(encoding="utf-8-sig"))
+        return {"question_palette": c.get("question_palette") or {},
+                "roadmap_question_palette": c.get("roadmap_question_palette") or {}}
+    except (OSError, ValueError):
+        return {}
+
+def _style_value(style: str, key: str) -> str:
+    m = re.search(r"(?:^|;)" + re.escape(key) + r"=([^;]+)", style or "")
+    return (m.group(1).strip().lower() if m else "")
+
+
+# Neutral slate/gray tokens that should never carry a labelled semantic node.
+# Containers (dashed frames) and arrows may be gray; the check below skips them.
+_GRAY_FILLS = {
+    "#eeeeee", "#f2f2f2", "#f3f4f6", "#f5f5f5", "#f8fafc", "#f9fafb",
+    "#e2e8f0", "#e5e7eb", "#e6e6e6", "#eef2f7", "#f1f5f9",
+    "#cbd5e1", "#cccccc", "#d1d5db", "#d9d9d9", "#dddddd",
+}
+
+
+def _norm_hex(value: str) -> str:
+    value = str(value or "").strip().lower()
+    if re.fullmatch(r"#[0-9a-f]{3}", value):
+        return "#" + "".join(ch * 2 for ch in value[1:])
+    return value
+
+
+def _text_and_color_issues(root: Path, tree) -> list[str]:
+    """Chinese template must not keep English explanatory labels; decisions stay amber."""
+    issues: list[str] = []
+    ctx = _load_context(root)
+    language = str(ctx.get("language") or "")
+    rules = language_check.load_rules(root)
+    labels = language_check.data_labels(root)
+    raw_labels = language_check.data_labels_exact(root)
+    label_map = language_check.load_label_map(root)
+    palette = _palette(root)
+    # The high-saturation rule only applies when the low-saturation roadmap
+    # palette exists.  Without it, question_palette is the documented fallback,
+    # so flagging its strokes would make the generator and checker contradict.
+    saturated = set()
+    if palette.get("roadmap_question_palette"):
+        saturated = {str(v.get("stroke", "")).lower()
+                     for v in (palette.get("question_palette") or {}).values()
+                     if isinstance(v, dict)}
+    seen: set[str] = set()
+    for cell in tree.iter("mxCell"):
+        if cell.get("vertex") != "1":
+            continue
+        style = cell.get("style") or ""
+        text = _plain(cell.get("value"))
+        if text:
+            letter = language_check.panel_letter_problem(text)
+            if letter and letter not in seen:
+                seen.add(letter)
+                issues.append(f"fig_roadmap: {letter}")
+            for problem in language_check.span_problems(
+                    text, language, rules, labels, raw_labels, label_map):
+                if problem in seen:
+                    continue
+                seen.add(problem)
+                issues.append(f"fig_roadmap: {problem}")
+        fill = _style_value(style, "fillColor")
+        stroke = _style_value(style, "strokeColor")
+        if "rhombus" in style and stroke in {"#ef4444", "#dc2626", "#b91c1c"}:
+            issues.append(
+                f"fig_roadmap: 判断菱形「{text}」用了红色描边；决策不是失败/告警，"
+                f"改用琥珀色 #B45309（填充 #FFF7E6）")
+        if text and "rhombus" not in style and stroke in saturated and fill:
+            issues.append(
+                f"fig_roadmap: 方框「{text}」用了高饱和 question_palette 描边；"
+                f"路线图改用 config.visualization.roadmap_question_palette 的低饱和描边")
+        if (text and "rhombus" not in style and "dashed=1" not in style
+                and fill not in {"", "none"} and _norm_hex(fill) in _GRAY_FILLS):
+            issues.append(
+                f"fig_roadmap: 方框「{text}」用了灰色填充 {fill}；流程图节点必须是"
+                f"语义色（灰只留给虚线容器/箭头）。改用 scripts/roadmap_style.py 的 "
+                f"input_box / model_box / test_box / start_end / question_style")
+    return issues
+
 def check(root: Path) -> list[str]:
     root = root.resolve()
     drawio = root / "figures" / "fig_roadmap.drawio"
@@ -137,6 +254,7 @@ def check(root: Path) -> list[str]:
         tree = ET.parse(drawio)
     except Exception as exc:                 # noqa: BLE001
         return [f"fig_roadmap: drawio 无法解析：{exc}"]
+    issues.extend(_text_and_color_issues(root, tree))
     ids = {c.get("id") for c in tree.iter("mxCell") if c.get("id")}
     ref = _reference_ids(root)
     hits = sorted(ids & ref)

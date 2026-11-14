@@ -1,0 +1,322 @@
+{
+  "D01": {
+    "name": "场热力图",
+    "scope": "magnitude",
+    "binding": "statistical",
+    "images": {
+      "C1": "assets/color_previews/D01/C1.png"
+    }
+  },
+  "D02": {
+    "name": "场等高线",
+    "scope": "magnitude",
+    "binding": "statistical",
+    "images": {
+      "C1": "assets/color_previews/D02/C1.png"
+    }
+  },
+  "D04": {
+    "name": "动域物理场",
+    "scope": "magnitude",
+    "binding": "statistical",
+    "images": {
+      "C1": "assets/color_previews/D04/C1.png"
+    }
+  },
+  "D16": {
+    "name": "分组柱",
+    "scope": "category",
+    "binding": "statistical",
+    "images": {
+      "C1": "assets/color_previews/D16/C1.png",
+      "C2": "assets/color_previews/D16/C2.png",
+      "C3": "assets/color_previews/D16/C3.png",
+      "C4": "assets/color_previews/D16/C4.png",
+      "C5": "assets/color_previews/D16/C5.png",
+      "C6": "assets/color_previews/D16/C6.png",
+      "C7": "assets/color_previews/D16/C7.png",
+      "C8": "assets/color_previews/D16/C8.png",
+      "C9": "assets/color_previews/D16/C9.png",
+      "C10": "assets/color_previews/D16/C10.png"
+    }
+  },
+  "D18": {
+    "name": "带数字矩阵热力图",
+    "scope": "magnitude",
+    "binding": "statistical",
+    "images": {
+      "C1": "assets/color_previews/D18/C1.png"
+    }
+  },
+  "D21": {
+    "name": "预测-观测边缘图",
+    "scope": "series",
+    "binding": "custom:D21",
+    "images": {
+      "C1": "assets/color_previews/D21/C1.png",
+      "C2": "assets/color_previews/D21/C2.png",
+      "C3": "assets/color_previews/D21/C3.png",
+      "C4": "assets/color_previews/D21/C4.png",
+      "C5": "assets/color_previews/D21/C5.png",
+      "C6": "assets/color_previews/D21/C6.png",
+      "C7": "assets/color_previews/D21/C7.png",
+      "C8": "assets/color_previews/D21/C8.png",
+      "C9": "assets/color_previews/D21/C9.png",
+      "C10": "assets/color_previews/D21/C10.png"
+    }
+  },
+  "D25": {
+    "name": "3D 响应面",
+    "scope": "magnitude",
+    "binding": "statistical",
+    "images": {
+      "C1": "assets/color_previews/D25/C1.png"
+    }
+  },
+  "D31": {
+    "name": "SHAP 组合图",
+    "scope": "category",
+    "binding": "statistical",
+    "images": {
+      "C1": "assets/color_previews/D31/C1.png",
+      "C2": "assets/color_previews/D31/C2.png",
+      "C3": "assets/color_previews/D31/C3.png",
+      "C4": "assets/color_previews/D31/C4.png",
+      "C5": "assets/color_previews/D31/C5.png",
+      "C6": "assets/color_previews/D31/C6.png",
+      "C7": "assets/color_previews/D31/C7.png",
+      "C8": "assets/color_previews/D31/C8.png",
+      "C9": "assets/color_previews/D31/C9.png",
+      "C10": "assets/color_previews/D31/C10.png"
+    }
+  },
+  "D35": {
+    "name": "分布总装图",
+    "scope": "category",
+    "binding": "statistical",
+    "images": {
+      "C1": "assets/color_previews/D35/C1.png",
+      "C2": "assets/color_previews/D35/C2.png",
+      "C3": "assets/color_previews/D35/C3.png",
+      "C4": "assets/color_previews/D35/C4.png",
+      "C5": "assets/color_previews/D35/C5.png",
+      "C6": "assets/color_previews/D35/C6.png",
+      "C7": "assets/color_previews/D35/C7.png",
+      "C8": "assets/color_previews/D35/C8.png",
+      "C9": "assets/color_previews/D35/C9.png",
+      "C10": "assets/color_previews/D35/C10.png"
+    }
+  },
+  "D37": {
+    "name": "叠加直方图",
+    "scope": "category",
+    "binding": "statistical",
+    "images": {
+      "C1": "assets/color_previews/D37/C1.png",
+      "C2": "assets/color_previews/D37/C2.png",
+      "C3": "assets/color_previews/D37/C3.png",
+      "C4": "assets/color_previews/D37/C4.png",
+      "C5": "assets/color_previews/D37/C5.png",
+      "C6": "assets/color_previews/D37/C6.png",
+      "C7": "assets/color_previews/D37/C7.png",
+      "C8": "assets/color_previews/D37/C8.png",
+      "C9": "assets/color_previews/D37/C9.png",
+      "C10": "assets/color_previews/D37/C10.png"
+    }
+  },
+  "D38": {
+    "name": "经验累计分布",
+    "scope": "series",
+    "binding": "statistical",
+    "images": {
+      "C1": "assets/color_previews/D38/C1.png",
+      "C2": "assets/color_previews/D38/C2.png",
+      "C3": "assets/color_previews/D38/C3.png",
+      "C4": "assets/color_previews/D38/C4.png",
+      "C5": "assets/color_previews/D38/C5.png",
+      "C6": "assets/color_previews/D38/C6.png",
+      "C7": "assets/color_previews/D38/C7.png",
+      "C8": "assets/color_previews/D38/C8.png",
+      "C9": "assets/color_previews/D38/C9.png",
+      "C10": "assets/color_previews/D38/C10.png"
+    }
+  },
+  "D45": {
+    "name": "贡献瀑布",
+    "scope": "category",
+    "binding": "statistical",
+    "images": {
+      "C1": "assets/color_previews/D45/C1.png",
+      "C2": "assets/color_previews/D45/C2.png",
+      "C3": "assets/color_previews/D45/C3.png",
+      "C4": "assets/color_previews/D45/C4.png",
+      "C5": "assets/color_previews/D45/C5.png",
+      "C6": "assets/color_previews/D45/C6.png",
+      "C7": "assets/color_previews/D45/C7.png",
+      "C8": "assets/color_previews/D45/C8.png",
+      "C9": "assets/color_previews/D45/C9.png",
+      "C10": "assets/color_previews/D45/C10.png"
+    }
+  },
+  "D46": {
+    "name": "敏感性龙卷风",
+    "scope": "category",
+    "binding": "statistical",
+    "images": {
+      "C1": "assets/color_previews/D46/C1.png",
+      "C2": "assets/color_previews/D46/C2.png",
+      "C3": "assets/color_previews/D46/C3.png",
+      "C4": "assets/color_previews/D46/C4.png",
+      "C5": "assets/color_previews/D46/C5.png",
+      "C6": "assets/color_previews/D46/C6.png",
+      "C7": "assets/color_previews/D46/C7.png",
+      "C8": "assets/color_previews/D46/C8.png",
+      "C9": "assets/color_previews/D46/C9.png",
+      "C10": "assets/color_previews/D46/C10.png"
+    }
+  },
+  "D51": {
+    "name": "水平堆积条形图",
+    "scope": "category",
+    "binding": "custom:D51",
+    "images": {
+      "C1": "assets/color_previews/D51/C1.png",
+      "C2": "assets/color_previews/D51/C2.png",
+      "C3": "assets/color_previews/D51/C3.png",
+      "C4": "assets/color_previews/D51/C4.png",
+      "C5": "assets/color_previews/D51/C5.png",
+      "C6": "assets/color_previews/D51/C6.png",
+      "C7": "assets/color_previews/D51/C7.png",
+      "C8": "assets/color_previews/D51/C8.png",
+      "C9": "assets/color_previews/D51/C9.png",
+      "C10": "assets/color_previews/D51/C10.png"
+    }
+  },
+  "D52": {
+    "name": "雨云图",
+    "scope": "category",
+    "binding": "custom:D52",
+    "images": {
+      "C1": "assets/color_previews/D52/C1.png",
+      "C2": "assets/color_previews/D52/C2.png",
+      "C3": "assets/color_previews/D52/C3.png",
+      "C4": "assets/color_previews/D52/C4.png",
+      "C5": "assets/color_previews/D52/C5.png",
+      "C6": "assets/color_previews/D52/C6.png",
+      "C7": "assets/color_previews/D52/C7.png",
+      "C8": "assets/color_previews/D52/C8.png",
+      "C9": "assets/color_previews/D52/C9.png",
+      "C10": "assets/color_previews/D52/C10.png"
+    }
+  },
+  "D53": {
+    "name": "箱线均值折线图",
+    "scope": "category",
+    "binding": "custom:D53",
+    "images": {
+      "C1": "assets/color_previews/D53/C1.png",
+      "C2": "assets/color_previews/D53/C2.png",
+      "C3": "assets/color_previews/D53/C3.png",
+      "C4": "assets/color_previews/D53/C4.png",
+      "C5": "assets/color_previews/D53/C5.png",
+      "C6": "assets/color_previews/D53/C6.png",
+      "C7": "assets/color_previews/D53/C7.png",
+      "C8": "assets/color_previews/D53/C8.png",
+      "C9": "assets/color_previews/D53/C9.png",
+      "C10": "assets/color_previews/D53/C10.png"
+    }
+  },
+  "D54": {
+    "name": "直方图 + 密度曲线",
+    "scope": "category",
+    "binding": "flat",
+    "images": {
+      "C1": "assets/color_previews/D54/C1.png",
+      "C2": "assets/color_previews/D54/C2.png",
+      "C3": "assets/color_previews/D54/C3.png",
+      "C4": "assets/color_previews/D54/C4.png",
+      "C5": "assets/color_previews/D54/C5.png",
+      "C6": "assets/color_previews/D54/C6.png",
+      "C7": "assets/color_previews/D54/C7.png",
+      "C8": "assets/color_previews/D54/C8.png",
+      "C9": "assets/color_previews/D54/C9.png",
+      "C10": "assets/color_previews/D54/C10.png"
+    }
+  },
+  "D58": {
+    "name": "双分布直方图 + KDE 对比",
+    "scope": "category",
+    "binding": "custom:D58",
+    "images": {
+      "C1": "assets/color_previews/D58/C1.png",
+      "C2": "assets/color_previews/D58/C2.png",
+      "C3": "assets/color_previews/D58/C3.png",
+      "C4": "assets/color_previews/D58/C4.png",
+      "C5": "assets/color_previews/D58/C5.png",
+      "C6": "assets/color_previews/D58/C6.png",
+      "C7": "assets/color_previews/D58/C7.png",
+      "C8": "assets/color_previews/D58/C8.png",
+      "C9": "assets/color_previews/D58/C9.png",
+      "C10": "assets/color_previews/D58/C10.png"
+    }
+  },
+  "D61": {
+    "name": "多分类 SHAP 组合",
+    "scope": "category",
+    "binding": "custom:D61",
+    "images": {
+      "C1": "assets/color_previews/D61/C1.png",
+      "C2": "assets/color_previews/D61/C2.png",
+      "C3": "assets/color_previews/D61/C3.png",
+      "C4": "assets/color_previews/D61/C4.png",
+      "C5": "assets/color_previews/D61/C5.png",
+      "C6": "assets/color_previews/D61/C6.png",
+      "C7": "assets/color_previews/D61/C7.png",
+      "C8": "assets/color_previews/D61/C8.png",
+      "C9": "assets/color_previews/D61/C9.png",
+      "C10": "assets/color_previews/D61/C10.png"
+    }
+  },
+  "D71": {
+    "name": "敏感性点图",
+    "scope": "series",
+    "binding": "flat",
+    "images": {
+      "C1": "assets/color_previews/D71/C1.png",
+      "C2": "assets/color_previews/D71/C2.png",
+      "C3": "assets/color_previews/D71/C3.png",
+      "C4": "assets/color_previews/D71/C4.png",
+      "C5": "assets/color_previews/D71/C5.png",
+      "C6": "assets/color_previews/D71/C6.png",
+      "C7": "assets/color_previews/D71/C7.png",
+      "C8": "assets/color_previews/D71/C8.png",
+      "C9": "assets/color_previews/D71/C9.png",
+      "C10": "assets/color_previews/D71/C10.png"
+    }
+  },
+  "D74": {
+    "name": "环形条形图",
+    "scope": "category",
+    "binding": "custom:D74",
+    "images": {
+      "C1": "assets/color_previews/D74/C1.png",
+      "C2": "assets/color_previews/D74/C2.png",
+      "C3": "assets/color_previews/D74/C3.png",
+      "C4": "assets/color_previews/D74/C4.png",
+      "C5": "assets/color_previews/D74/C5.png",
+      "C6": "assets/color_previews/D74/C6.png",
+      "C7": "assets/color_previews/D74/C7.png",
+      "C8": "assets/color_previews/D74/C8.png",
+      "C9": "assets/color_previews/D74/C9.png",
+      "C10": "assets/color_previews/D74/C10.png"
+    }
+  },
+  "D77": {
+    "name": "热图 + 侧条形图",
+    "scope": "magnitude",
+    "binding": "custom:D77",
+    "images": {
+      "C1": "assets/color_previews/D77/C1.png"
+    }
+  }
+}

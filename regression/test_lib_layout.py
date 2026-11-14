@@ -42,7 +42,7 @@ PATH_RX = re.compile(
 MODULE_RX = re.compile(r"(?<![\w-])-m\s+([\w.]+)(?=\s|$)")
 
 #: **明知**盘上没有、但引用是对的：运行期状态文件 + 只在你自己机器上的本地配置。
-INTENTIONALLY_ABSENT = ("config/runtime.local.json",)
+INTENTIONALLY_ABSENT = ("config/runtime.local.json", "config/delivery.local.json")
 ABSENT_PREFIXES = ("runtime/",)
 
 

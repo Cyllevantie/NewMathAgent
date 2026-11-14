@@ -21,7 +21,7 @@ import sys
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
-from lib.delivery.checks import (DEMO_3D_ENGINE, DEMO_3D_EXEMPT_MIN_CHARS, DEMO_3D_EXEMPT_TOKEN,
+from lib.delivery.checks import (DEMO_3D_ENGINE,
                                  _a1_table_names, check, checklist_consistency_issues,
                                  demo_3d_issues, demo_html_issues, paper_figure_copy_issues,
                                  physical3d_issues, precheck, report, required_items_issues)
@@ -158,6 +158,26 @@ class PackageTest(unittest.TestCase):
         self.assertTrue((aux / "plot_figures.py").exists())
         self.assertTrue((aux / "outputs/q1.json").exists())
 
+    def test_pycache_is_not_copied_into_aux(self):
+        """解释器缓存不是源码，不能随 `code/` 整棵复制进提交包。"""
+        cache = self.root / "code/__pycache__"
+        cache.mkdir(parents=True, exist_ok=True)
+        (cache / "run_all.cpython-311.pyc").write_bytes(b"pyc")
+        package(self.root, self.out, load_manifest(self.root))
+        aux = self.out / OTHER_DIR / "辅助脚本"
+        self.assertFalse((aux / "__pycache__").exists(),
+                         "code/__pycache__ 被复制进提交包了")
+        self.assertFalse(list(aux.rglob("*.pyc")), "提交包里出现 .pyc 缓存")
+
+    def test_nested_pycache_is_rejected_by_check(self):
+        """只查顶层不够：`其余文件/辅助脚本/__pycache__` 也要拦住。"""
+        package(self.root, self.out, load_manifest(self.root))
+        cache = self.out / OTHER_DIR / "辅助脚本/__pycache__"
+        cache.mkdir(parents=True, exist_ok=True)
+        (cache / "run_all.cpython-311.pyc").write_bytes(b"pyc")
+        issues = check(self.root, self.out)
+        self.assertTrue(any("解释器缓存" in i for i in issues), issues)
+
     def test_other_dir_holds_the_latex_projects_and_reports(self):
         package(self.root, self.out, load_manifest(self.root))
         self.assertTrue((self.out / OTHER_DIR / "正文/main.tex").exists())
@@ -185,7 +205,7 @@ class PackageTest(unittest.TestCase):
         (self.root / "reports/SUBMISSION_MANIFEST.json").unlink()
         with self.assertRaises(ValueError) as cm:
             load_manifest(self.root)
-        # 2026-10-17 解耦：清单的首产者是 ⑨（⑭ 只保留对账/修补权）—— 报错文案跟着换。
+        # 清单首产者是 ⑨（⑭ 只保留对账/修补权），报错文案必须点名这个阶段。
         self.assertIn("9Paper-writing", str(cm.exception))
 
 
@@ -503,51 +523,29 @@ class Demo3DMainViewTest(unittest.TestCase):
         """夹具默认形态就是"引擎整段原文内联"——这条是全部用例的基线。"""
         self.assertEqual(demo_3d_issues(self.root), [])
 
-    def test_plain_2d_demo_without_exemption_is_flagged(self):
-        """负对照：就是这次要防的形态（二维曲线图当主视图、报告里没一个字说明）。"""
+    def test_plain_2d_demo_is_allowed(self):
+        """非物理类默认二维：没有 Scene3D 就不要求内联引擎，也不要求三维豁免。"""
         self.html.write_text("<html><body><canvas id='c1'></canvas></body></html>", encoding="utf-8")
+        self.assertEqual(demo_3d_issues(self.root), [])
+        package(self.root, self.root / "产物", load_manifest(self.root))
+        self.assertFalse(any("三维" in i for i in check(self.root, self.root / "产物")))
+
+    def test_2d_demo_does_not_need_the_engine_source(self):
+        """2D demo 与引擎源文件无关：源文件缺了也不能误报（它不是三维）。"""
+        self.html.write_text("<html><body><canvas id='c1'></canvas></body></html>", encoding="utf-8")
+        with mock.patch("lib.delivery.checks._DEMO_ENGINE_FILE", self.root / "缺文件.js"):
+            self.assertEqual(demo_3d_issues(self.root), [])
+
+    def test_3d_demo_without_engine_is_flagged(self):
+        """用了 Scene3D 却没有内联引擎 —— 这才是要拦的形态。"""
+        self.html.write_text("<html><body><script>Scene3D.create(null);</script></body></html>",
+                             encoding="utf-8")
         issues = demo_3d_issues(self.root)
         self.assertEqual(len(issues), 1)
-        self.assertIn("三维", issues[0])
-        self.assertIn(DEMO_3D_EXEMPT_TOKEN, issues[0])      # 报错里给出"写豁免行"这条路
-        self.assertIn("重跑", issues[0])                     # 以及"重跑 ⑯ 内联引擎"那条
-        # 全量 check 也必须把它捞出来（不能只活在单元层面）
+        self.assertIn("Scene3D", issues[0])
+        self.assertIn("重跑 ⑯", issues[0])
         package(self.root, self.root / "产物", load_manifest(self.root))
-        self.assertTrue(any("三维" in i for i in check(self.root, self.root / "产物")))
-
-    def test_exemption_line_with_a_reason_unlocks(self):
-        """合法豁免：纯判定卡/纯表格题 —— 理由是**人写的**，判据只认"写没写"。"""
-        self.html.write_text("<html><body>纯判定卡</body></html>", encoding="utf-8")
-        self.report.write_text("# Demo 报告\n" + DEMO_3D_EXEMPT_TOKEN + "本题为纯阈值判定卡，参数无空间维度\n",
-                               encoding="utf-8")
-        self.assertEqual(demo_3d_issues(self.root), [])
-
-    def test_a_prose_mention_of_the_token_is_not_an_exemption(self):
-        """报告里**提到**"没有使用三维豁免"不算豁免行 —— 豁免必须是行首的 `三维豁免：理由`。
-
-        真实形态：`DEMO_REPORT.md` 的可读性段落写「没有使用任何「三维豁免」」，
-        旧判据用 `token in line` 会把这句话当成豁免，于是二维 demo 也能过交付检查。
-        """
-        self.html.write_text("<html><body>二维曲线</body></html>", encoding="utf-8")
-        self.report.write_text("# Demo 报告\n本页没有使用任何「" + DEMO_3D_EXEMPT_TOKEN + "」。\n",
-                               encoding="utf-8")
-        self.assertEqual(len(demo_3d_issues(self.root)), 1)
-
-    def test_exemption_without_a_reason_is_still_flagged(self):
-        """对照组：光一个前缀不算豁免 —— 「说了理由」才是判据，不能拿空壳糊弄。"""
-        self.html.write_text("<html><body>纯判定卡</body></html>", encoding="utf-8")
-        self.report.write_text("# Demo 报告\n" + DEMO_3D_EXEMPT_TOKEN + "\n", encoding="utf-8")
-        self.assertEqual(len(demo_3d_issues(self.root)), 1)
-
-    def test_a_one_character_exemption_reason_is_rejected(self):
-        """`三维豁免：.` 这种一字符理由是空壳，旧判据只要非空就放行。"""
-        self.html.write_text("<html><body>纯判定卡</body></html>", encoding="utf-8")
-        self.report.write_text("# Demo 报告\n" + DEMO_3D_EXEMPT_TOKEN + "。\n", encoding="utf-8")
-        self.assertEqual(len(demo_3d_issues(self.root)), 1)
-        # 反向对照：理由补到下限就放行 —— 证明上面失败是因为长度，不是断行/前缀写错
-        self.report.write_text("# Demo 报告\n" + DEMO_3D_EXEMPT_TOKEN
-                               + "理" * DEMO_3D_EXEMPT_MIN_CHARS + "\n", encoding="utf-8")
-        self.assertEqual(demo_3d_issues(self.root), [])
+        self.assertTrue(any("Scene3D" in i for i in check(self.root, self.root / "产物")))
 
     def test_engine_text_outside_a_script_block_does_not_count(self):
         """负对照：引擎原文贴进 HTML 注释/页面文字/`<style>` 都**不执行**，主视图仍是二维。"""
@@ -568,7 +566,7 @@ class Demo3DMainViewTest(unittest.TestCase):
         一件事，夹具测的、交付检查比的也就都不是产物在跑的东西了。
         """
         self.html.write_text("<html><body><script>\n"
-                             + engine_text().replace("scene3d v1", "scene3d v1x")
+                             + engine_text().replace("scene3d v2", "scene3d v2x")
                              + "\n</script></body></html>", encoding="utf-8")
         self.assertEqual(len(demo_3d_issues(self.root)), 1)
 
@@ -619,9 +617,10 @@ class DemoPackagingTest(unittest.TestCase):
         旧写法 `demo_3d_issues(root)` 只看工作区那份，这条会静默放行。
         """
         package(self.root, self.out, load_manifest(self.root))
-        (self.out / "demo.html").write_text("<html><body>二维曲线</body></html>", encoding="utf-8")
+        (self.out / "demo.html").write_text(
+            "<html><body><script>Scene3D.create(null);</script></body></html>", encoding="utf-8")
         issues = check(self.root, self.out)
-        self.assertTrue(any("三维" in i for i in issues), issues)
+        self.assertTrue(any("Scene3D" in i for i in issues), issues)
 
     def test_a_clean_package_passes_even_if_the_workspace_copy_is_dirty(self):
         """反向对照：提交包里的那份是好的 ⇒ 打包后工作区再被改，不许影响对**已交付件**的判定。"""
@@ -807,7 +806,7 @@ class CliDefaultTargetTests(unittest.TestCase):
         root = Path(tempfile.mkdtemp())
         (root / "config").mkdir(parents=True, exist_ok=True)
         (root / "reports").mkdir(parents=True, exist_ok=True)
-        # 核心提交件必须齐（2026-10-17 起的完整性判据；demo 合法可缺，不进清单）
+        # 核心提交件必须齐（完整性判据；demo 合法可缺，不进清单）。
         (root / "reports/SUBMISSION_MANIFEST.json").write_text(json.dumps(
             {"schema_version": 1, "stage": "format",
              "items": [{"path": n, "desc": "d"} for n in
@@ -1102,7 +1101,8 @@ class NestedAttachmentTests(unittest.TestCase):
         """0 命中照旧返回原名：那是"清单里写了、工作区没有"，由调用方报缺失（不是异常）。"""
         self.assertEqual(resolve_source(self.root, "根本没有.xlsx"), "根本没有.xlsx")
 
-    # ---- 附件完备性判据（`checks._missing_attachments`）----
+    # 附件完备性判据（`checks._missing_attachments`）
+
 
     def _manifest_with(self, extra=None, exclude=None):
         items = load_manifest(self.root)

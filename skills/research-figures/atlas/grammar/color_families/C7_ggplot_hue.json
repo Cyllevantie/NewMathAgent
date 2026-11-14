@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "C7",
+  "label": "鲑青",
+  "role": "reference",
+  "description": "ggplot2 默认 hue 八色：鲑红/青/黄绿/紫/绿/粉/蓝/橄榄，取自“清爽”画风测试；只换系列色，四边框与灰网格不随家族走。",
+  "source": "test2/颜色测试 画风“清爽”；系列色 = ggplot2 hue",
+  "anchor_pair": ["#F8766D", "#00BFC4"],
+  "anchor_pair_fill": ["#F8766D", "#00BFC4"],
+  "categorical_line": [
+    "#F8766D",
+    "#00BFC4",
+    "#7CAE00",
+    "#C77CFF",
+    "#00BA38",
+    "#F564E3",
+    "#619CFF",
+    "#B79F00"
+  ],
+  "categorical_fill": [
+    "#F8766D",
+    "#00BFC4",
+    "#7CAE00",
+    "#C77CFF",
+    "#00BA38",
+    "#F564E3",
+    "#619CFF",
+    "#B79F00"
+  ],
+  "bar_series": [
+    "#F8766D",
+    "#00BFC4",
+    "#7CAE00",
+    "#C77CFF",
+    "#00BA38",
+    "#F564E3",
+    "#619CFF",
+    "#B79F00"
+  ],
+  "semantic": {
+    "ink": "#1F2937",
+    "line": "#475569",
+    "grid": "#E2E8F0",
+    "box": "#CBD5E1",
+    "warn": "#EF4444",
+    "positive": "#15803D",
+    "highlight": "#D97706",
+    "muted": "#94A3B8",
+    "paper": "#FFFFFF"
+  },
+  "sequential": "YlGnBu",
+  "diverging": "RdBu_r",
+  "surface": "YlGnBu",
+  "notes": [
+    "八色对白对比度只有 2.3–2.7:1，整组不过 3:1；线/文字场景不要单独使用。",
+    "灰度跨度 0.08、CVD 最小 ΔE 4.8：只适合填充/柱/面积；线图必须叠加线型与标记，且不建议灰度打印。"
+  ]
+}

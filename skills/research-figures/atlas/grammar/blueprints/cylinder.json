@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "id": "cylinder",
+  "name": "圆柱 / 圆筒",
+  "description": "沿 x 轴的圆柱或空心圆筒；支持开窗、斜切、端面孔。",
+  "params": {
+    "R": "外半径",
+    "r": "内半径；实心圆柱省略",
+    "L": "长度"
+  },
+  "ops": [
+    {
+      "id": "window",
+      "params": [
+        "x0",
+        "x1"
+      ],
+      "description": "沿轴向开窗，露出内孔"
+    },
+    {
+      "id": "oblique_cut",
+      "params": [
+        "angle",
+        "height"
+      ],
+      "description": "用斜平面切掉一端"
+    },
+    {
+      "id": "bore",
+      "params": [
+        "r"
+      ],
+      "description": "贯通内孔"
+    },
+    {
+      "id": "bolt_circle",
+      "params": [
+        "n",
+        "rb",
+        "rh"
+      ],
+      "description": "端面均布螺栓孔（法兰类）"
+    }
+  ],
+  "views": [
+    {
+      "id": "axonometric_wireframe",
+      "drawing_mode": [
+        "axonometric",
+        "wireframe"
+      ],
+      "style_pack": "mechanism_line",
+      "examples": [
+        "D98",
+        "D103"
+      ],
+      "when": "要看三维外形与内部贯通/开窗",
+      "view": "cutaway"
+    },
+    {
+      "id": "axonometric_line",
+      "drawing_mode": [
+        "axonometric",
+        "wireframe"
+      ],
+      "style_pack": "mechanism_line",
+      "examples": [
+        "D103"
+      ],
+      "when": "只要干净线稿，不填色",
+      "note": "带孔法兰盘变体见 D100",
+      "view": "whole"
+    },
+    {
+      "id": "section",
+      "drawing_mode": [
+        "section"
+      ],
+      "style_pack": "mechanism_section",
+      "examples": [
+        "D99"
+      ],
+      "when": "只看壁厚、内径、外径、长度",
+      "view": "section"
+    },
+    {
+      "id": "solid",
+      "drawing_mode": [
+        "solid"
+      ],
+      "style_pack": "mechanism_solid",
+      "examples": [
+        "D101"
+      ],
+      "when": "只表现完整外观，不剖切",
+      "view": "whole"
+    }
+  ],
+  "primitives": [
+    "tube",
+    "window",
+    "hidden_line",
+    "dimension",
+    "section_hatch",
+    "gradient_fill"
+  ],
+  "annotations": [
+    "length",
+    "diameter",
+    "wall_thickness",
+    "core_callout",
+    "window_callout"
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "id": "torus",
+  "name": "圆环体",
+  "description": "环面绕中心轴回转；支持切掉四分之一显示管径与环半径。",
+  "params": {
+    "R": "环半径（中心到管中心）",
+    "r": "管半径"
+  },
+  "ops": [
+    {
+      "id": "quarter_cut",
+      "params": [
+        "theta0",
+        "theta1"
+      ],
+      "description": "切掉四分之一环段"
+    },
+    {
+      "id": "cut_face",
+      "params": [],
+      "description": "两个圆形剖切面"
+    }
+  ],
+  "views": [
+    {
+      "id": "axonometric_wireframe",
+      "drawing_mode": [
+        "axonometric",
+        "wireframe"
+      ],
+      "style_pack": "mechanism_line",
+      "examples": [
+        "D106"
+      ],
+      "when": "看环面网格、管径与剖切面",
+      "view": "cutaway"
+    }
+  ],
+  "primitives": [
+    "torus",
+    "quarter_cut",
+    "hidden_line",
+    "dimension"
+  ],
+  "annotations": [
+    "ring_radius",
+    "tube_diameter",
+    "outer_diameter",
+    "cut_face"
+  ]
+}

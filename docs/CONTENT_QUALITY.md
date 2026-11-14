@@ -6,18 +6,18 @@
 
 | 阶段 | 完成要求 |
 |---|---|
-| ② analysis | 对照原题与实际附件，生成TASK_CONTRACT.json；识别量词、空间/时间范围、单位、基期与信息到达；说明假设是否改变题面要求 |
+| ② analysis | 对照原题与实际附件，生成TASK_CONTRACT.json；识别量词、空间/时间范围、单位、基期与信息到达；说明假设是否改变题面要求；中心公式/选择规则写成可逐字引用的独立段落（供 ④ 提取实现契约） |
 | ③ review | 独立读原题，复核契约解释和模型公式；不是只批准建模报告的自述 |
-| ④ code | 按契约实现；提供能区分错误解释的反例检查，输出结构化结果、求解状态与独立校验 |
-| ⑤ audit | 同时复核原题→模型→实现→结果，发现前序模型错误仍须返修analysis；不修改被审对象。**排在 robustness 之前**：结果不可信时不该白跑昂贵的扰动计算 |
+| ④ code | 按契约实现；提供能区分错误解释的反例检查，输出结构化结果、求解状态与独立校验；把中心公式/选择规则写成 `IMPLEMENTATION_CONTRACT.json` 并交 `IMPLEMENTATION_EVIDENCE.json`（代码锚点 + 探针 + 实测）；另写 `PROBLEM_CONTRACT.json` 声明本题坐标/事件/交付/claim/物理/图语义（见 `docs/PROBLEM_CONTRACT.md`） |
+| ⑤ audit | **先做实现保真**：逐条独立复核 `IMPLEMENTATION_CONTRACT.json`，判代码实际实现是否等于建模报告的中心公式/选择规则（不采信 ④ 自检），写 `IMPLEMENTATION_AUDIT.json`；再复核原题→模型→结果与数据可信度，发现前序模型错误仍须返修analysis；不修改被审对象；并跑 `python -m lib.problem_contract --stage audit` 核对坐标/事件/交付/物理。**排在 robustness 之前**：实现错/结果不可信时不该白跑昂贵的扰动计算 |
 | ⑥ robustness | 分清固定方案重评估和重新优化；区分抽样误差、参数敏感性与求解误差，核对候选支配关系 |
-| ⑨ write | 结论受证据范围限制；摘要、正文、图注、结论同步；保留每问的关键论证和必要总览图。只写正文各节与摘要 |
+| ⑨ write | 结论受证据范围限制；摘要、正文、图注、结论同步；保留每问的关键论证和必要总览图。写正文内容（`sections/`、`blocks/`）与结构生成物 `paper-structure.tex` |
 | ⑭ format | 独占排版层（paper/_base/ 导言区）：字号字体行距标题图题表题统一、浮体位置与溢出重叠、篇幅预算、正文/附录编号接续、编译与逐页视觉验收。只做定点版式手术；措辞与数值不归它 |
-| ⑩ mathproof | 独立验证推导，并逐项核对前提在实际模型/代码中成立；抽象定理不能认证尚未求优的数值 |
+| ⑩ mathproof | 只审**论文文本**：论文公式/措辞是否与 ⑤ 已认证的设计/代码一致；独立验证论文推导、前提、余项与结论范围；抽象定理不能认证尚未求优的数值。**不重做代码实现审计**（那是 ⑤ 的职责；认证缺失/过期时回 audit/code，不给论文背书） |
 | ⑪ cross | 写作后检查跨问结论、比较基准、指标方向和全文强断言一致性 |
 | ⑮ verify | 原题要求、结论证据、图文计划与成稿逐项闭合；不能以免责声明替代正确性 |
 | ⑫ rubric | 四份评委视角评分标（适配性15维/AI痕迹10维/合规红线25条/官方四大项16维）逐项打分，出「严重/中等/轻微」三级判词。**每条先证伪再报**；轻微项只给成本估计、不返修。只审不改 |
-| ⑬ fix | 按 rubric 判词做论文侧定点返修（措辞/结构/摘要/结论表述）。动手前逐条复核判词属实，不属实的记 `not_reproduced` 不动稿。**模型/数值/实现类判词不回这里**，仍退各自生产阶段 |
+| ⑬ fix | 按 ⑪/⑫/⑮ 交下来的论文侧判词做定点返修（措辞/结构/摘要/结论表述）。动手前逐条复核判词属实，不属实的记 `not_reproduced` 不动稿。**模型/数值/实现类判词不回这里**，仍退各自生产阶段 |
 
 ## 题意契约
 
@@ -47,7 +47,7 @@
 
 每个随机量写出：基期、时间索引、单位、范围、分布来源、变化属于水平还是增量、是否累积、不同年份/对象的依赖性、在做决策前能观测什么。
 
-固定基期波动与相对上期增长分开实现，可复用 result_contract.semantics.trajectory。至少检查两个以上时期：固定基期偏差不应无声地变成连乘，增长过程也不能丢掉累计；确定性趋势与随机扰动分别说明。驱动增量独立不等于状态水平独立；跨期约束也不因期望可加而消失。
+固定基期波动与相对上期增长分开实现，可复用 lib.result_contract.semantics.trajectory。至少检查两个以上时期：固定基期偏差不应无声地变成连乘，增长过程也不能丢掉累计；确定性趋势与随机扰动分别说明。驱动增量独立不等于状态水平独立；跨期约束也不因期望可加而消失。
 
 编码者为本题添加检查，审查者用原题含义独立构造期望结果。通用函数有测试不代表赛题代码实际使用了正确过程，需查实际调用路径。两条场景生成/评估路径均要核对。
 
@@ -69,14 +69,40 @@
 
 图声明的结论必须与所画指标一致。绝对量不能承担相对变化的论证，分面不能独立拉伸色标；被筛选对象、零值和分母明确披露。
 
+## 实现保真契约（2026-10-27 从 ⑩ 前移到 ⑤）
+
+职责：**代码实现 == 建模报告的中心公式/选择规则**，由 ⑤ 在 ⑥ 稳健性之前独立复核；⑩ 只审论文是否把这个已认证的结果写对、证明是否成立。启用开关是 `config/implementation_contract.json`（存在即启用；旧工作区没有该文件时，阶段产物门禁不因缺新文件而失败）。
+
+| 文件 | 谁写 | 内容 |
+|---|---|---|
+| `reports/IMPLEMENTATION_CONTRACT.json` | ④ | 每问至少一条中心公式/规则：`id/problem/label/statement/invariant/check_kind/tolerance/model_anchor`；锚点逐字指向建模报告 |
+| `reports/IMPLEMENTATION_EVIDENCE.json` | ④ | 每条契约的 `code_anchor{file,symbol}`、可重跑 `probe`、`passed`、实际 `evidence`、当前 `code_fingerprint` |
+| `reports/IMPLEMENTATION_AUDIT.json` | ⑤ | 每条契约的**独立** `verdict`、`independent_probe`、实际 `evidence`、`target`（none/code/analysis）、`code_fingerprint` |
+
+- ④ 的自检证据只是线索；⑤ 必须自己写探针、在当前 `code/` 上重跑，不能直接抄 `passed`。
+- ⑤ 若发现 ④ 漏登记了会进论文的中心公式/规则，写 `IMPLEMENTATION_AUDIT.json` 的 `gaps`
+  （不要塞进 `entries`；`entries` 必须与契约逐项对应），按 target 回 ④/②。
+- 代码在 ⑤ 之后被改动（`code_fingerprint` 不一致）→ ⑤ 认证过期；⑩ 不得拿旧认证给论文背书。
+- ⑦/⑧/⑨ 不修改这三份文件；⑨ 写中心公式时必须逐条对齐 `IMPLEMENTATION_AUDIT` 的 PASS 项。
+- 结构/覆盖自检：`python lib/web/check_implementation_contract.py --stage code|audit|mathproof|mathproof-final`。
+  `mathproof` 只验 ⑤ 认证（⑩ 开工前）；`mathproof-final` 另验 ⑩ 的契约对照表。
+  `[FINDING]` 是实质发现（④ 自检失败/⑤ 判不符），不是 JSON 格式错。
+
 ## 问题分类与机器裁决
 
 版本2沿用 schema_version、stage、input_digest、status、issues，增加checks。必查ID由Web提示提供，定义如下：
 
 - task_fidelity / quantifiers / stochastic_semantics：原题符合性、量词范围、随机过程及信息结构。
 - model_assumptions / implementation_fidelity / feasibility：假设合法性、实际代码匹配模型、解的独立可行性检查。
+  `implementation_fidelity` 在 ⑤ 现在**首先**指「代码实际实现 == 建模报告的中心公式/选择规则」：
+  逐条对应 `IMPLEMENTATION_CONTRACT.json`，由 ⑤ 自己重写探针独立复核（见 `IMPLEMENTATION_AUDIT.json`）；
+  代码错填 `category=implementation`（→code），建模公式本身错/含糊改挂 `task_fidelity` + `task_interpretation`（→analysis）。
+  同一个检查项仍覆盖 ⑤ 第 8 项的图数据契约（`figures/spec` 的 claim/statistics/unit vs 代码/结果）；
+  两类任一失败都挂 `implementation_fidelity`，都回 ④（代码/数据层）。
 - optimality / comparison_validity：数值最优性范围、比较与机制解释是否有证据。
-- proof_validity / proof_applicability：推导是否成立、前提是否适用于本题。
+- proof_validity / proof_applicability：论文推导是否成立、论文前提/公式是否与 ⑤ 已认证的设计/代码一致。
+  `proof_applicability` **不再**表示“⑩ 自己重做代码实现审计”；代码实现由 ⑤ 认证，⑩ 只判论文是否写对。
+  `proof_validity`/`proof_applicability` 失败填 `category=proof`（→write）；设计本身错才挂 `task_fidelity`（→analysis）。
 - narrative_consistency：摘要、正文、图注、结论是否都与证据一致。
 - claim_scope：报告里的结论表述是否超出了证据支持的范围 —— 模型、实现、验证都没错，
   只是「话说满了」（如小样本上称「高精度」、best-known 称「全局最优」、区间估计当点估计报）。
@@ -115,7 +141,7 @@
 
 | tier | 含义 | 去向 |
 |---|---|---|
-| `fatal` | 致命问题一票否决（摘要严重不合格/完全无创新/排版混乱/全文无检验） | 不可降级 |
+| `fatal` | 致命问题一票否决（摘要严重不合格/完全无创新且无任何模型特点或关键处理/排版混乱/全文无检验） | 不可降级 |
 | `must` | 严重 + 一般 | 走上面的 category 路由 |
 | `optional` | 轻微/可选（「加个对比会更好」这类） | **不进返修**，进 `advisories`，必须附成本估计 |
 
@@ -132,12 +158,12 @@
 
 ### rubric 的正向出路
 
-`12Rubric-final` 是唯一有正向目标的门禁：`claim` 类判词（措辞/摘要/结论表述）
+`11Cross-question-check` / `12Rubric-final` / `15Verification` 的**论文侧判词**
 交给紧随其后的 `13Repair-by-rubric-verdict` 就地改写，**不回退 write 重跑整篇**（write 是小时级）。
 只要判词里混有任何一条模型/数值/实现类，就整单回退到那个最靠前的生产阶段，
 `fix` 这轮不跑 —— 否则一份「模型不适配」会被改成一段漂亮话交上去。
 
-`13Repair-by-rubric-verdict` 跑完，`fix` 改了 `paper/`，于是所有"在成稿上做的判断"都失效了。
+`13Repair-by-rubric-verdict` 跑完，`fix` 可能改了 `paper/` 或 `paper_appendix/`，于是所有"在成稿上做的判断"都失效了。
 但驱动不做整轮重判。 它对内容判官不做收尾复验 —— 按 `RECHECK_STAGES`
 （`mathproof → cross → rubric → format → verify`）对当前版本重跑一遍、有界只跑一轮这条路不成立
 （`server.py` 里「收尾不再对内容判官重判」；`healthcheck` 反过来校验 `server.py`
@@ -145,7 +171,7 @@
 
 现在的口径分三条：
 
-- ⑫ 的复评没丢，但它走的是 ⑫↔⑬ 环路：判词处置完立刻回 ⑫ 复评（`_back_to_judge`，
+- ⑪/⑫/⑮ 的复评没丢，走的是 门禁↔⑬ 环路：判词处置完立刻回**交出判词的那一关**复评（`_back_to_judge`，
   它按 `_FIX_HANDOFF_JUDGES = {"rubric", "cross", "verify"}` 决定回哪个判官），
   由 `RUBRIC_FIX_MAX_ROUNDS = 3` 限轮次。
   别写成 `_back_to_rubric` —— 那个函数不存在，只在几条注释里以旧名残留过。
@@ -155,8 +181,48 @@
   每次十几分钟，而它们判的东西一个字没变）。
 - ⑮验收 排在 ⑭ 之后，对着的一直是定稿版式。
 
-`13Repair-by-rubric-verdict` 没事时会跳过：`12Rubric-final` 明确通过（`PASS`/`APPROVED`/`CLEAN`）且没有未解决项时，
-驱动不调起它 —— 没有判词可处置，白跑一次 agent 调用不值当。判据是现读裁决，不是内存标志：
+### 复评轮的口径：首轮全量、复评增量（2026-10-29）
+
+旧口径下 ⑪/⑫/⑮ 的复评轮会「对当前盘面重审」，而且每轮还会新增一个扫描面。
+实测 ⑪ 四轮是 R4 10 条 → R5 1 条 → R6 3 条 → R7 1 条：⑬ 每轮都把拿到的判词改完、
+下一轮门禁也确认关闭了，但门禁每轮又发现一条**首轮没扫过**的既有 soft
+（R7-01 是附录图 A1 的题注，文件从 09:25 起一个字节没动）。于是轮数永远不够，
+最后一条新判词还一次都没交给 ⑬ 就转了黄灯。
+
+现在的硬口径：
+
+1. **首轮全量**：所有交付面一次扫完 —— 正文/附录全部图题（含 `\appfigure`）、
+   `figures/manifest.json` 的 `caption`/`claim`、两个交付 PDF 的文本层。
+   ⑪ 用 `skills/11Cross-question-check/scripts/caption_inventory.py` 枚举图题。
+2. **复评轮只复核清单 + 改动块**，不扫新面、不新增检查族；
+   新发现的 soft/claim 一律进 `advisories`，不进 `issues`；hard 只有**由本轮 diff
+   直接引入**才拦链。同一问题沿用原 ID。
+3. 驱动机械兜底：`_demote_new_soft_on_recheck` 把复评轮清单外的新 soft 降为
+   advisory；`fix_rounds` 按**同一批**判词计（新一批 id 完全不相交才重置）；
+   「再试一次」不再清空轮数（`preserve_fix_rounds`），只有显式新链才清。
+   `fix_required` / `fix_rounds` 随 pending 落盘（`_build_pending` / `_load_pending`），
+   驱动重启后仍认得出「上一轮清单」与「同一批已修几轮」。
+4. **门禁失败后的「再试一次」也接同一批**：以前只有 `fix_rounds[sid]` 已存在才保留，
+   而超时/骨架失败这类没走过 ⑬ 的重试轮数恒为 0 ⇒ 每次重试都被当成首评、全篇重扫
+   （实测 ⑮ 连跑 4 次、每次 30–50 分钟）。现在黄灯里带着**完整内容裁决**的 issues 时，
+   重试会把 id 记回 `fix_required`、轮数至少记 1，并注入复评提示。
+   `UNVERIFIED` / `verdict_stale` / 协议错误 / 机械地板失败**不接**：上一轮没有可复核的
+   完整裁决，必须按首评重判（否则新 soft 会被降级成假 PASS）。
+5. **⑪/⑫/⑮ 只改附录时的复评盲区**：⑪/⑫ 的输入指纹只看 `paper/`，⑮ 虽然含
+   `paper_appendix` 但 `A_appendix.tex` 被 `_DEMO_OWNED_PATHS` 排除（防 ⑯ 改写）。
+   ⑬ 只改附录时 `_review_object_stale` 会误判“没动审查对象”而跳过复评
+   （R7-01/R8-01 实测）。交接那一刻记下 `paper_appendix/sections` 基线
+   （`fix_handoff_appendix`，随 pending 落盘）；⑬ 回来时基线变了就强制回评。
+   不把附录并进长期输入指纹 —— ⑯ 会合法改写附录，并进去会造成每次重跑都失效的永续环。
+6. **返修批必须带 owner**：`fix_required` 只在**本门禁自己**处于复评回环时用于降级新 soft。
+   ⑪ 留下的清单不能让 ⑫ 的首评 soft 被降成 advisories（实测 R-01/W-02 因此被跳过 ⑬）；
+   门禁通过/回环结束时清掉 owner 与清单。
+7. **复评轮不重开子 agent 面板**：⑪ 1 个、⑫ 3 个、⑮ 4 个都只用于首轮；复评由主 agent
+   按上一轮清单 + 改动证据复核，避免把同一批判词再审一遍（20–40 分钟/轮）。
+
+`13Repair-by-rubric-verdict` 没事时会跳过：**没有 ⑪/⑮ 的交接单**、且 `12Rubric-final` 明确通过
+（`PASS`/`APPROVED`/`CLEAN`）且没有未解决项时，驱动不调起它 —— 没有判词可处置，
+白跑一次 agent 调用不值当。判据是现读裁决，不是内存标志：
 断点续跑时 rubric 靠回执被跳过、`state["fix_required"]` 是空的，用标志判会把该做的返修一起跳掉。
 判不出来（异常/UNVERIFIED/裁决缺失）一律**不跳** —— 宁可多跑一次也不要漏掉返修。
 
@@ -168,7 +234,8 @@
 
 驱动用 `content_quality.fix_disposition_issues()` 逐条对账，不合规就停机转黄灯。
 必需 id 在本阶段就地从 rubric 裁决里取出存进 `state["fix_required"]` ——
-不能事后重读：`13Repair-by-rubric-verdict` 一改 `paper/`，rubric 的 `input_digest` 就变了，只会读到 UNVERIFIED。
+不能事后重读：`13Repair-by-rubric-verdict` 一改 `paper/` 或 `paper_appendix/`，
+原门禁的 `input_digest` 就变了，只会读到 UNVERIFIED。
 
 为什么值得单设一道机械校验：`13Repair-by-rubric-verdict` 的 SKILL 要求「改之前先复核每条判词是不是真的」，
 但那是散文。没有这道校验，一份"什么都没做、也没说为什么"的报告，与一份"逐条核过、
@@ -178,4 +245,4 @@
 只有它的未解决项全部为 claim 时才允许交接；模型类问题即使被填为 REVISE_CLAIM 也转为 NEEDS_FIX。
 纯版式问题归 format（category=presentation），图画错归 drawio（category=diagram）；两者都不是 audit 的审计失败项，作为建议投递即可。最终 verify 检查完成情况。
 
-旧Markdown单行PASS、缺少检查项、引用不存在或不匹配，都标记UNVERIFIED，不绕过协议。**每个阶段只跑一次**；失败或超时一律转黄灯（`awaiting_user`）等人工决策 —— 再试一次 / 回退到某阶段 / 接受并披露 / 我已手工修好。**不能以重试次数或免责声明放行。**现有报告不会被维护脚本补签或改判。
+旧Markdown单行PASS、缺少检查项、引用不存在或不匹配，都标记UNVERIFIED，不绕过协议。**每个阶段首次执行只跑一次**（例外：⑪/⑫/⑮ 的论文侧判词按 门禁↔⑬ 最多 3 轮自动复评）；失败或超时一律转黄灯（`awaiting_user`）等人工决策 —— 再试一次 / 回退到某阶段 / 接受并披露 / 我已手工修好。**不能以重试次数或免责声明放行。**现有报告不会被维护脚本补签或改判。
