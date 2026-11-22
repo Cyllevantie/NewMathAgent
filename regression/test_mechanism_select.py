@@ -2,7 +2,6 @@
 """P6.4: select a mechanism schematic from a claim description."""
 from __future__ import annotations
 
-import json
 import sys
 import tempfile
 import unittest
@@ -74,9 +73,19 @@ class MechanismSelectTests(unittest.TestCase):
     def setUpClass(cls):
         cls.profiles = P.load_profiles(PROJECT)
         cls.grammar = P.load_grammar(PROJECT)
-        cls.figures = json.loads(
-            (PROJECT / P.MANIFEST_REL).read_text(encoding="utf-8")
-        )["figures"]
+        cls.figures = {
+            "q1_field": {
+                "figure_id": "q1_field",
+                "fields": {
+                    "r_cm": {"shape": [5], "roles": ["spatial"], "unit": "cm"},
+                    "t_s": {"shape": [6], "roles": ["time"], "unit": "s"},
+                    "T_field": {"shape": [6, 5], "roles": ["value"], "unit": "°C"},
+                },
+                "structures": [
+                    {"kind": "grid", "x": "r_cm", "y": "t_s", "value": "T_field"},
+                ],
+            },
+        }
 
     def test_signatures_cover_every_mechanism_template(self):
         mechanism = {str(profile.get("atlas"))
@@ -110,6 +119,7 @@ class MechanismSelectTests(unittest.TestCase):
         items = C.candidates_for_claim(claim, self.figures,
                                        profiles=self.profiles,
                                        grammar=self.grammar)
+        self.assertTrue(items, "有充分网格输入时仍应给出数据图候选")
         self.assertFalse(any(item["family"] == "mechanism" for item in items))
 
     def test_mechanism_claim_without_a_cue_gets_no_candidate(self):

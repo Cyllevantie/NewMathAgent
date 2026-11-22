@@ -27,6 +27,7 @@ def main():
     sub.add_parser("check", help="只读校验：提交件根白名单 + 清单对账")
     sub.add_parser("package", help="按清单打包出提交件")
     sub.add_parser("report", help="校验并把结果落盘 reports/DELIVERY_CHECK.json")
+    sub.add_parser("smoke", help="在独立副本运行提交包声明的小算例，并记录实际结果")
     args = parser.parse_args()
 
     root = Path(args.root).resolve()
@@ -55,11 +56,15 @@ def main():
             return 1
         return 0
 
-    result = report(root, out)
-    if args.action == "report":
+    smoke_result = None
+    if args.action == "smoke":
+        from .smoke import smoke
+        smoke_result = smoke(out, python=sys.executable)
+    result = report(root, out, smoke_result=smoke_result)
+    if args.action in {"report", "smoke"}:
         write_json(root / "reports/DELIVERY_CHECK.json", result)
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return result["status"] != "PASS"
+    return result["status"] != "PASS" or (args.action == "smoke" and result["smoke"]["status"] != "PASS")
 
 
 if __name__ == "__main__":

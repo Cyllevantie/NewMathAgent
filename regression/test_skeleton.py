@@ -862,7 +862,7 @@ class WritingStyleChecksTests(unittest.TestCase):
                     "transform_base.csv、registry.json & 支撑材料。\n")
         self.assertEqual(cs._implementation_word_problems(self.tmp), [])
 
-    def test_emphasis_requires_eight_prose_bolds(self):
+    def test_emphasis_requires_a_result_number_in_prose(self):
         self._write(
             "paper/sections/5_problem1.tex",
             "\\section{模型的建立与求解}\n"
@@ -876,36 +876,32 @@ class WritingStyleChecksTests(unittest.TestCase):
         self._write(
             "paper/sections/5_problem1.tex",
             "\\section{模型的建立与求解}\n"
-            "主结果为 \\textbf{0.4058}，差值为 \\textbf{0.05}，区间端点为 \\textbf{0.42}，"
-            "对照为 \\textbf{0.1153}，方向为 \\textbf{未达线}，另一组为 \\textbf{稳健}，"
-            "第三组为 \\textbf{显著}，第四组为 \\textbf{稳定}。\n"
+            "主结果为 \\textbf{0.4058}。\n"
             "\\begin{tableblock}\n"
             "\\textbf{0.1} & \\textbf{0.2} \\\\\n"
             "\\end{tableblock}\n")
         self.assertEqual(cs._emphasis_problems(self.tmp), [])
 
-    def test_each_numeric_paragraph_needs_at_least_one_bold(self):
+    def test_supporting_numeric_paragraphs_have_no_bold_quota(self):
         self._write(
             "paper/sections/5_problem1.tex",
             "主结果为 \\textbf{0.4058}，差值为 \\textbf{0.05}，区间端点为 \\textbf{0.42}，"
             "对照为 \\textbf{0.1153}，方向为 \\textbf{未达线}，另一组为 \\textbf{稳健}，"
             "第三组为 \\textbf{显著}，第四组为 \\textbf{稳定}。\n\n"
             "第二段给出 0.24 与 0.86，但没有加粗。\n")
-        shown = " ".join(cs._emphasis_problems(self.tmp))
-        self.assertIn("个含结果数字的段落没有加粗", shown)
+        self.assertEqual(cs._emphasis_problems(self.tmp), [])
 
-    def test_emphasis_needs_four_numbers_and_a_direction_word(self):
+    def test_emphasis_has_no_direction_word_quota(self):
         self._write("paper/sections/5_problem1.tex",
                     "\\textbf{0.1}、\\textbf{0.2}、\\textbf{0.3}、\\textbf{0.4}、"
                     "\\textbf{0.5}、\\textbf{0.6}、\\textbf{0.7}、\\textbf{0.8}。\n")
-        shown = " ".join(cs._emphasis_problems(self.tmp))
-        self.assertIn("没有加粗方向性结论词", shown)
+        self.assertEqual(cs._emphasis_problems(self.tmp), [])
         self._write("paper/sections/5_problem1.tex",
                     "结果为 0.4058。\\textbf{未达线}、\\textbf{稳健}、\\textbf{显著}、"
                     "\\textbf{稳定}、\\textbf{成立}、\\textbf{不成立}、\\textbf{优于}、"
                     "\\textbf{低于}。\n")
         shown = " ".join(cs._emphasis_problems(self.tmp))
-        self.assertIn("加粗的主指标/关键数字只有 0 处", shown)
+        self.assertIn("没有强调任何结果数字", shown)
 
     def test_abstract_limitation_is_rejected(self):
         self._write(
@@ -919,6 +915,56 @@ class WritingStyleChecksTests(unittest.TestCase):
             "paper/blocks/abstract.tex",
             "\\abstractcn{%\n方法。结果 0.4058。\n}{关键词}\n")
         self.assertEqual(cs._abstract_limit_problems(self.tmp), [])
+
+    def test_abstract_preserves_conditions_and_measured_failure_metrics(self):
+        cases = (
+            "500场均无失败。",
+            "500场均未出现失败。",
+            r"500场均\textbf{无失败}。",
+            "500场均无\n失败。",
+            r"失败率由12\%降至3\%。",
+            r"失败概率为\textbf{0.03}。",
+            r"失败率由\ResultValue{baseline}降至\ResultValue{treatment}。",
+            "在给定旧布局下，最多新增146台；该增幅仅能作模型预测。",
+            "在限定区间内，两类预测值不可比，不宣称观测增益。",
+        )
+        for body in cases:
+            with self.subTest(body=body):
+                self._write("paper/blocks/abstract.tex", "\\abstractcn{" + body + "}{关键词}")
+                self.assertEqual(cs._abstract_limit_problems(self.tmp), [])
+
+    def test_abstract_does_not_exempt_uncertain_or_nested_negative_claims(self):
+        cases = (
+            "存在失败案例。", "该方法失败。", "未证明无失败。",
+            "并非没有失败。", "不是所有测试都无失败。",
+            r"未证明\textbf{无失败}。", "500场无失败尚未证明。",
+            "无法保证没有失败。", r"未证明失败率降至3\%。",
+            "500场均无失败，但存在失败案例。",
+            r"失败率由12\%降至3\%，仍存在失败案例。",
+            "由于数据不足本文未能完成问题四。",
+        )
+        for body in cases:
+            with self.subTest(body=body):
+                self._write("paper/blocks/abstract.tex", "\\abstractcn{" + body + "}{关键词}")
+                self.assertTrue(cs._abstract_limit_problems(self.tmp), body)
+
+    def test_abstract_reports_the_non_exempt_occurrence_line(self):
+        self._write("paper/blocks/abstract.tex",
+                    "\\abstractcn{\n500场均无失败。% 失败不应计数\n存在失败案例。\n}{关键词}")
+        self.assertIn("「失败」L3", " ".join(cs._abstract_limit_problems(self.tmp)))
+
+    def test_emph_counts_only_when_the_paper_defines_it_as_bold(self):
+        self._write("paper/sections/5_problem1.tex", r"主结果为\emph{0.4058}。")
+        self.assertTrue(cs._emphasis_problems(self.tmp))
+        self._write("paper/main.tex", r"\input{_base/preamble.tex}")
+        template = PROJECT / "skills/9Paper-writing/templates/_base/preamble.tex"
+        self._write("paper/_base/preamble.tex", template.read_text(encoding="utf-8"))
+        self.assertEqual(cs._emphasis_problems(self.tmp), [])
+        self._write("paper/main.tex", r"% \input{_base/preamble.tex}")
+        self.assertTrue(cs._emphasis_problems(self.tmp))
+        self._write("paper/main.tex", r"\input{_base/preamble.tex}" + "\n"
+                    + r"\renewcommand{\emph}[1]{\textit{#1}}")
+        self.assertTrue(cs._emphasis_problems(self.tmp))
 
     def test_bold_starting_with_biao_or_wenti_is_content_not_a_label(self):
         """`\\textbf{表面…}`/`\\textbf{问题一…}` 是正文结论，不能按条目标签丢掉。"""
@@ -1110,17 +1156,17 @@ class WritingStyleChecksTests(unittest.TestCase):
         self._write(
             "paper/sections/5_problem1.tex",
             "结果 0.4058。\\begin{figure}\\caption{\\textbf{0.4058} 显著}"
-            "\\end{figure}\\textbf{0.42}，\\textbf{稳健}。\n")
+            "\\end{figure}\\textbf{稳健}。\n")
         probs = cs._emphasis_problems(self.tmp)
-        self.assertTrue(any("只有 2 处" in p for p in probs), probs)
+        self.assertTrue(any("没有强调任何结果数字" in p for p in probs), probs)
 
     def test_paperfigure_caption_bold_does_not_count_as_body_emphasis(self):
         self._write(
             "paper/sections/5_problem1.tex",
             "结果 0.4058。\\paperfigure{fig_a}{\\textbf{0.4058} 显著}{fig_a}"
-            "\\textbf{0.42}，\\textbf{稳健}。\n")
+            "\\textbf{稳健}。\n")
         probs = cs._emphasis_problems(self.tmp)
-        self.assertTrue(any("只有 2 处" in p for p in probs), probs)
+        self.assertTrue(any("没有强调任何结果数字" in p for p in probs), probs)
 
     def test_paperfigurepair_caption_bold_does_not_count_either(self):
         """pair 的两个子图共用宏起点；逐子图删区间会切错正文。"""
@@ -1129,9 +1175,9 @@ class WritingStyleChecksTests(unittest.TestCase):
             "结果 0.4058。"
             "\\paperfigurepair{fig_a}{\\textbf{0.4058} 显著}{a}"
             "{fig_b}{\\textbf{0.24} 稳健}{b}"
-            "\\textbf{0.42}，\\textbf{稳健}。\n")
+            "\\textbf{稳健}。\n")
         probs = cs._emphasis_problems(self.tmp)
-        self.assertTrue(any("只有 2 处" in p for p in probs), probs)
+        self.assertTrue(any("没有强调任何结果数字" in p for p in probs), probs)
 
     def test_problem_emphasis_is_measured_in_the_result_subsection(self):
         """模型建立里的常数加粗不能替模型求解的结果交差。"""
@@ -1144,7 +1190,7 @@ class WritingStyleChecksTests(unittest.TestCase):
             "\\subsubsection{模型求解}\n"
             "结果 0.4058 但没有加粗。\n")
         probs = cs._emphasis_problems(self.tmp)
-        self.assertTrue(any("只有 0 处" in p for p in probs), probs)
+        self.assertTrue(any("没有强调任何结果数字" in p for p in probs), probs)
 
     def test_qualitative_contribution_without_numbers_is_exempt(self):
         """contribution 可以只有定性证据；2.4 自己没实数值时别硬要数字加粗。"""
@@ -1167,7 +1213,7 @@ class WritingStyleChecksTests(unittest.TestCase):
             "\\subsection{模型特点与关键处理}\n"
             "这里有 0.4058 但没有加粗。\n")
         probs = cs._emphasis_problems(self.tmp)
-        self.assertTrue(any("2_analysis.tex" in p and "只有 0 处" in p
+        self.assertTrue(any("2_analysis.tex" in p and "没有强调任何结果数字" in p
                             for p in probs), probs)
 
 

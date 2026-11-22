@@ -29,7 +29,14 @@ from __future__ import annotations
 
 import ast
 import json
+import sys
 from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from lib.visualization.provenance import require_literals  # noqa: E402
 
 ATLAS_REL = Path("skills") / "research-figures" / "atlas"
 
@@ -46,6 +53,46 @@ CONTAINER_KEYS = {
     "panels": {"panel", "labels", "values", "low", "high", "reference"},
     "events": {"labels", "times", "event", "time"},
 }
+
+LABEL_FIELDS = {"labels", "categories", "row_labels", "col_labels", "columns",
+                "variables", "names", "parameters", "stages"}
+GEOMETRY_FIELDS = {
+    "D98": {"R", "r", "L", "w0", "w1"},
+    "D99": {"R", "r", "L"},
+    "D100": {"R", "t", "r_center", "r_bolt", "r_bolt_hole"},
+    "D101": {"R", "r", "L"}, "D102": {"R", "L", "angle"},
+    "D103": {"R", "r", "L", "w0", "w1"}, "D104": {"R"},
+    "D105": {"R", "r"}, "D106": {"R", "r"},
+    "D107": {"r_in", "r_throat", "r_exit", "x_throat", "L", "t"},
+    "D108": {"radii"},
+}
+
+
+def field_roles(atlas: str, manifest: dict | None = None) -> dict:
+    """Trusted literal roles; unlisted numeric fields require empirical provenance."""
+    roles = {name: "label" for name in LABEL_FIELDS}
+    roles.update({name: "geometry" for name in GEOMETRY_FIELDS.get(atlas, ())})
+    roles.update({"level": "constant_or_empirical", "threshold": "constant_or_empirical",
+                  "reference": "sourced_constant_or_empirical", "series.label": "label"})
+    if atlas in {"D69", "D95"}:
+        roles.update({"reference.y": "constant_or_empirical", "reference.label": "label"})
+    roles.update((manifest or {}).get("field_roles") or {})
+    return roles
+
+
+def option_bindings(options: dict, manifest: dict) -> dict:
+    names = set(required_fields(manifest) + optional_fields(manifest))
+    names.update({"reference", "threshold", "level"})
+    return {name: value for name, value in (options or {}).items() if name in names}
+
+
+def bind_options(root, atlas, options, *, data_root=None):
+    """Validate data-bearing options while leaving visual options unchanged."""
+    manifest = atlas_manifest(root, atlas)
+    semantic = option_bindings(options, manifest)
+    require_literals(semantic, field_roles(atlas, manifest), root=data_root or root)
+    return {name: (value["literal"] if isinstance(value, dict) and "literal" in value else value)
+            for name, value in (options or {}).items()}
 
 
 def _load(path: Path) -> dict:
@@ -252,11 +299,13 @@ def _resolve_field(name: str, spec, bundle):
 
 
 def bind_panel(root: str | Path, atlas: str, field_map: dict,
-               bundle: dict, *, options: dict | None = None) -> dict:
+               bundle: dict, *, options: dict | None = None,
+               data_root: str | Path | None = None) -> dict:
     """Build the ``data`` mapping passed to one atlas panel's draw call."""
     if not isinstance(field_map, dict):
         raise ValueError("field_map 必须是对象")
     manifest = atlas_manifest(root, atlas)
+    require_literals(field_map, field_roles(atlas, manifest), root=data_root or root)
     data = {}
     required = required_fields(manifest)
     for name in required + optional_fields(manifest):
@@ -266,7 +315,7 @@ def bind_panel(root: str | Path, atlas: str, field_map: dict,
             continue
         else:
             raise ValueError(f"{atlas}: field_map 缺少必填字段 {name!r}")
-    for name, value in (options or {}).items():
+    for name, value in bind_options(root, atlas, options, data_root=data_root).items():
         data.setdefault(name, value)
     return data
 

@@ -17,20 +17,13 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "lib" / "web"))
 import content_quality as cq
 from content_quality import REQUIRED, task_contract_issues, enforce
+from stage_catalog import stage_ids
 
-STAGES = ["intake", "literature", "analysis", "review", "code", "audit", "robustness", "drawio", "figreview", "write",
-          "mathproof", "cross", "rubric", "fix", "format", "verify", "demo"]
-          # ↑ 必须与 lib/web/server.py 的 STAGES 顺序一致：它决定 category→返修阶段的
-          #   先后比较（backward/forward 判定），顺序漂了会让路由语义静默失真。
+STAGES = stage_ids()
 
 
 class StageTableCopyTest(unittest.TestCase):
-    """本地 STAGES 副本必须与驱动一致（2026-10-17 补）。
-
-    这份副本参与 category→返修阶段的先后比较，顺序漂了会让路由语义**静默**失真；
-    `test_defect_fixtures` 早就有一条 AST 对账，这份一直只有注释、没有判据 —— 补上，
-    加阶段漏改这里会直接红。
-    """
+    """路由测试读取的阶段顺序须与运行时一致。"""
 
     def test_local_stages_match_driver(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent))   # 单跑本模块时 regression/ 不在 sys.path

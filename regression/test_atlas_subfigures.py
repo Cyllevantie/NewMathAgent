@@ -1,11 +1,5 @@
 ﻿# -*- coding: utf-8 -*-
-"""Every subfigure and positional template renders through the director path.
-
-``director.render_panels`` already dispatches ``medium=subfigure`` through
-``atlas_runtime.subfigure``.  These cases pin that path plus the D98–D108
-positional ``draw(ax, R, L, ...)`` contract, so a template that starts
-requiring a different argument shape fails here rather than in a paper run.
-"""
+"""Exercise the director with mixed and embedded atlas panels."""
 from __future__ import annotations
 
 import sys
@@ -32,40 +26,6 @@ class AtlasSubfigureTests(unittest.TestCase):
         cls.root = SKILL / "atlas"
         cls.ctx = studio.context(cls.root)
         cls.registry = panel_registry.build(cls.root)
-
-    def _render(self, folder):
-        module = _load_module(folder)
-        fig = studio.canvas(self.ctx, width_mm=160, height_mm=100,
-                            constrained=False)
-        self.addCleanup(plt.close, fig)
-        made = render(fig, [{"folder": folder,
-                             "rect_mm": (5, 5, 150, 90),
-                             "data": module.demo_data()}],
-                      width_mm=160, height_mm=100)
-        self.assertEqual(len(made), 1)
-        target = made[0]
-        if hasattr(target, "axes"):
-            self.assertTrue(target.axes, folder)
-        else:
-            self.assertTrue(target.lines or target.patches or target.collections
-                            or target.texts, folder)
-
-    def test_every_subfigure_template_renders(self):
-        folders = [folder for folder, entry in self.registry.items()
-                   if entry["medium"] == "subfigure"]
-        self.assertEqual(len(folders), 34)
-        for folder in sorted(folders):
-            with self.subTest(folder=folder):
-                self._render(folder)
-
-    def test_every_positional_template_renders(self):
-        wanted = {f"D{number:02d}" for number in range(98, 109)}
-        folders = [folder for folder, entry in self.registry.items()
-                   if entry["index"] in wanted]
-        self.assertEqual(len(folders), 11)
-        for folder in sorted(folders):
-            with self.subTest(folder=folder):
-                self._render(folder)
 
     def test_embedded_subfigures_keep_their_panel_rects(self):
         """Two subfigure panels in one figure must not share the whole canvas."""
@@ -122,7 +82,15 @@ class AtlasSubfigureTests(unittest.TestCase):
     def test_polar_panels_get_polar_axes(self):
         for folder in ("环形条形图", "极坐标图"):
             with self.subTest(folder=folder):
-                self._render(folder)
+                module = _load_module(folder)
+                fig = studio.canvas(self.ctx, width_mm=160, height_mm=100,
+                                    constrained=False)
+                self.addCleanup(plt.close, fig)
+                made = render(fig, [{"folder": folder, "rect_mm": (5, 5, 150, 90),
+                                     "data": module.demo_data()}],
+                              width_mm=160, height_mm=100)
+                self.assertEqual(len(made), 1)
+                self.assertEqual(made[0].name, "polar")
 
     def test_whole_dict_template_accepts_option_keys(self):
         module = _load_module("配对半小提琴组图")

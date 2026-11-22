@@ -217,6 +217,13 @@ def issues(project_root: str | Path) -> list[str]:
         stale = sorted(p.stem for p in spec_dir.glob("*.json") if p.stem not in mapped)
         if stale:
             out.append(f"spec without figure_map owner: {stale}")
+    from lib.visualization.explanation import coverage
+    for figure in _read_json(figure_map).get("figures", []):
+        if isinstance(figure, dict) and "explanation" in figure:
+            result = coverage(figure, root)
+            if result["status"] not in {"PASS", "NOT_APPLICABLE"}:
+                out.extend(f"explanation {figure.get('figure_id')}: {message}"
+                           for message in result["issues"])
     return out
 
 
@@ -230,9 +237,14 @@ def _utf8_stdio() -> None:
 
 if __name__ == "__main__":
     _utf8_stdio()
+    project = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
+    if str(HERE.parents[2]) not in sys.path:
+        sys.path.insert(0, str(HERE.parents[2]))
+    from lib.visualization.polish_queue import check as check_polish_queue
     # ASCII-escaped JSON survives any Windows console code page; the server
     # decodes it back to Chinese before showing the issue list.
     print(json.dumps({
         "checker": "director_gate",
-        "issues": issues(sys.argv[1] if len(sys.argv) > 1 else "."),
+        "issues": issues(project),
+        "polish_queue": check_polish_queue(project),
     }, ensure_ascii=True, indent=2))

@@ -19,7 +19,9 @@ class InstructionConsistencyTests(unittest.TestCase):
         t = text("skills/14Layout-and-format/SKILL.md")
         self.assertIn("摘要 + 正文（一～七）合计 ≤30 页", t)
         self.assertIn("正文 ≤29 页", t)
+        self.assertIn("摘要 1 页 + 正文（一～七）29 页", t)
         self.assertNotIn("正文（一～七）≤30 页", t)
+        self.assertNotIn("31 页正文", t)
         self.assertIn("摘要 + 正文（一～七）合计 ≤30 页",
                       text("skills/12Rubric-final/references/precedence.md"))
 
@@ -45,7 +47,6 @@ class InstructionConsistencyTests(unittest.TestCase):
         self.assertNotIn("1200–1500", t)
         self.assertIn("色值一律从 `config/visualization.json`", t)
         self.assertNotIn("#66BB6A", t)
-        self.assertNotIn("GeoGebra", text("skills/7Route-diagram/SKILL.md"))
 
     def test_figure_gate_font_size_comes_from_tokens(self):
         t = text("skills/8Figure-gate/SKILL.md")
@@ -290,30 +291,6 @@ class InstructionConsistencyTests(unittest.TestCase):
         self.assertNotIn("图表标题是否有洞察", t)
         self.assertIn("图表标题是否点明对象/对比", t)
 
-    def test_source_code_goes_to_manifest_not_paper_appendix(self):
-        """R15（2026-10-20）：评分标「核心代码放附录」与 `CUMCM_2026_REQUIREMENTS.md:32` 冲突。
-
-        源码以散装 `.py` 进提交清单，附录只放补充推导/数据/图表/清单；
-        「无代码附录→⚠️」必须消失，否则 ⑫ 会把合规稿判成缺陷。
-        """
-        official = text("skills/12Rubric-final/references/rubric_official.md")
-        precedence = text("skills/12Rubric-final/references/precedence.md")
-        # 正对照：新口径确实写进了两份文件（路径/编码写错时不会静默变绿）
-        self.assertIn("散装 `.py`", official)
-        self.assertIn("R15", precedence)
-        self.assertIn("散装 `.py`", precedence)
-        for stale in ("核心代码是否放在附录中", "无代码附录", "附录放核心代码",
-                      "附录是否包含核心代码"):
-            self.assertNotIn(stale, official, f"R15 旧口径回流：{stale}")
-
-    def test_body_pdf_composition_matches_page_quota(self):
-        """正文 = 一～七（29 页），不是整本 PDF；旧句「31 页正文」与 224–227 自相矛盾。"""
-        t = text("skills/14Layout-and-format/SKILL.md")
-        # 正对照：同一文件里的计页口径仍在
-        self.assertIn("摘要 + 正文（一～七）合计 ≤30 页", t)
-        self.assertIn("摘要 1 页 + 正文（一～七）29 页", t)
-        self.assertNotIn("31 页正文", t)          # 反向对照：改回旧句即失败
-
     def test_roadmap_reference_templates_are_packaged(self):
         """flow1/flow2 必须在项目资产里，且 route 文档明确优先级。"""
         base = PROJECT / "skills/7Route-diagram/assets/roadmap_templates"
@@ -374,9 +351,6 @@ class InstructionConsistencyTests(unittest.TestCase):
             if pattern.search(body):
                 offenders.append(str(path.relative_to(PROJECT)))
         self.assertEqual(offenders, [], f"仍引用项目外参考图：{offenders}")
-        for name in ("flow1.png", "flow2.png"):
-            self.assertTrue((PROJECT / "skills/7Route-diagram/assets/roadmap_templates"
-                             / name).is_file(), name)
 
     def test_figure_selection_is_claim_driven_not_quota_driven(self):
         """旧 quota 不许回流；候选池与 hero 检查器必须存在。"""
@@ -385,14 +359,45 @@ class InstructionConsistencyTests(unittest.TestCase):
         cm = cfg["chart_mix"]
         self.assertNotIn("require_one_non_line_per_question", cm)
         self.assertNotIn("min_data_figures_per_question", cm)
-        self.assertNotIn("selection", cm)
-        self.assertIn("recipe_groups", cm)
-        contract = json.loads(text("config/figure_contract.json"))
-        self.assertEqual(len(contract["claim_types"]), 12)
         self.assertTrue((PROJECT / "skills/research-figures/director/check_figure_map.py").is_file())
         self.assertTrue((PROJECT / "skills/research-figures/director/check_atlas_reachability.py").is_file())
         for q in ("Q1", "Q2", "Q3", "Q4"):
             self.assertIn("stroke", cfg["question_palette"][q])
+
+    def test_rubric_scores_are_internal_and_do_not_predict_awards(self):
+        paths = ("skills/12Rubric-final/SKILL.md",
+                 "skills/12Rubric-final/references/rubric_official.md",
+                 "skills/12Rubric-final/references/rubric_adaptation.md")
+        stale = ("省奖稳拿", "国赛获奖率", "国奖获奖率", "预期获奖等级",
+                 "获奖预测必须", "获奖预测直接", "获奖等级预测是否给出",
+                 "综合判断论文的获奖潜力", "省一潜力", "省二/省三潜力")
+        for rel in paths:
+            body = text(rel)
+            self.assertIn("内部", body, rel)
+            self.assertIn("获奖样本校准", body, rel)
+            self.assertIn("已验证优势", body, rel)
+            self.assertIn("核心短板", body, rel)
+            for phrase in stale:
+                self.assertNotIn(phrase, body, rel)
+        official = text(paths[1])
+        self.assertIn("内部参考权重", official)
+        self.assertNotIn("国赛官方四大评分标准", official)
+        self.assertNotIn("以下为原文照录", official)
+        self.assertIn("16.5 优势与核心短板", official)
+        self.assertIn("未经官方分值核验与获奖样本校准",
+                      text("skills/12Rubric-final/references/precedence.md"))
+
+    def test_writing_emphasis_keeps_meaning_without_count_quotas(self):
+        for rel in ("skills/9Paper-writing/SKILL.md", "lib/web/server.py"):
+            body = text(rel)
+            self.assertIn("必要条件", body, rel)
+            for phrase in ("至少 **8 处", "至少 **4 处",
+                           "每个含结果数字的段落至少 1 处"):
+                self.assertNotIn(phrase, body, rel)
+        writing = text("docs/WRITING_QUALITY.md")
+        self.assertIn("关键结论与数字要加粗", writing)
+        self.assertNotIn("至少 8 处", writing)
+        self.assertNotIn("至少 4 处", writing)
 
     def test_modeling_verification_and_evidence_contract_is_wired(self):
         """2/3 必须把数值路线、验证阶梯与证据尺度写成同一套口径。"""

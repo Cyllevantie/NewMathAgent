@@ -114,10 +114,11 @@ confidence_interval, standard_deviation, standard_error
   `generic`、`Aroma`、`Flavour`、`SD`、`i.i.d.`、`Top-3` 等说明性英文会被打回。
   数据名/化学名/风格名/方法名可保留原文。
 
-## 9. 图内不要用等号描述（所有图种）
+## 9. 等号描述与对象数学标注
 
-图内文字是事实，不是等式。**任何图种**（主图、支撑图、流程图、atlas 模板、几何图）
-都不要写 `x = y` / `x=y` 这种描述；等式、公式、p 值写法留给正文或 LaTeX 图注。
+普通数据标签、roadmap 顶点不写 `x = y` / `x=y` 这种描述；长公式和推导留正文或图注。
+几何或机理图的实际对象标签可通过 `label_kind` 与 `source_anchor` 使用必要短数学标注，
+具体对象、来源和渲染记录按 `skills/7Route-diagram/references/explanation.md` 关联；不按字符串全局豁免。
 
 | 不要写 | 改成 |
 |---|---|
@@ -128,9 +129,9 @@ confidence_interval, standard_deviation, standard_error
 | `点位置=值` | `点越靠右超标率越高` |
 | `p = 0.411` | `p 值 0.411`（或把检验细节留给正文） |
 
-`language_check.span_problems` 对任何含 `=` 的图内文字直接返回一条问题；
-`audit_studio.py` / `language_check.py` / `check_roadmap_design.py` 都走这条，
-所以下一轮生成时就会被拦住，不需要等出图后再逐张改。
+`language_check.span_problems` 默认拦 ASCII `=`，只有绑定实际几何对象和有效来源的短标签可豁免。
+生成时按文字 artist 核验，PDF 复核按成品哈希和具体标签位置匹配。全角 `＝` 维持现有口径。
+drawio 当前明确覆盖 roadmap 顶点；其他流程图和边标签未因本规则获得全量覆盖保证。
 
 同样，图内不要用 `·` 作分隔（`是·达标`、`A · B`、`k=15 · 500 条`）；改用冒号/分号。
 单位写法 `kg·kg⁻¹` 例外；数据标签也要按下一节翻译，不能保留 `M4·alcohol`。

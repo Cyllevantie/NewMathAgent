@@ -24,9 +24,12 @@ try:
         panel_where,
         run,
     )
-    from bind_panel import atlas_manifest, required_fields
+    from bind_panel import (atlas_manifest, required_fields, field_roles as atlas_field_roles,
+                            option_bindings as atlas_option_bindings)
     from custom_panels import (family_of as custom_family,
                                is_custom, is_literal,
+                               field_roles as custom_field_roles,
+                               option_bindings as custom_option_bindings,
                                required_fields as custom_required)
 except ModuleNotFoundError:  # 以 director.check_figure_map 方式导入时
     from director.check_common import (
@@ -45,13 +48,18 @@ except ModuleNotFoundError:  # 以 director.check_figure_map 方式导入时
         panel_where,
         run,
     )
-    from director.bind_panel import atlas_manifest, required_fields
+    from director.bind_panel import (atlas_manifest, required_fields, field_roles as atlas_field_roles,
+                                     option_bindings as atlas_option_bindings)
     from director.custom_panels import (family_of as custom_family,
                                         is_custom, is_literal,
+                                        field_roles as custom_field_roles,
+                                        option_bindings as custom_option_bindings,
                                         required_fields as custom_required)
 
 import json
 from pathlib import Path
+
+from lib.visualization.provenance import check_literals
 
 OPTIONAL_TEMPLATE_FIELDS = {"labels", "style", "threshold", "level", "annotations",
                             "reference", "bands", "markers", "xlabel",
@@ -120,6 +128,8 @@ def _field_names(value) -> list[str]:
     if isinstance(value, str):
         return [value]
     if isinstance(value, dict):
+        if "literal" in value:
+            return []
         out = []
         for key, item in value.items():
             if key in {"literal", "label", "reason", "form"}:
@@ -154,8 +164,37 @@ def _check_binding(panel: dict, figure: dict, where: str, *,
                             f"atlas {atlas!r} 不在 claim {claim_id!r} 的候选池；"
                             "补 off_pool_reason 说明原因")
     synth = panel.get("synth")
+    literal_map = panel.get("field_map") or {}
+    metadata = {}
+    if not is_custom(atlas):
+        for template_root in (project_root, Path(__file__).resolve().parents[3]):
+            try:
+                metadata = atlas_manifest(template_root, atlas)
+                break
+            except (KeyError, OSError, ValueError):
+                continue
+    roles = custom_field_roles(atlas) if is_custom(atlas) else atlas_field_roles(atlas, metadata)
+    if isinstance(literal_map, dict):
+        for message in check_literals(literal_map, roles, root=project_root):
+            report.issue("panel_literal_provenance", where, message)
+    for channel in ("options", "kwargs"):
+        options = panel.get(channel) or {}
+        if not isinstance(options, dict):
+            continue
+        if is_custom(atlas):
+            semantic = custom_option_bindings(atlas, options)
+            option_roles = {**roles, "reference": "sourced_constant_or_empirical",
+                            "threshold": "constant_or_empirical", "level": "constant_or_empirical"}
+        else:
+            semantic = atlas_option_bindings(options, metadata)
+            option_roles = atlas_field_roles(atlas, metadata)
+        for message in check_literals(semantic, option_roles, root=project_root):
+            report.issue("panel_literal_provenance", where, f"{channel}: {message}")
     if isinstance(synth, dict) and isinstance(synth.get("ir"), dict):
+        from synthesis_ir import check_ir_literals
         ir = synth["ir"]
+        for message in check_ir_literals(ir, root=project_root):
+            report.issue("panel_literal_provenance", where, message)
         expected = "custom:" + str(ir.get("id") or "")
         if atlas != expected:
             report.issue("panel_synth_atlas_mismatch", where,
@@ -428,6 +467,9 @@ def check(args, report: Report) -> None:
         else:
             seen_figure_ids[figure_id] = fig_index
         display_id = figure_id or f"figures[{fig_index}]"
+        from lib.visualization.explanation import validate as validate_explanation
+        for message in validate_explanation(figure, project_root):
+            report.issue("explanation_contract", where, message)
 
         level = figure.get("figure_level")
         if not is_text(level):

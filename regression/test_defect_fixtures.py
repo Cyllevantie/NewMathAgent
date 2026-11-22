@@ -21,11 +21,9 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "lib" / "web"))
 from content_quality import REQUIRED, enforce, task_contract_issues
+from stage_catalog import stage_ids
 
-STAGES = ["intake", "literature", "analysis", "review", "code", "audit", "robustness", "drawio", "figreview", "write",
-          "mathproof", "cross", "rubric", "fix", "format", "verify", "demo"]
-          # ↑ 必须与 lib/web/server.py 的 STAGES 顺序一致：它决定 category→返修阶段的
-          #   先后比较（backward/forward 判定），顺序漂了会让路由语义静默失真。
+STAGES = stage_ids()
 
 # The actual 2024C wording (abridged) and the flawed model text.
 PROBLEM = ("根据经验，小麦和玉米未来的预期销售量有增长的趋势，平均年增长率介于5%~10%之间，"
@@ -134,12 +132,7 @@ class EvidenceAnchorTest(unittest.TestCase):
 
 
 class StageTableTest(unittest.TestCase):
-    """本文件里的 `STAGES` 是**第三份副本**（另两份在 server.py 与前端），必须与驱动一致。
-
-    把驱动侧 `server.py` 的 `audit` 与 `robustness` 对调，这两份测试副本仍会**全绿**
-    —— 没有任何机制把它们对起来，而它们参与 backward/forward 判定的 index 比较，
-    顺序漂了会让下面那些 `test_*_routes_to_*` 断言在断言一个不存在的设计。
-    """
+    """权威读取器与独立 AST 对账须得到相同的路由顺序。"""
 
     def test_local_stages_match_driver(self):
         import ast
@@ -151,7 +144,7 @@ class StageTableTest(unittest.TestCase):
                 driver = [v.value for elt in node.value.elts for k, v in zip(elt.keys, elt.values)
                           if getattr(k, "value", "") == "id"]
         self.assertTrue(driver, "没能从 server.py 解析出 STAGES")
-        self.assertEqual(STAGES, driver, "本文件的 STAGES 副本与驱动不一致（含顺序）")
+        self.assertEqual(STAGES, driver, "阶段读取器与驱动不一致（含顺序）")
 
 
 class DefectCatchTest(unittest.TestCase):

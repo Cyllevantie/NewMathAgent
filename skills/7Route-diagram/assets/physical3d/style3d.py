@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -25,6 +26,12 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Circle
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from mpl_toolkits.mplot3d import proj3d
+
+PROJECT = Path(__file__).resolve().parents[4]
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
+
+from lib.visualization.render_facts import record_object, write_meta
 
 # 语义色（与 research-figures/data-figures / 论文其他图同一套低饱和色）
 INK = "#1F2937"
@@ -322,8 +329,21 @@ def boundary_arrow(ax, angle_deg, R, text, color, inward=True,
             ha=ha, va="center", zorder=6.0)
 
 
-# 导出
-def save(fig, stem, out_dir, dpi=600):
+def _record_artists(fig):
+    """Collect actual physical drawing artists not already registered by a component."""
+    seen = {id(artist) for item in getattr(fig, "_fma_render_objects", [])
+            for artist in item["artists"]}
+    for axis_index, ax in enumerate(fig.axes):
+        artists = list(ax.collections) + list(ax.lines) + list(ax.patches) + list(ax.texts)
+        for artist_index, artist in enumerate(artists):
+            if id(artist) in seen:
+                continue
+            ident = artist.get_gid() or f"physical_{axis_index}_{artist_index}"
+            record_object(ax, ident, [artist])
+            seen.add(id(artist))
+
+
+def save(fig, stem, out_dir, dpi=600, *, root=None, metadata=None):
     """固定画布导出 PDF + PNG；不要用 bbox_inches='tight' 改最终尺寸。"""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -331,12 +351,15 @@ def save(fig, stem, out_dir, dpi=600):
     png = out_dir / (stem + ".png")
     fig.savefig(pdf, format="pdf", bbox_inches=None)
     fig.savefig(png, dpi=dpi, bbox_inches=None)
+    _record_artists(fig)
+    write_meta(fig, out_dir / stem, root=root,
+               metadata={**dict(metadata or {}), "fixed_canvas": True})
     return pdf, png
 
 
-def save_fixed(fig, stem, out_dir, width_mm, dpi=600):
+def save_fixed(fig, stem, out_dir, width_mm, dpi=600, *, root=None, metadata=None):
     """按最终印刷宽度导出：先按 width_mm 设定 figsize，再保存。"""
     w = width_mm / 25.4
     h = fig.get_figheight() * (w / fig.get_figwidth())
     fig.set_size_inches(w, h)
-    return save(fig, stem, out_dir, dpi=dpi)
+    return save(fig, stem, out_dir, dpi=dpi, root=root, metadata=metadata)

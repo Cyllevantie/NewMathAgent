@@ -43,18 +43,14 @@ if str(HERE) not in sys.path:
 
 from content_quality import enforce          # noqa: E402
 from workflow_quality import read_verdict    # noqa: E402
+from stage_catalog import StageCatalogError, stage_ids  # noqa: E402
 
-# 兜底用的阶段顺序。**只在驱动没在跑时才会用到**（正常路径是从 /api/state 现取）。
-# 改 `lib/web/server.py` 的 STAGES 时必须同步这里 —— `regression/test_check_verdict.py`
-#    有一条用例逐项比对，漏改会红。
-FALLBACK_ORDER = [
-    # ⓪ 读题（**必须与 `lib/web/server.py` 的 STAGES 逐项一致** ——
-    #   `regression/test_check_verdict.py` 有一条用例逐项比对这张表）。
-    #   它没有裁决侧车，排在这里只为"驱动没在跑时也能算出正确的阶段顺序"。
-    "intake",
-    "literature", "analysis", "review", "code", "audit", "robustness", "drawio",
-    "figreview", "write", "mathproof", "cross", "rubric", "fix", "format", "verify", "demo",
-]
+# 离线顺序只读取驱动字面量，不载入 FastAPI 应用或执行驱动初始化。
+try:
+    FALLBACK_ORDER = stage_ids()
+except StageCatalogError as exc:
+    print(f"阶段元数据不可读：{exc}", file=sys.stderr)
+    raise SystemExit(2) from exc
 
 # 这两类 reason 说明**侧车本身不可用**（要重写它），而不是"门禁判了不合格"。
 # 其余（structured / verdict_stale / only_optional_remain / advisories_deferred / …）
@@ -73,7 +69,7 @@ def stage_order(port):
             return ids, "驱动 /api/state"
     except Exception:                                   # noqa: BLE001 —— 驱动没跑就退回兜底表
         pass
-    return list(FALLBACK_ORDER), "内置兜底表（驱动没在跑；顺序对不对由回归用例钉）"
+    return list(FALLBACK_ORDER), "驱动 STAGES 字面量（离线读取）"
 
 
 def _load_sidecar(p):

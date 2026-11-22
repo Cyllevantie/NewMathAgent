@@ -71,13 +71,23 @@ def metrics(root, spec):
     return values
 
 
-def build(root, spec_path="results/metric-spec.json"):
+def build(root, spec_path="results/metric-spec.json", *, registry_path="results/registry.json",
+          _execution=None, _write=True):
     spec = read(root, spec_path)
     values = metrics(root, spec)
     paths = spec["inputs"] + spec["scripts"] + [spec_path] + [v["source"] for v in values.values()]
     registry = dict(schema_version=1, problem_id=spec["problem_id"], run_id=spec["run_id"], spec=spec_path,
                     metrics=values, snapshot=snapshot(root, paths))
-    write_json(path_in(root, "results/registry.json"), registry)
+    if "experiment" in spec:
+        if _execution is not None:
+            registry["execution"] = _execution
+        elif path_in(root, registry_path).is_file():
+            previous = read(root, registry_path)
+            if "execution" in previous:
+                # Rebuilding displays preserves the measured receipt without refreshing its facts.
+                registry["execution"] = previous["execution"]
+    if _write:
+        write_json(path_in(root, registry_path), registry)
     return registry
 
 
@@ -103,13 +113,15 @@ def export(root):
         path.write_text(text, encoding="utf-8")
 
 
-def validate(root, spec_path="results/validation-spec.json"):
+def validate(root, spec_path="results/validation-spec.json", *, arguments=()):
     root = Path(root).resolve()
     spec = read(root, spec_path)
     if spec.get("schema_version") != 1 or not spec.get("inputs") or not spec.get("checks_required"):
         raise ValueError("Validator spec requires inputs and named required checks")
     paths = [spec_path] + spec["inputs"]
     if spec["kind"] == "linear":
+        if arguments:
+            raise ValueError("Linear validation does not accept execution argv")
         paths += [spec["problem"], spec["solution"]]
     elif spec["kind"] == "custom":
         paths += [spec["script"]]
@@ -125,7 +137,8 @@ def validate(root, spec_path="results/validation-spec.json"):
         timeout = spec.get("timeout_seconds", 120)
         if type(timeout) is not int or not 1 <= timeout <= 300:
             raise ValueError("Invalid validator timeout")
-        completed = subprocess.run([sys.executable, str(script)], cwd=root, capture_output=True,
+        command = [sys.executable, "-B", str(script)] + list(arguments)
+        completed = subprocess.run(command, cwd=root, capture_output=True,
                                    text=True, encoding="utf-8", timeout=timeout)
         if completed.returncode:
             raise ValueError("Validator process failed: "+completed.stderr[-1500:])
@@ -135,6 +148,8 @@ def validate(root, spec_path="results/validation-spec.json"):
     check_rows(rows, spec["checks_required"])
     receipt = dict(schema_version=1, spec=spec_path, checks=rows, snapshot=before,
                    status="PASS" if all(r["passed"] for r in rows) else "FAIL")
+    if spec["kind"] == "custom":
+        receipt["argv"] = command
     write_json(root / "results/validation.json", receipt)
     return receipt
 
@@ -153,7 +168,7 @@ def check_rows(rows, required):
         raise ValueError("Required validation checks omitted")
 
 
-def audit(root, *, rendered=False, validation=True):
+def audit(root, *, rendered=False, validation=True, _execution=True):
     problems = []
     try:
         registry = read(root, "results/registry.json")
@@ -187,6 +202,25 @@ def audit(root, *, rendered=False, validation=True):
             for name, content in render_text(registry).items():
                 if path_in(root, name).read_text(encoding="utf-8") != content:
                     problems.append("论文数值引用文件过期: "+name)
+        if _execution:
+            from .execution import execution_report
+            execution = execution_report(root, spec=spec, registry=registry)
+            if execution["status"] in {"FAIL", "UNVERIFIED"}:
+                problems.extend(execution["issues"])
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, ArithmeticError) as exc:
         problems.append("结果证据无效: "+str(exc))
     return problems
+
+
+def report(root, *, rendered=False, validation=True):
+    """Combine result checks and runner coverage in the existing gate report."""
+    from .execution import execution_enabled, execution_report
+
+    problems = audit(root, rendered=rendered, validation=validation, _execution=False)
+    execution = execution_report(root)
+    status = "FAIL" if problems or execution["status"] == "FAIL" else (
+        "UNVERIFIED" if execution["status"] == "UNVERIFIED" else "PASS")
+    if (execution["status"] == "UNVERIFIED" and not (Path(root) / "results/registry.json").is_file()
+            and execution_enabled(root)):
+        status = "UNVERIFIED"
+    return dict(status=status, issues=problems + execution["issues"], coverage=execution["coverage"])

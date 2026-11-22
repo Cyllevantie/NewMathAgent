@@ -23,6 +23,9 @@ if str(ROOT / "director") not in sys.path:
 from bind_panel import atlas_manifest, required_fields  # noqa: E402
 from custom_panels import (is_custom, is_literal,  # noqa: E402
                            required_fields as custom_fields)
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
+from lib.visualization.explanation import validate as validate_explanation
 
 OPTIONAL_FIELDS = {"labels", "style", "threshold", "level", "annotations", "reference",
                    "bands", "markers", "xlabel", "ylabel", "zlabel", "note"}
@@ -49,7 +52,7 @@ def _load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def build(claims_doc: dict, map_doc: dict, out_dir: Path) -> list[Path]:
+def build(claims_doc: dict, map_doc: dict, out_dir: Path, *, root=None) -> list[Path]:
     raw_claims = claims_doc.get("claims")
     if not isinstance(raw_claims, list):
         raise ValueError("CLAIMS.json: claims 必须是数组")
@@ -63,6 +66,9 @@ def build(claims_doc: dict, map_doc: dict, out_dir: Path) -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
     for fig in figures:
+        problems = validate_explanation(fig, root)
+        if problems:
+            raise ValueError("; ".join(problems))
         fid = str(fig.get("figure_id"))
         primary = str(fig.get("primary_claim") or "")
         if primary not in claims:
@@ -179,6 +185,8 @@ def build(claims_doc: dict, map_doc: dict, out_dir: Path) -> list[Path]:
             "panels": panels,
             "source": "figure_map",
         }
+        if "explanation" in fig:
+            spec["explanation"] = fig["explanation"]
         path = out_dir / f"{fid}.json"
         path.write_text(json.dumps(spec, ensure_ascii=False, indent=2) + "\n",
                         encoding="utf-8")
@@ -196,7 +204,8 @@ def main(argv=None) -> int:
     ap.add_argument("--map", required=True)
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
-    written = build(_load(Path(args.claims)), _load(Path(args.map)), Path(args.out))
+    written = build(_load(Path(args.claims)), _load(Path(args.map)), Path(args.out),
+                    root=Path(args.map).resolve().parent.parent)
     for path in written:
         print(path)
     return 0

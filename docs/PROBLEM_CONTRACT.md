@@ -22,7 +22,7 @@
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "problem_id": "稳定标识",
   "model_anchor": {"file": "reports/ANALYSIS_MODELING_REPORT.md", "quote": "原文片段"},
   "registry": "results/registry.json",
@@ -49,6 +49,49 @@
 - 八个家族**不适用的就写 `[]`**，不能整份缺省；总数至少一条。
 - 每个条目都有稳定 `id`；家族之间也不能重名。
 - 所有 `artifact` 都是工作区相对路径；表格式支持 `.xlsx` / `.csv` / `.json`。
+
+### 版本与迁移
+
+- 新契约使用 `schema_version: 2`。版本 1 继续按原范围检查；不因升级检查器而自动启用严格网格、逐时刻空白或可执行变换。
+- 版本 2 仅检查明确声明的扩展。未声明项在覆盖报告中列为 `NOT_APPLICABLE`，不能把基础检查通过说成这些语义已验证；声明缺参数则报告问题。
+- 未知、缺失或类型错误的版本标为 `UNVERIFIED`，停止语义推断，不按版本 1 猜测。版本 1 残留扩展字段也会报告，不能靠删除版本号降级检查。
+- `lib.problem_contract.migrate_v2(contract)` 返回独立副本，只将版本 1 升为 2，不增加扩展、不自动开启 `strict`。含扩展字段的版本 1 输入须先人工核对，不能直接迁移认证。
+- 旧图条目只有 `x_kind`/`x_field` 时仍执行基础检查。图条目出现 `unit`、`xlabel_equals` 或 `transform` 才声明新的轴语义检查；这些字段不能隐藏在版本 1 中。
+
+### 可执行坐标变换
+
+在 `coordinates` 或 `figures` 条目中声明 `transform`：
+
+```json
+{
+  "expression": "u * length",
+  "inputs": {
+    "u": {"artifact": "results/coordinates.json", "pointer": "/u", "broadcast": "columns"},
+    "length": {"artifact": "results/coordinates.json", "pointer": "/length", "broadcast": "rows"}
+  },
+  "output": {"artifact": "results/coordinates.json", "pointer": "/physical"},
+  "unit": "cm",
+  "tolerance": 1e-8
+}
+```
+
+对应结果可存成带独立单位的记录：
+
+```json
+{
+  "u": {"value": [0, 0.5, 1], "unit": "1"},
+  "length": {"value": [2, 1], "unit": "cm"},
+  "physical": {"value": [[0, 1, 2], [0, 0.5, 1]], "unit": "cm"}
+}
+```
+
+- 引用支持 JSON `artifact/pointer`、NPZ `artifact/field`，以及已有图数据 `bundle/field`。JSON 可按 `field`/`column` 提取行值，保留缺值位置；CSV/XLSX 列引用使用 `artifact/column`。
+- 输出必须有独立来源单位；图数据从 `DATA_MANIFEST` 取单位，JSON 从结果记录 `{value,unit}` 取单位。只在引用里自报 `unit` 不构成认证；输入引用给 `unit` 时须与独立来源相符。
+- 表达式使用现有安全表达式白名单，按输出各点求标量值；标量可广播，同形数组直接对应，一维到二维须显式写 `rows` 或 `columns`。不接受隐式 reshape、丢弃缺值或长度凑齐。
+- `tolerance` 是非负绝对数值容差，单位同输出；本检查不实现通用量纲代数或自动单位换算。
+- `coordinates.transform` 还要与实际 `coordinate_values` 或 `coordinate_columns` 的数值表头逐点比较；条目 `unit` 必须等于输出单位，不能只验证一个未用于交付的旁路数组。
+- 图的轴语义同时要求 `x_kind`、`x_field`、`unit`、`xlabel_equals`。检查器核对真实 `field_map.x`、bundle 字段单位和实际轴标题，声明变换时再核对输出与真实绑定的值、形状和单位。
+- 原生 physical 坐标和直接 material 坐标都可以直接绘图。已列入 `material_fields` 的字段若声明为 physical，则必须有可执行变换；文字 `mapping` 不能替代计算。轴标题与元数据的一致性按 `xlabel_equals` 明确检查，不猜中文标签的物理含义。
 
 ### parameters（可选的跨问共享参数）
 
@@ -92,11 +135,33 @@
 - `blank` 只统计 `coordinate_columns` 圈定的二维表数据区：`"none"` 要求无空白；
   `"allow"` 不查；`{"ratio": 0.3278, "tolerance": 0.005}` 要求空白比例落在给定值附近；
   `{"min": 0.30, "max": 0.35}` 给允许区间。题面说“超出 R(t) 留空”时，必须写这条，
-  否则导出器把域外格填满值也不会报。
+  版本 1 的比例只核对总量，不核对空白所在位置；版本 2 用 `domain_by_time` 核对域内/域外位置。
 - 长表（坐标在数据行里）用 `coordinate_values`：`{"artifact", "pointer", "field"|"column"}`
   指向坐标值数组，再由 `domain` 检查上下界。
 - `header_ambiguous=true` 时，`paper_caption_contains` 是必填：论文表注必须解释列义，
   不能只让结果文件“自己知道”。
+
+版本 2 的逐时刻定义域放在同一条目：
+
+```json
+{
+  "domain_by_time": {
+    "time": {"artifact": "results/domain.json", "pointer": "/time"},
+    "bounds": {
+      "min": 0,
+      "max": {"artifact": "results/domain.json", "pointer": "/radius"}
+    },
+    "inside": "required",
+    "outside": "blank",
+    "tolerance": 1e-8
+  }
+}
+```
+
+- `time` 必须与表中 `axis_column` 的真实行时间逐点对齐，且非空、有限、严格递增无重复。不能丢弃坏时间后检查。
+- `bounds.min/max` 是有限标量或逐时刻数组；上、下界必须对应每一行，长度不足不能补齐。边界按含端点处理，`tolerance` 为同坐标单位的绝对边界容差。
+- 坐标默认来自 `coordinate_columns` 的数值表头。若每行坐标也变化，用可选 `domain_by_time.coordinates` 引用完整二维坐标，或给一维列坐标显式按列对应。
+- `inside=required` 要求域内格有有限数值；`outside=blank` 要求域外格为空字符串或空值。NaN/inf 不作空白，行尾缺格按空白检查；表面列必须单独放在 `coordinate_columns` 外。
 
 ### events
 
@@ -142,6 +207,28 @@
 - `series` + `full_series` 区分“窗口交付”和“全程文件”。
 - `paper_tokens` 只列**正向描述**；论文不要写“不在交付范围/不需要/超出范围”
   这类范围解释，直接写交付了什么。
+
+版本 2 在交付条目中显式声明时间网格：
+
+```json
+{
+  "time_grid": {
+    "axis_kind": "output",
+    "kind": "uniform",
+    "strict": true,
+    "step": 60,
+    "tolerance": 1e-9
+  }
+}
+```
+
+- `axis_kind=output|integration` 分别表示交付时间和求解器内部时间；`kind=uniform|explicit|adaptive` 分别表示等步、明确点列和自适应点列。用途和网格类型分开声明。
+- `strict` 默认 `false`，只核对声明结构，不认证严格网格；覆盖报告标 `NOT_APPLICABLE(strict_disabled)`。旧契约迁移不自动把它改为 true。
+- uniform 必须给正的 `step`（有限数值或 JSON `artifact/pointer` 引用）；严格检查将实际时间逐点对照 `window.start + n*step`，窗口闭区间末点必须落在网格上。容差必须小于半步长。
+- explicit 必须给非空严格递增的 `values`（列表或 JSON `artifact/pointer` 引用）；严格检查实际时间与之逐点一致。
+- adaptive 严格检查非空、有限、严格递增无重复，不强制等步；内部自适应网格不会被当成交付 uniform 网格。
+- 严格检查保留真实行序和缺值，拒绝重复、倒序、坏时间、缺行和错位；不使用正差中位数证明整个网格正确。
+- 容差为同时间单位的非负绝对值；不自动进行秒/小时换算。声明的步长、点列、窗口和实际轴须先统一单位。
 
 ### claims
 

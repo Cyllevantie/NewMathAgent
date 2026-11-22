@@ -328,7 +328,7 @@ PASS / FAIL
 ```
 
 > 分工：本阶段查硬错误（编译/结构/图表引用/数值一致/泄漏/视觉），
-> `12Rubric-final` 查评委视角的评分与合规（适配性/创新/AI痕迹/匿名/获奖预测）。
+> `12Rubric-final` 查评委视角的评分与合规（适配性/创新/AI痕迹/匿名/内部评价）。
 > 链路是 `11Cross-question-check → 12Rubric-final → 13Repair-by-rubric-verdict →
 > 14Layout-and-format → 15Verification → 16Web-demo`；两者不重复：本阶段不复评 ⑫ 已做的评分与合规，
 > 也不依赖其报告；`12Rubric-final` 同样不重跑本阶段的硬错误检查。
@@ -338,6 +338,8 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/VERIFY_REPORT.
 ## 结构化数值与独立校验
 
 本阶段：`python -m lib.result_contract audit --rendered`（只读审计成稿数值）；不补写被审结果。
+
+按 `docs/CONTENT_QUALITY.md`「机械检查覆盖」区分已验证、未验证和不适用。提交包小算例由链尾按清单 `smoke` 声明独立运行；未取得有效回执时不宣称提交包已复现。
 
 ## 问题契约终验
 

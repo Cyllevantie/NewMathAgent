@@ -182,7 +182,8 @@ python lib/web/check_innovation.py --stage design
    `contribution_evidence` 是否给出一致性/必要性/差值证据（如干物质漂移、守恒残差、
    判据差值），以及 ④ 的 `delta` 是否与两列对得上。
 5. **主答案护栏是否守住（仅 kind=innovation）**：`primary_guard.metric` 是否是阅卷人最可能
-   对照的那个数；`allowed_relative_change` 是否有依据（默认 10%，题面有量级按题面）；
+   对照的那个数；按局部 `schema_version` 核限额：v1 使用 `allowed_relative_change`，
+   v2 使用 `mode/scale_type/unit/limit` 及对应尺度参数；比较方式、单位与容许范围是否有依据；
    `why` 是否具体。如果创新会让主答案大幅偏离（示例（2026A）：温度从 33 ℃ 掉到 5 ℃、空气 41 ℃），
    必须要求 ② 说明**是基线错了还是创新把模型带偏**；没有独立证据（实验/文献/题面给定值/
    多模型一致/解析极限）→ REVISE，不能因为“方法更精细”放行。主答案偏离不是加分项，首先按

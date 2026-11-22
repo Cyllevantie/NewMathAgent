@@ -19,11 +19,13 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import hashlib
 import json
 import math
 import sys
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from functools import wraps
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 
@@ -65,6 +67,28 @@ try:
 except ModuleNotFoundError:                 # standalone skill / .claude projection
     from atlas_lib.visualization import charts  # noqa: E402
     from atlas_lib.visualization.export import export as _export  # noqa: E402
+
+    # Isolated atlas demos retain the old drawing API and metadata.
+    _collect_render_facts = None
+
+    def scientific_component(_name):
+        def decorate(draw):
+            @wraps(draw)
+            def wrapped(*args, n_actual=None, n_display=None, schematic=True,
+                        label_annotations=None, **kwargs):
+                empty_annotations = (label_annotations is None
+                                     or isinstance(label_annotations, dict) and not label_annotations)
+                if n_actual is not None or n_display is not None or schematic is not True or not empty_annotations:
+                    raise ValueError("n_actual、n_display、非默认 schematic 和 label_annotations 需要完整项目")
+                return draw(*args, **kwargs)
+            return wrapped
+        return decorate
+
+    def drawing_items(ax, items):
+        return items
+else:
+    from lib.visualization.component_facts import scientific_component
+    from lib.visualization.render_facts import collect as _collect_render_facts, drawing_items
 
 from resolve_context import resolve as _resolve  # noqa: E402
 
@@ -1872,6 +1896,7 @@ def convergence_panel(ax, resolution, values, ctx: Context, *, reference: float 
     return ax
 
 
+@scientific_component("radial_control_volumes")
 def radial_control_volumes(ax, ctx: Context, *, radius: float = 2.0,
                            n_rings: int = 10,
                            labels: Mapping[str, str] | None = None,
@@ -1952,6 +1977,7 @@ def radial_control_volumes(ax, ctx: Context, *, radius: float = 2.0,
         ax.set_title(str(title), loc="left", fontweight="bold", pad=3)
 
 
+@scientific_component("radial_fv_strip")
 def radial_fv_strip(ax, ctx: Context, *, radius: float = 2.0,
                     n_cells: int = 20,
                     labels: Mapping[str, str] | None = None,
@@ -2055,6 +2081,7 @@ def radial_fv_strip(ax, ctx: Context, *, radius: float = 2.0,
         ax.set_title(str(title), loc="left", fontweight="bold", pad=3)
 
 
+@scientific_component("radial_fv_pair")
 def radial_fv_pair(ax, ctx: Context, *, radius: float = 2.0,
                    n_rings: int = 10, n_cells: int = 20,
                    labels: Mapping[str, str] | None = None,
@@ -2066,6 +2093,7 @@ def radial_fv_pair(ax, ctx: Context, *, radius: float = 2.0,
     ax.axis("off")
     left = ax.inset_axes([0.00, 0.08, 0.46, 0.86])
     right = ax.inset_axes([0.50, 0.24, 0.50, 0.58])
+    left._fma_panel_id = right._fma_panel_id = getattr(ax, "_fma_panel_id", "a")
     radial_control_volumes(left, ctx, radius=radius, n_rings=n_rings,
                            labels=labels, show_flux=True)
     radial_fv_strip(right, ctx, radius=radius, n_cells=n_cells,
@@ -2805,6 +2833,18 @@ def save_claims(root: str | Path, claims: Sequence[Mapping]) -> dict:
             raise ValueError(f"{cid}: evidence_refs 必须是非空数组")
         if not str(claim.get("falsifier") or "").strip():
             raise ValueError(f"{cid}: falsifier 不能为空")
+        extensions = [key for key in ("event", "evidence_sets", "robustness") if key in claim]
+        if extensions:
+            try:
+                from lib.visualization.event_contract import event_issues, evidence_set_issues
+                from lib.visualization.robustness_source import declaration_issues
+            except ModuleNotFoundError as exc:
+                if exc.name not in {"lib", "lib.visualization"}:
+                    raise
+                raise ValueError(f"{cid}: {'、'.join(extensions)} 需要完整项目") from exc
+            errors = event_issues(claim) + evidence_set_issues(claim) + declaration_issues(claim)
+            if errors:
+                raise ValueError(f"{cid}: " + "; ".join(errors))
         entries.append({
             "claim_id": cid,
             "statement": statement,
@@ -2816,6 +2856,8 @@ def save_claims(root: str | Path, claims: Sequence[Mapping]) -> dict:
                               for ref in refs],
             "falsifier": str(claim.get("falsifier") or ""),
         })
+        for key in extensions:
+            entries[-1][key] = json.loads(json.dumps(claim[key]))
     path = root / "reports" / "CLAIMS.json"
     try:
         doc = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -3293,7 +3335,6 @@ def save_figure(fig, root: str | Path, figure_id: str, ctx: Context, settings: M
     actual_width = float(fig.get_figwidth() * 25.4)
     actual_height = float(fig.get_figheight() * 25.4)
     sidecar = {
-        "schema_version": 1,
         "figure_id": figure_id,
         "language": ctx.language,
         "template": ctx.template,
@@ -3309,6 +3350,17 @@ def save_figure(fig, root: str | Path, figure_id: str, ctx: Context, settings: M
     }
     if meta:
         sidecar.update(meta)
+    if _collect_render_facts is None:
+        sidecar["schema_version"] = 1
+        sidecar.pop("render_facts", None)
+    else:
+        sidecar["schema_version"] = 2
+        facts = _collect_render_facts(fig, root)
+        facts["artifacts"] = {
+            Path(name).name: hashlib.sha256((root / name).read_bytes()).hexdigest()
+            for name in entry.get("artifacts", []) if (root / name).is_file()}
+        sidecar["render_facts"] = facts
+    sidecar.pop("objects", None)
     # These are contract fields, not caller-overridable presentation fields.
     sidecar["figure_id"] = figure_id
     sidecar["claim"] = claim
@@ -4900,7 +4952,7 @@ def geom_panel(ax, spec: Mapping, ctx: Context, *, title: str | None = None):
     grid = spec.get("grid")
 
     # regions -----------------------------------------------------------------
-    for region in spec.get("regions") or []:
+    for region in drawing_items(ax, spec.get("regions") or []):
         if not isinstance(region, Mapping):
             continue
         kind = str(region.get("kind") or "polygon").lower()
@@ -4998,7 +5050,7 @@ def geom_panel(ax, spec: Mapping, ctx: Context, *, title: str | None = None):
                           if region.get("label_bbox", True) else None))
 
     # straight lines ----------------------------------------------------------
-    for line in spec.get("lines") or []:
+    for line in drawing_items(ax, spec.get("lines") or []):
         if not isinstance(line, Mapping):
             continue
         xs = np.asarray(line.get("x") or [], float)
@@ -5021,7 +5073,7 @@ def geom_panel(ax, spec: Mapping, ctx: Context, *, title: str | None = None):
                         zorder=float(line.get("zorder", 3)) + 1)
 
     # arrows ------------------------------------------------------------------
-    for arrow in spec.get("arrows") or []:
+    for arrow in drawing_items(ax, spec.get("arrows") or []):
         if not isinstance(arrow, Mapping):
             continue
         start = arrow.get("start") or arrow.get("p0")
@@ -5046,7 +5098,7 @@ def geom_panel(ax, spec: Mapping, ctx: Context, *, title: str | None = None):
                     color=color, zorder=float(arrow.get("zorder", 4)) + 1)
 
     # rays --------------------------------------------------------------------
-    for ray in spec.get("rays") or []:
+    for ray in drawing_items(ax, spec.get("rays") or []):
         if not isinstance(ray, Mapping):
             continue
         origin = ray.get("origin") or (0.0, 0.0)
@@ -5075,7 +5127,7 @@ def geom_panel(ax, spec: Mapping, ctx: Context, *, title: str | None = None):
                     color=color, zorder=float(ray.get("zorder", 3)) + 1)
 
     # circular arcs -----------------------------------------------------------
-    for arc in spec.get("arcs") or []:
+    for arc in drawing_items(ax, spec.get("arcs") or []):
         if not isinstance(arc, Mapping):
             continue
         center = arc.get("center") or (0.0, 0.0)
@@ -5094,7 +5146,7 @@ def geom_panel(ax, spec: Mapping, ctx: Context, *, title: str | None = None):
                     label=str(arc["legend_label"]))
 
     # points ------------------------------------------------------------------
-    for point in spec.get("points") or []:
+    for point in drawing_items(ax, spec.get("points") or []):
         if not isinstance(point, Mapping):
             continue
         x = float(point["x"])
@@ -5131,7 +5183,7 @@ def geom_panel(ax, spec: Mapping, ctx: Context, *, title: str | None = None):
                     zorder=float(point.get("zorder", 6)) + 1)
 
     # angle arcs --------------------------------------------------------------
-    for angle in spec.get("angles") or []:
+    for angle in drawing_items(ax, spec.get("angles") or []):
         if not isinstance(angle, Mapping):
             continue
         center = angle.get("center") or (0.0, 0.0)
@@ -5155,7 +5207,7 @@ def geom_panel(ax, spec: Mapping, ctx: Context, *, title: str | None = None):
                     color=color, zorder=float(angle.get("zorder", 4)) + 1)
 
     # dimensions --------------------------------------------------------------
-    for dim in spec.get("dims") or []:
+    for dim in drawing_items(ax, spec.get("dims") or []):
         if not isinstance(dim, Mapping):
             continue
         p0 = dim.get("p0") or dim.get("start")
@@ -5209,7 +5261,7 @@ def geom_panel(ax, spec: Mapping, ctx: Context, *, title: str | None = None):
                             bbox=dim_bbox)
 
     # text boxes --------------------------------------------------------------
-    for text in spec.get("texts") or []:
+    for text in drawing_items(ax, spec.get("texts") or []):
         if not isinstance(text, Mapping):
             continue
         # Axes-fraction notes live outside the data rectangle; everything

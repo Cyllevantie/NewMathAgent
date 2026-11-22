@@ -30,10 +30,6 @@ class IntakeTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
 
     # 夹具（`install_successful_runner` 是 `test_workflow` 里测试类的方法，

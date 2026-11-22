@@ -71,6 +71,67 @@ class ClaimSufficiencyTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertTrue(any("recommended" in item for item in result["advisories"]))
 
+    def _multiple(self, blocks, *, explicit=False, units=None, observation_units=None):
+        figures, refs = {}, []
+        units = units or ["m"] * len(blocks)
+        observation_units = observation_units or ["个体"] * len(blocks)
+        for index, (groups, identities) in enumerate(blocks):
+            name = f"b{index}"
+            np.savez_compressed(self.root / f"figures/data/{name}.npz",
+                                y=np.arange(len(groups)), g=groups, sid=identities)
+            figures[name] = {
+                "fields": {"y": {"unit": units[index], "roles": ["value"]}},
+                "statistics": {"unit": observation_units[index]},
+                "structures": [{"kind": "distribution", "group": "g", "value": "y"}],
+            }
+            refs.append({"bundle": name, "structure": "distribution"})
+        claim = {"claim_id": "C1", "claim_type": "distribution_shift", "evidence_refs": refs}
+        if explicit:
+            claim["evidence_sets"] = [{"schema_version": 1, "mode": "concat_grouped",
+                                       "refs": list(range(len(blocks))), "sample_id": "sid"}]
+        (self.root / "figures/DATA_MANIFEST.json").write_text(
+            json.dumps({"schema_version": 2, "figures": figures}), encoding="utf-8")
+        (self.root / "reports/CLAIMS.json").write_text(
+            json.dumps({"schema_version": 2, "claims": [claim]}), encoding="utf-8")
+        return S.check(self.root)
+
+    def test_different_evidence_cannot_supply_separate_maxima(self):
+        result = self._multiple([(["A", "B"], [1, 2]), (["C", "C", "C"], [3, 4, 5])])
+        self.assertFalse(result["ok"], result)
+
+    def test_one_complete_evidence_set_is_sufficient(self):
+        result = self._multiple([(["A", "B"], [1, 2]),
+                                 (["A", "A", "A", "B", "B", "B"], list(range(6)))])
+        self.assertTrue(result["ok"], result)
+
+    def test_explicit_compatible_parts_can_be_concatenated(self):
+        result = self._multiple([(["A", "A", "B"], [1, 2, 3]),
+                                 (["A", "B", "B"], [4, 5, 6])], explicit=True)
+        self.assertTrue(result["ok"], result)
+
+    def test_explicit_concatenation_recounts_every_group(self):
+        result = self._multiple([(["A", "B"], [1, 2]),
+                                 (["C", "C", "C"], [3, 4, 5])], explicit=True)
+        self.assertFalse(result["ok"], result)
+
+    def test_concatenation_rejects_units_and_duplicate_identities(self):
+        blocks = [(["A", "A", "B"], [1, 2, 3]), (["A", "B", "B"], [4, 5, 6])]
+        self.assertFalse(self._multiple(blocks, explicit=True, units=["m", "cm"])["ok"])
+        self.assertFalse(self._multiple(blocks, explicit=True,
+                                        observation_units=["个体", "记录"])["ok"])
+        duplicate = [blocks[0], (["A", "B", "B"], [1, 5, 6])]
+        self.assertFalse(self._multiple(duplicate, explicit=True)["ok"])
+
+    def test_boolean_false_is_compared_explicitly(self):
+        self.assertTrue(S._check_checks([{"crossing": False}], {"crossing": False}, "all"))
+        self.assertFalse(S._check_checks([{"crossing": False}], {"crossing": True}, "all"))
+        self.assertFalse(S._check_checks([{"crossing": False}], {}, "all"))
+
+    def test_concatenation_does_not_guess_string_and_numeric_sample_identity(self):
+        blocks = [(["A", "A", "B"], [1, 2, 3]),
+                  (["A", "B", "B"], ["1", "5", "6"])]
+        self.assertFalse(self._multiple(blocks, explicit=True)["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

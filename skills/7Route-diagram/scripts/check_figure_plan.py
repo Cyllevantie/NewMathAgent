@@ -484,6 +484,20 @@ def _size_of(root: Path, fid: str, entry: dict) -> tuple[float | None, float | N
     return w, h
 
 
+def _geometry_checks(root: Path) -> tuple[list[str], list[str]]:
+    """Run geometry applicability checks even when either report is absent."""
+    try:
+        import check_geometry_decisions as geometry_decisions
+        result = geometry_decisions.check(root)
+        issues = [f"几何决策：{item['message']}（{item['where']}）"
+                  for item in result.get("issues") or []]
+        warnings = [f"几何决策：{item['message']}（{item['where']}）"
+                    for item in result.get("advisories") or []]
+        return issues, warnings
+    except Exception as exc:  # noqa: BLE001 - missing coverage is not a pass
+        return [f"几何决策检查失败：{type(exc).__name__}: {exc}"], []
+
+
 def check(root: Path, stage: str = "drawio") -> dict:
     root = root.resolve()
     _MAIN_IDS.clear()
@@ -493,14 +507,13 @@ def check(root: Path, stage: str = "drawio") -> dict:
             fid = str(item.get("figure_id") or "").strip()
             if fid:
                 _MAIN_IDS.add(fid)
-    issues: list[str] = []
-    warnings: list[str] = []
+    issues, warnings = _geometry_checks(root)
     plan_path = root / PLAN_REL
     if not plan_path.is_file():
-        return {"status": "FAIL", "issues": [f"缺 {PLAN_REL} —— ⑦ 必须用 "
-                                             "`python skills/7Route-diagram/scripts/"
-                                             "build_figure_plan.py --root . --write` 生成并定稿"],
-                "warnings": [], "rows": 0}
+        issues.append(f"缺 {PLAN_REL} —— ⑦ 必须用 "
+                      "`python skills/7Route-diagram/scripts/"
+                      "build_figure_plan.py --root . --write` 生成并定稿")
+        return {"status": "FAIL", "issues": issues, "warnings": warnings, "rows": 0}
 
     text = plan_path.read_text(encoding="utf-8-sig", errors="replace")
     rows, parse_issues = parse_plan(text)
@@ -777,19 +790,6 @@ def check(root: Path, stage: str = "drawio") -> dict:
         w, h = _size_of(root, fid, included[fid])
         if w is not None and h is not None:
             area += w * h
-
-    # Geometry/mechanism figures are planned in DRAWIO_REPORT.md; the plan is
-    # only complete when that argument table agrees with the manifest and QA.
-    if (root / "reports" / "DRAWIO_REPORT.md").is_file():
-        try:
-            import check_geometry_decisions as geometry_decisions
-            geo = geometry_decisions.check(root)
-            for item in geo.get("issues") or []:
-                issues.append(f"几何决策：{item['message']}（{item['where']}）")
-            for item in geo.get("advisories") or []:
-                warnings.append(f"几何决策：{item['message']}（{item['where']}）")
-        except Exception as exc:  # noqa: BLE001 - a broken checker must fail
-            issues.append(f"几何决策检查失败：{type(exc).__name__}: {exc}")
 
     return {
         "status": "FAIL" if issues else "PASS",

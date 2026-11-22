@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "problem_id": "coverage_intersection_and_series",
+  "model_anchor": {
+    "file": "reports/ANALYSIS_MODELING_REPORT.md",
+    "quote": "面积为2 m²。"
+  },
+  "coordinates": [],
+  "events": [],
+  "delivery": [],
+  "claims": [],
+  "physical": [
+    {
+      "id": "coverage-intersection-area",
+      "expr": "area == 2",
+      "inputs": {
+        "area": {
+          "artifact": "results/trial_inputs.json",
+          "pointer": "/bundles/0/arrays/overlap_area/0"
+        }
+      },
+      "severity": "hard"
+    }
+  ],
+  "figures": [],
+  "benchmarks": [],
+  "red_team": []
+}

@@ -14,6 +14,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
+from contextvars import ContextVar
 import hashlib
 import json
 import sys
@@ -32,6 +34,188 @@ OPS = ("slice", "group_by", "aggregate", "difference", "ratio",
        "pareto")
 MANIFEST_REL = "figures/derived_manifest.json"
 SCRIPT = Path(__file__).resolve()
+_PLAN = ContextVar("derived_view_plan", default=None)
+_READS = ContextVar("derived_view_reads", default=None)
+_SNAPSHOTS = ContextVar("derived_view_snapshots", default=None)
+
+
+def _data_path(root: Path, bundle: str) -> Path:
+    base = (Path(root) / "figures" / "data").resolve()
+    path = (base / f"{bundle}.npz").resolve()
+    if not path.is_relative_to(base):
+        raise ValueError("派生来源必须在 figures/data 内")
+    return path
+
+
+def field_metadata(outputs: dict) -> dict:
+    """Array size is the element count, independent of compressed file bytes."""
+    return {name: {"shape": list(np.shape(value)), "dtype": str(np.asarray(value).dtype),
+                   "size": int(np.size(value))} for name, value in outputs.items()}
+
+
+def _json_hash(value) -> str:
+    encoded = json.dumps(value, ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _plan_key(plan: dict) -> str:
+    return _json_hash({key: plan.get(key) for key in
+                      ("schema_version", "code_fingerprint", "inputs", "steps")})
+
+
+class _ArrayFile:
+    def __init__(self, arrays):
+        self.arrays = arrays
+        self.files = list(arrays)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+    def __getitem__(self, name):
+        return self.arrays[name]
+
+
+def open_npz(root: str | Path, path: str | Path):
+    """Read a disk bundle or a planned intermediate through the same interface."""
+    target = Path(path).resolve()
+    base = (Path(root) / "figures" / "data").resolve()
+    if target.is_relative_to(base) and target.suffix == ".npz":
+        bundle = target.relative_to(base).with_suffix("").as_posix()
+        plan = _PLAN.get()
+        if plan is not None and plan.root == Path(root).resolve():
+            return _ArrayFile(plan.bundle(bundle))
+    return np.load(target)
+
+
+class DerivationPlan:
+    """Evaluate candidate transforms in memory and publish only selected steps."""
+    def __init__(self, root: str | Path):
+        self.root = Path(root).resolve()
+        self.steps: dict[str, dict] = {}
+        self.arrays: dict[str, dict] = {}
+        self.source_hashes: dict[str, str] = {}
+
+    def bundle(self, name: str) -> dict:
+        if name in self.arrays:
+            return self.arrays[name]
+        path = _data_path(self.root, name)
+        digest = _sha(path)
+        with np.load(path) as data:
+            values = {key: data[key] for key in data.files}
+        if _sha(path) != digest:
+            raise ValueError(f"规划期间输入发生改变：{name}")
+        self.arrays[name] = values
+        self.source_hashes[name] = digest
+        return values
+
+    def derive(self, name: str, op: str, source: str, params: dict) -> dict:
+        request = {"name": name, "op": op, "source": source, "params": params}
+        if source.split(":", 1)[0] == f"derived/{name}":
+            raise ValueError("派生计划不能原地覆盖自己的输入")
+        previous = self.steps.get(name)
+        if previous is not None:
+            if _json_hash({key: previous[key] for key in request}) != _json_hash(request):
+                raise ValueError(f"派生计划名称冲突：{name}")
+            return previous["entry"]
+        reads = set()
+        token = _READS.set(reads)
+        try:
+            _, _, values = _source(self.root, source)
+            outputs = _op_values(self.root, op, values, params)
+        finally:
+            _READS.reset(token)
+        self.arrays[f"derived/{name}"] = outputs
+        entry = {"path": f"figures/data/derived/{name}.npz", "generated_by": "derive_views",
+                 "op": op, "params": params, "source": source,
+                 "fields": sorted(outputs), "field_metadata": field_metadata(outputs),
+                 "audit_scope": "derived", "cited": False, "planned": True}
+        self.steps[name] = {**request, "reads": sorted(reads), "entry": entry}
+        return entry
+
+    def export(self, bundles) -> dict:
+        steps = []
+        visited = set()
+        sources = {}
+
+        def visit(bundle):
+            name = str(bundle).removeprefix("derived/")
+            if str(bundle).startswith("derived/") and name in self.steps:
+                if name in visited:
+                    return
+                visited.add(name)
+                step = self.steps[name]
+                for reference in step["reads"]:
+                    visit(reference.split(":", 1)[0])
+                steps.append({**{key: step[key] for key in ("name", "op", "source", "params")},
+                              "dependencies": step["reads"]})
+            elif bundle in self.source_hashes:
+                path = _data_path(self.root, bundle).relative_to(self.root).as_posix()
+                sources[path] = self.source_hashes[bundle]
+
+        for bundle in bundles:
+            visit(bundle)
+        payload = {"schema_version": 1, "code_fingerprint": _code_fingerprint(),
+                   "inputs": sources, "steps": steps}
+        return {**payload, "plan_key": _plan_key(payload)}
+
+
+@contextmanager
+def planning(root: str | Path):
+    plan = DerivationPlan(root)
+    token = _PLAN.set(plan)
+    try:
+        yield plan
+    finally:
+        _PLAN.reset(token)
+
+
+def materialize(root: str | Path, plan: dict) -> list[dict]:
+    """Reject stale plans before writing their selected transform dependency chain."""
+    root = Path(root).resolve()
+    if (not isinstance(plan, dict) or type(plan.get("schema_version")) is not int
+            or plan.get("schema_version") != 1):
+        raise ValueError("派生计划 schema_version 必须为 1")
+    if plan.get("code_fingerprint") != _code_fingerprint():
+        raise ValueError("派生计划的算子版本已改变，请重新规划")
+    if plan.get("plan_key") != _plan_key(plan):
+        raise ValueError("派生计划请求已改变，请重新规划")
+    inputs = plan.get("inputs")
+    steps = plan.get("steps")
+    if not isinstance(inputs, dict) or not isinstance(steps, list):
+        raise ValueError("派生计划缺 inputs/steps")
+    for rel, digest in inputs.items():
+        path = (root / str(rel)).resolve()
+        if not path.is_relative_to(root / "figures" / "data") or _sha(path) != digest:
+            raise ValueError(f"派生计划输入已改变：{rel}")
+    requests = []
+    produced = set()
+    for step in steps:
+        if (not isinstance(step, dict) or step.get("op") not in OPS
+                or not isinstance(step.get("params"), dict)
+                or not isinstance(step.get("name"), str)
+                or not step["name"] or "/" in step["name"] or "\\" in step["name"]
+                or not isinstance(step.get("source"), str)
+                or not isinstance(step.get("dependencies"), list)
+                or step["source"] not in step["dependencies"]
+                or step["name"] in produced):
+            raise ValueError("派生计划包含非法步骤")
+        for reference in step["dependencies"]:
+            if not isinstance(reference, str) or ":" not in reference:
+                raise ValueError("派生计划依赖必须是 bundle:field")
+            bundle = reference.split(":", 1)[0]
+            if bundle.startswith("derived/") and bundle[8:] in produced:
+                continue
+            rel = _data_path(root, bundle).relative_to(root).as_posix()
+            if rel not in inputs:
+                raise ValueError(f"派生计划缺输入快照：{rel}")
+        produced.add(step["name"])
+        requests.append(step)
+    return [derive(root, step["name"], step["op"], step["source"], step["params"])
+            for step in requests]
 
 
 def _load(path: Path, default=None):
@@ -61,11 +245,21 @@ def _code_fingerprint() -> str:
 
 
 def _bundle(root: Path, name: str) -> dict:
-    path = root / "figures" / "data" / f"{name}.npz"
+    plan = _PLAN.get()
+    if plan is not None and plan.root == Path(root).resolve():
+        return plan.bundle(name)
+    path = _data_path(root, name)
     if not path.is_file():
         raise FileNotFoundError(f"bundle 不存在：{path}")
+    snapshots = _SNAPSHOTS.get()
+    digest = _sha(path) if snapshots is not None else None
     with np.load(path) as npz:
-        return {key: npz[key] for key in npz.files}
+        values = {key: npz[key] for key in npz.files}
+    if snapshots is not None:
+        if _sha(path) != digest or name in snapshots and snapshots[name] != digest:
+            raise ValueError(f"派生期间输入发生改变：{name}")
+        snapshots[name] = digest
+    return values
 
 
 def _source(root: Path, spec: str) -> tuple[str, str, np.ndarray]:
@@ -75,6 +269,9 @@ def _source(root: Path, spec: str) -> tuple[str, str, np.ndarray]:
     data = _bundle(root, bundle)
     if field not in data:
         raise ValueError(f"{bundle} 没有字段 {field!r}")
+    reads = _READS.get()
+    if reads is not None:
+        reads.add(str(spec))
     return bundle, field, data[field]
 
 
@@ -766,16 +963,67 @@ def _aggregate(chunk, method: str) -> float:
     raise ValueError(f"aggregate.method 不支持 {method!r}")
 
 
+def _cache_key(op: str, source: str, params: dict, dependencies: dict) -> str:
+    payload = {"op": op, "source": source, "params": params,
+               "dependencies": dependencies, "code": _code_fingerprint()}
+    return _json_hash(payload)
+
+
+def _cache_entry(root: Path, name: str, op: str, source: str, params: dict):
+    manifest = _load(root / MANIFEST_REL, {}) or {}
+    entry = (manifest.get("entries") or {}).get(name)
+    if not isinstance(entry, dict):
+        return None
+    if (entry.get("op") != op or entry.get("source") != source
+            or entry.get("params") != params
+            or entry.get("code_fingerprint") != _code_fingerprint()):
+        return None
+    dependencies = entry.get("dependency_hashes")
+    if not isinstance(dependencies, dict) or source.split(":", 1)[0] not in dependencies:
+        return None
+    output = root / "figures" / "data" / "derived" / f"{name}.npz"
+    if entry.get("path") != output.relative_to(root).as_posix():
+        return None
+    try:
+        current = {bundle: _sha(_data_path(root, bundle)) for bundle in dependencies}
+        if current != dependencies or _sha(output) != entry.get("output_hash"):
+            return None
+        if entry.get("cache_key") != _cache_key(op, source, params, current):
+            return None
+        with np.load(output) as data:
+            arrays = {key: data[key] for key in data.files}
+        if field_metadata(arrays) != entry.get("field_metadata"):
+            return None
+        return entry
+    except (OSError, ValueError, TypeError):
+        return None
+
+
 def derive(root: str | Path, name: str, op: str, source_field: str,
            params: dict | None = None) -> dict:
-    root = Path(root)
+    root = Path(root).resolve()
     if op not in OPS:
         raise ValueError(f"算子 {op!r} 不在白名单 {OPS}")
     if not name or "/" in name or "\\" in name:
         raise ValueError("派生名只能是单段文件名")
     params = dict(params or {})
-    bundle, _field_name, values = _source(root, source_field)
-    outputs = _op_values(root, op, values, params)
+    plan = _PLAN.get()
+    if plan is not None and plan.root == root:
+        return plan.derive(name, op, source_field, params)
+    cached = _cache_entry(root, name, op, source_field, params)
+    if cached is not None:
+        return {**cached, "cache_status": "hit"}
+    reads, snapshots = set(), {}
+    token = _READS.set(reads)
+    snapshot_token = _SNAPSHOTS.set(snapshots)
+    try:
+        bundle, _field_name, values = _source(root, source_field)
+        outputs = _op_values(root, op, values, params)
+    finally:
+        _READS.reset(token)
+        _SNAPSHOTS.reset(snapshot_token)
+    if {source: _sha(_data_path(root, source)) for source in snapshots} != snapshots:
+        raise ValueError("派生期间输入发生改变，请重新规划")
     out_path = root / "figures" / "data" / "derived" / f"{name}.npz"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out_path, **outputs)
@@ -787,9 +1035,12 @@ def derive(root: str | Path, name: str, op: str, source_field: str,
         "params": params,
         "source": source_field,
         "source_hash": _sha(source_path),
+        "dependency_hashes": snapshots,
+        "cache_key": _cache_key(op, source_field, params, snapshots),
         "code_fingerprint": _code_fingerprint(),
         "output_hash": _sha(out_path),
         "fields": sorted(outputs),
+        "field_metadata": field_metadata(outputs),
         "audit_scope": "derived",
         "cited": False,
     }
@@ -800,7 +1051,7 @@ def derive(root: str | Path, name: str, op: str, source_field: str,
         entries = {}
     entries[name] = entry
     _write(manifest_path, {"schema_version": 1, "entries": entries})
-    return entry
+    return {**entry, "cache_status": "rebuilt"}
 
 
 def main(argv=None) -> int:

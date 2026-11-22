@@ -1,7 +1,8 @@
 import argparse
 import json
 from pathlib import Path
-from .core import audit, build, export, validate
+from .core import build, export, report, validate
+from .execution import execute
 
 
 def main():
@@ -11,6 +12,9 @@ def main():
     sub.add_parser("build")
     sub.add_parser("export")
     sub.add_parser("validate")
+    run = sub.add_parser("execute")
+    run.add_argument("--spec", default="results/metric-spec.json")
+    run.add_argument("--registry", default="results/registry.json")
     check = sub.add_parser("audit")
     check.add_argument("--rendered", action="store_true")
     args = parser.parse_args()
@@ -20,10 +24,13 @@ def main():
         result = validate(args.root)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return result["status"] != "PASS"
+    elif args.action == "execute":
+        result = execute(args.root, args.spec, registry_path=args.registry)
+        print(json.dumps({"execution_id": result["execution"]["execution_id"], "status": "PASS"}))
     else:
-        problems = audit(args.root, rendered=args.rendered)
-        print(json.dumps(problems, ensure_ascii=False, indent=2))
-        return bool(problems)
+        result = report(args.root, rendered=args.rendered)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return result["status"] != "PASS"
     return 0
 
 

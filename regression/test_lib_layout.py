@@ -6,9 +6,10 @@
 而那时已经烧了几十分钟的模型时间。所以判据不是"文件搬对了吗"，而是
 **"skill 说的每一条路径，盘上都真的在吗"**。
 
-两条性质 + 一组对照组：
+三条性质与一组对照：
   · 性质一：扫描范围内**不许**再出现旧的扁平根（`web/…`、`delivery/…`、…）；
   · 性质二：出现的 `lib/…`、`skills/…`、`config/…` 路径**必须存在**；
+  · 性质三：`python -m` 命令所用的模块必须有可执行入口；
   · 对照组：把一条旧式引用种到临时目录里，检查器**必须红** —— 否则上面两条可能只是恒真
     （恒真的哨兵比没有更糟）。
 
@@ -79,36 +80,21 @@ def scan(root, globs=SCAN_GLOBS):
 
 
 class LibLayoutSentinelTests(unittest.TestCase):
-    def test_no_reference_still_uses_the_old_flat_roots(self):
-        """性质一：谁都不许再按老的 `web/…` 扁平位置写路径。
-
-        它红了只有两种可能：要么漏改一处，要么有人又在 skill 里按旧位置写命令 ——
-        两种都得当场改，不能留到阶段跑起来才发现。
-        """
-        old, _, _ = scan(PROJECT)
-        self.assertFalse(old, "还在按旧的扁平位置引用代码：\n" + "\n".join(
-            f"  {ref}  ←  {sorted(files)[:3]}" for ref, files in sorted(old.items())))
-
-    def test_every_named_path_really_exists(self):
-        """性质二：skill/文档里点名的框架文件，盘上必须真的在。"""
-        _, missing, _ = scan(PROJECT)
-        self.assertFalse(missing, "点名的文件不存在：\n" + "\n".join(
-            f"  {ref}  ←  {sorted(files)[:3]}" for ref, files in sorted(missing.items())))
-
-    def test_every_module_invocation_has_a_main(self):
-        """`python -m lib.publication check` 要有 `lib/publication/__main__.py`。
-
-        少一个 `__main__.py` 时，那条命令会以 "No module named lib.publication.__main__"
-        失败 —— 而它散在十来个 skill 的收尾检查里。
-        """
-        _, _, no_main = scan(PROJECT)
-        self.assertFalse(no_main, "`-m` 调了没有 __main__.py 的包：\n" + "\n".join(
-            f"  {mod}  ←  {sorted(files)[:3]}" for mod, files in sorted(no_main.items())))
+    def test_live_references_point_to_existing_project_entries(self):
+        old, missing, no_main = scan(PROJECT)
+        for reason, findings in (
+                ("还在按旧的扁平位置引用代码", old),
+                ("点名的文件不存在", missing),
+                ("命令指向没有入口的模块", no_main)):
+            with self.subTest(check=reason):
+                self.assertFalse(findings, reason + "\n" + "\n".join(
+                    f"  {ref}  ←  {sorted(files)[:3]}"
+                    for ref, files in sorted(findings.items())))
 
     def test_the_checker_catches_a_planted_old_style_reference(self):
         """对照组：种一条旧式引用进临时目录，检查器**必须**红。
 
-        没有它，上面三条可能只是恒真（扫描范围写错、正则永远不匹配都长得一模一样）。
+        没有它，上面的扫描可能只是恒真（扫描范围写错、正则永远不匹配都长得一模一样）。
         """
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp, True)

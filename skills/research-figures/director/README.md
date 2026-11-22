@@ -44,7 +44,25 @@ AI 读候选的 `when/avoid` 和 `adapt.mode` 选型，不手填模板。
 模板是参考语法，不是硬契约：`config/template_adaptation.json` 声明每个模板的
 `core/optional/recipe/fallback`；`adapt_recipes.py` 用 `derive_views` 把现有数据
 拼成模板需要的形状（D62 差值背景柱、D66 阈值前沿、D29 事件时刻、D07 配对值）。
-`compose_figures.py --out ...` 会按描述自动加/换面板，生成 draft 后再人工复核。
+`compose_figures.py --out ...` 按描述提出加/换面板的草稿，默认只在内存评估派生，
+不写派生 NPZ 或 `derived_manifest.json`。草稿的 `derivation_plan` 只保留选中面板的
+依赖链；确认草稿后执行计划，再生成 spec。执行前核输入哈希和算子版本，过期则重新规划。
+
+```bash
+python skills/research-figures/director/compose_figures.py --root . \
+  --map reports/figure_map.json --out reports/figure_map.draft.json
+python skills/research-figures/director/compose_figures.py --root . \
+  --map reports/figure_map.draft.json --execute-plan --out reports/figure_map.draft.json
+```
+
+需要边规划边写出选中依赖时显式加 `--materialize`。缓存关联所有实际输入依赖、算子、
+参数和代码指纹；命中后仍核输出哈希及每字段的 `shape/dtype/size`，其中 `size` 是元素数。
+未选择的候选不会生成派生文件；满四面板仍保留合法的面板替换。
+
+候选的 `adapt.mode` 表示适配策略，`readiness.status` 表示实际输入核验结果。
+`ready` 是已确认的具体绑定，`needs_binding` 是尚未核实，`unsupported` 是本次输入
+不满足前提。`shortlist` 只列已就绪项，完整候选池仍可选择；当前未覆盖的配方不自报就绪。
+候选命令用 `--root` 指定数据工作区；库调用不提供 `workspace` 时只给结构建议。
 
 `config/atlas_applicability.json` 是逐模板的语义层：每个模板写清它能以 `hero`
 还是 `support` 承载哪些 claim type。intent 模式下它是排序先验，applicability

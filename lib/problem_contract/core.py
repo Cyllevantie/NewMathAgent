@@ -12,10 +12,14 @@ from __future__ import annotations
 
 import math
 import re
+from copy import deepcopy
 from pathlib import Path
+
+from lib.check_coverage import record_many, row
 
 from .checks import run
 from .common import BOUND_KINDS, issue, norm, read_json, read_text, valid_id
+from .semantics import declared_features, run_v2
 
 CONTRACT_REL = "reports/PROBLEM_CONTRACT.json"
 ENABLED_REL = "config/problem_contract.json"
@@ -88,9 +92,12 @@ def check_structure(root: Path, contract: dict) -> list[dict]:
     if not isinstance(contract, dict):
         return [issue("contract.root", "code", "PROBLEM_CONTRACT.json 根节点必须是对象",
                       "按 docs/PROBLEM_CONTRACT.md 重写")]
-    if contract.get("schema_version") != 1:
-        out.append(issue("contract.schema", "code",
-                         "schema_version 必须为 1", "写 schema_version: 1"))
+    version = contract.get("schema_version")
+    if type(version) is not int or version not in (1, 2):
+        finding = issue("contract.schema", "code", "schema_version 必须为整数 1 或 2；未知版本不作语义推断",
+                        "迁移到支持的契约版本后重新检查")
+        finding["status"] = "UNVERIFIED"
+        return [finding]
     problem_id = contract.get("problem_id")
     if not isinstance(problem_id, str) or not problem_id.strip():
         out.append(issue("contract.problem_id", "code",
@@ -126,6 +133,11 @@ def check_structure(root: Path, contract: dict) -> list[dict]:
             if eid is None:
                 continue
             tag = f"{family}.{eid}"
+            extension_keys = (("unit", "xlabel_equals", "transform") if family == "figures" else
+                              ("transform", "domain_by_time", "time_grid"))
+            if version == 1 and any(key in entry for key in extension_keys):
+                out.append(issue(f"{tag}.version", "code", "新语义字段需要 schema_version=2",
+                                 "显式迁移契约版本；不能删除版本号回落到基础检查"))
             if family == "coordinates":
                 _check_coordinate_structure(root, entry, tag, out)
             elif family == "events":
@@ -157,6 +169,20 @@ def check_structure(root: Path, contract: dict) -> list[dict]:
                          "契约没有任何检查条目",
                          "每问至少登记能机械核对的一条；不适用的家族写 []"))
     return out
+
+
+def migrate_v2(contract: dict) -> dict:
+    """Copy a version-1 contract to version 2 without enabling extension checks."""
+    if not isinstance(contract, dict) or type(contract.get("schema_version")) is not int or contract["schema_version"] != 1:
+        raise ValueError("迁移输入必须是 schema_version=1 的契约")
+    migrated = deepcopy(contract)
+    if any(key in entry for family in ("coordinates", "delivery", "figures")
+           for entry in migrated.get(family) or [] if isinstance(entry, dict)
+           for key in (("unit", "xlabel_equals", "transform") if family == "figures" else
+                       ("transform", "domain_by_time", "time_grid"))):
+        raise ValueError("v1 契约含 v2 字段，先核对声明，不能自动迁移认证")
+    migrated["schema_version"] = 2
+    return migrated
 
 
 def _check_parameter_structure(entry: dict, tag: str, seen: set, out: list) -> None:
@@ -529,12 +555,15 @@ def validate(root, stage: str = "all", contract_rel: str | None = None) -> list[
     issues = check_structure(root, contract) + issues
     if not isinstance(contract, dict):
         return issues
+    if any(item.get("id") == "contract.schema" for item in issues):
+        return issues
     paper = paper_text(root, contract)
     if stage in PAPER_STAGES and paper is None and _has_paper_checks(contract):
         issues.append(issue("contract.paper", "write",
                             "契约声明了论文表注/措辞检查，但找不到 paper/sections",
                             "⑨ 先写论文正文；或在契约里删掉尚未要求的 paper_* 字段"))
     issues += run(root, contract, stage, paper)
+    issues += run_v2(root, contract, stage)
     return issues
 
 
@@ -549,6 +578,48 @@ def hard_problems(root, stage: str = "all", contract_rel: str | None = None) -> 
     return problems(root, stage, contract_rel, hard_only=True)
 
 
+def report(root, stage="all", contract_rel=None):
+    """Return findings and the scope actually covered by this validation call."""
+    root = Path(root).resolve()
+    findings = validate(root, stage, contract_rel)
+    rel = contract_rel or CONTRACT_REL
+    contract, read_error = None, None
+    try:
+        if (root / rel).is_file():
+            contract = read_json(root, rel)
+    except (OSError, ValueError, TypeError) as exc:
+        read_error = str(exc)
+    hard = [item for item in findings if item["severity"] == "hard"]
+    unverified = any(item.get("status") == "UNVERIFIED" for item in hard)
+    if contract is None and not findings:
+        status, reason = "NOT_APPLICABLE", "not_enabled_and_not_declared"
+    elif read_error:
+        status, reason = "UNVERIFIED", f"contract_read_error: {read_error}"
+    elif unverified:
+        status, reason = "UNVERIFIED", "; ".join(item["evidence"] for item in hard)
+    else:
+        status, reason = ("FAIL", "contract_findings") if hard else ("PASS", "declared_contract_scope")
+    coverage = [row("problem_contract", "problem_contract", status, reason,
+                    required=enabled(root))]
+    schema_known = (isinstance(contract, dict) and type(contract.get("schema_version")) is int
+                    and contract.get("schema_version") in (1, 2))
+    if schema_known and not any(item["id"] == "contract.schema" for item in findings):
+        for feature in declared_features(contract, stage):
+            matches = [item for item in hard
+                       if item["id"] == feature["id"] or item["id"].startswith(feature["id"] + ".")]
+            if matches:
+                state = "UNVERIFIED" if any(item.get("status") == "UNVERIFIED" for item in matches) else "FAIL"
+                why = "; ".join(item["evidence"] for item in matches)
+            elif not feature["applicable"] or feature["reason"] == "strict_disabled":
+                state, why = "NOT_APPLICABLE", feature["reason"]
+            else:
+                state, why = "PASS", "declared_values_checked"
+            coverage.append(row("problem_contract", feature["id"], state, why,
+                                required=feature["applicable"] and feature["reason"] != "strict_disabled"))
+    return {"stage": stage, "status": status, "ok": not hard,
+            "issues": findings, "coverage": coverage}
+
+
 def floor(root, stage: str):
     """Gate decision: hard findings only; soft advisories stay in the CLI output."""
     if not enabled(root):
@@ -556,8 +627,12 @@ def floor(root, stage: str):
     if str(stage).lower() not in CHECK_STAGES:
         return None
     try:
-        hard = [item for item in validate(root, stage) if item["severity"] == "hard"]
+        result = report(root, stage)
+        record_many(result["coverage"])
+        hard = [item for item in result["issues"] if item["severity"] == "hard"]
     except Exception as exc:  # noqa: BLE001 - a checker crash must not kill the driver
+        record_many([row("problem_contract", "problem_contract", "UNVERIFIED",
+                         f"checker_error: {exc}", required=True)])
         return {"status": "FAIL", "reason": "problem_contract_error", "target": "code",
                 "issues": [{"id": "problem_contract_error", "severity": "hard",
                             "category": "implementation",
@@ -574,8 +649,8 @@ def floor(root, stage: str):
     else:
         target = "write"
     return {
-        "status": "NEEDS_FIX",
-        "reason": "problem_contract_failed",
+        "status": "UNVERIFIED" if any(item.get("status") == "UNVERIFIED" for item in hard) else "NEEDS_FIX",
+        "reason": "problem_contract_unverified" if any(item.get("status") == "UNVERIFIED" for item in hard) else "problem_contract_failed",
         "target": target,
         "issues": [{
             "id": item["id"],

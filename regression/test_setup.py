@@ -36,18 +36,11 @@ class StoreOutputDirTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
 
     def test_relative_when_inside_the_repo(self):
         """性质：**仓内**的目录一律存成相对路径 —— 这份配置跟着仓库走，存绝对会让新机器写错地方。
 
-        （`config/delivery.local.json` 随仓库被拷走，本仓无 git —— 与
-        `test_local_decoupling.py::test_the_shipped_delivery_config_is_not_pinned_to_a_machine`
-        守的是同一件事。）
         """
         f = self.s._store_output_dir
         self.assertEqual(f(str(self.root / "产物")), "产物")
@@ -98,6 +91,11 @@ class StoreOutputDirTests(unittest.TestCase):
         self.assertEqual(cfg["output_dir"], "我的产物")
 
 
+_FRAMEWORK_MARKERS = ("lib/web/server.py", "skills/fixture/SKILL.md",
+                      "docs/fixture.md", "CLAUDE.md", "AGENTS.md")
+_FRAMEWORK_CONTENT = "# 框架文件\n"
+
+
 def _seed_a_run_workspace(s):
     """造一份"跑过一轮"的盘面：产物 + 题面附件 + 状态 + 草稿各就各位。
 
@@ -105,6 +103,10 @@ def _seed_a_run_workspace(s):
     `wipe()` 打哪个端点，盘面必须一模一样，否则对照组证明不了"差的就是那几样"。
     """
     r = s.ROOT
+    for rel in _FRAMEWORK_MARKERS:
+        path = r / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(_FRAMEWORK_CONTENT, encoding="utf-8")
     for rel in ("reports", "code", "results", "figures", "paper", "demo", "paper_appendix"):
         (r / rel).mkdir(parents=True, exist_ok=True)
         (r / rel / "x.txt").write_text("产物 " * 40, encoding="utf-8")
@@ -167,10 +169,6 @@ class WipeProblemTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
 
     def _seed(self):
@@ -205,6 +203,8 @@ class WipeProblemTests(unittest.TestCase):
         self.assertEqual((r / "data/d.csv").read_text(encoding="utf-8"), "a,b\n1,2\n")
         for rel in ("lib/web/server.py", "skills", "docs", "CLAUDE.md"):
             self.assertTrue((PROJECT / rel).exists(), f"框架本体 {rel} 不该被动")
+        for rel in _FRAMEWORK_MARKERS:
+            self.assertEqual((r / rel).read_text(encoding="utf-8"), _FRAMEWORK_CONTENT, rel)
         self.assertTrue(out["kept"], "回给面板的 kept 不能是空的（用户要看见留着什么）")
 
     def test_the_two_pointers_are_rebuilt_empty(self):
@@ -352,13 +352,7 @@ class WipeEverythingTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
-        # 框架本体里也摆几样"最容易被误伤"的：脚本、本机配置、展示文件夹、`.env`
-        (self.root / "lib/web").mkdir(parents=True, exist_ok=True)
-        (self.root / "lib/web/server.py").write_text("# 框架脚本\n", encoding="utf-8")
+        # 和共用夹具里的框架文件一起保留的还有本机配置和展示文件夹。
         (self.root / "config").mkdir(exist_ok=True)
         (self.root / "config/runtime.local.json").write_text('{"python": "", "tool_directories": []}',
                                                              encoding="utf-8")
@@ -420,6 +414,8 @@ class WipeEverythingTests(unittest.TestCase):
         for rel in ("lib/web/server.py", "skills", "docs", "CLAUDE.md", "AGENTS.md",
                     "config/runtime.local.json", ".env", "2026A试跑示例/q1.py"):
             self.assertTrue((self.root / rel).exists(), f"{rel} 是项目自己的东西，不该被删")
+        for rel in _FRAMEWORK_MARKERS:
+            self.assertEqual((self.root / rel).read_text(encoding="utf-8"), _FRAMEWORK_CONTENT, rel)
 
     def test_the_kept_originals_go_too_here(self):
         """`intake/kept/` 的"不动它"原件：`products` 口径**留着**，这里**删掉**。
@@ -569,10 +565,6 @@ class BrowseTruncationTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
 
     def test_exactly_the_cap_of_dirs_with_files_after_is_not_truncated(self):
@@ -625,10 +617,6 @@ class RoleTableCompletenessTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
         self.inbox = self.root / "request/_inbox"
         for rel in ("题目.pdf", "附件1.xlsx"):
@@ -673,10 +661,6 @@ class IntakeProposalTypeTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
         (self.root / "reports").mkdir(parents=True, exist_ok=True)
 
@@ -713,10 +697,6 @@ class ModelConfigWriteTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
         self.env = self.root / ".env"
 
@@ -828,10 +808,6 @@ class ModelConfigReachesClaudeTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
         self.captured = {}
 
@@ -941,10 +917,6 @@ class OriginGuardTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
 
     def _client(self):
@@ -1263,10 +1235,6 @@ class RecoveredRepairHintTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
 
     def _feedback(self, judge, target, uid="aaa111", mtime=None):
@@ -1469,10 +1437,6 @@ class VerdictArchiveTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
 
     def test_a_passed_verdict_is_kept_and_persisted(self):
@@ -1574,10 +1538,6 @@ class DriverPidTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
 
     def test_it_writes_and_reads_its_own_record(self):

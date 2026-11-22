@@ -89,7 +89,7 @@ sys.dont_write_bytecode = True   # 提交包在用户目录运行，不许留下
 
 ## 结构化数值与独立校验
 
-本阶段：`python -m lib.result_contract build`（产出结构化结果与独立校验）；报错信息即规范，需要细节才读 docs/RESULT_CONTRACT.md。
+普通结果用 `python -m lib.result_contract build` 登记数值，并用 `validate` 独立校验；主结论或强声明需要运行事实时，按 `docs/RESULT_CONTRACT.md` 的 `experiment` 协议用 `execute` 运行生产与共同评估器，保留基线与候选的独立路径。只声明实验设计，由运行器生成实际参数、分区、时间与评估证据；在既有 CLAIMS/manifest/结果报告中引用 `registry.execution`。
 
 ## 问题契约（通用，必交）
 
@@ -106,6 +106,7 @@ sys.dont_write_bytecode = True   # 提交包在用户目录运行，不许留下
 - `figures`：关键面板的字段绑定、轴标题、空间剖面横轴、可加量不得画百分比。
 
 不适用的家族写 `[]`，不能整份缺省；`model_anchor.quote` 必须逐字指向建模报告。
+新契约用 `schema_version=2`，按题面显式声明可执行坐标 `transform`、交付 `time_grid` 和逐时刻 `domain_by_time`；未声明项不当作已验证。时间轴用途与网格类型分开写，`strict` 默认关闭，只对题目要求的交付网格启用；图的 `unit/xlabel_equals` 与实际绑定、来源单位和轴标题一致。兼容与迁移规则见 `docs/PROBLEM_CONTRACT.md`。
 写完运行：
 
 ```bash
@@ -254,16 +255,20 @@ test 真跑 baseline 与 intervention，把结果如实写进自己的 sidecar**
        "metric": "主指标",
        "baseline_value": 50.8333,
        "intervention_value": 52.4,
-       "relative_change": 0.0308,
+       "unit": "h",
+       "change_value": 0.0308,
        "guard_passed": true,
        "independent_evidence": ""
      }
    }}}}
    ```
    - **`kind=innovation` 必须同时报主答案**（`primary`）：baseline 与 intervention 下同一个
-     主答案的值、相对变化、是否在 `primary_guard` 内。不能只报一个对创新有利的次要指标。
-   - `delta` 必须等于 `intervention_value - baseline_value`（同一单位）；`primary.relative_change`
-     必须等于 `(intervention-baseline)/|baseline|`。检查器会重算，自报一个对不上的数会被打回。
+     主答案的值、单位、按护栏口径计算的变化与是否通过。不能只报一个对创新有利的次要指标。
+   - `delta` 必须等于 `intervention_value - baseline_value`（同一单位）。局部 v2 护栏的
+     `primary.change_value` 按 `absolute`、`relative` 或 `task_reference` 重算；两端值与限额使用
+     护栏声明的单位。比例比较遇零或声明的近零基线时，交回修改尺度，不截断分母。
+     具体字段与版本兼容见 `skills/2Modeling-design/references/innovation-ledger.md`「主答案护栏」。
+     无局部版本且不含 v2 字段的记录继续按 `relative_change` 核对；未知版本或 v2 缺字段不降级。
    - 主答案超出护栏时，`guard_passed=false`，并在 `independent_evidence` 写独立证据
      （实验/文献/题面给定值/多模型一致/解析极限）；**没有证据就不要写 `true`**，
      按“创新不成立/模型没闭合”处理：把该项改 `downgraded`，写清原因。
@@ -371,6 +376,8 @@ manifest 条目示例：
 `reports/CLAIMS.json` v2 由 `studio.save_claims(...)` 写：每条至少 `claim_id`、`statement`、
 `claim_type`（12 类）、`evidence_shape`、`importance`、`evidence_refs`、`falsifier`。
 claim_type 由证据结构定，不由句子语法定（例：Q3.1 单值 vs 上界 = `threshold_event(series)`）。
+若计划让⑦引用⑥新跑的稳健性标量，按 `docs/ROBUSTNESS_SOURCES.md` 在 supporting claim
+预声明字段和单位，并把正式 CLAIMS 作为本阶段 v2 数据锁的来源。
 
 ### 数据图任务清单 `reports/FIGURE_TASKS.md`（本阶段必写）
 

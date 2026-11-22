@@ -505,6 +505,13 @@ class SceneCompilerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 C.compile_scene(broken, design=None)
 
+    def test_dimension_preserves_explicit_font_size_and_shrink(self):
+        scene = {"objects": [{"id": "span", "type": "dim", "p0": [0, 0],
+                              "p1": [2, 0], "text": "2 m", "fontsize": 9, "shrink": 0}]}
+        dimension = C.compile_scene(scene, width_mm=150)["dims"][0]
+        self.assertEqual(dimension["fontsize"], 9)
+        self.assertEqual(dimension["shrink"], 0)
+
     def test_ring_voronoi_accepts_convex_boundary(self):
         scene = {
             "objects": [

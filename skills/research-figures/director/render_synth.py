@@ -31,7 +31,8 @@ for path in (str(HERE), str(SKILL), str(ATLAS)):
 from atlas_runtime import studio  # noqa: E402
 import figure_text_guard  # noqa: E402
 
-from synthesis_ir import SynthesisError, _value, materialize  # noqa: E402
+from synthesis_ir import (SynthesisError, _value, check_ir_literals,
+                          literal_roles, materialize)  # noqa: E402
 
 
 SURFACE_CMAP = LinearSegmentedColormap.from_list(
@@ -376,7 +377,10 @@ def _draw_schematic(ax, mark: dict, ctx) -> None:
     }
     if kind in radial:
         allowed = {"radius", "length", "n_rings", "n_cells", "labels",
+                   "n_actual", "n_display", "schematic", "label_annotations",
                    "title", "font_scale", "show_flux", "show_env"}
+        if kind == "cylinder_radial_pair":
+            allowed -= {"n_actual", "n_display", "schematic", "label_annotations"}
         radial[kind](ax, ctx, **{key: value for key, value in params.items()
                                  if key in allowed})
         return
@@ -988,10 +992,11 @@ def _draw_mark(fig, ax, mark: dict, ir: dict, root: Path, ctx, cache: dict,
     kind = str(mark.get("type") or "")
     bindings = ir.get("bindings") or {}
     default_bundle = str(ir.get("bundle") or "")
+    roles = literal_roles(ir)
 
     def load(key):
         arrays = materialize(bindings[key], root, default_bundle=default_bundle,
-                             cache=cache)
+                             cache=cache, literal_role=roles.get(key, "empirical"))
         return _translate_labels(arrays, ctx)
 
     if kind == "series_line":
@@ -1578,6 +1583,9 @@ def draw_ir(fig, ax, ir: dict, root: str | Path, *, ctx=None,
     """Draw one IR onto an existing axes; used by the standalone renderer and
     by ``render_panels`` when a synthesis candidate is selected."""
     root = Path(root)
+    issues = check_ir_literals(ir, root=root)
+    if issues:
+        raise SynthesisError("; ".join(issues))
     cache = cache if cache is not None else {}
     if ctx is None:
         ctx = studio.context(root, template="zh/cumcm-latex",
@@ -1593,6 +1601,9 @@ def draw_ir(fig, ax, ir: dict, root: str | Path, *, ctx=None,
 def render_ir(ir: dict, root: str | Path, out_path: str | Path, *,
               width_mm: float | None = None) -> dict:
     root = Path(root)
+    issues = check_ir_literals(ir, root=root)
+    if issues:
+        raise SynthesisError("; ".join(issues))
     layout = ir.get("layout") or {}
     width = float(width_mm or layout.get("width_mm") or 85.0)
     ctx = studio.context(root, width_mm=width)

@@ -613,7 +613,24 @@ def checklist_consistency_issues(root):
     return issues
 
 
-def report(root, output_dir, items=None):
+def report(root, output_dir, items=None, *, smoke_result=None):
+    from .smoke import receipt_status
+
     issues = check(root, output_dir, items)
+    fresh_smoke = smoke_result is not None
+    if smoke_result is None:
+        try:
+            previous = json.loads((Path(root) / "reports/DELIVERY_CHECK.json").read_text(encoding="utf-8-sig"))
+            smoke_result = previous.get("smoke") if isinstance(previous, dict) else None
+        except (OSError, ValueError):
+            smoke_result = None
+    smoke_result = receipt_status(output_dir, smoke_result)
+    if fresh_smoke:
+        smoke_result["reused"] = False
     return {"schema_version": 1, "output_dir": str(Path(output_dir).resolve()),
-            "status": "PASS" if not issues else "FAIL", "issues": issues}
+            "status": "PASS" if not issues else "FAIL", "issues": issues,
+            "smoke": smoke_result,
+            "coverage": [{"checker": "delivery.layout", "id": "delivery.layout", "status": "PASS" if not issues else "FAIL",
+                          "reason": "checked", "required": True},
+                         {"checker": "delivery.smoke", "id": "delivery.smoke", "status": smoke_result["status"],
+                          "reason": smoke_result["reason"], "required": False}]}

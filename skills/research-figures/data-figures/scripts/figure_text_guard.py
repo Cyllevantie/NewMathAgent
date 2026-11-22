@@ -62,7 +62,7 @@ def _subfigures(fig):
         yield from _subfigures(sub)
 
 
-def figure_texts(fig):
+def figure_texts(fig, *, artists=False):
     """Yield ``(location, text)`` for every visible text object.
 
     The structured pass names titles/legends/ticks so the panel-letter rule
@@ -76,7 +76,7 @@ def figure_texts(fig):
         if text is None or id(text) in seen:
             return None
         seen.add(id(text))
-        return where, text.get_text()
+        return where, text if artists else text.get_text()
 
     suptitle = getattr(fig, "_suptitle", None)
     item = emit("整图标题", suptitle)
@@ -156,8 +156,9 @@ def text_problems(fig, root: str | Path, language: str | None = None) -> list[st
     language = language or language_check.context_language(root)
     problems: list[str] = []
     seen: set[str] = set()
-    for where, raw in figure_texts(fig):
-        text = str(raw or "").strip()
+    facts = language_check.render_facts
+    for where, artist in figure_texts(fig, artists=True):
+        text = str(artist.get_text() or "").strip()
         if not text:
             continue
         if where == "整图标题":
@@ -169,8 +170,10 @@ def text_problems(fig, root: str | Path, language: str | None = None) -> list[st
             if problem:
                 problems.append(f"{where}: {problem}")
                 continue
+        annotation = facts.text_annotation(artist, root) if facts is not None else None
         for problem in language_check.span_problems(
-                text, language, rules, labels, raw_labels, label_map):
+                text, language, rules, labels, raw_labels, label_map,
+                annotation=annotation, root=root):
             key = f"{where}:{problem}"
             if key not in seen:
                 seen.add(key)

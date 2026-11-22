@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -44,6 +45,12 @@ from matplotlib.patches import Polygon as MplPolygon, Circle, FancyArrowPatch
 from matplotlib.path import Path as MplPath
 from matplotlib.colors import to_rgb, Normalize
 from matplotlib.cm import ScalarMappable
+
+PROJECT = Path(__file__).resolve().parents[4]
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
+
+from lib.visualization.render_facts import record_object, write_meta
 
 # 语义色（与论文其他图同一套）
 INK = "#1F2937"
@@ -227,6 +234,8 @@ class Label3D:
     auto: bool = True             # False = 用手给的 offset，不再自动避让
     zorder: float = 40.0          # 必须高于箭头（30+layer*0.01）
     name: str = ""
+    label_kind: str | None = None
+    source_anchor: dict | None = None
 
 
 @dataclass
@@ -573,13 +582,16 @@ class Scene:
               ha: str = "left", va: str = "center", bold: bool = False,
               leader: bool = True, leader_color: str | None = None,
               leader_lw: float = 0.8, halo: float = 2.6,
-              auto: bool = True, name: str = "label") -> "Scene":
+              auto: bool = True, name: str = "label",
+              label_kind: str | None = None,
+              source_anchor: dict | None = None) -> "Scene":
         self.labels.append(Label3D(np.asarray(anchor, float), text,
                                    offset=offset, color=color, size=size,
                                    ha=ha, va=va, bold=bold, leader=leader,
                                    leader_color=leader_color,
                                    leader_lw=leader_lw, halo=halo,
-                                   auto=auto, name=name))
+                                   auto=auto, name=name, label_kind=label_kind,
+                                   source_anchor=source_anchor))
         return self
 
     def note(self, x: float, y: float, text: str, color: str = MUTED,
@@ -642,6 +654,7 @@ class Scene:
     def draw(self, ax, fig, *, label_layout: bool = True,
              background_lines: bool = True) -> dict:
         """按深度排序绘制；返回 QA 记录。"""
+        rendered: dict[str, list] = {}
         # 1) 投影所有面
         items = []
         for f in self.faces:
@@ -658,9 +671,10 @@ class Scene:
         line_items.sort(key=lambda z: -z[0])
         for dep, l, xy in line_items:
             if l.layer < 5:
-                ax.plot(xy[:, 0], xy[:, 1], color=l.color, lw=l.lw, ls=l.ls,
-                        alpha=l.alpha, solid_capstyle="round",
-                        zorder=0.5 + l.layer * 0.01)
+                artists = ax.plot(xy[:, 0], xy[:, 1], color=l.color, lw=l.lw, ls=l.ls,
+                                  alpha=l.alpha, solid_capstyle="round",
+                                  zorder=0.5 + l.layer * 0.01)
+                rendered.setdefault(l.name or "background_line", []).extend(artists)
 
         # 3) 画面（按深度）
         for dep, f, xy in items:
@@ -673,13 +687,15 @@ class Scene:
                 patch.set_edgecolor(f.edge or "#94A3B8")
                 patch.set_linewidth(max(f.lw, 0.5))
             ax.add_patch(patch)
+            rendered.setdefault(f.name or "face", []).append(patch)
 
         # 4) 前景线
         for dep, l, xy in line_items:
             if l.layer >= 5:
-                ax.plot(xy[:, 0], xy[:, 1], color=l.color, lw=l.lw, ls=l.ls,
-                        alpha=l.alpha, solid_capstyle="round",
-                        zorder=20 + l.layer * 0.01)
+                artists = ax.plot(xy[:, 0], xy[:, 1], color=l.color, lw=l.lw, ls=l.ls,
+                                  alpha=l.alpha, solid_capstyle="round",
+                                  zorder=20 + l.layer * 0.01)
+                rendered.setdefault(l.name or "line", []).extend(artists)
 
         # 5) 箭头（投影后在 2D 画，箭头大小不随深度变）
         for a in sorted(self.arrows, key=lambda a: -float(
@@ -694,20 +710,25 @@ class Scene:
                 pe.Stroke(linewidth=a.lw + 2.4, foreground="white"),
                 pe.Normal()])
             ax.add_patch(arr)
+            rendered.setdefault(a.name or "arrow", []).append(arr)
 
         # 6) 标签
         records = self._draw_labels(ax, fig) if label_layout else []
 
         # 7) 2D 注记（白色底层文字做描边，保住字体嵌入）
-        for n in self.notes:
+        for index, n in enumerate(self.notes):
             ax.text(n.x, n.y, n.text, color="white",
                     fontsize=n.size + 0.8, ha=n.ha, va=n.va,
                     fontweight=("bold" if n.bold else "normal"),
                     zorder=n.zorder - 0.1)
-            ax.text(n.x, n.y, n.text, color=n.color, fontsize=n.size,
-                    ha=n.ha, va=n.va,
-                    fontweight=("bold" if n.bold else "normal"),
-                    zorder=n.zorder)
+            artist = ax.text(n.x, n.y, n.text, color=n.color, fontsize=n.size,
+                             ha=n.ha, va=n.va,
+                             fontweight=("bold" if n.bold else "normal"),
+                             zorder=n.zorder)
+            rendered.setdefault(f"note_{index}", []).append(artist)
+
+        for ident, artists in rendered.items():
+            record_object(ax, ident, artists)
 
         self.records = {
             "projection": ("orthographic" if self.camera.perspective is None
@@ -757,7 +778,7 @@ class Scene:
 
         placed = []
         records = []
-        for lb in self.labels:
+        for index, lb in enumerate(self.labels):
             leader_color = lb.leader_color or lb.color
             xy, _ = self.camera.project(lb.anchor.reshape(1, 3))
             ax_, ay_ = float(xy[0, 0]), float(xy[0, 1])
@@ -833,6 +854,10 @@ class Scene:
                 if score <= 0.01:
                     break
             score, t_bg, t, bbox, off, geom_hit, out = best
+            ident = lb.name if lb.name and lb.name != "label" else f"label_{index}"
+            record_object(ax, ident, [t], label={
+                "text": lb.text, "label_kind": lb.label_kind,
+                "source_anchor": lb.source_anchor})
             placed.append(bbox)
             records.append({
                 "text": lb.text,
@@ -910,7 +935,7 @@ class Scene:
     # 导出 / QA
     def save(self, fig, stem: str, out_dir: str | Path,
              width_mm: float | None = None, dpi: int = 600,
-             write_json: bool = True) -> tuple[Path, Path]:
+             write_json: bool = True, *, root=None, metadata=None) -> tuple[Path, Path]:
         """导出 PDF/PNG。
 
         ``width_mm`` 必须与建图时的 ``figsize`` 一致；``draw()`` 已按当前
@@ -940,6 +965,9 @@ class Scene:
             (out / (stem + ".scene.json")).write_text(
                 json.dumps(meta, ensure_ascii=False, indent=2),
                 encoding="utf-8")
+        write_meta(fig, out / stem, root=root,
+                   metadata={**dict(metadata or {}), "fixed_canvas": True,
+                             "scene": stem + ".scene.json" if write_json else None})
         return pdf, png
 
     @staticmethod

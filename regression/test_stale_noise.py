@@ -21,9 +21,18 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
 sys.path.insert(0, str(PROJECT / "regression"))
+from regression.workspace_cases import workspace_case  # noqa: E402
 from test_workflow import load_server  # noqa: E402
 
 LEDGER = "docs/STAGE_CHAIN.md"
+
+
+def _copy_fixture_files(root, *paths):
+    """Copy only the real instruction files a digest test needs."""
+    for rel in paths:
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(PROJECT / rel, target)
 
 
 class StaleNoiseTests(unittest.TestCase):
@@ -31,11 +40,9 @@ class StaleNoiseTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
+        _copy_fixture_files(self.root, "CLAUDE.md", "AGENTS.md", LEDGER,
+                            *(f"skills/{stage['skill']}/SKILL.md" for stage in self.s.STAGES))
 
     def _ins(self, sid):
         """该阶段的「做法要求」指纹。"""
@@ -141,13 +148,9 @@ class GateMidRunInstructionEditTests(unittest.TestCase):
 
     def test_editing_instructions_mid_stage_would_not_trip_the_gate_check(self):
         """行为级：改做法要求后，artifacts 半份不变 → 不该触发那道闸门。"""
-        import shutil as _sh
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            for rel in ("CLAUDE.md", "AGENTS.md"):
-                _sh.copy2(PROJECT / rel, root / rel)
-            for rel in ("skills", "docs"):
-                _sh.copytree(PROJECT / rel, root / rel)
+            _copy_fixture_files(root, "CLAUDE.md", "AGENTS.md", "skills/3Modeling-review-gate/SKILL.md")
             s = load_server(root)
             stage = next(x for x in s.STAGES if x["id"] == "review")
             art_before = s._input_split(stage)[0]
@@ -180,11 +183,6 @@ class FigureScriptIsNotFingerprintedTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs", "figures", "code"):
-            if (PROJECT / rel).is_dir():
-                shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
 
     def _art(self, sid):
@@ -192,6 +190,7 @@ class FigureScriptIsNotFingerprintedTests(unittest.TestCase):
         stage = next(x for x in self.s.STAGES if x["id"] == sid)
         return self.s._input_split(stage)[0]
 
+    @workspace_case
     def test_the_data_figure_script_lives_under_figures(self):
         # 这条钉的不变量是「渲染脚本**不许**住在 code/ 下」。④/⑦ 解耦后
         #   `figures/make_figures.py` 是 **⑦ 的产物**：④ 只交 figures/data + DATA_MANIFEST
@@ -320,12 +319,6 @@ class LibraryDependencyTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
-        for rel in ("lib/visualization", "lib/result_contract", "config"):
-            (self.root / rel).mkdir(parents=True, exist_ok=True)
         self.s = load_server(self.root)
 
     def _ins(self, sid):
@@ -416,10 +409,6 @@ class DerivedResultFingerprintTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         for rel in ("results", "code", "reports", "config"):
             (self.root / rel).mkdir(parents=True, exist_ok=True)
         (self.root / "results/registry.json").write_text('{"metrics": {}}\n', encoding="utf-8")
@@ -460,7 +449,7 @@ class DerivedResultFingerprintTests(unittest.TestCase):
     def test_the_audit_gate_still_sees_a_rebuilt_registry(self):
         """摘的是**指纹**，不是审计：⑤ 的地板在运行期直接读登记表，照旧会看见它变了。"""
         src = (PROJECT / "lib/web/server.py").read_text(encoding="utf-8")
-        self.assertIn("audit_results(ROOT", src,
+        self.assertIn("result_report(ROOT", src,
                       "⑤/⑬ 的地板必须仍然直接跑 result_contract 审计（而不是靠指纹）")
 
 
@@ -479,10 +468,8 @@ class ReferenceDependencyTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
+        _copy_fixture_files(self.root, "skills/_references/math_modeling_norms.md",
+                            "skills/_references/stage_discipline.md")
         self.s = load_server(self.root)
 
     def _ins(self, sid):
@@ -749,10 +736,6 @@ class NarrativeReportNoiseTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
 
     def _art(self, sid):

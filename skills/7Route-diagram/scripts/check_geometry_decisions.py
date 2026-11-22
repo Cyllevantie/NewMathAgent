@@ -1,29 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Validate the geometry/mechanism decision table in ``reports/DRAWIO_REPORT.md``.
-
-The table is an argument contract, not a task list: every view names the reader
-question it answers, the view it complements, and what the reader loses without
-it.  A multi-view figure without a ``chain`` line is treated as stacking.
-
-Checks
-------
-* required columns: ``回答什么`` / ``与谁互补`` / ``不画会怎样`` / ``比例`` / ``claim`` / ``决策``;
-* ``draw`` -> the figure is in ``FIGURE_PLAN.md``; geometry figures also need a
-  delivery-manifest entry, existing artifacts and a passing QA part;
-* ``merge:<id>`` -> target is in ``FIGURE_PLAN.md`` and placed in the body;
-* ``skip:<reason>`` -> reason is non-empty; a matching "图：" line in the
-  modeling report still fails;
-* no two views of the same figure answer the same question;
-* multi-view figures have a ``chain <id>: ...`` line;
-* a 3D/overall view requires a section view (and vice versa);
-* one geometry figure per model (mechanism/numerics figures are exempt);
-* every geometry/mechanism "图：" request in the modeling report maps to a row.
-
-CLI
----
-``python skills/7Route-diagram/scripts/check_geometry_decisions.py --root . [--json]``
-"""
+"""Validate geometry decisions, declared complementary views and artifacts."""
 from __future__ import annotations
 
 import argparse
@@ -41,6 +18,7 @@ MODEL_REPORT = "reports/ANALYSIS_MODELING_REPORT.md"
 REQUIRED = ("id", "类型", "模型", "问题", "视图", "回答什么",
             "与谁互补", "不画会怎样", "比例", "claim", "决策")
 GEOMETRY_PREFIXES = ("fig_geometry", "fig_model")
+DECISION_HEADING = re.compile(r"^#{1,6}\s*几何(?:/机理)?图决策(?:\s|[（(]|$)")
 
 
 def _issue(code: str, where: str, message: str, **extra) -> dict:
@@ -54,15 +32,25 @@ def _split_row(line: str) -> list[str]:
 
 
 def _read_table(root: Path) -> tuple[list[dict], str]:
+    """Read the decision table without consuming subsequent report tables."""
     path = root / DECISION_REPORT
     if not path.is_file():
         return [], ""
     text = path.read_text(encoding="utf-8-sig")
     rows: list[dict] = []
     header: list[str] | None = None
-    for raw in text.splitlines():
+    lines = text.splitlines()
+    start = next((index for index, raw in enumerate(lines)
+                  if DECISION_HEADING.match(raw.strip())), None)
+    if start is not None:
+        lines = lines[start + 1:]
+    for raw in lines:
         line = raw.strip()
+        if start is not None and re.match(r"^#{1,6}\s+", line):
+            break
         if not line.startswith("|"):
+            if header is not None:
+                break
             continue
         cells = _split_row(line)
         if header is None:
@@ -143,9 +131,69 @@ def _qa_part(fid: str) -> str:
     return str(fid).rsplit("_", 1)[-1]
 
 
-def _section_34(text: str) -> str:
-    match = re.search(r"###\s*3\.4\b.*?(?=\n##\s*4\.)", text, re.DOTALL)
-    return match.group(0) if match else ""
+def _model_requests(root: Path) -> list[str]:
+    """Collect explicit geometry/method figure requests from the model report."""
+    path = root / MODEL_REPORT
+    if not path.is_file():
+        return []
+    text = path.read_text(encoding="utf-8-sig")
+    return [line.strip() for line in text.splitlines()
+            if re.search(r"图[：:]", line)
+            and re.search(r"示意|概念图|映射|控制体|网格|几何|截面|剖面", line)]
+
+
+def _has_geometry_outputs(root: Path) -> bool:
+    """Use declared figures and artifacts to determine whether a table is needed."""
+    figures = _read_json(root / MANIFEST).get("figures") or {}
+    if isinstance(figures, dict):
+        for fid, entry in figures.items():
+            if _is_geometry(str(fid)):
+                return True
+            if isinstance(entry, dict) and any(
+                    str(entry.get(key) or "").lower() in
+                    {"geometry", "mechanism", "physical3d"}
+                    for key in ("type", "kind", "figure_type")):
+                return True
+    folder = root / "figures"
+    if folder.is_dir() and any(
+            _is_geometry(path.stem) and path.suffix.lower() in {".pdf", ".png", ".svg"}
+            for path in folder.iterdir() if path.is_file()):
+        return True
+    paths = list((folder / "spec").glob("*.json"))
+    paths.append(root / "reports" / "figure_map.json")
+    for path in paths:
+        doc = _read_json(path)
+        entries = doc.get("figures") if "figures" in doc else [doc]
+        for figure in entries if isinstance(entries, list) else []:
+            if not isinstance(figure, dict):
+                continue
+            for panel in figure.get("panels") or []:
+                if not isinstance(panel, dict):
+                    continue
+                synth = panel.get("synth")
+                ir = synth.get("ir") if isinstance(synth, dict) else {}
+                mark = ir.get("mark") if isinstance(ir, dict) else {}
+                if (panel.get("atlas") == "custom:scene"
+                        or panel.get("role") == "mechanism"
+                        or isinstance(mark, dict) and mark.get("type") == "schematic"):
+                    return True
+    return False
+
+
+def _requires_complement(row: dict, pattern: str, *, ambiguity: bool = False) -> bool:
+    """Honor positive complementary-view declarations, including scoped negation."""
+    text = str(row.get("与谁互补") or "")
+    if ambiguity:
+        text += "；" + str(row.get("不画会怎样") or "")
+    for clause in re.split(r"[，,；;。]", text):
+        if re.search(r"无需|无须|不需要|不必|不依赖|不要求|无关|不配对|不互补|无歧义", clause):
+            continue
+        if (re.search(pattern, clause)
+                and re.search(r"与|配对|互补|配合|结合|搭配|需要|补充", clause)):
+            return True
+        if ambiguity and re.search(r"(?:投影|空间|遮挡)(?:存在|有)歧义", clause):
+            return True
+    return False
 
 
 def check(root: str | Path) -> dict:
@@ -155,11 +203,12 @@ def check(root: str | Path) -> dict:
     counts: dict = {"rows": 0, "figures": 0, "draw": 0, "merge": 0, "skip": 0}
 
     rows, text = _read_table(root)
+    requests = _model_requests(root)
     if not rows:
-        # A DRAWIO_REPORT may exist only for the roadmap renderer.  The
-        # geometry table is required only when the section is present; a paper
-        # with no geometry figure is allowed to omit it.
-        if not re.search(r"^##\s*几何(?:/机理)?图决策", text, re.MULTILINE):
+        required = (requests or _has_geometry_outputs(root)
+                    or any(DECISION_HEADING.match(line.strip())
+                           for line in text.splitlines()))
+        if not required:
             advisories.append(_issue(
                 "geometry_table_absent", DECISION_REPORT,
                 "没有几何/机理图决策表；本题没有几何图时可以不写.",
@@ -169,7 +218,7 @@ def check(root: str | Path) -> dict:
                     "issue_count": 0, "ok": True}
         issues.append(_issue(
             "geometry_table_missing", DECISION_REPORT,
-            "有「几何/机理图决策」标题但没有表格；先补表再画图.",
+            "有几何/机理任务、产物或决策标题，但没有决策表；补齐实际视图与取舍.",
         ))
         return {"checker": "geometry_decisions", "issues": issues,
                 "advisories": advisories, "counts": counts,
@@ -200,7 +249,8 @@ def check(root: str | Path) -> dict:
     for fid, group in groups.items():
         where = f"{DECISION_REPORT} / {fid}"
         chain = chains.get(fid, "")
-        if len(group) > 1 and not chain:
+        drawn = [row for row in group if _decision(row)[0] == "draw"]
+        if len(drawn) > 1 and not chain:
             issues.append(_issue(
                 "geometry_chain_missing", where,
                 "多视图图没有 `chain`；必须写一句“整体→截面→…”说明为什么这些视图在一起.",
@@ -208,7 +258,7 @@ def check(root: str | Path) -> dict:
         answered: dict[str, str] = {}
         for row in group:
             answer = _normalise(str(row.get("回答什么") or ""))
-            if answer:
+            if answer and _decision(row)[0] == "draw":
                 if answer in answered:
                     issues.append(_issue(
                         "geometry_duplicate_answer", f"{where} / {row.get('视图', '?')}",
@@ -284,18 +334,25 @@ def check(root: str | Path) -> dict:
                     f"决策 {row.get('决策')!r} 不是 draw / merge:<id> / skip:<reason>.",
                 ))
 
-        views = " ".join(str(row.get("视图") or "") for row in group)
-        has_overall = ("3D" in views) or ("整体" in views)
+        geometry_drawn = [row for row in drawn
+                          if str(row.get("类型") or "").lower() == "geometry"
+                          or "几何" in str(row.get("类型") or "")]
+        views = " ".join(str(row.get("视图") or "") for row in geometry_drawn)
+        has_overall = bool(re.search(r"3[dD]|三维|整体", views))
         has_section = ("截面" in views) or ("剖面" in views)
-        if has_overall and not has_section:
+        needs_section = any(_requires_complement(row, r"截面|剖面", ambiguity=True)
+                            for row in geometry_drawn)
+        needs_overall = any(_requires_complement(row, r"3[dD]|三维|整体")
+                            for row in geometry_drawn)
+        if has_overall and needs_section and not has_section:
             issues.append(_issue(
                 "geometry_view_incomplete", where,
-                "有 3D/整体视图但缺横截面/剖面；投影有歧义时必须补切片.",
+                "声明整体视图需要截面/剖面互补，但没有实际绘制相应视图.",
             ))
-        if has_section and not has_overall:
+        if has_section and needs_overall and not has_overall:
             issues.append(_issue(
                 "geometry_view_incomplete", where,
-                "有截面/剖面视图但缺 3D/整体；读者不知道截面在对象上的位置.",
+                "声明截面/剖面需要整体视图定位，但没有实际绘制相应视图.",
             ))
 
     geometry_by_model: dict[str, set[str]] = {}
@@ -316,16 +373,9 @@ def check(root: str | Path) -> dict:
                 "同模型应合并，不同模型才分开.",
             ))
 
-    report_path = root / MODEL_REPORT
-    if report_path.is_file():
-        section = _section_34(report_path.read_text(encoding="utf-8-sig"))
+    if requests:
         haystack = text + " " + " ".join(chains.values())
-        for raw in section.splitlines():
-            line = raw.strip()
-            if "图：" not in line:
-                continue
-            if not re.search(r"示意|概念图|映射|控制体|网格", line):
-                continue
+        for line in requests:
             keys = [key for key in ("映射", "材料坐标", "控制体", "网格")
                     if key in line]
             if keys and not any(key in haystack for key in keys):

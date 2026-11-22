@@ -22,6 +22,28 @@ from pydantic import BaseModel
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from lib.visualization.evidence import audit as audit_figures
+from lib import check_coverage
+
+
+def _figure_check_coverage(checker, *, data=None, returncode=0, error=None):
+    """Report execution separately from the figure checker's legacy issue-list API."""
+    declared = any((ROOT / rel).exists() for rel in
+                   ("reports/FIGURE_PLAN.md", "reports/figure_map.json",
+                    "reports/CLAIMS.json", "figures/manifest.json"))
+    if error:
+        status, reason = ("UNVERIFIED", error) if declared else ("NOT_APPLICABLE", "not_declared")
+    elif not isinstance(data, dict) or not isinstance(data.get("issues"), list):
+        status, reason = "UNVERIFIED", "checker_output_not_verified"
+    elif data["issues"]:
+        status, reason = "FAIL", "checker_findings"
+    elif (returncode != 0 or data.get("status") not in (None, "PASS")
+          or checker == "figure_plan" and data.get("status") != "PASS"):
+        status, reason = "UNVERIFIED", "checker_exit_or_status_not_verified"
+    else:
+        status = "PASS"
+        reason = ("empirical_literal_scope; labels and compatible thresholds are not source-certified"
+                  if checker == "figure_binding" else "declared_plan_scope")
+    check_coverage.record(check_coverage.row(checker, checker, status, reason, required=declared))
 
 
 def _checker_json(proc, name, what, label="⑧ 绘图门禁"):
@@ -81,6 +103,7 @@ def _check_director_issues():
     """
     script = ROOT / "skills/research-figures/director/gate.py"
     if not script.is_file():
+        _figure_check_coverage("figure_binding", error="checker_missing")
         log("⚠️ ⑧ 绘图门禁：找不到 skills/research-figures/director/gate.py"
             "（director_gate）—— "
             "本次机械地板**少跑**了 figure_map/claim/panel 检查（环境缺件，不是图不合格）")
@@ -91,10 +114,12 @@ def _check_director_issues():
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180,
         )
         data = _checker_json(proc, "director_gate", "figure_map/claim/panel 检查")
+        _figure_check_coverage("figure_binding", data=data, returncode=proc.returncode)
         if data is None:
             return []
         return [str(x) for x in (data.get("issues") or [])]
     except Exception as exc:                # noqa: BLE001
+        _figure_check_coverage("figure_binding", error=f"checker_error: {exc}")
         log(f"⚠️ ⑧ 绘图门禁：director gate 未能运行"
             f"（{type(exc).__name__}: {exc}）—— 本次机械地板**少跑**了 "
             f"figure_map/claim/panel 检查")
@@ -138,6 +163,7 @@ def _check_figure_plan_issues():
     """
     script = ROOT / "skills/7Route-diagram/scripts/check_figure_plan.py"
     if not script.is_file():
+        _figure_check_coverage("figure_plan", error="checker_missing")
         log("⚠️ ⑧ 绘图门禁：找不到 skills/7Route-diagram/scripts/check_figure_plan.py —— "
             "本次机械地板**少跑**了图计划检查（环境缺件，不是图不合格）")
         return []
@@ -148,10 +174,12 @@ def _check_figure_plan_issues():
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
         )
         data = _checker_json(proc, "check_figure_plan", "图计划检查")
+        _figure_check_coverage("figure_plan", data=data, returncode=proc.returncode)
         if data is None:
             return []
         return list(data.get("issues") or [])
     except Exception as exc:                # noqa: BLE001
+        _figure_check_coverage("figure_plan", error=f"checker_error: {exc}")
         log(f"⚠️ ⑧ 绘图门禁：check_figure_plan 未能运行"
             f"（{type(exc).__name__}: {exc}）—— 本次机械地板**少跑**了图计划检查")
         return []
@@ -367,7 +395,8 @@ def _check_flowchart_issues():
 
 
 from lib.publication.checks import audit as audit_publication
-from lib.result_contract.core import audit as audit_results
+from lib.result_contract.core import audit as audit_results, report as result_report
+from lib.result_contract.execution import execution_enabled
 from lib.problem_contract import core as problem_contract
 from lib.paper_structure import check as check_paper_structure
 import check_innovation
@@ -1445,8 +1474,8 @@ def prompt_for(stage, first):
                  "写 `reports/HANDBACK_REQUEST.md` 交回 ⑦，不要自己猜。写完跑 "
                  "`python skills/7Route-diagram/scripts/check_figure_plan.py --root . --stage write`。")
     if sid == "write":
-        base += ("\n\n【行文硬规矩】①摘要只写方法/结果/结论，**不写局限、不足、"
-                 "未达线、代价、负面结果**（这些只写第七节）；②正文、图注、表题与表格单元格"
+        base += ("\n\n【行文硬规矩】①摘要写方法/结果/结论，**保留主结果必要条件、适用范围及观测/预测性质**；"
+                 "不罗列内部流程瑕疵或笼统不足，未证明的结论不得写成成功；②正文、图注、表题与表格单元格"
                  "**都不许解释型括号**（`（主）`、`（平均…）`、`（对照…）` 等；主方案用加粗行/"
                  "单独列，指标名放列头）；③正文段落**不用 `\\paragraph{}`/`\\subparagraph{}` "
                  "段首标签**，直接进入内容。④正文**不写代码/实现层话语**（`登记表`、`登记`、"
@@ -1457,11 +1486,9 @@ def prompt_for(stage, first):
                  "用“列定义表/列定义、共用、存储形式、数据准备、支撑材料表、参考线、判定条件、预设、"
                  "由同一套计算得到、是否合格/是否达标/是否满足约束/缺陷不恶化”等读者语言；"
                  "`合规` 只在法律/监管语境保留，模型判据不要写“判合规/缺陷合规/不合规”；⑤2_analysis 的创新点/关键处理小节（三问 2.4、四问 2.5）、"
-                 "5_problemN 的模型求解/结果分析小节、6_check、7 的承载结论正文至少 **8 处关键加粗**，"
-                 "其中至少 **4 处主指标/关键差值/区间端点数字 + 1 处方向性结论词**"
-                 "（显著/不显著/未达线/过度典型化/稳健；8 处只是下限，主指标/关键差值/区间端点/P 值"
-                 "这些读者要判断的数字都要加粗；**每个含结果数字的段落至少 1 处加粗**；"
-                 "表格、图注、条目标签里的加粗不算，每段 ≤4 处，单段节允许 8 处），"
+                 "5_problemN 的模型求解/结果分析小节、6_check、7 的承载结论正文突出主指标、关键差值或区间；"
+                 "不设固定处数、数字或方向词配额，不要求逐个数字段落加粗；"
+                 "有数值结果但完全没有结果数字强调时须补充重点，表格、图注、条目标签不能代替正文。"
                  "用 `\\ResultValue{...}` 时主指标写成 `\\textbf{\\ResultValue{...}}`；"
                  "摘要每问主数字继续加粗。⑥正文**不写附件/文件清单**（`附件`、`空白模板`、`已填写`、"
                  "`标准化评分表`、`主表`、`阈值表`、`数据说明`、`描述符表`、`校准参考表`）：附件是给定的，正文只写建模输入"
@@ -1953,6 +1980,8 @@ _LIB_INSTRUCTION_USERS = {
     # 不显式放进这张表，改完检查器后旧回执会被原样复用，新判据一次都没跑过
     # （守它的是 `regression/test_doc_drift.py`）。
     "lib/web/check_skeleton.py": {"write", "format", "drawio"},
+    "lib/check_coverage.py": {"analysis", "review", "audit", "figreview", "mathproof",
+                               "cross", "rubric", "verify", "write", "format", "drawio"},
     # 图计划判据：⑦ 写计划、⑧ 机械地板、⑨ 排图面、⑭ 判哪些可选图可迁、⑮ 终验都要跑同一份。
     # 不显式列入，改判据后旧回执会按旧判据复用（同 check_skeleton 的教训）。
     "skills/7Route-diagram/scripts/check_figure_plan.py":
@@ -2598,6 +2627,13 @@ def _write_hil_decision(stage, reason, pending=None):
          f"- **卡在阶段**：`{stage['id']}`（skill `{stage.get('skill', '')}`）",
          f"- **原因**：{reason}",
          f"- **本轮返修轮次**：`{json.dumps(state.get('rounds', {}), ensure_ascii=False)}`", ""]
+    if dec.get("coverage"):
+        L += ["## 机械检查覆盖", "", "| checker | 检查 | 状态 | 范围或原因 |",
+              "|---|---|---|---|"]
+        for item in dec["coverage"]:
+            reason_text = str(item.get("reason", "")).replace("|", "/").replace("\n", " ")
+            L.append(f"| {item['checker']} | {item['id']} | {item['status']} | {reason_text[:180]} |")
+        L.append("")
     if issues:
         L += ["## 门禁未解决项（按 category 标出应返修的阶段）", "",
               "| id | severity | category | 建议返修阶段 | 证据（截断） |", "|---|---|---|---|---|"]
@@ -3371,6 +3407,9 @@ def _claude_worker(cmd, sh):
     # hook 的 tool_calls.jsonl 用 FMA_STAGE 归属阶段；不注入的话，
     # 日志里 stage 永远为空，工具调用证据无法按阶段归档。
     env["FMA_STAGE"] = str(sh.get("sid") or "")
+    # 运行归属取派发快照，避免线程延迟后被下一条链的状态覆盖。
+    env["FMA_WORKFLOW_RUN_ID"] = str(sh.get("workflow_run_id") or "")
+    env["FMA_SOURCE_DIGEST"] = str(sh.get("source_digest") or "")
     # 模型三键随 `--settings` 走：光在 env 里递，claude 会用它自己 settings 里那套
     #   （见 `_model_settings_args`）。放在这里而不是 `_call` 里 —— 两个 spawn 口
     #   （阶段调用、开屏「测试连接」）都在 subprocess 前一步拿到这份算好的 env。
@@ -4819,6 +4858,7 @@ async def _call(prompt, sid, cap=None):
     else: cmd += ["--permission-mode", "acceptEdits"]
     sh = {"pid": None, "rc": None, "tail": "", "done": False,
           "stalled": False, "sid": sid, "last_out": time.time(), "lines": [],
+          "workflow_run_id": state.get("run_id") or "", "source_digest": _source_digest(),
           # 主 agent 的回合结束时间 / 是否收到最终 result / 是否由看门狗按“已交卷”收尾
           "turn_end_at": 0.0, "result_seen": False, "early_exit": False}
     task = asyncio.create_task(asyncio.to_thread(_claude_worker, cmd, sh))
@@ -5489,7 +5529,9 @@ def _innovation_floor(stage_id):
                    "audit": "audit", "verify": "write"}.get(stage_id)
     if check_stage is None or not (ROOT / "config/innovation.json").exists():
         return None
-    problems = check_innovation.validate(ROOT, check_stage)
+    result = check_innovation.report(ROOT, check_stage)
+    check_coverage.record_many(result["coverage"])
+    problems = result["issues"]
     if not problems:
         return None
     # 目标按**谁有权改**分：③ 只审设计，台账归 ②；⑤ 的实测/复核归 ④（⑤ 是门禁，
@@ -5646,11 +5688,12 @@ def _mechanical_floor(stage):
                     "issues": [{"id": "task_contract", "severity": "hard", "evidence": "; ".join(problems),
                                 "fix": "按 docs/CONTENT_QUALITY.md 对照原题修复题意到模型的映射，不能只改披露措辞",
                                 "recheck": "逐项复核 reports/TASK_CONTRACT.json 与原题及模型"}]}
-    if stage["id"] in {"audit", "verify"} and (ROOT / "config/result_contract.json").exists():
-        problems = audit_results(ROOT, rendered=stage["id"] == "verify")
-        if problems:
-            return {"status": "FAIL", "reason": "result_contract_failed", "target": "code",
-                    "issues": [{"id": "result_contract", "severity": "hard", "evidence": "; ".join(problems),
+    if stage["id"] in {"audit", "verify"} and ((ROOT / "config/result_contract.json").exists()
+                                                   or execution_enabled(ROOT)):
+        results = result_report(ROOT, rendered=stage["id"] == "verify")
+        if results["status"] != "PASS":
+            return {"status": results["status"], "reason": "result_contract_failed", "target": "code",
+                    "issues": [{"id": "result_contract", "severity": "hard", "evidence": "; ".join(results["issues"]),
                                 "fix": "按 docs/RESULT_CONTRACT.md 补全或刷新结构化结果及独立校验；先复用已保存结果，不默认重跑优化器",
                                 "recheck": "python -m lib.result_contract audit"}]}
     if (ROOT / "config/problem_contract.json").exists() and stage["id"] in problem_contract.CHECK_STAGES:
@@ -5985,6 +6028,7 @@ def _demote_new_soft_on_recheck(stage, decision):
     return out
 
 
+@check_coverage.gate(lambda: ROOT)
 def _gate_decision(stage):
     if not stage.get("gate"):
         # ② 没有 agent 评审门禁，但创新台账是它自己的硬产物：缺 lens 候选时
@@ -6091,6 +6135,7 @@ PROTOCOL_REASONS = {"no_report", "verdict_malformed", "verdict_conflict", "verdi
 _MECHANICAL_FLOOR_REASONS = {
     "paper_structure_failed", "skeleton_check_failed", "result_contract_failed",
     "publication_check_failed", "figure_evidence_failed", "delivery_manifest_incomplete",
+    "check_coverage_unverified", "problem_contract_unverified",
 }
 
 
@@ -8961,6 +9006,13 @@ def _collect_outputs(final=True):
                 return True
             raise ValueError("产物不合规：" + problems[0]
                              + (f"（另有 {len(problems) - 1} 条）" if len(problems) > 1 else ""))
+        if _manifest.is_file() and "smoke" in json.loads(_manifest.read_text(encoding="utf-8-sig")):
+            from lib.delivery.checks import report as delivery_report
+            from lib.delivery.smoke import smoke
+            result = smoke(out, python=sys.executable)
+            atomic_json(REPORTS / "DELIVERY_CHECK.json", delivery_report(ROOT, out, items, smoke_result=result))
+            if result["status"] != "PASS":
+                raise ValueError(f"提交包独立运行未通过：{result['status']} / {result['reason']}")
         return True
     except Exception as e:
         log(f"打包产物失败: {e}")

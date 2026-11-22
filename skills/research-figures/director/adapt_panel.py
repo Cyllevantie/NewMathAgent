@@ -20,6 +20,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import recipe_readiness
+
 CONFIG_PATH = Path(__file__).resolve().parents[3] / "config" / "template_adaptation.json"
 OPTIONAL_FIELDS = {"labels", "style", "level", "threshold", "note",
                    "annotations", "reference", "bands", "markers",
@@ -178,6 +180,16 @@ def assess(atlas: str, row: dict, roles: set[str], kinds: set[str],
     return {"mode": "blocked", "missing": missing_core or missing,
             "drop": [], "fallback": "",
             "reasons": reasons or ["missing_core:" + ",".join(missing_core or missing)]}
+
+
+def readiness(atlas: str, assessment: dict, sources: list[dict]) -> dict:
+    """Check execution prerequisites separately from the adaptation strategy."""
+    if assessment.get("mode") == "blocked":
+        return {"status": "unsupported", "reasons": assessment.get("reasons") or [],
+                "bindings": {}}
+    recipe = str(template_config(atlas).get("recipe") or "")
+    return recipe_readiness.candidate(atlas, str(assessment.get("mode") or ""),
+                                      recipe, sources)
 
 
 def mode_bonus(mode: str) -> float:

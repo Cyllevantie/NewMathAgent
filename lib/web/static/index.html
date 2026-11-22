@@ -2520,12 +2520,10 @@ async function refreshWS(){
   }catch(e){}
 }
 
-// 必须与 lib/web/server.py 的 STAGES 顺序一致 —— 下面是 map 遍历，漏加一个阶段
-//   面板上根本不显示它（后端在跑、界面却像没这个阶段）。audit 排在 robustness 之前
-//   （便宜的先跑，结果不可信时不白跑昂贵的稳健性计算），format 排在三个门禁之前。
+// 运行 python lib/web/stage_catalog.py --write 从 STAGES 派生三个常量；保持同步渲染。
 const STAGE_ORDER=["intake","literature","analysis","review","code","audit","robustness","drawio","figreview","write","mathproof","cross","rubric","fix","format","verify","demo"];
 const STAGE_NAME={"intake":"⓪ 读题","literature":"① 文献定向","analysis":"② 建模设计","review":"③ 建模评审门禁","code":"④ 编码计算","audit":"⑤ 结果可信度审计","robustness":"⑥ 稳健性","drawio":"⑦ 技术路线图","figreview":"⑧ 绘图门禁","write":"⑨ 论文撰写","mathproof":"⑩ 数学论证门禁","cross":"⑪ 跨问一致性","rubric":"⑫ 评分标终审","fix":"⑬ 按评分判词返修","format":"⑭ 排版与版式","verify":"⑮ 验收","demo":"⑯ 交互Demo"};
-const STAGE_GATE={"review":1,"audit":1,"figreview":1,"mathproof":1,"cross":1,"verify":1,"rubric":1};   // 门禁阶段不能人工认证
+const STAGE_GATE={"review":1,"audit":1,"figreview":1,"mathproof":1,"cross":1,"rubric":1,"verify":1};   // 门禁阶段不能人工认证
 // 判词/建议的文本来自 agent 写的 JSON，进 innerHTML 的 title 属性前必须转义 ——
 // 里面的引号会把属性截断，然后整段文本跑到标签外面去。
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')

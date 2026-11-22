@@ -218,7 +218,7 @@ def _derived_view(root: Path, panel: dict, op: str, atlas: str,
         params.update({"axis": 0, "n": 3, "labels": f"{bundle}:{y}"})
     try:
         entry = derive_views.derive(root, name, op, f"{bundle}:{z}", params)
-        with np.load(root / entry["path"]) as npz:
+        with derive_views.open_npz(root, root / entry["path"]) as npz:
             fields = list(npz.files)
             labels = ([str(v) for v in npz["label"]]
                       if "label" in npz.files else [])
@@ -331,7 +331,7 @@ def _replace_sensitivity_pair(figure: dict, root: Path,
             root, name, "panels", f"{bundle}:{values[0]}",
             {"sources": [f"{bundle}:{v}" for v in values],
              "labels": label_sources})
-        with np.load(root / entry["path"]) as npz:
+        with derive_views.open_npz(root, root / entry["path"]) as npz:
             fields = list(npz.files)
         field_map = infer_field_map(root, "D68", fields)
     except (OSError, ValueError):
@@ -358,11 +358,13 @@ def _replace_sensitivity_pair(figure: dict, root: Path,
     return True
 
 
-def _apply_views(doc: dict, root: Path) -> dict:
+def _apply_views(doc: dict, root: Path, frozen: set[str] | None = None) -> dict:
     out = copy.deepcopy(doc)
     uses = Counter(p.get("atlas") for f in out.get("figures") or []
                    for p in f.get("panels") or [])
     for figure in out.get("figures") or []:
+        if str(figure.get("figure_id") or "") in (frozen or set()):
+            continue
         if _replace_sensitivity_pair(figure, root, uses):
             continue
         # D37 histograms need a dedicated small slot and no 3-D subfigure
@@ -438,13 +440,9 @@ def _synth_candidates(figure: dict, claims: dict, manifest: dict,
 def _apply_intent(doc: dict, root: Path, claims_doc: dict,
                   manifest: dict, *, min_score: float = 3.0,
                   frozen: set[str] | None = None) -> dict:
-    """Add one description-adapted panel per figure when data supports it.
+    """Add or replace one panel using purpose-matched adaptation plans.
 
-    This is the description-first counterpart to the old hard match: the
-    recipe is chosen by the claim's purpose tags and the template's purpose,
-    then the recipe adapts the available bundle (difference bars, threshold
-    front, event times, ordered groups).  A figure with a table or already at
-    four panels is left alone; the point is a richer figure, not a pile.
+    Full figures only consider the existing custom-timeline replacement.
     """
     claims = {str(c.get("claim_id")): c for c in claims_doc.get("claims") or []
               if isinstance(c, dict) and c.get("claim_id")}
@@ -454,6 +452,10 @@ def _apply_intent(doc: dict, root: Path, claims_doc: dict,
         if str(figure.get("figure_id") or "") in (frozen or set()):
             continue
         panels = list(figure.get("panels") or [])
+        has_timeline = any(str(panel.get("atlas")) == "custom:threshold_timeline"
+                           for panel in panels)
+        if len(panels) >= 4 and not has_timeline:
+            continue
         has_table = any(str((p.get("options") or {}).get("kind") or "") == "table"
                         for p in panels)
         raw_candidates = adapt_recipes.candidates(
@@ -674,7 +676,7 @@ def _reduce_d95(doc: dict) -> dict:
     return doc
 
 
-def compose(map_doc: dict, root: str | Path | None = None,
+def _compose(map_doc: dict, root: str | Path | None = None,
             use_views: bool = True, claims_doc: dict | None = None,
             manifest_doc: dict | None = None, intent: bool = True) -> dict:
     out = copy.deepcopy(map_doc)
@@ -682,7 +684,7 @@ def compose(map_doc: dict, root: str | Path | None = None,
     frozen = _frozen_figures(out, root_path)
     out = _drop_rejected(out, root_path)
     if use_views and root is not None:
-        out = _apply_views(out, Path(root))
+        out = _apply_views(out, Path(root), frozen=frozen)
     if intent and root is not None and claims_doc is not None \
             and manifest_doc is not None:
         out = _apply_intent(out, Path(root), claims_doc, manifest_doc,
@@ -752,6 +754,25 @@ def compose(map_doc: dict, root: str | Path | None = None,
     return out
 
 
+def compose(map_doc: dict, root: str | Path | None = None,
+            use_views: bool = True, claims_doc: dict | None = None,
+            manifest_doc: dict | None = None, intent: bool = True,
+            materialize: bool = False) -> dict:
+    """Return a pure draft; explicitly materialize its selected derived inputs."""
+    if root is None:
+        return _compose(map_doc, None, use_views, claims_doc, manifest_doc, intent)
+    with derive_views.planning(root) as plan:
+        out = _compose(map_doc, root, use_views, claims_doc, manifest_doc, intent)
+        bundles = [str(panel.get("bundle") or "")
+                   for figure in out.get("figures") or []
+                   for panel in figure.get("panels") or []]
+        payload = plan.export(bundles)
+    out["derivation_plan"] = payload
+    if materialize:
+        derive_views.materialize(root, payload)
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--map", required=True, dest="map_path")
@@ -759,18 +780,33 @@ def main(argv=None) -> int:
     ap.add_argument("--claims", default="reports/CLAIMS.json")
     ap.add_argument("--manifest", default="figures/DATA_MANIFEST.json")
     ap.add_argument("--out", required=True)
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--materialize", action="store_true",
+                      help="显式写出草稿选中的派生依赖；默认只规划、不写数据")
+    mode.add_argument("--execute-plan", action="store_true",
+                      help="校验 --map 中已有 derivation_plan 并执行，不重新选图")
     ap.add_argument("--no-intent", action="store_true",
                     help="只跑原有的 custom/D68 组合，不按用途描述补面板")
     args = ap.parse_args(argv)
+    root = Path(args.root).resolve()
+
+    def input_path(value):
+        path = Path(value)
+        return path if path.is_absolute() else root / path
+
     try:
-        draft = compose(_load(Path(args.map_path)), root=args.root,
-                        claims_doc=_load(Path(args.claims)),
-                        manifest_doc=_load(Path(args.manifest)),
-                        intent=not args.no_intent)
+        if args.execute_plan:
+            draft = _load(input_path(args.map_path))
+            derive_views.materialize(root, draft.get("derivation_plan"))
+        else:
+            draft = compose(_load(input_path(args.map_path)), root=root,
+                            claims_doc=_load(input_path(args.claims)),
+                            manifest_doc=_load(input_path(args.manifest)),
+                            intent=not args.no_intent, materialize=args.materialize)
     except (OSError, ValueError) as exc:
         print(f"FAIL: {exc}")
         return 2
-    out = Path(args.out)
+    out = input_path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(draft, ensure_ascii=False, indent=2) + "\n",
                    encoding="utf-8")

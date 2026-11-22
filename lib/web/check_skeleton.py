@@ -14,12 +14,12 @@ r"""骨架与版式对账：正文小节的标题、符号表的列、表的并�
    约一页高度（参考件里的同构表即如此）。
 4. **措辞**（`_wording_problems` / `_topic_label_problems` / `_abstract_limit_problems`）——
    **全文不要引号**（`""` `“”` `「」` `『』`）；**正文、图注、表题与表格单元格里不写解释**；
-   段首不用 `\paragraph{}`/`\subparagraph{}` 总结标签；**摘要不写局限/不足/未达线/代价/负面结果**；
+   段首不用 `\paragraph{}`/`\subparagraph{}` 总结标签；摘要保留主结果条件，不罗列内部不足；
    **正文不写代码/实现层话语**（登记表/只读/存储底数/CSV/T0/字段/脚本/代码…）；
    **正文不写建模阶段的内部判据话术**（软判据/硬判据/预注册/判合规/缺陷合规/不合规/套绝对阈值）；
    **正文不写附件/文件清单**（附件/空白模板/已填写/标准化评分表…）；
    承载结论的正文节/文件（创新点/关键处理小节，三问 2.4、四问 2.5；
-   5_problemN/6_check/7）至少 8 处关键加粗，其中 ≥4 个主指标/关键数字 + ≥1 个方向词
+   5_problemN/6_check/7）有数值结果时须有结果数字强调，不设处数或方向词配额
    （表格与图注加粗不算；无实数值的纯方法/定性小节不要求）。
 5. **图计划**（`_figure_plan_problems`）——`reports/FIGURE_PLAN.md` 的
    `body_must` 图必须在正文且不能进附录；`body_must=false` 的可选图正文/附录都可以
@@ -58,6 +58,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from lib import check_coverage
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
@@ -309,25 +311,31 @@ def _diff(expected, actual, label, problems):
 
 
 def _figure_plan_problems(root, stage="format"):
-    """Validate ``reports/FIGURE_PLAN.md`` and its body/appendix placement.
-
-    The plan is the contract between ⑦ (what exists), ⑨ (where it goes) and ⑭
-    (what may be moved).  ``check_figure_plan.py`` is the single implementation;
-    this hook makes the final skeleton/verification gate run the same check
-    instead of relying on the agent remembering to call it.
-
-    Missing checker (e.g. a bare test workspace without ``skills/``) is not a
-    paper defect -- return [] and let the stage's own checklist handle it.
-    """
+    """Check figure placement and report a missing checker as unverified coverage."""
+    declared = any((Path(root) / rel).exists() for rel in
+                   ("reports/FIGURE_PLAN.md", "reports/figure_map.json", "figures/manifest.json"))
     script = Path(root) / "skills" / "7Route-diagram" / "scripts" / "check_figure_plan.py"
     if not script.is_file():
+        check_coverage.record(check_coverage.row("figure_plan", "figure_plan",
+                              "UNVERIFIED" if declared else "NOT_APPLICABLE",
+                              "checker_missing" if declared else "not_declared", required=declared))
         return []
     try:
         spec = importlib.util.spec_from_file_location("fma_check_figure_plan", script)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         result = mod.check(Path(root), stage=stage)
+        if not isinstance(result, dict) or not isinstance(result.get("issues"), list):
+            raise ValueError("checker result needs an issues list")
+        status = result.get("status")
+        if status not in {"PASS", "FAIL", "UNVERIFIED", "NOT_APPLICABLE"}:
+            status = "UNVERIFIED"
+        check_coverage.record(check_coverage.row("figure_plan", "figure_plan", status,
+                              "declared_plan_scope" if status == "PASS" else "checker_findings_or_unverified",
+                              required=declared))
     except Exception as exc:                # noqa: BLE001 - a broken plan is a finding
+        check_coverage.record(check_coverage.row("figure_plan", "figure_plan", "UNVERIFIED",
+                              f"checker_error: {exc}", required=declared))
         return [f"图计划检查器未能运行（{type(exc).__name__}: {exc}）"]
     return [f"图计划：{issue}" for issue in (result.get("issues") or [])]
 
@@ -953,19 +961,51 @@ def _wording_problems(root):
     return problems
 
 
-# 摘要里的局限/负面表述：摘要只写方法、结果、结论；局限只进第七节。
-# 不用裸「不足」/「失败」以外的宽词，避免把「误差不足 0.01」这类结果句误判成局限；
-# 但「样本量不足」「负控制失败」这类确实属于摘要不该写的负面结果。
+# 必要条件不按负面词判定；明确的不足叙述仍需核对摘要职责。
 ABSTRACT_LIMIT_RE = re.compile(
     r"主要局限|局限是|局限在于|局限性|缺点|不足之处|不足是|不足在于|"
-    r"样本量不足|数据量不足|证据不足|未达线|未达到|不可识别|不可比|无法识别|"
-    r"只能作|只能读|只能视|只能当|仅能|不宣称|未宣称|代价是|代价为|"
+    r"样本量不足|数据量不足|数据不足|证据不足|未能完成|代价是|代价为|"
     r"负面结果|负结果|失败"
 )
+_ABSTRACT_ABSENCE_RE = re.compile(
+    r"(?:无|没有|未(?:曾|发生|出现|观察到|发现)?|不(?:存在|曾))"
+    r"(?:任何|一例|一次)?$")
+_ABSTRACT_UNCERTAIN_RE = re.compile(
+    r"(?:尚未|未(?:能|曾)?|没有|不能|无法|难以|不)"
+    r"(?:充分|完全|明确)?(?:证明|证实|确认|验证|保证|说明|排除)|"
+    r"并非|并不|不是|不代表|不意味着")
+
+
+def _abstract_context(body: str, hit) -> tuple[str, str]:
+    """提取命中所在分句的前后文，去掉不改变语义的格式宏。"""
+    start = max(body.rfind(mark, 0, hit.start()) for mark in "。！？；;，,") + 1
+    ends = [body.find(mark, hit.end()) for mark in "。！？；;，,"]
+    end = min((pos for pos in ends if pos >= 0), default=len(body))
+    parts = [re.sub(r"\\ResultValue\s*\{[^{}]*\}", "[RESULT]", part)
+             for part in (body[start:hit.start()], body[hit.end():end])]
+    return tuple(re.sub(r"\\[A-Za-z]+\*?|[{}\s]", "", part) for part in parts)
+
+
+def _abstract_result_context(body: str, hit) -> bool:
+    """识别已陈述的不存在断言或数值指标；外层不确定不能作为成功证据。"""
+    prefix, suffix = _abstract_context(body, hit)
+    if hit.group(0) == "失败" and re.match(
+            r"(?:率|概率|次数|数量)(?:由|从|为|降至|降低至|低于|小于|不超过|达到|约为|控制在)"
+            r"(?:[+-]?\d+(?:\.\d+)?|\[RESULT\])", suffix):
+        return not _ABSTRACT_UNCERTAIN_RE.search(prefix + suffix)
+    absence = _ABSTRACT_ABSENCE_RE.search(prefix)
+    if absence is None:
+        return False
+    if _ABSTRACT_UNCERTAIN_RE.search(prefix[:absence.start()]):
+        return False
+    if (_ABSTRACT_UNCERTAIN_RE.search(suffix)
+            or re.search(r"不(?:成立|属实|正确)", suffix)):
+        return False
+    return True
 
 
 def _abstract_limit_problems(root):
-    """摘要不要写局限/不足/未达线/代价/负面结果 —— 这些只写在第七节。"""
+    """定位摘要中的明确不足叙述，保留必要条件与真实的无失败结果。"""
     root = Path(root)
     # 先找 blocks/abstract.tex；它若只是模板占位（没有 \abstractcn），再回落 main.tex。
     # 只看"文件存在"会把旧稿里写在 main.tex 的摘要整段漏掉。
@@ -985,23 +1025,26 @@ def _abstract_limit_problems(root):
     if path is None:
         return []
     raw_body = _balanced(text, m.end())
-    body = "\n".join(_strip_comment(l) for l in raw_body.splitlines())
+    body = "\n".join(_strip_comment(line).ljust(len(line))
+                     for line in raw_body.splitlines())
     found = []
     seen = set()
     for hit in ABSTRACT_LIMIT_RE.finditer(body):
         phrase = hit.group(0)
+        if _abstract_result_context(body, hit):
+            continue
         if phrase in seen:
             continue
         seen.add(phrase)
-        idx = raw_body.find(phrase)
         line = (text[:m.end()].count("\n")
-                + (raw_body[:idx].count("\n") if idx >= 0 else 0) + 1)
+                + raw_body[:hit.start()].count("\n") + 1)
         found.append(f"「{phrase}」L{line}")
     if not found:
         return []
     return [f"{path.relative_to(root).as_posix()}: 摘要里出现局限/负面表述 "
             f"{'；'.join(found[:6])} —— 摘要只写方法、结果、结论；"
-            f"局限/不足/未达线/代价/负面结果只写在第七节「模型的评价与推广」"]
+            f"笼统不足与内部流程问题移至第七节；影响主结果含义的条件须保留并核实，"
+            f"不能将未证明的无失败写成已验证成功"]
 
 
 # 正文不出现的代码/实现层话语。`A1_materials.tex` 是支撑材料清单表，按文件名登记，豁免。
@@ -1255,16 +1298,9 @@ _LABEL_BOLD_RE = re.compile(
     r"|^(?:表|图|注)[~\s]*\d+\s*(?:[：:]|$)"
     r"|^注[：:]"
 )
-_DIRECTION_WORDS = ("显著", "不显著", "未达", "稳健", "过度", "欠典型", "不足",
-                    "优于", "低于", "高于", "持平", "成立", "不成立", "稳定", "不稳",
-                    "候选清单", "不可识别", "不可比", "只能")
 # 正文里有没有实际结果的数字：带小数/百分号/倍数，或走结果登记宏。
 _RESULT_NUMBER_RE = re.compile(
     r"\d+\.\d+|\d+(?:\.\d+)?\s*(?:\\%|%|倍|个百分点)|\\ResultValue\s*\{")
-# 重要数据和结论要写密：每个承载结论的节/文件至少 8 处加粗，
-# 其中至少 4 处是主指标/关键差值/区间端点数字，且至少有方向词。
-EMPHASIS_MIN_BOLDS = 8
-EMPHASIS_MIN_NUMBERS = 4
 
 
 def _strip_float_envs(text: str) -> str:
@@ -1301,12 +1337,32 @@ def _strip_figure_commands(text: str) -> str:
     return text
 
 
-def _bold_contents(text: str) -> list[str]:
-    """按配对花括号取 `\\textbf{...}` 的内容；`\\textbf{\\ResultValue{ID}}` 也算一处。"""
+def _emph_is_bold(root) -> bool:
+    """仅在当前论文显式将 emph 定义为 textbf 时计作粗体。"""
+    paper = Path(root) / "paper"
+    main = paper / "main.tex"
+    if not main.is_file():
+        return False
+    source = main.read_text(encoding="utf-8-sig", errors="replace")
+    source = "\n".join(_strip_comment(line) for line in source.splitlines())
+    preamble = paper / "_base" / "preamble.tex"
+    if preamble.is_file():
+        source = re.sub(r"\\input\s*\{_base/preamble(?:\.tex)?\}",
+                        lambda _: preamble.read_text(encoding="utf-8-sig"), source)
+    source = "\n".join(_strip_comment(line) for line in source.splitlines())
+    definitions = list(re.finditer(
+        r"\\(?:re)?newcommand\*?\s*\{\s*\\emph\s*\}\s*\[1\]\s*\{", source))
+    return bool(definitions and _balanced(source, definitions[-1].end()).strip()
+                == r"\textbf{#1}")
+
+
+def _bold_contents(text: str, *, include_emph=False) -> list[str]:
+    """提取粗体内容与嵌套结果宏；emph 是否计入由当前论文定义决定。"""
     out = []
     pos = 0
+    commands = "textbf|emph" if include_emph else "textbf"
     while pos < len(text):
-        m = re.search(r"\\textbf\s*\{", text[pos:])
+        m = re.search(r"\\(?:" + commands + r")\s*\{", text[pos:])
         if not m:
             break
         start = pos + m.end()
@@ -1329,10 +1385,11 @@ def _subsection_bodies(text: str, needles) -> list[str]:
 
 
 def _emphasis_problems(root):
-    """承载结论的正文节/文件至少 8 处关键加粗（其中 ≥4 个数字、≥1 个方向词）；表格/图注/标签不算。"""
+    """承载数值结果的正文节须有结果数字强调；表格、图注、标签不代替正文。"""
     d = Path(root) / PAPER_SECTIONS_REL
     if not d.is_dir():
         return []
+    include_emph = _emph_is_bold(root)
     problems = []
     for p in sorted(d.glob("*.tex")):
         if not (p.name in {"2_analysis.tex", "6_check.tex", "7_evaluation.tex"}
@@ -1359,43 +1416,17 @@ def _emphasis_problems(root):
         # contribution 可以只有定性证据；`\ResultValue{...}` 也算数值。
         if not _RESULT_NUMBER_RE.search(prose):
             continue
-        bolds = _bold_contents(prose)
+        bolds = _bold_contents(prose, include_emph=include_emph)
         content = [b.strip() for b in bolds
                    if b.strip() and not _LABEL_BOLD_RE.match(b.strip())]
         # `\ResultValue{ID}` 展开后是主指标数字；不能只认字面数字。
         numbers = [b for b in content
                    if re.search(r"\d", b) or "\\ResultValue" in b]
-        has_direction = any(any(w in b for w in _DIRECTION_WORDS) for b in content)
-        missing = []
-        if len(content) < EMPHASIS_MIN_BOLDS:
-            missing.append(f"只有 {len(content)} 处（目标 ≥{EMPHASIS_MIN_BOLDS}）")
-        if len(numbers) < EMPHASIS_MIN_NUMBERS:
-            missing.append(
-                f"加粗的主指标/关键数字只有 {len(numbers)} 处"
-                f"（目标 ≥{EMPHASIS_MIN_NUMBERS}）")
-        if not has_direction:
-            missing.append("没有加粗方向性结论词")
-        # 每个含结果数字的段落至少 1 处加粗：总量够 8 处，但数据散在
-        # 十几个段落里、只有开头两段加粗，读者仍会觉得“加粗很少”。
-        unbolded = []
-        for para in re.split(r"\n\s*\n", prose):
-            if not para.strip() or not _RESULT_NUMBER_RE.search(para):
-                continue
-            pb = [b.strip() for b in _bold_contents(para)
-                  if b.strip() and not _LABEL_BOLD_RE.match(b.strip())]
-            if not pb:
-                clean = re.sub(r"\s+", " ", para).strip()[:36]
-                unbolded.append(clean)
-        if unbolded:
-            missing.append(
-                f"{len(unbolded)} 个含结果数字的段落没有加粗"
-                f"（例：{'；'.join(unbolded[:2])}）")
-        if missing:
+        if not numbers:
             problems.append(
-                f"{p.name}: 正文关键加粗不足：{'；'.join(missing)} ——"
-                f"承载结论的正文节/文件要把主指标、关键差值/区间端点、方向性结论词"
-                f"（显著/不显著/未达线/过度典型化/稳健）加粗；表格/图注/条目标签里的"
-                f"加粗不算，方法名/表号/章节名不要加粗")
+                f"{p.name}: 正文关键加粗不足：没有强调任何结果数字 ——"
+                f"突出主指标、关键差值或区间，不按固定处数、方向词或逐段数量凑数；"
+                f"表格/图注/条目标签不代替正文结果强调")
     return problems
 
 
@@ -1831,6 +1862,22 @@ def _assumption_problems(root):
     return problems
 
 
+def report(root, stage="format"):
+    """Expose checker findings and execution coverage in the existing JSON report."""
+    with check_coverage.capture() as rows:
+        problems = skeleton_issues(root, stage=stage)
+        if ("figure_plan", "figure_plan") not in rows:
+            required = (Path(root) / "reports/FIGURE_PLAN.md").is_file()
+            check_coverage.record(check_coverage.row("figure_plan", "figure_plan",
+                                  "UNVERIFIED" if required else "NOT_APPLICABLE",
+                                  "not_executed_due_structure" if required else "not_declared",
+                                  required=required))
+        missing = any(item["required"] and item["status"] == "UNVERIFIED" for item in rows.values())
+        status = "FAIL" if problems else "UNVERIFIED" if missing else "PASS"
+        return {"root": str(Path(root).resolve()), "status": status, "issues": problems,
+                "coverage": list(rows.values())}
+
+
 def main():
     ap = argparse.ArgumentParser(description="正文小节与模板骨架的对账")
     ap.add_argument("--root", type=Path, default=Path.cwd())
@@ -1840,10 +1887,10 @@ def main():
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     root = args.root.resolve()
-    problems = skeleton_issues(root, stage=args.stage)
+    result = report(root, stage=args.stage)
+    problems = result["issues"]
     if args.json:
-        print(json.dumps({"root": str(root), "status": "PASS" if not problems else "FAIL",
-                          "issues": problems}, ensure_ascii=False, indent=2))
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     elif problems:
         print(f"骨架对账不过（{len(problems)} 条）：\n")
         for i, p in enumerate(problems, 1):
@@ -1859,11 +1906,11 @@ def main():
               "`table`\n"
               "  （两个 `papertablehalf` 环境 + `\\hfill`），别各占一个浮动体。")
     else:
-        print(f"骨架对账通过：{root}")
+        print(f"骨架对账：{result['status']}：{root}")
     # 配置类失败（找不到模板/正文目录）与内容类失败分开：前者该去修路径，后者该去改论文
     missing = any("找不到模板骨架" in p or "找不到正文小节目录" in p
                   or p.startswith("结构配置错误") for p in problems)
-    return 0 if not problems else (2 if missing else 1)
+    return 0 if result["status"] == "PASS" else (2 if missing or result["status"] == "UNVERIFIED" else 1)
 
 
 if __name__ == "__main__":

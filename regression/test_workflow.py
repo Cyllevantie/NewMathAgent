@@ -10,6 +10,7 @@ import tempfile
 import time
 import types
 import unittest
+from functools import lru_cache
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock
 
@@ -18,22 +19,28 @@ sys.path.insert(0, str(PROJECT / "lib" / "web"))
 from workflow_quality import read_verdict, fingerprint, StageReceipts
 
 
-def load_server(root):
-    # Run the real driver in an isolated workspace, replacing only bootstrap paths.
-    # exist_ok：同一 root 上重复调用是**重启存活**类测试的必需手段（重新 exec
-    # server.py 模拟进程重启）。没有它会 FileExistsError。
-    (root / "lib/web/static").mkdir(parents=True, exist_ok=True)
-    tree = ast.parse((PROJECT / "lib/web/server.py").read_text(encoding="utf-8-sig"))
+@lru_cache(maxsize=2)
+def _compile_driver(path, source):
+    """Cache the code object while each test executes a fresh driver module."""
+    tree = ast.parse(source)
     for node in tree.body:
         if isinstance(node, ast.Assign):
             names = [t.id for t in node.targets if isinstance(t, ast.Name)]
             if "ROOT" in names:
-                node.value = ast.parse(f"Path({str(root)!r})", mode="eval").body
+                node.value = ast.Name(id="_test_driver_root", ctx=ast.Load())
             if "CLAUDE" in names:
                 node.value = ast.parse("Path('fake-runner')", mode="eval").body
+    return compile(ast.fix_missing_locations(tree), path, "exec")
+
+
+def load_server(root):
+    # 同一目录模拟重启时仍执行模块代码，重新创建状态并读取落盘文件。
+    (root / "lib/web/static").mkdir(parents=True, exist_ok=True)
+    source = PROJECT / "lib/web/server.py"
     module = types.ModuleType("isolated_server")
-    module.__file__ = str(PROJECT / "lib/web/server.py")
-    exec(compile(ast.fix_missing_locations(tree), module.__file__, "exec"), module.__dict__)
+    module.__file__ = str(source)
+    module._test_driver_root = root
+    exec(_compile_driver(module.__file__, source.read_text(encoding="utf-8-sig")), module.__dict__)
     module._real_log = module.log      # 留着真身：测「写文件失败要留痕」得跑真的
     module.log = Mock()
     module.emit = Mock()

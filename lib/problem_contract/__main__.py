@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 
-from .core import STAGES, validate
+from .core import STAGES, report
 
 
 def main(argv=None) -> int:
@@ -18,14 +18,14 @@ def main(argv=None) -> int:
                         help="override contract path (default reports/PROBLEM_CONTRACT.json)")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    issues = validate(args.root, args.stage, args.contract)
+    result = report(args.root, args.stage, args.contract)
+    issues = result["issues"]
     hard = [item for item in issues if item["severity"] == "hard"]
     if args.json:
-        print(json.dumps({"stage": args.stage, "ok": not hard, "issues": issues},
-                         ensure_ascii=False, indent=2))
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
         if not issues:
-            print(f"problem contract: PASS ({args.stage})")
+            print(f"problem contract: {result['status']} ({args.stage})")
         for item in issues:
             print(f"[{item['severity']}/{item['target']}] {item['id']}: {item['evidence']}")
             print(f"  fix: {item['fix']}")

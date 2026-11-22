@@ -11,7 +11,8 @@
 
 ```powershell
 .\run.ps1                              # 只读检查依赖
-.\run.ps1 -m unittest discover -s regression -v
+.\run.ps1 -m regression --quick         # 日常契约和驱动冒烟
+.\run.ps1 -m regression --full          # 含真实模板编译与 atlas 渲染
 .\run.ps1 lib/web/server.py --port 8901
 .\run.ps1 -m lib.publication check
 .\run.ps1 -m lib.visualization audit
@@ -71,7 +72,7 @@ Python 3.11 创建专用 venv 后 `python -m pip install -r requirements.txt`。
    然后起驱动 + 等就绪 + 打开面板。起不来它会列出按概率排的原因。
 10. 自检：`run.ps1 runtime/doctor.py`（解释器身份、包版本、外部工具、字体、项目技能注册
     逐项检查；硬依赖缺失返回非零，补丁差异/可选工具缺失进 `warnings`）、
-    `python lib/web/healthcheck.py`（当前 111 项结构检查）。
+    `python lib/web/healthcheck.py`（技能、结构、前端与本机端点检查）。
     项目技能投影可单独跑 `python runtime/sync_project_skills.py --check`。
 
 驱动本身是 Windows 专有的（`taskkill`、`ctypes`/`wintypes`、`winreg`、PowerShell 抓进程表），迁移目标得是 Windows。

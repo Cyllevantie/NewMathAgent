@@ -44,6 +44,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from lib.check_coverage import row
+
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
@@ -114,6 +117,112 @@ def _num(value) -> bool:
         return math.isfinite(float(value))
     except (OverflowError, ValueError):
         return False
+
+
+def _guard_unit(value) -> str:
+    """Normalize supported unit spellings without converting numeric values."""
+    name = str(value or "").strip().casefold()
+    return {"℃": "degc", "°c": "degc", "celsius": "degc",
+            "℉": "degf", "°f": "degf", "fahrenheit": "degf",
+            "年": "year", "years": "year"}.get(name, name)
+
+
+def _guard_config(guard: dict, tag: str, issues: list) -> dict | None:
+    """Validate the declared comparison scale and return its numeric policy."""
+    start = len(issues)
+    for key in ("metric", "why"):
+        if not _text(guard.get(key)):
+            issues.append(f"{tag}.{key} 必须是非空字符串")
+    version = guard.get("schema_version", 1)
+    if type(version) is not int or version not in (1, 2):
+        issues.append(f"{tag}.schema_version 只能是整数 1 或 2；未知版本不能降级")
+        return None
+    fields = {"mode", "scale_type", "limit", "reference_scale", "zero_tolerance"}
+    if version == 1:
+        if fields.intersection(guard):
+            issues.append(f"{tag} 含 v2 比较字段，必须显式声明 schema_version=2")
+        allowed = guard.get("allowed_relative_change")
+        if not _num(allowed) or not 0 <= allowed <= 1:
+            issues.append(f"{tag}.allowed_relative_change 必须是 0–1 的相对值（10% 写 0.10，不要写 10）")
+        return {"version": 1, "mode": "relative", "limit": allowed} if len(issues) == start else None
+    mode = guard.get("mode")
+    scale = guard.get("scale_type")
+    unit = _guard_unit(guard.get("unit"))
+    limit = guard.get("limit")
+    if mode not in ("absolute", "relative", "task_reference"):
+        issues.append(f"{tag}.mode 只能是 absolute、relative 或 task_reference")
+    if scale not in ("ratio", "interval"):
+        issues.append(f"{tag}.scale_type 只支持 ratio 或 interval；其他尺度需专用口径")
+    if not _text(guard.get("unit")):
+        issues.append(f"{tag}.unit 必须声明数值单位")
+    if unit in {"ph", "ordinal", "grade", "rank", "档", "档位", "等级"}:
+        issues.append(f"{tag}.unit={guard.get('unit')!r} 需要专用比较口径")
+    if mode == "relative" and (scale != "ratio" or unit in {"degc", "degf"}):
+        issues.append(f"{tag}.relative 仅用于比例尺度；任意零点量采用 absolute 或 task_reference")
+    if not _num(limit) or limit < 0:
+        issues.append(f"{tag}.limit 必须是非负有限数值")
+    if "allowed_relative_change" in guard:
+        issues.append(f"{tag} 的 v2 护栏使用 limit，不混用 allowed_relative_change")
+    if mode == "relative":
+        floor = guard.get("zero_tolerance")
+        if not _num(floor) or floor < 0:
+            issues.append(f"{tag}.zero_tolerance 必须声明同单位的非负有限近零界")
+    elif "zero_tolerance" in guard:
+        issues.append(f"{tag}.zero_tolerance 只用于 relative")
+    if mode == "task_reference":
+        reference = guard.get("reference_scale")
+        if not _num(reference) or reference <= 0:
+            issues.append(f"{tag}.reference_scale 必须是同差值单位的正有限尺度")
+    elif "reference_scale" in guard:
+        issues.append(f"{tag}.reference_scale 只用于 task_reference")
+    if len(issues) != start:
+        return None
+    return {"version": 2, "mode": mode, "scale_type": scale,
+            "unit": unit, "limit": float(limit),
+            "reference_scale": guard.get("reference_scale"),
+            "zero_tolerance": guard.get("zero_tolerance")}
+
+
+def _check_primary_v2(primary: dict, policy: dict, tag: str, issues: list) -> None:
+    """Recompute a quantitative guard from values expressed in one declared unit."""
+    for key in ("metric", "baseline_value", "intervention_value", "unit", "change_value", "guard_passed"):
+        if key not in primary:
+            issues.append(f"{tag}.{key} 缺失")
+    if not _text(primary.get("unit")) or _guard_unit(primary.get("unit")) != policy["unit"]:
+        issues.append(f"{tag}.unit 与 primary_guard.unit 不一致；先统一单位再比较")
+    if "relative_change" in primary:
+        issues.append(f"{tag} 的 v2 测量使用 change_value，不混用 relative_change")
+    valid = True
+    for key in ("baseline_value", "intervention_value", "change_value"):
+        if not _num(primary.get(key)):
+            issues.append(f"{tag}.{key} 必须是有限数值")
+            valid = False
+    if not valid:
+        return
+    b, i = float(primary["baseline_value"]), float(primary["intervention_value"])
+    diff = i - b
+    if not math.isfinite(diff):
+        issues.append(f"{tag}.change_value 无法重算：baseline/intervention 差值溢出")
+        return
+    mode = policy["mode"]
+    if mode == "relative":
+        if abs(b) <= float(policy["zero_tolerance"]):
+            issues.append(f"{tag}.baseline_value 为零或近零；改用 absolute 或 task_reference，不截断分母")
+            return
+        expected = diff / abs(b)
+    elif mode == "task_reference":
+        expected = diff / float(policy["reference_scale"])
+    else:
+        expected = diff
+    if not math.isfinite(expected):
+        issues.append(f"{tag}.change_value 无法重算：比较结果溢出")
+        return
+    actual = float(primary["change_value"])
+    if abs(actual - expected) > 5e-3 * max(1.0, abs(expected)):
+        issues.append(f"{tag}.change_value={actual} 与重算 {mode}={expected:.6g} 不一致")
+    should_pass = abs(expected) <= policy["limit"] + 1e-12
+    if primary.get("guard_passed") is not should_pass:
+        issues.append(f"{tag}.guard_passed={primary.get('guard_passed')} 与重算变化={expected:.6g} / limit={policy['limit']} 不一致")
 
 
 def _answer_text(value) -> bool:
@@ -382,19 +491,12 @@ def _check_design(data, root: Path, issues, stage="design"):
                 gtag = f"{tag}.primary_guard"
                 if not isinstance(guard, dict):
                     issues.append(
-                        f"{gtag} 缺失：adopted 必须写主答案护栏（metric / allowed_relative_change / why）。"
+                        f"{gtag} 缺失：adopted 必须写主答案护栏（metric / why；"
+                        "v1 用 allowed_relative_change，v2 声明 schema_version=2 与 mode/scale_type/unit/limit）。"
                         "创新默认只能让主答案在护栏内变化；超出且无独立证据 = 模型被带偏，不是创新"
                     )
                 else:
-                    if not _text(guard.get("metric")):
-                        issues.append(f"{gtag}.metric 必须写明哪个主答案（如 关键事件时刻、主指标）")
-                    allowed = guard.get("allowed_relative_change")
-                    if not _num(allowed) or allowed < 0 or allowed > 1:
-                        issues.append(
-                            f"{gtag}.allowed_relative_change 必须是 0–1 的相对值（10% 写 0.10，不要写 10）"
-                        )
-                    if not _text(guard.get("why")):
-                        issues.append(f"{gtag}.why 必须说明为什么允许这个偏离（题面/文献/多数模型量级）")
+                    _guard_config(guard, gtag, issues)
                 if item.get("core") is True:
                     core.append(item)
         elif status == "rejected" and not _text(item.get("reject_reason")):
@@ -574,7 +676,10 @@ def _check_measurement(root: Path, issues, adopted):
                 )
             if not isinstance(primary.get("guard_passed"), bool):
                 issues.append(f"{ptag}.guard_passed 必须是 true/false")
+            policy = _guard_config(guard, f"{ptag}.guard", [])
             if pkind == "qualitative":
+                if policy is not None and policy["version"] == 2:
+                    issues.append(f"{ptag}: v2 数值护栏不能用 qualitative 主答案绕过")
                 for key in ("metric", "baseline_value", "intervention_value", "guard_passed"):
                     if key not in primary:
                         issues.append(f"{ptag}.{key} 缺失")
@@ -582,7 +687,11 @@ def _check_measurement(root: Path, issues, adopted):
                     issues.append(f"{ptag}.baseline_value 必须写明基线的主答案（可为文字，不能 None/空）")
                 if not _answer_text(primary.get("intervention_value")):
                     issues.append(f"{ptag}.intervention_value 必须写明干预后的主答案（可为文字，不能 None/空）")
-            else:
+            elif policy is not None and policy["version"] == 2:
+                _check_primary_v2(primary, policy, ptag, issues)
+            elif policy is not None:
+                if "change_value" in primary:
+                    issues.append(f"{ptag} 的 v2 测量不能配 schema_version=1 护栏")
                 for key in PRIMARY_FIELDS:
                     if key not in primary:
                         issues.append(f"{ptag}.{key} 缺失")
@@ -1084,6 +1193,38 @@ def validate(root, stage="design"):
     return issues
 
 
+def report(root, stage="design"):
+    """Return validation findings without certifying legacy guards as unit-safe."""
+    root = Path(root).resolve()
+    issues = validate(root, stage)
+    status = "FAIL" if issues else "PASS"
+    coverage = [row("innovation", "innovation", status, "ledger_findings" if issues else "declared_ledger_scope")]
+    data, load_issues = _load(root)
+    if data is not None:
+        if stage != "design":
+            _merge_sidecar(root, MEASUREMENT_REL, data, load_issues)
+        for item in data.get("items", []) if isinstance(data.get("items"), list) else []:
+            if not isinstance(item, dict) or item.get("kind", "innovation") != "innovation" or item.get("status") != "adopted":
+                continue
+            guard = item.get("primary_guard")
+            guard = guard if isinstance(guard, dict) else {}
+            problems = []
+            policy = _guard_config(guard, "primary_guard", problems)
+            if policy is None:
+                state, reason = "UNVERIFIED", "guard_schema_invalid"
+            elif policy["version"] == 1:
+                state, reason = "NOT_APPLICABLE", "legacy_scope; original comparison checked, no v2 unit certification"
+            elif stage == "design":
+                state, reason = "NOT_APPLICABLE", "measurement_stage_scope"
+            elif issues:
+                state, reason = "UNVERIFIED", "ledger_not_validated"
+            else:
+                state, reason = "PASS", "v2_declared_scale_and_unit_recomputed"
+            coverage.append(row("innovation", f"{item.get('id', 'entry')}.unit_guard", state, reason))
+    return {"root": str(root), "stage": stage, "status": status,
+            "issues": issues, "coverage": coverage}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="创新台账自检（基线→失败模式→增量→审计）")
     ap.add_argument("--root", type=Path, default=Path.cwd())
@@ -1092,11 +1233,10 @@ def main() -> int:
     ap.add_argument("--json", action="store_true", help="以 JSON 输出，便于程序消费")
     args = ap.parse_args()
     root = args.root.resolve()
-    issues = validate(root, args.stage)
+    result = report(root, args.stage)
+    issues = result["issues"]
     if args.json:
-        print(json.dumps({"root": str(root), "stage": args.stage,
-                          "status": "PASS" if not issues else "FAIL",
-                          "issues": issues}, ensure_ascii=False, indent=2))
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     elif issues:
         print(f"创新台账自检不过（stage={args.stage}，{len(issues)} 条）：\n")
         for i, problem in enumerate(issues, 1):

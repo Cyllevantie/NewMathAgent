@@ -16,7 +16,7 @@
 
 ## 论文主图：claim -> 候选池 -> figure_map -> 主图
 
-⑦ 先写 `reports/CLAIMS.json`：每条 claim 一个命题，`claim_type` 取
+④ 写 `reports/CLAIMS.json`，⑦ 只读：每条 claim 一个命题，`claim_type` 取
 trend/spatial_structure/distribution_shift/contrast/ranking/composition/relationship/
 response_surface/threshold_event/sensitivity/convergence/mechanism，写 `evidence_refs`
 （bundle 字段或 results）与 `falsifier`（可证伪条件）。写 figure_map 前先跑候选池：
@@ -133,12 +133,25 @@ figures/<id>.meta.json       # ⑦
   （meta/manifest 是 ⑦ 的渲染产物）；⑦ 渲染后、⑧/⑮ 用默认（带 meta）。
 - ⑦ 读 CLAIMS + manifest，从 `panel_candidates.json` 选 atlas、写 `figure_map` 与 `figures/spec`；
   **不能改** manifest 的 claims/structures/fields/statistics、`CLAIMS.json`、bundle、lock。
+- 按模板的字段角色登记 `literal_kind: label | constant | empirical`。实证值、区间、上下界、
+  优化结果绑定数据字段；使用 literal 时同时写 `unit` 与 `source` 或 `derived_from`，
+  来源必须能读出相同值、形状和独立登记的单位。`constant` 只用于题给/几何常量，
+  不能把结果字段改称 constant 或 label；表格中的数值同样受检。
+- literal 来源用 `{bundle, field}`、`{artifact, pointer}` 或 `{artifact, field}`。
+  实证来源同时须由有效的④ v2 图数据锁认证：直接 bundle 校验锁与单位，JSON 必须已在锁的 `sources` 中且哈希一致。锁后新建 JSON、向当前 manifest 追加来源或重新登记渲染快照，都不能补成④认证；当前不支持的认证来源明确拒绝，不能只凭路径存在放行。
+  JSON pointer 指向 `{value, unit}` 记录；题给常量也可用 `request/` 下的 `{file, quote}`，
+  原文须含该数值和单位。派生来源引用已有 `derived_manifest`，重跑既有算子核对值；
+  只认证单位可确定的算子，其余直接绑定派生字段，不把自报单位当证据。
+- 标签、纯几何参数、既有阈值写法保留兼容；未登记来源的阈值不因此获得来源认证。
+  调整颜色、布局、合法字段映射不改变数据锁；literal 校验约束来源与变换，不锁死画法。
 - 渲染前 `studio.save_figure` 会跑 `figure_lock.verify_one`；锁不过直接拒绝。
 - `python skills/research-figures/data-figures/scripts/figure_lock.py verify --root .` 是 ⑦/⑧/⑮ 的必跑项
   （④/⑤ 用上面的 `--no-meta`）；`audit_studio.py` 已内置它。
 - 旧图没有三件套时只给 `[lock:advisory]`，下次 ④ 重跑补齐；不要求批量迁移。
 
 ## 数据图实现
+
+预声明稳健性标量的来源授权与⑥运行认证见 [稳健性标量图来源](ROBUSTNESS_SOURCES.md)。
 
 从 `lib.visualization.charts` 导入 `style, canvas` 和相应图型函数：
 

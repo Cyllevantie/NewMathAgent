@@ -17,6 +17,7 @@ for path in (SKILL, DIRECTOR, ATLAS):
         sys.path.insert(0, str(path))
 
 import check_scene  # noqa: E402
+from scene_compiler import SCENES_PATH  # noqa: E402
 import custom_panels as P  # noqa: E402
 
 
@@ -477,7 +478,7 @@ class SceneAuthoringTests(unittest.TestCase):
                        width_mm=60, height_mm=50)
 
     def test_scene_library_entries_are_valid(self):
-        root = PROJECT / "figures" / "scenes"
+        root = SCENES_PATH.parent
         index = json.loads((root / "index.json").read_text(encoding="utf-8-sig"))
         listed = {str(entry.get("file")) for entry in index.get("scenes") or []}
         files = {path.name for path in root.glob("*.json")} - {"index.json"}

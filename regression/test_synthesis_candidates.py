@@ -11,6 +11,11 @@ from pathlib import Path
 from unittest import mock
 
 PROJECT = Path(__file__).resolve().parents[1]
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
+
+from regression.workspace_cases import workspace_case
+
 SKILL = PROJECT / "skills" / "research-figures"
 DIRECTOR = SKILL / "director"
 for path in (str(DIRECTOR), str(SKILL), str(SKILL / "atlas")):
@@ -20,6 +25,7 @@ for path in (str(DIRECTOR), str(SKILL), str(SKILL / "atlas")):
 import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 
 import check_synthesis_budget as BUDGET_CHECK  # noqa: E402
 import check_synthesis_ir as IR_CHECK  # noqa: E402
@@ -41,10 +47,41 @@ def _docs():
     return claims, manifest, claim
 
 
+def _candidate_fixture():
+    claim = {"claim_id": "Q1.1", "claim_type": "trend", "evidence_shape": "grid",
+             "statement": "温度随时间和距离变化。",
+             "evidence_refs": [{"bundle": "temperature", "structure": "grid",
+                                "fields": {"x": "distance", "y": "time",
+                                           "value": "temperature"}}]}
+    figure = {
+        "figure_id": "temperature",
+        "fields": {
+            "time": {"roles": ["time"], "shape": [6], "unit": "s"},
+            "distance": {"roles": ["spatial"], "shape": [5], "unit": "cm"},
+            "temperature": {"roles": ["value"], "shape": [6, 5], "unit": "°C"},
+            "center": {"roles": ["value"], "shape": [6], "unit": "°C"},
+            "surface": {"roles": ["value"], "shape": [6], "unit": "°C"},
+        },
+        "structures": [
+            {"kind": "grid", "x": "distance", "y": "time", "value": "temperature"},
+            {"kind": "series", "x": "time", "series": ["center", "surface"]},
+        ],
+    }
+    return {"claims": [claim]}, {"figures": {"temperature": figure}}, claim
+
+
+def _write_candidate_bundle(workspace):
+    data = workspace / "figures/data"
+    data.mkdir(parents=True)
+    grid = np.arange(30).reshape(6, 5)
+    np.savez(data / "temperature.npz", time=np.arange(6), distance=np.arange(5),
+             temperature=grid, center=grid[:, 0], surface=grid[:, -1])
+
+
 class SynthesisCandidateTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.claims, cls.manifest, cls.claim = _docs()
+        cls.claims, cls.manifest, cls.claim = _candidate_fixture()
 
     def test_candidates_are_ir_ready(self):
         items = C.candidates_for_claim(self.claim, self.manifest["figures"],
@@ -95,10 +132,13 @@ class SynthesisCandidateTests(unittest.TestCase):
                 os.environ["FMA_SYNTHESIS_POOL"] = old
 
     def test_recommend_panels_flag_can_be_disabled(self):
-        with mock.patch.dict(os.environ, {"FMA_SYNTHESIS_POOL": "0"}):
-            off = R.build(self.claims, self.manifest, claim_ids=["Q1.1"])
-        with mock.patch.dict(os.environ, {"FMA_SYNTHESIS_POOL": "1"}):
-            on = R.build(self.claims, self.manifest, claim_ids=["Q1.1"])
+        with tempfile.TemporaryDirectory(prefix="synth_candidates_") as td:
+            workspace = Path(td)
+            _write_candidate_bundle(workspace)
+            with mock.patch.dict(os.environ, {"FMA_SYNTHESIS_POOL": "0"}):
+                off = R.build(self.claims, self.manifest, workspace=workspace)
+            with mock.patch.dict(os.environ, {"FMA_SYNTHESIS_POOL": "1"}):
+                on = R.build(self.claims, self.manifest, workspace=workspace)
         off_candidates = off["claims"][0]["candidates"]
         on_candidates = on["claims"][0]["candidates"]
         self.assertFalse(any(item.get("kind") == "synth"
@@ -109,16 +149,18 @@ class SynthesisCandidateTests(unittest.TestCase):
             self.assertTrue(item["atlas"].startswith("custom:synth:"))
             self.assertIn("ir", item["synth"])
 
+    @workspace_case
     def test_sparse_claim_shapes_get_no_synth_candidates(self):
-        by_id = {item["claim_id"]: item for item in self.claims["claims"]}
+        claims, manifest, _ = _docs()
+        by_id = {item["claim_id"]: item for item in claims["claims"]}
         for claim_id in ("Q3.1", "Q4.1", "Q4.3", "R1"):
             with self.subTest(claim=claim_id):
                 self.assertEqual(
                     C.candidates_for_claim(by_id[claim_id],
-                                           self.manifest["figures"]), [])
+                                           manifest["figures"]), [])
         # Q2.3 is also a trend claim, but it has a grid and should stay.
         self.assertTrue(C.candidates_for_claim(
-            by_id["Q2.3"], self.manifest["figures"]))
+            by_id["Q2.3"], manifest["figures"]))
 
     def test_p4_candidates_need_a_separate_flag(self):
         with mock.patch.dict(os.environ, {"FMA_SYNTHESIS_P4": "0"}):
@@ -135,7 +177,9 @@ class SynthesisCandidateTests(unittest.TestCase):
         for item in fields:
             self.assertNotEqual(item["synth"]["plan"]["mode"], "blocked")
 
+    @workspace_case
     def test_compose_flag_adds_a_synth_panel(self):
+        claims, manifest, _ = _docs()
         map_doc = {"schema_version": 3, "figures": [{
             "figure_id": "fig_synth", "figure_level": "main",
             "section": "Q1", "primary_claim": "Q1.1",
@@ -154,11 +198,11 @@ class SynthesisCandidateTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"FMA_SYNTHESIS_POOL": "0"}):
             off = compose_figures.compose(
                 map_doc, root=PROJECT, use_views=False,
-                claims_doc=self.claims, manifest_doc=self.manifest)
+                claims_doc=claims, manifest_doc=manifest)
         with mock.patch.dict(os.environ, {"FMA_SYNTHESIS_POOL": "1"}):
             on = compose_figures.compose(
                 map_doc, root=PROJECT, use_views=False,
-                claims_doc=self.claims, manifest_doc=self.manifest)
+                claims_doc=claims, manifest_doc=manifest)
         off_panels = off["figures"][0]["panels"]
         on_panels = on["figures"][0]["panels"]
         self.assertFalse(any(str(p.get("atlas", "")).startswith("custom:synth:")
@@ -236,16 +280,18 @@ class SynthesisCandidateTests(unittest.TestCase):
         item = next(item for item in items if item["family"] == "matrix")
         item = dict(item, rect_mm=(0, 0, 80, 60))
         fig = plt.figure(figsize=(4, 3))
-        ctx = studio.context(PROJECT)
+        self.addCleanup(plt.close, fig)
         with tempfile.TemporaryDirectory(prefix="synth_panel_") as td:
+            workspace = Path(td)
+            _write_candidate_bundle(workspace)
+            ctx = studio.context(workspace)
             with studio.style(ctx):
                 axs = render_panels.render(
                     fig, [item], width_mm=160, height_mm=100, ctx=ctx)
-                out = Path(td) / "panel.png"
+                out = workspace / "panel.png"
                 fig.savefig(out, dpi=150)
             self.assertTrue(out.is_file())
             self.assertEqual(len(axs), 1)
-        plt.close(fig)
 
 
 if __name__ == "__main__":

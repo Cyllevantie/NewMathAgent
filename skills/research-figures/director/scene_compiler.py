@@ -17,6 +17,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+if str(HERE.parents[2]) not in sys.path:
+    sys.path.insert(0, str(HERE.parents[2]))
+
+from lib.visualization.render_facts import scene_items
 
 from geom_design import apply_design, assign_roles, layout_spec
 from geometry_kernel import (angle_in_arc, arc_arc_intersections,
@@ -550,7 +554,7 @@ def compile_scene(scene: dict, *, design: str | None = "paper",
         "points": [], "angles": [], "arcs": [], "dims": [], "texts": [],
         "_outside": _scene_has_outside(scene),
     }
-    for ident, obj in objects.items():
+    for ident, obj in scene_items(objects, spec):
         kind = str(obj.get("type") or "").lower()
         if kind in {"circle", "polygon", "sector"}:
             spec["regions"].append(
@@ -974,11 +978,18 @@ def compile_scene(scene: dict, *, design: str | None = "paper",
         elif kind == "dim":
             p0 = _xy(obj.get("p0"), objects)
             p1 = _xy(obj.get("p1"), objects)
-            spec["dims"].append({
+            dimension = {
                 "p0": list(p0), "p1": list(p1),
                 "text": obj.get("text"), "offset": float(obj.get("offset", 7.0)),
                 "color": obj.get("color", "muted"),
-            })
+            }
+            for key in ("fontsize", "shrink"):
+                if obj.get(key) is not None:
+                    value = float(obj[key])
+                    if not math.isfinite(value) or value < 0 or (key == "fontsize" and value == 0):
+                        raise ValueError(f"dim {ident!r}: invalid {key}")
+                    dimension[key] = value
+            spec["dims"].append(dimension)
         elif kind == "text":
             coords = str(obj.get("coords") or "data").lower()
             if coords not in {"data", "axes"}:

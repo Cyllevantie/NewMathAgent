@@ -178,6 +178,8 @@ python skills/14Layout-and-format/scripts/measure_layout.py paper/main.pdf
 
 ### 逐页视觉验收（**必做，不能只靠文本扫描**）
 
+对启用 explanation 或需要物理图字号核验的图，按 `skills/7Route-diagram/references/explanation.md` 核实际 PDF 置入比例与字号，将输出并入 FORMAT_REPORT。`placement` 仅认证成功匹配的置入；无法匹配标未验证，不以计划宽度代替。G15 路线图字号保留已有处置记录。
+
 纯文本扫描和编译器都看不出版式问题。必须把编译后的 PDF 每页导成 PNG 逐页看：
 
 ```bash

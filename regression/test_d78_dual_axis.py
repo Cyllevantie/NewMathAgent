@@ -8,11 +8,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
+
 PROJECT = Path(__file__).resolve().parents[1]
 DIRECTOR = PROJECT / "skills" / "research-figures" / "director"
-if str(DIRECTOR) not in sys.path:
-    sys.path.insert(0, str(DIRECTOR))
+for path in (PROJECT, DIRECTOR):
+    if str(path) not in sys.path:
+        sys.path.insert(0, str(path))
 
+from regression.workspace_cases import workspace_case  # noqa: E402
 import check_synthesis_print as PRINT  # noqa: E402
 import synthesis_candidates as C  # noqa: E402
 import synthesis_ir as I  # noqa: E402
@@ -20,10 +24,21 @@ import synthesis_planner as P  # noqa: E402
 from render_synth import render_ir  # noqa: E402
 
 
-def _view(figure_id: str) -> dict:
-    manifest = json.loads(
-        (PROJECT / P.MANIFEST_REL).read_text(encoding="utf-8"))
-    return P.build_view(manifest["figures"][figure_id])
+def _series_view(bundle, axis, units, groups):
+    fields = {name: {"shape": [16], "unit": unit, "dtype": "float64"}
+              for name, unit in units.items()}
+    return P.build_view({
+        "figure_id": bundle,
+        "fields": fields,
+        "structures": [{"kind": "series", "x": axis, "series": group}
+                       for group in groups],
+    })
+
+
+def _write_bundle(root, bundle, **arrays):
+    folder = root / "figures/data"
+    folder.mkdir(parents=True)
+    np.savez(folder / f"{bundle}.npz", **arrays)
 
 
 class DualAxisTests(unittest.TestCase):
@@ -32,9 +47,8 @@ class DualAxisTests(unittest.TestCase):
         cls.profiles = P.load_profiles(PROJECT)
         cls.grammar = P.load_grammar(PROJECT)
 
-    def _plan(self, figure_id, **options):
-        return P.plan(self.profiles["D78"], _view(figure_id), options,
-                      self.grammar)
+    def _plan(self, view, **options):
+        return P.plan(self.profiles["D78"], view, options, self.grammar)
 
     def test_d78_profile_is_enabled(self):
         synthesis = self.profiles["D78"]["synthesis"]
@@ -42,8 +56,12 @@ class DualAxisTests(unittest.TestCase):
         self.assertEqual(synthesis["wave"], "category")
 
     def test_single_named_pair_is_banded_and_renders(self):
+        view = _series_view(
+            "profiles", "r", {"r": "cm", "T_100": "°C", "T_1800": "°C",
+                              "C_100": "kg/kg", "C_1800": "kg/kg"},
+            [["T_100", "T_1800"], ["C_100", "C_1800"]])
         plan = self._plan(
-            "q1_profiles",
+            view,
             claim_text="1800 s 时表面由 2.550 降至 1.510 kg/kg",
             claim_type="contrast")
         self.assertEqual(plan["mode"], "synthesize")
@@ -54,40 +72,58 @@ class DualAxisTests(unittest.TestCase):
         self.assertEqual(binding["derive"]["params"]["n_bands"], 8)
         ir = I.build_ir(plan, self.profiles["D78"], claim_id="Q1.2")
         self.assertTrue(I.validate_ir(ir)["ok"])
-        self.assertEqual(PRINT._check_one(
-            ir, PROJECT, self.profiles["D78"]), [])
-        header, rows = I.export_rows(ir, PROJECT)
-        self.assertEqual(header, ["series", "axis", "x", "y"])
-        self.assertEqual(len(rows), 16)
         with tempfile.TemporaryDirectory(prefix="d78_") as td:
-            out = Path(td) / "D78.png"
-            render_ir(ir, PROJECT, out)
+            root = Path(td)
+            r = np.linspace(0.0, 2.0, 16)
+            _write_bundle(root, "profiles", r=r, T_100=20 + r, T_1800=33 + r,
+                          C_100=2.55 - 0.05 * r, C_1800=2.55 - 0.52 * r)
+            self.assertEqual(PRINT._check_one(
+                ir, root, self.profiles["D78"]), [])
+            header, rows = I.export_rows(ir, root)
+            self.assertEqual(header, ["series", "axis", "x", "y"])
+            self.assertEqual(len(rows), 16)
+            out = root / "D78.png"
+            render_ir(ir, root, out)
             self.assertGreater(out.stat().st_size, 8_000)
 
     def test_two_bar_series_when_the_claim_names_them(self):
+        view = _series_view(
+            "temperatures", "t", {"t": "h", "T_center": "°C",
+                                  "T_surface": "°C", "dT": "K"},
+            [["T_center", "T_surface"], ["dT"]])
         plan = self._plan(
-            "q2_temp_field",
+            view,
             claim_text="表面-中心温差在 0.7 h 达到峰值",
             claim_type="trend")
         binding = plan["bindings"]["bars"]
         self.assertEqual(binding["bars"], ["T_center", "T_surface"])
         self.assertEqual(binding["lines"], ["dT"])
-        arrays = I.materialize(binding, PROJECT,
-                               default_bundle="q2_temp_field")
+        with tempfile.TemporaryDirectory(prefix="d78_") as td:
+            root = Path(td)
+            t = np.linspace(0.0, 1.5, 16)
+            dT = 2.0 - (t - 0.7) ** 2
+            _write_bundle(root, "temperatures", t=t, T_center=20 + t,
+                          T_surface=20 + t + dT, dT=dT)
+            arrays = I.materialize(binding, root, default_bundle="temperatures")
         self.assertEqual(len(arrays["x"]), 8)
         self.assertEqual(len(arrays["labels"]), 8)
         self.assertEqual(set(arrays["bars"]), {"T_center", "T_surface"})
         self.assertEqual(set(arrays["lines"]), {"dT"})
 
     def test_same_unit_pair_is_not_a_dual_axis(self):
-        # C_center/C_surface/C_mean all share kg/kg; no second axis is needed.
-        plan = self._plan("q2_drydown",
-                          claim_text="表面、平均与中心含水率依次达标",
-                          claim_type="threshold_event")
+        # The two structures share x and shape. A second unit is the only
+        # difference between the negative case and its positive control.
+        units = {"t": "h", "C_center": "kg/kg", "C_surface": "kg/kg", "C_mean": "kg/kg"}
+        groups = [["C_center", "C_surface"], ["C_mean"]]
+        options = {"claim_text": "表面、平均与中心含水率依次达标",
+                   "claim_type": "threshold_event"}
+        plan = self._plan(_series_view("drydown", "t", units, groups), **options)
         self.assertEqual(plan["mode"], "blocked")
+        mixed = dict(units, C_mean="kg")
+        control = self._plan(_series_view("drydown", "t", mixed, groups), **options)
+        self.assertEqual(control["mode"], "synthesize")
 
     def test_unsorted_band_axis_is_rejected(self):
-        import numpy as np
         from derive_views import _op_values
         with tempfile.TemporaryDirectory(prefix="dual_bands_") as td:
             root = Path(td)
@@ -103,12 +139,17 @@ class DualAxisTests(unittest.TestCase):
                                        "lines": ["test:b"]},
                             "n_bands": 2})
 
+    @workspace_case
     def test_candidate_pool_offers_d78_for_q2_3(self):
+        if not all((PROJECT / rel).is_file() for rel in ("reports/CLAIMS.json", P.MANIFEST_REL)):
+            self.skipTest("需要 2026A 的 CLAIMS 和 DATA_MANIFEST")
         claims = {str(claim["claim_id"]): claim for claim in json.loads(
             (PROJECT / "reports" / "CLAIMS.json").read_text(
                 encoding="utf-8-sig"))["claims"]}
         figures = json.loads(
             (PROJECT / P.MANIFEST_REL).read_text(encoding="utf-8"))["figures"]
+        if "Q2.3" not in claims or "q2_temp_field" not in figures:
+            self.skipTest("需要 2026A 的 Q2.3 主张及温度场数据")
         items = C.candidates_for_claim(
             claims["Q2.3"], figures, profiles=self.profiles,
             grammar=self.grammar, limit=20, per_family=10)

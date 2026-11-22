@@ -112,9 +112,14 @@
       "kill_if": "预测 R(t) 误差 >10%，或 t_dry 变化 <1% 且无法解释",
       "status": "adopted",
       "primary_guard": {
+        "schema_version": 2,
         "metric": "t_dry",
-        "allowed_relative_change": 0.10,
-        "why": "题给物性与多数模型给出的量级；超过 10% 必须有独立证据"
+        "mode": "relative",
+        "scale_type": "ratio",
+        "unit": "h",
+        "limit": 0.10,
+        "zero_tolerance": 1e-9,
+        "why": "题给时间尺度与本题误差预算"
       }
     },
     {
@@ -166,7 +171,7 @@
      "delta": 1.5667, "delta_unit": "h", "relative": 0.0308,
      "source": "results/innovation_checks.json", "passed": true,
      "primary": {"metric": "t_dry", "baseline_value": 50.8333,
-                 "intervention_value": 52.4, "relative_change": 0.0308,
+                 "intervention_value": 52.4, "unit": "h", "change_value": 0.0308,
                  "guard_passed": true}
    }
  }}}
@@ -293,32 +298,28 @@ contribution 的必填字段（在 `DESIGN_FIELDS` 之外）：
 `kind=contribution` 的基线是朴素/不完整模型，不是主答案，**不套这一条**；它用一致性、
 必要性或差值证明，但仍要 ⑤ 回源审计。
 
-为什么：竞赛阅卷会拿你的主结果和题面、常见模型、其他队伍的量级对照。一个“创新”如果把
-主答案带到完全不同的量级，而你没有独立证据证明是基线错了，评委会直接判错，不会因为
-“方法高级”给分。你论文里那次温度异常就是典型：
+定量护栏在 `primary_guard` 内声明局部 `schema_version=2`。外层设计台账与 measurement sidecar 的版本保持 1；定性主答案沿用局部版本 1 的定性证据分支。
 
-```text
-基线（不计潜热/简化边界）：1800 s 中心温度 33.6 ℃、表面 36.8 ℃
-创新（加分布式潜热）：      中心 5.4 ℃、表面 12.9 ℃
-空气温度：                  41.5 ℃
-相对变化：                  -84% / -65%
-```
+| 字段 | 含义 |
+|---|---|
+| `metric` / `why` | 主答案及容许变化的依据 |
+| `mode` | `absolute`、`relative`、`task_reference` |
+| `scale_type` | `ratio` 或 `interval`；其他尺度需专用口径 |
+| `unit` | 两端值的共同单位；限额与参考尺度按同一差值单位声明 |
+| `limit` | 非负有限限额；absolute 为差值限额，另外两种为无量纲限额 |
+| `zero_tolerance` | relative 必填，声明同单位的非负有限近零界 |
+| `reference_scale` | task_reference 必填，严格为正且有限的差值尺度 |
 
-这不是“更精细的模型”，而是**能量闭合没做完**：潜热汇把温度压到远低于空气，却没有
-相应的表面活度/相变/边界闭合来解释。正确做法不是把潜热删掉了事，而是：
+三种模式分别重算 `i-b`、`(i-b)/abs(b)`、`(i-b)/reference_scale`，比较绝对值是否不超过 limit。
+比例量可用 relative；任意零点量采用 absolute 或 task_reference。温度点 33.6 ℃ → 5.4 ℃ 的差为 −28.2 ℃，转为 306.75 K → 278.55 K 后差值仍为 −28.2 K；不以摄氏原始值计算百分比。年份 2000 → 2010 与平移原点后的 100 → 110 均为 10 年差。pH 与序数档位使用专用比较口径，不自动当作比例或普通区间量。
 
-1. 先把 `primary_guard` 写出来：主答案是什么、允许变化多少、为什么；
-2. 跑 baseline 与 intervention，报告 `primary.relative_change`；
-3. 如果超出 `allowed_relative_change`，必须有 `independent_evidence`
-   （实验数据、文献量级、题面给定值、多模型一致、解析极限）；
-4. 没有独立证据 → `guard_passed=false`，该项只能 `downgraded`，写进局限/负结果，
-   **不能**放进创新点小节叫“创新”。
+relative 遇 `abs(b) <= zero_tolerance` 时改用 absolute 或任务参考尺度，不用近零常数截断分母。单位转换后，差值限额、近零界和参考尺度也按差值单位转换；不对差值加温标或年份原点偏移。当前数值检查要求 guard 与 primary 使用同一单位，允许等价拼写，不自动换算不同单位。
 
-推荐的护栏写法：
+measurement.primary 写 `metric/baseline_value/intervention_value/unit/change_value/guard_passed`；检查器按 mode 重算 change_value 和 guard_passed。主答案超出限额时，保留独立证据要求；贡献与定性分支不套这套数值计算。
 
-- 主答案 = 阅卷人最可能对照的那个数（温度、t_dry、成本、分组数），不是只对你有利的指标；
-- `allowed_relative_change` 默认 0.10（10%）；题面有明确量级/容差时按题面；
-- `why` 写清依据（题给值、文献、多数模型量级、解析解），不能写“我觉得可以”。
+版本兼容：未声明局部版本、且不含 mode/scale_type/limit/reference_scale/zero_tolerance 的护栏，按 schema_version=1 的 allowed_relative_change 与 primary.relative_change 核对。含 v2 字段必须明确声明局部版本 2；未知版本、缺少必要字段不降级。局部 v2 不混用 allowed_relative_change 或 primary.relative_change；v2 测量也不能配 schema_version=1 护栏。
+
+主答案取本题需要验证的指标，容许范围依据题面、物理尺度、解析结果或误差预算。大幅偏离触发闭合与独立证据核验，偏离本身不证明模型正确或错误。
 
 ## 5. 字段说明
 
@@ -346,11 +347,11 @@ contribution 的必填字段（在 `DESIGN_FIELDS` 之外）：
 | `test` | 是 | 什么对照/实验能证伪它 |
 | `kill_if` | 是 | 什么结果算失败；失败就降级 |
 | `status` | 是 | `adopted/rejected/downgraded` |
-| `primary_guard` | `kind=innovation` 必填；contribution 不应有 | `metric/allowed_relative_change/why`：主答案护栏；默认允许 10% |
+| `primary_guard` | `kind=innovation` 必填；contribution 不应有 | 定量护栏声明局部 v2 的 mode/scale_type/unit/limit/why；字段及兼容规则见「主答案护栏」 |
 | `reject_reason` | rejected 必填 | 为什么不用 |
 | `downgrade_reason` | downgraded 必填 | 为什么测失败/降级 |
 | `measurement` | ④ 所有 adopted 必填；写 `INNOVATION_MEASUREMENT.json` | innovation：`baseline_value/intervention_value/delta/delta_unit/source/passed`；contribution：定量同上，或定性 `evidence`+`source`+`passed`，**不写 primary** |
-| `measurement.primary` | ④ `kind=innovation` 必填；contribution 不写 | `metric/baseline_value/intervention_value/relative_change/guard_passed`；超护栏时加 `independent_evidence`；定性主答案用 `kind=qualitative`，值可写文字 |
+| `measurement.primary` | ④ `kind=innovation` 必填；contribution 不写 | v2：`metric/baseline_value/intervention_value/unit/change_value/guard_passed`；超护栏时加 `independent_evidence`；定性主答案用 `kind=qualitative`，值可写文字 |
 | `audit` | ⑤ adopted 必填；写 `INNOVATION_AUDIT.json` | `items[id] = {verdict,evidence}`；`evidence` ≥12 字且含 `reports/`、`code/`、`results/`、`figures/`、`paper/` 之一的路径；非 PASS 必须降级 |
 | `robustness` | ⑥ core innovation 必填；写进创新点小节的 innovation 也必须 `survives=true`；contribution 不强制；写 `INNOVATION_ROBUSTNESS.json` | `survives/evidence/checks`；`checks` ≥2 项，每项 `what/result` 非空且 `what` 不重复；不稳时写 `claim_scope` 与 `core=false`/`downgraded`，且不能进创新点小节 |
 | `paper` | ⑨ 所有 adopted（含 contribution）必填；写 `INNOVATION_PAPER.json` | `section/claim_id`；三问写 `2.4`、四问写 `2.5`（旧槽位名 `2.5` 也收）；contribution 同 |

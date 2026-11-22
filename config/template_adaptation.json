@@ -2596,7 +2596,8 @@
       "template": "D111",
       "description": "同一条 x 上两条不同量纲序列，左/右轴折线。",
       "requires": [
-        "series"
+        "series_wide",
+        "x"
       ],
       "derive": [],
       "tags": [

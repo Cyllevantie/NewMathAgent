@@ -29,6 +29,7 @@ if str(HERE) not in sys.path:
 
 import derive_views  # noqa: E402
 import intent  # noqa: E402
+import recipe_readiness  # noqa: E402
 from check_common import applicable_level  # noqa: E402
 from custom_panels import family_of as custom_family  # noqa: E402
 
@@ -160,7 +161,7 @@ def _load(path: Path) -> dict:
 
 def _bundle(root: Path, name: str) -> dict:
     path = root / "figures" / "data" / f"{name}.npz"
-    with np.load(path) as npz:
+    with derive_views.open_npz(root, path) as npz:
         return {key: npz[key] for key in npz.files}
 
 
@@ -446,7 +447,7 @@ def _correlation_bundle(root: Path, figure: dict, claim: dict, bundle: str,
         derived = _derive(
             root, name, "correlation", f"{bundle}:{series[0]}",
             {"sources": [f"{bundle}:{item}" for item in series]})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -488,7 +489,7 @@ def _split_feature_bundle(root: Path, figure: dict, claim: dict, bundle: str,
             root, name, "features", f"derived/{name}_split:value",
             {"group": f"derived/{name}_split:group",
              "side": f"derived/{name}_split:side"})
-        with np.load(root / features["path"]) as npz:
+        with derive_views.open_npz(root, root / features["path"]) as npz:
             fields = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -566,7 +567,7 @@ def _profile_contrast(root: Path, figure: dict, claim: dict,
                                   "op": "difference",
                                   "params": {"other": f"{bundle}:{final}"},
                                   "prefix": "drop_"}]})
-                with np.load(root / derived["path"]) as npz:
+                with derive_views.open_npz(root, root / derived["path"]) as npz:
                     fields = list(npz.files)
             except (OSError, ValueError, KeyError):
                 fields = []
@@ -603,7 +604,7 @@ def _profile_contrast(root: Path, figure: dict, claim: dict,
         profiles = _derive(
             root, name + "_p", "profiles", f"{bundle}:{value}",
             {"x": f"{bundle}:{x_name}", "y": f"{bundle}:{y_name}", "n": 2})
-        with np.load(root / profiles["path"]) as npz:
+        with derive_views.open_npz(root, root / profiles["path"]) as npz:
             profile_fields = list(npz.files)
         if "profile_0" not in profile_fields or "profile_1" not in profile_fields:
             return None
@@ -617,7 +618,7 @@ def _profile_contrast(root: Path, figure: dict, claim: dict,
                           "op": "difference",
                           "params": {"other": f"derived/{name}_p:profile_1"},
                           "prefix": "drop_"}]})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
             profile_values = np.asarray(npz["profile_1"], float)
             change_values = np.asarray(npz["drop_value"], float)
@@ -671,7 +672,7 @@ def _field_front(root: Path, figure: dict, claim: dict,
                           "params": {"x": f"{bundle}:{x_name}",
                                      "y": f"{bundle}:{y_name}",
                                      "level": level}}]})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
             z = np.asarray(npz[z_name], float)
     except (OSError, ValueError, KeyError):
@@ -737,7 +738,7 @@ def _event_timeline(root: Path, figure: dict, claim: dict,
             {"sources": [f"{bundle}:{s}" for s in series],
              "time": f"{bundle}:{time_name}", "level": level,
              "labels": labels})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
             event_count = int(np.asarray(npz["event"]).size)
     except (OSError, ValueError, KeyError):
@@ -772,7 +773,7 @@ def _ordered_ridgeline(root: Path, figure: dict, claim: dict,
         derived = _derive(
             root, name, "groups", f"{bundle}:{z_name}",
             {"axis": 0, "n": 6, "labels": f"{bundle}:{y_name}"})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -850,7 +851,7 @@ def _split_raincloud(root: Path, figure: dict, claim: dict,
             {"x": f"{bundle}:{x_name}", "y": f"{bundle}:{y_name}",
              "axis": 0, "n": 4, "split_at": split_at,
              "sides": ["中心区", "表面区"]})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -915,7 +916,7 @@ def _ordered_ridgeline(root: Path, figure: dict, claim: dict,
         derived = _derive(
             root, name, "groups", f"{bundle}:{z_name}",
             {"axis": 0, "n": 6, "labels": f"{bundle}:{y_name}"})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields_out = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -957,7 +958,7 @@ def _contribution_waterfall(root: Path, figure: dict, claim: dict,
              "names": {f"{bundle}:categories": "steps"},
              "derived": [{"source": f"{bundle}:values", "op": "offset",
                           "params": {"value": baseline}}]})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields_out = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -992,7 +993,7 @@ def _sensitivity_tornado(root: Path, figure: dict, claim: dict,
                        f"derived/{name}_cat:value": "pct"},
              "derived": [{"source": f"derived/{name}_cat:value",
                           "op": "signed_bounds"}]})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields_out = list(npz.files)
             low = np.asarray(npz["low"], float)
             high = np.asarray(npz["high"], float)
@@ -1064,7 +1065,7 @@ def _ecdf_groups(root: Path, figure: dict, claim: dict,
             root, name, "concat", f"{bundle}:{series[0]}",
             {"sources": [f"{bundle}:{s}" for s in series],
              "groups": series})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -1100,7 +1101,7 @@ def _group_panel(root: Path, figure: dict, claim: dict,
             try:
                 derived = _derive(root, name, "groups", f"{bundle}:{z_name}",
                                   {"axis": 0, "n": 6, "labels": f"{bundle}:{y_name}"})
-                with np.load(root / derived["path"]) as npz:
+                with derive_views.open_npz(root, root / derived["path"]) as npz:
                     fields_out = list(npz.files)
                     grp = np.asarray(npz["group"])
                     vals = np.asarray(npz["value"], float)
@@ -1128,7 +1129,7 @@ def _group_panel(root: Path, figure: dict, claim: dict,
                 root, name, "concat", f"{bundle}:{a}",
                 {"sources": [f"{bundle}:{a}", f"{bundle}:{b}"],
                  "groups": ["A", "B"]})
-            with np.load(root / derived["path"]) as npz:
+            with derive_views.open_npz(root, root / derived["path"]) as npz:
                 fields_out = list(npz.files)
         except (OSError, ValueError, KeyError):
             return None
@@ -1255,7 +1256,7 @@ def _interval_points(root: Path, figure: dict, claim: dict,
             derived = _derive(
                 root, base, "interval", f"derived/{base}_g:value",
                 {"by": f"derived/{base}_g:group", "low_q": 0.1, "high_q": 0.9})
-            with np.load(root / derived["path"]) as npz:
+            with derive_views.open_npz(root, root / derived["path"]) as npz:
                 fields_out = list(npz.files)
         except (OSError, ValueError, KeyError):
             return None
@@ -1272,7 +1273,7 @@ def _interval_points(root: Path, figure: dict, claim: dict,
         derived = _derive(
             root, name, "interval", f"{bundle}:{value_name}",
             {"by": f"{bundle}:{group_name}", "low_q": 0.1, "high_q": 0.9})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields_out = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -1307,7 +1308,7 @@ def _group_table(root: Path, figure: dict, claim: dict, bundle: str,
                 derived = _derive(root, name, "groups", f"{bundle}:{z_name}",
                                   {"axis": 0, "n": int(n_groups),
                                    "labels": f"{bundle}:{y_name}"})
-                with np.load(root / derived["path"]) as npz:
+                with derive_views.open_npz(root, root / derived["path"]) as npz:
                     out = list(npz.files)
             except (OSError, ValueError, KeyError):
                 return None
@@ -1324,7 +1325,7 @@ def _group_table(root: Path, figure: dict, claim: dict, bundle: str,
                     root, name, "concat", f"{bundle}:{a}",
                     {"sources": [f"{bundle}:{a}", f"{bundle}:{b}"],
                      "groups": ["A", "B"]})
-                with np.load(root / derived["path"]) as npz:
+                with derive_views.open_npz(root, root / derived["path"]) as npz:
                     out = list(npz.files)
             except (OSError, ValueError, KeyError):
                 return None
@@ -1396,7 +1397,7 @@ def _box_mean_line(root: Path, figure: dict, claim: dict,
     if table is None:
         return None
     src, fields, group_name, value_name, options = table
-    with np.load(root / "figures" / "data" / f"{src}.npz") as npz:
+    with derive_views.open_npz(root, root / "figures" / "data" / f"{src}.npz") as npz:
         groups = [str(x) for x in np.unique(npz[group_name])]
     return _panel(
         str(claim.get("claim_id")), "D53", src, fields,
@@ -1471,7 +1472,7 @@ def _sensitivity_points(root: Path, figure: dict, claim: dict,
     try:
         derived = _derive(root, name, "aggregate", f"{src}:{value_name}",
                           {"by": f"{src}:{group_name}", "method": "mean"})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             out = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -1498,7 +1499,7 @@ def _ranking_bars(root: Path, figure: dict, claim: dict,
     try:
         derived = _derive(root, name, "aggregate", f"{src}:{value_name}",
                           {"by": f"{src}:{group_name}", "method": "mean"})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             out = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -1599,7 +1600,7 @@ def _matrix_heatmap(root: Path, figure: dict, claim: dict,
             {"x": f"{bundle}:{spec['columns']}", "y": f"{bundle}:{spec['rows']}",
              "n_rows": 10, "n_cols": 8, "scale": scale,
              "row_format": "%.2f", "col_format": "%.2f"})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
             shown = np.asarray(npz["matrix"], float)
     except (OSError, ValueError, KeyError):
@@ -1632,7 +1633,7 @@ def _dot_matrix(root: Path, figure: dict, claim: dict,
             {"x": f"{bundle}:{spec['columns']}", "y": f"{bundle}:{spec['rows']}",
              "n_rows": 10, "n_cols": 8, "encodings": True, "scale": scale,
              "row_format": "%.2f", "col_format": "%.2f"})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -1665,7 +1666,7 @@ def _matrix_bars_3d(root: Path, figure: dict, claim: dict,
             {"x": f"{bundle}:{spec['columns']}", "y": f"{bundle}:{spec['rows']}",
              "n_rows": 6, "n_cols": 6, "scale": scale,
              "row_format": "%.1f", "col_format": "%.2f"})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -1708,7 +1709,7 @@ def _heatmap_side_bars(root: Path, figure: dict, claim: dict,
              "n_rows": 8, "n_cols": 8, "side": True, "scale": scale,
              "row_format": "%.1f", "col_format": "%.2f",
              "groups": groups})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -1760,7 +1761,7 @@ def _density_contour(root: Path, figure: dict, claim: dict,
         derived = _derive(
             root, name, "points", f"{bundle}:{spec['matrix']}",
             {"x": f"{bundle}:{spec['columns']}", "n": 2000, "scale": scale})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -1797,7 +1798,7 @@ def _circular_bars(root: Path, figure: dict, claim: dict,
                          f"derived/{name}_cat:value"],
              "derived": [{"source": f"derived/{name}_cat:value",
                           "op": "abs", "prefix": "abs_"}]})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
             abs_values = np.asarray(npz["abs_value"], float)
     except (OSError, ValueError, KeyError):
@@ -1827,7 +1828,7 @@ def _overlaid_histogram(root: Path, figure: dict, claim: dict,
         return None
     src, fields, group_name, value_name, options = table
     try:
-        with np.load(root / "figures" / "data" / f"{src}.npz") as npz:
+        with derive_views.open_npz(root, root / "figures" / "data" / f"{src}.npz") as npz:
             if np.unique(npz[group_name]).size > 3:
                 return None
     except (OSError, KeyError):
@@ -1864,7 +1865,7 @@ def _grouped_paired_raincloud(root: Path, figure: dict, claim: dict,
         return None
     src, fields, z_name = built
     try:
-        with np.load(root / "figures" / "data" / f"{src}.npz") as npz:
+        with derive_views.open_npz(root, root / "figures" / "data" / f"{src}.npz") as npz:
             pairs = {}
             for key in npz.files:
                 if not key.startswith("name_"):
@@ -1923,7 +1924,7 @@ def _interval_panels(root: Path, figure: dict, claim: dict,
              "by": f"{bundle}:{y_name}", "n_windows": 4,
              "panels": [item[0] for item in picked],
              "low_q": 0.1, "high_q": 0.9})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -1955,7 +1956,7 @@ def _mean_point_plot(root: Path, figure: dict, claim: dict,
         derived = _derive(
             root, name, "interval", f"{src}:{value_name}",
             {"by": f"{src}:{group_name}", "low_q": 0.1, "high_q": 0.9})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             out = list(npz.files)
             count = int(np.asarray(npz["labels"]).size)
     except (OSError, ValueError, KeyError):
@@ -1996,7 +1997,7 @@ def _dual_axis_bands(root: Path, figure: dict, claim: dict,
              "sources": [f"{bundle}:{bars}", f"{bundle}:{line}"],
              "scales": [1.0, line_scale],
              "labels": [f"窗{i + 1}" for i in range(8)]})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             fields = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -2056,22 +2057,10 @@ def _dual_axis_line(root: Path, figure: dict, claim: dict,
                     bundle: str, entry: dict, ref: dict) -> dict | None:
     """D111: two series on one x with different units -> twin-axis lines."""
     values = _bundle(root, bundle)
-    series = [name for name in _series_fields(entry) if name in values]
-    if len(series) < 2:
+    checked = recipe_readiness.recipe("dual_axis_line", entry, values, ref)
+    if checked["status"] != "ready":
         return None
-    fields = entry.get("fields") or {}
-    pairs = []
-    for index, left in enumerate(series):
-        for right in series[index + 1:]:
-            if np.size(values[left]) != np.size(values[right]):
-                continue
-            unit_l = str((fields.get(left) or {}).get("unit") or "")
-            unit_r = str((fields.get(right) or {}).get("unit") or "")
-            if not unit_l or not unit_r or unit_l == unit_r:
-                continue
-            pairs.append((left, right, unit_l, unit_r))
-    if not pairs:
-        return None
+    pairs = checked["bindings"]["pairs"]
     text = str(claim.get("statement") or "")
 
     def _layer(name: str) -> float:
@@ -2086,13 +2075,12 @@ def _dual_axis_line(root: Path, figure: dict, claim: dict,
                   if len(token) > 1]
         return 1 if str(name) in text or any(token in text for token in tokens) else 0
 
-    pairs.sort(key=lambda item: (-max(_layer(item[0]), _layer(item[1])),
-                                -(_mentioned(item[0]) + _mentioned(item[1])),
-                                item[0], item[1]))
-    left, right, unit_l, unit_r = pairs[0]
-    x = _x_name(entry, values, int(np.size(values[left])))
-    if not x:
-        return None
+    pairs.sort(key=lambda item: (-max(_layer(item["left"]), _layer(item["right"])),
+                                -(_mentioned(item["left"]) + _mentioned(item["right"])),
+                                item["left"], item["right"]))
+    chosen = pairs[0]
+    left, right, x = chosen["left"], chosen["right"], chosen["x"]
+    unit_l, unit_r = chosen["unit_left"], chosen["unit_right"]
     xlabel = _axis_field_label(entry, x)
     left_label = _field_label(left, claim)
     right_label = _field_label(right, claim)
@@ -2198,7 +2186,7 @@ def _polar_field_section(root: Path, figure: dict, claim: dict,
     try:
         derived = _derive(root, name, "radial_slice", f"{bundle}:{vname}",
                           {"x": f"{bundle}:{xname}", "index": index})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             out = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None
@@ -2239,7 +2227,7 @@ def _pareto_bars(root: Path, figure: dict, claim: dict,
     try:
         derived = _derive(root, name, "pareto", f"{bundle}:{value}",
                           {"labels": f"{bundle}:{label}"})
-        with np.load(root / derived["path"]) as npz:
+        with derive_views.open_npz(root, root / derived["path"]) as npz:
             out = list(npz.files)
     except (OSError, ValueError, KeyError):
         return None

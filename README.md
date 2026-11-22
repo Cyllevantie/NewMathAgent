@@ -182,7 +182,8 @@ ANTHROPIC_MODEL=deepseek-flash[1M]
 ```powershell
 .\run.ps1                              # 只读检查依赖
 .\run.ps1 lib/web/server.py --port 8901
-.\run.ps1 -m unittest discover -s regression -v
+.\run.ps1 -m regression --quick
+.\run.ps1 -m regression --full
 ```
 
 ### 6. 上传赛题

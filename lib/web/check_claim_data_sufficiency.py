@@ -1,11 +1,5 @@
 # -*- coding: utf-8 -*-
-"""④'s gate and ⑤'s D-line: can each claim actually be drawn?
-
-Reads ``reports/CLAIMS.json``, ``figures/DATA_MANIFEST.json`` and the
-``claim_min_data`` table in ``config/figure_contract.json``.  ``min_drawable``
-is a hard gate (④ must补数据 or 降级 claim before ⑦); ``recommended`` is an
-advisory quality target.
-"""
+"""Check minimum drawable evidence without mixing unrelated evidence sets."""
 from __future__ import annotations
 
 import argparse
@@ -16,6 +10,9 @@ from pathlib import Path
 import numpy as np
 
 PROJECT = Path(__file__).resolve().parents[2]
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
+from lib.visualization.event_contract import event_issues, evidence_set_issues
 
 
 def _load(path: Path, default=None):
@@ -30,7 +27,10 @@ def _contract(root: Path) -> dict:
 
 
 def _bundle(root: Path, name: str) -> dict:
-    path = root / "figures" / "data" / f"{name}.npz"
+    directory = (root / "figures" / "data").resolve()
+    path = (directory / f"{name}.npz").resolve()
+    if not path.is_relative_to(directory):
+        raise ValueError("bundle 必须在 figures/data 内")
     if not path.is_file():
         return {}
     with np.load(path) as npz:
@@ -123,14 +123,125 @@ def _structure_stats(root: Path, bundle: str, structure: dict,
     return stats
 
 
-def _merge(into: dict, stats: dict) -> None:
-    for key, value in stats.items():
-        if isinstance(value, bool):
-            into[key] = into.get(key, False) or value
-        elif isinstance(value, (int, float)):
-            into[key] = max(into.get(key, 0), value)
-        elif key not in into:
-            into[key] = value
+def _evidence(root: Path, ref: dict, figures: dict) -> tuple[dict, dict, dict]:
+    """Return one declared structure and its own statistics and metadata."""
+    bundle = str(ref.get("bundle") or "")
+    entry = figures.get(bundle) or {}
+    structures = [s for s in entry.get("structures") or [] if isinstance(s, dict)]
+    structure = next((s for s in structures
+                      if str(s.get("kind")) == str(ref.get("structure"))), None)
+    if structure is None:
+        structure = {"kind": str(ref.get("structure") or "")}
+    stats = _structure_stats(root, bundle, structure, entry.get("fields") or {})
+    return stats, structure, entry
+
+
+def _concat_grouped(root: Path, claim: dict, group: dict, figures: dict) -> dict:
+    """Combine explicitly compatible rows, rejecting duplicate sample identities."""
+    references = claim.get("evidence_refs") or []
+    grouped, units, observations, identities = [], set(), set(), set()
+    identity_kinds, group_kinds = set(), set()
+    for index in group["refs"]:
+        ref = references[index]
+        if not isinstance(ref, dict):
+            raise ValueError("合并引用必须是对象")
+        _, structure, entry = _evidence(root, ref, figures)
+        if structure.get("kind") not in {"distribution", "groups"}:
+            raise ValueError("concat_grouped 仅支持分组观测")
+        data = _bundle(root, str(ref.get("bundle") or ""))
+        group_name = structure.get("group") or structure.get("category")
+        value_name, identity_name = structure.get("value"), group["sample_id"]
+        if not all(name in data for name in (group_name, value_name, identity_name)):
+            raise ValueError("合并数据缺组、观测值或样本身份字段")
+        names, values, ids = (np.asarray(data[name]) for name in
+                              (group_name, value_name, identity_name))
+        if (any(array.ndim != 1 for array in (names, values, ids))
+                or not len(names) or not (len(names) == len(values) == len(ids))):
+            raise ValueError("合并字段必须是一维、非空、等长数组")
+        if np.iscomplexobj(values) or not np.all(np.isfinite(np.asarray(values, dtype=float))):
+            raise ValueError("合并观测值必须有限，缺失处理应在数据层声明")
+        identity_kinds.add(ids.dtype.kind)
+        group_kinds.add(names.dtype.kind)
+        meta = entry.get("fields") or {}
+        unit = str((meta.get(value_name) or {}).get("unit") or "").strip()
+        observation = str((entry.get("statistics") or {}).get("unit") or "").strip()
+        if not unit or not observation:
+            raise ValueError("合并必须明确字段单位和观测单位")
+        units.add(unit)
+        observations.add(observation)
+        for label, identity in zip(names.tolist(), ids.tolist()):
+            if identity is None or not str(identity).strip():
+                raise ValueError("合并样本身份不能为空")
+            if isinstance(identity, float) and not np.isfinite(identity):
+                raise ValueError("合并样本身份必须有限")
+            key = (type(label).__name__, str(label), type(identity).__name__, str(identity))
+            if key in identities:
+                raise ValueError("同组样本身份重复，不能累计为独立观测")
+            identities.add(key)
+        grouped.extend(names.tolist())
+    if len(units) != 1 or len(observations) != 1:
+        raise ValueError("字段单位或观测单位不同，不能合并")
+    if len(identity_kinds) != 1 or len(group_kinds) != 1:
+        raise ValueError("组或样本身份类型不同，需先在数据层统一")
+    names = _unique(grouped)
+    sizes = [grouped.count(name) for name in names]
+    return {"groups": len(names), "items": len(names),
+            "perturbation_levels": len(names), "resolutions": len(names),
+            "per_group": min(sizes) if sizes else 0}
+
+
+def _event_data_issues(root: Path, claim: dict, figures: dict) -> list[str]:
+    """Check sampled event records, units and window coverage only."""
+    event = claim["event"]
+    if event["evidence_status"] != "sufficient":
+        return [f"event 证据为 {event['evidence_status']}，不能认证事件结论"]
+    start, end = event["window"]["start"], event["window"]["end"]
+    tolerance = 1e-9 * max(1.0, abs(start), abs(end))
+    issues = []
+    for ref in event["evidence_refs"]:
+        bundle = ref["bundle"]
+        data = _bundle(root, bundle)
+        entry = figures.get(bundle) or {}
+        metadata = entry.get("fields") or {}
+        if not all(name in data for name in (ref["time"], ref["value"])):
+            issues.append(f"event {bundle} 缺时间或数值字段")
+            continue
+        for key, declared in (("time", "time_unit"), ("value", "unit")):
+            actual = str((metadata.get(ref[key]) or {}).get("unit") or "").strip()
+            if actual != event[declared].strip():
+                issues.append(f"event {bundle}:{ref[key]} 单位与 {declared} 不一致")
+        if np.iscomplexobj(data[ref["time"]]) or np.iscomplexobj(data[ref["value"]]):
+            issues.append(f"event {bundle} 时间和阈值观测必须为实数")
+            continue
+        times = np.asarray(data[ref["time"]], dtype=float)
+        values = np.asarray(data[ref["value"]], dtype=float)
+        if (times.ndim != 1 or values.ndim != 1 or len(times) < 2
+                or len(times) != len(values) or not np.all(np.isfinite(times))
+                or not np.all(np.isfinite(values)) or not np.all(np.diff(times) > 0)):
+            issues.append(f"event {bundle} 必须提供有限、等长、严格递增的一维时间序列")
+            continue
+        if times[0] > start + tolerance or times[-1] < end - tolerance:
+            issues.append(f"event {bundle} 未覆盖声明观察窗口")
+            continue
+        inside = (times >= start - tolerance) & (times <= end + tolerance)
+        observed = values[inside]
+        if len(observed) < 2:
+            issues.append(f"event {bundle} 窗口内少于两个观测点")
+            continue
+        threshold = event["threshold"]
+        if event["direction"] == "above":
+            satisfied = observed > threshold if event["strict"] else observed >= threshold
+        else:
+            satisfied = observed < threshold if event["strict"] else observed <= threshold
+        state = event["event_state"]
+        if state == "occurred" and (satisfied[0] or not np.any(satisfied[1:])):
+            issues.append(f"event {bundle} 采样值不支持窗口内由未满足到满足")
+        elif state == "not_observed" and np.any(satisfied):
+            issues.append(f"event {bundle} 存在满足阈值的记录，不能声明窗口内未观察到")
+        elif state == "initially_satisfied":
+            if abs(times[inside][0] - start) > tolerance or not satisfied[0]:
+                issues.append(f"event {bundle} 起点记录不支持起点即满足")
+    return issues
 
 
 def _check_checks(checks: list[dict], stats: dict, mode: str) -> bool:
@@ -139,7 +250,7 @@ def _check_checks(checks: list[dict], stats: dict, mode: str) -> bool:
         ok = True
         for key, expected in check.items():
             if isinstance(expected, bool):
-                if not bool(stats.get(key)):
+                if key not in stats or bool(stats[key]) != expected:
                     ok = False
             elif key == "per_group":
                 if int(stats.get("per_group") or 0) < int(expected):
@@ -175,30 +286,42 @@ def check(root: str | Path = PROJECT) -> dict:
         if not rule:
             issues.append(f"{cid}: claim_type {ctype!r} 没有 min_data 规则")
             continue
-        stats = {}
+        declaration_issues = event_issues(claim) + evidence_set_issues(claim)
+        if declaration_issues:
+            issues.extend(f"{cid}: {message}" for message in declaration_issues)
+            continue
+        if "event" in claim:
+            try:
+                errors = _event_data_issues(root, claim, figures)
+            except (OSError, ValueError, TypeError, KeyError) as exc:
+                errors = [f"event 数据不可核验：{exc}"]
+            issues.extend(f"{cid}: {message}" for message in errors)
+            continue
+        candidates = []
         for ref in claim.get("evidence_refs") or []:
             if not isinstance(ref, dict):
                 continue
-            bundle = str(ref.get("bundle") or "")
-            entry = figures.get(bundle) or {}
-            fields_meta = entry.get("fields") or {}
-            structures = [s for s in (entry.get("structures") or [])
-                          if isinstance(s, dict)]
-            structure = next((s for s in structures
-                              if str(s.get("kind")) == str(ref.get("structure"))), None)
-            if structure is None:
-                structure = {"kind": str(ref.get("structure") or "")}
-            _merge(stats, _structure_stats(root, bundle, structure, fields_meta))
+            try:
+                stats, _, _ = _evidence(root, ref, figures)
+                candidates.append(stats)
+            except (OSError, ValueError, TypeError, IndexError) as exc:
+                issues.append(f"{cid}: 单项证据不可读取：{exc}")
+        for group in claim.get("evidence_sets") or []:
+            try:
+                candidates.append(_concat_grouped(root, claim, group, figures))
+            except (OSError, ValueError, TypeError, KeyError) as exc:
+                issues.append(f"{cid}: evidence_sets 不可合并：{exc}")
         min_rule = rule.get("min_drawable") or {}
-        ok = _check_checks(min_rule.get("checks") or [], stats,
-                           str(min_rule.get("mode") or "all"))
+        ok = any(_check_checks(min_rule.get("checks") or [], stats,
+                              str(min_rule.get("mode") or "all"))
+                 for stats in candidates)
         if not ok:
             issues.append(
                 f"{cid}: 数据不满足 {ctype} 的 min_drawable（{rule.get('rule')}）；"
-                f"实测 {stats}；④ 补数据或降级 claim")
+                f"独立证据集实测 {candidates}；④ 补数据或降级 claim")
         recommended = rule.get("recommended") or {}
-        if recommended and not _check_checks(
-                [recommended], stats, "all"):
+        if recommended and not any(_check_checks([recommended], stats, "all")
+                                   for stats in candidates):
             advisories.append(
                 f"{cid}: 低于 recommended（{recommended}）；⑤ 写统计 caveat")
     return {"checker": "claim_data_sufficiency", "issues": issues,

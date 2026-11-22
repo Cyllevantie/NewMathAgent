@@ -264,6 +264,12 @@ def build(map_doc: dict, plan_doc: dict | None = None,
                   f"- 颜色：{figure.get('color_family') or '_待填_'}",
                   f"- 重复理由：{figure.get('why_repeated') or '无'}", "",
                   f"- 构图说明：_待填_", ""]
+        if figure.get("explanation"):
+            project = HERE.parents[2]
+            if str(project) not in sys.path:
+                sys.path.insert(0, str(project))
+            from lib.visualization.explanation import report_lines
+            lines += report_lines(figure)
     lines += _design_section(map_doc, plan_doc)
     lines += _outside_section(warnings_doc)
     lines += _family_coverage(map_doc)

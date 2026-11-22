@@ -125,7 +125,7 @@ def _panel_axes(artist):
 
 
 def _registry_entry(registry, item):
-    key = item.get("folder") or item.get("index")
+    key = item.get("folder") or item.get("index") or item.get("atlas")
     entry = registry.get(key)
     if entry is None:
         entry = next((value for value in registry.values()
@@ -192,6 +192,9 @@ def _check_outside_overlaps(fig, specs, made, width_mm, height_mm,
     checks = []
     for item, panel in zip(specs, made):
         for ax in _panel_axes(panel):
+            heading = getattr(ax, "_fma_panel_heading", None)
+            if heading is not None:
+                checks.append((item, heading.get_window_extent(renderer), "面板标题"))
             if getattr(ax, "_fma_outside", False):
                 bbox = ax.get_tightbbox(renderer)
                 if bbox is not None:
@@ -223,7 +226,7 @@ def _check_outside_overlaps(fig, specs, made, width_mm, height_mm,
     canvas = fig.bbox
     for item, bbox, label in checks:
         panel = item.get("panel_id") or item.get("atlas")
-        if label == "框外图例/注记" or len(specs) > 1 or strict_outside:
+        if label in {"框外图例/注记", "面板标题"} or len(specs) > 1 or strict_outside:
             # Scene panels own a canvas contract.  Atlas legends may sit in
             # the page margin on a standalone canvas, so their canvas check
             # only applies once the panel shares a figure with neighbours.
@@ -266,6 +269,21 @@ def _check_outside_overlaps(fig, specs, made, width_mm, height_mm,
                     "独立 support 面板")
 
 
+def _place_panel_heading(ax, text, rect, width_mm, height_mm, ctx):
+    """Anchor an explicit heading above the planned rectangle in figure coordinates."""
+    if text is None:
+        return
+    if not isinstance(text, str) or not text.strip() or len(text.strip().splitlines()) != 1:
+        raise ValueError("options.panel_title 必须是非空的单行标题")
+    x, y, w, h = map(float, rect)
+    with panel_style(ctx, width_mm=w):
+        heading = ax.set_title(text.strip(), loc="left", y=0, pad=0,
+                               fontweight="bold", va="baseline")
+    heading.set_transform(ax.figure.transFigure)
+    heading.set_position((x / width_mm, (y + h + 1.25) / height_mm))
+    ax._fma_panel_heading = heading
+
+
 def render(fig, specs, *, width_mm: float = 160.0, height_mm: float = 100.0,
            ctx=None, strict_outside: bool = False,
            outside_warnings: list | None = None):
@@ -279,6 +297,7 @@ def render(fig, specs, *, width_mm: float = 160.0, height_mm: float = 100.0,
     for item in specs:
         atlas = str(item.get("atlas") or item.get("index") or "")
         call_kwargs = dict(item.get("kwargs") or {})
+        heading = (item.get("options") or {}).get("panel_title")
         color_family = call_kwargs.pop("color_family", None) or item.get("color_family")
         color_scope = (call_kwargs.pop("color_scope", None)
                        or item.get("color_scope", "category"))
@@ -301,6 +320,7 @@ def render(fig, specs, *, width_mm: float = 160.0, height_mm: float = 100.0,
                         w - left - right, h - bottom - top]
             ax = studio.axes_mm(fig, *rect, width_mm=width_mm,
                                 height_mm=height_mm)
+            ax._fma_panel_id = str(item.get("panel_id") or "")
             panel_ctx = ctx or studio.context(_atlas_root())
             # Scenes compile their labels from the panel width; the figure
             # context still says 160 mm, so bind the panel width explicitly.
@@ -322,12 +342,13 @@ def render(fig, specs, *, width_mm: float = 160.0, height_mm: float = 100.0,
                 with panel_style(panel_ctx, width_mm=rect[2]):
                     custom_panels.draw_custom(ax, atlas, item.get("data") or {},
                                               panel_ctx, **call_kwargs)
+            _place_panel_heading(ax, heading, item["rect_mm"], width_mm, height_mm, panel_ctx)
             made.append(ax)
             continue
         entry = _registry_entry(registry, item)
         if entry is None:
             raise KeyError(
-                f"unknown atlas panel {item.get('folder') or item.get('index')!r}")
+                f"unknown atlas panel {item.get('folder') or item.get('index') or atlas!r}")
         folder = next(k for k, v in registry.items() if v is entry)
         module = _load_module(folder)
         panel_ctx = ctx or getattr(module, "ctx", studio.context(_atlas_root()))
@@ -358,13 +379,17 @@ def render(fig, specs, *, width_mm: float = 160.0, height_mm: float = 100.0,
             ax = studio.axes_mm(fig, *rect, width_mm=width_mm,
                                 height_mm=height_mm,
                                 **({"projection": proj} if proj else {}))
+            ax._fma_panel_id = str(item.get("panel_id") or "")
             _check_heatmap_size(entry, data)
             with panel_style(panel_ctx, width_mm=rect[2]):
                 draw_with_ctx(ax, data, **kwargs)
             if endpoint_ticks:
                 include_endpoint_ticks(ax, "y", max_value=endpoint_max)
+            _place_panel_heading(ax, heading, rect, width_mm, height_mm, panel_ctx)
             made.append(ax)
         elif entry["medium"] == "subfigure":
+            if heading is not None:
+                raise ValueError("options.panel_title 适用于单轴面板；子图模板使用原有标题")
             sub_rect = rect
             if mixed_axes:
                 axes_rect = _template_axes_rect(module)
@@ -424,19 +449,24 @@ def render_bound(fig, specs, *, root, project_root=None,
                     bundles[name] = {key: npz[key] for key in npz.files}
             bundle = studio._translate_bundle(bundles[name], panel_ctx)
             atlas = str(item.get("atlas") or item.get("index") or "")
+            bind_opts = {key: value for key, value in (item.get("options") or {}).items()
+                         if key != "panel_title"}
             if custom_panels.is_custom(atlas):
                 if item.get("synth"):
                     item["data"] = {}
                 else:
                     item["data"] = custom_panels.bind_custom(
-                        atlas, item.get("field_map") or {}, bundle)
-                    item["kwargs"] = {**(item.get("options") or {}),
-                                      **(item.get("kwargs") or {})}
+                        atlas, item.get("field_map") or {}, bundle, root=root)
+                    item["kwargs"] = custom_panels.bind_options(
+                        atlas, {**bind_opts, **(item.get("kwargs") or {})}, root=root)
             else:
+                from director.bind_panel import bind_options
+                item["kwargs"] = bind_options(
+                    project_root or root, atlas, item.get("kwargs") or {}, data_root=root)
                 item["data"] = bind_panel(
                     project_root or root, atlas,
                     item.get("field_map") or {}, bundle,
-                    options=item.get("options"))
+                    options=bind_opts, data_root=root)
         bound.append(item)
     return render(fig, bound, width_mm=width_mm, height_mm=height_mm,
                   ctx=panel_ctx, strict_outside=strict_outside,

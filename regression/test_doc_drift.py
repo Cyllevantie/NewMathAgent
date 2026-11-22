@@ -18,8 +18,9 @@ import unittest
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
-# 单跑本模块时 `regression/` 不在 sys.path（discover 才会加）——
-# 下面两个用例要借 `test_workflow.load_server` 复用隔离工作区加载器。
+# 直接运行时也能导入阶段目录和隔离工作区加载器。
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 LIVE_GLOBS = ("lib/**/*.py", "lib/web/static/index.html", "skills/**/*.md",
@@ -37,60 +38,38 @@ def live_files():
     return [p for r, p in sorted(seen.items()) if r not in EXEMPT]
 
 
-class StageNumberingDriftTest(unittest.TestCase):
-    """旧阶段编号 / 旧门禁数不许再出现在 live 文本里。
+class LiveTextDriftTests(unittest.TestCase):
+    """检查会让阶段认错职责或提交件口径的旧文案。"""
 
-    当前编号：⑩=数学论证门禁、⑬=按评分判词返修、⑭=排版与版式、⑮=验收。
-    旧稿里 ⑩ 曾是排版、⑮ 曾是返修 —— 这类串会让读它的 agent 按错阶段行事。
-    字符串在断言里拼接构造，避免本文件自己命中自己的扫描。
-    """
-
-    # 只钉**语义上必然错误**的组合（「排版」只能指 ⑭、「验收」只能指 ⑮…）。
-    #   不钉带泛用动词的组合：`⑩ 无权/既不能/会打转` 会误伤事实正确的
-    #   「⑩（数学论证）只审不改，既不能改论文」这类句子 —— 动词不能绑阶段号。
-    STALE = [
+    # 只钉语义上必然错误的阶段号与职责组合。
+    STALE_NUMBERING = (
         re.compile(r"⑩\s*排版"), re.compile(r"⑩\s*独占"),
         re.compile(r"⑬\s*验收"), re.compile(r"⑭\s*评分标"),
         re.compile(r"⑮\s*按评分判词返修"), re.compile(r"共\s*6\s*道门禁"),
-    ]
+    )
+    STALE_APPENDIX = ("核心代码是否放在附录中", "无代码附录", "附录放核心代码",
+                      "附录是否包含核心代码")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.live_text = {p.relative_to(PROJECT).as_posix():
+                         p.read_text(encoding="utf-8", errors="replace") for p in live_files()}
 
     def test_no_stale_stage_numbering_in_live_files(self):
-        hits = []
-        files = live_files()
-        self.assertGreater(len(files), 50, "没扫到 live 文件 —— glob 写错了？")   # 正对照
-        for p in files:
-            text = p.read_text(encoding="utf-8", errors="replace")
-            for rx in self.STALE:
-                for m in rx.finditer(text):
-                    hits.append(f"{p.relative_to(PROJECT).as_posix()}: {m.group(0)}")
+        self.assertGreater(len(self.live_text), 50, "没扫到 live 文件")
+        hits = [f"{rel}: {match.group(0)}"
+                for rel, text in self.live_text.items()
+                for pattern in self.STALE_NUMBERING for match in pattern.finditer(text)]
         self.assertEqual(hits, [], "旧编号/旧口径残留（按当前 STAGES 改成新编号）：\n" + "\n".join(hits))
 
-
-class CodeAppendixDriftTest(unittest.TestCase):
-    """「核心代码置于附录」旧口径不许回流（R15：源码以散装 `.py` 进提交清单）。
-
-    2026-10-20 审计：`rubric_official` 的 5.7 / 12.1 / 附录A 与
-    `docs/CUMCM_2026_REQUIREMENTS.md:32` 冲突；三处已改写并在 `precedence.md` 增 R15。
-    这里扫全部 live 文本，防只改回一处、或换个文件再写一遍。
-    """
-    STALE = ("核心代码是否放在附录中", "无代码附录", "附录放核心代码",
-             "附录是否包含核心代码")
-
     def test_live_docs_do_not_require_source_code_in_appendix(self):
-        official = (PROJECT / "skills/12Rubric-final/references/rubric_official.md"
-                    ).read_text(encoding="utf-8")
-        precedence = (PROJECT / "skills/12Rubric-final/references/precedence.md"
-                      ).read_text(encoding="utf-8")
-        self.assertIn("散装 `.py`", official)          # 正对照：改写已落地
-        self.assertIn("R15", precedence)               # 正对照：仲裁条已登记
-        files = live_files()
-        self.assertGreater(len(files), 50, "没扫到 live 文件 —— glob 写错了？")   # 正对照
-        hits = []
-        for p in files:
-            text = p.read_text(encoding="utf-8", errors="replace")
-            for s in self.STALE:
-                if s in text:
-                    hits.append(f"{p.relative_to(PROJECT).as_posix()}: {s}")
+        official = self.live_text["skills/12Rubric-final/references/rubric_official.md"]
+        precedence = self.live_text["skills/12Rubric-final/references/precedence.md"]
+        self.assertIn("散装 `.py`", official)
+        self.assertIn("散装 `.py`", precedence)
+        self.assertIn("R15", precedence)
+        hits = [f"{rel}: {phrase}" for rel, text in self.live_text.items()
+                for phrase in self.STALE_APPENDIX if phrase in text]
         self.assertEqual(hits, [], "「源码排进附录」旧口径回流（R15）：\n" + "\n".join(hits))
 
 
@@ -153,10 +132,9 @@ class GateCountDriftTest(unittest.TestCase):
     """叙述里的「共 N 道门禁」必须等于 STAGES 里带 gate 的阶段数（数字从代码派生）。"""
 
     def test_narrative_gate_count_matches_stages(self):
-        import tempfile
-        from test_workflow import load_server
-        with tempfile.TemporaryDirectory() as tmp:
-            gates = sum(1 for s in load_server(Path(tmp)).STAGES if s.get("gate"))
+        from lib.web.stage_catalog import gate_ids
+
+        gates = len(gate_ids())
         text = (PROJECT / "skills/0Start-mathmodel/SKILL.md").read_text(encoding="utf-8")
         found = re.findall(r"共\s*(\d+)\s*道门禁", text)
         self.assertTrue(found, "0Start 里没写「共 N 道门禁」—— 哨兵覆盖不到")

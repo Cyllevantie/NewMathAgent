@@ -11,6 +11,11 @@ from pathlib import Path
 import numpy as np
 
 PROJECT = Path(__file__).resolve().parents[1]
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
+
+from regression.workspace_cases import workspace_case
+
 SKILL = PROJECT / "skills" / "research-figures"
 for path in (SKILL, SKILL / "atlas",
              SKILL / "data-figures" / "scripts", SKILL / "director"):
@@ -39,22 +44,19 @@ def _figures() -> dict:
 
 
 class ReferenceTemplateTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.claims = _claims()
-        cls.figures = _figures()
-
     def _first_panel(self, recipe: str, claim_id: str):
-        claim = self.claims[claim_id]
+        claim = _claims()[claim_id]
+        figures = _figures()
         for ref in claim.get("evidence_refs") or []:
             bundle = ref.get("bundle")
-            entry = self.figures.get(bundle) or {}
+            entry = figures.get(bundle) or {}
             panel = A.RECIPES[recipe](
                 PROJECT, {"figure_id": "test"}, claim, bundle, entry, ref)
             if panel:
                 return panel
         self.fail(f"{claim_id}: recipe {recipe} 没有产出")
 
+    @workspace_case
     def test_dual_axis_line_uses_two_units(self):
         panel = self._first_panel("dual_axis_line", "Q2.3")
         self.assertEqual(panel["atlas"], "D111")
@@ -63,11 +65,13 @@ class ReferenceTemplateTests(unittest.TestCase):
         self.assertIn("°C", panel["options"]["ylabel_left"])
         self.assertIn("K", panel["options"]["ylabel_right"])
 
+    @workspace_case
     def test_dual_axis_line_follows_the_claim_layer(self):
         panel = self._first_panel("dual_axis_line", "Q1.2")
         self.assertEqual(set(panel["field_map"]["left"]["dict"].values()), {"T_1800"})
         self.assertEqual(set(panel["field_map"]["right"]["dict"].values()), {"C_1800"})
 
+    @workspace_case
     def test_polar_field_follows_the_claim_grid(self):
         panel = self._first_panel("polar_field_section", "Q1.2")
         self.assertIn("C_field", panel["why"])
@@ -123,6 +127,7 @@ class ReferenceTemplateTests(unittest.TestCase):
         self.assertEqual(options["xlabel"], "max C")
         self.assertEqual(options["zlabel"], "值")
 
+    @workspace_case
     def test_claim_labels_reach_the_dual_axis_panel(self):
         panel = self._first_panel("dual_axis_line", "Q2.3")
         self.assertEqual(panel["options"]["ylabel_left"],
@@ -131,19 +136,28 @@ class ReferenceTemplateTests(unittest.TestCase):
                          "表面-中心温差 ΔT / K")
 
     def test_phase_timeline_converts_seconds_to_hours(self):
-        entry = self.figures["q2_temp_field"]
-        claim = {"claim_id": "T",
-                 "statement": "预热 1800 s 后进入恒温干燥阶段，"
-                              "t=1800 s 为转折点。"}
-        panel = A._phase_timeline(
-            PROJECT, {"figure_id": "test"}, claim, "q2_temp_field",
-            entry, {"bundle": "q2_temp_field"})
+        entry = {
+            "fields": {"time": {"roles": ["time"], "unit": "h"},
+                       "reading": {"roles": ["series"], "unit": "°C"}},
+            "structures": [{"kind": "series", "x": "time",
+                            "series": ["reading"]}],
+        }
+        claim = {"claim_id": "T", "statement": "1800 s 后进入第二阶段。"}
+        with tempfile.TemporaryDirectory(prefix="phase_timeline_") as td:
+            root = Path(td)
+            data = root / "figures/data"
+            data.mkdir(parents=True)
+            np.savez(data / "phase.npz", time=[0, 0.5, 1], reading=[20, 25, 30])
+            panel = A._phase_timeline(
+                root, {"figure_id": "test"}, claim, "phase",
+                entry, {"bundle": "phase"})
         self.assertIsNotNone(panel)
         phases = panel["field_map"]["phases"]["literal"]
         self.assertAlmostEqual(phases[0]["end"], 0.5)
         self.assertEqual(phases[0]["label"], "阶段 1")
         self.assertEqual(phases[1]["label"], "阶段 2")
 
+    @workspace_case
     def test_polar_field_section_slices_the_named_time(self):
         panel = self._first_panel("polar_field_section", "Q1.1")
         self.assertEqual(panel["atlas"], "D113")
@@ -155,6 +169,7 @@ class ReferenceTemplateTests(unittest.TestCase):
             self.assertEqual(npz["r"].shape, npz["values"].shape)
         self.assertIn("1800", panel["options"]["title"])
 
+    @workspace_case
     def test_d113_recipe_renders(self):
         panel = self._first_panel("polar_field_section", "Q1.1")
         ctx = studio.context(PROJECT)
@@ -177,6 +192,7 @@ class ReferenceTemplateTests(unittest.TestCase):
                     plt.close(fig)
             self.assertGreater(out.stat().st_size, 8_000)
 
+    @workspace_case
     def test_pareto_bars_sorts_and_accumulates(self):
         panel = self._first_panel("pareto_bars", "Q4.3")
         self.assertEqual(panel["atlas"], "D78")
@@ -208,6 +224,7 @@ class ReferenceTemplateTests(unittest.TestCase):
             finally:
                 plt.close(fig)
 
+    @workspace_case
     def test_paired_source_data_keeps_string_row_labels(self):
         import importlib.util
         path = PROJECT / "figures" / "make_figures.py"
@@ -233,10 +250,16 @@ class ReferenceTemplateTests(unittest.TestCase):
         import synthesis_ir as I
         profiles = P.load_profiles(PROJECT)
         grammar = P.load_grammar(PROJECT)
-        manifest = json.loads(
-            (PROJECT / "figures" / "DATA_MANIFEST.json").read_text(
-                encoding="utf-8"))
-        view = P.build_view(manifest["figures"]["q1_field"])
+        view = P.build_view({
+            "figure_id": "temperature",
+            "fields": {
+                "distance": {"roles": ["spatial"], "shape": [5], "unit": "cm"},
+                "time": {"roles": ["time"], "shape": [6], "unit": "s"},
+                "temperature": {"roles": ["value"], "shape": [6, 5], "unit": "°C"},
+            },
+            "structures": [{"kind": "grid", "x": "distance", "y": "time",
+                            "value": "temperature"}],
+        })
         options = {"lognorm": True, "isoline_levels": [30, 35],
                    "isoline_labels": False}
         plan = P.plan(profiles["D01"], view, options, grammar,

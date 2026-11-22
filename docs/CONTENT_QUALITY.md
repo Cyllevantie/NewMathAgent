@@ -1,5 +1,13 @@
 # 内容质量：题意、实现、证据与结论
 
+## 机械检查覆盖
+
+检查器在现有 JSON 报告的 `coverage` 中写 `{checker,id,status,reason,required}`；门禁按实际执行收集到同一份 `gate_decision.json`，挂起时在 `HIL_DECISION.md` 展示。状态为 `PASS`、`FAIL`、`UNVERIFIED` 或 `NOT_APPLICABLE`，不另建证据台账。
+
+`PASS` 只表示该行说明的已验证范围。缺依赖、坏输出、未执行和未知版本写 `UNVERIFIED`；不适用必须给出原因。问题契约 v1 的扩展检查写 `legacy_scope`，v2 未声明扩展写 `not_declared`，严格网格关闭写 `strict_disabled`，均为 `NOT_APPLICABLE`。创新护栏 v1 可按原比较规则通过，但不获得 v2 单位认证。图来源检查只认证实证字段；兼容保留的标签与阈值不因此成为来源已认证。
+
+必需检查未验证时不能将原 `PASS` 当作完成；已有硬失败保留原根因与返修目标。`check_coverage_unverified` 属机械检查未完成，重试按首轮处理。当前覆盖接口先接问题契约、创新护栏、图计划／来源和交付复现，其他检查仍按各自协议判断，不能将此表称为所有检查的完整认证。
+
 本协议用于维护通用Agent，不预设某个赛题的模型或答案。启用条件为 config/content_quality.json 存在。Web门禁要求裁决JSON版本2；旧报告保留，但不能仅靠旧PASS作为新版合格证据。程序能检查结构、引用与已声明语义，不能自动理解全部题意或证明审查结论真实。
 
 ## 阶段责任

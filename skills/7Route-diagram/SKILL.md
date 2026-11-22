@@ -44,6 +44,16 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
   由 ⑧/驱动转 ⑤，别把图面问题做成数据交回 —— 一次来回要重跑
   ④⑤⑥⑦⑧，小时级，换来的只是图面改动、一行数值都不动。数据充分性由 ⑤/⑥ 判，不归本阶段。
 
+## 解释设计与局部精修
+
+先确认项目 Python 能启动。若权限或进程启动失败，至多试一次已配置的等价工具。仍失败时，
+在 `DRAWIO_REPORT.md` 记录实际错误、缺失成品和未验证项，保留冻结输入。
+
+解释方程、边界、离散或坐标变换的关键机理图，选模板前按 `references/explanation.md` 定本图要讲清的计算关系。先在 `explanation` 写出模型依据和对应图元，再选视图、组件与布局。
+候选的 `adapt.mode` 表示适配策略；`readiness` 表示已核实的执行条件。先看已就绪 shortlist，必要时展开全池；未覆盖的配方按待确认处理，不把策略当作就绪认证。
+compose 草稿默认只规划；决定采用后用 `--execute-plan` 执行同一份计划，再建 spec。派生与来源认证沿已有协议，⑥来源仅按 `docs/ROBUSTNESS_SOURCES.md` 使用已认证标量。
+重点图交审前完成一次有限精修并查看全篇图集。已有 polish queue 先用 `python -m lib.visualization.polish_queue --root .` 校验；无效请求不执行，结构有效不等于已被应用。
+
 ## 必须产出
 
 在当前工作目录创建或更新：
@@ -99,7 +109,7 @@ reports/FIGURE_PLAN.md            # 本阶段定稿：放置/body_must/absorbed_
 - `fig_roadmap` 按 `references/route-diagram.md` §5 的 **20–35 个框、层级 ≤ 4 层**（不是 ≤ 12；每个框仍只放一个事实）；其余非数据图按小图口径 **节点 ≤ 8 个、层级 ≤ 3 层**。横向展开宽度不超过版面宽（≈160mm）。
 - 超了就拆成两张（按子问题或按阶段），或把可枚举的细节改成论文里的表格——
   表格读起来比一张塞满字的巨图快得多，也更专业。
-- 图里不塞长句：节点文字 ≤10 字/行、最多 2 行；解释、公式、判据一律留在正文。
+- 流程框文字 ≤10 字/行、最多 2 行；长解释和推导留正文。流程节点上限不用于离散网格节点；几何对象的必要短数学标注按 `references/explanation.md` 绑定用途与模型来源。
 
 ## 0. 当前定稿样式（先看这一节，再看后面的通用规则）
 
@@ -125,6 +135,7 @@ reports/FIGURE_PLAN.md            # 本阶段定稿：放置/body_must/absorbed_
   生成器会给出 `custom:threshold_timeline` / `custom:ecdf`；它们是 `studio` 基元的
   声明式面板，`render_panels` 直接画，不用手写 figure.py。field_map 写
   `series`（x/y/label）和 `level`，见 `director/custom_panels.py`。
+  literal 的类型、来源和单位按 `docs/VISUALIZATION.md`「数据图契约」登记；实证结果不能改称标签或题给常量。
   已有 figure_map 时重跑候选加 `--used reports/figure_map.json`，已用模板降权；
   要一份多样性草稿加 `--diverse`（`diverse_picks` 只是按未用优先的分数贪心，
   仍需按 `when/avoid` 复核，不能盲用；D43/D33/D30 这类容易语义错位）。
@@ -388,6 +399,7 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
 主图至少记录 **2 个不同家族的 alternatives**（带淘汰理由），并写进
 `reports/figure_map.json`；`director/check_figure_map.py` 与
 `director/check_figure_diversity.py` 会机械核对。
+只有一个合理编码时写 `single_encoding_reason`；池外选择写 `off_pool_reason`，主图 hero 仍须满足角色适用性。编码已合适时，在既有候选预算内比较视图组织和主辅比例，不做候选全排列。
 
 ### 2. 候选生成（落 `tmp/`，不登记）
 

@@ -11,8 +11,10 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parents[1]
 SKILL = PROJECT / "skills" / "research-figures"
 sys.path.insert(0, str(SKILL))
+sys.path.insert(0, str(PROJECT))
 
 import director.check_atlas_applicability as A  # noqa: E402
+from regression.workspace_cases import workspace_case  # noqa: E402
 
 
 def _write(root: Path, contract: dict, taxonomy: dict, app: dict | None) -> None:
@@ -111,6 +113,7 @@ class ApplicabilityTests(unittest.TestCase):
         result = A.check(PROJECT)
         self.assertEqual(result["advisories"], [])
 
+    @workspace_case
     def test_production_heroes_are_annotated_as_hero(self):
         from director.check_common import applicable_level
         claims = {c["claim_id"]: c for c in json.loads(

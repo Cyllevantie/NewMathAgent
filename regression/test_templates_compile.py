@@ -69,8 +69,8 @@ def families():
     return [m.parent for m in sorted(TEMPLATES.glob("*/*/main.tex"))]
 
 
-@unittest.skipIf(XELATEX is None, XELATEX_WHY)
 class TemplateCompileTests(unittest.TestCase):
+    @unittest.skipIf(XELATEX is None, XELATEX_WHY)
     def test_every_template_family_compiles(self):
         fams = families()
         self.assertTrue(fams, "找不到任何模板族")

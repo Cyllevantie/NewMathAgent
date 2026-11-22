@@ -16,7 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[2]
 ATLAS = PROJECT / "skills" / "research-figures" / "atlas"
-for path in (str(HERE), str(ATLAS)):
+for path in (str(PROJECT), str(HERE), str(ATLAS)):
     if path not in sys.path:
         sys.path.insert(0, path)
 
@@ -27,6 +27,7 @@ import matplotlib.pyplot as plt
 from atlas_runtime import studio
 from custom_panels import scene_reserve
 from scene_compiler import compile_scene
+from lib.visualization.render_facts import write_meta
 
 
 def render(scene: dict, out_path: str | Path, *, width: float = 6.4,
@@ -34,7 +35,11 @@ def render(scene: dict, out_path: str | Path, *, width: float = 6.4,
            width_mm: float | None = None,
            height_mm: float | None = None,
            axes_rect_mm: tuple[float, float, float, float] | None = None,
-           type_mm: float | None = None, tight: bool = True) -> Path:
+           type_mm: float | None = None, tight: bool = True,
+           root: str | Path | None = None) -> Path:
+    """Render a fixed-canvas delivery or a cropped, uncertified preview."""
+    if root is not None and tight:
+        raise ValueError("交付Scene必须保持固定画布；请设置 tight=False / --no-tight")
     if width_mm:
         width = float(width_mm) / 25.4
     if height_mm:
@@ -60,8 +65,9 @@ def render(scene: dict, out_path: str | Path, *, width: float = 6.4,
             type_width = float(type_mm or w)
         else:
             type_width = float(type_mm) if type_mm else width_mm
-    ctx = (studio.context(PROJECT, width_mm=type_width) if type_width
-           else studio.context(PROJECT))
+    context_root = Path(root).resolve() if root is not None else PROJECT
+    ctx = (studio.context(context_root, width_mm=type_width) if type_width
+           else studio.context(context_root))
     typo = studio._typo(ctx, type_width)
     mpl.rcParams.update({
         "font.family": "sans-serif",
@@ -88,6 +94,9 @@ def render(scene: dict, out_path: str | Path, *, width: float = 6.4,
     out.parent.mkdir(parents=True, exist_ok=True)
     kwargs = {"bbox_inches": "tight"} if tight else {}
     fig.savefig(out, dpi=int(dpi), facecolor="white", **kwargs)
+    write_meta(fig, out.with_suffix(""), root=root,
+               metadata={"fixed_canvas": not tight,
+                         "render_scope": "delivery" if root is not None else "preview"})
     plt.close(fig)
     return out
 
@@ -109,12 +118,14 @@ def main(argv=None) -> int:
     parser.add_argument("--no-tight", action="store_true",
                         help="keep the declared canvas instead of tight bbox")
     parser.add_argument("--dpi", type=int, default=300)
+    parser.add_argument("--root", default=None,
+                        help="explicit delivery workspace; requires --no-tight")
     args = parser.parse_args(argv)
     scene = json.loads(Path(args.scene).read_text(encoding="utf-8-sig"))
     print(render(scene, args.out, width=args.width, height=args.height,
                  dpi=args.dpi, width_mm=args.width_mm,
                  height_mm=args.height_mm, axes_rect_mm=args.axes_rect,
-                 type_mm=args.type_mm, tight=not args.no_tight))
+                 type_mm=args.type_mm, tight=not args.no_tight, root=args.root))
     return 0
 
 

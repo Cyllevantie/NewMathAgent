@@ -10,11 +10,17 @@ from pathlib import Path
 from unittest import mock
 
 PROJECT = Path(__file__).resolve().parents[1]
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
+
+from regression.workspace_cases import workspace_case
+
 DIRECTOR = PROJECT / "skills" / "research-figures" / "director"
 if str(DIRECTOR) not in sys.path:
     sys.path.insert(0, str(DIRECTOR))
 
 import matplotlib.image as mpimg  # noqa: E402
+import numpy as np  # noqa: E402
 import check_synthesis_print as PRINT  # noqa: E402
 import schematic_ir as S  # noqa: E402
 import synthesis_ir as I  # noqa: E402
@@ -31,44 +37,72 @@ def _view(figure_id: str) -> dict:
     return P.build_view(_manifest()["figures"][figure_id])
 
 
+def _series_view(bundle="signal"):
+    return P.build_view({
+        "figure_id": bundle,
+        "fields": {"time": {"roles": ["time"], "shape": [4], "unit": "s"},
+                   "reading": {"roles": ["value"], "shape": [4], "unit": "1"}},
+        "structures": [{"kind": "series", "x": "time", "series": ["reading"]}],
+    })
+
+
+def _grid_view():
+    return P.build_view({
+        "figure_id": "temperature",
+        "fields": {
+            "distance": {"roles": ["spatial"], "shape": [4], "unit": "cm"},
+            "time": {"roles": ["time"], "shape": [5], "unit": "s"},
+            "temperature": {"roles": ["value"], "shape": [5, 4], "unit": "°C"},
+        },
+        "structures": [{"kind": "grid", "x": "distance", "y": "time",
+                        "value": "temperature"}],
+    })
+
+
 class SynthesisRenderTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.profiles = P.load_profiles(PROJECT)
         cls.grammar = P.load_grammar(PROJECT)
 
-    def ir(self, atlas, figure_id, *, allow_p4=False, **options):
-        plan = P.plan(self.profiles[atlas], _view(figure_id), options,
+    def ir(self, atlas, source, *, allow_p4=False, **options):
+        view = _view(source) if isinstance(source, str) else source
+        plan = P.plan(self.profiles[atlas], view, options,
                       self.grammar, allow_p4=allow_p4)
         self.assertNotEqual(plan["mode"], "blocked", plan["missing"])
         return I.build_ir(plan, self.profiles[atlas], claim_id="test",
                           options=options)
 
     def test_ir_is_deterministic_and_data_specific(self):
-        first = self.ir("D69", "convergence")
-        second = self.ir("D69", "convergence")
+        first = self.ir("D69", _series_view())
+        second = self.ir("D69", _series_view())
         self.assertEqual(first["id"], second["id"])
-        other = self.ir("D69", "q1_profiles")
+        other = self.ir("D69", _series_view("second_signal"))
         self.assertNotEqual(first["id"], other["id"])
         self.assertEqual(first["mark"]["type"], "series_line")
 
     def test_blocked_plan_cannot_make_an_ir(self):
-        plan = P.plan(self.profiles["D06"], _view("q1_profiles"), {},
+        plan = P.plan(self.profiles["D06"], _series_view(), {},
                       self.grammar)
         self.assertEqual(plan["mode"], "blocked")
         with self.assertRaises(I.SynthesisError):
             I.build_ir(plan, self.profiles["D06"])
 
-    def test_materialize_series_and_matrix(self):
-        plan = P.plan(self.profiles["D18"], _view("q1_field"),
-                      {"structure": {"kind": "grid", "value": "T_field"}},
-                      self.grammar)
-        arrays = I.materialize(plan["bindings"]["matrix"], PROJECT,
-                               default_bundle="q1_field")
+    def test_materialize_matrix(self):
+        plan = P.plan(self.profiles["D18"], _grid_view(), {}, self.grammar)
+        with tempfile.TemporaryDirectory(prefix="synth_grid_") as td:
+            root = Path(td)
+            data = root / "figures/data"
+            data.mkdir(parents=True)
+            np.savez(data / "temperature.npz", distance=np.arange(4),
+                     time=np.arange(5), temperature=np.arange(20).reshape(5, 4))
+            arrays = I.materialize(plan["bindings"]["matrix"], root,
+                                   default_bundle="temperature")
         self.assertEqual(arrays["matrix"].ndim, 2)
         self.assertEqual(len(arrays["rows"]), arrays["matrix"].shape[0])
         self.assertEqual(len(arrays["columns"]), arrays["matrix"].shape[1])
 
+    @workspace_case
     def test_three_real_samples_render(self):
         samples = [
             ("D69", "convergence", {}),
@@ -89,6 +123,7 @@ class SynthesisRenderTests(unittest.TestCase):
                     self.assertGreaterEqual(image.shape[1], 400)
                     self.assertEqual(result["dpi"], 300)
 
+    @workspace_case
     def test_extended_marks_render(self):
         samples = [
             ("D55", "q4_material", {}),
@@ -108,6 +143,7 @@ class SynthesisRenderTests(unittest.TestCase):
                     self.assertTrue(out.is_file())
                     self.assertGreater(out.stat().st_size, 8_000)
 
+    @workspace_case
     def test_source_rows_export(self):
         cases = [
             ("D69", "convergence", {}, ["series", "x", "y"]),
@@ -125,6 +161,7 @@ class SynthesisRenderTests(unittest.TestCase):
                 self.assertTrue(rows)
                 self.assertTrue(all(len(row) == len(header) for row in rows))
 
+    @workspace_case
     def test_field3d_samples_render(self):
         options = {"quantity": "temperature", "literals": {"level": 30}}
         with tempfile.TemporaryDirectory(prefix="synth_p4_") as td:
@@ -140,6 +177,7 @@ class SynthesisRenderTests(unittest.TestCase):
                     self.assertTrue(out.is_file())
                     self.assertGreater(out.stat().st_size, 10_000)
 
+    @workspace_case
     def test_p4_waterfall_and_circular_render(self):
         cases = [("D96", "q1_field", {}), ("D74", "q4_effects", {})]
         with tempfile.TemporaryDirectory(prefix="synth_p4b_") as td:
@@ -225,6 +263,7 @@ class SynthesisRenderTests(unittest.TestCase):
                     self.assertEqual(header, ["kind"])
                     self.assertEqual(rows, [[kind]])
 
+    @workspace_case
     def test_category_marks_render(self):
         cases = [
             ("D14", "q4_effects", "lollipop"),
@@ -249,6 +288,7 @@ class SynthesisRenderTests(unittest.TestCase):
                     header, rows = I.export_rows(ir, PROJECT)
                     self.assertTrue(header and rows)
 
+    @workspace_case
     def test_p4_bars3d_density_and_front_render(self):
         cases = [
             ("D73", "q1_field", {}, "bars3d"),
@@ -270,6 +310,7 @@ class SynthesisRenderTests(unittest.TestCase):
                     self.assertTrue(out.is_file())
                     self.assertGreater(out.stat().st_size, 10_000)
 
+    @workspace_case
     def test_field_waterfall_keeps_its_grid_profile_mark(self):
         ir = self.ir("D03", "q2_moist_field")
         self.assertEqual(ir["mark"]["type"], "grid_profiles")
@@ -277,11 +318,13 @@ class SynthesisRenderTests(unittest.TestCase):
         self.assertEqual(header, ["x", "profile", "value"])
         self.assertTrue(rows)
 
+    @workspace_case
     def test_print_gate_rejects_single_value_groups(self):
         ir = self.ir("D36", "q4_effects")
         issues = PRINT._check_one(ir, PROJECT, self.profiles["D36"])
         self.assertTrue(any("4" in issue for issue in issues), issues)
 
+    @workspace_case
     def test_p4_grouped_circular_bars_render(self):
         options = {"group_labels": ["Q3", "Q4"]}
         plan = P.plan(self.profiles["D74"], _view("sensitivity"), options,
@@ -300,6 +343,7 @@ class SynthesisRenderTests(unittest.TestCase):
             self.assertTrue(out.is_file())
             self.assertGreater(out.stat().st_size, 10_000)
 
+    @workspace_case
     def test_p4_new_marks_export_source_rows(self):
         bars = self.ir("D73", "q1_field", allow_p4=True)
         self.assertEqual(I.export_rows(bars, PROJECT)[0],
@@ -315,7 +359,7 @@ class SynthesisRenderTests(unittest.TestCase):
                          ["x", "y", "value"])
 
     def test_claim_labels_and_units_override_field_names(self):
-        ir = self.ir("D73", "q1_field", allow_p4=True,
+        ir = self.ir("D73", _grid_view(), allow_p4=True,
                      labels={"x": "月份", "y": "年份", "z": "温度"},
                      units={"z": "℃"})
         self.assertEqual(ir["mark"]["labels"],
@@ -363,7 +407,7 @@ class SynthesisRenderTests(unittest.TestCase):
                 self.assertGreater(out.stat().st_size, 10_000)
 
     def test_ir_validation(self):
-        ir = self.ir("D69", "convergence")
+        ir = self.ir("D69", _series_view())
         self.assertTrue(I.validate_ir(ir)["ok"])
         bad = json.loads(json.dumps(ir))
         bad["id"] = "synth:line:tampered"
@@ -375,8 +419,9 @@ class SynthesisRenderTests(unittest.TestCase):
         wrong_family["mark"]["type"] = "bars3d"
         self.assertFalse(I.validate_ir(wrong_family)["ok"])
 
+    @workspace_case
     def test_print_gate_flags_a_dense_scatter_matrix(self):
-        ok_ir = self.ir("D69", "convergence")
+        ok_ir = self.ir("D69", _series_view())
         self.assertEqual(
             PRINT._check_one(ok_ir, PROJECT, self.profiles["D69"]), [])
         dense_ir = self.ir("D20", "q1_profiles")
@@ -384,7 +429,7 @@ class SynthesisRenderTests(unittest.TestCase):
         self.assertTrue(any("scatter_matrix" in issue for issue in issues))
 
     def test_ir_keeps_provenance(self):
-        ir = self.ir("D69", "convergence")
+        ir = self.ir("D69", _series_view())
         self.assertEqual(ir["provenance"]["template"], "D69")
         self.assertEqual(ir["provenance"]["claim_id"], "test")
         self.assertTrue(ir["provenance"]["plan_reasons"])

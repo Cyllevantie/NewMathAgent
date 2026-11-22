@@ -2,6 +2,30 @@
 
 适用阶段：analysis（② 建模设计）初步组织论证；drawio（⑦）选择解释性几何图；write（⑨ 论文撰写）分配篇幅；**format（⑭）独占排版/版式/篇幅预算/编译**；verify（⑮）只读验收。此协议改善表达，不改变模型、数据或数学结论。
 
+## 提交包独立复现
+
+为可执行结果在现有 `reports/SUBMISSION_MANIFEST.json` 中声明一个可快速重算的小算例。运行说明逐字包含对应命令；输入、依赖脚本和文件路径均按最终提交包布局组织。参考结构：
+
+```json
+"smoke": {
+  "schema_version": 1,
+  "manual": {"file": "运行说明.md", "quote": "python run_all.py --smoke"},
+  "command": ["{python}", "run_all.py", "--smoke"],
+  "timeout": 30,
+  "expected": [
+    {"artifact": "smoke-result.json", "pointer": "/objective", "value": 3.0, "atol": 1e-8},
+    {"artifact": "smoke-result.json", "pointer": "/r", "value": [[0, 1, 2], [0, 0.5, 1]]},
+    {"artifact": "smoke-result.json", "pointer": "/field", "value": [[10, 11, 12], [20, 21, null]]}
+  ]
+}
+```
+
+期望结果来自可独立核对的小算例，不能把待验脚本当前输出照抄成标准。`value` 按 JSON 类型、嵌套形状和逐元素比较，空白用 `null`；数字只接受有限值，`atol` 为绝对容差。每个声明的结果文件都必须重新生成，不能用包内旧答案加空跑冒充复现。命令仅支持包内 Python 脚本，超时不超过60秒。
+
+链尾正式 `package + check` 完成后，含 `smoke` 声明的清单自动触发独立副本运行；未通过则收口失败。中途打包不运行；无该声明的清单保持原布局验收范围。手动复核用 `python -m lib.delivery smoke`，沿用面板配置的产物目录，结果写 `reports/DELIVERY_CHECK.json`。
+
+复现记录包含输入包哈希、实际解释器、argv、返回码和逐项结果。普通 `report` 不执行代码；只有输入包哈希仍一致时复用旧回执，并标 `reused`。无回执或包已改变时，执行验收为 `UNVERIFIED`，不能称已重跑；原布局检查状态独立保留。该步骤证明声明小算例能从包内运行，不提供操作系统沙箱，也不等于大规模主算例已全部重算。
+
 > 写作与终验时另读 `docs/WRITING_QUALITY.md` 的两节：
 > **「图表引用：不许整句只指路」**（`…路线如图 1 所示。` 这种整句指路必须改写）
 > 与 **「关键结论与数字要加粗」**（每个小问的结论数字要能一眼看到）。

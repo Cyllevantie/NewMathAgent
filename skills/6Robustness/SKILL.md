@@ -16,7 +16,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 ## 结构化数值与独立校验
 
-本阶段：`python -m lib.result_contract build`（复用已存结果，不默认重跑优化器）；细节见 docs/RESULT_CONTRACT.md。
+复用已存数值时用 `python -m lib.result_contract build` 登记；主结论或强声明的定向对照，按 `docs/RESULT_CONTRACT.md` 的 `experiment` 协议用 `execute`，保留基线与扰动的独立路径并声明允许变化项、保持项和实际重抽样单位。运行事实由运行器生成，收尾用 `audit` 核对覆盖；在既有稳健性结果与 manifest 中引用登记，不重写 CLAIMS 或另建运行台账。
 
 ## 通用绘图协议
 
@@ -53,7 +53,8 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
   （supporting/关键处理）或 `status=downgraded` + `downgrade_reason`；**不要改设计台账**
   （`INNOVATION_LEDGER.json` 是 ② 的字段）。否则 ⑨ 的 write 检查会拒绝它。
   **主答案护栏（只对 kind=innovation；contribution 不适用）**：若该项让主答案偏离基线超过
-  `primary_guard.allowed_relative_change`，
+  护栏声明的限额，先按局部 `schema_version` 选择口径：v1 用 `allowed_relative_change`，
+  v2 按 `mode/scale_type/unit` 和 `limit` 及对应尺度参数核对。
   稳健性检验必须包含“这个偏离在扰动下是否仍存在、是否有独立证据支持”；只是“扰动后仍然偏离”
   不构成证据。没有独立证据 → 该项应已在 ④ 被降级；若仍 `adopted`，回 ④ 补降级，不要在本阶段
   用 `survives=false` 替它洗白。
@@ -79,6 +80,8 @@ python lib/web/check_data_freeze.py --root .
 
 - C 线：`figures/derived_manifest.json` 与 `FIGURE_DATA_CONTRACT` 探针；派生视图/自定义变换定义可回查。
 - D 线：`lib/web/check_claim_data_sufficiency.py`；claim 所需字段/网格确实进入 bundle。
+- 供⑦作图的预授权标量按 `docs/ROBUSTNESS_SOURCES.md` 用 `execute` 运行并核验；
+  在现有交付记录里引用实际 execution_id。
 - 通过后写 `figures/DATA_FREEZE.json`（owner=`6Robustness`）：`source_hash`、`derived_contract`、`transform_code`、`robustness_outputs`、`robustness_evidence`、`claims`；再跑 `check_data_freeze.py` 直到 PASS。
 - 冻结后 ⑦ 不回 ④；⑧ 的**机械地板** `[lock:data]` 由驱动转 ⑤；⑧ 复核自己发现的数据问题只记 `KNOWN_DATA_ISSUES`。
 

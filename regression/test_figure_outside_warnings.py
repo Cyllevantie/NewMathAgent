@@ -15,7 +15,7 @@ for path in (PROJECT, DIRECTOR):
 
 import build_visual_review as B  # noqa: E402
 import check_visual_review as C  # noqa: E402
-from figures import make_figures as M  # noqa: E402
+from regression.workspace_cases import workspace_case  # noqa: E402
 
 
 def _map():
@@ -99,8 +99,10 @@ class OutsideWarningReviewTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertTrue(any("框外警告" in issue for issue in result["issues"]))
 
+    @workspace_case
     def test_ledger_merge_only_replaces_rendered_figures(self):
         import json
+        from figures import make_figures as M
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "OUTSIDE_WARNINGS.json"
             path.write_text(json.dumps({"warnings": [{

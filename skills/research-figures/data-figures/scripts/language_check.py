@@ -27,6 +27,14 @@ import json
 import re
 from pathlib import Path
 
+try:
+    from lib.visualization import render_facts
+except ModuleNotFoundError as exc:
+    if exc.name not in {"lib", "lib.visualization"}:
+        raise
+    # Standalone atlas demos still use the unannotated text rules.
+    render_facts = None
+
 RULES_REL = "skills/research-figures/data-figures/assets/language_rules.json"
 LABEL_MAP_REL = "reports/FIGURE_LABELS.json"
 CONTEXT_REL = "reports/FIGURE_CONTEXT.json"
@@ -202,7 +210,8 @@ def _data_label_issues(text: str, raw_labels: set[str], label_map: dict[str, str
 def span_problems(text: str, language: str | None, rules: dict,
                   labels: set[str] | None = None,
                   raw_labels: set[str] | None = None,
-                  label_map: dict[str, str] | None = None) -> list[str]:
+                  label_map: dict[str, str] | None = None, *,
+                  annotation=None, root=None) -> list[str]:
     text = _norm(text)
     if not text:
         return []
@@ -222,8 +231,8 @@ def span_problems(text: str, language: str | None, rules: dict,
     # the pixels.  This is language-independent, so check it before the
     # zh/en branches and before the data-label allowlist.
     if "=" in text:
-        return [f"图内文字含等号「{text}」；不要写 x=y 这种描述，"
-                f"改用冒号/文字（等式留给正文或图注）"]
+        if render_facts is None or not render_facts.annotation_valid(root, annotation, text=text):
+            return [f"图内文字含等号「{text}」；几何对象的必要数学标注须绑定用途和模型来源"]
     # The middle dot is a separator the user rejected in figure labels
     # ("是·达标", "M4·alcohol", "A · B").  Keep it only for real unit
     # products such as kg·kg⁻¹ / N·m.  Anything left after removing unit
@@ -323,9 +332,22 @@ def pdf_problems(root: Path, pdf: Path, language: str | None = None,
     label_map = load_label_map(root)
     problems: list[str] = []
     seen: set[str] = set()
-    for span in pdf_text_spans(pdf):
-        for problem in span_problems(span, language, rules, labels,
-                                     raw_labels, label_map):
+    try:
+        try:
+            import pymupdf as fitz
+        except ImportError:
+            import fitz
+        with fitz.open(pdf) as doc:
+            spans = [span for page in doc for block in page.get_text("dict").get("blocks", [])
+                     for line in block.get("lines", []) for span in line.get("spans", [])]
+    except Exception:
+        spans = [{"text": text, "bbox": []} for text in pdf_text_spans(pdf)]
+    for span in spans:
+        text = _norm(span.get("text", ""))
+        annotation = (render_facts.pdf_annotation(root, pdf, text, span.get("bbox", []))
+                      if render_facts is not None and "=" in text else None)
+        for problem in span_problems(text, language, rules, labels,
+                                     raw_labels, label_map, annotation=annotation, root=root):
             key = problem.lower()
             if key in seen:
                 continue

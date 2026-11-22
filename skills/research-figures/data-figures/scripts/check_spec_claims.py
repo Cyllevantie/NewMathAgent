@@ -39,6 +39,9 @@ except Exception:
     pass
 
 ROOT_DEFAULT = Path(__file__).resolve().parents[4]
+if str(ROOT_DEFAULT) not in sys.path:
+    sys.path.insert(0, str(ROOT_DEFAULT))
+from lib.visualization.event_contract import event_issues, evidence_set_issues
 P_RE = re.compile(
     r"(?<![A-Za-z])[pP](?:\s*[-_]?value|\s*值)?\s*"
     r"(<=|>=|≤|≥|=|≈|<|>)\s*"
@@ -373,6 +376,9 @@ def check_manifest(root: Path) -> dict:
                 "figures": []}
     figures = data.get("figures") if isinstance(data.get("figures"), dict) else {}
     issues = []
+    for cid, claim in _claims_index(root).items():
+        issues.extend(f"{cid}: {message}" for message in
+                      event_issues(claim) + evidence_set_issues(claim))
     if data.get("schema_version") != 2:
         issues.append(f"{path.as_posix()}: schema_version 必须是 2")
     for fid, entry in sorted(figures.items()):

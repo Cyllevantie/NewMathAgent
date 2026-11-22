@@ -1,0 +1,21 @@
+{
+  "figure_id": "fig_q4_shrinkage",
+  "panel": {
+    "panel_id": "c",
+    "role": "diagnostic",
+    "claim_id": "Q4.2",
+    "atlas": "D02",
+    "bundle": "q4_field",
+    "fields": ["xi", "t_h", "C_field"],
+    "field_map": {
+      "x": "xi", "y": "t_h", "z": "C_field",
+      "level": {"literal": 0.15}
+    },
+    "options": {
+      "quantity": "moisture",
+      "xlabel": "物理半径 r / cm（材料坐标 ξ）",
+      "ylabel": "时间 / h",
+      "colorbar_label": "C / (kg/kg)"
+    }
+  }
+}

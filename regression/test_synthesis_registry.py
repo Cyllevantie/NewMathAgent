@@ -20,18 +20,26 @@ import synthesis_planner as P  # noqa: E402
 
 
 def _sample_ir() -> dict:
-    m = json.loads((PROJECT / P.MANIFEST_REL).read_text(encoding="utf-8"))
-    profiles = P.load_profiles(PROJECT)
-    grammar = P.load_grammar(PROJECT)
-    plan = P.plan(profiles["D73"], P.build_view(m["figures"]["q1_field"]),
-                  {}, grammar, allow_p4=True)
-    return I.build_ir(plan, profiles["D73"], claim_id="Q4.3")
+    profile = P.load_profiles(PROJECT)["D73"]
+    view = P.build_view({
+        "figure_id": "sample",
+        "fields": {
+            "distance": {"shape": [4], "roles": ["spatial"], "unit": "cm"},
+            "time": {"shape": [5], "roles": ["time"], "unit": "s"},
+            "temperature": {"shape": [5, 4], "roles": ["value"], "unit": "°C"},
+        },
+        "structures": [{"kind": "grid", "x": "distance", "y": "time",
+                        "value": "temperature"}],
+    })
+    plan = P.plan(profile, view, {}, P.load_grammar(PROJECT), allow_p4=True)
+    return I.build_ir(plan, profile, claim_id="C1")
 
 
 class SynthesisRegistryTests(unittest.TestCase):
     def setUp(self):
-        self.td = tempfile.TemporaryDirectory(prefix="synth_registry_")
-        self.root = Path(self.td.name)
+        temp = tempfile.TemporaryDirectory(prefix="synth_registry_")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
         (self.root / "reports").mkdir()
         self.map = self.root / "reports" / "figure_map.json"
         self.map.write_text(json.dumps({
@@ -40,21 +48,18 @@ class SynthesisRegistryTests(unittest.TestCase):
                 "figure_id": "f",
                 "panels": [{
                     "panel_id": "p",
-                    "claim_id": "Q4.3",
+                    "claim_id": "C1",
                     "synth": {"ir": _sample_ir()},
                 }],
             }],
         }, ensure_ascii=False), encoding="utf-8")
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def test_registry_is_derived_from_the_map(self):
         built = R.build(self.root)
         self.assertTrue(built["ok"], built["issues"])
         self.assertEqual(built["summary"]["entries"], 1)
         self.assertEqual(built["entries"][0]["based_on"], "D73")
-        self.assertEqual(built["entries"][0]["claims"], ["Q4.3"])
+        self.assertEqual(built["entries"][0]["claims"], ["C1"])
         self.assertEqual(built["entries"][0]["sources"], ["figure_map"])
 
     def test_checker_requires_a_fresh_registry(self):

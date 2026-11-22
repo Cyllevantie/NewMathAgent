@@ -88,6 +88,8 @@ python skills/research-figures/director/check_visual_repetition.py --map reports
 它报问题就直接判 FAIL，不看你的裁决。`director/gate.py` 对**既无 `CLAIMS.json` 又无
 `figure_map.json`** 的工作区按 legacy 跳过；两者缺一即硬失败（半张图映射不许过）。
 
+缺成图时按实际缺失项写裁决，图面目检记为未验证。机械检查读驱动结果，权限失败的命令不反复重试。
+
 **数据契约不是 ⑧ 的判据**：`check_spec_claims`（spec/claim/statistics/unit）与
 robustness claim 的同步由 **⑤/⑥** 负责；⑧ 只判图。若你在图面复核时自己发现数据层问题，
 不判 FAIL、不回 ⑤/④：记入 `reports/KNOWN_DATA_ISSUES.json`。机械地板报出的
@@ -119,6 +121,8 @@ python skills/research-figures/data-figures/scripts/audit_studio.py --root .
 
 ### 二、机器看不见的那一半（这才是本阶段存在的理由）
 
+有 `explanation` 的关键机理图，先对照模型锚点读 `goal`，再从实图核对每项计算关系。在成图上指出相应的面、节点、边界或跨视图对应。meta v2 核对图元存在及裁切，计算含义由本阶段对照模型判定。复核按 `../7Route-diagram/references/explanation.md`。
+
 逐张打开图，按 `config/visualization.json` 的 `chart_mix` 与
 `../4Coding-and-computation/SKILL.md` 的选型表核对：
 
@@ -141,7 +145,7 @@ python skills/research-figures/data-figures/scripts/audit_studio.py --root .
 | 流程图连通 | 每个支链有入口箭头；每个真菱形两个出口都有「是/否」标签；无悬空端点 | Q3 支链只有「是·复用解」标签、没有箭头 |
 | 说到做到 | 图里画的与 `claim`、正文那句一致；数值与 `results/` 对得上 | —— |
 | 一张大图 | 图 1（分析流程图）是唯一的整栏大图；其余非数据图半栏以内（**例外：第五类物理立体图 `fig_geometry_<part>` 按物理立体图口径每张 180 mm 设计画布、多视角，正文按 163.2 mm 置入并确认字号仍可读，不算“第二张展台”**），**配色沿用 `roadmap_style` 的同一套语义色**（低饱和、灰度可读），不再强制黑白；同类同色、同语义同色；**有文字的节点不能是中性灰**（灰只给虚线容器/箭头），`check_roadmap_design.py` 会打回 | 大图缩到 0.7 栏、节点字糊掉；小图用高饱和装饰色抢图 1 的注意力；检验带整排灰框 |
-| 语言 | **所有图种**（主图/支撑图/流程图/SCI 模板拼图）图内解释性文字与模板一致（以 `reports/FIGURE_CONTEXT.json` 的 `language` 为准：中文模板中文、英文模板英文）；**风格名/化合物列名/感官维度/模块名也要用 `reports/FIGURE_LABELS.json` 翻译**（`ctx.data_label`/`P.data_label`），不能拿“数据标签可保留原文”当豁免；方法名/单位符号可保留拉丁写法；**图内不写 `x=y` 这种等号描述**（`language.md` §9）；渲染后由 `language_check` 抓英文说明句、未映射数据标签和等号 | 中文论文里全英文标题/图例/说明；`Tripel`、`isopentyl_acetate`、`alcohol` 直接上图；`迁移后 = 源值`、`J = 0.5`、`n=12,500` |
+| 语言 | **所有图种**（主图/支撑图/流程图/SCI 模板拼图）图内解释性文字与模板一致（以 `reports/FIGURE_CONTEXT.json` 的 `language` 为准：中文模板中文、英文模板英文）；**风格名/化合物列名/感官维度/模块名也要用 `reports/FIGURE_LABELS.json` 翻译**（`ctx.data_label`/`P.data_label`），不能拿“数据标签可保留原文”当豁免；方法名/单位符号可保留拉丁写法；普通数据标签和 roadmap 顶点不写等号描述；几何/机理对象的必要短数学标注按 `language.md` §9 绑定用途和来源；渲染后由 `language_check` 抓英文说明句、未映射数据标签和等号 | 中文论文里全英文标题/图例/说明；`Tripel`、`isopentyl_acetate`、`alcohol` 直接上图；`迁移后 = 源值`、`J = 0.5`、`n=12,500` |
 | 画风 | 数据图的配色/字体/字号/面板短描述走 `skills/research-figures/data-figures/assets/style.tokens.json`；主图按 atlas 共享样式（`atlas_runtime/studio.py` 的 `studio.context`）取语义色与字号，配色分配走 `director/color.py`；≥5 序列同时用线型/标记 | 每张图一套 rcParams；红蓝只靠色相区分；图内出现 a/b/c 字母或整图标题（`figure_text_guard` 应已拦截） |
 | 来源数据 | 每个面板有 `figures/source_data/<id>__<panel>.csv`；meta 有 counts/intervals/exclusions；source_data 表头与 spec 的 xlabel/unit 一致（不一致按 `diagram` 交 ⑦）；`[lock:data]` 交 ⑤（再由 ⑤ 回 ④），`[lock:contract]` 回 ⑦ 把 spec 改回 manifest 的值/编码集合；只有 manifest 本身要改语义才经 ⑤ 回 ④ | 只有 PNG，数值无法追溯；source_data 表头还是旧词；bundle/spec 被改过 |
 
@@ -200,6 +204,8 @@ Web 裁决侧车：另写 `reports/FIGURE_REVIEW_REPORT.verdict.json`（v2）。
   别把"我觉得这张图不够好看"写成硬伤。
 
 ### 未打回但可优化的项：写 `FIGURE_POLISH_QUEUE.json`
+
+使用局部 schema 1；写后运行 `python -m lib.visualization.polish_queue --root .`，修正本阶段队列的结构或引用问题。校验不触发重跑、不执行修改，也不赋予 `severity=soft` 自动放行效力；G13 保持现行裁决通道。
 
 有些问题不值得为它把整个 ⑦ 打回（比如“右侧留白偏多”“色标少了一档”“图例可以再靠左”），
 但 ⑦ 下次跑的时候应该顺手改。把它们写进 `reports/FIGURE_POLISH_QUEUE.json`：

@@ -12,6 +12,11 @@ from unittest import mock
 import numpy as np
 
 PROJECT = Path(__file__).resolve().parents[1]
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
+
+from regression.workspace_cases import workspace_case
+
 DIRECTOR = PROJECT / "skills" / "research-figures" / "director"
 for path in (DIRECTOR, PROJECT / "skills" / "research-figures" / "atlas",
              PROJECT / "skills" / "research-figures" / "data-figures" / "scripts"):
@@ -42,11 +47,11 @@ class FieldSelectionTests(unittest.TestCase):
     def setUpClass(cls):
         cls.profiles = P.load_profiles(PROJECT)
         cls.grammar = P.load_grammar(PROJECT)
-        cls.figures = _manifest()["figures"]
 
+    @workspace_case
     def test_q1_2_candidates_bind_moisture_not_temperature(self):
         items = C.candidates_for_claim(
-            _claims()["Q1.2"], self.figures, profiles=self.profiles,
+            _claims()["Q1.2"], _manifest()["figures"], profiles=self.profiles,
             grammar=self.grammar, limit=20, per_family=10)
         checked = 0
         for item in items:
@@ -65,9 +70,10 @@ class FieldSelectionTests(unittest.TestCase):
                               item["synth"]["template"])
         self.assertGreaterEqual(checked, 2)
 
+    @workspace_case
     def test_q1_1_still_binds_temperature(self):
         items = C.candidates_for_claim(
-            _claims()["Q1.1"], self.figures, profiles=self.profiles,
+            _claims()["Q1.1"], _manifest()["figures"], profiles=self.profiles,
             grammar=self.grammar, limit=20, per_family=10)
         d03 = next(item for item in items
                    if item["synth"]["template"] == "D03")
@@ -76,9 +82,10 @@ class FieldSelectionTests(unittest.TestCase):
         self.assertIn("T_field", text)
         self.assertNotIn("C_field", text)
 
+    @workspace_case
     def test_q1_1_profile_fallback_uses_temperature(self):
         items = C.candidates_for_claim(
-            _claims()["Q1.1"], self.figures, profiles=self.profiles,
+            _claims()["Q1.1"], _manifest()["figures"], profiles=self.profiles,
             grammar=self.grammar, limit=20, per_family=10)
         d05 = next(item for item in items
                    if item["synth"]["template"] == "D05")
@@ -89,10 +96,16 @@ class FieldSelectionTests(unittest.TestCase):
         self.assertNotIn("C_600", text)
 
     def test_series_to_groups_feeds_distribution_templates(self):
-        claim = _claims()["Q2.2"]
-        view = P.build_view(_manifest()["figures"]["q2_drydown"])
-        options = {"claim_text": claim["statement"],
-                   "claim_type": claim["claim_type"]}
+        names = ["center", "surface", "mean"]
+        fields = {name: {"roles": ["series"], "shape": [6], "unit": "kg/kg"}
+                  for name in names}
+        fields["time"] = {"roles": ["time"], "shape": [6], "unit": "s"}
+        view = P.build_view({
+            "figure_id": "drydown", "fields": fields,
+            "structures": [{"kind": "series", "x": "time", "series": names}],
+        })
+        options = {"claim_text": "中心、表面与平均含水率随时间变化。",
+                   "claim_type": "distribution_shift"}
         for atlas, variant in (("D09", "box"), ("D36", "violin"),
                                ("D39", "ridgeline"), ("D52", "raincloud"),
                                ("D53", "box_mean_line")):
@@ -110,13 +123,17 @@ class FieldSelectionTests(unittest.TestCase):
                 self.assertTrue(I.validate_ir(ir)["ok"])
 
     def test_xy_cannot_bind_the_same_field_twice(self):
-        view = P.build_view(_manifest()["figures"]["q2_moist_field"])
+        view = P.build_view({
+            "figure_id": "moisture",
+            "fields": {"reading": {"roles": ["x", "value"], "shape": [4],
+                                   "unit": "kg/kg"}},
+        })
         plan = P.plan(self.profiles["D49"], view,
-                      {"claim_text": _claims()["Q2.1"]["statement"],
-                       "claim_type": "threshold_event"}, self.grammar)
+                      {"claim_type": "threshold_event"}, self.grammar)
         self.assertEqual(plan["mode"], "blocked")
         self.assertIn("xy_same_field", plan["reasons"][0])
 
+    @workspace_case
     def test_q2_4_ridge_uses_the_moisture_grid(self):
         claim = _claims()["Q2.4"]
         entry = _manifest()["figures"]["q2_histories"]
@@ -138,9 +155,10 @@ class FieldSelectionTests(unittest.TestCase):
         self.assertIn("C_field", panel["why"])
         self.assertNotIn("T_field", panel["why"])
 
+    @workspace_case
     def test_q4_4_dumbbell_binds_categories_and_deltas(self):
         claim = _claims()["Q4.4"]
-        entry = self.figures["q4_material"]
+        entry = _manifest()["figures"]["q4_material"]
         panel = A._paired_dumbbell(
             PROJECT, {"figure_id": "fig_q4_factors"}, claim,
             "q4_material", entry, claim["evidence_refs"][0])

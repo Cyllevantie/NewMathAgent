@@ -15,6 +15,9 @@ import sys
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[2]
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
+from lib.visualization.robustness_source import source_references
 FREEZE_REL = "figures/DATA_FREEZE.json"
 SECTIONS = ("source_hash", "derived_contract", "transform_code",
             "robustness_outputs", "robustness_evidence")
@@ -61,6 +64,17 @@ def check(root: str | Path = PROJECT) -> dict:
                 "counts": {}, "ok": False}
     issues: list[str] = []
     counts: dict[str, int] = {}
+    documents = [root / "reports/figure_map.json", *(root / "figures/spec").glob("*.json")]
+    references = [ref for document in documents
+                  for ref in source_references(_load(document, {}))]
+    counts["robustness_source_refs"] = len(references)
+    if references:
+        for section, relative in (("source_hash", "reports/CLAIMS.json"),
+                                  ("robustness_outputs", "reports/ROBUSTNESS_OUTPUTS.json"),
+                                  ("robustness_evidence", "reports/ROBUSTNESS_EVIDENCE.json")):
+            records = data.get(section)
+            if not isinstance(records, dict) or relative not in records:
+                issues.append(f"⑥来源启用时 {section} 必须登记 {relative}")
     source = data.get("source_hash") or {}
     if not isinstance(source, dict) or not source:
         issues.append("source_hash 必须是非空对象（源 bundle/results 的 sha256）")

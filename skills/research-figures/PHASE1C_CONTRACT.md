@@ -30,6 +30,16 @@ Rules:
 - One `claim_id` = one independent proposition; do not join multiple claims with “；”.
 - `evidence_refs` point to bundle/field or results; no empty list.
 
+Optional local protocols are explicitly serialized by `studio.save_claims`:
+
+- `event` separates event facts from evidence status; schema, units, window,
+  references and compatibility are defined in `docs/EVENT_CONTRACT.md`.
+- `evidence_sets` explicitly authorizes compatible grouped concatenation;
+  separate evidence statistics are not independently maximized.
+- `robustness` preauthorizes supporting scalar outputs from stage ⑥;
+  `docs/ROBUSTNESS_SOURCES.md` defines execution, validation and frozen-source
+  certification. A freeze hash alone does not certify a result.
+
 ## reports/figure_map.json
 
 ```json
@@ -68,9 +78,92 @@ Rules:
 - No two panels in the whole paper have the same `(claim_id, atlas, fields)` evidence key.
 - `absorbed_bundles` means the figure carries all panels of those bundles; do not absorb a bundle unless every claim in it is covered.
 - `why` is required for every panel; it says why this encoding supports this claim.
+- Literal roles come from the template's `field_roles`, not from the producer's
+  `literal_kind` alone. Use `label` for display labels, `constant` for given
+  geometry/thresholds, and `empirical` for computed values, intervals and bounds.
+  Empirical fields reject untyped literals and raw numeric arrays.
+- A typed numeric literal includes `unit` and `source` or `derived_from`:
+  `{bundle, field}`, `{artifact, pointer}` to a JSON `{value, unit}` record,
+  or `{artifact, field}` for NPZ. Given constants may cite `{file, quote}` under
+  `request/`. Values, shape and independently stored units must match; changing
+  the kind to `constant` cannot exempt an empirical field.
+- Existing label, geometry and threshold literals remain parseable. This does
+  not certify an unreferenced threshold's provenance. Derived literals use the
+  existing `derived_manifest` and checker; use direct field binding when the
+  transform's output unit cannot be established.
 - optional `layout_priority`: lower numbers get the larger starter slot; without it,
   `build_panel_plan.py` uses role and atlas weight (hero or a medium/heavy mechanism
   anchor gets the large slot).
+
+### Panel headings
+
+Single-axes panels rendered by `director.render_panels` may use
+`options.panel_title` for a one-line heading anchored to the planned
+`rect_mm` top. Reserve margin above the rectangle and use equal slot tops
+to align sibling headings. Figure-only and subfigure templates use their
+own heading controls.
+
+### Figure explanation
+
+`figures[].explanation` is optional. When present it is an object with local
+`schema_version: 1`; null, unknown versions and unknown fields are errors.
+`check_figure_map` validates it and `build_specs` preserves it in the figure spec.
+
+```json
+{
+  "schema_version": 1,
+  "goal": "Explain the boundary and its location",
+  "source_anchors": [{"file": "reports/ANALYSIS_MODELING_REPORT.md", "quote": "model source text"}],
+  "scale_kind": "schematic",
+  "views": [{"id": "section", "purpose": "Locate the boundary", "panel_ids": ["a"]}],
+  "requirements": [{"id": "boundary", "statement": "The boundary is visible",
+    "realized_by": [{"panel_id": "a", "object_ids": ["surface"]}]}]
+}
+```
+
+`goal`, view purposes and requirement statements are nonempty strings. View and
+requirement ids are unique. Panel references resolve within the figure; object
+ids refer to Scene ids or stable component handles. `scale_kind` is
+`proportional | schematic | detail | subsampled`. Anchors use literal `{file,
+quote}` references under `request/`, or the confirmed model / implementation
+contract in `reports/`. Every replacement drawing keeps the same requirements
+or explicitly revises the plan and its model justification.
+
+The director gate compares these references with actual `meta.render_facts`.
+No meta v2, stale artifacts or missing objects cannot certify coverage. The
+check proves rendered object coverage, not physical correctness or aesthetic
+quality; stage ⑧ reviews those against the model and actual image.
+
+### Composition plans
+
+Compose drafts may carry a root `derivation_plan` with local schema 1:
+`inputs` maps source paths to hashes; `steps` is a dependency-ordered list of
+`{name, op, source, params, dependencies}`; `code_fingerprint` identifies the
+operators and `plan_key` protects request consistency. The draft is not an
+empirical source certificate. Compose plans without writing derived NPZ files;
+`--execute-plan` validates dependencies before materializing selected steps.
+
+### Rendering facts and polish
+
+Meta v2 protects the figure identity, actual size, schema version and
+`render_facts` from caller overrides. `render_facts` has local schema 1,
+actual object ids/panels/bounds/visibility/font sizes, bound label records,
+and hashes of exported assets. Independent Scene and physical3d exports use
+the same facts writer; solid3d's existing scene records remain the source for
+its geometric details. Fixed-canvas facts cannot certify cropped previews.
+
+Geometry/mechanism object labels may use `label_kind` plus `source_anchor`
+for necessary short mathematical annotations. Allowed kinds are
+`coordinate | dimension | boundary | local_relation`; this does not exempt
+roadmap vertices, ordinary data labels or unrelated drawio text. Existing
+ASCII-equals rules remain the default outside that object-bound scope.
+
+`reports/FIGURE_POLISH_QUEUE.json` uses local schema 1, producer
+`8Figure-gate`, and a `figures` object mapping ids to requests. Each request
+has unique `id`, `category: diagram`, `severity: soft|info` and nonempty
+`evidence/fix/recheck`. `python -m lib.visualization.polish_queue --root .`
+validates structure and references; it does not execute requests or schedule
+stage ⑦. Invalid queue status does not change G13's gate policy.
 
 ## reports/panel_plan.json
 

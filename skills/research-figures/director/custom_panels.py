@@ -27,6 +27,10 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+if str(HERE.parents[2]) not in sys.path:
+    sys.path.insert(0, str(HERE.parents[2]))
+
+from lib.visualization.provenance import require_literals  # noqa: E402
 
 CUSTOM_PREFIX = "custom:"
 
@@ -128,6 +132,47 @@ PRIMITIVES: dict[str, dict] = {
     },
 }
 
+FIELD_ROLES = {
+    "threshold_timeline": {"series": "empirical", "series.label": "label",
+                           "level": "constant_or_empirical"},
+    "ecdf": {"series": "empirical", "series.label": "label"},
+    "profile": {"x": "empirical", "series": "empirical", "series.label": "label"},
+    "convergence": {"x": "empirical", "series": "empirical", "series.label": "label"},
+    "ablation": {"categories": "label", "values": "empirical", "baseline": "empirical",
+                 "low": "empirical", "high": "empirical"},
+    "bracket": {"levels": "label", "lower": "empirical", "upper": "empirical",
+                "feasible": "empirical"},
+    "time_budget": {"stages": "label", "durations": "empirical", "total": "empirical"},
+    "invariance": {"parameters": "label", "values": "empirical",
+                   "baseline": "empirical", "flip": "empirical"},
+    "table": {"columns": "label", "rows": "empirical", "highlight": "geometry",
+              "align": "label", "col_widths": "geometry", "font_scale": "geometry"},
+    "contrast2x2": {"row_labels": "label", "col_labels": "label", "values": "empirical",
+                    "baseline": "empirical", "oracle": "empirical", "selected": "empirical",
+                    "capture": "empirical", "direction": "label"},
+}
+for _name, _roles in FIELD_ROLES.items():
+    PRIMITIVES[_name]["field_roles"] = _roles
+
+
+def field_roles(atlas: str) -> dict:
+    return dict((PRIMITIVES.get(primitive_name(atlas)) or {}).get("field_roles") or {})
+
+
+def option_bindings(atlas: str, options: Mapping) -> dict:
+    spec = PRIMITIVES.get(primitive_name(atlas)) or {}
+    names = set(spec.get("required") or []) | set(spec.get("optional") or [])
+    names.update({"reference", "threshold", "level"})
+    return {name: value for name, value in (options or {}).items() if name in names}
+
+
+def bind_options(atlas: str, options: Mapping, *, root=None) -> dict:
+    roles = {**field_roles(atlas), "reference": "sourced_constant_or_empirical",
+             "threshold": "constant_or_empirical", "level": "constant_or_empirical"}
+    require_literals(option_bindings(atlas, options), roles, root=root)
+    return {name: (value["literal"] if isinstance(value, dict) and "literal" in value else value)
+            for name, value in (options or {}).items()}
+
 
 def is_custom(atlas: str) -> bool:
     return str(atlas).startswith(CUSTOM_PREFIX)
@@ -167,7 +212,7 @@ def _resolve(value, bundle: Mapping):
     return value
 
 
-def bind_custom(atlas: str, field_map: Mapping, bundle: Mapping) -> dict:
+def bind_custom(atlas: str, field_map: Mapping, bundle: Mapping, *, root=None) -> dict:
     name = primitive_name(atlas)
     spec = PRIMITIVES.get(name)
     if spec is None:
@@ -175,6 +220,7 @@ def bind_custom(atlas: str, field_map: Mapping, bundle: Mapping) -> dict:
     missing = [k for k in spec["required"] if k not in (field_map or {})]
     if missing:
         raise ValueError(f"{atlas}: field_map 缺必填键 {missing}")
+    require_literals(field_map, field_roles(atlas), root=root)
     data = {key: _resolve(field_map[key], bundle)
             for key in spec["required"] if key in field_map}
     for key in spec.get("optional") or []:

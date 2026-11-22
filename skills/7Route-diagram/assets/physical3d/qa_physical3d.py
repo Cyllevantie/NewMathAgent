@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -37,8 +38,46 @@ def _norm_font(s: str) -> str:
     return "".join(ch for ch in s.lower() if ch.isalnum())
 
 
+def _check_font_size(page, out: dict, placed_width_mm, min_font_pt: float) -> None:
+    """Measure PDF text spans at the requested physical placement width."""
+    sizes = [float(span["size"]) for block in page.get_text("dict")["blocks"]
+             for line in block.get("lines", []) for span in line.get("spans", [])
+             if str(span.get("text") or "").strip() and "size" in span]
+    info = out["info"]
+    info["natural_min_font_pt"] = min(sizes) if sizes else None
+    info["font_check"] = "UNVERIFIED"
+    if placed_width_mm is None:
+        info["font_check_reason"] = "未提供实际置入宽度；自然画布不能证明排印字号"
+        return
+    if (isinstance(placed_width_mm, bool)
+            or not math.isfinite(float(placed_width_mm)) or float(placed_width_mm) <= 0
+            or isinstance(min_font_pt, bool)
+            or not math.isfinite(float(min_font_pt)) or float(min_font_pt) <= 0):
+        out["ok"] = False
+        out["errors"].append("实际置入宽度和最小字号必须为有限正数")
+        return
+    scale = float(placed_width_mm) / (float(page.rect.width) * 25.4 / 72.0)
+    info["placed_width_mm"] = float(placed_width_mm)
+    info["placement_scale"] = scale
+    info["min_font_pt"] = float(min_font_pt)
+    if not sizes:
+        out["ok"] = False
+        out["errors"].append("无法提取文字字号，实际排印字号未验证")
+        return
+    minimum = min(sizes) * scale
+    info["placed_min_font_pt"] = minimum
+    info["font_check"] = "PASS" if minimum + 1e-6 >= min_font_pt else "FAIL"
+    if info["font_check"] == "FAIL":
+        out["ok"] = False
+        out["errors"].append(
+            f"实际置入后最小字号 {minimum:.3f} pt 低于 {min_font_pt:g} pt；"
+            "请重排画布或调整字号")
+
+
 def check_pdf(path: Path, font: str | None, width_mm: float | None,
-              allow_raster: bool = False) -> dict:
+              allow_raster: bool = False, *, placed_width_mm: float | None = None,
+              min_font_pt: float = 8.0) -> dict:
+    """Check vectors, text bounds and optional final physical font size."""
     out = {"ok": True, "errors": [], "warnings": [], "info": {}}
     if fitz is None:
         out["ok"] = False
@@ -50,6 +89,7 @@ def check_pdf(path: Path, font: str | None, width_mm: float | None,
         out["ok"] = False
         out["errors"].append(f"PDF 页数应为 1，实际 {doc.page_count}")
     page = doc[0]
+    _check_font_size(page, out, placed_width_mm, min_font_pt)
     images = page.get_images(full=True)
     out["info"]["raster_images"] = len(images)
     if images and not allow_raster:
@@ -160,17 +200,20 @@ def check_scene(path: Path, width_mm: float | None,
     return out
 
 
-def main() -> int:
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--pdf", required=True, type=Path)
     ap.add_argument("--png", type=Path)
     ap.add_argument("--scene", type=Path)
     ap.add_argument("--width-mm", type=float, default=None)
+    ap.add_argument("--placed-width-mm", type=float, default=None,
+                    help="actual placement width from the paper or compiled layout")
+    ap.add_argument("--min-font-pt", type=float, default=8.0)
     ap.add_argument("--font", default=None)
     ap.add_argument("--allow-raster", action="store_true")
     ap.add_argument("--allow-geometry-hits", action="store_true")
     ap.add_argument("--report", type=Path, default=None)
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     reports = {}
     rc = 0
@@ -183,7 +226,9 @@ def main() -> int:
         return 2
     try:
         reports["pdf"] = check_pdf(args.pdf, args.font, args.width_mm,
-                                   allow_raster=args.allow_raster)
+                                   allow_raster=args.allow_raster,
+                                   placed_width_mm=args.placed_width_mm,
+                                   min_font_pt=args.min_font_pt)
     except Exception as exc:
         print(f"unreadable PDF: {args.pdf}: {exc}", file=sys.stderr)
         return 2

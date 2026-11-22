@@ -60,7 +60,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
   - `kind="innovation"` 的 adopted 最多 2 条（1 core + 1 supporting），每条必须有
     `core（true/false）/ baseline_id / failure_mode / intervention / claim / predicted_delta /
     test / kill_if / primary_guard`；全篇最多 1 个 `core=true`。
-  - `primary_guard` 只属于 innovation，写主答案是什么、允许相对变化多少（默认 10%）、为什么；
+  - `primary_guard` 只属于 innovation，声明主答案、量纲尺度、比较方式、容许变化与依据；
     主答案超出护栏且无独立证据 → 不能 adopted。
   - `kind="contribution"` 的 adopted 最多 3 条、`core` 必须 false；必须有
     `contribution / baseline_is_naive / contribution_evidence`，不要求 `primary_guard`。
@@ -201,16 +201,22 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 ```json
 "primary_guard": {
+  "schema_version": 2,
   "metric": "关键事件时刻的主指标",
-  "allowed_relative_change": 0.10,
-  "why": "题给外部条件与多数模型的量级；超过 10% 必须有独立证据"
+  "mode": "relative",
+  "scale_type": "ratio",
+  "unit": "h",
+  "limit": 0.10,
+  "zero_tolerance": 1e-9,
+  "why": "题给时间尺度与本题误差预算"
 }
 ```
 
-创新默认只能让主答案在护栏内变化；如果主答案大幅偏离基线（例如主指标从 33 掉到 5，
-而外部条件仍是 41），先按**模型没闭合**处理，不叫创新。必须有独立证据（实验/文献/题面给定值/
-多模型一致/解析极限）证明是基线错了，否则只能降级为负结果/局限。innovation 没有护栏，
-不许 adopted；`kind=contribution` 不写护栏，改用“朴素基线 + 证据”的门槛（见 Step 3.7）。
+定量护栏采用局部 `schema_version=2`；字段与三种比较方式见 `references/innovation-ledger.md` 的「主答案护栏」。比例量可用 `relative`，任意零点量用 `absolute` 或 `task_reference`；温度点、日历年份不直接按原始数值计算百分比。定性主答案沿用局部版本 1 的定性证据分支。
+
+主答案超出声明限额时，先核对比较尺度、模型闭合与独立证据；偏离本身不证明模型正确或错误。
+必须有独立证据（实验/文献/题面给定值/多模型一致/解析极限）支持基线修正，否则降级为负结果/局限。
+innovation 没有护栏，不许 adopted；`kind=contribution` 不写护栏，改用“朴素基线 + 证据”的门槛（见 Step 3.7）。
 
 **创新的形态**：优先“简单模型 + 一个可控增量”（加一项闭合、换一个判据、证明一个结构），
 而不是“换一套模型把主答案带走”。如果确实要换模型类，baseline 与 intervention 都保留：
@@ -358,7 +364,7 @@ contribution** 用 `key_processing` / note 写成「关键处理X」；不能写
 | 可证伪 | 能写出一个可能失败的 test（对照/负控制/复算），不是“做灵敏度分析” | 同左 |
 | 非显然 | 题面/文献没有直接给出，需要推导或对照才能看见 | 同左 |
 | 可落地 | 数据可得，④ 能实现，⑥ 能检验；不超竞赛时间 | 同左 |
-| 主答案护栏 | 主答案变化 ≤ `primary_guard.allowed_relative_change`；超出必须有 `independent_evidence` | **不适用**（基线不是主模型）；`core` 必须 false |
+| 主答案护栏 | 主答案变化按 `primary_guard` 的尺度与限额核对；超出必须有 `independent_evidence` | **不适用**（基线不是主模型）；`core` 必须 false |
 | 合规 | 不违反 Step 0 硬约束，不靠改口径/编数据 | 同左 |
 
 `kind=innovation` 必须过**必要性 + 可证伪 + 主答案护栏**；`kind=contribution` 必须过

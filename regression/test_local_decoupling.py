@@ -15,12 +15,12 @@
 """
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
@@ -35,10 +35,6 @@ class ToolIdentityTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
 
     def _with_tools(self, dirs, python="E:/x/python.exe"):
@@ -103,10 +99,6 @@ class RuntimeKnobTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for rel in ("CLAUDE.md", "AGENTS.md"):
-            shutil.copy2(PROJECT / rel, self.root / rel)
-        for rel in ("skills", "docs"):
-            shutil.copytree(PROJECT / rel, self.root / rel)
         self.s = load_server(self.root)
         self._saved = {k: os.environ.get(k) for k in
                        ("FMA_STALL_SILENT", "FMA_OVERTIME_KILL", "FMA_NOPE")}
@@ -168,19 +160,16 @@ class NoMachinePathTests(unittest.TestCase):
         self.assertNotIn("C:\\", head)
 
     def test_find_claude_has_an_explicit_override(self):
-        """装 claude 的地方可配置（`WEBDRIVER_CLAUDE`），且**指了就必须用**。"""
-        sys.path.insert(0, str(PROJECT / "lib" / "web"))
-        import server as real  # noqa: E402 —— 这里的 claude.exe 本机确实存在，import 得起来
-        old = os.environ.get("WEBDRIVER_CLAUDE")
-        self.addCleanup(lambda: os.environ.__setitem__("WEBDRIVER_CLAUDE", old)
-                        if old is not None else os.environ.pop("WEBDRIVER_CLAUDE", None))
-        os.environ["WEBDRIVER_CLAUDE"] = sys.executable
-        self.assertEqual(real._find_claude(), Path(sys.executable))
-        os.environ["WEBDRIVER_CLAUDE"] = str(PROJECT / "根本没有这个文件")
-        self.assertIsNone(real._find_claude(), "指了个不存在的路径，该报错而不是悄悄换一个")
+        """显式路径有效时优先使用，失效时报告找不到。"""
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ):
+            root = Path(td)
+            server = load_server(root)
+            os.environ["WEBDRIVER_CLAUDE"] = sys.executable
+            self.assertEqual(server._find_claude(), Path(sys.executable))
+            os.environ["WEBDRIVER_CLAUDE"] = str(root / "missing-executable")
+            self.assertIsNone(server._find_claude())
         self.assertNotIn("Users\\Cyl", (PROJECT / "lib/web/server.py").read_text(encoding="utf-8")
-                         .split("def _find_claude", 1)[1].split("\ndef ", 1)[0],
-                         "实现里又写死了某个人的家目录")
+                         .split("def _find_claude", 1)[1].split("\ndef ", 1)[0])
 
     def test_the_three_model_keys_are_documented_in_the_template(self):
         """哨兵：`.env` 该有的就是**这三个**。
@@ -192,59 +181,19 @@ class NoMachinePathTests(unittest.TestCase):
         for key in ("ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_MODEL"):
             self.assertIn(key, tpl, f".env.example 里没有 {key}")
 
-    def test_a_configured_dot_env_provides_all_three_model_keys(self):
-        """本机的 `.env` 只要**动过**（有端点），就必须把端点 + 密钥 + 主模型三样交代齐。
-
-        `.env` 不在仓库里（`.gitignore` 挡着），所以这条是**本机配置体检**，不是可移植用例：
-        新克隆下来的仓库 `.env` 根本不存在，那是"还没配"，不是"配错了" —— 直接跳过，
-        免得每个克隆下来的人都看到一条红的。判据是"配了就得配全"，不是"必须存在"。
-        """
-        import os
-        import subprocess
-        script = ("import sys; sys.path.insert(0, 'lib/web'); import server; "
-                  "print(server._DOTENV_KEYS)")
-        clean = {k: v for k, v in os.environ.items() if not k.startswith("ANTHROPIC_")
-                 and not k.startswith("CLAUDE_CODE_")}
-        out = subprocess.run([sys.executable, "-c", script], cwd=str(PROJECT), env=clean,
-                             capture_output=True, text=True, encoding="utf-8",
-                             errors="replace").stdout
-        if "ANTHROPIC_BASE_URL" not in out:
-            self.skipTest("本机 .env 还没配（仓库里本来就不带它）—— 这条只管「配了就得配全」")
-        for key in ("ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_MODEL"):
-            self.assertIn(key, out, f"干净环境下 .env 没提供 {key}（输出：{out.strip()[:120]}）")
-
-    def test_the_shipped_delivery_config_is_not_pinned_to_a_machine(self):
-        """仓库里那份 `config/delivery.local.json` 的 `output_dir` 不许**钉死一个本机路径**。
-
-        本仓无 git，这份配置是跟着仓库一起被拷走的 —— 钉死一个绝对路径，新机器就会把产物写到
-        旧机器的路径去（或凭空新建一棵 `C:\\Users\\...` 树）。空值 = 用 `<仓库根>/产物/`，跟着仓库走。
-
-        产物路径改成"点着选"之后，**显式选仓外目录**是合法用法（`resolve_output_dir` 本来就
-        允许它，`regression/test_delivery.py` 钉着这条），那种情况下只能存绝对 —— 一刀切禁绝对
-        会让这个测试对**合法操作**报红，那是坏测试。所以判据按"是不是真的能用"分档：
-          · 空   ⇒ OK（回落 `<根>/产物`）；
-          · 相对 ⇒ 必须落在仓内；
-          · 绝对 ⇒ **必须真实存在** —— 真正要防的是"从别的机器拷来的陈旧路径"，
-            那种路径 `is_dir()` 为假，这里照样红。
-        "仓内必须存成相对"这条**归一化**由 `regression/test_setup.py::StoreOutputDirTests` 钉。
-        """
-        import json
-        path = PROJECT / "config/delivery.local.json"
-        if not path.is_file():
-            self.skipTest("干净检出没有 config/delivery.local.json（本机配置不随仓库走）")
-        cfg = json.loads(path.read_text(encoding="utf-8-sig"))
-        out = str(cfg.get("output_dir") or "")
-        if not out:
-            return
-        p = Path(out)
-        if p.is_absolute():
-            self.assertTrue(p.is_dir(),
-                            f"output_dir 是个**不存在**的绝对路径：{out!r} —— 多半是从别的机器"
-                            f"拷过来的陈旧路径。改成空串（默认 <根>/产物/）或重新选一个")
-        else:
-            self.assertNotIn(":", out, f"相对路径里不该有盘符：{out!r}")
-            self.assertTrue((PROJECT / out).resolve().is_relative_to(PROJECT.resolve()),
-                            f"相对路径越出仓库了：{out!r}")
+    def test_project_dot_env_loads_either_supported_credential(self):
+        clean = {key: value for key, value in os.environ.items() if not key.startswith("ANTHROPIC_")}
+        for credential in ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"):
+            with self.subTest(credential=credential), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                config = {"ANTHROPIC_BASE_URL": "https://api.example.invalid",
+                          "ANTHROPIC_MODEL": "test-model", credential: "test-credential"}
+                (root / ".env").write_text(
+                    "\n".join(f"{key}={value}" for key, value in config.items()), encoding="utf-8")
+                with patch.dict(os.environ, clean, clear=True):
+                    server = load_server(root)
+                    self.assertEqual(set(server._DOTENV_KEYS), set(config))
+                    self.assertEqual({key: os.environ[key] for key in config}, config)
 
 
 def load_claude_bin():

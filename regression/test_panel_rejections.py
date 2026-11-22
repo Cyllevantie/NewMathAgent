@@ -9,8 +9,10 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "skills" / "research-figures"))
+sys.path.insert(0, str(PROJECT))
 
 import director.compose_figures as C  # noqa: E402
+from regression.workspace_cases import workspace_case  # noqa: E402
 
 
 def _panel(pid, atlas, claim):
@@ -79,6 +81,7 @@ class PanelRejectionTests(unittest.TestCase):
             C.adapt_recipes.candidates = original
         self.assertEqual(calls, [])
 
+    @workspace_case
     def test_promoted_map_no_longer_has_rejected_panels(self):
         production = json.loads(
             (PROJECT / "reports" / "figure_map.json").read_text(
@@ -89,6 +92,7 @@ class PanelRejectionTests(unittest.TestCase):
         self.assertNotIn(("D16", "Q4.4"), panels)
         self.assertNotIn(("D109", "Q1.2"), panels)
 
+    @workspace_case
     def test_production_q1_temperature_uses_d03(self):
         # v32 was promoted: D03 replaced the D97 KDE in panel c.
         production = json.loads(

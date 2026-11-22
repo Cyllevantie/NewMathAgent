@@ -17,11 +17,15 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
+PROJECT_ROOT = HERE.parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 DERIVE_DIR = HERE.parent / "data-figures" / "scripts"
 if str(DERIVE_DIR) not in sys.path:
     sys.path.insert(0, str(DERIVE_DIR))
 
 import derive_views as D  # noqa: E402
+from lib.visualization.provenance import check_literals, require_literals  # noqa: E402
 
 
 class SynthesisError(ValueError):
@@ -490,8 +494,64 @@ OP_NAMES = {"derive", "literal", "reshape", "split", "substitute",
             "drop_optional", "sample"}
 
 
-def validate_ir(ir: dict) -> dict:
-    """Static IR gate; does not touch data or render."""
+LABEL_SLOTS = {
+    "interval": {"labels"}, "lollipop": {"labels"}, "tornado": {"labels"},
+    "dot_rank": {"labels"}, "bar_label": {"groups"},
+    "grouped_bar": {"groups"}, "bars3d_grouped": {"groups"},
+    "matrix_encoding": {"rows", "columns"},
+}
+
+
+def literal_roles(ir: dict) -> dict:
+    """Assign roles from a mark's use sites, independent of binding names."""
+    mark = ir.get("mark") if isinstance(ir.get("mark"), dict) else {}
+    kind = str(mark.get("type") or "")
+    bindings = ir.get("bindings") if isinstance(ir.get("bindings"), dict) else {}
+    uses = {}
+    for slot in [*MARK_BINDINGS.get(kind, []), "level", "radius", "front"]:
+        key = mark.get(slot)
+        if not isinstance(key, str):
+            continue
+        role = ("label" if slot in LABEL_SLOTS.get(kind, ()) else
+                "constant_or_empirical" if kind == "field" and slot == "level" else
+                "empirical")
+        uses.setdefault(key, set()).add(role)
+    roles = {}
+    for key in bindings:
+        found = uses.get(key, set())
+        roles[key] = ("empirical" if not found or "empirical" in found else
+                      "constant_or_empirical" if "constant_or_empirical" in found else
+                      "label")
+    if "reference" in bindings and "reference" not in uses:
+        roles["reference"] = "sourced_constant_or_empirical"
+    if kind == "schematic" and "schematic" not in uses:
+        roles["schematic"] = "geometry"
+    return roles
+
+
+def check_ir_literals(ir: dict, root=None) -> list[str]:
+    """Check literal roles statically; verify source values when root is supplied."""
+    roles = literal_roles(ir)
+    issues = []
+    bindings = ir.get("bindings") if isinstance(ir.get("bindings"), dict) else {}
+    for key, binding in bindings.items():
+        if not isinstance(binding, dict) or binding.get("kind") != "literal":
+            continue
+        role = roles.get(key, "empirical")
+        kind = binding.get("literal_kind")
+        source = binding.get("source") or binding.get("derived_from")
+        compatible = (role != "label" and
+                      (kind == "empirical" or
+                       (kind == "constant" and role in {
+                           "constant_or_empirical", "sourced_constant_or_empirical", "geometry"})))
+        if root is None and compatible and isinstance(source, dict) and "unit" in binding:
+            continue
+        issues.extend(check_literals({key: binding}, {key: role}, root=root))
+    return issues
+
+
+def validate_ir(ir: dict, *, root=None) -> dict:
+    """Check IR structure and roles; supplying root also verifies literal sources."""
     issues: list[str] = []
     if not isinstance(ir, dict):
         return {"issues": ["IR 不是对象"], "ok": False}
@@ -559,14 +619,18 @@ def validate_ir(ir: dict) -> dict:
         expected = f"synth:{ir.get('family')}:{_hash(payload)}"
         if ident != expected:
             issues.append(f"id hash 不匹配：{ident!r} != {expected!r}")
+    issues.extend(check_ir_literals(ir, root=root))
     return {"issues": issues, "ok": not issues}
 
 
 def materialize(binding: Mapping, root: str | Path, *,
-                default_bundle: str = "", cache: dict | None = None) -> dict:
+                default_bundle: str = "", cache: dict | None = None,
+                literal_role: str = "empirical") -> dict:
     """Load one binding; derived ops run in memory (no manifest writes)."""
     root = Path(root)
     cache = cache if cache is not None else {}
+    if binding.get("kind") == "literal":
+        require_literals({"value": binding}, {"value": literal_role}, root=root)
     if "derive" in binding:
         key = _canonical({"op": binding["derive"].get("op"),
                           "source": binding.get("source"),
@@ -586,6 +650,10 @@ def _value(arrays: Mapping, key: str = "value"):
 def export_rows(ir: dict, root: str | Path) -> tuple[list[str], list[list]]:
     """Tidy rows for the numbers a synth mark actually draws."""
     root = Path(root)
+    issues = check_ir_literals(ir, root=root)
+    if issues:
+        raise SynthesisError("; ".join(issues))
+    roles = literal_roles(ir)
     mark = ir.get("mark") or {}
     kind = str(mark.get("type") or "")
     bindings = ir.get("bindings") or {}
@@ -594,7 +662,7 @@ def export_rows(ir: dict, root: str | Path) -> tuple[list[str], list[list]]:
 
     def load(key):
         return materialize(bindings[key], root, default_bundle=default_bundle,
-                           cache=cache)
+                           cache=cache, literal_role=roles.get(key, "empirical"))
 
     if kind == "series_line":
         arrays = load(mark["binding"])

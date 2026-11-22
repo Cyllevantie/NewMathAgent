@@ -8,7 +8,9 @@ dict of the right *shape* but wrong *values* cannot pass.
 """
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -23,8 +25,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 from atlas_runtime import studio  # noqa: E402
-from director import bind_panel as B  # noqa: E402
-from director.render_panels import render  # noqa: E402
+from director import bind_panel as B, build_specs  # noqa: E402
+from director.render_panels import render, render_bound  # noqa: E402
 
 
 class BindPanelTests(unittest.TestCase):
@@ -102,6 +104,32 @@ class BindPanelTests(unittest.TestCase):
             bundle)
         self.assertEqual(data["series"][0]["label"], "A")
         self.assertEqual(data["series"][0]["y"], [1, 2, 3])
+
+    def test_generated_atlas_spec_renders_bound_data(self):
+        import numpy as np
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / "figures" / "data"
+            data.mkdir(parents=True)
+            np.savez(data / "series.npz", t=[0, 1, 2], y=[2, 3, 5])
+            written = build_specs.build({"claims": [{"claim_id": "Q1"}]}, {"figures": [{
+                "figure_id": "trend", "primary_claim": "Q1", "panels": [{
+                    "panel_id": "a", "claim_id": "Q1", "role": "hero",
+                    "atlas": "D95", "bundle": "series", "why": "Show the trend",
+                    "field_map": {"series": {"form": "list", "x": "t",
+                                             "y": ["y"], "label": ["Observed"]}},
+                }],
+            }]}, root / "figures" / "spec")
+            panels = json.loads(written[0].read_text(encoding="utf-8"))["panels"]
+            panels[0]["rect_mm"] = (5, 5, 150, 90)
+            ctx = studio.context(SKILL / "atlas")
+            fig = studio.canvas(ctx, width_mm=160, height_mm=100, constrained=False)
+            self.addCleanup(plt.close, fig)
+            [ax] = render_bound(fig, panels, root=root, project_root=PROJECT, ctx=ctx)
+            self.assertTrue(any(list(line.get_xdata()) == [0, 1, 2]
+                                and list(line.get_ydata()) == [2, 3, 5]
+                                for line in ax.lines))
 
     def test_field_template_accepts_xyz_binding(self):
         import numpy as np

@@ -1,9 +1,8 @@
 # 阶段链（编号 ↔ skill ↔ 产出）
 
-> 这份文件是「账本」，不是「操作手册」 —— 它只登记阶段编号与产物。
-> 每个阶段该读哪些 docs 见 `CLAUDE.md` 的「阶段读取表」；编排的权威顺序是
-> `lib/web/server.py` 的 `STAGES`（前端 `lib/web/static/index.html` 的 `STAGE_ORDER`/`STAGE_NAME`/
-> `STAGE_GATE` 是第二事实来源，由 `lib/web/healthcheck.py` 自动对账）。
+> 编排的唯一权威是 `lib/web/server.py` 的 `STAGES` 字面量。
+> `lib/web/stage_catalog.py` 通过 AST 读取它，派生前端常量、离线裁决顺序与完整阶段表的顺序、编号。
+> 各阶段的职责和额外产物说明仍由维护者编写；每阶段该读哪些 docs 见 `CLAUDE.md` 的阶段读取表。
 
 为什么这张表不在 `CLAUDE.md`/`AGENTS.md` 里：
 `CLAUDE.md` 与 `AGENTS.md` 的全文哈希是各阶段「做法要求」指纹的一部分
@@ -34,29 +33,44 @@
 | 15 | 15Verification | 验收（结构/图表/数值/编译/数学论证措辞-内容扫描） | VERIFY_REPORT.md |
 | 16 | 16Web-demo | 交互式 Demo | DEMO_REPORT.md |
 
-## 改链时要同步的地方（漏一处会被体检或单测抓住）
+## 阶段元数据同步
 
-1. `lib/web/server.py` 的 `STAGES` —— 唯一的权威顺序与门禁声明（每个条目都要**显式**写 `gate` 键）。
-2. `lib/web/server.py` 的 `ARTIFACTS`（漏了**不会红**：镜像/回退暂存/接管判定都会静默看不见该阶段产物）
-   与 `_default_repair_target`（门禁的 `FAIL->x` 必须与它一致，有单测逐项比对）。
-3. `lib/web/static/index.html` 的 `STAGE_ORDER` / `STAGE_NAME` / `STAGE_GATE` —— 三个常量（healthcheck 对账）。
-4. `lib/web/healthcheck.py` 顶部的 `workflow` 表（漏了直接判红）与 `py_compile` 清单（新增 lib 模块时）。
-5. `skills/<新 skill>/SKILL.md`：frontmatter `name` 必须等于目录名、`allowed-tools` 要有、必须引用
-   `_references/stage_discipline.md`；`skills/skills.sh.json` 的技能索引也加一条。
-6. `regression/test_content_quality.py` 与 `regression/test_defect_fixtures.py` 里各自的 `STAGES` 副本
-   （两份现在都有与驱动对账的用例；加阶段漏改会红，别删那两条守卫）。
-7. `lib/web/check_verdict.py` 的 `FALLBACK_ORDER`（驱动没在跑时的阶段顺序兜底；
-   `regression/test_check_verdict.py` 有一条用例逐项比对它与 `STAGES`）。
-8. `regression/test_intake.py::test_adding_intake_renumbered_nothing` 里那份顺序清单
-   （它钉的就是"⓪ 只许插在链首、其余一字不动"）。
-9. 条件语义表（**按新阶段职责决定加不加**，漏了静默）：`lib/web/content_quality.py` 的 `REQUIRED`、
+在项目根目录使用配置中的 Python 执行：
+
+```bash
+python lib/web/stage_catalog.py --check
+python lib/web/stage_catalog.py --write
+```
+
+`--check` 只读检查；`--write` 只更新发生漂移的受管内容。阶段源不可读、结构未知、身份重复，
+或文档缺少新阶段的职责行时明确失败，不沿用另一份静态顺序。
+
+- `lib/web/healthcheck.py` 的 `workflow` 与 `lib/web/check_verdict.py` 的离线 `FALLBACK_ORDER`
+  直接读取同一份阶段元数据，无需手填顺序。
+- 前端 `STAGE_ORDER` / `STAGE_NAME` / `STAGE_GATE` 保留单行常量格式，由同步命令生成。
+  UI 显示别名由 `stage_catalog` 的展示规则维护，不改变运行阶段字典。
+- 同步命令整理 `README.md`、本表及 `skills/0Start-mathmodel/SKILL.md` 的完整阶段表与示例。
+  它按 skill 身份保留职责、额外产物和其余正文；新增阶段须先补齐这些人工说明。
+- `CLAUDE.md` 的阶段读取表是部分阶段的职责映射，行序不表示运行顺序。
+  工具只校验其中的编号、id、skill 与重复项，不重排、不补写；`AGENTS.md` 也保持只读。
+
+## 改链时要维护的职责
+
+1. 在 `lib/web/server.py` 的 `STAGES` 修改阶段身份、顺序或门禁声明，每个条目**显式**写 `gate`。
+   补齐文档职责行后运行元数据同步与检查。
+2. 核对 `lib/web/server.py` 的 `ARTIFACTS` 与 `_default_repair_target`。
+   产物归属影响镜像、回退暂存和接管，门禁 `FAIL->x` 必须与默认返修路由一致。
+3. 补齐 `skills/<新 skill>/SKILL.md`：frontmatter `name` 等于目录名、声明 `allowed-tools`、引用
+   `_references/stage_discipline.md`；同步 `skills/skills.sh.json` 的技能索引。
+4. 按职责核对条件语义表：`lib/web/content_quality.py` 的 `REQUIRED`、
    `lib/web/server.py` 的 `_MANUAL_CHECK_FOR`、`_CONTENT_SIDE_STAGES` / `_CONTENT_JUDGE_STAGES` /
    `_polisher_owners` / `_FIX_HANDOFF_JUDGES`、`lib/delivery/checks.py` 的 `LATE_ITEMS` 与
-   `lib/delivery/core.py` 的 `FIXED_SOURCES`。
-10. 文档账本（人工）：本文件、`CLAUDE.md` / `AGENTS.md`、`README.md`、
-    `skills/0Start-mathmodel/SKILL.md`（顺序表/待办/职责表）、开屏页的「经过 N 个阶段」、
-    `lib/web/server.py` 的 `GUARDRAILS`、`docs/CONTENT_QUALITY.md` 阶段责任表、
-    `docs/PUBLICATION.md:3`、`skills/_references/internal_leak_words.md`。
+   `lib/delivery/core.py` 的 `FIXED_SOURCES`。这些语义不由阶段元数据推断。
+5. 核对开屏页的阶段数量、`GUARDRAILS`、`docs/CONTENT_QUALITY.md` 的阶段责任表、
+   `docs/PUBLICATION.md` 与 `skills/_references/internal_leak_words.md` 的职责引用。
+   新增 lib 模块时同步 `healthcheck.py` 的 `py_compile` 清单。
+6. 保留 `test_content_quality`、`test_defect_fixtures`、`test_check_verdict` 与 `test_intake` 的
+   阶段及行为守卫；只有有意改变编排时才更新对应期望，不删除暂停、续跑、披露、认证和旧契约回归。
 
 指纹与别名：`_input_split` 里新阶段自己的 `skills/<skill>` 目录**自动**进 instructions；共享的
 `_references` 与 `lib/*` 依赖要按 `_REFERENCE_USERS` / `_LIB_INSTRUCTION_USERS` **显式**加

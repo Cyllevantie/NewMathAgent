@@ -41,7 +41,7 @@ import adapt_panel  # noqa: E402
 import intent as intent_mod  # noqa: E402
 import mechanism_select as mech_mod  # noqa: E402
 import synthesis_candidates as synth_mod  # noqa: E402
-from build_template_profiles import NON_SYNTH_TEMPLATES  # noqa: E402
+import recipe_readiness  # noqa: E402
 from check_synthesis_print import _check_one as _print_issues  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -242,7 +242,7 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
           pool_mode: str = "intent",
           used_atlas: dict[str, int] | None = None,
           avoid_atlas: set[str] | None = None,
-          diverse: bool = False) -> dict:
+          diverse: bool = False, workspace: str | Path | None = None) -> dict:
     if top < 1:
         raise ValueError("top 必须 >= 1")
     if pool_mode not in ("family", "applicability", "intent"):
@@ -296,13 +296,10 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
                 if isinstance(meta, dict) and "series" in (meta.get("roles") or []):
                     series_names.add(str(name))
         series_count = len(series_names) or (1 if "series" in roles else 0)
+        sources = recipe_readiness.inputs(workspace, refs, figures or {})
         by_family: dict[str, list[dict]] = {}
         rejected = []
         for row in catalog:
-            if row["atlas"] in NON_SYNTH_TEMPLATES:
-                rejected.append({"atlas": row["atlas"],
-                                 "reason": "synth:no_recipe_yet"})
-                continue
             if row["family"] == "mechanism" \
                     and not mech_mod.is_mechanism_claim(claim):
                 rejected.append({"atlas": row["atlas"],
@@ -332,6 +329,12 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
                 score, reasons = intent_mod.score_row(
                     row, claim, figures, level=level,
                     adapt_mode=assessment["mode"], family_rank=family_rank)
+                if intent:
+                    hint_score, hint_tags = intent_mod.overlap(
+                        intent_mod.tags_from_text(intent), intent_mod.template_tags(row))
+                    if hint_tags:
+                        score = round(score + min(hint_score, 3.0), 3)
+                        reasons.append("hint:" + ",".join(hint_tags))
             else:
                 if not _bindable(row, roles, kinds, fields, series_count):
                     rejected.append({"atlas": row["atlas"],
@@ -355,6 +358,7 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
             item = dict(row, score=score, reasons=reasons,
                         applicable=level or "family",
                         adapt=assessment,
+                        readiness=adapt_panel.readiness(row["atlas"], assessment, sources),
                         purpose=adapt_panel.purpose(row["atlas"], row))
             by_family.setdefault(row["family"], []).append(item)
         if pool_mode == "intent" and synth_mod.pool_enabled():
@@ -365,7 +369,8 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
                 ir = synth.get("ir") if isinstance(synth, dict) else None
                 if isinstance(ir, dict):
                     profile = profiles.get(str(synth.get("template") or "")) or {}
-                    issues = _print_issues(ir, PROJECT, profile)
+                    issues = _print_issues(ir, Path(workspace) if workspace is not None else PROJECT,
+                                           profile)
                     if issues:
                         rejected.append({
                             "atlas": item["atlas"],
@@ -473,7 +478,9 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
         per_family = top if pool_mode != "intent" else max(top, 5)
         for family in portfolio:
             ranked = sorted(by_family.get(family, []),
-                            key=lambda item: (-item["score"], item["atlas"]))
+                            key=lambda item: (
+                                (item.get("readiness") or {}).get("status") != "ready",
+                                -item["score"], item["atlas"]))
             candidates.extend(ranked[:per_family])
         if pool_mode == "intent":
             # Custom primitives are few and deliberate; the per-family cap
@@ -485,7 +492,13 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
                             and item["atlas"] not in seen_atlas:
                         candidates.append(item)
                         seen_atlas.add(item["atlas"])
+        for item in candidates:
+            item.setdefault("readiness", {
+                "status": "needs_binding", "reasons": ["panel_binding_not_checked"],
+                "bindings": {}})
         candidates.sort(key=lambda item: (-item["score"], item["family"], item["atlas"]))
+        shortlist = [item["atlas"] for item in candidates
+                     if item["readiness"]["status"] == "ready"][:top]
         picks = None
         if diverse:
             # Greedy paper-level pass: prefer an atlas this paper has not used
@@ -497,7 +510,8 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
                     pool = [x for x in candidates if x["applicable"] == "family"]
                 if not pool:
                     return None
-                return sorted(pool, key=lambda x: (used_so_far.get(x["atlas"], 0) > 0,
+                return sorted(pool, key=lambda x: (x["readiness"]["status"] != "ready",
+                                                   used_so_far.get(x["atlas"], 0) > 0,
                                                    -x["score"], x["atlas"]))[0]
             hero, support = _pick("hero"), _pick("support")
             picks = {"hero": hero["atlas"] if hero else "",
@@ -513,6 +527,7 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
             "preferred_families": families,
             "pool_mode": pool_mode,
             "diverse_picks": picks,
+            "shortlist": shortlist,
             "structures": sorted(kinds),
             "roles": sorted(roles),
             "candidates": candidates,
@@ -537,12 +552,14 @@ def _markdown(doc: dict) -> str:
                   f"- 首发家族：{', '.join(claim.get('preferred_families') or [])}",
                   f"- structures：{', '.join(claim.get('structures') or []) or '—'}",
                   f"- roles：{', '.join(claim.get('roles') or []) or '—'}", "",
-                  "| 家族 | id | 名称 | score | medium | weight | data_shape | when | avoid |",
-                  "|---|---|---|---:|---|---|---|---|---|"]
+                  f"- 已就绪首选：{', '.join(claim.get('shortlist') or []) or '无；先完成绑定核验'}", "",
+                  "| 家族 | id | 名称 | score | readiness | medium | weight | data_shape | when | avoid |",
+                  "|---|---|---|---:|---|---|---|---|---|---|"]
         for item in claim.get("candidates") or []:
             lines.append(
                 f"| {_cell(item['family'])} | {_cell(item['atlas'])} | "
                 f"{_cell(item['name'])} | {item['score']:.2f} | "
+                f"{_cell((item.get('readiness') or {}).get('status', 'needs_binding'))} | "
                 f"{_cell(item['medium'])} | {_cell(item['weight'])} | "
                 f"{_cell(item['data_shape'])[:48]} | "
                 f"{_cell(item['when'])[:64]} | {_cell(item['avoid'])[:40]} |")
@@ -571,6 +588,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--claims", required=True)
     ap.add_argument("--manifest", default="figures/DATA_MANIFEST.json")
+    ap.add_argument("--root", type=Path, help="用于只读核对实际 bundle 的工作区")
     ap.add_argument("--claim", action="append", default=[])
     ap.add_argument("--intent", default="", help="可选的构图意图提示")
     ap.add_argument("--top", type=int, default=3)
@@ -587,19 +605,29 @@ def main(argv=None) -> int:
     ap.add_argument("--markdown", action="store_true", help="stdout 打 Markdown")
     args = ap.parse_args(argv)
     try:
-        doc = build(_load(Path(args.claims)), _load(Path(args.manifest)),
+        claims_path, manifest_path = Path(args.claims), Path(args.manifest)
+        if args.root is not None:
+            if not claims_path.is_absolute():
+                claims_path = args.root / claims_path
+            if not manifest_path.is_absolute():
+                manifest_path = args.root / manifest_path
+        doc = build(_load(claims_path), _load(manifest_path),
                     top=args.top, claim_ids=args.claim, intent=args.intent,
                     pool_mode=args.pool_mode,
                     used_atlas=_load_used(args.used),
                     avoid_atlas=set(args.avoid),
-                    diverse=args.diverse)
+                    diverse=args.diverse,
+                    workspace=args.root or manifest_path.resolve().parent.parent)
     except (OSError, ValueError) as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 2
     text = json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
     if args.out:
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(text, encoding="utf-8")
+        out_path = Path(args.out)
+        if args.root is not None and not out_path.is_absolute():
+            out_path = args.root / out_path
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(text, encoding="utf-8")
     if args.markdown:
         print(_markdown(doc))
     else:

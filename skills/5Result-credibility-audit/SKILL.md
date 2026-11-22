@@ -23,7 +23,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 ## 结构化数值与独立校验
 
-本阶段：`python -m lib.result_contract audit`（只读审计，不补写被审结果）；细节见 docs/RESULT_CONTRACT.md。
+运行 `python -m lib.result_contract audit` 只读核对数值与执行覆盖；主结论或强声明的分区、case ID、参数变化、回放时点和共同评估器，按 `docs/RESULT_CONTRACT.md` 逐项核对 `registry.execution` 及其声明引用。`UNVERIFIED` 保持未验证，`source_kind` 仍需来源语义审查；证据不足交回生产阶段，不补写被审结果或运行事实。
 
 ## 问题契约核对（坐标/事件/交付/物理）
 
@@ -202,8 +202,10 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/RESULT_AUDIT_R
    `passed=false` 的项是否仍 `adopted`
    （是则判 NEEDS_FIX，回 ④ 改 `downgraded`，⑤ 不代改）。
    **主答案护栏（只对 kind=innovation）**：`measurement.primary` 是否真的报了主答案（不是只挑
-   次要指标）、`relative_change` 是否与 `(intervention-baseline)/|baseline|` 重算一致、
-   `guard_passed` 是否自洽；`guard_passed=false` 时是否有 `independent_evidence`，该证据是否
+   次要指标），检查局部护栏版本、尺度、单位与限额；v2 的 `change_value` 按声明的 `mode`
+   独立重算，ratio 才可作 `relative`，任意零点量不按原始值算百分比；reference_scale 为差值尺度。
+   无局部版本且不含 v2 字段的记录按 `relative_change` 核对；未知版本和缺失的新字段不降级。
+   核对 `guard_passed` 是否自洽；`guard_passed=false` 时是否有 `independent_evidence`，该证据是否
    独立于本模型（实验/文献/题面给定值/多模型一致/解析极限）。
    主答案大幅偏离又拿不出独立证据 → 不是“创新”，按模型没闭合判 NEEDS_FIX（回 ④/②），
    不能只改措辞放行。

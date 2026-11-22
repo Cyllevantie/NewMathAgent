@@ -386,6 +386,169 @@ class InnovationLedgerTests(unittest.TestCase):
         self.ledger["items"][0]["primary_guard"]["allowed_relative_change"] = 10
         self.assert_has(self.validate("design"), "10% 写 0.10")
 
+    def set_guard_v2(self, *, mode="absolute", scale="interval", unit="degC",
+                     baseline=33.6, intervention=5.4, change=-28.2, limit=30):
+        self.add_measurement()
+        guard = {"schema_version": 2, "metric": "主答案", "mode": mode,
+                 "scale_type": scale, "unit": unit, "limit": limit,
+                 "why": "任务声明的差值容许范围"}
+        if mode == "relative":
+            guard["zero_tolerance"] = 1e-12
+        elif mode == "task_reference":
+            guard["reference_scale"] = 50
+        self.ledger["items"][0]["primary_guard"] = guard
+        primary = {"metric": "主答案", "baseline_value": baseline,
+                   "intervention_value": intervention, "unit": unit,
+                   "change_value": change, "guard_passed": True}
+        self.ledger["items"][0]["measurement"]["primary"] = primary
+        return guard, primary
+
+    def test_interval_temperature_is_invariant_to_celsius_kelvin_origin(self):
+        for unit, baseline, intervention in (("degC", 33.6, 5.4),
+                                              ("K", 306.75, 278.55)):
+            with self.subTest(unit=unit):
+                self.set_guard_v2(unit=unit, baseline=baseline,
+                                  intervention=intervention)
+                self.assertEqual(self.validate("code"), [])
+
+    def test_interval_year_change_is_invariant_to_calendar_origin(self):
+        for baseline, intervention in ((2000, 2010), (100, 110)):
+            with self.subTest(baseline=baseline):
+                self.set_guard_v2(unit="year", baseline=baseline,
+                                  intervention=intervention, change=10, limit=12)
+                self.assertEqual(self.validate("code"), [])
+
+    def test_ratio_relative_guard_retains_cost_comparison(self):
+        self.set_guard_v2(mode="relative", scale="ratio", unit="元",
+                          baseline=100, intervention=110, change=0.1, limit=0.1)
+        self.assertEqual(self.validate("code"), [])
+
+    def test_reference_guard_uses_a_difference_scale(self):
+        for unit, baseline, intervention in (("degC", 33.6, 5.4),
+                                              ("K", 306.75, 278.55)):
+            with self.subTest(unit=unit):
+                self.set_guard_v2(mode="task_reference", unit=unit,
+                                  baseline=baseline, intervention=intervention,
+                                  change=-0.564, limit=0.6)
+                self.assertEqual(self.validate("code"), [])
+
+    def test_absolute_guard_allows_zero_baseline(self):
+        self.set_guard_v2(scale="ratio", unit="元", baseline=0,
+                          intervention=5, change=5, limit=10)
+        self.assertEqual(self.validate("code"), [])
+
+    def test_relative_guard_rejects_zero_and_declared_near_zero(self):
+        for baseline in (0, 1e-15, -1e-15):
+            with self.subTest(baseline=baseline):
+                self.set_guard_v2(mode="relative", scale="ratio", unit="元",
+                                  baseline=baseline, intervention=1, change=0, limit=0.1)
+                self.assert_has(self.validate("code"), "零或近零")
+
+    def test_reference_guard_allows_zero_baseline(self):
+        guard, _ = self.set_guard_v2(mode="task_reference", scale="ratio", unit="元",
+                                     baseline=0, intervention=5, change=0.05, limit=0.1)
+        guard["reference_scale"] = 100
+        self.assertEqual(self.validate("code"), [])
+
+    def test_guard_v2_recomputes_change_value_and_pass_flag(self):
+        _, primary = self.set_guard_v2()
+        primary["change_value"] = 0
+        self.assert_has(self.validate("code"), "change_value=0.0 与重算")
+        primary["change_value"] = -28.2
+        primary["guard_passed"] = False
+        primary["independent_evidence"] = "results/innovation_checks.json"
+        self.assert_has(self.validate("code"), "guard_passed=False 与重算")
+
+    def test_guard_v2_failure_with_independent_evidence_passes_code(self):
+        _, primary = self.set_guard_v2(limit=20)
+        primary["guard_passed"] = False
+        primary["independent_evidence"] = "results/innovation_checks.json"
+        self.assertEqual(self.validate("code"), [])
+
+    def test_guard_v2_failure_still_requires_independent_evidence(self):
+        _, primary = self.set_guard_v2(limit=20)
+        primary["guard_passed"] = False
+        self.assert_has(self.validate("code"), "independent_evidence")
+
+    def test_guard_v2_rejects_non_finite_measurements_and_overflow(self):
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value):
+                _, primary = self.set_guard_v2()
+                primary["change_value"] = value
+                self.assert_has(self.validate("code"), "有限数值")
+        self.set_guard_v2(baseline=1e308, intervention=-1e308, change=0)
+        self.assert_has(self.validate("code"), "差值溢出")
+
+    def test_guard_v2_rejects_invalid_reference_scales(self):
+        for value in (0, -1, float("nan"), float("inf"), True):
+            with self.subTest(value=value):
+                guard, _ = self.set_guard_v2(mode="task_reference")
+                guard["reference_scale"] = value
+                self.assert_has(self.validate("design"), "reference_scale")
+
+    def test_guard_v2_requires_relative_zero_tolerance(self):
+        guard, _ = self.set_guard_v2(mode="relative", scale="ratio", unit="元")
+        del guard["zero_tolerance"]
+        self.assert_has(self.validate("design"), "zero_tolerance")
+
+    def test_guard_v2_rejects_interval_relative_and_unsupported_scales(self):
+        self.set_guard_v2(mode="relative")
+        self.assert_has(self.validate("design"), "relative 仅用于比例尺度")
+        for scale, unit in (("interval", "pH"), ("ordinal", "档位")):
+            with self.subTest(scale=scale, unit=unit):
+                self.set_guard_v2(scale=scale, unit=unit)
+                self.assertTrue(self.validate("design"))
+
+    def test_guard_v2_rejects_unit_mismatch(self):
+        _, primary = self.set_guard_v2()
+        primary["unit"] = "K"
+        self.assert_has(self.validate("code"), "先统一单位")
+
+    def test_guard_v2_normalizes_equivalent_unit_spellings(self):
+        _, primary = self.set_guard_v2()
+        primary["unit"] = "℃"
+        self.assertEqual(self.validate("code"), [])
+
+    def test_guard_v2_rejects_unknown_or_non_integer_version(self):
+        for version in (3, True, 2.0):
+            with self.subTest(version=version):
+                guard, _ = self.set_guard_v2()
+                guard["schema_version"] = version
+                self.assert_has(self.validate("design"), "未知版本不能降级")
+
+    def test_guard_v2_fields_cannot_fall_back_when_version_is_removed(self):
+        guard, _ = self.set_guard_v2()
+        del guard["schema_version"]
+        self.assert_has(self.validate("design"), "必须显式声明 schema_version=2")
+
+    def test_guard_v2_missing_fields_do_not_fall_back(self):
+        for key in ("mode", "scale_type", "unit", "limit"):
+            with self.subTest(key=key):
+                guard, _ = self.set_guard_v2()
+                del guard[key]
+                self.assertTrue(self.validate("design"))
+
+    def test_guard_v2_rejects_mixed_measurement_fields(self):
+        _, primary = self.set_guard_v2()
+        primary["relative_change"] = 0.1
+        self.assert_has(self.validate("code"), "不混用 relative_change")
+
+    def test_guard_v2_measurement_cannot_be_laundered_with_a_v1_guard(self):
+        self.add_measurement()
+        primary = self.ledger["items"][0]["measurement"]["primary"]
+        primary.update(unit="h", change_value=0.0308)
+        self.assert_has(self.validate("code"), "v2 测量不能配 schema_version=1")
+
+    def test_guard_v2_does_not_allow_qualitative_bypass(self):
+        _, primary = self.set_guard_v2()
+        primary.update(kind="qualitative", baseline_value="中心", intervention_value="中心")
+        self.assert_has(self.validate("code"), "不能用 qualitative 主答案绕过")
+
+    def test_explicit_guard_v1_preserves_compatible_measurement(self):
+        self.add_measurement()
+        self.ledger["items"][0]["primary_guard"]["schema_version"] = 1
+        self.assertEqual(self.validate("code"), [])
+
     def test_code_requires_primary_answer(self):
         self.add_measurement()
         del self.ledger["items"][0]["measurement"]["primary"]
