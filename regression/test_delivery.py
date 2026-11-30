@@ -794,10 +794,16 @@ class PrecheckGroupsTest(unittest.TestCase):
             write_pdf(self.root / "paper_appendix/main.pdf", width=612, height=792)
         except ImportError:
             self.skipTest("Requires PyMuPDF")
+        (self.root / "figures").mkdir()
+        (self.root / "paper/figures").mkdir(parents=True, exist_ok=True)
+        (self.root / "figures/fig_a.pdf").write_bytes(b"new")
+        (self.root / "paper/figures/fig_a.pdf").write_bytes(b"old")
         groups = precheck_groups(self.root)
         self.assertIn("manifest", {k for k, v in groups.items() if v})
         self.assertIn("appendix", {k for k, v in groups.items() if v},
                       "清单坏了就把附录 PDF 判据一起吞掉了")
+        self.assertIn("figure_copy", {k for k, v in groups.items() if v},
+                      "清单坏了就把图件副本判据一起吞掉了")
 
     def test_declared_but_absent_file_is_the_items_group(self):
         (self.root / "code/run_all.py").unlink()

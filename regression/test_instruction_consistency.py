@@ -232,6 +232,7 @@ class InstructionConsistencyTests(unittest.TestCase):
     def test_driver_prompt_allows_only_the_verify_final_polish_whitelist(self):
         """驱动给门禁的只读提示必须给 ⑮ 的收尾自修开一个明确例外。"""
         src = text("lib/web/server.py")
+        self.assertIn('if sid == "verify":', src)
         self.assertIn("【⑮ 收尾自修例外】", src)
         self.assertIn("FINAL_POLISH.json", src)
         self.assertIn("白名单外仍只读", src)
@@ -239,14 +240,14 @@ class InstructionConsistencyTests(unittest.TestCase):
     def test_rubric_writing_check_cannot_swallow_a_failed_scan(self):
         """⑫ 的成稿扫描命令必须 pipefail + 先建 _tmp；否则 tee 会把脚本 FAIL 吞掉。"""
         t = text("skills/12Rubric-final/SKILL.md")
-        self.assertIn("set -o pipefail", t)
-        self.assertIn("mkdir -p _tmp", t)
+        self.assertIn("```bash\nset -o pipefail\nmkdir -p _tmp", t,
+                      "pipefail/mkdir 不在命令块里")
         self.assertIn("主 agent 必须在 spawn `rubric-content` 前跑完", t)
 
     def test_innovation_panel_uses_simplicity_and_explain_filters(self):
         """② 借外部 ideation 框架时只加收敛过滤器，不把 10–20 条发散流程搬进来。"""
         t = text("skills/2Modeling-design/SKILL.md")
-        for needle in ("简洁性", "两句话", "收敛过滤器", "不新增 agent", "3–5 条候选",
+        for needle in ("| 简洁性 |", "| 两句话 |", "收敛过滤器", "不新增 agent", "3–5 份",
                        "ideation-lenses.md"):
             self.assertIn(needle, t, f"② 创新面板缺收敛规则：{needle!r}")
 

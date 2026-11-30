@@ -2081,8 +2081,10 @@ def _prompt_fingerprint():
 
 def _gate_logic_fingerprint():
     """门禁裁决逻辑指纹——同样取已加载模块（理由同上）。"""
-    return (_module_fingerprint(content_quality) + _module_fingerprint(workflow_quality)
-            + _module_fingerprint(impl_contract))[:12]
+    h = hashlib.sha256()
+    for mod in (content_quality, workflow_quality, impl_contract):
+        h.update(_module_fingerprint(mod).encode("ascii"))
+    return h.hexdigest()[:12]
 
 
 # 库/规范 → **真正依赖它的阶段**。为什么要有这张表：
@@ -2254,6 +2256,10 @@ _LIB_INSTRUCTION_USERS = {
     #   开关本身也是判据 —— 加/删它必须让 ③⑤⑫ 的裁决失配（否则旧回执会按"没开"的
     #   旧结论复用，台账再坏也拦不住）。
     "config/innovation.json": {"review", "audit", "rubric"},
+    # 子 agent 角色定义是面板判据：改了 verify-*/review-* 的 prompt，旧回执不能静默复用。
+    "config/agents.json": {"literature", "analysis", "review", "audit", "robustness",
+                           "code", "drawio", "figreview", "write", "mathproof",
+                           "cross", "rubric", "verify", "demo"},
     # 问题契约：④ 写、⑤/⑪/⑫/⑮ 读；检查器与文档变了必须让这些阶段失配，
     # 否则旧回执会按旧契约语义复用。
     "lib/problem_contract": {"code", "audit", "robustness", "drawio", "figreview",
@@ -6011,14 +6017,28 @@ def _skeleton_floor():
     if all(any(p.startswith(pref) for pref in _env_prefixes) for p in problems):
         log(f"⚠️ ⑫ 内容收口：骨架检查未能运行（{problems[0]}）—— 本次机械地板少跑了骨架核对")
         return None
-    return {"status": "FAIL", "reason": "skeleton_check_failed", "target": "write",
-            "issues": [{"id": "paper_skeleton", "severity": "hard",
-                        "category": "claim", "target": "write",
-                        "evidence": "正文骨架/版式对账不过：" + "; ".join(problems),
-                        "fix": "回 ⑨ 按模板骨架修复 paper/sections：标题序列不得增删改名，"
-                               "符号表三列，同构表并排，符号说明不写开头总述；"
-                               "改完重跑 `python lib/web/check_skeleton.py`",
-                        "recheck": "python lib/web/check_skeleton.py --json"}]}
+    # 图计划（`图计划：`）是 ⑦ 的产物/检查器问题，不能混进 ⑨ 的骨架返修单；
+    #   两边都给逐条 issue 的 target，decision.target 取最早的生产阶段。
+    figure = [p for p in problems if p.startswith("图计划：")]
+    skeleton = [p for p in problems if not p.startswith("图计划：")]
+    issues = []
+    if skeleton:
+        issues.append({"id": "paper_skeleton", "severity": "hard",
+                       "category": "claim", "target": "write",
+                       "evidence": "正文骨架/版式对账不过：" + "; ".join(skeleton),
+                       "fix": "回 ⑨ 按模板骨架修复 paper/sections：标题序列不得增删改名，"
+                              "符号表三列，同构表并排，符号说明不写开头总述；"
+                              "改完重跑 `python lib/web/check_skeleton.py`",
+                       "recheck": "python lib/web/check_skeleton.py --json"})
+    if figure:
+        issues.append({"id": "figure_plan", "severity": "hard",
+                       "category": "diagram", "target": "drawio",
+                       "evidence": "图计划/检查器未通过：" + "; ".join(figure),
+                       "fix": "回 ⑦ 修 reports/FIGURE_PLAN.md、figures/manifest.json 或图计划检查器；"
+                              "⑫ 不代画、不代补计划",
+                       "recheck": "python skills/7Route-diagram/scripts/check_figure_plan.py --root . --stage format"})
+    return {"status": "FAIL", "reason": "skeleton_check_failed",
+            "target": "drawio" if figure else "write", "issues": issues}
 
 
 def _mechanical_floor(stage):
@@ -6057,6 +6077,19 @@ def _mechanical_floor(stage):
     #   最终 PDF 可能带着旧数字交付。产物是 ⑨ 写的，target 不能沿用 audit 的 code。
     if stage["id"] == "rubric" and ((ROOT / "config/result_contract.json").exists()
                                     or execution_enabled(ROOT)):
+        # 先分清「结果证据本身坏了」（registry/validation/execution → ④/⑤）与
+        #   「结果没变、只是论文引用文件旧了」（→ ⑨ 重新 export）。不能一律判 ⑨：
+        #   ⑨ 的 export 只读，拿坏 registry 重跑仍然 FAIL。
+        base = result_report(ROOT, rendered=False)
+        if base["status"] != "PASS":
+            return {"status": base["status"], "reason": "result_contract_failed",
+                    "target": "code",
+                    "issues": [{"id": "result_contract", "severity": "hard",
+                                "category": "validation", "target": "code",
+                                "evidence": "; ".join(base["issues"]),
+                                "fix": "按 docs/RESULT_CONTRACT.md 补全或刷新结构化结果及"
+                                       "独立校验；先复用已保存结果，不默认重跑优化器",
+                                "recheck": "python -m lib.result_contract audit"}]}
         results = result_report(ROOT, rendered=True)
         if results["status"] != "PASS":
             return {"status": results["status"], "reason": "result_contract_failed",
@@ -6552,7 +6585,7 @@ _MECHANICAL_FLOOR_REASONS = {
     # 否则 cross/rubric 的台账/题意/问题契约失败会被当复评，retry 种 fix_required。
     "innovation_ledger_failed", "task_contract_failed",
     "figure_lock_failed", "figure_spec_claims_failed",
-    "problem_contract_", "implementation_",
+    "problem_contract_", "implementation_", "mathproof_contract_rows_missing",
 }
 
 
@@ -7025,14 +7058,14 @@ def _locate_targets(*texts, limit=4):
     return out
 
 
-def _protocol_repair(decision, report_path):
+def _protocol_repair(decision, report_path, stage=None):
     """只在"报告本体已写好、只是没给出合法 v2 侧车"时允许只补侧车。
 
     其它协议失败（引文不实、必查项缺失、issue 结构错、md/json 冲突、身份/摘要不符）一律整段重审——
     宁可多花时间，也不让"只补一张格式合法的侧车"把上一轮的错误结论洗成通过。
     """
     reason = str(decision.get("reason") or "")
-    if reason not in {"verdict_malformed", "missing_verdict"}:
+    if reason != "verdict_malformed":
         return False
     report = Path(report_path)
     if not report.is_file():
@@ -7040,12 +7073,17 @@ def _protocol_repair(decision, report_path):
     # 「文件存在」不等于「报告本体已写好」：§6.1 骨架会把裁决词写成（待填），
     #   这时只补侧车 = 把未审报告洗成合法裁决。
     try:
-        if "（待填）" in report.read_text(encoding="utf-8", errors="replace"):
-            return False
+        text = report.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return False
-    if reason == "missing_verdict":
-        return True
+    if "（待填）" in text:
+        return False
+    # 没有本阶段的成品结构（裁决段/结论段）就不是「报告本体已写好」；
+    #   不能只看文件是否存在，半截报告会被补侧车洗成合法裁决。
+    if not any(marker in text for marker in ("整题门禁裁决", "整题结论", "## 结论")):
+        return False
+    if stage is not None and _looks_like_a_skeleton(stage):
+        return False
     evidence = " ".join(str(i.get("evidence") or "") for i in (decision.get("issues") or [])
                         if isinstance(i, dict))
     return "需要 version 2 结构化裁决" in evidence
@@ -7059,7 +7097,7 @@ def _verdict_repair_hint(decision):
             "不要改动报告本体、不要重做审查。问题：" + (detail or str(decision.get("reason") or "")))
 
 
-def _protocol_retry_hint(decision, report_path):
+def _protocol_retry_hint(decision, report_path, stage=None):
     """协议失败后的重跑提示：按失败类型给**最小且安全**的动作。
 
     只有「报告本体已在盘上、只是侧车缺/坏或两边冲突」才允许不重做审查；
@@ -7067,7 +7105,7 @@ def _protocol_retry_hint(decision, report_path):
     会被提示词洗成当前版本的有效裁决。
     """
     reason = str(decision.get("reason") or "")
-    if _protocol_repair(decision, report_path):
+    if _protocol_repair(decision, report_path, stage):
         return _verdict_repair_hint(decision)
     if reason == "no_report":
         return ("上一轮没有写出报告：重新检查当前被审对象并写出报告与裁决；"
@@ -7677,6 +7715,9 @@ async def run_all():
             # 记下跑之前的图登记表 —— 跑完比一比就知道这一阶段画/重渲了哪些图
             # （`figures/` 不在 `ARTIFACTS` 里，图的归属只能这样现算）。
             fig_before = _figure_index()
+            # 本阶段的协议重试用同一份预算：no_report 重跑与后面的 UNVERIFIED
+            #   协议重跑不能各自用满 3 次，否则同一阶段一条链最多执行 7 次。
+            protocol_retries = 0
             outcome = await run_stage(stage, round_hint=round_hint,
                                       fix_handoff=_fix_handoff)
             if state["stopping"]:
@@ -7701,6 +7742,7 @@ async def run_all():
                 for attempt in range(1, PROTOCOL_AUTO_RETRY_MAX + 1):
                     if state["stopping"]:
                         break
+                    protocol_retries += 1
                     log(f"{stage['name']} 未写出报告：自动重跑 {attempt}/{PROTOCOL_AUTO_RETRY_MAX}")
                     outcome = await run_stage(
                         stage,
@@ -7798,18 +7840,27 @@ async def run_all():
             if verdict == "UNVERIFIED" and not state["stopping"]:
                 pending = _gate_decision(stage)
                 reason = str(pending.get("reason") or "")
+                # 机械地板 / 检查器缺件 / 上游缺件：重跑本阶段改不了程序判出的缺件，
+                #   不能当协议失败重跑；hold_for_user 直接转黄灯。
+                if (pending.get("hold_for_user")
+                        or any(r in reason for r in _MECHANICAL_FLOOR_REASONS)):
+                    _halt(stage, reason or "机械检查未通过",
+                          "unverified" if pending.get("status") == "UNVERIFIED" else "blocked",
+                          kind="failure", decision=pending)
+                    break
                 auto = (stage["id"] == "verify"
                         and reason in VERIFY_PROTOCOL_RETRY_REASONS)
-                limit = PROTOCOL_AUTO_RETRY_MAX if auto else 1
+                remaining = max(0, PROTOCOL_AUTO_RETRY_MAX - protocol_retries)
+                limit = remaining if auto else min(1, remaining)
                 for attempt in range(1, limit + 1):
                     if state["stopping"]:
                         break
                     pending = _gate_decision(stage)
                     report_path = REPORTS / stage["report"]
-                    repair = _protocol_repair(pending, report_path)
+                    repair = _protocol_repair(pending, report_path, stage)
                     # 首轮已全量检查；协议重跑只补缺口（报告/侧车/冲突），不重开全量扫描。
                     outcome = await run_stage(
-                        stage, round_hint=_protocol_retry_hint(pending, report_path),
+                        stage, round_hint=_protocol_retry_hint(pending, report_path, stage),
                         repair_only=repair)
                     if outcome != "ok":
                         break

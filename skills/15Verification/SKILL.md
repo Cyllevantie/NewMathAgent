@@ -1,6 +1,6 @@
 ---
 name: 15Verification
-description: "数学建模竞赛最终验收（终件确认）：确认最终 PDF/提交包与已认证稿一致，复核编译、页数、模板、版式、逐页视觉与提交清单完整性。内容审查（文本质量/结构/数值/引用/数学论证）已在 ⑧/⑩/⑪/⑫ 收口，本阶段不重做。"
+description: "数学建模竞赛最终验收（终件确认）：确认最终 PDF/提交包与 14 改前基线一致，复核编译、页数、模板、版式、逐页视觉与提交清单完整性。内容审查（文本质量/结构/数值/引用/数学论证）已在 ⑧/⑩/⑪/⑫ 收口，本阶段不重做。"
 allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 ---
 
@@ -94,11 +94,14 @@ Step 5/6 的数值与问题契约只由主 agent 做**只读抽查**，不单独
 
   ```bash
   diff -r _tmp/format_before/paper paper
+  # 有独立附录工程时也要对附录做同样的 diff
+  diff -r _tmp/format_before/paper_appendix paper_appendix 2>/dev/null
   # 没有基线就看 FORMAT_REPORT.md 的改动清单逐项核；
   # 不要用 ⑨ 的 cache：那早于 ⑬ 的合法返修，会把 ⑬ 的修复误判成 ⑭ 越界
   ```
 
-  重点看 `paper/sections/`、`paper/blocks/`、`paper/references.tex`（以及 `paper/main.tex` 摘要区）。
+  重点看 `paper/sections/`、`paper/blocks/`、`paper/references.tex`（以及 `paper/main.tex` 摘要区）；
+  附录工程同样按 `paper_appendix/` 的源与图逐项核。
 - 只允许 ⑭ 的白名单路径变化：`paper/_base/` 或 `paper/base/`（英文模板）导言区、
   `paper/main.tex` 的导言区/稳定外壳、浮体位置、表格列宽/字号、图宽、并排表、caption 格式、
   `\FloatBarrier`、编号/引用格式。`main.tex` 的摘要正文不算版式。
@@ -200,7 +203,7 @@ else
 fi
 ```
 
-导出后逐页检查：
+导出后逐页检查（有 `paper_appendix/main.pdf` 时也导出附录，至少抽检关键页/改动页）：
 
 - 页面是否空白、缺页、页数异常或页面尺寸异常。
 - 标题、摘要、正文、页眉页脚、页码是否被裁切或位置明显错误。
@@ -252,14 +255,15 @@ PASS / FAIL
 ## 仍需处理的问题
 ```
 
-只有当硬错误都已在前序阶段修复、终件与认证稿一致、编译通过、视觉检查通过；
+只有当硬错误都已在前序阶段修复、终件与 14 改前基线一致（13 返修算合法）、编译通过、视觉检查通过；
 仅当模型无视觉能力时才按 Step 8 的替代检查并记录（工具缺失不属此类，先修 doctor）时，才写 `PASS`。
 
 Web 裁决侧车（content-quality 启用时）：另写 `reports/VERIFY_REPORT.verdict.json`（v2；本阶段必查 ID：
 `task_fidelity` / `narrative_consistency` / `figure_coverage` / `content_coverage`）。
-`task_fidelity` 只作终件与原题/认证稿的**抽查**闭合；内容偏差已在 ⑫ 收口，终件上再发现
+`task_fidelity` 只作终件与原题/14 改前基线的**抽查**闭合；内容偏差已在 ⑫ 收口，终件上再发现
 优先记「前序门禁漏检（⑫）」并转人工。只有**确证**终件与此前认证不一致时才写成 failed，
-按原 category 路由（`task_interpretation`→②、`figure_coverage`→⑦/⑭、`claim`→⑬），
+按原 category 路由（`task_interpretation`→②、`figure_coverage` 只用 `presentation`→⑭、
+`claim`→⑬；图内容错记「前序漏检（⑧）」、**不要写 `diagram` 直接回 ⑦**），
 这不是常规内容返修口。`narrative_consistency` / `content_coverage` 同理。
 **机械地板只回 ⑭；编译/视觉/图资产/终件副本仍按硬错误标准 FAIL（默认回 ⑭）**；
 只有 ⑭ 越界改内容（Step 1）也回 ⑭。

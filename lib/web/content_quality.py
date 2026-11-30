@@ -470,7 +470,7 @@ def enforce(root, stage, decision, stage_order):
             if cat not in OPTIONAL_OK:
                 raise _VerdictError(
                     f"advisory {adv.get('id')!r} 的 category 是 {cat!r}，"
-                    f"不属于可降级的三类 {sorted(OPTIONAL_OK)} —— 实质类缺陷不能塞进 `advisories`"
+                    f"不属于可降级的类别 {sorted(OPTIONAL_OK)} —— 实质类缺陷不能塞进 `advisories`"
                     f"绕开拦截。把它挪进 `issues`（那里会按 category 判它拦不拦链，"
                     f"check_ids 指向确已 failed 的必查项），或者它确实只是措辞/版式问题就改 category。")
             # `why_not_blocking` 必填。不是形式主义：这条要求的作用是**逼审查者为「不拦链」

@@ -375,11 +375,18 @@ contribution** 用 `key_processing` / note 写成「关键处理X」；不能写
 | 可证伪 | 能写出一个可能失败的 test（对照/负控制/复算），不是“做灵敏度分析” | 同左 |
 | 非显然 | 题面/文献没有直接给出，需要推导或对照才能看见 | 同左 |
 | 可落地 | 数据可得，④ 能实现，⑥ 能检验；不超竞赛时间 | 同左 |
+| 简洁性 | 去掉该干预、或换成更简单的处理（少一个方程项/少一层耦合/解析替代数值），可测 delta 是否还在？不在 → 这个复杂度没买到东西，降为 contribution 或 rejected | 更简单的修补（多算一个量/换一个判据）是否同样解决朴素基线的缺陷？同样 → 降为 L1，不记 contribution |
+| 两句话 | 能否用两句话写清「题目痛点 → 本文干预 → 为什么有效」？不能 → 候选还不够清楚，不 adopted；先补候选或降级 | 同左 |
 | 主答案护栏 | 主答案变化按 `primary_guard` 的尺度与限额核对；超出必须有 `independent_evidence` | **不适用**（基线不是主模型）；`core` 必须 false |
 | 合规 | 不违反 Step 0 硬约束，不靠改口径/编数据 | 同左 |
 
 `kind=innovation` 必须过**必要性 + 可证伪 + 主答案护栏**；`kind=contribution` 必须过
-**贡献必要性 + 可证伪**，不套主答案护栏。一篇最多 **1 个 core innovation + 1 个 supporting
+**贡献必要性 + 可证伪**，不套主答案护栏。
+
+**简洁性和两句话是收敛过滤器，不是新的默认视角**：不新增 agent、不改变候选上限
+（每视角 3 条，合并后 3–5 份），
+只在 Step 3.7 筛掉「复杂但没有可测收益」和「说不清」的候选。外部 ideation 框架只作为
+`references/ideation-lenses.md` 的补位 lens，不把 10–20 条发散流程搬进本阶段。一篇最多 **1 个 core innovation + 1 个 supporting
 innovation + 3 个 contribution**。每个 adopted 必须写 `kill_if`：④ 测不到或测失败就降级，不许嘴硬。
 
 **主答案优先于创新（仅 `kind=innovation`）**：如果创新让主答案大幅偏离基线、又没有独立

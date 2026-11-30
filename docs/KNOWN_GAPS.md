@@ -82,7 +82,7 @@
 
 > 2026-10-17 补记：`lib/delivery`（打包/清单/清单表判据）同属这类真空，但**交付层不受影响** ——
 > 链尾 `final=True` 的打包每次都用当前代码重跑 `check()`；受影响的只有 ⑮ 门禁的早查结论，
-> 改 `lib/delivery` 判据后显式从 ⑮ 重跑一次即可（同一说明也写在 `lib/web/server.py` 的
+> 改 `lib/delivery` 判据后显式从 ⑫ 重跑一次即可（同一说明也写在 `lib/web/server.py` 的
 > `_LIB_INSTRUCTION_USERS` 注释里）。
 
 为什么现在没做：它会扩大自动重判面（改这些表会让 7 个门禁各重判一次），

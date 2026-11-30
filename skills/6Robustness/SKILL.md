@@ -187,5 +187,5 @@ reason: <一句话说清：哪里不对、期望改什么>
 编排器会把它作为回退建议交给用户决策（黄灯面板），确认后才补跑；补跑完自动回到本阶段续跑（届时 `HANDBACK_REQUEST.md` 已被清除）。不再自动回退 —— 失败/超时一律转黄灯等人。
 
 > 机制事实：驱动对每一个阶段都调 `check_handback()`，并为「阶段写了 HANDBACK」专门开了
-> 非失败通道 —— 所以交回不等于本阶段失败，不会污染回执。已用上它的 6 个阶段：
+> 非失败通道 —— 所以交回不等于本阶段失败，不会污染回执。已用上它的 5 个阶段：
 > 4Coding-and-computation / 6Robustness / 14Layout-and-format / 9Paper-writing / 11Cross-question-check。

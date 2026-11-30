@@ -66,8 +66,23 @@ class ResultContractTests(unittest.TestCase):
     def test_report_rendered_true_fails_on_stale_paper_values(self):
         from lib.result_contract.core import report
         self.ready()
+        self.assertEqual(report(self.root, rendered=False)['status'], 'PASS')
         (self.root/'paper/result-values.tex').write_text('wrong')
         self.assertEqual(report(self.root, rendered=True)['status'], 'FAIL')
+        self.assertEqual(report(self.root, rendered=False)['status'], 'PASS',
+                         'report() 把 rendered 参数吞了')
+
+    def test_rubric_result_contract_registry_failure_routes_to_code(self):
+        """registry/validation 坏了归 ④，不能因为 rendered=True 一律判 ⑨。"""
+        from regression.test_workflow import load_server
+        server = load_server(self.root)
+        self.put('config/result_contract.json', {'schema_version': 1})
+        self.put('results/registry.json', {'spec': 'results/missing-spec.json'})
+        stage = next(s for s in server.STAGES if s['id'] == 'rubric')
+        decision = server._gate_decision(stage)
+        self.assertEqual(decision['reason'], 'result_contract_failed')
+        self.assertEqual(decision['target'], 'code')
+        self.assertEqual(decision['issues'][0].get('target'), 'code')
 
     def test_rubric_floor_detects_stale_rendered_values(self):
         """⑫ 的机械地板要用真实 report(rendered=True) 拦住旧 result-values。"""

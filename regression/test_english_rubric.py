@@ -63,9 +63,10 @@ class EnglishRubricTests(unittest.TestCase):
 
     def test_precedence_points_english_templates_away_from_r1_r17(self):
         body = PRECEDENCE.read_text(encoding="utf-8")
-        self.assertIn("本文件只适用于 CUMCM", body)
+        self.assertIn("R1–R17 只适用于 CUMCM", body)
         self.assertIn("rubric_en.md", body)
-        self.assertIn("R1–R17 不对英文稿生效", body)
+        self.assertIn("不套这些条目", body)
+        self.assertIn("判词三对照", body)
 
 
 if __name__ == "__main__":

@@ -212,7 +212,7 @@ class WorkflowTests(unittest.TestCase):
     def test_verify_protocol_retry_is_incremental_for_sidecar_only(self):
         """报告本体已在盘上、只是侧车缺/坏 → 只补侧车，不重开全量审查。"""
         report = self.s.REPORTS / "VERIFY_REPORT.md"
-        report.write_text("最终结论：PASS\n", encoding="utf-8")
+        report.write_text("## 结论\n\nPASS\n", encoding="utf-8")
         hint = self.s._protocol_retry_hint(
             {"reason": "verdict_malformed",
              "issues": [{"evidence": "内容审查需要 version 2 结构化裁决"}]},
@@ -224,7 +224,8 @@ class WorkflowTests(unittest.TestCase):
         """⑫/⑪ 的台账/题意/问题契约地板失败不能被当成「有完整裁决可复评」。"""
         for reason in ("innovation_ledger_failed", "task_contract_failed",
                        "problem_contract_failed", "figure_lock_failed",
-                       "implementation_fidelity_failed"):
+                       "figure_spec_claims_failed", "implementation_fidelity_failed",
+                       "mathproof_contract_rows_missing"):
             pending = {"kind": "failure", "status": "blocked",
                        "reason": f"门禁未通过（FAIL）：{reason}",
                        "issues": [{"id": reason}]}
@@ -240,12 +241,13 @@ class WorkflowTests(unittest.TestCase):
             if len(calls) == 1:
                 return "failed"
             self.s.state["stopping"] = True
+            self.s.state["pause_to_halt"] = True
             return "stopped"
 
         self.s.run_stage = pausing
         asyncio.run(self.s.run_all())
-        self.assertFalse(self.s.state["halt_gate"],
-                         "暂停被记成了阶段失败：%r" % (self.s.state.get("halt_reason"),))
+        self.assertIn("你按了暂停", str(self.s.state.get("halt_reason") or ""),
+                      "暂停被记成了阶段失败：%r" % (self.s.state.get("halt_reason"),))
 
     def test_stale_review_is_told_to_rejudge_when_artifacts_changed(self):
         """verdict_stale 且正文变了：不能发「不重做审查」的增量提示。"""
@@ -258,6 +260,14 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("不得沿用旧 findings", hint)
         self.assertNotIn("不重做全量审查", hint)
 
+    def test_conflicting_and_missing_verdict_ask_for_a_fresh_review(self):
+        report = self.s.REPORTS / "VERIFY_REPORT.md"
+        report.write_text("## 结论\n\nPASS\n" + "证据 " * 80, encoding="utf-8")
+        for reason in ("conflicting_verdict", "missing_verdict"):
+            hint = self.s._protocol_retry_hint({"reason": reason}, report)
+            self.assertIn("重新审查", hint, reason)
+            self.assertNotIn("只补写", hint, reason)
+
     def test_non_repairable_malformed_verdict_asks_for_a_fresh_review(self):
         """证据引文不实/必查项缺失 → repair=False，提示不能是「只修锚点、不重做」。"""
         report = self.s.REPORTS / "VERIFY_REPORT.md"
@@ -269,6 +279,17 @@ class WorkflowTests(unittest.TestCase):
         hint = self.s._protocol_retry_hint(decision, report)
         self.assertIn("重新审查", hint)
         self.assertNotIn("不重做全量审查", hint)
+
+    def test_protocol_repair_refuses_a_partial_report_without_a_verdict_section(self):
+        """文件 >80B 但只有开工记录、没有裁决/结论段 → 不是「报告本体已写好」。"""
+        report = self.s.REPORTS / "VERIFY_REPORT.md"
+        report.write_text("# 验证和验收报告\n\n开工记录，尚未检查。\n" + "x " * 80,
+                          encoding="utf-8")
+        decision = {"reason": "verdict_malformed",
+                    "issues": [{"evidence": "内容审查需要 version 2 结构化裁决"}]}
+        self.assertFalse(self.s._protocol_repair(decision, report))
+        hint = self.s._protocol_retry_hint(decision, report)
+        self.assertIn("重新审查", hint)
 
     def test_protocol_repair_refuses_a_skeleton_report(self):
         """报告文件存在但仍是 §6.1 骨架（裁决词待填）→ 不能走「只补侧车」。"""
@@ -1055,6 +1076,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(self.s.state["halt_gate"],
                         "⑫ 的交付内容组地板在 taken-over 路径上被吞掉了")
         self.assertIn("机械地板", str(self.s.state.get("halt_reason") or ""))
+        self.assertIn("delivery_manifest_incomplete",
+                      str(self.s.state.get("halt_reason") or ""),
+                      "地板 reason 没进挂起原因，retry 会按复评跑")
 
     def test_a_cross_verdict_comes_back_to_cross_after_the_repair(self):
         """⑪ 把 claim 判词交给 ⑬ 之后，只要 ⑬ 动了 `paper/`，⑪ **必须复评**。
@@ -6604,11 +6628,14 @@ class MechanicalFloorWiringTests(unittest.TestCase):
 
         def fake_report(root, *, rendered=False):
             calls.append(rendered)
+            if not rendered:
+                return {"status": "PASS", "issues": [], "coverage": []}
             return {"status": "FAIL", "issues": ["result-values.tex 过期"], "coverage": []}
 
         self.s.result_report = fake_report
         out = self.s._mechanical_floor(self.stage("rubric"))
-        self.assertEqual(calls, [True], "⑫ 没有用 rendered=True 查成稿数值引用")
+        self.assertEqual(calls, [False, True],
+                         "⑫ 没先用 rendered=False 排除结果证据自身坏，再查成稿引用")
         self.assertIsNotNone(out)
         self.assertEqual(out["reason"], "result_contract_failed")
         self.assertEqual(out["target"], "write")
@@ -6716,6 +6743,20 @@ class MechanicalFloorWiringTests(unittest.TestCase):
         (tpl / "main.tex").write_text("", encoding="utf-8")
         (tpl / "sections/1_restatement.tex").write_text(
             "\\section{问题重述}\n", encoding="utf-8")
+
+    def test_figure_plan_floor_problem_routes_to_drawio_not_write(self):
+        """⑫ 骨架地板里的「图计划：」问题归 ⑦，不能塞进 ⑨ 的骨架返修单。"""
+        (self.root / "paper/sections").mkdir(parents=True)
+        real = self.s.check_skeleton.skeleton_issues
+        self.s.check_skeleton.skeleton_issues = lambda root, **kwargs: [
+            "图计划：缺 reports/FIGURE_PLAN.md"]
+        self.addCleanup(setattr, self.s.check_skeleton, "skeleton_issues", real)
+        out = self.s._mechanical_floor(self.stage("rubric"))
+        self.assertIsNotNone(out)
+        self.assertEqual(out["target"], "drawio")
+        issue = next(i for i in out["issues"] if i["id"] == "figure_plan")
+        self.assertEqual(issue["target"], "drawio")
+        self.assertFalse(any(i["id"] == "paper_skeleton" for i in out["issues"]))
 
     def test_skeleton_check_runs_when_sections_exist(self):
         self._write_template_family()

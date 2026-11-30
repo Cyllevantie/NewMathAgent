@@ -107,9 +107,11 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 （为何不能在本阶段处理；需要交回哪个阶段）
 ```
 
-**改前留底**：本阶段第一次落笔前 `mkdir -p _tmp/format_before && cp -r paper _tmp/format_before/paper`
-（有 `paper_appendix/` 也一并复制），并在 `FORMAT_REPORT.md` 写基线路径。⑮ 用这份基线与终件
-diff 判「⑭ 是否越界改内容」；不要拿更早的 ⑨ cache 当基线（那会早于 ⑬ 的合法返修）。
+**改前留底**：本阶段第一次落笔前重建基线目录，避免重跑时 `cp` 把 paper 嵌进旧基线：
+`rm -rf _tmp/format_before && mkdir -p _tmp/format_before && cp -r paper _tmp/format_before/paper`；
+有 `paper_appendix/` 时也 `cp -r paper_appendix _tmp/format_before/paper_appendix`。
+把基线路径写进 `FORMAT_REPORT.md`。⑮ 用这份基线与终件 diff 判「⑭ 是否越界改内容」；
+不要拿更早的 ⑨ cache 当基线（那会早于 ⑬ 的合法返修）。
 
 ## 模板层（`_base/` / `base/`）—— 格式规则的唯一来源
 

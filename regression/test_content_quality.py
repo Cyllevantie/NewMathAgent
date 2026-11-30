@@ -380,11 +380,12 @@ class RubricRoutingTest(unittest.TestCase):
         issues = [
             rubric_issue("f1", "presentation", ["rubric_trace"], "fatal"),
             rubric_issue("m1", "implementation", ["rubric_evidence"], "must"),
+            rubric_issue("c1", "claim", ["rubric_trace"], "must"),
         ]
         out = enforce(root, "rubric", rubric_decision(
             root, ["rubric_trace", "rubric_evidence"], issues), STAGES)
         self.assertEqual(out["status"], "FAIL")
-        self.assertEqual({i["id"] for i in out["issues"]}, {"f1", "m1"})
+        self.assertEqual({i["id"] for i in out["issues"]}, {"f1", "m1", "c1"})
 
     def test_english_fatal_redline_goes_to_repair_not_code(self):
         """English compliance redlines are paper-side; ⑬ must receive them."""
@@ -849,6 +850,14 @@ class ReportWordingRouteTests(unittest.TestCase):
              "evidence": "模型约束写错", "fix": "f", "why_not_blocking": "影响不大"}]), STAGES)
         self.assertEqual(out["status"], "UNVERIFIED")
         self.assertIn("adv-9", out["issues"][0]["evidence"])
+
+
+class VerifyRequiredChecksPinnedTest(unittest.TestCase):
+    def test_verify_required_checks_are_pinned(self):
+        """⑮ 的必查项被删/改回旧列表时，不能因为用例现取 REQUIRED 而假绿。"""
+        self.assertEqual(set(REQUIRED["verify"]), {
+            "task_fidelity", "narrative_consistency",
+            "figure_coverage", "content_coverage"})
 
 
 if __name__ == "__main__":
