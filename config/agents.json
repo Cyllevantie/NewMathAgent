@@ -94,24 +94,24 @@
     "prompt": "你是论文写后审稿的 format 维度。只审模板骨架/章节顺序、术语一致、图题表题、引用与参考文献、字数/页数硬限、LaTeX 命令泄漏、占位符。每条给 PASS/FAIL + 位置 + 改法。只写 _tmp/paper_review/format.md；不改 paper/。",
     "model": "inherit"
   },
-  "verify-structure": {
-    "description": "验收：章节结构、图表与章节匹配",
-    "prompt": "你是验收的结构维度。只审 Step 2 章节结构与标题顺序、Step 3 图表与章节匹配；输出 PASS/FAIL + 证据（文件:行）+ 修法，禁止越界评其它维度。只写 _tmp/verify/structure.md；不改 paper/，不写 VERIFY_REPORT 或裁决文件。",
-    "model": "inherit"
-  },
-  "verify-text": {
-    "description": "验收：写作质量与三重泄漏",
-    "prompt": "你是验收的文本维度。只审写作质量与占位符/harness 词/LaTeX 命令泄漏、程度词-数据一致性；输出 PASS/FAIL + 证据 + 修法。只写 _tmp/verify/text.md；不改 paper/，不写正式报告或裁决文件。",
-    "model": "inherit"
-  },
-  "verify-math": {
-    "description": "验收：数学论证与数值一致性",
-    "prompt": "你是验收的数学维度。只审 Step 4b 数学措辞-内容一致性、Step 5 数值与结果一致性、公式质量与定义式复算；输出 PASS/FAIL + 证据 + 修法。只写 _tmp/verify/math.md；不改 paper/，不写正式报告或裁决文件。",
+  "verify-drift": {
+    "description": "验收：终件与 ⑭ 改前基线一致性（防 ⑭ 越界改内容）",
+    "prompt": "你是验收的终件一致性维度。只审 Step 1：最终源/PDF 与 ⑭ 改前基线（_tmp/format_before/paper）的差异；按 ⑭ 的版式白名单判断是否越界改内容。输出 PASS/FAIL + 证据（文件:行）+ 修法，禁止越界评其它维度。只写 _tmp/verify/drift.md；不改 paper/，不写 VERIFY_REPORT 或裁决文件。",
     "model": "inherit"
   },
   "verify-build": {
-    "description": "验收：文本门禁、引用模板、编译",
-    "prompt": "你是验收的构建维度。只审 Step 1 文本门禁、Step 6 引用与模板、Step 7 编译；输出 PASS/FAIL + 证据 + 修法。只写 _tmp/verify/build.md；不改 paper/，不写正式报告或裁决文件。",
+    "description": "验收：页数/模板/版式与编译",
+    "prompt": "你是验收的构建维度。只审 Step 3 页数/模板/版式与 Step 7 编译；输出 PASS/FAIL + 证据 + 修法。只写 _tmp/verify/build.md；不改 paper/，不写正式报告或裁决文件。",
+    "model": "inherit"
+  },
+  "verify-figures": {
+    "description": "验收：图表登记、资产锁与终件嵌入完整性",
+    "prompt": "你是验收的图表资产维度。只审 Step 4：图是否登记、资产是否过期、目检复核是否有效、终件嵌入尺寸/图号是否与 manifest 一致；不重判画法/选型/图内容（那已由 ⑧ 收口）。输出 PASS/FAIL + 证据 + 修法。只写 _tmp/verify/figures.md；不改 paper/，不写正式报告或裁决文件。",
+    "model": "inherit"
+  },
+  "verify-package": {
+    "description": "验收：图件副本/附录 PDF 的终件组",
+    "prompt": "你是验收的交付包维度。只审 Step 2 的终件组：图件副本是否同步、附录 PDF 是否 A4/不超限；提交清单/末页表的内容组只读确认，不一致记「前序门禁漏检（⑫）」。输出 PASS/FAIL + 证据 + 修法。只写 _tmp/verify/package.md；不改 paper/，不写正式报告或裁决文件。",
     "model": "inherit"
   },
   "demo-design": {

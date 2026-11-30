@@ -63,6 +63,24 @@ class ResultContractTests(unittest.TestCase):
         (self.root/'paper/result-values.tex').write_text('wrong')
         self.assertTrue(audit(self.root, rendered=True))
 
+    def test_report_rendered_true_fails_on_stale_paper_values(self):
+        from lib.result_contract.core import report
+        self.ready()
+        (self.root/'paper/result-values.tex').write_text('wrong')
+        self.assertEqual(report(self.root, rendered=True)['status'], 'FAIL')
+
+    def test_rubric_floor_detects_stale_rendered_values(self):
+        """⑫ 的机械地板要用真实 report(rendered=True) 拦住旧 result-values。"""
+        from regression.test_workflow import load_server
+        server = load_server(self.root)
+        self.put('config/result_contract.json', {'schema_version': 1})
+        self.ready()
+        (self.root/'paper/result-values.tex').write_text('wrong')
+        stage = next(s for s in server.STAGES if s['id'] == 'rubric')
+        decision = server._gate_decision(stage)
+        self.assertEqual(decision['reason'], 'result_contract_failed')
+        self.assertEqual(decision['target'], 'write')
+
     def test_array_pointer_rejects_negative_index(self):
         with self.assertRaises(ValueError): pointer([1, 2], '/-1')
 

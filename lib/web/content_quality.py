@@ -1,5 +1,6 @@
 """Typed review coverage and repair routing, independent of any competition."""
 import json
+import os
 import re
 import unicodedata
 from pathlib import Path
@@ -147,7 +148,13 @@ REQUIRED = {
               "claim_scope"],
     "mathproof": ["proof_validity", "proof_applicability", "optimality", "narrative_consistency"],
     "cross": ["task_fidelity", "comparison_validity", "narrative_consistency"],
-    "verify": ["task_fidelity", "optimality", "proof_applicability", "narrative_consistency",
+    # ⑮ 只做**终件确认**：内容审查（题意/最优性/证明适用性/文本/结构/数值/引用）
+    #   已在 ⑧/⑩/⑪/⑫ 收口（见 skills/15Verification/SKILL.md 与 12Rubric-final 的
+    #   「成稿硬错误扫描」）。这里只留四条终件判据：
+    #   · task_fidelity：终件与原题/已认证稿的**抽查**闭合（发现前序漏检时用，不重做全量）；
+    #   · narrative_consistency：最终 PDF/源与 ⑫ 认证稿一致（防 ⑭ 越界改内容）；
+    #   · figure_coverage / content_coverage：终件图集与提交包完整。
+    "verify": ["task_fidelity", "narrative_consistency",
                "figure_coverage", "content_coverage"],
     # 评分标终审：中文四份评委视角评分标（适配性 15 维 / AI 痕迹 10 维 / 合规红线 25 条 /
     #   官方四大项 16 维）；英文模板用 rubric_en。逐项打分，产出三级判词。
@@ -364,6 +371,19 @@ def _rubric_route(decision, typed, stage_order, current):
                 and stage_order.index(TARGETS[i["category"]]) < current]
     forward = [i for i in hard if i["category"] == RUBRIC_FORWARD_CATEGORY]
     deferred = minor + [dict(i, deferred=True) for i in downstream]
+    # `fatal` 是一票否决，不能落进「下游可延后」那条路被 ⑫ 判 PASS。
+    # 版式类 fatal 此刻确实修不了，但也不能当建议放行 —— 转黄灯交人决定，
+    # 而不是让 ⑭ 的可选建议清单把它吞掉。
+    fatal_downstream = [i for i in downstream if i.get("tier") == "fatal"]
+    if fatal_downstream:
+        # 不能只留 fatal 版式项：同批的 backward/forward hard 项（模型/实现/论文侧）
+        # 必须一起进 issues，否则人会只看得到版式，带着已知模型缺陷交付。
+        keep = fatal_downstream + backward + forward
+        rest = minor + [dict(i, deferred=True) for i in downstream
+                        if i not in fatal_downstream]
+        return dict(decision, issues=keep, advisories=rest,
+                    status="FAIL", reason="fatal_downstream_requires_human",
+                    target=None, hold_for_user=True)
     if backward:
         target = min((TARGETS[i["category"]] for i in backward), key=stage_order.index)
         return dict(decision, issues=hard, target=target, status="NEEDS_FIX",
@@ -525,6 +545,41 @@ def enforce(root, stage, decision, stage_order):
             # 反洗白：模型/数据/实现类**不许**被降级成"建议"。
             if tier == "optional" and category not in OPTIONAL_OK:
                 tier = "must"
+            # ⑫ 的 fatal/must 判词必须带 `basis`：题面/模型/结果或论文原句的锚点。
+            #   只验「引文存在」不能证明推理正确，但至少把「依据是什么」变成可机器核对的
+            #   字段；没有依据的判词只能记 optional，不能拦链，也不能交 ⑬ 照改。
+            #   这一步必须放在 `optional → must` 升级**之后**：否则一条模型类判词标
+            #   optional 就能绕过 basis 检查，随后又被反洗白升回 must。
+            if stage == "rubric" and tier != "optional":
+                basis = issue.get("basis")
+                if not isinstance(basis, list) or not basis:
+                    raise _VerdictError(
+                        f"issue {issue['id']}: ⑫ 的 fatal/must 判词必须带 `basis`"
+                        f"（锚点列表：[{{file, quote}}]，说明题面/模型/结果或论文原句依据）；"
+                        f"没有依据的只能记 optional。")
+                try:
+                    _evidence(root, basis)
+                    # 判词不许自证：拿 ⑫ 自己的报告/侧车当依据，等于用「我这么判」证明「这么判对」。
+                    # 必须按 resolve 后的真实路径比 —— 只比字面拼写时，`reports/../reports/…`
+                    # 或项目内绝对路径都能绕过（`_evidence` 会 resolve 后放行）。
+                    rootp = Path(root).resolve()
+
+                    def _real_key(name):
+                        return os.path.normcase(str((rootp / str(name)).resolve()))
+
+                    self_ref = {_real_key(rel) for rel in (
+                        "reports/RUBRIC_REVIEW.md", "reports/RUBRIC_REVIEW.json",
+                        "reports/RUBRIC_REVIEW.verdict.json")}
+                    used = {_real_key(a.get("file") or "")
+                            for a in basis if isinstance(a, dict)}
+                    if used & self_ref:
+                        raise _VerdictError(
+                            f"issue {issue['id']}: basis 不能引用 RUBRIC_REVIEW 自身"
+                            f"（判词自证）；引题面/模型/结果或论文原句")
+                except (ValueError, KeyError, TypeError, OSError) as exc:
+                    raise _VerdictError(
+                        f"issue {issue['id']}: basis 锚点不可核对：{exc}"
+                        f"（basis 必须是项目内真实存在的原文锚点）")
             severity = ("soft" if tier == "optional"
                         or (tier != "fatal" and category in {"claim", "presentation"})
                         else "hard")

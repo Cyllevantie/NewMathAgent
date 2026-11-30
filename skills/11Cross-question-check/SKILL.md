@@ -14,6 +14,9 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 本阶段是完整工作流的第 11 步，位于论文撰写（9Paper-writing）与数学论证门禁（10Math-proof-gate）之后、评分标终审（12Rubric-final）之前。排版（14Layout-and-format）排在内容判据之后：本关与 ⑫ 都在排版之前判内容。排版只动版式、不改内容，所以驱动不会因此把本关拉回来重判 —— 被版式打磨过的内容判官会被标进 `state["layout_superseded"]`（面板上可见），需要时手动重跑该阶段。要害在于：每个子问题局部合理，合在一起可能互相矛盾（符号撞名、数据口径不一、前问结论被后问用错、时点/阈值跨问不一致）。本门禁在论文成稿后、评分标终审与 ⑭ 排版之前做一次全局一致性审查。
 
+**⑮ 验收不再重做跨问数值一致性**：终件上发现同类问题只记「前序门禁漏检」，交回本关/⑫；
+不要把 ⑮ 变回全量数值审查。数值本身错（不是口径/表述不一致）仍归 ⑤/④。
+
 ## 输入
 
 - `reports/ANALYSIS_MODELING_REPORT.md`（建模与符号）

@@ -295,9 +295,12 @@ def rubric_decision(root, failed, issues, status="FAIL"):
             "issues": issues}
 
 
-def rubric_issue(iid, category, check_ids, tier=None):
+def rubric_issue(iid, category, check_ids, tier=None, basis=None):
     d = {"id": iid, "category": category, "check_ids": check_ids, "severity": "hard",
-         "evidence": "判词原文", "fix": "改法", "recheck": "复验"}
+         "evidence": "判词原文", "fix": "改法", "recheck": "复验",
+         # ⑫ 的 fatal/must 判词必须带 basis（题面/模型/结果或论文原句锚点）。
+         "basis": basis if basis is not None else [
+             {"file": "request/problem.md", "quote": "相对2023年约±5%变化"}]}
     if tier:
         d["tier"] = tier
     return d
@@ -355,6 +358,33 @@ class RubricRoutingTest(unittest.TestCase):
         self.assertEqual(out["status"], "NEEDS_FIX")
         self.assertEqual(out["target"], "code")
         self.assertEqual([i["id"] for i in out["issues"]], ["r1"])
+
+    def test_fatal_downstream_item_holds_for_human_instead_of_pass(self):
+        """fatal 落在 ⑭ 之后（例如版式）时，不能 PASS + advisories_deferred。
+
+        它此刻确实修不了，但「一票否决」不能被降成可选建议；转黄灯交人，
+        而不是让 ⑭ 的 advisory 清单吞掉。
+        """
+        root = make_root()
+        out = enforce(root, "rubric", rubric_decision(
+            root, ["rubric_trace"],
+            [rubric_issue("r1", "presentation", ["rubric_trace"], "fatal")]), STAGES)
+        self.assertEqual(out["status"], "FAIL")
+        self.assertEqual(out["reason"], "fatal_downstream_requires_human")
+        self.assertTrue(out.get("hold_for_user"))
+        self.assertNotEqual(out["reason"], "advisories_deferred")
+
+    def test_fatal_downstream_does_not_drop_other_hard_items(self):
+        """同批的 backward/forward hard 项不能被 fatal 版式项挤掉。"""
+        root = make_root()
+        issues = [
+            rubric_issue("f1", "presentation", ["rubric_trace"], "fatal"),
+            rubric_issue("m1", "implementation", ["rubric_evidence"], "must"),
+        ]
+        out = enforce(root, "rubric", rubric_decision(
+            root, ["rubric_trace", "rubric_evidence"], issues), STAGES)
+        self.assertEqual(out["status"], "FAIL")
+        self.assertEqual({i["id"] for i in out["issues"]}, {"f1", "m1"})
 
     def test_english_fatal_redline_goes_to_repair_not_code(self):
         """English compliance redlines are paper-side; ⑬ must receive them."""
@@ -426,6 +456,17 @@ class RubricRoutingTest(unittest.TestCase):
         self.assertEqual(out["target"], "code")
         self.assertEqual(out["issues"][0]["tier"], "must")
 
+    def test_optional_model_defect_still_needs_basis_after_upgrade(self):
+        """不能借 optional 绕过 basis，再靠反洗白升回 must。"""
+        root = make_root()
+        issue = rubric_issue("r1", "implementation", ["rubric_evidence"], "optional")
+        issue.pop("basis")
+        out = enforce(root, "rubric", rubric_decision(
+            root, ["rubric_evidence"], [issue]), STAGES)
+        self.assertEqual(out["status"], "UNVERIFIED")
+        self.assertEqual(out["reason"], "verdict_malformed")
+        self.assertIn("basis", out["issues"][0]["evidence"])
+
     def test_adaptation_miscategorised_as_claim_is_reversed(self):
         """错分类防护：rubric_adaptation 是模型层判断，填成 claim 会被掰回 constraint_model。"""
         root = make_root()
@@ -480,6 +521,63 @@ class RubricRoutingTest(unittest.TestCase):
             "issues": [dict(rubric_issue("v1", "claim", ["task_fidelity"]), tier="optional")]}, STAGES)
         self.assertEqual(out["status"], "UNVERIFIED")
         self.assertEqual(out["reason"], "verdict_malformed")
+
+    def test_rubric_must_without_basis_is_malformed(self):
+        """⑫ 的 fatal/must 判词必须带题面/模型/结果或论文原句锚点。"""
+        root = make_root()
+        issue = rubric_issue("r1", "claim", ["rubric_trace"], "must")
+        issue.pop("basis")
+        out = enforce(root, "rubric", rubric_decision(
+            root, ["rubric_trace"], [issue]), STAGES)
+        self.assertEqual(out["status"], "UNVERIFIED")
+        self.assertEqual(out["reason"], "verdict_malformed")
+        self.assertIn("basis", out["issues"][0]["evidence"])
+
+    def test_rubric_basis_quote_must_exist_in_the_project(self):
+        root = make_root()
+        issue = rubric_issue(
+            "r1", "claim", ["rubric_trace"], "must",
+            basis=[{"file": "request/problem.md", "quote": "项目里没有这句话"}])
+        out = enforce(root, "rubric", rubric_decision(
+            root, ["rubric_trace"], [issue]), STAGES)
+        self.assertEqual(out["status"], "UNVERIFIED")
+        self.assertIn("basis", out["issues"][0]["evidence"])
+
+    def test_rubric_basis_cannot_cite_its_own_report(self):
+        """判词不许自证：拿 RUBRIC_REVIEW 自己当依据，等于用「我这么判」证明「这么判对」。"""
+        root = make_root()
+        (root / "reports/RUBRIC_REVIEW.md").write_text("判词原文\n", encoding="utf-8")
+        issue = rubric_issue(
+            "r1", "claim", ["rubric_trace"], "must",
+            basis=[{"file": "reports/RUBRIC_REVIEW.md", "quote": "判词原文"}])
+        out = enforce(root, "rubric", rubric_decision(
+            root, ["rubric_trace"], [issue]), STAGES)
+        self.assertEqual(out["status"], "UNVERIFIED")
+        self.assertIn("自证", out["issues"][0]["evidence"])
+
+    def test_rubric_basis_self_reference_cannot_be_hidden_by_path_spelling(self):
+        """`..` 或绝对路径也要被自证守卫拦住 —— _evidence 会 resolve，守卫不能只比字面。"""
+        root = make_root()
+        review = root / "reports/RUBRIC_REVIEW.md"
+        review.write_text("判词原文\n", encoding="utf-8")
+        for name in ("reports/../reports/RUBRIC_REVIEW.md", str(review.resolve())):
+            with self.subTest(name=name):
+                issue = rubric_issue(
+                    "r1", "claim", ["rubric_trace"], "must",
+                    basis=[{"file": name, "quote": "判词原文"}])
+                out = enforce(root, "rubric", rubric_decision(
+                    root, ["rubric_trace"], [issue]), STAGES)
+                self.assertEqual(out["status"], "UNVERIFIED")
+                self.assertIn("自证", out["issues"][0]["evidence"])
+
+    def test_rubric_optional_may_omit_basis(self):
+        root = make_root()
+        issue = rubric_issue("r1", "claim", ["rubric_trace"], "optional")
+        issue.pop("basis")
+        out = enforce(root, "rubric", rubric_decision(
+            root, ["rubric_trace"], [issue]), STAGES)
+        self.assertEqual(out["status"], "PASS")
+        self.assertEqual(out["reason"], "only_optional_remain")
 
     def test_fatal_cannot_be_washed_into_fix(self):
         """fatal 不吃「两侧都可能」。

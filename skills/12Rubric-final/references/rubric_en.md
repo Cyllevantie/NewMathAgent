@@ -159,8 +159,9 @@
 | `rubric-en-model` | B1/C/D；`ANALYSIS_MODELING_REPORT.md`、`CLAIMS.json`、`IMPLEMENTATION_AUDIT.json`、`ROBUSTNESS_REPORT.md` | 模型适配/模型/结果/验证判词；IDs: `rubric_adaptation` / `rubric_originality` / `rubric_evidence` |
 | `rubric-en-writing` | A/B2/E/F/G；论文、图注、表、References、AI 报告 | Summary/题意假设符号呈现/英文/图表/引用判词；IDs: `rubric_paper_adaptation` / `rubric_trace` |
 | `rubric-en-compliance` | H + `publication` / `submission` / `paper/structure.json` | 页数/匿名/AI/交付判词；ID: `rubric_redline` |
+| `rubric-content` | `_tmp/writing_check.log` + 全文 + 题面/模型/结果依据 | 成稿硬错误扫描（文本质量/泄漏/结构/图表引用/数学措辞/参考文献）；**不打分**；IDs: `rubric_paper_adaptation` / `rubric_trace` / `rubric_evidence` |
 
-三个子 agent 只写各自 lens，不改稿、不重算数值。主 agent 汇总、去重、分级；
+四个子 agent 只写各自 lens，不改稿、不重算数值。主 agent 汇总、去重、分级；
 每条 `fatal`/`must` 先证伪再报，证据用 `content_quality._evidence()` 的原文格式。
 复评轮按 `12Rubric-final/SKILL.md` 的单 agent 增量规则，不重开面板。
 

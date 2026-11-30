@@ -23,8 +23,8 @@
 | ⑭ format | 独占排版层（paper/_base/ 导言区）：字号字体行距标题图题表题统一、浮体位置与溢出重叠、篇幅预算、正文/附录编号接续、编译与逐页视觉验收。只做定点版式手术；措辞与数值不归它 |
 | ⑩ mathproof | **论文层门禁 b+c，只判论文侧、只回 ⑨**：方法句/公式/定义/数值上界 vs ⑤ 认证契约/结果（c）+ 论文推导/前提/余项/结论范围（b）；设计数学由 ③、实现/结果由 ⑤ 认证，不重做上游审计；认证缺失/过期由机械前置回 audit/code |
 | ⑪ cross | 写作后检查跨问结论、比较基准、指标方向和全文强断言一致性 |
-| ⑮ verify | 原题要求、结论证据、图文计划与成稿逐项闭合；不能以免责声明替代正确性 |
-| ⑫ rubric | 中文四份评委视角评分标（适配性15维/AI痕迹10维/合规红线25条/官方四大项16维）；英文模板用 `rubric_en.md`。逐项打分，出「严重/中等/轻微」三级判词。**每条先证伪再报**；轻微项只给成本估计、不返修。只审不改 |
+| ⑮ verify | **终件确认**：最终源/PDF 与 ⑫ 认证稿一致（防 ⑭ 越界改内容）、编译、页数/模板/版式、PDF 视觉、提交包完整性（图件副本/附录 PDF）。文本质量/结构/图表内容/数值/引用/数学论证/清单内容组已在 ⑧/⑩/⑪/⑫ 收口，本阶段不重做；终件上再发现同类问题只记「前序门禁漏检」 |
+| ⑫ rubric | 中文四份评委视角评分标（适配性15维/AI痕迹10维/合规红线25条/官方四大项16维）；英文模板用 `rubric_en.md`。逐项打分，出「严重/中等/轻微」三级判词。**每条先证伪再报**；轻微项只给成本估计、不返修。只审不改。另做**成稿硬错误扫描**（文本质量/结构/图表引用/数值一致/数学论证措辞/参考文献真实性，从 ⑮ 前移），保证内容问题在 ⑭ 排版之前暴露 |
 | ⑬ fix | 按 ⑪/⑫/⑮ 交下来的论文侧判词做定点返修（措辞/结构/摘要/结论表述）。动手前逐条复核判词属实，不属实的记 `not_reproduced` 不动稿。**模型/数值/实现类判词不回这里**，仍退各自生产阶段 |
 
 ## 题意契约
@@ -131,7 +131,8 @@
   `proof_validity`/`proof_applicability`/`optimality`/`narrative_consistency` 失败只能填
   `category=proof` 或 `claim`（→write）；⑩ 的侧车出现 `implementation`/`task_interpretation`/
   `validation` 等上游类别会被判 `verdict_malformed`。
-- narrative_consistency：摘要、正文、图注、结论是否都与证据一致。
+- narrative_consistency：摘要、正文、图注、结论是否都与证据一致（⑩/⑪/⑫ 做全量；⑮ 只判
+  「终件与 ⑫ 认证稿一致」，不重做内容一致性的全量审查）。
 - claim_scope：报告里的结论表述是否超出了证据支持的范围 —— 模型、实现、验证都没错，
   只是「话说满了」（如小样本上称「高精度」、best-known 称「全局最优」、区间估计当点估计报）。
   它不在 `RESULT_CHECK_CATEGORY` 反推表里，是 audit 唯一能发 `REVISE_CLAIM` 的通道：
@@ -149,7 +150,7 @@
   其余四项同样由审查者按证据选：两侧都可能（「创新点没写清楚」是 `claim`、便宜；
   「模型确实没有针对性改进」是设计缺口、很贵），程序判不了。
 
-每个check写 id、status（passed/failed/not_applicable）、reason、evidence（非空数组，每项file与quote；须为项目内文本文件的原文）。不适用也给实际依据。issues只列尚未解决项，包含id、severity、evidence、fix、recheck、category、check_ids（关联failed检查）；解决后从issues删除、更新检查证据。
+每个check写 id、status（passed/failed/not_applicable）、reason、evidence（非空数组，每项file与quote；须为项目内文本文件的原文）。不适用也给实际依据。issues只列尚未解决项，包含id、severity、evidence、fix、recheck、category、check_ids（关联failed检查）；⑫ 的 fatal/must 另带 `basis`（依据锚点列表，见下）；解决后从issues删除、更新检查证据。
 
 | category | 返修阶段 | 处理 |
 |---|---|---|
@@ -179,11 +180,23 @@
 
 两条约束：
 
-1. **只有 `claim` / `presentation` / `diagram` 允许标 `optional`**。模型/数据/实现/验证类
+1. **只有 `claim` / `presentation` / `diagram` / `report_wording` 允许标 `optional`**
+   （`report_wording` 仅作报告层 advisory）。模型/数据/实现/验证类
    即使标了也一律**升回 `must`** —— 一份「模型不适配本题」不该被一句「影响不大」降级成建议。
    这与 `RESULT_CHECK_CATEGORY` 是同一套反洗白哲学。
 2. **`tier` 只对 `rubric` 有效**。别的门禁的裁决里出现 `tier != must` 会被判 `verdict_malformed` ——
    不给"标了 optional 就不拦"这个错觉。
+
+### `basis`：12Rubric-final 的 fatal/must 依据
+
+`12Rubric-final` 的 `fatal` / `must` issue 必须另带 `basis`：锚点列表
+`[{"file": "request/problem.md", "quote": "原文"}]`，说明这条判词依据的是题面/模型/结果，
+还是论文原句。`content_quality.enforce()` 会逐条核 quote 是否真在项目文件里；缺 `basis`
+或锚点核不到 ⇒ `verdict_malformed`。不能引用 `RUBRIC_REVIEW.md` / `.verdict.json`
+自身（判词自证）；`optional` 可以省。
+
+这不是「机器能判断推理正确」—— 它只保证判词必须交出可核对的具体依据；建议方向是否与题面
+一致仍由 ⑬ 的「判词三对照」复核。
 
 **只剩 `optional` 残留时判 PASS**（`reason: only_optional_remain`）：评分不必全部完美，
 严重的和中等的都处理完即可 —— 一条「加个对比会更好」不该把整链卡住。
@@ -249,7 +262,7 @@
 6. **返修批必须带 owner**：`fix_required` 只在**本门禁自己**处于复评回环时用于降级新 soft。
    ⑪ 留下的清单不能让 ⑫ 的首评 soft 被降成 advisories（实测 R-01/W-02 因此被跳过 ⑬）；
    门禁通过/回环结束时清掉 owner 与清单。
-7. **复评轮不重开子 agent 面板**：⑪ 1 个、⑫ 3 个、⑮ 4 个都只用于首轮；复评由主 agent
+7. **复评轮不重开子 agent 面板**：⑪ 1 个、⑫ 4 个、⑮ 4 个都只用于首轮；复评由主 agent
    按上一轮清单 + 改动证据复核，避免把同一批判词再审一遍（20–40 分钟/轮）。
 
 `13Repair-by-rubric-verdict` 没事时会跳过：**没有 ⑪/⑮ 的交接单**、且 `12Rubric-final` 明确通过
@@ -277,4 +290,4 @@
 只有它的未解决项全部为 claim 时才允许交接；模型类问题即使被填为 REVISE_CLAIM 也转为 NEEDS_FIX。
 纯版式问题归 format（category=presentation），图画错归 drawio（category=diagram）；两者都不是 audit 的审计失败项，作为建议投递即可。最终 verify 检查完成情况。
 
-旧Markdown单行PASS、缺少检查项、引用不存在或不匹配，都标记UNVERIFIED，不绕过协议。**每个阶段首次执行只跑一次**（例外：⑪/⑫/⑮ 的论文侧判词按 门禁↔⑬ 最多 3 轮自动复评）；失败或超时一律转黄灯（`awaiting_user`）等人工决策 —— 再试一次 / 回退到某阶段 / 接受并披露 / 我已手工修好。**不能以重试次数或免责声明放行。**现有报告不会被维护脚本补签或改判。
+旧Markdown单行PASS、缺少检查项、引用不存在或不匹配，都标记UNVERIFIED，不绕过协议。**每个阶段首次执行只跑一次**（例外：⑪/⑫/⑮ 的论文侧判词按 门禁↔⑬ 最多 3 轮自动复评；⑮ 的协议失败按 `PROTOCOL_AUTO_RETRY_MAX` 自动重跑 ⑮）；失败或超时一律转黄灯（`awaiting_user`）等人工决策 —— 再试一次 / 回退到某阶段 / 接受并披露 / 我已手工修好。**不能以重试次数或免责声明放行。**现有报告不会被维护脚本补签或改判。

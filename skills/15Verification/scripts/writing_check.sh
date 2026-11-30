@@ -22,8 +22,9 @@ Options:
   -h, --help             Show this help.
 
 The script intentionally accepts paths from the caller. Defaults are convenience
-fallbacks only; the verification skill should infer the project layout and pass
-the actual files it wants checked.
+fallbacks only; the content-acceptance scan (12Rubric-final, moved from
+15Verification) should infer the project layout and pass the actual files it
+wants checked.
 EOF
 }
 

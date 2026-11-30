@@ -5,6 +5,7 @@
 server.py 忘了传 --agents，都要等阶段真跑起来才发现。这里只做静态存在性与 JSON 校验。
 """
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -38,7 +39,7 @@ class MultiAgentConfigTests(unittest.TestCase):
             "robust-params", "robust-resample", "robust-extreme",
             "fig-candidate",
             "paper-claims", "paper-format",
-            "verify-structure", "verify-text", "verify-math", "verify-build",
+            "verify-drift", "verify-build", "verify-figures", "verify-package",
             "demo-design",
             "lit-mechanism", "lit-method", "lit-cn",
         }
@@ -52,6 +53,19 @@ class MultiAgentConfigTests(unittest.TestCase):
         self.assertIn("可证伪", agents["idea-adversarial"]["prompt"])
         self.assertIn("INNOVATION_LEDGER", agents["review-innovation"]["prompt"])
         self.assertIn("主答案护栏", agents["review-innovation"]["prompt"])
+
+    def test_verify_roles_match_the_skill(self):
+        """⑮ SKILL 里的 verify-* 子 agent 与 config/agents.json 必须一一对应。
+
+        只校验旧名单存在，SKILL 改名后不会暴露；这里做双向集合相等，
+        防止新名字没注册（退化成 general-purpose）或旧内容审查角色残留。
+        """
+        agents = json.loads((PROJECT / "config" / "agents.json").read_text(encoding="utf-8"))
+        skill = (PROJECT / "skills/15Verification/SKILL.md").read_text(encoding="utf-8")
+        names = set(re.findall(r"verify-[a-z]+", skill))
+        registered = {name for name in agents if name.startswith("verify-")}
+        self.assertEqual(names, registered,
+                         "⑮ SKILL 与 config/agents.json 的 verify-* 角色不一致")
 
     def test_panel_lock_protocol_exists(self):
         text = (PROJECT / "skills" / "_references" / "stage_discipline.md").read_text(encoding="utf-8")

@@ -24,7 +24,8 @@ sys.path.insert(0, str(PROJECT))
 from lib.delivery.checks import (DEMO_3D_ENGINE,
                                  _a1_table_names, check, checklist_consistency_issues,
                                  demo_3d_issues, demo_html_issues, paper_figure_copy_issues,
-                                 physical3d_issues, precheck, report, required_items_issues)
+                                 physical3d_issues, precheck, precheck_groups, report,
+                                 required_items_issues)
 from lib.delivery.core import (BODY_PDF, OTHER_DIR, SUBMISSION_PARENT, SUBMISSION_POINTER,
                            archive_into_cache, body_pdf_name, build_plan, configured_output_dir,
                            delivery_name, load_manifest, package, provisional_items,
@@ -767,6 +768,56 @@ class PrecheckTest(unittest.TestCase):
                              for i in manifest["items"]]
         path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
         self.assertTrue(any("demo2.html" in i for i in precheck(self.root)))
+
+
+class PrecheckGroupsTest(unittest.TestCase):
+    """缺件按「谁能修」分组：清单/末页表归 ⑨，图件副本/附录 PDF 归 ⑭，物理图 QA 归 ⑦。"""
+
+    def setUp(self):
+        self.root = make_workspace()
+        self.addCleanup(shutil.rmtree, self.root, True)
+
+    def test_complete_workspace_has_no_groups(self):
+        groups = precheck_groups(self.root)
+        self.assertEqual({k: v for k, v in groups.items() if v}, {})
+
+    def test_missing_manifest_is_the_manifest_group(self):
+        (self.root / "reports/SUBMISSION_MANIFEST.json").unlink()
+        groups = precheck_groups(self.root)
+        self.assertEqual(set(k for k, v in groups.items() if v), {"manifest"})
+        self.assertTrue(any("SUBMISSION_MANIFEST" in x for x in groups["manifest"]))
+
+    def test_a_bad_manifest_does_not_hide_the_independent_groups(self):
+        """清单读不出只该影响依赖清单的组；图件副本/附录 PDF 仍要能查。"""
+        (self.root / "reports/SUBMISSION_MANIFEST.json").unlink()
+        try:
+            write_pdf(self.root / "paper_appendix/main.pdf", width=612, height=792)
+        except ImportError:
+            self.skipTest("Requires PyMuPDF")
+        groups = precheck_groups(self.root)
+        self.assertIn("manifest", {k for k, v in groups.items() if v})
+        self.assertIn("appendix", {k for k, v in groups.items() if v},
+                      "清单坏了就把附录 PDF 判据一起吞掉了")
+
+    def test_declared_but_absent_file_is_the_items_group(self):
+        (self.root / "code/run_all.py").unlink()
+        groups = precheck_groups(self.root)
+        self.assertEqual(set(k for k, v in groups.items() if v), {"items"})
+        self.assertTrue(any("run_all.py" in x for x in groups["items"]))
+
+    def test_letter_appendix_is_the_appendix_group(self):
+        try:
+            write_pdf(self.root / "paper_appendix/main.pdf", width=612, height=792)
+        except ImportError:
+            self.skipTest("Requires PyMuPDF")
+        groups = precheck_groups(self.root)
+        self.assertIn("appendix", {k for k, v in groups.items() if v})
+        self.assertTrue(any("A4" in x and "附录" in x for x in groups["appendix"]))
+
+    def test_flat_precheck_is_unchanged(self):
+        (self.root / "reports/SUBMISSION_MANIFEST.json").unlink()
+        self.assertEqual(precheck(self.root),
+                         [x for v in precheck_groups(self.root).values() for x in v])
 
 
 class ArchiveTest(unittest.TestCase):

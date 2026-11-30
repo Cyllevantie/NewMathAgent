@@ -309,9 +309,10 @@ class AbstractFillTests(unittest.TestCase):
 
 
 class PublicationRollbackTargetTests(unittest.TestCase):
-    """`_mechanical_floor` 的回退目标按「谁有权改」分：沾文字 ⇒ ⑨论文撰写，纯版式 ⇒ ⑭排版。
+    """⑫/⑮ 都跑 publication 机械地板，但只处理各自那一半：
 
-    判错目标的代价不是多跑一轮，而是**转不出去**：⑭ 无权改摘要文字 ⇒ 下一轮同样的 FAIL。
+    · 摘要欠写（prose）是内容问题：⑫ 判、回 ⑨；⑮ 只记「前序漏检」，不再回 ⑨。
+    · 页数/映射/裁切（非 prose）是版式问题：⑮ 判、回 ⑭；⑫ 放行留痕，等 ⑭。
     """
 
     def setUp(self):
@@ -329,42 +330,64 @@ class PublicationRollbackTargetTests(unittest.TestCase):
                    {"schema_version": 1, "spans": [span("abstract", 1, 1), span("body", 2, 2), span("appendix", 3, 3)]})
         write_json(self.root / "config/publication.json", project_policy())
         self.s = load_server(self.root)
-        self.stage = next(st for st in self.s.STAGES if st["id"] == "verify")
+        self.verify = next(st for st in self.s.STAGES if st["id"] == "verify")
+        self.rubric = next(st for st in self.s.STAGES if st["id"] == "rubric")
 
-    def floor(self, abstract_lines, tweak=None):
+    def floor(self, abstract_lines, tweak=None, stage=None):
         build_pdf(self.root / "paper/main.pdf", abstract_lines, fitz=self.fitz)
         policy = project_policy()
         if tweak:
             tweak(policy)
         write_json(self.root / "config/publication.json", policy)
         bind_map(self.root, self.root / "spec.json")
-        return self.s._mechanical_floor(self.stage)
+        return self.s._mechanical_floor(stage or self.verify)
 
-    def test_a_prose_defect_goes_back_to_the_writing_stage(self):
-        decision = self.floor(1)
+    def test_a_prose_defect_at_rubric_goes_back_to_the_writing_stage(self):
+        decision = self.floor(1, stage=self.rubric)
         self.assertEqual(decision["reason"], "publication_check_failed")
-        self.assertEqual(decision["target"], "write", "摘要欠写只有 ⑨ 能改")
+        self.assertEqual(decision["target"], "write", "摘要欠写只有 ⑨ 能改；⑫ 在 ⑭ 之前拦")
 
     def test_the_fix_text_reads_the_target_from_config(self):
         """返修文案里的阈值必须**现读 config**（写死 ≥90% 会被这条抓红）。
 
         2026-10-17 审计：旧断言只测 reason/target，文案改回硬编码 90% 也全绿。
         """
-        decision = self.floor(1, tweak=lambda p: p["min_kind_fill"]["abstract"].update(target=0.95))
+        decision = self.floor(1, tweak=lambda p: p["min_kind_fill"]["abstract"].update(target=0.95),
+                              stage=self.rubric)
         fix = decision["issues"][0]["fix"]
         self.assertIn("95%", fix)
         self.assertNotIn("90%", fix, "阈值写死了 —— 应读 config/publication.json")
+
+    def test_an_unbound_page_map_at_rubric_fails_instead_of_passing(self):
+        """检查跑不起来 ≠ 通过：⑫ 不能把「篇幅验收未完成」当版式问题放行。"""
+        build_pdf(self.root / "paper/main.pdf", 1, fitz=self.fitz)
+        write_json(self.root / "config/publication.json", project_policy())
+        # 故意不 bind_map：paper/page-map.json 缺失/未绑定
+        decision = self.s._mechanical_floor(self.rubric)
+        self.assertIsNotNone(decision, "page-map 未绑定时 ⑫ 静默放行了")
+        self.assertEqual(decision["reason"], "publication_check_failed")
+        self.assertEqual(decision["target"], "write")
+        self.assertIn("篇幅验收未完成", decision["issues"][0]["evidence"])
 
     def test_a_pure_layout_defect_still_goes_to_the_format_stage(self):
         decision = self.floor(33, tweak=lambda p: p.update(max_pdf_bytes=10))
         self.assertEqual(decision["reason"], "publication_check_failed")
         self.assertEqual(decision["target"], "format")
 
-    def test_a_mixed_bag_follows_the_prose_side(self):
-        """文字 + 版式混在一起 ⇒ 判给 ⑨：⑨ 在 ⑭ 上游，回退它会连 ⑭ 一起重跑；
-        反过来判给 ⑭，文字那条谁也改不了 ⇒ 死循环。"""
+    def test_a_mixed_bag_at_verify_still_goes_to_format(self):
+        """⑮ 只处理版式那一半；摘要欠写不再让 ⑮ 回 ⑨。"""
         decision = self.floor(1, tweak=lambda p: p.update(max_pdf_bytes=10))
+        self.assertEqual(decision["target"], "format")
+        self.assertIn("前序漏检", decision["issues"][0].get("fix", ""))
+
+    def test_a_mixed_bag_at_rubric_follows_the_prose_side(self):
+        """⑫ 只处理内容那一半；同批的版式问题留给 ⑭。"""
+        decision = self.floor(1, tweak=lambda p: p.update(max_pdf_bytes=10), stage=self.rubric)
         self.assertEqual(decision["target"], "write")
+
+    def test_a_prose_only_defect_at_verify_is_not_a_repair_request(self):
+        """摘要欠写在前序门禁就应拦住；⑮ 不能又变回内容返修口。"""
+        self.assertIsNone(self.floor(1), "⑮ 把摘要欠写判成了常规返修，内容判据又漏回最后一关")
 
 
 class BoundaryPageTests(unittest.TestCase):

@@ -65,6 +65,27 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(result["status"], "UNVERIFIED")
         self.assertEqual(result["reason"], "check_coverage_unverified")
 
+    def test_verify_does_not_require_checks_moved_to_rubric(self):
+        """⑮ 的机械地板已不跑问题契约/创新台账/图计划，期望表不能还要求它们。
+
+        否则真实工作区的 ⑮ 会被 check_coverage 改判成 UNVERIFIED，整链过不了。
+        """
+        (self.root / "config").mkdir()
+        (self.root / "config/problem_contract.json").write_text("{}", encoding="utf-8")
+        (self.root / "config/innovation.json").write_text("{}", encoding="utf-8")
+        (self.root / "paper/sections").mkdir(parents=True)
+        (self.root / "reports").mkdir()
+        (self.root / "reports/FIGURE_PLAN.md").write_text("# plan\n", encoding="utf-8")
+
+        @coverage.gate(lambda: self.root)
+        def decide(stage):
+            return {"status": "PASS", "issues": []}
+
+        result = decide({"id": "verify", "gate": True})
+        self.assertEqual(result["status"], "PASS", result)
+        self.assertFalse([i for i in result["coverage"]
+                          if i["required"] and i["status"] == "UNVERIFIED"])
+
     def test_optional_unverified_and_not_applicable_do_not_change_legacy_pass(self):
         @coverage.gate(lambda: self.root)
         def decide(stage):

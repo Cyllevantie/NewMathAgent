@@ -21,6 +21,8 @@ class EnglishRubricTests(unittest.TestCase):
         self.assertIn("rubric-en-model", skill)
         self.assertIn("rubric-en-writing", skill)
         self.assertIn("rubric-en-compliance", skill)
+        self.assertIn("rubric-content", skill)
+        self.assertIn("rubric-content", RUBRIC.read_text(encoding="utf-8"))
         self.assertNotIn("在美赛/亚太杯 rubric 落地前", skill)
         self.assertIn("图表标题是否点明对象/对比", skill)
 

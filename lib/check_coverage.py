@@ -51,11 +51,13 @@ def _expected(root, stage):
     from lib.problem_contract.core import CHECK_STAGES
 
     declarations = {
-        "problem_contract": gate and sid in CHECK_STAGES and (root / "config/problem_contract.json").is_file(),
-        "innovation": gate and sid in {"analysis", "review", "audit", "verify"}
+        # ⑮ 的机械地板已不再跑这三项（内容判据前移）；期望表必须跟地板一起搬，
+        # 否则真实工作区的 ⑮ 会被「要求跑但没跑」改判成 UNVERIFIED。
+        "problem_contract": gate and sid in (CHECK_STAGES - {"verify"})
+                            and (root / "config/problem_contract.json").is_file(),
+        "innovation": gate and sid in {"analysis", "review", "audit", "rubric"}
                       and (root / "config/innovation.json").is_file(),
-        "figure_plan": gate and (sid == "figreview" and (root / "config/visualization.json").is_file()
-                                  or sid == "verify" and (root / "paper/sections").is_dir()),
+        "figure_plan": gate and sid == "figreview" and (root / "config/visualization.json").is_file(),
         "figure_binding": gate and sid == "figreview" and (root / "config/visualization.json").is_file(),
     }
     for checker, applicable in declarations.items():

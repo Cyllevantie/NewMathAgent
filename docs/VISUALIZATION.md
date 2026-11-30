@@ -245,8 +245,8 @@ sources 列出所有实际依赖（不能仅列第一份数据），script 是�
 3. 运行 `python -m lib.visualization audit`。它只读检查所有已登记入选图的当前来源、脚本、配置、公共模块、图片哈希和复核签名；未登记的 PDF/PNG/SVG 会报错。零图场景由报告说明不适用依据。
 4. 8Figure-gate（绘图门禁，紧跟 7Route-diagram）：⑦ 一跑完，全文的图就都在盘上了 —— 这是最早能对图全集做检查的位置。驱动在此直接跑 `python -m lib.visualization audit` + `figure_lock.py verify`（机械地板：过期资产/登记缺失/复核签名/位图质量/图例压数据/drawio 版式体检/数据锁），再加一轮机器看不见的核对（选型是否合适、读起来清不清楚、与 claim 是否一致）。**只判不改**：画法/契约 FAIL 回 7Route-diagram 重画； ⑤⑥在 ⑦ 启动前核验冻结输入。冻结后发生 `[lock:data]` 时，驱动保留证据并挂起等待人工确认。每条 issue 必须带 `figure_id`，⑦ 只重渲被点名的图。判据与逐张清单见 `skills/8Figure-gate/SKILL.md`。
 5. 14Layout-and-format 核对正文选图、图注、引用与 included 标记，按最终纸面尺寸查看编译 PDF（编译与逐页视觉验收归它；9Paper-writing 只决定图放哪一节）；如需改图，重绘、重新登记、目检。图像内容改变后旧复核失效，caption/宽度/用途改变后签名也失效。
-6. 15Verification 只读执行 `python -m lib.visualization audit` 与 `figure_lock.py verify`，并独立查看论文中所有入选图，记录页码和具体发现到 VERIFY_REPORT。发现问题给前序返修（图缺失/画错 → 7Route-diagram，category=diagram；版式/嵌入尺寸 → 14Layout-and-format，category=presentation）；不要在审查中改图或登记通过。Web 终验不能以总报告 PASS 绕过图表证据失败。
-   > 8Figure-gate 与 15Verification 两条图闸门都在，分工是时间：前者管"图刚做出来"的早场，后者管"成稿之后图又被动过"（14Layout-and-format 会重渲染）的晚场。别互相替代。
+6. 15Verification 只读执行 `python -m lib.visualization audit` 与 `figure_lock.py verify`，做**终件资产完整性**确认：图是否登记、资产是否过期、目检复核是否有效、终件嵌入尺寸/图号是否与 manifest 一致。它**不再重判画法/选型/图内容**（那已在 ⑧ 收口）；终件上发现图画错只记「前序门禁漏检（⑧）」，不直接交 ⑦；图资产问题交 ⑭。版式/嵌入尺寸 → 14Layout-and-format，category=presentation；不要在审查中改图或登记通过。Web 终验不能以总报告 PASS 绕过图表证据失败。
+   > 8Figure-gate 与 15Verification 两条图闸门都在，分工是：前者管图内容/选型/画法的**早场**；后者管成稿之后图资产**有没有被动过**的**晚场**（14Layout-and-format 会重渲染）。别互相替代，也别让 15 重做 8 的内容判据。
 
 ### 「哪些文件算这张图的依赖」—— 只算产像素的
 
@@ -277,7 +277,7 @@ sources 列出所有实际依赖（不能仅列第一份数据），script 是�
 实测校准：19 张已登记图里恰好只命中 `fig_roadmap` 一张（报「左47px、上29px」，与
 目视的 47/28 px 逐点吻合），其余 18 张（含带轴线的 matplotlib 图）全清白。
 
-复核命令是带版本的审阅声明，不能技术上证明审阅者确实看图。论文嵌入尺寸、正文真实引用与图片科学含义仍须终验检查。样式变化触发保守重验，保证旧图不被当作新样式产物。
+复核命令是带版本的审阅声明，不能技术上证明审阅者确实看图。论文嵌入尺寸与正文真实引用由 ⑭/⑮ 核，图片科学含义由 ⑧/⑫ 收口。样式变化触发保守重验，保证旧图不被当作新样式产物。
 
 ## 验证和示例
 

@@ -27,10 +27,10 @@
 | 9 | 9Paper-writing | 按角色计划（`roles.json` + `paper/structure.json`）分节撰写论文（模板+图与排版风格参考）+ 收尾交付层（提交清单/末页清单表/运行说明/AI工具使用详情） | paper/（含 paper-structure.tex / structure.json；APMCM 另含由 code/**/*.py 生成的 code-listings.tex）、SUBMISSION_MANIFEST.json、INNOVATION_PAPER.json、运行说明.md、AI工具使用详情.pdf |
 | 10 | 10Math-proof-gate | 论文论证门禁（b 证明审计 + c 论文一致性；只判论文侧、只回 ⑨；设计数学由 ③、实现/结果由 ⑤ 认证；禁仿真代证明；不重做上游审计） | MATH_PROOF_REPORT.md |
 | 11 | 11Cross-question-check | 跨问一致性审查 | CROSS_QUESTION_REVIEW.md |
-| 12 | 12Rubric-final | 评分标终审（中文四份评委视角评分标；英文模板用 rubric_en；先证伪再报；轻微项只给成本估计不返修） | RUBRIC_REVIEW.md |
+| 12 | 12Rubric-final | 评分标终审（中文四份评委视角评分标；英文模板用 rubric_en；先证伪再报；轻微项只给成本估计不返修）+ **成稿硬错误扫描**（文本质量/结构/图表引用/数值一致/数学论证措辞/参考文献真实性）+ **交付内容组预检**（清单/末页表/声明文件/物理三维 QA，从 ⑮ 前移） | RUBRIC_REVIEW.md |
 | 13 | 13Repair-by-rubric-verdict | 按评分判词论文侧定点返修（措辞/摘要/结论表述；不属实的记 not_reproduced 不改稿） | FIX_REPORT.md |
 | 14 | 14Layout-and-format | 排版与版式验收（独占 `paper/_base/` 导言区；行距/页边距/篇幅/编译/逐页视觉；对账修补 ⑨ 首产的提交清单与末页清单表） | paper/ 版式 + FORMAT_REPORT.md |
-| 15 | 15Verification | 验收（结构/图表/数值/编译/数学论证措辞-内容扫描） | VERIFY_REPORT.md |
+| 15 | 15Verification | 验收（终件确认：终件与 ⑫ 认证稿一致/编译/页数模板/PDF 视觉/图件副本与附录 PDF 的提交包完整性；骨架/台账/清单内容组已前移到 ⑫，机械地板只回 ⑭，内容抽查漏检按原路由/人工确认） | VERIFY_REPORT.md |
 | 16 | 16Web-demo | 交互式 Demo | DEMO_REPORT.md |
 
 ## 阶段元数据同步

@@ -188,4 +188,4 @@ reason: <一句话说清：哪里不对、期望改什么>
 
 > 机制事实：驱动对每一个阶段都调 `check_handback()`，并为「阶段写了 HANDBACK」专门开了
 > 非失败通道 —— 所以交回不等于本阶段失败，不会污染回执。已用上它的 6 个阶段：
-> 4Coding-and-computation / 6Robustness / 14Layout-and-format / 9Paper-writing / 11Cross-question-check / 15Verification。
+> 4Coding-and-computation / 6Robustness / 14Layout-and-format / 9Paper-writing / 11Cross-question-check。

@@ -8,7 +8,7 @@
 本模块的判据**不在任何阶段的 instructions 指纹里**（设计取舍，见 `lib/web/server.py`
 `_LIB_INSTRUCTION_USERS` 段的注释）：交付件在链尾 `final=True` 的打包里总会用当前代码
 重跑 `check()`，所以**交付层**不受「旧回执」影响；受影响的只有 ⑮ 门禁早查的结论 ——
-改这里的判据后，显式「从 ⑮ 重跑」一次即可。
+改这里的判据后，显式「从 ⑫ 重跑」一次即可（⑮ 的终件组同轮会重查）。
 """
 import hashlib
 import json
@@ -473,26 +473,28 @@ def check(root, output_dir, items=None):
 LATE_ITEMS = {"demo.html"}
 
 
-def precheck(root, items=None):
-    """verify 那一关就能跑的**早期**校验：清单在不在、声明的东西到齐没有。
+def precheck_groups(root, items=None):
+    """按**谁能修**把 precheck 的早期校验分成组。
 
-    为什么要早查：**严格对账**发生在整链收口时（中途的阶段性打包只收不判），
-    那时才发现「清单没写」或「清单里少了一个 .py」，已经白跑很久
-    （demo 之后还要再跑一遍 format → verify → rubric）。
-    verify 是 demo 之前最后一关，在那里拦住最划算。
-
-    `demo.html` 是例外 —— 它由排在 verify 之后的 `16Web-demo` 产出，此刻本就不该存在。
-    另核一件：清单 ↔ 正文末页清单表的名字集合一致 ——
-    见 `checklist_consistency_issues`。
+    返回固定键的 dict（值是该组的 issue 文本列表）：
+    `manifest` / `items` / `required` / `checklist` / `figure_copy` / `appendix` / `physical3d`。
+    `_mechanical_floor` 用它把「清单/末页表」判给 ⑨、「图件副本/附录 PDF」判给 ⑭、
+    「物理三维 QA」判给 ⑦；内容组在 ⑫ 拦，格式组在 ⑮ 拦。
+    `precheck()` 仍按老接口返回扁平字符串列表。
     """
     from .core import resolve_source
     root = Path(root).resolve()
+    groups = {key: [] for key in (
+        "manifest", "items", "required", "checklist",
+        "figure_copy", "appendix", "physical3d")}
+    manifest_items = None
     try:
-        items = items if items is not None else load_manifest(root)
+        manifest_items = items if items is not None else load_manifest(root)
     except ValueError as exc:
-        return [str(exc)]
-    issues = []
-    for item in items:
+        # 清单本身坏了只影响依赖清单的组；图件副本/附录 PDF/物理三维 QA 不需要清单，
+        # 不能因为一项读不出就把它们一起吞掉（⑮ 只接后三组，见 _mechanical_floor）。
+        groups["manifest"].append(str(exc))
+    for item in manifest_items or []:
         name = item["path"]
         if name in LATE_ITEMS:
             continue
@@ -506,20 +508,39 @@ def precheck(root, items=None):
         try:
             src = item["source"] or resolve_source(root, name)
         except ValueError as exc:
-            issues.append(f"提交清单里的 {name!r} 无法定位：{exc}")
+            groups["items"].append(f"提交清单里的 {name!r} 无法定位：{exc}")
             continue
         if not (root / src).exists():
-            issues.append(f"提交清单声明了 {name!r}，但工作区里没有对应的 {src!r}")
-    issues.extend(required_items_issues(root, items))
-    issues.extend(checklist_consistency_issues(root))
+            groups["items"].append(
+                f"提交清单声明了 {name!r}，但工作区里没有对应的 {src!r}")
+    if manifest_items is not None:
+        groups["required"] = required_items_issues(root, manifest_items)
+        groups["checklist"] = checklist_consistency_issues(root)
     # 图件副本同源：verify 时两个 LaTeX 工程都已编过，副本是否同步此刻就查得出来 ——
     # 别等到收口打包才发现论文里的图是旧的（那时要连带重编译两个 PDF）。
-    issues.extend(paper_figure_copy_issues(root))
+    groups["figure_copy"] = paper_figure_copy_issues(root)
     # 附录 PDF 的 A4/大小：与 check() 同一条判据，提前到 verify 那一关。
-    issues.extend(_appendix_pdf_issues(root))
+    groups["appendix"] = _appendix_pdf_issues(root)
     # 物理立体图的 QA 报告：与 check() 同一条判据，别等到收口才发现 ⑦ 没跑 QA。
-    issues.extend(physical3d_issues(root))
-    return issues
+    groups["physical3d"] = physical3d_issues(root)
+    return groups
+
+
+def precheck(root, items=None):
+    """**早期**校验：清单在不在、声明的东西到齐没有。
+
+    为什么要早查：**严格对账**发生在整链收口时（中途的阶段性打包只收不判），
+    那时才发现「清单没写」或「清单里少了一个 .py」，已经白跑很久。
+    内容组在 ⑫（⑭ 之前）拦，图件副本/附录 PDF 的终件组在 ⑮ 拦。
+
+    `demo.html` 是例外 —— 它由排在 verify 之后的 `16Web-demo` 产出，此刻本就不该存在。
+    另核一件：清单 ↔ 正文末页清单表的名字集合一致 ——
+    见 `checklist_consistency_issues`。
+
+    分组归属见 `precheck_groups()`；本函数保持扁平字符串列表的旧接口。
+    """
+    return [text for texts in precheck_groups(root, items).values()
+            for text in texts]
 
 
 # 提交清单 ↔ 正文末页清单表（P32）的一致性 —— 解耦后的机器判据

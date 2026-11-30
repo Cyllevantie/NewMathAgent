@@ -229,6 +229,49 @@ class InstructionConsistencyTests(unittest.TestCase):
                        "不要回滚改动", "输入指纹"):
             self.assertIn(needle, t, f"⑮ 收尾自修白名单缺 {needle!r}")
 
+    def test_driver_prompt_allows_only_the_verify_final_polish_whitelist(self):
+        """驱动给门禁的只读提示必须给 ⑮ 的收尾自修开一个明确例外。"""
+        src = text("lib/web/server.py")
+        self.assertIn("【⑮ 收尾自修例外】", src)
+        self.assertIn("FINAL_POLISH.json", src)
+        self.assertIn("白名单外仍只读", src)
+
+    def test_rubric_writing_check_cannot_swallow_a_failed_scan(self):
+        """⑫ 的成稿扫描命令必须 pipefail + 先建 _tmp；否则 tee 会把脚本 FAIL 吞掉。"""
+        t = text("skills/12Rubric-final/SKILL.md")
+        self.assertIn("set -o pipefail", t)
+        self.assertIn("mkdir -p _tmp", t)
+        self.assertIn("主 agent 必须在 spawn `rubric-content` 前跑完", t)
+
+    def test_innovation_panel_uses_simplicity_and_explain_filters(self):
+        """② 借外部 ideation 框架时只加收敛过滤器，不把 10–20 条发散流程搬进来。"""
+        t = text("skills/2Modeling-design/SKILL.md")
+        for needle in ("简洁性", "两句话", "收敛过滤器", "不新增 agent", "3–5 条候选",
+                       "ideation-lenses.md"):
+            self.assertIn(needle, t, f"② 创新面板缺收敛规则：{needle!r}")
+
+    def test_rubric_judgments_are_grounded_in_the_problem(self):
+        """⑫/⑬ 的判词不能只「格式像评分标」：AI 痕迹只改表达，claim 必须三对照。"""
+        twelve = text("skills/12Rubric-final/SKILL.md")
+        for needle in ("AI 痕迹（`rubric_trace`）只判表达，不判内容",
+                       "A 不行所以 B", "三对照", "没有第 2 条依据",
+                       "not_reproduced", "撤销原判词", "rubric-content",
+                       "request/problem.md", "ANALYSIS_MODELING_REPORT.md",
+                       "PROBLEM_CONTRACT.json", "RESULTS_REPORT.md"):
+            self.assertIn(needle, twelve, f"⑫ 缺判词依据规则：{needle!r}")
+        precedence = text("skills/12Rubric-final/references/precedence.md")
+        for needle in ("判词三对照", "AI 痕迹只改表达", "request/problem.md"):
+            self.assertIn(needle, precedence, f"⑫ 仲裁文件缺判词依据规则：{needle!r}")
+        trace = text("skills/12Rubric-final/references/rubric_trace.md")
+        self.assertIn("AI 痕迹只判表达，不判内容", trace, "⑫ AI 痕迹 lens 缺表达-only 口径")
+        thirteen = text("skills/13Repair-by-rubric-verdict/SKILL.md")
+        for needle in ("判词三对照", "前后各一段", "A 不行所以 B",
+                       "not_reproduced", "out_of_scope",
+                       "判词引用真实 ≠ 判词结论正确",
+                       "request/problem.md", "ANALYSIS_MODELING_REPORT.md",
+                       "PROBLEM_CONTRACT.json", "RESULTS_REPORT.md"):
+            self.assertIn(needle, thirteen, f"⑬ 缺判词三对照规则：{needle!r}")
+
     def test_write_and_fix_prompts_carry_the_repair_boundary(self):
         src = text("lib/web/server.py")
         self.assertIn("【返修轮边界】", src)

@@ -22,7 +22,7 @@ httpx>=0.27
 # Claude Code 整条链的驱动（每阶段跑一次 claude -p）  VSCode/Cursor 扩展或独立 CLI  【硬依赖】
 # XeLaTeX     论文编译                 TeX Live 或 MiKTeX，提供 xelatex    【硬依赖】
 # pdftoppm    PDF 逐页转图（目视验收）  Poppler                             【硬依赖】
-# bash        15Verification 的 writing_check.sh  Git Bash（Windows）        【硬依赖】
+# bash        12Rubric-final 成稿硬错误扫描用的 writing_check.sh  Git Bash（Windows）【硬依赖】
 # SimSun/SimHei/KaiTi  中文论文模板    Windows 中文字体                     【硬依赖】
 # Edge/Chromium 16Web-demo 截图        Microsoft Edge 或 Chromium           【⑯ 需要】
 # Pandoc      导出其他格式             pandoc.org                          【可选】

@@ -78,10 +78,10 @@
 | [`9Paper-writing`](skills/9Paper-writing/SKILL.md) | 论文撰写、提交清单、运行说明、AI 说明 | `paper/`、`SUBMISSION_MANIFEST.json` |
 | [`10Math-proof-gate`](skills/10Math-proof-gate/SKILL.md) | 公式/推导/数学措辞审查 | `MATH_PROOF_REPORT.md` |
 | [`11Cross-question-check`](skills/11Cross-question-check/SKILL.md) | 跨问符号、口径、结论一致性 | `CROSS_QUESTION_REVIEW.md` |
-| [`12Rubric-final`](skills/12Rubric-final/SKILL.md) | 四份评委视角评分标终审 | `RUBRIC_REVIEW.md` |
+| [`12Rubric-final`](skills/12Rubric-final/SKILL.md) | 四份评委视角评分标终审 + 成稿硬错误扫描（文本/结构/图表引用/数值/数学措辞/引用真实性）+ 交付内容组预检（清单/末页表/声明文件/物理三维 QA，从 ⑮ 前移） | `RUBRIC_REVIEW.md` |
 | [`13Repair-by-rubric-verdict`](skills/13Repair-by-rubric-verdict/SKILL.md) | 按 ⑪/⑫/⑮ 判词定点返修 | `FIX_REPORT.md` |
 | [`14Layout-and-format`](skills/14Layout-and-format/SKILL.md) | 版式、浮体、页数、逐页目检 | `FORMAT_REPORT.md` |
-| [`15Verification`](skills/15Verification/SKILL.md) | 结构/数值/编译/引用终验 | `VERIFY_REPORT.md` |
+| [`15Verification`](skills/15Verification/SKILL.md) | 终件确认：终件一致性/编译/版式/PDF 视觉/提交包完整性（内容审查已前移到 ⑧/⑩/⑪/⑫） | `VERIFY_REPORT.md` |
 | [`16Web-demo`](skills/16Web-demo/SKILL.md) | 交互 Demo、三维主视图、截图 | `demo/`、`DEMO_REPORT.md` |
 
 工具 skills：
@@ -107,7 +107,7 @@
 - Python 3.11（`requirements.lock.txt` 只在该版本认证；3.12+ 会被 `doctor` 硬拦）；
 - XeLaTeX（论文编译，必需）；
 - Poppler（PDF 逐页转图，验收阶段用，必需）；
-- Git Bash（⑮ 的 `writing_check.sh` 需要 `bash`，必需）；
+- Git Bash（⑫ 的 `writing_check.sh` 需要 `bash`，必需）；
 - 中文字体 SimSun/SimHei/KaiTi（论文模板必需）；
 - Edge 或 Chromium（⑯ demo 截图；没有它会缺截图）；
 - Pandoc、draw.io desktop（导出与画图；drawio 缺失时 `fig_roadmap` 可走

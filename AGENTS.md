@@ -88,7 +88,7 @@ running，每 10 分钟自动延长一次，只能靠人按暂停。
 > 标成 `done(stale-instr)` —— 面板一片黄条，而它对各阶段的实际工作毫无信息量。
 > 账本挪到 `docs/` 之后，改链不再产生 stale 噪音；真改 SKILL/规范才照旧触发。
 
-Web 驱动门禁：建模失败→analysis，结果审计失败→code（实现保真 FAIL 按根因回 code/analysis），数学论证/跨问失败→write，终验失败→format；⑪/⑫/⑮ 的论文侧判词→13Repair-by-rubric-verdict 就地改写，不回退 write（模型/数值/实现类判词仍回退各自生产阶段）；有明确前序 target 时按回执返修。门禁复评是**首轮全量、复评增量**：首轮扫完全部交付面（含附录图题与 manifest caption），复评只复核上一轮清单与改动块，清单外新 soft 进 advisories、不拦链（⑪ 机械清单 `caption_inventory.py`；驱动 `_demote_new_soft_on_recheck`，只降本门禁自己的批；⑪/⑫/⑮ 只改附录时用交接基线 `fix_handoff_appendix` 强制回评；门禁失败后的「再试一次」也从 pending issues 接回同一批，协议/机械地板失败除外）。创新台账：合并 ④/⑤/⑥ 后 adopted 为空时，⑨ 可用 `key_processing`/note 证明 §2.4 有关键处理并如实披露降级；证据缺口回 ⑨，不再无条件回 ②。⑮ 验收允许「收尾自修」白名单（解释型括号/表图编号/注释字面/符号表漏登/模板残留等纯文字项；不改数值、模型、公式、结论、图元、数据、代码），必须写 `FINAL_POLISH.json` 并重跑机械检查；白名单外仍交回。**每个阶段首次执行只跑一次**（例外：⑪/⑫/⑮ 的论文侧判词按 门禁↔⑬ 最多 3 轮自动复评），失败或超时一律转黄灯等人决策（不再自动重试、不再自动回退）。缺失、冲突或版本不符的裁决标为未验证，不自动放行。审查阶段只写本阶段报告及裁决 JSON，不修改被审查对象，也不向建模报告追加 APPROVED。此 Web 协议优先于技能中的追加标记或耗尽重试后放行规则。直接调用技能时不视为已通过 Web 交付门禁。
+Web 驱动门禁：建模失败→analysis，结果审计失败→code（实现保真 FAIL 按根因回 code/analysis），数学论证/跨问失败→write，终验**机械地板**只回 format（图件副本/附录 PDF 的终件问题；清单/末页表/声明文件/物理图 QA 已在 ⑫ 拦；协议失败自动重跑 15，有上限；内容抽查确证前序漏检时按原内容路由/人工确认）；⑪/⑫/⑮ 的论文侧判词→13Repair-by-rubric-verdict 就地改写，不回退 write（模型/数值/实现类判词仍回退各自生产阶段）；有明确前序 target 时按回执返修。门禁复评是**首轮全量、复评增量**：首轮扫完全部交付面（含附录图题与 manifest caption），复评只复核上一轮清单与改动块，清单外新 soft 进 advisories、不拦链（⑪ 机械清单 `caption_inventory.py`；驱动 `_demote_new_soft_on_recheck`，只降本门禁自己的批；⑪/⑫/⑮ 只改附录时用交接基线 `fix_handoff_appendix` 强制回评；门禁失败后的「再试一次」也从 pending issues 接回同一批，协议/机械地板失败除外）。创新台账：合并 ④/⑤/⑥ 后 adopted 为空时，⑨ 可用 `key_processing`/note 证明 §2.4 有关键处理并如实披露降级；证据缺口回 ⑨，不再无条件回 ②。⑮ 验收允许「收尾自修」白名单（解释型括号/表图编号/注释字面/符号表漏登/模板残留等纯文字项；不改数值、模型、公式、结论、图元、数据、代码），必须写 `FINAL_POLISH.json` 并重跑机械检查；白名单外记「前序门禁漏检」，不交 ⑮ 返修。**每个阶段首次执行只跑一次**（例外：⑪/⑫/⑮ 的论文侧判词按 门禁↔⑬ 最多 3 轮自动复评），失败或超时一律转黄灯等人决策（⑮ 的协议失败例外，按 `PROTOCOL_AUTO_RETRY_MAX` 自动重跑；其余不再自动重试、不再自动回退）。缺失、冲突或版本不符的裁决标为未验证，不自动放行。审查阶段只写本阶段报告及裁决 JSON，不修改被审查对象，也不向建模报告追加 APPROVED。此 Web 协议优先于技能中的追加标记或耗尽重试后放行规则。直接调用技能时不视为已通过 Web 交付门禁。
 
 **人工决策五选一**（黄灯面板 / `POST /api/decision`）：再试一次 / 回退到所选阶段 / 延长本次限时（仅超时）/ 接受并披露（认下残余，写进论文，标 🔶）/ 我已手工修好（以当前盘面重新认证某阶段，先跑客观校验并留审计痕，标 🔧）。后者是为「agent 反复改不过门禁、人手工改好了却被判失效要重跑」那个死结准备的，见 `lib/web/attest.py`。
 
@@ -128,7 +128,7 @@ check`，对象是提交件根不是产物根）。提交清单 `reports/SUBMISS
 - 阶段只读仓库 `skills/<name>/SKILL.md`；不依赖用户级技能或用户级模型配置。
   Claude 驱动侧由 `_call` 的 `--setting-sources project,local` + `--strict-mcp-config`
   强制隔离；项目技能投影由 `runtime/sync_project_skills.py --write` 生成。
-- 写作排版依赖 xelatex；⑮ 还依赖 bash（Git Bash），⑯ 截图依赖 Edge/Chromium。
+- 写作排版依赖 xelatex；⑫ 的 `writing_check.sh` 还依赖 bash（Git Bash），⑯ 截图依赖 Edge/Chromium。
   `runtime/doctor.py` 按 `config/environment.lock.json` 检查；drawio 缺失时
   `DRAWIO_REPORT.md` 必须记录 `renderer: matplotlib`。
 
