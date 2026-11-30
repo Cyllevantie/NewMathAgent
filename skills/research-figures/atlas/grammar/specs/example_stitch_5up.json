@@ -3,7 +3,6 @@
   "intent": "compare",
   "layout": "S5_3over2",
   "shared_scale": true,
-  "shared_legend": true,
   "overflow_reason": "同一对象的三视图 + 两个补充对照，4 个面板放不下；用 3+2 保持成组。",
   "panels": [
     {"ref": "D03", "slot": "top1", "role": "case", "label": "视图 1", "fit": "redraw"},

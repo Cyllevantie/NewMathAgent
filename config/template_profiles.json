@@ -2466,11 +2466,13 @@
         "profile",
         "annotate",
         "colorbar",
-        "cmap",
+        "quantity",
         "title",
         "radius_cm",
         "length_cm",
-        "labels"
+        "labels",
+        "unit",
+        "cmap"
       ],
       "synthesis": {
         "wave": "excluded",
@@ -12215,6 +12217,8 @@
       "bundle_keys": [
         "stack_labels",
         "value_fmt",
+        "color_by",
+        "legend",
         "categories",
         "ylabel",
         "values",

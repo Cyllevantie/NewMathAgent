@@ -1,6 +1,6 @@
 ---
 name: 10Math-proof-gate
-description: "论文数学论证门禁（回退 9Paper-writing；实现/设计根因回 code/analysis）。只审论文文本：定理/命题/证明或“证明了/无偏/正交/恒成立”类声称须有逐行推导、前提声明与余项上界；公式/措辞须与 ⑤ 认证的设计/代码一致，仿真/图表不得充当证明。独立复推并找反例；判词 APPROVED/REVISE_HARD/REVISE_SOFT；只审不改 paper。"
+description: "论文数学论证门禁（只判论文侧，回退 9Paper-writing；设计数学由 ③、实现/结果由 ⑤ 认证）。只审论文文本：定理/命题/证明或“证明了/无偏/正交/恒成立”类声称须有逐行推导、前提声明与余项上界；公式/方法句/定义/数值上界须与 ⑤ 认证的契约/结果一致；仿真/图表不得充当证明。独立复推并找反例；判词 APPROVED/REVISE_HARD/REVISE_SOFT；只审不改 paper。"
 allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebFetch
 ---
 
@@ -12,19 +12,21 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 ## 定位与边界
 
-本阶段是 9Paper-writing 之后、11Cross-question-check 之前的门禁（链路：write → mathproof → cross → rubric → fix → format → verify → demo；内容判据排在 `14Layout-and-format` 之前）。**它不再负责“代码实现是否等于公式”**：
+本阶段是 9Paper-writing 之后、11Cross-question-check 之前的门禁（链路：write → mathproof → cross → rubric → fix → format → verify → demo；内容判据排在 `14Layout-and-format` 之前）。**它只负责论文层：论文是否把已认证的设计/结果写对、证对。**
 
 | 问题 | 谁判 | 产物 |
 |---|---|---|
-| 代码实现 == 建模报告的中心公式/选择规则？ | **⑤ 结果可信度审计**（独立复推，比 ⑩ 早一整条 ⑥⑦⑧⑨） | `IMPLEMENTATION_CONTRACT.json` / `IMPLEMENTATION_EVIDENCE.json`（④）+ `IMPLEMENTATION_AUDIT.json`（⑤） |
-| 论文公式/措辞 == ⑤ 已认证的设计/代码？ | **⑩ 本阶段** | `MATH_PROOF_REPORT.md` 的契约对照表 + 判定 |
-| 论文的推导/前提/余项/结论范围是否成立？ | **⑩ 本阶段**（独立复推/找反例） | `MATH_PROOF_REPORT.md` 的断言清单/修改清单 |
+| 设计本身的数学/证明是否成立（恒等式、前提、端点/覆盖、协议 well-defined）？ | **③ 建模评审门禁**（回 ②） | `MODELING_REVIEW_REPORT.md` 的「设计数学与证明义务」表 |
+| 代码/结果是否实现设计（含逐 split 重估、数值恒等/边界/端点）？ | **⑤ 结果可信度审计**（回 ④） | `IMPLEMENTATION_CONTRACT/EVIDENCE/AUDIT` + `RESULT_AUDIT_REPORT.md` 的「结果层数学一致性」 |
+| 论文公式/方法句 == ⑤ 已认证的设计/代码？ | **⑩ 本阶段（c）** | `MATH_PROOF_REPORT.md` 的契约对照表 + 一致性节 |
+| 论文定义/阈值/数值上界/叙述是否与认证结果一致？ | **⑩ 本阶段（c）** | `MATH_PROOF_REPORT.md` 的一致性节 |
+| 论文的推导/前提/余项/结论范围是否成立？ | **⑩ 本阶段（b）**（独立复推/找反例） | `MATH_PROOF_REPORT.md` 的断言清单/修改清单 |
 | 论文措辞是否过强、该降级/补推导？ | **⑩ 判、⑨ 改** | `NEED_REPAIR` / `NEED_PROOF` / `NEED_DOWNGRADE` |
 
-上游 3Modeling-review-gate/review-math 审的是建模报告（代码之前），管不到 9Paper-writing 才写出来的成稿措辞；⑤ 审的是代码 vs 设计，管不到论文写法。本阶段补的正是**成稿论文**这一段。⑩ 若发现论文公式与 ⑤ 认证的代码/设计不一致，那是“⑨ 写错了”，回 `write`；只有设计本身错才回 `analysis`。
+⑩ 是**论文层门禁**：默认 ③ 已认证设计数学、⑤ 已认证代码/结果。它不判“设计是不是对”“代码是不是对”，只判“论文有没有把已认证的设计/结果写对、证对”。论文与已认证契约/结果不一致 → 论文错，回 ⑨；⑤ 认证缺失/过期/FAIL → 机械前置停下回 ⑤/④，这不是内容判词。⑩ 不输出 `implementation` / `task_interpretation` / `validation` 这类上游类别，也不替 ③/⑤ 找上游根因。
 
 - 只审不改：本阶段**绝不修改 paper/** 任何文件。发现缺陷 = 在 `MATH_PROOF_REPORT.md` 写 REVISE + 逐条修改清单，退回 9Paper-writing 由 write 补推导或降级措辞。
-- **不重做代码实现审计**：不逐函数读 `code/` 找 bug，不重复 ⑤ 的 OT 恒等式/Top-3 最小性/λ 空间探针。若 ⑤ 认证缺失/FAIL/指纹过期，按 Step 0 回 `audit`/`code`，不要自己补做一遍代码审计再放行。
+- **不重做设计/代码审计**：不逐函数读 `code/` 找 bug，不重推设计公式，不重复 ③/⑤ 的证明义务/实现探针。⑤ 认证缺失/FAIL/指纹过期时，按 Step 0 的机械前置回 `audit`/`code`；不要自己补做一遍代码审计再放行。
 - **题型无关，绝不制造证明**：只对确实以"定理/命题/引理/证明/性质"命名或做了强解析声称的对象介入；论文里没有这类对象（纯数据/评价/启发式题）→ 直接 APPROVED。**禁止**主动把普通结论升级成命题来"显得有数学"。
 - 允许的四种处置：每一条目 = `OK`（有推导、前提显式、独立复核通过）／`NEED_PROOF`（推导缺失或不足 → 回 write 补）／`NEED_REPAIR`（内核正确但字面过强/前提不足 → 回 write 把该条改写为带修正项与完整前提的精确命题，保留命题框架，如把"严格过原点"改成"落在 $m=H/d$ 的 $O(|\varepsilon_k|)$ 邻域，$\varepsilon_k=-\bar\varphi/\pi+\delta_k/\pi$，数值界见…"；这是大多数"看似为假"的半解析断言的默认处置）／`NEED_DOWNGRADE`（数学内核确无可挽救 → 才降级为"数值观测/经验断言"，属末位选项，报告中必须写明"为何无法修复为精确命题"）。
 
@@ -32,6 +34,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 - `paper/main.tex` + `paper/sections/*.tex`：只读源码，逐字审查。
 - `reports/RESULT_AUDIT_REPORT.md`、`reports/RESULTS_REPORT.md`：确认真实结论表述，防止门禁要求"证明不存在的东西"。
+- `reports/MODELING_REVIEW_REPORT.md`：③ 的设计数学/证明义务表（设计已被 ③ 认证；⑩ 不重推设计）。
 - `reports/IMPLEMENTATION_CONTRACT.json`：④ 的中心公式/选择规则契约（⑩ 用它逐条对照论文）。
 - `reports/IMPLEMENTATION_AUDIT.json`：⑤ 的独立复核结论（**认证来源**；不是 ④ 的自证）。
 - `reports/IMPLEMENTATION_EVIDENCE.json`：④ 的代码锚点/探针/自检证据；只在需要核对“论文写的代码入口”时作旁证。
@@ -46,12 +49,10 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 - **先验实现认证（⑤ 的活，不在本阶段重做）**：跑
   `python lib/web/check_implementation_contract.py --stage mathproof`（只验 ⑤ 的契约/证据/审计；
   此时本阶段自己的报告还没写，不能用 `--stage mathproof-final`）。
-  - 认证缺失/FAIL/指纹过期：**不要**继续审受影响公式的推导；在 `MATH_PROOF_REPORT.md` 写
-    `REVISE_HARD` 并把它作为待返修项，写明“⑤ 认证未过，⑩ 不给论文背书”。
-    机器路由由驱动的实现保真地板处理（缺失→`audit`，FAIL/过期→`code`/`analysis`）；
-    侧车 issue 按实质分类：认证过期/实现错 `category=implementation`（→code），
-    设计错 `category=task_interpretation`（→analysis）。不要自造一个 `target: audit` 类别
-    ——`content_quality` 的反推表没有它，会被改写或判格式错。
+  - 认证缺失/FAIL/指纹过期：**不要**继续审受影响公式的推导；这是机械前置，应由驱动的
+    实现保真地板先拦（缺失→`audit`，FAIL/过期→`code`/`analysis`）。若地板没拦而你仍发现，
+    在 `MATH_PROOF_REPORT.md` 记流程异常并停止，**不要**给 ⑩ 写 `implementation` /
+    `task_interpretation` 判词 —— ⑩ 只判论文侧，上游根因不归它路由。
   - 认证 PASS：把每个 `contract id` 写进下面的契约对照表，再进入论文文本审计。
 - 首轮：全文盘点（Step 1）+ 全部条目判定；**只有找不到上一轮报告/快照时才走首轮**。
 - 第 2+ 轮（能找到上一轮报告与 paper 快照即可；**不要求报告还在 `reports/`**）：
@@ -81,27 +82,39 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 用 Grep 对 `paper/**`（`.tex`）扫以下两类信号，产出断言清单：
 
-- 标签词：`定理|命题|引理|推论|性质|证明|证毕`
-- 强解析声称（常在摘要/引言/结论句里，未带标签但等价于命题）：`证明了|已证|严格相同|严格一致|恒成立|精确成立|正交|一阶无偏|无偏|可由.*推出|由.*(解析|恒等|对称)可得`
+- 标签词：`定理|命题|引理|推论|性质|证明|证毕`；英文模板另扫 `(?i)(Theorem|Proposition|Lemma|Corollary|Proof|QED)`
+- 强解析声称（常在摘要/引言/结论句里，未带标签但等价于命题）：`证明了|已证|严格相同|严格一致|恒成立|精确成立|正交|一阶无偏|无偏|可由.*推出|由.*(解析|恒等|对称)可得`；英文模板另扫 `(?i)(we prove|proved|exact(ly)?|holds identically|orthogonal|unbiased|follows analytically|can be derived|by symmetry|by identity)`
 
 对每个命中记录：文件/行/原句。误报不纳入（如"得到证明支持""经验上成立""数值上一致"），但要警惕摘要宣称证明而正文无推导的脱节点。
 
-### Step 1b：实现契约对照（论文 vs ⑤ 已认证的代码/设计）
+### Step 1b：论文 vs ⑤ 认证契约（c：一致性）
 
 对 `IMPLEMENTATION_CONTRACT.json` 的每一项，在论文里找到对应公式/规则，填一张表：
 
-| 契约 id | 论文位置（文件:行/式号） | 论文公式/措辞（逐字摘录） | ⑤ 认证（PASS/FAIL/未提及） | 论文 == 设计/代码？ | 判定 |
+| 契约 id | 论文位置（文件:行/式号） | 论文公式/措辞（逐字摘录） | ⑤ 认证（PASS/FAIL/未提及） | 论文 == 认证的设计/代码？ | 判定 |
 |---|---|---|---|---|---|
 
 判定规则：
 
-- 论文公式与 `IMPLEMENTATION_AUDIT` 认证的设计/代码**代数等价** → 对应到断言清单，按 Step 2–3 审推导；
-- 论文写了一个**不同**的公式/规则（哪怕“看起来更合理”）→ `NEED_REPAIR`，回 `write` 按契约/认证代码改写；不要回 `code`；
+- 论文公式与 `IMPLEMENTATION_AUDIT` 认证的设计/代码**代数等价** → 进入 b（Step 2–3）审推导；
+- 论文写了一个**不同**的公式/规则（哪怕“看起来更合理”）→ `NEED_REPAIR` → 回 `write` 按认证代码/契约改写；
 - 论文根本没提某条中心公式，而后文结论依赖它 → `NEED_PROOF`/`NEED_REPAIR`，在修改清单里指出该补在哪；
-- 若论文公式与契约的差异其实来自**建模报告本身写错/含糊**（⑤ 若已判 `target=analysis`），回 `analysis`；⑩ 不替 ② 改设计；
-- 论文只做了数值观测却写成“定理/证明/恒成立” → 按 Step 2 的假定理路径处理。
+- 论文只做了数值观测却写成“定理/证明/恒成立” → 按 Step 2 的假定理路径处理；
+- ⑩ **不判“代码/设计谁错”**：论文与认证契约不一致就是论文侧不一致 → ⑨。
+  若你怀疑认证本身过期/错，按 Step 0 的机械前置停下；不要在内容判词里路由 ④/②。
 
-这一表是 ⑩ 与 ⑤ 的分界：**⑤ 判“代码有没有实现设计”，⑩ 判“论文有没有把设计/代码写对、证明有没有写”**。
+这一表是 c；b 是 Step 2–3 的论文推导审计。**③ 判设计数学，⑤ 判代码/结果，⑩ 判论文一致性/证明。**
+
+### Step 1c：论文口径/数值一致性（c）
+
+逐项核对论文里的定义、阈值、基线和数值表述是否与 ⑤ 已认证的结果/契约一致：
+
+- **定义完整**：正文/符号表/表注里出现的基线、变量、阈值必须定义；只在表格列名出现不算。
+- **阈值/协议写法**：常数、floor/cap、热特定阈值、warm-up、留出/重拟合口径，与认证契约一致；不要把热特定阈值写成固定常数。
+- **数值上界/舍入**：`maximum`/`below`/`at most`/区间端点逐项对 `results/`；上界被实际最大值超过、严格界不成立、舍入方向错都要改论文。
+- **叙述一致**：摘要/正文/图注/结论对同一个量用同一口径；跨问数值由 ⑪ 负责，这里只做论文内部与已认证结果的一致性。
+
+c 的失败一律是论文侧：`category=claim`（或 `proof` 如果是公式/推导），回 ⑨；不要因为发现上游数值可疑就改成 ④/②（那属于 ⑤/③ 的认证问题，走机械前置）。
 
 ### Step 2：逐条判定（对照"证明-措辞契约"）
 
@@ -145,7 +158,15 @@ C 类（纯定义/直接代入即得/复述题面）不判，跳过，避免为�
 （每个 `IMPLEMENTATION_CONTRACT.json` 的 id 必须出现一次；未在论文出现的写“未提及/不依赖”，
 并说明后文是否依赖它。认证缺失/FAIL/指纹过期时，本节只写“未认证”，并整题 REVISE/UNVERIFIED。）
 
-## 断言清单
+## 论文口径/数值一致性（c）
+| 检查 | 论文位置 | 论文写法 | 认证依据（契约/结果/定义） | 判定 |
+|---|---|---|---|---|
+| 定义/基线 |  |  |  |  |
+| 阈值/协议 |  |  |  |  |
+| 数值上界/舍入 |  |  |  |  |
+| 叙述一致 |  |  |  |  |
+
+## 断言清单（b）
 | # | 位置(文件:行) | 原句摘录 | 类型 | 推导? | 前提显式? | 余项界? | 独立复推 | 处置 |
 |---|--------------|---------|------|-------|----------|--------|---------|------|
 
@@ -153,6 +174,7 @@ C 类（纯定义/直接代入即得/复述题面）不判，跳过，避免为�
 对每条 NEED_PROOF / NEED_REPAIR / NEED_DOWNGRADE 给出具体到小节的修改指令：
 - NEED_PROOF：该补哪几行推导（要点式，如"对 R_A(Φ) 求导令 =0 → 与 R_2 同解；附 ∫cos2Φ sinΦ=0 及有限窗余项"）
 - NEED_REPAIR：直接给出可逐字采纳的替换句/式（含修正项、前提、余项界）——write 必须逐字采纳，禁止意译
+  - 英文论文的替换句必须是英文；中文只说明语义，⑨ 不能把中文替换句逐字搬进英文稿。
   - **替换句先自证**：若替换句引入原句没有的新事实/数量/范围（如"满秩""n=500""44/44 格"），
     必须先用探针验证该句本身；未验证就不得把它写成"可逐字采纳"的替换句，改判 NEED_PROOF
     或把句子限定到已验证范围。反例：要求 ⑨ 写“最终生成每风格 500 条已满秩”，复核时却发现只有部分风格达到 —— 这是先给错句、再自己推翻。
@@ -169,12 +191,18 @@ C 类（纯定义/直接代入即得/复述题面）不判，跳过，避免为�
 - `REVISE_SOFT`：仅措辞级（字面过强 / 缺前提或余项 / 可披露的过强归因）——挂起后在面板上选「接受并披露」即可放行，并自动记入 `_KNOWN_WRITING_RESIDUALS.md`。
 - 一条 HARD 顶掉全部 SOFT：清单里只要含任何真错误条目，判词必须为 `REVISE_HARD`；只有纯措辞条目才可判 `REVISE_SOFT`。REVISE 时**必须**给出修改清单，禁止只写"不合格"。
 
-Web 裁决侧车（content-quality 启用时）：另写 `reports/MATH_PROOF_REPORT.verdict.json`（v2；本阶段必查 ID 由驱动注入：proof_validity/proof_applicability/optimality/narrative_consistency）。结构、category 路由与锚点要求见 `docs/CONTENT_QUALITY.md`「问题分类与机器裁决」——逐条列「前提→⑤ 认证的模型/代码证据→推导有效步骤→结论适用范围」；**抽象命题/未完成求解不得给最优性背书**。职责拆分后的路由：
-- `proof_validity`（论文推导本身不成立）→ `category=proof` → `write`；
-- `proof_applicability`（论文写的前提/公式与 ⑤ 认证的设计/代码不一致）→ `write`（⑨ 改写）；若根因是**设计本身错/含糊**，改挂 `task_fidelity` + `analysis`；
-- ⑤ 认证缺失/FAIL/指纹过期 → 不要在本阶段自己重做代码审计；机器路由由实现保真地板处理
-  （缺失→`audit`，FAIL/过期→`code`/`analysis`），侧车按实质 `category=implementation`
-  （→code）或 `task_interpretation`（→analysis）。不要自造 `target: audit` 类别。
+Web 裁决侧车（content-quality 启用时）：另写 `reports/MATH_PROOF_REPORT.verdict.json`（v2；本阶段必查 ID 由驱动注入：proof_validity/proof_applicability/optimality/narrative_consistency）。结构、category 路由与锚点要求见 `docs/CONTENT_QUALITY.md`「问题分类与机器裁决」——逐条列「前提→⑤ 认证的模型/代码证据→推导有效步骤→结论适用范围」；**抽象命题/未完成求解不得给最优性背书**。
+
+**⑩ 只允许 `category=proof` / `claim`，目标只有 `write`：**
+
+- `proof_validity`（论文推导本身不成立）→ `proof` → ⑨；
+- `proof_applicability`（论文方法句/公式与 ⑤ 认证的契约/代码不一致）→ `claim`/`proof` → ⑨；
+- `optimality`（论文称最优/最佳但认证结果不支持）→ `claim` → ⑨，由 ⑨ 降级/补证据；
+- `narrative_consistency`（摘要/正文/图注/结论不一致）→ `claim` → ⑨；
+- **不要写 `implementation` / `task_interpretation` / `validation` / `data_integrity` / `experiment`**：这些是 ③/⑤ 的上游类别，`content_quality` 会直接判 `verdict_malformed`。⑤ 认证缺失/FAIL/指纹过期由 Step 0 的机械前置处理，不是 ⑩ 的内容判词。
+- 若你怀疑设计/实现根因，在报告「未纳入项」记一条流程备注（给 ③/⑤ 的下一轮）；
+  不要写成侧车 advisory（⑩ 的 advisories 只接受论文侧类别），也不改变 ⑩ 的判词和目标。
+
 报告末尾裁决行与 JSON `status` 必须一致；程序校验不通过一律 UNVERIFIED，重试或披露不构成放行。
 
 ## 自检
@@ -182,10 +210,12 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/MATH_PROOF_REP
 - [ ] 每条处置都写了依据（在哪一行、缺什么），不是笼统"证明不规范"。
 - [ ] 没有把"合成谱/数值/图表"当作证明放行过任何一条。
 - [ ] 没有修改 `paper/` 下任何文件；没有发明/升级任何命题。
-- [ ] **没有重做 ⑤ 的代码实现审计**；`IMPLEMENTATION_CONTRACT.json` 的每个 id 都在「实现契约对照」表里出现一次。
-- [ ] ⑤ 认证缺失/FAIL/指纹过期时，没有给受影响公式的证明背书；报告写清根因在 ⑤/④，
-      侧车没有自造 `target: audit` 类别（机器路由由实现保真地板处理）。
-- [ ] 论文公式与 ⑤ 认证不一致时判 NEED_REPAIR → `write`，没有误判成 `code`；只有设计本身错才回 `analysis`。
+- [ ] **没有重做 ③/⑤ 的设计/实现审计**；`IMPLEMENTATION_CONTRACT.json` 的每个 id 都在「实现契约对照」表里出现一次。
+- [ ] ⑤ 认证缺失/FAIL/指纹过期时，没有给受影响公式的证明背书；按 Step 0 机械前置停下，
+      侧车没有自造 `target: audit` / `category=implementation` 这类上游判词。
+- [ ] 论文公式/方法句与 ⑤ 认证不一致 → NEED_REPAIR → `write`；**没有**把上游根因写成 ⑩ 的判词，也没有回 ④/②。
+- [ ] c（Step 1b/1c）和 b（Step 2–3）都跑了：方法句/定义/阈值/数值上界/叙述一致 + 强断言推导。
+- [ ] 侧车 category 只有 `proof` / `claim`；出现 `implementation`/`task_interpretation`/`validation` 即格式错。
 - [ ] 无标签命题的题：报告写 APPROVED 且注明"未发现需门禁介入的数学对象"，不强行造证明。
 - [ ] 报告末尾有且仅有一条 `## 整题门禁裁决：…` 判词行（三值之一）。
 - [ ] 清单含任何"内部矛盾/假陈述/反例/硬写反"条目时，判词为 REVISE_HARD（而不是 SOFT/降级放行）。

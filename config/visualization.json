@@ -69,6 +69,12 @@
   ],
   "font_size": 9,
   "min_font_size": 8,
+  "semantic_colors": {
+    "Q1": "#6D28D9",
+    "Q2": "#B45309",
+    "Q3": "#1D4ED8",
+    "Q4": "#0F766E"
+  },
   "_line_width_note": "线宽。`style()` 按本键设 `lines.linewidth`，`trend(..., linewidth=)` 可逐条覆盖（此前 `trend()` 里写死了 1.8pt，在 110 mm 这类紧凑图上明显偏粗，且调用方无从覆盖）。改它会改变**所有**数据图的外观 ⇒ 改完必须重渲染 + 重新目检；图的外观变了，原有目检结论不再有效。",
   "line_width": 1.2,
   "width_mm": 160,
@@ -154,6 +160,22 @@
       "cmap": "coolwarm",
       "direction": "高=红、低=蓝、中间=白",
       "why": "三维响应面用 coolwarm（蓝-白-红）；蓝-白-红在 3D 曲面上比 viridis 更能读出高低起伏，也避免整片暗紫。"
+    },
+    "effect_ratio": {
+      "cmap": "Blues",
+      "slice": [
+        0.25,
+        0.95
+      ],
+      "direction": "大=效应更强（深蓝），小=效应弱（近白；低端已裁到 0.25）",
+      "why": "2×2×2 的主效应/交互是单向非负的倍率量（1 附近=无效应），用单向顺序色阶；与 temperature/moisture 的 viridis 族区分，避免与场图混淆。",
+      "gamma": 1.0
+    },
+    "intensity": {
+      "cmap": "inferno",
+      "direction": "大=谱强度高=亮，小=暗",
+      "why": "火焰光谱强度是单向亮度量；与温度同用 inferno 但单独登记，避免未登记量回退 warning。",
+      "gamma": 0.8
     }
   },
   "_slice_note": "色阶**低端必须裁到实色**。ColorBrewer 顺序色阶（YlGnBu 等）的原始低端是**近白**（`#ffffd9`），而场图里低值区往往是**一大片**（低值平台）⇒ 整片变成米白底色，把白网格线与白虚线全部吃掉。裁到 [0.375, 1.0] 后最浅处是青绿 `#7fcdbb`，白线重新可见，且'干↔湿'的方向不变。**别把 slice 去掉** —— 去掉就是把米白底色放回来。",
@@ -174,9 +196,7 @@
   "quality": {
     "minimum_width_px": 800,
     "minimum_height_px": 480,
-    "maximum_dark_border_ratio": 0.35,
-    "require_automated_pass": true,
-    "require_visual_review": true
+    "maximum_dark_border_ratio": 0.35
   },
   "_chart_mix_note": "选型按 claim 与数据形态决定，折线是最后手段而不是默认；场分布优先 field_raincloud/raincloud，离散时刻优先 grouped_bars/dot_interval，只有真正需要连续轨迹时才用 profiles。每个主图至少给 2 个不同视觉编码的候选，由 ⑦ 渲染后按 claim 支持/信息密度/可读性选择；淘汰理由必须写进报告。同一 (claim_id, atlas, fields) 证据只出一张图。",
   "chart_mix": {

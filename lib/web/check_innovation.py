@@ -99,6 +99,10 @@ KEY_PROCESSING_LABEL_RE = re.compile(r"关键处理[一二三四五六七八九�
 PAPER_KEY_PROCESSING_TITLE = "模型特点与关键处理"
 PAPER_KEY_PROCESSING_MARK_RE = re.compile(
     r"\\textbf\{\s*关键处理[一二三四五六七八九十百0-9]+\s*[：:]")
+# English template: same section/tag contract, English labels.
+PAPER_KEY_PROCESSING_TITLE_EN = "Model Features and Key Treatments"
+PAPER_KEY_PROCESSING_MARK_RE_EN = re.compile(
+    r"\\textbf\{\s*Key Treatment\s+[A-Za-z0-9]+\s*[:：]")
 KEY_PROCESSING_EVIDENCE_TOKENS = ("reports/", "results/", "code/",
                                   "figures/", "paper/")
 
@@ -862,6 +866,19 @@ def _check_robustness(issues, adopted, core):
             )
 
 
+def _paper_is_english(root: Path) -> bool:
+    try:
+        from lib.paper_profile import active_language
+        return active_language(root) == "en"
+    except Exception:
+        try:
+            data = json.loads((Path(root) / "paper/structure.json")
+                              .read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            return False
+        return isinstance(data, dict) and str(data.get("language") or "") == "en"
+
+
 def _innovation_slot(root: Path) -> str:
     """创新点小节的实际编号 = `2.(问题数+1)`：三问 2.4、四问 2.5。
 
@@ -889,9 +906,11 @@ def _innovation_slot(root: Path) -> str:
     return f"2.{n + 1}" if n else "2.5"
 
 
-def _in_innovation_section(section, slot: str) -> bool:
-    """接受实际编号（如 2.4）或旧台账槽位名 2.5；不要匹配到 2.40/2.45。"""
+def _in_innovation_section(section, slot: str | None) -> bool:
+    """接受实际编号（如 2.4）或旧台账槽位名 2.5；英文模板只要求非空节名。"""
     s = str(section or "").strip()
+    if slot is None:
+        return bool(s)
     for key in (slot, "2.5"):
         if s == key or s.startswith(key + "."):
             return True
@@ -905,7 +924,9 @@ def _mentions_id(text, iid):
 
 
 def _names_slot(text, slot):
-    """note 里的 2.4/2.5 必须是小节编号，不能命中 2.40 / 12.4。"""
+    """note 里的 2.4/2.5 必须是小节编号，不能命中 2.40 / 12.4；英文只要求非空。"""
+    if slot is None:
+        return bool(str(text or "").strip())
     return re.search(r"(?<![\d.])" + re.escape(str(slot)) + r"(?![\d])",
                      str(text)) is not None
 
@@ -966,7 +987,7 @@ def _paper_note_ok(text, slot, downgraded_ids):
             and has_evidence)
 
 
-def _paper_key_processing(root, slot):
+def _paper_key_processing(root):
     """论文里是否真有「模型特点与关键处理」小节与足够的「关键处理X：」标签。
 
     只看 sidecar 的 note 会被“sidecar 说有、论文里没有”骗过；必须回正文核。
@@ -985,14 +1006,19 @@ def _paper_key_processing(root, slot):
             except (OSError, UnicodeError):
                 continue
     body = "\n".join(texts)
-    found = PAPER_KEY_PROCESSING_TITLE in body
-    return found, len(PAPER_KEY_PROCESSING_MARK_RE.findall(body))
+    english = _paper_is_english(root)
+    title = PAPER_KEY_PROCESSING_TITLE_EN if english else PAPER_KEY_PROCESSING_TITLE
+    mark_re = PAPER_KEY_PROCESSING_MARK_RE_EN if english else PAPER_KEY_PROCESSING_MARK_RE
+    return title in body, len(mark_re.findall(body))
 
 
 def _check_write(issues, adopted, all_items=(), slot="2.5", *,
-                 root=None, paper_doc=None, no_adoption_reason=None):
+                 root=None, paper_doc=None):
     all_items = all_items if isinstance(all_items, list) else []
-    slot_label = "2.5" if slot == "2.5" else f"{slot}（台账槽位 2.5）"
+    english = bool(root) and _paper_is_english(root)
+    slot_arg = None if english else slot
+    slot_label = ("Model Features and Key Treatments" if english else
+                  ("2.5" if slot == "2.5" else f"{slot}（台账槽位 2.5）"))
     kp_items = [item for item in all_items
                 if isinstance(item, dict) and "key_processing" in item]
 
@@ -1012,7 +1038,7 @@ def _check_write(issues, adopted, all_items=(), slot="2.5", *,
             continue
         paper = item.get("paper")
         paper = paper if isinstance(paper, dict) else {}
-        if _in_innovation_section(paper.get("section"), slot):
+        if _in_innovation_section(paper.get("section"), slot_arg):
             issues.append(
                 f"{item.get('id', '?')} 的状态是 {item.get('status')!r}，却用 paper 登记在 "
                 f"{slot_label}：rejected/downgraded 的项不能算作 adopted 创新；"
@@ -1038,7 +1064,7 @@ def _check_write(issues, adopted, all_items=(), slot="2.5", *,
                 issues.append(
                     f"{tag} 的 ⑤ 复核不是 PASS（{audit.get('verdict')!r}）："
                     "contribution 也不能绕过 ⑤；先回 ②/④ 修")
-            if not _in_innovation_section(paper.get("section"), slot):
+            if not _in_innovation_section(paper.get("section"), slot_arg):
                 issues.append(
                     f"{tag}.section 必须写到 {slot_label}（「模型特点与关键处理」），"
                     "不要塞进负结果/局限")
@@ -1055,21 +1081,21 @@ def _check_write(issues, adopted, all_items=(), slot="2.5", *,
                 f"adopted 项不能进入论文 {slot_label}；先回 ④/② 修，或降级为 downgraded"
             )
         if (primary.get("guard_passed") is False
-                and _in_innovation_section(paper.get("section"), slot)):
+                and _in_innovation_section(paper.get("section"), slot_arg)):
             issues.append(
                 f"{tag} 的主答案偏离超 guard：即使有独立证据，也不能写进 {slot_label}；"
                 "只能作为条件性对照/局限，或先降级为 downgraded/关键处理"
             )
         rob_any = item.get("robustness")
         rob_any = rob_any if isinstance(rob_any, dict) else {}
-        if (_in_innovation_section(paper.get("section"), slot)
+        if (_in_innovation_section(paper.get("section"), slot_arg)
                 and rob_any.get("survives") is not True):
             issues.append(
                 f"{tag} 写进 {slot_label} 但 robustness.survives 不是 true："
                 f"{slot_label} 的每一项都必须有通过的稳健性检验；不稳的只能进关键处理/局限"
             )
         if item.get("core") is True:
-            if not _in_innovation_section(paper.get("section"), slot):
+            if not _in_innovation_section(paper.get("section"), slot_arg):
                 issues.append(
                     f"{tag}.section 必须是 {slot_label}（核心创新写在“本文主要创新点”）")
             rob = item.get("robustness")
@@ -1106,7 +1132,7 @@ def _check_write(issues, adopted, all_items=(), slot="2.5", *,
         if not isinstance(kp, dict):
             issues.append(f"{iid}.key_processing 必须是对象")
             continue
-        if not _in_innovation_section(kp.get("section"), slot):
+        if not _in_innovation_section(kp.get("section"), slot_arg):
             issues.append(
                 f"{iid}.key_processing.section 必须写 {slot_label}（模型特点与关键处理）")
             continue
@@ -1119,7 +1145,7 @@ def _check_write(issues, adopted, all_items=(), slot="2.5", *,
     if isinstance(paper_doc, dict):
         note = str(paper_doc.get("note") or paper_doc.get("unregistered_because") or "")
     downgraded_ids = _downgraded_contribution_ids(all_items)
-    note_ok = _paper_note_ok(note, slot, downgraded_ids)
+    note_ok = _paper_note_ok(note, slot_arg, downgraded_ids)
 
     missing = [iid for iid in sorted(downgraded_ids)
                if iid not in covered and not _mentions_id(note, iid)]
@@ -1136,7 +1162,7 @@ def _check_write(issues, adopted, all_items=(), slot="2.5", *,
         )
 
     required = max(2, len(covered) or 2)
-    found_section, n_marks = _paper_key_processing(root, slot)
+    found_section, n_marks = _paper_key_processing(root)
     if not found_section:
         issues.append(
             "INNOVATION_PAPER.json 声称论文有关键处理，但论文里找不到"
@@ -1188,8 +1214,7 @@ def validate(root, stage="design"):
     if stage in ("write", "all"):
         _check_write(issues, adopted, data.get("items", []),
                      slot=_innovation_slot(root), root=root,
-                     paper_doc=paper_doc,
-                     no_adoption_reason=data.get("no_adoption_reason"))
+                     paper_doc=paper_doc)
     return issues
 
 

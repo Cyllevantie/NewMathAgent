@@ -50,7 +50,7 @@
 %   ① 正文工程（`paper/`）：正文的最后一页，放支撑材料文件清单表。
 %      `\appendixAcn[支撑材料清单]{A1_materials}`，由 9Paper-writing 收尾（「工作流」步骤 7）生成该节。
 %   ② 附录工程（`paper_appendix/`）：整份就是附录 A（补充推导 / 补充图表 / 补充结果），
-%      `\appendixAcn[补充推导与补充图表]{A_appendix}`，独立编译成 附录A.pdf。
+%      直接 `\input{sections/A_appendix}`，章节用 `\subsection*{A.x}`，独立编译成 附录A.pdf。
 %
 % #1（可选）目录项标题，默认「补充材料」；#2 节文件名（不含路径，位于 sections/）。
 % 附录内的编号一律带 A 前缀（图 A1、式 A.1、节 A.1）—— format 阶段负责核对。
@@ -59,8 +59,7 @@
 %    起始编号由 format 阶段数出正文的公式总数后写入附录 main.tex 的
 %    `\setcounter{equation}{N}`（放在本宏调用之前），不要写死在这里。
 %
-% 这里不设「附录 B 完整源程序」：源码不排进论文 ——
-%    代码改以散装 `.py` 提交，在正文末页的清单表里逐项登记。
+% 附录只排补充材料；代码以散装 `.py` 提交，在正文末页的清单表里逐项登记。
 \newcommand{\appendixAcn}[2][补充材料]{%
   \section*{附录}\phantomsection\label{sec:appendix}%
   \addcontentsline{toc}{section}{附录 A\quad #1}%

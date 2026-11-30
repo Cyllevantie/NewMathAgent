@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "profile": "template_default_apmcm",
+  "template": "en/apmcm-latex",
+  "team_number": "apmcm2600000",
+  "problem_chosen": "auto",
+  "language": "en",
+  "report_language": "zh",
+  "numbering": "arabic",
+  "figure_width_mm": 140.0,
+  "figure_half_width_mm": 68.0,
+  "publication": "config/publication.apmcm-2026.json",
+  "submission": {
+    "paper_name": "{problem}{team}.pdf",
+    "ai_name": "{problem}{team}ai.pdf",
+    "support": "{problem}{team}fj.zip",
+    "support_submit": false,
+    "support_sources": [
+      "code",
+      "results",
+      "figures/data",
+      "demo",
+      "运行说明.md",
+      "paper_appendix/main.pdf"
+    ],
+    "single_pdf": false
+  },
+  "page_markers": {
+    "summary": [
+      "2026 APMCM summary sheet",
+      "Summary"
+    ],
+    "contents": [
+      "Contents"
+    ],
+    "body": [
+      "I. Introduction",
+      "Introduction"
+    ],
+    "references": [
+      "References"
+    ],
+    "appendix": [
+      "Appendix"
+    ]
+  },
+  "structure": {
+    "order": [
+      "title",
+      "summary",
+      "contents",
+      "introduction",
+      "assumptions",
+      "notations",
+      "model",
+      "letter",
+      "evaluation",
+      "references",
+      "appendix"
+    ],
+    "disabled": [
+      "letter"
+    ],
+    "supplement": [],
+    "problem_count_source": "auto"
+  }
+}

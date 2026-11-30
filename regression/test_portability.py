@@ -101,7 +101,7 @@ class StageIsolationTests(unittest.TestCase):
 
     def test_prompt_forbids_user_level_skills(self):
         stage = next(s for s in self.s.STAGES if s["id"] == "drawio")
-        text = self.s.prompt_for(stage, 1)
+        text = self.s.prompt_for(stage)
         self.assertIn("技能边界", text)
         self.assertIn("禁止调用", text)
         self.assertIn("~/.claude/skills", text)

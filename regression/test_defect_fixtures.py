@@ -182,14 +182,18 @@ class DefectCatchTest(unittest.TestCase):
         self.assertEqual(out["status"], "NEEDS_FIX")
         self.assertEqual(out["target"], "analysis")
 
-    def test_C_unproven_optimality_routes_to_producer_not_wording(self):
-        """2024C 缺陷③: 命题给未收敛数值解背书 → 结果可信度问题，必须回生产阶段，不得只改措辞。"""
+    def test_C_unproven_optimality_is_a_paper_claim_after_split(self):
+        """⑩ 只判论文侧：论文称“最优”但认证结果不支持 → ⑨ 降级/补证据。
+
+        结果本身是否支持最优性由 ⑤ 的 result_proof 负责；⑩ 不再把 optimality
+        判词改成回 ④ 的生产阶段请求。
+        """
         root = make_root()
         write_contract(root, demand_time="fixed_base", legume_scope="all land of each plot")
         out = enforce(root, "mathproof",
                       decision(root, "mathproof", "optimality", "claim"), STAGES)
         self.assertEqual(out["status"], "NEEDS_FIX")
-        self.assertEqual(out["target"], "code")
+        self.assertEqual(out["target"], "write")
 
     def test_C_pure_proof_text_error_may_route_to_writing(self):
         """纯文稿推导错误（proof_validity）才允许回写作。"""
@@ -200,22 +204,22 @@ class DefectCatchTest(unittest.TestCase):
         self.assertEqual(out["status"], "NEEDS_FIX")
         self.assertEqual(out["target"], "write")
 
-    def test_C_proof_applicability_rooted_in_code_routes_to_code(self):
-        """⑩ 的“前提不适用”若是代码实现/认证问题，不能被当成论文措辞改掉。"""
+    def test_C_upstream_category_is_rejected_at_mathproof(self):
+        """⑩ 不接受代码/设计根因类别；上游由 ③/⑤ 认证，不能塞进论文门禁。"""
         root = make_root()
         write_contract(root, demand_time="fixed_base", legume_scope="all land of each plot")
         out = enforce(root, "mathproof",
                       decision(root, "mathproof", "proof_applicability", "implementation"), STAGES)
-        self.assertEqual(out["status"], "NEEDS_FIX")
-        self.assertEqual(out["target"], "code")
+        self.assertEqual(out["status"], "UNVERIFIED")
+        self.assertIn("只判论文侧", out["issues"][0]["evidence"])
 
-    def test_C_optimality_rooted_in_model_cannot_be_waved_as_claim(self):
+    def test_C_optimality_validation_category_is_rejected_at_mathproof(self):
         root = make_root()
         write_contract(root, demand_time="fixed_base", legume_scope="all land of each plot")
         out = enforce(root, "mathproof",
                       decision(root, "mathproof", "optimality", "validation"), STAGES)
-        self.assertEqual(out["status"], "NEEDS_FIX")
-        self.assertEqual(out["target"], "code")
+        self.assertEqual(out["status"], "UNVERIFIED")
+        self.assertIn("只判论文侧", out["issues"][0]["evidence"])
 
     def test_D_solving_shortfall_explained_as_risk_is_not_accepted(self):
         """2024C 缺陷④: dominated candidate explained as '主动让渡期望' -> code."""

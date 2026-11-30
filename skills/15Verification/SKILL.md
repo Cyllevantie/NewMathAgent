@@ -144,7 +144,8 @@ Windows 上 `bash` 由 Git Bash 提供；`runtime/doctor.py` 已把 `bash` 列�
 - 内部代号/版本串残留（对最终 pdf 复扫，防"tex 干净但 pdf 是旧构建"漏检）：把提交/归档用的最终 pdf 用 `pdftotext` 导出纯文本，对照 `../_references/internal_leak_words.md` 的【内部词 deny】复扫——命中阶段/流程代号（9Paper-writing/6Robustness/…）、内部用例标签（C16/A5/H7/N3/…）、内部版本口径串（v1.1.1/M-2 口径/…）、内部路径（code/outputs/…json、RESULTS §x）→ 先对照【题内合法词 allow】和上下文判定；确认泄漏才判硬错误（避免误伤 M1/FY1/Q1、统计口径、正常英文 RESULTS 等题目自带/合法用法）。对账/校验数据若进正文或附录，必须改语义列名（如"算例/场景"而非 C16），不得带内部标签。若 tex 无而 pdf 有 → 先重编译再判（残留多半来自已删的中间稿）。
 - 算法超参与复杂度（对照提交代码）：元启发/迭代算法（DE/GA/PSO/SA/禁忌/B&B…）是否在正文或附录给出"算法名 + 关键超参（DE 的 mutation(F)/CR/种群/最大迭代/多起点初值/收敛 tol）+ 复杂度一句"；超参须与提交代码一致（从代码抄写，不许写默认值）→ 缺即硬错误。
 - 公式质量（脚本 `writing_check.sh` 已扫，须在 VERIFY_REPORT 记录结论）：① 正文/公式用到的符号必须都在符号表（脚本给 missing 列表）→ 缺即硬错误；② 符号表条目须在正文被用到 → 未用即 WARN；③ 论文多处出现的大数若只差末 1–2 位 → 必须回查是否笔误（脚本给疑似对）→ 确认笔误即硬错误；④ **凡正文给出指标定义式（如 gap=(UB−π)/UB），必须按该式复算表中至少一个数字**并在报告记录复算结果 → 不符即硬错误（2024C 实际发生过：定义式与所报数字口径不一致，评审一算即穿）。
-- 摘要页/关键词/灵敏度可视化：CUMCM 摘要页 ≤1 页（溢出即硬错误）、**且版心填充 ≥ target**（`min_kind_fill.abstract`：当前 `target 0.90 / hard 0.80`，以 `config/publication.json` 为准；< hard 是硬失败、由机械地板直接判给 ⑨，[hard, target) 只出提示）——摘要写没写满不是本阶段能改的（版式无权动文字），所以发现欠写就如实判，别自己补字；关键词 ≤6；灵敏度章节若整节纯数字表无任何图 → WARN 并写入返修清单，交 ⑨/⑦ 补 1 张可视化（对照 norms「摘要写作要点/灵敏度可视化」）；本阶段不补图、不改稿。
+- 英文模板（APMCM/MCM）：Summary 首页 ≤1 页；目录允许（MCM 计入 25 页）；全文/正文页数按 `paper/structure.json.publication`；MCM 的 AI 报告在 25 页外且不计页；不要套 CUMCM 的 `min_kind_fill.abstract` 0.90/0.80。论文正文/表格/图注不得出现 CJK。跑 `python -m lib.paper_content check --root .` 与 `python lib/web/check_skeleton.py`：计划仍为 scaffold、primary claim 无落点、图语言契约未转 en、MCM AI 报告缺工具/query/output/核验、References 未列 AI 工具、含身份信息、位置不在最后或 policy 计页、图/表英文覆盖缺项均记硬错误（回 ⑨/⑦，本阶段不改）。
+- 摘要页/关键词/灵敏度可视化（**CUMCM 口径；英文模板只按上一条 policy**）：CUMCM 摘要页 ≤1 页（溢出即硬错误）、**且版心填充 ≥ target**（`min_kind_fill.abstract`：当前 `target 0.90 / hard 0.80`，以 `config/publication.json` 为准；< hard 是硬失败、由机械地板直接判给 ⑨，[hard, target) 只出提示）——摘要写没写满不是本阶段能改的（版式无权动文字），所以发现欠写就如实判，别自己补字；关键词 ≤6；灵敏度章节若整节纯数字表无任何图 → WARN 并写入返修清单，交 ⑨/⑦ 补 1 张可视化（对照 norms「摘要写作要点/灵敏度可视化」）；本阶段不补图、不改稿。
 
 以上各项一律写入 `VERIFY_REPORT.md` 的返修清单：**纯 `claim`（措辞/表述，不改事实）**
 由驱动交 `13Repair-by-rubric-verdict` 定点改写并回 ⑮ 复评；模型/数值/结构/版式类
@@ -155,6 +156,7 @@ Windows 上 `bash` 由 Git Bash 提供；`runtime/doctor.py` 已把 `bash` 列�
 
 对 `main.tex`、`paper-structure.tex`、`blocks/*.tex` 与 `sections/*.tex` 逐文件扫标签/强声称词：
 `定理|命题|引理|推论|性质|证明|证明了|严格相同|严格一致|正交|一阶无偏|无偏|恒成立|已证`
+（英文模板另扫 `(?i)(Theorem|Proposition|Lemma|Corollary|Proof|we prove|proved|exact(ly)?|holds identically|orthogonal|unbiased|follows analytically|can be derived)`）
 对每个命中，检查同小节内是否存在等式级推导块（`equation`/`align` 环境或成块 `\[…\]`）来支撑该断言；仅靠"合成谱自检/拟合数值/图表/自然语言叙述"的 → 记为该小节"证明字样无推导块"，列 `数学论证闭环` 检查项并判硬错误（除非该断言已显式自标为"数值观测/经验断言/仅报告量级"，不作证明宣称）。**继承 10Math-proof-gate 的 C 类豁免**：纯定义/直接代入即得/复述题面不判；"得到证明支持/经验上成立/数值上一致"等误报不判。同时在摘要区同样扫一遍：摘要称"证明了…"而正文无推导 → 硬错误。判 FAIL 时在"仍需处理的问题"写明文件/行与缺什么，把结论交回写作修复（本阶段不改论文）。
 
 ### Step 5: 数值和结果一致性

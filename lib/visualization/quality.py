@@ -3,11 +3,10 @@
 
 为什么要有它：
 
-1. 图例是 `legend(ncol=2, loc="upper left")` 而 `charts.style()` 全局设了
-   `legend.frameon: False` —— 图例**没有底色**，红色与棕色两条曲线会直接从
-   `t = t1` / `t = t2` 两行字上穿过去，标签读不出来；两列排布还可能让
-   `数值解 t1` 与 `级数解 t1` 挤成一行。人眼一看就废，但**机器一路放行** ——
-   `export()` 只查字号与出画布，查不到"图例盖住数据"。
+1. 图例是 `legend(ncol=2, loc="upper left")`；两列排布可能让
+   `数值解 t1` 与 `级数解 t1` 挤成一行，图例框也会盖住曲线或柱子。
+   人眼一看就废，但**机器一路放行** —— `export()` 只查字号与出画布，
+   查不到"图例盖住数据"。
 2. 位图本身没人查：`export()` 存完 PNG 就登记，`register()` 只校 sources/claim 非空。
    图万一渲染成空白、或被裁掉一半，照样进 manifest。
 
@@ -36,6 +35,7 @@ EDGE_MIN_SHARE = 0.60   # 某条边上非白像素占比达到它，才算"这�
 EDGE_MIN_WIDTH = 6      # 且带子要够宽：matplotlib 的轴线只有 1~2 px，不是带
 EDGE_SCAN_FRACTION = 0.10   # 最多向内扫这么多（再宽就不是"贴边带"了），顺带把开销钉死
 NEAR_WHITE = 245        # 比它亮就算白（正文纸色）
+MONO_WARN_RATIO = 0.75  # 近单色提醒阈值，export.py 与 docstring 共用
 
 
 def _edge_band_width(rgb, side):
@@ -128,6 +128,154 @@ def _densify(xy, step_px=6.0):
     s = np.concatenate(([0.0], np.cumsum(length)))
     want = np.linspace(0.0, total, n)
     return np.column_stack([np.interp(want, s, xy[:, 0]), np.interp(want, s, xy[:, 1])])
+
+
+def missing_legend(fig, *, min_series=2):
+    """Multi-series axes with neither a legend nor direct labels.
+
+    A key is part of the encoding: if two or more artists carry labels, the
+    reader must be able to tell which colour is which.  Direct end labels are
+    an acceptable substitute; a figure-level legend is not, because it does
+    not belong to one panel.
+    """
+    issues = []
+    containers = [fig]
+
+    def walk(node):
+        for sub in getattr(node, "subfigs", []) or []:
+            containers.append(sub)
+            walk(sub)
+
+    walk(fig)
+    seen = set()
+    for container in containers:
+        if getattr(container, "legends", None):
+            issues.append("整图级图例不符合规则：图例必须放在对应面板的上方")
+        for ax in getattr(container, "axes", []) or []:
+            if id(ax) in seen:
+                continue
+            seen.add(id(ax))
+            if ax.get_legend() is not None:
+                continue
+            handles, labels = ax.get_legend_handles_labels()
+            names = {str(label).strip() for label in labels
+                     if label and not str(label).startswith("_")}
+            if len(names) < min_series:
+                continue
+            direct = {str(text.get_text()).strip() for text in ax.texts
+                      if text.get_visible() and str(text.get_text()).strip()}
+            if names <= direct:
+                continue
+            shown = "、".join(sorted(names)[:4])
+            issues.append(
+                f"多序列编码缺少图例：{shown}{' 等' if len(names) > 4 else ''}"
+                f" —— 给同一坐标区的序列加图例，或把每个序列直接标在图上")
+    return issues
+
+
+def legend_patch_overlap(fig, *, min_area_px=16.0):
+    """A legend sitting on top of bars/filled marks.
+
+    ``legend_data_overlap`` checks polylines only.  Overlaid histograms and
+    horizontal bars were the blind spot: the key can cover the tallest bar
+    while every line-based check passes.
+    """
+    issues = []
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    for ax in fig.axes:
+        legend = ax.get_legend()
+        if legend is None or not legend.get_visible():
+            continue
+        lbox = legend.get_window_extent(renderer)
+        # Bar patches carry the label on their BarContainer, not on each
+        # patch; hist patches carry it themselves.  Resolve both before
+        # deciding whether an overlap is a data bar or a decoration.
+        from_container = {}
+        for container in ax.containers:
+            label = str(container.get_label() or "")
+            if label.startswith("_"):
+                # barh/bar containers are often unlabeled even though their
+                # patches are data; use a generic key so an inside legend is
+                # still reported.
+                label = "柱"
+            for patch in getattr(container, "patches", []) or []:
+                from_container[id(patch)] = label
+        hits = []
+        for patch in ax.patches:
+            if not patch.get_visible():
+                continue
+            try:
+                bbox = patch.get_window_extent(renderer)
+            except Exception:       # noqa: BLE001 - exotic artists may not expose one
+                continue
+            if not all(np.isfinite([bbox.x0, bbox.y0, bbox.x1, bbox.y1])):
+                # Empty/missing bars can yield NaN extents; min/max would
+                # otherwise turn them into a full-legend-area hit.
+                continue
+            if bbox.width <= 0 or bbox.height <= 0:
+                continue
+            label = str(patch.get_label() or "")
+            if not label or label.startswith("_"):
+                label = from_container.get(id(patch), "")
+            if not label or label.startswith("_"):
+                # Unlabelled decorations/artists are not the data bars this
+                # check is meant to protect; skip them rather than invent a
+                # name and report a border-touch false positive.
+                continue
+            width = min(lbox.x1, bbox.x1) - max(lbox.x0, bbox.x0)
+            height = min(lbox.y1, bbox.y1) - max(lbox.y0, bbox.y0)
+            if width > 0 and height > 0 and width * height >= min_area_px:
+                hits.append((width * height, label))
+        if hits:
+            hits.sort(reverse=True)
+            summary = "、".join(label for _, label in hits[:3])
+            issues.append(
+                f"图例盖住柱/填充区域：{summary}"
+                f"{' 等' if len(hits) > 3 else ''} —— 把图例放到对应面板上方")
+    return issues
+
+
+def legend_scatter_overlap(fig, *, min_points=1):
+    """A legend sitting on a scatter/marker cloud.
+
+    ``legend_data_overlap`` checks polylines and ``legend_patch_overlap``
+    checks bars/histograms; a legend can still cover the points of a scatter
+    or point-interval panel.
+    """
+    issues = []
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    for ax in fig.axes:
+        legend = ax.get_legend()
+        if legend is None or not legend.get_visible():
+            continue
+        lbox = legend.get_window_extent(renderer)
+        hits = []
+        for collection in ax.collections:
+            try:
+                offsets = collection.get_offsets()
+            except (AttributeError, TypeError):
+                continue
+            if offsets is None or len(offsets) == 0 or not collection.get_visible():
+                continue
+            try:
+                display = ax.transData.transform(np.asarray(offsets, dtype=float))
+            except (TypeError, ValueError):
+                continue
+            inside = ((display[:, 0] >= lbox.x0) & (display[:, 0] <= lbox.x1)
+                      & (display[:, 1] >= lbox.y0) & (display[:, 1] <= lbox.y1))
+            count = int(inside.sum())
+            if count >= min_points:
+                label = str(collection.get_label() or "散点")
+                hits.append((count, label))
+        if hits:
+            hits.sort(reverse=True)
+            shown = "、".join(f"{label}（{n} 点）" for n, label in hits[:3])
+            issues.append(
+                f"图例盖住散点：{shown}"
+                f"{' 等' if len(hits) > 3 else ''} —— 把图例放到对应面板上方")
+    return issues
 
 
 def legend_data_overlap(fig, *, min_points=8):
@@ -257,13 +405,12 @@ def content_coverage(png_path, *, threshold=NEAR_WHITE):
     }
 
 
-def near_monochrome(png_path, *, bucket=16, warn_ratio=0.75,
-                    bg_lum=0.85, bg_sat=0.15):
+def near_monochrome(png_path, *, bucket=16, bg_lum=0.85, bg_sat=0.15):
     """**近乎单色**检测 → `(ratio, modal_rgb)`：非白像素里"同一个颜色"占多少。
 
     为什么要有它：场图会出这类缺陷 —— 低值区占 76–91% 时，色阶的低端（YlGnBu 的近白、
     viridis 的亮黄）把**一大片**画成同色，白网格线与白虚线全被吃掉。
-    判据就是这条：非白像素里同色占比 ≥ `warn_ratio` ⇒ 这张图其实只有一个色块，
+    判据就是这条：非白像素里同色占比 ≥ `MONO_WARN_RATIO` ⇒ 这张图其实只有一个色块，
     很可能"该画成剖面/折线"，或者色阶低端该裁（见 config 的 `_slice_note`）。
 
     只报**提醒**、不进 `auto_issues`（不挡复核）：折线图的大片白底、流程图的同色方框

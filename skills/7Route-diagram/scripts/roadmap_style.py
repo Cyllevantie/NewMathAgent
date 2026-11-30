@@ -69,7 +69,8 @@ def data_label(text: str) -> str:
                           .read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return value
-    labels = data.get("labels") if isinstance(data, dict) else None
+    key = "labels_en" if LANGUAGE == "en" else "labels"
+    labels = data.get(key) if isinstance(data, dict) else None
     if not isinstance(labels, dict):
         return value
     return str(labels.get(value, value))
@@ -226,7 +227,7 @@ def validate_vertices(verts: list[tuple]) -> list[str]:
         if not text:
             continue
         plain = _plain(text)
-        letter = language_check.panel_letter_problem(plain)
+        letter = language_check.panel_letter_problem(plain, allow_uppercase=False)
         if letter:
             problems.append(f"{_i}: {letter}")
         for problem in language_check.span_problems(

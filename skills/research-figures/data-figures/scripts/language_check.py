@@ -8,8 +8,9 @@ script can still hard-code English explanatory labels.  This module reads the
 
 It is deliberately conservative:
   * ``Panel a:`` sentences and source/note footnotes are rejected in every
-    language; ``(a)`` panel letters are checked by ``panel_letter_problem``
-    on title-like text, not on data ticks;
+    language; lowercase ``(a)``/``a.`` panel letters are checked by
+    ``panel_letter_problem`` on title-like text, not on data ticks; uppercase
+    A/B/C… labels are allowed;
   * data labels / chemical names / style names (strings stored in
     ``figures/data/*.npz``) are allowed verbatim;
   * a short technical allowlist (DMS, StyleFid, LOSO, ...) is allowed;
@@ -48,24 +49,29 @@ _UNIT = (r"(?:μmol|mmol|kg⁻¹|m⁻¹|s⁻¹|m⁻²|m⁻³|L⁻¹|mL⁻¹|cm³
 _UNIT_PRODUCT_RE = re.compile(
     rf"(?<![A-Za-z0-9]){_UNIT}(?:·{_UNIT})+(?![A-Za-z0-9])")
 _PANEL_LETTER = re.compile(
-    r"^(?:[（(]\s*[A-Za-z]\s*[)）]|[a-d]\s*[)）.．、:：])")
+    r"^(?:[（(]\s*[a-d]\s*[)）]|[a-d]\s*[)）.．、:：])")
+_PANEL_LETTER_UPPER = re.compile(
+    r"^(?:[（(]\s*[A-Z]\s*[)）]|[A-Z]\s*(?:[.)）.．、:：])?$)")
 _PANEL_WORD_START = re.compile(r"^[a-d]\s+\S")
 _PANEL_WORD = re.compile(r"\bPanel\s+[A-Za-z]\b|面板\s*[A-Za-z]\s*[:：]", re.I)
 _FOOTNOTE = re.compile(r"(?:数据来源|来源|Source|Note|注)\s*[:：]", re.I)
 
 
-def panel_letter_problem(text: str) -> str:
-    """Return a problem for ``(a)``/``（a）``/``a.``/``a 主结果``/``a``.
+def panel_letter_problem(text: str, *, allow_uppercase: bool = True) -> str:
+    """Return a problem for lowercase ``(a)``/``a.``/``a 主结果``/``a``.
 
     Callers apply this to title-like objects (axes titles, figure text,
     drawio cells), not to tick labels: a category tick ``a`` is a data label,
     not a panel letter.  Bare letters are limited to lowercase a–d so
-    ``R: 2`` and ``C 阈值 2.0`` stay legitimate dimension labels.
+    ``R: 2`` and ``C 阈值 2.0`` stay legitimate dimension labels; uppercase
+    A/B/C… labels are the multi-panel convention and pass.
     """
     value = _norm(text)
     if (_PANEL_LETTER.match(value) or _PANEL_WORD_START.match(value)
             or re.fullmatch(r"[a-d]", value)):
-        return f"图内不要 a/b/c 面板字母「{value}」"
+        return f"图内不要小写 a/b/c 面板字母「{value}」"
+    if not allow_uppercase and _PANEL_LETTER_UPPER.match(value):
+        return f"图内不要面板字母「{value}」"
     return ""
 
 

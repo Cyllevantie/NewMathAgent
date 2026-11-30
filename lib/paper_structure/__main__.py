@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 
+from .code_listings import render_code_listings
 from .core import StructureError, assemble, check, sync_title
 
 try:
@@ -28,6 +29,8 @@ def main(argv=None) -> int:
     sub.add_parser("assemble", parents=[_common()], help="write paper-structure.tex + structure.json")
     sub.add_parser("check", parents=[_common()], help="read-only structure check")
     sub.add_parser("sync-title", parents=[_common()], help="copy \\papertitle from blocks/title.tex")
+    sub.add_parser("code-listings", parents=[_common()],
+                   help="regenerate paper/code-listings.tex from code/**/*.py")
     args = parser.parse_args(argv)
 
     try:
@@ -52,6 +55,18 @@ def main(argv=None) -> int:
             plan = sync_title(args.root, args.out)
             print(json.dumps({"title": plan.get("title"), "title_source": plan.get("title_source"),
                               "warnings": plan.get("warnings", [])}, ensure_ascii=False, indent=2))
+            return 0
+        if args.action == "code-listings":
+            root = Path(args.root)
+            out = Path(args.out) if args.out else (root / "paper")
+            if not out.is_absolute():
+                out = root / out
+            files = render_code_listings(root, out)
+            standalone = root / "paper_appendix"
+            if standalone.is_dir():
+                render_code_listings(root, standalone)
+            print(json.dumps({"status": "PASS", "out": str(out),
+                              "files": files}, ensure_ascii=False, indent=2))
             return 0
     except StructureError as exc:
         print(f"paper_structure: {exc}", file=sys.stderr)

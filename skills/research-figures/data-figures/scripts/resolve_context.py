@@ -25,6 +25,7 @@ except Exception:
     pass
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
 TOKENS_PATH = SKILL_ROOT / "assets" / "style.tokens.json"
 
 
@@ -38,6 +39,25 @@ def _read_json(path: Path):
 def _saved_context(root: Path) -> dict:
     data = _read_json(Path(root) / "reports" / "FIGURE_CONTEXT.json")
     return data if isinstance(data, dict) else {}
+
+
+def _profile_context(root: Path) -> dict:
+    """Template/effective-profile fields that own language and figure width.
+
+    A stale paper/structure.json from the previous template must not override
+    the user's current selection; `lib.paper_profile` owns that precedence.
+    """
+    try:
+        if str(PROJECT_ROOT) not in sys.path:
+            sys.path.insert(0, str(PROJECT_ROOT))
+        from lib.paper_profile import active_profile
+        return active_profile(root)
+    except Exception:
+        for rel in ("paper/structure.json", "runtime/effective_profile.json"):
+            data = _read_json(Path(root) / rel)
+            if isinstance(data, dict):
+                return data
+        return {}
 
 
 def _cjk_ratio(text: str) -> float:
@@ -93,8 +113,13 @@ def _choose_font(candidates: list[str]) -> str:
 def resolve(root: Path, template: str | None = None, width_mm: float | None = None) -> dict:
     root = Path(root).resolve()
     tokens = _read_json(TOKENS_PATH) or {}
+    profile = _profile_context(root)
     saved = {} if template else _saved_context(root)
     reason = "explicit --template" if template else ""
+    if not template:
+        profile_template = str(profile.get("template") or "").strip()
+        if profile_template:
+            template, reason = profile_template, "paper/structure.json:template"
     if not template:
         template = str(saved.get("template") or "")
         if template:
@@ -112,7 +137,11 @@ def resolve(root: Path, template: str | None = None, width_mm: float | None = No
         low = template.lower()
         language = "zh" if ("cumcm" in low or "zh" in low or _cjk_ratio(template) > 0) else "en"
     saved_language = str(saved.get("language") or "")
-    if saved_language in {"zh", "en"}:
+    profile_language = str(profile.get("language") or "")
+    if profile_language in {"zh", "en"}:
+        language = profile_language
+        reason = reason or "paper/structure.json:language"
+    elif saved_language in {"zh", "en"}:
         language = saved_language
 
     typo = (tokens.get("typography") or {}).get(language, {})
@@ -121,24 +150,32 @@ def resolve(root: Path, template: str | None = None, width_mm: float | None = No
     fonts = [typo.get("font", "Microsoft YaHei" if language == "zh" else "Arial")]
     fonts += list(typo.get("fallback") or [])
     saved_font = str(saved.get("font") or "")
-    if saved_font:
+    # A font chosen for the previous template language must not leak into the
+    # new one: Chinese YaHei is available everywhere, so an unconditional
+    # insert would win over the English token font (Arial) on every rerun.
+    # The token list is the language contract; a saved font outside it is a
+    # stale value from the other language, not a user override.
+    if saved_font and saved_language == language and saved_font in fonts:
         fonts.insert(0, saved_font)
     font = _choose_font(fonts)
 
     resolved_width = float(
-        width_mm or saved.get("width_mm")
+        width_mm or profile.get("figure_width_mm") or saved.get("width_mm")
         or canvas.get("width_mm", 160 if language == "zh" else 183))
+    half_width = profile.get("figure_half_width_mm")
+    if half_width is None:
+        half_width = saved.get("half_width_mm") or canvas.get("half_width_mm", resolved_width / 2)
     height_mm = float(saved.get("height_mm") or canvas.get("height_mm", 100 if language == "zh" else 110))
     labels = _read_json(labels_path) or {}
     return {
         "schema_version": 1,
         "root": str(root),
-        "template": str(saved.get("template") or template),
-        "template_reason": str(saved.get("template_reason") or reason),
+        "template": str(template),
+        "template_reason": str(reason or saved.get("template_reason") or ""),
         "language": language,
         "language_label": "中文" if language == "zh" else "English",
         "width_mm": resolved_width,
-        "half_width_mm": float(canvas.get("half_width_mm", resolved_width / 2)),
+        "half_width_mm": float(half_width),
         "height_mm": height_mm,
         "dpi": int(canvas.get("dpi", 300)),
         "font": font,

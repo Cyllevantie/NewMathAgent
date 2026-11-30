@@ -68,12 +68,12 @@
 | [`0Intake-readproblem`](skills/0Intake-readproblem/SKILL.md) | 读题、核对原件去向，停下等人确认 | `INTAKE_REPORT.md` |
 | [`0Start-mathmodel`](skills/0Start-mathmodel/SKILL.md) | 总控入口：偏好、plan/todo、阶段顺序 | `plan.md`、`todo.md` |
 | [`1Literature-orientation`](skills/1Literature-orientation/SKILL.md) | 文献方向与机理基线 | `LITERATURE_DIRECTION.md` |
-| [`2Modeling-design`](skills/2Modeling-design/SKILL.md) | 建模设计、创新台账、代码契约 | `ANALYSIS_MODELING_REPORT.md` |
+| [`2Modeling-design`](skills/2Modeling-design/SKILL.md) | 建模设计、创新台账、方法事实清单 | `ANALYSIS_MODELING_REPORT.md`、`METHODS.json` |
 | [`3Modeling-review-gate`](skills/3Modeling-review-gate/SKILL.md) | 数学/题意/机理/数据设计评审 | `MODELING_REVIEW_REPORT.md` |
-| [`4Coding-and-computation`](skills/4Coding-and-computation/SKILL.md) | 编码、运行、结果表、数据图 bundle/spec/lock | `code/`、`RESULTS_REPORT.md` |
+| [`4Coding-and-computation`](skills/4Coding-and-computation/SKILL.md) | 编码、运行、结果表、数据图 bundle/spec/lock、方法实现差异 | `code/`、`RESULTS_REPORT.md`、`IMPLEMENTATION_NOTES.json` |
 | [`5Result-credibility-audit`](skills/5Result-credibility-audit/SKILL.md) | 实现保真与结果可信度审计 | `RESULT_AUDIT_REPORT.md` |
 | [`6Robustness`](skills/6Robustness/SKILL.md) | 参数扰动、bootstrap、敏感性 | `ROBUSTNESS_REPORT.md` |
-| [`7Route-diagram`](skills/7Route-diagram/SKILL.md) | 数据图渲染 + 技术路线图/流程图 | `figures/*.pdf`、`DRAWIO_REPORT.md` |
+| [`7Route-diagram`](skills/7Route-diagram/SKILL.md) | 数据图渲染 + 技术路线图/流程图 + 唯一机理图决策 | `figures/*.pdf`、`DRAWIO_REPORT.md`、`METHOD_INVENTORY.json`、`MECHANISM_DECISIONS.json` |
 | [`8Figure-gate`](skills/8Figure-gate/SKILL.md) | 图全集复核、登记、版式、渲染器留痕 | `FIGURE_REVIEW_REPORT.md` |
 | [`9Paper-writing`](skills/9Paper-writing/SKILL.md) | 论文撰写、提交清单、运行说明、AI 说明 | `paper/`、`SUBMISSION_MANIFEST.json` |
 | [`10Math-proof-gate`](skills/10Math-proof-gate/SKILL.md) | 公式/推导/数学措辞审查 | `MATH_PROOF_REPORT.md` |

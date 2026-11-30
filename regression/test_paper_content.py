@@ -1,0 +1,174 @@
+# -*- coding: utf-8 -*-
+"""Language-neutral content plan: scaffold, coverage, term and figure-language gates."""
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+PROJECT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT))
+
+from lib.paper_content.core import content_issues, scaffold  # noqa: E402
+
+
+def _write(root: Path, rel: str, value) -> None:
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(value, str):
+        path.write_text(value, encoding="utf-8")
+    else:
+        path.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def make_root() -> Path:
+    root = Path(tempfile.mkdtemp(prefix="paper_content_"))
+    _write(root, "paper/structure.json", {
+        "schema_version": 1,
+        "template": "en/apmcm-latex",
+        "language": "en",
+        "enabled": ["summary", "introduction", "model", "evaluation"],
+        "roles": {
+            "summary": {"page_kind": "summary"},
+            "introduction": {"page_kind": "body", "mode": "section"},
+            "model": {"page_kind": "body", "mode": "section"},
+            "evaluation": {"page_kind": "body", "mode": "section"},
+        },
+    })
+    _write(root, "reports/CLAIMS.json", {
+        "schema_version": 2,
+        "claims": [
+            {"claim_id": "Q1.1", "section": "Q1", "importance": "primary",
+             "claim_type": "trend", "evidence_refs": [{"bundle": "q1_fields"}]},
+            {"claim_id": "Q2.1", "section": "Q2", "importance": "supporting",
+             "claim_type": "sensitivity", "evidence_refs": [{"bundle": "q2_sens"}]},
+            {"claim_id": "V16.1", "section": "V16", "importance": "supporting",
+             "claim_type": "convergence", "evidence_refs": [{"bundle": "v16"}]},
+        ],
+    })
+    _write(root, "figures/DATA_MANIFEST.json", {
+        "schema_version": 2,
+        "figures": {
+            "fig_main": {"claims": ["Q1.1"]},
+            "fig_sens": {"claims": ["Q2.1"]},
+        },
+    })
+    _write(root, "reports/RESULTS_REPORT.md", "# 结果\n\n**表1 主结果**\n\n| x | y |\n")
+    return root
+
+
+class ContentPlanTests(unittest.TestCase):
+    def setUp(self):
+        self.root = make_root()
+        self.addCleanup(shutil.rmtree, self.root, True)
+
+    def plan(self):
+        return json.loads((self.root / "reports/PAPER_CONTENT_PLAN.json")
+                          .read_text(encoding="utf-8"))
+
+    def sections(self):
+        return {s["id"]: s for s in self.plan()["sections"]}
+
+    def test_scaffold_maps_claims_figures_and_tables(self):
+        result = scaffold(self.root)
+        self.assertEqual(result["status"], "PASS")
+        sections = self.sections()
+        self.assertEqual(sections["summary"]["claims"], ["Q1.1"])
+        self.assertIn("Q1.1", sections["model"]["claims"])
+        self.assertIn("Q2.1", sections["model"]["claims"])
+        self.assertIn("Q2.1", sections["evaluation"]["claims"])
+        self.assertIn("V16.1", sections["evaluation"]["claims"])
+        self.assertEqual(sections["model"]["figures"], ["fig_main"])
+        self.assertEqual(sections["evaluation"]["figures"], ["fig_sens"])
+        self.assertEqual(sections["model"]["tables"], ["T1"])
+        self.assertEqual(self.plan()["status"], "scaffold")
+
+    def test_stale_chinese_structure_does_not_silently_skip_english_checks(self):
+        structure = json.loads(
+            (self.root / "paper/structure.json").read_text(encoding="utf-8"))
+        structure["template"] = "zh/cumcm-latex"
+        structure["language"] = "zh"
+        _write(self.root, "paper/structure.json", structure)
+        _write(self.root, "runtime/effective_profile.json", {
+            "schema_version": 1,
+            "template": "en/apmcm-latex",
+            "language": "en",
+        })
+        issues = content_issues(self.root, stage="format")
+        self.assertTrue(any("重新组装" in issue for issue in issues), issues)
+
+    def test_existing_plan_is_not_overwritten_without_force(self):
+        scaffold(self.root)
+        path = self.root / "reports/PAPER_CONTENT_PLAN.json"
+        path.write_text(path.read_text(encoding="utf-8").replace('"scaffold"', '"final"'),
+                        encoding="utf-8")
+        result = scaffold(self.root)
+        self.assertEqual(result["status"], "EXISTS")
+        self.assertEqual(self.plan()["status"], "final")
+
+    def test_final_plan_covers_primary_claims(self):
+        scaffold(self.root)
+        self.assertTrue(any("scaffold" in x for x in content_issues(self.root, stage="format")))
+        path = self.root / "reports/PAPER_CONTENT_PLAN.json"
+        path.write_text(path.read_text(encoding="utf-8").replace('"scaffold"', '"final"'),
+                        encoding="utf-8")
+        self.assertEqual(content_issues(self.root, stage="format"), [])
+
+    def test_unknown_claim_and_missing_primary_are_reported(self):
+        scaffold(self.root)
+        path = self.root / "reports/PAPER_CONTENT_PLAN.json"
+        plan = json.loads(path.read_text(encoding="utf-8"))
+        plan["status"] = "final"
+        for section in plan["sections"]:
+            section["claims"] = [c for c in section["claims"] if c != "Q1.1"]
+            if section["id"] == "model":
+                section["claims"].append("NOPE")
+        path.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+        issues = content_issues(self.root, stage="format")
+        self.assertTrue(any("NOPE" in x for x in issues), issues)
+        self.assertTrue(any("primary claim" in x and "Q1.1" in x for x in issues), issues)
+
+    def test_unknown_section_and_figure_are_reported(self):
+        scaffold(self.root)
+        path = self.root / "reports/PAPER_CONTENT_PLAN.json"
+        plan = json.loads(path.read_text(encoding="utf-8"))
+        plan["status"] = "final"
+        plan["sections"].append({"id": "invented", "claims": [], "results": [],
+                                 "figures": ["fig_missing"], "tables": [],
+                                 "moves": ["argument"]})
+        path.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+        issues = content_issues(self.root, stage="format")
+        self.assertTrue(any("invented" in x for x in issues), issues)
+        self.assertTrue(any("fig_missing" in x for x in issues), issues)
+
+    def test_terms_must_be_english_and_unique(self):
+        scaffold(self.root)
+        _write(self.root, "reports/PAPER_TERMS.json", {
+            "schema_version": 1,
+            "terms": [
+                {"id": "moisture", "english": "moisture content"},
+                {"id": "moisture", "english": "含水率", "source": ""},
+            ],
+        })
+        issues = content_issues(self.root, stage="write")
+        self.assertTrue(any("id 重复" in x for x in issues), issues)
+        self.assertTrue(any("仍含中文" in x for x in issues), issues)
+        self.assertTrue(any("source 必须是非空字符串" in x for x in issues), issues)
+
+    def test_english_figure_labels_and_context_are_checked(self):
+        scaffold(self.root)
+        _write(self.root, "reports/FIGURE_LABELS.json", {
+            "schema_version": 1,
+            "labels": {"center/max": "中心/最大"},
+        })
+        _write(self.root, "reports/FIGURE_CONTEXT.json", {
+            "schema_version": 1, "language": "zh",
+        })
+        issues = content_issues(self.root, stage="write")
+        self.assertTrue(any("labels_en" in x for x in issues), issues)
+        self.assertTrue(any("FIGURE_CONTEXT" in x and "en" in x for x in issues), issues)
+
+
+if __name__ == "__main__":
+    unittest.main()

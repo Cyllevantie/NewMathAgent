@@ -20,9 +20,10 @@ HERE = Path(__file__).resolve().parent
 CHECKERS = ("check_claim_quality", "check_figure_map",
             "check_panel_roles", "check_evidence_registry",
             "check_figure_diversity", "check_adaptation_coverage",
-            "check_template_profiles", "check_synthesis_ir",
-            "check_synthesis_pool", "check_synthesis_budget",
-            "check_synthesis_print", "check_synthesis_registry")
+            "check_template_profiles", "check_visual_quality",
+            "check_synthesis_ir", "check_synthesis_pool",
+            "check_synthesis_budget", "check_synthesis_print",
+            "check_synthesis_registry")
 CLAIM_NAMES = ("CLAIMS.json", "claims.json")
 MAP_NAMES = ("figure_map.json", "FIGURE_MAP.json")
 

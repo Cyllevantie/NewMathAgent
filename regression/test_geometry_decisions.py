@@ -37,28 +37,37 @@ def _write(root: Path, rows: list[str], chain: str | None = None,
     (root / "reports" / "DRAWIO_REPORT.md").write_text(
         "# 几何/机理图决策表\n\n## 几何/机理图决策\n\n" + table + "\n" + chain_block,
         encoding="utf-8")
+    fids = []
+    for row in rows:
+        cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
+        if cells and cells[0] and cells[0] not in fids:
+            fids.append(cells[0])
+    fids = fids or ["fig_geometry_test"]
+    plan_rows = "\n".join(
+        f"| {fid} | schematic | Q1.1 | {plan_placement} | 模型建立 | "
+        "180×90 | true | — | 正文必插 |"
+        for fid in fids)
     (root / "reports" / "FIGURE_PLAN.md").write_text(
         "| id | 类型 | claim | 放置 | 章节 | 尺寸 | body_must | absorbed_by | 备注 |\n"
-        "|---|---|---|---|---|---|---|---|---|\n"
-        f"| fig_geometry_test | schematic | Q1.1 | {plan_placement} | 模型建立 | "
-        "180×90 | true | — | 正文必插 |\n",
+        "|---|---|---|---|---|---|---|---|---|\n" + plan_rows + "\n",
         encoding="utf-8")
     (root / "figures" / "manifest.json").write_text(json.dumps({
         "figures": {
-            "fig_geometry_test": {
-                "artifacts": ["figures/fig_geometry_test.pdf",
-                              "figures/fig_geometry_test.png"],
+            fid: {
+                "artifacts": [f"figures/{fid}.pdf", f"figures/{fid}.png"],
                 "included": True,
             }
+            for fid in fids
         }
     }, ensure_ascii=False), encoding="utf-8")
     (root / "reports" / "FIG_GEOMETRY_3D_QA.json").write_text(json.dumps({
         "ok": qa_ok,
-        "parts": {"test": {"report": {"ok": qa_ok}}},
+        "parts": {G._qa_part(fid): {"report": {"ok": qa_ok}} for fid in fids},
     }, ensure_ascii=False), encoding="utf-8")
     if artifact:
-        (root / "figures" / "fig_geometry_test.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
-        (root / "figures" / "fig_geometry_test.png").write_bytes(b"\x89PNG\r\n")
+        for fid in fids:
+            (root / "figures" / f"{fid}.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+            (root / "figures" / f"{fid}.png").write_bytes(b"\x89PNG\r\n")
 
 
 class GeometryDecisionTests(unittest.TestCase):
@@ -129,6 +138,32 @@ class GeometryDecisionTests(unittest.TestCase):
             result = G.check(root)
             self.assertFalse(result["ok"])
             self.assertTrue(any(i["code"] == "geometry_skip_reason_short"
+                                for i in result["issues"]))
+
+    def test_same_model_may_have_multiple_figures_for_different_questions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write(root, [
+                _row(fid="fig_geometry_a", view="3D 整体", answer="整体形状？",
+                     complement="与局部图互补", loss="读者不知道整体形状"),
+                _row(fid="fig_geometry_b", view="局部放大", answer="边界层怎么加？",
+                     complement="与整体图互补", loss="读者不知道边界位置"),
+            ])
+            result = G.check(root)
+            self.assertTrue(result["ok"], result["issues"])
+
+    def test_same_model_duplicate_question_still_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write(root, [
+                _row(fid="fig_geometry_a", view="3D 整体", answer="整体形状？",
+                     complement="与局部图互补", loss="读者不知道整体形状"),
+                _row(fid="fig_geometry_b", view="3D 整体", answer="整体形状？",
+                     complement="与局部图互补", loss="读者不知道整体形状"),
+            ])
+            result = G.check(root)
+            self.assertFalse(result["ok"])
+            self.assertTrue(any(i["code"] == "geometry_model_duplicate"
                                 for i in result["issues"]))
 
 

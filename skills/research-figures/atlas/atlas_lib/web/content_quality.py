@@ -22,7 +22,9 @@ TARGETS = {
     "task_interpretation": "analysis", "constraint_model": "analysis",
     "stochastic_model": "analysis", "implementation": "code",
     # report_wording 是给 `advisories` 用的**报告层措辞**通道：登记/自述/引用/命名/计数这类
-    # 「只需改报告里的几句话」的建议，归**写那份报告的阶段**（analysis）。
+    # 「只需改报告里的几句话」的建议，归**写那份报告的阶段**（analysis）。预注册协议/判据/
+    # 阈值/选择规则与代码不符不在此列：那是 implementation（→code）；改协议要走 ② 新版设计
+    # + ③ 复评，不能由 ⑤ 改一句报告文字迁就实现。
     # 为什么单开一个：`claim`→write、`presentation`→format、`diagram`→drawio，
     # 三条都**回不到 analysis**，于是"建模报告某句措辞不成立"这类建议只能去 ⑨ 论文撰写绕一圈
     # —— 而 write 不改编报告，那句错话就一直在报告里，下一轮门禁重新记一遍（一轮建议里
@@ -51,11 +53,10 @@ RESULT_CHECK_CATEGORY = {
     "stochastic_semantics": "stochastic_model", "model_assumptions": "constraint_model",
     "implementation_fidelity": "implementation", "feasibility": "validation",
     "optimality": "validation", "comparison_validity": "validation",
-    # 评分标阶段（rubric）的适配性判断：它是**模型层判断**，审查者若填成 claim/presentation
-    # 就能混进"改措辞即可"的那条路 —— 所以钉死在反推表里。
-    # rubric_redline 刻意**不在这里**：普通红线判词也可能只是版式/表述问题，由审查者按证据
-    # 分类（presentation 可延后给 ⑭）；但它的 fatal 形态不许被这样延后，另钉在
-    # FATAL_CHECK_CATEGORY（见下）。
+    # 评分标阶段（rubric）的**模型层**适配性判断：审查者若填成 claim/presentation 就能混进
+    # "改措辞即可"的那条路 —— 所以钉死在反推表里。论文呈现层的 `rubric_paper_adaptation`
+    # 刻意**不在这里**：它只判题意/假设/符号有没有写清、写一致，按 claim 交 ⑬ 或按
+    # presentation 交 ⑭ 都是合法去向。两类检查同时失败时，本表优先（模型问题先回生产阶段）。
     "rubric_adaptation": "constraint_model",
 }
 
@@ -80,6 +81,9 @@ FATAL_CHECK_CATEGORY = {
     #   `presentation`，就会被 `_rubric_route` 当成「⑭ 之后才能修」的下游项
     #   **PASS + advisories_deferred** —— 一票否决被洗成一条版式建议。
     "rubric_redline": "validation",
+    # 论文侧适配的 fatal（题意/假设/符号整节缺失）仍由 ⑬ 定点补写；
+    #   不钉死的话，审查者填成 presentation 就会被当成下游版式项放行。
+    "rubric_paper_adaptation": "claim",
 }
 # 允许被标成 optional（"轻微/可选，先看成本再定改不改"）的类别。
 # 模型/数据/实现类**即使审查者标了 optional 也强制返修**：那正是 RESULT_CHECK_CATEGORY
@@ -135,13 +139,14 @@ REQUIRED = {
     #   官方四大项 16 维）逐项打分，产出「严重 / 中等 / 轻微」三级判词。
     #   缺了这一项，enforce 会在 `if stage not in REQUIRED` 处**原样放行** —— 门禁静默空转。
     #   只有 rubric_adaptation 在 RESULT_CHECK_CATEGORY 里（模型层不许被填成措辞）；
+    #   rubric_paper_adaptation 刻意不在：它只判论文呈现，claim→⑬、presentation→⑭ 都可；
     #   rubric_originality / rubric_evidence / rubric_redline / rubric_trace 的**普通**判词
     #   刻意不在："创新点没写清楚"（便宜，claim→fix）与"模型确实没有针对性改进"（很贵，
     #   optional+成本）都得由审查者按证据选；"论文里没写灵敏度分析"也可能是根本没做
     #   （experiment→robustness）；普通红线也可能只是版式/表述。fatal 形态另由
     #   FATAL_CHECK_CATEGORY 钉回生产阶段。
-    "rubric": ["rubric_adaptation", "rubric_originality", "rubric_evidence",
-               "rubric_trace", "rubric_redline"],
+    "rubric": ["rubric_adaptation", "rubric_paper_adaptation", "rubric_originality",
+               "rubric_evidence", "rubric_trace", "rubric_redline"],
 }
 PASS = {"PASS", "APPROVED", "CLEAN"}
 

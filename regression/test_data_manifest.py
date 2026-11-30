@@ -182,6 +182,48 @@ class DataManifestV2Tests(unittest.TestCase):
         result = check_spec_claims.check(self.root, stage="code")
         self.assertEqual(result["status"], "PASS", result["issues"])
 
+    def test_structure_channel_must_match_field_role_at_save(self):
+        with self.assertRaises(ValueError) as caught:
+            self._save(field_roles={"r": ["y", "time"], "t": ["y", "time"],
+                                    "C": ["value"]})
+        self.assertIn("structures[0].x", str(caught.exception))
+
+    def test_claim_evidence_refs_must_be_registered_at_save(self):
+        with self.assertRaises(ValueError) as caught:
+            self._save(claims=["Q3.2"])
+        self.assertIn("Q3.1", str(caught.exception))
+
+    def test_manifest_check_catches_unregistered_claim_reference(self):
+        self._save()
+        manifest = self._manifest()
+        manifest["figures"]["q3_demo"]["claims"] = []
+        (self.root / "figures/DATA_MANIFEST.json").write_text(
+            json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+        result = check_spec_claims.check(self.root, stage="code")
+        self.assertEqual(result["status"], "FAIL")
+        self.assertIn("没登记", " ".join(result["issues"]))
+
+    def test_manifest_check_catches_structure_role_mismatch(self):
+        self._save()
+        manifest = self._manifest()
+        manifest["figures"]["q3_demo"]["fields"]["r"]["roles"] = ["y", "time"]
+        (self.root / "figures/DATA_MANIFEST.json").write_text(
+            json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+        result = check_spec_claims.check(self.root, stage="code")
+        self.assertEqual(result["status"], "FAIL")
+        self.assertIn("structures[0].x", " ".join(result["issues"]))
+
+    def test_manifest_check_catches_unknown_claim_structure(self):
+        self._save()
+        claims = json.loads((self.root / "reports/CLAIMS.json")
+                            .read_text(encoding="utf-8"))
+        claims["claims"][0]["evidence_refs"][0]["structure"] = "series"
+        (self.root / "reports/CLAIMS.json").write_text(
+            json.dumps(claims, ensure_ascii=False), encoding="utf-8")
+        result = check_spec_claims.check(self.root, stage="code")
+        self.assertEqual(result["status"], "FAIL")
+        self.assertIn("structures 里不存在", " ".join(result["issues"]))
+
     def test_claim_type_must_be_in_the_contract(self):
         with self.assertRaises(ValueError) as caught:
             studio.save_claims(self.root, [_claim("Q9.9", claim_type="comparison")])

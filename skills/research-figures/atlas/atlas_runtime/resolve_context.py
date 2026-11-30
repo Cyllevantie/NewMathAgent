@@ -121,7 +121,9 @@ def resolve(root: Path, template: str | None = None, width_mm: float | None = No
     fonts = [typo.get("font", "Microsoft YaHei" if language == "zh" else "Arial")]
     fonts += list(typo.get("fallback") or [])
     saved_font = str(saved.get("font") or "")
-    if saved_font:
+    # Do not carry a font across template languages; see the project copy.
+    # A stale saved font outside the current language's token list is ignored.
+    if saved_font and saved_language == language and saved_font in fonts:
         fonts.insert(0, saved_font)
     font = _choose_font(fonts)
 

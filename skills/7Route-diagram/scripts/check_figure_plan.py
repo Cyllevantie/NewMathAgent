@@ -407,7 +407,7 @@ def _brace_groups(text: str, start: int) -> list[tuple[str, str]]:
     return groups
 
 
-_FIG_MACRO = re.compile(r"\\(paperfigurepairw|paperfigurestack|paperfigurepair|paperfigure)\b")
+_FIG_MACRO = re.compile(r"\\(paperfigurepairw|paperfigurestack|paperfigurepair|paperfigurehere|paperfigure)\b")
 _APP_MACRO = re.compile(r"\\appfigure\b")
 
 
@@ -418,7 +418,7 @@ def _figure_ids_from_tex(text: str) -> set[str]:
         groups = _brace_groups(text, m.end())
         braces = [value for kind, value in groups if kind == "{"]
         macro = m.group(1)
-        if macro == "paperfigure" and len(braces) >= 3:
+        if macro in ("paperfigure", "paperfigurehere") and len(braces) >= 3:
             # `[width]` is optional; the first {..} is always the file.
             files = [braces[0]]
         elif macro in ("paperfigurepair", "paperfigurestack") and len(braces) >= 6:
@@ -498,6 +498,24 @@ def _geometry_checks(root: Path) -> tuple[list[str], list[str]]:
         return [f"几何决策检查失败：{type(exc).__name__}: {exc}"], []
 
 
+def _mechanism_checks(root: Path) -> tuple[list[str], list[str]]:
+    """Run ⑦'s mechanism-decision chain alongside the geometry view table.
+
+    The geometry checker owns the human-readable table; this one owns the
+    single machine-readable decision table and its coverage of ②/④ facts.
+    """
+    try:
+        import check_mechanism_decisions as mechanism_decisions
+        result = mechanism_decisions.check(root, "drawio")
+        issues = [f"机理决策：{item['message']}（{item['where']}）"
+                  for item in result.get("issues") or []]
+        warnings = [f"机理决策：{item['message']}（{item['where']}）"
+                    for item in result.get("advisories") or []]
+        return issues, warnings
+    except Exception as exc:  # noqa: BLE001 - missing coverage is not a pass
+        return [f"机理决策检查失败：{type(exc).__name__}: {exc}"], []
+
+
 def check(root: Path, stage: str = "drawio") -> dict:
     root = root.resolve()
     _MAIN_IDS.clear()
@@ -508,6 +526,9 @@ def check(root: Path, stage: str = "drawio") -> dict:
             if fid:
                 _MAIN_IDS.add(fid)
     issues, warnings = _geometry_checks(root)
+    mechanism_issues, mechanism_warnings = _mechanism_checks(root)
+    issues.extend(mechanism_issues)
+    warnings.extend(mechanism_warnings)
     plan_path = root / PLAN_REL
     if not plan_path.is_file():
         issues.append(f"缺 {PLAN_REL} —— ⑦ 必须用 "

@@ -45,8 +45,7 @@ def _unique(values) -> list:
     return out
 
 
-def _structure_stats(root: Path, bundle: str, structure: dict,
-                     fields_meta: dict) -> dict:
+def _structure_stats(root: Path, bundle: str, structure: dict) -> dict:
     data = _bundle(root, bundle)
     kind = str(structure.get("kind") or "")
 
@@ -132,7 +131,7 @@ def _evidence(root: Path, ref: dict, figures: dict) -> tuple[dict, dict, dict]:
                       if str(s.get("kind")) == str(ref.get("structure"))), None)
     if structure is None:
         structure = {"kind": str(ref.get("structure") or "")}
-    stats = _structure_stats(root, bundle, structure, entry.get("fields") or {})
+    stats = _structure_stats(root, bundle, structure)
     return stats, structure, entry
 
 

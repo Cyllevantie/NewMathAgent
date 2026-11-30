@@ -49,8 +49,14 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 对每个子问题执行检索。优先顺序：
 
-1. Claude Code 的 WebSearch / WebFetch 工具（若当前运行环境可用）。
-2. 不可用时回退到 Bash + python 请求公开接口：CrossRef API、PubMed E-utilities、arXiv API（如 `https://api.crossref.org/works?query=...&rows=5`）。
+1. 若运行环境挂载了项目内 `config/mcp/literature.json` 的 `arxiv` / `paper-search`，先用它们做定向检索
+   （`arxiv` 默认挂载；`paper-search` 是可选多库增强）；结果落 `reports/LITERATURE_DIRECTION.md` 或 `_tmp/lit/`。
+2. Claude Code 的 WebSearch / WebFetch 工具（若当前运行环境可用）。
+3. 不可用时回退到 Bash + python 请求公开接口：CrossRef API、PubMed E-utilities、arXiv API（如 `https://api.crossref.org/works?query=...&rows=5`）。
+
+MCP 超时或不可用时按上面的顺序继续，不阻塞本阶段；检索结果同样要按真实题录核验，不把 MCP 返回当成已核验。
+`paper-search` 只用 `arxiv,crossref,openalex,semantic,pubmed,europepmc` 等快源，不以 `all`/`google_scholar` 为主检索；
+不启用 `use_scihub`。`arxiv` 的 `semantic_search` 与 PDF 回退需要额外 extra，起不来就跳过，不因此阻塞本阶段。
 
 中文文献支线：题面与领域在国内的，除英文文献外**再补 2–3 篇近年中文核心刊**文献。下面这些入口都实际跑通过（每路都真发过请求）：
 

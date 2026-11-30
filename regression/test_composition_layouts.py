@@ -53,6 +53,19 @@ class CompositionLayoutTests(unittest.TestCase):
         errors = [r for r in results if r.get("level") == "error"]
         self.assertFalse(errors, errors)
 
+    def test_shared_legend_is_rejected(self):
+        source = (PROJECT / "skills" / "research-figures" / "atlas"
+                  / "grammar" / "specs" / "example_stitch_5up.json")
+        plan = json.loads(source.read_text(encoding="utf-8"))
+        plan["shared_legend"] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "plan.json"
+            path.write_text(json.dumps(plan, ensure_ascii=False),
+                            encoding="utf-8")
+            results = C.check_plan(path)
+        warnings = [r for r in results if r.get("code") == "shared-legend"]
+        self.assertTrue(warnings, results)
+
     def test_overflow_requires_reason(self):
         source = (PROJECT / "skills" / "research-figures" / "atlas"
                   / "grammar" / "specs" / "example_stitch_5up.json")

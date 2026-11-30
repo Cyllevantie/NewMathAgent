@@ -3,7 +3,6 @@
   "intent": "compare",
   "layout": "S6_grid_3x2",
   "shared_scale": true,
-  "shared_legend": true,
   "overflow_reason": "两类量各三视图，4 个面板放不下；6 拼仍按列成组。",
   "panels": [
     {"ref": "D03", "slot": "top1", "role": "case", "label": "量 A：时程", "fit": "contain"},
@@ -15,6 +14,6 @@
   ],
   "notes": [
     "示意：同一对象的两类量（A/B）各有三视图，按列对齐。",
-    "只收轻图；上下行同列同视角，行内共享图例，不把 6 个无关 claim 硬拼。"
+    "只收轻图；上下行同列同视角，各面板图例放在上方，不把 6 个无关 claim 硬拼。"
   ]
 }

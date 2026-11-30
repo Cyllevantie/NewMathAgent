@@ -25,7 +25,8 @@ try:
         run,
     )
     from bind_panel import (atlas_manifest, required_fields, field_roles as atlas_field_roles,
-                            option_bindings as atlas_option_bindings)
+                            option_bindings as atlas_option_bindings,
+                            color_capable)
     from custom_panels import (family_of as custom_family,
                                is_custom, is_literal,
                                field_roles as custom_field_roles,
@@ -49,7 +50,8 @@ except ModuleNotFoundError:  # 以 director.check_figure_map 方式导入时
         run,
     )
     from director.bind_panel import (atlas_manifest, required_fields, field_roles as atlas_field_roles,
-                                     option_bindings as atlas_option_bindings)
+                                     option_bindings as atlas_option_bindings,
+                                     color_capable)
     from director.custom_panels import (family_of as custom_family,
                                         is_custom, is_literal,
                                         field_roles as custom_field_roles,
@@ -57,6 +59,7 @@ except ModuleNotFoundError:  # 以 director.check_figure_map 方式导入时
                                         required_fields as custom_required)
 
 import json
+import re
 from pathlib import Path
 
 from lib.visualization.provenance import check_literals
@@ -98,6 +101,23 @@ def _pool_index(map_path: Path | None) -> dict[str, set[str]]:
             continue
         out[cid] = {str(item.get("atlas")) for item in (claim.get("candidates") or [])
                     if isinstance(item, dict) and item.get("atlas")}
+    return out
+
+
+def _balanced_index(map_path: Path | None) -> dict[str, str]:
+    """claim_id -> the recommender's distinct bindable pick, when it has one."""
+    if map_path is None:
+        return {}
+    path = Path(map_path).parent / "panel_candidates.json"
+    data = _load_json(path)
+    out: dict[str, str] = {}
+    for claim in (data or {}).get("claims") or []:
+        if not isinstance(claim, dict):
+            continue
+        cid = str(claim.get("claim_id") or "")
+        pick = str(claim.get("balanced_pick") or "")
+        if cid and pick:
+            out[cid] = pick
     return out
 
 
@@ -150,19 +170,27 @@ def _check_binding(panel: dict, figure: dict, where: str, *,
     atlas = str(panel.get("atlas") or "")
     claim_id = str(panel.get("claim_id") or "")
     allowed = pool.get(claim_id)
-    if allowed is not None and atlas and atlas not in allowed:
-        if is_text(panel.get("off_pool_reason")):
-            report.advisory("panel_off_pool", where,
-                            f"atlas {atlas!r} 不在 claim {claim_id!r} 的候选池；"
-                            "已写 off_pool_reason")
-        elif panel.get("role") == "hero" and figure.get("figure_level") == "main":
-            report.issue("panel_off_pool", where,
-                         f"hero 的 atlas {atlas!r} 不在 claim {claim_id!r} 的候选池；"
-                         "换池内模板，或在面板写 off_pool_reason")
+    if allowed is not None and atlas and atlas not in allowed and not is_custom(atlas):
+        hero_main = (panel.get("role") == "hero"
+                     and figure.get("figure_level") == "main")
+        if hero_main:
+            if is_text(panel.get("off_pool_reason")):
+                report.advisory("panel_off_pool", where,
+                                f"hero 的 atlas {atlas!r} 不在 claim {claim_id!r} 的候选池；"
+                                "已写 off_pool_reason")
+            else:
+                report.issue("panel_off_pool", where,
+                             f"hero 的 atlas {atlas!r} 不在 claim {claim_id!r} 的候选池；"
+                             "换池内模板，或在面板写 off_pool_reason")
         else:
-            report.advisory("panel_off_pool", where,
-                            f"atlas {atlas!r} 不在 claim {claim_id!r} 的候选池；"
-                            "补 off_pool_reason 说明原因")
+            # Support panels are the common silent bypass: an old figure_map
+            # keeps reusing the same atomic template (typically D16 grouped
+            # bars) although the claim's pool points at D46/D68/D139.  A
+            # reason is not enough here; the pool is the contract.
+            report.issue("panel_off_pool", where,
+                         f"support 面板的 atlas {atlas!r} 不在 claim {claim_id!r} 的候选池；"
+                         "从池内换模板；池内没有合适编码时改用 "
+                         "custom:<primitive> 并写 based_on")
     synth = panel.get("synth")
     literal_map = panel.get("field_map") or {}
     metadata = {}
@@ -325,8 +353,343 @@ def _check_alternatives(figure: dict, where: str, report: Report, counts: dict,
     counts["main_figures_with_alternatives"] += 1
 
 
+def _check_custom_provenance(panel: dict, atlas: str, where: str, *,
+                             atlas_ids: set[str] | None,
+                             atlas_families: dict[str, str],
+                             report: Report) -> None:
+    """Every custom panel names the atomic template it was copied from."""
+    synth = panel.get("synth")
+    ir = (synth.get("ir") if isinstance(synth, dict) else None) or {}
+    if isinstance(ir, dict) and ir:
+        based_on = str(ir.get("based_on") or panel.get("based_on") or "")
+        expected = str(ir.get("family") or "")
+        code_missing = "panel_synth_based_on_missing"
+    else:
+        if is_literal(atlas):
+            return
+        based_on = str(panel.get("based_on") or "")
+        expected = custom_family(atlas)
+        code_missing = "panel_based_on_missing"
+    if not based_on:
+        reason = str(panel.get("custom_reason")
+                     or panel.get("single_encoding_reason")
+                     or (ir.get("custom_reason") if isinstance(ir, dict) else "")
+                     or "").strip()
+        if reason:
+            report.advisory("panel_custom_reason", where,
+                            "极特殊自写 custom 面板：已记录 custom_reason/"
+                            "single_encoding_reason；不设人工复核门")
+            return
+        report.issue(code_missing, where,
+                     "custom 面板要写 based_on: Dxx（从最近模板抄改）；"
+                     "确实没有模板/基元可复用时写 custom_reason 或 "
+                     "single_encoding_reason（自写，不复核）")
+        return
+    if is_custom(based_on):
+        report.issue("panel_based_on_custom", where,
+                     f"based_on {based_on!r} 必须落在原子模板 Dxx 上")
+        return
+    if atlas_ids is not None and based_on not in atlas_ids:
+        report.issue("panel_based_on_unknown", where,
+                     f"based_on {based_on!r} 不在 atlas/panel_registry.json 中")
+        return
+    actual = atlas_families.get(based_on)
+    if expected and actual and expected != actual:
+        report.issue("panel_based_on_family_mismatch", where,
+                     f"based_on {based_on} 属 {actual} 家族，与 custom 面板的 "
+                     f"{expected} 家族不一致")
+
+
+def _encoding_key(panel: dict) -> str:
+    """The visual encoding, not the atlas id: synth panels sharing a mark
+    type are still the same picture even when their atlas ids differ."""
+    atlas = str(panel.get("atlas") or "")
+    if not is_custom(atlas):
+        return atlas
+    synth = panel.get("synth")
+    ir = (synth.get("ir") if isinstance(synth, dict) else None) or {}
+    if isinstance(ir, dict):
+        based_on = str(ir.get("based_on") or "")
+        if based_on:
+            # A synth copy of D71 is still a D71-looking panel; it only
+            # counts as a new encoding when it is based on another template.
+            return "synth:" + based_on
+        mark = ir.get("mark")
+        if isinstance(mark, dict) and is_text(mark.get("type")):
+            return "custom-mark:" + str(mark["type"])
+    return "custom:" + atlas
+
+
+def _support_group(figure: dict) -> str:
+    """Group by figure-id prefix: fig_q3, fig_q3_h_m, fig_q3_ident are one
+    visual family; fig_caliber_contrast belongs to another."""
+    parts = str(figure.get("figure_id") or "").split("_")
+    return "_".join(parts[:2]) if len(parts) >= 2 else str(figure.get("figure_id") or "")
+
+
+SPARSE_MARK_LIMIT = 8
+
+
+def _field_refs(value) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        if "field" in value:
+            return [str(value["field"])]
+        out: list[str] = []
+        for key, item in value.items():
+            if key in {"literal", "label", "reason", "form"}:
+                continue
+            out.extend(_field_refs(item))
+        return out
+    if isinstance(value, (list, tuple)):
+        out: list[str] = []
+        for item in value:
+            out.extend(_field_refs(item))
+        return out
+    return []
+
+
+def _mark_field(field_map) -> str:
+    if not isinstance(field_map, dict):
+        return ""
+    for key in ("labels", "categories", "x"):
+        if key in field_map:
+            refs = _field_refs(field_map[key])
+            if refs:
+                return refs[0]
+    series = field_map.get("series")
+    if isinstance(series, dict):
+        for key in ("x", "y"):
+            refs = _field_refs(series.get(key))
+            if refs:
+                return refs[0]
+    refs = _field_refs(field_map.get("panels"))
+    for ref in refs:
+        if ref in {"level", "step", "category", "categories"}:
+            return ref
+    return refs[0] if refs else ""
+
+
+def _mark_count(panel: dict, manifest: dict) -> int | None:
+    bundle = str(panel.get("bundle") or "")
+    field = _mark_field(panel.get("field_map") or {})
+    if not bundle or not field:
+        return None
+    entry = (manifest.get("figures") or {}).get(bundle) or {}
+    fields = (entry.get("data") or {}).get("fields") or {}
+    shape = (fields.get(field) or {}).get("shape")
+    if isinstance(shape, list) and shape:
+        try:
+            return int(shape[0])
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def _composition_signature(panel: dict) -> tuple[str, str, str]:
+    options = panel.get("options") or {}
+    xlabel = re.sub(r"^Q[0-9]+\s*:\s*",
+                    "", str(options.get("xlabel") or "").strip())
+    return (str(panel.get("atlas") or ""),
+            str(options.get("ylabel") or "").strip(), xlabel)
+
+
+def _check_sparse_duplicates(figures, manifest: dict, report: Report) -> None:
+    """Two sparse panels showing the same metric on the same x-axis are a
+    split copy: merge them into one panel with two series, unless the figure
+    records a layout_exception.  Different metrics/scales still allow two."""
+    for figure in figures:
+        if not isinstance(figure, dict):
+            continue
+        panels = [panel for panel in (figure.get("panels") or [])
+                  if isinstance(panel, dict)]
+        if len(panels) != 2:
+            continue
+        same_bundle = (str(panels[0].get("bundle") or "")
+                       == str(panels[1].get("bundle") or "")
+                       and bool(panels[0].get("bundle")))
+        # A same-bundle split is a composition choice, not a data limitation:
+        # the two series are already in one array and can be overlaid.  Only
+        # different bundles (independent scans) may claim an exception.
+        if is_text(figure.get("sparse_panel_exception")) and not same_bundle:
+            continue
+        counts = [_mark_count(panel, manifest) for panel in panels]
+        if any(count is None or count > SPARSE_MARK_LIMIT for count in counts):
+            continue
+        if _composition_signature(panels[0]) != _composition_signature(panels[1]):
+            continue
+        fid = str(figure.get("figure_id") or "figure")
+        report.issue(
+            "sparse_duplicate_panels", "figure_map",
+            f"{fid} 的两个面板各只有 {counts[0]}/{counts[1]} 个 marks，且是同指标、"
+            "同 x 轴的重复编码；同一 bundle 的两条序列必须合并成一个面板，"
+            "用颜色/线型区分。只有两个面板来自不同 bundle（独立扫描/不同单位/"
+            "不同参照线）才允许写 sparse_panel_exception；layout_exception 不算")
+
+
+COLOR_SEMANTICS = {"question", "metric", "series", "single"}
+MULTI_FACET_ATLASES = {"D68", "D139", "D140"}
+
+
+def _check_color_semantics(figures, report: Report, project_root: Path) -> None:
+    """A figure with several question groups or a multi-facet template must
+    say what its colours mean; otherwise templates fall back to blue / facet
+    index colours and the reader cannot tell Q1 from Q4."""
+    for figure in figures:
+        if not isinstance(figure, dict):
+            continue
+        panels = [panel for panel in (figure.get("panels") or [])
+                  if isinstance(panel, dict)]
+        if not panels:
+            continue
+        prefixes = {str(panel.get("claim_id") or "").split(".", 1)[0]
+                    for panel in panels}
+        multi_facet = any(str(panel.get("atlas") or "") in MULTI_FACET_ATLASES
+                          for panel in panels)
+        required = len(prefixes) > 1 or multi_facet
+        semantics = str(figure.get("color_semantics") or "")
+        fid = str(figure.get("figure_id") or "figure")
+        if semantics and semantics not in COLOR_SEMANTICS:
+            report.issue("color_semantics_invalid", "figure_map",
+                         f"{fid}: color_semantics={semantics!r} 不在 "
+                         f"{sorted(COLOR_SEMANTICS)}")
+            continue
+        if required and not semantics:
+            report.issue(
+                "color_semantics_missing", "figure_map",
+                f"{fid} 有多个问题组或多分面模板，但没有写 color_semantics；"
+                "写 question/metric/series/single，并在 build_specs 里统一配色")
+            continue
+        if semantics in {"metric", "series"} \
+                and not isinstance(figure.get("color_map"), dict):
+            report.issue(
+                "color_map_missing", "figure_map",
+                f"{fid}: color_semantics={semantics} 需要 color_map "
+                "（标签→颜色），否则模板只能回退默认色")
+        if semantics and semantics != "single":
+            for panel in panels:
+                atlas = str(panel.get("atlas") or "")
+                if not atlas or is_custom(atlas):
+                    continue
+                try:
+                    capable = color_capable(project_root, atlas)
+                except (KeyError, OSError, ValueError):
+                    continue
+                if not capable:
+                    report.issue(
+                        "template_color_unsupported", "figure_map",
+                        f"{fid}/{panel.get('panel_id')}: atlas {atlas} 没有 "
+                        "color/colors/color_map 接口，无法承载 "
+                        f"color_semantics={semantics}；换可配色模板或写 "
+                        "color_semantics: single")
+
+
+def _check_convergence_encoding(figures, claims_doc: dict | None,
+                                manifest: dict, report: Report) -> None:
+    """Convergence claims must encode relative change/error, not absolute
+    values: six bars all near the same t_dry hide the very differences the
+    figure is meant to show."""
+    claim_type = {}
+    for claim in (claims_doc or {}).get("claims") or []:
+        if isinstance(claim, dict) and claim.get("claim_id"):
+            claim_type[str(claim["claim_id"])] = str(claim.get("claim_type") or "")
+    relative_markers = ("rel", "pct", "percent", "err", "diff", "gci", "delta")
+    for figure in figures:
+        if not isinstance(figure, dict):
+            continue
+        for panel in figure.get("panels") or []:
+            if not isinstance(panel, dict):
+                continue
+            cid = str(panel.get("claim_id") or "")
+            if claim_type.get(cid) != "convergence":
+                continue
+            refs = _field_refs(panel.get("field_map") or {})
+            if not refs:
+                continue
+            relative = False
+            for ref in refs:
+                bundle = str(panel.get("bundle") or "")
+                entry = (manifest.get("figures") or {}).get(bundle) or {}
+                meta = ((entry.get("data") or {}).get("fields") or {}).get(ref) or {}
+                unit = str(meta.get("unit") or "")
+                name = ref.lower()
+                if unit == "%" or any(marker in name for marker in relative_markers):
+                    relative = True
+                    break
+            if relative:
+                continue
+            fid = str(figure.get("figure_id") or "figure")
+            report.issue(
+                "convergence_absolute_values", "figure_map",
+                f"{fid}/{panel.get('panel_id')} 的 convergence claim {cid} 只用"
+                f"绝对量 {refs}；收敛图必须画相对差/误差/GCI（D28/D139 或 "
+                "相对值的柱），绝对值的平柱看不出收敛")
+
+
+def _check_support_variety(figures, report: Report,
+                           balanced: dict[str, str] | None = None) -> None:
+    """Within one figure family, prefer different encodings across support
+    figures.  Repeating inside a single figure is the paired Q3/Q4 case.
+
+    Repeating is not banned: it is allowed when no distinct bindable pick
+    exists.  When the recommender recorded a different ``balanced_pick`` for
+    a claim, that is evidence an alternative exists, so the repeat is a
+    defect rather than a special case.
+    """
+    balanced = balanced or {}
+    groups: dict[str, dict[str, list[tuple[str, str]]]] = {}
+    by_figure: dict[str, dict] = {}
+    for figure in figures:
+        if not isinstance(figure, dict) or figure.get("figure_level") != "support":
+            continue
+        group = _support_group(figure)
+        if not group:
+            continue
+        fid = str(figure.get("figure_id") or "")
+        by_figure[fid] = figure
+        for panel in figure.get("panels") or []:
+            if not isinstance(panel, dict):
+                continue
+            key = _encoding_key(panel)
+            if not key:
+                continue
+            groups.setdefault(group, {}).setdefault(key, []).append(
+                (fid, str(panel.get("claim_id") or "")))
+    for group, keys in groups.items():
+        for key, uses in keys.items():
+            fids = sorted({fid for fid, _ in uses})
+            if len(fids) <= 1:
+                continue
+            claims = sorted({cid for _, cid in uses if cid})
+            base_key = key.split(":", 1)[1] if key.startswith("synth:") else key
+            alternatives = sorted({
+                f"{cid}→{pick}" for _, cid in uses
+                for pick in [balanced.get(cid) or ""]
+                if pick and pick not in {key, base_key}})
+            if alternatives:
+                report.issue(
+                    "support_encoding_should_diversify", "figure_map",
+                    f"图族 {group} 的 support 图在 {len(fids)} 张图里重复使用编码 "
+                    f"{key!r}：{'、'.join(fids)}（claims: {', '.join(claims)}）。"
+                    f"推荐器已给出同题可绑定的不同模板：{'；'.join(alternatives)}；"
+                    "换掉重复编码，不要用 why_repeated 豁免")
+                continue
+            missing = [fid for fid in fids
+                       if not is_text((by_figure.get(fid) or {}).get("why_repeated"))]
+            tail = ("；这些图还没有 why_repeated：" + "、".join(missing)
+                    if missing else "；已写 why_repeated，按特殊情况保留")
+            report.advisory(
+                "support_encoding_repeated", "figure_map",
+                f"图族 {group} 的 support 图在 {len(fids)} 张图里重复使用编码 "
+                f"{key!r}：{'、'.join(fids)}（claims: {', '.join(claims)}）。"
+                "没有同题可绑定的不同模板时才允许保留；否则应换模板或 synth。"
+                + tail)
+
+
 def _check_panel(panel, figure, fig_index: int, panel_index: int, *,
                  claims: dict[str, dict], atlas_ids: set[str] | None,
+                 atlas_families: dict[str, str],
                  seen_panel_ids: dict[str, int], counts: dict,
                  report: Report) -> str | None:
     where = panel_where(fig_index, figure, panel_index, panel)
@@ -374,6 +737,10 @@ def _check_panel(panel, figure, fig_index: int, panel_index: int, *,
         if atlas_ids is not None and atlas not in atlas_ids and not is_custom(atlas):
             report.advisory("panel_atlas_unknown", where,
                             f"atlas {atlas!r} 不在 atlas/panel_registry.json 的 index 中")
+        if is_custom(atlas):
+            _check_custom_provenance(
+                panel, atlas, where, atlas_ids=atlas_ids,
+                atlas_families=atlas_families, report=report)
 
     fields = panel.get("fields")
     if "fields" not in panel:
@@ -418,6 +785,7 @@ def check(args, report: Report) -> None:
     claims = _claims_index(claims_doc, report)
     atlas_ids = atlas_indexes()
     pool = _pool_index(map_path)
+    balanced = _balanced_index(map_path)
     manifest = _manifest_doc(map_path)
     project_root = Path(map_path).parent.parent if map_path else Path(".")
     atlas_families = _atlas_family()
@@ -557,6 +925,7 @@ def check(args, report: Report) -> None:
             claim_id = _check_panel(
                 panel, figure, fig_index, panel_index,
                 claims=claims, atlas_ids=atlas_ids,
+                atlas_families=atlas_families,
                 seen_panel_ids=seen_panel_ids, counts=counts, report=report,
             )
             if isinstance(panel, dict):
@@ -627,6 +996,11 @@ def check(args, report: Report) -> None:
                 continue
             seen_bundles.add(bundle)
             bundle_figures.setdefault(bundle, []).append(display_id)
+
+    _check_support_variety(raw_figures, report, balanced)
+    _check_sparse_duplicates(raw_figures, manifest, report)
+    _check_color_semantics(raw_figures, report, project_root)
+    _check_convergence_encoding(raw_figures, claims_doc, manifest, report)
 
     for claim_id, figure_list in sorted(primary_figures.items()):
         if len(figure_list) > 1:

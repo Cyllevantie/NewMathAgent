@@ -43,6 +43,11 @@ reports/DEMO_REPORT.md   # 功能说明 + 数据来源清单 + 交互说明 + �
 第一页（`paper_appendix/sections/A_appendix.tex` 插一行 + `paper_appendix/figures/demo_shot.*`
 + 重编 `附录A.pdf`），做法见工作流第 6 步。**正文 `paper/` 一个字都不许动。**
 
+> **英文模板（APMCM / MCM）**：MCM 的 demo 截图留在 `demo/` 与 `DEMO_REPORT.md`；
+> APMCM 默认把截图安进**主 PDF 的 A.1 Interactive Demo**（模板已留好 A.1 占位，
+> demo 阶段用 `--target main` 整段写入），另编独立 `paper_appendix/` 时改走英文附录。
+> 页数/附录规则按 `paper/structure.json.publication`。
+
 **产出的就是 `demo/demo.html` 这一个文件 —— 不要拆成 `index.html` + `app.js` + `data.js` +
 `style.css`。** 提交件里它独立存在、名字就叫 `demo.html`，双击即用、离线可用，所以：
 
@@ -180,7 +185,9 @@ B. 预计算查表（公式复杂时）：需要 python 拟合/优化/数值积�
    - **不要自己去改 `A_appendix.tex`**。附录的图号是手打的纯文本（`\appfigure` 用 `\caption*`，
      不产生编号），在最前面插一张新图要把后面 7 张连同 6 处行文按号指路一起顺延；而且这几段要
      整段可替换 —— 脚本按注释界标整段摘除再插入，幂等（本阶段重跑不会插出第二段）。
-   - 标题、图题、编号都由脚本写死：`demo 交互式网页与工程实现展示` / `图 A1：交互式网页首屏`。
+   - 标题、图题、编号由脚本按 `paper/structure.json.language` 写死：中文
+     `demo 交互式网页与工程实现展示` / `图 A1：交互式网页首屏`；英文
+     `Interactive Web Demo and Implementation` / `Figure A1: Interactive web demo (first screen)`。
      `--intro` 为空的会被脚本拒绝（只放一张光图不算数）。
    - 位置是「所有 A.x 小节之前」，不是"A.1 标题之后"。插在 A.1 标题与它的正文之间会
      把 A.1 劈成两半。参考件里 demo 是自成一段打头、A.1 完整跟在后面。
@@ -189,7 +196,17 @@ B. 预计算查表（公式复杂时）：需要 python 拟合/优化/数值积�
    - 为什么这一步由本阶段做、而不是回退到 ⑭：⑯ 排在 ⑭⑮ 之后，而这张图只有本阶段才产得出来。
      `附录A.pdf` 没有哈希绑定（`lib/publication/checks.py` 只绑 `paper/main.pdf`），重编它不
      破坏任何绑定；本阶段收尾时驱动会自动重打包交付件，提交包里那份 `附录A.pdf` 会跟着更新。
-   - **正文一个字都不许动** —— 正文已经写满 30 页额度（摘要 1 + 正文 29），本阶段只进附录。
+   - **正文一个字都不许动** —— 本阶段只进附录；CUMCM 正文按 30 页额度，英文模板按
+     `paper/structure.json.publication`，MCM 没有独立附录时只留 demo 目录。
+   - **APMCM 主 PDF（默认）**：A.1 已由模板预留，命令改用 `--target main`：
+     ```bash
+     python lib/web/appendix_demo_figure.py --target main --png demo/shot_1_default.png --intro _tmp/demo_intro.tex
+     cd paper && xelatex -interaction=nonstopmode main.tex && xelatex -interaction=nonstopmode main.tex
+     ```
+     它把截图复制成 `paper/figures/fig_demo.pdf` 并把 A.1 整段替换成
+     「Interactive Demo → 介绍 → 截图」；A.2/A.3 等原有小节保持不动。**主 PDF 是
+     哈希绑定的**：重编译后按 `python -m lib.publication check` 的提示重绑
+     `paper/page-map.json`（以及公式复核的 PDF SHA）；独立 `附录A.pdf` 重编即可。
 7. 写 DEMO_REPORT：列出每个交互项对应的数据来源、计算方式（重算 or 查表+插值）、截图清单、以及"建议用户后期美化/增强的点"（如配色、响应式、移动端适配）。另加一张**三维视图清单**：每张三维视图的 模型方程来源 / 数据来源 / 可调参数 / 网格分辨率与每帧四边形数（`scene.stats()` 的实测值）/ 是否用了视觉放大（用了就写明倍数与理由）。若整题非物理类且主视图是二维图表，写一行 `主视图：二维图表（非物理建模类）` 即可；不再要求三维豁免。
 
 ## 参考

@@ -174,9 +174,7 @@
   "quality": {
     "minimum_width_px": 800,
     "minimum_height_px": 480,
-    "maximum_dark_border_ratio": 0.35,
-    "require_automated_pass": true,
-    "require_visual_review": true
+    "maximum_dark_border_ratio": 0.35
   },
   "_chart_mix_note": "选型按 claim 与数据形态决定，折线是最后手段而不是默认；场分布优先 field_raincloud/raincloud，离散时刻优先 grouped_bars/dot_interval，只有真正需要连续轨迹时才用 profiles。每个主图至少给 2 个不同视觉编码的候选，由 ⑦ 渲染后按 claim 支持/信息密度/可读性选择；淘汰理由必须写进报告。同一 (claim_id, atlas, fields) 证据只出一张图。",
   "chart_mix": {

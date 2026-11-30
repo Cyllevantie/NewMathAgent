@@ -84,6 +84,28 @@ class CommentStyleTests(unittest.TestCase):
             p.write_text("# ----- 旧横幅 -----\n", encoding="utf-8")
         self.assertEqual(load_mod().find_issues(self.root), [])
 
+    def test_english_template_flags_chinese_comments_and_docstrings(self):
+        (self.root / "runtime").mkdir()
+        (self.root / "runtime/effective_profile.json").write_text(
+            '{"schema_version": 1, "language": "en"}\n', encoding="utf-8")
+        (self.root / "code/bad.py").write_text(
+            "# 中文注释\n\n"
+            "def f():\n"
+            '    """中文说明"""\n'
+            "    return 1\n", encoding="utf-8")
+        issues = load_mod().find_issues(self.root)
+        self.assertEqual([(i["line"], i["kind"]) for i in issues],
+                         [(1, "language"), (4, "language")])
+
+    def test_chinese_template_keeps_chinese_comments(self):
+        (self.root / "runtime").mkdir()
+        (self.root / "runtime/effective_profile.json").write_text(
+            '{"schema_version": 1, "language": "zh"}\n', encoding="utf-8")
+        (self.root / "code/good.py").write_text(
+            "# 中文注释\n\ndef f():\n    \"\"\"中文说明\"\"\"\n    return 1\n",
+            encoding="utf-8")
+        self.assertEqual(load_mod().find_issues(self.root), [])
+
 
 if __name__ == "__main__":
     unittest.main()

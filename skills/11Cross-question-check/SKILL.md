@@ -60,8 +60,8 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/CROSS_QUESTION
 
 1. 符号/命名冲突：不同子问题是否出现"同名不同义"或"同义不同名"；符号表中是否统一。全局涉及的概念（如达标阈值、风险分级、关键统计量）各问写法是否一致。
 2. 数据与窗口口径一致：各问使用的数据子集、窗口/范围（如时间或空间范围）、缺失处理、单位是否一致；凡数字口径不同（如记录级 vs 个体级）是否在各问都被正确标注且不混淆。
-3. 前问结论被后问正确引用：后问是否用对前问的结论/参数（如问题二三的模型基线、问题二与问题三的推荐时点是否互洽）；把前问结论当输入时有没有改口径。
-4. 结论自洽：两问如果都在回答相近问题（如都是"最优时点"），结论之间是否矛盾（例如一问说不分组、另一问给了分组，必须有桥接解释；不准静默矛盾）。
+3. 前问结论被后问正确引用：后问是否用对前问的结论/参数（如前序子问题的模型基线、相邻子问题的推荐时点是否互洽）；把前问结论当输入时有没有改口径。英文单问题模板（如 APMCM 默认一个 `model` 角色）按模型段与评价段的互洽核对，不硬套“问题二/三”。
+4. 结论自洽：相邻子问题如果都在回答相近问题（如都是"最优时点"），结论之间是否矛盾（例如一问说不分组、另一问给了分组，必须有桥接解释；不准静默矛盾）。
 5. 数值量级协调：不同问报告的同一指标量级是否一致；可疑跳变要标记。
 6. 对"跨问复用结果"做反向抽查：若某问结论强依赖另一问的中间值，独立口算/复核该中间值是否成立。
 
@@ -77,11 +77,11 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/CROSS_QUESTION
 
 | 交付面 | 必查内容 |
 |---|---|
-| `paper/sections/*.tex`、`paper/blocks/abstract.tex` | 符号/口径/结论/数值；所有正文图题 |
-| `paper_appendix/sections/*.tex` | 同上；**所有 `\appfigure` 题注**（附录最容易漏） |
+| `paper/sections/*.tex`、`paper/blocks/abstract.tex` 或英文模板的 `paper/blocks/summary.tex` | 符号/口径/结论/数值；所有正文图题 |
+| `paper_appendix/sections/*.tex`（存在时；英文模板可无独立附录） | 同上；**所有 `\appfigure` 题注**（附录最容易漏） |
 | 全部 `\paperfigure` / `\paperfigurepair` / `\paperfigurepairw` / `\paperfigurestack` / `\appfigure` | 题注 vs 图内文字 vs `figures/manifest.json` 的 `caption`/`claim` 三者口径 |
 | `figures/manifest.json` | 每个图的 `caption`/`claim` 与正文/附录称法 |
-| `paper/main.pdf`、`paper_appendix/main.pdf` | `pdftotext -enc UTF-8` 文本层：题注与正文两句话是否同时印在交付件里 |
+| `paper/main.pdf`；存在 `paper_appendix/main.pdf` 时一并 | `pdftotext -enc UTF-8` 文本层：题注与正文两句话是否同时印在交付件里 |
 | `results/*.json`、三份 reports | 跨问数值与口径 |
 
 开工先跑机械清单（只枚举、不判真伪；判真伪仍是你的活）：

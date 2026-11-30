@@ -1,6 +1,6 @@
 ---
 name: 3Modeling-review-gate
-description: "建模评审与机理校验门禁（建模定稿前）：独立复核 2Modeling-design 的数学正确性、题意权衡、领域机理、数据严谨性与创新台账（基线/失败模式/可证伪 test/主答案护栏/朴素基线）。输出 PASS/FAIL，FAIL 附修改清单退回建模；只有 PASS 才进代码阶段。"
+description: "建模评审与机理校验门禁（建模定稿前）：独立复核 2Modeling-design 的数学正确性、设计数学/证明义务（恒等式/前提/端点覆盖/协议 well-defined）、题意权衡、领域机理、数据严谨性与创新台账（基线/失败模式/可证伪 test/主答案护栏/朴素基线）。输出 PASS/FAIL，FAIL 附修改清单退回建模；只有 PASS 才进代码阶段。"
 allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebFetch
 ---
 
@@ -51,20 +51,37 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 - 每条结论附证据与具体修改清单（明确到"目标函数第几项应改成什么""应加哪条约束""哪个特征不该作主变量、应改用什么"）
 - **创新审计表**：`ID / kind / 基线 / 失败模式 / 可证伪命题 / 预测增量 / 主答案护栏（innovation）/ 贡献证据（contribution）/ test / 状态 / 判定`；
   逐条说明“这个候选是核心创新、supporting、模型贡献，还是应该淘汰”，并给证据。
+- **语义闭合表**：至少列出每个负控制/反演/消融、回退或优先级、模型选择/组合、配对评价的
+  `规则 / 触发或分支 / 回退或选择 / 对照或控制 / 能失败的探针 / 评价支撑 / 结论`；
+  没有对照或评价支撑的行不能记 PASS。通用判据见 `references/semantic-closure.md`。
 - 末尾给整题总体结论：APPROVED（放行进代码）/ REVISE（退回建模手）
 - 收尾必写（防 no_report 白跑）：全部结论确定后，**最后一动必须是 Write/更新 `reports/MODELING_REVIEW_REPORT.md`**，写完即结束；不要"想好结论就停"。若这是 no_report 重试轮（上一轮已做主体分析只是没落报告），**直接续着汇总写报告，不要重做审查**。落盘后可自查 `test -s reports/MODELING_REVIEW_REPORT.md`。
 
-Web 裁决侧车（content-quality 启用时）：另写 `reports/MODELING_REVIEW_REPORT.verdict.json`（v2；本阶段必查 ID 由驱动注入：task_fidelity/quantifiers/stochastic_semantics/model_assumptions）。结构、category 路由与锚点要求见 `docs/CONTENT_QUALITY.md`「问题分类与机器裁决」——**题意/约束/随机过程/实现缺陷即使标 soft 也回 analysis/code，不得写成措辞问题**；必须独立对照 request/problem.md 原文复核量词（所有 vs 至少一个）、覆盖语义（全部面积 vs 发生过一次）、时间基期（固定基期 vs 连乘）。 报告末尾裁决行与 JSON `status` 必须一致；程序校验不通过一律 UNVERIFIED，重试或披露不构成放行。
+## 设计数学与证明义务（③ 的硬项，前移自 ⑩）
+
+⑩ 默认设计已经由 ③ 认证过；设计层的数学/证明问题必须在进入代码前解决，不能留到论文门禁。对每个会进论文的定理、命题、引理、恒等式、选择规则、阈值或协议，逐条填：
+
+| ID | 设计条目（公式/规则） | 前提 | 推导或反例 | 端点/覆盖/适用范围 | well-defined？ | 可证伪探针 | 判定 |
+|---|---|---|---|---|---|---|---|
+
+- **推导/反例**：设计声称的恒等式、端点关系、单调性、最优性、可加性等，必须有等式级推导；找不到证明就主动找反例，不许只写“显然”。
+- **端点/覆盖**：箱平均、积分、窗口、留出、分箱等对象，写清起点/终点/覆盖比例；`T` 与 `T_cov` 这类区别必须在设计里定义。
+- **协议 well-defined**：凡是“只用/必须/不得/写死”的拟合、选择、重采样、阈值、基线规则，写清数据作用域（全量/训练/留出/折内）和可执行判据；只写在论文里不算。
+- **可证伪探针**：每条给出一个能失败的检查（数值恒等、边界反例、留出重估、端点对照）；没有探针的“证明”不算认证。
+- 任何一行不通过 → 侧车 `design_proof` failed，`category=task_interpretation`，回 ② 建模设计；不要把设计数学问题留给 ⑩ 的论文措辞。
+- 本题确实没有强数学对象时，`design_proof` 标 `not_applicable` 并给实际依据，不能空白。
+
+Web 裁决侧车（content-quality 启用时）：另写 `reports/MODELING_REVIEW_REPORT.verdict.json`（v2；本阶段必查 ID 由驱动注入：task_fidelity/quantifiers/stochastic_semantics/model_assumptions/design_proof）。结构、category 路由与锚点要求见 `docs/CONTENT_QUALITY.md`「问题分类与机器裁决」——**题意/约束/随机过程/实现缺陷即使标 soft 也回 analysis/code，不得写成措辞问题**；必须独立对照 request/problem.md 原文复核量词（所有 vs 至少一个）、覆盖语义（全部面积 vs 发生过一次）、时间基期（固定基期 vs 连乘）。 报告末尾裁决行与 JSON `status` 必须一致；程序校验不通过一律 UNVERIFIED，重试或披露不构成放行。
 
 侧车里只有两条通道，选错通道 = 白写。 先把机制看准（下面三条是机制事实，不是推测）：
 
 1. `issues` 是拦链通道，而且在这个门禁里 `severity` 写什么都等于 `hard`。
-   侧车的 `issues` 每条都必须挂 `check_ids`（指向确已 failed 的必查项），而本阶段的四个必查项
-   `task_fidelity` / `quantifiers` / `stochastic_semantics` / `model_assumptions` 全部在
-   驱动的 `RESULT_CHECK_CATEGORY` 反推表里 —— 于是每条 issue 的 `category` 都会被反推成
+   侧车的 `issues` 每条都必须挂 `check_ids`（指向确已 failed 的必查项），而本阶段的五个必查项
+   `task_fidelity` / `quantifiers` / `stochastic_semantics` / `model_assumptions` / `design_proof`
+   全部在驱动的 `RESULT_CHECK_CATEGORY` 反推表里 —— 于是每条 issue 的 `category` 都会被反推成
    实质类（`task_interpretation` / `constraint_model` / `stochastic_model`），`severity` 一律 `hard`。
    写 `severity: "soft"` 或 `"info"` 完全不起作用，只是把「自认为它不重」写进去了而已。
-   （本阶段是六个门禁里唯一四个必查项全被锁死的；别的门禁有未锁的检查项，soft 才可能作数。）
+   （本阶段是六个门禁里唯一所有必查项都被锁死的；别的门禁有未锁的检查项，soft 才可能作数。）
 2. `advisories` 是不拦链通道 —— 这才是不改数值的登记类问题的去处（见下）。
 3. 别拿通道当挡箭牌：实质缺陷塞进 `advisories` 就是洗白，驱动会按 category 判它不合规。
 
@@ -73,7 +90,7 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/MODELING_REVIE
 | 缺陷的实质 | 去哪 | 后果 |
 |---|---|---|
 | 判据/约束/量词/随机过程/实现/前提/证明本身的缺陷 | `issues`（category 填实质类） | 拦链 → 退回 analysis 改 |
-| 建模报告自身的登记数不符、自述与正文不符、命名前后不一、证据摘录陈旧、编号串位、交叉引用指错、措辞过强 | `advisories` + category `report_wording` | 不拦链，且路由回 ② 建模设计（写那份报告的阶段）—— 下次回退到 ② 时会随回执交给它 |
+| 建模报告自身的登记数不符、自述与正文不符、命名前后不一、证据摘录陈旧、编号串位、交叉引用指错、措辞过强 | `advisories` + category `report_wording` | 不拦链，且路由回 ② 建模设计（写那份报告的阶段）—— 下次回退到 ② 时会随回执交给它。预注册协议/判据/阈值/选择规则与代码不符除外：那类是 `implementation` → ④ |
 | 论文侧（写成稿之后的）措辞/版式/图 | `advisories` + category `claim` / `presentation` / `diagram` | 不拦链，分别转给 write / format / drawio |
 
 报告层 vs 论文侧别填混：建议说的是建模报告（`reports/ANALYSIS_MODELING_REPORT.md`）里的话
@@ -223,6 +240,28 @@ python lib/web/check_innovation.py --stage design
 - 只是报告里的“创新点”措辞与台账不一致 = `advisories` + `report_wording`，
   不拦链，但必须在下一次回退时改掉。
 
+### ⑥ 语义闭合与可证伪控制（必做）
+
+对每个负控制、反演/置换/消融、回退/优先级、模型选择/组合、配对评价，逐项检查：
+
+- **负控制能失败**：说明哪种错误实现会让它失败；若是参数换序/轴镜像/公式恒等变形，
+  先做代数化简，恒等通过的控制不算控制；探针必须跑“正确实现 + 故意错误实现”两次。
+- **回退全序**：触发条件、A→B→C 顺序、是否允许直接退常数、回退后评价集是否变化；
+  设计和下游契约不能各写一套。
+- **选择/组合闭合**：指标、阈值、方向、tie-break、分组依据、评价支撑都要预先写死；
+  不允许看到结果后改组或改主模型。
+- **协议不可事后改**：预注册的判据/阈值/选择规则/重采样拟合口径与代码不符时，只能 ② 出新版
+  设计 + ③ 复评；不得由 ⑤ 用 `report_wording` 改设计句来迁就代码。
+- **协议量清单**：设计里每个依赖数据拟合/选择的量（系数/权重、正则/平滑/超参数、阈值、特征集、
+  插补/归一化统计量、模型选择与停止规则）要在设计报告中成组列出并写清拟合集合；④ 建契约时
+  逐个登记。
+- **配对同支撑**：nowcast/forecast、模型/持续法、同时刻/滞后对照必须同目标、同行/帧集合；
+  `valid`、`affected`、`forecast` 等掩膜相交后的样本要一致；缺失/未响应要事先定义。
+- **表格留痕**：把上述规则写进 `MODELING_REVIEW_REPORT.md` 的语义闭合表；复评轮也要对
+  **改动过的设计块**重跑这张表，不能只复核上一轮 R-01…R-17 的关闭状态。
+
+示例与判据见 `references/semantic-closure.md`；示例只作说明，不要求逐字套用。
+
 ## 执行方式（关键：职责拆开、各用独立子 agent，防上下文稀释）
 
 设计原则：**不要在一个上下文里同时审"数学 + 题意 + 机理 + 数据 + 创新"五件事**——审查维度堆在一起会互相稀释，每个都审不深。正确做法是每个维度 spawn 一个只盯该维度的独立子 agent，各写各的结论，最后汇总。
@@ -231,7 +270,9 @@ python lib/web/check_innovation.py --stage design
 2. 当前会话只做汇总与裁决，不亲自逐问深审（避免"写模型的人审自己"+ 上下文过载）。**尤其不要自己造求解器/复算脚本去验证子 agent 的结论**——那是子 agent 的活，而且它会在关键路径上串行烧时间：报告只有你能写，你的复算却有替代品。反例：主 agent 自写 ODE 求解器并反复调试，吃掉本阶段大半时间，四个维度一个都没定稿。要抽查就用几分钟内跑得完的短脚本，只验子 agent 给出的具体数字（如 `ROUND_HALF_UP(0.14995,4)` 这种一行式），不重做它的推导。
 3. 按 `../_references/stage_discipline.md` 八建 `.fma_panel_lock`，按 §八.6 的并发上限分批 spawn **5 个**独立子 agent（每批 ≤4，前一批收齐再开下一批；内存不足再按内存档位降），每个只领一个维度；收齐后删锁再写最终报告/裁决：
    - `review-math`：只审 ①数学正确性（公式/量纲/边界/可解/符号一致 + 数值方案/事件/守恒/降维验证）
+     以及 ⑥ 的负控制可失败性/恒等式检查；每个控制必须给出错误实现下会失败的探针
    - `review-intent`：只审 ②题意权衡（目标/约束/退化解/保障率是否硬约束 + 事件/输出/坐标/全程语义）
+     以及 ⑥ 的回退顺序、选择/组合规则、配对评价支撑
    - `review-mechanism`：只审 ③领域机理（对照 LITERATURE_DIRECTION 的主变量/因果/去偏 + 单因子归因/负控制）
    - `review-data-design`：只审 ④数据严谨性预检（分析单位/样本量/标签口径/泄漏设计/缺失）
    - `review-innovation`：只审 ⑤创新审计（kind 分流：innovation 的基线/失败模式/test/delta/核心数量；
@@ -239,6 +280,8 @@ python lib/web/check_innovation.py --stage design
    给每个子 agent：对应那条检查的原文 + ANALYSIS_MODELING_REPORT.md +（mechanism 那个还需）LITERATURE_DIRECTION.md +（innovation 那个还需）INNOVATION_LEDGER.json；要求只输出该维度的 PASS/FAIL/修改清单，**禁止越界评其它维度**。
 4. 每回来一维就回填一次骨架报告（§六·6.1），别等五份齐了再一起写。五份齐了再定稿裁决：任一维度判 FAIL 且有具体证据 → 整题 REVISE（把对应维度的修改清单作为回执）。
 5. 复查仍 FAIL 的维度：写明分歧，转黄灯由用户选「再试一次 / 回退到某阶段 / 接受并披露」——本阶段不再自动重试。
+6. **复评轮不能只复述旧回执**：只要 ② 改动了设计块，就必须对改动块重跑 ⑥ 语义闭合表；
+   上一轮 R-01…R-17 全部关闭，不等于新改的 Q3 控制/回退/选择/评价支撑已经闭合。
 
 ## 门禁动作
 

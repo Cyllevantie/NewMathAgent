@@ -221,10 +221,13 @@ def check(args, report: Report) -> None:
         report.issue("claims_empty", "claims", "claims 不能为空")
         return
 
-    map_doc = load_input(
-        input_path(args.map_path, DEFAULT_MAP_PATH), report,
-        "figure_map.json", "--map", required=False, default=DEFAULT_MAP_PATH,
-    )
+    # ④/⑤ 显式传入工作区 CLAIMS 时只查命题；⑧ 显式传入两份文件时才对账。
+    map_doc = None
+    if args.map_path or not args.claims:
+        map_doc = load_input(
+            input_path(args.map_path, DEFAULT_MAP_PATH), report,
+            "figure_map.json", "--map", required=False, default=DEFAULT_MAP_PATH,
+        )
     referenced = _map_referenced_ids(map_doc) if map_doc is not None else None
 
     by_type = {claim_type: 0 for claim_type in CLAIM_TYPES}

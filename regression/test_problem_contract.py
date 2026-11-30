@@ -373,6 +373,20 @@ class ProblemContractTests(unittest.TestCase):
         ids = {item["id"] for item in self._hard()}
         self.assertIn("plate-window.paper", ids)
 
+    def test_english_paper_uses_en_anchor_fields(self):
+        self.contract["delivery"][0]["paper_tokens"] = ["结束时间"]
+        self.contract["delivery"][0]["paper_tokens_en"] = ["7200 s"]
+        self._write_contract()
+        (self.root / "paper" / "sections").mkdir(parents=True)
+        (self.root / "paper" / "structure.json").write_text(
+            json.dumps({"template": "en/apmcm-latex", "language": "en"}), encoding="utf-8")
+        body = self.root / "paper" / "sections" / "body.tex"
+        body.write_text("The plate is integrated to 7200 s.\n", encoding="utf-8")
+        self.assertEqual(self._hard(), [])
+        body.write_text("The plate is integrated to the end.\n", encoding="utf-8")
+        ids = {item["id"] for item in self._hard()}
+        self.assertIn("plate-window.paper", ids)
+
     def test_floor_only_runs_when_switch_exists(self):
         self.assertIsNone(floor(self.root, "audit"),
                           "没有 config/problem_contract.json 时不能拦门禁")

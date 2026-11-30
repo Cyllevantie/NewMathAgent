@@ -106,7 +106,8 @@ class AtlasTemplateApiTests(unittest.TestCase):
         with studio.style(self.ctx):
             studio.field_panel(ax, r, t, np.outer(t, r), self.ctx,
                                kind="contour", quantity="temperature")
-        self.assertIn("温度", fig.axes[-1].get_ylabel())
+        expected = "温度" if self.ctx.language == "zh" else "Temperature"
+        self.assertIn(expected, fig.axes[-1].get_ylabel())
 
     def test_field_heatmap_draws_a_supplied_level(self):
         fig = studio.canvas(self.ctx, width_mm=80, height_mm=60,

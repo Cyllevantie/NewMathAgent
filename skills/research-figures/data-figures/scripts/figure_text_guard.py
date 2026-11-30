@@ -4,15 +4,17 @@
 `studio.save_figure` and `plate_common.save` call this **before** writing the
 PDF/PNG, so the generator cannot register a figure that would fail the later
 `language_check` / `audit_studio` / `director.gate` pass.  The PDF/drawio
-checks remain a backstop for language/text-shape rules; panel letters are
-enforced here and in `check_roadmap_design`.
+checks remain a backstop for language/text-shape rules; uppercase panel labels
+are added by `render_panels`, and lowercase panel letters are rejected here and
+in `check_roadmap_design`.
 
 It checks the *text objects*, not the rendered bytes:
 
 * template language and text shape (via `language_check.span_problems`):
-  no ``x=y``, no ``·`` separators, no internal file names, no panel letters,
-  no ``Panel a:`` sentences, no source/note footnotes;
-* no whole-figure title: `fig.suptitle` or a top-edge `fig.text`;
+  no ``x=y``, no ``·`` separators, no internal file names, no lowercase panel
+  letters, no ``Panel a:`` sentences, no source/note footnotes;
+* no whole-figure title: `fig.suptitle` or a top-edge `fig.text` (uppercase
+  panel labels carry ``_fma_panel_letter`` and are not titles);
 * static script hygiene: no ``bbox_inches='tight'`` on a deliverable, no
   ``cmap='jet'/'rainbow'``, no ``fig.suptitle(...)`` in the render script.
 """
@@ -48,6 +50,8 @@ def _is_top_figure_text(text) -> bool:
     ``fig.text``/``fig.suptitle`` at the top is a whole-figure title.
     """
     if getattr(text, "axes", None) is not None:
+        return False
+    if getattr(text, "_fma_panel_letter", False):
         return False
     try:
         _x, y = text.get_position()
@@ -166,7 +170,7 @@ def text_problems(fig, root: str | Path, language: str | None = None) -> list[st
             continue
         if (where.startswith("图文本") or where.endswith("标题")
                 or where.endswith("角标")):
-            problem = language_check.panel_letter_problem(text)
+            problem = language_check.panel_letter_problem(text, allow_uppercase=True)
             if problem:
                 problems.append(f"{where}: {problem}")
                 continue

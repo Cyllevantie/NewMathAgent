@@ -18,30 +18,58 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 ## 模板族与 `_base` 共享层
 
-**本阶段写 `sections/`、`blocks/`（内容）与 `paper/paper-structure.tex`（生成物），不碰 `paper/_base/` 与 `main.tex` 外壳** ——
+**本阶段写 `sections/`、`blocks/`（内容）与 `paper/paper-structure.tex`（生成物），不碰 `paper/_base/`、`paper/base/` 与 `main.tex` 外壳** ——
 后者是 14Layout-and-format 的领地（见 `../14Layout-and-format/SKILL.md` 的「阶段边界」小节）。复制模板后先按步骤 2.5 生成结构计划，再按宏写作。
 
-磁盘上现有的模板族（当前只有一族，作为默认）：
+磁盘上现有的模板族：
 
 ```text
-templates/zh/cumcm-latex/main.tex     # 全国大学生数学建模竞赛（电子版）
+templates/zh/cumcm-latex/main.tex     # 全国大学生数学建模竞赛（电子版，中文）
+templates/en/apmcm-latex/main.tex     # 亚太杯 APMCM（英文）
+templates/en/mcm-latex/main.tex       # 美赛 MCM/ICM（英文）
 ```
 
-当前所有中文赛事先用 `zh/cumcm-latex` 作为默认模板。要新增模板族，在 `templates/zh/`
-下复制 `cumcm-latex/`，只改封面/标题编号/摘要页等赛事差异；通用排版规范全在 `_base/` 里，不必重抄。
+中文赛事用 `zh/cumcm-latex`；APMCM 用 `en/apmcm-latex`；MCM/ICM 用 `en/mcm-latex`。
+要新增中文族，在 `templates/zh/` 下复制 `cumcm-latex/`，只改封面/标题编号/摘要页等赛事差异；
+要新增英文族，在 `templates/en/` 下复制 `apmcm-latex/` 或 `mcm-latex/`，共用 `templates/en/base/`。
 
-所有模板族共享三层基础（复制模板时必须把 `_base/` 一并复制到 `paper/_base/`）：
+**中文族共享 `templates/_base/`**（ctexart、宋体/黑体、中文编号）；复制时把 `_base/` 复制到 `paper/_base/`。
+**英文族共享 `templates/en/base/`**（article、Times、英文编号/页眉）；复制时把 `en/base/` 复制到 `paper/base/`。
+不要把中文 `_base/` 复制进英文模板。
 
 ```text
-templates/_base/preamble.tex    页面/字体/行距/标题/caption/表格/浮动体/代码/断行
+templates/_base/preamble.tex    中文页面/字体/行距/标题/caption/表格/浮动体/代码/断行
 templates/_base/macros.tex      \papertitle \abstractcn \referencescn \appendixAcn
                                 \threelinetable \papertablehalf \paperfigure
                                 \paperfigurepair \paperfigurepairw
                                 \paperfigurestack \appfigure
 templates/_base/math-style.tex  数学字体与环境
+templates/en/base/preamble.tex  英文 article/Times/页眉/caption/图表
+templates/en/base/macros.tex    英文 summary/references/AI report/paperfigure 宏
+templates/en/base/math-style.tex 英文数学环境
 ```
 
 `main.tex` 只保留稳定外壳：`\documentclass` + `_base` 输入 + 结果登记/断行/孤行/附录 labels + `\input{paper-structure.tex}`；标题、摘要、AI 段、参考文献、末页清单在 `blocks/`。模板族还带 `roles.json`（角色 → 文件/block 的实现表）与默认 `paper-structure.tex`；结构由本阶段步骤 2.5 生成，⑭ 只读。
+
+**英文模板（APMCM/MCM）先读 `references/english-writing.md`；`en/apmcm-latex` 再读
+`references/apmcm-format.md`**（参考文献 `[M]`/`[J]` 与附录软件/源码段只按 APMCM 这份执行，
+不套 MCM）：先运行
+`python -m lib.paper_content scaffold --root .` 生成 `reports/PAPER_CONTENT_PLAN.json`
+（语言中立的事实/claim/图表计划），再直接写英文；不要先写中文论文再翻译。
+确认后把计划 `status` 改成 `final`。术语先跑
+`python -m lib.paper_content terms --root .`（从英文 Notations、`config/paper_terms_vocabulary.json`
+的术语种子与 `DATA_MANIFEST` 补候选；种子表归本题所有，可按学科扩充；手写优先，不翻译）；
+输出里的 `unresolved` 是生成器不认识的字段/中文描述，作为 ⑨ 的
+核对清单。按 `reports/` 与 `DATA_MANIFEST` 的实际含义和学科惯用英文名直接生成
+`id/english`，需要时补 `definition/source`，再跑一次 `terms` 合并。专业名词按领域
+用法写，不要因为生成器没识别就空着或逐字直译。统一后按
+`reports/PAPER_TERMS.json` 取词；图内显示名用
+`labels.en.json` / `FIGURE_LABELS.json:labels_en`。收尾跑
+`python -m lib.paper_content check --root .` 与 `python lib/web/check_skeleton.py`。
+前者逐项核图注/表题/表头/表体单元格英文、图文件与渲染 PDF、计划图是否插入；
+MCM 的 AI 报告以 `reports/AI_TOOL_USAGE.json` 为事实源，写在
+`paper/blocks/ai_report.tex`；工具名/用途/query/output/人工核验缺项、含中文或身份信息、
+位置不在最后、或 `publication` 把 `ai_statement` 计入 25 页都会被判失败。
 
 **用宏写作，不要手写环境**（format 阶段会核对）：
 
@@ -52,7 +80,8 @@ templates/_base/math-style.tex  数学字体与环境
 \threelinetable{表 1\quad 标题}{@{}L{0.3\textwidth}L{0.6\textwidth}@{}}{表头}{表体}
 ```
 
-图注只写主体与要点，一行。证据表（精度–代价、观测/代理/预测、实验台账、
+图注只写主体与要点，一行。需要字母区分的多面板图，正文引用用 A/B/C… 指代面板；2 个并排对比或同 claim 同字段的面板不加字母。图注仍只写主体，不列面板。
+证据表（精度–代价、观测/代理/预测、实验台账、
 条件化主表、全链对账、参数继承、被否决方案）的列/行写法见
 `references/evidence-tables.md`；不要在正文手写 `table`/`tabular` 环境。
 需要“主张—证据—核验”表时，先跑
@@ -165,8 +194,9 @@ MCM/ICM/COMAP 一律使用英文（赛事强制，用户要求中文时应说明
 
 ```text
 全国赛/国赛/CUMCM -> zh/cumcm-latex
-其他中文赛事       -> zh/cumcm-latex（当前唯一的默认族）
-MCM/ICM/COMAP     -> 暂无英文族；需要时在 templates/en/ 下新建（不要直接拿中文族交英文稿）
+其他中文赛事       -> zh/cumcm-latex（中文默认族）
+亚太杯/APMCM      -> en/apmcm-latex（英文）
+MCM/ICM/COMAP     -> en/mcm-latex（英文）
 ```
 
 ### 步骤 2：准备模板
@@ -174,10 +204,13 @@ MCM/ICM/COMAP     -> 暂无英文族；需要时在 templates/en/ 下新建（�
 用以下命令检查捆绑模板是否可访问（`SKILL_DIR` 为本 skill 所在目录）：
 
 ```bash
-ls "$SKILL_DIR/templates/zh/cumcm-latex/main.tex" 2>/dev/null && echo "OK" || echo "MISSING"
+TEMPLATE="en/apmcm-latex"   # 用步骤 1 选定的模板键，如 zh/cumcm-latex / en/apmcm-latex / en/mcm-latex
+ls "$SKILL_DIR/templates/$TEMPLATE/main.tex" 2>/dev/null && echo "OK" || echo "MISSING"
 ```
 
-- **文件存在（OK）**：建两个工程（正文一个、附录一个）——
+- **文件存在（OK）**：按模板族准备工程。
+
+  **中文族（CUMCM）**：建正文 + 独立附录两个工程——
   ```bash
   # ① 正文工程
   cp -r "$SKILL_DIR/templates/zh/cumcm-latex/." paper/
@@ -189,18 +222,44 @@ ls "$SKILL_DIR/templates/zh/cumcm-latex/main.tex" 2>/dev/null && echo "OK" || ec
   cp -r "$SKILL_DIR/templates/_base" paper_appendix/_base
   cp paper/references.tex paper_appendix/ 2>/dev/null || true   # 附录里也要引文献时用
   ```
-  > 提交件是两个 PDF —— `正文.pdf`（末页是支撑材料清单表）与
-  > `附录A.pdf`（补充推导/图表）。`appendix/main.tex` 就是后者的入口，`\input{_base/…}`
-  > 的相对路径在 `paper_appendix/` 内自洽，所以 `_base/` 要各复制一份。
-  当前默认族固定为 `zh/cumcm-latex`；新增族后才按步骤 1 的映射选择，不要因为目录名不匹配就走下面的重建分支。
-- **文件不存在（MISSING）**：说明 skill 未完整安装或在沙箱中，此时依照本 SKILL.md 步骤 3 列出的对应节文件结构，从零重建最小可编译 LaTeX 框架，并在 `paper/` 内注明"重建自 cumcm-latex 结构"。
+
+  **英文族（APMCM / MCM）**：只有一个正文工程；`en/base/` 随族复制——
+  ```bash
+  # 以 APMCM 为例；MCM 把 en/apmcm-latex 换成 en/mcm-latex
+  cp -r "$SKILL_DIR/templates/en/apmcm-latex/." paper/
+  cp -r "$SKILL_DIR/templates/en/base" paper/base
+  rm -rf paper/appendix                                 # 默认附录已在主 PDF 内
+  # APMCM 的签字 Control Sheet 由用户自行找表、签字和上传；
+  # MCM 的 AI 报告在论文末尾
+  # APMCM 默认在正文 PDF 末尾启用 appendix 角色，顺序固定为
+  #   A.1 Interactive Demo（demo 截图）→ A.2 补充图 → A.3 补充表
+  #   → A.4 Software and Source Code（软件/入口/源码位置）→ A.5 Source Code Listings；
+  # 只有显式关闭 appendix 角色、并把 publication.require_appendix 改成 false 后，
+  # 才改走独立 appendix 工程：
+  #   mkdir -p paper_appendix
+  #   cp -r "$SKILL_DIR/templates/en/apmcm-latex/appendix/." paper_appendix/
+  #   cp -r "$SKILL_DIR/templates/en/base" paper_appendix/base
+  #   附录图若有：cp -r paper/figures paper_appendix/figures
+  #   cd paper_appendix && xelatex main.tex && xelatex main.tex
+  # 二选一：默认附录进主 PDF；另编 paper_appendix 时先关掉 appendix 角色。
+  ```
+  > CUMCM / APMCM 的提交件根都按用途分组：根目录放论文 PDF（正文、`附录A.pdf`
+  > 与 AI 使用说明）和 `其余文件/`；代码、结果、`figures/data/`、`demo.html`、
+  > `运行说明.md` 进 `支撑材料/`，题目原始附件/数据进 `原始数据/`。用户从
+  > `支撑材料/` 选择文件打 `fj.zip` 包；Control Sheet 由用户自行找表、签字并上传。
+  > 英文 MCM 只提交一个 PDF（含 Summary/TOC/参考文献/附录，AI 报告在 25 页后）。
+  模板族按步骤 1 的映射选择，不要因为目录名不匹配就走重建分支。
+- **文件不存在（MISSING）**：说明 skill 未完整安装或在沙箱中，此时按同一个 `TEMPLATE` 的
+  `roles.json` / `sections/` 结构重建最小可编译 LaTeX 框架，并在 `paper/` 内注明重建来源；
+  不要默认退回 CUMCM 结构。
 
 > **复制语义（P1）**：上面是**首次初始化**的整目录复制。重跑 ⑨ 时
-> `paper/main.tex`（⑭ 的稳定外壳）与 `paper/_base/` 已存在就**不要覆盖**——
+> `paper/main.tex`（⑭ 的稳定外壳）与 `paper/_base/` 或 `paper/base/` 已存在就**不要覆盖**——
 > 只重新生成结构文件并写内容；模板源更新由 ⑭ 显式刷新。要覆盖 `sections/`/`blocks/`
 > 里的旧内容先归档到 `_tmp/`。
 
-复制完先各空跑一次编译（两个工程都要），确认模板层是好的再开始写正文：
+复制完先空跑一次编译（CUMCM 两个工程；英文一个 `paper/`，有 `paper_appendix/` 再编），
+确认模板层是好的再开始写正文：
 
 ```bash
 cd paper && xelatex -interaction=nonstopmode main.tex && xelatex -interaction=nonstopmode main.tex
@@ -214,10 +273,11 @@ cd paper && xelatex -interaction=nonstopmode main.tex && xelatex -interaction=no
 复制模板后、步骤 3/4 之前运行：
 
 ```bash
-python -m lib.paper_structure assemble --root . --template zh/cumcm-latex --out paper
+python -m lib.paper_structure assemble --root . --template <模板族> --out paper
+# 例：--template zh/cumcm-latex / en/apmcm-latex / en/mcm-latex
 ```
 
-- 输入：`templates/zh/cumcm-latex/roles.json`、模板默认 `structure.default.json`、
+- 输入：所选模板的 `roles.json`、模板默认 `structure.default.json`、
   `reports/INTAKE.json`、`reports/ANALYSIS_MODELING_REPORT.md`；
 - 输出：`paper/paper-structure.tex`（角色顺序）与 `paper/structure.json`（启用角色、顺序、N、页标记、交付物）；
 - **题面没有分问时，`problem_count` 以 ② 建模设计在 `ANALYSIS_MODELING_REPORT.md §子问题` 的记录为准**；
@@ -264,10 +324,12 @@ python -m lib.paper_structure assemble --root . --template zh/cumcm-latex --out 
 
 并给出两行汇总：
 
-- **正文图面** = 你实际决定放正文、且 `absorbed_by=—` 的图的 `W×H` 之和；按版心
-  163.2×259.3 mm 折算成页数（图注、上下留白另计）。
-- **正文可用文字页** = 30 个计页 − 摘要 1 页 − 正文图面页数。先扣图，再分配文字额度；
-  不要把 30 页全算成文字。
+- **正文图面** = 你实际决定放正文、且 `absorbed_by=—` 的图的 `W×H` 之和；按当前模板
+  实际版心折算成页数（CUMCM 163.2×259.3 mm；英文模板按 `figure_width_mm` 与实际版心，
+  图注、上下留白另计）。
+- **正文可用文字页** = `paper/structure.json.publication` 的 `max_counted_pages` 减去
+  policy 计入的前置页（CUMCM 摘要 1 页；APMCM Summary/Contents 不计；MCM 计入）再减
+  正文图面页数。先扣图，再分配文字额度；不要把上限全算成文字。
 
 规则：
 
@@ -277,8 +339,8 @@ python -m lib.paper_structure assemble --root . --template zh/cumcm-latex --out 
 - 每张附录图必须在 `正文承载` 里留痕；claim 含限制性结论时，`正文承载` 必须是
   `正文句：<章节>｜<正文原句>`，不能是 `细节补充`。不要求每张附录图都搬进正文。
 - 正文图面不够/太空时，**不要**为了凑面积把附录图硬搬回正文，也不要拆回重复图；
-  正文页数低于 25 时补实质内容（建模过程、求解细节、结果分析、对照与检验、局限），
-  不是补装饰图。
+  正文页数明显低于当前 policy 的可用额度时补实质内容（建模过程、求解细节、结果分析、
+  对照与检验、局限），不是补装饰图。
 - 正文图面过密（超过约 5–6 页）时，先把 `body_must=false` 的可选图迁到附录（保留
   `body_must=true` 的主图），再考虑删逐字重复段落；`body_must=true` 永远不迁。
 - **正文插完图之后**（不要在本步骤刚写计划时）跑
@@ -291,7 +353,7 @@ python -m lib.paper_structure assemble --root . --template zh/cumcm-latex --out 
 fig_roadmap.pdf  -> 「问题重述」之后、「问题分析」之前（= 图 1，整栏，全文唯一大图）
 其余非数据图      -> 半栏以内，挨着它讲的那节（两张同构的并排放；第五类物理立体图按 180 mm 多视角，例外）
 结果图           -> 对应的结果节
-补充/细节图       -> 附录 A，用 \appfigure，不占正文 30 页
+补充/细节图       -> 附录 A，用 \appfigure，不占正文计页额度
 ```
 
 图 1 的位置是硬要求。参考件 `1_restatement.tex` 第 40 行就是这句，
@@ -309,7 +371,7 @@ fig_roadmap.pdf  -> 「问题重述」之后、「问题分析」之前（= 图 
 `fig_geometry_<part>` 例外**：按 `skills/7Route-diagram/references/physical-3d.md` 的物理立体图
 口径每张 180 mm 设计画布、多视角，正文按 `\textwidth`（163.2 mm）置入并确认字号仍可读，
 不算“第二张总览大图”。配色可沿用图 1 的
-同一套语义色（低饱和、灰度可读），不再强制黑白（见 `7Route-diagram`）；
+同一套语义色（低饱和、灰度可读，见 `7Route-diagram`）；
 看图的人只需要一个"总览"，第二个大图只会稀释它。
 
 两张同构的图并排放（像并排表一样）—— 参考件通篇如此，`\paperfigurepair` 用了五处
@@ -345,6 +407,9 @@ LaTeX 图片路径相对于编译工作目录：在 paper/ 内编译 main.tex �
 > 本文主要创新点与模型特点），见下表。
 > 骨架注释里写的「每个问题的分析 ≤ 3 行、全节 ≤ 一页半」「条数 3--5 条（最多 5 条），每条不长」
 > 一律是硬约束，不是建议。
+> **英文模板**不套 2.4/2.5：创新点标题用 `Model Features and Key Treatments`，标签用
+> `\textbf{Key Treatment X:}`；`check_innovation` 按 `paper/structure.json.language` 选
+> 英文标题/标记，不再要求 CUMCM 的 2.x 小节编号。
 >
 > 骨架给定的结构如下，一律照办：
 >
@@ -407,10 +472,22 @@ LaTeX 图片路径相对于编译工作目录：在 paper/ 内编译 main.tex �
 - 国赛附录工程（`zh/cumcm-latex/appendix/`）：只有 `A_appendix`，复制到 `paper_appendix/` 后单独编译成 `附录A.pdf`
 
 > 两个工程、两个 PDF。正文末页是「支撑材料清单」表（`A1_materials`，**由本阶段收尾生成** —— 见「交付层」节；⑭ 排版对其对账与版式修补）；
-> 详细的补充推导/图表进附录工程。源码不排进论文（`A_code` 与 `\appendixBcn` 不存在，不许再建）——
-> 代码以散装 `.py` 提交，在清单表里逐项登记。
+> 详细的补充推导/图表进附录工程；论文只排补充材料，代码以散装 `.py` 提交，在清单表里逐项登记。
 - 其他中文赛事：当前复用 `zh/cumcm-latex`；新增族后以自己的 `roles.json` / `paper-structure.tex` 为准
-- MCM/ICM：英文模板族尚未提供；需要时在 `templates/en/` 下新建（共享 `_base`，只改封面/摘要页）
+- 英文 APMCM/MCM：各自使用 `en/apmcm-latex` / `en/mcm-latex`，共享 `en/base/`；只有一个正文工程
+- APMCM 默认在正文 PDF 末尾启用附录且不限页；只有显式关掉
+  appendix 角色时才另编 `paper_appendix/main.pdf`，在根目录生成 `附录A.pdf`；
+  MCM 附录计入 25 页，AI 报告在 25 页之后另起节。
+  APMCM 附录顺序固定：**A.1 Interactive Demo**（demo 首屏截图在前）→
+  **A.2 Supplementary Figures** → **A.3 Supplementary Tables** →
+  **A.4 Software and Source Code**（软件名/版本、运行入口、源码位置）→
+  **A.5 Source Code Listings**（全部实际源码）；模板 `sections/A1_appendix.tex` 已按此排好。
+  APMCM 附录附全部实际源码（源码范围就是 `code/**/*.py`）。第 2.5 步的
+  `assemble` 从 `code/**/*.py` 生成 `paper/code-listings.tex`，`A1_appendix.tex` 用
+  `\input{code-listings.tex}` 引入；改代码后重跑
+  `python -m lib.paper_structure code-listings --root . --out paper` 重新生成。
+  每条 listing 自带用途说明和 `caption`，生成官方式的 `Listing N: ...`；代码注释和
+  docstring 在 APMCM 英文模板中用英文，避免 `\lstinputlisting` 缺字。
 
 子问题数不同时按 `ANALYSIS_MODELING_REPORT.md` 的子问题数量增删 `5_problemN` 节（本段第 5 章内，编号 `5.x`）。
 
@@ -482,7 +559,13 @@ grep -n '[「」『』]' paper/sections/*.tex
 
 **写作用词自检（定稿前必做）**：全文扫一遍，若出现 `速查卡|决策卡|审计|门禁|关卡|回执|交付|口径|主口径|判据|门槛|预注册|预先声明|判合规|缺陷合规|不合规|检出限合规|套绝对阈值|红线|降级|编排|工作流|harness|ReAct|SUBMIT|REVIEW` 等词，逐一判断是否属"非学术/内部流程"用法——是则按上表改写；数学/统计天然语境（如"置信区间口径"）可保留。宁可多用"计算得""验证一致""符合预期"，也不要让评委读到像流水线日志的句子。
 
-**数学断言闭环自检（定稿前必做）**：扫全文（含摘要）的 `定理|命题|引理|推论|证明|证明了|严格相同|正交|无偏|恒成立` 字样处，逐条确认同小节内有等式级推导+前提显式+（理想化时）一致余项上界；数值/仿真/图表**不得**充当证明。改法按序：补推导 → 内核正确但字面过强则修复为带修正项与前提的精确命题 → 仅当内核确无可挽救才降级为数值观测并披露。回执给出的替换句/式逐字采纳，禁意译；改后核镜像一致性（命题/图注/摘要/后文/代码回归的斜率·系数·符号·方向·量级同步）。**中心公式再对一遍 `IMPLEMENTATION_CONTRACT.json` + `IMPLEMENTATION_AUDIT.json` 的 PASS 项**：论文写的公式/选择规则必须与 ⑤ 认证的代码/设计一致；不一致的条目要么按认证改写，要么写 HANDBACK 回 audit/analysis，不能把 FAIL/UNVERIFIED 的公式写成已成立结论。完整口径见 norms「证明-措辞契约」。
+**数学断言闭环自检（定稿前必做）**：扫全文（含摘要）的 `定理|命题|引理|推论|证明|证明了|严格相同|正交|无偏|恒成立` 字样处，逐条确认同小节内有等式级推导+前提显式+（理想化时）一致余项上界；数值/仿真/图表**不得**充当证明。改法按序：补推导 → 内核正确但字面过强则修复为带修正项与前提的精确命题 → 仅当内核确无可挽救才降级为数值观测并披露。回执给出的替换句/式逐字采纳，禁意译；改后核镜像一致性（命题/图注/摘要/后文/代码回归的斜率·系数·符号·方向·量级同步）。**中心公式再对一遍 `IMPLEMENTATION_CONTRACT.json` + `IMPLEMENTATION_AUDIT.json` 的 PASS 项**：论文写的公式/选择规则必须与 ⑤ 认证的代码/设计一致；不一致的条目按认证代码改写；若认证代码本身不符合设计，写 HANDBACK 回 ④/②，不能把设计句直接搬进论文，也不能把 FAIL/UNVERIFIED 的公式写成已成立结论。完整口径见 norms「证明-措辞契约」。
+
+**方法句先对认证与建议**：写“用了什么估计/选择/验证协议”之前，除 `IMPLEMENTATION_CONTRACT`/
+`IMPLEMENTATION_AUDIT` 的 PASS 项外，还要读 `RESULT_AUDIT_REPORT.verdict.json` 的 `advisories`。
+论文写的是**实际执行**的协议，不是设计里希望执行的协议；设计句与代码不一致时，按实际实现写，
+或在 HANDBACK 里交回 ④/②，不能把设计句直接搬进论文。`report_wording` 里“改设计句”是给 ② 的
+建议，不是论文照抄的授权；设计句是否已改，看当前设计文件。
 
 **骨架对账（定稿前必做，一条命令）**：
 
@@ -533,6 +616,8 @@ $Bi_h,\ Bi_m$ & 传热 Biot 数、传质 Biot 数 & 无量纲 \\
 ### 步骤 5：参考文献
 
 只使用真实存在的参考文献。参考文献写在 `paper/references.tex`。
+**References 最多 1 页（所有模板）**：字号跟模板；模板未指定时与正文同字号。
+超页时先收紧条目间距，仍超再删低价值条目，直到 1 页。
 
 **全表 8–12 条**（与 ⑫ 评分标的「8–12 篇」一致）。超过 12 条就停手：
 剩下的引用需求靠合并同类项或改写成本句直接陈述（口径、定义、常识性结论不必逐条给文献），
@@ -556,7 +641,12 @@ $Bi_h,\ Bi_m$ & 传热 Biot 数、传质 Biot 数 & 无量纲 \\
 
 在所有章节完成后撰写中文摘要或英文 Summary Sheet。必须包含每个子问题的方法和精确的数值结果。
 
-摘要写在 `paper/blocks/abstract.tex` 的 `\abstractcn{…}` 里（不在 `sections/`，也不在 `main.tex` —— 返修轮次只改 `sections/` 时最容易把摘要整个漏掉）。**写完必须量**：`cd paper && xelatex -interaction=nonstopmode main.tex` 两遍 → `python -m lib.publication report` → 读 `min_kind_fill` 的 `fill` 与 `rows`（`rows` = 还差几行），不够就按行数补实质内容再量一遍，直到 ≥ target（`min_kind_fill.abstract`，当前 `target 0.90 / hard 0.80`）或确认已经写无可写（写无可写时把差值写进 `WRITING_PLAN` 的说明，别默默收工）。
+**英文模板（APMCM/MCM）**：摘要写在 `paper/blocks/summary.tex` 的 `Summary` 段里，标题由
+`paper/blocks/title.tex` 的 `\papertitle{...}` 提供；Summary 后写 `Keywords:`。英文摘要不套
+CUMCM 的 `min_kind_fill.abstract`（0.90/0.80）口径，按所选模板的 publication policy 执行。
+论文正文、图内文字、表格单元格、图注/表题全部英文；`reports/` 内部报告继续中文。
+
+**中文模板（CUMCM）**：摘要写在 `paper/blocks/abstract.tex` 的 `\abstractcn{…}` 里（不在 `sections/`，也不在 `main.tex` —— 返修轮次只改 `sections/` 时最容易把摘要整个漏掉）。**写完必须量**：`cd paper && xelatex -interaction=nonstopmode main.tex` 两遍 → `python -m lib.publication report` → 读 `min_kind_fill` 的 `fill` 与 `rows`（`rows` = 还差几行），不够就按行数补实质内容再量一遍，直到 ≥ target（`min_kind_fill.abstract`，当前 `target 0.90 / hard 0.80`）或确认已经写无可写（写无可写时把差值写进 `WRITING_PLAN` 的说明，别默默收工）。
 
 **公式写法纪律 · 第三条**：**多行 display 一律 `gather`，禁止 `equation` 套 `aligned`**：`aligned` 把整块包成一个盒子 ⇒ 公式后的净空被吃到 **−8.4pt**（压下一行正文）；换 `gather` 为 **+13.8pt**，末行再改平（别带 `\frac`）**+19.0pt**。**别按环境名一刀切**（三行的 `aligned` 是 +11.1/+13.3pt 正常）—— 收尾用 `python -m lib.publication check` 量几何净空（判据已机械化为「< 3pt 判失败」）。手改治横向超栏时改成 aligned 的式子，修回 gather 时会被漏下（见 `reports/EDITORIAL_CHANGES.md`）⇒ 别再手改写法，按纪律写。
 
@@ -594,15 +684,40 @@ $Bi_h,\ Bi_m$ & 传热 Biot 数、传质 Biot 数 & 无量纲 \\
   检查不过先分侧：**论文侧**（2.4/2.5 没写关键处理、sidecar 缺登记）回 ⑨ 补正文；
   只有**设计台账**缺 contribution/降级证据（design blocker）才回 ②/③/④/⑥，不在写作层编数字。
 
+### 步骤 6.6：成稿只读 QA（英文文字审稿 + 文献核验）
+
+完整首写和最终定稿轮，在 Step 6.5 之后、Step 7 之前按 `references/paper-qa.md` 跑一次只读 QA：
+英文文字审稿建议 + 项目内 `scripts/check_citations.py` 的文献真伪/元数据/撤稿状态 + 可选的引用支持性抽查。
+输出 `reports/PAPER_QA_REVIEW.md` 与 `reports/CITATION_CHECK.md`；QA 本身不改稿。采纳的文字/文献修正由本阶段落地，
+claim/数值/公式不动；数字不一致只报告，交 ⑩/⑮ 判。带回执的局部返修轮只核被改段落和新增/改动文献。
+
 ### 步骤 7：交付层收尾（提交清单、末页清单表、运行说明、AI 使用详情）
 
 正文与摘要定稿后，按「交付层：提交清单与正文末页清单表」一节的规则收尾。顺序有讲究：
 
+> **交付形状（CUMCM / APMCM）**：根目录放论文 PDF（正文、`附录A.pdf`、AI 使用说明）
+> 与 `其余文件/`；代码、结果、`figures/data/`、`demo.html`、`运行说明.md` 进
+> `支撑材料/`；`request/attachments/**` 与 `data/**` 进 `原始数据/`。
+> 签字 Control Sheet 与支撑材料压缩包由用户自行找表、签字、从 `支撑材料/`
+> 选择文件打包并上传。MCM 只提交一个 PDF，`Report on Use of AI` 写在正文块里。
+> `SUBMISSION_MANIFEST.json` 声明提交件里实际交付的文件（`path` 仍是平铺文件名，
+> 由 `lib.delivery` 按来源分到 `支撑材料/` 或 `原始数据/`）。清单默认列：论文 PDF、
+> `<problem><team>ai.pdf`、`附录A.pdf`（存在 `paper_appendix/main.pdf` 时必须列）、
+> `code/*.py`、`results/result*.xlsx`、`figures/data/` 下的数据文件，以及题目附件/
+> 数据。`python -m lib.delivery support` 是可选的手工打包助手。APMCM 的 AI 说明为
+> 独立英文 PDF；MCM 的 AI 报告在正文块内。
+> 分派规则见 `templates/en/*/structure.default.json` 的 `submission` 和 `lib/delivery`。
+
 1. 写 `reports/SUBMISSION_MANIFEST.json`（**全量声明**，含要等 ⑯ 才产出的 `demo.html` —— 校验端按 `LATE_ITEMS` 跳过它）；
 2. 写一个幂等生成脚本（读清单 → 渲染表体），落 `paper/sections/A1_materials.tex`；
-3. 写 `reports/AI_TOOL_USAGE.json`，运行
-   `python skills/9Paper-writing/scripts/make_ai_tools_pdf.py` 生成
-   `paper/ai_tools/AI工具使用详情.pdf`；再产出项目根的 `运行说明.md`；
+3. 写 `reports/AI_TOOL_USAGE.json`，按模板运行生成器：
+   - CUMCM：`python skills/9Paper-writing/scripts/make_ai_tools_pdf.py`
+     → `paper/ai_tools/AI工具使用详情.pdf`（中文）；
+   - APMCM：同一脚本加 `--language en`（或直接跑，`auto` 读
+     `paper/structure.json.language`），英文数据写入同一 JSON
+     → `paper/ai_tools/<problem><team>ai.pdf`（如 `Bapmcm26316189ai.pdf`）；
+   - MCM：AI 报告写在 `paper/blocks/ai_report.tex`，由论文块承载。
+   再产出项目根的 `运行说明.md`；
 4. 写标题后运行 `python -m lib.paper_structure sync-title --root . --out paper`，
    把 `paper/blocks/title.tex` 的 `\papertitle` 回填 `paper/structure.json.title`
    （交付层据此命名正文 PDF）；然后重编译两个工程（各两遍）→
@@ -631,6 +746,9 @@ $Bi_h,\ Bi_m$ & 传热 Biot 数、传质 Biot 数 & 无量纲 \\
 
 `write` 目标的问题在本阶段改；`code` 目标的结果/契约问题回 ④。不要为了通过检查
 改契约锚点或删掉真实声明；契约的 `model_anchor` 必须仍指向建模报告。
+英文模板的论文侧锚点读 `_en` 字段（`paper_tokens_en` / `paper_required_tokens_en` /
+`paper_forbidden_patterns_en` / `paper_caption_contains_en`）；没有 `_en` 时只核对
+数字/单位/符号，⑨ 不应为了满足中文 token 往英文稿里写中文。
 
 ## 正文用词：不写工具名与元话语
 
@@ -771,8 +889,9 @@ python lib/web/check_innovation.py --stage write
 （它是 Aroma/Flavour 维度定义/输入，不是要填的 250 款啤酒结果表）。只有题面明确给出
 `resultN.xlsx` 模板或要求按模板填表时，才导出 xlsx，并在清单/末页表里逐项登记。
 
-- `path` 是提交件根下的文件名（平铺、不带任何前缀、不带 `提交作品/` 之类的上层目录名）；
-  `desc` 一句话说清它做什么。
+- `path` 是**平铺文件名**（不带目录前缀，也不带 `提交作品/` 之类的上层目录名）；
+  `desc` 一句话说清它做什么。APMCM 打包时由 `lib.delivery` 按来源分到
+  `支撑材料/` 或 `原始数据/`，`path` 本身不用写目录。
 - **题目附件必须**每件都有交代（`lib/delivery/checks.py` 会逐件核）：
   `request/attachments/` 与 `data/` 下的每个文件，要么进 `items`、要么在 `exclude` 里
   声明一句为什么不用交 —— 漏一件都会被 `delivery check` 报出来。
@@ -819,22 +938,33 @@ python lib/web/check_innovation.py --stage write
 补充计算（灵敏度、二维对照这类不进主流程的脚本）。**文件清单必须是平铺后的名字** ——
 提交件里没有 `code/` 前缀，写成 `code/run_all.py` 就与实际对不上。
 
-**④ `paper/ai_tools/AI工具使用详情.pdf`** —— **统一由
-`scripts/make_ai_tools_pdf.py` 生成，不要手写 PDF，也不要手改生成后的 `.tex`**。
-先写 `reports/AI_TOOL_USAGE.json`（schema 与示例见 `references/ai-tools-pdf.md`），再运行：
+**④ AI 使用说明（独立 PDF）** —— 统一由 `scripts/make_ai_tools_pdf.py` 从
+`reports/AI_TOOL_USAGE.json` 生成（schema 与示例见 `references/ai-tools-pdf.md`）：
 
 ```bash
+# CUMCM（中文）
 python skills/9Paper-writing/scripts/make_ai_tools_pdf.py
+# APMCM（英文；自动读 paper/structure.json.language，也可显式 --language en）
+python skills/9Paper-writing/scripts/make_ai_tools_pdf.py --language en
 ```
 
-模板口径：12pt 宋体、行距 1.375、页边距与正文模板一致；不写队伍信息/
-使用起止时间/记录方式；不写“问题重述由 AI 改写”；记录用 `提示词：` / `AI：` / `队员：`，
-正文不出现“我”；末尾只写“人工主导说明”，不重复“详见支撑材料”的声明。
-视觉参考：`assets/ai_tools/AI工具使用详情_示例.pdf`。
+- CUMCM 输出 `paper/ai_tools/AI工具使用详情.pdf`：12pt 宋体、行距 1.375、
+  页边距与正文模板一致；内容写赛事、题号、工具、访问方式、用途、使用记录与人工核验；
+  记录用 `提示词：` / `AI：` / `队员：`；末尾写“人工主导说明”。
+  视觉参考：`assets/ai_tools/AI工具使用详情_示例.pdf`。
+- APMCM 输出 `paper/ai_tools/<problem><team>ai.pdf`（如 `Bapmcm26316189ai.pdf`）：
+  英文，章节与国赛一致（AI Tools and Scope / Principles and Scope /
+  Representative Usage Records / Adoption and Human Verification /
+  Code and Data Statement / Human-Led Work and Responsibility）；内容写工具、
+  访问方式、用途、使用记录与人工核验。文件名由
+  `paper/structure.json.submission.ai_name` 决定，模板默认
+  `"{problem}{team}ai.pdf"`。
+- MCM 的 AI 报告写在 `paper/blocks/ai_report.tex`。
 
-源路径已登记在 `lib/delivery/core.py` 的 `FIXED_SOURCES`
-（`paper/ai_tools/AI工具使用详情.pdf`），产出后自动进提交件根。正文 §八 只写一句摘要 +
-「详细使用情况见支撑材料（文件清单见表 N）」；末页表第 1 行就是它 —— 缺了这件就是悬空引用。
+源路径由 `lib/delivery/core.py` 按 `submission.ai_name` 解析：CUMCM 固定
+`paper/ai_tools/AI工具使用详情.pdf`，APMCM 为 `paper/ai_tools/<problem><team>ai.pdf`，
+产出后自动进提交件根。CUMCM 正文 §八 只写一句摘要 +「详细使用情况见支撑材料（文件清单见
+表 N）」；末页表第 1 行就是它。APMCM 的 AI 声明集中在独立 PDF，由清单声明。
 
 **与 ⑭ 的边界**：塞不下 / 表题表头叠印 / 行数太长把表体顶出 P32 —— 版式事故归 ⑭
 （它优先重跑本阶段留下的生成脚本调行粒度）。本阶段只保证**内容与清单逐项一致**。
@@ -967,17 +1097,21 @@ python skills/9Paper-writing/scripts/make_ai_tools_pdf.py
 
 ## 几何表达与篇幅排版
 
-写作前读取项目根目录 docs/PUBLICATION.md 和 config/publication.json，创建 WRITING_PLAN，分配正文预算。编译后登记全部物理页类别，执行 python -m lib.publication report；超限按删重复、迁附录、调整布局的顺序返修。应用公式样式并逐项核对数学语义，EDITORIAL_CHANGES 记录删移依据。
+写作前读取项目根目录 `docs/PUBLICATION.md` 和 `paper/structure.json.publication`
+指向的 policy，创建 WRITING_PLAN，分配正文预算。编译后登记全部物理页类别，执行
+`python -m lib.publication report`；超限按删重复、迁附录、调整布局的顺序返修。应用公式
+样式并逐项核对数学语义，EDITORIAL_CHANGES 记录删移依据。
 
-**篇幅目标是写满 30 个计页（摘要 1 + 正文 29）、宁多不少**（超了能压，少了是真少 —— 压缩是可逆的，写薄了没法补）。
-低于 25 页会出 warning，此时补的是实质内容：建模过程、求解细节、结果分析、对照与检验、
-失败结果与局限。**不许用重复段落、同一张图换角度再放一次、拆句凑行来凑页数** ——
-那是灌水，评审一眼看得出来。反过来，若实在写不满，在 `WRITING_PLAN` 里写明为什么
-（题面本身简单/数据量小/结论集中），不要靠排版花活填。
+**篇幅目标按当前 policy 的 `target_counted_pages` 写满、宁多不少**（CUMCM 30 个计页 =
+摘要 1 + 正文 29；APMCM 正文+References 25；MCM 全包 25）。超了能压，少了是真少 ——
+压缩是可逆的，写薄了没法补。低于 policy 的提示线时补的是实质内容：建模过程、求解细节、
+结果分析、对照与检验、失败结果与局限。**不许用重复段落、同一张图换角度再放一次、拆句
+凑行来凑页数** —— 那是灌水，评审一眼看得出来。反过来，若实在写不满，在 `WRITING_PLAN`
+里写明为什么（题面本身简单/数据量小/结论集中），不要靠排版花活填。
 
-**但"写满 30 个计页"是给文字的预算，不是给"文字 30 页"的预算 —— 先给图留位。** 正文必须有的
+**但"写满 policy 的计页额度"是给文字的预算，不是给"文字页数"的预算 —— 先给图留位。** 正文必须有的
 图（题意示意图、求解流程图、每问的关键结果图，清单见 `14Layout-and-format` 的分配表）先按
-预计占用扣掉，剩下的页数才是文字的额度。连锁反应是：文字把 30 个计页填满 ⇒
+预计占用扣掉，剩下的页数才是文字的额度。连锁反应是：文字把计页额度填满 ⇒
 ⑭ 超页 ⇒ 机械迁移把示意图赶进附录，
 而示意图一旦被赶走，附录就成了它们唯一的去处。留位这一步做在写作阶段，⑭ 才不会只剩
 "赶图"这一条歪路。

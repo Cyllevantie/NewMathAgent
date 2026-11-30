@@ -1,0 +1,593 @@
+# -*- coding: utf-8 -*-
+"""English APMCM/MCM template and publication-policy contract."""
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+PROJECT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT))
+sys.path.insert(0, str(PROJECT / "lib" / "web"))
+
+from lib import paper_structure as ps  # noqa: E402
+from lib.paper_profile import active_language  # noqa: E402
+from lib.paper_content import scaffold  # noqa: E402
+from lib.publication.checks import classify  # noqa: E402
+from lib.delivery.core import (body_pdf_name, build_plan, provisional_items,
+                               support_archive_name)  # noqa: E402
+from lib.delivery.checks import required_items_issues  # noqa: E402
+from lib.delivery.support import build_support_archive  # noqa: E402
+import check_skeleton as cs  # noqa: E402
+
+TEMPLATES = PROJECT / "skills" / "9Paper-writing" / "templates"
+
+
+def _fill_mcm_ai(root: Path) -> None:
+    """A complete MCM AI report fixture; APMCM has no ai_statement role."""
+    block = root / "paper/blocks/ai_report.tex"
+    if not block.is_file():
+        return
+    reports = root / "reports"
+    reports.mkdir(exist_ok=True)
+    (reports / "AI_TOOL_USAGE.json").write_text(json.dumps({
+        "schema_version": 1,
+        "tools": [{"name": "ChatGPT-6", "access": "web",
+                   "purpose": "language editing and LaTeX formatting"}],
+        "records": [{"title": "language editing", "prompt": "Edit the paragraph.",
+                     "member": "The team checked every changed sentence."}],
+    }), encoding="utf-8")
+    block.write_text(
+        "\\aireport\n"
+        "We used ChatGPT-6 for language editing and LaTeX formatting. "
+        "Query: edit the paragraph. Output: a revised paragraph. "
+        "The team checked every changed sentence against the source results. "
+        "The tool was used only for presentation; the model, data, and conclusions "
+        "were produced and verified by the team.\n",
+        encoding="utf-8")
+    references = root / "paper/references.tex"
+    references.write_text(
+        "\\begin{thebibliography}{99}\n"
+        "\\bibitem{chatgpt} OpenAI. ChatGPT-6[Z]. 2026.\n"
+        "\\end{thebibliography}\n", encoding="utf-8")
+
+
+def _root_for(template: str) -> Path:
+    root = Path(tempfile.mkdtemp(prefix="english_template_"))
+    tdir = root / "skills" / "9Paper-writing" / "templates" / template
+    shutil.copytree(TEMPLATES / template, tdir)
+    shutil.copytree(TEMPLATES / "en" / "base", tdir.parent / "base")
+    shutil.copytree(tdir, root / "paper")
+    (root / "reports").mkdir()
+    (root / "reports/INTAKE.json").write_text(json.dumps({
+        "schema_version": 1,
+        "problem": {
+            "subquestions": ["Q1"],
+            "confidence": "high",
+            "uncertain": [],
+        },
+    }, ensure_ascii=False), encoding="utf-8")
+    return root
+
+
+class EnglishTemplateTests(unittest.TestCase):
+    def test_roles_and_defaults(self):
+        for template in ("en/apmcm-latex", "en/mcm-latex"):
+            with self.subTest(template=template):
+                doc, _ = ps.load_roles(PROJECT, template)
+                self.assertEqual(doc["language"], "en")
+                self.assertIn("summary", doc["roles"])
+                self.assertIn("contents", doc["roles"])
+                profile, _ = ps.load_profile(PROJECT, template, None)
+                self.assertEqual(profile["language"], "en")
+                self.assertEqual(profile["problem_chosen"], "auto")
+                self.assertNotIn("problem_count", profile["structure"])
+                self.assertEqual(profile["structure"]["problem_count_source"], "auto")
+                self.assertTrue(profile.get("publication"))
+
+    def test_assembly_and_paper_language_gate(self):
+        for template in ("en/apmcm-latex", "en/mcm-latex"):
+            with self.subTest(template=template):
+                root = _root_for(template)
+                self.addCleanup(shutil.rmtree, root, True)
+                plan = ps.assemble(root, template=template, out_dir=root / "paper")
+                _fill_mcm_ai(root)
+                self.assertEqual(plan["language"], "en")
+                self.assertEqual(plan["problem_count"], 1)
+                self.assertIn("summary", plan["page_kinds"])
+                self.assertEqual(cs.skeleton_issues(root), [])
+                section = root / "paper" / "sections" / "4_model.tex"
+                section.write_text(section.read_text(encoding="utf-8")
+                                   + "\n中文泄漏\n", encoding="utf-8")
+                findings = cs.skeleton_issues(root)
+                self.assertTrue(any("仍含中文" in x for x in findings), findings)
+                title = ps.sync_title(root, root / "paper")
+                self.assertIsNone(title["title"])
+                self.assertTrue(any("占位符" in w for w in title["warnings"]))
+                section.write_text(section.read_text(encoding="utf-8")
+                                   .replace("\n中文泄漏\n", "\n"), encoding="utf-8")
+                (root / "reports").mkdir(exist_ok=True)
+                (root / "reports/PAPER_TERMS.json").write_text(json.dumps({
+                    "schema_version": 1,
+                    "terms": [{"id": "moisture", "english": "moisture content"}],
+                }), encoding="utf-8")
+                self.assertEqual(cs.skeleton_issues(root), [])
+                (root / "reports/PAPER_TERMS.json").write_text(json.dumps({
+                    "schema_version": 1,
+                    "terms": [{"id": "moisture", "english": "含水率"}],
+                }), encoding="utf-8")
+                self.assertTrue(any("PAPER_TERMS" in x for x in cs.skeleton_issues(root)))
+
+    def test_scaffold_matches_template_roles_and_becomes_final(self):
+        for template in ("en/apmcm-latex", "en/mcm-latex"):
+            with self.subTest(template=template):
+                root = _root_for(template)
+                self.addCleanup(shutil.rmtree, root, True)
+                ps.assemble(root, template=template, out_dir=root / "paper")
+                _fill_mcm_ai(root)
+                result = scaffold(root)
+                self.assertEqual(result["status"], "PASS")
+                plan_path = root / "reports/PAPER_CONTENT_PLAN.json"
+                plan = json.loads(plan_path.read_text(encoding="utf-8"))
+                expected = ["summary", "introduction", "assumptions",
+                            "notations", "model", "evaluation"]
+                if template == "en/apmcm-latex":
+                    expected.append("appendix")
+                self.assertEqual([s["id"] for s in plan["sections"]], expected)
+                plan["status"] = "final"
+                plan_path.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+                self.assertEqual(cs.skeleton_issues(root), [])
+
+    def test_auto_problem_count_reads_the_intake_subquestions(self):
+        for template in ("en/apmcm-latex", "en/mcm-latex"):
+            with self.subTest(template=template):
+                root = _root_for(template)
+                self.addCleanup(shutil.rmtree, root, True)
+                (root / "reports/INTAKE.json").write_text(json.dumps({
+                    "schema_version": 1,
+                    "problem": {"subquestions": ["Q1", "Q2", "Q3"],
+                                "confidence": "high", "uncertain": []},
+                }), encoding="utf-8")
+                plan = ps.assemble(root, template=template, out_dir=root / "paper")
+                self.assertEqual(plan["problem_count"], 3)
+                self.assertEqual(plan["problem_count_source"],
+                                 "intake:problem.subquestions")
+
+    def test_auto_problem_choice_reads_the_intake_title(self):
+        root = _root_for("en/apmcm-latex")
+        self.addCleanup(shutil.rmtree, root, True)
+        (root / "reports/INTAKE.json").write_text(json.dumps({
+            "schema_version": 1,
+            "problem": {"text": "2026 APMCM Problem B - test", "subquestions": ["Q1"]},
+        }), encoding="utf-8")
+        plan = ps.assemble(root, template="en/apmcm-latex", out_dir=root / "paper")
+        self.assertEqual(plan["problem_chosen"], "B")
+        shell = (root / "paper/main.tex").read_text(encoding="utf-8")
+        self.assertIn(r"\newcommand{\ProblemChosen}{B}", shell)
+        stale = shell.replace(r"\newcommand{\ProblemChosen}{B}",
+                              r"\newcommand{\ProblemChosen}{A}")
+        (root / "paper/main.tex").write_text(stale, encoding="utf-8")
+        issues = ps.check(root, root / "paper")["issues"]
+        self.assertTrue(any("ProblemChosen" in issue for issue in issues), issues)
+
+    def test_language_falls_back_to_the_template_prefix(self):
+        root = Path(tempfile.mkdtemp(prefix="paper_language_"))
+        self.addCleanup(shutil.rmtree, root, True)
+        (root / "runtime").mkdir()
+        (root / "runtime/effective_profile.json").write_text(json.dumps({
+            "schema_version": 1,
+            "template": "en/apmcm-latex",
+        }), encoding="utf-8")
+        self.assertEqual(active_language(root), "en")
+
+    def test_stale_paper_template_is_reported_before_role_checks(self):
+        root = _root_for("en/apmcm-latex")
+        self.addCleanup(shutil.rmtree, root, True)
+        ps.assemble(root, template="en/apmcm-latex", out_dir=root / "paper")
+        (root / "runtime").mkdir(exist_ok=True)
+        (root / "runtime/effective_profile.json").write_text(json.dumps({
+            "schema_version": 1,
+            "template": "en/mcm-latex",
+            "language": "en",
+        }), encoding="utf-8")
+        issues = cs.skeleton_issues(root)
+        self.assertTrue(any("不一致" in issue for issue in issues), issues)
+
+    def test_english_table_macro_matches_the_documented_name(self):
+        macros = (TEMPLATES / "en" / "base" / "macros.tex").read_text(encoding="utf-8")
+        self.assertIn(r"\newcommand{\threelinetable}", macros)
+        self.assertIn(r"\let\threelinelinetable\threelinetable", macros)
+
+    def test_english_body_markers_cover_titlesec_period(self):
+        """The template emits ``1. Introduction``; both spellings must bind.
+
+        The first English e2e compile exposed this: the PDF heading is
+        ``1. Introduction`` (titlesec appends the period), while the marker was
+        only ``1 Introduction``.  Page-map binding would silently skip the body
+        boundary.  Both template defaults and publication policies carry both.
+        """
+        # APMCM numbers body sections with Roman numerals; MCM uses Arabic.
+        apmcm = json.loads((PROJECT / "config/publication.apmcm-2026.json")
+                           .read_text(encoding="utf-8"))
+        self.assertIn("I. Introduction", apmcm["kind_start_markers"]["body"])
+        self.assertIn("Introduction", apmcm["kind_start_markers"]["body"])
+        mcm = json.loads((PROJECT / "config/publication.mcm-icm-2026.json")
+                         .read_text(encoding="utf-8"))
+        self.assertIn("1 Introduction", mcm["kind_start_markers"]["body"])
+        self.assertIn("1. Introduction", mcm["kind_start_markers"]["body"])
+        apmcm_default = json.loads(
+            (TEMPLATES / "en/apmcm-latex/structure.default.json").read_text(encoding="utf-8"))
+        self.assertIn("I. Introduction", apmcm_default["page_markers"]["body"])
+        mcm_default = json.loads(
+            (TEMPLATES / "en/mcm-latex/structure.default.json").read_text(encoding="utf-8"))
+        self.assertIn("1 Introduction", mcm_default["page_markers"]["body"])
+        self.assertIn("1. Introduction", mcm_default["page_markers"]["body"])
+
+    def test_apmcm_default_is_a_flat_file_tree(self):
+        profile, _ = ps.load_profile(PROJECT, "en/apmcm-latex", None)
+        submission = profile["submission"]
+        self.assertFalse(submission.get("support_submit"))
+        self.assertNotIn("control_sheet", submission)
+        self.assertIn("paper_appendix/main.pdf", submission["support_sources"])
+
+    def test_apmcm_default_enables_the_appendix(self):
+        profile, _ = ps.load_profile(PROJECT, "en/apmcm-latex", None)
+        structure = profile["structure"]
+        self.assertIn("appendix", structure["order"])
+        self.assertNotIn("appendix", structure.get("disabled") or [])
+
+    def test_mcm_policy_excludes_ai_report(self):
+        policy = json.loads((PROJECT / "config/publication.mcm-icm-2026.json")
+                            .read_text(encoding="utf-8"))
+        mapping = {"schema_version": 1, "spans": [
+            {"kind": "summary", "first": 1, "last": 1, "title": "Summary"},
+            {"kind": "contents", "first": 2, "last": 2, "title": "Contents"},
+            {"kind": "body", "first": 3, "last": 24, "title": "Solution"},
+            {"kind": "references", "first": 25, "last": 25, "title": "References"},
+            {"kind": "ai_statement", "first": 26, "last": 27, "title": "AI report"},
+        ]}
+        result = classify(27, mapping, policy)
+        self.assertEqual(result["counted_pages"], 25)
+        self.assertEqual(result["counts"]["ai_statement"], 2)
+        self.assertEqual(result["over_limit"], 0)
+
+    def test_apmcm_policy_counts_body_and_references(self):
+        policy = json.loads((PROJECT / "config/publication.apmcm-2026.json")
+                            .read_text(encoding="utf-8"))
+        mapping = {"schema_version": 1, "spans": [
+            {"kind": "summary", "first": 1, "last": 1, "title": "Summary"},
+            {"kind": "contents", "first": 2, "last": 2, "title": "Contents"},
+            {"kind": "body", "first": 3, "last": 26, "title": "Body"},
+            {"kind": "references", "first": 27, "last": 27, "title": "References"},
+            {"kind": "appendix", "first": 28, "last": 32, "title": "Appendix"},
+        ]}
+        result = classify(32, mapping, policy)
+        self.assertEqual(result["counted_pages"], 25)
+        self.assertEqual(result["counts"]["appendix"], 5)
+        self.assertEqual(result["over_limit"], 0)
+
+    def test_mcm_submission_name_is_team_number(self):
+        tmp = Path(tempfile.mkdtemp(prefix="english_delivery_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "paper").mkdir()
+        (tmp / "paper/structure.json").write_text(json.dumps({
+            "team_number": "2515571",
+            "problem_chosen": "B",
+            "submission": {"paper_name": "{team}.pdf", "single_pdf": True},
+        }), encoding="utf-8")
+        (tmp / "paper/main.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+        self.assertEqual(body_pdf_name(tmp), "2515571.pdf")
+        self.assertEqual([i["path"] for i in provisional_items(tmp)], ["2515571.pdf"])
+        body = [{"path": "2515571.pdf", "desc": "", "source": "paper/main.pdf"}]
+        self.assertEqual(required_items_issues(tmp, body), [])
+        self.assertEqual(build_plan(tmp, body)[1], [])
+        self.assertTrue(any("只提交一个 PDF" in x for x in required_items_issues(
+            tmp, body + [{"path": "code.py", "desc": "", "source": "code/code.py"}])))
+
+    def test_apmcm_submission_shape_is_paper_plus_flat_files(self):
+        tmp = Path(tempfile.mkdtemp(prefix="apmcm_delivery_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "paper").mkdir()
+        (tmp / "submission").mkdir()
+        (tmp / "paper/structure.json").write_text(json.dumps({
+            "team_number": "2600000",
+            "problem_chosen": "A",
+            "submission": {
+                "paper_name": "{problem}{team}.pdf",
+                "ai_name": "{problem}{team}ai.pdf",
+                "support": "{problem}{team}fj.zip",
+                "support_submit": False,
+                "single_pdf": False,
+            },
+        }), encoding="utf-8")
+        (tmp / "paper/main.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+        (tmp / "paper/ai_tools").mkdir()
+        (tmp / "paper/ai_tools/A2600000ai.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+        (tmp / "paper_appendix").mkdir()
+        (tmp / "paper_appendix/main.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+        (tmp / "code").mkdir()
+        (tmp / "code/q1.py").write_text("print(1)\n", encoding="utf-8")
+        (tmp / "results").mkdir()
+        (tmp / "results/result1.xlsx").write_bytes(b"xlsx")
+        (tmp / "figures/data").mkdir(parents=True)
+        (tmp / "figures/data/q1.npz").write_bytes(b"npz")
+        (tmp / "reports").mkdir()
+        (tmp / "reports/RESULTS_REPORT.md").write_text("中文", encoding="utf-8")
+        (tmp / "submission/A2600000fj.zip").write_bytes(b"PK")
+        self.assertEqual(support_archive_name(tmp), "A2600000fj.zip")
+        self.assertEqual(body_pdf_name(tmp), "A2600000.pdf")
+        items = provisional_items(tmp)
+        self.assertEqual([i["path"] for i in items],
+                         ["A2600000.pdf", "附录A.pdf", "A2600000ai.pdf",
+                          "result1.xlsx", "q1.py", "q1.npz"])
+        self.assertNotIn("A2600000fj.zip", [i["path"] for i in items])
+        self.assertEqual(required_items_issues(tmp, items), [])
+        submission, other = build_plan(tmp, items)
+        dest = dict(submission)
+        self.assertEqual(dest["paper/main.pdf"], "A2600000.pdf")
+        self.assertEqual(dest["paper/ai_tools/A2600000ai.pdf"], "A2600000ai.pdf")
+        self.assertEqual(dest["paper_appendix/main.pdf"], "附录A.pdf")
+        self.assertEqual(dest["results/result1.xlsx"], "支撑材料/result1.xlsx")
+        self.assertEqual(dest["code/q1.py"], "支撑材料/q1.py")
+        self.assertEqual(dest["figures/data/q1.npz"], "支撑材料/q1.npz")
+        self.assertEqual(dict(other)["paper"], "其余文件/正文")
+        self.assertEqual(dict(other)["paper_appendix"], "其余文件/附录")
+        self.assertEqual(dict(other)["reports"], "其余文件/内部报告")
+        self.assertEqual(dict(other)["code"], "其余文件/辅助脚本")
+        with_zip = items + [{"path": "A2600000fj.zip", "desc": "", "source": ""}]
+        self.assertTrue(any("自行压包" in x for x in
+                            required_items_issues(tmp, with_zip)))
+        without_appendix = [i for i in items if i["path"] != "附录A.pdf"]
+        self.assertTrue(any("附录未合并" in x for x in
+                            required_items_issues(tmp, without_appendix)))
+
+    def test_cumcm_package_uses_the_same_grouped_layout(self):
+        from lib.delivery.checks import check
+        from lib.delivery.core import package
+        tmp = Path(tempfile.mkdtemp(prefix="cumcm_grouped_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "paper").mkdir()
+        (tmp / "paper/structure.json").write_text(json.dumps({
+            "team_number": "1234567",
+            "problem_chosen": "A",
+            "template": "zh/cumcm-latex",
+        }), encoding="utf-8")
+        (tmp / "paper/main.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+        (tmp / "paper/ai_tools").mkdir()
+        (tmp / "paper/ai_tools/AI工具使用详情.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+        (tmp / "paper_appendix").mkdir()
+        (tmp / "paper_appendix/main.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+        (tmp / "code").mkdir()
+        (tmp / "code/q1.py").write_text("print(1)\n", encoding="utf-8")
+        (tmp / "results").mkdir()
+        (tmp / "results/result1.xlsx").write_bytes(b"xlsx")
+        (tmp / "request/attachments").mkdir(parents=True)
+        (tmp / "request/attachments/a.xlsx").write_bytes(b"raw")
+        (tmp / "reports").mkdir()
+        (tmp / "reports/RESULTS_REPORT.md").write_text("report", encoding="utf-8")
+        (tmp / "运行说明.md").write_text("run\n", encoding="utf-8")
+        from lib.delivery.core import appendix_pdf_required
+        self.assertTrue(appendix_pdf_required(tmp))
+        items = provisional_items(tmp)
+        submission, _ = build_plan(tmp, items)
+        dest = dict(submission)
+        self.assertEqual(dest["paper/main.pdf"], "正文.pdf")
+        self.assertEqual(dest["paper_appendix/main.pdf"], "附录A.pdf")
+        self.assertEqual(dest["paper/ai_tools/AI工具使用详情.pdf"], "AI工具使用详情.pdf")
+        self.assertEqual(dest["code/q1.py"], "支撑材料/q1.py")
+        self.assertEqual(dest["results/result1.xlsx"], "支撑材料/result1.xlsx")
+        self.assertEqual(dest["request/attachments/a.xlsx"], "原始数据/a.xlsx")
+        self.assertEqual(dest["运行说明.md"], "支撑材料/运行说明.md")
+        out = tmp / "submission_out"
+        package(tmp, out, items)
+        self.assertEqual(sorted(p.name for p in out.iterdir()),
+                         sorted(["正文.pdf", "附录A.pdf", "AI工具使用详情.pdf",
+                                 "支撑材料", "原始数据", "其余文件"]))
+        issues = check(tmp, out, items)
+        path_issues = [i for i in issues if "根目录出现" in i or "产物里没有" in i]
+        self.assertEqual(path_issues, [], issues)
+
+    def test_ai_pdf_policy_follows_the_template(self):
+        from lib.delivery.core import ai_pdf_required
+        tmp = Path(tempfile.mkdtemp(prefix="ai_policy_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "paper").mkdir()
+        base = {"team_number": "2600000", "problem_chosen": "A"}
+        for template, expected in (("en/apmcm-latex", True),
+                                   ("zh/cumcm-latex", True),
+                                   ("en/mcm-latex", False)):
+            (tmp / "paper/structure.json").write_text(
+                json.dumps(dict(base, template=template)), encoding="utf-8")
+            self.assertEqual(ai_pdf_required(tmp), expected, template)
+
+    def test_apmcm_merged_appendix_skips_the_separate_pdf(self):
+        from lib.delivery.core import appendix_pdf_required
+        tmp = Path(tempfile.mkdtemp(prefix="apmcm_appendix_policy_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "paper").mkdir()
+        base = {
+            "team_number": "2600000",
+            "problem_chosen": "A",
+            "template": "en/apmcm-latex",
+            "submission": {"paper_name": "{problem}{team}.pdf",
+                           "ai_name": "{problem}{team}ai.pdf"},
+        }
+        (tmp / "paper/structure.json").write_text(
+            json.dumps(dict(base, enabled=["appendix"])), encoding="utf-8")
+        self.assertFalse(appendix_pdf_required(tmp))
+        (tmp / "paper/structure.json").write_text(
+            json.dumps(dict(base, enabled=[])), encoding="utf-8")
+        self.assertTrue(appendix_pdf_required(tmp))
+
+    def test_apmcm_package_groups_support_and_raw_data(self):
+        from lib.delivery.checks import check
+        from lib.delivery.core import package
+        tmp = Path(tempfile.mkdtemp(prefix="apmcm_grouped_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "paper").mkdir()
+        (tmp / "paper/ai_tools").mkdir(parents=True)
+        (tmp / "paper/structure.json").write_text(json.dumps({
+            "team_number": "2600000",
+            "problem_chosen": "A",
+            "template": "en/apmcm-latex",
+            "enabled": ["appendix"],
+            "submission": {
+                "paper_name": "{problem}{team}.pdf",
+                "ai_name": "{problem}{team}ai.pdf",
+                "support": "{problem}{team}fj.zip",
+                "support_submit": False,
+                "single_pdf": False,
+            },
+        }), encoding="utf-8")
+        (tmp / "paper/main.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+        (tmp / "paper/ai_tools/A2600000ai.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+        (tmp / "code").mkdir()
+        (tmp / "code/q1.py").write_text("print(1)\n", encoding="utf-8")
+        (tmp / "results").mkdir()
+        (tmp / "results/result1.xlsx").write_bytes(b"xlsx")
+        (tmp / "figures/data").mkdir(parents=True)
+        (tmp / "figures/data/q1.npz").write_bytes(b"npz")
+        (tmp / "request/attachments").mkdir(parents=True)
+        (tmp / "request/attachments/a.xlsx").write_bytes(b"raw")
+        (tmp / "reports").mkdir()
+        (tmp / "reports/RESULTS_REPORT.md").write_text("report", encoding="utf-8")
+        (tmp / "运行说明.md").write_text("run\n", encoding="utf-8")
+        items = provisional_items(tmp)
+        out = tmp / "submission_out"
+        package(tmp, out, items)
+        self.assertTrue((out / "A2600000.pdf").is_file())
+        self.assertTrue((out / "A2600000ai.pdf").is_file())
+        self.assertTrue((out / "支撑材料/q1.py").is_file())
+        self.assertTrue((out / "支撑材料/result1.xlsx").is_file())
+        self.assertTrue((out / "支撑材料/q1.npz").is_file())
+        self.assertTrue((out / "支撑材料/运行说明.md").is_file())
+        self.assertTrue((out / "原始数据/a.xlsx").is_file())
+        self.assertTrue((out / "其余文件/正文").is_dir())
+        issues = check(tmp, out, items)
+        path_issues = [i for i in issues if "根目录出现" in i or "产物里没有" in i]
+        self.assertEqual(path_issues, [], issues)
+
+    def test_package_preserves_the_user_support_archive(self):
+        from lib.delivery.core import package
+        tmp = Path(tempfile.mkdtemp(prefix="apmcm_zip_preserve_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "paper/ai_tools").mkdir(parents=True)
+        (tmp / "paper/structure.json").write_text(json.dumps({
+            "team_number": "2600000",
+            "problem_chosen": "A",
+            "template": "en/apmcm-latex",
+            "enabled": ["appendix"],
+            "submission": {"paper_name": "{problem}{team}.pdf",
+                           "ai_name": "{problem}{team}ai.pdf",
+                           "support": "{problem}{team}fj.zip"},
+        }), encoding="utf-8")
+        (tmp / "paper/main.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+        (tmp / "paper/ai_tools/A2600000ai.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+        out = tmp / "submission_out"
+        out.mkdir()
+        (out / "A2600000fj.zip").write_bytes(b"PK")
+        items = [{"path": "A2600000.pdf", "desc": "", "source": "paper/main.pdf"},
+                 {"path": "A2600000ai.pdf", "desc": "", "source": "paper/ai_tools/A2600000ai.pdf"}]
+        package(tmp, out, items)
+        self.assertTrue((out / "A2600000fj.zip").is_file())
+
+    def test_apmcm_can_opt_in_to_auto_zip(self):
+        tmp = Path(tempfile.mkdtemp(prefix="apmcm_delivery_optin_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "paper").mkdir()
+        (tmp / "submission").mkdir()
+        (tmp / "paper/structure.json").write_text(json.dumps({
+            "team_number": "2600000",
+            "problem_chosen": "A",
+            "submission": {
+                "paper_name": "{problem}{team}.pdf",
+                "support": "{problem}{team}fj.zip",
+                "support_submit": True,
+                "single_pdf": False,
+            },
+        }), encoding="utf-8")
+        (tmp / "paper/main.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+        (tmp / "submission/A2600000fj.zip").write_bytes(b"PK")
+        items = provisional_items(tmp)
+        self.assertEqual([i["path"] for i in items],
+                         ["A2600000.pdf", "A2600000fj.zip"])
+        self.assertEqual(required_items_issues(tmp, items), [])
+        _, other = build_plan(tmp, items)
+        self.assertEqual(other, [])
+
+    def test_apmcm_support_archive_contains_code_results_data_and_appendix(self):
+        tmp = Path(tempfile.mkdtemp(prefix="apmcm_support_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "paper").mkdir()
+        (tmp / "paper/structure.json").write_text(json.dumps({
+            "team_number": "2600000",
+            "problem_chosen": "A",
+            "submission": {
+                "support": "{problem}{team}fj.zip",
+                "support_sources": ["code", "results", "figures/data",
+                                    "paper_appendix/main.pdf"],
+            },
+        }), encoding="utf-8")
+        (tmp / "code").mkdir()
+        (tmp / "code/run_all.py").write_text("print(1)\n", encoding="utf-8")
+        (tmp / "code/__pycache__").mkdir()
+        (tmp / "code/__pycache__/run_all.pyc").write_bytes(b"x")
+        (tmp / "results").mkdir()
+        (tmp / "results/result1.xlsx").write_bytes(b"xlsx")
+        (tmp / "figures/data").mkdir(parents=True)
+        (tmp / "figures/data/q1.npz").write_bytes(b"npz")
+        (tmp / "paper_appendix").mkdir()
+        (tmp / "paper_appendix/main.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+        (tmp / "reports").mkdir()
+        (tmp / "reports/RESULTS_REPORT.md").write_text("中文", encoding="utf-8")
+        result = build_support_archive(tmp)
+        self.assertEqual(result["status"], "PASS")
+        import zipfile
+        with zipfile.ZipFile(tmp / result["path"]) as zf:
+            names = sorted(zf.namelist())
+        self.assertEqual(names, ["code/run_all.py", "figures/data/q1.npz",
+                                 "paper_appendix/main.pdf", "results/result1.xlsx"])
+
+    def test_support_archive_picks_up_an_appendix_by_default(self):
+        tmp = Path(tempfile.mkdtemp(prefix="apmcm_support_default_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "paper").mkdir()
+        (tmp / "paper/structure.json").write_text(json.dumps({
+            "team_number": "2600000",
+            "problem_chosen": "A",
+            "submission": {"support": "{problem}{team}fj.zip"},
+        }), encoding="utf-8")
+        (tmp / "code").mkdir()
+        (tmp / "code/run_all.py").write_text("print(1)\n", encoding="utf-8")
+        (tmp / "paper_appendix").mkdir()
+        (tmp / "paper_appendix/main.pdf").write_bytes(b"%PDF-1.4\n%%EOF")
+        result = build_support_archive(tmp)
+        import zipfile
+        with zipfile.ZipFile(tmp / result["path"]) as zf:
+            names = sorted(zf.namelist())
+        self.assertEqual(names, ["code/run_all.py", "paper_appendix/main.pdf"])
+
+    def test_a_missing_appendix_is_optional_in_the_support_archive(self):
+        tmp = Path(tempfile.mkdtemp(prefix="apmcm_support_no_appendix_"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "paper").mkdir()
+        (tmp / "paper/structure.json").write_text(json.dumps({
+            "team_number": "2600000",
+            "problem_chosen": "A",
+            "submission": {
+                "support": "{problem}{team}fj.zip",
+                "support_sources": ["code", "paper_appendix/main.pdf"],
+            },
+        }), encoding="utf-8")
+        (tmp / "code").mkdir()
+        (tmp / "code/run_all.py").write_text("print(1)\n", encoding="utf-8")
+        result = build_support_archive(tmp)
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["warnings"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

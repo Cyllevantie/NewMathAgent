@@ -14,7 +14,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib import colors as mcolors  # noqa: E402
-from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.patches import (Arc, Circle, FancyArrowPatch, Patch,  # noqa: E402
                                 Polygon, Rectangle)
 from matplotlib.ticker import MaxNLocator  # noqa: E402
@@ -34,10 +33,6 @@ import figure_text_guard  # noqa: E402
 from synthesis_ir import (SynthesisError, _value, check_ir_literals,
                           literal_roles, materialize)  # noqa: E402
 
-
-SURFACE_CMAP = LinearSegmentedColormap.from_list(
-    "synth_surface", ["#1E40AF", "#60A5FA", "#DBEAFE",
-                      "#FFFFFF", "#FCA5A5", "#DC2626"])
 
 FIELD_LABEL_KEYS = {
     "r_cm": "radius_cm",
@@ -1104,7 +1099,8 @@ def _draw_mark(fig, ax, mark: dict, ir: dict, root: Path, ctx, cache: dict,
                                             bindings[mark["z"]].get("unit"))),
                 colorbar_label=_axis_label(bindings[mark["z"]].get("name"),
                                            bindings[mark["z"]].get("unit"), ctx),
-                cmap=SURFACE_CMAP, gamma=1.0,
+                cmap=mark.get("cmap"), gamma=1.0,
+                unit=bindings[mark["z"]].get("unit") or "",
                 edgecolor="none", linewidth=0.0, shade=False, antialiased=False,
                 view=({"elev": 25, "azim": 45} if projection_ax is not None
                       else {"elev": 30, "azim": -60}),
@@ -1136,6 +1132,8 @@ def _draw_mark(fig, ax, mark: dict, ir: dict, root: Path, ctx, cache: dict,
             radius = np.asarray(_value(load(mark["radius"])), float)
             studio.field_moving(
                 ax, x, y, z, radius, ctx, quantity=quantity,
+                unit=bindings[mark["z"]].get("unit") or "",
+                cmap=mark.get("cmap"),
                 xlabel=_axis_label(bindings[mark["x"]].get("name"),
                                    bindings[mark["x"]].get("unit"), ctx),
                 ylabel=_axis_label(bindings[mark["y"]].get("name"),
@@ -1147,6 +1145,8 @@ def _draw_mark(fig, ax, mark: dict, ir: dict, root: Path, ctx, cache: dict,
                     _value(load(mark["level"]))).reshape(-1)[0])
             studio.field_panel(
                 ax, x, y, z, ctx, kind=variant, quantity=quantity,
+                unit=bindings[mark["z"]].get("unit") or "",
+                cmap=mark.get("cmap"),
                 level=level, label_lines=False,
                 lognorm=bool(mark.get("lognorm")),
                 isoline_levels=mark.get("isoline_levels"),

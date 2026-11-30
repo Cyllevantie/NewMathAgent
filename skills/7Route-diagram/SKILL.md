@@ -1,6 +1,6 @@
 ---
 name: 7Route-diagram
-description: "数学建模图示与渲染阶段。读取 4Coding-and-computation 交付的 figures/data + DATA_MANIFEST + figure lock，自行选择视觉编码并写 figures/spec，渲染所有数据图；同时生成技术路线图、子问题求解流程图、模型结构图、数据处理流程图等非数据图示，并导出论文可引用 PDF。"
+description: "数学建模图示与渲染阶段。读取 4Coding-and-computation 交付的 figures/data + DATA_MANIFEST + figure lock，自行选择视觉编码并写 figures/spec，渲染所有数据图；同时读取 ②/④ 的方法事实，合并 METHOD_INVENTORY 并做唯一的机理图 draw/integrate/merge/skip 决策，生成技术路线图、子问题求解流程图、模型结构图、数据处理流程图等非数据图示，并导出论文可引用 PDF。"
 allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebFetch
 ---
 
@@ -75,6 +75,10 @@ figures/
   make_geometry_3d.py                # 第五类可复现源脚本（本阶段拥有）
   ...
 reports/CLAIMS.json               # ④ 写的 claim 命题表（figure_map 的输入；⑦ 只读）
+reports/METHODS.json              # ② 写的方法事实（只读）
+reports/IMPLEMENTATION_NOTES.json # ④ 写的实现差异（只读）
+reports/METHOD_INVENTORY.json     # 本阶段合并后的方法事实（不写决策）
+reports/MECHANISM_DECISIONS.json  # 本阶段唯一决策：draw/integrate/merge/skip
 reports/figure_map.json           # figure ↔ claim ↔ panel 路由表
 reports/panel_plan.json           # 每面板 role/atlas/fields/rect_mm/布局签名
 reports/VISUAL_REVIEW.md          # 构图/配色/重复理由（无 _待填_）
@@ -131,15 +135,36 @@ reports/FIGURE_PLAN.md            # 本阶段定稿：放置/body_must/absorbed_
   hero 的**角色门禁**仍要求 `applicable="hero"`（或用 `hero_exception` 说明），
   但这是成图后的检查，不是候选池的先验过滤；有合适的 `support` 级候选时优先给
   hero 配一个，不要拿 hero 级模板硬当 support；确实没有合适 support 才留空。
+  **support 面板必须从该 claim 的候选池里选**；池外 support 直接 FAIL，
+  `off_pool_reason` 不再豁免。池内没有合适编码时改用 `custom:<primitive>` + `based_on`，
+  不许退回 D16 这类旧 figure_map 的默认柱图。
   如果候选池里没有能承载的 atlas（典型是 series 型 threshold claim 只剩 D95），
   生成器会给出 `custom:threshold_timeline` / `custom:ecdf`；它们是 `studio` 基元的
   声明式面板，`render_panels` 直接画，不用手写 figure.py。field_map 写
   `series`（x/y/label）和 `level`，见 `director/custom_panels.py`。
+  所有 `custom:*` 面板优先写 `based_on: Dxx`：选同家族、候选池里分数最高的原子模板，
+  先从该模板的 `figure.py` 抄坐标轴、图例、标注和配色，再改数据绑定；
+  **不要从零手写一套画法**。确实没有模板/基元可复用的极特殊情况才允许自写，
+  写 `custom_reason` 或 `single_encoding_reason` 记录原因即可，**不设人工复核门**。
+  `build_specs` 缺 `based_on` 时按候选池自动补；有 `custom_reason` /
+  `single_encoding_reason` 时按自写处理，不强制补 `based_on`。
+  **同一图族（如 `fig_q3*`）的多张 support 图尽量不跨图重复同一 atlas / 同一 visual encoding**
+  （例如 `fig_q3_h_m`、`fig_q3_c_air`、`fig_q3_ident` 都用 D71 的 `dot_rank`）。
+  同一张图内部的 Q3/Q4 配对面板可以共用模板；跨图优先换池内另一个可绑定模板。
+  池里没有第二个可绑定模板时，优先改用 `custom:synth` / custom 基元
+  生成不同 mark type（dot / bar / lollipop / interval / line …），并写
+  `based_on`。生成器给的 `balanced_pick` 是同题分散的起点：如果它给出了同题不同的
+  可绑定模板，跨图重复直接 FAIL，`why_repeated` 不能豁免；只有 `balanced_pick`
+  为空或与已选模板相同（确实没有第二个可绑定编码）时，才允许写 `why_repeated`
+  保留。仍要按 `when/avoid` 和数据可绑定性复核。
   literal 的类型、来源和单位按 `docs/VISUALIZATION.md`「数据图契约」登记；实证结果不能改称标签或题给常量。
   已有 figure_map 时重跑候选加 `--used reports/figure_map.json`，已用模板降权；
   要一份多样性草稿加 `--diverse`（`diverse_picks` 只是按未用优先的分数贪心，
   仍需按 `when/avoid` 复核，不能盲用；D43/D33/D30 这类容易语义错位）。
-  同一模板超过 2 次要换池内未用模板，或在图里写 `why_repeated`。
+  同一模板在同一图族（如 `fig_q3*`）的多张 support 图之间尽量不重复；池内没有备选时用 `custom:synth`
+  换 mark type。`balanced_pick` 有不同可绑定模板时跨图重复直接 FAIL；只有
+  `balanced_pick` 为空/相同才允许写 `why_repeated`。同一张图内部的配对面板
+  重复（如 Q3/Q4 两列）也写 `why_repeated`。
   D30/D32/D33/D50/D61/D79/D80/D81 是 figure-only，只能整图使用，不能当面板。
   再写 `reports/figure_map.json`：`figures[]` 写
   `figure_id`、`figure_level=main|support`、`section`、`primary_claim`、
@@ -165,22 +190,24 @@ reports/FIGURE_PLAN.md            # 本阶段定稿：放置/body_must/absorbed_
   `columns`+`last_row_full`，`mosaic` 用 `slots=[row,col,rowspan,colspan]` 表达
   上1下2/左1右2/左2右1/2×2；`stack` 由生成器读模板
   `STYLE.axes_rect` 反算 rect，保证上下排 axes 左右边对齐、x 轴标题共中心，
-  不要手改 `panel_plan.json`。
+  不要手改 `panel_plan.json`。保留 spec 生成的 `options`：分类图按系列名称分配颜色，
+  场图用量名和单位选色阶。手工指定颜色时，跨图可比较的同名系列保持同色。
   **槽位按图型选**：场图/机理图给宽槽；分布图（云雨/小提琴/直方图）给小槽，不占满宽；
   单序列折线不放进 3:1 以上的扁条；3 面板优先上1下2（场图+两张分布）或上2下1
   （两张线图+宽场图）。跑
   `python skills/research-figures/director/check_panel_aspect.py --map reports/figure_map.json --plan reports/panel_plan.json`，
   按 advisory 改版式。hero 面板承担该问
-  主 claim，每张 1–4 个 atlas 面板。**问数由题目决定，不固定四问**：每问一张，有几问
-  画几张；不要为了凑“四张”把两问硬拆成四张，也不要少画。画布默认 **160×100 mm**，
+  主 claim，每张 1–4 个 atlas 面板。**问数由题目决定，不固定四问**：这里指数据主图，
+  每问一张、有几问画几张；几何图另行按需判断，不要求每问一张。不要为了凑“四张”把两问
+  硬拆成四张，也不要少画数据主图。画布默认 **160×100 mm**，
   内容多时最高 **120 mm**；超过先拆面板/拆图，不要靠加高画布。保存前调
   `director/page.py::assert_fit(width,height)`（A4 210×297 mm、正文实测内容框
   163.2×259.3 mm），超框直接报错。图内语言=模板语言（`reports/FIGURE_CONTEXT.json`；
-  例如 CUMCM 当前模板解析为中文）；图内只写面板短描述（如「三时刻截面」）；
-  `figure_text_guard` 在保存前拦截整图标题、面板字母、`Panel a: …` 说明句和来源脚注。主图只走 figure_map，
-  不新增 `figures/plate_*.py` 或旧的模板目录；⑧ 跑
+  例如 CUMCM 当前模板解析为中文）；图内只写面板短描述（如「三时刻截面」），3+ 个异质面板按顺序用大写 A/B/C… 角标；
+  `figure_text_guard` 在保存前拦截整图标题、小写 a/b/c 面板字母、`Panel a: …` 说明句和来源脚注。主图只走 figure_map，
+  不新增 `figures/plate_*.py` 或旧的模板目录；本阶段最后跑
   `python skills/research-figures/director/gate.py .`（四个契约检查 + panel_plan +
-  VISUAL_REVIEW + 孤儿 spec 检查）。
+  VISUAL_REVIEW + 孤儿 spec + `check_visual_quality` 的图例/配色/密度/版式自检）。
 - **技术路线图**：参照 `references/route-diagram.md` 的 **flow1 问题路由树语法**
   （输入带 → 共用模型容器 → 条件菱形链 → 各问支链 → 结果文档/胶囊），但**不是照抄
   某一张参考图的坐标**。每题的输入、真实分支、支链数量和结果文档都不同，**构图要由
@@ -202,9 +229,11 @@ reports/FIGURE_PLAN.md            # 本阶段定稿：放置/body_must/absorbed_
   节点数量/顺序/列数只是某一份历史解法的形态，不能当作填空模板；本题结构不同就必须
   改列数/支链顺序/结果文档排布，甚至另写生成器。`DRAWIO_REPORT.md` 再写
   「结构选择 + 真实分支清单」和「逐框自检 8 条」；只放大画布不算修排版。
-- **几何图**：按**模型**拆，不按问数凑。几何不同的模型各一张（共用域一张、动域另起一张；
-  如 `fig_geometry_shared` / `fig_geometry_q4` 只是命名示例，实际数量由本题模型决定），
-  几何相同的问合并。每张 180 mm 设计画布、多视角；正文按 163.2 mm 置入并确认字号可读；旧合图/被拆分后的旧几何图是**重复图**，必须删掉
+- **几何图**：按需画，不按问数凑。几何关系值得解释才画；几何不同的模型可以各一张
+  （共用域一张、动域另起一张；文件名是命名示例，实际数量由本题模型决定）。同一模型
+  需要拆成多张时，每张必须回答不同问题（整体/局部/剖面/参数化），不强制合并；没有
+  几何/物理对象的问不配图。每张 180 mm 设计画布、多视角；正文按 163.2 mm 置入并确认
+  字号可读；真正重复（同一问题/同一视图）的旧图必须删掉
   PDF/SVG/PNG/scene.json 并从 manifest 移除（不要 included=false 留档）。生成器
   `figures/make_geometry_split.py`；每张跑 `qa_physical3d.py`，并把结果合并写
   `reports/FIG_GEOMETRY_3D_QA.json`（`ok=true`，`parts` 用本题的 part 名；每个 part 里
@@ -243,7 +272,9 @@ reports/FIGURE_PLAN.md            # 本阶段定稿：放置/body_must/absorbed_
 - **图内语言 = `reports/FIGURE_CONTEXT.json`**：所有主图/支撑图/流程图/SCI 模板拼图，
   解释性文字必须是模板语言；方法名/单位符号可保留拉丁写法，数据名/化学名/风格名/模块名
   按 `reports/FIGURE_LABELS.json` 翻译（`ctx.data_label` / `P.data_label`，见 ⑧ 的语言判据）。
-  主 agent 汇总后跑 `audit_studio.py` / `check_roadmap_design.py`，英文说明句会被打回。
+  英文模板的数据显示名用 `FIGURE_LABELS.json:labels_en` / `labels.en.json`，不在图脚本里
+  临时翻译中文句子。主 agent 汇总后跑 `audit_studio.py` / `check_roadmap_design.py`，
+  英文说明句会被打回。
 - **混排按 claim 选型，不设固定张数**：按候选池的 `when/avoid` 和
   `director/check_visual_repetition.py` 的 `family_panels`/`field_figures` 判断。
   连续轨迹/相轨迹/需要读斜率或交点的历史序列保留折线；分布怎么移动/变窄用
@@ -339,12 +370,11 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
   （coolwarm，蓝-白-红，参照 `rf_tpe_surface_replica`）。写计划时可省略 `axes_mm`
   用自动排版；有更好的构图就自己给 `axes_mm`。主图不受这些限制，由 ⑦ 按证据链自己决定。
 - `[lock:data]` ⇒ 数据层在锁之后变了，**不要画**。本阶段不判定数据充分性、也不写
-  `HANDBACK_REQUEST`：在 `reports/DRAWIO_REPORT.md` 记下锁失败，停止数据图渲染；⑧ 的机械
-  地板会把 `[lock:data]` 交 ⑤ 复核，由 ⑤ 回 ④。不要从 `code/outputs` 另取一份数据硬画。
+  `HANDBACK_REQUEST`：在 `reports/DRAWIO_REPORT.md` 记下锁失败，停止受影响的数据图渲染。
+  驱动保留证据等待人工确认，图阶段只读冻结数据。
 - `[lock:contract]` ⇒ 若只是 spec 自己改了 claim/statistics 或用了未声明的编码，改回
   manifest 的值/集合；若 manifest 的 claim/statistics/字段/可用编码与锁不一致，那是数据层
-  问题，同样停止并记进 `DRAWIO_REPORT.md`，由 ⑧/驱动按 `[lock:data]` 转 ⑤（不在侧车里另写
-  `data_integrity` 重复路由）。
+  问题，同样停止并记进 `DRAWIO_REPORT.md`，按冻结后输入异常处理。
   若只是 `meta.claim` 与锁不一致，**直接重渲**（`render_specs.py` 渲染前用
   `check_meta=False`，本来就允许用重渲修 meta）。
 
@@ -359,7 +389,12 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
    --map reports/figure_map.json --out figures/spec` 生成 spec。
 2. `figures/spec` 是**本阶段的产物**；**不许改** `figures/data`、
    `DATA_MANIFEST.json` 的 claims/structures/fields/statistics、`reports/CLAIMS.json`、`lock`。
-3. 每个面板用候选池里的 atlas；`figures/make_figures.py` 用
+3. 每个面板用候选池里的 atlas（support 不允许池外）；同一图族（如 `fig_q3*`）的多张 support 图要按
+   `balanced_pick` 优先换不同模板；`balanced_pick` 有不同模板时跨图重复直接 FAIL，
+   只有它为空/相同才写 `why_repeated`。`custom:*` 面板优先写
+   `based_on: Dxx`，从该模板的 `figure.py` 抄改坐标轴/图例/标注/配色，不从零手写；
+   确实没有模板/基元时写 `custom_reason` / `single_encoding_reason` 自写，不复核。
+   `figures/make_figures.py` 用
    `director/render_panels.py::render_bound`（spec 带 `bundle` + `field_map`）或
    `render`（面板已带 `data`），渲染后调 `studio.save_figure(...)`，
    sources 传 `studio.lock_sources(root, id)`。`save_figure` 会先验锁，锁不过直接拒绝。
@@ -378,6 +413,7 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
 ## 出图工作流：先选图，再自评，再优化
 
 不要拿到 spec 就一张张硬画。按下面五步走，把“丑图/废图”挡在登记之前。
+选图时同时按 `references/paper-figure-checklist.md` 定面板短标题与颜色语义：每个面板先写结论式短标题，再定图型；同图同实体同色，跨图重复实体同色；热图与分类图各用适合的色板。
 
 ### 1. 数据驱动选图（triage）
 
@@ -390,7 +426,36 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
 - 候选池里该 claim 的 `adapt.mode` 是 `bind/degrade/derive/synthesize` 哪些？
   `missing/drop/fallback` 怎么处理？只有 `blocked` 出池；`required_fields` 只在
   `build_specs`/渲染阶段核对 `field_map`，不用来先验砍池。
-- 选中的 atlas 是否在池内？不在就写 `off_pool_reason`（主图 hero 不允许随意外扩）。
+- 选中的 atlas 是否在池内？**support 必须在池内**；池外 support 直接 FAIL。
+  只有主图 hero 允许写 `off_pool_reason` 后留在池外；support 若要池外编码，改用
+  `custom:<primitive>` + `based_on`，不要继续用旧的默认柱图。
+- 同一图族（如 `fig_q3*`）的多张 support 图是否重复了 atlas / visual encoding？
+  按 `balanced_pick` 优先换池内模板；如果 `balanced_pick` 给出了不同模板而仍跨图重复，直接 FAIL；
+  只有 `balanced_pick` 为空/相同（确实没有第二个可绑定编码）才写 `why_repeated` 保留。
+- 一张图只有 2 个面板、每个 ≤8 个 marks、同指标同 x 轴时，默认合并成一个面板
+  用颜色/线型区分两条序列；同一 bundle 的两条序列必须合并，不能写例外。
+  只有两个面板来自不同 bundle（不同单位/不同参照线/必须独立轴）才写
+  `sparse_panel_exception`；`layout_exception` 不算。不要用“颜色块大/模板复杂”
+  替代构图判断；优先单面板的信息密度、参考线和直接标注。
+- `claim_type=convergence` 的面板必须编码**相对差/误差/GCI**，不能画绝对 t_dry 的
+  平柱；没有现成相对字段时先 `derive_views` 派生，或用结果表里的 GCI 值。
+- 有多个问题组（Q3/Q4）或多分面模板（D140/D139/D68）的图要写
+  `color_semantics: question|metric|series|single`；非 single 还要写 `color_map`
+  （标签→颜色）。模板 D72/D140/D141 支持 `color`/`color_map`，不要靠默认蓝。
+  其他模板没有 `color/colors/color_map` 接口时，非 single 会被
+  `template_color_unsupported` 拦住；换可配色模板或降为 single，不要硬套。
+- 图例是编码的一部分，不是装饰：多序列面板不要写 `legend: false`。
+  每个图例必须放在**对应面板的上方**，不能画在整张图顶部做全局图例；
+  `render_panels` 会把模板里画在 Axes 内的图例抬到该 Axes 上方，并拒绝
+  多面板的 `fig.legend`。
+  超过 4 条时用紧凑多列（D16 为 3 列 × 3 行），`build_panel_plan` 会为
+  底行图例增加行距、为顶行图例增加上边距。直接标注可以替代图例，但必须
+  每个 series 都有标注；`build_specs` 会拒绝把 `legend` 关掉的 spec。
+- 同一坐标区里若有多个物理量/组（`target`、`gas`、`variant` 等），
+  不要全画默认蓝。D72/D141 会从未被 `field_map` 使用的分类字段自动生成
+  `color_by` 并配图例；显式写 `color_by`/`color_map` 时按它生效。
+- D49/D122/D07 等散点/配对模板按点数自动缩小 marker；显式 `point_size`
+  只用于确实更空的稀疏面板，不要用它把稠密云的默认尺寸放大。
 - hero 是否落在该 claim 的首发家族？不匹配就写 `hero_exception`。
 
 把结论写进 `reports/DRAWIO_REPORT.md` 的「选图决策」表：
@@ -423,6 +488,25 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
 | 冗余 | 没有和另一张图重复讲同一件事 | 同一数据画了折线又画柱状 |
 
 任一项 ≤2 分就回第 2 步换候选；不要“先登记再说”。
+
+### 3.1 渲染后自检：⑦ 先判，不等 ⑧
+
+⑧ 的机械地板会再跑同一批检查，但**它不能是第一次发现图例/配色/密度/版式问题的地方**。
+`python skills/research-figures/director/gate.py .` 现在会额外跑
+`check_visual_quality`；登记后再打开一次成品 PNG，在最终印刷尺寸逐张看：
+
+- 多序列必须有图例或逐序列直接标注；spec 里不允许 `legend: false`。
+- 同一坐标区里若有多个物理量/组（`target`、`gas`、`variant` 等），不得全部落成默认蓝；
+  D72/D141 要写 `color_by`，或写 `color_map`/`colors`。
+- 稠密散点（D49/D122/D07 等，通常 >200 点）不得再显式写大 marker 或粗线；
+  模板会按点数缩放，确实要覆盖时给更小的值。
+- grid 的不完整末行必须居中；图例、轴标签和上方/下方面板不能互相压住。
+- 登记后 `figures/manifest.json` 的 `auto_issues` 必须为空（缺图例、文字互压、位图过小
+  都会进这里）。
+
+任一 FAIL 就回第 2/4 步改 spec 或生成器，**重渲染 + 重登记**后再交 ⑧；
+在 `DRAWIO_REPORT.md` 的「渲染后自检」表写清改了什么、复验结果，不许写
+“留给 ⑧ 看”。
 
 ### 4. 优化与定稿（串行登记）
 
@@ -489,7 +573,7 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
   meta 保持逐字节不变（自检：改前/改后对未点名图算 sha256，应完全相同）。
 - 每条 issue 按 `fix` 执行（换图型/改 loc/裁 xlim/拆面板/改 caption），不要顺手改别的图。
 - 数据层 `[lock:data]` 不是 ⑦ 能修的：不要重画，也不要写 `HANDBACK_REQUEST`；在
-  `DRAWIO_REPORT.md` 记下锁失败，由 ⑧/驱动按 `[lock:data]` 转 ⑤（不要另写 `data_integrity`）。
+  `DRAWIO_REPORT.md` 记下锁失败，等待人工确认。
 - `reports/FIGURE_POLISH_QUEUE.json` 里**没打回但可优化**的项：本轮只改点名的图，
   改完在 `DRAWIO_REPORT.md` 写“按 polish queue 改了哪些图”；没点名的图不动。
 - 在 `DRAWIO_REPORT.md` 写一张「本轮改动面」表：`figure_id | 原问题 | 改法 | 复验`。
@@ -507,7 +591,7 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
   `figures/manifest.json`，也不得改 spec/bundle；
 - 主 agent 串行应用改动并 `save_figure` 登记；`manifest.json` 永远只有一个写者；
 - 涉及数据层 `[lock:data]`、claim/统计口径或**多张图共用的布局/图注**时，不并行：
-  数据层停止并记账交 ⑧（由 ⑧/驱动按 `[lock:data]` 转 ⑤），布局/图注由主 agent 单改；
+  数据层停止受影响的图并记账，布局/图注由主 agent 单改；
 - 复验命令由主 agent 跑；未被点名的图的 PDF/SVG/PNG、source data、meta 保持逐字节不变
   （改前/改后算 sha256 对照）。
 
@@ -535,9 +619,10 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
    不要在一张图里叠三层含义；辅助线细而弱、主对象粗而深。
 
 **数量按需分配，但先判重**：不是"全题只准画一张"，也不是"每问各画一张"。
-先问这一问的几何是否真的与前面不同：只差时间窗/参数/输出、几何同构 ⇒ **合并**成
-一张（同相机、同比例的双面板，或共用模型 + 参数标注）；所有问共用的方法细节
-（如控制体）只画一张；没有几何/物理对象的子问题不配图。
+先问这一问的几何是否真的与前面不同：只差时间窗/参数/输出、几何同构且回答同一个
+问题 ⇒ **合并**成一张（同相机、同比例的双面板，或共用模型 + 参数标注）；同一模型
+要讲不同问题 ⇒ 可以拆成多张，每张回答不同问题。所有问共用的方法细节通常只画一张；
+若局部边界/参数化确实需要另讲，可再画一张局部图。没有几何/物理对象的子问题不配图。
 判据是"这张图能不能让读者少读一段文字就懂"，而不是"总共几张"。
 
 **演化与对比类必须用多面板，不要硬塞进一张**：
@@ -592,8 +677,8 @@ draw.io 整图（技术路线、流程）仍走本节的 schematic/流程图路�
   claims/structures/fields/statistics、`figures/*.lock.json`、`reports/CLAIMS.json`、
   `code/`、`results/`、`*.npz`、`figures/manifest.json` 的 `sources`、claim 的语义。
   spec 的布局/options/caption 归本阶段。必须动数值或口径来源时，停止并记账；
-  机械地板报的 `[lock:data]` 由驱动转 ⑤（⑤ 复核后回 ④）；⑧ 自己复核发现的数据问题
-  只记 `KNOWN_DATA_ISSUES`。
+  机械地板报的 `[lock:data]` 由驱动挂起等待人工确认。⑧ 自己复核发现的数据疑点
+  记入 `KNOWN_DATA_ISSUES`。
 - 非数据图继续走 `research-figures/diagrams`（`fig_roadmap` 除外，见 `references/route-diagram.md`）；
   `research-figures/data-figures` 只管数据图/拼版图/机制示意，不替代 draw.io 路线图。
 
@@ -663,7 +748,7 @@ draw.io 整图（技术路线、流程）仍走本节的 schematic/流程图路�
 
 - 配色同源 —— 流程图、结构图、数据流图**沿用 `roadmap_style` 的同一套语义色**
   （输入蓝、模型紫、检验青绿、输出/起止绿、判断琥珀、问色取
-  `roadmap_question_palette`），不再强制黑白；但只做语义区分，不做装饰，
+  `roadmap_question_palette`），只做语义区分，不做装饰，
   且必须经得起灰度打印（明度/线型可区分，不能只靠红绿）。同类节点同色，
   跨图同一语义同色；`fig_geometry*` 物理立体图沿用低饱和材质色
   （热/湿/固体/剖面/箭头），不做高饱和装饰色。
@@ -702,17 +787,48 @@ Q1–Q3 共用固定域就一张 `fig_geometry_shared`，Q4 动域另起 `fig_ge
 1. 这一问有独立的几何对象吗？没有（纯判定/查表/统计）⇒ 不画。
 2. 和前面某一问的几何差得多吗？只差时间窗/参数/输出、几何同构 ⇒ **合并**：
    同一相机、同一比例的双面板，或“共用模型 + 参数标注”；不要重复画。
-3. 是所有问共用的方法细节吗（如有限体积控制体）⇒ 只画一张小图，不放进每一问。
+3. 是所有问共用的方法细节吗（如有限体积控制体）⇒ 通常只画一张小图，不放进每一问；
+   局部边界/参数化确实需要另讲时，可再画一张局部图。
 4. 画出来能讲清一个别处讲不清的关系吗？不能 ⇒ 不画，在
+   `reports/MECHANISM_DECISIONS.json` 对应 `method_id` 写 `skip:<reason>`，并在
    `reports/DRAWIO_REPORT.md` 写一句“本题无独立几何对象/与 Qx 同构，故不画”。
+
+**方法事实与机理图决策（单一决策点）**：机理图不是“⑦ 凭感觉补一张”，也不是
+②/④ 提前决定画什么。分工固定为：
+
+- **② 提供事实**：`reports/METHODS.json` 列模型对象、变换、边界、中心数值方案、事件判据、
+  数据处理链或算法回路；只写 `method_id/name/kind/problem/statement/equations/objects/relations/where_used`，
+  **不写** `draw/skip/merge/integrate/figure_id/target/necessity`、`why_diagram`、
+  `visual_kind` 等图决策字段。
+- **④ 补充实现差异**：`reports/IMPLEMENTATION_NOTES.json` 逐 `method_id` 写
+  `status/implemented_as/where/note`；只说明“模型说 X、代码实际 Y”，不做图决策。
+- **⑦ 唯一决策**：先合并成 `reports/METHOD_INVENTORY.json`（仍是事实，不写决策），
+  再写 `reports/MECHANISM_DECISIONS.json`：每个 `method_id` 恰好一条
+  `draw` / `integrate:<figure_id>` / `merge:<figure_id>` / `skip:<reason>`。
+  无配额，0 张机理图合法；`necessity=low` 不得出图；同一问题只画一次。
+
+schema、字段与示例见 `references/mechanism-decisions.md`。已有几何/机理图必须在 inventory 里
+有对应方法并在 decisions 里写 `draw`，不能留无主图；② 清单漏了它时，⑦ 可补一条 inventory
+（`source_status.methods="supplemented"` + `fallback_reason`，该条 `source` 含
+`reports/DRAWIO_REPORT.md`）。决策落地硬要求：`draw` 的图必须进 `FIGURE_PLAN.md` +
+`figures/manifest.json`，人读 `DRAWIO_REPORT.md` 的几何/机理表或非数据图示清单至少一处有记录；
+`integrate` 目标必须是正文数据图，且在 `figure_map.json` / `figures/spec/*.json` 里真有
+`role=mechanism` / `role=inset` / `custom:scene` / `mechanism_inset` 面板，并写
+`where_in_figure`；`merge` 目标必须在正文；`draw/integrate/merge` 目标都不能是
+`absorbed_by` 的非独立 spec，也不能 `included=false`；
+`skip` 写清不画代价（≥8 字）。`MECHANISM_DECISIONS.json` 是机读权威，
+`DRAWIO_REPORT.md` 的表是同一轮的人读视图，draw 行必须与 JSON 对齐；同一张图多个视图写 `chain`。
 
 **论证表与门禁**：在 `reports/DRAWIO_REPORT.md` 写「几何/机理图决策」表，
 一行一个视图：`id | 类型 | 模型 | 问题 | 视图 | 回答什么 | 与谁互补 | 不画会怎样 |
 符号 | 比例 | claim | 决策`。决策只能是 `draw` / `merge:<figure_id>` / `skip:<理由>`；
 多视图图另写 `chain <id>: 整体→截面→…`。同一张图里两个视图回答同一个问题就是堆图，
 必须删一个或合并。渲染后跑
-`python skills/7Route-diagram/scripts/check_geometry_decisions.py --root .`，
-删图、删理由、造重复视图都会被门禁打回。
+`python skills/7Route-diagram/scripts/check_geometry_decisions.py --root .` 和
+`python skills/7Route-diagram/scripts/check_mechanism_decisions.py --root . --stage drawio`，
+删图、删理由、造重复视图、写空决策都会被门禁打回。`integrate` 决策不在这张几何/机理表里
+（它并进已有数据图）；在 `MECHANISM_DECISIONS.json` 写 `target` 与 `where_in_figure`，
+并在对应图的 spec/figure_map 里落 mechanism 面板。
 
 **四条渲染路线，由 agent 按内容选，不是固定模板**：
 
@@ -742,8 +858,8 @@ Q1–Q3 共用固定域就一张 `fig_geometry_shared`，Q4 动域另起 `fig_ge
 6. 字体/语言/字号与其他图一致。
 7. 文字完整落在画布内，最小字号 ≥8 pt。
 8. 半径/长度/角度按比例；截取段注明；单位齐全。
-9. 按模型合并/拆分：同模型一张、不同模型分开，每张 **180 mm 设计画布、多视角**，正文按 163.2 mm 置入并确认字号可读；没有大片空白。
-10. 同一几何不在两问各画一张；一张图只讲一件事；图内没有解释性长句。
+9. 按模型合并/拆分：同模型默认合并；回答不同问题时可以拆成多张；不同模型分开。每张 **180 mm 设计画布、多视角**，正文按 163.2 mm 置入并确认字号可读；没有大片空白。
+10. 同一问题不在两问各画一张；不同问题可以多张；一张图只讲一件事；图内没有解释性长句。
 
 生成后跑 QA 并把结果写进 `reports/DRAWIO_REPORT.md`：
 
@@ -776,7 +892,8 @@ Route A（mplot3d）没有 `.scene.json` 时只查 PDF/PNG；标签仍按上面 
 ### Step 1: 盘点已有图表和需求
 
 先读取以下文件（存在则读取）：`reports/ANALYSIS_MODELING_REPORT.md`、`reports/RESULTS_REPORT.md`、
-**`reports/FIGURE_TASKS.md`**（④ 的任务清单）、`figures/` 目录列表。
+**`reports/FIGURE_TASKS.md`**（④ 的任务清单）、`reports/METHODS.json`（② 的方法事实）、
+`reports/IMPLEMENTATION_NOTES.json`（④ 的实现差异）、`figures/` 目录列表。
 若本轮是返修，不要读旧 `reports/FIGURE_PLAN.md` 当输入（它是本阶段输出）；最终用
 `build_figure_plan.py --root . --write --force` 从 manifest/spec 重建，再按本轮复核结果
 修 `章节`/`放置`/`备注`，不要沿用旧 `placement`/`absorbed_by`。
@@ -980,6 +1097,10 @@ matplotlib 画流程图要点：
 | figure_id | claim 支持 | 信息密度 | 可读性 | 灰度 | 语言/统计 | 冗余 | 结论 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 
+## 渲染后自检（⑦ 先判）
+| figure_id | 图例/直标 | 物理量配色 | 密度/线宽 | 末行居中 | auto_issues | 结论 |
+| --- | --- | --- | --- | --- | --- | --- |
+
 ## 本轮改动面（返修时）
 | figure_id | 原问题 | 改法 | 复验 |
 | --- | --- | --- | --- |
@@ -999,6 +1120,8 @@ matplotlib 画流程图要点：
 ## 给论文阶段的嵌入建议
 ```
 
+方法清单与机理决策以 `reports/METHOD_INVENTORY.json` / `reports/MECHANISM_DECISIONS.json` 为准；
+`DRAWIO_REPORT.md` 的几何/机理表是其中 draw 决策的人读视图，不能与 JSON 冲突。
 嵌入建议只说明每张图适合放入哪个章节和建议 caption。最终的图表插入代码（LaTeX 的 `\begin{figure}...\end{figure}`）由 `9Paper-writing` 根据论文结构决定。
 
 ## 质量要求
@@ -1020,8 +1143,7 @@ claim 是否被 bundle 支撑，由 **⑤ 结果可信度审计 / ⑥ 稳健性*
 
 - `figure_lock verify` 报 `[lock:data]`，或 manifest 的 claims/structures/fields 与锁
   不一致：停止数据图渲染，在 `reports/DRAWIO_REPORT.md` 记下 `figure_id`、锁前缀和原始
-  报错；不改数据、不直接回 ④/⑤；由 ⑧/驱动按 `[lock:data]` 转 ⑤，并记
-  `KNOWN_DATA_ISSUES`（严重时 withheld）。
+  报错，保留冻结证据等人工确认，并记 `KNOWN_DATA_ISSUES`（严重时 withheld）。
 - 某个编码画不出来但候选池里还有别的模板：换编码，不交回。
 - 所有编码都撑不起 claim：先用 `derive_views.py` 的 allowed op 切视图；仍不够就照最好的
   可用编码作图，写图级 `claim_support: limited` + `limitation`。**不要编造数据充数。**

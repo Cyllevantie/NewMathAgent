@@ -1,17 +1,18 @@
 # AI 工具使用详情 PDF：统一生成模板
 
-> 当前口径：`paper/ai_tools/AI工具使用详情.pdf` 统一按本模板生成。
+> 当前口径：CUMCM 的 `paper/ai_tools/AI工具使用详情.pdf` 与 APMCM 的
+> `paper/ai_tools/<problem><team>ai.pdf` 统一由同一个生成器产出；后者只是
+> `--language en` 的英文版，章节结构不变。
 > 生成器：`skills/9Paper-writing/scripts/make_ai_tools_pdf.py`。
-> **不要手写 PDF，也不要手改生成后的 `.tex`**；改内容就改 `reports/AI_TOOL_USAGE.json` 后重跑脚本。
+> 内容源是 `reports/AI_TOOL_USAGE.json`，改内容后重跑脚本。
 
 ## 1. 口径
 
 - 12pt 宋体、行距 1.375、页边距与论文正文模板一致（上 2.42 / 下 2.27 / 左 2.50 / 右 2.18 cm）；
-- 不写队伍信息、使用起止时间、记录方式；
-- 不写“问题重述由 AI 改写”；
-- 记录统一用 `提示词：` / `AI：` / `队员：`，正文不出现“我”；
-- 生成器在写盘前做内容校验（见下文“内容校验”）；不合规时退出码 2，不写任何产物；
-- 末尾只写“人工主导说明”，不再重复“详见支撑材料”的声明（本文件本身就是支撑材料）；
+- 内容范围：赛事、题号、工具、访问方式、用途、使用记录与人工核验；
+- 记录统一用 `提示词：` / `AI：` / `队员：`；
+- 生成器在写盘前做内容校验（见下文“内容校验”）；不合规时退出码 2；
+- 末尾写“人工主导说明”（本文件本身就是支撑材料）；
 - AI 只承担辅助：文献检索线索、公式排版、代码框架、图表文字建议、语言润色；
   核心建模、假设、推导、求解、结果分析与结论由队员完成。
 
@@ -89,6 +90,35 @@
 节号按实际小节顺延：`adoption` / `check` 全空时没有“采纳与人工核验”，
 后面的“代码与数据说明”“人工主导说明”自动升一级（如 `四、代码与数据说明`、`五、人工主导说明`）。
 
+## 2.5 英文版（APMCM）
+
+APMCM 使用同一份 `reports/AI_TOOL_USAGE.json`，但字段值写英文；生成器用
+`--language en`（或 `--language auto` 读 `paper/structure.json.language`）产出：
+
+```text
+paper/ai_tools/<problem><team>ai.pdf
+```
+
+文件名由 `paper/structure.json.submission.ai_name` 决定，模板默认
+`"{problem}{team}ai.pdf"`；旧工作区没有该键时按 `template: en/apmcm-latex`
+回落到同一命名。例：`Bapmcm26316189ai.pdf`。
+
+英文版章节与国赛中文版一一对应：
+
+1. AI Tools and Scope
+2. Principles and Scope
+3. Representative Usage Records
+4. Adoption and Human Verification
+5. Code and Data Statement
+6. Human-Led Work and Responsibility
+
+英文校验在中文禁用词之外还拒绝任何 CJK 字符；`equation` / `ai_code` 原样排版，文字校验只覆盖普通文本字段。
+`--out-name` 用于临时覆盖输出文件名；正常路径按模板命名。
+
+```bash
+python skills/9Paper-writing/scripts/make_ai_tools_pdf.py --language en
+```
+
 ## 3. 生成
 
 ```bash
@@ -100,15 +130,15 @@ python skills/9Paper-writing/scripts/make_ai_tools_pdf.py --no-compile
 输出：
 
 ```
-paper/ai_tools/AI工具使用详情.tex
-paper/ai_tools/AI工具使用详情.pdf
+paper/ai_tools/AI工具使用详情.tex / .pdf          # CUMCM 中文
+paper/ai_tools/<problem><team>ai.tex / .pdf       # APMCM 英文
 ```
 
 `--no-compile` 只写 `.tex`，但会**删掉**已有的 `paper/ai_tools/AI工具使用详情.pdf`：
 delivery 只按“文件存在”认件，数据改了却留着旧 PDF，交付的就是上一版内容。
 所以用过 `--no-compile` 之后盘上没有可交付 PDF，要交付必须重跑完整编译。
 
-脚本会跑两遍 xelatex。源文件保持为生成物；不要手改。要改字体/页边距/版式，改脚本本身，
+脚本会跑两遍 xelatex。源文件保持为生成物；字体/页边距/版式改动落在脚本本身，
 然后重跑并同步 `regression/test_ai_tools_pdf.py`。
 
 ## 4. 记录写法

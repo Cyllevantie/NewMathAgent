@@ -60,6 +60,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from lib import check_coverage
+from lib.paper_content import content_issues
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
@@ -340,18 +341,81 @@ def _figure_plan_problems(root, stage="format"):
     return [f"图计划：{issue}" for issue in (result.get("issues") or [])]
 
 
-def _content_checks(root, stage="format"):
-    """骨架之外的内容/版式检查（role 模式与 legacy 共用）。"""
-    return (_assumption_problems(root) + _symbols_problems(root)
-            + _table_pairing_problems(root) + _wording_problems(root)
-            + _topic_label_problems(root) + _nested_cell_problems(root)
-            + _abstract_limit_problems(root) + _implementation_word_problems(root)
-            + _meta_word_problems(root) + _jargon_phrase_problems(root)
-            + _attachment_word_problems(root)
-            + _emphasis_problems(root)
-            + _question_count_problems(root) + _analysis_length_problems(root)
-            + _roadmap_placement_problems(root) + _figure_plan_problems(root, stage)
-            + _figure_pairing_problems(root) + _caption_problems(root))
+def _content_checks(root, stage="format", enabled=None):
+    """骨架之外的内容/版式检查。
+
+    ``enabled=None`` keeps the legacy CUMCM behavior (all checks).  A template
+    may declare a whitelist in ``roles.json``/``structure.default.json`` so an
+    English paper does not run Chinese-only rules (Chinese quotes, 40-character
+    captions, Chinese assumption wording, and so on).
+    """
+    names = list(_CONTENT_CHECK_FUNCS) if enabled is None else list(enabled)
+    problems = []
+    for name in names:
+        func = _CONTENT_CHECK_FUNCS.get(str(name))
+        if func is None:
+            problems.append(f"模板 content_checks 含未知检查项：{name!r}")
+            continue
+        problems.extend(func(root, stage))
+    return problems
+
+
+_CJK_RE = re.compile(r"[㐀-鿿豈-﫿]")
+
+def _paper_language_problems(root, stage="format"):
+    """English paper templates must not emit Chinese in paper-facing LaTeX.
+
+    Internal reports and LaTeX comments may stay Chinese; only non-comment text
+    in the paper workspace is checked.  The stage reports are deliberately
+    outside this scan.
+    """
+    root = Path(root)
+    structure, _ = _load_structure(root)
+    language = ""
+    try:
+        from lib.paper_profile import active_profile
+        language = str(active_profile(root).get("language") or "")
+    except Exception:
+        pass
+    if not language:
+        language = str((structure or {}).get("language") or "")
+    if not language:
+        roles = _template_roles(root, structure or {})
+        language = str(roles.get("language") or "")
+    if language != "en":
+        return []
+    files = []
+    for project in ("paper", "paper_appendix"):
+        base = root / project
+        if not base.is_dir():
+            continue
+        for sub in ("sections", "blocks"):
+            d = base / sub
+            if d.is_dir():
+                files.extend(sorted(d.glob("*.tex")))
+        for rel in ("main.tex", "references.tex"):
+            p = base / rel
+            if p.is_file():
+                files.append(p)
+    problems = []
+    for p in files:
+        try:
+            lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        hits = []
+        for n, raw in enumerate(lines, 1):
+            line = _strip_comment(raw)
+            if line.strip() and _CJK_RE.search(line):
+                hits.append((n, line.strip()[:48]))
+        if hits:
+            shown = "；".join(f"L{n} {text}" for n, text in hits[:4])
+            problems.append(
+                f"{p.relative_to(root).as_posix()}: 英文模板的论文正文/图表文字仍含中文 "
+                f"（{len(hits)} 处；例：{shown}）—— 中文只保留在 reports/ 与注释里")
+    problems.extend(content_issues(root, structure, stage=stage,
+                                   figure_language=False, coverage=True))
+    return problems
 
 
 def _load_structure(root):
@@ -369,7 +433,14 @@ def _load_structure(root):
 
 
 def _template_roles(root: Path, data: dict) -> dict:
-    tpl = str(data.get("template") or "").strip()
+    tpl = ""
+    try:
+        from lib.paper_profile import active_profile
+        tpl = str(active_profile(root).get("template") or "").strip()
+    except Exception:
+        pass
+    if not tpl:
+        tpl = str(data.get("template") or "").strip()
     if not tpl:
         try:
             profile = json.loads((root / "runtime" / "effective_profile.json")
@@ -463,6 +534,14 @@ def _role_issues(root, data):
                 problems.append(f"paper-structure.tex 引用了不存在的文件：{rel}")
     if isinstance(files, list):
         referenced = {Path(x).name for x in files}
+        # Optional roles (letter / appendix / AI report) ship their files even
+        # when disabled in the default profile; they are not orphans.
+        roles_doc = _template_roles(root, data)
+        for rid in data.get("disabled") or []:
+            role = (roles_doc.get("roles") or {}).get(rid) or {}
+            for key in ("block", "file", "wrapper_block"):
+                if isinstance(role.get(key), str) and role[key]:
+                    referenced.add(Path(role[key]).name)
         for sub in ("sections", "blocks"):
             d = paper / sub
             if d.is_dir():
@@ -484,6 +563,14 @@ def _role_issues(root, data):
     return problems
 
 
+def _active_template(root: Path) -> str:
+    try:
+        from lib.paper_profile import active_profile
+        return str(active_profile(root).get("template") or "")
+    except Exception:
+        return ""
+
+
 def skeleton_issues(root, stage="format"):
     """比对正文结构与模板。返回问题串列表（空 = 通过）。
 
@@ -495,11 +582,18 @@ def skeleton_issues(root, stage="format"):
     structure, err = _load_structure(root)
     if err:
         return [err]
+    active_template = _active_template(root)
+    if (structure is not None and active_template
+            and structure.get("template")
+            and structure.get("template") != active_template):
+        return [f"paper/structure.json.template={structure.get('template')!r} 与当前选择 "
+                f"{active_template!r} 不一致；先跑 ⑨ 按新模板重新组装 paper/"]
     if structure is not None:
         problems = _role_issues(root, structure)
         if problems:
             return problems
-        return _content_checks(root, stage)
+        return (_content_checks(root, stage, structure.get("content_checks"))
+                + _paper_language_problems(root, stage))
 
     skels = _skeletons(root)
     if not skels:
@@ -516,7 +610,9 @@ def skeleton_issues(root, stage="format"):
         if set(skel) == set(actual) and all(_same_headings(skel[k], actual[k]) for k in skel):
             # 骨架对得上 → 只报「骨架之外」的版式问题（假设条数/长度、符号表列数），
             # 不套「与骨架对不上」那句标题（否则读起来像骨架又错了）。
-            return _content_checks(root, stage)
+            roles_doc = _template_roles(root, {})
+            return (_content_checks(root, stage, roles_doc.get("content_checks"))
+                    + _paper_language_problems(root, stage))
     # 都不完全一致 → 报**最接近**那一族的差异（差得最少 = 最可能是它）
     def distance(item):
         _, raw = item
@@ -532,7 +628,9 @@ def skeleton_issues(root, stage="format"):
             problems.append(f"  · **多出文件** {name}（骨架里没有）")
         else:
             _diff(skel[name], actual[name], f"  · {name}", problems)
-    problems += _content_checks(root, stage)
+    roles_doc = _template_roles(root, {})
+    problems += _content_checks(root, stage, roles_doc.get("content_checks"))
+    problems += _paper_language_problems(root, stage)
     return problems
 
 
@@ -1582,6 +1680,7 @@ def _analysis_length_problems(root):
 #   所以这里**摊平成"子图"**，`_caption_problems` 一行都不用改就覆盖到了。
 _FIG_MACROS = {
     "paperfigure": (("file",), ("caption",), ("label",)),
+    "paperfigurehere": (("file",), ("caption",), ("label",)),
     "paperfigurepair": (("file",), ("caption",), ("label",),
                         ("file",), ("caption",), ("label",)),
     "paperfigurestack": (("file",), ("caption",), ("label",),
@@ -1592,7 +1691,7 @@ _FIG_MACROS = {
 # 双图半边的**实际**宽度（宏自己写死的）：pair 是 0.49\linewidth，stack 是 0.85\textwidth。
 # 记准它是为了让「图 1 必须整栏」那条判据在双图里也说实话（pairw 由实参给，不在这里）。
 _GROUP_WIDTH = {"paperfigurepair": r"0.49\textwidth", "paperfigurestack": r"0.85\textwidth"}
-_FIG_RE = re.compile(r"\\(paperfigurepairw|paperfigurestack|paperfigurepair|paperfigure)"
+_FIG_RE = re.compile(r"\\(paperfigurepairw|paperfigurestack|paperfigurepair|paperfigurehere|paperfigure)"
                      r"\s*(\[[^\]]*\])?\s*\{")
 ROADMAP_ID = "fig_roadmap"
 ROADMAP_HOME = "1_restatement.tex"
@@ -1640,7 +1739,7 @@ def _paperfigures(text):
             cur[name] = v
             if name == "label":                        # 「图注 + 标签」= 一张子图收尾
                 out.append({**cur, "start": m.start(), "end": i, "macro": macro,
-                            "group": None if macro == "paperfigure" else macro})
+                            "group": None if macro in ("paperfigure", "paperfigurehere") else macro})
                 cur = {"width": _GROUP_WIDTH.get(macro, width)}
     return out
 
@@ -1860,6 +1959,34 @@ def _assumption_problems(root):
             problems.append(f"{ASSUMPTIONS_FILE}: 假设{n} 正文约 {words} 字，偏长"
                             f"（> {ASSUMPTION_CHARS_WARN} 字提醒；> {ASSUMPTION_CHARS_FAIL} 判超）")
     return problems
+
+
+def _single(func):
+    return lambda root, stage: func(root)
+
+
+# Names usable in a template's content_checks whitelist.  None (legacy/CUMCM)
+# runs every check in this table, preserving the old behavior.
+_CONTENT_CHECK_FUNCS = {
+    "assumptions": _single(_assumption_problems),
+    "symbols": _single(_symbols_problems),
+    "table_pairing": _single(_table_pairing_problems),
+    "wording": _single(_wording_problems),
+    "topic_label": _single(_topic_label_problems),
+    "nested_cell": _single(_nested_cell_problems),
+    "abstract_limit": _single(_abstract_limit_problems),
+    "implementation_words": _single(_implementation_word_problems),
+    "meta_words": _single(_meta_word_problems),
+    "jargon": _single(_jargon_phrase_problems),
+    "attachment_words": _single(_attachment_word_problems),
+    "emphasis": _single(_emphasis_problems),
+    "question_count": _single(_question_count_problems),
+    "analysis_length": _single(_analysis_length_problems),
+    "roadmap_placement": _single(_roadmap_placement_problems),
+    "figure_plan": _figure_plan_problems,
+    "figure_pairing": _single(_figure_pairing_problems),
+    "caption": _single(_caption_problems),
+}
 
 
 def report(root, stage="format"):

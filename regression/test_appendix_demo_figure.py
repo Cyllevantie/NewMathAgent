@@ -43,6 +43,64 @@ FIXTURE = """\\subsection*{A.1\\quad 命题的完整推导与前提的数值验�
 """
 
 
+MAIN_FIXTURE = """\\clearpage
+\\section{Appendix}
+
+% >>> APMCM demo block (generated)
+\\subsection*{A.1 Interactive Demo}
+old placeholder
+% <<< APMCM demo block
+
+\\subsection*{A.2 Supplementary Figures}
+\\paperfigurehere[0.92\\textwidth]{fig_q1_flat}{Flat detection}{fig_q1_flat}
+
+\\subsection*{A.5 Source Code Listings}
+\\input{code-listings.tex}
+"""
+
+
+class MainAppendixDemoTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        sec = self.tmp / "paper" / "sections"
+        sec.mkdir(parents=True)
+        self.tex = sec / "A1_appendix.tex"
+        self.tex.write_text(MAIN_FIXTURE, encoding="utf-8")
+        self.png = self.tmp / "shot_1_default.png"
+        import fitz
+        fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 8, 8)).save(str(self.png))
+
+    def run_it(self, intro="The demo console shows the model inputs and outputs."):
+        return adf.ensure_main_appendix_demo(self.tmp, self.png, intro)
+
+    def test_demo_replaces_a1_and_keeps_the_other_sections(self):
+        self.run_it()
+        text = self.tex.read_text(encoding="utf-8")
+        self.assertIn(r"\subsection*{A.1 Interactive Demo}", text)
+        self.assertIn(r"\appfigure[0.92\textwidth]{fig_demo}{Interactive demo console}", text)
+        self.assertIn("The demo console shows", text)
+        self.assertIn(r"\subsection*{A.2 Supplementary Figures}", text)
+        self.assertIn("fig_q1_flat", text)
+        self.assertNotIn("old placeholder", text)
+
+    def test_demo_screenshot_lands_in_paper_figures(self):
+        self.run_it()
+        self.assertTrue((self.tmp / "paper/figures/fig_demo.pdf").is_file())
+        self.assertTrue((self.tmp / "paper/figures/fig_demo.png").is_file())
+
+    def test_running_twice_is_idempotent(self):
+        self.run_it()
+        once = self.tex.read_bytes()
+        self.run_it()
+        self.assertEqual(self.tex.read_bytes(), once)
+        self.assertEqual(once.decode("utf-8").count("A.1 Interactive Demo"), 1)
+
+    def test_empty_intro_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.run_it(intro="   ")
+
+
 class DemoSectionTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())

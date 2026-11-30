@@ -17,17 +17,17 @@
 | ⓪ | 0Intake-readproblem | 读题：把上传的整个文件夹读一遍（题面+附件+数据），产出"我读到了什么"，**跑完停下等人确认**（确认页＝左内嵌原 PDF / 右渲染后的题面／可改＋更正说明） | INTAKE_REPORT.md / INTAKE.json |
 | 0 | 0Start-mathmodel | 问偏好→plan/todo（链外入口，不在 `STAGES` 里） | plan.md / todo.md |
 | 1 | 1Literature-orientation | 文献定向+机理基线（WebSearch） | LITERATURE_DIRECTION.md |
-| 2 | 2Modeling-design | 赛题分析+建模设计（三要素+代码契约+创新台账） | ANALYSIS_MODELING_REPORT.md, INNOVATION_LEDGER.json |
-| 3 | 3Modeling-review-gate | 建模评审门禁（数学/题意/机理/数据设计/创新，独立子 agent 五查） | MODELING_REVIEW_REPORT.md |
-| 4 | 4Coding-and-computation | 实现/计算/图/溯源 + 创新 baseline/intervention 复算 + 中心公式/规则的实现契约与自检证据 + 本题产物语义契约 | code/, RESULTS_REPORT.md, IMPLEMENTATION_CONTRACT.json, IMPLEMENTATION_EVIDENCE.json, PROBLEM_CONTRACT.json, INNOVATION_MEASUREMENT.json |
-| 5 | 5Result-credibility-audit | **先做实现保真**（代码实现 == 建模报告中心公式/规则，独立复推）+ 数据与结果可信度审计（防小样本高 AUC/泄漏/口径 + 创新增量复核）+ 坐标/事件/交付/物理契约核对 | RESULT_AUDIT_REPORT.md, IMPLEMENTATION_AUDIT.json, INNOVATION_AUDIT.json |
+| 2 | 2Modeling-design | 赛题分析+建模设计（三要素+代码契约+创新台账+方法事实清单） | ANALYSIS_MODELING_REPORT.md, INNOVATION_LEDGER.json, METHODS.json |
+| 3 | 3Modeling-review-gate | 建模评审门禁（数学/题意/机理/数据设计/创新，独立子 agent 五查；含**设计数学与证明义务**，设计数学错回 ②） | MODELING_REVIEW_REPORT.md |
+| 4 | 4Coding-and-computation | 实现/计算/图/溯源 + 创新 baseline/intervention 复算 + 中心公式/规则的实现契约与自检证据 + 方法实现差异 + 本题产物语义契约 | code/, RESULTS_REPORT.md, IMPLEMENTATION_CONTRACT.json, IMPLEMENTATION_EVIDENCE.json, IMPLEMENTATION_NOTES.json, PROBLEM_CONTRACT.json, INNOVATION_MEASUREMENT.json |
+| 5 | 5Result-credibility-audit | **先做实现保真**（代码实现 == 建模报告中心公式/规则，独立复推）+ **结果层数学一致性**（恒等/边界/端点/数值上界/逐 split 拟合量）+ 数据与结果可信度审计（防小样本高 AUC/泄漏/口径 + 创新增量复核）+ 坐标/事件/交付/物理契约核对 | RESULT_AUDIT_REPORT.md, IMPLEMENTATION_AUDIT.json, INNOVATION_AUDIT.json |
 | 6 | 6Robustness | 稳健性/敏感性（扰动/boot/留组/口径 + 核心创新稳健性）+ 收尾 C/D 窄审与数据冻结 | ROBUSTNESS_REPORT.md, INNOVATION_ROBUSTNESS.json, DATA_FREEZE.json |
-| 7 | 7Route-diagram | 技术路线图（**必出图 1 分析流程图**）+ 按需示意图（含第五类 3D 物理立体/剖切，`fig_geometry_3d`） | DRAWIO_REPORT.md |
+| 7 | 7Route-diagram | 技术路线图（**必出图 1 分析流程图**）+ 按需示意图（含第五类 3D 物理立体/剖切，`fig_geometry_3d`）+ 方法清单合并与唯一机理决策 | DRAWIO_REPORT.md, METHOD_INVENTORY.json, MECHANISM_DECISIONS.json |
 | 8 | 8Figure-gate | 绘图门禁（⑦ 之后图就全了 —— 机械地板 `visualization audit` + 查机器看不见的选型/可读性；**只判不改**，FAIL→回 7） | FIGURE_REVIEW_REPORT.md |
-| 9 | 9Paper-writing | 按角色计划（`roles.json` + `paper/structure.json`）分节撰写论文（模板+图与排版风格参考）+ 收尾交付层（提交清单/末页清单表/运行说明/AI工具使用详情） | paper/（含 paper-structure.tex / structure.json）、SUBMISSION_MANIFEST.json、INNOVATION_PAPER.json、运行说明.md、AI工具使用详情.pdf |
-| 10 | 10Math-proof-gate | 数学论证门禁（只审论文：论文公式/措辞 vs ⑤ 已认证设计/代码；定理/命题/证明须带等式级推导+前提声明；禁仿真代证明；不重做代码实现审计；REVISE→回 9） | MATH_PROOF_REPORT.md |
+| 9 | 9Paper-writing | 按角色计划（`roles.json` + `paper/structure.json`）分节撰写论文（模板+图与排版风格参考）+ 收尾交付层（提交清单/末页清单表/运行说明/AI工具使用详情） | paper/（含 paper-structure.tex / structure.json；APMCM 另含由 code/**/*.py 生成的 code-listings.tex）、SUBMISSION_MANIFEST.json、INNOVATION_PAPER.json、运行说明.md、AI工具使用详情.pdf |
+| 10 | 10Math-proof-gate | 论文论证门禁（b 证明审计 + c 论文一致性；只判论文侧、只回 ⑨；设计数学由 ③、实现/结果由 ⑤ 认证；禁仿真代证明；不重做上游审计） | MATH_PROOF_REPORT.md |
 | 11 | 11Cross-question-check | 跨问一致性审查 | CROSS_QUESTION_REVIEW.md |
-| 12 | 12Rubric-final | 评分标终审（四份评委视角评分标逐项打分；先证伪再报；轻微项只给成本估计不返修） | RUBRIC_REVIEW.md |
+| 12 | 12Rubric-final | 评分标终审（中文四份评委视角评分标；英文模板用 rubric_en；先证伪再报；轻微项只给成本估计不返修） | RUBRIC_REVIEW.md |
 | 13 | 13Repair-by-rubric-verdict | 按评分判词论文侧定点返修（措辞/摘要/结论表述；不属实的记 not_reproduced 不改稿） | FIX_REPORT.md |
 | 14 | 14Layout-and-format | 排版与版式验收（独占 `paper/_base/` 导言区；行距/页边距/篇幅/编译/逐页视觉；对账修补 ⑨ 首产的提交清单与末页清单表） | paper/ 版式 + FORMAT_REPORT.md |
 | 15 | 15Verification | 验收（结构/图表/数值/编译/数学论证措辞-内容扫描） | VERIFY_REPORT.md |

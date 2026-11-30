@@ -67,7 +67,7 @@ workflow:
 9. 竞赛论文撰写 - `9Paper-writing`
 10. 数学论证门禁 - `10Math-proof-gate`（只审论文公式/措辞/推导；代码实现审计已在第 5 步）
 11. 跨子问题一致性审查 - `11Cross-question-check`
-12. 评分标终审（四份评委视角评分标打分） - `12Rubric-final`
+12. 评分标终审（中文四份评分标；英文模板用 rubric_en） - `12Rubric-final`
 13. 按内容门禁判词定点返修（论文侧） - `13Repair-by-rubric-verdict`  ← ⑪/⑫/⑮ 的论文侧判词处理后回到交出判词的那一关复评
 14. 排版与版式 - `14Layout-and-format`（独占导言区并编译；排在内容判据之后）
 15. 验证和验收 - `15Verification`
@@ -159,7 +159,7 @@ workflow:
 - [ ] 9. 竞赛论文撰写 - `9Paper-writing`（收尾产出提交清单/正文末页清单表/运行说明）
 - [ ] 10. 数学论证门禁 - `10Math-proof-gate`（只审论文；代码实现审计在第 5 步）
 - [ ] 11. 跨子问题一致性审查 - `11Cross-question-check`
-- [ ] 12. 评分标终审 - `12Rubric-final`（四份评委视角评分标打分；出严重/中等/轻微三级判词）
+- [ ] 12. 评分标终审 - `12Rubric-final`（中文四份评分标；英文模板用 rubric_en；出严重/中等/轻微三级判词）
 - [ ] 13. 按内容门禁判词定点返修 - `13Repair-by-rubric-verdict`（只改论文侧；处理完回到交出判词的那一关复评）
 - [ ] 14. 排版与版式 - `14Layout-and-format`（行距/页边距/篇幅/编译/逐页视觉）
 - [ ] 15. 验证和验收 - `15Verification`
@@ -183,11 +183,11 @@ workflow:
 | 实现保真 + 数据与结果可信度审计 | `5Result-credibility-audit` | **先**逐条独立复核“代码实现 == 建模报告中心公式/规则”（不采信 ④ 自检），写 `IMPLEMENTATION_AUDIT.json`；再专项审计指标乐观性/泄漏/样本单位/小样本/标签口径。排在稳健性之前：实现错/结果不可信时不该白跑昂贵的扰动计算。 | `RESULT_AUDIT_REPORT.md`, `IMPLEMENTATION_AUDIT.json` |
 | 稳健性与敏感性分析 | `6Robustness` | 对关键结论做参数扰动/bootstrap/留组/口径对照，标出稳健与敏感项；收尾做 C/D 窄审并签 `figures/DATA_FREEZE.json`。 | `ROBUSTNESS_REPORT.md`, `figures/DATA_FREEZE.json` |
 | 流程图与数据图渲染 | `7Route-diagram` | 绘制技术路线图、各问求解流程图、数据处理流程图等非数据图；读取 ④ 的 bundle/DATA_MANIFEST/CLAIMS/lock，按候选池选视觉编码、写 figure_map/spec 并渲染数据图（唯一渲染者）。 | `figures/spec/`、`figures/*.pdf`、`figures/*.drawio`、`DRAWIO_REPORT.md` |
-| 绘图门禁 | `8Figure-gate` | 图全在盘上之后统一复核：登记与过期资产、位图质量（图例压数据/分辨率）、文字压框。画法/契约/登记类回 7Route-diagram；数据层 `[lock:data]` 由驱动转 5Result-credibility-audit 复核（由 ⑤ 交回 4Coding-and-computation，不经 ⑦、也不由 ⑧ 直接回 ④）。 | `FIGURE_REVIEW_REPORT.md` |
-| 竞赛论文撰写 | `9Paper-writing` | 基于各报告与图表撰写论文各节并插入图表。写 `sections/`、`blocks/` 与结构生成物 `paper-structure.tex`，不碰 `paper/_base/` 与 `main.tex` 稳定外壳；收尾产出提交清单、正文末页清单表、运行说明.md、AI工具使用详情.pdf。 | `paper/sections/`、`paper/blocks/`、`paper/paper-structure.tex`、`SUBMISSION_MANIFEST.json` |
+| 绘图门禁 | `8Figure-gate` | 图全在盘上之后统一复核：登记与过期资产、位图质量（图例压数据/分辨率）、文字压框。画法/契约/登记类回 7Route-diagram；⑤⑥在开画前完成数据验收；冻结后 `[lock:data]` 由驱动挂起等待人工确认。 | `FIGURE_REVIEW_REPORT.md` |
+| 竞赛论文撰写 | `9Paper-writing` | 基于各报告与图表撰写论文各节并插入图表。写 `sections/`、`blocks/` 与结构生成物 `paper-structure.tex`，不碰 `paper/_base/` 与 `main.tex` 稳定外壳；收尾产出提交清单、正文末页清单表（CUMCM）、运行说明.md、AI 使用说明（CUMCM 中文 `AI工具使用详情.pdf` / APMCM 英文 `<problem><team>ai.pdf`）。 | `paper/sections/`、`paper/blocks/`、`paper/paper-structure.tex`、`SUBMISSION_MANIFEST.json` |
 | 数学论证门禁 | `10Math-proof-gate` | **只审论文**：论文公式/措辞是否与 ⑤ 已认证的设计/代码一致 + 成稿里以定理/命题/证明命名或做强解析声称的对象，须带可逐行复核的等式级推导 + 前提声明；数值/图表不得充当证明。不重做代码实现审计。 | `MATH_PROOF_REPORT.md` |
 | 跨子问题一致性审查 | `11Cross-question-check` | 核对符号/数据口径/结论自洽/数值协调。 | `CROSS_QUESTION_REVIEW.md` |
-| 评分标终审 | `12Rubric-final` | 用四份评委视角评分标（适配性15维/AI痕迹10维/合规红线25条/项目适用16维）对成稿逐项评阅，出「严重/中等/轻微」三级判词与内部评价。每条判词先证伪再报；轻微项只给成本估计、不返修。只审不改。 | `RUBRIC_REVIEW.md` |
+| 评分标终审 | `12Rubric-final` | 中文模板用四份评委视角评分标（适配性15维/AI痕迹10维/合规红线25条/项目适用16维）；英文模板用 `rubric_en.md`。对成稿逐项评阅，出「严重/中等/轻微」三级判词与内部评价。每条判词先证伪再报；轻微项只给成本估计、不返修。只审不改。 | `RUBRIC_REVIEW.md` |
 | 按内容门禁判词定点返修 | `13Repair-by-rubric-verdict` | 按 ⑪/⑫/⑮ 交下来的判词做论文侧修改（措辞/结构/摘要/结论表述）。动手前逐条复核判词属实，不属实的记 `not_reproduced` 不动稿。模型/数值类判词不在这里改。 | `FIX_REPORT.md` |
 | 排版与版式验收 | `14Layout-and-format` | 独占排版层：字号字体行距标题图题表题统一、浮体位置与溢出重叠、篇幅预算、正文/附录编号接续、编译与逐页视觉验收；对账并修补 ⑨ 首产的提交清单与末页清单表。只做定点版式手术。 | `paper/` 版式、`FORMAT_REPORT.md` |
 | 验证和验收 | `15Verification` | 结构/图表/数值/编译/数学论证措辞-内容扫描；只审，仅「收尾自修」文字/格式白名单可直接改。 | `VERIFY_REPORT.md` |

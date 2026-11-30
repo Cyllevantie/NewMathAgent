@@ -21,7 +21,8 @@ PROFILE_REL = Path("runtime/effective_profile.json")
 INTAKE_REL = Path("reports/INTAKE.json")
 ANALYSIS_REL = Path("reports/ANALYSIS_MODELING_REPORT.md")
 
-PAGE_KINDS = {"cover", "abstract", "contents", "body", "references", "ai_statement", "appendix"}
+PAGE_KINDS = {"cover", "summary", "abstract", "contents", "body", "references",
+              "ai_statement", "appendix"}
 CN_DIGITS = "零一二三四五六七八九"
 COUNTING_UNCERTAIN_RE = re.compile(r"小问|子问题|分几问|拆成|分问|几问|分几")
 
@@ -225,6 +226,63 @@ def resolve_problem_count(root: Path, profile: dict) -> dict:
         "ANALYSIS_MODELING_REPORT.md 也找不到“子问题”表", 5)
 
 
+_PROBLEM_CHOICE_RE = re.compile(r"\bProblem[\s_-]*([A-F])\b", re.IGNORECASE)
+
+
+def resolve_problem_chosen(root: Path, profile: dict) -> dict:
+    """Resolve A/B/C/D from the profile or the intake problem text.
+
+    ``auto`` is only a fallback for the English contest templates; when the
+    intake has no recognizable title the old ``A`` placeholder is retained so
+    scaffold assembly still works.
+    """
+    raw = str(profile.get("problem_chosen") or "").strip()
+    if raw and raw.lower() != "auto":
+        return {"problem_chosen": raw.upper(), "problem_chosen_source": "effective_profile",
+                "warnings": []}
+
+    intake_path = Path(root) / INTAKE_REL
+    if intake_path.is_file():
+        try:
+            intake = _load_json(intake_path, "INTAKE.json")
+            problem = intake.get("problem") if isinstance(intake.get("problem"), dict) else {}
+            for key in ("file", "path", "text"):
+                text = str(problem.get(key) or "")
+                match = _PROBLEM_CHOICE_RE.search(text)
+                if match:
+                    return {"problem_chosen": match.group(1).upper(),
+                            "problem_chosen_source": f"intake:problem.{key}",
+                            "warnings": []}
+        except StructureError:
+            pass
+    return {"problem_chosen": "A", "problem_chosen_source": "fallback",
+            "warnings": ["未能从 INTAKE 识别 problem_chosen，暂用 A"]}
+
+
+def sync_meta(root: Path, out_dir: Path, plan: dict) -> None:
+    """Sync the contest metadata macros in an existing paper shell."""
+    replacements = {
+        "ProblemChosen": str(plan.get("problem_chosen") or "A"),
+        "TeamNumber": str(plan.get("team_number") or ""),
+    }
+    targets = [Path(out_dir) / "main.tex"]
+    appendix = Path(root) / "paper_appendix" / "main.tex"
+    if appendix not in targets:
+        targets.append(appendix)
+    for target in targets:
+        if not target.is_file():
+            continue
+        text = target.read_text(encoding="utf-8", errors="replace")
+        for name, value in replacements.items():
+            text = re.sub(
+                rf"(\\newcommand\{{\\{name}\}}\{{)[^}}]*(\}})",
+                lambda m, v=value: m.group(1) + v + m.group(2),
+                text,
+            )
+        if text != target.read_text(encoding="utf-8", errors="replace"):
+            target.write_text(text, encoding="utf-8")
+
+
 def _validate_structure(roles: dict, structure: dict) -> None:
     order = structure.get("order")
     disabled = structure.get("disabled") or []
@@ -310,12 +368,19 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
     resolved = resolve_problem_count(root, profile)
     problem_count = resolved["problem_count"]
     warnings = list(resolved.get("warnings") or [])
+    if template.startswith("en/") or "problem_chosen" in profile:
+        chosen = resolve_problem_chosen(root, profile)
+        warnings.extend(chosen.get("warnings") or [])
+    else:
+        chosen = {"problem_chosen": profile.get("problem_chosen"),
+                  "problem_chosen_source": "not_applicable", "warnings": []}
 
     enabled = [r for r in order if r not in disabled]
     files, page_kinds, modes, deliverables = [], {}, {}, set()
     section_numbers = {}
     section_no = 0
     alias = {}
+    number_style = str(profile.get("numbering") or roles_doc.get("numbering") or "chinese")
     for rid in enabled:
         role = roles[rid]
         placement = role.get("placement")
@@ -331,7 +396,8 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
             numbering = role.get("numbering")
             if numbering == "section":
                 section_no += 1
-                section_numbers[rid] = cn_num(section_no)
+                section_numbers[rid] = (str(section_no) if number_style == "arabic"
+                                        else cn_num(section_no))
         kind = role.get("page_kind")
         if kind is not None and placement != "external" and mode not in {"inline", "merged", "none"}:
             if rid == "references" and role.get("shares_page_with") == "ai_statement" \
@@ -347,7 +413,7 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
         for item in (roles.get(rid) or {}).get("deliverables") or []:
             deliverables.add(item)
 
-    # title 与 abstract 同页：title 自己 page_kind=null，但要进 abstract 页面组
+    # title 与 summary/abstract 同页：title 自己 page_kind=null，但要进宿主页面组
     for rid in enabled:
         role = roles[rid]
         if role.get("page_kind") is None and role.get("shares_page_with"):
@@ -355,17 +421,30 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
             if host_kind in page_kinds and rid not in page_kinds[host_kind]:
                 page_kinds[host_kind].insert(0, rid)
 
-    page_markers = {"abstract": ["摘要"]}
-    body_roles = page_kinds.get("body") or []
-    if body_roles and body_roles[0] in section_numbers:
-        page_markers["body"] = [f"{section_numbers[body_roles[0]]}、"]
-    for kind in ("ai_statement", "references"):
-        if kind in page_kinds:
-            first = page_kinds[kind][0]
-            if first in section_numbers:
-                page_markers[kind] = [f"{section_numbers[first]}、"]
-    if "appendix" in page_kinds:
-        page_markers["appendix"] = ["附录"]
+    explicit_markers = profile.get("page_markers")
+    if isinstance(explicit_markers, dict) and explicit_markers:
+        page_markers = {str(k): [str(x) for x in (v if isinstance(v, list) else [v])]
+                        for k, v in explicit_markers.items() if v}
+    else:
+        page_markers = {"abstract": ["摘要"]}
+        body_roles = page_kinds.get("body") or []
+        if body_roles and body_roles[0] in section_numbers:
+            page_markers["body"] = [f"{section_numbers[body_roles[0]]}、"]
+        for kind in ("ai_statement", "references"):
+            if kind in page_kinds:
+                first = page_kinds[kind][0]
+                if first in section_numbers:
+                    page_markers[kind] = [f"{section_numbers[first]}、"]
+        if "appendix" in page_kinds:
+            page_markers["appendix"] = ["附录"]
+    # An explicit marker map still needs a body marker when the first body role
+    # is numbered; otherwise page-map binding has nothing to anchor the body.
+    if "body" not in page_markers:
+        body_roles = page_kinds.get("body") or []
+        if body_roles and body_roles[0] in section_numbers:
+            marker = section_numbers[body_roles[0]]
+            page_markers["body"] = ([marker] if number_style == "arabic"
+                                    else [f"{marker}、"])
 
     # 健全性：5_problemN 只做 warning，不作为 problem_count 来源
     paper_dir = Path(root) / "paper" / "sections"
@@ -380,6 +459,17 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
         "profile": profile.get("profile") or "unknown",
         "profile_source": profile_source,
         "template": template,
+        "language": str(profile.get("language") or roles_doc.get("language") or ""),
+        "report_language": str(profile.get("report_language") or "zh"),
+        "numbering": number_style,
+        "figure_width_mm": profile.get("figure_width_mm"),
+        "figure_half_width_mm": profile.get("figure_half_width_mm"),
+        "publication": profile.get("publication"),
+        "content_checks": profile.get("content_checks") or roles_doc.get("content_checks"),
+        "submission": profile.get("submission"),
+        "team_number": profile.get("team_number"),
+        "problem_chosen": chosen["problem_chosen"],
+        "problem_chosen_source": chosen["problem_chosen_source"],
         "template_roles_sha256": sha256_file(template_dir / "roles.json"),
         "title": None,
         "title_source": "unset",
@@ -435,7 +525,10 @@ def render_tex(plan: dict) -> str:
 
 
 def _semantic_digest(plan: dict) -> str:
-    keys = ("profile", "template", "problem_count", "enabled", "disabled", "supplement",
+    keys = ("profile", "template", "language", "report_language", "numbering",
+            "figure_width_mm", "figure_half_width_mm", "publication", "content_checks",
+            "submission", "team_number", "problem_chosen", "problem_count", "enabled",
+            "disabled", "supplement",
             "page_kinds", "page_kind_aliases", "section_numbers", "page_markers", "title")
     return sha256_text(canonical_json({k: plan.get(k) for k in keys}))
 
@@ -458,6 +551,13 @@ def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
         tmp = out / (name + ".tmp")
         tmp.write_text(text, encoding="utf-8")
         tmp.replace(out / name)
+    sync_meta(root, out, plan)
+    if template == "en/apmcm-latex":
+        from .code_listings import render_code_listings
+        render_code_listings(root, out)
+        standalone = root / "paper_appendix"
+        if standalone.is_dir():
+            render_code_listings(root, standalone)
     return plan
 
 
@@ -487,6 +587,39 @@ def check(root, out_dir=None) -> dict:
     for rel in plan.get("files") or []:
         if not (out / rel).is_file():
             issues.append(f"缺文件：{rel}")
+    for shell in (out / "main.tex", root / "paper_appendix" / "main.tex"):
+        if not shell.is_file():
+            continue
+        shell_text = shell.read_text(encoding="utf-8", errors="replace")
+        for macro in ("ProblemChosen", "TeamNumber"):
+            want = plan.get("problem_chosen" if macro == "ProblemChosen" else "team_number")
+            if not want:
+                continue
+            match = re.search(rf"\\newcommand\{{\\{macro}\}}\{{([^}}]*)\}}", shell_text)
+            if match and match.group(1) != str(want):
+                where = shell.relative_to(root) if shell.is_relative_to(root) else shell
+                issues.append(f"{where} 的 \\{macro} 与 structure.json 不一致")
+    if plan.get("template") == "en/apmcm-latex":
+        from .code_listings import LISTINGS_NAME, source_files
+        sources = source_files(root)
+        listing_path = out / LISTINGS_NAME
+        if sources and not listing_path.is_file():
+            issues.append(f"缺文件：{LISTINGS_NAME}（跑 "
+                          "`python -m lib.paper_structure code-listings` 重生成）")
+        elif listing_path.is_file():
+            listing = listing_path.read_text(encoding="utf-8", errors="replace")
+            missing = [p.relative_to(root / "code").as_posix()
+                       for p in sources
+                       if f"{{../code/{p.relative_to(root / 'code').as_posix()}}}"
+                       not in listing]
+            if missing:
+                issues.append("code-listings.tex 未覆盖源码：" + ", ".join(missing))
+            appendix_path = out / "sections" / "A1_appendix.tex"
+            if ("appendix" in (plan.get("enabled") or [])
+                    and appendix_path.is_file()
+                    and "code-listings.tex" not in appendix_path.read_text(
+                        encoding="utf-8", errors="replace")):
+                issues.append("A1_appendix.tex 未引入 code-listings.tex")
     problem_count = plan.get("problem_count")
     if not isinstance(problem_count, int) or problem_count < 1:
         issues.append("problem_count 不是正整数")
@@ -512,7 +645,8 @@ def sync_title(root, out_dir=None) -> dict:
     if not m:
         raise StructureError("sync-title：title.tex 里没有 \\papertitle{...}", 6)
     title = re.sub(r"\s+", " ", m.group(1)).strip()
-    if not title or title.startswith("<") or "论文标题" in title:
+    if (not title or title.startswith("<") or "论文标题" in title
+            or "Paper Title" in title):
         plan = json.loads(structure_path.read_text(encoding="utf-8"))
         plan.setdefault("warnings", []).append("title 仍是占位符，未回填")
         structure_path.write_text(canonical_json(plan), encoding="utf-8")

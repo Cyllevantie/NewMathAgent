@@ -125,7 +125,8 @@
   "surface_header": "药材表面",
   "header_ambiguous": true,
   "header_contains": ["时间", "药材"],
-  "paper_caption_contains": ["材料坐标", "R(t)"]
+  "paper_caption_contains": ["材料坐标", "R(t)"],
+  "paper_caption_contains_en": ["material coordinate", "R(t)"]
 }
 ```
 
@@ -140,6 +141,10 @@
   指向坐标值数组，再由 `domain` 检查上下界。
 - `header_ambiguous=true` 时，`paper_caption_contains` 是必填：论文表注必须解释列义，
   不能只让结果文件“自己知道”。
+- 英文模板用对应的 `_en` 字段：`paper_caption_contains_en`、`paper_tokens_en`、
+  `paper_required_tokens_en`、`paper_forbidden_patterns_en`。有 `_en` 时英文稿只查它；
+  没有时只保留数字/单位/符号等语言中立锚点，不把中文词硬套到英文稿上。中文稿仍只用
+  无后缀字段。
 
 版本 2 的逐时刻定义域放在同一条目：
 

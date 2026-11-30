@@ -1,6 +1,6 @@
 ---
 name: 12Rubric-final
-description: "评分标终审（成稿之后、13Repair-by-rubric-verdict 之前）。用模型适配性 15 维、AI 痕迹 10 维、2026 国赛 AI 合规红线 25 条与论文自查 16 维逐项评阅，产出「严重 / 中等 / 轻微」三级判词、内部评分与优势短板。只审不改；每条判词先证伪再报；轻微项只给成本估计不返修。"
+description: "评分标终审（成稿之后、13Repair-by-rubric-verdict 之前）。CUMCM 用模型适配性 15 维、AI 痕迹 10 维、2026 国赛 AI 合规红线 25 条与论文自查 16 维；APMCM/MCM 用 rubric_en。产出「严重 / 中等 / 轻微」三级判词、内部评分与优势短板。只审不改；每条判词先证伪再报；轻微项只给成本估计不返修。"
 allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 ---
 
@@ -11,6 +11,11 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 > 探针留在 `_tmp/`；下一轮先 `ls _tmp/ tmp/` 复用，再补新探针。探针只作取证，判定仍逐条对当前版本核。
 > 豁免：二（缩比预估）、三（分段落盘）、四（方法标记）—— 本阶段不跑长计算，只读稿与报告。
 
+> **英文模板（APMCM / MCM）读 `references/rubric_en.md`**：本文件的 15 维/16 维/国赛 25 条红线
+> 是 CUMCM 口径，不要用「不要目录、30 页、摘要填充率、国赛 AI 红线」去判英文稿。
+> 英文 rubric 已落地，报告开头写明使用的 `rubric_en.md`；不要再用“未使用国赛评分标”的临时口径。
+> 英文模板的内部四轴仍按 15/25/25/35 计分，但各轴定义以 `rubric_en.md` 为准。
+
 本阶段位于 11Cross-question-check 之后、13Repair-by-rubric-verdict 之前
 （链路：… → 9Paper-writing → 10Math-proof-gate → 11Cross-question-check → 12Rubric-final
 → 13Repair-by-rubric-verdict → 14Layout-and-format → 15Verification → 16Web-demo）。
@@ -20,20 +25,24 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 也有一条正向出路（与 ⑪/⑮ 共用同一个执行器）：判词里属于论文侧的（措辞/摘要/结论表述）
 交给紧随其后的 `13Repair-by-rubric-verdict` 就地改写，不回写整篇论文。
 
-## 四份评分标与优先级仲裁
+## 评分标与优先级仲裁
 
-四份评分标全文在 `references/` 下（已按本项目口径改写，不是原样照抄）：
+CUMCM 四份评分标全文在 `references/` 下（已按本项目口径改写，不是原样照抄）；
+APMCM/MCM 用 `references/rubric_en.md`：
 
 | 文件 | 来源 | 维度 |
 |---|---|---|
 | `references/rubric_official.md` | 全维度自查提示词 V1.3 的项目适用版 | 16 维，内部参考权重 15/25/25/35 |
-| `references/rubric_adaptation.md` | 模型适配性检查 V2.3 | 15 维，评委视角适配性 |
+| `references/rubric_adaptation.md` | 模型适配性检查 V2.3 | 15 维，模型层适配性（论文呈现见 `rubric_paper_adaptation`） |
 | `references/rubric_trace.md` | AI 痕迹检测 V5.0 | 10 维，AI 生成痕迹 |
 | `references/rubric_redline.md` | 2026 国赛 AI 全自动自查表 | 6 维 25 条合规红线 |
+| `references/rubric_en.md` | APMCM / MCM 英文模板专用 | 8 维，按模板 publication/submission 判 |
 
 **读它们之前先读 `references/precedence.md`** —— 那里写了优先级仲裁（用户要求 > 仓库
 `config/`+`docs/`+模板的现行口径 > 评分标原文）和一份已核实的冲突清单。
-冲突一律按前两级执行，并在报告里记一条 `precedence_override`。
+CUMCM 评分标的冲突按前两级执行，并在报告里记一条 `precedence_override`。
+英文模板只读 `rubric_en.md`；`precedence.md` 的 CUMCM 冲突清单不对英文稿生效，
+英文报告也不写 `precedence_override`（那些口径不是被覆盖，而是不进入英文评分标）。
 
 ## 阶段边界
 
@@ -75,20 +84,31 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 开工第一步：先落骨架（§六·6.1）——写 `RUBRIC_REVIEW.md` 与 `.verdict.json`
 （`status=UNVERIFIED`、`issues: []`），**不要等打完分再写**。子 agent 极容易吃光整段时间；
 产物留到最后写，一旦跑到没气现场就是一片空白 —— 驱动只报「阶段未成功完成：failed」，
-读不出任何结论，本阶段那五条必查 ID（adaptation/originality/evidence/trace/redline）
-也就一条都拿不到。骨架是占位不是结论，每回来一个维度必须回填、并把该维度的必查 ID 一并写进侧车。
+读不出任何结论，本阶段那六条必查 ID（adaptation / paper-adaptation / originality /
+evidence / trace / redline）也就一条都拿不到。骨架是占位不是结论，每回来一个维度必须回填、
+并把该维度的必查 ID 一并写进侧车。
 
 照 `3Modeling-review-gate` 与 `10Math-proof-gate` 的既有做法 —— 审查维度堆在一起会互相稀释。
 **仅首轮**用 Agent 工具 spawn **3 个独立子 agent**，各写各的结论，本会话只做汇总、分级与写报告：
 
 | 子 agent | 读哪几份 | 判分口径 |
 |---|---|---|
-| `rubric-model` | `rubric_adaptation` + `rubric_official` 的维度四/五/六/七/八/九/十/十四 | 假设的合理性 15 + 建模的创造性 25 |
-| `rubric-wording` | `rubric_trace` + `rubric_official` 的维度一/二/三/十一/十二/十三/十五 | 文字表述的清晰性 35 |
-| `rubric-redline` | `rubric_redline`（25 条） | 合规红线：合格 / 存在问题 / 待核实 |
+| `rubric-model` | `rubric_adaptation` + `rubric_official` 的维度四/五/六/七/八/九/十/十四 | 假设的合理性 15 + 建模的创造性 25；IDs: `rubric_adaptation` / `rubric_originality` / `rubric_evidence` |
+| `rubric-wording` | `rubric_trace` + `rubric_official` 的维度一/二/三/十一/十二/十三/十五 | 文字表述的清晰性 35；IDs: `rubric_paper_adaptation` / `rubric_trace` |
+| `rubric-redline` | `rubric_redline`（25 条） | 合规红线：合格 / 存在问题 / 待核实；ID: `rubric_redline` |
 
 3 个而不是 4 个：适配性与官方 16 维的检查点重合度高，硬拆成两个只会重复读一遍全稿。
 结果的正确性 25 分由 `rubric-model` 与 `rubric-wording` 的实证部分共同支撑。
+
+`rubric_adaptation` 只判**模型本身**是否适配题意（假设是否物理合理、是否被模型实际使用）；
+论文里题意重述、假设写法、符号表、单位说明没写清/写矛盾，挂 `rubric_paper_adaptation`，
+由 `rubric-wording` 汇总。后者是论文侧问题，不要把模型缺陷记成它，也不要把论文呈现问题记成模型缺陷。
+
+英文模板改用 `rubric_en.md` 的三 lens：`rubric-en-model`（假设/模型/结果/验证）、
+`rubric-en-writing`（Summary/英文/图表/引用/论文侧题意假设符号）、
+`rubric-en-compliance`（页数/匿名/AI/交付）。
+必查 ID：`rubric_adaptation` / `rubric_paper_adaptation` / `rubric_originality` /
+`rubric_evidence` / `rubric_trace` / `rubric_redline`。
 
 每个子 agent 只输出它那一维的「结论 + 证据（文件:行/页）+ 判词」，禁止越界评其它维度。
 
@@ -132,7 +152,7 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 
 | tier | 判据 | 去向 |
 |---|---|---|
-| `fatal` | 致命问题一票否决：摘要严重不合格 / 完全无创新（且无任何模型特点或关键处理）/ 排版混乱图表粗糙 / 全文无检验 | 不可降级；报告标红 |
+| `fatal` | 致命问题一票否决：摘要严重不合格 / 题意、假设、符号整节缺失 / 完全无创新（且无任何模型特点或关键处理）/ 排版混乱图表粗糙 / 全文无检验 | 不可降级；报告标红 |
 | `must` | 严重 + 一般 | 走 category 路由 → `fix`（论文侧）或生产阶段（模型侧） |
 | `optional` | 轻微/可选（「加个对比会更好」这类） | 不进返修；报告里列明，**必须附成本估计** |
 
@@ -148,9 +168,10 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 
 ## 内部评分与优势短板
 
-按假设 15 / 创造性 25 / 结果 25 / 表述 35 给内部综合得分，列出各项证据与未验证范围。
+按假设与题意 15 / 建模创造性 25 / 结果与验证 25 / 表述与合规 35 给内部综合得分，
+列出各项证据与未验证范围。英文模板的四轴定义见 `rubric_en.md`，Summary 计入表述与合规轴。
 这些是内部参考权重，未经官方分值核验与获奖样本校准；不将自评分、问题数量或增分换算成奖项、排名或获奖概率。
-说明已验证的优势、影响主结论的短板与修改优先级；与国奖论文比较时只比较有证据的具体做法。
+说明已验证的优势、影响主结论的短板与修改优先级；与获奖论文比较时只比较有证据的具体做法。
 存在 `fatal` 项时内部评价判「不合格」，列清根因与修复条件。
 
 ## 必须产出
@@ -159,6 +180,9 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 
 ```markdown
 # 评分标终审报告
+
+## 使用评分标
+（CUMCM 四份；或 `references/rubric_en.md`（APMCM / MCM））
 
 ## 整题结论：PASS / NEEDS_FIX
 ## 综合得分
@@ -180,7 +204,8 @@ allowed-tools: PowerShell, Read, Write, Grep, Glob, Agent
 ```
 
 2. `reports/RUBRIC_REVIEW.verdict.json`（v2 侧车）。本阶段必查 ID 由驱动注入：
-`rubric_adaptation` / `rubric_originality` / `rubric_evidence` / `rubric_trace` / `rubric_redline`。
+`rubric_adaptation` / `rubric_paper_adaptation` / `rubric_originality` / `rubric_evidence` /
+`rubric_trace` / `rubric_redline`。
 结构、category 路由与锚点要求见 `docs/CONTENT_QUALITY.md`。
 每条 issue 除通用字段外多一个 `tier`（`fatal` / `must` / `optional`），
 只对 `claim` / `presentation` / `diagram` 三类认 `optional`，其余类别填了也会被升回 `must`。

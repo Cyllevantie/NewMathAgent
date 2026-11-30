@@ -33,6 +33,24 @@
 
 ## 页数规则和写作计划
 
+> **英文模板（APMCM / MCM）不读本节默认的 30 页口径。**
+> `paper/structure.json.publication` 指向各自的 policy：
+> APMCM = `config/publication.apmcm-2026.json`（正文 + 参考文献 ≤25，附录不限，
+> 摘要/目录不计正文页）；MCM = `config/publication.mcm-icm-2026.json`
+> （25 页全包，AI 报告在 25 页之外不计）。英文摘要不套中文 `min_kind_fill` 0.90/0.80。
+> 英文内容计划/术语/图语言契约另跑 `python -m lib.paper_content check --root .`。
+> CUMCM / APMCM 的电子提交件根统一分组：根目录单文件只有论文、`附录A.pdf`
+> （附录独立时）与 AI 使用说明（独立时），另带 `其余文件/`；代码、结果、
+> `figures/data/`、`demo.html`、`运行说明.md` 进 `支撑材料/`，
+> `request/attachments/**` 与 `data/**` 进 `原始数据/`。
+> `附录A.pdf` 随附录工程独立编译出现；APMCM 默认附录在主 PDF 内，CUMCM 与关闭
+> appendix 角色的 APMCM 必须有 `附录A.pdf`。
+> APMCM 默认附录在论文 PDF 末尾（A.1 demo → A.2 补充图 → A.3 补充表 →
+> A.4 Software and Source Code → A.5 Source Code Listings），关闭 appendix 角色时
+> 另交 `附录A.pdf`。签字 Control Sheet 与支撑包由用户自行找表、签字、
+> 从 `支撑材料/` 选择文件打包。
+> `SUBMISSION_MANIFEST.json` 只声明实际交付的文件（`path` 仍写平铺文件名）。
+
 读取 config/publication.json。当前为论文模板口径，细节见 [国赛要求](CUMCM_2026_REQUIREMENTS.md)：
 
 - **计页额度 = 摘要 + 正文**（赛区补充规定）：**合计上限 30 页**，

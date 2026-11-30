@@ -31,7 +31,7 @@
 
 | intent | 轴 / 图例 | 面板大小 | 标签 |
 |---|---|---|---|
-| `views` | 共享变量对齐；同一编码共享图例 | 等权；heavy/detail 才给 hero | 视图名（AB、BC） |
+| `views` | 共享变量对齐；同一编码共享色标；图例放在各面板上方 | 等权；heavy/detail 才给 hero | 视图名（AB、BC） |
 | `compare` | 统一量程、单位、色标 | 允许 hero | 案例名 |
 | `showcase` | 各自量程，只统一画风 | 可 hero 可等权 | 案例名 |
 | `mixed` | 按更严的规则走 | 等权 | 混合 |

@@ -1,6 +1,6 @@
 ---
 name: 4Coding-and-computation
-description: "数学建模编程实现与数据交付阶段。根据 ANALYSIS_MODELING_REPORT.md 编写可复现代码、运行求解、验证约束、输出 RESULTS_REPORT.md，交付中心公式/规则的实现契约与自检证据（IMPLEMENTATION_CONTRACT/EVIDENCE），并把每张数据图的只读数据包、数据清单（DATA_MANIFEST）与 figure lock 交给 7Route-diagram 选择视觉编码并渲染。"
+description: "数学建模编程实现与数据交付阶段。根据 ANALYSIS_MODELING_REPORT.md 编写可复现代码、运行求解、验证约束、输出 RESULTS_REPORT.md，交付中心公式/规则的实现契约与自检证据（IMPLEMENTATION_CONTRACT/EVIDENCE）、方法实现差异（IMPLEMENTATION_NOTES），并把每张数据图的只读数据包、数据清单（DATA_MANIFEST）与 figure lock 交给 7Route-diagram 选择视觉编码并渲染。"
 allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebFetch
 ---
 
@@ -41,6 +41,17 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
   `python skills/4Coding-and-computation/scripts/check_comment_style.py --root . --strict --files code/q1.py code/q2.py`
   的 issues 必须为 0；不传 `--files` 会扫整个 `code/`（用于集中清理历史横幅，
   未改到的历史文件可以留到下次返修）。
+
+### 注释语言随模板
+
+- 先看 `runtime/effective_profile.json` 的 `language`（或模板 id 前缀）：`zh` 用中文，
+  `en` 用英文。
+- 英文模板（APMCM / MCM）的模块/函数 docstring、`#` 注释用英文；APMCM 附录会把
+  `code/**/*.py` 直接排进 PDF，中文注释在英文模板里会缺字。会出现在论文/附录里的
+  `print`、表头、标签字符串也优先用英文；内部数据键可保留原样。APMCM 收尾检查要扫
+  整个 `code/`（不要用 `--files` 只查本轮改动），因为附录收的是全部源码。
+- 中文模板（CUMCM）继续用中文。
+- 只换自然语言，变量名、输出字段、报告字段和代码逻辑不因注释语言改变。
 
 ## 平铺提交件兼容：可选工具必须自降级
 
@@ -106,6 +117,9 @@ sys.dont_write_bytecode = True   # 提交包在用户目录运行，不许留下
 - `figures`：关键面板的字段绑定、轴标题、空间剖面横轴、可加量不得画百分比。
 
 不适用的家族写 `[]`，不能整份缺省；`model_anchor.quote` 必须逐字指向建模报告。
+英文模板还要给论文侧锚点补 `_en` 字段：`paper_tokens_en`、`paper_required_tokens_en`、
+`paper_forbidden_patterns_en`、`paper_caption_contains_en`；没有 `_en` 时英文稿只核对
+数字/单位/符号等语言中立锚点，中文语义词不会硬套到英文论文上。
 新契约用 `schema_version=2`，按题面显式声明可执行坐标 `transform`、交付 `time_grid` 和逐时刻 `domain_by_time`；未声明项不当作已验证。时间轴用途与网格类型分开写，`strict` 默认关闭，只对题目要求的交付网格启用；图的 `unit/xlabel_equals` 与实际绑定、来源单位和轴标题一致。兼容与迁移规则见 `docs/PROBLEM_CONTRACT.md`。
 写完运行：
 
@@ -151,6 +165,13 @@ python -m lib.problem_contract --root . --stage code
   | `scope` | 阈值/拟合/统计口径实际在哪个集合上算（全量/折内/训练/测试）；与契约声明一致 |
   | `equation`/`inequality` | 两边独立重算的数值与残差/界；给出容差内/外的实际数 |
 - `model_anchor.quote` 必须是建模报告里**逐字存在**的原文；报告改写后契约锚点要同步更新。
+- **协议量必须全登记**：设计里每个依赖数据拟合/选择的量（系数与权重、正则/平滑/超参数、阈值、
+  特征集、插补/归一化统计量、模型选择与停止规则）都要在对应契约项的 `statement`/`invariant`
+  写明，并写清拟合集合（全量/训练/留出/折内）。这些量可以并入该条中心规则的同一句，不必为每个
+  中间量单开契约；只登记最终公式、不登记选择量，⑤ 会按 `contract_gap` 退回。
+- **重采样内重估**：留出/CV/bootstrap 的重拟合必须在该 split 的训练掩膜内重新估计上述每一个量，
+  不得复用全量值；`IMPLEMENTATION_EVIDENCE.json` 要落每个 split 的实际值/记录，不能只写
+  “已重拟合”。设计要求了但代码做不到 → HANDBACK ②，不要用“看起来等价”的写法跳过。
 - 公式在代码里实现不出来、或与题面/设计矛盾 → 写 `reports/HANDBACK_REQUEST.md` 回 `analysis`，
   **不要**用一个“看起来像”的公式糊过去（这正是 ⑩ 之前漏掉 Q3 反向 OT 的那类错）。
 
@@ -177,6 +198,18 @@ python -m lib.problem_contract --root . --stage code
 
 3. 收尾跑 `python lib/web/check_implementation_contract.py --stage code` 到 PASS。
    失败项是**代码 bug**，不是措辞问题；⑤ 会独立重跑同样的契约，别指望它采信你的 `passed`。
+
+## 方法实现说明（IMPLEMENTATION_NOTES.json，事实层）
+
+② 的 `reports/METHODS.json` 是模型方法事实；本阶段只回答“代码实际怎么实现”，不做图决策。
+逐 `method_id` 写 `reports/IMPLEMENTATION_NOTES.json`：`status` 取
+`implemented|equivalent|deviates|not_implemented`，前三种给 `implemented_as` 与 `where`
+（如 `code/q1.py:solve`），`not_implemented` 在 `note` 写原因。**不写**
+`draw/skip/merge/integrate/figure_id/target/necessity/why_diagram/visual_kind`
+等图决策字段。`METHODS.json` 不存在时写空
+`notes` + `no_methods_reason`；存在时必须逐条覆盖。schema 与示例见
+`../7Route-diagram/references/mechanism-decisions.md`；收尾跑
+`python skills/7Route-diagram/scripts/check_mechanism_decisions.py --root . --stage code`。
 
 ## 计算后端：CPU 串行 / CPU 并行 / GPU（先量测再选）
 
@@ -490,13 +523,16 @@ claim_type 由证据结构定，不由句子语法定（例：Q3.1 单值 vs 上
    `A_field`/`B_field`（含对应的坐标/时间），哪怕本轮只想画 B。只存 B 会让 ⑦
    永远画不出 A/B 双场对照或 3D 响应面，事后为补一个字段回 ④ 重出 bundle + lock 很贵。
 
-4. 交付前跑数据锁与 **claim/statistics 自检**：
+4. 交付前跑数据锁、**claim/statistics 与命题质量自检**：
 
    ```powershell
    python skills/research-figures/data-figures/scripts/figure_lock.py verify --root . --no-meta
    python skills/research-figures/data-figures/scripts/check_spec_claims.py --root . --stage code
+   python skills/research-figures/director/check_claim_quality.py --claims reports/CLAIMS.json
    ```
 
+   `check_claim_quality` 只读本阶段的 CLAIMS，无须等 ⑦ 的 figure_map。每个 claim 只写一个
+   可证伪的命题，多项独立结论拆开并分别绑证据。修生成源并重新导出；只换标点不能补证据。
    `figure_lock` 应 PASS（旧图迁移期的 `[lock:advisory]` 不算失败）。**必须加 `--no-meta`**：
    `figures/<id>.meta.json` 与 `figures/manifest.json` 的 claim 是 ⑦ 的渲染产物，④ 改了
    claim 后它们仍写着上一轮的值；带 meta 的默认校验留给 ⑦/⑧/⑮。

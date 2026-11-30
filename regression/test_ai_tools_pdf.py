@@ -17,6 +17,31 @@ REF = PROJECT / "skills/9Paper-writing/references/ai-tools-pdf.md"
 EXAMPLE = PROJECT / "skills/9Paper-writing/assets/ai_tools/AI工具使用详情_示例.pdf"
 
 
+def payload_en():
+    return {
+        "competition": "2026 APMCM Asia and Pacific Mathematical Contest in Modeling",
+        "problem": "Problem B: Dual-Modal Temporal Fusion for Converter Steelmaking",
+        "tools": [
+            {"name": "Claude Code (Anthropic)",
+             "access": "Agentic coding environment / command line",
+             "purpose": "Code drafting and debugging, numerical checks, LaTeX formatting"},
+        ],
+        "records": [
+            {"title": "LaTeX formatting of model equations",
+             "prompt": "Convert the derived equation into LaTeX without changing symbols.",
+             "equation": r"\rho c_p\frac{\partial T}{\partial t}=1",
+             "ai": "Returned the corresponding LaTeX code.",
+             "member": "Checked every symbol, sign, bracket and unit against the derivation.",
+             "adoption": "About 80%", "check": "Symbols, brackets and units match"},
+        ],
+        "code_rows": [
+            {"part": "Core solver", "ai": "Written by the team; AI did not derive the model"},
+            {"part": "Manuscript text", "ai": "Written by the team; AI only edited language"},
+        ],
+        "manual_note": "The core modelling, derivations and conclusions were completed by the team.",
+    }
+
+
 def payload():
     return {
         "competition": "全国大学生数学建模竞赛（2026 年）",
@@ -70,6 +95,20 @@ class AiToolsPdfTests(unittest.TestCase):
 
     def tex_path(self):
         return self.root / "paper/ai_tools/AI工具使用详情.tex"
+
+    def write_structure(self, **overrides):
+        (self.root / "paper").mkdir(exist_ok=True)
+        data = {
+            "schema_version": 1,
+            "template": "en/apmcm-latex",
+            "language": "en",
+            "team_number": "apmcm26316189",
+            "problem_chosen": "B",
+            "submission": {"ai_name": "{problem}{team}ai.pdf"},
+        }
+        data.update(overrides)
+        (self.root / "paper/structure.json").write_text(
+            json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
     def test_no_compile_writes_template_tex(self):
         p = self.run_script("--no-compile")
@@ -257,12 +296,81 @@ class AiToolsPdfTests(unittest.TestCase):
         self.assertEqual(p.returncode, 2)
         self.assertIn("AI_TOOL_USAGE.json", p.stderr)
 
+    def test_english_template_uses_the_apmcm_name_and_sections(self):
+        self.write_structure()
+        self.write_data(payload_en())
+
+        p = self.run_script("--language", "en", "--no-compile")
+
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        tex_path = self.root / "paper/ai_tools/Bapmcm26316189ai.tex"
+        self.assertTrue(tex_path.is_file(), p.stdout + p.stderr)
+        tex = tex_path.read_text(encoding="utf-8")
+        self.assertIn(r"\documentclass[12pt,a4paper]{article}", tex)
+        self.assertIn(r"\setmainfont{Times New Roman}", tex)
+        self.assertNotIn("ctexart", tex)
+        self.assertNotIn("SimSun", tex)
+        for heading in ("AI Tools and Scope", "Principles and Scope",
+                        "Representative Usage Records", "Adoption and Human Verification",
+                        "Code and Data Statement", "Human-Led Work and Responsibility"):
+            self.assertIn(heading, tex)
+        self.assertIn("Prompt:", tex)
+        self.assertIn("Team member:", tex)
+        self.assertIn("Claude Code (Anthropic)", tex)
+        self.assertIn("Checked every symbol", tex)
+
+    def test_auto_language_reads_structure_json(self):
+        self.write_structure()
+        self.write_data(payload_en())
+
+        p = self.run_script("--no-compile")
+
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertTrue((self.root / "paper/ai_tools/Bapmcm26316189ai.tex").is_file())
+
+    def test_english_output_name_falls_back_for_old_apmcm_workspaces(self):
+        self.write_structure(submission={})
+        self.write_data(payload_en())
+
+        p = self.run_script("--language", "en", "--no-compile")
+
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertTrue((self.root / "paper/ai_tools/Bapmcm26316189ai.tex").is_file())
+
+    def test_english_text_rejects_chinese(self):
+        self.write_structure()
+        data = payload_en()
+        data["records"][0]["member"] = "核对符号"
+        self.write_data(data)
+
+        p = self.run_script("--language", "en", "--no-compile")
+
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("必须全英文", p.stderr)
+        self.assertFalse((self.root / "paper/ai_tools/Bapmcm26316189ai.tex").exists())
+
+    def test_english_full_compile_if_xelatex_available(self):
+        if not shutil.which("xelatex"):
+            self.skipTest("xelatex 不可用")
+        self.write_structure()
+        self.write_data(payload_en())
+
+        p = self.run_script("--language", "en")
+
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        pdf = self.root / "paper/ai_tools/Bapmcm26316189ai.pdf"
+        self.assertTrue(pdf.is_file())
+        self.assertGreater(pdf.stat().st_size, 1000)
+
     def test_docs_and_example_are_wired(self):
         skill = (PROJECT / "skills/9Paper-writing/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("make_ai_tools_pdf.py", skill)
         self.assertIn("references/ai-tools-pdf.md", skill)
         self.assertIn("AI_TOOL_USAGE.json", skill)
+        self.assertIn("--language en", skill)
         self.assertTrue(REF.is_file())
+        self.assertIn("--language en", REF.read_text(encoding="utf-8"))
+        self.assertIn("ai.pdf", REF.read_text(encoding="utf-8"))
         self.assertTrue(EXAMPLE.is_file())
 
 

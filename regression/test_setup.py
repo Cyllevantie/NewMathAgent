@@ -1626,7 +1626,7 @@ class DriverPidTests(unittest.TestCase):
         变成"眼前就有"。
         """
         stage = next(s for s in self.s.STAGES if s["id"] == "code")
-        text = self.s.prompt_for(stage, first=True)
+        text = self.s.prompt_for(stage)
         self.assertIn(str(os.getpid()), text, "阶段提示里没有驱动 pid")
         self.assertIn("driver.pid", text, "没告诉 agent 那份档案在哪")
         self.assertIn("TaskStop", text, "没给正确做法")

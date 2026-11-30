@@ -55,13 +55,29 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 版式层
 - `paper/` 的版式修改（导言区、各节 `.tex` 的浮体/表格/图宽）
 - 编译通过的 `paper/main.pdf`（= 提交件 `正文.pdf`，末页是清单表）
-- 编译通过的 `paper_appendix/main.pdf`（= 提交件 `附录A.pdf`，独立工程）
+- 编译通过的 `paper_appendix/main.pdf`：CUMCM 是提交件 `附录A.pdf`；APMCM 默认用主 PDF
+  内的 appendix 角色（含 Software and Source Code），只有显式关掉该角色并把
+  `publication.require_appendix` 改成 false 后才生成独立 `paper_appendix/main.pdf`
+  并在根目录生成 `附录A.pdf`；MCM 的附录在正文 PDF 内。
+  APMCM 主 PDF 内的 appendix 角色与独立 `paper_appendix` 二选一（默认前者）；
+  MCM 附录在正文 PDF 内且计 25 页。
+  APMCM 编译前先跑 `python -m lib.paper_structure code-listings --root . --out paper`，
+  让附录的 `code-listings.tex` 与当前 `code/**/*.py` 一致；改代码后重跑同一条命令。
 
 交付层（**首产归 ⑨** —— 见「交付包」节；本阶段保底：漏了/坏了这几样，整链会在 `15Verification` 被拦下）
 - `reports/SUBMISSION_MANIFEST.json` —— 提交清单 / 打包依据 / 末页清单表的来源（对账、修补到与末页表、盘面一致）
 - `paper/sections/A1_materials.tex` —— 正文末页的清单表（⑨ 生成；本阶段修复塞不下/叠印这类版式事故并重新对账）
 - `运行说明.md`（项目根）—— 对账范围内；四段口径见 ⑨ 的「交付层」节，不符时修补
-- `paper/ai_tools/AI工具使用详情.pdf` —— 四件之一（⑨ 首产）；发现缺失且盘上造得出时补齐（内容 = 正文八节的展开，口径见 ⑨ 的「交付层」节 ④）
+- AI 使用说明 PDF（⑨ 首产）：CUMCM 是 `paper/ai_tools/AI工具使用详情.pdf`；APMCM 是
+  `paper/ai_tools/<problem><team>ai.pdf`（英文，如 `Bapmcm26316189ai.pdf`）。
+  发现缺失且盘上造得出时补齐（口径见 ⑨ 的「交付层」节 ④）
+
+> **英文模板的交付件**：APMCM 生成**英文** AI 使用说明
+> `<problem><team>ai.pdf`，提交件根按 `支撑材料/` 与 `原始数据/` 分组；MCM 的 AI 报告
+> 在论文内，提交件只有一个 PDF。CUMCM 的 `A1_materials.tex`、中文
+> `AI工具使用详情.pdf` 与 `运行说明.md` 归中文族。
+> ⑭/⑮ 对账 `SUBMISSION_MANIFEST.json` ↔ 提交件根 ↔ `其余文件/`；Control Sheet 与
+> `fj.zip` 由用户自行办理。
 
 报告
 - `reports/FORMAT_REPORT.md`：
@@ -74,7 +90,8 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 （preamble 是否为当前版本、有无被绕过；正文是否都在用宏，列出仍手写 figure/table 的位置）
 （跑 `python lib/web/check_skeleton.py`，逐条列出它报的问题与处置：表并排与宏使用是版式，
 本阶段可改；骨架标题/章节结构交回 write（写 HANDBACK）；引号与解释型括号是措辞，交回 write
-或记在「未处理项」）
+或记在「未处理项」。英文模板另跑 `python -m lib.paper_content check --root .`：
+计划仍为 scaffold、primary claim 无落点、图语言契约未转 en、图/表英文覆盖缺项、MCM AI 报告缺工具/query/output/核验 → 交回 write/⑦，不在版式层改）
 ## 行距与页边距量测
 （measure_layout.py 的输出：主行距、分布、页边距四项量测值）
 ## 篇幅
@@ -90,17 +107,18 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 （为何不能在本阶段处理；需要交回哪个阶段）
 ```
 
-## 模板层（`_base/`）—— 格式规则的唯一来源
+## 模板层（`_base/` / `base/`）—— 格式规则的唯一来源
 
-9Paper-writing 复制模板时把 `skills/9Paper-writing/templates/_base/` 一并复制到 `paper/_base/`。三层：
+9Paper-writing 复制模板时把中文 `templates/_base/` 复制到 `paper/_base/`；英文模板把
+`templates/en/base/` 复制到 `paper/base/`（没有 `_base`）。两层文件结构相同：
 
 ```
-paper/_base/preamble.tex    页面/字体/行距/标题/caption/表格/浮动体/代码/断行
-paper/_base/macros.tex      \papertitle \abstractcn \referencescn \appendixAcn
-                            \threelinetable \papertablehalf \paperfigure
-                            \paperfigurepair \paperfigurepairw
-                            \paperfigurestack \appfigure
-paper/_base/math-style.tex  数学字体与环境
+paper/_base/ 或 paper/base/preamble.tex    页面/字体/行距/标题/caption/表格/浮动体/代码/断行
+paper/_base/ 或 paper/base/macros.tex      \papertitle \referencesen / \abstractcn
+                                            \threelinetable \papertablehalf \paperfigure
+                                            \paperfigurepair \paperfigurepairw
+                                            \paperfigurestack \appfigure
+paper/_base/ 或 paper/base/math-style.tex  数学字体与环境
 ```
 
 `main.tex` 是**稳定外壳**：`\documentclass` + `\input{_base/preamble.tex}` + `\input{_base/macros.tex}` +
@@ -161,16 +179,26 @@ python skills/14Layout-and-format/scripts/measure_layout.py paper/main.pdf
 
 判据（任一不过 = FAIL；另有不判定的情形）：
 
-1. **规范行距 19.9pt 的占比 ≥ 15%**（`12pt × 1.2 × 1.375`，取整 19.9pt）。
-   —— 不要读成"主行距必须等于 19.9"：脚本判的是占比，公式密集的稿子主行距会是
+> **英文模板（APMCM / MCM）**：脚本按 `runtime/effective_profile.json` 的模板 id 选用
+> 该族自己的常量（英语目标基线 18.1pt；APMCM 用 11pt × 1.38 ≈ 18.2pt、31.8/26.4mm，
+> MCM 用 12pt × 1.25、1in）。英文模板有
+> `\raggedbottom`，页边距用单侧判据：实测可以更大（页面没写满），但不能小于模板值
+> （正文侵入页边距）。不要用国赛 19.9pt 或 25.0/21.8/24.2/13.5mm 判英文稿；模板 id
+> 读不到时可用 `--template en/apmcm-latex`。
+
+1. **规范行距的占比 ≥ 模板阈值**：中文 19.9pt（`12pt × 1.2 × 1.375`）≥15%；
+   英文目标 18.1pt（MCM `12pt × 1.2 × 1.25`；APMCM `11pt × 1.2 × 1.38 ≈ 18.2`）≥5%。
+   —— 不要读成"主行距必须等于规范值"：脚本判的是占比，公式密集的稿子主行距会是
    31.6pt 之类却照样 PASS（超高的公式行成了众数，而正文行距完全正常）。
-2. 页边距 = 左 25.0 / 右 21.8 / 上 24.2 / 下 13.5 mm（模板实际值，不是标称 2.5cm）。
+2. 页边距：中文 = 左 25.0 / 右 21.8 / 上 24.2 / 下 13.5 mm（模板实际值，不是标称
+   2.5cm）；英文按模板 geometry，用单侧下限（不得侵入）。
 
 不判定：段内相邻行不足 20 对时，行距判据单列进 `skipped`（不是 FAIL，也不是通过）——
 模板刚脚手架出来、正文还很少时就是这种情形。页边距不受影响，照常判。
 
 其它参数：`--json <路径>` 把结果同时落盘；`--no-margins` 跳过页边距检查（测非正文 PDF 时用）；
-返回码 `0 = PASS`、`1 = FAIL`。（模板实际值，不是标称 2.5cm）
+`--root <项目根>` / `--template <族 id>` 在 PDF 不在 `paper/main.pdf` 时显式指定；
+返回码 `0 = PASS`、`1 = FAIL`。
 
 > 该脚本刻意没做「不得出现被挤紧的行」那条判据：它分辨不出真假（破坏
 > `\lineskiplimit` 前后参数确实不同、PDF 哈希也不同，但几何量测逐档一致）。
@@ -242,6 +270,10 @@ pdftoppm -png -r 160 paper/main.pdf _tmp/pdf-pages/page   # doctor 硬依赖；m
 读 `config/publication.json`（国赛电子版：摘要独立 1 页、**摘要 + 正文（一～七）合计 ≤30 页**
 （即正文 ≤29 页）、「八、AI 工具使用说明」与「九、参考文献」合计 ≤1 页、附录不限、总计 ≤32 页、
 不要目录）。参考文献与 AI 说明合占 1 页，不计入摘要 + 正文的 30 页。
+
+> **英文模板（APMCM / MCM）不读本段的 30 页、八/九页和 32 页口径**：只读
+> `paper/structure.json.publication` 的 `max_counted_pages` / `counted_kinds`；
+> APMCM 摘要/目录不计、附录不限，MCM 全包 25 页且 AI 报告在 25 页外。
 篇幅口径是**写满 30 个计页、宁多不少**（含摘要那 1 页；正文因此是 29 页；超了能压，少了是真少）；
 低于 25 页 `publication check`
 会出 warning，不判 FAIL，但要在报告里写明为什么。补页数归 `9Paper-writing`，不归本阶段 ——
@@ -272,14 +304,15 @@ pdftoppm -png -r 160 paper/main.pdf _tmp/pdf-pages/page   # doctor 硬依赖；m
 
 判据：抽掉之后正文论证仍然完整。迁完重编译，重新跑 `publication check`，并跑
 `python skills/7Route-diagram/scripts/check_figure_plan.py --root . --stage format`
-直到 PASS。**附录不计入 30 个计页** —— 正文低于 25 页时不要靠「把附录图搬回正文」凑页，
-那会把 ⑨ 的图面预算打乱；补页归 ⑨ 的实质内容。
+直到 PASS。**附录是否计入以当前 `publication` 为准**（CUMCM 不计；MCM 全包 25 页；
+APMCM 正文+References ≤25、附录不限）—— 正文低于 policy 的提示线时不要靠
+「把附录图搬回正文」凑页，那会把 ⑨ 的图面预算打乱；补页归 ⑨ 的实质内容。
 
 那正文装不下怎么办？ 按这个顺序，而不是动示意图：① 删逐字重复的段落；② 迁补充图 /
 补充表 / 推导块；③ 仍超页 → 走下面的 ② 回 write，由 write 决定重写哪一节。
 根子在 ⑨ 写作时没给图留位 —— 正文的图是**必须项**，文字才是可压的那一头（口径见
-`9Paper-writing` 的「篇幅目标是写满 30 个计页」：先给图留位、再拿文字填满剩下的）。把 30 个计页
-全填成文字，本阶段就只剩「赶图」这一条歪路可走。
+`9Paper-writing` 的「篇幅目标按 policy 写满」：先给图留位、再拿文字填满剩下的）。
+把计页额度全填成文字，本阶段就只剩「赶图」这一条歪路可走。
 
 ② 仍超页 → 才回 write：写 `reports/HANDBACK_REQUEST.md` 交回，由它决定删什么迁什么。
 回退时不重写整篇 —— 按 `stage_discipline.md` 第一节只重写受影响的小节。
@@ -328,8 +361,9 @@ pdftoppm -png -r 160 paper/main.pdf _tmp/pdf-pages/page   # doctor 硬依赖；m
 - **本阶段不要再去动附录的 demo 节。**
   ① 收尾不复验对内容判官的重判（见 `server.py` 里那段
   「收尾不再对内容判官重判」），没有任何机制会把本阶段拉回来跑第二遍；
-  ② 附录里那张 demo 截图是 ⑯ 的 headless 截图
-  `paper_appendix/figures/demo_shot.pdf`，不是 `figures/fig_demo.pdf` —— 去插 `fig_demo` 只会插到一张缺图。
+  ② CUMCM 独立附录的 demo 截图是 ⑯ 的 headless 截图
+  `paper_appendix/figures/demo_shot.pdf`；APMCM 主 PDF 的 A.1 用
+  `paper/figures/fig_demo.pdf`（由 `--target main` 写入）。
 - 本阶段对附录只做版式的事（页边界、浮动体、公式编号接续），demo 节的内容与编号归 ⑯。
 
 ## 交付包：对账、修补与两个 PDF
@@ -339,10 +373,16 @@ pdftoppm -png -r 160 paper/main.pdf _tmp/pdf-pages/page   # doctor 硬依赖；m
 ```
 产物/                                    ← 产物根（用户可选）
 └── 提交作品/最新作品/                    ← 提交件根，形状固定：
-    ├── 正文.pdf / 附录A.pdf / demo.html / 运行说明.md / AI工具使用详情.pdf
-    ├── result*.xlsx / 题目附件 / *.py（平铺，不带 code/ 前缀）
-    └── 其余文件/  ← 正文/ 附录/（两个 LaTeX 工程）、辅助脚本/、内部报告/
+    ├── 论文.pdf / 附录A.pdf / <题号><队号>ai.pdf   ← 提交 PDF；附录独立编译时才有附录A.pdf
+    ├── 支撑材料/  ← code/*.py、results、figures/data、demo.html、运行说明.md
+    ├── 原始数据/  ← request/attachments/** 与 data/**（题目原始输入）
+    └── 其余文件/  ← 正文/ 附录/ 演示/（LaTeX 工程与 demo 存档）、辅助脚本/、内部报告/
 ```
+
+> 这是 CUMCM / APMCM 的默认分组形状；MCM/ICM 只有一个 PDF。根目录单文件只有
+> 论文、`附录A.pdf`（附录独立时）与 AI 说明（独立时）。
+> 分组形状由 `lib.delivery.core.grouped_layout()` / `submission_destination()` 决定，
+> 清单里的 `path` 仍写平铺文件名。分组从 `paper/structure.json` 存在时生效（正常装配工作区）。
 
 提交件根下只放要提交的东西 —— 这条由 `python -m lib.delivery check` 的白名单机械校验，
 
@@ -363,12 +403,14 @@ pdftoppm -png -r 160 paper/main.pdf _tmp/pdf-pages/page   # doctor 硬依赖；m
 
 **交付层三件（提交清单 / 正文末页清单表 / `运行说明.md`）与 `AI工具使用详情.pdf` 的首产归 ⑨**：停在 ⑨ 就应是完整稿，正文末页 P32 不应等到本阶段才填—— 产出规则见 `skills/9Paper-writing/SKILL.md` 的「交付层」节（**单一出处，这里不复制 —— 复制必然漂移**）。本阶段对它们只做两件事：
 
-- **对账（必做）**：清单 ↔ 工作区盘面 ↔ 末页表**三方逐项**核对 —— 清单每个 `path` 在盘上有源；末页表按名与说明都能在清单里找到；末页表覆盖全部支撑材料（`.py` 不许漏、`AI工具使用详情.pdf` 必须在、正文 PDF 不入表）；题目附件逐件有交代。差一处就修到对得上。
+- **对账（必做）**：清单 ↔ 工作区盘面 ↔ 末页表**三方逐项**核对 —— 清单每个 `path` 在盘上有源；末页表按名与说明都能在清单里找到；末页表覆盖全部支撑材料（`.py` 不许漏、CUMCM 的 `AI工具使用详情.pdf` / APMCM 的 `<problem><team>ai.pdf` 必须在、正文 PDF 不入表）；题目附件逐件有交代。APMCM 按清单 ↔ 盘面两方核对。差一处就修到对得上。
 - **修补（本阶段保留的"改文字"权）**：末页清单表塞不下 / 表题表头叠印 / 行数太长把表体顶出 P32 —— 那是**版式事故**、归本阶段：优先重跑 ⑨ 留下的生成脚本调行粒度（同类合并），脚本不在 / 不够用时就地修补；**改完必须重新对账**。清单缺项或有新增提交件时，同样就地补齐并让两边一致；**清单整份缺失**（回退把它暂存走了、而本轮不从 ⑨ 起跑）时按 ⑨ 的「交付层」节**整份重建** —— 那是保底，不是抢首产；内容口径（每件是什么、`desc` 怎么写）以 ⑨ 写的为准。名字集合的一致性另有机器判据（`lib/delivery` 的清单表核对：链尾终检必跑；⑮ 预检在启用交付配置（`config/delivery.local.json`）的工作区里跑），`desc`↔「说明」的文字对应仍需这里人核。
 
-**编译两个 PDF（各跑两遍）**：
-- `paper/` → `正文.pdf`（摘要 1 页 + 正文（一～七）29 页 = 计页 30 页；八/九合计 1 页；末页清单表 1 页，共 32 页）
-- `paper_appendix/` → `附录A.pdf`（不限页）
+**编译 PDF（各跑两遍）**：
+- 通用：`paper/` → 正文 PDF；`paper_appendix/` 存在时 → `附录A.pdf`。
+- CUMCM：摘要 1 页 + 正文（一～七）29 页 = 计页 30 页；八/九合计 1 页；末页清单表 1 页，共 32 页。
+- 英文 APMCM/MCM：只有 `paper/`（可选 `paper_appendix`），不套上面的 32 页/八/九页；
+  页数与提交件根按 `paper/structure.json.publication` 和 ⑨ 的英文交付节。
 - 附录工程的 `\setcounter{equation}{N}` 里 N 用正文公式总数填。
 
 > 循环依赖：清单表在 `正文.pdf` 里，而 `正文.pdf` 又在产物里。解法是清单是**声明** ——

@@ -6,7 +6,9 @@ import warnings
 from matplotlib.text import Text
 
 from .evidence import path_in, register
-from .quality import (content_coverage, inspect_png, legend_data_overlap,
+from .quality import (MONO_WARN_RATIO, content_coverage, inspect_png,
+                      legend_data_overlap, legend_patch_overlap,
+                      legend_scatter_overlap, missing_legend,
                       near_monochrome, texts_overlap)
 
 
@@ -42,6 +44,12 @@ def export(fig, root, figure_id, *, sources, script, claim, caption, settings, i
                 continue
             if box.x0 < -1 or box.y0 < -1 or box.x1 > fig.bbox.width + 1 or box.y1 > fig.bbox.height + 1:
                 issues.append("文字超出画布: " + text.get_text())
+        # 多序列没图例：图例是编码的一部分，不是装饰。直接标注可替代。
+        issues.extend(missing_legend(fig))
+        # 图例压柱/填充：折线版 legend_data_overlap 看不到 hist/bar。
+        issues.extend(legend_patch_overlap(fig))
+        # 图例压散点：折线/柱都看不到的第三种。
+        issues.extend(legend_scatter_overlap(fig))
         # 图例压数据：在**画完但还没存**时查最准（需要 renderer 的显示坐标）。
         # 挡下来的是"图例落在稠密曲线上"这类人眼一看就废的问题。
         issues.extend(legend_data_overlap(fig))
@@ -80,7 +88,7 @@ def export(fig, root, figure_id, *, sources, script, claim, caption, settings, i
                 # 都会命中，误伤真图不值当。它给的是"值得看一眼"的信号 —— 场图低值区占 76%
                 # 时，色阶低端会把一大片画成同色、白网格线全被吃掉，正是它要提示的情形。
                 mono, modal = near_monochrome(out)
-                if mono >= 0.75:
+                if mono >= MONO_WARN_RATIO:
                     print(f"⚠️ 近单色提醒：{figure_id} 的非白像素 {mono:.0%} 是同一个颜色"
                           f" rgb{modal} —— 若这是场图，说明该窗口内场近乎平坦，"
                           f"考虑改成剖面/折线，或裁色阶低端（config 的 _slice_note）", flush=True)

@@ -227,6 +227,34 @@ class RecommendPanelsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             R.build(bad, _manifest(), top=2)
 
+    def test_balanced_picks_rotate_bindable_templates(self):
+        def candidate(atlas, score):
+            return {"atlas": atlas, "score": score, "adapt": {"mode": "bind"}}
+        claims = [
+            {"claim_id": "Q3.1", "candidates": [
+                candidate("D71", 8.0), candidate("D68", 7.0),
+                candidate("D139", 6.0)]},
+            {"claim_id": "Q3.2", "candidates": [
+                candidate("D71", 8.0), candidate("D68", 7.0),
+                candidate("D139", 6.0)]},
+            {"claim_id": "Q3.3", "candidates": [
+                candidate("D71", 8.0), candidate("D68", 7.0),
+                candidate("D139", 6.0)]},
+        ]
+        R._balanced_picks(claims)
+        self.assertEqual([claim["balanced_pick"] for claim in claims],
+                         ["D71", "D68", "D139"])
+
+    def test_balanced_pick_is_empty_when_only_one_encoding_exists(self):
+        candidates = [{"atlas": "D71", "score": 8.0,
+                       "adapt": {"mode": "bind"}}]
+        claims = [{"claim_id": "Q3.1", "candidates": candidates},
+                  {"claim_id": "Q3.2", "candidates": list(candidates)}]
+        R._balanced_picks(claims)
+        self.assertEqual(claims[0]["balanced_pick"], "D71")
+        self.assertEqual(claims[1]["balanced_pick"], "")
+        self.assertIn("synthesize", claims[1]["balanced_reason"])
+
     def test_cli_writes_json(self):
         with tempfile.TemporaryDirectory() as td:
             claims_path = Path(td) / "CLAIMS.json"

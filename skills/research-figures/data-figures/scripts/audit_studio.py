@@ -79,6 +79,23 @@ def check(root: Path) -> dict:
     if not ctx:
         ctx = resolve_context.resolve(root)
         advisories.append("reports/FIGURE_CONTEXT.json 不存在；使用即时解析结果（建议先 --write）")
+    paper_lang = ""
+    try:
+        if str(root) not in sys.path:
+            sys.path.insert(0, str(root))
+        from lib.paper_profile import active_language
+        paper_lang = active_language(root)
+    except Exception:
+        try:
+            paper = _load(root / "paper" / "structure.json") or {}
+            paper_lang = str(paper.get("language") or "").strip()
+        except Exception:
+            paper_lang = ""
+    ctx_lang = str((ctx or {}).get("language") or "").strip()
+    if paper_lang and ctx_lang and paper_lang != ctx_lang:
+        issues.append(f"reports/FIGURE_CONTEXT.json.language={ctx_lang!r} 与 "
+                      f"paper/structure.json.language={paper_lang!r} 不一致 —— "
+                      "切换英文模板后图仍会按旧语言渲染，先重跑 ⑦ 并重写 FIGURE_CONTEXT")
 
     manifest_path = root / "figures" / "manifest.json"
     manifest = _load(manifest_path)

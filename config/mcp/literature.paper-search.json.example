@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "paper-search": {
+      "type": "stdio",
+      "command": "python",
+      "args": [
+        "runtime/mcp/launch_uvx.py",
+        "--label",
+        "paper-search",
+        "--package",
+        "paper-search-mcp==0.1.4",
+        "--with",
+        "mcp<2",
+        "--entry",
+        "paper-search-mcp"
+      ]
+    }
+  }
+}

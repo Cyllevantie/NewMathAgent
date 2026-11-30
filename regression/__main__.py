@@ -11,6 +11,7 @@ from .workspace_cases import WORKSPACE_ENV, is_workspace_case
 ROOT = Path(__file__).resolve().parent
 QUICK = (
     "test_data_freeze",
+    "test_figure_legend_layout",
     "test_figure_lock",
     "test_figure_map_binding",
     "test_panel_readiness",

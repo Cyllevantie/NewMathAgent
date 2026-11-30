@@ -22,13 +22,15 @@ TARGETS = {
     "task_interpretation": "analysis", "constraint_model": "analysis",
     "stochastic_model": "analysis", "implementation": "code",
     # report_wording 是给 `advisories` 用的**报告层措辞**通道：登记/自述/引用/命名/计数这类
-    # 「只需改报告里的几句话」的建议，归**写那份报告的阶段**（analysis）。
+    # 「只需改报告里的几句话」的建议，归**写那份报告的阶段**（analysis）。预注册协议/判据/
+    # 阈值/选择规则与代码不符不在此列：那是 implementation（→code）；改协议要走 ② 新版设计
+    # + ③ 复评，不能由 ⑤ 改一句报告文字迁就实现。
     # 为什么单开一个：`claim`→write、`presentation`→format、`diagram`→drawio，
     # 三条都**回不到 analysis**，于是"建模报告某句措辞不成立"这类建议只能去 ⑨ 论文撰写绕一圈
     # —— 而 write 不改编报告，那句错话就一直在报告里，下一轮门禁重新记一遍（一轮建议里
     # 常有几条自述是在追前几轮的建议）。
     # 它**只对 advisories 有意义**：作为 `issues` 的 category 时，`_effective_category` 照样按
-    # `check_ids` 反推成实质类（review 四个必查项全在反推表里），该拦的一条不会漏。
+    # `check_ids` 反推成实质类（review 五个必查项全在反推表里），该拦的一条不会漏。
     "report_wording": "analysis",
     "data_integrity": "code", "validation": "code", "experiment": "robustness",
     "proof": "write", "claim": "write",
@@ -49,13 +51,18 @@ TARGETS = {
 RESULT_CHECK_CATEGORY = {
     "task_fidelity": "task_interpretation", "quantifiers": "constraint_model",
     "stochastic_semantics": "stochastic_model", "model_assumptions": "constraint_model",
+    # 设计层的数学/证明义务在 ③ 判：设计公式/恒等式/前提/端点覆盖不成立 → 回 ②。
+    "design_proof": "task_interpretation",
     "implementation_fidelity": "implementation", "feasibility": "validation",
+    # 结果层的数学一致性在 ⑤ 判：结果是否满足设计的恒等式/边界/端点/数值上界 → 回 ④。
+    "result_proof": "validation",
     "optimality": "validation", "comparison_validity": "validation",
-    # 评分标阶段（rubric）的适配性判断：它是**模型层判断**，审查者若填成 claim/presentation
-    # 就能混进"改措辞即可"的那条路 —— 所以钉死在反推表里。
-    # rubric_redline 刻意**不在这里**：普通红线判词也可能只是版式/表述问题，由审查者按证据
-    # 分类（presentation 可延后给 ⑭）；但它的 fatal 形态不许被这样延后，另钉在
-    # FATAL_CHECK_CATEGORY（见下）。
+    # 评分标阶段（rubric）的**模型层**适配性判断：审查者若填成 claim/presentation 就能混进
+    # "改措辞即可"的那条路 —— 所以钉死在反推表里。论文呈现层的 `rubric_paper_adaptation`
+    # 刻意**不在这里**：它只判题意/假设/符号有没有写清、写一致，按 claim 交 ⑬ 或按
+    # presentation 交 ⑭ 都是合法去向。两类检查同时失败时，本表优先（模型问题先回生产阶段）。
+    # rubric_redline 普通判词也可能只是版式/表述问题，由审查者按证据分类（presentation 可
+    # 延后给 ⑭）；但它的 fatal 形态不许被这样延后，另钉在 FATAL_CHECK_CATEGORY（见下）。
     "rubric_adaptation": "constraint_model",
 }
 
@@ -63,7 +70,8 @@ RESULT_CHECK_CATEGORY = {
 
 # rubric 的"论文侧"发现走**正向**到紧随其后的 13Repair-by-rubric-verdict 定点改写，而不是回退 write 重跑整篇
 # （write 是小时级，改一句话不值当）。只有 claim 算论文侧：措辞、摘要、结论表述、
-# 创新点的**表达**。其余类别一律仍回退各自的生产阶段 —— 措辞改不掉一个错的模型。
+# 创新点的**表达**、论文侧适配（题意/假设/符号的呈现）。其余类别一律仍回退各自的生产阶段
+# —— 措辞改不掉一个错的模型。
 RUBRIC_FORWARD_CATEGORY = "claim"
 # `fatal` 专用的反推表。与 RESULT_CHECK_CATEGORY 的区别在**适用条件**：上表对
 # 「只是话没说准」这类两可情形网开一面，而 fatal 的定义是**一票否决** ——
@@ -80,12 +88,18 @@ FATAL_CHECK_CATEGORY = {
     #   `presentation`，就会被 `_rubric_route` 当成「⑭ 之后才能修」的下游项
     #   **PASS + advisories_deferred** —— 一票否决被洗成一条版式建议。
     "rubric_redline": "validation",
+    # 论文侧适配的 fatal（题意/假设/符号整节缺失）仍由 ⑬ 定点补写；不钉死的话，
+    #   审查者填成 presentation 就会被当成下游版式项放行 —— 一票否决被延后掉。
+    "rubric_paper_adaptation": "claim",
 }
 # 允许被标成 optional（"轻微/可选，先看成本再定改不改"）的类别。
 # 模型/数据/实现类**即使审查者标了 optional 也强制返修**：那正是 RESULT_CHECK_CATEGORY
 # 要防的洗白 —— 一份"模型不适配"不该被一句"影响不大"降级成建议。
 OPTIONAL_OK = {"claim", "presentation", "diagram", "report_wording"}
 TIERS = {"fatal", "must", "optional"}
+# ⑩ 是论文层门禁：只判论文文本，只回 ⑨。设计数学由 ③ 判（回 ②），实现/结果由 ⑤ 判
+# （回 ④）；上游根因不得作为 ⑩ 的判词类别，否则 ⑩ 又变成设计/实现审计。
+MATH_PROOF_CATEGORIES = {"proof", "claim"}
 
 
 def _effective_category(issue, stage_order=None, tier=None):
@@ -117,9 +131,13 @@ def _effective_category(issue, stage_order=None, tier=None):
 
 
 REQUIRED = {
-    "review": ["task_fidelity", "quantifiers", "stochastic_semantics", "model_assumptions"],
+    "review": ["task_fidelity", "quantifiers", "stochastic_semantics", "model_assumptions",
+               # 设计层数学/证明义务：恒等式、前提、端点/覆盖、协议 well-defined；③ 判、② 修。
+               "design_proof"],
     "audit": ["task_fidelity", "quantifiers", "stochastic_semantics", "implementation_fidelity",
               "feasibility", "optimality", "comparison_validity",
+              # 结果层数学一致性：结果是否满足设计的恒等式/边界/端点/数值上界；⑤ 判、④ 修。
+              "result_proof",
               # `claim_scope` 是 audit **唯一**能发 REVISE_CLAIM 的通道，也是它唯一
               #   不被反推表改写的检查项 —— 它**刻意不在** RESULT_CHECK_CATEGORY 里。
               #   没有它的时候：audit 的 7 项全在反推表里 → 任何 failed 的 category 都会被
@@ -131,17 +149,18 @@ REQUIRED = {
     "cross": ["task_fidelity", "comparison_validity", "narrative_consistency"],
     "verify": ["task_fidelity", "optimality", "proof_applicability", "narrative_consistency",
                "figure_coverage", "content_coverage"],
-    # 评分标终审：四份评委视角评分标（适配性 15 维 / AI 痕迹 10 维 / 合规红线 25 条 /
-    #   官方四大项 16 维）逐项打分，产出「严重 / 中等 / 轻微」三级判词。
+    # 评分标终审：中文四份评委视角评分标（适配性 15 维 / AI 痕迹 10 维 / 合规红线 25 条 /
+    #   官方四大项 16 维）；英文模板用 rubric_en。逐项打分，产出三级判词。
     #   缺了这一项，enforce 会在 `if stage not in REQUIRED` 处**原样放行** —— 门禁静默空转。
     #   只有 rubric_adaptation 在 RESULT_CHECK_CATEGORY 里（模型层不许被填成措辞）；
+    #   rubric_paper_adaptation 刻意不在：它只判论文呈现，claim→⑬、presentation→⑭ 都可；
     #   rubric_originality / rubric_evidence / rubric_redline / rubric_trace 的**普通**判词
     #   刻意不在："创新点没写清楚"（便宜，claim→fix）与"模型确实没有针对性改进"（很贵，
     #   optional+成本）都得由审查者按证据选；"论文里没写灵敏度分析"也可能是根本没做
     #   （experiment→robustness）；普通红线也可能只是版式/表述。fatal 形态另由
     #   FATAL_CHECK_CATEGORY 钉回生产阶段。
-    "rubric": ["rubric_adaptation", "rubric_originality", "rubric_evidence",
-               "rubric_trace", "rubric_redline"],
+    "rubric": ["rubric_adaptation", "rubric_paper_adaptation", "rubric_originality",
+               "rubric_evidence", "rubric_trace", "rubric_redline"],
 }
 PASS = {"PASS", "APPROVED", "CLEAN"}
 
@@ -337,8 +356,8 @@ def _rubric_route(decision, typed, stage_order, current):
     #   推荐停黄灯），也不该塞给 ⑬（它只改措辞，版式不归它）。
     #   与通用分支的 `advisories_deferred` 同款处置：**放行并留痕** —— 驱动会把它投递给
     #   目标阶段（`_fold_in_deferred_advisories` / `adv_by_stage`）⇒ ⑭ 跑之前就拿到清单。
-    #   fatal 红线**不会**落进 downstream：`FATAL_CHECK_CATEGORY` 已把它反推成
-    #   validation→code，一票否决照旧走 backward。
+    #   fatal 红线与 fatal 论文侧适配**不会**落进 downstream：`FATAL_CHECK_CATEGORY`
+    #   已分别反推成 validation→code / claim→fix，一票否决照旧走不可延后的路径。
     downstream = [i for i in hard if i["category"] != RUBRIC_FORWARD_CATEGORY
                   and stage_order.index(TARGETS[i["category"]]) >= current]
     backward = [i for i in hard if i["category"] != RUBRIC_FORWARD_CATEGORY
@@ -493,11 +512,21 @@ def enforce(root, stage, decision, stage_order):
                                     f"（本阶段 {stage} 不接受 tier={tier!r}）")
             # The category fixes routing even when the reviewer calls it soft/info；
             # 错分类防护：实质检查失败却被填成 claim/presentation → 取实质类别。
-            category = _effective_category(issue, stage_order, tier)
+            # 例外：⑩ 是论文层门禁，proof/claim 就是它的正规类别；不能再被全局
+            #   RESULT_CHECK_CATEGORY（如 optimality→validation）掰回上游。上游根因
+            #   由 ③/⑤ 认证，⑩ 只判论文，guard 见下。
+            category = (issue["category"] if stage == "mathproof"
+                        else _effective_category(issue, stage_order, tier))
+            if stage == "mathproof" and category not in MATH_PROOF_CATEGORIES:
+                raise _VerdictError(
+                    f"issue {issue['id']}: ⑩ 只判论文侧（category=proof/claim，回 ⑨）；"
+                    f"设计数学回 ③（② 修），实现/结果回 ⑤（④ 修）；"
+                    f"不要把 {category!r} 塞进 mathproof")
             # 反洗白：模型/数据/实现类**不许**被降级成"建议"。
             if tier == "optional" and category not in OPTIONAL_OK:
                 tier = "must"
-            severity = ("soft" if tier == "optional" or category in {"claim", "presentation"}
+            severity = ("soft" if tier == "optional"
+                        or (tier != "fatal" and category in {"claim", "presentation"})
                         else "hard")
             typed.append(dict(issue, category=category, severity=severity, tier=tier))
         # 覆盖率校验必须在 `if typed:` **之外**：issues 为空时 typed 也为空，若整段被跳过，
@@ -506,6 +535,21 @@ def enforce(root, stage, decision, stage_order):
         covered = {cid for i in typed for cid in i["check_ids"]}
         if covered != failed:
             raise _VerdictError(f"failed 检查未关联返修 issue: {sorted(failed - covered)}")
+        if typed and stage == "rubric":
+            try:
+                from lib.paper_profile import active_language
+                english = active_language(root) == "en"
+            except Exception:
+                english = False
+            if english:
+                # English compliance redlines (language/page/anonymity/AI placement)
+                # are paper-side; the generic fatal redline route would send them to
+                # code and 13Repair would never see them.
+                for item in typed:
+                    if (item.get("tier") == "fatal"
+                            and "rubric_redline" in item.get("check_ids", [])):
+                        item["category"] = "claim"
+                        item["severity"] = "hard"
         if typed:
             current = stage_order.index(stage)
             if stage == "rubric":

@@ -56,7 +56,7 @@ class StaleNoiseTests(unittest.TestCase):
         """prompt 里不许出现「N 阶段」—— 它是 `prompt_for.__code__` 的一部分。"""
         import re
         src = (PROJECT / "lib/web/server.py").read_text(encoding="utf-8")
-        base = src.split("def prompt_for(stage, first):", 1)[1].split('if sid == "write"', 1)[0]
+        base = src.split("def prompt_for(stage):", 1)[1].split('if sid == "write"', 1)[0]
         self.assertIsNone(re.search(r"\d+\s*阶段", base),
                           "注入 prompt 里又写死阶段数了 —— 加/删一个阶段会把每个阶段标成 stale")
 

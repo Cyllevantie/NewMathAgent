@@ -1,6 +1,6 @@
 ---
 name: 5Result-credibility-audit
-description: "数据、结果与实现保真独立审查：检查指标是否异常乐观（小样本高 AUC）、泄漏、样本/记录单位、小样本稳定性、标签口径；并逐条核对代码实现是否等于建模报告的中心公式/选择规则，不采信 ④ 自检。每项给 PASS/需修正并附证据；发现不可信或实现不符即退回 4Coding-and-computation 修正后重跑。"
+description: "数据、结果与实现保真独立审查：检查指标是否异常乐观（小样本高 AUC）、泄漏、样本/记录单位、小样本稳定性、标签口径；逐条核对代码实现是否等于建模报告的中心公式/选择规则，并核对结果层数学一致性（恒等/边界/端点/数值上界/逐 split 拟合量），不采信 ④ 自检。每项给 PASS/需修正并附证据；发现不可信、实现不符或结果数学不一致即退回 4Coding-and-computation 修正后重跑。"
 allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebFetch
 ---
 
@@ -96,7 +96,7 @@ A/B 打回回 ④（冻结前的正常回退）。C/D 依赖 ⑥ 新增的稳健
 > 判定顺序：先问「算错了没有」——错了就是模型/实现问题，正常判 NEEDS_FIX；
 > 确实没错、只是表述超出证据，才是 `claim_scope` + `claim`。
 
-Web 裁决侧车（content-quality 启用时）：另写 `reports/RESULT_AUDIT_REPORT.verdict.json`（v2；本阶段必查 ID 由驱动注入：task_fidelity/quantifiers/stochastic_semantics/implementation_fidelity/feasibility/optimality/comparison_validity）。结构、category 路由与锚点要求见 `docs/CONTENT_QUALITY.md`「问题分类与机器裁决」——**模型层错误（约束语义/随机过程/题意映射）必须返修 analysis/code，不得靠改措辞或写进局限放行**；只有模型与实现都对、仅剩纯措辞过强时才可 REVISE_CLAIM 交写作。`implementation_fidelity` 现在**首先**指「代码实现 == 建模报告的中心公式/规则」：实现错时填 `failed`、`category=implementation`（回 ④），不能填 `claim`；若根因是建模公式本身错/含糊，改挂 `task_fidelity` + `category=task_interpretation`（回 ②）——`implementation_fidelity` 在反推表里会被掰回 ④，挂它回不了 ②。报告末尾裁决行与 JSON `status` 必须一致；程序校验不通过一律 UNVERIFIED，重试或披露不构成放行。
+Web 裁决侧车（content-quality 启用时）：另写 `reports/RESULT_AUDIT_REPORT.verdict.json`（v2；本阶段必查 ID 由驱动注入：task_fidelity/quantifiers/stochastic_semantics/implementation_fidelity/feasibility/optimality/comparison_validity/result_proof/claim_scope）。结构、category 路由与锚点要求见 `docs/CONTENT_QUALITY.md`「问题分类与机器裁决」——**模型层错误（约束语义/随机过程/题意映射）必须返修 analysis/code，不得靠改措辞或写进局限放行**；只有模型与实现都对、仅剩纯措辞过强时才可 REVISE_CLAIM 交写作。`implementation_fidelity` 现在**首先**指「代码实现 == 建模报告的中心公式/规则」：实现错时填 `failed`、`category=implementation`（回 ④），不能填 `claim`；若根因是建模公式本身错/含糊，改挂 `task_fidelity` + `category=task_interpretation`（回 ②）——`implementation_fidelity` 在反推表里会被掰回 ④，挂它回不了 ②。报告末尾裁决行与 JSON `status` 必须一致；程序校验不通过一律 UNVERIFIED，重试或披露不构成放行。
 
 ## 实现保真（第一必做项）
 
@@ -112,6 +112,32 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/RESULT_AUDIT_R
    **先做覆盖检查**：按建模报告每问的中心公式/选择规则过一遍，确认 ④ 没有漏登记会进论文的
    关键项（例如只登记了容易对的那条、漏了实际决定结果的 OT 映射/Top-3 规则）；漏项记
    `contract_gap`，按“④ 补契约 + 证据”回 ④（若公式本身错则回 ②），不要只审已登记项。
+
+### 协议覆盖：按“数据驱动量”列全，不按契约条目数
+
+先把建模报告里**会进论文、且依赖数据拟合/选择**的量列成清单：系数与稳健权重、正则/平滑/
+超参数、阈值、特征集、插补/归一化统计量、模型选择与停止规则。每个量都要写清它在哪个集合上
+拟合/选择（全量 / 训练 / 留出 / 折内）。
+
+- 只要某个量进入留出、交叉验证、bootstrap 或任何重采样，它就必须在**该 split 的训练掩膜内**
+  重新拟合/选择；把全量值带进重拟合，按 `implementation_fidelity` FAIL 处理
+  （`category=implementation` → ④），不因“屏蔽后结果没变”降成建议。
+- 契约项存在但 `statement`/`invariant` 漏了上述某个量，同样记 `contract_gap`
+  （→ ④ 补契约 + 证据），不要只审已写进契约的那部分，也不要改记成 `report_wording`。
+- `scope` 证据必须逐量报：拟合集合、留出/训练掩膜、以及“屏蔽留出前后该量是否改变”。
+  只报最终指标、不报选择量，按 UNVERIFIED 处理。
+
+### 设计 vs 代码冲突：预注册协议是规范
+
+设计里写成“只用/必须/不得/写死”的拟合、选择、重采样、评价规则，是**预注册协议**。代码没照做，
+就是 `implementation_fidelity` FAIL（`category=implementation`、`severity=hard`、进 `issues` → ④）。
+不要用 `report_wording` 把设计句改成“实际用了全量/实际只在训练集上选”来迁就代码——那是改协议，
+不是改措辞；只有 ② 出新版设计并经 ③ 复评才能改。反过来，代码是规范、报告只是自述/登记写错，
+才走 `report_wording`（→ ②）。
+
+一条建议只要会让**按设计写进论文的**方法/协议句变成假话，就必须进 `issues`（→ 对应的生产
+阶段），不能留在 `advisories`。`why_not_blocking` 要回答“哪条论文声明不会受影响”；答不上来
+就不是 advisory。
 
 ### 怎么判（逐条，不得抽审）
 
@@ -154,8 +180,9 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/RESULT_AUDIT_R
 `code_fingerprint` 抄驱动注入的当前值（与 ④ 证据里的同一口径：`code/` 源码，排除 `code/outputs/`）。
 `target` 只能是 `none`（PASS）/`code`/`analysis`（FAIL 或 UNVERIFIED；UNVERIFIED 也要写根因在哪，
 不能写 none）。每个契约项必须出现一次。
-若发现 ④ **漏登记**了会进论文的中心公式/规则，另写
-`"gaps": [{"id": "Q3-...", "evidence": "建模报告 §… 的公式未进契约；代码在 …", "target": "code"}]`，
+若发现 ④ **漏登记**了会进论文的中心公式/规则，或契约项存在但 `statement`/`invariant` 漏了
+某个数据驱动量/作用域，另写
+`"gaps": [{"id": "Q3-...", "evidence": "建模报告 §… 的公式未进契约，或契约只写了系数、漏了同一次拟合的选择量；代码在 …", "target": "code"}]`，
 不要硬塞进 `entries`（`entries` 必须与契约逐项对应；漏项由 gaps 单独交回）。
 
 5. **写进报告与侧车**：`RESULT_AUDIT_REPORT.md` 加一节「实现保真」，逐条给
@@ -174,7 +201,21 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/RESULT_AUDIT_R
   `IMPLEMENTATION_CONTRACT.json`；只判、只写自己的审计。`figures/spec` 是 ⑦ 的视觉契约，
   ⑤ 只把它当旁证，不在数据审计里改它。
 - 实现错回 ④；公式错/含糊回 ②；**论文措辞**不在这里判——那是 ⑨/⑩ 的事。
+- 代码与设计冲突时先定规范：预注册协议在设计中 → ④ 改代码；报告自述与代码冲突 → ② 改报告。
+  ⑤ 不以“改设计句”关闭实现类缺陷。
 - 若代码实现的公式与论文最终写法不同，⑤ 只判“代码 vs 建模报告”；“论文 vs 认证代码/设计”由 ⑩ 判。
+
+## 结果层数学一致性（⑤ 的硬项，前移自 ⑩）
+
+⑩ 默认结果已经由 ⑤ 认证过；设计里的恒等式、边界、端点、数值上界和逐 split 口径，必须在结果层先验证，不能留到论文门禁。逐条核对：
+
+- **恒等/端点/覆盖**：箱平均闭合、积分/累计曲线端点、守恒、单调性、覆盖比例等，用当前 `results/` 独立复算；端点写错（例如闭合相对 `T` 而不是 covered end）就是 `result_proof` failed。
+- **数值上界/舍入**：论文会引用的 `maximum`、`below`、`at most`、区间端点，逐项对存储值核；上界被实际最大值超过、严格界不成立、舍入方向错，都记 `result_proof` failed。
+- **逐 split 口径**：留出/CV/bootstrap 的每个 split 记录必须带实际拟合/选择量（λ、阈值、权重、超参数）；复用全量值或只报最终指标，记 `result_proof` failed。
+- **结果 vs 设计**：结果是否满足设计的协议和恒等式；若结果本身正确、只是设计规则写错/含糊，把 `result_proof` 标 `not_applicable`（写明“设计规则不可作为判据”），另开 `task_fidelity` + `task_interpretation`（回 ②），不要用 `result_proof` 回 ④ 重算。若结果确实不满足一个有效的设计规则，则 `result_proof` failed + `validation`（回 ④）。
+- 本题没有数值恒等/边界可核对时，`result_proof` 标 `not_applicable` 并给实际依据。
+
+`result_proof` failed 默认 `category=validation`（回 ④）；证据必须落在 `RESULT_AUDIT_REPORT.md` 的「结果层数学一致性」节，并在侧车里与 failed 检查关联。
 
 ## 返修收敛纪律（必读）
 
@@ -227,8 +268,9 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/RESULT_AUDIT_R
    字段/网格在 bundle 里根本不存在，都在这里回 ④，不要留到 ⑦/⑧。robustness 依赖的
    κ/敏感性 claim 若盘上已有**能对应当前 run/结果**的 `ROBUSTNESS_REPORT.md`（返修轮）也要
    在这里对，对不上当前版本就只当线索、交 ⑥ 判；首轮没有该报告时由 ⑥ 的图数据契约检查兜底。
-   先跑两道机械检查：
-   `python skills/research-figures/data-figures/scripts/figure_lock.py verify --root . --no-meta`
+   先对 ④ 的命题表跑 `python skills/research-figures/director/check_claim_quality.py --claims reports/CLAIMS.json`。
+   命题硬问题回 ④ 修生成源，⑤ 只判；不需要 ⑦ 的 figure_map。驱动也会独立跑这条检查。
+   再跑 `python skills/research-figures/data-figures/scripts/figure_lock.py verify --root . --no-meta`
    与 `python skills/research-figures/data-figures/scripts/check_spec_claims.py --root . --stage audit`。
    `figure_lock` 的 `[lock:data]` 是 ④ 的锁内契约（`--no-meta`：meta/manifest 是 ⑦ 的渲染
    产物，上一轮的值不算 ④ 的错）；`[lock:advisory]` 不拦链。`[lock:contract]` 若只是 spec

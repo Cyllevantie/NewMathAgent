@@ -7,7 +7,7 @@
 
 约定：
 
-* 图内只写面板短描述；``x=y``、来源脚注和面板字母由 figure_text_guard 拦。
+* 图内只写面板短描述；3+ 个异质面板按顺序用大写 A/B/C… 角标；``x=y``、来源脚注和小写 a/b/c 面板字母由 figure_text_guard 拦。
 * 只读 ``figures/data/*.npz``，不重算模型、不改数据层。
 """
 from __future__ import annotations
@@ -86,7 +86,7 @@ def _choice(root, spec, panels):
         "panel_recipes": [{"id": p.get("id"), "recipe": p.get("recipe", "custom")}
                           for p in panels],
         "note": "合成图由 skill 的 composites.py 生成；面板在内部分工，"
-                "图内不写面板字母。",
+                "3+ 个异质面板按顺序用大写 A/B/C… 角标。",
     }
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -321,7 +321,10 @@ def _render_declarative(root: Path, entry: dict):
     ctx = studio.context(str(root))
     with compact(ctx, W) as settings:
         fig = studio.canvas(ctx, width_mm=W, height_mm=H, constrained=False)
-        for panel, box in zip(panels, boxes):
+        label_panels = (len(panels) >= 3
+                        and (len({str(p.get("bundle") or "") for p in panels}) > 1
+                             or len({str(p.get("recipe") or "") for p in panels}) > 1))
+        for panel_index, (panel, box) in enumerate(zip(panels, boxes)):
             projection = panel.get("projection")
             if projection is None:
                 family = _family(panel)
@@ -331,10 +334,18 @@ def _render_declarative(root: Path, entry: dict):
             ax = studio.axes_mm(fig, *[float(x) for x in box],
                                 width_mm=W, height_mm=H, **kwargs)
             studio.render_panel(ax, panel, bundles[str(panel["bundle"])], ctx)
+            if label_panels:
+                studio.add_panel_letter(
+                    fig, studio.panel_letter(panel.get("id"), panel_index), box,
+                    width_mm=W, height_mm=H, ctx=ctx)
         sources = []
         for bid in dict.fromkeys(str(p["bundle"]) for p in panels):
             sources.extend(studio.lock_sources(root, bid))
         sources.append(LAUNCHER_REL)
+        for rel in ("skills/research-figures/data-figures/scripts/composites.py",
+                    "skills/research-figures/data-figures/scripts/studio.py"):
+            if (root / rel).is_file():
+                sources.append(rel)
         _choice(root, entry, panels)
         manifest_entry = studio.save_figure(
             fig, root, cid, ctx, settings,

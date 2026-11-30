@@ -1,7 +1,9 @@
 """产物的合规判据。
 
 核心一条：**产物根目录下只允许提交项 + `其余文件/`** —— 不靠自觉，用白名单钉住，
-多出任何一个东西都报错并指出它该去哪。
+多出任何一个东西都报错并指出它该去哪。CUMCM / APMCM 的分组形状还允许
+`支撑材料/` 与 `原始数据/` 两个目录，提交项按来源落在其中
+（见 `core.submission_destination()`）；MCM/ICM 只留一个 PDF。
 
 本模块的判据**不在任何阶段的 instructions 指纹里**（设计取舍，见 `lib/web/server.py`
 `_LIB_INSTRUCTION_USERS` 段的注释）：交付件在链尾 `final=True` 的打包里总会用当前代码
@@ -13,7 +15,8 @@ import json
 import re
 from pathlib import Path
 
-from .core import DEMO_HTML, OTHER_DIR, OTHER_SUBDIRS, load_manifest, walk_files
+from .core import (DEMO_HTML, GROUPED_DIRS, OTHER_DIR, OTHER_SUBDIRS, RAW_DIR,
+                   SUPPORT_DIR, load_manifest, walk_files)
 
 # 会去**加载资源**的标签。`<a href>` 不算 —— 那是跳转，不加载，离线也不影响渲染。
 # 值允许三种写法：双引号 / 单引号 / **无引号**（`src=app.js` 是合法 HTML，必须一起认）。
@@ -283,7 +286,8 @@ def _suggest(name):
     if low.endswith((".tex", ".aux", ".log", ".out", ".toc", ".bbl", ".blg", ".synctex.gz")):
         return f"{OTHER_DIR}/正文/（LaTeX 工程）"
     if low.endswith((".py", ".sh", ".bat")) or low.endswith((".json", ".npz", ".csv")):
-        return f"{OTHER_DIR}/辅助脚本/（不作提交项的脚本与中间数据）"
+        return (f"{SUPPORT_DIR}/（要打包的代码/结果）或 "
+                f"{OTHER_DIR}/辅助脚本/（不作提交项的脚本与中间数据）")
     if low.endswith(".md"):
         return f"{OTHER_DIR}/内部报告/（审查报告）"
     if low.endswith((".pdf", ".xlsx", ".html", ".png", ".svg")):
@@ -297,7 +301,9 @@ def _missing_attachments(root, items):
     `items` 里每一项的**真实源**（`resolve_source` 给的，可能带子目录）算"已交代"；
     清单里的 `exclude` 声明的也算。两者都没有的，逐条报出来。
     """
-    from .core import load_excludes, resolve_source
+    from .core import load_excludes, resolve_source, submission_profile
+    if submission_profile(root).get("single_pdf"):
+        return []                       # MCM/ICM submits the PDF only
     try:
         excludes = load_excludes(root)
     except ValueError as exc:
@@ -327,6 +333,16 @@ def _missing_attachments(root, items):
             f"声明为什么不用提交（如「临时中间文件」）"]
 
 
+def _submission_path(out, name, grouped):
+    """Find one declared item in a grouped or legacy flat submission root."""
+    if grouped:
+        for sub in GROUPED_DIRS:
+            candidate = out / sub / name
+            if candidate.exists():
+                return candidate
+    return out / name
+
+
 def check(root, output_dir, items=None):
     """返回问题清单（空 = 合规）。`items` 省略时从清单文件重读。"""
     root = Path(root).resolve()
@@ -340,10 +356,29 @@ def check(root, output_dir, items=None):
         return [str(exc)]
 
     declared = [i["path"] for i in items]
+    from .core import (APPENDIX_PDF, ai_pdf_name, ai_pdf_required,
+                       appendix_pdf_required, body_pdf_name, grouped_layout,
+                       support_archive_name)
+    grouped = grouped_layout(root)
 
-    # ① 根目录白名单
+    # ① 根目录白名单。Grouped roots hold the paper PDFs (body, optional
+    # appendix/AI statement), the optional official support archive,
+    # `其余文件/`, `支撑材料/` and `原始数据/`; declared support items must
+    # live under the two grouped folders, not at the root.
     actual = sorted(p.name for p in out.iterdir())
-    allowed = set(declared) | {OTHER_DIR}
+    allowed = {OTHER_DIR}
+    if grouped:
+        allowed |= set(GROUPED_DIRS)
+        allowed |= {body_pdf_name(root), "正文.pdf"}
+        if appendix_pdf_required(root):
+            allowed.add(APPENDIX_PDF)
+        if ai_pdf_required(root):
+            allowed.add(ai_pdf_name(root))
+        archive = support_archive_name(root)
+        if archive:
+            allowed.add(archive)
+    else:
+        allowed |= set(declared)
     for name in actual:
         if name not in allowed:
             issues.append(f"产物根目录出现不该提交的东西：{name!r} —— 应挪去 {_suggest(name)}")
@@ -365,9 +400,11 @@ def check(root, output_dir, items=None):
 
     # ② 清单声明的每一项都要在产物里，且非空
     for name in declared:
-        p = out / name
+        p = _submission_path(out, name, grouped)
         if not p.exists():
-            issues.append(f"清单声明了 {name!r}，但产物里没有（打包时漏了，或清单写错）")
+            where = (f"{SUPPORT_DIR} 或 {RAW_DIR}" if grouped
+                     else "产物根目录")
+            issues.append(f"清单声明了 {name!r}，但{where}里没有（打包时漏了，或清单写错）")
         elif p.is_file() and p.stat().st_size == 0:
             issues.append(f"{name!r} 是空文件（0 字节）—— 提交件不能是空壳")
 
@@ -384,12 +421,13 @@ def check(root, output_dir, items=None):
     # ④ demo 必须自包含（白屏是"一路绿到交付、打开才发现"的那类故障）。
     #    判据对着**提交包里的** `out/demo.html`，不是工作区那份 —— 打包进去的是
     #    陈旧/残缺的提交件时，只查工作区会放行（而交付出去的就是那份坏的）。
-    issues.extend(demo_html_issues(root, out / DEMO_HTML))
+    demo_path = _submission_path(out, DEMO_HTML, grouped)
+    issues.extend(demo_html_issues(root, demo_path))
 
     # ④·2 物理建模类的 demo 主视图必须是数据驱动三维；非物理类默认二维，不要求引擎。
     #     用了 Scene3D 就必须逐字内联引擎 —— 与④同一个故障族：主视图悄悄退回
     #     二维曲线，打包/清单/页数检查全都不会报错。
-    issues.extend(demo_3d_issues(root, out / DEMO_HTML))
+    issues.extend(demo_3d_issues(root, demo_path))
 
     # ④·3 论文工程里的图件副本必须与根 figures/ 同源（编译读 paper/figures/，审计只看根目录）
     issues.extend(paper_figure_copy_issues(root))
@@ -417,7 +455,7 @@ def check(root, output_dir, items=None):
         both = sorted({n for n in declared
                        if n.lower().endswith(".py") and (aux / n).exists()})
         if both:
-            issues.append(f"这些 .py 既平铺在产物根目录、又留在 {OTHER_DIR}/辅助脚本/：{both} —— "
+            issues.append(f"这些 .py 既在提交件、又留在 {OTHER_DIR}/辅助脚本/：{both} —— "
                           "提交件只能有一份，否则分不清哪个是提交的")
 
     # ⑤·2 核心提交件必须在清单里：白名单只挡"多了什么"；
@@ -548,7 +586,11 @@ def _a1_table_names(text):
 
 
 def required_items_issues(root, items=None):
-    """清单必须声明**核心提交件**（正文 PDF / 附录A / 运行说明 / AI 工具说明）。
+    """清单必须声明**核心提交件**（按模板 submission profile）。
+
+    CUMCM 是正文 PDF / 附录A / 运行说明 / AI 工具说明；APMCM 是正文 PDF + AI 说明 +
+    `支撑材料/` 与 `原始数据/` 里的提交项；MCM 只有正文 PDF。Control Sheet 由用户自行
+    找表、签字和上传。
 
     为什么要有它：白名单只挡「多了什么」，②只核「声明了的在不在」——一份**漏掉**正文 PDF
     的清单可以一路绿到交付。`demo.html` **不在**必交集合里：纯机理/纯证明题合法跳过 demo
@@ -557,13 +599,56 @@ def required_items_issues(root, items=None):
     """
     root = Path(root).resolve()
     from .core import (AI_TOOLS_PDF, APPENDIX_PDF, BODY_PDF, DEMO_HTML, MANUAL,
-                       body_pdf_name)
+                       ai_pdf_name, ai_pdf_required, appendix_pdf_required,
+                       body_pdf_name, submission_profile, support_archive_name)
     try:
         items = items if items is not None else load_manifest(root)
     except ValueError as exc:
         return [str(exc)]
     declared = {str(i["path"]) for i in items}
-    need = {APPENDIX_PDF, MANUAL, AI_TOOLS_PDF}
+    profile = submission_profile(root)
+    if profile.get("single_pdf"):
+        # MCM/ICM has one counted PDF; no appendix/AI-tools/manual/code are submitted.
+        body = body_pdf_name(root)
+        if not (body in declared or BODY_PDF in declared):
+            return [f"提交清单没有声明正文 PDF（{body}）—— 这是 MCM/ICM 的唯一提交件"]
+        extra = sorted(declared - {body, BODY_PDF})
+        if extra:
+            return ["MCM/ICM 只提交一个 PDF，清单含多余项：" + "、".join(extra)]
+        return []
+    if profile.get("support_submit") is True:
+        body = body_pdf_name(root)
+        support = support_archive_name(root)
+        issues = []
+        if not (body in declared or BODY_PDF in declared):
+            issues.append(f"提交清单没有声明正文 PDF（{body}）")
+        if not support:
+            issues.append("模板声明了 support_submit，但没有可用的 support 命名")
+        elif support not in declared:
+            issues.append(f"提交清单没有声明支撑材料压缩包（{support}）")
+        return issues
+    if profile.get("support"):
+        # APMCM default: the team picks what to archive from `支撑材料/`; the
+        # delivery layer lists those files and leaves zipping to the user.
+        body = body_pdf_name(root)
+        support = support_archive_name(root)
+        issues = []
+        if not (body in declared or BODY_PDF in declared):
+            issues.append(f"提交清单没有声明正文 PDF（{body}）")
+        if support and support in declared:
+            issues.append(f"支撑材料压缩包由用户从 `支撑材料/` 选择文件后自行压包；"
+                          f"提交清单只列平铺的提交文件名（当前含 {support}）")
+        if appendix_pdf_required(root) and APPENDIX_PDF not in declared:
+            issues.append(f"附录未合并进正文，提交清单必须声明 {APPENDIX_PDF}"
+                          "（先编译 paper_appendix/main.pdf）")
+        ai = ai_pdf_name(root)
+        if ai_pdf_required(root) and ai not in declared:
+            issues.append(f"提交清单没有声明 AI 使用说明（{ai}）—— "
+                          "APMCM 的英文 AI 说明是提交件根上的独立 PDF")
+        return issues
+    need = {APPENDIX_PDF, MANUAL}
+    if ai_pdf_required(root):
+        need.add(AI_TOOLS_PDF)
     missing = sorted(n for n in need if n not in declared)
     body_ok = body_pdf_name(root) in declared or BODY_PDF in declared
     issues = []

@@ -193,6 +193,37 @@ def family_of(atlas: str) -> str:
     return str((PRIMITIVES.get(primitive_name(atlas)) or {}).get("family") or "")
 
 
+# The closest atomic template per family, used only when the candidate pool
+# gives no same-family row.  A custom panel is a modification of one of these,
+# not a new drawing language: based_on makes that provenance explicit.
+BASE_BY_FAMILY = {
+    "line": "D95",
+    "category": "D46",
+    "distribution": "D13",
+    "matrix": "D18",
+    "field3d": "D01",
+}
+
+
+def infer_based_on(atlas: str, candidates=None) -> str:
+    """Pick the nearest atomic template for a custom primitive.
+
+    The claim's candidate pool is the authority: take its highest-scoring
+    non-custom row in the same family.  The family default is only a fallback
+    for standalone skill tests and pools that contain custom rows only.
+    """
+    family = family_of(atlas)
+    for item in candidates or []:
+        if not isinstance(item, Mapping):
+            continue
+        candidate = str(item.get("atlas") or "")
+        if not candidate or is_custom(candidate):
+            continue
+        if str(item.get("family") or "") == family:
+            return candidate
+    return str(BASE_BY_FAMILY.get(family) or "")
+
+
 def required_fields(atlas: str) -> list[str]:
     return list((PRIMITIVES.get(primitive_name(atlas)) or {}).get("required") or [])
 

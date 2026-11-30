@@ -1,0 +1,169 @@
+"""Continuous palettes retain physical identity through the shared renderers."""
+from __future__ import annotations
+
+import copy
+import importlib.util
+import sys
+import unittest
+from dataclasses import replace
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+PROJECT = Path(__file__).resolve().parents[1]
+ATLAS = PROJECT / "skills" / "research-figures" / "atlas"
+for path in (PROJECT, ATLAS):
+    if str(path) not in sys.path:
+        sys.path.insert(0, str(path))
+
+from atlas_runtime import studio
+from lib.visualization.field_color import DIVERGING, SEQUENTIAL, identity, plan, resolve
+
+
+class PaletteIdentityTests(unittest.TestCase):
+    def test_unit_notation_normalizes_without_converting_units(self):
+        self.assertEqual(identity("D", "m² / s"), identity("D", "m^2/s"))
+        self.assertEqual(identity("C", r"\mathrm{kg}/\mathrm{kg}"),
+                         identity("C", "kg/kg"))
+        self.assertNotEqual(identity("C", "%"), identity("C", "kg/kg"))
+        self.assertNotEqual(identity("T", "°C"), identity("T", "K"))
+        self.assertNotEqual(identity("speed", "m/s"), identity("flux", "m/s"))
+
+    def test_known_repeated_presets_are_distinct(self):
+        registry = {name: {"cmap": "viridis"}
+                    for name in ("moisture", "concentration", "diffusivity")}
+        maps = [resolve(name, unit="kg/kg", registry=registry)
+                for name in registry]
+        self.assertEqual(maps[0], "viridis")
+        self.assertEqual(len(set(maps)), 3)
+
+    def test_unknown_identity_is_order_independent(self):
+        keys = [("velocity", "m/s"), ("pressure", "Pa"), ("yield", "%")]
+        first = {key: resolve(key[0], unit=key[1]) for key in keys}
+        second = {key: resolve(key[0], unit=key[1]) for key in reversed(keys)}
+        self.assertEqual(first, second)
+        self.assertGreater(len(set(first.values())), 1)
+
+    def test_generic_quantity_uses_field_label_and_recorded_unit(self):
+        registry = {"value": {"cmap": "viridis"}}
+        self.assertEqual(resolve("value", label="Velocity / m/s", registry=registry),
+                         resolve("Velocity", unit="m/s", registry=registry))
+
+    def test_response_layout_does_not_imply_signed_quantity(self):
+        registry = {"response_surface": {"cmap": "coolwarm"}}
+        self.assertIn(resolve("response_surface", registry=registry), SEQUENTIAL)
+        self.assertIn(resolve("difference", unit="kg"), DIVERGING)
+        self.assertIn(resolve("value", label="Signed field / kg",
+                              registry={"Signed field": {"scale_kind": "diverging"}}),
+                      DIVERGING)
+
+    def test_paper_plan_allocates_distinct_maps_without_mutating_inputs(self):
+        keys = [("temperature", "°C"), ("moisture", "kg/kg"),
+                ("concentration", "kg/kg"), ("velocity", "m/s")]
+        first = plan(keys)
+        second = plan(keys)
+        self.assertEqual(first, second)
+        self.assertGreaterEqual(len(set(first.values())), 2)
+        self.assertEqual(set(first), {identity(name, unit) for name, unit in keys})
+
+    def test_explicit_plot_and_registered_maps_remain_effective(self):
+        self.assertEqual(resolve("moisture", cmap="YlGnBu"), "YlGnBu")
+        registry = {"concentration": {"cmap": "Greens"},
+                    "effect_ratio": {"cmap": "Blues", "slice": [0.25, 0.95]}}
+        self.assertEqual(resolve("concentration", registry=registry), "Greens")
+        cmap = resolve("effect_ratio", registry=registry)
+        self.assertTrue(np.allclose(cmap([0, 1.0]),
+                                    matplotlib.colormaps["Blues"]([0.25, 0.95])))
+
+
+class FieldRendererTests(unittest.TestCase):
+    def setUp(self):
+        self.ctx = studio.context(PROJECT)
+        self.x = np.linspace(0, 1, 5)
+        self.y = np.linspace(0, 2, 4)
+        self.z = 0.1 + np.add.outer(self.y, self.x)
+
+    def tearDown(self):
+        plt.close("all")
+
+    def test_shared_heatmap_contour_moving_and_surface_use_same_map(self):
+        original = self.z.copy()
+        maps = []
+        for kind in ("heatmap", "contour"):
+            fig, ax = plt.subplots()
+            studio.field_panel(ax, self.x, self.y, self.z, self.ctx,
+                               kind=kind, quantity="concentration", unit="kg/kg",
+                               vmin=0.1, vmax=3.1)
+            maps.append(ax.collections[0].cmap)
+            self.assertAlmostEqual(ax.collections[0].norm.vmin, 0.1)
+            self.assertAlmostEqual(ax.collections[0].norm.vmax, 3.1)
+        fig, ax = plt.subplots()
+        studio.field_moving(ax, self.x, self.y, self.z,
+                            np.ones(self.y.size), self.ctx,
+                            quantity="concentration", unit="kg/kg")
+        maps.append(ax.collections[0].cmap)
+        fig = plt.figure()
+        ax3 = fig.add_subplot(121, projection="3d")
+        ax2 = fig.add_subplot(122)
+        studio.surface3d_panel(ax3, self.x, self.y, self.z, self.ctx,
+                               quantity="concentration", unit="kg/kg",
+                               projection_ax=ax2)
+        maps += [ax3.collections[0].cmap, ax2.collections[0].cmap]
+        for cmap in maps:
+            self.assertEqual(cmap.name, "cividis")
+            self.assertTrue(np.allclose(cmap([0, 0.5, 1.0]),
+                                        maps[0]([0, 0.5, 1.0])))
+        self.assertTrue(np.array_equal(self.z, original))
+
+    def test_field_metadata_survives_different_panel_labels(self):
+        tokens = copy.deepcopy(self.ctx.tokens)
+        tokens["_field_color_identity"] = {"quantity": "concentration",
+                                           "unit": "kg/kg", "field": "C"}
+        ctx = replace(self.ctx, tokens=tokens)
+        self.assertEqual(studio.field_cmap(ctx, "value", colorbar_label="C"),
+                         studio.field_cmap(ctx, "response_surface",
+                                           colorbar_label="模型预测浓度"))
+        self.assertEqual(studio.field_cmap(ctx, "value"), "cividis")
+        self.assertNotIn("_field_color_identity", self.ctx.tokens)
+
+    def test_explicit_field_map_wins_and_correlation_is_untouched(self):
+        fig, ax = plt.subplots()
+        studio.field_panel(ax, self.x, self.y, self.z, self.ctx,
+                           quantity="concentration", cmap="Greens", kind="heatmap")
+        self.assertEqual(ax.collections[0].cmap.name, "Greens")
+        fig, ax = plt.subplots()
+        studio.heatmap_panel(ax, [[1, -0.2], [-0.2, 1]], ["a", "b"], ["a", "b"],
+                             self.ctx, correlation=True)
+        self.assertEqual(ax.images[0].cmap.name, "RdBu_r")
+        self.assertEqual((ax.images[0].norm.vmin, ax.images[0].norm.vmax), (-1, 1))
+
+    def test_special_field_templates_honor_the_same_explicit_map(self):
+        for folder in ("全场局部放大图", "双热图对比", "场图 + 前沿曲线",
+                       "圆柱体径向场剖切"):
+            with self.subTest(folder=folder):
+                path = ATLAS / "figures" / "data" / folder / "figure.py"
+                spec = importlib.util.spec_from_file_location("field_palette_sample", path)
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                data = module.demo_data()
+                data["cmap"] = "Greens"
+                for panel in data.get("panels") or []:
+                    panel["cmap"] = "Greens"
+                with studio.style(self.ctx):
+                    fig = plt.figure()
+                    if folder == "圆柱体径向场剖切":
+                        module.draw(fig.add_subplot(111), data)
+                    else:
+                        module.draw(fig, data)
+                axes = [*fig.axes, *(child for ax in fig.axes for child in ax.child_axes)]
+                maps = [artist.cmap.name for ax in axes
+                        for artist in [*ax.collections, *ax.images]
+                        if getattr(artist, "get_array", lambda: None)() is not None]
+                self.assertIn("Greens", maps)
+
+
+if __name__ == "__main__":
+    unittest.main()

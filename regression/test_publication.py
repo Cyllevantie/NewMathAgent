@@ -75,6 +75,13 @@ class EffectivePolicyTests(unittest.TestCase):
 
 
 class PageCountTests(unittest.TestCase):
+    def test_references_above_one_page_is_rejected(self):
+        mapping = {"schema_version": 1, "spans": [
+            span("abstract", 1, 1), span("body", 2, 2),
+            span("references", 3, 4)]}
+        with self.assertRaisesRegex(ValueError, "References 最多 1 页"):
+            classify(4, mapping, copy.deepcopy(POLICY))
+
     def test_cumcm_electronic_profile_counts_abstract_and_body(self):
         """计页额度 = **摘要 + 正文**（赛区补充规定）。
 

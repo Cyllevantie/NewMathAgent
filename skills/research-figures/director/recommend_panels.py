@@ -213,6 +213,59 @@ def _bindable(row: dict, roles: set[str], kinds: set[str], fields: set[str],
     return True
 
 
+def _claim_group(claim_id: str) -> str:
+    return str(claim_id or "").split(".", 1)[0]
+
+
+def _encoding_key(item: dict) -> str:
+    """What the reader sees, not the atlas id.
+
+    A synth copy of D71 still looks like D71, so it keeps the same key;
+    only a synth based on another template counts as a new encoding.
+    """
+    synth = item.get("synth") or {}
+    ir = synth.get("ir") if isinstance(synth, dict) else None
+    if isinstance(ir, dict):
+        return "synth:" + str(ir.get("based_on") or item.get("atlas") or "")
+    return str(item.get("atlas") or "")
+
+
+def _balanced_picks(claims: list[dict]) -> None:
+    """Across a question, prefer a different bindable encoding per claim.
+
+    The pick is a suggestion for the director, not a figure_map.  When no
+    distinct bindable candidate remains, balanced_pick is empty and the
+    reason says to synthesize a new view instead of repeating.
+    """
+    used: dict[str, set[str]] = {}
+    for claim in claims:
+        group = _claim_group(str(claim.get("claim_id") or ""))
+        used_group = used.setdefault(group, set())
+        candidates = claim.get("candidates") or []
+        bind = [item for item in candidates
+                if (item.get("adapt") or {}).get("mode") == "bind"]
+        fresh = [item for item in bind if _encoding_key(item) not in used_group]
+        chosen = (max(fresh, key=lambda item: (item.get("score", 0),
+                                               str(item.get("atlas") or "")))
+                  if fresh else None)
+        if chosen is None:
+            synth = [item for item in candidates
+                     if isinstance(item.get("synth"), dict)
+                     and _encoding_key(item) not in used_group]
+            chosen = (max(synth, key=lambda item: (item.get("score", 0),
+                                                   str(item.get("atlas") or "")))
+                      if synth else None)
+        if chosen is None:
+            claim["balanced_pick"] = ""
+            claim["balanced_reason"] = (
+                "no distinct bindable template left in this question; "
+                "synthesize a different mark type")
+            continue
+        claim["balanced_pick"] = str(chosen.get("atlas") or "")
+        claim["balanced_reason"] = f"distinct encoding for question {group}"
+        used_group.add(_encoding_key(chosen))
+
+
 def _score(row: dict, claim: dict, families: list[str], intent: str) -> tuple[float, list[str]]:
     score = 0.0
     reasons = []
@@ -492,6 +545,28 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
                             and item["atlas"] not in seen_atlas:
                         candidates.append(item)
                         seen_atlas.add(item["atlas"])
+        if pool_mode == "intent":
+            # Keep a few lower-scored but directly bindable alternatives in
+            # the pool.  Without them the director sees only the top template
+            # and repeats it across every figure of the same question.
+            present = {str(item.get("atlas") or "") for item in candidates}
+            reserve = []
+            for family in families:
+                for item in by_family.get(family, []):
+                    atlas_id = str(item.get("atlas") or "")
+                    if (not atlas_id or atlas_id in present
+                            or atlas_id.startswith("custom:")
+                            or (item.get("adapt") or {}).get("mode") != "bind"):
+                        continue
+                    reserve.append(item)
+            reserve.sort(key=lambda item: (-item.get("score", 0),
+                                           str(item.get("atlas") or "")))
+            for item in reserve[:3]:
+                item = dict(item)
+                item["reasons"] = list(item.get("reasons") or []) + [
+                    "diversity:reserve"]
+                candidates.append(item)
+                present.add(str(item.get("atlas") or ""))
         for item in candidates:
             item.setdefault("readiness", {
                 "status": "needs_binding", "reasons": ["panel_binding_not_checked"],
@@ -533,6 +608,7 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
             "candidates": candidates,
             "rejected": rejected,
         })
+    _balanced_picks(out)
     return {"schema_version": 2, "claims": out}
 
 

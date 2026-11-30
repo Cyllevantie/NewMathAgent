@@ -73,8 +73,14 @@ reports/CLAIMS.json
 - 交付图必须登记、导出 PDF/PNG（需要时 SVG）、打开 PNG 目检；不能只看 XML 或脚本。
 - 连续量色阶按 `quantity_cmap` 选；同一物理量全篇同 cmap。分类色/字体/字号/线宽
   以每图 `STYLE` + `styles/typography.json` 为准。
-- 图内只写面板短描述；整图标题、面板字母、来源注脚由 `figure_text_guard`
-  （数据图/主图）和 `roadmap_style.validate_vertices`（路线图）在保存前拦截；标题和图注交 LaTeX。
+- 图例是编码的一部分：多序列必须有图例或逐序列直接标注，不写 `legend: false`。
+  `build_specs` 会移除关闭项；图例始终放在对应面板上方（>4 条用紧凑多列，
+  不画整图级全局图例），`render_panels`/`build_panel_plan` 负责留出上方空间；
+  `lib.visualization.quality.missing_legend` 会把"多序列无键"挡在登记前。
+- 同一坐标区承载多个物理量/组时按分类字段着色（D72/D141 的 `color_by`），
+  不要全部落回默认蓝。散点/配对模板按点数缩放 marker 与线宽。
+- 图内只写面板短描述；3+ 个异质面板按顺序用大写 A/B/C… 角标，2 个对比或同 claim 同字段的面板不加字母；小写 a/b/c 面板字母、整图标题、来源注脚由
+  `figure_text_guard`（数据图/主图）和 `roadmap_style.validate_vertices`（路线图）在保存前拦截；标题和图注交 LaTeX。
 - **KPI 条不默认**；只有 claim 确实需要时才加。
 
 ## 模块边界

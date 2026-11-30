@@ -15,16 +15,16 @@
 | 阶段 | 完成要求 |
 |---|---|
 | ② analysis | 对照原题与实际附件，生成TASK_CONTRACT.json；识别量词、空间/时间范围、单位、基期与信息到达；说明假设是否改变题面要求；中心公式/选择规则写成可逐字引用的独立段落（供 ④ 提取实现契约） |
-| ③ review | 独立读原题，复核契约解释和模型公式；不是只批准建模报告的自述 |
+| ③ review | 独立读原题，复核契约解释和模型公式；**设计数学/证明义务（`design_proof`：恒等式、前提、端点/覆盖、协议 well-defined）在 ③ 判，失败回 ②**；不是只批准建模报告的自述 |
 | ④ code | 按契约实现；提供能区分错误解释的反例检查，输出结构化结果、求解状态与独立校验；把中心公式/选择规则写成 `IMPLEMENTATION_CONTRACT.json` 并交 `IMPLEMENTATION_EVIDENCE.json`（代码锚点 + 探针 + 实测）；另写 `PROBLEM_CONTRACT.json` 声明本题坐标/事件/交付/claim/物理/图语义（见 `docs/PROBLEM_CONTRACT.md`） |
-| ⑤ audit | **先做实现保真**：逐条独立复核 `IMPLEMENTATION_CONTRACT.json`，判代码实际实现是否等于建模报告的中心公式/选择规则（不采信 ④ 自检），写 `IMPLEMENTATION_AUDIT.json`；再复核原题→模型→结果与数据可信度，发现前序模型错误仍须返修analysis；不修改被审对象；并跑 `python -m lib.problem_contract --stage audit` 核对坐标/事件/交付/物理。**排在 robustness 之前**：实现错/结果不可信时不该白跑昂贵的扰动计算 |
+| ⑤ audit | **先做实现保真**：逐条独立复核 `IMPLEMENTATION_CONTRACT.json`，判代码实际实现是否等于建模报告的中心公式/选择规则（不采信 ④ 自检），写 `IMPLEMENTATION_AUDIT.json`；**再做结果层数学一致性**（`result_proof`：恒等/边界/端点/数值上界/逐 split 拟合量）；再复核原题→模型→结果与数据可信度，发现前序模型错误仍须返修analysis；不修改被审对象；并跑 `python -m lib.problem_contract --stage audit` 核对坐标/事件/交付/物理。**排在 robustness 之前**：实现错/结果不可信时不该白跑昂贵的扰动计算 |
 | ⑥ robustness | 分清固定方案重评估和重新优化；区分抽样误差、参数敏感性与求解误差，核对候选支配关系 |
 | ⑨ write | 结论受证据范围限制；摘要、正文、图注、结论同步；保留每问的关键论证和必要总览图。写正文内容（`sections/`、`blocks/`）与结构生成物 `paper-structure.tex` |
 | ⑭ format | 独占排版层（paper/_base/ 导言区）：字号字体行距标题图题表题统一、浮体位置与溢出重叠、篇幅预算、正文/附录编号接续、编译与逐页视觉验收。只做定点版式手术；措辞与数值不归它 |
-| ⑩ mathproof | 只审**论文文本**：论文公式/措辞是否与 ⑤ 已认证的设计/代码一致；独立验证论文推导、前提、余项与结论范围；抽象定理不能认证尚未求优的数值。**不重做代码实现审计**（那是 ⑤ 的职责；认证缺失/过期时回 audit/code，不给论文背书） |
+| ⑩ mathproof | **论文层门禁 b+c，只判论文侧、只回 ⑨**：方法句/公式/定义/数值上界 vs ⑤ 认证契约/结果（c）+ 论文推导/前提/余项/结论范围（b）；设计数学由 ③、实现/结果由 ⑤ 认证，不重做上游审计；认证缺失/过期由机械前置回 audit/code |
 | ⑪ cross | 写作后检查跨问结论、比较基准、指标方向和全文强断言一致性 |
 | ⑮ verify | 原题要求、结论证据、图文计划与成稿逐项闭合；不能以免责声明替代正确性 |
-| ⑫ rubric | 四份评委视角评分标（适配性15维/AI痕迹10维/合规红线25条/官方四大项16维）逐项打分，出「严重/中等/轻微」三级判词。**每条先证伪再报**；轻微项只给成本估计、不返修。只审不改 |
+| ⑫ rubric | 中文四份评委视角评分标（适配性15维/AI痕迹10维/合规红线25条/官方四大项16维）；英文模板用 `rubric_en.md`。逐项打分，出「严重/中等/轻微」三级判词。**每条先证伪再报**；轻微项只给成本估计、不返修。只审不改 |
 | ⑬ fix | 按 ⑪/⑫/⑮ 交下来的论文侧判词做定点返修（措辞/结构/摘要/结论表述）。动手前逐条复核判词属实，不属实的记 `not_reproduced` 不动稿。**模型/数值/实现类判词不回这里**，仍退各自生产阶段 |
 
 ## 题意契约
@@ -90,6 +90,18 @@
 - ④ 的自检证据只是线索；⑤ 必须自己写探针、在当前 `code/` 上重跑，不能直接抄 `passed`。
 - ⑤ 若发现 ④ 漏登记了会进论文的中心公式/规则，写 `IMPLEMENTATION_AUDIT.json` 的 `gaps`
   （不要塞进 `entries`；`entries` 必须与契约逐项对应），按 target 回 ④/②。
+- ⑤ 的覆盖检查按“数据驱动量”而不是“契约条目数”：系数/权重、正则/平滑/超参数、阈值、特征集、
+  插补/归一化统计量、模型选择与停止规则，只要进入留出/CV/bootstrap 重拟合，就必须在训练掩膜内
+  重估并落 per-split 记录；契约项存在但漏了某个量，记 `gaps` → ④，不记 `report_wording`。
+
+| 发现 | 谁是规范 | 返修阶段 | 不允许的处置 |
+|---|---|---|---|
+| 设计数学/证明义务不成立（恒等式、前提、端点/覆盖、协议 well-defined） | 题面+设计 | ② 改设计 → ③ 复评 | ⑩ 重推设计、⑨ 用论文措辞掩盖 |
+| 代码/结果不满足设计的恒等/边界/端点/逐 split 拟合 | 设计 | ④ 改代码 → ⑤ 复评 | ⑩ 重做结果审计、⑨ 改数字 |
+| 论文方法句与交付代码不一致；论文与设计/预注册协议一致 | 设计协议 | ④ 改代码 | ⑤ 改设计句、⑨ 改论文措辞、只补披露 |
+| 代码符合设计，论文公式/措辞写错 | 设计/代码 | ⑨ 改写 | 回 ④ 重算 |
+| 设计本身错/含糊，代码只是照做 | 题面+数据 | ② 改设计 → ③ 复评 | ⑤/⑨ 自行改协议或改措辞 |
+
 - 代码在 ⑤ 之后被改动（`code_fingerprint` 不一致）→ ⑤ 认证过期；⑩ 不得拿旧认证给论文背书。
 - ⑦/⑧/⑨ 不修改这三份文件；⑨ 写中心公式时必须逐条对齐 `IMPLEMENTATION_AUDIT` 的 PASS 项。
 - 结构/覆盖自检：`python lib/web/check_implementation_contract.py --stage code|audit|mathproof|mathproof-final`。
@@ -101,29 +113,41 @@
 版本2沿用 schema_version、stage、input_digest、status、issues，增加checks。必查ID由Web提示提供，定义如下：
 
 - task_fidelity / quantifiers / stochastic_semantics：原题符合性、量词范围、随机过程及信息结构。
-- model_assumptions / implementation_fidelity / feasibility：假设合法性、实际代码匹配模型、解的独立可行性检查。
+- model_assumptions / design_proof / implementation_fidelity / feasibility：假设合法性、设计数学/证明义务、实际代码匹配模型、解的独立可行性检查。
+  `design_proof` 在 ③ 判：设计里的恒等式、前提、端点/覆盖、协议 well-defined 是否成立；
+  失败填 `category=task_interpretation`（→analysis）。
   `implementation_fidelity` 在 ⑤ 现在**首先**指「代码实际实现 == 建模报告的中心公式/选择规则」：
   逐条对应 `IMPLEMENTATION_CONTRACT.json`，由 ⑤ 自己重写探针独立复核（见 `IMPLEMENTATION_AUDIT.json`）；
   代码错填 `category=implementation`（→code），建模公式本身错/含糊改挂 `task_fidelity` + `task_interpretation`（→analysis）。
   同一个检查项仍覆盖 ⑤ 第 8 项的图数据契约（`figures/spec` 的 claim/statistics/unit vs 代码/结果）；
   两类任一失败都挂 `implementation_fidelity`，都回 ④（代码/数据层）。
+- result_proof：⑤ 判结果层数学一致性（恒等/边界/端点/数值上界/逐 split 拟合量）；
+  失败填 `category=validation`（→code）。若结果本身正确、只是设计规则写错/含糊，把 `result_proof`
+  标 `not_applicable`（写明设计规则不可作为判据），另开 `task_fidelity`（→analysis）；不要让
+  failed 的 `result_proof` 无 issue 关联。
 - optimality / comparison_validity：数值最优性范围、比较与机制解释是否有证据。
-- proof_validity / proof_applicability：论文推导是否成立、论文前提/公式是否与 ⑤ 已认证的设计/代码一致。
-  `proof_applicability` **不再**表示“⑩ 自己重做代码实现审计”；代码实现由 ⑤ 认证，⑩ 只判论文是否写对。
-  `proof_validity`/`proof_applicability` 失败填 `category=proof`（→write）；设计本身错才挂 `task_fidelity`（→analysis）。
+- proof_validity / proof_applicability：⑩ **只判论文侧**——论文推导是否成立、论文方法句/公式/定义/数值上界是否与 ⑤ 已认证的契约/结果一致。
+  `proof_applicability` 不表示“⑩ 重做代码/设计审计”；代码/设计根因由 ③/⑤ 认证。
+  `proof_validity`/`proof_applicability`/`optimality`/`narrative_consistency` 失败只能填
+  `category=proof` 或 `claim`（→write）；⑩ 的侧车出现 `implementation`/`task_interpretation`/
+  `validation` 等上游类别会被判 `verdict_malformed`。
 - narrative_consistency：摘要、正文、图注、结论是否都与证据一致。
 - claim_scope：报告里的结论表述是否超出了证据支持的范围 —— 模型、实现、验证都没错，
   只是「话说满了」（如小样本上称「高精度」、best-known 称「全局最优」、区间估计当点估计报）。
   它不在 `RESULT_CHECK_CATEGORY` 反推表里，是 audit 唯一能发 `REVISE_CLAIM` 的通道：
   category 填 `claim` → 交接给后序的写作阶段降级表述，**不触发回退重算**。
 - figure_coverage / content_coverage：最终图文与每问必要论证是否齐全（见WRITING_QUALITY）。
-- rubric_adaptation / rubric_originality / rubric_evidence / rubric_trace / rubric_redline：
-  仅 12Rubric-final 阶段。依次是「模型与问题是否适配（含硬套网红模型）」「创新真伪与效果是否量化」
-  「检验在成稿里是否真的写了」「AI 痕迹（词汇/句式/段落长度/图表标题/引用模式）」
+- rubric_adaptation / rubric_paper_adaptation / rubric_originality / rubric_evidence /
+  rubric_trace / rubric_redline：仅 12Rubric-final 阶段。依次是「模型与问题是否适配
+  （含硬套网红模型）」「论文的题意重述、假设、符号、单位有没有写清写一致」
+  「创新真伪与效果是否量化」「检验在成稿里是否真的写了」
+  「AI 痕迹（词汇/句式/段落长度/图表标题/引用模式）」
   「合规红线（匿名/摘要页与字数/关键词数/AI痕迹/结构完整）」。
-  前两项中只有 `rubric_adaptation` 进 `RESULT_CHECK_CATEGORY` —— 模型层判断不许被填成 `claim`；
-  另外三项刻意不反推：两侧都可能（「创新点没写清楚」是 `claim`、便宜；
-  「模型确实没有针对性改进」是设计缺口、很贵），程序判不了，交审查者按证据选。
+  只有 `rubric_adaptation` 进 `RESULT_CHECK_CATEGORY` —— 模型层判断不许被填成 `claim`；
+  `rubric_paper_adaptation` 刻意不反推：论文侧可按 `claim` 交 ⑬、按 `presentation` 交 ⑭；
+  它的 `fatal` 形态由 `FATAL_CHECK_CATEGORY` 钉成 `claim`，不能被当成版式建议延后。
+  其余四项同样由审查者按证据选：两侧都可能（「创新点没写清楚」是 `claim`、便宜；
+  「模型确实没有针对性改进」是设计缺口、很贵），程序判不了。
 
 每个check写 id、status（passed/failed/not_applicable）、reason、evidence（非空数组，每项file与quote；须为项目内文本文件的原文）。不适用也给实际依据。issues只列尚未解决项，包含id、severity、evidence、fix、recheck、category、check_ids（关联failed检查）；解决后从issues删除、更新检查证据。
 
@@ -133,10 +157,10 @@
 | implementation / data_integrity / validation | code | 实现或结果问题，强制hard |
 | experiment | robustness | 验证设计或比较证据不足，强制hard |
 | proof | write | 文稿推导错误，强制hard；若影响模型本身另列模型类问题 |
-| claim | write | 仅当模型、计算及必要验证已正确，剩余强措辞可独立修复 |
+| claim | write | 仅当模型、计算及必要验证已正确，剩余强措辞可独立修复；含 `rubric_paper_adaptation` 的论文呈现问题 |
 | presentation | format | 版式/排版/图文编辑缺陷 —— 定点手术，不该重跑整篇写作 |
 | diagram | drawio | 图画错、缺图、图与数据不符（画得对不对归它；排得好不好归 presentation） |
-| report_wording | analysis | 报告层措辞/登记/自述/引用/计数 —— 只改报告里的几句话，走 `advisories`。 |
+| report_wording | analysis | 报告层措辞/登记/自述/引用/计数 —— 只改报告里的几句话，走 `advisories`；**前提是改自我描述，不改预注册协议/判据/阈值/选择规则**。协议与代码不符是 `implementation`（→code）；改协议要 ② 出新版设计 + ③ 复评。 |
 | | | 单开这一类是因为 `claim`→write、`presentation`→format、`diagram`→drawio 都回不到 analysis， |
 | | | 于是"建模报告某句措辞不成立"只能去 ⑧ 绕一圈，而 write 不改编报告 ⇒ 那句错话一直在报告里， |
 | | | 下一轮门禁重新记一遍。只对 `advisories` 有意义：作为 `issues` 的 category 时照样按 |

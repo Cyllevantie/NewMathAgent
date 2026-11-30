@@ -34,11 +34,17 @@ class AtlasSubfigureTests(unittest.TestCase):
         self.addCleanup(plt.close, fig)
         left = _load_module("敏感性点图")
         right = _load_module("带数值标签的条形图")
+        left_data = dict(left.demo_data())
+        left_data["labels"] = [f"Case {i}" for i in range(1, 7)]
+        left_data["xlabel"] = "Out-of-fold mean rank correlation"
+        right_data = dict(right.demo_data())
+        right_data["categories"] = [f"Category {i:02d}" for i in range(1, 25)]
+        right_data["ylabel"] = "Views"
         made = render(fig, [
-            {"folder": "敏感性点图", "rect_mm": (5, 5, 70, 88),
-             "data": left.demo_data()},
-            {"folder": "带数值标签的条形图", "rect_mm": (85, 5, 70, 88),
-             "data": right.demo_data()},
+            {"folder": "敏感性点图", "rect_mm": (5, 13, 70, 80),
+             "data": left_data},
+            {"folder": "带数值标签的条形图", "rect_mm": (85, 13, 70, 80),
+             "data": right_data},
         ], width_mm=160, height_mm=100)
         first, second = made
         self.assertLessEqual(first.bbox.x1, second.bbox.x0)
@@ -59,11 +65,18 @@ class AtlasSubfigureTests(unittest.TestCase):
         self.addCleanup(plt.close, fig)
         top = _load_module("带数值标签的条形图")
         bottom = _load_module("分组柱")
+        top_data = dict(top.demo_data())
+        top_data["categories"] = [f"Category {i:02d}" for i in range(1, 25)]
+        top_data["ylabel"] = "Views"
+        bottom_data = dict(bottom.demo_data())
+        bottom_data["series"] = {f"Plan {i}": values for i, values
+                                 in enumerate(bottom_data["series"].values(), 1)}
+        bottom_data["ylabel"] = "Drying time / h"
         made = render(fig, [
-            {"folder": "带数值标签的条形图", "rect_mm": (18, 69, 134, 41),
-             "data": top.demo_data()},
-            {"folder": "分组柱", "rect_mm": (18, 18, 134, 41),
-             "data": bottom.demo_data()},
+            {"folder": "带数值标签的条形图", "rect_mm": (18, 74, 134, 34),
+             "data": top_data},
+            {"folder": "分组柱", "rect_mm": (18, 14, 134, 34),
+             "data": bottom_data},
         ], width_mm=160, height_mm=120)
         top_ax = made[0].axes[0]
         bottom_ax = made[1]

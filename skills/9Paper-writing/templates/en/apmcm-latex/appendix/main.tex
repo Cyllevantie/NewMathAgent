@@ -1,0 +1,20 @@
+% !TEX program = xelatex
+% Standalone APMCM appendix paper.  It is compiled separately, placed as
+% 附录A.pdf in the submission root, and archived only if the team chooses.
+\documentclass[12pt,a4paper]{article}
+
+\newcommand{\TeamNumber}{apmcm2600000}
+\newcommand{\ProblemChosen}{A}
+\newcommand{\ContestYear}{2026}
+\newcommand{\ContestName}{APMCM}
+\newcommand{\PageTotal}{\pageref{LastPage}}
+\newcommand{\BodyStart}{\clearpage\setcounter{page}{1}\pagestyle{mainmatterstyle}}
+
+\input{base/preamble.tex}
+\input{base/macros.tex}
+\geometry{top=26.4mm,bottom=26.4mm,left=31.8mm,right=31.8mm}
+
+\begin{document}
+\appendix
+\input{sections/A_appendix.tex}
+\end{document}

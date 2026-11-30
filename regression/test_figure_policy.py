@@ -132,6 +132,32 @@ class LanguageRuleTests(unittest.TestCase):
         self.assertTrue(any("a/b/c" in p for p in problems), problems)
         plt.close(fig)
 
+    def test_figure_text_guard_allows_uppercase_panel_letter(self):
+        fig = plt.figure(figsize=(1.2, 0.9))
+        text = fig.text(0.1, 0.96, "A", fontweight="bold")
+        text._fma_panel_letter = True
+        problems = figure_text_guard.text_problems(fig, PROJECT)
+        self.assertFalse(any("整图标题" in p or "a/b/c" in p for p in problems), problems)
+        plt.close(fig)
+
+    def test_top_row_panel_letter_stays_inside_canvas(self):
+        ctx = studio.context(PROJECT)
+        fig = plt.figure(figsize=(160 / 25.4, 110 / 25.4))
+        self.addCleanup(lambda: plt.close(fig))
+        text = studio.add_panel_letter(
+            fig, "A", (10, 80, 60, 30), width_mm=160, height_mm=110, ctx=ctx)
+        fig.canvas.draw()
+        bbox = text.get_window_extent(fig.canvas.get_renderer())
+        self.assertLessEqual(bbox.y1, fig.bbox.y1 + 0.5)
+
+    def test_panel_letter_is_sequential(self):
+        self.assertEqual([studio.panel_letter("a", i) for i in range(5)],
+                         ["A", "B", "C", "D", "E"])
+        self.assertEqual(language_check.panel_letter_problem("A"), "")
+        self.assertEqual(language_check.panel_letter_problem("(A)"), "")
+        self.assertTrue(language_check.panel_letter_problem("(a)"))
+        self.assertTrue(language_check.panel_letter_problem("A.", allow_uppercase=False))
+
     def test_middle_dot_separators_are_rejected_but_units_allowed(self):
         for text in ("是·达标", "1−|ρ| · k 15", "A · B",
                      "M4·alcohol", "M1·ester"):
@@ -927,9 +953,10 @@ class FieldRaincloudSmokeTests(unittest.TestCase):
 class PanelRuleConsistencyTests(unittest.TestCase):
     """Server prompt and checkers must agree on panel letters and dashed containers."""
 
-    def test_server_prompt_does_not_teach_panel_letters(self):
+    def test_server_prompt_teaches_uppercase_panel_letters(self):
         text = (PROJECT / "lib/web/server.py").read_text(encoding="utf-8")
         self.assertNotIn("(a) 短描述", text)
+        self.assertIn("A/B/C…", text)
         self.assertIn("figure_text_guard", text)
 
     def test_roadmap_checks_allow_crossing_the_dashed_container(self):

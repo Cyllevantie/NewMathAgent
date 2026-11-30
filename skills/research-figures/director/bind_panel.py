@@ -330,6 +330,28 @@ def _draw_params(root: str | Path, atlas: str) -> list[str]:
     raise ValueError(f"{atlas}: figure.py 没有 draw")
 
 
+COLOR_PARAMS = {"color", "colors", "color_map", "bar_colors",
+                "series_colors", "group_colors"}
+
+
+def color_capable(root: str | Path, atlas: str) -> bool:
+    """Whether a template exposes a semantic colour hook.
+
+    A ``**kwargs`` draw is treated as capable because it can read
+    ``options.color`` / ``options.color_map``; a fixed-colour signature is
+    not, even if its STYLE block happens to contain a colour.
+    """
+    row = atlas_entry(root, atlas)
+    path = _atlas_root(root) / str(row.get("folder")) / "figure.py"
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "draw":
+            names = {arg.arg for arg in node.args.args}
+            names |= {arg.arg for arg in node.args.kwonlyargs}
+            return bool(names & COLOR_PARAMS) or node.args.kwarg is not None
+    return False
+
+
 def _medium(root: str | Path, atlas: str) -> str:
     registry = _load(_atlas_root(root) / "panel_registry.json")
     for entry in registry.values():

@@ -69,7 +69,7 @@ VISUAL_REVIEW + 孤儿 spec 检查）；`check_visual_repetition.py` 只做软�
 panels 渲染（spec 带 `bundle` + `field_map`），`panel_plan.json` 由 `director/build_panel_plan.py` 生成。画布默认
 160×100 mm，内容多时最高 120 mm；保存前调 `director/page.py::assert_fit(width, height)`
 （A4 210×297 mm、正文实测内容框 163.2×259.3 mm），超框直接报错。图内只写面板短描述；
-整图标题和面板字母由 `figure_text_guard` 在保存前拦截。主图只读 bundle/results，
+3 个及以上异质面板由渲染器按顺序加大写 A/B/C… 角标（2 个并排对比或同 claim 同字段不加），整图标题和小写 a/b/c 面板字母由 `figure_text_guard` 在保存前拦截。主图只读 bundle/results，
 不重算数值。未被主图吸收的 bundle 仍可走支撑图的合成图/`render_specs.py`。
 
 **支撑图走合成图层**：二维场/时程题的支撑图是一张图里拼 1–4 个异质面板
@@ -243,7 +243,7 @@ sources 列出所有实际依赖（不能仅列第一份数据），script 是�
      （`docs/KNOWN_GAPS.md` 附录里的「待办 8」）；所以这条目前**必须靠生成期自检 + 目检**，不许默认"应该没事"。捕获部分缺字、超出画布和过小字号，不能确认所有重叠或科学正确性。
 2. 修复后重新导出。实际目检后另行运行 `python -m lib.visualization review q1_revenue --reviewer "当前审阅者" --note "记录实际看到的布局、文字、图例及仍存在的限制"`。生成脚本不得自动调用 review。
 3. 运行 `python -m lib.visualization audit`。它只读检查所有已登记入选图的当前来源、脚本、配置、公共模块、图片哈希和复核签名；未登记的 PDF/PNG/SVG 会报错。零图场景由报告说明不适用依据。
-4. 8Figure-gate（绘图门禁，紧跟 7Route-diagram）：⑦ 一跑完，全文的图就都在盘上了 —— 这是最早能对图全集做检查的位置。驱动在此直接跑 `python -m lib.visualization audit` + `figure_lock.py verify`（机械地板：过期资产/登记缺失/复核签名/位图质量/图例压数据/drawio 版式体检/数据锁），再加一轮机器看不见的核对（选型是否合适、读起来清不清楚、与 claim 是否一致）。**只判不改**：画法/契约 FAIL 回 7Route-diagram 重画；`[lock:data]` 是数据层问题，驱动转 5Result-credibility-audit 复核（由 ⑤ 交回 4Coding-and-computation，⑧ 不直接回 ④）。每条 issue 必须带 `figure_id`，⑦ 只重渲被点名的图。判据与逐张清单见 `skills/8Figure-gate/SKILL.md`。
+4. 8Figure-gate（绘图门禁，紧跟 7Route-diagram）：⑦ 一跑完，全文的图就都在盘上了 —— 这是最早能对图全集做检查的位置。驱动在此直接跑 `python -m lib.visualization audit` + `figure_lock.py verify`（机械地板：过期资产/登记缺失/复核签名/位图质量/图例压数据/drawio 版式体检/数据锁），再加一轮机器看不见的核对（选型是否合适、读起来清不清楚、与 claim 是否一致）。**只判不改**：画法/契约 FAIL 回 7Route-diagram 重画； ⑤⑥在 ⑦ 启动前核验冻结输入。冻结后发生 `[lock:data]` 时，驱动保留证据并挂起等待人工确认。每条 issue 必须带 `figure_id`，⑦ 只重渲被点名的图。判据与逐张清单见 `skills/8Figure-gate/SKILL.md`。
 5. 14Layout-and-format 核对正文选图、图注、引用与 included 标记，按最终纸面尺寸查看编译 PDF（编译与逐页视觉验收归它；9Paper-writing 只决定图放哪一节）；如需改图，重绘、重新登记、目检。图像内容改变后旧复核失效，caption/宽度/用途改变后签名也失效。
 6. 15Verification 只读执行 `python -m lib.visualization audit` 与 `figure_lock.py verify`，并独立查看论文中所有入选图，记录页码和具体发现到 VERIFY_REPORT。发现问题给前序返修（图缺失/画错 → 7Route-diagram，category=diagram；版式/嵌入尺寸 → 14Layout-and-format，category=presentation）；不要在审查中改图或登记通过。Web 终验不能以总报告 PASS 绕过图表证据失败。
    > 8Figure-gate 与 15Verification 两条图闸门都在，分工是时间：前者管"图刚做出来"的早场，后者管"成稿之后图又被动过"（14Layout-and-format 会重渲染）的晚场。别互相替代。

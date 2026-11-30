@@ -37,13 +37,17 @@ def _sha(path: Path) -> str:
     return h.hexdigest()
 
 
-def check(root: str | Path) -> dict:
+def check(root: str | Path, *, names=None) -> dict:
     root = Path(root)
     manifest = _load(root / derive_views.MANIFEST_REL, {}) or {}
     entries = manifest.get("entries") if isinstance(manifest, dict) else {}
     if not isinstance(entries, dict):
         entries = {}
     issues: list[str] = []
+    selected = set(names) if names is not None else None
+    if selected is not None:
+        issues.extend(f"{name}: 派生条目缺失" for name in sorted(selected - set(entries)))
+        entries = {name: entry for name, entry in entries.items() if name in selected}
     code = derive_views._code_fingerprint()
     for name, entry in sorted(entries.items()):
         if not isinstance(entry, dict):

@@ -64,9 +64,11 @@ from matplotlib.path import Path as MplPath  # noqa: E402
 try:
     from lib.visualization import charts  # noqa: E402
     from lib.visualization.export import export as _export  # noqa: E402
+    from lib.visualization.manifest_contract import role_issues as _role_issues  # noqa: E402
 except ModuleNotFoundError:                 # standalone skill / .claude projection
     from atlas_lib.visualization import charts  # noqa: E402
     from atlas_lib.visualization.export import export as _export  # noqa: E402
+    _role_issues = None
 
     # Isolated atlas demos retain the old drawing API and metadata.
     _collect_render_facts = None
@@ -108,26 +110,29 @@ class Context:
     tokens: Mapping[str, object]
     font_candidates: Sequence[str] = ()
     label_map: Mapping[str, str] = field(default_factory=dict)
+    label_map_en: Mapping[str, str] = field(default_factory=dict)
 
     def L(self, key: str, default: str | None = None) -> str:
         return str(self.labels.get(key, default if default is not None else key))
 
     def data_label(self, text: str) -> str:
-        """Raw data label -> template-language display (reports/FIGURE_LABELS.json)."""
+        """Raw data label -> display in the template language."""
         value = str(text)
-        return str(self.label_map.get(value, value))
+        mapping = self.label_map_en if self.language == "en" else self.label_map
+        return str(mapping.get(value, value))
 
     def data_labels(self, values: Iterable[str]) -> list[str]:
         return [self.data_label(v) for v in values]
 
 
-def _load_label_map(root: Path) -> dict[str, str]:
+def _load_label_map(root: Path, language: str = "zh") -> dict[str, str]:
     try:
         data = json.loads((Path(root) / "reports" / "FIGURE_LABELS.json")
                           .read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return {}
-    labels = data.get("labels") if isinstance(data, dict) else None
+    key = "labels_en" if language == "en" else "labels"
+    labels = data.get(key) if isinstance(data, dict) else None
     if not isinstance(labels, dict):
         return {}
     return {str(k): str(v) for k, v in labels.items() if str(k).strip() and str(v).strip()}
@@ -149,7 +154,8 @@ def context(root: str | Path | None = None, template: str | None = None,
         labels=data["labels"],
         tokens=data["tokens"],
         font_candidates=tuple(data.get("font_candidates") or ()),
-        label_map=_load_label_map(root_path),
+        label_map=_load_label_map(root_path, "zh"),
+        label_map_en=_load_label_map(root_path, "en"),
     )
 
 
@@ -169,8 +175,79 @@ def _series(ctx: Context) -> list[str]:
                 ["#1D4ED8", "#0F766E", "#6D28D9", "#B45309", "#4D7C0F", "#475569"])
 
 
+def density_point_size(count: int, base: float, floor: float = 3.0) -> float:
+    """Marker area that shrinks as the point cloud grows.
+
+    A fixed 22–26 pt² marker is readable for a dozen points and a blob for a
+    thousand.  Templates that draw raw observations should use this instead
+    of pinning one area; explicit per-call options still override it.
+    """
+    return max(float(floor), min(float(base), 900.0 / max(int(count), 1)))
+
+
+def _lift_axes_legends(fig) -> None:
+    """Put each legacy declarative panel's legend above its own Axes."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    for ax in fig.axes:
+        legend = ax.get_legend()
+        if legend is None or not legend.get_visible():
+            continue
+        lbox = legend.get_window_extent(renderer)
+        abox = ax.get_window_extent(renderer)
+        cx = (lbox.x0 + lbox.x1) / 2.0
+        cy = (lbox.y0 + lbox.y1) / 2.0
+        if not (abox.x0 <= cx <= abox.x1 and abox.y0 <= cy <= abox.y1):
+            continue
+        handles = list(getattr(legend, "legend_handles", None)
+                       or getattr(legend, "legendHandles", None) or [])
+        labels = [str(text.get_text()) for text in legend.get_texts()]
+        pairs = [(handle, label) for handle, label in zip(handles, labels)
+                 if label and not label.startswith("_")]
+        if not pairs:
+            continue
+        title = legend.get_title().get_text()
+        ncol = getattr(legend, "_ncols", None) or min(len(pairs), 4)
+        font = legend.get_texts()[0].get_fontsize() if legend.get_texts() else 7.0
+        legend.remove()
+        ax.legend([handle for handle, _ in pairs],
+                  [label for _, label in pairs],
+                  loc="lower center", bbox_to_anchor=(0.5, 1.0),
+                  ncol=min(int(ncol), 5), title=title or None,
+                  frameon=False, fontsize=font,
+                  handlelength=1.2, columnspacing=0.8, borderaxespad=0.2)
+
+
 def _semantic(ctx: Context, key: str) -> str:
     return str((ctx.tokens.get("palette") or {}).get("semantic", {}).get(key, "#1F2937"))
+
+
+def panel_letter(_panel_id, index: int = 0) -> str:
+    """Panel order -> uppercase A/B/C… label (3 panels A–C, 5 panels A–E)."""
+    return chr(ord("A") + index) if 0 <= index < 26 else ""
+
+
+def add_panel_letter(fig, letter: str, rect_mm, *, width_mm: float,
+                     height_mm: float, ctx: Context):
+    """Draw one uppercase panel label just above its planned rectangle."""
+    if not letter:
+        return None
+    x, y, w, h = (float(value) for value in rect_mm)
+    label_y = y + h + 1.25
+    va = "bottom"
+    fontsize = float(_typo(ctx, width_mm=w).get("panel_title_pt", 9.0))
+    fontsize_mm = fontsize * 0.3528
+    if label_y + 1.2 * fontsize_mm > height_mm:
+        label_y = y + h - 1.0
+        va = "top"
+    label = letter if letter.endswith(".") else f"{letter}."
+    text = fig.text(
+        x / width_mm, label_y / height_mm, label,
+        ha="left", va=va, fontweight="bold", fontsize=fontsize,
+        color=_semantic(ctx, "ink"), transform=fig.transFigure,
+    )
+    text._fma_panel_letter = True
+    return text
 
 
 def _bar_colors(ctx: Context) -> list[str]:
@@ -312,6 +389,29 @@ def clean(ax, *, grid: str | None = "y", color: str | None = None,
     return ax
 
 
+def field_cmap(ctx: Context, quantity="value", *, unit="", colorbar_label=None,
+               cmap=None):
+    """Resolve one physical quantity consistently across field renderers."""
+    if cmap is not None:
+        return cmap
+    try:
+        from lib.visualization.field_color import GENERIC, resolve
+    except ModuleNotFoundError:             # standalone atlas export
+        return charts.quantity_cmap(quantity) or "viridis"
+    metadata = ctx.tokens.get("_field_color_identity") or {}
+    name = quantity
+    if name in GENERIC:
+        name = metadata.get("quantity") or metadata.get("field") or name
+    unit = unit or metadata.get("unit") or ""
+    registry = dict(ctx.tokens.get("quantity_cmap") or {})
+    path = ctx.root / "config" / "visualization.json"
+    if path.is_file():
+        settings = json.loads(path.read_text(encoding="utf-8"))
+        registry.update(settings.get("quantity_cmap") or {})
+    return resolve(name, unit=unit, label=colorbar_label or "",
+                   registry=registry)
+
+
 # recipes: fields and profiles
 def field_panel(ax, x, y, z, ctx: Context, *, kind: str = "contour",
                 quantity: str = "value", colorbar_label: str | None = None,
@@ -324,7 +424,8 @@ def field_panel(ax, x, y, z, ctx: Context, *, kind: str = "contour",
                 lognorm: bool = False,
                 isoline_levels: Sequence[float] | None = None,
                 isoline_labels: bool = True,
-                annotations: Sequence[Mapping] | None = None):
+                annotations: Sequence[Mapping] | None = None,
+                unit: str = "", cmap=None):
     """Space-time field: filled contour (thresholds/fronts) or mesh.
 
     ``xlim`` / ``ylim`` crop the rendered window before drawing; the colour
@@ -355,11 +456,13 @@ def field_panel(ax, x, y, z, ctx: Context, *, kind: str = "contour",
     # x is the radial coordinate and y is time: the field is (r, t) -> C.
     xlabel = xlabel or ctx.L("radius_cm")
     ylabel = ylabel or ctx.L("time_h")
+    cmap = field_cmap(ctx, quantity, unit=unit, colorbar_label=colorbar_label,
+                      cmap=cmap)
 
     if kind == "contour":
         lines = list(isoline_levels or ([] if level is None else [level]))
         charts.contour(
-            ax, x, y, z, colorbar_label=colorbar_label, quantity=quantity,
+            ax, x, y, z, colorbar_label=colorbar_label, quantity=quantity, cmap=cmap,
             levels=levels, lines=(lines or None),
             highlight=level, highlight_color=_semantic(ctx, "warn"),
             label_lines=bool(label_lines and isoline_labels),
@@ -368,7 +471,6 @@ def field_panel(ax, x, y, z, ctx: Context, *, kind: str = "contour",
             vmin=vmin, vmax=vmax, gamma=gamma, legend_loc=legend_loc,
         )
     elif kind == "heatmap":
-        cmap = charts.quantity_cmap(quantity) or "viridis"
         g = charts.quantity_gamma(quantity) if gamma is None else gamma
         if lognorm:
             positive = z[np.isfinite(z) & (z > 0)]
@@ -440,7 +542,8 @@ def field_moving(ax, xi, t, z, radius, ctx: Context, *, quantity: str = "value",
                  xlabel: str | None = None, ylabel: str | None = None,
                  title: str | None = None, vmin=None, vmax=None, gamma=None,
                  r_lines: Sequence[float] | None = None,
-                 annotations: Sequence[Mapping] | None = None):
+                 annotations: Sequence[Mapping] | None = None,
+                 unit: str = "", cmap=None):
     """Moving-domain field in physical radius r = xi * R(t).
 
     A coordinate-transformed field hides the actual domain change: its right
@@ -457,7 +560,8 @@ def field_moving(ax, xi, t, z, radius, ctx: Context, *, quantity: str = "value",
         raise ValueError("field_moving grid coordinates must increase")
     X = xi[None, :] * radius[:, None]
     Y = np.repeat(t[:, None], len(xi), axis=1)
-    cmap = charts.quantity_cmap(quantity) or "viridis"
+    cmap = field_cmap(ctx, quantity, unit=unit, colorbar_label=colorbar_label,
+                      cmap=cmap)
     g = charts.quantity_gamma(quantity) if gamma is None else gamma
     lo = float(np.nanmin(z)) if vmin is None else float(vmin)
     hi = float(np.nanmax(z)) if vmax is None else float(vmax)
@@ -549,8 +653,11 @@ def heatmap_panel(ax, values, rows: Sequence[str], columns: Sequence[str],
                   annotate: bool | None = None, title: str | None = None,
                   label_rotation: float = 45.0, cmap: str | None = None,
                   fmt: str = "{:.3g}", kind: str = "auto",
-                  contour: bool | None = None):
+                  contour: bool | None = None, unit: str = ""):
     """Labeled matrix heatmap (categorical rows/columns), wrapping charts.heatmap."""
+    if not correlation and kind not in {"binary", "categorical", "discrete"}:
+        cmap = field_cmap(ctx, quantity or "value", unit=unit,
+                          colorbar_label=colorbar_label, cmap=cmap)
     charts.heatmap(
         ax, values, rows, columns, colorbar_label=colorbar_label or ctx.L("value"),
         quantity=quantity, correlation=correlation, annotate=annotate,
@@ -956,7 +1063,8 @@ def field_split_raincloud(ax, x, y, z, ctx: Context, *,
 def paired_raincloud(ax, before, after, ctx: Context, *, labels: Sequence[str] | None = None,
                      xlabel: str | None = None, ylabel: str | None = None,
                      title: str | None = None, seed: int = 0,
-                     max_lines: int | None = None):
+                     max_lines: int | None = None, point_size: float | None = None,
+                     median_lw: float = 1.2, pair_lw: float = 0.45):
     """Paired raincloud: half violin + points + box + subject lines."""
     before = np.asarray(before, float)
     after = np.asarray(after, float)
@@ -967,21 +1075,28 @@ def paired_raincloud(ax, before, after, ctx: Context, *, labels: Sequence[str] |
     ink = _semantic(ctx, "ink")
     rng = np.random.default_rng(seed)
     xs = [0.0, 1.0]
+    if point_size is None:
+        # Keep small paired samples legible without turning a long cohort into
+        # a band of overlapping dots.
+        point_size = max(4.0, min(7.0, 70.0 / max(int(before.size), 1)))
+    point_size = float(point_size)
     for j, (vals, x0, side) in enumerate(((before, xs[0], "left"), (after, xs[1], "right"))):
         _kde_half(ax, vals, x0, side, cols[j])
         jitter = rng.uniform(-0.045, 0.045, len(vals))
-        ax.scatter(np.full(len(vals), x0) + jitter, vals, s=7, color=cols[j],
+        ax.scatter(np.full(len(vals), x0) + jitter, vals, s=point_size, color=cols[j],
                    alpha=0.55, linewidth=0, zorder=3)
         q = np.quantile(vals, [0.25, 0.5, 0.75])
-        ax.plot([x0 - 0.055, x0 + 0.055], [q[1], q[1]], color=ink, lw=1.6, zorder=4)
+        ax.plot([x0 - 0.055, x0 + 0.055], [q[1], q[1]], color=ink,
+                lw=float(median_lw), zorder=4)
         ax.plot([x0, x0], [q[0], q[2]], color=ink, lw=1.0, zorder=4)
-        ax.scatter([x0], [q[1]], s=18, facecolor="white", edgecolor=ink, zorder=5)
+        ax.scatter([x0], [q[1]], s=14, facecolor="white", edgecolor=ink, zorder=5)
     pairs = list(zip(before, after))
     if max_lines is not None and len(pairs) > int(max_lines) > 0:
         picks = np.linspace(0, len(pairs) - 1, int(max_lines)).round().astype(int)
         pairs = [pairs[index] for index in sorted(set(picks.tolist()))]
     for b, a in pairs:
-        ax.plot(xs, [b, a], color=_semantic(ctx, "muted"), alpha=0.18, lw=0.55, zorder=0)
+        ax.plot(xs, [b, a], color=_semantic(ctx, "muted"), alpha=0.18,
+                lw=float(pair_lw), zorder=0)
     ax.set_xticks(xs, list(labels))
     ax.set_xlim(-0.65, 1.65)
     ax.set_xlabel(xlabel or "")
@@ -1271,8 +1386,13 @@ def grouped_bars(ax, categories: Sequence[str], series: Mapping[str, Sequence[fl
     if gradient is None:
         gradient = (n == 1 and len(cats) >= 3)
     if gradient:
-        bar_cmap = mpl.colors.LinearSegmentedColormap.from_list(
-            "bar_blue", ["#DCE9FF", "#5B8FF9"])
+        accent = (ctx.tokens.get("bars") or {}).get("gradient_color")
+        if accent:
+            tint = tuple(0.65 + 0.35 * channel for channel in mcolors.to_rgb(accent))
+            stops = [tint, accent]
+        else:
+            stops = ["#DCE9FF", "#5B8FF9"]
+        bar_cmap = mpl.colors.LinearSegmentedColormap.from_list("bar_gradient", stops)
         shades = [mpl.colors.to_hex(bar_cmap(t))
                   for t in np.linspace(0.28, 1.0, len(cats))]
     else:
@@ -1503,7 +1623,7 @@ def stacked_composition(ax, categories: Sequence[str], components: Mapping[str, 
     ax.set_ylabel(ylabel or (ctx.L("share") if normalize else ctx.L("value")))
     clean(ax)
     if legend:
-        ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), frameon=True,
+        ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), frameon=True,
                   borderaxespad=0, fontsize=mpl.rcParams["legend.fontsize"])
     if title:
         ax.set_title(title, loc="left", fontweight="bold", pad=4)
@@ -1749,7 +1869,7 @@ def radar_panel(ax, categories: Sequence[str], series: Mapping[str, Sequence[flo
     ax.set_ylim(0, max(1.0, float(np.nanmax(mat)) * 1.12))
     ax.tick_params(labelsize=mpl.rcParams["xtick.labelsize"])
     if legend:
-        ax.legend(loc="upper right", bbox_to_anchor=(1.28, 1.10),
+        ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.12),
                   fontsize=mpl.rcParams["legend.fontsize"])
     if title:
         ax.set_title(title, loc="left", fontweight="bold", pad=12)
@@ -1765,7 +1885,7 @@ def surface3d_panel(ax, x, y, z, ctx: Context, *, quantity: str = "response_surf
                     cmap: str | None = None, vmin=None, vmax=None,
                     gamma: float | None = None, edgecolor: str | None = None,
                     linewidth: float | None = None, shade: bool | None = None,
-                    antialiased: bool | None = None):
+                    antialiased: bool | None = None, unit: str = ""):
     """3D data surface, not a waterfall.  Pair it with a 2D projection.
 
     ``level`` draws the first intersection of the surface with that value
@@ -1775,6 +1895,8 @@ def surface3d_panel(ax, x, y, z, ctx: Context, *, quantity: str = "response_surf
     x = np.asarray(x, float)
     y = np.asarray(y, float)
     z = np.asarray(z, float)
+    cmap = field_cmap(ctx, quantity, unit=unit,
+                      colorbar_label=colorbar_label or zlabel, cmap=cmap)
     # A 3-D panel already carries the scale on its z axis; a colour bar duplicating
     # it squeezes into the z tick labels in a narrow slot (q2_props).  Callers can
     # switch it off with `options.colorbar=false`.
@@ -2216,7 +2338,7 @@ def cylinder_radial_pair(ax, ctx: Context, *, radius: float = 2.0,
                      "alpha": 0.78, "pad": 0.8})
     right.text(0.0, -1.38, labels.get("axis_symmetry") or ctx.L("axis_symmetry"),
                ha="center", va="top", fontsize=6.4, color=line)
-    # shared legend
+    # key for the two sub-drawings
     ax.plot([0.06, 0.12], [0.035, 0.035], color="#B45309", lw=1.4,
             transform=ax.transAxes, clip_on=False)
     ax.text(0.13, 0.035,
@@ -2410,7 +2532,7 @@ def polar_field_section(ax, r, values, ctx: Context, *,
                         quantity: str = "value",
                         unit: str = "", levels: int = 12,
                         contours: bool = True,
-                        title: str | None = None):
+                        title: str | None = None, cmap=None):
     """Circular cross-section filled contour from one radial profile."""
     r = np.asarray(r, float)
     values = np.asarray(values, float)
@@ -2427,12 +2549,7 @@ def polar_field_section(ax, r, values, ctx: Context, *,
     x = radius * np.cos(angle)
     y = radius * np.sin(angle)
     z = np.broadcast_to(values, radius.shape)
-    cmap_entry = (ctx.tokens.get("quantity_cmap") or {}).get(str(quantity))
-    cmap = (cmap_entry or {}).get("cmap") if isinstance(cmap_entry, dict) else None
-    cmap = cmap or {"value": "viridis", "temperature": "inferno",
-                    "moisture": "viridis", "concentration": "viridis",
-                    "diffusivity": "viridis", "residual": "Reds"}.get(str(quantity))
-    cmap = cmap or charts.quantity_cmap(quantity) or "viridis"
+    cmap = field_cmap(ctx, quantity, unit=unit, cmap=cmap)
     filled = ax.contourf(x, y, z, levels=int(levels), cmap=cmap)
     if contours:
         lines = ax.contour(x, y, z, levels=min(int(levels), 6),
@@ -2743,6 +2860,11 @@ def _normalise_panels(panels, arrays: Mapping[str, object]) -> list[dict]:
             raise ValueError(f"面板 {pid}: 必须写 claim（这张面板支持哪句话）")
         if "options" in panel and not isinstance(panel["options"], Mapping):
             raise ValueError(f"面板 {pid}: options 必须是对象")
+        # A legend is part of the encoding; only the template decides whether it is meaningful.
+        if isinstance(panel.get("options"), Mapping) and panel["options"].get("legend") is False:
+            options = dict(panel["options"])
+            options.pop("legend", None)
+            panel["options"] = options
         if "field_mapping" in panel and not isinstance(panel["field_mapping"], Mapping):
             raise ValueError(f"面板 {pid}: field_mapping 必须是对象")
         if panel.get("n") is not None:
@@ -2907,6 +3029,27 @@ def save_data(root: str | Path, figure_id: str, arrays: Mapping[str, object],
     claim_ids = [str(x).strip() for x in (claims or []) if str(x).strip()]
     if not claim_ids:
         raise ValueError("claims 不能为空：每张图至少要支持一条 claim")
+    claims_path = root / "reports" / "CLAIMS.json"
+    if claims_path.is_file():
+        try:
+            claims_doc = json.loads(claims_path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            claims_doc = {}
+        referenced = set()
+        for claim in (claims_doc.get("claims") or []):
+            if not isinstance(claim, Mapping):
+                continue
+            cid = str(claim.get("claim_id") or "").strip()
+            for ref in (claim.get("evidence_refs") or []):
+                if (isinstance(ref, Mapping)
+                        and str(ref.get("bundle") or "").strip() == figure_id):
+                    referenced.add(cid)
+        missing = sorted(referenced - set(claim_ids))
+        if missing:
+            raise ValueError(
+                f"CLAIMS.json 里 {missing} 的 evidence_refs 指向 {figure_id}，"
+                "但 claims 参数没登记；补进 save_data(claims=...)，"
+                "否则 ⑤ 的 claim 反向登记检查会失败")
     if isinstance(sources, (str, Path)):
         sources = [str(sources)]
     source_list = list(dict.fromkeys(str(s).replace("\\", "/") for s in sources))
@@ -2957,6 +3100,10 @@ def save_data(root: str | Path, figure_id: str, arrays: Mapping[str, object],
             "shape": list(arr.shape),
             "roles": [str(role) for role in roles],
         }
+    if _role_issues is not None:
+        problems = _role_issues(figure_id, clean_structures, fields_meta)
+        if problems:
+            raise ValueError("; ".join(problems))
 
     data_path = root / "figures" / "data" / f"{figure_id}.npz"
     data_path.parent.mkdir(parents=True, exist_ok=True)
@@ -3010,8 +3157,7 @@ def save_bundle(root: str | Path, figure_id: str, arrays: Mapping[str, object],
                 caption: str | None = None, width_mm: float | None = None,
                 height_mm: float | None = None, layout: Mapping | None = None,
                 units: Mapping[str, str] | None = None,
-                render: Mapping | None = None,
-                figure_legend: Mapping | None = None) -> dict:
+                render: Mapping | None = None) -> dict:
     """Legacy v1 delivery: bundle + spec + lock.
 
     New figures should call :func:`save_data`: the spec belongs to ⑦, and ④
@@ -3077,8 +3223,6 @@ def save_bundle(root: str | Path, figure_id: str, arrays: Mapping[str, object],
         "render": dict(render) if render else {
             "mode": "declarative", "script": "figures/make_figures.py"},
     }
-    if figure_legend is not None:
-        spec["figure_legend"] = dict(figure_legend)
     spec_path = root / "figures" / "spec" / f"{figure_id}.json"
     _write_json(spec_path, spec)
 
@@ -3202,9 +3346,9 @@ def save_figure(fig, root: str | Path, figure_id: str, ctx: Context, settings: M
         if not result.get("ok"):
             raise RuntimeError("数据冻结校验失败，拒绝渲染："
                                + "；".join(result.get("issues") or []))
-    # Generation-time guard: language, x=y, '·', internal file names, panel
-    # letters, Panel-a sentences, source footnotes.  Text-shape rules always
-    # run; language-specific checks need the template context file.
+    # Generation-time guard: language, x=y, '·', internal file names, lowercase
+    # panel letters, Panel-a sentences, source footnotes.  Text-shape rules
+    # always run; language-specific checks need the template context file.
     context_exists = (root / "reports" / "FIGURE_CONTEXT.json").is_file()
     import figure_text_guard as _text_guard
     _text_guard.assert_clean(fig, root, ctx.language if context_exists else "",
@@ -3527,7 +3671,7 @@ def _series_map(panel: Mapping, bundle: Mapping, key: str = "series",
 
 def _translate_bundle(bundle: Mapping, ctx: Context) -> dict:
     """Map string-array labels through FIGURE_LABELS before any recipe reads them."""
-    if not getattr(ctx, "label_map", None):
+    if not (getattr(ctx, "label_map", None) or getattr(ctx, "label_map_en", None)):
         return dict(bundle)
     out = {}
     for key, value in bundle.items():
@@ -4319,16 +4463,13 @@ def render_spec(spec: Mapping, root: str | Path, ctx: Context | None = None,
             data = _panel_source_data(panel, bundle)
             if data:
                 source_data.update(data)
-        fl = spec.get("figure_legend")
-        if isinstance(fl, Mapping) and axes:
-            handles, labels = axes[0].get_legend_handles_labels()
-            if handles:
-                kw = {"loc": str(fl.get("loc") or "upper center"),
-                      "ncol": int(fl.get("ncol") or len(labels) or 1),
-                      "frameon": bool(fl.get("frameon", True))}
-                if fl.get("bbox") is not None:
-                    kw["bbox_to_anchor"] = tuple(fl["bbox"])
-                fig.legend(handles, labels, **kw)
+        if isinstance(spec.get("figure_legend"), Mapping):
+            raise ValueError(
+                "spec.figure_legend 是整图级图例：图例必须放在对应面板的上方")
+        if getattr(fig, "legends", None) and len(axes) > 1:
+            raise ValueError(
+                "多面板图里出现了整图级 fig.legend；图例必须放在对应面板上方")
+        _lift_axes_legends(fig)
         stats = spec.get("statistics") or {}
         if not isinstance(stats, dict):
             stats = {}
@@ -4640,7 +4781,7 @@ def distribution_composite(fig, categories: Sequence[str], components: Mapping[s
         raise ValueError("observations must contain at least one group")
     gs = fig.add_gridspec(1, 3, width_ratios=[1.15, 1.25, 0.9], wspace=0.35)
     ax1 = fig.add_subplot(gs[0, 0])
-    stacked_composition(ax1, cats, components, ctx, normalize=normalize, legend=False)
+    stacked_composition(ax1, cats, components, ctx, normalize=normalize, legend=True)
     ax1.set_title(ctx.L("composition"), loc="left", fontweight="bold", pad=4)
     ax2 = fig.add_subplot(gs[0, 1])
     cols = _series(ctx)
@@ -5732,7 +5873,13 @@ def histogram_distribution(ax, groups: Mapping[str, Sequence[float]], ctx: Conte
     ax.set_xlabel(xlabel or ctx.L("value"))
     ax.set_ylabel(ylabel or (ctx.L("density") if density else ctx.L("frequency")))
     if len(names) > 1:
-        ax.legend(loc="upper right", fontsize=mpl.rcParams["legend.fontsize"])
+        # Overlaid histograms can fill every corner when one bin spikes.
+        # Keep the key outside the data area; the panel grid provides a row
+        # gap or top margin for it.
+        ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0),
+                  ncol=min(len(names), 3), frameon=False,
+                  fontsize=mpl.rcParams["legend.fontsize"],
+                  handlelength=1.2, columnspacing=0.9, borderaxespad=0.2)
     clean(ax)
     if title:
         ax.set_title(title, loc="left", fontweight="bold", pad=4)

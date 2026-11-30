@@ -205,9 +205,13 @@ def _legacy_verdict(report):
     """
     tokens = "|".join(sorted(VERDICTS, key=len, reverse=True))
     tail = rf"({tokens})(?=$|\s|[（(：:，,。])"
-    overall = r"(?:整题(?:门禁)?|总体|最终|本阶段|评审|全题|本题)"
-    explicit = re.compile(rf"^(?:{overall}\s*(?:裁决|结论|门禁动作)\s*[:：]\s*|整题\s+){tail}", re.I)
-    loose = re.compile(rf"^(?:{overall}?\s*(?:裁决|结论|门禁动作)\s*[:：]\s*|整题\s+)?{tail}", re.I)
+    overall = r"(?:整题(?:门禁)?|总体|最终|本阶段|评审|全题|本题|overall|final|verdict|conclusion)"
+    explicit = re.compile(
+        rf"^(?:{overall}\s*(?:裁决|结论|门禁动作|verdict|decision|conclusion|result)\s*[:：]\s*|"
+        rf"整题\s+|(?:Overall|Final)\s+verdict\s*[:：]\s*){tail}", re.I)
+    loose = re.compile(
+        rf"^(?:{overall}?\s*(?:裁决|结论|门禁动作|verdict|decision|conclusion|result)\s*[:：]\s*|"
+        rf"整题\s+)?{tail}", re.I)
     strict, anything = set(), set()
     in_code = False
     for line in report.read_text(encoding="utf-8-sig", errors="replace").splitlines():

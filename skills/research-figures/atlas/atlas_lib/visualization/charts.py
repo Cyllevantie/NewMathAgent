@@ -326,7 +326,7 @@ def bars(ax, labels, groups, *, low=None, high=None, unit="", ylabel=None,
     ax.set_xticks(x, labels)
     ax.set_ylabel(ylabel or f"数值{f' / {unit}' if unit else ''}")
     if n > 1:
-        ax.legend(loc="upper center", bbox_to_anchor=(.5, -.12), ncol=n)
+        ax.legend(loc="lower center", bbox_to_anchor=(.5, 1.0), ncol=n)
     ax.grid(axis="y")
     return ax
 

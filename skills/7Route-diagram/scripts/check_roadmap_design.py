@@ -211,7 +211,7 @@ def _text_and_color_issues(root: Path, tree) -> list[str]:
         style = cell.get("style") or ""
         text = _plain(cell.get("value"))
         if text:
-            letter = language_check.panel_letter_problem(text)
+            letter = language_check.panel_letter_problem(text, allow_uppercase=False)
             if letter and letter not in seen:
                 seen.add(letter)
                 issues.append(f"fig_roadmap: {letter}")

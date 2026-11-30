@@ -10,12 +10,17 @@
 
 用法：
     python skills/14Layout-and-format/scripts/measure_layout.py <pdf> [--json out.json]
+        [--root <项目根>] [--template en/apmcm-latex]
 
 判据（任一不过 = FAIL）：
-  1. **规范行距 19.9pt 的占比 ≥ 15%**（12pt × 1.2 × 1.375 = 19.8pt，取整 19.9pt）。
+  1. **模板规范行距的占比达到阈值**：中文 19.9pt（12pt × 1.2 × 1.375 = 19.8pt，
+     取整 19.9pt，下限 15%）；英文目标 18.1pt（MCM 12pt × 1.2 × 1.25；
+     APMCM 11pt × 1.2 × 1.38 ≈ 18.2pt，下限 5%）。
      用占比而不是「众数」：公式密集的文档里超高行会成为众数，而正文行距完全正常。
      样本对数 < 20 时**不判定**并如实写「样本不足」（宁可不测，也不误判）。
-  2. **页边距**等于模板实际值（不是标称 2.5cm）：左 25.0 / 右 21.8 / 上 24.2 / 下 13.5 mm。
+  2. **页边距**按模板实际值（不是标称 2.5cm）：
+     中文左 25.0 / 右 21.8 / 上 24.2 / 下 13.5 mm，两边都判；
+     英文按模板 geometry，因 `\\raggedbottom` 只判**不得侵入**（实测可以更大，不能更小）。
 
 已验证的判别力（每条都做过破坏性对照）：
   ✅ 把 \\linespread{1.375} 改成 1.700 → 占比 76.2% → 0.2%，FAIL（32 页真实论文，509 样本）
@@ -43,6 +48,7 @@
 """
 import argparse, io, json, sys
 from collections import Counter
+from pathlib import Path
 
 try:
     import pymupdf
@@ -61,8 +67,67 @@ MARGIN_X_PT = 70.9          # 版心左边界（量测值），用于识别「�
 INDENT_TOL_PT = 6.0         # 贴左边界的容差
 TOP_BAND_MM = 22.0          # 正文上边界 24.2mm 再留 2mm 余量；整行在其上 = 页眉，不计入页边距
 
+# 每个模板族自己的版式常量。英文模板的 geometry 写在 main.tex 的 \geometry 里；
+# MCM 的基线 = 12pt × 1.2 × 1.25，APMCM 覆盖为 11pt × 1.2 × 1.38（≈18.2pt）。
+LAYOUT_PROFILES = {
+    "zh/cumcm-latex": {
+        "baseline": NOMINAL_BASELINE,
+        "margins": MARGINS_MM,
+        "margin_mode": "exact",
+        "min_share": MIN_NOMINAL_SHARE,
+    },
+    "en/apmcm-latex": {
+        "baseline": 18.1,
+        "margins": {"left": 31.8, "right": 31.8, "top": 26.4, "bottom": 26.4},
+        "margin_mode": "floor",
+        # 英文 scaffold/公式密集稿的正文行占比远低于中文；5% 是“规范值确实还在”
+        # 的地板，不是篇幅质量指标。\linespread 被覆盖时规范值会整体消失。
+        "min_share": 0.05,
+    },
+    "en/mcm-latex": {
+        "baseline": 18.1,
+        "margins": {"left": 25.4, "right": 25.4, "top": 25.4, "bottom": 25.4},
+        "margin_mode": "floor",
+        "min_share": 0.05,
+    },
+}
+DEFAULT_PROFILE = LAYOUT_PROFILES["zh/cumcm-latex"]
 
-def measure(pdf_path, expect_margins=True):
+
+def margin_issues(measured, targets, mode="exact", tol=MARGIN_TOL_MM):
+    """Compare measured margins with the template values.
+
+    ``exact`` is the Chinese template rule: both sides must match.  ``floor``
+    is for English templates whose ``\\raggedbottom`` leaves extra space at the
+    bottom: the measured value may be larger, never smaller (content must not
+    enter the margin).
+    """
+    issues = []
+    for key, want in targets.items():
+        have = measured.get(key)
+        if have is None:
+            continue
+        if mode == "floor":
+            if have < want - tol:
+                issues.append(f"{key} 页边距 {have}mm 侵入模板边界 "
+                              f"{want}mm（只许更大，不许更小）")
+        elif abs(have - want) > tol:
+            issues.append(f"{key} 页边距 {have}mm 偏离实测模板值 {want}mm")
+    return issues
+
+
+def measure(pdf_path, expect_margins=True, baseline=NOMINAL_BASELINE,
+            margin_targets=None, margin_mode="exact", margin_x_pt=None,
+            min_share=MIN_NOMINAL_SHARE):
+    """量行距与页边距。
+
+    ``margin_targets`` 缺省用 CUMCM 实测值；``margin_mode="floor"`` 只判实测值
+    不得小于模板值（英文模板的 ``\\raggedbottom`` 会让底部实测值偏大）。
+    ``margin_x_pt`` 是续行左边界；缺省由 ``margin_targets["left"]`` 换算。
+    """
+    margin_targets = dict(margin_targets or MARGINS_MM)
+    if margin_x_pt is None:
+        margin_x_pt = margin_targets["left"] / PT2MM
     doc = pymupdf.open(pdf_path)
     diffs = Counter()
     body_lines = 0
@@ -101,7 +166,7 @@ def measure(pdf_path, expect_margins=True):
         # 同页内按基线自上而下排序；「当前行贴左边界」= 与上一行同段
         lines.sort()
         for (y_prev, _), (y_cur, x_cur) in zip(lines, lines[1:]):
-            if abs(x_cur - MARGIN_X_PT) > INDENT_TOL_PT:
+            if abs(x_cur - margin_x_pt) > INDENT_TOL_PT:
                 continue                      # 段首行（缩进）→ 跨段，不计
             d = round(y_cur - y_prev, 1)
             if 0 < d < 60:
@@ -117,8 +182,11 @@ def measure(pdf_path, expect_margins=True):
     #   公式密集的文档里，超高行（\dfrac、嵌套上下标）的间距会盖过正文行成为众数
     #   —— 一份压测样张的众数是 31.6pt，而正文行距其实完全正常。
     #   正文行在任何真实论文里都占大头，查它的占比既稳又切题。
-    nominal_cnt = sum(c for v, c in diffs.items() if abs(v - NOMINAL_BASELINE) <= BASELINE_TOL)
-    nominal_share = nominal_cnt / total
+    if baseline is None:
+        nominal_cnt, nominal_share = 0, 0.0
+    else:
+        nominal_cnt = sum(c for v, c in diffs.items() if abs(v - baseline) <= BASELINE_TOL)
+        nominal_share = nominal_cnt / total
     main_val, main_cnt = diffs.most_common(1)[0]
     squeezed = {str(v): c for v, c in diffs.items() if v < main_val - SQUEEZE_TOL}
     page = doc[0].rect
@@ -141,18 +209,21 @@ def measure(pdf_path, expect_margins=True):
     enough = total >= MIN_PAIRS
     if not enough:
         skipped.append(f"行距判据样本不足（段内相邻行 {total} 对 < {MIN_PAIRS}），本次**不判定**")
-    if enough and nominal_share < MIN_NOMINAL_SHARE:
-        issues.append(f"规范行距 {NOMINAL_BASELINE}pt 只占正文行距的 {nominal_share:.1%}"
-                      f"（下限 {MIN_NOMINAL_SHARE:.0%}；实见 {diffs.most_common(3)}）—— "
+    if baseline is None:
+        skipped.append("未提供模板行距基线；本次不判行距")
+    elif enough and nominal_share < min_share:
+        issues.append(f"规范行距 {baseline}pt 只占正文行距的 {nominal_share:.1%}"
+                      f"（下限 {min_share:.0%}；实见 {diffs.most_common(3)}）—— "
                       f"\\linespread / 刚性化设置可能被覆盖，或正文被大量超高行挤走")
     if expect_margins:
-        for k, want in MARGINS_MM.items():
-            if abs(margins[k] - want) > MARGIN_TOL_MM:
-                issues.append(f"{k} 页边距 {margins[k]}mm 偏离实测模板值 {want}mm")
+        issues.extend(margin_issues(margins, margin_targets, margin_mode))
 
     return {
         "status": "FAIL" if issues else "PASS",
         "pages": doc.page_count,
+        "baseline_target_pt": baseline,
+        "baseline_min_share": min_share,
+        "margin_mode": margin_mode,
         "body_lines": body_lines,
         "intra_paragraph_pairs": total,
         "main_baseline_pt": main_val,
@@ -167,14 +238,50 @@ def measure(pdf_path, expect_margins=True):
     }
 
 
+def _paper_profile(pdf_path, root=None) -> tuple[Path, dict]:
+    """Read the active profile from the project containing ``paper/main.pdf``."""
+    root = Path(root).resolve() if root else Path(pdf_path).resolve().parent.parent
+    try:
+        if str(root) not in sys.path:
+            sys.path.insert(0, str(root))
+        from lib.paper_profile import active_profile
+        return root, active_profile(root)
+    except Exception:
+        return root, {}
+
+
+def profile_for(template=None, language=None) -> dict:
+    """Pick the layout constants for a template family.
+
+    Unknown English families fall back to the shared base (1in margins);
+    everything else falls back to the CUMCM profile.
+    """
+    if template in LAYOUT_PROFILES:
+        return LAYOUT_PROFILES[template]
+    if language == "en" or str(template or "").startswith("en/"):
+        return LAYOUT_PROFILES["en/mcm-latex"]
+    return DEFAULT_PROFILE
+
+
 def main():
     ap = argparse.ArgumentParser(description="量 PDF 的行距刚性与页边距")
     ap.add_argument("pdf")
     ap.add_argument("--json")
+    ap.add_argument("--root", help="项目根（默认从 pdf 路径推断）")
+    ap.add_argument("--template", help="模板族 id（默认读 runtime/effective_profile.json）")
     ap.add_argument("--no-margins", action="store_true",
                     help="跳过页边距检查（测非正文 PDF 时用）")
     args = ap.parse_args()
-    result = measure(args.pdf, expect_margins=not args.no_margins)
+    root, profile_data = _paper_profile(args.pdf, args.root)
+    template = args.template or profile_data.get("template")
+    language = profile_data.get("language")
+    profile = profile_for(template, language)
+    result = measure(args.pdf,
+                     expect_margins=not args.no_margins,
+                     baseline=profile["baseline"],
+                     margin_targets=profile["margins"],
+                     margin_mode=profile["margin_mode"],
+                     min_share=profile["min_share"])
     if args.json:
         io.open(args.json, "w", encoding="utf-8", newline="\n").write(
             json.dumps(result, ensure_ascii=False, indent=2))

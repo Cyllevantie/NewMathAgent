@@ -76,6 +76,19 @@ confidence_interval, standard_deviation, standard_error
 
 加新词时同时改中英两份 JSON，不要在图脚本里硬编码翻译。
 
+`reports/FIGURE_LABELS.json` 是**数据显示名规范**，不是中文→英文翻译表：
+
+```json
+{
+  "labels": {"raw_label": "中文显示名"},
+  "labels_en": {"raw_label": "English display name"}
+}
+```
+
+中文模板取 `labels`，英文模板取 `labels_en`；英文模板缺映射时保留原始标签，
+由 `language_check` 的英文分支报 CJK。数据类别优先交语义 id + 显示名，不要在
+图脚本里临时翻译中文句子。
+
 ## 6. 语言与图型
 
 - 中文图的面板标题可以短到 2–6 字（“径向剖面”“口径敏感性”）；英文图用 sentence case（“Radial profiles”“Caliber sensitivity”）。

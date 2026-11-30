@@ -23,7 +23,7 @@ python skills/research-figures/data-figures/scripts/audit_studio.py --root .
 
 - 登记：`figures/manifest.json` 是否覆盖所有已登记资产；未登记 PNG/PDF/SVG 报错；
 - 过期：sources / artifacts / script / `config/visualization.json` / 产像素模块的哈希是否变化；
-- 自动检查：字号、越界、图例压数据、文字互压、位图质量、drawio 版式；
+- 自动检查：字号、越界、多序列缺图例、图例压数据、文字互压、位图质量、drawio 版式；
 - 目检签名：`review` 是否对当前版本签名。
 
 `export()` 还会打印两类**不挡复核**的提醒（⑦ 自评要读）：
@@ -56,14 +56,16 @@ python skills/research-figures/data-figures/scripts/audit_studio.py --root .
 
 ### 读得清
 
-- [ ] 图例不压曲线；文字不压文字；轴标签没有被裁；
+- [ ] 每个多序列坐标区都有图例或逐序列直接标注；不能靠默认色让读者猜；
+- [ ] 图例不压曲线/柱；文字不压文字；轴标签没有被裁；
+- [ ] 稠密散点不是一坨实心点；点数多时 marker 已按密度缩小，配对线不过粗；
 - [ ] 字号 ≥ 模板下限（中文 7.5/7 pt，英文 6 pt）；
 - [ ] **信息密度**：有效绘图区占画布的大部分；没有“一大片空白只用上很小一块”
       （典型：右侧 55% 空白、九宫格只用了 1 格、色标只用了 2–3 档）；
 - [ ] 灰度打印下 ≥5 条序列仍能区分（线型/标记）；
 - [ ] 场图不是一片死色；低值平台有 gamma 或改剖面；
 - [ ] 色标有量与单位；同图多栏共用范围；
-- [ ] 面板短描述/标题对齐，不压数据；整图标题/面板字母由 `figure_text_guard` 拦截。
+- [ ] 面板短描述/标题对齐，不压数据；3+ 个异质面板按顺序用大写 A/B/C… 角标，2 个对比或同 claim 同字段不加；整图标题和小写 a/b/c 面板字母由 `figure_text_guard` 拦截。
 
 ### 说到做到
 

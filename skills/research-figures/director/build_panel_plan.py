@@ -16,8 +16,9 @@ A figure may instead declare ``layout``:
 * ``{"mode": "single", "margin_mm": ...}`` — one panel fills the content box.
 * ``{"mode": "side_by_side", "gap_mm": ..., "margin_mm": ...}``.
 * ``{"mode": "grid", "columns": 2, "last_row_full": true, ...}`` — equal
-  cells in row-major order; a short last row spans the content width.  Use
-  this for 3-4 panel composites instead of squeezing one row.
+  cells in row-major order; a short last row spans the content width.  With
+  ``last_row_full: false`` the short row keeps one cell width and is centred
+  as a block (a 2+1 figure reads as two over a centred one, not a left L).
 * ``{"mode": "mosaic", "columns": 2, "rows": 2, "column_widths": [0.62, 0.38],
   "slots": [[0,0,2,1],[0,1,1,1],[1,1,1,1]], ...}`` — arbitrary row/column
   spans.  This is how left-1/right-2, left-2/right-1 and 2×2 are expressed;
@@ -39,6 +40,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ATLAS = ROOT / "atlas"
 TAXONOMY = ATLAS / "taxonomy.json"
+# Templates that can draw their key above the panel.  A bottom-row key needs
+# room in the row gap; a top-row key needs a little more page margin.
+LEGEND_UP_ATLASES = {
+    "D14", "D16", "D37", "D45", "D55", "D59", "D61", "D72", "D74", "D95",
+    "D111", "D121", "D122", "D138", "D140", "D141",
+}
 for _path in (str(ROOT), str(ATLAS)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
@@ -138,6 +145,46 @@ def _margins(layout: dict) -> tuple[float, float, float, float]:
             float(raw.get("right", 12.0)), float(raw.get("top", 12.0)))
 
 
+def _grid_gap_y(panels: list[dict], gap: float, columns: int) -> float:
+    """Reserve vertical room for rotated tick labels above a following row.
+
+    A 60° label row can be 10–15 mm tall.  With the old single ``gap_mm`` it
+    entered the panel below, which then painted its white background over the
+    axis label.  Rows with a panel beneath them reserve that room; the last
+    row instead reserves room for a D16 legend drawn above its own bars.
+    """
+    columns = max(1, int(columns))
+    rows = (len(panels) + columns - 1) // columns
+    extra = 0.0
+    for index, panel in enumerate(panels):
+        if not isinstance(panel, dict):
+            continue
+        if index // columns == rows - 1:
+            # A bottom-row key is drawn above its own panel; it must live in
+            # the row gap, not in a figure-wide strip.
+            atlas = str(panel.get("atlas") or "")
+            if atlas == "D16":
+                extra = max(extra, 12.0)
+            elif atlas in LEGEND_UP_ATLASES:
+                extra = max(extra, 6.0)
+            continue
+        options = panel.get("options") or {}
+        raw = options.get("rotate_labels")
+        try:
+            angle = float(raw)
+        except (TypeError, ValueError):
+            continue
+        if angle >= 60:
+            extra = max(extra, 10.0)
+        elif angle >= 45:
+            extra = max(extra, 7.0)
+        elif angle >= 20:
+            extra = max(extra, 4.0)
+        elif angle >= 15:
+            extra = max(extra, 2.0)
+    return gap + extra
+
+
 def _layout_rects(panels: list[dict], width: float, height: float,
                   layout: dict, medium: dict[str, str],
                   cache: dict[str, tuple[float, float, float, float]]
@@ -145,6 +192,27 @@ def _layout_rects(panels: list[dict], width: float, height: float,
     mode = str(layout.get("mode") or "")
     left, bottom, right, top = _margins(layout)
     gap = float(layout.get("gap_mm", 10.0))
+    gap_y = float(layout.get("gap_y_mm", gap))
+    if mode == "mosaic":
+        slots = layout.get("slots") or []
+        top_panels = [panel for panel, slot in zip(panels, slots)
+                      if isinstance(slot, (list, tuple)) and int(slot[0]) == 0]
+    elif mode == "stack":
+        top_panels = panels[:1]
+    elif mode == "side_by_side":
+        top_panels = panels
+    elif mode == "grid":
+        top_panels = panels[:max(1, int(layout.get("columns") or 2))]
+    else:
+        top_panels = panels[:1]
+    if any(isinstance(panel, dict)
+           and str(panel.get("atlas") or "") in LEGEND_UP_ATLASES
+           for panel in top_panels):
+        # A top-row key sits above its own axes; give it two extra
+        # millimetres of page margin instead of letting it fall outside
+        # the canvas.  Mosaic slots can put a legend template on top even
+        # when it is not the first panel.
+        top += 2.0
     content_w = width - left - right
     content_h = height - top - bottom
     count = len(panels)
@@ -159,18 +227,27 @@ def _layout_rects(panels: list[dict], width: float, height: float,
         if columns < 1:
             raise ValueError("grid 布局的 columns 必须 >= 1")
         rows = (count + columns - 1) // columns
-        row_h = (content_h - gap * (rows - 1)) / rows
+        row_h = (content_h - gap_y * (rows - 1)) / rows
         full_last = bool(layout.get("last_row_full", True))
         rects = []
         for index in range(count):
             row, col = divmod(index, columns)
             in_row = min(columns, count - row * columns)
-            if row == rows - 1 and in_row < columns and full_last:
+            short_last = row == rows - 1 and in_row < columns
+            if short_last and full_last:
                 cell_w = (content_w - gap * (in_row - 1)) / in_row
+                row_x = left
             else:
                 cell_w = (content_w - gap * (columns - 1)) / columns
-            rects.append([left + col * (cell_w + gap),
-                          height - top - row_h - row * (row_h + gap),
+                # A grid with an incomplete last row would otherwise leave the
+                # singleton on the left.  Centre that row as a block so a
+                # 2+1 composition reads as 2 over a centred 1, not as a
+                # left-aligned L.
+                row_width = (in_row * cell_w + gap * (in_row - 1)
+                             if short_last else content_w)
+                row_x = left + (content_w - row_width) / 2.0 if short_last else left
+            rects.append([row_x + col * (cell_w + gap),
+                          height - top - row_h - row * (row_h + gap_y),
                           cell_w, row_h])
         return rects
     if mode == "mosaic":
@@ -187,12 +264,12 @@ def _layout_rects(panels: list[dict], width: float, height: float,
                 or abs(sum(float(v) for v in row_fracs) - 1.0) > 1e-6:
             raise ValueError("mosaic 的列宽/行高比例之和必须为 1")
         avail_w = content_w - gap * (cols - 1)
-        avail_h = content_h - gap * (rows - 1)
+        avail_h = content_h - gap_y * (rows - 1)
         col_ws = [avail_w * float(v) for v in col_fracs]
         row_hs = [avail_h * float(v) for v in row_fracs]
         xs = [left + sum(col_ws[:c]) + c * gap for c in range(cols)]
         # y is the bottom edge of each row (rect coordinates are bottom-left).
-        ys = [height - top - sum(row_hs[:r + 1]) - r * gap for r in range(rows)]
+        ys = [height - top - sum(row_hs[:r + 1]) - r * gap_y for r in range(rows)]
         rects = []
         occupied = set()
         for slot in slots:
@@ -211,12 +288,12 @@ def _layout_rects(panels: list[dict], width: float, height: float,
                 xs[c],
                 ys[r + rs - 1],
                 sum(col_ws[c:c + cs]) + gap * (cs - 1),
-                sum(row_hs[r:r + rs]) + gap * (rs - 1),
+                sum(row_hs[r:r + rs]) + gap_y * (rs - 1),
             ])
         return rects
     if mode != "stack":
         raise ValueError(f"未知 layout.mode={mode!r}")
-    row_h = (content_h - gap * (count - 1)) / count
+    row_h = (content_h - gap_y * (count - 1)) / count
     fractions = [_axes_fraction(ATLAS, str(p.get("atlas") or ""), medium, cache)
                  for p in panels]
     # Solve for a common axes box [L, R] such that every row's axes left and
@@ -241,7 +318,7 @@ def _layout_rects(panels: list[dict], width: float, height: float,
     for i, (l, _b, w, _h) in enumerate(fractions):
         rect_w = (R - L) / w
         x = L - l * rect_w
-        y = height - top - row_h - i * (row_h + gap)
+        y = height - top - row_h - i * (row_h + gap_y)
         rects.append([x, y, rect_w, row_h])
     return rects
 
@@ -299,6 +376,12 @@ def build(claims_doc: dict, map_doc: dict) -> dict:
             raise ValueError(f"{fid}: panels 必须是数组")
         count = len(raw_panels)
         layout = figure.get("layout") if isinstance(figure.get("layout"), dict) else {}
+        if layout.get("mode") in {"grid", "stack"} and "gap_y_mm" not in layout:
+            layout = dict(layout)
+            columns = (1 if layout.get("mode") == "stack"
+                       else int(layout.get("columns") or 2))
+            layout["gap_y_mm"] = _grid_gap_y(
+                raw_panels, float(layout.get("gap_mm", 10.0)), columns)
         layout_rects = _layout_rects(
             raw_panels, width, height, layout, _medium_map(), {}
         ) if layout.get("mode") else None

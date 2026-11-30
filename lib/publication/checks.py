@@ -8,7 +8,8 @@ from pathlib import Path
 
 from lib.visualization.evidence import path_in, sha, write_json
 
-KINDS = {"cover", "abstract", "contents", "body", "references", "ai_statement", "appendix"}
+KINDS = {"cover", "summary", "abstract", "contents", "body", "references",
+         "ai_statement", "appendix"}
 # 纸面尺寸容差（mm）：主 PDF 与附录 PDF 用**同一把尺子**，别让两处各写一个数再漂移。
 A4_TOLERANCE_MM = 0.5
 
@@ -45,6 +46,10 @@ def classify(total, mapping, policy):
     if "body" not in pages.values():
         raise ValueError("页面映射没有正文")
     counts = {kind: sum(v == kind for v in pages.values()) for kind in sorted(KINDS)}
+    if counts["references"] > 1:
+        raise ValueError(
+            f"References 最多 1 页（当前 {counts['references']} 页）——"
+            "请先收紧条目间距；仍超时删低价值条目后再重绑页面映射")
     forbidden = policy.get("forbidden_kinds", [])
     if not isinstance(forbidden, list) or not set(forbidden) <= KINDS:
         raise ValueError("禁止页面类别配置无效")
@@ -109,6 +114,9 @@ def boundary_page_issues(pdf, mapping, policy):
         return []
     if not isinstance(tol, (int, float)) or isinstance(tol, bool) or tol < 0:
         tol = 6
+    header_band = policy.get("header_band_pt", 0)
+    if not isinstance(header_band, (int, float)) or isinstance(header_band, bool) or header_band < 0:
+        header_band = 0
     out = []
     for span in (mapping.get("spans") or []):
         kind, first = span.get("kind"), span.get("first")
@@ -121,7 +129,8 @@ def boundary_page_issues(pdf, mapping, policy):
         tops = []
         for needle in wanted:
             if isinstance(needle, str) and needle:
-                tops += [r.y0 for r in page.search_for(needle)]
+                tops += [r.y0 for r in page.search_for(needle)
+                         if header_band <= 0 or r.y1 > header_band]
         if not tops:
             continue                      # 认不出标记 ⇒ 不判（见上面"宁可漏"）
         top = min(tops)
@@ -130,7 +139,9 @@ def boundary_page_issues(pdf, mapping, policy):
         #   同一行差 **0.0pt**，而"上一类漏两行下来"差 **55.5pt** ⇒ 6pt 分得干净。
         #   按"标记落在页面前 30%"判会放过 2–3 行的漏网 —— p31 的「八、」在 14.9% 处
         #   也判过，于是正文仍到 p31、计入 31 页；按"最上面那块文字"判才收得住。
-        _blocks = [b for b in page.get_text("blocks") if b[6] == 0 and str(b[4]).strip()]
+        _blocks = [b for b in page.get_text("blocks")
+                   if b[6] == 0 and str(b[4]).strip()
+                   and (header_band <= 0 or b[1] >= header_band)]
         if not _blocks:
             continue                      # 整页没有文字块（纯图页）⇒ 不判
         first_y = min(b[1] for b in _blocks)
@@ -468,20 +479,51 @@ def kind_fills(pdf, mapping, policy):
 
 
 def _load_structure(root):
-    """Load paper/structure.json if present; malformed files are ignored here.
+    """Load the active paper profile; malformed files are ignored here.
 
-    Structure validity is reported by `lib.paper_structure.check`; publication only
-    needs the fields for page markers / abstract location. Legacy workspaces have
-    no structure.json and keep the old policy.
+    `lib.paper_profile.active_profile` applies the same frontend-selection
+    precedence as the server, so switching templates updates page policy even
+    before ⑨ rewrites a stale `paper/structure.json`. Legacy workspaces have
+    neither file and keep the old policy.
     """
-    p = Path(root) / "paper/structure.json"
-    if not p.is_file():
-        return None
-    try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    return data if isinstance(data, dict) else None
+    from lib.paper_profile import active_profile
+    data = active_profile(root)
+    return data or None
+
+
+def policy_path(root):
+    """Resolve the publication policy from the active paper structure.
+
+    Templates declare ``publication`` in ``structure.default.json``; the
+    generated ``paper/structure.json`` carries it into the run.  Legacy CUMCM
+    workspaces keep ``config/publication.json``.
+    """
+    root = Path(root)
+    structure = _load_structure(root) or {}
+    if not structure:
+        try:
+            profile = json.loads((root / "runtime/effective_profile.json")
+                                 .read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            profile = {}
+        if isinstance(profile, dict):
+            structure = profile
+    rel = str(structure.get("publication") or "").strip()
+    if rel:
+        candidate = Path(rel)
+        if not candidate.is_absolute():
+            candidate = root / candidate
+        if candidate.is_file():
+            return candidate
+    return root / "config/publication.json"
+
+
+def load_policy(root):
+    path = policy_path(root)
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{path.as_posix()} 必须是对象")
+    return data
 
 
 def effective_policy(root, policy):
@@ -492,7 +534,7 @@ def effective_policy(root, policy):
     out = dict(policy)
     kinds = structure.get("page_kinds")
     if isinstance(kinds, dict):
-        out["require_appendix"] = "appendix" in kinds
+        out["require_appendix"] = bool(policy.get("require_appendix")) and "appendix" in kinds
         groups = []
         for group in policy.get("max_group_pages") or []:
             kept = [k for k in group.get("kinds", []) if k in kinds]
@@ -512,10 +554,10 @@ def effective_policy(root, policy):
 def appendix_pdf_issues(root):
     """附录 PDF（`paper_appendix/main.pdf`）的纸面与大小 —— 主 PDF 的那两条判据这里也要有。
 
-    为什么单列：`inspect()` 只打开 `paper/main.pdf`。附录是**另一个工程、另一个 PDF**，
-    它的 A4 与 `max_pdf_bytes` 上限需要独立机械判据 —— 排成 Letter / 超 20MB
-    会一路绿到交付。容差与主 PDF 共用 `A4_TOLERANCE_MM`，大小上限读同一份
-    `config/publication.json` 的 `max_pdf_bytes`。
+    为什么单列：`inspect()` 只打开 `paper/main.pdf`。附录是**另一个工程、另一个 PDF**
+    （CUMCM 的提交件；APMCM 的可选支撑件），它的 A4 与 `max_pdf_bytes` 上限需要独立
+    机械判据 —— 排成 Letter / 超限会一路绿到交付。容差与主 PDF 共用
+    `A4_TOLERANCE_MM`，大小上限读当前模板的 publication policy。
 
     PyMuPDF 不可用（或附录还没产出）时**跳过**：环境缺库不该变成"附录不合格"。
     PDF 打不开也跳过 —— "文件坏了"不由这条判据回答（它只量纸面与大小）。
@@ -529,7 +571,7 @@ def appendix_pdf_issues(root):
     except ImportError:
         return []
     try:
-        policy = json.loads((root / "config/publication.json").read_text(encoding="utf-8-sig"))
+        policy = load_policy(root)
     except (OSError, ValueError):
         policy = {}
     if not isinstance(policy, dict):
@@ -564,11 +606,9 @@ def inspect(root):
               "prose_issues": [], "kind_fills": {}}
     try:
         import pymupdf as fitz
-        policy_path = path_in(root, "config/publication.json")
         mapping_path = path_in(root, "paper/page-map.json")
         pdf_path = path_in(root, "paper/main.pdf")
-        policy = json.loads(policy_path.read_text(encoding="utf-8-sig"))
-        policy = effective_policy(root, policy)
+        policy = effective_policy(root, load_policy(root))
         mapping = json.loads(mapping_path.read_text(encoding="utf-8-sig"))
         pdf_hash = sha(pdf_path)
         if mapping.get("pdf_sha256") != pdf_hash:
@@ -697,7 +737,7 @@ def bind_map(root, spec):
     import pymupdf as fitz
     pdf = root / "paper/main.pdf"
     data = json.loads(Path(spec).read_text(encoding="utf-8-sig"))
-    policy = json.loads((root / "config/publication.json").read_text(encoding="utf-8-sig"))
+    policy = effective_policy(root, load_policy(root))
     with fitz.open(pdf) as document:
         classify(len(document), data, policy)
         # 边界页归属也在这里拦：**不诚实的映射根本绑不上盘**（见 `boundary_page_issues`）。

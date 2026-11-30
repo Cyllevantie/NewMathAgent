@@ -1,10 +1,9 @@
 # -*- coding: utf-8 -*-
 """出图后的两道机器闸门：**位图三查** 与 **图例压数据**。
 
-`q1_profiles` 左面板的图例是 `legend(ncol=2, loc="upper left")`，而 `charts.style()`
-全局设了 `legend.frameon: False` —— 图例**没有底色**，曲线直接从 `t = 1200 s` /
-`t = 1800 s` 两行字上穿过去，标签读不出来；两列排布还让 `数值解 1800 s` 与
-`级数解 1800 s` 挤成一行。人眼一看就废，机器却查不出来 —— `export()` 只管字号与
+`q1_profiles` 左面板的图例是 `legend(ncol=2, loc="upper left")`；两列排布会让
+`数值解 1800 s` 与 `级数解 1800 s` 挤成一行，图例框也会从 `t = 1200 s` /
+`t = 1800 s` 两行字上压过去。人眼一看就废，机器却查不出来 —— `export()` 只管字号与
 出画布，管不到"图例盖住数据"，所以这一条要单独守。
 
 位图三查：分辨率下限 / 近似纯色 / 边界暗像素比例。
@@ -257,7 +256,7 @@ class EdgeBandTests(unittest.TestCase):
 
 class StyleDefaultsTests(unittest.TestCase):
     def test_the_legend_has_a_background_by_default(self):
-        """全局 `legend.frameon: False` 让图例没有底色，曲线穿字而过 —— 默认必须是 True。
+        """图例默认必须有底色；改成无底色时，曲线会从标签上穿过去。
 
         这条钉住默认值 —— 谁要改回 False，得先解释怎么保证图例永远落不到数据上。
         """

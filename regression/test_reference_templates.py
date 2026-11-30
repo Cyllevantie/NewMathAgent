@@ -79,7 +79,9 @@ class ReferenceTemplateTests(unittest.TestCase):
         self.assertIn("1800", panel["options"]["title"])
 
     def test_event_timeline_labels_are_chinese(self):
-        ctx = studio.context(PROJECT)
+        # The test is about the Chinese label map, not about whichever
+        # template the current delivery happens to use.
+        ctx = studio.context(PROJECT, template="zh/cumcm-latex")
         with studio.style(ctx, width_mm=80):
             fig = studio.canvas(ctx, width_mm=80, height_mm=40,
                                 constrained=False)

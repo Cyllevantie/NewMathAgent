@@ -91,7 +91,7 @@
 | `taylor-diagram` | `model × correlation × std × reference_std` | 多模型形状+幅度同时比较 | 只有两个模型；不可比 | `horizontal-dot-interval` |
 | `radar` | `method × dimension × value` + 归一化范围 | 3–8 维指纹；少量方法 | 维度 >8；量纲不可比 | `grouped-bars` / `matrix-heatmap` |
 | `chord-diagram` | `source × target × weight` | 来源-去向流量/连接 | 连接稀疏；用矩阵更清楚 | `matrix-heatmap` |
-| `multipanel-grid` | panel spec 列表：id/type/source/宽高比 | 多面板总装；共享图例 | 面板无叙事关系 | `hero-evidence` |
+| `multipanel-grid` | panel spec 列表：id/type/source/宽高比 | 多面板总装；图例随各面板放在上方 | 面板无叙事关系 | `hero-evidence` |
 
 ## 6. 3D 与示意
 

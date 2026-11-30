@@ -27,6 +27,7 @@ A.1 及其正文才能保持挨着。
 用法：
 
     python lib/web/appendix_demo_figure.py --png demo/shot_1_default.png --intro _tmp/demo_intro.tex
+    python lib/web/appendix_demo_figure.py --target main --png demo/shot_1_default.png --intro _tmp/demo_intro.tex
     python lib/web/appendix_demo_figure.py --png <png> --intro <txt> --root <其它工作区> --json
 """
 import argparse
@@ -36,6 +37,8 @@ import shutil
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
@@ -43,6 +46,14 @@ except Exception:
 
 APPENDIX_TEX = "paper_appendix/sections/A_appendix.tex"
 APPENDIX_FIGDIR = "paper_appendix/figures"
+# APMCM main-PDF appendix: A.1 is reserved for the demo, so no figure-number
+# shifting is needed (A.2/A.3 are fixed headings in the template).
+MAIN_APPENDIX_TEX = "paper/sections/A1_appendix.tex"
+MAIN_APPENDIX_FIGDIR = "paper/figures"
+MAIN_DEMO_FIGURE_ID = "fig_demo"
+MAIN_DEMO_CAPTION = "Interactive demo console"
+MAIN_BLOCK_BEGIN = "% >>> APMCM demo block"
+MAIN_BLOCK_END = "% <<< APMCM demo block"
 # 判断「上一轮插过没有」只看这一个标识，别去猜图题文字。
 DEMO_FIGURE_ID = "demo_shot"
 DEMO_CAPTION = "交互式网页首屏"
@@ -50,11 +61,14 @@ DEMO_CAPTION = "交互式网页首屏"
 # 用**不带括号**的写法：小节标题里不加全角括号。
 #   带全角括号的写法是错的，别照抄。
 DEMO_HEADING = "demo 交互式网页与工程实现展示"
+# 英文模板的同一段文案；中文模板继续用上面的默认值。
+DEMO_CAPTION_EN = "Interactive web demo (first screen)"
+DEMO_HEADING_EN = "Interactive Web Demo and Implementation"
 # 整段的界标：重跑时按它**整段**替换，理由见模块 docstring。
 BLOCK_BEGIN = "% >>> demo 展示段（⑯ 自动生成，重跑会整段替换，别手改这一段）"
 BLOCK_END = "% <<< demo 展示段"
-# 图号：`图 A3` / `图 A12`（容忍中间空格）。只在**附录**里用，表号是另一套（表 A1…）。
-FIG_LABEL_RE = re.compile(r"图\s*A(\d+)")
+# 图号：`图 A3` / `Figure A12`（容忍中间空格）。只在**附录**里用，表号是另一套。
+FIG_LABEL_RE = re.compile(r"(?:图|Figure)\s*A(\d+)", re.I)
 # `\appfigure[宽]{文件}{图题}` —— 宽可选，文件与图题不含嵌套花括号。
 APPFIGURE_RE = re.compile(r"\\appfigure(?:\[[^\]]*\])?\{([^{}]*)\}\{([^{}]*)\}")
 # 小节标题（附录里一律是带星号的 `\subsection*`，见 A_appendix.tex 顶部那段约定）
@@ -112,21 +126,44 @@ def _strip_demo_block(text):
     return "\n".join(kept), n
 
 
-def _build_block(intro: str, caption: str):
-    """整段的行列表：标题 / 图 A1 / 介绍。编号写死 `图 A1` —— 它就是最前面那一张。"""
+def _paper_language(root: Path) -> str:
+    try:
+        from lib.paper_profile import active_language
+        return active_language(root)
+    except Exception:
+        try:
+            data = json.loads((Path(root) / "paper/structure.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return "zh"
+        return "en" if str((data or {}).get("language") or "") == "en" else "zh"
+
+
+def _demo_text(language: str) -> tuple[str, str, str]:
+    """(heading, default caption, figure-label prefix)."""
+    if language == "en":
+        return DEMO_HEADING_EN, DEMO_CAPTION_EN, "Figure A1: "
+    return DEMO_HEADING, DEMO_CAPTION, "图 A1："
+
+
+def _build_block(intro: str, caption: str, language: str = "zh"):
+    """整段的行列表：标题 / 首图 / 介绍。首图编号写死 A1 —— 它就是最前面那一张。"""
+    heading, _, label = _demo_text(language)
     body = [l for l in _latex_safe(intro).strip().split("\n")]
     return [BLOCK_BEGIN,
-            f"\\subsection*{{{DEMO_HEADING}}}",
+            f"\\subsection*{{{heading}}}",
             "",
-            f"\\appfigure[\\textwidth]{{{DEMO_FIGURE_ID}}}{{图 A1：{caption}}}",
+            f"\\appfigure[\\textwidth]{{{DEMO_FIGURE_ID}}}{{{label}{caption}}}",
             "",
             *body,
             BLOCK_END]
 
 
-def ensure_demo_figure(root, png, intro, caption=DEMO_CAPTION):
+def ensure_demo_figure(root, png, intro, caption=None, language=None):
     """把 demo 整段安到附录最前面。`intro` 是那几段介绍（纯文本）。"""
     root = Path(root)
+    language = language or _paper_language(root)
+    heading, default_caption, label = _demo_text(language)
+    caption = default_caption if caption is None else caption
     tex = root / APPENDIX_TEX
     if not tex.is_file():
         raise FileNotFoundError(f"找不到附录正文：{APPENDIX_TEX}")
@@ -154,8 +191,9 @@ def ensure_demo_figure(root, png, intro, caption=DEMO_CAPTION):
     mapping = {old: i + 2 for i, old in enumerate(old_nums)}
     # 先把映射整个算完再替换 —— 边替边算会把刚写进去的新号再映射一次。
     if mapping:
+        prefix = "Figure" if language == "en" else "图"
         text = FIG_LABEL_RE.sub(
-            lambda m: f"图 A{mapping.get(int(m.group(1)), int(m.group(1)))}", text)
+            lambda m: f"{prefix} A{mapping.get(int(m.group(1)), int(m.group(1)))}", text)
 
     # 3) 图件落盘（.pdf 供 LaTeX，.png 留档，与根 figures/ 的惯例一致）
 
@@ -168,22 +206,96 @@ def ensure_demo_figure(root, png, intro, caption=DEMO_CAPTION):
 
     lines = text.split("\n")
     at = next((i for i, l in enumerate(lines) if SUBSECTION_RE.match(l)), 0)
-    block = _build_block(intro, caption)
+    block = _build_block(intro, caption, language)
     while at > 0 and not lines[at - 1].strip():      # 别攒空行：紧跟在本段前的空行先吃掉
         at -= 1
     lines[at:at] = block + [""]
     tex.write_bytes("\n".join(lines).encode("utf-8"))
     return {"tex": str(tex), "dropped": n_dropped, "figures": mapping,
-            "figdir": str(figdir), "heading": DEMO_HEADING,
+            "figdir": str(figdir), "heading": heading, "language": language,
             "intro_lines": len(block) - 6}
+
+
+def _build_main_block(intro: str, caption: str) -> list[str]:
+    """A.1 block: heading / intro / screenshot.  A.1 is fixed, so no renumbering."""
+    return [MAIN_BLOCK_BEGIN,
+            r"\subsection*{A.1 Interactive Demo}",
+            "",
+            _latex_safe(intro).strip(),
+            "",
+            f"\\appfigure[0.92\\textwidth]{{{MAIN_DEMO_FIGURE_ID}}}{{{caption}}}",
+            MAIN_BLOCK_END]
+
+
+def _replace_main_demo_block(text: str, block: list[str]) -> str:
+    """Replace the marked block, or the existing A.1 section, or insert after Appendix."""
+    lines = text.split("\n")
+    start = next((i for i, line in enumerate(lines) if line.startswith(MAIN_BLOCK_BEGIN)),
+                 None)
+    if start is not None:
+        end = next((i for i in range(start + 1, len(lines))
+                    if lines[i].startswith(MAIN_BLOCK_END)), None)
+        if end is not None:
+            lines[start:end + 1] = block
+            return "\n".join(lines)
+    a1 = next((i for i, line in enumerate(lines)
+               if line.startswith(r"\subsection*{A.1")), None)
+    if a1 is not None:
+        end = next((i for i in range(a1 + 1, len(lines))
+                    if lines[i].startswith(r"\subsection*")), len(lines))
+        lines[a1:end] = block + [""]
+        return "\n".join(lines)
+    section = next((i for i, line in enumerate(lines)
+                    if line.startswith(r"\section{Appendix}")
+                    or line.startswith(r"\section*{Appendix}")), None)
+    at = (section + 1) if section is not None else 0
+    while at < len(lines) and not lines[at].strip():
+        at += 1
+    lines[at:at] = block + [""]
+    return "\n".join(lines)
+
+
+def ensure_main_appendix_demo(root, png, intro, caption=None):
+    """Put the demo screenshot in A.1 of the APMCM main-PDF appendix.
+
+    The template reserves A.1 and uses ``\\IfFileExists`` so it compiles before
+    the screenshot exists.  This helper copies the PNG into ``paper/figures/``
+    and replaces the marked block with the final heading + intro + figure.
+    """
+    root = Path(root)
+    tex = root / MAIN_APPENDIX_TEX
+    if not tex.is_file():
+        raise FileNotFoundError(f"找不到主 PDF 附录：{MAIN_APPENDIX_TEX}")
+    png = Path(png)
+    if not png.is_file():
+        raise FileNotFoundError(f"找不到截图：{png}")
+    if not (intro or "").strip():
+        raise ValueError("介绍是空的 —— 这一段要「标题 + 图 + 介绍」，不能只插图")
+    figdir = root / MAIN_APPENDIX_FIGDIR
+    figdir.mkdir(parents=True, exist_ok=True)
+    _png_to_pdf(png, figdir / f"{MAIN_DEMO_FIGURE_ID}.pdf")
+    shutil.copy2(png, figdir / f"{MAIN_DEMO_FIGURE_ID}.png")
+    caption = MAIN_DEMO_CAPTION if caption is None else caption
+    text = tex.read_text(encoding="utf-8")
+    block = _build_main_block(intro, caption)
+    tex.write_text(_replace_main_demo_block(text, block), encoding="utf-8")
+    return {"tex": str(tex), "figdir": str(figdir),
+            "caption": caption, "heading": "A.1 Interactive Demo",
+            "intro_lines": len(block) - 6, "target": "main"}
 
 
 def main():
     ap = argparse.ArgumentParser(description="把 demo 整段（标题+图A1+介绍）安进附录最前面")
+    ap.add_argument("--target", choices=("appendix", "main"), default="appendix",
+                    help="appendix=独立 paper_appendix（CUMCM 默认）；"
+                         "main=APMCM 主 PDF 的 A.1")
     ap.add_argument("--png", required=True, help="⑯ 截出来的那张首屏图")
     ap.add_argument("--intro", required=True, help="那几段介绍的纯文本文件（UTF-8）")
     ap.add_argument("--root", type=Path, default=Path.cwd())
-    ap.add_argument("--caption", default=DEMO_CAPTION)
+    ap.add_argument("--caption", default=None,
+                    help="图题；默认按 paper/structure.json.language 选中英文文案")
+    ap.add_argument("--language", choices=("zh", "en"), default=None,
+                    help="覆盖论文语言；默认读 paper/structure.json")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     try:
@@ -192,14 +304,25 @@ def main():
         print(f"读不到介绍文件：{e}")
         return 1
     try:
-        r = ensure_demo_figure(args.root.resolve(), args.png, intro, args.caption)
+        if args.target == "main":
+            r = ensure_main_appendix_demo(args.root.resolve(), args.png, intro,
+                                          args.caption)
+        else:
+            r = ensure_demo_figure(args.root.resolve(), args.png, intro,
+                                   args.caption, args.language)
     except (OSError, ValueError) as e:
         print(f"插入失败：{e}")
         return 1
     if args.json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
+    elif args.target == "main":
+        print(f"已把 demo 安到主 PDF 附录 A.1：「{r['heading']}」+ "
+              f"{r['intro_lines']} 行介绍")
+        print("  重编译 paper/main.pdf 后按 lib.publication 的提示重绑页面映射")
     else:
-        print(f"已把 demo 整段安到附录最前面：「{r['heading']}」+ 图 A1 + {r['intro_lines']} 行介绍")
+        label = "Figure A1" if r.get("language") == "en" else "图 A1"
+        print(f"已把 demo 整段安到附录最前面：「{r['heading']}」+ {label} + "
+              f"{r['intro_lines']} 行介绍")
         print(f"  原有 {len(r['figures'])} 张图号已顺延：{r['figures']}")
     return 0
 

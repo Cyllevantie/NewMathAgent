@@ -1,6 +1,6 @@
 ---
 name: 2Modeling-design
-description: "数学建模赛题分析与建模设计合并阶段。用于读取题面和附件，完成子问题拆解、数据理解、假设预检、变量定义、模型公式、目标函数、约束条件、求解策略和可交给代码实现的建模报告。"
+description: "数学建模赛题分析与建模设计合并阶段。用于读取题面和附件，完成子问题拆解、数据理解、假设预检、变量定义、模型公式、目标函数、约束条件、求解策略和可交给代码实现的建模报告，并交付只含事实、不含图决策的方法清单（METHODS.json）。"
 allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebFetch
 ---
 
@@ -50,6 +50,14 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
   - 每个关键假设/建模决策附一行"为什么"，让评审员能据以判断是否偏离题意/机理。
   - 「创新点与取舍」小节：基线卡、候选表、六项硬门槛评分、采用/不用的理由；只把 `kind=innovation` 且有实测/可证伪增量、主答案守住护栏的叫“核心创新”；其余 innovation 叫 `supporting`，contribution 叫「模型特点与关键处理」。schema 与反模式见 `references/innovation-ledger.md`。
   - 报告带版本号与修订历史（评审回执如何被吸收）。
+- `reports/METHODS.json`（本阶段的**方法事实清单**，供 ⑦ 判断是否需要机理图）：
+  只列需要图/机理判断的模型对象、变换、边界、中心数值方案、事件判据、数据处理链或算法回路
+  （通常 3–8 条），写 `method_id/name/kind/problem/statement/equations/objects/relations/where_used`；
+  **不写** `draw/skip/merge/integrate/figure_id/target/necessity`、`why_diagram`、
+  `visual_kind` 等图决策字段。schema 与示例见
+  `../7Route-diagram/references/mechanism-decisions.md`。没有方法级对象时写空
+  `methods` + `no_methods_reason`；收尾跑
+  `python skills/7Route-diagram/scripts/check_mechanism_decisions.py --root . --stage analysis`。
 - `reports/INNOVATION_LEDGER.json`（本阶段必写的**设计台账**；③ 只读它。
   ④⑥⑨ 分别写 `INNOVATION_MEASUREMENT.json` / `INNOVATION_ROBUSTNESS.json` /
   `INNOVATION_PAPER.json`，**不得回写设计台账**）：
@@ -346,6 +354,9 @@ contribution** 用 `key_processing` / note 写成「关键处理X」；不能写
    要重跑缺口的视角。`check_innovation --stage design` 会逐视角核对。
 5. 子 agent 不可用（CLI 禁用 Agent）时，退回主 agent 自己按 A/B/C/D 四个视角各写 3 条（D=closure；纯优化/决策题可用 optimization 顶 D），
    不要卡住阶段。
+6. 某个视角候选过薄或四份候选重叠 >50%、需要补位时，从 `references/ideation-lenses.md`
+   选 1 个 lens 改写该子 agent 的追问。lens 只改变提问角度，不新增 `panel.lenses` 取值；
+   候选仍按 Step 3.7 评分并写进台账。
 
 硬约束：
 
@@ -394,6 +405,9 @@ innovation + 3 个 contribution**。每个 adopted 必须写 `kill_if`：④ 测
   0 adopted 本身退回**。若确实没有可 adopted 的项，② 如实写 `no_adoption_reason`，⑨ 可在
   §2.4 把**已降级的 contribution** 登记为 `key_processing`（不是 adopted、不是创新）收口；
   `no_adoption_reason` 不是“论文可以没有关键处理”的许可证。
+
+**协议条款**：凡是“只用/必须/不得/写死”的拟合、选择、重采样、评价规则，都是预注册协议。
+③ 通过后，② 不能为了迁就实现改句子；要改就出新版设计并回 ③ 复评，写清触发证据与变更理由。
 
 **证据层（报告必写，不单独设机械门槛）**：每条 adopted 写清结论最多能说到哪一层——
 解析/制造解、网格/时间收敛、边界/情景对照、守恒闭合、实验/文献。网格收敛不能证明物理正确，
@@ -528,7 +542,16 @@ python lib/web/check_innovation.py --stage design
 测不了的项写 rejected + 理由。尤其检查 innovation 的主答案护栏：如果创新会让主答案
 大幅偏离基线又拿不出独立证据，先按模型没闭合处理，不要写成“创新点”。
 
-### ③ 返修台账（被门禁退回过的轮次必做）
+### ③ 方法事实清单
+
+```bash
+python skills/7Route-diagram/scripts/check_mechanism_decisions.py --root . --stage analysis
+```
+
+不过就当场修 `reports/METHODS.json`：漏了对象/关系/公式、method_id 重复、或把
+`draw/skip/figure_id` 等图决策写进事实层，都会被打回。
+
+### ④ 返修台账（被门禁退回过的轮次必做）
 
 ```bash
 python lib/web/check_receipts.py

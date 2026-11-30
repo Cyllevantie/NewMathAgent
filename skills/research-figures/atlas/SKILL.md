@@ -238,7 +238,11 @@ circle / polygon / hull / sector / annulus，另有 `lines` / `rays` / `points` 
 所有模板遵守同一组约定：
 
 - 标题/轴：`title`、`xlabel`、`ylabel`、`logx`、`logy`
-- 图例：`legend`、`legend_loc`、`legend_ncol`
+- 图例：`legend`、`legend_loc`、`legend_ncol`。多序列面板不得用 `legend: false`
+  关闭键；图例画在对应面板上方，超过 4 条 series 用紧凑多列，不合成整图级图例。
+- 分类着色：`color_by`（与类别逐行对齐的组标签）、`color_map`（组标签→颜色）；
+  D72/D141 支持。未被 `field_map` 使用的分类字段可由 `build_specs` 自动提升为
+  `color_by`，避免多物理量全部用默认蓝。
 - 数值标签：`value_labels`、`value_fmt`
 - 判据/参考线：`reference` / `level` / `hline`，配 `reference_label` / `level_label` / `hline_label`。
   **模板不再默认画 0.15 判据线**；demo 需要时在 `demo_data()` 里显式给。

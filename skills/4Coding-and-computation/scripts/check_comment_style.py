@@ -14,10 +14,14 @@
 
 `--strict` 额外禁止历史复盘式注释：带 `20xx-xx` 日期、`事故/旧版/以前/
 曾经` 的历史复盘。长背景放 docs/，代码里只留一句可执行的警告。
+
+注释语言随模板：`--language auto`（默认）读 `runtime/effective_profile.json`；
+英文模板的注释/docstring 出现中文即报 ``language`` 问题。
 """
 from __future__ import annotations
 
 import argparse
+import ast
 import io
 import json
 import re
@@ -35,6 +39,47 @@ _BLOCK_BANNER_RE = re.compile(r"^\s*(?:/\*\*?|\*)\s*([-=*_#~])\1{2,}")
 # 历史复盘：日期戳或版本对比。只用于 --strict。
 _NARRATIVE_RE = re.compile(
     r"(?<![\w-])(?:19|20)\d{2}\s*[-年/.]|事故|旧版|以前|曾经")
+_CJK_RE = re.compile(r"[㐀-䶿一-鿿]")
+
+
+def _language(root: Path, requested: str = "auto") -> str:
+    """Resolve ``auto`` from the active paper profile; unknown roots stay Chinese."""
+    if requested in {"zh", "en"}:
+        return requested
+    try:
+        data = json.loads((Path(root) / "runtime/effective_profile.json")
+                          .read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError, TypeError):
+        return "zh"
+    language = data.get("language")
+    if language in {"zh", "en"}:
+        return language
+    template = str(data.get("template") or "")
+    if template.startswith("en/"):
+        return "en"
+    if template.startswith("zh/"):
+        return "zh"
+    return "zh"
+
+
+def _docstring_tokens(text: str):
+    """Yield ``(line, docstring)`` for module/class/function docstrings."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                                 ast.AsyncFunctionDef)):
+            continue
+        body = getattr(node, "body", None) or []
+        if not body:
+            continue
+        first = body[0]
+        if (isinstance(first, ast.Expr)
+                and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)):
+            yield first.lineno, first.value.value
 
 
 def _comment_tokens(text: str):
@@ -54,9 +99,10 @@ def _excluded(path: Path, root: Path) -> bool:
 
 
 def find_issues(root: Path, files: list[str] | None = None, strict: bool = False,
-                include_skills: bool = False) -> list[dict]:
+                include_skills: bool = False, language: str = "auto") -> list[dict]:
     root = Path(root).resolve()
     code = root / "code"
+    language = _language(root, language)
     issues: list[dict] = []
     if files:
         paths = []
@@ -99,6 +145,19 @@ def find_issues(root: Path, files: list[str] | None = None, strict: bool = False
                                "line": i,
                                "kind": "narrative",
                                "text": stripped[:160]})
+            if language == "en" and _CJK_RE.search(stripped):
+                issues.append({"file": path.relative_to(root).as_posix(),
+                               "line": i,
+                               "kind": "language",
+                               "text": stripped[:160]})
+        if language == "en":
+            for i, docstring in _docstring_tokens(text):
+                if not _CJK_RE.search(docstring):
+                    continue
+                issues.append({"file": path.relative_to(root).as_posix(),
+                               "line": i,
+                               "kind": "language",
+                               "text": " ".join(docstring.split())[:160]})
     return issues
 
 
@@ -112,10 +171,13 @@ def main() -> int:
                     help="同时禁止日期/事故/旧版式历史复盘注释")
     ap.add_argument("--include-skills", action="store_true",
                     help="同时扫描 skills/**/*.py（技能脚本也用同一套注释风格）")
+    ap.add_argument("--language", choices=("auto", "zh", "en"), default="auto",
+                    help="注释语言；auto 读 runtime/effective_profile.json（默认）")
     args = ap.parse_args()
     root = args.root.resolve()
     issues = find_issues(root, args.files or None, strict=args.strict,
-                         include_skills=args.include_skills)
+                         include_skills=args.include_skills,
+                         language=args.language)
     result = {"schema_version": 1, "root": str(root),
               "status": "PASS" if not issues else "FAIL",
               "issues": issues}
@@ -124,14 +186,21 @@ def main() -> int:
     else:
         if issues:
             kinds = {it.get("kind", "banner") for it in issues}
-            what = "装饰性注释横幅" if kinds == {"banner"} else "注释风格问题（横幅/历史复盘）"
+            if kinds == {"banner"}:
+                what = "装饰性注释横幅"
+            elif kinds == {"language"}:
+                what = "非英文注释/docstring"
+            else:
+                what = "注释风格问题（横幅/历史复盘/语言）"
             print(f"FAIL: {len(issues)} 处{what}")
             for it in issues[:80]:
                 print(f"  {it['file']}:{it['line']}: {it['text']}")
             if len(issues) > 80:
                 print(f"  ... 还有 {len(issues) - 80} 处")
         else:
-            print("PASS: 未发现装饰性注释横幅" + ("或历史复盘注释" if args.strict else ""))
+            print("PASS: 未发现装饰性注释横幅"
+                  + ("或历史复盘注释" if args.strict else "")
+                  + ("或非英文注释" if args.language == "en" else ""))
     return 0 if not issues else 1
 
 

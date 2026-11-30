@@ -215,7 +215,7 @@ class DesignLayerTests(unittest.TestCase):
             "xlim": [-4, 4], "ylim": [-3, 3],
             "objects": [
                 {"id": "C", "type": "circle", "center": [0, 0], "r": 2,
-                 "label": "区域"},
+                 "label": "region"},
             ],
         }
         ir = C.build_scene_ir(scene, scene_id="design_probe")
@@ -234,7 +234,7 @@ class DesignLayerTests(unittest.TestCase):
             "xlim": [-4, 4], "ylim": [-3, 3],
             "objects": [
                 {"id": "C", "type": "circle", "center": [0, 0], "r": 2,
-                 "label": "区域"},
+                 "label": "region"},
             ],
         }
         ir = C.build_scene_ir(scene, scene_id="panel_probe")

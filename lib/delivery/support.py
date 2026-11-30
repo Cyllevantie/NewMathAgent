@@ -1,0 +1,100 @@
+# -*- coding: utf-8 -*-
+"""APMCM support archive (``<problem><team>fj.zip``).
+
+The archive is an opt-in helper, built only when the user runs
+``python -m lib.delivery support`` (or sets ``support_submit``); ``package()``
+never builds it automatically.  It contains code, results, registered data and,
+when a separate appendix project exists, the appendix paper.  It never contains
+the solution PDF or internal reports.
+"""
+from __future__ import annotations
+
+import json
+import zipfile
+from pathlib import Path
+
+from .core import support_archive_name
+from .safe_walk import walk_files
+
+DEFAULT_SOURCES = ("code", "results", "figures/data", "demo", "运行说明.md")
+# Appendix projects are optional: APMCM's appendix may live in the solution PDF
+# instead.  The demo and run instructions are produced after the writing stage,
+# so their absence during an early packaging pass is not an error.  A declared
+# optional source that is absent is skipped quietly; any other missing source
+# stays a warning.
+OPTIONAL_SOURCES = {"paper_appendix/main.pdf", "demo", "运行说明.md"}
+SKIP_DIRS = {"__pycache__", ".git"}
+
+
+def support_sources(root) -> tuple[list[str], list[str]]:
+    """Return (sources, warnings); malformed declarations are errors."""
+    root = Path(root)
+    try:
+        structure = json.loads((root / "paper/structure.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        structure = {}
+    submission = structure.get("submission") if isinstance(structure, dict) else {}
+    raw = submission.get("support_sources") if isinstance(submission, dict) else None
+    if raw is None:
+        sources = list(DEFAULT_SOURCES)
+        sources += sorted(rel for rel in OPTIONAL_SOURCES if (root / rel).is_file())
+        return sources, []
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("submission.support_sources 必须是非空字符串数组")
+    sources, warnings = [], []
+    for index, item in enumerate(raw):
+        rel = str(item or "").strip().replace("\\", "/")
+        if (not rel or rel == "." or Path(rel).is_absolute() or rel.startswith("/")
+                or ".." in Path(rel).parts):
+            raise ValueError(f"submission.support_sources[{index}] 必须是项目内相对路径")
+        if not (root / rel).exists():
+            if rel not in OPTIONAL_SOURCES:
+                warnings.append(f"支撑材料源不存在，跳过：{rel}")
+            continue
+        sources.append(rel)
+    return sources, warnings
+
+
+def _iter_files(root: Path, rel: str):
+    path = root / rel
+    if path.is_file():
+        yield path, Path(rel)
+        return
+    for file, inner in walk_files(path):
+        if any(part in SKIP_DIRS for part in Path(inner).parts):
+            continue
+        if file.suffix.lower() == ".pyc":
+            continue
+        yield file, Path(rel) / inner
+
+
+def build_support_archive(root) -> dict:
+    """Write the archive; return its path, file count and byte size."""
+    root = Path(root).resolve()
+    name = support_archive_name(root)
+    if not name:
+        raise ValueError("paper/structure.json 没有可用的 submission.support 命名")
+    sources, warnings = support_sources(root)
+    entries, seen = [], set()
+    for rel in sources:
+        for file, arc in _iter_files(root, rel):
+            real = file.resolve()
+            if real in seen or not real.is_file():
+                continue
+            seen.add(real)
+            entries.append((file, arc.as_posix()))
+    if not entries:
+        raise ValueError("支撑材料没有任何文件：检查 submission.support_sources")
+    out = root / "submission" / name
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.name + ".tmp")
+    try:
+        with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for file, arc in sorted(entries, key=lambda x: x[1]):
+                zf.write(file, arc)
+        tmp.replace(out)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return {"status": "PASS", "path": out.relative_to(root).as_posix(),
+            "files": len(entries), "bytes": out.stat().st_size,
+            "warnings": warnings}

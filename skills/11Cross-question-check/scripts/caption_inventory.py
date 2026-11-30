@@ -154,7 +154,8 @@ def scan_tex(text: str) -> list[dict]:
 def build(root: Path) -> dict:
     tex: list[dict] = []
     warnings: list[str] = []
-    for rel_dir in ("paper/sections", "paper_appendix/sections"):
+    for rel_dir in ("paper/sections", "paper/blocks",
+                    "paper_appendix/sections", "paper_appendix/blocks"):
         base = root / rel_dir
         if not base.is_dir():
             continue

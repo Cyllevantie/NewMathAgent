@@ -377,7 +377,7 @@ class WorkflowTests(unittest.TestCase):
         core.py 捞回来复用；只在 ② SKILL 里写不够，必须在每个阶段的注入提示里统一出现。
         """
         for st in self.s.STAGES:
-            prompt = self.s.prompt_for(st, True)
+            prompt = self.s.prompt_for(st)
             self.assertIn("禁止使用任何 git 命令", prompt, st["id"])
             self.assertIn("只能读取当前工作区文件", prompt, st["id"])
 
@@ -389,7 +389,7 @@ class WorkflowTests(unittest.TestCase):
         """
         self.s.state["fix_loop_return"] = "cross"
         self.s.state["fix_required"] = ["R7-01", "R8-01"]
-        prompt = self.s.prompt_for(self.stage("fix"), True)
+        prompt = self.s.prompt_for(self.stage("fix"))
         self.assertIn("本轮交接单", prompt)
         self.assertIn("跨问一致性", prompt)
         self.assertIn("CROSS_QUESTION_REVIEW.md", prompt)
@@ -398,7 +398,7 @@ class WorkflowTests(unittest.TestCase):
 
         self.s.state["fix_loop_return"] = ""
         self.s.state["fix_required"] = []
-        fallback = self.s.prompt_for(self.stage("fix"), True)
+        fallback = self.s.prompt_for(self.stage("fix"))
         self.assertIn("没有门禁交接单", fallback)
         self.assertIn("RUBRIC_REVIEW.md", fallback)
 
@@ -3387,7 +3387,8 @@ class WorkflowTests(unittest.TestCase):
         (self.root / "config/content_quality.json").write_text("{}", encoding="utf-8")
         self._write_gate_sidecar(
             "rubric",
-            check_ids=["rubric_adaptation", "rubric_originality", "rubric_evidence",
+            check_ids=["rubric_adaptation", "rubric_paper_adaptation",
+                       "rubric_originality", "rubric_evidence",
                        "rubric_trace", "rubric_redline"],
             advisories=[{"id": "AD-1", "category": "presentation",
                          "evidence": "§11.7 仍写 R1–R13", "fix": "三处统一改 R1–R14",
@@ -3406,7 +3407,8 @@ class WorkflowTests(unittest.TestCase):
         (self.root / "config/content_quality.json").write_text("{}", encoding="utf-8")
         self._write_gate_sidecar(
             "rubric",
-            check_ids=["rubric_adaptation", "rubric_originality", "rubric_evidence",
+            check_ids=["rubric_adaptation", "rubric_paper_adaptation",
+                       "rubric_originality", "rubric_evidence",
                        "rubric_trace", "rubric_redline"],
             advisories=[{"id": "AD-9", "category": "claim",
                          "evidence": "措辞过强", "fix": "加披露"}])
@@ -5736,12 +5738,7 @@ class RevivedPendingActionsTests(unittest.TestCase):
 
 
 class FigureGateDataLockRoutingTests(unittest.TestCase):
-    """⑧ 的机械地板：数据层问题交 ⑤ 复核，画法/契约问题回 ⑦。
-
-    ④/⑦ 解耦后，`[lock:data]` 意味着 bundle/source 在锁之后变了 —— ⑦ 只读数据，
-    重画多少次都是错的。但 ⑧ 只判图，数据契约归 ⑤：驱动必须把这一类路由到
-    `audit`（category=data_integrity），再由 ⑤ 交回 ④，不能 ⑧→④ 直连。
-    """
+    """⑧ 发现冻结后异常时挂起，图面错误仍由 ⑦ 修复。"""
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -5757,10 +5754,11 @@ class FigureGateDataLockRoutingTests(unittest.TestCase):
         stage = next(x for x in self.s.STAGES if x["id"] == "figreview")
         return self.s._gate_decision(stage)
 
-    def test_lock_data_goes_to_audit_not_coding(self):
+    def test_lock_data_holds_without_rollback_target(self):
         out = self._decide("[lock:data] q3: bundle 的 sha256 与锁不一致")
-        self.assertEqual(out["target"], "audit")
-        self.assertEqual(out["reason"], "data_contract_escape")
+        self.assertIsNone(out["target"])
+        self.assertTrue(out["hold_for_user"])
+        self.assertEqual(out["reason"], "figure_input_invalid")
         self.assertEqual(out["issues"][0]["category"], "data_integrity")
 
     def test_lock_contract_and_visual_issues_go_back_to_drawio(self):
@@ -5768,10 +5766,21 @@ class FigureGateDataLockRoutingTests(unittest.TestCase):
         self.assertEqual(out["target"], "drawio")
         self.assertEqual(out["issues"][0]["category"], "diagram")
 
-    def test_mixed_data_and_visual_prefers_data(self):
+    def test_mixed_upstream_and_visual_issues_are_preserved(self):
         out = self._decide("[lock:data] q3: source 变了", visual=["q3: 图例压数据"])
-        self.assertEqual(out["target"], "audit",
-                         "混在一起时必须先修数据；⑧ 交 ⑤，不直接回 ④")
+        self.assertIsNone(out["target"])
+        self.assertTrue(out["hold_for_user"])
+        self.assertEqual([i["category"] for i in out["issues"]], ["data_integrity", "diagram"])
+
+    def test_late_claim_failure_is_not_treated_as_a_picture_defect(self):
+        out = self._decide("check_claim_quality: claims[Q3] 含全角分号")
+        stage = self.s.STAGES[self.s.STAGE_IDX["figreview"]]
+        pending = self.s._build_pending(stage, "failure", "blocked", out["reason"], decision=out)
+        self.assertTrue(pending["hold_for_user"])
+        self.assertIsNone(pending["recommended"])
+        self.assertNotIn("disclose", pending["actions"])
+        self.s.state["autopilot"] = True
+        self.assertIsNone(self.s._autopilot_decision(pending))
 
 
 class AuditFigureLockFloorTests(unittest.TestCase):
@@ -5827,6 +5836,75 @@ class AuditFigureLockFloorTests(unittest.TestCase):
         proc = _subprocess.CompletedProcess(args=[], returncode=1, stdout=payload, stderr="")
         with mock.patch.object(self.s.subprocess, "run", return_value=proc):
             self.assertEqual(len(self.s._check_figure_lock_issues()), 1)
+
+
+class AuditClaimQualityFloorTests(unittest.TestCase):
+    """命题硬错误在 ⑤ 拦住，不等 ⑦ 生成 figure_map。"""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        checker_dir = Path("skills/research-figures/director")
+        for rel in ("config/visualization.json", "config/figure_contract.json",
+                    checker_dir / "check_claim_quality.py", checker_dir / "check_common.py"):
+            target = self.root / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((PROJECT / rel).read_bytes())
+        self.s = load_server(self.root)
+        self.stage = self.s.STAGES[self.s.STAGE_IDX["audit"]]
+        self.s.REPORTS.mkdir(exist_ok=True)
+        (self.s.REPORTS / self.stage["report"]).write_text("整题结论：CLEAN\n", encoding="utf-8")
+
+    def _write_claim(self, statement):
+        claim = {
+            "claim_id": "Q1.1", "claim_type": "trend", "evidence_shape": "series",
+            "statement": statement, "section": "Q1", "importance": "primary",
+            "evidence_refs": [{"bundle": "series", "structure": "series",
+                               "fields": {"x": "t", "series": "value"}}],
+            "falsifier": "若后段值低于初值，则命题不成立。",
+        }
+        (self.s.REPORTS / "CLAIMS.json").write_text(
+            json.dumps({"schema_version": 2, "claims": [claim]}, ensure_ascii=False),
+            encoding="utf-8")
+
+    def _coverage(self, decision):
+        return next(item for item in decision["coverage"] if item["checker"] == "claim_quality")
+
+    def test_claim_hard_finding_overrides_clean_without_figure_map(self):
+        self._write_claim("温度随时间升高；水分由外向内下降。")
+        decision = self.s._gate_decision(self.stage)
+        self.assertEqual((decision["status"], decision["target"]), ("NEEDS_FIX", "code"))
+        issue, = decision["issues"]
+        self.assertEqual((issue["category"], issue["target"]), ("implementation", "code"))
+        self.assertIn("Q1.1", issue["details"][0]["id"])
+        self.assertEqual(issue["details"][0]["kind"], "claim_multi_proposition")
+        self.assertEqual(self._coverage(decision)["status"], "FAIL")
+
+    def test_valid_claim_does_not_read_either_figure_map(self):
+        self._write_claim("温度随时间从 21 °C 升高至 24 °C。")
+        for path in (self.s.REPORTS / "figure_map.json",
+                     self.root / "skills/research-figures/reports/figure_map.json"):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("{", encoding="utf-8")
+        decision = self.s._gate_decision(self.stage)
+        self.assertIn(decision["status"], {"PASS", "CLEAN", "APPROVED"})
+        self.assertEqual(self._coverage(decision)["status"], "PASS")
+
+    def test_no_claim_contract_is_not_applicable(self):
+        decision = self.s._gate_decision(self.stage)
+        self.assertIn(decision["status"], {"PASS", "CLEAN", "APPROVED"})
+        self.assertEqual(self._coverage(decision)["status"], "NOT_APPLICABLE")
+
+    def test_checker_did_not_execute_is_unverified_without_code_target(self):
+        self._write_claim("温度随时间升高。")
+        script = self.root / "skills/research-figures/director/check_claim_quality.py"
+        script.write_text("raise RuntimeError('checker failed')\n", encoding="utf-8")
+        decision = self.s._gate_decision(self.stage)
+        self.assertEqual(decision["status"], "UNVERIFIED")
+        self.assertTrue(decision["hold_for_user"])
+        self.assertNotIn("target", decision)
+        self.assertEqual(self._coverage(decision)["status"], "UNVERIFIED")
 
 
 class FigureOnlyRollbackTests(unittest.TestCase):
@@ -6208,7 +6286,8 @@ class WriteStructureArtifactTests(unittest.TestCase):
             self.assertFalse(srv._artifact_ok(stage),
                              "有 roles.json 但没有 structure.json/paper-structure.tex ⇒ ⑨ 不能算完成")
             (root / "paper/structure.json").write_text(
-                json.dumps({"schema_version": 1, "problem_count": 3, "enabled": ["title"]}),
+                json.dumps({"schema_version": 1, "template": "zh/cumcm-latex",
+                            "problem_count": 3, "enabled": ["title"]}),
                 encoding="utf-8")
             (root / "paper/paper-structure.tex").write_text("\\input{blocks/title}\n", encoding="utf-8")
             self.assertTrue(srv._artifact_ok(stage))
@@ -6232,6 +6311,22 @@ class TemplateSelectionTests(unittest.TestCase):
             "template": "zh/cumcm-latex",
             "structure": {"order": ["title"], "disabled": [], "supplement": []},
         }), encoding="utf-8")
+        en = self.root / "skills/9Paper-writing/templates/en/apmcm-latex"
+        en.mkdir(parents=True)
+        (en / "roles.json").write_text(json.dumps({
+            "schema_version": 1, "template": "en/apmcm-latex",
+            "label": "APMCM 模板", "roles": {"title": {"placement": "block", "block": "blocks/title.tex"}},
+        }, ensure_ascii=False), encoding="utf-8")
+        (en / "structure.default.json").write_text(json.dumps({
+            "schema_version": 1, "profile": "template_default_apmcm",
+            "template": "en/apmcm-latex", "language": "en",
+            "publication": "config/publication.apmcm-2026.json",
+            "structure": {"order": ["title"], "disabled": [], "supplement": []},
+        }), encoding="utf-8")
+        (self.root / "config").mkdir(exist_ok=True)
+        (self.root / "config/publication.apmcm-2026.json").write_text(json.dumps({
+            "schema_version": 1, "max_counted_pages": 25,
+        }), encoding="utf-8")
         self.s = load_server(self.root)
 
     def test_delivery_lists_templates_and_saves_selection(self):
@@ -6250,6 +6345,18 @@ class TemplateSelectionTests(unittest.TestCase):
         self.assertEqual(profile["template"], "zh/cumcm-latex")
         self.assertEqual(profile["profile"], "frontend_selection")
         self.assertEqual(profile["structure"]["order"], ["title"])
+
+    def test_switching_template_overrides_a_stale_paper_profile(self):
+        """切模板后、⑨ 重装配前，⑦/⑨ 也要立刻按新语言和新页数跑。"""
+        (self.root / "paper").mkdir()
+        (self.root / "paper/structure.json").write_text(json.dumps({
+            "template": "zh/cumcm-latex", "language": "zh",
+            "publication": "config/publication.json",
+        }), encoding="utf-8")
+        self.s._write_effective_profile("en/apmcm-latex")
+        self.assertEqual(self.s._paper_template_id(), "en/apmcm-latex")
+        self.assertEqual(self.s._paper_language(), "en")
+        self.assertEqual(self.s._paper_page_limit(), 25)
 
     def test_unknown_template_is_rejected(self):
         with self.assertRaises(Exception):
@@ -6880,52 +6987,44 @@ class ResultExitTests(unittest.TestCase):
 
 
 class FigreviewDataContractDecouplingTests(unittest.TestCase):
-    """⑧ 只判图；data_integrity 由 ⑤/⑥ 负责，不能在 ⑧ 触发 ④ 回退。"""
+    """冻结后输入失效保留证据并等待人工处理，不触发上游重跑。"""
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.s = load_server(Path(self.temp.name))
 
-    def test_data_only_is_routed_to_audit_not_code(self):
-        out = self.s._route_figreview_data_issues_to_audit({
-            "status": "FAIL", "reason": "structured", "target": "code",
-            "issues": [{"id": "D1", "category": "data_integrity", "severity": "hard"}],
-            "advisories": [],
-        })
+    def test_structured_data_and_diagram_both_remain_in_the_verdict(self):
+        decision = {"status": "FAIL", "target": "code", "issues": [
+            {"id": "D1", "category": "data_integrity"},
+            {"id": "G1", "category": "diagram"},
+        ]}
+        out = self.s._hold_figreview_input_failure(decision)
         self.assertEqual(out["status"], "FAIL")
-        self.assertEqual(out["target"], "audit")
-        self.assertEqual([i["id"] for i in out["issues"]], ["D1"])
-
-    def test_data_and_diagram_only_the_diagram_fails_and_targets_drawio(self):
-        out = self.s._route_figreview_data_issues_to_audit({
-            "status": "FAIL", "reason": "structured", "target": "code",
-            "issues": [
-                {"id": "D1", "category": "data_integrity", "severity": "hard"},
-                {"id": "G1", "category": "diagram", "severity": "hard"},
-            ],
-            "advisories": [],
-        })
-        self.assertEqual(out["status"], "FAIL")
-        self.assertEqual([i["id"] for i in out["issues"]], ["G1"])
-        self.assertEqual(out["target"], "drawio")
-        self.assertEqual(out["advisories"][0]["id"], "D1")
+        self.assertTrue(out["hold_for_user"])
+        self.assertIsNone(out["target"])
+        self.assertEqual([i["id"] for i in out["issues"]], ["D1", "G1"])
 
     def test_diagram_only_is_untouched(self):
         decision = {"status": "FAIL", "target": "drawio",
                     "issues": [{"id": "G1", "category": "diagram"}]}
-        self.assertIs(self.s._route_figreview_data_issues_to_audit(decision), decision)
+        self.assertIs(self.s._hold_figreview_input_failure(decision), decision)
 
     def test_a_data_issue_cannot_ride_a_pass(self):
-        # figreview 不在 content_quality.REQUIRED 里，enforce() 不查
-        # 「PASS 与 issues 矛盾」；路由函数必须把这类侧车判回 FAIL。
-        out = self.s._route_figreview_data_issues_to_audit({
+        out = self.s._hold_figreview_input_failure({
             "status": "PASS", "target": "drawio",
             "issues": [{"id": "D1", "category": "data_integrity"}],
-            "advisories": [],
         })
         self.assertEqual(out["status"], "FAIL")
-        self.assertEqual(out["target"], "audit")
+        self.assertIsNone(out["target"])
+
+    def test_autopilot_refuses_old_figure_fault_routed_to_upstream(self):
+        self.s.state["autopilot"] = True
+        pending = {"stage": "figreview", "actions": ["rollback"], "recommended": "audit"}
+        self.assertIsNone(self.s._autopilot_decision(pending))
+        pending["recommended"] = "drawio"
+        self.assertEqual(self.s._autopilot_decision(pending).stage, "drawio")
+
 
 
 class UnsettledFeedbackTests(unittest.TestCase):

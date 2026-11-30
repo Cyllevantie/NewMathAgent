@@ -59,9 +59,9 @@ class InstructionConsistencyTests(unittest.TestCase):
         self.assertNotIn("负责生成所有依赖计算结果或实验输出的数据图", t)
         self.assertIn("数据图的唯一渲染者", t)
 
-    def test_figure_gate_data_layer_goes_to_audit(self):
+    def test_figure_inputs_are_verified_before_drawing(self):
         t = text("skills/0Start-mathmodel/SKILL.md")
-        self.assertIn("数据层 `[lock:data]` 由驱动转 5Result-credibility-audit 复核", t)
+        self.assertIn("⑤⑥在开画前完成数据验收", t)
         self.assertNotIn("由驱动直接回 4Coding-and-computation", t)
 
     def test_gate_list_is_current(self):
@@ -415,6 +415,49 @@ class InstructionConsistencyTests(unittest.TestCase):
         self.assertIn("## D. 建模验证与证据尺度", norms)
         self.assertIn("敏感性计划", norms)
         self.assertIn("派生诊断", norms)
+
+    def test_three_layer_boundary_is_documented(self):
+        """设计数学→③、结果数学→⑤、论文证明/一致性→⑩；⑩ 只回 ⑨。"""
+        three = text("skills/3Modeling-review-gate/SKILL.md")
+        self.assertIn("设计数学与证明义务", three)
+        self.assertIn("design_proof", three)
+        five = text("skills/5Result-credibility-audit/SKILL.md")
+        self.assertIn("结果层数学一致性", five)
+        self.assertIn("result_proof", five)
+        ten = text("skills/10Math-proof-gate/SKILL.md")
+        for needle in ("只判论文侧", "⑩ 只允许", "不要写 `implementation`",
+                       "③ 判设计数学，⑤ 判代码/结果，⑩ 判论文一致性/证明"):
+            self.assertIn(needle, ten, f"⑩ SKILL 缺三层边界：{needle!r}")
+        doc = text("docs/CONTENT_QUALITY.md")
+        self.assertIn("design_proof", doc)
+        self.assertIn("result_proof", doc)
+        self.assertIn("只判论文侧", doc)
+
+    def test_protocol_conflicts_are_implementation_owned(self):
+        """预注册协议 vs 代码冲突：⑤ 判 implementation→④，不能改设计句放行。
+
+        这类冲突曾以 `report_wording`/info 记成“建议改设计句”，⑤ 放行后由 ⑩ 在成稿里
+        才发现论文方法句与代码相反。职责固定为：设计是规范 → ④ 改代码；只有报告自述
+        与代码冲突才回 ② 改报告。
+        """
+        five = text("skills/5Result-credibility-audit/SKILL.md")
+        for needle in ("数据驱动量", "训练掩膜", "预注册协议",
+                       "category=implementation", "contract_gap",
+                       "④ 改代码", "报告自述与代码冲突"):
+            self.assertIn(needle, five, f"⑤ SKILL 缺协议归属口径：{needle!r}")
+        four = text("skills/4Coding-and-computation/SKILL.md")
+        self.assertIn("协议量必须全登记", four)
+        self.assertIn("重采样内重估", four)
+        three = text("skills/3Modeling-review-gate/SKILL.md")
+        self.assertIn("协议不可事后改", three)
+        self.assertIn("协议量清单", three)
+        nine = text("skills/9Paper-writing/SKILL.md")
+        self.assertIn("论文写的是**实际执行**的协议", nine)
+        ten = text("skills/10Math-proof-gate/SKILL.md")
+        self.assertIn("⑩ **不判“代码/设计谁错”**", ten)
+        doc = text("docs/CONTENT_QUALITY.md")
+        self.assertIn("不改预注册协议", doc)
+        self.assertIn("论文方法句与交付代码不一致", doc)
 
 
 if __name__ == "__main__":

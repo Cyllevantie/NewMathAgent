@@ -148,7 +148,7 @@ def check_folder(folder: Path, render: bool = False) -> dict:
         if TITLE_RE.search(src):
             issues.append("脚本里出现整图标题（fig.suptitle 或顶部 fig.text）；标题交 LaTeX")
         if PANEL_LETTER_RE.search(src):
-            issues.append("脚本仍暴露 panel_letter/panel_label 接口；面板字母交 figure_text_guard 拦截")
+            issues.append("脚本仍暴露 panel_letter/panel_label 接口；需要时由 render_panels 统一加")
         if BAD_CMAP_RE.search(src):
             issues.append("使用了 jet/rainbow/hsv 色阶")
         if "bbox_inches" in src and "tight" in src:

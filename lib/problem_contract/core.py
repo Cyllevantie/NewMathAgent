@@ -479,7 +479,11 @@ def _check_red_team_structure(entry: dict, tag: str, out: list) -> None:
 
 
 def paper_text(root: Path, contract: dict) -> str | None:
-    value = contract.get("paper", "paper/sections")
+    # English templates put the Summary in blocks/summary.tex; CUMCM uses
+    # blocks/abstract.tex.  Both are paper-facing prose and must be covered by
+    # the contract's paper_* checks.
+    value = contract.get("paper", ["paper/sections", "paper/blocks/summary.tex",
+                                   "paper/blocks/abstract.tex"])
     paths = value if isinstance(value, list) else [value]
     chunks = []
     for rel in paths:
@@ -506,7 +510,9 @@ def _has_paper_checks(contract: dict) -> bool:
             if any(str(key).startswith("paper_") and value
                    for key, value in entry.items()):
                 return True
-            if entry.get("header_ambiguous") and entry.get("paper_caption_contains"):
+            if entry.get("header_ambiguous") and (
+                    entry.get("paper_caption_contains")
+                    or entry.get("paper_caption_contains_en")):
                 return True
     return False
 

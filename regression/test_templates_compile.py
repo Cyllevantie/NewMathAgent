@@ -79,10 +79,20 @@ class TemplateCompileTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as td:
                 box = Path(td) / fam.name
                 shutil.copytree(fam, box)
-                base = TEMPLATES / "_base"
+                # A language family may ship its own base (English templates use
+                # article/Times; CUMCM uses ctexart/SimSun).  Fall back to the
+                # legacy shared _base for families that do not.
+                base = TEMPLATES / fam.parent.name / "base"
+                base_name = "base"
+                if not base.is_dir():
+                    base = TEMPLATES / "_base"
+                    base_name = "_base"
                 if base.is_dir():
-                    shutil.copytree(base, box / "_base")
+                    shutil.copytree(base, box / base_name)
                 (box / "figures").mkdir(exist_ok=True)   # 模板里引用的图由写作阶段产出
+                # A1_appendix 直接 \input 代码清单；这里只补一个编译用空清单。
+                (box / "code-listings.tex").write_text(
+                    "% template compile fixture\n", encoding="utf-8")
                 proc = subprocess.run(
                     [XELATEX, "-interaction=nonstopmode", "main.tex"],
                     cwd=box, capture_output=True, text=True,

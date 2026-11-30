@@ -87,20 +87,45 @@ class FigureUpgradeTests(unittest.TestCase):
         from director.render_panels import render_bound
 
         ctx = studio.context(PROJECT, template="zh/cumcm-latex", width_mm=160)
-        fig = plt.figure(figsize=(160 / 25.4, 90 / 25.4))
+        # This test isolates heading alignment; a wider synthetic canvas keeps
+        # the separate canvas-overflow guard from masking the alignment check.
+        fig = plt.figure(figsize=(200 / 25.4, 90 / 25.4))
         self.addCleanup(lambda: plt.close(fig))
         titles = ["圆截面", "径向网格"]
         panels = [
             {"panel_id": panel, "atlas": atlas, "rect_mm": [x, 15, 65, 61],
              "data": {}, "options": {"panel_title": title}}
-            for panel, atlas, x, title in zip(("a", "b"), ("D130", "D131"), (6, 87), titles)
+            for panel, atlas, x, title in zip(("a", "b"), ("D130", "D131"), (25, 115), titles)
         ]
-        left, right = render_bound(fig, panels, root=PROJECT, width_mm=160, height_mm=90, ctx=ctx)
+        left, right = render_bound(fig, panels, root=PROJECT, width_mm=200, height_mm=90, ctx=ctx)
         self.assertGreater(abs(left.get_position().y1 - right.get_position().y1), 0.05)
         renderer = fig.canvas.get_renderer()
         self.assertEqual([ax.get_title(loc="left") for ax in (left, right)], titles)
         boxes = [ax._left_title.get_window_extent(renderer) for ax in (left, right)]
         self.assertAlmostEqual(boxes[0].y0, boxes[1].y0, delta=0.5)
+
+    def test_panel_letters_only_for_heterogeneous_three_plus(self):
+        from director.render_panels import _needs_panel_letters
+
+        two = [{"claim_id": "Q1", "fields": ["x"]}, {"claim_id": "Q2", "fields": ["x"]}]
+        homogeneous = [{"claim_id": "Q1", "fields": ["x"]} for _ in range(4)]
+        heterogeneous = [{"claim_id": f"Q{i}", "fields": ["x"]} for i in range(3)]
+        self.assertFalse(_needs_panel_letters(two))
+        self.assertFalse(_needs_panel_letters(homogeneous))
+        self.assertTrue(_needs_panel_letters(heterogeneous))
+
+    def test_panel_heading_letter_is_not_duplicated(self):
+        from director import render_panels
+
+        ctx = studio.context(PROJECT, template="zh/cumcm-latex", width_mm=160)
+        fig, ax = plt.subplots(figsize=(4, 3))
+        self.addCleanup(lambda: plt.close(fig))
+        render_panels._place_panel_heading(
+            ax, "A. 圆截面", (10, 10, 60, 40), 100, 100, ctx, letter="A")
+        self.assertEqual(ax.get_title(loc="left"), "A. 圆截面")
+        with self.assertRaises(ValueError):
+            render_panels._place_panel_heading(
+                ax, "B. 圆截面", (10, 10, 60, 40), 100, 100, ctx, letter="A")
 
     def test_standalone_atlas_keeps_legacy_render_and_text_rules(self):
         source = PROJECT / "skills/research-figures"
@@ -122,7 +147,13 @@ class FigureUpgradeTests(unittest.TestCase):
 
                 root = Path.cwd()
                 sys.path.insert(0, str(root))
-                assert importlib.util.find_spec("lib") is None
+                # Windows pywin32 ships a namespace package named ``lib``;
+                # only reject a ``lib`` that resolves under the copied root.
+                lib_spec = importlib.util.find_spec("lib")
+                assert lib_spec is None or not any(
+                    Path(location).resolve().is_relative_to(root.resolve())
+                    for location in (lib_spec.submodule_search_locations or [])
+                )
                 from atlas_runtime import studio
                 from language_check import pdf_problems
 

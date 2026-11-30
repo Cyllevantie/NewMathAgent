@@ -90,7 +90,40 @@ def _paper_issue(issue_id: str, evidence: str, fix: str) -> dict:
     return issue(issue_id, "write", evidence, fix)
 
 
+_CJK_RE = re.compile(r"[㐀-鿿豈-﫿]")
+
+
+def _english_paper(text) -> bool:
+    return bool(text) and not _CJK_RE.search(str(text))
+
+
+def _language_neutral(tokens, text) -> list:
+    """English paper cannot match Chinese anchor words; keep numeric/symbol anchors."""
+    if not _english_paper(text):
+        return list(tokens)
+    return [t for t in tokens if not _CJK_RE.search(str(t))]
+
+
+def _paper_values(entry, key: str, text) -> list:
+    """Pick the language-specific anchor list for the current paper.
+
+    Contracts may declare ``<key>_en`` next to the Chinese anchors.  Without
+    it, an English paper keeps only the language-neutral numeric/symbol anchors;
+    a Chinese paper keeps the original list unchanged.
+    """
+    raw = entry.get(key) or []
+    if not isinstance(raw, list):
+        return []
+    if not _english_paper(text):
+        return raw
+    english = entry.get(f"{key}_en")
+    if isinstance(english, list) and english:
+        return english
+    return _language_neutral(raw, text)
+
+
 def _paper_missing(text, tokens, issue_id: str, where: str) -> list[dict]:
+    tokens = _language_neutral(tokens, text)
     missing = missing_tokens(text, tokens)
     if not missing:
         return []
@@ -243,16 +276,19 @@ def check_coordinates(root: Path, contract: dict, paper, paper_active: bool) -> 
                                 f"坐标区空白比例 {actual:.2%} 高于契约上限 {float(high):.2%}",
                                 "检查是否漏填了域内格"))
         if paper_active:
-            out += _paper_missing(paper, entry.get("paper_caption_contains") or [],
+            caption_tokens = _paper_values(entry, "paper_caption_contains", paper)
+            out += _paper_missing(paper, caption_tokens,
                                   f"{eid}.paper_caption", f"坐标表 {eid} 的表注")
-            if entry.get("header_ambiguous") and not entry.get("paper_caption_contains"):
+            if entry.get("header_ambiguous") and not (
+                    entry.get("paper_caption_contains")
+                    or entry.get("paper_caption_contains_en")):
                 out.append(issue(f"{eid}.paper_caption", "write",
-                                 "header_ambiguous=true 但契约没有给 paper_caption_contains",
+                                 "header_ambiguous=true 但契约没有给 paper_caption_contains(_en)",
                                  "在契约里列出表注必须解释的符号/换算，再由 ⑨ 写进表注"))
         elif entry.get("header_ambiguous"):
             out.append(issue(f"{eid}.paper_caption", "write",
                              "结果表头沿用模板且列义有歧义；论文表注必须解释换算"
-                             f"（契约要求 {entry.get('paper_caption_contains') or []}）",
+                             f"（契约要求 {_paper_values(entry, 'paper_caption_contains', paper)}）",
                              "⑨ 写表注时按契约解释列义；本提示不挡当前阶段",
                              severity="soft"))
     return out
@@ -364,7 +400,7 @@ def check_events(root: Path, contract: dict, paper, paper_active: bool) -> list[
                                  f"输出步长核对失败：{exc}",
                                  "检查 output_step/table_step 的 artifact 与列号"))
         if paper_active:
-            out += _paper_missing(paper, entry.get("paper_tokens") or [],
+            out += _paper_missing(paper, _paper_values(entry, "paper_tokens", paper),
                                   f"{eid}.paper", f"事件 {eid} 的方法/结果段")
     return out
 
@@ -449,7 +485,7 @@ def check_delivery(root: Path, contract: dict, paper, paper_active: bool) -> lis
                 out.append(issue(f"{eid}.scope", "code",
                                  f"模型范围读不出来：{exc}", "修 model_scope"))
         if paper_active:
-            out += _paper_missing(paper, entry.get("paper_tokens") or [],
+            out += _paper_missing(paper, _paper_values(entry, "paper_tokens", paper),
                                   f"{eid}.paper", f"交付 {eid} 的表注/方法段")
     return out
 
@@ -502,9 +538,11 @@ def check_claims(root: Path, contract: dict, paper, paper_active: bool) -> list[
                                  f"claim 声明 {precision} 位，registry 只保存 {metric.get('precision')} 位",
                                  "不要把显示位数当成精度；claim 的 precision 不能超过登记值"))
         if paper_active:
-            out += _paper_missing(paper, entry.get("paper_required_tokens") or [],
+            out += _paper_missing(paper,
+                                  _paper_values(entry, "paper_required_tokens", paper),
                                   f"{eid}.paper", f"claim {eid} 的结论段")
-            for pattern in entry.get("paper_forbidden_patterns") or []:
+            patterns = _paper_values(entry, "paper_forbidden_patterns", paper)
+            for pattern in patterns:
                 try:
                     matched = re.search(str(pattern), paper or "")
                 except re.error as exc:
@@ -517,7 +555,8 @@ def check_claims(root: Path, contract: dict, paper, paper_active: bool) -> list[
                                             f"论文命中契约禁止的表述 /{pattern}/",
                                             "改写为绝对/相对口径相符的表述，或删掉该句"))
         if entry.get("bound") is None:
-            tokens = [str(item) for item in (entry.get("paper_required_tokens") or [])]
+            tokens = [str(item) for item in
+                      _paper_values(entry, "paper_required_tokens", paper)]
             label = str(metric.get("label") or "")
             haystack = (label + " " + " ".join(tokens)).lower()
             if any(word in haystack for word in BOUND_WORDS):
@@ -665,7 +704,7 @@ def check_benchmarks(root: Path, contract: dict, paper, paper_active: bool) -> l
             out.append(issue(f"{eid}.source", "code", source_problem,
                              "参考值必须有可核对来源；不能凭空写 benchmark"))
         if paper_active:
-            out += _paper_missing(paper, entry.get("paper_tokens") or [],
+            out += _paper_missing(paper, _paper_values(entry, "paper_tokens", paper),
                                   f"{eid}.paper", f"benchmark {eid} 的对比段")
     return out
 
@@ -702,7 +741,7 @@ def check_red_team(root: Path, contract: dict, paper, paper_active: bool) -> lis
                              "补证据或把残余风险写进论文局限",
                              severity="soft"))
         if paper_active:
-            out += _paper_missing(paper, entry.get("paper_tokens") or [],
+            out += _paper_missing(paper, _paper_values(entry, "paper_tokens", paper),
                                   f"{eid}.paper", f"red-team {eid} 的披露段")
     missing = sorted(set(claims) - covered)
     if missing:
@@ -892,7 +931,7 @@ def check_figures(root: Path, contract: dict, paper=None,
                              f"x_kind=material 但轴标题写成 {xlabel!r}，契约没有 mapping",
                              "非物理坐标轴必须说明换算；否则轴标题与字段绑定矛盾"))
         if paper_active:
-            out += _paper_missing(paper, entry.get("paper_tokens") or [],
+            out += _paper_missing(paper, _paper_values(entry, "paper_tokens", paper),
                                   f"{eid}.paper", f"图 {key} 的图注")
     return out
 

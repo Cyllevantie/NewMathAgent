@@ -62,6 +62,9 @@ python skills/research-figures/director/compose_figures.py --root . \
 候选的 `adapt.mode` 表示适配策略，`readiness.status` 表示实际输入核验结果。
 `ready` 是已确认的具体绑定，`needs_binding` 是尚未核实，`unsupported` 是本次输入
 不满足前提。`shortlist` 只列已就绪项，完整候选池仍可选择；当前未覆盖的配方不自报就绪。
+每个 claim 另有 `balanced_pick`：同题内优先选未用过的可绑定模板。它有不同模板时，
+跨图重复会被 `check_figure_map` 判 FAIL；为空/相同表示没有第二个可绑定编码，此时
+优先用 `custom:synth` 换一个 mark type，确需重复才写 `why_repeated`。
 候选命令用 `--root` 指定数据工作区；库调用不提供 `workspace` 时只给结构建议。
 
 `config/atlas_applicability.json` 是逐模板的语义层：每个模板写清它能以 `hero`

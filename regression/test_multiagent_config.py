@@ -67,6 +67,47 @@ class MultiAgentConfigTests(unittest.TestCase):
         self.assertIn('"--effort"', text)
         self.assertIn('env["FMA_STAGE"]', text)
 
+    def test_literature_mcp_config_is_pinned_and_portable(self):
+        # `literature.json` is a local opt-in file and is gitignored; the
+        # checked-in example is what a fresh clone must be able to validate.
+        path = PROJECT / "config" / "mcp" / "literature.json.example"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        servers = data.get("mcpServers") or {}
+        self.assertIn("arxiv", servers)
+
+        arxiv = servers["arxiv"]
+        self.assertEqual(arxiv.get("command"), "python")
+        arxiv_args = arxiv.get("args") or []
+        self.assertIn("runtime/mcp/launch_uvx.py", arxiv_args)
+        self.assertIn("arxiv-mcp-server==0.8.2", arxiv_args)
+        self.assertIn("arxiv-mcp-server", arxiv_args)
+        storage = arxiv_args[arxiv_args.index("--storage-path") + 1]
+        self.assertEqual(storage, "runtime/mcp/arxiv-papers")
+        self.assertNotRegex(storage, r"^[A-Za-z]:")
+
+        example = PROJECT / "config" / "mcp" / "literature.json.example"
+        self.assertTrue(example.is_file())
+        example_data = json.loads(example.read_text(encoding="utf-8"))
+        self.assertIn("arxiv", example_data.get("mcpServers") or {})
+
+        launcher = PROJECT / "runtime" / "mcp" / "launch_uvx.py"
+        self.assertTrue(launcher.is_file())
+        text = launcher.read_text(encoding="utf-8")
+        self.assertIn("--default-index", text)
+        self.assertIn("pypi.tuna.tsinghua.edu.cn", text)
+        self.assertIn("WebSearch", text)
+
+        # paper-search is optional: if a user adds it, it must also use the
+        # project launcher and a pinned package instead of a bare uvx call.
+        optional = PROJECT / "config" / "mcp" / "literature.paper-search.json.example"
+        self.assertTrue(optional.is_file())
+        if optional.is_file():
+            search = json.loads(optional.read_text(encoding="utf-8"))["mcpServers"]["paper-search"]
+            self.assertEqual(search.get("command"), "python")
+            self.assertIn("runtime/mcp/launch_uvx.py", search.get("args") or [])
+            self.assertIn("paper-search-mcp==0.1.4", search.get("args") or [])
+            self.assertIn("mcp<2", search.get("args") or [])
+
     def test_hook_uses_utf8_and_additional_context(self):
         text = (PROJECT / "runtime" / "hooks" / "fma_hook.py").read_text(encoding="utf-8")
         self.assertIn('reconfigure(encoding="utf-8"', text)

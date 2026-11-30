@@ -14,6 +14,7 @@ from lib.visualization.evidence import write_json
 
 from .checks import check, report
 from .core import configured_output_dir, load_manifest, package, resolve_submission_dir
+from .support import build_support_archive
 
 
 def main():
@@ -28,9 +29,19 @@ def main():
     sub.add_parser("package", help="按清单打包出提交件")
     sub.add_parser("report", help="校验并把结果落盘 reports/DELIVERY_CHECK.json")
     sub.add_parser("smoke", help="在独立副本运行提交包声明的小算例，并记录实际结果")
+    sub.add_parser("support", help="可选：按模板 profile 手工生成 APMCM 支撑材料压缩包")
     args = parser.parse_args()
 
     root = Path(args.root).resolve()
+    if args.action == "support":
+        try:
+            result = build_support_archive(root)
+        except ValueError as exc:
+            print(json.dumps({"status": "FAIL", "issues": [str(exc)]},
+                             ensure_ascii=False, indent=2))
+            return 1
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
     # 操作对象是**提交件根**（`<产物根>/提交作品/最新作品`），不是产物根 ——
     # 白名单判据只在那一层成立（见 core.py 顶部布局图）。产物根下还有 cache/、
     # 各阶段产物/、提交作品/ 三个目录，传产物根会一跑就 FAIL，报错还会告诉 agent

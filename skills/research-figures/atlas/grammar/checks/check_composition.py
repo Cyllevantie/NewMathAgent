@@ -418,10 +418,10 @@ def check_plan(path: str | Path) -> list[dict]:
                 results.append(_res(
                     False, "warn", "shared-scale",
                     "多体对比应声明 shared_scale: true；若确实各自量程，改用 intent=showcase"))
-            if plan.get("shared_legend") is not True:
+            if plan.get("shared_legend") is True:
                 results.append(_res(
                     False, "warn", "shared-legend",
-                    "多体对比应声明 shared_legend: true；同一编码只保留一个图例/色标"))
+                    "图例必须放在各面板上方；删除 shared_legend，改为每个面板自己的图例"))
         if intent in {"views", "mixed"}:
             results += _shared_var_results(valid_pairs)
         results.append(_res(True, "ok", "layout",
@@ -556,10 +556,10 @@ def check_plan(path: str | Path) -> list[dict]:
             results.append(_res(
                 False, "warn", "shared-scale",
                 "多体对比应声明 shared_scale: true；若确实各自量程，改用 intent=showcase"))
-        if plan.get("shared_legend") is not True:
+        if plan.get("shared_legend") is True:
             results.append(_res(
                 False, "warn", "shared-legend",
-                "多体对比应声明 shared_legend: true；同一编码只保留一个图例/色标"))
+                "图例必须放在各面板上方；删除 shared_legend，改为每个面板自己的图例"))
     if slot_area < PANEL_RULES["coverage"]["slot_min"]:
         results.append(_res(False, "warn", "coverage",
                             f"槽面积 {slot_area:.2f} < {PANEL_RULES['coverage']['slot_min']}；版式偏空"))

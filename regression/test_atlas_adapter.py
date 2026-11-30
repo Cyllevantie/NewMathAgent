@@ -382,5 +382,55 @@ class RenderPanelsContextTests(unittest.TestCase):
         self.assertFalse([t for t in texts if re.search(r"[一-鿿]", t)], texts)
 
 
+    def test_director_palette_reaches_bar_gradient_and_preserves_series(self):
+        from matplotlib.colors import to_hex
+        from atlas_runtime import studio as atlas_studio
+        from director import build_specs as director_specs, render_panels
+
+        def panel(label, **overrides):
+            result = {
+                "panel_id": "a", "role": "hero", "claim_id": "C1",
+                "atlas": "D16", "bundle": "bars", "why": "compare category values",
+                "field_map": {"categories": "category", "series": {
+                    "x": "category", "y": ["value"], "label": [label], "form": "values",
+                }},
+            }
+            result.update(overrides)
+            return result
+
+        maps = {"figures": [
+            {"figure_id": name, "primary_claim": "C1", "panels": [item]}
+            for name, item in (
+                ("fig_first", panel("Time")),
+                ("fig_second", panel("Error")),
+                ("fig_repeat", panel("Error")),
+                ("fig_custom", panel("Other", options={"bar_colors": "#444444"})),
+            )
+        ]}
+        ctx = atlas_studio.context(PROJECT, template="en/nature")
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            data = root / "figures" / "data"
+            data.mkdir(parents=True)
+            np.savez(data / "bars.npz", category=["A", "B", "C"], value=[1., 2., 3.])
+            specs = director_specs.build({"claims": [{"claim_id": "C1"}]}, maps,
+                                         root / "spec", root=root)
+            endpoints = []
+            heights = []
+            for path in specs:
+                item = json.loads(path.read_text(encoding="utf-8"))["panels"][0]
+                item["rect_mm"] = [12, 12, 125, 70]
+                with atlas_studio.style(ctx):
+                    fig = atlas_studio.canvas(ctx, width_mm=160, height_mm=100)
+                    self.addCleanup(plt.close, fig)
+                    ax, = render_panels.render_bound(fig, [item], root=root,
+                                                     project_root=PROJECT, ctx=ctx)
+                endpoints.append(to_hex(ax.patches[-1].get_facecolor()))
+                heights.append([p.get_height() for p in ax.patches])
+
+        self.assertEqual(endpoints, ["#5b8ff9", "#a86cba", "#a86cba", "#444444"])
+        self.assertEqual(heights, [[1., 2., 3.]] * 4)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "profile": "mcm_icm_2026",
+  "max_counted_pages": 25,
+  "target_counted_pages": 25,
+  "counted_kinds": [
+    "summary",
+    "contents",
+    "body",
+    "references",
+    "appendix"
+  ],
+  "forbidden_kinds": [
+    "cover"
+  ],
+  "first_kind": "summary",
+  "max_kind_pages": {
+    "summary": 1
+  },
+  "max_group_pages": [],
+  "require_appendix": false,
+  "max_pdf_bytes": 25000000,
+  "header_band_pt": 60,
+  "boundary_top_tol": 6,
+  "kind_start_markers": {
+    "summary": [
+      "Summary"
+    ],
+    "contents": [
+      "Contents"
+    ],
+    "body": [
+      "1 Introduction",
+      "1. Introduction"
+    ],
+    "references": [
+      "References"
+    ],
+    "appendix": [
+      "Appendix"
+    ],
+    "ai_statement": [
+      "Report on Use of AI"
+    ]
+  },
+  "rule_basis": "2026 MCM/ICM: 25 pages for the entire submission including Summary Sheet, Contents, solution, references, appendices and code; References at most one page; Report on Use of AI is appended after the 25 pages and is not counted; US Letter or A4; readable font at least 12 pt; one PDF under the team control number."
+}

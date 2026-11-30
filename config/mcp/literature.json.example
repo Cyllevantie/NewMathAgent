@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "arxiv": {
+      "type": "stdio",
+      "command": "python",
+      "args": [
+        "runtime/mcp/launch_uvx.py",
+        "--label",
+        "arxiv",
+        "--package",
+        "arxiv-mcp-server==0.8.2",
+        "--entry",
+        "arxiv-mcp-server",
+        "--",
+        "--storage-path",
+        "runtime/mcp/arxiv-papers"
+      ]
+    }
+  }
+}

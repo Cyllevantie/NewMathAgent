@@ -31,7 +31,8 @@
 | `panels[].shared_var` | 否 | views 的共享变量名 |
 | `panels[].axis` | 否 | `{"x":"A","y":"B"}`；用来检查共享变量方向 |
 | `shared_scale` | compare 必填 | `true` 表示同类面板统一量程 |
-| `shared_legend` | compare 必填 | `true` 表示共享图例/色标 |
+
+图例：每个面板自带并放在该面板上方。
 
 示例：
 

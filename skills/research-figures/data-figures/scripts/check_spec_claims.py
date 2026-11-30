@@ -21,8 +21,11 @@ It is deliberately generic:
 * a claim that talks about ranks must say whether it means π rank or the
   delivered AggRank;
 * ``structures`` may only name fields the bundle contains, and every field
-  carries a role from ``config/figure_contract.json``;
-* the manifest's ``claims`` must exist in ``reports/CLAIMS.json``.
+  carries a role from ``config/figure_contract.json``; a structure channel
+  must also be compatible with the bound field's roles;
+* the manifest's ``claims`` must exist in ``reports/CLAIMS.json``, and every
+  claim's ``evidence_refs`` bundle must register that claim and resolve its
+  structure/fields.
 """
 from __future__ import annotations
 
@@ -42,6 +45,7 @@ ROOT_DEFAULT = Path(__file__).resolve().parents[4]
 if str(ROOT_DEFAULT) not in sys.path:
     sys.path.insert(0, str(ROOT_DEFAULT))
 from lib.visualization.event_contract import event_issues, evidence_set_issues
+from lib.visualization.manifest_contract import role_issues
 P_RE = re.compile(
     r"(?<![A-Za-z])[pP](?:\s*[-_]?value|\s*值)?\s*"
     r"(<=|>=|≤|≥|=|≈|<|>)\s*"
@@ -358,12 +362,70 @@ def _manifest_issues(root: Path, entry: dict, figure_id: str) -> list[str]:
             if missing:
                 issues.append(
                     f"{figure_id}: structures[{index}].{key} 引用了 bundle 里没有的字段 {missing}")
+    issues.extend(role_issues(figure_id, structures, fields_meta))
 
     stats = entry.get("statistics") or {}
     if not isinstance(stats, dict):
         issues.append(f"{figure_id}: statistics 必须是对象")
     elif not _norm(stats.get("unit")):
         issues.append(f"{figure_id}: statistics.unit 为空；至少写清单位口径")
+    return issues
+
+
+def _claim_ref_issues(root: Path, figures: dict) -> list[str]:
+    """A claim's evidence_refs must resolve inside the named bundle.
+
+    This is the reverse direction of the manifest's own ``claims`` list: if a
+    claim says bundle X is its evidence, X must register that claim, and the
+    referenced structure/fields must exist.
+    """
+    issues: list[str] = []
+    for cid, claim in _claims_index(root).items():
+        refs = claim.get("evidence_refs")
+        if not isinstance(refs, list):
+            continue
+        for index, ref in enumerate(refs):
+            if not isinstance(ref, dict):
+                continue
+            bundle = str(ref.get("bundle") or "").strip()
+            if not bundle or bundle.startswith("derived/"):
+                # 派生视图由 ⑥ 的 derived_manifest 管，不在 DATA_MANIFEST 里。
+                continue
+            entry = figures.get(bundle)
+            if not isinstance(entry, dict):
+                issues.append(
+                    f"{cid}: evidence_refs[{index}] 指向不存在的 bundle {bundle!r}")
+                continue
+            raw_claims = entry.get("claims")
+            entry_claims = {str(x) for x in raw_claims} if isinstance(raw_claims, list) else set()
+            if cid not in entry_claims:
+                issues.append(
+                    f"{cid}: evidence_refs 指向 {bundle}，但 "
+                    f"DATA_MANIFEST[{bundle}].claims 没登记它")
+            structure = str(ref.get("structure") or "").strip()
+            structures = [s for s in (entry.get("structures") or [])
+                          if isinstance(s, dict)]
+            if structure and structure not in {str(s.get("kind") or "")
+                                              for s in structures}:
+                issues.append(
+                    f"{cid}: evidence_refs[{index}].structure={structure!r} "
+                    f"在 {bundle} 的 structures 里不存在")
+            fields = ref.get("fields")
+            if not isinstance(fields, dict):
+                continue
+            data_fields = set((((entry.get("data") or {}).get("fields"))
+                               or entry.get("fields") or {}).keys())
+            for key, value in fields.items():
+                names = value if isinstance(value, list) else [value]
+                missing = sorted(str(name) for name in names
+                                 if isinstance(name, str) and name not in data_fields)
+                if missing:
+                    issues.append(
+                        f"{cid}: evidence_refs[{index}].fields.{key} 指向 "
+                        f"{bundle} 里没有的字段 {missing}")
+            if structure:
+                issues.extend(role_issues(
+                    cid, [{"kind": structure, **fields}], entry.get("fields") or {}))
     return issues
 
 
@@ -386,6 +448,7 @@ def check_manifest(root: Path) -> dict:
             issues.append(f"{fid}: manifest 条目必须是对象")
             continue
         issues.extend(_manifest_issues(root, entry, str(fid)))
+    issues.extend(_claim_ref_issues(root, figures))
     if not figures:
         issues.append("DATA_MANIFEST.json 里没有图；④ 还没有交图数据层")
     return {"status": "FAIL" if issues else "PASS", "issues": issues,

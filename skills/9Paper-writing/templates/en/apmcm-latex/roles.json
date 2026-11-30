@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "template": "en/apmcm-latex",
+  "language": "en",
+  "label": "亚太杯（APMCM 2026，英文）",
+  "description": "APMCM English paper: Summary Sheet, Contents, body within 25 pages, unlimited appendix; flat submission tree; Control Sheet and support archive handled by the team.",
+  "content_checks": [
+    "table_pairing",
+    "nested_cell",
+    "figure_pairing",
+    "figure_plan"
+  ],
+  "roles": {
+    "title": {
+      "label": "Summary Sheet header and paper title",
+      "placement": "block",
+      "block": "blocks/title.tex",
+      "required": true,
+      "disablable": false,
+      "numbering": "unnumbered",
+      "pinned": "first",
+      "page_kind": null,
+      "shares_page_with": "summary",
+      "source_headings": [],
+      "emitted_headings": [],
+      "deliverables": [],
+      "marker": "\\papertitle"
+    },
+    "summary": {
+      "label": "Summary Sheet",
+      "placement": "block",
+      "block": "blocks/summary.tex",
+      "required": true,
+      "disablable": false,
+      "numbering": "unnumbered",
+      "pinned": "after:title",
+      "page_kind": "summary",
+      "shares_page_with": "title",
+      "source_headings": [],
+      "emitted_headings": [
+        "2026 APMCM summary sheet"
+      ],
+      "deliverables": [],
+      "marker": "\\papertitle"
+    },
+    "contents": {
+      "label": "Contents",
+      "placement": "block",
+      "block": "blocks/contents.tex",
+      "required": true,
+      "disablable": false,
+      "numbering": "unnumbered",
+      "page_kind": "contents",
+      "source_headings": [],
+      "emitted_headings": [
+        "Contents"
+      ],
+      "deliverables": []
+    },
+    "introduction": {
+      "label": "Introduction",
+      "placement": "file",
+      "file": "sections/1_introduction.tex",
+      "required": true,
+      "disablable": false,
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "source_headings": [
+        "Introduction"
+      ]
+    },
+    "assumptions": {
+      "label": "Assumptions and Justifications",
+      "placement": "file",
+      "file": "sections/2_assumptions.tex",
+      "required": true,
+      "disablable": false,
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "source_headings": [
+        "Assumptions and Justifications"
+      ]
+    },
+    "notations": {
+      "label": "Notations",
+      "placement": "file",
+      "file": "sections/3_notations.tex",
+      "required": true,
+      "disablable": false,
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "source_headings": [
+        "Notations"
+      ]
+    },
+    "model": {
+      "label": "Model Development",
+      "placement": "file",
+      "file": "sections/4_model.tex",
+      "required": true,
+      "disablable": false,
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "source_headings": []
+    },
+    "letter": {
+      "label": "Problem-specific letter",
+      "placement": "file",
+      "file": "sections/6_letter.tex",
+      "required": false,
+      "disablable": true,
+      "mode": "section",
+      "numbering": "unnumbered",
+      "page_kind": "body",
+      "source_headings": []
+    },
+    "evaluation": {
+      "label": "Model Evaluation and Further Discussion",
+      "placement": "file",
+      "file": "sections/5_evaluation.tex",
+      "required": true,
+      "disablable": false,
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "source_headings": [
+        "Model Evaluation and Further Discussion"
+      ]
+    },
+    "references": {
+      "label": "References",
+      "placement": "block",
+      "block": "blocks/references.tex",
+      "file": "references.tex",
+      "required": true,
+      "disablable": false,
+      "numbering": "unnumbered",
+      "page_kind": "references",
+      "source_headings": [],
+      "emitted_headings": [
+        "References"
+      ],
+      "marker": "\\referencesen"
+    },
+    "appendix": {
+      "label": "Appendix",
+      "placement": "file",
+      "file": "sections/A1_appendix.tex",
+      "required": true,
+      "disablable": true,
+      "mode": "section",
+      "numbering": "appendix",
+      "page_kind": "appendix",
+      "pinned": "last",
+      "source_headings": []
+    }
+  }
+}

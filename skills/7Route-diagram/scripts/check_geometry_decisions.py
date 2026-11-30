@@ -355,23 +355,33 @@ def check(root: str | Path) -> dict:
                 "声明截面/剖面需要整体视图定位，但没有实际绘制相应视图.",
             ))
 
-    geometry_by_model: dict[str, set[str]] = {}
+    # A model may legitimately need several geometry figures (overall view,
+    # local boundary, parameterisation); only answer the same question twice.
+    geometry_by_model: dict[str, dict[str, set[str]]] = {}
     for fid, group in groups.items():
         for row in group:
-            if str(row.get("类型") or "") != "geometry":
+            if str(row.get("类型") or "").strip() != "geometry":
                 continue
             decision, _ = _decision(row)
-            if decision == "draw":
-                model = str(row.get("模型") or "").strip()
-                if model:
-                    geometry_by_model.setdefault(model, set()).add(fid)
-    for model, fids in geometry_by_model.items():
-        if len(fids) > 1:
-            issues.append(_issue(
-                "geometry_model_duplicate", DECISION_REPORT,
-                f"模型 {model!r} 有多张 geometry draw 图：{'、'.join(sorted(fids))}；"
-                "同模型应合并，不同模型才分开.",
-            ))
+            answer = _normalise(str(row.get("回答什么") or ""))
+            model = str(row.get("模型") or "").strip()
+            if decision == "draw" and model and answer:
+                geometry_by_model.setdefault(model, {}).setdefault(fid, set()).add(answer)
+    for model, by_figure in geometry_by_model.items():
+        if len(by_figure) <= 1:
+            continue
+        owners: dict[str, str] = {}
+        for fid, answers in sorted(by_figure.items()):
+            for answer in sorted(answers):
+                owner = owners.get(answer)
+                if owner and owner != fid:
+                    issues.append(_issue(
+                        "geometry_model_duplicate", DECISION_REPORT,
+                        f"模型 {model!r} 的 {owner!r} 与 {fid!r} 回答同一个问题："
+                        f"{answer[:48]!r}；同模型可以多张，但同一个问题只画一张.",
+                    ))
+                else:
+                    owners[answer] = fid
 
     if requests:
         haystack = text + " " + " ".join(chains.values())

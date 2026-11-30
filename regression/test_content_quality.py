@@ -118,6 +118,40 @@ class ContentQualityTest(unittest.TestCase):
                                                       "evidence": "e", "fix": "f", "recheck": "r"}]}, STAGES)
             self.assertEqual(out["target"], "analysis")   # 题意级缺陷优先回 analysis
 
+    def test_design_proof_failure_routes_to_analysis(self):
+        """设计层数学/证明义务在 ③ 判；失败回 ②，不留给 ⑩。"""
+        root = make_root()
+        checks = [{"id": c, "status": "failed" if c == "design_proof" else "passed",
+                   "reason": "ok",
+                   "evidence": [{"file": "request/problem.md", "quote": "相对2023年约±5%变化"}]}
+                  for c in REQUIRED["review"]]
+        out = enforce(root, "review", {
+            "schema_version": 2, "stage": "review", "input_digest": "d",
+            "reason": "structured", "status": "REVISE", "checks": checks,
+            "issues": [{"id": "d1", "category": "task_interpretation",
+                        "check_ids": ["design_proof"], "severity": "hard",
+                        "evidence": "箱恒等式端点写成 T", "fix": "改成 T_cov",
+                        "recheck": "端点探针"}]}, STAGES)
+        self.assertEqual(out["status"], "NEEDS_FIX")
+        self.assertEqual(out["target"], "analysis")
+
+    def test_result_proof_failure_routes_to_code(self):
+        """结果层数学一致性在 ⑤ 判；失败回 ④。"""
+        root = make_root()
+        checks = [{"id": c, "status": "failed" if c == "result_proof" else "passed",
+                   "reason": "ok",
+                   "evidence": [{"file": "request/problem.md", "quote": "相对2023年约±5%变化"}]}
+                  for c in REQUIRED["audit"]]
+        out = enforce(root, "audit", {
+            "schema_version": 2, "stage": "audit", "input_digest": "d",
+            "reason": "structured", "status": "REVISE", "checks": checks,
+            "issues": [{"id": "r1", "category": "validation",
+                        "check_ids": ["result_proof"], "severity": "hard",
+                        "evidence": "闭合相对 T 而非 covered end", "fix": "重算端点",
+                        "recheck": "端点探针"}]}, STAGES)
+        self.assertEqual(out["status"], "NEEDS_FIX")
+        self.assertEqual(out["target"], "code")
+
     def test_audit_claim_tag_on_result_check_cannot_handoff_to_writing(self):
         """optimality 属结果可信度检查：即使标 claim 也必须回生产阶段。"""
         root = make_root()
@@ -251,7 +285,7 @@ class CrossNarrativeHandoffTest(unittest.TestCase):
 
 
 def rubric_decision(root, failed, issues, status="FAIL"):
-    """rubric 的 v2 侧车：**必须逐项声明全部 5 个必查项**，通过项也要写。"""
+    """rubric 的 v2 侧车：**必须逐项声明全部必查项**，通过项也要写。"""
     anchor = {"file": "request/problem.md", "quote": "相对2023年约±5%变化"}
     return {"schema_version": 2, "stage": "rubric", "input_digest": "d", "reason": "structured",
             "status": status,
@@ -322,6 +356,20 @@ class RubricRoutingTest(unittest.TestCase):
         self.assertEqual(out["target"], "code")
         self.assertEqual([i["id"] for i in out["issues"]], ["r1"])
 
+    def test_english_fatal_redline_goes_to_repair_not_code(self):
+        """English compliance redlines are paper-side; ⑬ must receive them."""
+        root = make_root()
+        (root / "paper").mkdir()
+        (root / "paper/structure.json").write_text(json.dumps({
+            "template": "en/apmcm-latex", "language": "en",
+        }), encoding="utf-8")
+        out = enforce(root, "rubric", rubric_decision(
+            root, ["rubric_redline"],
+            [rubric_issue("r1", "presentation", ["rubric_redline"], "fatal")]), STAGES)
+        self.assertEqual(out["status"], "NEEDS_FIX")
+        self.assertEqual(out["target"], "fix")
+        self.assertEqual([i["id"] for i in out["issues"]], ["r1"])
+
     def test_plain_redline_tagged_presentation_can_still_defer(self):
         """反向对照：普通（must）红线仍由审查者分类；presentation 可放行并延后给 ⑭。
 
@@ -386,6 +434,39 @@ class RubricRoutingTest(unittest.TestCase):
             [rubric_issue("r1", "claim", ["rubric_adaptation"])]), STAGES)
         self.assertEqual(out["target"], "analysis")
         self.assertNotEqual(out["target"], "fix")
+
+    def test_paper_adaptation_is_not_pinned_to_a_model_category(self):
+        self.assertIn("rubric_paper_adaptation", REQUIRED["rubric"])
+        self.assertNotIn("rubric_paper_adaptation", cq.RESULT_CHECK_CATEGORY)
+        self.assertEqual(cq.RESULT_CHECK_CATEGORY["rubric_adaptation"], "constraint_model")
+
+    def test_paper_adaptation_claim_routes_forward_to_fix(self):
+        """论文呈现层的适配问题可以交 ⑬，不再被模型层反推表拉回 analysis。"""
+        root = make_root()
+        out = enforce(root, "rubric", rubric_decision(
+            root, ["rubric_paper_adaptation"],
+            [rubric_issue("r1", "claim", ["rubric_paper_adaptation"], "must")]), STAGES)
+        self.assertEqual(out["status"], "NEEDS_FIX")
+        self.assertEqual(out["target"], "fix")
+
+    def test_paper_adaptation_presentation_is_deferred_to_format(self):
+        """符号表/版式问题走 presentation：⑫ 当下修不了，放行并投递给 ⑭。"""
+        root = make_root()
+        out = enforce(root, "rubric", rubric_decision(
+            root, ["rubric_paper_adaptation"],
+            [rubric_issue("r1", "presentation", ["rubric_paper_adaptation"], "must")]), STAGES)
+        self.assertEqual(out["status"], "PASS")
+        self.assertEqual(out["reason"], "advisories_deferred")
+        self.assertEqual([a["id"] for a in out["advisories"]], ["r1"])
+
+    def test_fatal_paper_adaptation_cannot_be_washed_into_a_layout_deferral(self):
+        """fatal 的论文侧适配不能填 presentation 被延后 —— 必须交 ⑬ 补写。"""
+        root = make_root()
+        out = enforce(root, "rubric", rubric_decision(
+            root, ["rubric_paper_adaptation"],
+            [rubric_issue("r1", "presentation", ["rubric_paper_adaptation"], "fatal")]), STAGES)
+        self.assertEqual(out["status"], "NEEDS_FIX")
+        self.assertEqual(out["target"], "fix")
 
     def test_tier_is_rejected_outside_rubric(self):
         """别的门禁写 tier 没有意义，且会让人误以为"标了 optional 就不拦"——直接拒。"""

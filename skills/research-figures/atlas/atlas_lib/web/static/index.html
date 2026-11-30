@@ -2109,11 +2109,7 @@ try {
   <aside>
     <div class="sec">阶段进度</div>
     <div id="stages"></div>
-    <!-- 质量护栏面板已移除（服务端 /api/guardrails 端点保留，需要时可直接调接口）。 -->
     <div class="sec">Reports / 图</div>
-    <!-- 这里不再挂"加载报告列表…"占位行：列表在页面加载时由 loadFiles('reports')
-         拉进 #files；那行没有代码读它，点了也没反应。拉取失败时的提示与重试由
-         loadFiles 自己往 #files 里写。 -->
     <div id="files"></div>
   </aside>
   <section>
@@ -2122,9 +2118,6 @@ try {
       <button data-v="md">报告查看</button>
       <button data-v="fig">图片</button>
       <button data-v="pdf">📕 PDF</button>
-      <!-- 「原始 markdown」页签已移除：它与「报告查看」显示同一份内容，留着只会让人
-           以为有得选。非 .md 的文件（.json/.txt）在「报告查看」里仍按原文显示 ——
-           renderFile 按扩展名分流。 -->
     </div>
     <div id="view"></div>
   </section>
@@ -3090,11 +3083,19 @@ function renderDecision(st){
   //   回退要**推荐的返修目标**（副标题已宣告），认证要**你改过产物的那个阶段**。
   //   早先按黄灯种类取（失败黄灯取 attest_default），于是「不动下拉直接点回退」会打到一个
   //   不是推荐值的阶段上；没有推荐值时更糟 —— 下拉静默停在第一项「① 文献定向」，
-  //   一点就把整链回退到最上游。现在统一取 recommended；没有就**不预选**，逼用户显式选。
-  const dflt=p.recommended||p.attest_default||'';
+  //   一点就把整链回退到最上游。普通黄灯统一取 recommended；暂停灯优先让下拉
+  //   落在**当前阶段**（重试本来就只重跑它），当前阶段不是合法回退/认证目标时
+  //   用占位项说明“当前阶段是它、重试无需选目标”，不要把旧黄灯的 attest 目标当成默认值。
+  const currentIsCandidate=(p.candidates||[]).some(c=>c.id===p.stage);
+  const dflt=halted
+    ? (p.recommended||(currentIsCandidate?p.stage:''))
+    : (p.recommended||p.attest_default||'');
   if(dflt){ $('dc_stage').value=dflt; }
   else{
-    $('dc_stage').insertAdjacentHTML('afterbegin','<option value="">— 请选择目标阶段 —</option>');
+    const ph=halted
+      ? '— 当前阶段：'+(STAGE_NAME[p.stage]||p.stage)+'；重试无需选目标 —'
+      : '— 请选择目标阶段 —';
+    $('dc_stage').insertAdjacentHTML('afterbegin','<option value="">'+ph+'</option>');
     $('dc_stage').value='';
   }
   // 超时面板里的「目标阶段」下拉与延长毫不相干 —— 延长的是正在跑的那个阶段，
@@ -3558,8 +3559,6 @@ async function loadState(){
   renderStages(s);
   if(s.log&&Array.isArray(s.log)){ logBuf=s.log.slice(-LOG_MAX).map(sanitizeLog); if(curTab==='log') renderLog(false); }
 }
-// 质量护栏面板已移除（`toggleGuard`/`loadGuard` 一并移除；服务端 `/api/guardrails`
-// 端点保留，需要时可直接调接口）。
 // 侧栏 = 报告 + 图两份清单：报告进「报告查看」、图进「图片」，两样同时列，谁也不冲谁。
 //   列表拉取失败时给一行"点这里重试"；两样都空是合法状态（⑨ 还没跑、或用户清过工作区），
 //   不能报成"读不出来"。

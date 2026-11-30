@@ -14,6 +14,8 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
 CONTRACT = PROJECT / "config" / "figure_contract.json"
+
+from lib.visualization.manifest_contract import ROLE_COMPAT  # noqa: E402
 TAXONOMY = PROJECT / "skills" / "research-figures" / "atlas" / "taxonomy.json"
 VISUALIZATION = (
     PROJECT / "config" / "visualization.json",
@@ -123,10 +125,11 @@ class FigureContractTests(unittest.TestCase):
                 self.assertTrue(used <= allowed, f"{shape}: {used - allowed}")
         self.assertEqual(roles["event"]["any"], ["time", "spatial"])
 
-    def test_caption_units_are_not_empty(self):
-        units = self.contract.get("caption_units")
-        self.assertTrue(units)
-        self.assertIn("kg/kg", units)
+    def test_structure_channels_use_declared_roles(self):
+        allowed = set(self.contract.get("roles") or [])
+        for channel, roles in ROLE_COMPAT.items():
+            with self.subTest(channel=channel):
+                self.assertTrue(set(roles) <= allowed, f"{channel}: {set(roles) - allowed}")
 
     def test_q31_single_value_vs_bound_is_a_threshold_event(self):
         rule = self.contract["classification_rules"]["single_value_vs_bound"]

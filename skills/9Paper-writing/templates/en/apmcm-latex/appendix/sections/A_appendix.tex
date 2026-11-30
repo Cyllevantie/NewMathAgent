@@ -1,0 +1,46 @@
+\section*{Appendix}
+
+% Appendix order (fixed for APMCM):
+%   A.1 interactive demo screenshot
+%   A.2 supplementary figures
+%   A.3 supplementary tables
+%   A.4 software and source-code description
+%   A.5 complete source listings
+% The demo stage (16Web-demo) writes figures/fig_demo.pdf; the \IfFileExists
+% guard keeps this project compilable before that screenshot exists.
+% >>> APMCM demo block (the demo stage may replace this whole block; reruns are idempotent)
+\subsection*{A.1 Interactive Demo}
+The interactive demo is supplied as a single offline HTML file in the support
+package; its first screen is shown below.
+\IfFileExists{figures/fig_demo.pdf}{%
+  \appfigure[0.92\textwidth]{fig_demo}{Interactive demo console}%
+}{}
+% <<< APMCM demo block
+
+\subsection*{A.2 Supplementary Figures}
+% One subsection per supplementary figure, in the order the figures are
+% discussed.  \paperfigurehere keeps a figure with its own heading; use
+% \appfigure for an unnumbered screenshot.
+% \subsection*{A.2.1 <figure topic>}
+% \paperfigurehere[0.92\textwidth]{<figure stem>}{<caption>}{<label>}
+% \FloatBarrier
+
+\subsection*{A.3 Supplementary Tables}
+% One table per topic.  Number appendix tables A1, A2, ... in the title.
+% {\small
+% \threelinetable{Table A1\quad <table title>}{@{}lrrrr@{}}
+% {<column headers>}
+% {<rows>}
+% }
+% \noindent{\footnotesize <table note>}
+
+\subsection*{A.4 Software and Source Code}
+Software: Python 3.11; numpy; scipy; scikit-learn; pandas; matplotlib; pyxlsb
+(replace with the versions actually used).
+Entry point: \texttt{python run\_all.py}.
+The complete source code is supplied as flat Python files in the support package.
+The source listings in A.5 reproduce the Python sources used to produce the results.
+
+\subsection*{A.5 Source Code Listings}
+% Regenerate with: python -m lib.paper_structure code-listings --root . --out paper
+\input{code-listings.tex}

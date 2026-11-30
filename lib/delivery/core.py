@@ -6,12 +6,14 @@
     产物/                                    ← 产物根（`resolve_output_dir`，路径可由面板设置）
     ├── 提交作品/
     │   ├── <题目标识_日期_时间>/             ← 换题时由「最新作品」整目录改名而来
-    │   └── 最新作品/                         ← **提交件根**（下表就是它的内容）
-    │       ├── <论文标题>.pdf / 附录A.pdf / demo.html / 运行说明.md / AI工具使用详情.pdf
-    │       ├── result*.xlsx / 题目附件 / *.py   ← 平铺，不带 code/ 前缀
+    │   └── 最新作品/                         ← **提交件根**（CUMCM / APMCM 分组形状）
+    │       ├── <论文标题>.pdf / 附录A.pdf / <题号><队号>ai.pdf
+    │       ├── 支撑材料/     ← 要上传/打包的代码、结果、图表数据、demo、运行说明、附录 PDF
+    │       ├── 原始数据/     ← request/attachments/** 与 data/**
     │       └── 其余文件/
     │           ├── 正文/      正文的 LaTeX 工程（.tex + _base + sections + figures + 编译中间件）
     │           ├── 附录/      附录的 LaTeX 工程
+    │           ├── 演示/      demo/ 的截图存档
     │           ├── 辅助脚本/  code/ 里不作提交项的文件 + code/outputs/ 中间数据
     │           └── 内部报告/  reports/ 全部（审查报告不提交）
     ├── 各阶段产物/
@@ -23,6 +25,12 @@
 `package` / `check` / `archive_into_cache` **刻意保持布局无关** —— 它们只认调用方给的
 `output_dir`，所以上表里 `提交作品/最新作品` 这一层由调用方（`lib/web/server.py`）用
 `resolve_submission_dir()` 给出，本模块一行都不用知道「提交作品」这四个字怎么拼。
+
+默认（CUMCM / APMCM）把论文 PDF（正文、AI 说明，以及独立编译时的附录）放在提交件根，
+其余提交项分进 `支撑材料/`（代码、结果、图表数据、demo、运行说明）与 `原始数据/`
+（`request/attachments/**`、`data/**`），另带 `其余文件/`；MCM/ICM 只留一个 PDF。
+`submission.support_submit=true` 才回到论文 + `<problem><team>fj.zip` 的旧形状。
+Control Sheet 由用户自行找表、签字和上传。
 """
 import errno
 import json
@@ -38,6 +46,15 @@ except ImportError:                      # pragma: no cover
     from safe_walk import walk_files
 
 OTHER_DIR = "其余文件"
+# CUMCM / APMCM submissions group the actual upload set into these two
+# folders instead of scattering every file over the submission root:
+#   `支撑材料/`：code, results, figure data, demo, run instructions, appendix PDF
+#   `原始数据/`：request/attachments/** and data/**
+# The paper and the AI-usage statement stay at the root so they are the first
+# two things the team sees when uploading.
+SUPPORT_DIR = "支撑材料"
+RAW_DIR = "原始数据"
+GROUPED_DIRS = (SUPPORT_DIR, RAW_DIR)
 # `演示`：`demo/` 整目录（demo.html + ⑯ 的截图存档）。截图是交付物的一部分
 # （16Web-demo SKILL 第 5 步：「随 demo/ 进产物的其余文件/」），不是提交件。
 OTHER_SUBDIRS = ("正文", "附录", "演示", "辅助脚本", "内部报告")
@@ -63,6 +80,164 @@ def _clean_title(raw):
     return title
 
 
+def submission_profile(root) -> dict:
+    """Template-declared submission shape (MCM single PDF, CUMCM/APMCM grouped tree)."""
+    try:
+        structure = json.loads((Path(root) / "paper/structure.json")
+                               .read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    profile = structure.get("submission") if isinstance(structure, dict) else {}
+    return dict(profile) if isinstance(profile, dict) else {}
+
+
+def _format_submission_name(root, pattern, fallback_suffix):
+    """Format one submission-name pattern against ``paper/structure.json``."""
+    root = Path(root)
+    try:
+        structure = json.loads((root / "paper/structure.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    team = str(structure.get("team_number") or "").strip()
+    problem = str(structure.get("problem_chosen") or "").strip()
+    if not team or not isinstance(pattern, str) or not pattern.strip():
+        return ""
+    try:
+        name = pattern.format(team=team, problem=problem)
+    except (KeyError, ValueError):
+        return ""
+    name = _clean_title(name)
+    if not name:
+        return ""
+    return name if Path(name).suffix else name + fallback_suffix
+
+
+def _submission_name(root, key, fallback_suffix):
+    """Format a template-declared submission name; empty when placeholders are missing."""
+    try:
+        structure = json.loads((Path(root) / "paper/structure.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    submission = structure.get("submission") if isinstance(structure, dict) else {}
+    pattern = submission.get(key) if isinstance(submission, dict) else None
+    if not isinstance(pattern, str) or not pattern.strip():
+        return ""
+    return _format_submission_name(root, pattern, fallback_suffix)
+
+
+def ai_pdf_name(root):
+    """Submission-name of the separate AI-usage statement.
+
+    CUMCM keeps ``AI工具使用详情.pdf``.  APMCM submits an English statement at
+    the submission root under ``<problem><team>ai.pdf``; the template declares it
+    as ``submission.ai_name``.  Older APMCM workspaces lack that key, so the
+    naming convention is also inferred from ``template``.
+    """
+    name = _submission_name(root, "ai_name", ".pdf")
+    if name:
+        return name
+    try:
+        structure = json.loads((Path(root) / "paper/structure.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return AI_TOOLS_PDF
+    if isinstance(structure, dict) and structure.get("template") == "en/apmcm-latex":
+        inferred = _format_submission_name(root, "{problem}{team}ai.pdf", ".pdf")
+        if inferred:
+            return inferred
+    return AI_TOOLS_PDF
+
+
+def support_archive_name(root):
+    """Optional APMCM support archive name (``<problem><team>fj.zip``)."""
+    return _submission_name(root, "support", ".zip")
+
+
+def appendix_pdf_required(root) -> bool:
+    """Whether the submission needs a separate ``附录A.pdf``.
+
+    APMCM's written spec puts the appendix inside the solution PDF; CUMCM
+    submits a separate appendix PDF.  The assembled structure is the authority:
+    an enabled ``appendix`` role means the appendix is merged into the main
+    PDF, so no separate file is required.  A disabled role (or CUMCM's external
+    ``appendix_pdf``) requires the separate file.
+    """
+    try:
+        structure = json.loads((Path(root) / "paper/structure.json")
+                               .read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        # Legacy flat workspaces predate the appendix role; the safe default is
+        # the separate CUMCM appendix.
+        return True
+    if not isinstance(structure, dict):
+        return True
+    submission = structure.get("submission") if isinstance(structure.get("submission"), dict) else {}
+    if submission.get("single_pdf") or structure.get("template") == "en/mcm-latex":
+        return False
+    if structure.get("template") == "zh/cumcm-latex":
+        return True
+    enabled = structure.get("enabled") or []
+    return "appendix" not in enabled
+
+
+def ai_pdf_required(root) -> bool:
+    """Whether the submission needs a separate AI-usage PDF.
+
+    MCM writes the ``Report on Use of AI`` into the solution PDF after the
+    25-page body, so it has no separate AI file.  CUMCM and APMCM deliver the
+    AI statement as an independent PDF.  The assembled structure can override
+    this: an ``ai_statement`` role with declared deliverables requires the
+    separate file; an embedded role without deliverables does not.
+    """
+    try:
+        structure = json.loads((Path(root) / "paper/structure.json")
+                               .read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    if not isinstance(structure, dict):
+        return True
+    submission = structure.get("submission") if isinstance(structure.get("submission"), dict) else {}
+    if submission.get("single_pdf") or structure.get("template") == "en/mcm-latex":
+        return False
+    template = structure.get("template")
+    if template in {"en/apmcm-latex", "zh/cumcm-latex"}:
+        return True
+    if not template:
+        return True
+    roles = structure.get("roles") if isinstance(structure.get("roles"), dict) else {}
+    role = roles.get("ai_statement") if isinstance(roles.get("ai_statement"), dict) else {}
+    return bool(role.get("deliverables"))
+
+
+def grouped_layout(root) -> bool:
+    """Submission roots use ``支撑材料/`` + ``原始数据/`` by default.
+
+    CUMCM and APMCM both group the upload set under those two folders; the
+    paper PDFs (body, appendix, AI statement) stay at the root.  MCM/ICM
+    (``single_pdf``) stays one file, and the optional paper + ``fj.zip`` shape
+    keeps its legacy layout.  Grouping starts when ``paper/structure.json``
+    exists, which is the normal assembled workspace.
+    """
+    if not (Path(root) / "paper/structure.json").is_file():
+        return False
+    profile = submission_profile(root)
+    return (profile.get("support_submit") is not True
+            and not profile.get("single_pdf"))
+
+
+def submission_destination(root, src: str, name: str) -> str:
+    """Map one submission item to its destination inside the submission root."""
+    if not grouped_layout(root):
+        return name
+    src = str(src or "").replace("\\", "/")
+    if src in {"paper/main.pdf"} or name in {body_pdf_name(root), BODY_PDF}:
+        return name
+    if name in {APPENDIX_PDF, ai_pdf_name(root)}:
+        return name
+    if src.startswith("request/attachments/") or src.startswith("data/"):
+        return f"{RAW_DIR}/{name}"
+    return f"{SUPPORT_DIR}/{name}"
+
+
 def body_pdf_name(root):
     """提交件里**正文 PDF 的文件名** —— 用**论文标题**，不是写死的 `正文.pdf`。
 
@@ -70,9 +245,9 @@ def body_pdf_name(root):
     （`基于变物性耦合传热传质与动域模型的.pdf`）⇒ 对齐它。
 
     P1 之后标题不再住在 `main.tex` 里，所以按四级回退：
-      ① `paper/structure.json` 的 `title`（角色化工作区的权威）
-      ② `paper/blocks/title.tex` 的 `\\papertitle`
-      ③ `paper/main.tex` 的 `\\papertitle`（legacy）
+      ① `paper/structure.json.submission.paper_name`（MCM 队号命名等模板规范）
+      ② `paper/structure.json` 的 `title`（角色化工作区的权威）
+      ③ `paper/blocks/title.tex` / `paper/main.tex` 的 `\\papertitle`
       ④ `BODY_PDF`
     结构文件存在但非法时**不在这里炸**：这里只回答“名字”，结构合法性由
     `lib.paper_structure.check` / delivery precheck 报。回落**不会**让老清单打不了包：
@@ -83,6 +258,18 @@ def body_pdf_name(root):
         structure = json.loads((root / "paper/structure.json").read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         structure = {}
+    submission = structure.get("submission") if isinstance(structure, dict) else {}
+    if isinstance(submission, dict) and isinstance(submission.get("paper_name"), str):
+        team = str(structure.get("team_number") or "").strip()
+        problem = str(structure.get("problem_chosen") or "").strip()
+        if team:
+            try:
+                name = submission["paper_name"].format(team=team, problem=problem)
+            except (KeyError, ValueError):
+                name = ""
+            name = _clean_title(name)
+            if name:
+                return name if name.lower().endswith(".pdf") else name + ".pdf"
     title = _clean_title(structure.get("title") or "")
     if title:
         return title + ".pdf"
@@ -156,7 +343,7 @@ def resolve_output_dir(root, output_dir):
 #
 # 为什么 `package/check` 一行都不改：`checks.py:80-85` 的判据全在**传入目录那一层**
 # 的 `iterdir()`。把 `提交作品/最新作品` 当 `output_dir` 传进去，那一层仍是
-# 「平铺提交件 + 其余文件/」，白名单与清单对账原样成立。所以这两层只活在调用方。
+# 「提交件 + 其余文件/」，白名单与清单对账原样成立。所以这两层只活在调用方。
 SUBMISSION_PARENT = "提交作品"
 SUBMISSION_POINTER = "最新作品"
 STAGES_PARENT = "各阶段产物"
@@ -340,6 +527,13 @@ def resolve_source(root, rel):
     # 老清单可能还写着 `正文.pdf` —— 两种都映到同一个源，免得历史清单打不了包。
     if rel == body_pdf_name(root) or rel == BODY_PDF:
         return "paper/main.pdf"
+    if rel == ai_pdf_name(root):
+        return f"paper/ai_tools/{rel}"
+    if rel == support_archive_name(root):
+        for cand in (f"submission/{rel}", f"paper/{rel}", rel):
+            if (root / cand).is_file():
+                return cand
+        return f"submission/{rel}"
     if rel in FIXED_SOURCES:
         return FIXED_SOURCES[rel]
     if re.fullmatch(r"result\d+\.xlsx", name, re.I):
@@ -406,9 +600,35 @@ def provisional_items(root):
         out.append({"path": name, "desc": desc, "source": src})
 
     add(body_pdf_name(root), "论文正文", "paper/main.pdf")
-    for name, desc in ((APPENDIX_PDF, "附录 A"), (AI_TOOLS_PDF, "AI 工具使用详情"),
+    submission = submission_profile(root)
+    if submission.get("single_pdf"):
+        # MCM/ICM: exactly one solution PDF; no appendix, AI-tools PDF, code or
+        # results are submitted as separate files.
+        return out
+    if submission.get("support_submit") is True:
+        # Optional legacy shape: paper + support archive.  The team opts in by
+        # setting `support_submit`; normal CUMCM/APMCM output is a grouped tree.
+        support = support_archive_name(root)
+        if support:
+            for src in (f"submission/{support}", f"paper/{support}", support):
+                if (root / src).is_file():
+                    add(support, "支撑材料", src)
+                    break
+        return out
+    apmcm_tree = bool(submission.get("support"))
+    ai_name = ai_pdf_name(root)
+    for name, desc in ((APPENDIX_PDF, "附录 A"), (ai_name, "AI 工具使用详情 / AI usage statement"),
                        (DEMO_HTML, "交互演示"), (MANUAL, "运行说明")):
-        add(name, desc, FIXED_SOURCES[name])
+        if apmcm_tree and name == DEMO_HTML:
+            continue
+        if name == APPENDIX_PDF and not appendix_pdf_required(root):
+            continue
+        if name == ai_name and not ai_pdf_required(root):
+            continue
+        if name == ai_name:
+            add(name, desc, f"paper/ai_tools/{name}")
+        else:
+            add(name, desc, FIXED_SOURCES[name])
     results = root / "results"
     if results.is_dir():
         for p in sorted(results.glob("result*.xlsx")):
@@ -420,8 +640,9 @@ def provisional_items(root):
     # 附件/数据必须**递归**收：只看 `iterdir()` 的顶层会漏掉真实附件包里的子目录 ——
     # `request/attachments/附件3/` 这类目录里若有 4 个模板 xlsx，就**一件都进不了提交包**，
     # 而且不报错（静默漏；`check` 也看不见，因为它压根不认这些文件）。
-    # 提交件是**平铺**的（`load_manifest` 明禁 `path` 含 `/`），所以这里把子目录拍平：
-    # 基名不撞就用基名；撞了用「父目录_基名」；再撞才加序号（后缀保住，别把 .xlsx 吃掉）。
+    # 清单的 `path` 是**平铺文件名**（`load_manifest` 明禁 `path` 含 `/`），所以这里把
+    # 子目录拍平：基名不撞就用基名；撞了用「父目录_基名」；再撞才加序号（后缀保住，
+    # 别把 .xlsx 吃掉）。
     for base in ("request/attachments", "data"):
         d = root / base
         if not d.is_dir():
@@ -435,6 +656,21 @@ def provisional_items(root):
                     n += 1
                 name = f"{stem}-{n}{suffix}"
             add(name, "题目附件 / 数据", f"{base}/{rel}")
+    # CUMCM / APMCM: the support data lives under figures/data.  Put those
+    # files in the grouped `支撑材料/` tree so the team can choose what to
+    # archive instead of receiving an automatically built zip.
+    if submission.get("support"):
+        data_dir = root / "figures/data"
+        if data_dir.is_dir():
+            for p, rel in walk_files(data_dir):
+                name = p.name if "/" not in rel else f"{Path(rel).parent.name}_{p.name}"
+                if name.casefold() in seen:
+                    stem, suffix = Path(name).stem, Path(name).suffix
+                    n = 2
+                    while f"{stem}-{n}{suffix}".casefold() in seen:
+                        n += 1
+                    name = f"{stem}-{n}{suffix}"
+                add(name, "图表数据", f"figures/data/{rel}")
     return out
 
 
@@ -445,14 +681,21 @@ def build_plan(root, items):
 
     for item in items:
         src = item["source"] or resolve_source(root, item["path"])
-        submission.append((src, item["path"]))
+        submission.append((src, submission_destination(root, src, item["path"])))
+
+    # MCM/ICM submits one PDF only; the opt-in zip carries the support trees.
+    # The default CUMCM / APMCM shape groups the upload set under `支撑材料/`
+    # and `原始数据/`.
+    profile = submission_profile(root)
+    if profile.get("single_pdf") or profile.get("support_submit"):
+        return submission, []
 
     for sub, src in (("正文", "paper"), ("附录", "paper_appendix"), ("演示", "demo")):
         if (root / src).is_dir():
             other.append((src, f"{OTHER_DIR}/{sub}"))
     if (root / "reports").is_dir():
         other.append(("reports", f"{OTHER_DIR}/内部报告"))
-    # code/：提交项已在根目录平铺，剩下的（子目录、非 .py、outputs/）整份留档。
+    # code/：提交项已按清单分到 `支撑材料/`，其余内容整份留档。
     if (root / "code").is_dir():
         other.append(("code", f"{OTHER_DIR}/辅助脚本"))
     return submission, other
@@ -515,7 +758,7 @@ def package(root, output_dir, items, *, clean_other_submitted=True, allow_missin
 
     失败时保持上一份产物不动 —— 不冒充本轮成功（先构建、后归档、再切换）。
 
-    `clean_other_submitted=True`：`其余文件/辅助脚本/` 里会先剔掉已经平铺到根目录的
+    `clean_other_submitted=True`：`其余文件/辅助脚本/` 里会先剔掉已经进提交件的
     提交用 `.py`，避免同一份代码在产物里出现两次、让人分不清哪个是提交件。
 
     `allow_missing=True`（**阶段性打包**用）：清单里**还没产出**的项
@@ -565,13 +808,21 @@ def package(root, output_dir, items, *, clean_other_submitted=True, allow_missin
     _carry = []
     if allow_missing:
         produced = {d for _, d in submission}
+        # Grouped layout nests support items (`支撑材料/q1.py`); also consider
+        # their basenames so a legacy flat package's root copies are replaced,
+        # not carried alongside the new nested ones.
+        produced |= {Path(d).name for _, d in submission}
         if out.is_dir():
             # **目录也要带上**：`其余文件/` 是个**目录**，只收 `p.is_file()` 会让它永远
             # 进不了 `_carry`。可它装着 `内部报告/`、`辅助脚本/`、
             # `正文/`、`附录/` 四棵子树，而 `build_plan` **只在对应源目录还在盘上时**才重建它 ——
             # 于是"回退把 `paper_appendix/` 挪进 cache"这种事一旦发生，旧包里的
             # `其余文件/附录/` 就会**静静消失**（提交件那一层有 `_carry` 兜着，归档这一层没有）。
-            _carry += [p.name for p in sorted(out.iterdir()) if p.name not in produced]
+            # 只有用户显式选择自动打包时，旧包的 `其余文件/` 才不再带进新包。
+            drop_other = bool(submission_profile(root).get("support_submit"))
+            _carry += [p.name for p in sorted(out.iterdir())
+                       if p.name not in produced
+                       and not (drop_other and p.name == OTHER_DIR)]
     if missing:
         skip = set(missing)
         _carry += [d for s, d in submission if s in skip]
@@ -587,6 +838,21 @@ def package(root, output_dir, items, *, clean_other_submitted=True, allow_missin
             _copy(root / src, staging / dst)
         for src, dst in other:
             _copy(root / src, staging / dst)
+        # APMCM packages the paper, AI statement and grouped trees.  The
+        # Control Sheet is the user's own file; the packaging step drops any
+        # stale copy left in the archived LaTeX project.
+        profile = submission_profile(root)
+        if profile.get("support") and profile.get("support_submit") is not True:
+            body_aux = staging / OTHER_DIR / "正文"
+            if body_aux.is_dir():
+                for p in body_aux.glob("control_sheet*"):
+                    p.unlink(missing_ok=True)
+        # The official support archive is created by the user, not by
+        # ``package()``.  Preserve it across a rebuild instead of deleting it
+        # from the root.
+        archive = support_archive_name(root)
+        if archive and (out / archive).is_file() and not (staging / archive).exists():
+            _copy(out / archive, staging / archive)
         # 这轮工作区暂时没有的项：从**旧包**里把上一版搬过来（只在 allow_missing 时才非空）
         for name in _carry:
             old = out / name
@@ -601,7 +867,9 @@ def package(root, output_dir, items, *, clean_other_submitted=True, allow_missin
             else:
                 _copy(old, new)
         if clean_other_submitted:
-            flat = {d for _, d in submission}
+            # Destinations may now be nested (`支撑材料/q1.py`); compare basenames
+            # so the archived copy under `其余文件/辅助脚本/` is still removed.
+            flat = {Path(d).name for _, d in submission}
             aux = staging / OTHER_DIR / "辅助脚本"
             for name in flat:
                 if name.lower().endswith(".py"):

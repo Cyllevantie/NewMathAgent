@@ -257,7 +257,7 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
 
 - 每个面板承担**不同的推断角色**（hero / effect / distribution / uncertainty / diagnostic / comparison / composition / mechanism / sensitivity / convergence / context），不是把同一证据换一种图再画一遍。
 - 面板顺序就是论证顺序：hero 主结果 → 效应/分布 → 诊断/稳健性；不要按数据表顺序排。
-- 共享轴、共享色标、共享图例；面板短描述和标题对齐；不要把图例放到数据上。
+- 共享轴、共享色标；图例放在各面板上方，面板短描述和标题对齐；不要把图例放到数据上。
 - 拼版大图要有“叙事条”或一句结论，不要只是 9 个小图拼贴。
 - 参考投稿契约示例：一主多辅、manifest 记录 counts/intervals/exclusions、四格式导出、
   QA 记录。它的价值是**构图与交付契约**，不是另一套配色。

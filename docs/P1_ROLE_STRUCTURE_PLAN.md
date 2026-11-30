@@ -89,7 +89,8 @@
 - `schema_version=1`、`profile="template_default_cumcm"`、`template="zh/cumcm-latex"`；
 - `structure.order` 按现状：`title, abstract, restatement, analysis, assumptions, symbols, model, check, evaluation, ai_statement, references, materials_list`；
 - `structure.disabled=[]`、`structure.supplement=["appendix_pdf"]`；
-- `structure.problem_count_source="auto"`（优先级：effective_profile → `reports/INTAKE.json#problem.subquestions`（certain）→ `reports/ANALYSIS_MODELING_REPORT.md §1.2`；当前工作区因 INTAKE uncertain 解析为 `analysis_report:1.2`，见 §4）。
+- `structure.problem_count_source="auto"`（优先级：effective_profile → `reports/INTAKE.json#problem.subquestions`（certain）→ `reports/ANALYSIS_MODELING_REPORT.md §1.2`；INTAKE uncertain 时才回退到 analysis，见 §4）。
+- APMCM/MCM 的模板默认也用 `problem_count_source="auto"`；两者的 `problem_chosen` 同样为 `auto`，从 `INTAKE.json` 的题面标题/文件路径解析，识别不到时回退 `A` 并留下 warning。
 
 assembler 在 `runtime/effective_profile.json` 缺失时读它，并在 `structure.json` 记 `profile_source="template-default"`；P3 驱动真正产出 profile 后删除该回退。生成器读 `templates/.../structure.default.json` 源文件（完整路径在 `skills/9Paper-writing/` 下），不读 `paper/` 下的副本，避免副本被改后结果漂移。
 
