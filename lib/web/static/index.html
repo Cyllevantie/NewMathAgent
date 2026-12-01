@@ -2067,7 +2067,7 @@ try {
     <button id="dc_retry">🔁 再试一次</button>
     <!-- ⓪ 读题的专用放行动作（服务端 _action_set 只给它 confirm/retry）——
          没有这个按钮，读题的黄灯上就只剩「再试一次」，新功能根本走不到确认。 -->
-    <button id="dc_confirm" class="primary" style="display:none" title="把我核对/改过的题面与分类落到盘上，然后从 ① 文献定向 开始跑链">✓ 确认并开始跑链</button>
+    <button id="dc_confirm" class="primary" style="display:none" title="把我核对/改过的题面与分类落到盘上，然后从 ① 文献定向 开始跑链，并自动开启一键托管">✓ 确认并开始跑链</button>
     <button id="dc_attest" title="逐条列出要改哪儿（文件:行 + 上下文 + 判词），改完再点「我已修好并重试」">🛠 手工修复</button>
     <button id="dc_disclose">🔶 接受并披露</button>
   </div>
@@ -3299,7 +3299,7 @@ async function decide(action){
     if(!ik.roles.length){ msg.textContent='确认表读不出来 —— 刷新一下再试。'; return; }
     const n=ik.roles.filter(r=>r.role!=='ignore'&&r.role!=='needs_manual').length;
     if(!confirm('确认 AI 读到的内容？\n\n会把 _inbox 里的文件按上面那张表搬到位（'+n+' 份），'
-               +'删掉 _inbox，然后从 ① 文献定向 开始跑链。\n'
+               +'删掉 _inbox，然后从 ① 文献定向 开始跑链（并开启一键托管）。\n'
                +'拿不准的行就先改上面那张表里的「角色」或目标路径再确认；'
                +'题面读错了就点右栏的「✎ 改文字」直接改，或在「更正说明」里写清。')) return;
     body.roles=ik.roles; body.problem_text=ik.problem_text; body.corrections=ik.corrections;

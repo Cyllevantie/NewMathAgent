@@ -214,6 +214,16 @@ class IntakeTests(unittest.TestCase):
         self.assertTrue(any("result1" in h for h in conf["human_edits"]),
                         f"人工改动没进审计痕：{conf['human_edits']}")
 
+    def test_confirming_starts_the_chain_with_autopilot_on(self):
+        """点「确认并开始跑链」应开启一键托管。"""
+        self.inbox("题目.pdf")
+        self.assertFalse(self.s.state["autopilot"], "夹具初始状态就开着托管，测不出变化")
+        out = self.confirm(self.rows_for("题目.pdf"))
+        self.assertTrue(out.get("autopilot"))
+        self.assertTrue(out.get("resumed"), "确认后没有从 ① 续跑")
+        self.assertTrue(self.s.state["autopilot"], "确认后没有自动开启一键托管")
+        self.assertFalse(self.s.state["autopilot_armed"], "没有待落实挂起，不该预先 armed")
+
     def test_confirm_writes_the_problem_even_when_the_panel_sends_nothing(self):
         """哨兵：机械读题拆掉之后，`request/problem.md` 只剩**确认这一步**一个写点。
 

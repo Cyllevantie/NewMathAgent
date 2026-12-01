@@ -3455,9 +3455,13 @@ async def _do_intake_confirm(stage, req):
                     f"搬运 {len(made['moved'])} 件；人工改过 {len(rec['human_edits'])} 项）")
     state.setdefault("seed_hints", {})["literature"] = _intake_hint()
     _set_pending(None)
+    # 确认读题后自动开启一键托管；只作用于 confirm，不影响其它起链方式。
+    state["autopilot"] = True
+    state["autopilot_armed"] = False
     log("✅ [intake] 读题结果已人工确认 → 搬运 " + str(len(made["moved"])) +
         f" 件、inbox 已清；从 ① 文献定向 起跑（读题结论快照在 runtime/quality/intake/）")
-    return {"ok": True, "action": "confirm",
+    log("🤖 读题确认后已自动开启一键托管（可再点「托管」取消）")
+    return {"ok": True, "action": "confirm", "autopilot": True,
             "resume_from": "literature", "resume_index": STAGE_IDX["literature"],
             "resumed": True}
 
