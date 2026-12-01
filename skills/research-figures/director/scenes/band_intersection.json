@@ -8,13 +8,13 @@
   "objects": [
     {"id": "A", "type": "polygon",
      "points": [[-4.2, -0.5], [-4.2, 0.7], [4.2, 2.3], [4.2, 1.1]],
-     "face": "blue", "alpha": 0.20, "edge": "blue", "label": "条带 A"},
+     "face": "blue", "alpha": 0.20, "edge": "blue", "label": "条带 A", "label_en": "Band A"},
     {"id": "B", "type": "polygon",
      "points": [[-4.2, 2.0], [-4.2, 0.8], [4.2, -1.0], [4.2, 0.2]],
-     "face": "teal", "alpha": 0.20, "edge": "teal", "label": "条带 B"},
+     "face": "teal", "alpha": 0.20, "edge": "teal", "label": "条带 B", "label_en": "Band B"},
     {"id": "K", "type": "intersection", "of": ["A", "B"],
-     "face": "red", "alpha": 0.45, "label": "交集"},
+     "face": "red", "alpha": 0.45, "label": "交集", "label_en": "Intersection"},
     {"id": "D", "type": "dim", "p0": [-4.2, 2.0], "p1": [4.2, 0.2],
-     "text": "交叠长度", "offset": 8}
+     "text": "交叠长度", "text_en": "Overlap length", "offset": 8}
   ]
 }

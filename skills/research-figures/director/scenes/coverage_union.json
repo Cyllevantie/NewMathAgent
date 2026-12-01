@@ -8,21 +8,21 @@
   "label_layout": "auto",
   "objects": [
     {"id": "A", "type": "circle", "center": [-1.4, 0.0], "r": 2.6,
-     "face": "none", "edge": "blue", "label": "覆盖 A",
+     "face": "none", "edge": "blue", "label": "覆盖 A", "label_en": "Coverage A",
      "label_pos": [-3.2, 1.8]},
     {"id": "B", "type": "circle", "center": [1.6, 0.5], "r": 2.4,
-     "face": "none", "edge": "teal", "label": "覆盖 B",
+     "face": "none", "edge": "teal", "label": "覆盖 B", "label_en": "Coverage B",
      "label_pos": [3.4, 2.1]},
     {"id": "U", "type": "union", "of": ["A", "B"],
      "face": "red", "alpha": 0.16, "edge": "red", "lw": 1.2,
-     "label": "总覆盖"},
+     "label": "总覆盖", "label_en": "Total coverage"},
     {"id": "O1", "type": "point", "at": [-1.4, 0.0], "color": "blue",
-     "text": "站点 1"},
+     "text": "站点 1", "text_en": "Station 1"},
     {"id": "O2", "type": "point", "at": [1.6, 0.5], "color": "teal",
-     "text": "站点 2"},
+     "text": "站点 2", "text_en": "Station 2"},
     {"id": "D", "type": "dim", "of": "U", "axis": "x", "side": "bottom",
-     "text": "总覆盖宽度", "offset": 10},
+     "text": "总覆盖宽度", "text_en": "Total coverage width", "offset": 10},
     {"id": "note", "type": "text", "at": [0.0, 3.3],
-     "text": "两个覆盖域的并集", "bbox": true, "fontsize": 7.6}
+     "text": "两个覆盖域的并集", "text_en": "Union of two coverage regions", "bbox": true, "fontsize": 7.6}
   ]
 }

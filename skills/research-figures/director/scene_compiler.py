@@ -35,6 +35,29 @@ from geometry_kernel import (angle_in_arc, arc_arc_intersections,
                              tangent_points, union_objects, voronoi_cells)
 
 
+_LOCAL_KEYS = {"label", "text", "caption", "summary",
+               "legend_label", "center_label", "boundary_label"}
+
+
+def localize(value, language: str):
+    """Pick `<key>_en` for rendered labels/text when the template is English."""
+    if language != "en":
+        return value
+    if isinstance(value, dict):
+        out = {}
+        for key, item in value.items():
+            if key.endswith("_en"):
+                continue
+            if key in _LOCAL_KEYS and f"{key}_en" in value:
+                out[key] = value[f"{key}_en"]
+            else:
+                out[key] = localize(item, language)
+        return out
+    if isinstance(value, list):
+        return [localize(item, language) for item in value]
+    return value
+
+
 def _xy(value, objects):
     if isinstance(value, str):
         obj = objects.get(value)

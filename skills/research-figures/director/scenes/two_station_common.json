@@ -25,7 +25,7 @@
       "face": "blue",
       "alpha": 0.12,
       "edge": "blue",
-      "label": "S1 视域",
+      "label": "S1 视域", "label_en": "S1 view",
       "label_pos": [
         -5.4,
         1.2
@@ -44,7 +44,7 @@
       "face": "teal",
       "alpha": 0.12,
       "edge": "teal",
-      "label": "S2 视域",
+      "label": "S2 视域", "label_en": "S2 view",
       "label_pos": [
         5.4,
         1.2
@@ -59,7 +59,7 @@
       ],
       "face": "red",
       "alpha": 0.42,
-      "label": "公共区域"
+      "label": "公共区域", "label_en": "Common region"
     },
     {
       "id": "P1",
@@ -92,7 +92,7 @@
         -4.8,
         6.0
       ],
-      "text": "两个视域的交集即公共区域",
+      "text": "两个视域的交集即公共区域", "text_en": "The intersection of the two views is the common region",
       "bbox": true,
       "fontsize": 7.6
     }

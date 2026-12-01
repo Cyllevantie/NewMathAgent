@@ -26,7 +26,7 @@ import matplotlib.pyplot as plt
 
 from atlas_runtime import studio
 from custom_panels import scene_reserve
-from scene_compiler import compile_scene
+from scene_compiler import compile_scene, localize
 from lib.visualization.render_facts import write_meta
 
 
@@ -81,7 +81,7 @@ def render(scene: dict, out_path: str | Path, *, width: float = 6.4,
         "svg.fonttype": "none",
         "pdf.fonttype": 42,
     })
-    spec = compile_scene(scene, width_mm=type_width)
+    spec = compile_scene(localize(scene, ctx.language), width_mm=type_width)
     fig = plt.figure(figsize=(float(width), float(height)), facecolor="white")
     if rect is not None:
         ax = studio.axes_mm(fig, *rect,

@@ -9,20 +9,20 @@
   "label_layout": "auto",
   "objects": [
     {"id": "A", "type": "circle", "center": [0.0, 0.0], "r": 3.8,
-     "face": "none", "edge": "blue", "label": "可视范围",
+     "face": "none", "edge": "blue", "label": "可视范围", "label_en": "Visible range",
      "label_pos": [-2.9, 2.5]},
     {"id": "B", "type": "circle", "center": [2.3, 0.7], "r": 2.0,
-     "face": "none", "edge": "orange", "ls": "--", "label": "遮挡体",
+     "face": "none", "edge": "orange", "ls": "--", "label": "遮挡体", "label_en": "Obstructor",
      "label_pos": [3.7, 2.7]},
     {"id": "D", "type": "difference", "of": ["A", "B"],
      "face": "red", "alpha": 0.34, "edge": "red", "lw": 1.2,
-     "label": "剩余可视区"},
+     "label": "剩余可视区", "label_en": "Remaining visible region"},
     {"id": "I", "type": "intersection", "of": ["A", "B"],
      "face": "orange", "alpha": 0.34, "edge": "orange", "lw": 1.0,
-     "label": "遮挡区"},
+     "label": "遮挡区", "label_en": "Obstructed region"},
     {"id": "V", "type": "point", "at": [-4.2, 0.0], "color": "ink",
-     "text": "观测点"},
+     "text": "观测点", "text_en": "Observer"},
     {"id": "note", "type": "text", "at": [-2.6, -3.6],
-     "text": "从可视范围中扣除遮挡区", "bbox": true, "fontsize": 7.4}
+     "text": "从可视范围中扣除遮挡区", "text_en": "Subtract the obstructed region from the visible range", "bbox": true, "fontsize": 7.4}
   ]
 }

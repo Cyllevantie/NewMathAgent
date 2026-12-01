@@ -5,6 +5,9 @@ These templates are illustrations, not data plots: dimensions and labels are
 explicit literals (or clearly marked demo defaults), never guessed from a
 numeric bundle.  The renderer draws a small, fixed set of primitives so a
 future claim can select the schematic by its mechanism description.
+
+Label/text fields may carry an `_en` sibling; `draw_ir` selects it when the
+paper template is English.
 """
 from __future__ import annotations
 
@@ -73,7 +76,7 @@ DEFAULTS = {
             {"kind": "circle", "center": [1.2, 0.0], "r": 2.8,
              "face": "teal", "alpha": 0.22, "label": "B"},
         ],
-        "texts": [{"x": 3.8, "y": 3.8, "text": "公共区域取交集",
+        "texts": [{"x": 3.8, "y": 3.8, "text": "公共区域取交集", "text_en": "Common region from intersection",
                    "ha": "left", "va": "top", "bbox": True}],
     },
     "coverage_layout": {
@@ -82,16 +85,16 @@ DEFAULTS = {
         "regions": [
             {"kind": "circle", "center": [0.0, 0.0], "r": 9.0,
              "face": "none", "edge": "slate", "ls": "--",
-             "label": "目标区域"},
+             "label": "目标区域", "label_en": "Target region"},
             {"kind": "circle", "center": [-4.0, 0.0], "r": 4.5,
-             "face": "blue", "alpha": 0.12, "label": "覆盖圆"},
+             "face": "blue", "alpha": 0.12, "label": "覆盖圆", "label_en": "Coverage circle"},
             {"kind": "circle", "center": [4.0, 0.0], "r": 4.5,
              "face": "blue", "alpha": 0.12},
         ],
-        "points": [{"x": -4.0, "y": 0.0, "label": "站点"},
-                   {"x": 4.0, "y": 0.0, "label": "站点"},
+        "points": [{"x": -4.0, "y": 0.0, "label": "站点", "label_en": "Station"},
+                   {"x": 4.0, "y": 0.0, "label": "站点", "label_en": "Station"},
                    {"x": 0.5, "y": 1.0, "marker": "*", "color": "red",
-                    "text": "目标"}],
+                    "text": "目标", "text_en": "Target"}],
     },
     "sector_region": {
         "xlim": [-2.0, 12.0], "ylim": [-6.0, 6.0],
@@ -99,10 +102,10 @@ DEFAULTS = {
         "regions": [
             {"kind": "sector", "center": [0.0, 0.0], "r": 10.0,
              "theta1": -20.0, "theta2": 20.0, "face": "orange",
-             "alpha": 0.16, "label": "目标扇区"},
+             "alpha": 0.16, "label": "目标扇区", "label_en": "Target sector"},
             {"kind": "sector", "center": [0.0, 0.0], "r": 8.0,
              "theta1": -30.0, "theta2": 30.0, "face": "blue",
-             "alpha": 0.12, "label": "保证区域"},
+             "alpha": 0.12, "label": "保证区域", "label_en": "Guaranteed region"},
         ],
         "rays": [{"origin": [0.0, 0.0], "angle": 20.0, "length": 10.4,
                   "color": "orange", "ls": "--"},
@@ -117,23 +120,23 @@ DEFAULTS = {
         "xlabel": "x / km", "ylabel": "y / km", "grid": "xy",
         "regions": [{"kind": "circle", "center": [0.0, 0.0], "r": 7.5,
                      "face": "none", "edge": "slate", "ls": "--",
-                     "label": "目标边界"}],
+                     "label": "目标边界", "label_en": "Target boundary"}],
         "lines": [{"x": [-6.0, -1.0, 4.0, 2.0, -4.0, -6.0],
                    "y": [1.0, 5.0, 2.0, -3.0, -4.0, 1.0],
                    "color": "blue", "lw": 1.7, "marker": "o",
-                   "label": "路径", "arrow": True}],
+                   "label": "路径", "label_en": "Path", "arrow": True}],
         "points": [{"x": -6.0, "y": 1.0, "marker": "*", "color": "blue",
-                    "text": "起点"}],
+                    "text": "起点", "text_en": "Start"}],
     },
     "process_steps": {
         "cols": 3,
         "steps": [
-            {"label": "1 构造", "spec": {"xlim": [-1, 1], "ylim": [-1, 1],
+            {"label": "1 构造", "label_en": "1 Construct", "spec": {"xlim": [-1, 1], "ylim": [-1, 1],
                                           "axis": False,
                                           "points": [{"x": 0, "y": 0,
                                                       "marker": "*",
                                                       "color": "red"}]}},
-            {"label": "2 选择", "spec": {"xlim": [-1, 1], "ylim": [-1, 1],
+            {"label": "2 选择", "label_en": "2 Select", "spec": {"xlim": [-1, 1], "ylim": [-1, 1],
                                           "axis": False,
                                           "regions": [{"kind": "polygon",
                                                        "xy": [[-0.3, -0.4],
@@ -149,22 +152,22 @@ DEFAULTS = {
                        {"x": 1.0, "y": 0.0, "filled": True},
                        {"x": 0.5, "y": 0.87, "filled": False}],
              "edges": [[0, 1], [1, 2], [2, 0]],
-             "caption": "三角形：2 台设备"},
+             "caption": "三角形：2 台设备", "caption_en": "Triangle: 2 devices"},
             {"nodes": [{"x": 0.0, "y": 0.0, "filled": True},
                        {"x": 1.0, "y": 0.0, "filled": False}],
              "edges": [[0, 1]],
-             "caption": "一条边：1 台设备"},
+             "caption": "一条边：1 台设备", "caption_en": "One edge: 1 device"},
         ],
-        "summary": "两类不共用设备，计数可以直接相加",
+        "summary": "两类不共用设备，计数可以直接相加", "summary_en": "The two classes do not share devices; counts can be added.",
     },
     "axonometric_sketch": {
         "projection": [0.55, 0.30],
         "xlim": [-1.0, 4.5], "ylim": [-0.5, 3.8],
         "polygons": [{"points": [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0],
                                  [3.0, 2.0, 1.2], [0.0, 2.0, 1.2]],
-                      "face": "blue", "alpha": 0.18, "label": "平面"}],
+                      "face": "blue", "alpha": 0.18, "label": "平面", "label_en": "Plane"}],
         "lines": [{"points": [[0.0, 2.0, 1.2], [0.0, 0.0, 0.0]],
-                   "color": "slate", "ls": "--", "label": "遮挡边"}],
+                   "color": "slate", "ls": "--", "label": "遮挡边", "label_en": "Hidden edge"}],
         "points": [{"x": 0.0, "y": 0.0, "z": 0.0, "text": "A"},
                    {"x": 3.0, "y": 0.0, "z": 0.0, "text": "B"}],
     },
@@ -172,9 +175,9 @@ DEFAULTS = {
         "xlim": [-6.0, 6.0], "ylim": [-2.0, 7.0], "axis": False,
         "lines": [
             {"x": [-4.0, 4.0, 0.2, -4.0], "y": [0.0, 0.0, 5.0, 0.0],
-             "color": "blue", "lw": 1.6, "label": "三角形"},
+             "color": "blue", "lw": 1.6, "label": "三角形", "label_en": "Triangle"},
             {"x": [0.2, 0.2], "y": [5.0, 0.0], "color": "orange",
-             "lw": 0.9, "ls": "--", "label": "高"},
+             "lw": 0.9, "ls": "--", "label": "高", "label_en": "Height"},
         ],
         "points": [{"x": -4.0, "y": 0.0, "text": "A"},
                    {"x": 4.0, "y": 0.0, "text": "B"},

@@ -25,7 +25,7 @@
       "face": "blue",
       "alpha": 0.1,
       "edge": "blue",
-      "label": "S1 视域",
+      "label": "S1 视域", "label_en": "S1 view",
       "label_pos": [
         -5.4,
         1.2
@@ -44,7 +44,7 @@
       "face": "teal",
       "alpha": 0.1,
       "edge": "teal",
-      "label": "S2 视域",
+      "label": "S2 视域", "label_en": "S2 view",
       "label_pos": [
         5.4,
         1.2
@@ -63,7 +63,7 @@
       "face": "orange",
       "alpha": 0.1,
       "edge": "orange",
-      "label": "S3 视域",
+      "label": "S3 视域", "label_en": "S3 view",
       "label_pos": [
         0.0,
         5.6
@@ -79,7 +79,7 @@
       ],
       "face": "red",
       "alpha": 0.42,
-      "label": "公共区域"
+      "label": "公共区域", "label_en": "Common region"
     },
     {
       "id": "P1",
@@ -124,7 +124,7 @@
         -5.0,
         6.2
       ],
-      "text": "三站视域交集进一步收窄",
+      "text": "三站视域交集进一步收窄", "text_en": "Three-station intersection narrows further",
       "bbox": true,
       "fontsize": 7.6
     }

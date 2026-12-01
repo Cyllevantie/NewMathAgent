@@ -32,6 +32,7 @@ import figure_text_guard  # noqa: E402
 
 from synthesis_ir import (SynthesisError, _value, check_ir_literals,
                           literal_roles, materialize)  # noqa: E402
+from scene_compiler import localize  # noqa: E402
 
 
 FIELD_LABEL_KEYS = {
@@ -1590,8 +1591,12 @@ def draw_ir(fig, ax, ir: dict, root: str | Path, *, ctx=None,
     if ctx is None:
         ctx = studio.context(root, template="zh/cumcm-latex",
                              width_mm=float((ir.get("layout") or {}).get("width_mm") or 85.0))
-    _draw_mark(fig, ax, ir["mark"], ir, root, ctx, cache,
+    mark = localize(ir["mark"], getattr(ctx, "language", "zh"))
+    _draw_mark(fig, ax, mark, ir, root, ctx, cache,
                projection_ax=projection_ax)
+    # 本地化会 copy mark；场景审计写回的是副本，须把裁决带回原 IR。
+    if mark.get("_design_issues"):
+        ir["mark"]["_design_issues"] = mark["_design_issues"]
     # Panel assembly keeps the IR it handed over, so the gate can read the
     # verdict without a second audit pass.
     ir.update(design_status(ir))

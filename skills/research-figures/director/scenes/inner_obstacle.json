@@ -9,16 +9,16 @@
   "label_layout": "auto",
   "objects": [
     {"id": "A", "type": "circle", "center": [0.0, 0.0], "r": 3.8,
-     "face": "none", "edge": "blue", "label": "视场",
+     "face": "none", "edge": "blue", "label": "视场", "label_en": "Field of view",
      "label_pos": [-3.0, 2.7]},
     {"id": "B", "type": "circle", "center": [0.8, 0.3], "r": 1.8,
-     "face": "orange", "alpha": 0.32, "edge": "orange", "label": "中心遮挡"},
+     "face": "orange", "alpha": 0.32, "edge": "orange", "label": "中心遮挡", "label_en": "Central obstruction"},
     {"id": "D", "type": "difference", "of": ["A", "B"],
      "face": "red", "alpha": 0.30, "edge": "red", "lw": 1.2,
-     "label": "环形可视区", "label_pos": [-3.0, 1.2]},
+     "label": "环形可视区", "label_en": "Annular visible region", "label_pos": [-3.0, 1.2]},
     {"id": "V", "type": "point", "at": [-4.4, 0.0], "color": "ink",
-     "text": "观测点"},
+     "text": "观测点", "text_en": "Observer"},
     {"id": "note", "type": "text", "at": [-2.7, -3.8],
-     "text": "中心遮挡从视场中扣除", "bbox": true, "fontsize": 7.4}
+     "text": "中心遮挡从视场中扣除", "text_en": "Central obstruction subtracted from the field of view", "bbox": true, "fontsize": 7.4}
   ]
 }

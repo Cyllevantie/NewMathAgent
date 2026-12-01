@@ -7,19 +7,19 @@
   "grid": "xy",
   "objects": [
     {"id": "O", "type": "circle", "center": [0.0, 0.0], "r": 3.0,
-     "face": "blue", "alpha": 0.10, "edge": "blue", "label": "圆 O",
+     "face": "blue", "alpha": 0.10, "edge": "blue", "label": "圆 O", "label_en": "Circle O",
      "label_pos": [-1.8, 2.4]},
     {"id": "P", "type": "point", "at": [6.0, 3.0], "color": "red",
      "text": "P", "dx": 0.2, "dy": 0.25},
     {"id": "O0", "type": "point", "at": [0.0, 0.0], "color": "ink",
      "text": "O", "dx": 0.18, "dy": -0.3},
     {"id": "PO", "type": "line", "through": ["P", "O0"],
-     "color": "slate", "ls": "--", "label": "连线"},
+     "color": "slate", "ls": "--", "label": "连线", "label_en": "Connecting line"},
     {"id": "T", "type": "tangent", "from": "P", "to": "O",
      "color": "orange", "label_points": true},
     {"id": "d", "type": "dim", "p0": "O0", "p1": "P",
      "text": "d", "offset": 10},
     {"id": "note", "type": "text", "at": [1.5, 4.6],
-     "text": "从 P 向圆 O 作切线", "bbox": true, "fontsize": 7.6}
+     "text": "从 P 向圆 O 作切线", "text_en": "Draw tangents from P to circle O", "bbox": true, "fontsize": 7.6}
   ]
 }

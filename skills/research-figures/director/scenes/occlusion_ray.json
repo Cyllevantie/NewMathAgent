@@ -8,15 +8,15 @@
   "label_layout": "auto",
   "objects": [
     {"id": "C", "type": "circle", "center": [0.0, 1.0], "r": 2.2,
-     "face": "orange", "alpha": 0.18, "edge": "orange", "label": "遮挡体",
+     "face": "orange", "alpha": 0.18, "edge": "orange", "label": "遮挡体", "label_en": "Obstructor",
      "label_pos": [-1.6, 2.6]},
     {"id": "S", "type": "point", "at": [-5.0, -1.5], "color": "blue",
      "text": "S"},
     {"id": "R", "type": "ray", "origin": "S", "angle": 22.0, "length": 10.0,
-     "color": "slate", "ls": "--", "label": "视线", "label_at": 0.15},
+     "color": "slate", "ls": "--", "label": "视线", "label_en": "Line of sight", "label_at": 0.15},
     {"id": "H", "type": "line_circle", "line": "R", "circle": "C",
      "color": "red", "labels": ["P1", "P2"]},
     {"id": "note", "type": "text", "at": [1.2, 3.8],
-     "text": "视线在 P1 进入、P2 穿出遮挡体", "bbox": true, "fontsize": 7.4}
+     "text": "视线在 P1 进入、P2 穿出遮挡体", "text_en": "Line of sight enters at P1 and exits at P2", "bbox": true, "fontsize": 7.4}
   ]
 }

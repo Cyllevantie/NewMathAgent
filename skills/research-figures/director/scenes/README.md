@@ -12,6 +12,13 @@
 | `render_scene.py` | 命令行渲染 |
 | `scenes/*.json` | 十个原型：三圆交集、条带交集、切线构造、两站/三站视域交集、覆盖并集、视线穿遮挡、可视区扣遮挡、内部遮挡带孔区域、环状站点 Voronoi 七区 |
 
+## 中英标签
+
+`label` / `text` / `caption` / `summary` / `legend_label` / `center_label` /
+`boundary_label` 都可以加同名 `_en` 字段（例如 `"label_en": "Region A"`）。
+`render_synth.draw_ir` 在 `ctx.language == "en"` 时自动改读 `_en`；
+中文模板仍读原字段。跨语言场景必须两种都写，避免英文稿混入中文标签。
+
 ## Scene 对象
 
 - `circle`：`center`、`r`
