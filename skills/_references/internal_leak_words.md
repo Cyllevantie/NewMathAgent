@@ -1,6 +1,6 @@
-# 内部泄漏词表（12Rubric-final 扫成稿 pdf / 13 改稿后复扫用）
+# 内部泄漏词表（9Paper-writing 收尾自检 / 13 改稿后复扫用）
 
-`12Rubric-final` 把 ⑭ 之前的成稿 `paper/main.pdf` `pdftotext` 成纯文本，扫下方
+`9Paper-writing` 收尾把 ⑭ 之前的成稿 `paper/main.pdf` `pdftotext` 成纯文本，扫下方
 【内部词 deny】；13 按判词改稿后，只对 diff 命中的新文本/重编译 PDF 复扫一遍。
 命中先当疑点，按 allow/上下文判定；确认泄漏才判硬错误，去对应页改写。
 本表是工作流自维护词表，遇到新的内部代号先加进来。对照【题内合法词 allow】避免误伤
@@ -22,7 +22,7 @@
 - 内部用例/校验标签（字母+数字 内部 QA 代号）：`C16 A5/H7 C4/C5 N3` 及同类（新增时续）。
 - 内部版本/口径串：`v1.1.1 M-2 口径 R2-2 C-2 口径 v1.0 主口径`（口径仅在"统计口径"学术语境可留）。
 - 内部路径/文件名残留：`code/outputs …/result_*.json RESULTS §x`（正文不得出现内部路径）。
-- 字面 LaTeX 泄漏（与 12Rubric-final「成稿硬错误扫描」第 1 节同源）：`arraybackslash \hline 裸 &`。
+- 字面 LaTeX 泄漏（与 ⑨ 写作自检的泄漏扫描同源）：`arraybackslash \hline 裸 &`。
 
 ## 题内合法词（allow：题目/模型自带编号，不算泄漏，复扫时跳过）
 

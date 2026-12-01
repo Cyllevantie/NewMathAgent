@@ -67,19 +67,20 @@ workflow:
 9. 竞赛论文撰写 - `9Paper-writing`
 10. 数学论证门禁 - `10Math-proof-gate`（只审论文公式/措辞/推导；代码实现审计已在第 5 步）
 11. 跨子问题一致性审查 - `11Cross-question-check`
-12. 评分标终审（中文四份评分标；英文模板用 rubric_en） - `12Rubric-final`
+12. 成稿风味门禁（只读 ③/⑤/⑥/⑩/⑪；AI 痕迹/论文呈现/合规） - `12Rubric-final`
 13. 按内容门禁判词定点返修（论文侧） - `13Repair-by-rubric-verdict`  ← ⑪/⑫/⑮ 的论文侧判词处理后回到交出判词的那一关复评
 14. 排版与版式 - `14Layout-and-format`（独占导言区并编译；排在内容判据之后）
 15. 验证和验收 - `15Verification`
 16. 交互式 Demo（按 16 的判据可跳过） - `16Web-demo`
 ```
 
-> 本工作流在"分析→代码→绘图→写作→验收"主链上加了专门化门禁——建模评审（进代码前）、可信度审计（出结果后）、绘图门禁（图全在盘上后）、数学论证（成稿后）、跨问一致性、终验、评分标终审，共 7 道门禁。
+> 本工作流在"分析→代码→绘图→写作→验收"主链上加了专门化门禁——建模评审（进代码前）、可信度审计（出结果后）、绘图门禁（图全在盘上后）、数学论证（成稿后）、跨问一致性、终验、成稿风味门禁，共 7 道门禁。
 >
 > `11Cross-question-check` / `12Rubric-final` / `15Verification` 的**论文侧判词**都有正向出路：
-> 交给紧随其后的 `13Repair-by-rubric-verdict` 就地改写，不回退 `9Paper-writing`（那是小时级）；
-> 模型/数值/实现类判词仍回退各自的生产阶段。`13Repair-by-rubric-verdict` 改完会自动回到
-> **交出判词的那一关**复评一次。⑫ 的判词分三层（严重/中等/轻微），只有「严重 + 中等」处理完
+> 交给紧随其后的 `13Repair-by-rubric-verdict` 就地改写，不回退 `9Paper-writing`（那是小时级）。
+> ⑪/⑮ 的模型/数值/实现类判词仍回退生产阶段；⑫ 已收成风味门禁，发现此类问题只记前序漏检并交人，
+> 不回退。`13Repair-by-rubric-verdict` 改完会自动回到**交出判词的那一关**复评一次。
+> ⑫ 的判词分三层（严重/中等/轻微），只有「严重 + 中等」处理完
 > 才算过 —— 轻微项只列成本估计，不必改到满分。
 >
 > 失败策略：每个阶段**首次执行**只跑一次；失败或超时一律转黄灯等人决策（再试一次 / 回退到某阶段 / 接受并披露 / 我已手工修好），不再自动重试、不再自动回退。**例外**：⑮ 的协议失败（没报告/侧车格式错/裁决冲突）由驱动自动重跑 ⑮，上限 `PROTOCOL_AUTO_RETRY_MAX`。质量优先，不设强制的总时长。
@@ -109,7 +110,7 @@ workflow:
 │   ├── MATH_PROOF_REPORT.md          # 10: 数学论证门禁（10Math-proof-gate）
 │   ├── CROSS_QUESTION_REVIEW.md      # 11: 跨问一致性审查（11Cross-question-check）
 │   ├── VERIFY_REPORT.md              # 15: 验收报告（15Verification）
-│   ├── RUBRIC_REVIEW.md              # 12: 评分标终审报告（12Rubric-final）
+│   ├── RUBRIC_REVIEW.md              # 12: 成稿风味门禁报告（12Rubric-final）
 │   ├── FIX_REPORT.md                 # 13: 按内容门禁判词返修报告（13Repair-by-rubric-verdict）
 │   ├── DEMO_REPORT.md                # 16: 交互式 Demo 说明（16Web-demo）
 │   ├── HANDBACK_REQUEST.md           # 任一阶段发现上游有错时写它交回（见各 SKILL）
@@ -159,7 +160,7 @@ workflow:
 - [ ] 9. 竞赛论文撰写 - `9Paper-writing`（收尾产出提交清单/正文末页清单表/运行说明）
 - [ ] 10. 数学论证门禁 - `10Math-proof-gate`（只审论文；代码实现审计在第 5 步）
 - [ ] 11. 跨子问题一致性审查 - `11Cross-question-check`
-- [ ] 12. 评分标终审 - `12Rubric-final`（中文四份评分标；英文模板用 rubric_en；出严重/中等/轻微三级判词）
+- [ ] 12. 成稿风味门禁 - `12Rubric-final`（只读上游；AI 痕迹/论文呈现/合规；出严重/中等/轻微三级判词）
 - [ ] 13. 按内容门禁判词定点返修 - `13Repair-by-rubric-verdict`（只改论文侧；处理完回到交出判词的那一关复评）
 - [ ] 14. 排版与版式 - `14Layout-and-format`（行距/页边距/篇幅/编译/逐页视觉）
 - [ ] 15. 验证和验收 - `15Verification`
@@ -187,10 +188,10 @@ workflow:
 | 竞赛论文撰写 | `9Paper-writing` | 基于各报告与图表撰写论文各节并插入图表。写 `sections/`、`blocks/` 与结构生成物 `paper-structure.tex`，不碰 `paper/_base/` 与 `main.tex` 稳定外壳；收尾产出提交清单、正文末页清单表（CUMCM）、运行说明.md、AI 使用说明（CUMCM 中文 `AI工具使用详情.pdf` / APMCM 英文 `<problem><team>ai.pdf`）。 | `paper/sections/`、`paper/blocks/`、`paper/paper-structure.tex`、`SUBMISSION_MANIFEST.json` |
 | 数学论证门禁 | `10Math-proof-gate` | **只审论文**：论文公式/措辞是否与 ⑤ 已认证的设计/代码一致 + 成稿里以定理/命题/证明命名或做强解析声称的对象，须带可逐行复核的等式级推导 + 前提声明；数值/图表不得充当证明。不重做代码实现审计。 | `MATH_PROOF_REPORT.md` |
 | 跨子问题一致性审查 | `11Cross-question-check` | 核对符号/数据口径/结论自洽/数值协调。 | `CROSS_QUESTION_REVIEW.md` |
-| 评分标终审 | `12Rubric-final` | 中文模板用四份评委视角评分标（适配性15维/AI痕迹10维/合规红线25条/项目适用16维）；英文模板用 `rubric_en.md`。对成稿逐项评阅，出「严重/中等/轻微」三级判词与内部评价。另做**成稿硬错误扫描**（文本质量/结构/图表引用/数值一致/参考文献真实性，从 ⑮ 前移）。每条判词先证伪再报；轻微项只给成本估计、不返修。只审不改。 | `RUBRIC_REVIEW.md` |
+| 成稿风味门禁 | `12Rubric-final` | 只读 ③/⑤/⑥/⑩/⑪ 的最终裁决并信任，不重做模型/结果/证据/结构审计；只判 AI 痕迹、论文呈现与论文侧合规红线。出「严重/中等/轻微」三级判词；论文侧交 ⑬，版式项延后给 ⑭；需要生产阶段的问题只记「前序门禁漏检」并交人。每条判词先证伪再报；轻微项只给成本估计、不返修。只审不改。 | `RUBRIC_REVIEW.md` |
 | 按内容门禁判词定点返修 | `13Repair-by-rubric-verdict` | 按 ⑪/⑫/⑮ 交下来的判词做论文侧修改（措辞/结构/摘要/结论表述）。动手前逐条复核判词属实，不属实的记 `not_reproduced` 不动稿。模型/数值类判词不在这里改。 | `FIX_REPORT.md` |
 | 排版与版式验收 | `14Layout-and-format` | 独占排版层：字号字体行距标题图题表题统一、浮体位置与溢出重叠、篇幅预算、正文/附录编号接续、编译与逐页视觉验收；对账并修补 ⑨ 首产的提交清单与末页清单表。只做定点版式手术。 | `paper/` 版式、`FORMAT_REPORT.md` |
-| 验证和验收 | `15Verification` | 终件确认：终件与 ⑫ 认证稿一致/编译/页数模板/PDF 视觉/提交包完整性；内容审查已前移到 ⑧/⑩/⑪/⑫。只审，仅「收尾自修」文字/格式白名单可直接改。 | `VERIFY_REPORT.md` |
+| 验证和验收 | `15Verification` | 终件确认：终件与 ⑨/⑩/⑪ 认证稿一致/编译/页数模板/PDF 视觉/提交包完整性；内容审查已前移到 ③/⑤/⑥/⑧/⑨/⑩/⑪。只审，仅「收尾自修」文字/格式白名单可直接改。 | `VERIFY_REPORT.md` |
 | 交互式 Demo | `16Web-demo` | 把"条件/参数→结果"式结论做成可交互网页（真实数据、实时重算）。排在最后，不影响论文。 | `demo/`、`DEMO_REPORT.md` |
 
 ## 阶段边界与门禁节奏
@@ -202,8 +203,8 @@ workflow:
   （**例外：⑮ 仅「收尾自修」文字/格式白名单**）—— 修改由对应生产阶段按回执执行。
   职责单一、不越界，避免把多个审查堆进同一上下文（会稀释质量）。
 - `11Cross-question-check` / `12Rubric-final` / `15Verification` 的**论文侧判词**可交
-  `13Repair-by-rubric-verdict` 就地改写（不回退 `9Paper-writing`），模型/数值/实现类仍回退生产阶段。
-  只要判词里混有任一条模型类，就整单回退、`13Repair-by-rubric-verdict` 这轮不跑 —— 措辞改不掉一个错的模型。
+  `13Repair-by-rubric-verdict` 就地改写（不回退 `9Paper-writing`）。⑪/⑮ 的模型/数值/实现类
+  仍回退生产阶段；⑫ 的模型/结果类只记前序漏检、转人工，不回退，也不交 ⑬ 改事实。
 - `4Coding-and-computation` 只交数据层（事实与结构）：`figures/data/<id>.npz` +
   `figures/DATA_MANIFEST.json`（v2：claims/structures/fields.roles）+
   `figures/<id>.lock.json` + `reports/CLAIMS.json`（`studio.save_data` / `save_claims`），
@@ -232,12 +233,12 @@ workflow:
   `⑤ 5Result-credibility-audit → ④ 4Coding-and-computation`、
   `⑩ 10Math-proof-gate → ⑨ 9Paper-writing`、`⑪ 11Cross-question-check → ⑨ 9Paper-writing`、
   `⑮ 15Verification → ⑭ 14Layout-and-format`（版式/引用/编译/超页是 format 的活，不该重跑整篇写作）、
-  `⑫ 12Rubric-final → ⑬ 13Repair-by-rubric-verdict`（论文侧判词就地改写；⑪/⑮ 的论文侧判词同样走这条；
-  但要判词里全是论文侧才走 —— 混有模型类就转成对那个生产阶段的回退）。
+  `⑫ 12Rubric-final → ⑬ 13Repair-by-rubric-verdict`（论文侧 claim 就地改写；⑪/⑮ 的论文侧判词同样走这条；
+  ⑫ 混入模型/结果类只转人工并保留证据，不回退生产阶段）。
 - 分类路由：缺图/图画错（`diagram`）→ ⑦ 7Route-diagram；版式/排版（`presentation`）→ ⑭ 14Layout-and-format；
   措辞/结论（`claim`/`proof`）→ ⑨ 9Paper-writing；模型类 → ② 2Modeling-design；
   实现/数据类 → ④ 4Coding-and-computation。**例外：⑪/⑫/⑮ 的论文侧 claim 判词 →
-  ⑬ 13Repair-by-rubric-verdict**（就地改写，不回退 ⑨）。
+  ⑬ 13Repair-by-rubric-verdict**（就地改写，不回退 ⑨）；⑫ 的模型/结果类转人工，不套这条。
 - 发现上游错了（不是本阶段能修的）：按各 SKILL 的「动态交回规则」写 `reports/HANDBACK_REQUEST.md`
   并结束本轮 —— 驱动会把它作为回退建议交给用户，确认后补跑并自动回到本阶段续跑。
 - 每完成一阶段更新 `todo.md` 勾选。

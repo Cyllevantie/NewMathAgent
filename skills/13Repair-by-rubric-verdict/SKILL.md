@@ -1,6 +1,6 @@
 ---
 name: 13Repair-by-rubric-verdict
-description: "按内容门禁判词定点返修（⑪/⑫/⑮ 交下的论文侧判词）。只改论文侧：措辞、结构、摘要与结论表述、创新点表达、图文编辑；动手前逐条复核判词，不属实记 not_reproduced 不动稿；主观第一人称按论文语言统一（中文「本文」、英文 this paper/we）。模型/数值/实现类判词回各生产阶段。改完由驱动对交出判词的那一关复评一次。"
+description: "按内容门禁判词定点返修（⑪/⑫/⑮ 交下的论文侧判词）。只改论文侧：措辞、结构、摘要与结论表述、创新点表达、图文编辑；动手前逐条复核判词，不属实记 not_reproduced 不动稿；主观第一人称按论文语言统一（中文「本文」、英文 this paper/we）。模型/数值/实现类判词不由本阶段处理；⑫ 已不再交此类判词，若混入按 out_of_scope 交回。改完由驱动对交出判词的那一关复评一次。"
 allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob
 ---
 
@@ -112,7 +112,7 @@ statement/invariant 改写；只有要改认证的 statement/invariant（设计�
 - 口语化表达（「说白了」「换个角度看」「有意思的是」）与设问句**一律不采纳** ——
   那是该评分标里不适用的一节，详见 `../12Rubric-final/references/precedence.md` 的 R2。
 
-这一条不做全文禁词扫描：只在按判词改写时遵守，不加到 `12Rubric-final` 的成稿硬错误扫描里。
+这一条不做全文禁词扫描：只在按判词改写时遵守，不加到 ⑨ 的收尾自检里。
 
 ## 硬规则三：这是返修，不是复审——不得为自证再开 Agent/Workflow
 

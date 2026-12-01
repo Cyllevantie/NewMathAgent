@@ -15,7 +15,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 本阶段位于 13Repair-by-rubric-verdict 之后、15Verification 之前（链路：… → 12Rubric-final →
 13Repair-by-rubric-verdict → 14Layout-and-format → 15Verification → 16Web-demo）。
 
-为什么内容判官（⑩⑪⑫）排在它之前：内容判据先定稿、再排版 ——
+为什么内容判官（⑩⑪）排在它之前：内容判据先定稿、再排版 ——
 否则每改一句措辞都要重排一次（本阶段一次约 2h）。代价是它改过 `paper/` 之后，那几个判官
 判过的对象已经变了。处理方式是「标出来、不自动重判」：它们进 `state["layout_superseded"]`，
 面板上显眼地列着，需要时手动重跑（正文措辞打磨之后，那些判官的结论必然与当前版本对不上）。
@@ -64,7 +64,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
   APMCM 编译前先跑 `python -m lib.paper_structure code-listings --root . --out paper`，
   让附录的 `code-listings.tex` 与当前 `code/**/*.py` 一致；改代码后重跑同一条命令。
 
-交付层（**首产归 ⑨** —— 见「交付包」节；本阶段保底：漏了/坏了这几样，整链会在 `12Rubric-final` 的交付预检被拦下）
+交付层（**首产归 ⑨** —— 见「交付包」节；本阶段保底：漏了/坏了这几样，整链会在链尾打包/`delivery check` 被拦下）
 - `reports/SUBMISSION_MANIFEST.json` —— 提交清单 / 打包依据 / 末页清单表的来源（对账、修补到与末页表、盘面一致）
 - `paper/sections/A1_materials.tex` —— 正文末页的清单表（⑨ 生成；本阶段修复塞不下/叠印这类版式事故并重新对账）
 - `运行说明.md`（项目根）—— 对账范围内；四段口径见 ⑨ 的「交付层」节，不符时修补
@@ -76,7 +76,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 > `<problem><team>ai.pdf`，提交件根按 `支撑材料/` 与 `原始数据/` 分组；MCM 的 AI 报告
 > 在论文内，提交件只有一个 PDF。CUMCM 的 `A1_materials.tex`、中文
 > `AI工具使用详情.pdf` 与 `运行说明.md` 归中文族。
-> ⑫/⑭/⑮ 对账 `SUBMISSION_MANIFEST.json` ↔ 提交件根 ↔ `其余文件/`；Control Sheet 与
+> ⑨/⑭/⑮ 对账 `SUBMISSION_MANIFEST.json` ↔ 提交件根 ↔ `其余文件/`；Control Sheet 与
 > `fj.zip` 由用户自行办理。
 
 报告
@@ -410,7 +410,7 @@ APMCM 正文+References ≤25、附录不限）—— 正文低于 policy 的提
 **交付层三件（提交清单 / 正文末页清单表 / `运行说明.md`）与 `AI工具使用详情.pdf` 的首产归 ⑨**：停在 ⑨ 就应是完整稿，正文末页 P32 不应等到本阶段才填—— 产出规则见 `skills/9Paper-writing/SKILL.md` 的「交付层」节（**单一出处，这里不复制 —— 复制必然漂移**）。本阶段对它们只做两件事：
 
 - **对账（必做）**：清单 ↔ 工作区盘面 ↔ 末页表**三方逐项**核对 —— 清单每个 `path` 在盘上有源；末页表按名与说明都能在清单里找到；末页表覆盖全部支撑材料（`.py` 不许漏、CUMCM 的 `AI工具使用详情.pdf` / APMCM 的 `<problem><team>ai.pdf` 必须在、正文 PDF 不入表）；题目附件逐件有交代。APMCM 按清单 ↔ 盘面两方核对。差一处就修到对得上。
-- **修补（本阶段保留的"改文字"权）**：末页清单表塞不下 / 表题表头叠印 / 行数太长把表体顶出 P32 —— 那是**版式事故**、归本阶段：优先重跑 ⑨ 留下的生成脚本调行粒度（同类合并），脚本不在 / 不够用时就地修补；**改完必须重新对账**。清单缺项或有新增提交件时，同样就地补齐并让两边一致；**清单整份缺失**（回退把它暂存走了、而本轮不从 ⑨ 起跑）时按 ⑨ 的「交付层」节**整份重建** —— 那是保底，不是抢首产；内容口径（每件是什么、`desc` 怎么写）以 ⑨ 写的为准。名字集合的一致性另有机器判据（`lib/delivery` 的清单表核对：链尾终检必跑；⑫ 预检在启用交付配置（`config/delivery.local.json`）的工作区里跑），`desc`↔「说明」的文字对应仍需这里人核。
+- **修补（本阶段保留的"改文字"权）**：末页清单表塞不下 / 表题表头叠印 / 行数太长把表体顶出 P32 —— 那是**版式事故**、归本阶段：优先重跑 ⑨ 留下的生成脚本调行粒度（同类合并），脚本不在 / 不够用时就地修补；**改完必须重新对账**。清单缺项或有新增提交件时，同样就地补齐并让两边一致；**清单整份缺失**（回退把它暂存走了、而本轮不从 ⑨ 起跑）时按 ⑨ 的「交付层」节**整份重建** —— 那是保底，不是抢首产；内容口径（每件是什么、`desc` 怎么写）以 ⑨ 写的为准。名字集合的一致性另有机器判据（`lib/delivery` 的清单表核对：链尾终检必跑；⑨ 的收尾自检在启用交付配置（`config/delivery.local.json`）的工作区里跑），`desc`↔「说明」的文字对应仍需这里人核。
 
 **编译 PDF（各跑两遍）**：
 - 通用：`paper/` → 正文 PDF；`paper_appendix/` 存在时 → `附录A.pdf`。

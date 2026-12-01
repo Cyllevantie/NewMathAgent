@@ -57,7 +57,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 - 末尾给整题总体结论：APPROVED（放行进代码）/ REVISE（退回建模手）
 - 收尾必写（防 no_report 白跑）：全部结论确定后，**最后一动必须是 Write/更新 `reports/MODELING_REVIEW_REPORT.md`**，写完即结束；不要"想好结论就停"。若这是 no_report 重试轮（上一轮已做主体分析只是没落报告），**直接续着汇总写报告，不要重做审查**。落盘后可自查 `test -s reports/MODELING_REVIEW_REPORT.md`。
 
-## 设计数学与证明义务（③ 的硬项，前移自 ⑩）
+## 设计数学与证明义务（③ 的硬项）
 
 ⑩ 默认设计已经由 ③ 认证过；设计层的数学/证明问题必须在进入代码前解决，不能留到论文门禁。对每个会进论文的定理、命题、引理、恒等式、选择规则、阈值或协议，逐条填：
 

@@ -24,7 +24,7 @@ allowed-tools: PowerShell, Read, Write
 | `pdftoppm` | PDF 转 PNG 视觉检查（15Verification） | `command -v pdftoppm` |
 | `mutool` | PDF 转 PNG 备用（15Verification） | `command -v mutool` |
 | `magick` | PDF 转 PNG 备用（15Verification） | `command -v magick` |
-| `bash` | 12Rubric-final 成稿硬错误扫描用 `skills/15Verification/scripts/writing_check.sh`（Windows 用 Git Bash） | `command -v bash` |
+| `bash` | 手动排障可用 `skills/15Verification/scripts/writing_check.sh`（不在链上；Windows 用 Git Bash） | `command -v bash` |
 | Edge/Chromium | 16Web-demo 的 demo 截图 | `command -v msedge` 或常见安装路径 |
 | SimSun/SimHei/KaiTi | 中文论文模板 / AI 工具说明 PDF | `fc-list` 或字体目录 |
 

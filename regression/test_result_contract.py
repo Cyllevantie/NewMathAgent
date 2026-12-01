@@ -72,29 +72,48 @@ class ResultContractTests(unittest.TestCase):
         self.assertEqual(report(self.root, rendered=False)['status'], 'PASS',
                          'report() 把 rendered 参数吞了')
 
-    def test_rubric_result_contract_registry_failure_routes_to_code(self):
-        """registry/validation 坏了归 ④，不能因为 rendered=True 一律判 ⑨。"""
+    def test_audit_result_contract_registry_failure_routes_to_code(self):
+        """registry/validation 坏了归 ④；⑫ 不再重跑结果契约。"""
         from regression.test_workflow import load_server
         server = load_server(self.root)
         self.put('config/result_contract.json', {'schema_version': 1})
         self.put('results/registry.json', {'spec': 'results/missing-spec.json'})
-        stage = next(s for s in server.STAGES if s['id'] == 'rubric')
+        stage = next(s for s in server.STAGES if s['id'] == 'audit')
         decision = server._gate_decision(stage)
         self.assertEqual(decision['reason'], 'result_contract_failed')
         self.assertEqual(decision['target'], 'code')
         self.assertEqual(decision['issues'][0].get('target'), 'code')
+        rubric = next(s for s in server.STAGES if s['id'] == 'rubric')
+        self.assertIsNone(server._mechanical_floor(rubric),
+                          '⑫ 又跑了结果契约地板')
 
-    def test_rubric_floor_detects_stale_rendered_values(self):
-        """⑫ 的机械地板要用真实 report(rendered=True) 拦住旧 result-values。"""
+    def test_cross_result_contract_broken_registry_routes_to_code(self):
+        """⑪ 的 rendered 对账前先分「结果证据坏」与「论文引用旧」；registry 坏归 ④。"""
+        from regression.test_workflow import load_server
+        server = load_server(self.root)
+        self.put('config/result_contract.json', {'schema_version': 1})
+        self.ready()
+        self.put('results/registry.json', {'spec': 'results/missing-spec.json'})
+        stage = next(s for s in server.STAGES if s['id'] == 'cross')
+        decision = server._gate_decision(stage)
+        self.assertEqual(decision['reason'], 'result_contract_failed')
+        self.assertEqual(decision['target'], 'code')
+        self.assertEqual(decision['issues'][0].get('category'), 'validation')
+
+    def test_cross_floor_detects_stale_rendered_values(self):
+        """⑪ 是最后一个内容门禁：在 ⑩/⑪ 可能改稿后对账 paper/result-values.*。"""
         from regression.test_workflow import load_server
         server = load_server(self.root)
         self.put('config/result_contract.json', {'schema_version': 1})
         self.ready()
         (self.root/'paper/result-values.tex').write_text('wrong')
-        stage = next(s for s in server.STAGES if s['id'] == 'rubric')
+        stage = next(s for s in server.STAGES if s['id'] == 'cross')
         decision = server._gate_decision(stage)
         self.assertEqual(decision['reason'], 'result_contract_failed')
         self.assertEqual(decision['target'], 'write')
+        rubric = next(s for s in server.STAGES if s['id'] == 'rubric')
+        self.assertIsNone(server._mechanical_floor(rubric),
+                          '⑫ 又跑了 rendered 结果契约')
 
     def test_array_pointer_rejects_negative_index(self):
         with self.assertRaises(ValueError): pointer([1, 2], '/-1')

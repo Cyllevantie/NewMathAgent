@@ -130,8 +130,8 @@ class InstructionConsistencyTests(unittest.TestCase):
         """
         twelve = text("skills/12Rubric-final/SKILL.md")
         self.assertIn("复评轮（第 2+ 轮）", twelve)
-        self.assertIn("本阶段由单 agent 完成三项评分", twelve)
-        self.assertIn("沿用上一轮分数", twelve)
+        self.assertIn("不重开风味面板", twelve)
+        self.assertIn("沿用上一轮结论", twelve)
 
         eleven = text("skills/11Cross-question-check/SKILL.md")
         self.assertIn("复评轮不得再 spawn", eleven)
@@ -143,7 +143,7 @@ class InstructionConsistencyTests(unittest.TestCase):
 
         d = text("skills/_references/stage_discipline.md")
         self.assertIn("⑪ 跨问一致性（仅首轮）", d)
-        self.assertIn("⑫ 评分标（仅首轮）", d)
+        self.assertIn("⑫ 风味门禁（仅首轮）", d)
         self.assertIn("⑮ 验收（仅首轮）", d)
         self.assertIn("复评轮**（第 2+ 轮", d)
 
@@ -211,8 +211,6 @@ class InstructionConsistencyTests(unittest.TestCase):
         self.assertIn("key_processing", ledge)
         self.assertIn("完全无创新", text("skills/12Rubric-final/references/precedence.md"))
         self.assertIn("key_processing", text("skills/12Rubric-final/references/precedence.md"))
-        src = text("lib/web/server.py")
-        self.assertIn("key_processing", src)
 
     def test_verify_has_a_narrow_final_polish_whitelist(self):
         """⑮ 可以在收尾改文字/格式，但白名单外仍然只审不改（2026-10-29）。
@@ -237,12 +235,12 @@ class InstructionConsistencyTests(unittest.TestCase):
         self.assertIn("FINAL_POLISH.json", src)
         self.assertIn("白名单外仍只读", src)
 
-    def test_rubric_writing_check_cannot_swallow_a_failed_scan(self):
-        """⑫ 的成稿扫描命令必须 pipefail + 先建 _tmp；否则 tee 会把脚本 FAIL 吞掉。"""
+    def test_rubric_does_not_run_a_full_content_scan(self):
+        """⑫ 只做风味：不再跑 writing_check.sh 的成稿硬错误扫描。"""
         t = text("skills/12Rubric-final/SKILL.md")
-        self.assertIn("```bash\nset -o pipefail\nmkdir -p _tmp", t,
-                      "pipefail/mkdir 不在命令块里")
-        self.assertIn("主 agent 必须在 spawn `rubric-content` 前跑完", t)
+        self.assertNotIn("writing_check.sh", t)
+        self.assertIn("只读 ③/⑤/⑥/⑩/⑪ 的最终裁决", t)
+        self.assertIn("不重跑结果契约、创新台账", t)
 
     def test_innovation_panel_uses_simplicity_and_explain_filters(self):
         """② 借外部 ideation 框架时只加收敛过滤器，不把 10–20 条发散流程搬进来。"""
@@ -256,7 +254,7 @@ class InstructionConsistencyTests(unittest.TestCase):
         twelve = text("skills/12Rubric-final/SKILL.md")
         for needle in ("AI 痕迹（`rubric_trace`）只判表达，不判内容",
                        "A 不行所以 B", "三对照", "没有第 2 条依据",
-                       "not_reproduced", "撤销原判词", "rubric-content",
+                       "not_reproduced", "撤销原判词",
                        "request/problem.md", "ANALYSIS_MODELING_REPORT.md",
                        "PROBLEM_CONTRACT.json", "RESULTS_REPORT.md"):
             self.assertIn(needle, twelve, f"⑫ 缺判词依据规则：{needle!r}")
@@ -409,8 +407,7 @@ class InstructionConsistencyTests(unittest.TestCase):
             self.assertIn("stroke", cfg["question_palette"][q])
 
     def test_rubric_scores_are_internal_and_do_not_predict_awards(self):
-        paths = ("skills/12Rubric-final/SKILL.md",
-                 "skills/12Rubric-final/references/rubric_official.md",
+        paths = ("skills/12Rubric-final/references/rubric_official.md",
                  "skills/12Rubric-final/references/rubric_adaptation.md")
         stale = ("省奖稳拿", "国赛获奖率", "国奖获奖率", "预期获奖等级",
                  "获奖预测必须", "获奖预测直接", "获奖等级预测是否给出",
@@ -423,10 +420,14 @@ class InstructionConsistencyTests(unittest.TestCase):
             self.assertIn("核心短板", body, rel)
             for phrase in stale:
                 self.assertNotIn(phrase, body, rel)
-        official = text(paths[1])
+        official = text(paths[0])
         self.assertIn("内部参考权重", official)
         self.assertNotIn("国赛官方四大评分标准", official)
         self.assertNotIn("以下为原文照录", official)
+        skill = text("skills/12Rubric-final/SKILL.md")
+        self.assertIn("只写论文呈现与表达层", skill)
+        for phrase in stale:
+            self.assertNotIn(phrase, skill)
         self.assertIn("16.5 优势与核心短板", official)
         self.assertIn("未经官方分值核验与获奖样本校准",
                       text("skills/12Rubric-final/references/precedence.md"))

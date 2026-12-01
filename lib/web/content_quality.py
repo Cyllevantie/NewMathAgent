@@ -58,36 +58,26 @@ RESULT_CHECK_CATEGORY = {
     # 结果层的数学一致性在 ⑤ 判：结果是否满足设计的恒等式/边界/端点/数值上界 → 回 ④。
     "result_proof": "validation",
     "optimality": "validation", "comparison_validity": "validation",
-    # 评分标阶段（rubric）的**模型层**适配性判断：审查者若填成 claim/presentation 就能混进
-    # "改措辞即可"的那条路 —— 所以钉死在反推表里。论文呈现层的 `rubric_paper_adaptation`
-    # 刻意**不在这里**：它只判题意/假设/符号有没有写清、写一致，按 claim 交 ⑬ 或按
-    # presentation 交 ⑭ 都是合法去向。两类检查同时失败时，本表优先（模型问题先回生产阶段）。
-    # rubric_redline 普通判词也可能只是版式/表述问题，由审查者按证据分类（presentation 可
-    # 延后给 ⑭）；但它的 fatal 形态不许被这样延后，另钉在 FATAL_CHECK_CATEGORY（见下）。
-    "rubric_adaptation": "constraint_model",
 }
 
 # 评分标终审（rubric / 13Repair-by-rubric-verdict）专用
 
 # rubric 的"论文侧"发现走**正向**到紧随其后的 13Repair-by-rubric-verdict 定点改写，而不是回退 write 重跑整篇
 # （write 是小时级，改一句话不值当）。只有 claim 算论文侧：措辞、摘要、结论表述、
-# 创新点的**表达**、论文侧适配（题意/假设/符号的呈现）。其余类别一律仍回退各自的生产阶段
-# —— 措辞改不掉一个错的模型。
+# 创新点的**表达**、论文侧适配（题意/假设/符号的呈现）。presentation 延后给 ⑭；
+# 其余类别不进 ⑫ —— ⑫ 不回退生产阶段，也不让 ⑬ 改事实。
 RUBRIC_FORWARD_CATEGORY = "claim"
 # `fatal` 专用的反推表。与 RESULT_CHECK_CATEGORY 的区别在**适用条件**：上表对
 # 「只是话没说准」这类两可情形网开一面，而 fatal 的定义是**一票否决** ——
 # 不存在「只是没讲清楚」这回事。
-# 不钉死的话，「完全无创新」「全文无检验」这两条 fatal
+# 不钉死的话，合规红线/论文侧整节缺失这类 fatal
 #   被填成 category=claim 就会路由到 13Repair-by-rubric-verdict —— 改一段措辞把一票否决洗掉，
 #   正是这套反洗白机制存在的意义被绕开的地方。
 #   只有 rubric_trace（AI 痕迹/措辞）没有 entry：它的 fatal 形态确实是文风问题，
 #   重写文稿就能解决，走 fix 是对的。
 FATAL_CHECK_CATEGORY = {
-    "rubric_evidence": "experiment",              # 全文无检验 → 回 robustness 补做
-    "rubric_originality": "task_interpretation",  # 模型确实没有针对性改进 → 回 analysis 重设计
-    # 红线一票否决 → 回 code 核对/修正结果。不钉死的话，fatal 红线只要被填成
-    #   `presentation`，就会被 `_rubric_route` 当成「⑭ 之后才能修」的下游项
-    #   **PASS + advisories_deferred** —— 一票否决被洗成一条版式建议。
+    # 红线一票否决 → 生产侧（validation→code）。⑫ 不再回退生产阶段：这条会落进
+    # `_rubric_route` 的「前序漏检」分支，停下交人，而不是让 ⑬ 用措辞洗掉。
     "rubric_redline": "validation",
     # 论文侧适配的 fatal（题意/假设/符号整节缺失）仍由 ⑬ 定点补写；不钉死的话，
     #   审查者填成 presentation 就会被当成下游版式项放行 —— 一票否决被延后掉。
@@ -149,25 +139,21 @@ REQUIRED = {
     "mathproof": ["proof_validity", "proof_applicability", "optimality", "narrative_consistency"],
     "cross": ["task_fidelity", "comparison_validity", "narrative_consistency"],
     # ⑮ 只做**终件确认**：内容审查（题意/最优性/证明适用性/文本/结构/数值/引用）
-    #   已在 ⑧/⑩/⑪/⑫ 收口（见 skills/15Verification/SKILL.md 与 12Rubric-final 的
-    #   「成稿硬错误扫描」）。这里只留四条终件判据：
+    #   已在 ③/⑤/⑥/⑧/⑨/⑩/⑪ 收口（见 skills/15Verification/SKILL.md）。这里只留四条终件判据：
     #   · task_fidelity：终件与原题/已认证稿的**抽查**闭合（发现前序漏检时用，不重做全量）；
-    #   · narrative_consistency：最终 PDF/源与 ⑫ 认证稿一致（防 ⑭ 越界改内容）；
+    #   · narrative_consistency：最终 PDF/源与 ⑨/⑩/⑪ 认证稿一致（防 ⑭ 越界改内容）；
     #   · figure_coverage / content_coverage：终件图集与提交包完整。
     "verify": ["task_fidelity", "narrative_consistency",
                "figure_coverage", "content_coverage"],
-    # 评分标终审：中文四份评委视角评分标（适配性 15 维 / AI 痕迹 10 维 / 合规红线 25 条 /
-    #   官方四大项 16 维）；英文模板用 rubric_en。逐项打分，产出三级判词。
-    #   缺了这一项，enforce 会在 `if stage not in REQUIRED` 处**原样放行** —— 门禁静默空转。
-    #   只有 rubric_adaptation 在 RESULT_CHECK_CATEGORY 里（模型层不许被填成措辞）；
-    #   rubric_paper_adaptation 刻意不在：它只判论文呈现，claim→⑬、presentation→⑭ 都可；
-    #   rubric_originality / rubric_evidence / rubric_redline / rubric_trace 的**普通**判词
-    #   刻意不在："创新点没写清楚"（便宜，claim→fix）与"模型确实没有针对性改进"（很贵，
-    #   optional+成本）都得由审查者按证据选；"论文里没写灵敏度分析"也可能是根本没做
-    #   （experiment→robustness）；普通红线也可能只是版式/表述。fatal 形态另由
-    #   FATAL_CHECK_CATEGORY 钉回生产阶段。
-    "rubric": ["rubric_adaptation", "rubric_paper_adaptation", "rubric_originality",
-               "rubric_evidence", "rubric_trace", "rubric_redline"],
+    # 评分标终审是**风味门禁**，不是第二个内容审计：模型/结果/稳健性/证明/跨问一致性
+    #   由 ③/⑤/⑥/⑩/⑪ 各自检查，⑫ 只读它们的最终裁决并信任。⑫ 自己只判三件事：
+    #   · rubric_trace：AI 痕迹/文风（只改表达，不改题目取舍、数值、模型与结论）；
+    #   · rubric_paper_adaptation：论文呈现层（题目、摘要、假设、符号、结论表述）是否写清写一致；
+    #   · rubric_redline：论文侧合规红线（AI 说明、匿名、模板/页数、引用格式）。
+    #   缺了这个键，enforce 会在 `if stage not in REQUIRED` 处**原样放行** —— 门禁静默空转。
+    #   模型/结果类判词不再进 ⑫：上游 PASS 即信任；发现矛盾只记 advisory「前序漏检」，
+    #   不拦链、不回退生产阶段（`_rubric_route` 的 offscope 分支转人工）。
+    "rubric": ["rubric_paper_adaptation", "rubric_trace", "rubric_redline"],
 }
 PASS = {"PASS", "APPROVED", "CLEAN"}
 
@@ -336,65 +322,54 @@ def fix_disposition_issues(root, required_ids):
 
 
 def _rubric_route(decision, typed, stage_order, current):
-    """评分标终审的路由。与其余四个门禁都不同：它有一条**正向**出路。
+    """⑫ 的风味路由：论文侧（`claim`）交 ⑬，版式（`presentation`）延后给 ⑭。
 
-    ① 有模型/数值/实现类缺陷 → 整单回退到最靠前的生产阶段，`fix` 这轮**不跑**。
-       否则一份「模型不适配本题」的判词会被改写成一段漂亮话交上去 ——
-       那正是 `RESULT_CHECK_CATEGORY` 存在要防的事。
-    ② 只有论文侧（`claim`）→ 正向交给紧随其后的 `fix` 定点改写，不回退 `write`。
-       `write` 是小时级，为了改几句摘要措辞重跑整篇不值当。
-    ③ 只剩 `optional`（轻微/可选）→ 放行并留痕。严重的和中等的处理完即可，
-       不必评分满分；一条「加个对比会更好」不该把整链卡住。
+    ⑫ 不再回退任何生产阶段。模型/结果/实现/证明类缺陷由 ③/⑤/⑥/⑩/⑪ 各自负责；
+    它们已经 PASS 才轮到 ⑫，所以这里出现那类判词只有两种可能：
+      · 审查者越界（⑫ 的必查项里根本没有它们）；
+      · 前序门禁漏检。
+    两种都不该由 ⑫ 修：不把 ⑬ 当内容返修工，也不让 ⑫ 变成第二个内容审计。
+    处理是**停下交人**（`hold_for_user`），把证据留在 issues 里，由人决定重开哪一关。
     """
-    minor = [dict(i, deferred=True) for i in typed if i["tier"] == "optional"]
+    minor, seen = [], set()
+    for item in ([i for i in typed if i["tier"] == "optional"]
+                 + [a for a in (decision.get("advisories") or []) if isinstance(a, dict)]):
+        key = str(item.get("id") or "")
+        if key and key in seen:
+            continue
+        seen.add(key)
+        minor.append(dict(item, deferred=True))
     hard = [i for i in typed if i["tier"] != "optional"]
     if not hard:
         return dict(decision, issues=[], status="PASS", reason="only_optional_remain",
                     advisories=minor)
-    if stage_order.index("fix") <= current:
-        # 阶段表把 fix 排到了 rubric 之前 —— 那就不存在「正向交给它」这回事。
-        # 退回普通回退语义，不在这里造一个指向后方阶段的正向 target。
-        target = min((TARGETS[i["category"]] for i in hard), key=stage_order.index)
-        return dict(decision, issues=hard, target=target, status="NEEDS_FIX",
-                    reason="content_repair_required", advisories=minor)
-    # 「归下游阶段」的硬项：`presentation` → `14Layout-and-format`
-    #   排在 ⑫ **之后**。它们此刻**修不了**（那个阶段还没跑）：既不能当回退目标（非法 ——
-    #   驱动只认前序，`_target_index` 会拒，整条路断在这里，⑫ 只能带着一个不可执行的
-    #   推荐停黄灯），也不该塞给 ⑬（它只改措辞，版式不归它）。
-    #   与通用分支的 `advisories_deferred` 同款处置：**放行并留痕** —— 驱动会把它投递给
-    #   目标阶段（`_fold_in_deferred_advisories` / `adv_by_stage`）⇒ ⑭ 跑之前就拿到清单。
-    #   fatal 红线与 fatal 论文侧适配**不会**落进 downstream：`FATAL_CHECK_CATEGORY`
-    #   已分别反推成 validation→code / claim→fix，一票否决照旧走不可延后的路径。
-    downstream = [i for i in hard if i["category"] != RUBRIC_FORWARD_CATEGORY
-                  and stage_order.index(TARGETS[i["category"]]) >= current]
-    backward = [i for i in hard if i["category"] != RUBRIC_FORWARD_CATEGORY
-                and stage_order.index(TARGETS[i["category"]]) < current]
     forward = [i for i in hard if i["category"] == RUBRIC_FORWARD_CATEGORY]
+    # `presentation` → format，排在 ⑫ 之后：此刻修不了，放行留痕，驱动投递给 ⑭。
+    downstream = [i for i in hard
+                  if i["category"] != RUBRIC_FORWARD_CATEGORY
+                  and TARGETS[i["category"]] == "format"]
+    offscope = [i for i in hard if i not in forward and i not in downstream]
+    if offscope:
+        # 只允许 claim/presentation。其余（模型/数值/实现/证明/图）一律视为前序漏检：
+        #   ⑫ 无权回退生产阶段，也不能让 ⑬ 改事实。转人工，证据全部保留。
+        return dict(decision, issues=hard, status="FAIL",
+                    reason="prior_gate_miss_requires_human", target=None,
+                    hold_for_user=True, advisories=minor)
     deferred = minor + [dict(i, deferred=True) for i in downstream]
-    # `fatal` 是一票否决，不能落进「下游可延后」那条路被 ⑫ 判 PASS。
-    # 版式类 fatal 此刻确实修不了，但也不能当建议放行 —— 转黄灯交人决定，
-    # 而不是让 ⑭ 的可选建议清单把它吞掉。
+    # fatal 版式项不能落进「下游可延后」被 ⑫ 判 PASS；转人工，同批 claim 一并保留。
     fatal_downstream = [i for i in downstream if i.get("tier") == "fatal"]
     if fatal_downstream:
-        # 不能只留 fatal 版式项：同批的 backward/forward hard 项（模型/实现/论文侧）
-        # 必须一起进 issues，否则人会只看得到版式，带着已知模型缺陷交付。
-        keep = fatal_downstream + backward + forward
+        keep = fatal_downstream + forward
         rest = minor + [dict(i, deferred=True) for i in downstream
                         if i not in fatal_downstream]
         return dict(decision, issues=keep, advisories=rest,
                     status="FAIL", reason="fatal_downstream_requires_human",
                     target=None, hold_for_user=True)
-    if backward:
-        target = min((TARGETS[i["category"]] for i in backward), key=stage_order.index)
-        return dict(decision, issues=hard, target=target, status="NEEDS_FIX",
-                    reason="content_repair_required", advisories=deferred)
     if forward:
-        # 只有论文侧（claim）+ 被延后的下游项：**issues 只放 claim**，下游项进 advisories ——
-        # 否则 ⑬ 会拿到一条它无权处置的版式判词（它的 SKILL 明写"版式不归本阶段"）。
+        # issues 只放 claim；下游项进 advisories —— ⑬ 只改论文侧，不接版式判词。
         return dict(decision, issues=forward, target="fix", status="NEEDS_FIX",
                     reason="paper_repair_required", advisories=deferred)
-    # 硬项全是"归下游阶段"的：本关放行、全部留痕（配置里此刻没有这种 category，但
-    # 阶段顺序一变就可能出现 —— 不许再退回"猜一个 target"）。
+    # 硬项全是 presentation：本关放行、全部留痕，等 ⑭ 处理。
     return dict(decision, issues=[], status="PASS", reason="advisories_deferred",
                 advisories=deferred)
 
@@ -467,6 +442,19 @@ def enforce(root, stage, decision, stage_order):
             if not isinstance(adv, dict):
                 raise _VerdictError("advisories 的每一项必须是对象")
             cat = adv.get("category")
+            # ⑫ 的「前序门禁漏检」专用 advisory：允许用生产类别（validation/constraint_model…）
+            #   描述 ③/⑤ 负责的问题；它不路由、不拦链，只作为硬建议留在面板上。
+            if stage == "rubric" and adv.get("prior_gate_miss"):
+                if str(adv.get("severity") or "").lower() not in {"hard", "must", "fatal"}:
+                    raise _VerdictError(
+                        f"advisory {adv.get('id')!r} 标了 prior_gate_miss，severity 必须是 hard"
+                        f"（否则 PASS 时会被当作可选建议过滤掉，没人看得到）")
+                why = adv.get("why_not_blocking")
+                if not isinstance(why, str) or not why.strip():
+                    raise _VerdictError(
+                        f"advisory {adv.get('id')!r} 标了 prior_gate_miss，必须写 "
+                        f"`why_not_blocking`（说明它由哪一关负责、⑫ 为何不回退）")
+                continue
             if cat not in OPTIONAL_OK:
                 raise _VerdictError(
                     f"advisory {adv.get('id')!r} 的 category 是 {cat!r}，"

@@ -30,13 +30,17 @@
 ## 1. 内部评分轴与必查 ID
 
 内部参考权重仍是 **假设与题意 15 / 建模创造性 25 / 结果与验证 25 / 表述与合规 35**；
-这是本项目的排序工具，不是官方评分表。
+这是本项目的排序工具，不是官方评分表。⑫ 只对**表述与合规**轴打分，前两轴读上游结论，
+不重新打分。
 
-| 轴 | 看什么 | 必查 ID |
+⑫ 是**成稿风味门禁**，不是第二个内容审计。模型适配/创造性/结果与验证由
+③/⑤/⑥/⑩/⑪ 判；⑫ 只读它们的最终裁决，不重做。
+
+| 轴 | ⑫ 怎么处理 | 必查 ID |
 |---|---|---|
-| 假设与题意 15 | 模型是否适配题意；论文的题意重述、假设、符号、单位、适用条件 | `rubric_adaptation` / `rubric_paper_adaptation` |
-| 建模创造性 25 | 模型是否针对本题；关键处理/贡献是否有证据；实现是否忠于模型 | `rubric_originality` |
-| 结果与验证 25 | 每问答案、数值一致、误差/收敛/灵敏度/稳健性、失败与局限 | `rubric_evidence` |
+| 假设与题意 15 | 只判**论文呈现**（题意重述、假设、符号、单位、适用条件有没有写清写一致）；模型是否适配读 ③ | `rubric_paper_adaptation` |
+| 建模创造性 25 | 只读 ③/⑤/⑥ 的创新台账结论，不重新打分 | — |
+| 结果与验证 25 | 只读 ⑤/⑥/⑩/⑪ 的结果与验证结论，不重新审计 | — |
 | 表述与合规 35 | Summary、英文表达、图表、引用、匿名、页数、AI 报告、交付形状 | `rubric_trace` / `rubric_redline` |
 
 ## 2. 逐维检查点
@@ -49,12 +53,12 @@
 - 不允许占位符、中文、空泛套话；MCM 页眉按模板写队号与页数。
 - 判据：Summary 缺失、超过 1 页、仍是占位符或与正文主结果矛盾 → `fatal`。
 
-### B. 题意、假设与符号（`rubric_adaptation` / `rubric_paper_adaptation`）
+### B. 题意、假设与符号（`rubric_paper_adaptation`）
 
-**B1 模型适配（`rubric_adaptation`，model lens）**
+**B1 模型适配（上游 ③ 已判，只读）**
 
-- 模型回答题目本身，不是把通用算法套在题面上；假设要实质合理、被模型实际使用。
-- 不适配的网红模型、无依据的简化 → 至少 `must`；导致主结论不可信 → `fatal`。
+- 模型是否回答题目本身、假设是否实质合理、有无硬套网红模型，读
+  `MODELING_REVIEW_REPORT.md` / `.verdict.json`；⑫ 不重新判断，也不回退 ②。
 
 **B2 论文呈现（`rubric_paper_adaptation`，writing lens）**
 
@@ -65,21 +69,25 @@
 - 上述只是写法/缺项/不一致 → `rubric_paper_adaptation`；纯表格排版 → `presentation`。
   整节缺失或导致题意不可理解 → `fatal`。
 
-### C. 模型与实现（`rubric_originality`）
+### C. 模型与实现（上游 ③/⑤ 已判，只读）
 
-- 模型回答题目本身，而不是把通用算法套在题面上；模型选择有对照理由。
-- 方程、边界/初始条件、离散/求解步骤、算法参数可复核；正文公式与已认证实现一致。
-- 有可如实写出的模型特点/关键处理：相对朴素基线的改动、作用与证据；不虚构 delta 或“创新点”。
-- 代码只放 APMCM 允许的附录；MCM 不把源码/结果文件塞进论文包。
-- 实现与模型矛盾、关键参数无来源、把未认证的结论写成已成立 → `fatal` 或 `must`。
+- 模型是否针对本题、关键处理/贡献是否有证据、实现是否忠于模型，读
+  `MODELING_REVIEW_REPORT.md`、`RESULT_AUDIT_REPORT.md`、`IMPLEMENTATION_AUDIT.json`；
+  ⑫ 不重做实现审计，也不回退 ②/④。
+- 论文在**表达层**把关键处理写成模型特点、把已认证结论写成已成立，是本关的
+  `rubric_paper_adaptation` / `rubric_trace` 范围；模型/结果本身不在这里改。
 
-### D. 结果与验证（`rubric_evidence`）
+### D. 结果与验证（上游 ⑤/⑥/⑩/⑪ 已判，只读）
 
-- 每问的任务输出都给出；数值、单位、时间窗、阈值、四舍五入口径一致。
-- 有误差/收敛/灵敏度/稳健性/基线对照中适用的检验；失败或未达标结果如实写。
-- 不把相关性写成因果，不把代理指标写成物理量，不用单次试算冒充验证。
+- 每问答案、数值一致、误差/收敛/灵敏度/稳健性、失败与局限，读
+  `RESULT_AUDIT_REPORT.md`、`ROBUSTNESS_REPORT.md`、`MATH_PROOF_REPORT.md`、
+  `CROSS_QUESTION_REVIEW.md`；⑫ 不重新审计。
+- 论文把相关性写成因果、把代理指标写成物理量、用单次试算冒充验证——若属于**措辞**
+  层面，走 `rubric_trace` / `rubric_paper_adaptation`；若会改事实，记 `prior_gate_miss`
+  advisory 交人，不写成 ⑫ 的 issue。
 - 关键数字能从 `RESULTS_REPORT.md`、结果 JSON、图数据或表格回溯。
-- 全文没有任何模型检验 → `fatal`；关键结论无证据 → `must`。
+- 全文是否有检验、结论是否有证据，读 ⑤/⑥ 的最终裁决；发现论文声称与上游不一致只记
+  `prior_gate_miss` advisory，不写 ⑫ 的 fatal/must。
 
 ### E. 英文表达与组织（`rubric_trace`）
 
@@ -96,17 +104,20 @@
 - 图内文字、轴、图例、刻度、表头、每个单元格、表注全部英文；不出现 CJK。
 - 图宽不超过模板 `figure_width_mm`；矢量优先；灰度/色盲可读。
 - 表格不空列、不把单位塞进含义列、不与正文数字矛盾；图/表不与正文重复同一信息。
-- 图内中文、图表引用缺失、表单元格中文 → `must`；整篇图表不可读或与数据矛盾 → `fatal`。
+- 图内中文、图表引用缺失、表单元格中文 → `must`；整篇图表不可读/格式混乱 → `presentation`
+  延后 ⑭。图与数据矛盾属 ⑤/⑧/⑨，记 `prior_gate_miss`，不判 ⑫ fatal。
 
 ### G. 参考文献与 AI 声明（`rubric_redline`）
 
-- 引用真实、可核验；不编造作者/年份/DOI；正文引用与 References 逐条对应。
+- 正文引用与 References 逐条对应、格式合规；真实性由 ⑨ 收尾自检（Crossref 抽查），
+  ⑫ 发现矛盾只记 `prior_gate_miss`，不重判文献真伪。
 - MCM 参考文献格式可自由；APMCM 按书/期刊/网络三类格式，条目主体英文。
 - 使用 AI 时正文有 inline citation，References 列出每个工具；MCM 另写
   `Report on Use of AI`，包含工具名、用途、query/output（或 translation 说明）、人工核验。
 - MCM AI 报告必须在 References/附录之后、25 页之外；APMCM 生成独立英文
   `<problem><team>ai.pdf`，CUMCM 生成中文 `AI工具使用详情.pdf`。
-- 虚构引用、AI 工具未披露、MCM AI 报告缺失或位置错误 → `fatal`。
+- AI 工具未披露、MCM AI 报告缺失或位置错误、匿名泄漏 → `fatal`；引用真实性由 ⑨ 的
+  Crossref 抽查，发现虚构只记 `prior_gate_miss`，不判 ⑫ fatal。
 
 ### H. 合规与交付（`rubric_redline`）
 
@@ -131,23 +142,19 @@
 
 | tier | 英文稿判据 | 去向 |
 |---|---|---|
-| `fatal` | Summary 严重不合格；题意/假设/符号整节缺失；模型/结果无回答；全文无检验；超页/非英文/匿名泄漏/AI 报告硬违规 | 不可降级 |
-| `must` | 影响可信度或合规的实质问题 | 按 category 路由；模型/数据类回生产阶段 |
+| `fatal` | Summary 严重不合格；论文侧题意/假设/符号整节缺失；超页/非英文/匿名泄漏/AI 报告硬违规 | 不可降级；论文侧 claim 交 ⑬，版式项转人工 |
+| `must` | 影响表达或合规的实质问题 | 按 category 路由；claim→⑬，presentation→⑭ |
 | `optional` | 加分型改进（补充对照、润色、额外图） | 不返修；必须写成本估计 |
-
-模型/数据/实现类判词即使写 `optional` 也会被升回 `must`。英文稿的 `claim` 类可交
-`13Repair-by-rubric-verdict` 就地改；模型/结果/交付类不得在措辞层洗掉。
 
 **英文 sidecar 契约**（v2 的每条 issue 都写 `category` 与 `check_ids`）：
 
 - 论文侧措辞 / Summary / 结论表述 / 英文法规合规（超页、非英文、匿名、AI 报告位置）
   → `category=claim`，交给 ⑬；合规项用 `check_ids=["rubric_redline"]`，fatal 也保持 claim。
-- 模型适配、结果可信度、实现错误 → `constraint_model` / `validation` / `implementation`，
-  回各自生产阶段，不用 claim 洗白。
-- 图本身画错 → `diagram`；纯版式/浮体 → `presentation`（⑭ 处理）。
+- 模型适配、结果可信度、实现错误**不写成 ⑫ 的 issue**：记 `prior_gate_miss` advisory，
+  交人决定是否重开 ③/④/⑤/⑥/⑩/⑪。
+- 图本身画错 → 记 advisory，交 ⑦/⑧；纯版式/浮体 → `presentation`（⑭ 处理）。
 - 论文里的题意重述/假设写法/符号表/单位说明若只是呈现问题，用
   `rubric_paper_adaptation` + `claim` 交给 ⑬；纯表格/版式用 `presentation` 交 ⑭。
-  `rubric_adaptation` 只留给“模型是否适配题意”的实质判断（`constraint_model`）。
 - `rubric_paper_adaptation` 的 `fatal` 仍用 `claim`，不要填 `presentation` 延后。
 - 不写 `precedence_override`：CUMCM 的 30 页/摘要填充/目录/假设条数规则不适用于英文稿，
   它们不是被覆盖，而是不进入本评分标。
@@ -156,12 +163,10 @@
 
 | 子 agent | 读什么 | 产出 |
 |---|---|---|
-| `rubric-en-model` | B1/C/D；`ANALYSIS_MODELING_REPORT.md`、`CLAIMS.json`、`IMPLEMENTATION_AUDIT.json`、`ROBUSTNESS_REPORT.md` | 模型适配/模型/结果/验证判词；IDs: `rubric_adaptation` / `rubric_originality` / `rubric_evidence` |
 | `rubric-en-writing` | A/B2/E/F/G；论文、图注、表、References、AI 报告 | Summary/题意假设符号呈现/英文/图表/引用判词；IDs: `rubric_paper_adaptation` / `rubric_trace` |
 | `rubric-en-compliance` | H + `publication` / `submission` / `paper/structure.json` | 页数/匿名/AI/交付判词；ID: `rubric_redline` |
-| `rubric-content` | `_tmp/writing_check.log` + 全文 + 题面/模型/结果依据 | 成稿硬错误扫描（文本质量/泄漏/结构/图表引用/数学措辞/参考文献）；**不打分**；IDs: `rubric_paper_adaptation` / `rubric_trace` / `rubric_evidence` |
 
-四个子 agent 只写各自 lens，不改稿、不重算数值。主 agent 汇总、去重、分级；
+两个子 agent 只写各自 lens，不改稿、不重算数值。主 agent 汇总、去重、分级；
 每条 `fatal`/`must` 先证伪再报，证据用 `content_quality._evidence()` 的原文格式。
 复评轮按 `12Rubric-final/SKILL.md` 的单 agent 增量规则，不重开面板。
 
@@ -173,7 +178,9 @@
 使用评分标：references/rubric_en.md（APMCM / MCM）
 ```
 
-内部评分仍按四轴给分，注明“内部参考、未经官方分值核验与获奖样本校准”；
-列已验证优势、核心短板、修改优先级，不把自评分或问题数量换算成奖项/排名/获奖概率。
+报告只写**风味审查**与**上游结论摘要**：模型/创造性/结果与验证轴引 ③/⑤/⑥/⑩/⑪ 的
+最终裁决，不重新打分；表述与合规轴按本关三 ID 判。列表达层优势、核心短板与修改优先级，
+不把问题数量换算成奖项/排名/获奖概率，也不写“内部参考、未经官方分值核验或获奖样本校准”
+之外的评分承诺。
 报告不写 `precedence_override`：CUMCM 的 30 页、摘要填充率、目录、假设条数等口径
 不进入英文评分标，不是被本文件覆盖。

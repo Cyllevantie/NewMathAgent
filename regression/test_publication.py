@@ -309,10 +309,11 @@ class AbstractFillTests(unittest.TestCase):
 
 
 class PublicationRollbackTargetTests(unittest.TestCase):
-    """⑫/⑮ 都跑 publication 机械地板，但只处理各自那一半：
+    """publication 机械地板只在 ⑮ 跑，且只处理版式那一半。
 
-    · 摘要欠写（prose）是内容问题：⑫ 判、回 ⑨；⑮ 只记「前序漏检」，不再回 ⑨。
-    · 页数/映射/裁切（非 prose）是版式问题：⑮ 判、回 ⑭；⑫ 放行留痕，等 ⑭。
+    · 页数/映射/裁切（非 prose）是版式问题：⑮ 判、回 ⑭。
+    · 摘要欠写（prose）是内容问题：⑨ 的收尾自检负责；⑮ 只记「前序漏检」，不回 ⑨。
+    · ⑫ 已收成风味门禁，不跑 publication 地板。
     """
 
     def setUp(self):
@@ -342,32 +343,20 @@ class PublicationRollbackTargetTests(unittest.TestCase):
         bind_map(self.root, self.root / "spec.json")
         return self.s._mechanical_floor(stage or self.verify)
 
-    def test_a_prose_defect_at_rubric_goes_back_to_the_writing_stage(self):
-        decision = self.floor(1, stage=self.rubric)
-        self.assertEqual(decision["reason"], "publication_check_failed")
-        self.assertEqual(decision["target"], "write", "摘要欠写只有 ⑨ 能改；⑫ 在 ⑭ 之前拦")
+    def test_a_prose_defect_at_rubric_is_ignored(self):
+        """⑫ 不再跑 publication 地板；摘要欠写由 ⑨ 的收尾自检负责。"""
+        self.assertIsNone(self.floor(1, stage=self.rubric),
+                          "⑫ 又跑了 publication 地板")
 
-    def test_the_fix_text_reads_the_target_from_config(self):
-        """返修文案里的阈值必须**现读 config**（写死 ≥90% 会被这条抓红）。
-
-        2026-10-17 审计：旧断言只测 reason/target，文案改回硬编码 90% 也全绿。
-        """
-        decision = self.floor(1, tweak=lambda p: p["min_kind_fill"]["abstract"].update(target=0.95),
-                              stage=self.rubric)
-        fix = decision["issues"][0]["fix"]
-        self.assertIn("95%", fix)
-        self.assertNotIn("90%", fix, "阈值写死了 —— 应读 config/publication.json")
-
-    def test_an_unbound_page_map_at_rubric_fails_instead_of_passing(self):
-        """检查跑不起来 ≠ 通过：⑫ 不能把「篇幅验收未完成」当版式问题放行。"""
+    def test_an_unbound_page_map_at_verify_goes_to_format(self):
+        """页数/映射/裁切归 ⑭；检查跑不起来也不能静默放行。"""
         build_pdf(self.root / "paper/main.pdf", 1, fitz=self.fitz)
         write_json(self.root / "config/publication.json", project_policy())
         # 故意不 bind_map：paper/page-map.json 缺失/未绑定
-        decision = self.s._mechanical_floor(self.rubric)
-        self.assertIsNotNone(decision, "page-map 未绑定时 ⑫ 静默放行了")
+        decision = self.s._mechanical_floor(self.verify)
+        self.assertIsNotNone(decision, "page-map 未绑定时 ⑮ 静默放行了")
         self.assertEqual(decision["reason"], "publication_check_failed")
-        self.assertEqual(decision["target"], "write")
-        self.assertIn("篇幅验收未完成", decision["issues"][0]["evidence"])
+        self.assertEqual(decision["target"], "format")
 
     def test_a_pure_layout_defect_still_goes_to_the_format_stage(self):
         decision = self.floor(33, tweak=lambda p: p.update(max_pdf_bytes=10))
@@ -380,10 +369,10 @@ class PublicationRollbackTargetTests(unittest.TestCase):
         self.assertEqual(decision["target"], "format")
         self.assertIn("前序漏检", decision["issues"][0].get("fix", ""))
 
-    def test_a_mixed_bag_at_rubric_follows_the_prose_side(self):
-        """⑫ 只处理内容那一半；同批的版式问题留给 ⑭。"""
-        decision = self.floor(1, tweak=lambda p: p.update(max_pdf_bytes=10), stage=self.rubric)
-        self.assertEqual(decision["target"], "write")
+    def test_a_mixed_bag_at_rubric_is_ignored(self):
+        """⑫ 不再跑 publication 地板；版式/内容都留给 ⑭/⑨。"""
+        self.assertIsNone(self.floor(1, tweak=lambda p: p.update(max_pdf_bytes=10),
+                                     stage=self.rubric))
 
     def test_a_prose_only_defect_at_verify_is_not_a_repair_request(self):
         """摘要欠写在前序门禁就应拦住；⑮ 不能又变回内容返修口。"""

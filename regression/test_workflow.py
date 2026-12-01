@@ -1054,11 +1054,11 @@ class WorkflowTests(unittest.TestCase):
                          "被打磨过的内容判官要留在痕迹里（面板可见、可手动重跑）")
         self.assertTrue(self.s.state["run_completed"])
 
-    def test_taken_over_content_judge_still_runs_its_mechanical_floor(self):
-        """⑫ 被 ⑭ 接管后只免「重判内容」，不免机械地板。
+    def test_taken_over_rubric_no_longer_runs_content_floors(self):
+        """⑫ 被 ⑭ 接管后走 taken-over 近路；它已经没有内容地板，不该再拦链。
 
-        复跑/重启时 ⑫ 会走 taken-over 近路；若直接返回，创新台账/结构骨架/
-        交付内容组会整批停摆，而 innovation/skeleton 没有第二道门。
+        内容地板留在 ③⑤⑧⑮；⑫ 只读上游并做风味审查。这里用交付配置做反向对照：
+        旧实现会在 taken-over 路径上重跑交付预检并 halt，新实现应当放行。
         """
         def after(sid):
             if sid == "format":
@@ -1073,12 +1073,9 @@ class WorkflowTests(unittest.TestCase):
         (self.root / "config").mkdir(exist_ok=True)
         (self.root / "config/delivery.local.json").write_text("{}", encoding="utf-8")
         asyncio.run(self.s.run_all())
-        self.assertTrue(self.s.state["halt_gate"],
-                        "⑫ 的交付内容组地板在 taken-over 路径上被吞掉了")
-        self.assertIn("机械地板", str(self.s.state.get("halt_reason") or ""))
-        self.assertIn("delivery_manifest_incomplete",
-                      str(self.s.state.get("halt_reason") or ""),
-                      "地板 reason 没进挂起原因，retry 会按复评跑")
+        self.assertFalse(self.s.state["halt_gate"],
+                         "⑫ 又在 taken-over 路径上跑了内容地板")
+        self.assertTrue(self.s.state["run_completed"], self.s.state["halt_reason"])
 
     def test_a_cross_verdict_comes_back_to_cross_after_the_repair(self):
         """⑪ 把 claim 判词交给 ⑬ 之后，只要 ⑬ 动了 `paper/`，⑪ **必须复评**。
@@ -1788,6 +1785,28 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.s.state["stages"]["fix"], "done(skip)")
         self.assertTrue(self.s.state["run_completed"], self.s.state["halt_reason"])
 
+    def test_rubric_prior_gate_miss_hold_is_not_autopilotable(self):
+        """⑫ 的越界 hold 不能给出可执行推荐，也不能被托管自动放行。"""
+        stage = self.stage("rubric")
+        dec = {"status": "FAIL", "reason": "prior_gate_miss_requires_human",
+               "target": None, "hold_for_user": True,
+               "issues": [{"id": "r1", "category": "validation", "target": None}]}
+        pending = self.s._build_pending(
+            stage, "failure", "blocked", dec["reason"], decision=dec)
+        self.assertTrue(pending["hold_for_user"])
+        self.assertIsNone(pending["recommended"])
+        self.assertNotIn("disclose", pending["actions"])
+        self.s.state["autopilot"] = True
+        self.assertIsNone(self.s._autopilot_decision(pending))
+
+    def test_rubric_hold_reasons_retry_as_first_pass(self):
+        """⑫ 的越界/fatal 版式 hold 没有有效风味裁决，重试必须按首评。"""
+        for reason in ("prior_gate_miss_requires_human",
+                       "fatal_downstream_requires_human"):
+            with self.subTest(reason=reason):
+                self.assertFalse(self.s._is_recheckable_failure(
+                    {"kind": "failure", "status": "blocked", "reason": reason}))
+
     def test_rubric_model_defect_halts_instead_of_running_fix(self):
         """反向对照：判词里混有模型类时**整单回退**，不许走 fix 那条正向路。
 
@@ -2366,12 +2385,14 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.s._effective_limits("code", cap=900)[0], 900,
                          "协议级修复的短上限优先于一切")
 
-    def test_rubric_cap_covers_the_moved_content_scan(self):
-        """⑫ 现在同时做评分标终审和成稿硬错误扫描，30 分钟默认会频繁超时。"""
+    def test_rubric_cap_covers_flavor_review(self):
+        """⑫ 只做风味审查，但仍比全局默认长；不再保留旧的内容扫描 2h 预算。"""
         self.assertGreater(self.s.STAGE_CAP_DEFAULT["rubric"],
                            self.s.RETRY_CAP_DEFAULT,
-                           "⑫ 的默认上限不比全局大 ⇒ 内容扫描会被超时灯打断")
-        self.assertGreaterEqual(self.s.STAGE_CAP_DEFAULT["rubric"], 5400)
+                           "⑫ 的默认上限不比全局大 ⇒ 风味审查会被超时灯打断")
+        self.assertGreaterEqual(self.s.STAGE_CAP_DEFAULT["rubric"], 3600)
+        self.assertLessEqual(self.s.STAGE_CAP_DEFAULT["rubric"], 5400,
+                             "⑫ 已不跑全文内容扫描，不该继续按 2h 给")
 
     def test_stage_names_are_unique_and_filesystem_safe(self):
         """阶段中文名会被当目录名用（`各阶段产物/<名字>/`、cache 的 `<阶段>/`）——
@@ -3181,25 +3202,20 @@ class WorkflowTests(unittest.TestCase):
         hint = self.s._save_feedback(self.stage("review"))
         self.assertIn("按具体问题修复", hint)
 
-    def test_rubric_gate_catches_missing_submission_manifest_before_layout(self):
-        """提交清单缺失必须在 ⑫ 就拦下，而不是等到 ⑭ 排版完再发现。
+    def test_rubric_gate_does_not_reaudit_submission_manifest(self):
+        """提交清单归 ⑨ 自检；⑫ 只读上游，不再重跑交付预检。
 
-        严格对账发生在整链最后，那时才发现"清单没写"，已经白跑好几个小时。
+        旧实现让 ⑫ 在 ⑭ 之前拦清单一类内容组；现在 ⑫ 收成风味门禁，
+        清单/必交件由 ⑨ 收尾自检，图件副本等终件组由 ⑮ 接 ⑭。
         """
-        # 反向对照：没有 config/delivery.local.json 时这条审计**不跑**（与其它四个客观审计
-        # 同一开关约定）—— 少了这个 gate 会把 22 个不碰交付层的全链用例一次打红。
         self.report(self.stage("rubric"), "最终结论：PASS")
         self.assertNotEqual(self.s._gate_decision(self.stage("rubric"))["reason"],
                             "delivery_manifest_incomplete")
         (self.root / "config").mkdir(exist_ok=True)
         (self.root / "config/delivery.local.json").write_text("{}", encoding="utf-8")
         d = self.s._gate_decision(self.stage("rubric"))
-        self.assertEqual(d["reason"], "delivery_manifest_incomplete")
-        # 清单/末页表是 ⑨ 的交付层首产；缺件按组归属，不再一刀切回 ⑭。
-        self.assertEqual(d["target"], "write")
-        self.assertEqual(d["issues"][0]["id"], "delivery_manifest")
-        self.assertEqual(d["issues"][0]["target"], "write")
-        self.assertIn("SUBMISSION_MANIFEST", d["issues"][0]["evidence"])
+        self.assertEqual(d["status"], "PASS")
+        self.assertNotEqual(d["reason"], "delivery_manifest_incomplete")
 
     def test_verify_delivery_floor_only_keeps_format_owned_groups(self):
         """⑮ 不再接清单/末页表/物理三维 QA —— 那些已由 ⑫ 拦；只接 ⑭ 能修的终件组。"""
@@ -3569,9 +3585,7 @@ class WorkflowTests(unittest.TestCase):
         (self.root / "config/content_quality.json").write_text("{}", encoding="utf-8")
         self._write_gate_sidecar(
             "rubric",
-            check_ids=["rubric_adaptation", "rubric_paper_adaptation",
-                       "rubric_originality", "rubric_evidence",
-                       "rubric_trace", "rubric_redline"],
+            check_ids=["rubric_paper_adaptation", "rubric_trace", "rubric_redline"],
             advisories=[{"id": "AD-1", "category": "presentation",
                          "evidence": "§11.7 仍写 R1–R13", "fix": "三处统一改 R1–R14",
                          "cost": "10 分钟"}])
@@ -3589,9 +3603,7 @@ class WorkflowTests(unittest.TestCase):
         (self.root / "config/content_quality.json").write_text("{}", encoding="utf-8")
         self._write_gate_sidecar(
             "rubric",
-            check_ids=["rubric_adaptation", "rubric_paper_adaptation",
-                       "rubric_originality", "rubric_evidence",
-                       "rubric_trace", "rubric_redline"],
+            check_ids=["rubric_paper_adaptation", "rubric_trace", "rubric_redline"],
             advisories=[{"id": "AD-9", "category": "claim",
                          "evidence": "措辞过强", "fix": "加披露"}])
         st = self.stage("rubric")
@@ -6581,11 +6593,10 @@ class TemplateSelectionTests(unittest.TestCase):
 
 
 class MechanicalFloorWiringTests(unittest.TestCase):
-    """纳入门禁机械地板的三条新判据：创新台账 / 角色化结构 / 正文骨架。
+    """⑫ 已收成风味门禁：内容地板留在 ③⑤⑧⑮，不在 ⑫ 重跑。
 
-    共同约束：**只在工作区显式具备开关或文件时生效**。没有 `config/innovation.json`、
-    没有 `paper/structure.json`、没有 `paper/sections/` 时一律跳过 —— 这一条由每个用例里的
-    反向对照钉住：否则 1000+ 条不碰这些产物的全链用例会被新判据成片打红。
+    ⑫ 只读上游裁决；创新台账/结果契约/结构骨架/出版/交付预检都由各自阶段或门禁自检。
+    这里钉住两件事：这些地板在 ⑫ 上**确实不再触发**，以及它们在原阶段**确实还在**。
     """
 
     def setUp(self):
@@ -6597,65 +6608,94 @@ class MechanicalFloorWiringTests(unittest.TestCase):
     def stage(self, sid):
         return next(x for x in self.s.STAGES if x["id"] == sid)
 
-    def test_innovation_ledger_is_wired_only_when_config_exists(self):
-        # 反向对照：没开关、也没台账 ⇒ 门禁行为与改动前一致（返回 None = 地板通过）
+    def test_innovation_floor_runs_only_at_review_and_audit(self):
+        # 反向对照：没开关、也没台账 ⇒ 三个门禁都返回 None（地板通过）
         for sid in ("review", "audit", "rubric"):
             self.assertIsNone(self.s._mechanical_floor(self.stage(sid)),
                               f"{sid}: 没有 config/innovation.json 却跑了台账核对")
         (self.root / "config").mkdir()
         (self.root / "config/innovation.json").write_text('{"enabled": true}', encoding="utf-8")
-        # 台账缺失是 ② 的设计问题：③⑤⑫ 都应回 ②，而不是把 ④/⑨ 叫来反复空跑。
-        expected = {"review": ("analysis", "NEEDS_FIX"),
-                    "audit": ("analysis", "NEEDS_FIX"),
-                    "rubric": ("analysis", "FAIL")}
-        for sid, (target, status) in expected.items():
+        # 台账缺失是 ② 的设计问题：③⑤ 回 ②/④；⑫ 不再跑这一条。
+        for sid, target in (("review", "analysis"), ("audit", "analysis")):
             out = self.s._mechanical_floor(self.stage(sid))
             self.assertIsNotNone(out, f"{sid}: 开了开关却没跑台账核对（接线漏了）")
             self.assertEqual(out["target"], target, f"{sid}: 回退目标判错")
-            self.assertEqual(out["status"], status)
             issue = out["issues"][0]
             self.assertEqual(issue["severity"], "hard")
-            self.assertIn(issue["category"],
-                          {"data_integrity", "validation", "task_interpretation"})
             self.assertIn("INNOVATION_LEDGER", issue["evidence"],
                           "拒绝原因必须写清缺的是哪份台账")
+        self.assertIsNone(self.s._mechanical_floor(self.stage("rubric")),
+                          "⑫ 又跑了创新台账地板 —— 它只读 ③⑤ 的裁决")
 
-    def test_rubric_runs_the_rendered_result_contract(self):
-        """⑫ 是最后一个内容门禁：paper/result-values.* 与 registry 的 rendered 对账在这里。"""
+    def test_rubric_has_no_content_floors_even_when_all_switches_are_on(self):
+        (self.root / "config").mkdir()
+        for name in ("innovation.json", "problem_contract.json", "result_contract.json",
+                     "publication.json", "delivery.local.json", "content_quality.json"):
+            (self.root / "config" / name).write_text("{}", encoding="utf-8")
+        (self.root / "paper/sections").mkdir(parents=True)
+        (self.root / "paper/structure.json").write_text("{}", encoding="utf-8")
+        (self.root / "reports").mkdir(exist_ok=True)
+        (self.root / "reports/SUBMISSION_MANIFEST.json").write_text(
+            json.dumps({"schema_version": 1, "stage": "format",
+                        "items": [{"path": "missing.py", "source": "code/missing.py",
+                                   "desc": "缺失的代码"}]},
+                       ensure_ascii=False), encoding="utf-8")
+        self.assertIsNone(
+            self.s._mechanical_floor(self.stage("rubric")),
+            "⑫ 还在重跑内容地板 —— 它应该只读上游并做风味审查")
+
+    def test_rubric_gate_reads_upstream_verdict_and_passes(self):
+        """严格模式也要接受只含三项风味检查的 v2 侧车。"""
+        (self.root / "config").mkdir(exist_ok=True)
+        (self.root / "config/content_quality.json").write_text("{}", encoding="utf-8")
+        (self.root / "request").mkdir(exist_ok=True)
+        (self.root / "request/problem.md").write_text("题面原文\n", encoding="utf-8")
+        (self.root / "reports").mkdir(exist_ok=True)
+        stage = self.stage("rubric")
+        (self.root / "reports" / stage["report"]).write_text(
+            "最终结论：PASS\n", encoding="utf-8")
+        ev = [{"file": "request/problem.md", "quote": "题面原文"}]
+        side = self.root / "reports" / stage["report"]
+        side.with_suffix(".verdict.json").write_text(json.dumps({
+            "schema_version": 2, "stage": "rubric", "reason": "structured",
+            "status": "PASS", "input_digest": self.s._input_digest(stage),
+            "checks": [{"id": cid, "status": "passed", "reason": "checked",
+                        "evidence": ev} for cid in self.s.CONTENT_CHECKS["rubric"]],
+            "issues": []}, ensure_ascii=False), encoding="utf-8")
+        decision = self.s._gate_decision(stage)
+        self.assertEqual(decision["status"], "PASS", decision)
+
+        side.with_suffix(".verdict.json").write_text(json.dumps({
+            "schema_version": 2, "stage": "rubric", "reason": "structured",
+            "status": "PASS", "input_digest": self.s._input_digest(stage),
+            "checks": [{"id": "rubric_originality", "status": "passed",
+                        "reason": "checked", "evidence": ev}] + [
+                {"id": cid, "status": "passed", "reason": "checked", "evidence": ev}
+                for cid in self.s.CONTENT_CHECKS["rubric"] if cid != "rubric_originality"],
+            "issues": []}, ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(self.s._gate_decision(stage)["status"], "UNVERIFIED",
+                         "旧检查项 rubric_originality 仍被当成合法必查项")
+
+    def test_result_contract_is_still_at_audit_not_rubric(self):
         (self.root / "config").mkdir()
         (self.root / "config/result_contract.json").write_text("{}", encoding="utf-8")
         calls = []
 
         def fake_report(root, *, rendered=False):
             calls.append(rendered)
-            if not rendered:
-                return {"status": "PASS", "issues": [], "coverage": []}
-            return {"status": "FAIL", "issues": ["result-values.tex 过期"], "coverage": []}
+            return {"status": "FAIL", "issues": ["registry 坏了"], "coverage": []}
 
         self.s.result_report = fake_report
-        out = self.s._mechanical_floor(self.stage("rubric"))
-        self.assertEqual(calls, [False, True],
-                         "⑫ 没先用 rendered=False 排除结果证据自身坏，再查成稿引用")
+        out = self.s._mechanical_floor(self.stage("audit"))
         self.assertIsNotNone(out)
         self.assertEqual(out["reason"], "result_contract_failed")
-        self.assertEqual(out["target"], "write")
-        self.assertEqual(out["issues"][0].get("target"), "write")
+        self.assertEqual(out["target"], "code")
+        self.assertIsNone(self.s._mechanical_floor(self.stage("rubric")),
+                          "⑫ 又跑了结果契约 —— 结果证据归 ⑤")
+        self.assertEqual(calls, [False], "⑫ 不该再跑 rendered 结果契约")
 
-    def test_verify_mechanical_floor_no_longer_runs_content_contracts(self):
-        """⑮ 只接 ⑭ 能修的终件项；创新台账/问题契约/结果契约已在 ②⑤⑪⑫ 收口。"""
-        (self.root / "config").mkdir()
-        for name in ("innovation.json", "problem_contract.json", "result_contract.json"):
-            (self.root / "config" / name).write_text("{}", encoding="utf-8")
-        self.assertIsNone(
-            self.s._mechanical_floor(self.stage("verify")),
-            "⑮ 又跑了内容契约地板 —— 最后一关会重新变成内容返修口")
-
-    def test_missing_declared_code_file_still_routes_to_write_for_judgment(self):
-        """清单声明了 code/ 文件但盘上没有：先回 ⑨ 判断，不按路径直接判 ④。
-
-        ⑨ 要区分「清单写错/漏登记」与「上游该产而没产」；只有后者才 HANDBACK。
-        按 source 路径一刀切会让清单笔误也把小时级的 ④ 拉起来重跑。
-        """
+    def test_verify_does_not_catch_write_owned_delivery_groups(self):
+        """提交清单/必交件归 ⑨ 自检；⑮ 只接 ⑭ 能修的图件/附录组。"""
         (self.root / "config").mkdir()
         (self.root / "config/delivery.local.json").write_text("{}", encoding="utf-8")
         (self.root / "reports").mkdir(exist_ok=True)
@@ -6664,137 +6704,70 @@ class MechanicalFloorWiringTests(unittest.TestCase):
                         "items": [{"path": "missing.py", "source": "code/missing.py",
                                    "desc": "缺失的代码"}]},
                        ensure_ascii=False), encoding="utf-8")
-        out = self.s._mechanical_floor(self.stage("rubric"))
-        self.assertIsNotNone(out)
-        self.assertEqual(out["target"], "write", "缺件先回 ⑨ 判断，不能按路径直接回 ④")
-        issues = [i for i in out["issues"] if i.get("id") == "delivery_items"]
-        self.assertEqual(len(issues), 1, f"没走到 items 组：{out['issues']}")
-        self.assertEqual(issues[0]["target"], "write")
-        self.assertIn("code/missing.py", issues[0]["evidence"])
-        self.assertIn("HANDBACK", str(issues[0].get("fix") or ""))
+        self.assertIsNone(self.s._mechanical_floor(self.stage("verify")),
+                          "⑮ 又把清单缺件接成了自己的返修口")
+        self.assertIsNone(self.s._mechanical_floor(self.stage("rubric")),
+                          "⑫ 又跑了交付预检 —— 清单是 ⑨ 的自检项")
 
-    def test_innovation_switch_is_in_the_instruction_fingerprint(self):
-        """开关也是判据：加/删它必须让 ③⑤⑫ 的 instructions 半份失配。"""
+    def test_verify_still_catches_figure_copy_mismatch(self):
+        (self.root / "config").mkdir()
+        (self.root / "config/delivery.local.json").write_text("{}", encoding="utf-8")
+        (self.root / "figures").mkdir()
+        (self.root / "paper/figures").mkdir(parents=True)
+        (self.root / "figures/fig_a.pdf").write_bytes(b"new")
+        (self.root / "paper/figures/fig_a.pdf").write_bytes(b"old")
+        out = self.s._mechanical_floor(self.stage("verify"))
+        self.assertIsNotNone(out)
+        self.assertEqual(out["reason"], "delivery_manifest_incomplete")
+        self.assertEqual(out["target"], "format")
+        self.assertTrue(any(i.get("id") == "delivery_figure_copy" for i in out["issues"]))
+        self.assertIsNone(self.s._mechanical_floor(self.stage("rubric")),
+                          "⑫ 又跑了图件副本预检 —— 那是 ⑭ 的终件项")
+
+    def test_innovation_switch_does_not_fingerprint_rubric(self):
+        """开关是 ③⑤ 的判据；⑫ 不跑台账，不该因它失配。"""
         before = {sid: self.s._input_split(self.stage(sid))[1]
                   for sid in ("review", "audit", "rubric", "code")}
         (self.root / "config").mkdir()
         (self.root / "config/innovation.json").write_text('{"enabled": true}', encoding="utf-8")
         after = {sid: self.s._input_split(self.stage(sid))[1]
                  for sid in ("review", "audit", "rubric", "code")}
-        for sid in ("review", "audit", "rubric"):
+        for sid in ("review", "audit"):
             self.assertNotEqual(before[sid], after[sid],
                                 f"{sid}: 开关不在指令指纹里，旧裁决会被原样复用")
+        self.assertEqual(before["rubric"], after["rubric"],
+                         "⑫ 不跑台账，开关不该让它失配")
         self.assertEqual(before["code"], after["code"], "开关不该让 ④ 失配")
 
-    def test_driver_run_checkers_are_in_the_rubric_instruction_fingerprint(self):
-        """⑫ 自动跑的 check_innovation / check_skeleton 也是判据：改它们必须失配。"""
+    def test_checkers_do_not_fingerprint_rubric(self):
+        """⑫ 不再自动跑 check_innovation / check_skeleton；改它们只影响原阶段。"""
         web = self.root / "lib/web"
-        web.mkdir(parents=True, exist_ok=True)      # load_server 已建了 lib/web/static
+        web.mkdir(parents=True, exist_ok=True)
         (web / "check_innovation.py").write_text("v1", encoding="utf-8")
         (web / "check_skeleton.py").write_text("v1", encoding="utf-8")
         before = self.s._input_split(self.stage("rubric"))[1]
-        lit_before = self.s._input_split(self.stage("literature"))[1]
+        review_before = self.s._input_split(self.stage("review"))[1]
         (web / "check_innovation.py").write_text("v2", encoding="utf-8")
-        after_innovation = self.s._input_split(self.stage("rubric"))[1]
-        self.assertNotEqual(before, after_innovation,
-                            "⑫ 用 check_innovation 判台账，改判据却没让它失配")
+        self.assertEqual(before, self.s._input_split(self.stage("rubric"))[1],
+                         "⑫ 不跑 check_innovation，改判据不该让它失配")
+        self.assertNotEqual(review_before, self.s._input_split(self.stage("review"))[1],
+                            "③ 跑 check_innovation，改判据必须让它失配")
         (web / "check_skeleton.py").write_text("v2", encoding="utf-8")
-        after_skeleton = self.s._input_split(self.stage("rubric"))[1]
-        self.assertNotEqual(after_innovation, after_skeleton,
-                            "⑫ 用 check_skeleton 判骨架，改判据却没让它失配")
-        self.assertEqual(lit_before, self.s._input_split(self.stage("literature"))[1],
-                         "⑫ 的自动检查器不该让无关阶段失配")
+        self.assertEqual(before, self.s._input_split(self.stage("rubric"))[1],
+                         "⑫ 不跑 check_skeleton，改判据不该让它失配")
 
-    def test_figure_plan_checker_is_in_the_rubric_instruction_fingerprint(self):
-        """⑫ 的骨架地板会 exec check_figure_plan.py；改判据必须让 ⑫ 失配。"""
+    def test_figure_plan_checker_does_not_fingerprint_rubric(self):
+        """⑫ 不再 exec check_figure_plan.py；改判据不该让它失配。"""
         script = self.root / "skills/7Route-diagram/scripts/check_figure_plan.py"
         script.parent.mkdir(parents=True)
         script.write_text("v1", encoding="utf-8")
         before = self.s._input_split(self.stage("rubric"))[1]
-        verify_before = self.s._input_split(self.stage("verify"))[1]
+        drawio_before = self.s._input_split(self.stage("drawio"))[1]
         script.write_text("v2", encoding="utf-8")
-        self.assertNotEqual(before, self.s._input_split(self.stage("rubric"))[1],
-                            "⑫ 执行 check_figure_plan，改判据却没让它失配")
-        self.assertEqual(verify_before, self.s._input_split(self.stage("verify"))[1],
-                         "⑮ 不再跑 check_figure_plan，不该因它失配")
-
-    def test_paper_structure_check_runs_when_structure_and_sections_exist(self):
-        (self.root / "paper/sections").mkdir(parents=True)
-        (self.root / "paper/structure.json").write_text("{}", encoding="utf-8")
-        out = self.s._mechanical_floor(self.stage("rubric"))
-        self.assertIsNotNone(out, "结构文件与 sections 都在，却没跑 paper_structure.check")
-        self.assertEqual(out["status"], "FAIL")
-        self.assertIn(out["target"], {"format", "write"})
-        self.assertIn("paper-structure.tex", out["issues"][0]["evidence"],
-                      "拒绝原因必须指出结构文件缺/未绑定")
-
-    def test_paper_structure_check_is_skipped_without_structure_json(self):
-        (self.root / "paper/sections").mkdir(parents=True)
-        real = self.s.check_skeleton.skeleton_issues
-        # 只观察结构那一条：把骨架判据隔离掉（否则它会先报“找不到模板骨架”）
-        self.s.check_skeleton.skeleton_issues = lambda root, **kwargs: []
-        self.addCleanup(setattr, self.s.check_skeleton, "skeleton_issues", real)
-        self.assertIsNone(self.s._mechanical_floor(self.stage("rubric")),
-                          "没有 paper/structure.json 却拿结构判据拦门禁")
-
-    def _write_template_family(self):
-        tpl = self.root / "skills/9Paper-writing/templates/zh/cumcm-latex"
-        (tpl / "sections").mkdir(parents=True)
-        (tpl / "main.tex").write_text("", encoding="utf-8")
-        (tpl / "sections/1_restatement.tex").write_text(
-            "\\section{问题重述}\n", encoding="utf-8")
-
-    def test_figure_plan_floor_problem_routes_to_drawio_not_write(self):
-        """⑫ 骨架地板里的「图计划：」问题归 ⑦，不能塞进 ⑨ 的骨架返修单。"""
-        (self.root / "paper/sections").mkdir(parents=True)
-        real = self.s.check_skeleton.skeleton_issues
-        self.s.check_skeleton.skeleton_issues = lambda root, **kwargs: [
-            "图计划：缺 reports/FIGURE_PLAN.md"]
-        self.addCleanup(setattr, self.s.check_skeleton, "skeleton_issues", real)
-        out = self.s._mechanical_floor(self.stage("rubric"))
-        self.assertIsNotNone(out)
-        self.assertEqual(out["target"], "drawio")
-        issue = next(i for i in out["issues"] if i["id"] == "figure_plan")
-        self.assertEqual(issue["target"], "drawio")
-        self.assertFalse(any(i["id"] == "paper_skeleton" for i in out["issues"]))
-
-    def test_skeleton_check_runs_when_sections_exist(self):
-        self._write_template_family()
-        sections = self.root / "paper/sections"
-        sections.mkdir(parents=True)
-        (sections / "1_restatement.tex").write_text(
-            "\\section{标题被改过了}\n", encoding="utf-8")
-        out = self.s._mechanical_floor(self.stage("rubric"))
-        self.assertIsNotNone(out, "有 paper/sections 却没跑骨架核对")
-        self.assertEqual(out["status"], "FAIL")
-        self.assertEqual(out["target"], "write", "骨架/文字问题归 ⑨ 论文撰写")
-        self.assertIn("骨架", out["issues"][0]["evidence"])
-
-    def test_rubric_also_runs_the_content_floors_early(self):
-        """⑫ 在 ⑭ 之前也要跑骨架/结构：不能把内容问题留给 ⑮ 才暴露。"""
-        self._write_template_family()
-        sections = self.root / "paper/sections"
-        sections.mkdir(parents=True)
-        (sections / "1_restatement.tex").write_text(
-            "\\section{标题被改过了}\n", encoding="utf-8")
-        out = self.s._mechanical_floor(self.stage("rubric"))
-        self.assertIsNotNone(out, "⑫ 没跑骨架核对，内容问题会留到 ⑮")
-        self.assertEqual(out["target"], "write", "骨架/文字问题归 ⑨ 论文撰写")
-        self.assertIn("骨架", out["issues"][0]["evidence"])
-
-    def test_skeleton_check_is_skipped_without_sections(self):
-        self.assertIsNone(self.s._mechanical_floor(self.stage("rubric")),
-                          "没有 paper/sections 却拿骨架判据拦门禁")
-
-    def test_skeleton_check_skips_an_environment_gap_instead_of_failing_the_paper(self):
-        """模板树不在盘上 = 检查器跑不了，不是论文骨架错 —— 只记日志，不拦链。"""
-        (self.root / "paper/sections").mkdir(parents=True)
-        (self.root / "paper/sections/1_restatement.tex").write_text(
-            "\\section{问题重述}\n", encoding="utf-8")
-        self.assertIsNone(self.s._mechanical_floor(self.stage("rubric")),
-                          "缺模板树时把环境缺件判成了论文不合格（会把只拷 paper/ 的工作区锁死）")
-        text = " ".join(str(c.args[0]) for c in self.s.log.call_args_list if c.args)
-        self.assertIn("骨架检查未能运行", text, "少跑一条判据必须在日志里看得见")
+        self.assertEqual(before, self.s._input_split(self.stage("rubric"))[1],
+                         "⑫ 不跑图计划检查，改判据不该让它失配")
+        self.assertNotEqual(drawio_before, self.s._input_split(self.stage("drawio"))[1],
+                            "⑦ 跑图计划检查，改判据必须让它失配")
 
 
 class InnovationSidecarReceiptTest(unittest.TestCase):
@@ -6835,80 +6808,14 @@ class InnovationSidecarReceiptTest(unittest.TestCase):
 class InnovationFloorRoutingTests(unittest.TestCase):
     """⑫ 的创新地板要把“台账为空/2.5 为空”送回 ②，而不是让 ⑨ 反复重跑。"""
 
-    def test_an_empty_2_5_routes_to_paper_evidence(self):
+    def test_rubric_does_not_run_innovation_floor(self):
+        """⑫ 只读 ③⑤ 的裁决；论文侧台账由 ⑨ 的 check_innovation --stage write 自检。"""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             (root / "config").mkdir()
             (root / "config/innovation.json").write_text("{}", encoding="utf-8")
-            (root / "reports").mkdir()
-            (root / "reports/ANALYSIS_MODELING_REPORT.md").write_text(
-                "# 建模报告\n", encoding="utf-8")
-            item = {
-                "question": "Q1", "lens": "closure", "type": "closure",
-                "baseline_id": "B1", "failure_mode": "f", "intervention": "i",
-                "claim": "c", "predicted_delta": "d", "test": "t", "kill_if": "k",
-                "status": "rejected", "reject_reason": "测试用",
-            }
-            ledger = {
-                "schema_version": 1,
-                "report": "reports/ANALYSIS_MODELING_REPORT.md",
-                "panel": {"lenses": ["mechanism", "data", "adversarial", "closure"],
-                          "candidates": 4},
-                "baselines": [{"id": "B1", "question": "Q1", "model": "m",
-                               "headline": "h"}],
-                "items": [dict(item, id=f"I{n}", lens=lens) for n, lens in
-                          enumerate(("mechanism", "data", "adversarial", "closure"), 1)],
-                "no_adoption_reason": "本题没有值得做的增量",
-            }
-            (root / "reports/INNOVATION_LEDGER.json").write_text(
-                json.dumps(ledger, ensure_ascii=False), encoding="utf-8")
             s = load_server(root)
-            failed = s._innovation_floor("rubric")
-            self.assertIsNotNone(failed)
-            self.assertEqual(failed["target"], "write",
-                             "台账已写 no_adoption_reason；缺的是 ⑨ 的论文侧证据")
-            self.assertIn("INNOVATION_PAPER.json", failed["issues"][0]["evidence"])
-            self.assertIn("回 ⑨", failed["issues"][0]["fix"])
-
-    def test_an_empty_2_4_slot_also_routes_to_paper_evidence(self):
-        """三问时实际编号是 2.4；缺 ⑨ 的论文侧证据，仍应送回 ⑨。"""
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            (root / "config").mkdir()
-            (root / "config/innovation.json").write_text("{}", encoding="utf-8")
-            (root / "reports").mkdir()
-            (root / "reports/ANALYSIS_MODELING_REPORT.md").write_text(
-                "# 建模报告\n", encoding="utf-8")
-            (root / "paper").mkdir()
-            (root / "paper/structure.json").write_text(
-                json.dumps({"problem_count": 3}), encoding="utf-8")
-            item = {
-                "question": "Q1", "lens": "closure", "type": "closure",
-                "baseline_id": "B1", "failure_mode": "f", "intervention": "i",
-                "claim": "c", "predicted_delta": "d", "test": "t", "kill_if": "k",
-                "status": "rejected", "reject_reason": "测试用",
-            }
-            ledger = {
-                "schema_version": 1,
-                "report": "reports/ANALYSIS_MODELING_REPORT.md",
-                "panel": {"lenses": ["mechanism", "data", "adversarial", "closure"],
-                          "candidates": 4},
-                "baselines": [{"id": "B1", "question": "Q1", "model": "m",
-                               "headline": "h"}],
-                "items": [dict(item, id=f"I{n}", lens=lens) for n, lens in
-                          enumerate(("mechanism", "data", "adversarial", "closure"), 1)],
-                "no_adoption_reason": "本题没有值得做的增量",
-            }
-            (root / "reports/INNOVATION_LEDGER.json").write_text(
-                json.dumps(ledger, ensure_ascii=False), encoding="utf-8")
-            s = load_server(root)
-            failed = s._innovation_floor("rubric")
-            self.assertIsNotNone(failed)
-            self.assertEqual(failed["target"], "write",
-                             "台账已写 no_adoption_reason；缺的是 ⑨ 的论文侧证据")
-            self.assertIn("2.4", failed["issues"][0]["evidence"])
-            self.assertIn("INNOVATION_PAPER.json", failed["issues"][0]["evidence"])
-            self.assertIn("回 ⑨", failed["issues"][0]["fix"])
+            self.assertIsNone(s._innovation_floor("rubric"))
 
     def test_analysis_gate_rejects_panel_cut_short(self):
         """② 自身也要闸：lenses 写了 4 个、items 少一个视角 ⇒ 不能绿灯等 ③。"""
@@ -6973,47 +6880,22 @@ class InnovationFloorRoutingTests(unittest.TestCase):
             (root / "reports/INNOVATION_LEDGER.json").write_text(
                 json.dumps(ledger, ensure_ascii=False), encoding="utf-8")
             s = load_server(root)
-            failed = s._innovation_floor("rubric")
+            failed = s._innovation_floor("review")
             self.assertIsNotNone(failed)
             self.assertEqual(failed["target"], "analysis")
             self.assertIn("没有 adopted", failed["issues"][0]["evidence"])
 
-    def test_a_malformed_paper_sidecar_routes_to_writing(self):
-        """INNOVATION_PAPER.json 写坏了是 ⑨ 的文件，不能送回 ②。"""
+    def test_rubric_does_not_run_innovation_floor_with_paper_sidecar(self):
+        """⑫ 不再核对 INNOVATION_PAPER；写坏了由 ⑨ 自己的收尾自检处理。"""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             (root / "config").mkdir()
             (root / "config/innovation.json").write_text("{}", encoding="utf-8")
             (root / "reports").mkdir()
-            (root / "reports/ANALYSIS_MODELING_REPORT.md").write_text(
-                "# 建模报告\n", encoding="utf-8")
-            item = {
-                "question": "Q1", "lens": "closure", "type": "closure",
-                "baseline_id": "B1", "failure_mode": "f", "intervention": "i",
-                "claim": "c", "predicted_delta": "d", "test": "t", "kill_if": "k",
-                "status": "rejected", "reject_reason": "测试用",
-            }
-            ledger = {
-                "schema_version": 1,
-                "report": "reports/ANALYSIS_MODELING_REPORT.md",
-                "panel": {"lenses": ["mechanism", "data", "adversarial", "closure"],
-                          "candidates": 4},
-                "baselines": [{"id": "B1", "question": "Q1", "model": "m",
-                               "headline": "h"}],
-                "items": [dict(item, id=f"I{n}", lens=lens) for n, lens in
-                          enumerate(("mechanism", "data", "adversarial", "closure"), 1)],
-                "no_adoption_reason": "本题没有值得做的增量",
-            }
-            (root / "reports/INNOVATION_LEDGER.json").write_text(
-                json.dumps(ledger, ensure_ascii=False), encoding="utf-8")
             (root / "reports/INNOVATION_PAPER.json").write_text(
                 json.dumps({"items": {}}, ensure_ascii=False), encoding="utf-8")
             s = load_server(root)
-            failed = s._innovation_floor("rubric")
-            self.assertIsNotNone(failed)
-            self.assertEqual(failed["target"], "write",
-                             "paper sidecar 是 ⑨ 的文件，不能送回 ②")
-            self.assertIn("INNOVATION_PAPER", failed["issues"][0]["evidence"])
+            self.assertIsNone(s._innovation_floor("rubric"))
 
     def test_a_missing_ledger_routes_back_to_modeling(self):
         with tempfile.TemporaryDirectory() as td:

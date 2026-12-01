@@ -25,6 +25,9 @@ def main():
                              "再退到项目根下的 产物/。传空串 = 强制用默认。"
                              "提交件根是它下面的 提交作品/最新作品/（本 CLI 的操作对象）")
     sub = parser.add_subparsers(dest="action", required=True)
+    pre = sub.add_parser("precheck", help="只读：按组列出早期预检问题（链条中途用）")
+    pre.add_argument("--groups", default="",
+                     help="manifest,items,required,checklist,figure_copy,appendix,physical3d")
     sub.add_parser("check", help="只读校验：提交件根白名单 + 清单对账")
     sub.add_parser("package", help="按清单打包出提交件")
     sub.add_parser("report", help="校验并把结果落盘 reports/DELIVERY_CHECK.json")
@@ -33,6 +36,14 @@ def main():
     args = parser.parse_args()
 
     root = Path(args.root).resolve()
+    if args.action == "precheck":
+        from .checks import precheck_groups
+        groups = precheck_groups(root)
+        wanted = {x.strip() for x in str(args.groups or "").split(",") if x.strip()}
+        picked = {key: texts for key, texts in groups.items()
+                  if not wanted or key in wanted}
+        print(json.dumps(picked, ensure_ascii=False, indent=2))
+        return 0 if not any(picked.values()) else 1
     if args.action == "support":
         try:
             result = build_support_archive(root)

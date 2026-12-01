@@ -39,14 +39,14 @@
 ## 当前能力
 
 - **17 阶段链**：题目读取、文献定向、建模设计、建模评审门禁、编码计算、结果可信度审计（含实现保真）、稳健性、
-  技术路线图、绘图门禁、论文撰写、数学论证门禁、跨问一致性、评分标终审、按评分判词返修、
+  技术路线图、绘图门禁、论文撰写、数学论证门禁、跨问一致性、成稿风味门禁、按评分判词返修、
   排版与版式、验收、交互 Demo。顺序与职责见 `docs/STAGE_CHAIN.md`。
 - **人工检查点**：⓪ 读完题会停下等你核对（左栏原 PDF、右栏渲染后的题面），确认后才往下跑；
   门禁不过或阶段超时会亮黄灯，由你选择重试、回退、延长或接受并披露。
 
 <img width="1276" alt="⓪ 读题确认页：上半是 AI 读到的原件去向表（每份改判去向），下面左栏是原 PDF、右栏是渲染后的题面，底部是「再试一次」与「确认并开始跑链」" src="docs/images/read_question.png">
 
-- **评审门禁**：建模评审、数学论证、跨问一致性、评分标终审各用独立子 agent 分维度审，
+- **评审门禁**：建模评审、数学论证、跨问一致性、成稿风味门禁各用独立子 agent 分维度审，
   不通过就不放行。措辞类判词就地改写，不回退重写整篇。
 - **实现保真**：④ 把建模报告里的中心公式/选择规则落成 `IMPLEMENTATION_CONTRACT.json` 与自检证据，
   ⑤ 在稳健性之前独立重写探针复核代码是否真的实现了它（FAIL 回 ④/②）；⑩ 只审论文是否把
@@ -78,10 +78,10 @@
 | [`9Paper-writing`](skills/9Paper-writing/SKILL.md) | 论文撰写、提交清单、运行说明、AI 说明 | `paper/`、`SUBMISSION_MANIFEST.json` |
 | [`10Math-proof-gate`](skills/10Math-proof-gate/SKILL.md) | 公式/推导/数学措辞审查 | `MATH_PROOF_REPORT.md` |
 | [`11Cross-question-check`](skills/11Cross-question-check/SKILL.md) | 跨问符号、口径、结论一致性 | `CROSS_QUESTION_REVIEW.md` |
-| [`12Rubric-final`](skills/12Rubric-final/SKILL.md) | 四份评委视角评分标终审 + 成稿硬错误扫描（文本/结构/图表引用/数值/数学措辞/引用真实性）+ 交付内容组预检（清单/末页表/声明文件/物理三维 QA，从 ⑮ 前移） | `RUBRIC_REVIEW.md` |
+| [`12Rubric-final`](skills/12Rubric-final/SKILL.md) | 成稿风味门禁：只读 ③/⑤/⑥/⑩/⑪ 的最终裁决并信任；只判 AI 痕迹、论文呈现与论文侧合规红线；不回退生产阶段 | `RUBRIC_REVIEW.md` |
 | [`13Repair-by-rubric-verdict`](skills/13Repair-by-rubric-verdict/SKILL.md) | 按 ⑪/⑫/⑮ 判词定点返修 | `FIX_REPORT.md` |
 | [`14Layout-and-format`](skills/14Layout-and-format/SKILL.md) | 版式、浮体、页数、逐页目检 | `FORMAT_REPORT.md` |
-| [`15Verification`](skills/15Verification/SKILL.md) | 终件确认：终件一致性/编译/版式/PDF 视觉/提交包完整性（内容审查已前移到 ⑧/⑩/⑪/⑫） | `VERIFY_REPORT.md` |
+| [`15Verification`](skills/15Verification/SKILL.md) | 终件确认：终件一致性/编译/版式/PDF 视觉/提交包完整性（内容审查已前移到 ③/⑤/⑥/⑧/⑨/⑩/⑪） | `VERIFY_REPORT.md` |
 | [`16Web-demo`](skills/16Web-demo/SKILL.md) | 交互 Demo、三维主视图、截图 | `demo/`、`DEMO_REPORT.md` |
 
 工具 skills：
@@ -107,7 +107,7 @@
 - Python 3.11（`requirements.lock.txt` 只在该版本认证；3.12+ 会被 `doctor` 硬拦）；
 - XeLaTeX（论文编译，必需）；
 - Poppler（PDF 逐页转图，验收阶段用，必需）；
-- Git Bash（⑫ 的 `writing_check.sh` 需要 `bash`，必需）；
+- Git Bash（手动排障的 `writing_check.sh` 需要 `bash`；不在链上）；
 - 中文字体 SimSun/SimHei/KaiTi（论文模板必需）；
 - Edge 或 Chromium（⑯ demo 截图；没有它会缺截图）；
 - Pandoc、draw.io desktop（导出与画图；drawio 缺失时 `fig_roadmap` 可走

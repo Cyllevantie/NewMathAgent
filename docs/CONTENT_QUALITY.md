@@ -19,12 +19,12 @@
 | ④ code | 按契约实现；提供能区分错误解释的反例检查，输出结构化结果、求解状态与独立校验；把中心公式/选择规则写成 `IMPLEMENTATION_CONTRACT.json` 并交 `IMPLEMENTATION_EVIDENCE.json`（代码锚点 + 探针 + 实测）；另写 `PROBLEM_CONTRACT.json` 声明本题坐标/事件/交付/claim/物理/图语义（见 `docs/PROBLEM_CONTRACT.md`） |
 | ⑤ audit | **先做实现保真**：逐条独立复核 `IMPLEMENTATION_CONTRACT.json`，判代码实际实现是否等于建模报告的中心公式/选择规则（不采信 ④ 自检），写 `IMPLEMENTATION_AUDIT.json`；**再做结果层数学一致性**（`result_proof`：恒等/边界/端点/数值上界/逐 split 拟合量）；再复核原题→模型→结果与数据可信度，发现前序模型错误仍须返修analysis；不修改被审对象；并跑 `python -m lib.problem_contract --stage audit` 核对坐标/事件/交付/物理。**排在 robustness 之前**：实现错/结果不可信时不该白跑昂贵的扰动计算 |
 | ⑥ robustness | 分清固定方案重评估和重新优化；区分抽样误差、参数敏感性与求解误差，核对候选支配关系 |
-| ⑨ write | 结论受证据范围限制；摘要、正文、图注、结论同步；保留每问的关键论证和必要总览图。写正文内容（`sections/`、`blocks/`）与结构生成物 `paper-structure.tex` |
+| ⑨ write | 结论受证据范围限制；摘要、正文、图注、结论同步；保留每问的关键论证和必要总览图。写正文内容（`sections/`、`blocks/`）与结构生成物 `paper-structure.tex`。收尾自检 `paper_content` / `paper_structure check` / `check_skeleton` / `check_innovation --stage write` / `result_contract audit --rendered` / 摘要填充 / 参考文献真实性 / 交付清单——这些内容项不再由 ⑫ 重跑 |
 | ⑭ format | 独占排版层（paper/_base/ 导言区）：字号字体行距标题图题表题统一、浮体位置与溢出重叠、篇幅预算、正文/附录编号接续、编译与逐页视觉验收。只做定点版式手术；措辞与数值不归它 |
 | ⑩ mathproof | **论文层门禁 b+c，只判论文侧、只回 ⑨**：方法句/公式/定义/数值上界 vs ⑤ 认证契约/结果（c）+ 论文推导/前提/余项/结论范围（b）；设计数学由 ③、实现/结果由 ⑤ 认证，不重做上游审计；认证缺失/过期由机械前置回 audit/code |
 | ⑪ cross | 写作后检查跨问结论、比较基准、指标方向和全文强断言一致性 |
-| ⑮ verify | **终件确认**：最终源/PDF 与 ⑫ 认证稿一致（防 ⑭ 越界改内容）、编译、页数/模板/版式、PDF 视觉、提交包完整性（图件副本/附录 PDF）。文本质量/结构/图表内容/数值/引用/数学论证/清单内容组已在 ⑧/⑩/⑪/⑫ 收口，本阶段不重做；终件上再发现同类问题只记「前序门禁漏检」 |
-| ⑫ rubric | 中文四份评委视角评分标（适配性15维/AI痕迹10维/合规红线25条/官方四大项16维）；英文模板用 `rubric_en.md`。逐项打分，出「严重/中等/轻微」三级判词。**每条先证伪再报**；轻微项只给成本估计、不返修。只审不改。另做**成稿硬错误扫描**（文本质量/结构/图表引用/数值一致/数学论证措辞/参考文献真实性，从 ⑮ 前移），保证内容问题在 ⑭ 排版之前暴露 |
+| ⑮ verify | **终件确认**：最终源/PDF 与 ⑨/⑩/⑪ 认证稿一致（防 ⑭ 越界改内容）、编译、页数/模板/版式、PDF 视觉、提交包完整性（图件副本/附录 PDF）。文本质量/结构/图表内容/数值/引用/数学论证/清单内容组已在 ③/⑤/⑥/⑧/⑨/⑩/⑪ 收口，本阶段不重做；终件上再发现同类问题只记「前序门禁漏检」 |
+| ⑫ rubric | **成稿风味门禁**：只读 ③/⑤/⑥/⑩/⑪ 的最终裁决并信任，不重做模型/结果/证据/结构审计；只判 AI 痕迹（`rubric_trace`）、论文呈现（`rubric_paper_adaptation`）与论文侧合规红线（`rubric_redline`）。出「严重/中等/轻微」三级判词；论文侧 `claim` 交 ⑬，`presentation` 延后给 ⑭；任何需要生产阶段的问题只记「前序门禁漏检」并交人，**不回退生产阶段**。**每条先证伪再报**；轻微项只给成本估计、不返修。只审不改 |
 | ⑬ fix | 按 ⑪/⑫/⑮ 交下来的论文侧判词做定点返修（措辞/结构/摘要/结论表述）。动手前逐条复核判词属实，不属实的记 `not_reproduced` 不动稿。**模型/数值/实现类判词不回这里**，仍退各自生产阶段 |
 
 ## 题意契约
@@ -131,26 +131,28 @@
   `proof_validity`/`proof_applicability`/`optimality`/`narrative_consistency` 失败只能填
   `category=proof` 或 `claim`（→write）；⑩ 的侧车出现 `implementation`/`task_interpretation`/
   `validation` 等上游类别会被判 `verdict_malformed`。
-- narrative_consistency：摘要、正文、图注、结论是否都与证据一致（⑩/⑪/⑫ 做全量；⑮ 只判
-  「终件与 ⑫ 认证稿一致」，不重做内容一致性的全量审查）。
+- narrative_consistency：摘要、正文、图注、结论是否都与证据一致（⑩/⑪/⑨ 做全量；⑮ 只判
+  「终件与 ⑨/⑩/⑪ 认证稿一致」，不重做内容一致性的全量审查）。
 - claim_scope：报告里的结论表述是否超出了证据支持的范围 —— 模型、实现、验证都没错，
   只是「话说满了」（如小样本上称「高精度」、best-known 称「全局最优」、区间估计当点估计报）。
   它不在 `RESULT_CHECK_CATEGORY` 反推表里，是 audit 唯一能发 `REVISE_CLAIM` 的通道：
   category 填 `claim` → 交接给后序的写作阶段降级表述，**不触发回退重算**。
 - figure_coverage / content_coverage：最终图文与每问必要论证是否齐全（见WRITING_QUALITY）。
-- rubric_adaptation / rubric_paper_adaptation / rubric_originality / rubric_evidence /
-  rubric_trace / rubric_redline：仅 12Rubric-final 阶段。依次是「模型与问题是否适配
-  （含硬套网红模型）」「论文的题意重述、假设、符号、单位有没有写清写一致」
-  「创新真伪与效果是否量化」「检验在成稿里是否真的写了」
-  「AI 痕迹（词汇/句式/段落长度/图表标题/引用模式）」
-  「合规红线（匿名/摘要页与字数/关键词数/AI痕迹/结构完整）」。
-  只有 `rubric_adaptation` 进 `RESULT_CHECK_CATEGORY` —— 模型层判断不许被填成 `claim`；
-  `rubric_paper_adaptation` 刻意不反推：论文侧可按 `claim` 交 ⑬、按 `presentation` 交 ⑭；
-  它的 `fatal` 形态由 `FATAL_CHECK_CATEGORY` 钉成 `claim`，不能被当成版式建议延后。
-  其余四项同样由审查者按证据选：两侧都可能（「创新点没写清楚」是 `claim`、便宜；
-  「模型确实没有针对性改进」是设计缺口、很贵），程序判不了。
+- rubric_paper_adaptation / rubric_trace / rubric_redline：仅 12Rubric-final 阶段。
+  依次是「论文的题意重述、假设、符号、单位有没有写清写一致」「AI 痕迹（词汇/句式/段落
+  长度/图表标题/引用模式）」「论文侧合规红线（匿名/摘要页与字数/AI 说明/结构完整）」。
+  ⑫ 是**风味门禁**：模型/结果/创新/证据由 ③/⑤/⑥/⑩/⑪ 判，⑫ 只读它们的最终裁决。
+  `rubric_paper_adaptation` 不在 `RESULT_CHECK_CATEGORY` 里：论文侧可按 `claim` 交 ⑬、
+  按 `presentation` 交 ⑭；它的 `fatal` 形态由 `FATAL_CHECK_CATEGORY` 钉成 `claim`，
+  不能被当成版式建议延后。`rubric_redline` 的中文 fatal 由 `validation` 反推；因为 ⑫ 不回退
+  生产阶段，它会落进「前序门禁漏检」分支停下交人（英文模板例外：论文侧合规 claim→⑬）。
+  任何模型/结果/实现类判词都不进 ⑫。
 
 每个check写 id、status（passed/failed/not_applicable）、reason、evidence（非空数组，每项file与quote；须为项目内文本文件的原文）。不适用也给实际依据。issues只列尚未解决项，包含id、severity、evidence、fix、recheck、category、check_ids（关联failed检查）；⑫ 的 fatal/must 另带 `basis`（依据锚点列表，见下）；解决后从issues删除、更新检查证据。
+
+⑫ 发现上游漏检时，在 `advisories` 写 `prior_gate_miss: true` 的条目：`severity=hard`、
+`category` 可用 `validation` / `constraint_model` 等生产类别、必须写 `why_not_blocking`
+说明由哪一关负责以及 ⑫ 为何不回退。它不路由、不拦链，PASS 时仍显示在面板建议里。
 
 | category | 返修阶段 | 处理 |
 |---|---|---|
@@ -174,7 +176,7 @@
 
 | tier | 含义 | 去向 |
 |---|---|---|
-| `fatal` | 致命问题一票否决（摘要严重不合格/完全无创新且无任何模型特点或关键处理/排版混乱/全文无检验） | 不可降级 |
+| `fatal` | 致命问题一票否决（摘要严重不合格/论文侧题意、假设、符号整节缺失/合规红线） | 不可降级；论文侧适配 claim 交 ⑬；中文合规红线转人工（英文模板例外 claim→⑬）；版式项转人工 |
 | `must` | 严重 + 一般 | 走上面的 category 路由 |
 | `optional` | 轻微/可选（「加个对比会更好」这类） | **不进返修**，进 `advisories`，必须附成本估计 |
 
@@ -205,8 +207,8 @@
 
 `11Cross-question-check` / `12Rubric-final` / `15Verification` 的**论文侧判词**
 交给紧随其后的 `13Repair-by-rubric-verdict` 就地改写，**不回退 write 重跑整篇**（write 是小时级）。
-只要判词里混有任何一条模型/数值/实现类，就整单回退到那个最靠前的生产阶段，
-`fix` 这轮不跑 —— 否则一份「模型不适配」会被改成一段漂亮话交上去。
+⑫ 只允许 `claim` / `presentation`：模型/数值/实现类判词若出现，判
+`prior_gate_miss_requires_human` 停下交人，**不回退生产阶段**，也不让 ⑬ 改事实。
 
 `13Repair-by-rubric-verdict` 跑完，`fix` 可能改了 `paper/` 或 `paper_appendix/`，于是所有"在成稿上做的判断"都失效了。
 但驱动不做整轮重判。 它对内容判官不做收尾复验 —— 按 `RECHECK_STAGES`
@@ -262,7 +264,7 @@
 6. **返修批必须带 owner**：`fix_required` 只在**本门禁自己**处于复评回环时用于降级新 soft。
    ⑪ 留下的清单不能让 ⑫ 的首评 soft 被降成 advisories（实测 R-01/W-02 因此被跳过 ⑬）；
    门禁通过/回环结束时清掉 owner 与清单。
-7. **复评轮不重开子 agent 面板**：⑪ 1 个、⑫ 4 个、⑮ 4 个都只用于首轮；复评由主 agent
+7. **复评轮不重开子 agent 面板**：⑪ 1 个、⑫ 2 个、⑮ 4 个都只用于首轮；复评由主 agent
    按上一轮清单 + 改动证据复核，避免把同一批判词再审一遍（20–40 分钟/轮）。
 
 `13Repair-by-rubric-verdict` 没事时会跳过：**没有 ⑪/⑮ 的交接单**、且 `12Rubric-final` 明确通过

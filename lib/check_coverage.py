@@ -55,7 +55,7 @@ def _expected(root, stage):
         # 否则真实工作区的 ⑮ 会被「要求跑但没跑」改判成 UNVERIFIED。
         "problem_contract": gate and sid in (CHECK_STAGES - {"verify"})
                             and (root / "config/problem_contract.json").is_file(),
-        "innovation": gate and sid in {"analysis", "review", "audit", "rubric"}
+        "innovation": gate and sid in {"analysis", "review", "audit"}
                       and (root / "config/innovation.json").is_file(),
         "figure_plan": gate and sid == "figreview" and (root / "config/visualization.json").is_file(),
         "figure_binding": gate and sid == "figreview" and (root / "config/visualization.json").is_file(),

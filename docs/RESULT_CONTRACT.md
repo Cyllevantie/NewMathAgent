@@ -1,6 +1,6 @@
 # 结果引用与独立校验
 
-配置 `config/result_contract.json` 存在，或当前结果显式声明 `experiment` 时，⑤ 结果审计与 ⑫ 成稿终审要求本协议。普通结果可登记保存的数值并独立校验；主结论或强声明需要运行事实时，使用下述 `experiment` 执行协议。输入版本变化遵守 `WORKFLOW_RELIABILITY.md` 的失效规则。
+配置 `config/result_contract.json` 存在，或当前结果显式声明 `experiment` 时，⑤ 结果审计与 ⑪ 成稿终审要求本协议。普通结果可登记保存的数值并独立校验；主结论或强声明需要运行事实时，使用下述 `experiment` 执行协议。输入版本变化遵守 `WORKFLOW_RELIABILITY.md` 的失效规则。
 
 ## 生产与刷新（编码、稳健性阶段）
 
@@ -109,4 +109,4 @@ python -m lib.result_contract audit
 
 写作运行 python -m lib.result_contract export，生成 paper/result-values.tex 与 result-values.json。在导言区引入 result-values.tex，并用 \ResultValue{指标ID} 引用核心数值。单位及情景须与registry一致。缺ID报错，修改引用文件会使审计失败。正文所有手写数值仍需人工对照；文件一致性不证明每处正文已使用宏。
 
-结果审计只读运行 python -m lib.result_contract audit；⑫ 成稿终审另加 --rendered。检查来源哈希、覆盖范围、校验结果及引用文件；审查不替编码阶段补登记。所有检查仍需领域审核：自定义校验器独立性和覆盖是否充分不能单凭JSON证明。
+结果审计只读运行 python -m lib.result_contract audit；⑪ 成稿终审另加 --rendered。检查来源哈希、覆盖范围、校验结果及引用文件；审查不替编码阶段补登记。所有检查仍需领域审核：自定义校验器独立性和覆盖是否充分不能单凭JSON证明。

@@ -107,8 +107,8 @@ git 命令，主 agent 的版本管理不受影响）与 `prompt_for()` 的注�
 | ⑭ format（14Layout-and-format） | 模板层即规范（中文 `paper/_base/*.tex`、英文 `paper/base/*.tex` 的注释）；`docs/PUBLICATION.md`；`docs/VISUALIZATION.md` | **独占排版层（`paper/_base/` 或 `paper/base/` 与 `main.tex` 稳定外壳）**；`paper/paper-structure.tex` 归 ⑨，只读；对账并修补 ⑨ 首产的提交清单与末页清单表（塞不下/叠印归它）；机器判据 `skills/14Layout-and-format/scripts/measure_layout.py`（英文按 `LAYOUT_PROFILES` 的模板参数与单侧页边距，不套 CUMCM 口径） |
 | ⑩ mathproof（10Math-proof-gate） | `docs/CONTENT_QUALITY.md`「最优性与数学论证」；norms「证明-措辞契约」 | **只判论文侧（b 证明 + c 论文一致性），只回 ⑨**：论文方法句/公式/定义/数值上界 vs ⑤ 认证契约/结果 + 论文推导；设计数学由 ③、实现/结果由 ⑤ 认证；认证缺失/过期由机械前置回 audit/code |
 | ⑪ cross（11Cross-question-check） | `docs/CONTENT_QUALITY.md`；`docs/PROBLEM_CONTRACT.md`；norms 评审 Checklist | 收尾跑 `python -m lib.problem_contract --stage cross`（跨问单位/口径/窗口/坐标） |
-| ⑮ verify（15Verification） | `docs/PUBLICATION.md`（CLI）；`docs/VISUALIZATION.md`（CLI） | **终件确认**：终件与 ⑫ 认证稿一致/编译/页数模板/PDF 视觉/图件副本与附录 PDF 的提交包完整性；内容审查已前移到 ⑧/⑩/⑪/⑫。必查 ID 由驱动注入；机械地板只回 ⑭，内容抽查漏检按原路由/人工确认 |
-| ⑫ rubric（12Rubric-final） | CUMCM 先读 `skills/12Rubric-final/references/precedence.md`，再按子 agent 分读四份 `rubric_*.md`；英文模板直接读 `references/rubric_en.md`（不套 R1–R17） | 必查 ID 由驱动注入；判词带 `tier`；每条先证伪再报。**成稿硬错误扫描（文本质量/结构/图表引用/数值一致/文献真实性）+ 交付内容组（清单/末页表/声明文件/物理三维 QA）在本关查完**，不留给 ⑮；版式/编译/逐页视觉才留给 ⑭/⑮ |
+| ⑮ verify（15Verification） | `docs/PUBLICATION.md`（CLI）；`docs/VISUALIZATION.md`（CLI） | **终件确认**：终件与 ⑨/⑩/⑪ 认证稿一致/编译/页数模板/PDF 视觉/图件副本与附录 PDF 的提交包完整性；内容审查已前移到 ③/⑤/⑥/⑧/⑨/⑩/⑪。必查 ID 由驱动注入；机械地板只回 ⑭，内容抽查漏检按原路由/人工确认 |
+| ⑫ rubric（12Rubric-final） | CUMCM 先读 `skills/12Rubric-final/references/precedence.md`，再按子 agent 分读 `rubric_trace.md` / `rubric_redline.md` / `rubric_official.md` 的写作维度；英文模板直接读 `references/rubric_en.md`（不套 R1–R17） | **成稿风味门禁**：只读 ③/⑤/⑥/⑩/⑪ 的最终裁决并信任，不重做模型/结果/证据/结构审计；只判 AI 痕迹、论文呈现、论文侧合规红线。必查 ID 由驱动注入；判词带 `tier`；每条先证伪再报。论文侧 `claim` 交 ⑬，`presentation` 延后给 ⑭；需要生产阶段的问题只记「前序门禁漏检」并交人，**不回退生产阶段** |
 | ⑬ fix（13Repair-by-rubric-verdict） | 驱动注入的【本轮交接单】：⑪ `CROSS_QUESTION_REVIEW.md` / ⑫ `RUBRIC_REVIEW.md` / ⑮ `VERIFY_REPORT.md` 中**交出判词的那一份**；`skills/_references/stage_discipline.md` 第五节 | **只改论文侧**；按交接单点名的 id 逐条复核属实；主观第一人称按论文语言（中文「本文」，英文 this paper/we）；页数读 `paper/structure.json.publication` |
 
 ## 阶段链
@@ -121,7 +121,7 @@ git 命令，主 agent 的版本管理不受影响）与 `prompt_for()` 的注�
 > 标成 `done(stale-instr)` —— 面板一片黄条，而它对各阶段的实际工作毫无信息量。
 > 账本挪到 `docs/` 之后，改链不再产生 stale 噪音；真改 SKILL/规范才照旧触发。
 
-Web 驱动门禁：建模失败→analysis，结果审计失败→code（实现保真 FAIL 按根因回 code/analysis），数学论证/跨问失败→write，终验**机械地板**只回 format（图件副本/附录 PDF 的终件问题；清单/末页表/声明文件/物理图 QA 已在 ⑫ 拦；内容判据已前移到 ⑧/⑩/⑪/⑫；协议失败自动重跑 15，有上限；内容抽查确证前序漏检时按原内容路由/人工确认）；⑪/⑫/⑮ 的论文侧判词→13Repair-by-rubric-verdict 就地改写，不回退 write（写是小时级，为几句摘要措辞重跑整篇不值当），模型/数值/实现类判词仍回退各自生产阶段；有明确前序 target 时按回执返修。门禁复评是**首轮全量、复评增量**：首轮扫完全部交付面（含附录图题与 manifest caption），复评只复核上一轮清单与改动块，清单外新 soft 进 advisories、不拦链（⑪ 机械清单 `caption_inventory.py`；驱动 `_demote_new_soft_on_recheck`，只降**本门禁自己**交出的批；⑪/⑫/⑮ 只改附录时用交接基线 `fix_handoff_appendix` 强制回评；门禁失败后的「再试一次」也从 pending issues 接回同一批，协议/机械地板失败除外）。创新台账：合并 ④/⑤/⑥ 后 adopted 为空时，⑨ 可用 `key_processing`/note 证明 §2.4 有关键处理并如实披露降级；证据缺口回 ⑨，不再无条件回 ②。⑮ 验收允许「收尾自修」白名单（解释型括号/表图编号/注释字面/符号表漏登/模板残留等纯文字项；不改数值、模型、公式、结论、图元、数据、代码），必须写 `FINAL_POLISH.json` 并重跑机械检查；白名单外记「前序门禁漏检」，不交 ⑮ 返修。**每个阶段首次执行只跑一次**（例外：⑪/⑫/⑮ 的论文侧判词按 门禁↔⑬ 最多 3 轮自动复评），失败或超时一律转黄灯等人决策（⑮ 的协议失败例外，按 `PROTOCOL_AUTO_RETRY_MAX` 自动重跑；其余不再自动重试、不再自动回退）。缺失、冲突或版本不符的裁决标为未验证，不自动放行。审查阶段只写本阶段报告及裁决 JSON，不修改被审查对象，也不向建模报告追加 APPROVED。此 Web 协议优先于技能中的追加标记或耗尽重试后放行规则。直接调用技能时不视为已通过 Web 交付门禁。
+Web 驱动门禁：建模失败→analysis，结果审计失败→code（实现保真 FAIL 按根因回 code/analysis），数学论证/跨问失败→write，终验**机械地板**只回 format（图件副本/附录 PDF 的终件问题；清单/末页表/声明文件/物理图 QA 由 ⑨/⑦ 收尾自检；内容判据已前移到 ③/⑤/⑥/⑧/⑨/⑩/⑪；协议失败自动重跑 15，有上限；内容抽查确证前序漏检时按原内容路由/人工确认）；⑪/⑫/⑮ 的论文侧判词→13Repair-by-rubric-verdict 就地改写，不回退 write（写是小时级，为几句摘要措辞重跑整篇不值当），⑪/⑮ 的模型/数值/实现类判词回退生产阶段；⑫ 的此类判词只记前序漏检、转人工，不回退；有明确前序 target 时按回执返修。门禁复评是**首轮全量、复评增量**：首轮扫完全部交付面（含附录图题与 manifest caption），复评只复核上一轮清单与改动块，清单外新 soft 进 advisories、不拦链（⑪ 机械清单 `caption_inventory.py`；驱动 `_demote_new_soft_on_recheck`，只降**本门禁自己**交出的批；⑪/⑫/⑮ 只改附录时用交接基线 `fix_handoff_appendix` 强制回评；门禁失败后的「再试一次」也从 pending issues 接回同一批，协议/机械地板失败除外）。创新台账：合并 ④/⑤/⑥ 后 adopted 为空时，⑨ 可用 `key_processing`/note 证明 §2.4 有关键处理并如实披露降级；证据缺口回 ⑨，不再无条件回 ②。⑮ 验收允许「收尾自修」白名单（解释型括号/表图编号/注释字面/符号表漏登/模板残留等纯文字项；不改数值、模型、公式、结论、图元、数据、代码），必须写 `FINAL_POLISH.json` 并重跑机械检查；白名单外记「前序门禁漏检」，不交 ⑮ 返修。**每个阶段首次执行只跑一次**（例外：⑪/⑫/⑮ 的论文侧判词按 门禁↔⑬ 最多 3 轮自动复评），失败或超时一律转黄灯等人决策（⑮ 的协议失败例外，按 `PROTOCOL_AUTO_RETRY_MAX` 自动重跑；其余不再自动重试、不再自动回退）。缺失、冲突或版本不符的裁决标为未验证，不自动放行。审查阶段只写本阶段报告及裁决 JSON，不修改被审查对象，也不向建模报告追加 APPROVED。此 Web 协议优先于技能中的追加标记或耗尽重试后放行规则。直接调用技能时不视为已通过 Web 交付门禁。
 
 **人工决策五选一**（黄灯面板 / `POST /api/decision`）：再试一次 / 回退到所选阶段 / 延长本次限时（仅超时灯）/ 接受并披露（认下残余，写进论文，标 🔶）/ 我已手工修好（以当前盘面重新认证某阶段，先跑客观校验并留审计痕，标 🔧）。后者是为「agent 反复改不过门禁、人手工改好了却被判失效要重跑」那个死结准备的，见 `lib/web/attest.py`。
 
@@ -174,6 +174,6 @@ check`，对象是提交件根不是产物根）。提交清单 `reports/SUBMISS
 - 每个阶段由 `_call` 以 `--setting-sources project,local` + `--strict-mcp-config` 启动，
   默认加 `--disable-slash-commands`：**只读仓库 `skills/`，不加载用户级 skills/settings/MCP**。
   项目技能投影由 `runtime/sync_project_skills.py --write` 生成到 `.claude/skills`。
-- 写作排版依赖 xelatex；⑫ 的 `writing_check.sh` 还依赖 bash（Git Bash），⑯ 截图依赖 Edge/Chromium。
+- 写作排版依赖 xelatex；手动排障的 `writing_check.sh` 还依赖 bash（Git Bash），⑯ 截图依赖 Edge/Chromium。
   跑 `runtime/doctor.py` 会按 `config/environment.lock.json` 检查，
   硬依赖缺失返回非零；drawio 可选但缺了必须在 `DRAWIO_REPORT.md` 记录 `renderer: matplotlib`。

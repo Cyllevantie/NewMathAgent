@@ -303,7 +303,7 @@
 
 - `claim_id` 必须是 `claims` 家族的 id；只要 `red_team` 非空，每条 claim 至少一次攻击。
 - `verdict=survived` 通过；`refuted` 是 hard（回 `target`，默认 code）；`open` 是 soft，要求写 `residual_risk`。
-- 检查器只保证**覆盖与留痕**，不判断攻击本身的质量；攻击设计仍由 ⑤/⑫ 负责。
+- 检查器只保证**覆盖与留痕**，不判断攻击本身的质量；攻击设计仍由 ⑤/⑪ 负责。
 
 ### physical
 

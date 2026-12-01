@@ -25,7 +25,7 @@
 - 不改科学主张强弱：`associated with` 不改成 `causes`，`may` 不改成 `does`；
 - 不改数值、公式、`\cite`、`\ref`、`\label`、宏；
 - 不发明结果或引用；
-- 发现数字不一致时标为 `numbers`，交 ⑩/⑫ 判，QA 不改数。
+- 发现数字不一致时标为 `numbers`，交 ⑩/⑪ 判，QA 不改数。
 
 ## B. 文献核验（项目内脚本）
 
@@ -76,4 +76,4 @@ bibitem key | 状态 | DOI | 证据
 - `reports/PAPER_QA_REVIEW.md` 的每条英文文字审稿 finding 带文件与行；
 - `reports/CITATION_CHECK.md` 或等价表覆盖全部 `\bibitem`，每条有状态；
 - 没有任何“模型补全”的 DOI、页码或作者；
-- claim/数值问题只标记并交 ⑩/⑫，不在 QA 里改。
+- claim/数值问题只标记并交 ⑩/⑪，不在 QA 里改。

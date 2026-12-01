@@ -478,8 +478,8 @@ def precheck_groups(root, items=None):
 
     返回固定键的 dict（值是该组的 issue 文本列表）：
     `manifest` / `items` / `required` / `checklist` / `figure_copy` / `appendix` / `physical3d`。
-    `_mechanical_floor` 用它把「清单/末页表」判给 ⑨、「图件副本/附录 PDF」判给 ⑭、
-    「物理三维 QA」判给 ⑦；内容组在 ⑫ 拦，格式组在 ⑮ 拦。
+    `_mechanical_floor` 用它把「图件副本/附录 PDF」判给 ⑭、「物理三维 QA」判给 ⑦；
+    清单/末页表等内容组由 ⑨ 收尾自检（`python -m lib.delivery precheck`），
     `precheck()` 仍按老接口返回扁平字符串列表。
     """
     from .core import resolve_source
@@ -531,7 +531,7 @@ def precheck(root, items=None):
 
     为什么要早查：**严格对账**发生在整链收口时（中途的阶段性打包只收不判），
     那时才发现「清单没写」或「清单里少了一个 .py」，已经白跑很久。
-    内容组在 ⑫（⑭ 之前）拦，图件副本/附录 PDF 的终件组在 ⑮ 拦。
+    内容组由 ⑨ 收尾自检，图件副本/附录 PDF 的终件组在 ⑮ 拦。
 
     `demo.html` 是例外 —— 它由排在 verify 之后的 `16Web-demo` 产出，此刻本就不该存在。
     另核一件：清单 ↔ 正文末页清单表的名字集合一致 ——

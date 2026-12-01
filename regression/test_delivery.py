@@ -899,6 +899,21 @@ class CliDefaultTargetTests(unittest.TestCase):
                          "CLI 把指针/归档目录当成垃圾了 —— 而报错文案会叫 agent 把它们挪走")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
+    def test_precheck_cli_reports_only_requested_groups(self):
+        """⑨ 收尾自检用的 `precheck` 只读入口：按组输出、有问题返回非零。"""
+        root = Path(tempfile.mkdtemp())
+        (root / "reports").mkdir(parents=True)
+        proc = subprocess.run(
+            [sys.executable, "-m", "lib.delivery", "--root", str(root),
+             "precheck", "--groups", "manifest"],
+            cwd=str(PROJECT), capture_output=True, text=True,
+            encoding="utf-8", errors="replace")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertIn("manifest", data)
+        self.assertTrue(data["manifest"])
+        self.assertNotIn("figure_copy", data)
+
     def test_the_cli_follows_the_configured_root(self):
         """面板把产物路径改到别处 ⇒ CLI 必须跟过去（否则 ⑬ 验收时 agent 拿到假 FAIL）。"""
         root = self._workspace()

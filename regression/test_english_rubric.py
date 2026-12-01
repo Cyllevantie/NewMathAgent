@@ -18,11 +18,9 @@ class EnglishRubricTests(unittest.TestCase):
     def test_rubric_is_selected_at_the_stage(self):
         skill = SKILL.read_text(encoding="utf-8")
         self.assertIn("references/rubric_en.md", skill)
-        self.assertIn("rubric-en-model", skill)
         self.assertIn("rubric-en-writing", skill)
         self.assertIn("rubric-en-compliance", skill)
-        self.assertIn("rubric-content", skill)
-        self.assertIn("rubric-content", RUBRIC.read_text(encoding="utf-8"))
+        self.assertNotIn("rubric-en-model", skill)
         self.assertNotIn("在美赛/亚太杯 rubric 落地前", skill)
         self.assertIn("图表标题是否点明对象/对比", skill)
 
@@ -40,7 +38,7 @@ class EnglishRubricTests(unittest.TestCase):
 
     def test_english_rubric_splits_model_and_paper_adaptation(self):
         body = RUBRIC.read_text(encoding="utf-8")
-        self.assertIn("B1 模型适配（`rubric_adaptation`", body)
+        self.assertIn("B1 模型适配（上游 ③ 已判，只读）", body)
         self.assertIn("B2 论文呈现（`rubric_paper_adaptation`", body)
         self.assertNotIn("`rubric_trace` + `claim`", body)
 

@@ -63,7 +63,7 @@ Python 3.11 创建专用 venv 后 `python -m pip install -r requirements.txt`。
    `ANTHROPIC_DEFAULT_*_MODEL` 写进 `.env`（写进去才会随 `--settings` 递）。
    **别用别人给的 `.env`**：里面是别人的密钥。
 6. 中文字体：论文模板（ctexart）要 SimSun/SimHei/KaiTi，matplotlib 走 `config/visualization.json` 的字体链（有 DejaVu 兜底，但 DejaVu 没有 CJK 字形 ⇒ 中文会变方框）。英文版 Windows 会缺。
-   ⑫ 成稿硬错误扫描用 `skills/15Verification/scripts/writing_check.sh`，还需要 **bash**（Windows 用 Git Bash）；
+   `skills/15Verification/scripts/writing_check.sh` 仅手动排障用（不在链上）；若要跑，需要 **bash**（Windows 用 Git Bash）；
    ⑯ 截图需要 Edge/Chromium。`runtime/doctor.py` 会按 `config/environment.lock.json`
    检查这些，不再只查 Python 包。
 7. 换题：`request/`、`data/` 里现在是上一道题的题面与附件，开跑前替换；`runtime/periodic_check.py` 里的"串题残留"词表也要跟着题换（否则哨兵每次误报）。

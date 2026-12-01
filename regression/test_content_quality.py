@@ -217,7 +217,7 @@ class ContentQualityTest(unittest.TestCase):
                                                       "severity": "soft", "evidence": "措辞过强",
                                                       "fix": "降级措辞", "recheck": "seen"}]}, STAGES)
             self.assertEqual(out["status"], "REVISE_CLAIM")
-            self.assertNotIn("target", out)
+            self.assertIsNone(out.get("target"))
         finally:
             cq.REQUIRED["audit"] = original
 
@@ -266,7 +266,7 @@ class CrossNarrativeHandoffTest(unittest.TestCase):
               "fix": "改图注", "recheck": "重看图"}]), STAGES)
         self.assertEqual(out["status"], "REVISE_CLAIM",
                          "纯措辞类判词应当交接写作，而不是把链停在 ⑪")
-        self.assertNotIn("target", out)
+        self.assertIsNone(out.get("target"))
 
     def test_a_substantive_issue_on_comparison_validity_still_blocks(self):
         """反向守卫：判词挂在 comparison_validity 上（反推成 validation）⇒ 照旧 NEEDS_FIX。
@@ -307,12 +307,13 @@ def rubric_issue(iid, category, check_ids, tier=None, basis=None):
 
 
 class RubricRoutingTest(unittest.TestCase):
-    """12Rubric-final 是唯一有**正向**出路的门禁，路由规则与其余五道都不同。
+    """⑫ 只做风味：claim→⑬、presentation→⑭；生产类一律停下交人，不回退。
 
-    这里守的三条不变量（每条都有反向对照）：
-      ① 论文侧判词 → 正向交 13Repair-by-rubric-verdict，不回退 write（写是小时级）；
-      ② 只要混有模型/数值/实现类判词，就整单回退到生产阶段，fix 这轮不跑；
-      ③ 只有「严重/中等」清零才算过 —— 只剩 optional 时放行，不卡链。
+    这里守的不变量：
+      ① 论文侧 claim → 正向交 13Repair-by-rubric-verdict，不回退 write；
+      ② presentation → 放行并投递给 ⑭；
+      ③ 模型/结果/实现/证明类类别不路由到生产阶段，也不交 ⑬ 改事实 —— 停下交人；
+      ④ 只剩 optional 时放行，不卡链。
     """
 
     def test_paper_side_claim_goes_forward_to_fix(self):
@@ -324,15 +325,7 @@ class RubricRoutingTest(unittest.TestCase):
         self.assertEqual(out["target"], "fix")
 
     def test_a_layout_only_redline_is_deferred_not_routed_downstream(self):
-        """⑫ 的硬项全是版式类时：**不许**路由到排在 ⑫ 之后的 14Layout-and-format。
-
-        ⑭ 排在 ⑫ 之后，而只排掉 claim 的 `backward` 会把 presentation 也算成"可回退"，
-        `min(..., key=stage_order.index)` 于是吐出一个**后序** target ⇒ 驱动 `_target_index`
-        拒绝（只认前序）、黄灯上连推荐目标都没有，链就卡在 ⑫ 上。
-        正确处置与通用分支的 `advisories_deferred` 同款：**放行 + 留痕**，由驱动投递给 ⑭。
-        （普通 `rubric_redline` 的 category 由审查者按证据给，不再被反推表固定；
-        fatal 形态另由 FATAL_CHECK_CATEGORY 钉回 code —— 见下面两条用例。）
-        """
+        """⑫ 的硬项全是版式类时：**不许**路由到排在 ⑫ 之后的 14Layout-and-format。"""
         root = make_root()
         out = enforce(root, "rubric", rubric_decision(
             root, ["rubric_redline"],
@@ -344,27 +337,30 @@ class RubricRoutingTest(unittest.TestCase):
         self.assertEqual([a["id"] for a in out.get("advisories") or []], ["r1"],
                          "延后项必须留在 advisories 里（驱动据此投递给 ⑭）")
 
-    def test_fatal_redline_tagged_presentation_still_blocks_to_code(self):
-        """fatal 红线不许借 `presentation` 变成"⑭ 再修"的延后项。
-
-        修复前：`rubric_redline` 被 `RESULT_CHECK_CATEGORY` 固定映射成 presentation ⇒
-        `_rubric_route` 把它归为 downstream ⇒ 返回 PASS/advisories_deferred，一票否决被
-        洗成一条版式建议。fatal 必须反推成 validation→code，走 backward。
-        """
+    def test_fatal_redline_tagged_presentation_holds_for_human(self):
+        """fatal 红线不许借 `presentation` 变成"⑭ 再修"的延后项，也不回退 code。"""
         root = make_root()
         out = enforce(root, "rubric", rubric_decision(
             root, ["rubric_redline"],
             [rubric_issue("r1", "presentation", ["rubric_redline"], "fatal")]), STAGES)
-        self.assertEqual(out["status"], "NEEDS_FIX")
-        self.assertEqual(out["target"], "code")
+        self.assertEqual(out["status"], "FAIL")
+        self.assertEqual(out["reason"], "prior_gate_miss_requires_human")
+        self.assertTrue(out.get("hold_for_user"))
+        self.assertIsNone(out.get("target"))
         self.assertEqual([i["id"] for i in out["issues"]], ["r1"])
 
-    def test_fatal_downstream_item_holds_for_human_instead_of_pass(self):
-        """fatal 落在 ⑭ 之后（例如版式）时，不能 PASS + advisories_deferred。
+    def test_cn_fatal_redline_tagged_claim_still_holds_for_human(self):
+        """中文稿的 fatal 合规红线即使填 claim，也由 validation 反推、转人工。"""
+        root = make_root()
+        out = enforce(root, "rubric", rubric_decision(
+            root, ["rubric_redline"],
+            [rubric_issue("r1", "claim", ["rubric_redline"], "fatal")]), STAGES)
+        self.assertEqual(out["status"], "FAIL")
+        self.assertEqual(out["reason"], "prior_gate_miss_requires_human")
+        self.assertTrue(out.get("hold_for_user"))
 
-        它此刻确实修不了，但「一票否决」不能被降成可选建议；转黄灯交人，
-        而不是让 ⑭ 的 advisory 清单吞掉。
-        """
+    def test_fatal_downstream_item_holds_for_human_instead_of_pass(self):
+        """fatal 落在 ⑭ 之后（例如版式）时，不能 PASS + advisories_deferred。"""
         root = make_root()
         out = enforce(root, "rubric", rubric_decision(
             root, ["rubric_trace"],
@@ -375,17 +371,16 @@ class RubricRoutingTest(unittest.TestCase):
         self.assertNotEqual(out["reason"], "advisories_deferred")
 
     def test_fatal_downstream_does_not_drop_other_hard_items(self):
-        """同批的 backward/forward hard 项不能被 fatal 版式项挤掉。"""
+        """同批的 claim hard 项不能被 fatal 版式项挤掉。"""
         root = make_root()
         issues = [
             rubric_issue("f1", "presentation", ["rubric_trace"], "fatal"),
-            rubric_issue("m1", "implementation", ["rubric_evidence"], "must"),
             rubric_issue("c1", "claim", ["rubric_trace"], "must"),
         ]
         out = enforce(root, "rubric", rubric_decision(
-            root, ["rubric_trace", "rubric_evidence"], issues), STAGES)
+            root, ["rubric_trace"], issues), STAGES)
         self.assertEqual(out["status"], "FAIL")
-        self.assertEqual({i["id"] for i in out["issues"]}, {"f1", "m1", "c1"})
+        self.assertEqual({i["id"] for i in out["issues"]}, {"f1", "c1"})
 
     def test_english_fatal_redline_goes_to_repair_not_code(self):
         """English compliance redlines are paper-side; ⑬ must receive them."""
@@ -402,21 +397,18 @@ class RubricRoutingTest(unittest.TestCase):
         self.assertEqual([i["id"] for i in out["issues"]], ["r1"])
 
     def test_plain_redline_tagged_presentation_can_still_defer(self):
-        """反向对照：普通（must）红线仍由审查者分类；presentation 可放行并延后给 ⑭。
-
-        别为了堵 fatal 把整条 redline 都钉成生产类 —— 版式类红线在 ⑫ 此刻确实修不了。
-        """
+        """反向对照：普通（must）红线仍由审查者分类；presentation 可放行并延后给 ⑭。"""
         root = make_root()
         out = enforce(root, "rubric", rubric_decision(
             root, ["rubric_redline"],
             [rubric_issue("r1", "presentation", ["rubric_redline"], "must")]), STAGES)
         self.assertEqual(out["status"], "PASS")
         self.assertEqual(out["reason"], "advisories_deferred")
-        self.assertNotIn("target", out)
+        self.assertIsNone(out.get("target"))
         self.assertEqual([a["id"] for a in out.get("advisories") or []], ["r1"])
 
     def test_a_claim_plus_a_layout_item_hands_only_the_claim_to_fix(self):
-        """claim + 版式混在一起：只把 claim 交给 ⑬，版式项进 advisories（⑬ 无权改版式）。"""
+        """claim + 版式混在一起：只把 claim 交给 ⑬，版式项进 advisories。"""
         root = make_root()
         out = enforce(root, "rubric", rubric_decision(
             root, ["rubric_trace", "rubric_redline"],
@@ -427,15 +419,17 @@ class RubricRoutingTest(unittest.TestCase):
                          "⑬ 只该拿到论文侧（claim）那一项")
         self.assertEqual([a["id"] for a in out.get("advisories") or []], ["r2"])
 
-    def test_model_defect_blocks_the_forward_path(self):
-        """有模型类判词时整单回退，**不许**把措辞项单独交给 fix 了事。"""
+    def test_offscope_category_holds_instead_of_rolling_back(self):
+        """模型/实现类类别不出现在 ⑫ 的必查项里；出现了就停下交人，不回退生产阶段。"""
         root = make_root()
         out = enforce(root, "rubric", rubric_decision(
-            root, ["rubric_trace", "rubric_adaptation"],
-            [rubric_issue("r1", "claim", ["rubric_trace"], "must"),
-             rubric_issue("r2", "constraint_model", ["rubric_adaptation"], "must")]), STAGES)
-        self.assertEqual(out["status"], "NEEDS_FIX")
-        self.assertEqual(out["target"], "analysis")
+            root, ["rubric_trace"],
+            [rubric_issue("r1", "constraint_model", ["rubric_trace"], "must")]), STAGES)
+        self.assertEqual(out["status"], "FAIL")
+        self.assertEqual(out["reason"], "prior_gate_miss_requires_human")
+        self.assertTrue(out.get("hold_for_user"))
+        self.assertIsNone(out.get("target"))
+        self.assertEqual([i["id"] for i in out["issues"]], ["r1"])
 
     def test_optional_only_remains_pass(self):
         """没必要评分满分：严重的和中等的处理完就行。"""
@@ -447,40 +441,76 @@ class RubricRoutingTest(unittest.TestCase):
         self.assertEqual(out["reason"], "only_optional_remain")
         self.assertEqual(len(out["advisories"]), 1)
 
-    def test_optional_cannot_downgrade_a_model_defect(self):
-        """反洗白：模型类判词标了 optional 也强制升回 must。"""
+    def test_optional_offscope_is_upgraded_and_held(self):
+        """反洗白：模型/实现类判词标了 optional 也升回 must，并转人工。"""
         root = make_root()
         out = enforce(root, "rubric", rubric_decision(
-            root, ["rubric_evidence"],
-            [rubric_issue("r1", "implementation", ["rubric_evidence"], "optional")]), STAGES)
-        self.assertEqual(out["status"], "NEEDS_FIX")
-        self.assertEqual(out["target"], "code")
+            root, ["rubric_trace"],
+            [rubric_issue("r1", "implementation", ["rubric_trace"], "optional")]), STAGES)
+        self.assertEqual(out["status"], "FAIL")
+        self.assertEqual(out["reason"], "prior_gate_miss_requires_human")
         self.assertEqual(out["issues"][0]["tier"], "must")
 
-    def test_optional_model_defect_still_needs_basis_after_upgrade(self):
+    def test_optional_offscope_without_basis_is_malformed(self):
         """不能借 optional 绕过 basis，再靠反洗白升回 must。"""
         root = make_root()
-        issue = rubric_issue("r1", "implementation", ["rubric_evidence"], "optional")
+        issue = rubric_issue("r1", "implementation", ["rubric_trace"], "optional")
         issue.pop("basis")
         out = enforce(root, "rubric", rubric_decision(
-            root, ["rubric_evidence"], [issue]), STAGES)
+            root, ["rubric_trace"], [issue]), STAGES)
         self.assertEqual(out["status"], "UNVERIFIED")
         self.assertEqual(out["reason"], "verdict_malformed")
         self.assertIn("basis", out["issues"][0]["evidence"])
 
-    def test_adaptation_miscategorised_as_claim_is_reversed(self):
-        """错分类防护：rubric_adaptation 是模型层判断，填成 claim 会被掰回 constraint_model。"""
+    def test_rubric_prior_gate_miss_advisory_is_allowed(self):
+        """⑫ 可以用生产类别记录上游漏检，但只作硬 advisory，不路由、不拦链。"""
         root = make_root()
-        out = enforce(root, "rubric", rubric_decision(
-            root, ["rubric_adaptation"],
-            [rubric_issue("r1", "claim", ["rubric_adaptation"])]), STAGES)
-        self.assertEqual(out["target"], "analysis")
-        self.assertNotEqual(out["target"], "fix")
+        decision = rubric_decision(root, [], [], status="PASS")
+        decision["advisories"] = [{
+            "id": "PGM-1", "category": "validation", "severity": "hard",
+            "prior_gate_miss": True,
+            "why_not_blocking": "由 ⑤ 负责；⑫ 不回退生产阶段，交人决定是否重开",
+            "evidence": "论文 §4 与 RESULT_AUDIT_REPORT 的结论不一致",
+            "fix": "人工决定是否重开 ⑤", "recheck": "读 ⑤ 的最终裁决"}]
+        out = enforce(root, "rubric", decision, STAGES)
+        self.assertEqual(out["status"], "PASS")
+        self.assertEqual([a["id"] for a in out.get("advisories") or []], ["PGM-1"])
 
-    def test_paper_adaptation_is_not_pinned_to_a_model_category(self):
-        self.assertIn("rubric_paper_adaptation", REQUIRED["rubric"])
-        self.assertNotIn("rubric_paper_adaptation", cq.RESULT_CHECK_CATEGORY)
-        self.assertEqual(cq.RESULT_CHECK_CATEGORY["rubric_adaptation"], "constraint_model")
+    def test_rubric_prior_gate_miss_advisory_needs_marker_and_hard(self):
+        root = make_root()
+        for patch in ({"prior_gate_miss": False}, {"severity": "soft"}):
+            with self.subTest(patch=patch):
+                decision = rubric_decision(root, [], [], status="PASS")
+                adv = {"id": "PGM-1", "category": "validation", "severity": "hard",
+                       "prior_gate_miss": True,
+                       "why_not_blocking": "由 ⑤ 负责",
+                       "evidence": "e", "fix": "f", "recheck": "r"}
+                adv.update(patch)
+                decision["advisories"] = [adv]
+                out = enforce(root, "rubric", decision, STAGES)
+                self.assertEqual(out["status"], "UNVERIFIED")
+                self.assertEqual(out["reason"], "verdict_malformed")
+
+    def test_sidecar_advisories_survive_when_issues_exist(self):
+        """有 issue 时，侧车原本的 advisories 不能被 _rubric_route 覆盖丢掉。"""
+        root = make_root()
+        decision = rubric_decision(
+            root, ["rubric_trace"],
+            [rubric_issue("r1", "claim", ["rubric_trace"], "must")], status="FAIL")
+        decision["advisories"] = [{
+            "id": "OPT-1", "category": "claim", "severity": "soft",
+            "evidence": "可选措辞", "fix": "可改可不改", "cost": "10 分钟"}]
+        out = enforce(root, "rubric", decision, STAGES)
+        self.assertEqual(out["status"], "NEEDS_FIX")
+        self.assertIn("OPT-1", [a["id"] for a in out.get("advisories") or []])
+
+    def test_required_is_flavor_only(self):
+        """⑫ 的必查项只保留风味/呈现/合规；模型适配不再进 ⑫ 的反推表。"""
+        self.assertEqual(set(REQUIRED["rubric"]),
+                         {"rubric_paper_adaptation", "rubric_trace", "rubric_redline"})
+        self.assertNotIn("rubric_adaptation", cq.RESULT_CHECK_CATEGORY)
+        self.assertNotIn("rubric_evidence", cq.FATAL_CHECK_CATEGORY)
+        self.assertNotIn("rubric_originality", cq.FATAL_CHECK_CATEGORY)
 
     def test_paper_adaptation_claim_routes_forward_to_fix(self):
         """论文呈现层的适配问题可以交 ⑬，不再被模型层反推表拉回 analysis。"""
@@ -580,24 +610,21 @@ class RubricRoutingTest(unittest.TestCase):
         self.assertEqual(out["status"], "PASS")
         self.assertEqual(out["reason"], "only_optional_remain")
 
-    def test_fatal_cannot_be_washed_into_fix(self):
-        """fatal 不吃「两侧都可能」。
-
-        `rubric_originality` / `rubric_evidence` 刻意**不在**反推表里（因为对 must 而言
-        确实两侧都可能：创新点没写清楚 vs 模型确实没改进）。但 fatal 的定义是一票否决，
-        不存在「只是没讲清楚」—— 不钉死的话，「完全无创新」「全文无检验」填成 claim
-        就能路由到 13Repair-by-rubric-verdict，改一段措辞把一票否决洗掉。
-        """
+    def test_offscope_fatal_cannot_be_washed_into_fix(self):
+        """生产类 fatal 不吃「两侧都可能」：不路由到 ⑬，也不回退生产阶段。"""
         root = make_root()
-        for chk, want in (("rubric_originality", "analysis"), ("rubric_evidence", "robustness")):
-            out = enforce(root, "rubric", rubric_decision(
-                root, [chk], [rubric_issue("r1", "claim", [chk], "fatal")]), STAGES)
-            self.assertEqual(out["target"], want,
-                             f"{chk} 的 fatal 判词填成 claim 后应回退到 {want}，不能走 fix")
-        # 反向对照：同一条检查项标成 must 时，仍允许审查者判成措辞问题（走 fix）。
+        for category in ("constraint_model", "implementation", "experiment"):
+            with self.subTest(category=category):
+                out = enforce(root, "rubric", rubric_decision(
+                    root, ["rubric_trace"],
+                    [rubric_issue("r1", category, ["rubric_trace"], "fatal")]), STAGES)
+                self.assertEqual(out["status"], "FAIL")
+                self.assertEqual(out["reason"], "prior_gate_miss_requires_human")
+                self.assertIsNone(out.get("target"))
+        # 反向对照：论文侧 claim 仍可走 fix。
         out = enforce(root, "rubric", rubric_decision(
-            root, ["rubric_originality"],
-            [rubric_issue("r1", "claim", ["rubric_originality"], "must")]), STAGES)
+            root, ["rubric_trace"],
+            [rubric_issue("r1", "claim", ["rubric_trace"], "fatal")]), STAGES)
         self.assertEqual(out["target"], "fix")
 
     def test_stage_order_missing_fix_is_reported_as_driver_side(self):
