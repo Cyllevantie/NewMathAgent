@@ -33,10 +33,12 @@
 Control Sheet 由用户自行找表、签字和上传。
 """
 import errno
+import os
 import json
 import re
 import shutil
 import uuid
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -753,30 +755,43 @@ def _recover_swap_leftovers(out):
         print(f"[delivery] 另有一份更早的包留在 {olds[0].parent}（换题时会一并归档）")
 
 
-def package(root, output_dir, items, *, clean_other_submitted=True, allow_missing=False):
-    """把产物**原子地**建起来：先在旁边建，成功了再换上去。
+@contextmanager
+def package_lock(out):
+    """同一落点只允许一份包在构建、验收、切换或归档。"""
+    # 锁文件保留，以免其他进程已打开旧文件后又锁到新文件。关闭描述符即释放锁。
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with (out.parent / f".{out.name}.lock").open("a+b") as lock:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise ValueError(f"提交件目录正在被另一项打包操作使用：{out}（{exc}）") from exc
+        yield
 
-    失败时保持上一份产物不动 —— 不冒充本轮成功（先构建、后归档、再切换）。
 
-    `clean_other_submitted=True`：`其余文件/辅助脚本/` 里会先剔掉已经进提交件的
-    提交用 `.py`，避免同一份代码在产物里出现两次、让人分不清哪个是提交件。
+def package(root, output_dir, items, *, clean_other_submitted=True, allow_missing=False,
+            validate_candidate=None):
+    """构建候选包，通过调用方的验收后再切换目标目录，失败保留上一份。
 
-    `allow_missing=True`（**阶段性打包**用）：清单里**还没产出**的项
-    跳过不报错，返回跳过的名字列表。
-
-    为什么必须有它：⑨ 结束要先把已做好的移入，剩下的做好再移。而清单（⑨ 收尾首产）
-    **声明了 `demo.html`**，可那要等 ⑯ 才产出 ⇒ 中途打包必然撞上"清单里有、
-    工作区还没有" ⇒ 直接抛错、**一个文件都收不进去**（⑨ 跑完后
-    `提交作品/最新作品/` 仍然是空的）。
-    "缺项即报错"对**链尾那次**是对的（那是正式交付，缺一件都不行），对**中途**是错的。
+    `validate_candidate` 接收待发布目录，验收失败时抛出异常。
+    `allow_missing` 用于预览，允许沿用旧包里尚未重新产出的项。
+    `clean_other_submitted` 避免提交脚本和辅助脚本里出现两份同名文件。
     """
-    root = Path(root).resolve()
     out = Path(output_dir).resolve()
+    with package_lock(out):
+        return _package(Path(root).resolve(), out, items, clean_other_submitted,
+                        allow_missing, validate_candidate)
+
+
+def _package(root, out, items, clean_other_submitted, allow_missing, validate_candidate):
     # 先把上次换包崩在中间留下的残局收回来：
     # 换包是**两次独立 rename**（`out.rename(backup)` → `staging.rename(out)`），中间没有原子性。
     # 断电/强杀正好落在那之间 ⇒ `out` 整个不见了、完好的旧包躺在隐藏的 `.最新作品.old-*` 里，
-    # 而**收编它的代码只在 `_rotate_pointers` 里**（只在换题 / 手动归档时跑）⇒
-    # 同一题续跑**永远不会自愈**，面板就一直显示"没有提交件"（而包其实好好的）。
     _recover_swap_leftovers(out)
     submission, other = build_plan(root, items)
 
@@ -829,10 +844,8 @@ def package(root, output_dir, items, *, clean_other_submitted=True, allow_missin
         submission = [(s, d) for s, d in submission if s not in skip]
     _carry = list(dict.fromkeys(_carry))          # 去重（两条路可能点到同一个名字）
 
-    out.parent.mkdir(parents=True, exist_ok=True)
     staging = out.parent / f".{out.name}.building-{uuid.uuid4().hex[:8]}"
-    if staging.exists():
-        shutil.rmtree(staging)
+    staging.mkdir()
     try:
         for src, dst in submission:
             _copy(root / src, staging / dst)
@@ -874,7 +887,9 @@ def package(root, output_dir, items, *, clean_other_submitted=True, allow_missin
             for name in flat:
                 if name.lower().endswith(".py"):
                     (aux / name).unlink(missing_ok=True)
-        # 旧产物先挪到旁边，成功了再删；失败就还原。
+        if validate_candidate is not None:
+            validate_candidate(staging)
+        # 候选包验收在切换前完成。旧包只在切换成功后清理。
         backup = None
         if out.exists():
             backup = out.parent / f".{out.name}.old-{uuid.uuid4().hex[:8]}"

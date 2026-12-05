@@ -89,7 +89,12 @@ Step 5/6 的数值与问题契约只由主 agent 做**只读抽查**，不单独
 
 内容已在 ⑨/⑩/⑪ 收口，本步只确认最终稿没有被 ⑭ 改过内容：
 
-- 先找 ⑭ 的**改前基线** `_tmp/format_before/paper`（路径以 `FORMAT_REPORT.md` 记录为准），
+- 若有 `reports/FORMAT_CONTENT_DIFF.json`，先按版本和差异定位核对 `changes`。
+  `CLEAR` 表示机器只识别到纯版式调整。`REVIEW` 仅复核标出的公式、数字、条件、未分类内容或图件差异，
+  在报告里逐项记录结论。图件变更核对根图、实际编译副本及登记；哈希变化先确认内容或只是等价重导出。
+  `coverage` 缺编译器 recorder 时，补查实际 PDF 中由自定义宏生成的图件。
+  `UNVERIFIED` 或报告缺失时，按手工基线回查当前正文和独立附录。保留既有终件检查。
+- 手工运行先找 ⑭ 的**改前基线** `_tmp/format_before/paper`（路径以 `FORMAT_REPORT.md` 记录为准），
   与当前最终源逐项比对：
 
   ```bash
@@ -109,7 +114,7 @@ Step 5/6 的数值与问题契约只由主 agent 做**只读抽查**，不单独
   `sections/*.tex` 里只允许上述版式手术与 `\paperfigure`/`figure` 环境的位置/浮动参数变化；
   正文文字、公式、数字、caption 文字、图表内容变了就是越界，不是版式。
 - 若内容路径发生变化：判 `FAIL`，在报告里列出变化文件与行；这是 ⑭ 越界，不是 ⑮ 重审内容。
-  交回 ⑭，按 `_tmp/format_before/paper` 基线恢复；⑭ 确认恢复不了时转黄灯交人，
+  交回 ⑭，按改前基线（驱动 JSON 内的 `sources` 或手工留底）恢复；⑭ 确认恢复不了时转黄灯交人，
   不由 ⑮ 直接回 ⑨。
 - 同时确认 `paper/main.pdf` 是当前源编译出来的：`paper/structure.json`、`main.tex` 与 PDF 的
   页数/标题/末页清单表能对上。
@@ -219,7 +224,7 @@ fi
 
 ### Step 9: 写验收报告
 
-创建 `reports/VERIFY_REPORT.md`：
+创建 `reports/VERIFY_REPORT.md`。驱动会附上⑩提出且尚未结案的上游复核请求。⑮沿用本阶段终件判据，⑤负责结案。
 
 ```markdown
 # 验证和验收报告

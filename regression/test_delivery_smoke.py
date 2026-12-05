@@ -190,6 +190,23 @@ class DeliverySmokeTests(unittest.TestCase):
                 corrupted = dict(result, **{field: value})
                 self.assertEqual(receipt_status(self.out, corrupted)["status"], "UNVERIFIED")
 
+    def test_cli_package_leaves_smoke_to_the_explicit_command(self):
+        self.plan["expected"][0]["value"] = 0
+        self.build()
+        output_base = Path(self.tmp.name) / "cli-product"
+        argv = [sys.executable, "-B", "-X", "utf8", "-m", "lib.delivery",
+                "--root", str(self.root), "--output-dir", str(output_base)]
+
+        built = subprocess.run(argv + ["package"], cwd=PROJECT, capture_output=True,
+                               text=True, encoding="utf-8")
+        self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+        self.assertFalse((self.root / "reports/DELIVERY_CHECK.json").exists())
+        executed = subprocess.run(argv + ["smoke"], cwd=PROJECT, capture_output=True,
+                                  text=True, encoding="utf-8")
+        self.assertEqual(executed.returncode, 1, executed.stdout + executed.stderr)
+        result = json.loads((self.root / "reports/DELIVERY_CHECK.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["smoke"]["reason"], "result_mismatch")
+
     def test_explicit_cli_writes_the_existing_delivery_report(self):
         output_base = Path(self.tmp.name) / "cli-product"
         output = output_base / "提交作品/最新作品"

@@ -12,7 +12,7 @@ except Exception:
 
 from lib.visualization.evidence import write_json
 
-from .checks import check, report
+from .checks import CandidateRejected, report, require_compliant
 from .core import configured_output_dir, load_manifest, package, resolve_submission_dir
 from .support import build_support_archive
 
@@ -32,10 +32,16 @@ def main():
     sub.add_parser("package", help="按清单打包出提交件")
     sub.add_parser("report", help="校验并把结果落盘 reports/DELIVERY_CHECK.json")
     sub.add_parser("smoke", help="在独立副本运行提交包声明的小算例，并记录实际结果")
+    sub.add_parser("demo-probe", help="执行 ⑯ 声明的一次浏览器交互并保存实际观测")
     sub.add_parser("support", help="可选：按模板 profile 手工生成 APMCM 支撑材料压缩包")
     args = parser.parse_args()
 
     root = Path(args.root).resolve()
+    if args.action == "demo-probe":
+        from .browser_probe import record
+        result = record(root, require_spec=True)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0 if result["status"] in {"PASS", "NOT_APPLICABLE"} else 1
     if args.action == "precheck":
         from .checks import precheck_groups
         groups = precheck_groups(root)
@@ -64,19 +70,21 @@ def main():
     out = resolve_submission_dir(root, out_dir)
 
     if args.action == "package":
-        items = load_manifest(root)
-        package(root, out, items)
-        print(f"已打包 → {out}")
-        # 打完**立刻**校验并如实返回非零。驱动侧本来就是 package→check 两步；
-        # 而直接敲 `package` 时，会得到一份**已知不合规**却看似成功的包
-        # （白名单、demo 白屏这些都只有 check 能发现）。
-        problems = check(root, out, items)
-        if problems:
-            print("但产物不合规：")
-            for p in problems:
-                print("  ✗", p)
+        try:
+            items = load_manifest(root)
+            package(root, out, items,
+                    validate_candidate=lambda candidate: require_compliant(root, candidate, items))
+        except CandidateRejected as exc:
+            print("候选包验收失败：")
+            for issue in exc.issues:
+                print("  ✗", issue)
             return 1
+        except (OSError, ValueError) as exc:
+            print(f"打包失败：{exc}")
+            return 1
+        print(f"已打包 → {out}")
         return 0
+
 
     smoke_result = None
     if args.action == "smoke":

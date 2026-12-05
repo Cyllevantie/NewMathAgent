@@ -137,6 +137,7 @@ B. 预计算查表（公式复杂时）：需要 python 拟合/优化/数值积�
 2. 定计算架构：按上面 A/B 二选一；复杂公式用 python 预计算网格，写清插值。
 3. 写 demo/：一个 `demo/demo.html` 写完 —— 数据块、逻辑、样式、结构都在里面（想清楚再写，别先生成一堆文件再合并）。**开工先读** `skills/16Web-demo/assets/scene3d.js`（引擎全文，逐字内联）与 `skills/16Web-demo/references/scene3d.md`（API 与惯用型），再写数据块/逻辑/样式/结构。
 4. 自测：本地用浏览器打开 `demo/demo.html`，逐项验证——每个输入改动都触发正确结果更新、无 console 报错、数值与 outputs 一致。必查项：① 拖动/修改每个输入，对应的数字结果是否实时变；② 每张与输入有关的图是否随输入更新并带当前状态指示（竖线/高亮点/高亮当前项），不是静态图；③ 有没有任何"输入改了、页面某处却纹丝不动"的死角。**三维视图再过四条**：④ **每个**三维视图的每个参数档/预设都走一遍，`scene.stats()` 的 `skipped` 只许是 0（不为 0 说明有坏点被静默跳过，是数据缺口）；⑤ 拖拽转一圈 + 滚轮缩放，无 console 报错、无画面裂口；⑥ `runSelfTest()` 的输出（含与 `outputs` 的对账结果）原文抄进 `DEMO_REPORT.md`；⑦ **dpr 幂等实测**（无头截图 dpr=1，这类病**只有它抓得住**）：`msedge --headless=new --disable-gpu --force-device-scale-factor=1.25 --virtual-time-budget=8000 --dump-dom "file:///…/demo.html#…"` —— 页面里连画 ~40 次后断言**所有画布**的 width/height/style 尺寸纹丝不动（探针：`for(i<40) 重画();` 再把尺寸写进隐藏元素，grep 出来对账；写法见「画布尺寸幂等」）。⑧ **数据块点数与区间自检**：内联的预计算网格逐条查 min/max/越界计数，且"邻域半宽 8×ζf"这类**注记要与生成参数同源**（探针里半宽多乘一个 f0 会产生大量越界点，画布裁掉后肉眼无异常，只有自检能拦）。
+   **浏览器执行回执**：按 [交互探针](references/browser-probe.md) 写 `demo/BROWSER_PROBE_SPEC.json`。选择一个真实控件和一个会变的可见数值，前后状态与本题已有 JSON 结果对账。调试用 `python -m lib.delivery demo-probe`，驱动在本阶段结束时复验并产出 `demo/BROWSER_PROBE.json`。
 5. 截图存档（交付要求，不是可选）：用 headless 浏览器给 demo 截图，存进 `demo/`，并在 `DEMO_REPORT.md` 里列出每张截图对应的状态。
    - 至少 **3 张**：①首屏默认状态（**若本页有物理三维主视图，必须用三维主视图**——它是附录 图 A1 的图源；
      非物理类用该页主视图即可）；②拖到某个有代表性的非默认输入后的状态（要能看出数值/图随输入变了）；③（若有多个子问题/视图）切换/展开后的状态。

@@ -202,6 +202,34 @@ class PackageTest(unittest.TestCase):
             package(self.root, self.out, items)
         self.assertTrue((self.out / "marker.txt").exists(), "打包失败不该动上一份产物")
 
+    def test_active_candidate_is_not_removed_by_a_competing_packaging_attempt(self):
+        items = load_manifest(self.root)
+
+        def validate(candidate):
+            with self.assertRaisesRegex(ValueError, "另一项打包操作"):
+                package(self.root, self.out, items)
+            self.assertTrue((candidate / "正文.pdf").is_file())
+
+        package(self.root, self.out, items, validate_candidate=validate)
+        self.assertTrue((self.out / "正文.pdf").is_file())
+
+    def test_cli_validates_candidate_before_replacing_the_last_success(self):
+        from lib.delivery.smoke import package_hash
+
+        argv = [sys.executable, "-B", "-m", "lib.delivery", "--root", str(self.root), "package"]
+        out = resolve_submission_dir(self.root)
+        published = subprocess.run(argv, cwd=PROJECT, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(published.returncode, 0, published.stdout + published.stderr)
+        before = package_hash(out)
+
+        (self.root / "demo/demo.html").write_text(
+            '<script src="missing.js"></script>', encoding="utf-8")
+        failed = subprocess.run(argv, cwd=PROJECT, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(failed.returncode, 1, failed.stdout + failed.stderr)
+        self.assertIn("候选包验收失败", failed.stdout)
+        self.assertEqual(package_hash(out), before)
+        self.assertFalse(list(out.parent.glob(f".{out.name}.building-*")))
+
     def test_missing_manifest_is_an_error_not_a_fallback(self):
         (self.root / "reports/SUBMISSION_MANIFEST.json").unlink()
         with self.assertRaises(ValueError) as cm:
@@ -738,6 +766,17 @@ class PrecheckTest(unittest.TestCase):
 
     def test_complete_workspace_passes(self):
         self.assertEqual(precheck(self.root), [])
+
+    def test_verify_groups_run_without_reading_broken_manifest(self):
+        (self.root / "reports/SUBMISSION_MANIFEST.json").write_text("{bad", encoding="utf-8")
+        from lib.delivery import checks
+        with (mock.patch.object(checks, "load_manifest", side_effect=AssertionError("unexpected manifest scan")),
+              mock.patch.object(checks, "physical3d_issues", side_effect=AssertionError("unexpected QA scan")),
+              mock.patch.object(checks, "paper_figure_copy_issues", return_value=["picture drift"]),
+              mock.patch.object(checks, "_appendix_pdf_issues", return_value=["bad appendix page"])):
+            groups = precheck_groups(self.root, only=("figure_copy", "appendix"))
+        self.assertEqual(groups, {"figure_copy": ["picture drift"], "appendix": ["bad appendix page"]})
+        self.assertTrue(precheck_groups(self.root, only=("items",))["items"])
 
     def test_missing_manifest_is_reported_early(self):
         (self.root / "reports/SUBMISSION_MANIFEST.json").unlink()

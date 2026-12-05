@@ -22,7 +22,9 @@
 
 期望结果来自可独立核对的小算例，不能把待验脚本当前输出照抄成标准。`value` 按 JSON 类型、嵌套形状和逐元素比较，空白用 `null`；数字只接受有限值，`atol` 为绝对容差。每个声明的结果文件都必须重新生成，不能用包内旧答案加空跑冒充复现。命令仅支持包内 Python 脚本，超时不超过60秒。
 
-链尾正式 `package + check` 完成后，含 `smoke` 声明的清单自动触发独立副本运行；未通过则收口失败。中途打包不运行；无该声明的清单保持原布局验收范围。手动复核用 `python -m lib.delivery smoke`，沿用面板配置的产物目录，结果写 `reports/DELIVERY_CHECK.json`。
+链尾先对候选包运行 `check`，含 `smoke` 声明时再跑独立副本。通过后发布正式包，失败时保留上一份。阶段性预览跳过独立试算。无 `smoke` 声明时验收布局与提交清单。手动复核用 `python -m lib.delivery smoke`，沿用面板配置的产物目录，结果写 `reports/DELIVERY_CHECK.json`。
+
+提交包含 Demo 时，交互探针检查包内的实际 HTML。工作区声明了 `demo/BROWSER_PROBE_SPEC.json` 时，`demo/BROWSER_PROBE.json` 须对该 HTML 和证据版本有效，才能发布。历史 Demo 缺少声明时，交付报告仍会标注浏览器交互尚未验证。
 
 复现记录包含输入包哈希、实际解释器、argv、返回码和逐项结果。普通 `report` 不执行代码；只有输入包哈希仍一致时复用旧回执，并标 `reused`。无回执或包已改变时，执行验收为 `UNVERIFIED`，不能称已重跑；原布局检查状态独立保留。该步骤证明声明小算例能从包内运行，不提供操作系统沙箱，也不等于大规模主算例已全部重算。
 
@@ -138,6 +140,30 @@ map 把分类绑定到当前 paper/main.pdf 的 SHA256，并保存 paper/page-ma
 P1 起 `paper/structure.json` 的 `page_markers` 是页面起始标记的单一来源（`lib.publication.checks.effective_policy` 用它覆盖 `config/publication.json` 的 `kind_start_markers`）；`bind_map` 还会把 `structure_sha256` 写进 page-map，结构与映射不一致时 `check` 报「未绑定当前结构」。摘要正文住在 `paper/blocks/abstract.tex`，不在 `main.tex`。
 
 终验只读运行 `python -m lib.publication check`。该命令独立读取当前 PDF，不信任旧报告中的页数；15Verification 仍须核对每个区段的标题和正文/附录真实边界。映射是写作者声明，哈希只能绑定版本，不能证明分类诚实。公式排版启发式告警是复查线索，不是数学错误裁决。
+
+## 指定文书与物理页
+
+英文模板遇到题面明确要求提交 memo、letter、flyer 或 guidance 时，按
+`TASK_CONTRACT.requirements[].paper_document` 的 requirement ID、读者和页限写作。
+使用当前模板的 profile，把 `letter` 从 `structure.disabled` 移出，传给
+`python -m lib.paper_structure assemble --root . --profile <本题profile> --out paper`。
+多份文书复用 `letter` 文件，每份有自己的标题、读者、建议、证据及适用条件。
+在 `PAPER_CONTENT_PLAN.sections[letter].documents` 内各登记 `requirement_id`、`claims` 和 `results`，
+以相应结论的证据作为依据。
+
+每份单独成页，首尾使用同一 requirement ID。示例中的 `producer-memo` 换成题意契约的实际 ID。
+
+```latex
+\clearpage
+\hypertarget{fma-doc-producer-memo-start}{}
+\section*{A Practical Memo for the Producers}
+文书正文的末尾。\hypertarget{fma-doc-producer-memo-end}{}
+\clearpage
+```
+
+文书内有图时就地放置，让最后一页的锚点随实际末段或图件排印。⑭用 `lib.publication map/check`
+核对当前 PDF 两个锚点间的物理页、独立占页及题面上下限；这些页按 `body` 登记并占原有赛制预算。
+页界通过后检查最终尺寸、版面和文字/图件有无被裁掉。读者、建议与证据由 ⑨ 核对。
 
 ## 数学公式的组织
 

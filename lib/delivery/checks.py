@@ -423,6 +423,13 @@ def check(root, output_dir, items=None):
     #    陈旧/残缺的提交件时，只查工作区会放行（而交付出去的就是那份坏的）。
     demo_path = _submission_path(out, DEMO_HTML, grouped)
     issues.extend(demo_html_issues(root, demo_path))
+    from .browser_probe import SPEC_REL, receipt_status as browser_receipt_status
+
+    if demo_path.is_file() and (root / SPEC_REL).exists():
+        probe = browser_receipt_status(root, demo_path)
+        if probe["status"] != "PASS":
+            issues.append(f"候选包 {DEMO_HTML} 的浏览器执行未验过（{probe['reason']}）。"
+                          "核对后运行 python -m lib.delivery demo-probe 再打包。")
 
     # ④·2 物理建模类的 demo 主视图必须是数据驱动三维；非物理类默认二维，不要求引擎。
     #     用了 Scene3D 就必须逐字内联引擎 —— 与④同一个故障族：主视图悄悄退回
@@ -469,60 +476,64 @@ def check(root, output_dir, items=None):
     return issues
 
 
+class CandidateRejected(ValueError):
+    def __init__(self, issues):
+        self.issues = tuple(issues)
+        more = f"（另有 {len(self.issues) - 1} 条）" if len(self.issues) > 1 else ""
+        super().__init__("产物不合规：" + self.issues[0] + more)
+
+
+def require_compliant(root, candidate, items):
+    """正式发布前校验实际待切换的目录。"""
+    issues = check(root, candidate, items)
+    if issues:
+        raise CandidateRejected(issues)
+
+
 # 提交清单里这几个文件由**排在 format 之后**的阶段产出，verify 时还不该存在。
 LATE_ITEMS = {"demo.html"}
 
 
-def precheck_groups(root, items=None):
-    """按**谁能修**把 precheck 的早期校验分成组。
-
-    返回固定键的 dict（值是该组的 issue 文本列表）：
-    `manifest` / `items` / `required` / `checklist` / `figure_copy` / `appendix` / `physical3d`。
-    `_mechanical_floor` 用它把「图件副本/附录 PDF」判给 ⑭、「物理三维 QA」判给 ⑦；
-    清单/末页表等内容组由 ⑨ 收尾自检（`python -m lib.delivery precheck`），
-    `precheck()` 仍按老接口返回扁平字符串列表。
-    """
+def precheck_groups(root, items=None, *, only=None):
+    """Run the requested deliverable checks. All groups remain the default."""
     from .core import resolve_source
     root = Path(root).resolve()
-    groups = {key: [] for key in (
-        "manifest", "items", "required", "checklist",
-        "figure_copy", "appendix", "physical3d")}
+    names = ("manifest", "items", "required", "checklist", "figure_copy", "appendix", "physical3d")
+    selected = set(names if only is None else only)
+    if selected.difference(names):
+        raise ValueError(f"未知的交付预检组：{sorted(selected.difference(names))}")
+    groups = {key: [] for key in names if key in selected}
     manifest_items = None
-    try:
-        manifest_items = items if items is not None else load_manifest(root)
-    except ValueError as exc:
-        # 清单本身坏了只影响依赖清单的组；图件副本/附录 PDF/物理三维 QA 不需要清单，
-        # 不能因为一项读不出就把它们一起吞掉（⑮ 只接后三组，见 _mechanical_floor）。
-        groups["manifest"].append(str(exc))
-    for item in manifest_items or []:
-        name = item["path"]
-        if name in LATE_ITEMS:
-            continue
-        # `resolve_source` 会因"基名在工作区里 ≥2 处"（递归唯一命中）抛 ValueError ——
-        # 而**本函数没有兜它**，调用链却是致命的：
-        # `precheck` ← `_mechanical_floor` ← `_gate_decision`/复用近路，以及
-        # `_restore_stale_instr`（**模块级调用**，它自己的 docstring 写着"启动期自检，
-        # 绝不许把服务带崩"）⇒ 一条有歧义的清单会让**服务根本起不来**，
-        # 而 agent `from server import STAGES` 一 import 就当场死（症状就是那个出了名的
-        # 「rc=1 无诊断」）。这里按 `_missing_attachments` 的成例兜成一条可读 issue。
+    manifest_groups = selected & {"manifest", "items", "required", "checklist"}
+    if manifest_groups:
         try:
-            src = item["source"] or resolve_source(root, name)
+            manifest_items = items if items is not None else load_manifest(root)
         except ValueError as exc:
-            groups["items"].append(f"提交清单里的 {name!r} 无法定位：{exc}")
-            continue
-        if not (root / src).exists():
-            groups["items"].append(
-                f"提交清单声明了 {name!r}，但工作区里没有对应的 {src!r}")
+            # 图件副本、附录和物理三维可以独立检查。
+            for key in ({"manifest"} if "manifest" in groups else manifest_groups):
+                groups[key].append(str(exc))
+    if "items" in groups:
+        for item in manifest_items or []:
+            name = item["path"]
+            if name in LATE_ITEMS:
+                continue
+            try:
+                src = item["source"] or resolve_source(root, name)
+            except ValueError as exc:
+                groups["items"].append(f"提交清单里的 {name!r} 无法定位：{exc}")
+                continue
+            if not (root / src).exists():
+                groups["items"].append(
+                    f"提交清单声明了 {name!r}，但工作区里没有对应的 {src!r}")
     if manifest_items is not None:
-        groups["required"] = required_items_issues(root, manifest_items)
-        groups["checklist"] = checklist_consistency_issues(root)
-    # 图件副本同源：verify 时两个 LaTeX 工程都已编过，副本是否同步此刻就查得出来 ——
-    # 别等到收口打包才发现论文里的图是旧的（那时要连带重编译两个 PDF）。
-    groups["figure_copy"] = paper_figure_copy_issues(root)
-    # 附录 PDF 的 A4/大小：与 check() 同一条判据，提前到 verify 那一关。
-    groups["appendix"] = _appendix_pdf_issues(root)
-    # 物理立体图的 QA 报告：与 check() 同一条判据，别等到收口才发现 ⑦ 没跑 QA。
-    groups["physical3d"] = physical3d_issues(root)
+        if "required" in groups:
+            groups["required"] = required_items_issues(root, manifest_items)
+        if "checklist" in groups:
+            groups["checklist"] = checklist_consistency_issues(root)
+    for key, check_group in (("figure_copy", paper_figure_copy_issues),
+                             ("appendix", _appendix_pdf_issues), ("physical3d", physical3d_issues)):
+        if key in groups:
+            groups[key] = check_group(root)
     return groups
 
 
@@ -723,6 +734,12 @@ def report(root, output_dir, items=None, *, smoke_result=None):
     from .smoke import receipt_status
 
     issues = check(root, output_dir, items)
+    from .browser_probe import SPEC_REL, receipt_status as browser_receipt_status
+    from .core import grouped_layout
+
+    demo_path = _submission_path(Path(output_dir).resolve(), DEMO_HTML, grouped_layout(root))
+    browser_probe = browser_receipt_status(root, demo_path)
+    browser_required = demo_path.is_file() and (Path(root) / SPEC_REL).exists()
     fresh_smoke = smoke_result is not None
     if smoke_result is None:
         try:
@@ -735,8 +752,11 @@ def report(root, output_dir, items=None, *, smoke_result=None):
         smoke_result["reused"] = False
     return {"schema_version": 1, "output_dir": str(Path(output_dir).resolve()),
             "status": "PASS" if not issues else "FAIL", "issues": issues,
-            "smoke": smoke_result,
+            "smoke": smoke_result, "browser_probe": browser_probe,
             "coverage": [{"checker": "delivery.layout", "id": "delivery.layout", "status": "PASS" if not issues else "FAIL",
                           "reason": "checked", "required": True},
                          {"checker": "delivery.smoke", "id": "delivery.smoke", "status": smoke_result["status"],
-                          "reason": smoke_result["reason"], "required": False}]}
+                          "reason": smoke_result["reason"], "required": False},
+                         {"checker": "delivery.browser_probe", "id": "delivery.browser_probe",
+                          "status": browser_probe["status"], "reason": browser_probe["reason"],
+                          "required": browser_required}]}

@@ -596,6 +596,61 @@ class PdfBindingTests(unittest.TestCase):
         bind_map(self.root, self.root / "spec.json")
         self.assertEqual(inspect(self.root)["status"], "FAIL")
 
+    def test_task_documents_measure_named_physical_pages_and_count_as_body(self):
+        import pymupdf as fitz
+
+        task = self.root / "reports/TASK_CONTRACT.json"
+        requirements = [
+            {"id": "request-memo", "paper_document": {
+                "role": "memo", "audience": "city council", "min_pages": 1, "max_pages": 2}},
+            {"id": "request-flyer", "paper_document": {
+                "role": "flyer", "audience": "residents", "max_pages": 1}},
+        ]
+        write_json(task, {"schema_version": 1, "requirements": requirements})
+        spec = self.root / "spec.json"
+        write_json(spec, {"schema_version": 1, "spans": [span("body", 1, 4)]})
+        pdf = self.root / "paper/main.pdf"
+        with fitz.open() as doc:
+            for text in ("Body", "Memo starts", "Memo ends", "Flyer"):
+                doc.new_page().insert_text((55, 65), text)
+            named = {
+                "fma-doc-request-memo-start": 1, "fma-doc-request-memo-end": 2,
+                "fma-doc-request-flyer-start": 3, "fma-doc-request-flyer-end": 3,
+            }
+            entries = " ".join(f"({name}) [{doc.page_xref(page)} 0 R /Fit]"
+                               for name, page in sorted(named.items()))
+            doc.xref_set_key(doc.pdf_catalog(), "Names", f"<< /Dests << /Names [{entries}] >> >>")
+            doc.save(pdf)
+        bind_map(self.root, spec)
+        result = inspect(self.root)
+        self.assertEqual(result["status"], "PASS", result["issues"])
+        self.assertEqual(result["counted_pages"], 4)
+
+        requirements[0]["paper_document"]["max_pages"] = 1
+        write_json(task, {"schema_version": 1, "requirements": requirements})
+        with self.assertRaisesRegex(ValueError, "request-memo.*实占 2 页.*上限 1 页"):
+            bind_map(self.root, spec)
+        result = inspect(self.root)
+        self.assertEqual(result["status"], "FAIL")
+        self.assertEqual(result["prose_issues"], [])
+
+        requirements[0]["paper_document"]["max_pages"] = 2
+        write_json(task, {"schema_version": 1, "requirements": requirements})
+        write_json(spec, {"schema_version": 1, "spans": [
+            span("body", 1, 3), span("appendix", 4, 4),
+        ]})
+        with self.assertRaisesRegex(ValueError, "request-flyer.*body"):
+            bind_map(self.root, spec)
+
+    def test_task_document_without_pdf_anchors_is_rejected(self):
+        write_json(self.root / "reports/TASK_CONTRACT.json", {
+            "schema_version": 1, "requirements": [
+                {"id": "agency-letter", "paper_document": {"role": "letter", "audience": "agency"}},
+            ],
+        })
+        with self.assertRaisesRegex(ValueError, "agency-letter.*缺有效的 PDF 起止锚点"):
+            bind_map(self.root, self.root / "spec.json")
+
     def test_overall_pass_cannot_bypass_missing_page_map(self):
         from test_workflow import load_server
         s = load_server(self.root)

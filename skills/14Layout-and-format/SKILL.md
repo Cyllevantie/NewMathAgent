@@ -90,12 +90,14 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 （preamble 是否为当前版本、有无被绕过；正文是否都在用宏，列出仍手写 figure/table 的位置）
 （跑 `python lib/web/check_skeleton.py`，逐条列出它报的问题与处置：表并排与宏使用是版式，
 本阶段可改；骨架标题/章节结构交回 write（写 HANDBACK）；引号与解释型括号是措辞，交回 write
-或记在「未处理项」。英文模板另跑 `python -m lib.paper_content check --root .`：
+或记在「未处理项」。英文模板另跑 `python -m lib.paper_content check --root . --stage format`：
 计划仍为 scaffold、primary claim 无落点、图语言契约未转 en、图/表英文覆盖缺项、MCM AI 报告缺工具/query/output/核验 → 交回 write/⑦，不在版式层改）
 ## 行距与页边距量测
 （measure_layout.py 的输出：主行距、分布、页边距四项量测值）
 ## 篇幅
 （publication check 输出：各类页数、是否超限、超限时迁了什么去附录）
+（题面有指定文书时，按 [指定文书与物理页](../../docs/PUBLICATION.md#指定文书与物理页) 复查
+每份文书在当前 PDF 中的独立占页、可读性和正文计页。首页选结论和文书内容由 ⑨ 定稿。）
 （跑 `python skills/7Route-diagram/scripts/check_figure_plan.py --root . --stage format`：
 `body_must` 图是否都在正文且不在附录、同一张图是否正文/附录各放了一次、
 有没有被吸收的 spec 又单独出现；可选图放正文或附录都不判错）
@@ -107,11 +109,11 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 （为何不能在本阶段处理；需要交回哪个阶段）
 ```
 
-**改前留底**：本阶段第一次落笔前重建基线目录，避免重跑时 `cp` 把 paper 嵌进旧基线：
-`rm -rf _tmp/format_before && mkdir -p _tmp/format_before && cp -r paper _tmp/format_before/paper`；
-有 `paper_appendix/` 时也 `cp -r paper_appendix _tmp/format_before/paper_appendix`。
-把基线路径写进 `FORMAT_REPORT.md`。⑮ 用这份基线与终件 diff 判「⑭ 是否越界改内容」；
-不要拿更早的 ⑨ cache 当基线（那会早于 ⑬ 的合法返修）。
+**改前留底**：驱动开跑前把正文和附录的 TeX 源、实际引用图件与登记关系保存在
+`_tmp/format_before/LAYOUT_BASELINE.json`。同一写作版本的暂停或重试沿用这份基线。保持它只读，
+在 `FORMAT_REPORT.md` 记录位置。驱动收尾生成 `reports/FORMAT_CONTENT_DIFF.json`，供⑮核对。
+脱离驱动手工运行时，先把正文和附录的源文件另存到 `_tmp/format_before/paper`、
+`_tmp/format_before/paper_appendix`，再按同一口径检查。使用⑬合法返修后的当前稿作为改前基线。
 
 ## 模板层（`_base/` / `base/`）—— 格式规则的唯一来源
 

@@ -6,6 +6,7 @@ import json
 import re
 from pathlib import Path
 
+from lib.publication.task_documents import read_task_documents
 from lib.visualization.evidence import path_in, sha, write_json
 
 KINDS = {"cover", "summary", "abstract", "contents", "body", "references",
@@ -153,6 +154,39 @@ def boundary_page_issues(pdf, mapping, policy):
                 f"（正文会被少数一页、合计上限会被多数一页）。改法二选一：把上一类**精简到真正"
                 f"收在自己那一页**，或把这一页归回**前一个类别**、再按真实页数重算")
     return out
+
+
+def _task_document_page_issues(root, pdf, mapping):
+    required = read_task_documents(root)
+    if not required:
+        return []
+    names = pdf.resolve_names()
+    body_pages = {page for span in mapping["spans"] if span["kind"] == "body"
+                  for page in range(span["first"], span["last"] + 1)}
+    issues = []
+    occupied = {}
+    for requirement_id, document in required.items():
+        label = f"题面文书 {requirement_id}（{document['role']}）"
+        start = names.get(f"fma-doc-{requirement_id}-start", {}).get("page")
+        end = names.get(f"fma-doc-{requirement_id}-end", {}).get("page")
+        if type(start) is not int or type(end) is not int or not 0 <= start <= end < len(pdf):
+            issues.append(f"{label} 缺有效的 PDF 起止锚点，核对 TeX 后重编译")
+            continue
+        first, last = start + 1, end + 1
+        pages = set(range(first, last + 1))
+        if not pages <= body_pages:
+            issues.append(f"{label} 的物理页 {first}–{last} 须全部归入正文计页类别 body")
+        overlap = sorted(pages & occupied.keys())
+        if overlap:
+            issues.append(f"{label} 和 {occupied[overlap[0]]} 共占物理页 {overlap[0]}，请独立成页")
+        occupied.update({page: requirement_id for page in pages})
+        count = len(pages)
+        low, high = document.get("min_pages"), document.get("max_pages")
+        if low is not None and count < low:
+            issues.append(f"{label} 实占 {count} 页，题面至少要求 {low} 页")
+        if high is not None and count > high:
+            issues.append(f"{label} 实占 {count} 页，超过题面上限 {high} 页")
+    return issues
 
 
 def formula_hints(root):
@@ -623,6 +657,7 @@ def inspect(root):
             # 边界页归属（见 `boundary_page_issues`）：`classify` 只信声明的区间，
             # 看不出"某一页物理上横跨两个类别"。这一条就是来堵那个口子的。
             result["issues"].extend(boundary_page_issues(pdf, mapping, policy))
+            result["issues"].extend(_task_document_page_issues(root, pdf, mapping))
             # 「写满那一页」的机械判据：
             # 字符数下限不能反映版心填充：阈值可能落在坏样本之下，而且 warning
             # 在本仓库里不被消费 —— `_manual_checks` 与 `_mechanical_floor` 都只看
@@ -742,7 +777,8 @@ def bind_map(root, spec):
         classify(len(document), data, policy)
         # 边界页归属也在这里拦：**不诚实的映射根本绑不上盘**（见 `boundary_page_issues`）。
         # 只放进 inspect 的话，一份"整页判给后一类"的映射照样能绑上、照样显示 30 页 PASS。
-        boundary = boundary_page_issues(document, data, policy)
+        boundary = (boundary_page_issues(document, data, policy)
+                    + _task_document_page_issues(root, document, data))
         if boundary:
             raise ValueError("；".join(boundary))
     data["pdf_sha256"] = sha(pdf)
