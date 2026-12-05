@@ -15,7 +15,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
 
-from lib.problem_contract import floor, hard_problems, problems, validate  # noqa: E402
+from lib.problem_contract import floor, hard_problems, migrate_v2, problems, report, validate  # noqa: E402
 
 sys.path.insert(0, str(PROJECT / "regression"))
 try:  # reuse the driver's isolated loader; it AST-replaces ROOT/CLAUDE
@@ -94,6 +94,41 @@ class ProblemContractTests(unittest.TestCase):
 
     def test_synthetic_contract_passes(self):
         self.assertEqual(self._hard(), [])
+
+    def test_identical_row_count_does_not_certify_delivery_entity_coverage(self):
+        entry = self.contract["delivery"][0]
+        entry.update(artifact="results/by-unit.csv", expected_rows=4,
+                     entity_coverage={"column": 2, "ids": ["A", "B"]})
+        self.contract["schema_version"] = 2
+        self._write_contract()
+        path = self.root / entry["artifact"]
+        path.write_text("time,unit,value\n0,A,1\n5,A,2\n0,B,3\n5,B,4\n", encoding="utf-8")
+        finding_id = f"{entry['id']}.entity_coverage"
+        for stage in ("code", "audit", "robustness"):
+            with self.subTest(stage=stage):
+                rows = report(self.root, stage)["coverage"]
+                self.assertEqual(next(item["status"] for item in rows if item["id"] == finding_id), "PASS")
+        path.write_text("time,unit,value\n0,A,1\n5,A,2\n0,A,3\n5,A,4\n", encoding="utf-8")
+        issues = self._hard("audit")
+        self.assertEqual([item["id"] for item in issues], [finding_id])
+        self.assertIn("['B']", issues[0]["evidence"])
+        for wrong_id, message in (("Z", "['Z']"), ("", "没有有效对象 ID")):
+            with self.subTest(wrong_id=wrong_id):
+                path.write_text(f"time,unit,value\n0,A,1\n5,{wrong_id},2\n0,B,3\n5,B,4\n",
+                                encoding="utf-8")
+                self.assertIn(message, self._hard("audit")[0]["evidence"])
+
+    def test_legacy_delivery_does_not_claim_entity_coverage(self):
+        entry = self.contract["delivery"][0]
+        finding_id = f"{entry['id']}.entity_coverage"
+        self.assertEqual(self._hard("audit"), [])
+        rows = report(self.root, "audit")["coverage"]
+        self.assertEqual(next(item["status"] for item in rows if item["id"] == finding_id), "NOT_APPLICABLE")
+        entry["entity_coverage"] = {"column": 2, "ids": ["A"]}
+        self._write_contract()
+        self.assertIn(f"delivery.{entry['id']}.version", [item["id"] for item in self._hard("audit")])
+        with self.assertRaisesRegex(ValueError, "含 v2 字段"):
+            migrate_v2(self.contract)
 
     def test_bound_mathematical_needs_evidence(self):
         self.contract["claims"][0]["bound"] = {"kind": "mathematical"}

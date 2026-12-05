@@ -36,6 +36,11 @@ SEVERITIES = {"hard", "soft"}
 BENCHMARK_MODES = {"absolute", "relative"}
 RED_TEAM_VERDICTS = {"survived", "refuted", "open"}
 RED_TEAM_TARGETS = {"code", "write"}
+EXTENSION_KEYS = {
+    "coordinates": ("transform", "domain_by_time", "time_grid"),
+    "delivery": ("transform", "domain_by_time", "time_grid", "entity_coverage"),
+    "figures": ("unit", "xlabel_equals", "transform"),
+}
 
 
 def enabled(root) -> bool:
@@ -133,8 +138,7 @@ def check_structure(root: Path, contract: dict) -> list[dict]:
             if eid is None:
                 continue
             tag = f"{family}.{eid}"
-            extension_keys = (("unit", "xlabel_equals", "transform") if family == "figures" else
-                              ("transform", "domain_by_time", "time_grid"))
+            extension_keys = EXTENSION_KEYS.get(family, EXTENSION_KEYS["coordinates"])
             if version == 1 and any(key in entry for key in extension_keys):
                 out.append(issue(f"{tag}.version", "code", "新语义字段需要 schema_version=2",
                                  "显式迁移契约版本；不能删除版本号回落到基础检查"))
@@ -176,10 +180,9 @@ def migrate_v2(contract: dict) -> dict:
     if not isinstance(contract, dict) or type(contract.get("schema_version")) is not int or contract["schema_version"] != 1:
         raise ValueError("迁移输入必须是 schema_version=1 的契约")
     migrated = deepcopy(contract)
-    if any(key in entry for family in ("coordinates", "delivery", "figures")
+    if any(key in entry for family, keys in EXTENSION_KEYS.items()
            for entry in migrated.get(family) or [] if isinstance(entry, dict)
-           for key in (("unit", "xlabel_equals", "transform") if family == "figures" else
-                       ("transform", "domain_by_time", "time_grid"))):
+           for key in keys):
         raise ValueError("v1 契约含 v2 字段，先核对声明，不能自动迁移认证")
     migrated["schema_version"] = 2
     return migrated

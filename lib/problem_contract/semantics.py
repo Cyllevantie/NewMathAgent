@@ -1,4 +1,4 @@
-"""Check declared coordinate transforms, output grids and time-dependent domains."""
+"""Check declared coordinate, time and entity semantics against actual outputs."""
 from __future__ import annotations
 
 import math
@@ -10,7 +10,7 @@ from lib.visualization.provenance import read_reference
 
 from .common import issue, read_json
 from .expr import evaluate
-from .tables import read_table
+from .tables import _cell_text, read_table
 from .time_grid import check_time_grid
 
 RESULT_STAGES = {"code", "audit", "robustness", "write", "format", "cross", "verify", "all"}
@@ -279,11 +279,41 @@ def check_axis(root, contract, entry):
             raise ValueError("transform 输出与面板真实 x 绑定的值/形状/单位不一致")
 
 
+def check_entity_coverage(root, entry):
+    """Match delivered table IDs to the explicitly declared set of entities."""
+    spec = entry["entity_coverage"]
+    if not isinstance(spec, dict):
+        raise ValueError("entity_coverage 必须是 {column, ids}")
+    column, ids = spec.get("column"), spec.get("ids")
+    if type(column) is not int or column < 1:
+        raise ValueError("entity_coverage.column 必须是正整数（1-based）")
+    if (not isinstance(ids, list) or not ids
+            or any(not isinstance(item, str) or not item.strip() for item in ids)):
+        raise ValueError("entity_coverage.ids 必须是非空字符串数组")
+    expected = {item.strip() for item in ids}
+    if len(expected) != len(ids):
+        raise ValueError("entity_coverage.ids 有重复对象")
+    table = read_table(root, entry["artifact"], entry)
+    if column > len(table["headers"]):
+        raise ValueError("entity_coverage.column 超出实际交付表的列范围")
+    actual = set()
+    for index, cells in enumerate(table["data"], 1):
+        value = cells[column - 1] if len(cells) >= column else None
+        if (type(value) not in (str, int, float)
+                or (isinstance(value, float) and not math.isfinite(value))
+                or not _cell_text(value)):
+            raise ValueError(f"交付表数据第 {index} 行没有有效对象 ID")
+        actual.add(_cell_text(value))
+    missing, extra = sorted(expected - actual), sorted(actual - expected)
+    if missing or extra:
+        raise ValueError(f"交付对象不一致：缺 {len(missing)} 个 {missing[:8]}，多 {len(extra)} 个 {extra[:8]}")
+
+
 def declared_features(contract, stage):
     """Enumerate extension applicability for the existing gate/report collector."""
     out = []
     for family, features in (("coordinates", ("transform", "domain_by_time")),
-                             ("delivery", ("time_grid",)),
+                             ("delivery", ("time_grid", "entity_coverage")),
                              ("figures", ("axis_semantics",))):
         active = stage in (FIGURE_STAGES if family == "figures" else RESULT_STAGES)
         for entry in contract.get(family) or []:
@@ -320,6 +350,8 @@ def run_v2(root, contract, stage):
                 check_coordinate_transform(root, entry)
             elif name == "time_grid":
                 out.extend(check_time_grid(root, entry))
+            elif name == "entity_coverage":
+                check_entity_coverage(root, entry)
             elif name == "domain_by_time":
                 check_domain(root, entry)
             else:
