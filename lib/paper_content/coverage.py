@@ -23,8 +23,6 @@ from pathlib import Path
 
 _CJK_RE = re.compile(r"[㐀-鿿豈-﫿]")
 _PLACEHOLDER_RE = re.compile(r"<[^<>\n]{3,}>|\b(?:TODO|TBD)\b")
-_FIG_RE = re.compile(
-    r"\\(paperfigurepairw|paperfigurepair|paperfigurestack|paperfigure|appfigure)\b")
 _TABLE_RE = re.compile(r"\\(threelinetable|threelinelinetable)\b")
 _FIG_ARGS = {
     "paperfigure": 3,
@@ -34,6 +32,7 @@ _FIG_ARGS = {
     "paperfigurestack": 6,
     "paperfigurepairw": 8,
 }
+_FIG_RE = re.compile(r"\\(" + "|".join(_FIG_ARGS) + r")\b")
 
 
 def _read_json(path: Path):

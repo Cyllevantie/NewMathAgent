@@ -56,7 +56,8 @@ templates/en/base/math-style.tex 英文数学环境
 不套 MCM）：先运行
 `python -m lib.paper_content scaffold --root .` 生成 `reports/PAPER_CONTENT_PLAN.json`
 （语言中立的事实/claim/图表计划），再直接写英文；不要先写中文论文再翻译。
-确认后把计划 `status` 改成 `final`。术语先跑
+重开旧计划时，scaffold 会保留人工正文编排，将首页与指定文书补成新版待确认计划。
+核对正文证据后把计划 `status` 改成 `final`。术语先跑
 `python -m lib.paper_content terms --root .`（从英文 Notations、`config/paper_terms_vocabulary.json`
 的术语种子与 `DATA_MANIFEST` 补候选；种子表归本题所有，可按学科扩充；手写优先，不翻译）；
 输出里的 `unresolved` 是生成器不认识的字段/中文描述，作为 ⑨ 的
@@ -65,7 +66,7 @@ templates/en/base/math-style.tex 英文数学环境
 用法写，不要因为生成器没识别就空着或逐字直译。统一后按
 `reports/PAPER_TERMS.json` 取词；图内显示名用
 `labels.en.json` / `FIGURE_LABELS.json:labels_en`。收尾跑
-`python -m lib.paper_content check --root .` 与 `python lib/web/check_skeleton.py`。
+`python -m lib.paper_content check --root . --stage write` 与 `python lib/web/check_skeleton.py`。
 前者逐项核图注/表题/表头/表体单元格英文、图文件与渲染 PDF、计划图是否插入；
 MCM 的 AI 报告以 `reports/AI_TOOL_USAGE.json` 为事实源，写在
 `paper/blocks/ai_report.tex`；工具名/用途/query/output/人工核验缺项、含中文或身份信息、
@@ -280,6 +281,8 @@ python -m lib.paper_structure assemble --root . --template <模板族> --out pap
 - 输入：所选模板的 `roles.json`、模板默认 `structure.default.json`、
   `reports/INTAKE.json`、`reports/ANALYSIS_MODELING_REPORT.md`；
 - 输出：`paper/paper-structure.tex`（角色顺序）与 `paper/structure.json`（启用角色、顺序、N、页标记、交付物）；
+- 英文题面的 `TASK_CONTRACT.requirements[].paper_document` 有声明时，根据
+  [指定文书与物理页](../../docs/PUBLICATION.md#指定文书与物理页) 启用 `letter` 并装配，再做内容计划。
 - **题面没有分问时，`problem_count` 以 ② 建模设计在 `ANALYSIS_MODELING_REPORT.md §子问题` 的记录为准**；
   `INTAKE.json` 的读数是审计字段，不强行决定论文问数；
 - 生成物**不许手改**；`paper/main.tex` 是 ⑭ 的稳定外壳，不要改；
@@ -397,6 +400,11 @@ LaTeX 图片路径相对于编译工作目录：在 paper/ 内编译 main.tex �
 图内文字与图注都使用模板语言（同一 `reports/FIGURE_CONTEXT.json` 的 `language`；英文模板英文，中文模板中文）。
 
 ### 步骤 4：撰写各节
+
+在对应小节写清每问主方法，让读者从正文复述「给定什么 → 按什么规则 → 得到什么」。
+按②已确认的模型分支和⑤认证证据落笔。选择或判定时给出实际分值含义、比较方向与影响答案的边界或并列条件。
+有优化时写出实际目标和可行条件。估计或推演时写明决定输出的拟合准则、控制关系或输入输出变换。
+共用方法可以引用正文已有的小节，再交代本问的差异。影响主结论的数据处理在方法或表注交代实测计数与判定依据。
 
 **结论落地决策卡（推荐/决策/优化/预测/判定类题必备，竞赛加分项）**：凡某子问题给出了"方案/时点/阈值/分组/推荐/判定"等可执行结论，就在该问题节末尾（或 `7_evaluation` 的"推广"处）用一张速查决策卡（表格式，条件/输入 → 建议/输出）把结论浓缩成可直接操作的一张卡，让评委一眼看到"结论能直接用"。通用按题型对应：推荐/分组类给"条件→分组/时点/方案"，判定/分类类给"输入→判定/转介"，优化类给"约束→最优解"。决策卡必须只引用正文已给出的数值，不新增结论；它是"落地展示"而非"新的分析"。若本题结论天然不是"条件→建议"式的（如纯机理推导、纯证明题），可略去，但须在写作记录里说明原因。
 
@@ -644,11 +652,14 @@ $Bi_h,\ Bi_m$ & 传热 Biot 数、传质 Biot 数 & 无量纲 \\
 
 ### 步骤 6：最后撰写摘要或总结
 
-在所有章节完成后撰写中文摘要或英文 Summary Sheet。必须包含每个子问题的方法和精确的数值结果。
+在所有章节完成后撰写中文摘要或英文 Summary Sheet。按主问交代方法及主答案，有认证数值时给出单位与必要条件。只有定性判断或只能识别可行范围时，直接写该结论及其适用边界。
 
 **英文模板（APMCM/MCM）**：摘要写在 `paper/blocks/summary.tex` 的 `Summary` 段里，标题由
 `paper/blocks/title.tex` 的 `\papertitle{...}` 提供；Summary 后写 `Keywords:`。英文摘要不套
 CUMCM 的 `min_kind_fill.abstract`（0.90/0.80）口径，按所选模板的 publication policy 执行。
+在 `PAPER_CONTENT_PLAN` 的 `summary` 里，从每个已审计主问选一条足以回答它的 primary claim，
+把实际使用的证据 bundle 写进 `results`。其他 primary claims 留在正文对应段。正文、摘要和文书引用同一
+结果 ID，已登记的数使用 `\ResultValue{指标ID}`，并带上基线、样本范围或情景等会改变结论含义的条件。
 论文正文、图内文字、表格单元格、图注/表题全部英文；`reports/` 内部报告继续中文。
 
 **中文模板（CUMCM）**：摘要写在 `paper/blocks/abstract.tex` 的 `\abstractcn{…}` 里（不在 `sections/`，也不在 `main.tex` —— 返修轮次只改 `sections/` 时最容易把摘要整个漏掉）。**写完必须量**：`cd paper && xelatex -interaction=nonstopmode main.tex` 两遍 → `python -m lib.publication report` → 读 `min_kind_fill` 的 `fill` 与 `rows`（`rows` = 还差几行），不够就按行数补实质内容再量一遍，直到 ≥ target（`min_kind_fill.abstract`，当前 `target 0.90 / hard 0.80`）或确认已经写无可写（写无可写时把差值写进 `WRITING_PLAN` 的说明，别默默收工）。
@@ -672,8 +683,12 @@ CUMCM 的 `min_kind_fill.abstract`（0.90/0.80）口径，按所选模板的 pub
 
 | 子 agent | 只负责 |
 |---|---|
-| `paper-claims` | 每条结论能否回到 `reports/RESULTS_REPORT.md` / 图 / 表；有没有过度声明、把相关性写成因果；决策卡是否只引用正文数值；章节间数字/口径是否一致；**创新点小节每条是否能在 `INNOVATION_LEDGER.json` 找到 adopted+passed 的对应项、并在 `INNOVATION_AUDIT.json` 找到 PASS；innovation 的 delta、contribution 的贡献证据是否与台账一致** |
+| `paper-claims` | 先对每问主方法做正文冷读，再查每条结论能否回到 `reports/RESULTS_REPORT.md` / 图 / 表；有没有过度声明、把相关性写成因果；决策卡是否只引用正文数值；章节间数字/口径是否一致；**创新点小节每条是否能在 `INNOVATION_LEDGER.json` 找到 adopted+passed 的对应项、并在 `INNOVATION_AUDIT.json` 找到 PASS；innovation 的 delta、contribution 的贡献证据是否与台账一致** |
 | `paper-format` | 模板骨架/章节顺序、术语一致、图题表题、引用与参考文献、字数/页数硬限、LaTeX 命令泄漏、占位符 |
+
+**主方法冷读**：`paper-claims` 先仅读正文及正文引用的小节。每问复述核心规则，给一个读者能执行的小输入或候选对照，写出依正文得到的输出。
+关键方向、成立条件或符号含义无法从正文确定时，写明缺口和原文位置。随后打开②的设计、⑤已认证的规则和结果，
+核对正文是否改变方向、适用范围或增加未经认证的项。主笔按冷读清单定点修稿，并在既有 `_tmp/paper_review/claims.md` 复核。
 
 硬规则：
 
@@ -1226,7 +1241,7 @@ xelatex main.tex && xelatex main.tex
 - 公式用真实排版（LaTeX 数学），不把公式当图片或纯文本塞。
 - 结果用表承载（参数表/对比表/稳健性表），正文叙述只挑重点，不罗列全部中间数。
 - 页数口径与上限以 config/publication.json 和当前明确要求为准；正文/附录分工与实际页数检查执行 docs/PUBLICATION.md。
-- 每个问题统一小结构："模型建立（决策变量/目标/约束）→ 求解 → 结果分析"，少碎标题、多用连贯叙述（评审偏好）。
+- 各问依次写清所用模型、求解与结果分析。优化模型明列其决策变量、目标方向和约束，其余模型按步骤 4 说明。
 - 数值必须来自 `RESULTS_REPORT.md`/`ROBUSTNESS_REPORT.md`，禁止编造；引用真实文献（来自 LITERATURE_DIRECTION 可核验条目）。
 
 ### 动态交回规则（当写作中发现前序阶段错了）

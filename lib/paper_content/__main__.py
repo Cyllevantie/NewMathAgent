@@ -22,7 +22,10 @@ def main(argv=None) -> int:
     build.add_argument("--force", action="store_true", help="overwrite an existing plan")
     terms = sub.add_parser("terms", help="merge English notation/data terms into PAPER_TERMS.json")
     terms.add_argument("--force", action="store_true", help="replace existing hand-authored terms")
-    sub.add_parser("check", help="read-only content-plan / term / figure-language check")
+    check = sub.add_parser("check", help="read-only content-plan / term / figure-language check")
+    check.add_argument("--stage", choices=("write", "format", "verify"), default="format")
+    for command in (build, terms, check):
+        command.add_argument("--root", type=Path, default=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
@@ -34,7 +37,7 @@ def main(argv=None) -> int:
             result = generate_terms(root, force=args.force)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
-        issues = content_issues(root, stage="format")
+        issues = content_issues(root, stage=args.stage)
         print(json.dumps({"status": "PASS" if not issues else "FAIL", "issues": issues},
                          ensure_ascii=False, indent=2))
         return 0 if not issues else 1

@@ -18,9 +18,10 @@ import re
 from pathlib import Path
 
 from lib.paper_structure.core import canonical_json
+from lib.publication.task_documents import read_task_documents
 
 from .ai_report import ai_report_issues
-from .coverage import coverage_issues
+from .coverage import _strip_comments, coverage_issues
 
 PLAN_REL = "reports/PAPER_CONTENT_PLAN.json"
 TERMS_REL = "reports/PAPER_TERMS.json"
@@ -31,9 +32,10 @@ STRUCTURE_REL = "paper/structure.json"
 LABELS_REL = "reports/FIGURE_LABELS.json"
 CONTEXT_REL = "reports/FIGURE_CONTEXT.json"
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 CONTENT_PAGE_KINDS = {"summary", "body", "appendix"}
 PLAN_KEYS = ("claims", "results", "figures", "tables", "moves")
+_MAIN_QUESTION = re.compile(r"^(Q[1-9]\d*)(?!\d)")
 EVAL_CLAIM_TYPES = {
     "contrast", "convergence", "sensitivity", "relationship",
     "identifiability", "validation",
@@ -178,17 +180,139 @@ def _claim_bundles(claim: dict) -> list[str]:
     return out
 
 
+def _headline_claims(claims: list[dict]) -> dict[str, list[dict]]:
+    primary = [claim for claim in claims
+               if str(claim.get("importance") or "").lower() == "primary"]
+    groups = {}
+    for claim in primary:
+        match = _MAIN_QUESTION.match(str(claim.get("section") or "").strip().upper())
+        if match:
+            groups.setdefault(match[1], []).append(claim)
+    return groups or ({"primary": primary} if primary else {})
+
+
+def _select_evidence(row: dict, by_id: dict, label: str) -> tuple[set[str], list[str]]:
+    try:
+        selected = set(_list_strings(row.get("claims"), f"{label}.claims"))
+        results = set(_list_strings(row.get("results"), f"{label}.results"))
+    except ValueError as exc:
+        return set(), [str(exc)]
+    issues = []
+    expected = set()
+    for cid in sorted(selected):
+        if cid not in by_id:
+            issues.append(f"{label} 引用了不存在的 claim：{cid!r}")
+            continue
+        bundles = set(_claim_bundles(by_id[cid]))
+        expected.update(bundles)
+        if bundles and not results.intersection(bundles):
+            issues.append(f"{label} 的 {cid} 缺对应结论证据：{' / '.join(sorted(bundles))}")
+    if results - expected:
+        issues.append(f"{label}.results 含所选 claims 未引用的证据："
+                      + "、".join(sorted(results - expected)))
+    return selected, issues
+
+
+def _summary_issues(row: dict, by_id: dict, claims: list[dict]) -> list[str]:
+    selected, issues = _select_evidence(row, by_id, "摘要计划")
+    missing = [question for question, group in _headline_claims(claims).items()
+               if not any(claim["claim_id"] in selected for claim in group)]
+    if missing:
+        issues.append("摘要计划缺主问代表结论：" + "、".join(missing)
+                      + " —— 从已审计的 primary claims 各选一条足以回答主问的结论")
+    return issues
+
+
+def _seed_summary(row: dict, claims: list[dict]) -> None:
+    for group in _headline_claims(claims).values():
+        selected = [claim for claim in group if claim["claim_id"] in row["claims"]]
+        if not selected:
+            claim = next((claim for claim in group if _claim_bundles(claim)), group[0])
+            row["claims"].append(claim["claim_id"])
+            selected = [claim]
+        for claim in selected:
+            row["results"].extend(bundle for bundle in _claim_bundles(claim)
+                                  if bundle not in row["results"])
+
+
+def _section(role: str) -> dict:
+    return {"id": role, "role": role, "claims": [], "results": [],
+            "figures": [], "tables": [], "moves": _moves(role)}
+
+
+def _seed_documents(row: dict, required: dict) -> None:
+    documents = row.setdefault("documents", [])
+    if not isinstance(documents, list) or any(not isinstance(doc, dict) for doc in documents):
+        raise ValueError("letter.documents 必须是对象数组")
+    planned = {doc["requirement_id"] for doc in documents
+               if isinstance(doc.get("requirement_id"), str)}
+    documents.extend({"requirement_id": requirement_id, "claims": [], "results": []}
+                     for requirement_id in required if requirement_id not in planned)
+
+
+def _document_issues(root: Path, required: dict, roles: list[str], structure: dict,
+                     letter: dict, by_id: dict) -> list[str]:
+    if not required:
+        return []
+    if "letter" not in roles:
+        return ["题面指定文书缺已启用的 letter 结构角色：" + "、".join(required)]
+    documents = letter.get("documents")
+    if not isinstance(documents, list):
+        return ["PAPER_CONTENT_PLAN 的 letter 段须按 requirement_id 登记 documents"]
+    seen = set()
+    issues = []
+    for document in documents:
+        requirement_id = document.get("requirement_id") if isinstance(document, dict) else None
+        if not isinstance(requirement_id, str) or requirement_id not in required:
+            issues.append(f"letter.documents 含未声明的题面文书 ID：{requirement_id!r}")
+            continue
+        if requirement_id in seen:
+            issues.append(f"letter.documents 的题面文书 ID 重复：{requirement_id}")
+            continue
+        seen.add(requirement_id)
+        selected, evidence_issues = _select_evidence(document, by_id, f"题面文书 {requirement_id}")
+        issues.extend(evidence_issues)
+        if by_id and not selected:
+            issues.append(f"题面文书 {requirement_id} 缺正文结论引用")
+    if required.keys() - seen:
+        issues.append("letter.documents 缺题面文书：" + "、".join(sorted(required.keys() - seen)))
+
+    paper = (root / "paper").resolve()
+    role = structure["roles"]["letter"]
+    path = (paper / str(role.get("file") or "")).resolve()
+    if path.suffix != ".tex" or not path.is_relative_to(paper) or not path.is_file():
+        return issues + ["题面指定文书缺 letter 角色所指的 TeX 文件"]
+    text = _strip_comments(path.read_text(encoding="utf-8-sig"))
+    for requirement_id in required:
+        start = rf"\hypertarget{{fma-doc-{requirement_id}-start}}{{}}"
+        end = rf"\hypertarget{{fma-doc-{requirement_id}-end}}{{}}"
+        if text.count(start) != 1 or text.count(end) != 1:
+            issues.append(f"题面文书 {requirement_id} 须各有一个起始和末尾 PDF 锚点")
+            continue
+        first, last = text.index(start), text.index(end)
+        after = text[last + len(end):]
+        if (first >= last or not text[:first].rstrip().endswith(r"\clearpage")
+                or not re.match(r"(?:\s*\\end\{[A-Za-z*]+\})*\s*\\clearpage\b", after)):
+            issues.append(f"题面文书 {requirement_id} 须按起始和末尾锚点顺序单独分页")
+    return issues
+
+
 def scaffold(root, force: bool = False) -> dict:
     """Write the initial plan from existing structured artifacts.
 
-    Existing plan is kept unless ``force`` is true: the writing stage may have
-    already added rhetorical moves, and a scaffold pass must not erase them.
+    Reopening a legacy plan upgrades the two new writing roles in place.
+    Keep the rest of the authored plan unless ``force`` is true.
     """
     root = Path(root).resolve()
     path = root / PLAN_REL
+    existing = None
     if path.is_file() and not force:
-        return {"status": "EXISTS", "path": PLAN_REL,
-                "sections": len((_read_json(path, PLAN_REL).get("sections") or []))}
+        existing = _read_json(path, PLAN_REL)
+        if not isinstance(existing, dict):
+            raise ValueError("PAPER_CONTENT_PLAN.json 顶层必须是对象")
+        if existing.get("schema_version") not in (1, 2):
+            return {"status": "EXISTS", "path": PLAN_REL,
+                    "sections": len(existing.get("sections") or [])}
 
     structure = _structure(root)
     if str(structure.get("language") or "") != "en":
@@ -196,22 +320,48 @@ def scaffold(root, force: bool = False) -> dict:
     roles = _content_roles(structure)
     if not roles:
         raise ValueError("paper/structure.json 没有可写的英文内容角色（summary/body）")
+    required_documents = read_task_documents(root)
+    if required_documents and "letter" not in roles:
+        raise ValueError("题面指定文书要求启用现有 letter 结构角色后再 scaffold")
     claims_by_id, claims = _claims(root)
+    if existing is not None:
+        old_template = existing.get("template")
+        if old_template and old_template != structure.get("template"):
+            raise ValueError("英文模板已改变；确认后用 scaffold --force 按当前模板重建计划")
+        rows = existing.get("sections")
+        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+            raise ValueError("PAPER_CONTENT_PLAN.sections 必须是对象数组，修正后重新 scaffold")
+        by_section = {row["id"]: row for row in rows if isinstance(row.get("id"), str)}
+        if "summary" in roles:
+            summary = by_section.get("summary")
+            if summary is None:
+                summary = _section("summary")
+                rows.insert(0, summary)
+            for key in ("claims", "results"):
+                summary[key] = _list_strings(summary.get(key), f"摘要计划.{key}")
+            _seed_summary(summary, claims)
+        if required_documents:
+            letter = by_section.get("letter")
+            if letter is None:
+                letter = _section("letter")
+                rows.append(letter)
+            _seed_documents(letter, required_documents)
+        existing.update(schema_version=SCHEMA_VERSION, status="scaffold")
+        path.write_text(canonical_json(existing), encoding="utf-8")
+        return {"status": "UPGRADED", "path": PLAN_REL, "sections": len(rows)}
+
     figures = _figures(root)
     tables = _table_ids(root)
 
-    sections = {rid: {"id": rid, "role": rid, "claims": [], "results": [],
-                      "figures": [], "tables": [], "moves": _moves(rid)}
-                for rid in roles}
+    sections = {rid: _section(rid) for rid in roles}
 
     primary = [c for c in claims if str(c.get("importance") or "").lower() == "primary"]
     summary = sections.get("summary")
     if summary is not None:
-        summary["claims"] = [str(c["claim_id"]) for c in primary]
-        for c in primary:
-            for bundle in _claim_bundles(c):
-                if bundle not in summary["results"]:
-                    summary["results"].append(bundle)
+        _seed_summary(summary, claims)
+
+    if required_documents:
+        _seed_documents(sections["letter"], required_documents)
 
     for claim in claims:
         cid = str(claim["claim_id"])
@@ -302,8 +452,8 @@ def _plan_issues(root: Path, structure: dict | None, stage: str) -> list[str]:
         return ["PAPER_CONTENT_PLAN.json 顶层必须是对象"]
     issues = []
     version = plan.get("schema_version")
-    if version not in (1, SCHEMA_VERSION):
-        issues.append(f"PAPER_CONTENT_PLAN.schema_version 必须是 1 或 {SCHEMA_VERSION}")
+    if version not in (1, 2, SCHEMA_VERSION):
+        issues.append(f"PAPER_CONTENT_PLAN.schema_version 必须是 1、2 或 {SCHEMA_VERSION}")
     if str(plan.get("language") or "en") != "en":
         issues.append("PAPER_CONTENT_PLAN.language 必须是 en")
     status = str(plan.get("status") or "final")
@@ -313,8 +463,9 @@ def _plan_issues(root: Path, structure: dict | None, stage: str) -> list[str]:
     if not isinstance(rows, list) or not rows:
         return issues + ["PAPER_CONTENT_PLAN.sections 必须是非空数组"]
 
-    roles = _content_roles(structure or {})
-    seen = set()
+    structure = structure or {}
+    roles = _content_roles(structure)
+    by_section = {}
     for index, row in enumerate(rows):
         if not isinstance(row, dict):
             issues.append(f"PAPER_CONTENT_PLAN.sections[{index}] 必须是对象")
@@ -323,9 +474,9 @@ def _plan_issues(root: Path, structure: dict | None, stage: str) -> list[str]:
         if not sid or _CJK_RE.search(sid):
             issues.append(f"PAPER_CONTENT_PLAN.sections[{index}].id 必须是非空 ASCII id")
             continue
-        if sid in seen:
+        if sid in by_section:
             issues.append(f"PAPER_CONTENT_PLAN.sections 的 id 重复：{sid!r}")
-        seen.add(sid)
+        by_section[sid] = row
         if roles and sid not in roles:
             issues.append(f"PAPER_CONTENT_PLAN.sections 含模板没有的内容角色：{sid!r}")
         for key in PLAN_KEYS:
@@ -334,7 +485,7 @@ def _plan_issues(root: Path, structure: dict | None, stage: str) -> list[str]:
             except ValueError as exc:
                 issues.append(str(exc))
     if roles and stage in {"format", "verify"}:
-        missing = [rid for rid in roles if rid not in seen]
+        missing = [rid for rid in roles if rid not in by_section]
         if missing:
             issues.append("PAPER_CONTENT_PLAN 缺模板内容段：" + "、".join(missing))
 
@@ -347,8 +498,11 @@ def _plan_issues(root: Path, structure: dict | None, stage: str) -> list[str]:
         referenced = set()
         for row in rows:
             if isinstance(row, dict):
-                for cid in row.get("claims") or []:
-                    cid = str(cid)
+                claim_ids = row.get("claims")
+                for cid in claim_ids if isinstance(claim_ids, list) else []:
+                    if not isinstance(cid, str):
+                        continue
+                    cid = cid.strip()
                     if cid not in by_id:
                         issues.append(f"PAPER_CONTENT_PLAN 引用了不存在的 claim：{cid!r}")
                     referenced.add(cid)
@@ -357,6 +511,9 @@ def _plan_issues(root: Path, structure: dict | None, stage: str) -> list[str]:
         missing = sorted(primary - referenced)
         if missing:
             issues.append("PAPER_CONTENT_PLAN 未落 primary claim：" + "、".join(missing))
+
+    if stage in {"write", "verify"}:
+        issues.extend(_writing_handoff(root, structure, plan, by_id, claims))
 
     try:
         figures = _figures(root)
@@ -367,10 +524,70 @@ def _plan_issues(root: Path, structure: dict | None, stage: str) -> list[str]:
         for row in rows:
             if not isinstance(row, dict):
                 continue
-            for fid in row.get("figures") or []:
+            figure_ids = row.get("figures")
+            for fid in figure_ids if isinstance(figure_ids, list) else []:
                 if str(fid) not in figures:
                     issues.append(f"PAPER_CONTENT_PLAN 引用了未登记的图：{fid!r}")
     return issues
+
+
+def _writing_handoff(root: Path, structure: dict, plan: dict, by_id: dict, claims: list[dict],
+                     required: dict | None = None) -> list[str]:
+    try:
+        if required is None:
+            required = read_task_documents(root)
+        current = plan.get("schema_version") == SCHEMA_VERSION
+        if not current and not required:
+            return []
+        if structure.get("language") != "en":
+            return ["英文摘要及题面文书收尾需要已组装的英文模板"]
+        if plan.get("status") != "final":
+            return ["确认摘要与题面文书的证据后，将 PAPER_CONTENT_PLAN.status 设为 final"]
+        roles = _content_roles(structure)
+        by_section = {}
+        issues = []
+        rows = plan.get("sections")
+        if not isinstance(rows, list):
+            return ["PAPER_CONTENT_PLAN.sections 必须是对象数组"]
+        for row in rows:
+            sid = row.get("id") if isinstance(row, dict) else None
+            if sid in ("summary", "letter"):
+                if sid in by_section:
+                    issues.append(f"PAPER_CONTENT_PLAN 中 {sid} 段重复")
+                by_section[sid] = row
+        if current and "summary" in roles:
+            issues.extend(_summary_issues(by_section.get("summary", {}), by_id, claims))
+        issues.extend(_document_issues(root, required, roles, structure,
+                                       by_section.get("letter", {}), by_id))
+        return issues
+    except (OSError, TypeError, ValueError) as exc:
+        return [str(exc)]
+
+
+def writing_handoff_issues(root, *, require_current_plan: bool = False) -> list[str]:
+    """Check new summary and task-document completion at the end of ⑨."""
+    root = Path(root)
+    try:
+        required = read_task_documents(root)
+        path = root / PLAN_REL
+        plan = _read_json(path, PLAN_REL) if path.is_file() else {}
+        if not isinstance(plan, dict):
+            raise ValueError("PAPER_CONTENT_PLAN.json 顶层必须是对象")
+        current = plan.get("schema_version") == SCHEMA_VERSION
+        structure = None
+        if require_current_plan and not current and (root / STRUCTURE_REL).is_file():
+            structure = _structure(root)
+            if structure.get("language") == "en" and "summary" in _content_roles(structure):
+                return ["本次英文写作缺新版 PAPER_CONTENT_PLAN。先运行 "
+                        "python -m lib.paper_content scaffold --root .，核对首页证据后设为 final。"]
+        if not current and not required:
+            return []
+        if structure is None:
+            structure = _structure(root)
+        by_id, claims = _claims(root)
+        return _writing_handoff(root, structure, plan, by_id, claims, required)
+    except (OSError, ValueError) as exc:
+        return [str(exc)]
 
 
 def _terms_issues(root: Path) -> list[str]:

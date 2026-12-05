@@ -10,7 +10,9 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
 
-from lib.paper_content.core import content_issues, scaffold  # noqa: E402
+from lib.paper_content.__main__ import main as paper_content_main  # noqa: E402
+from lib.paper_content.core import content_issues, scaffold, writing_handoff_issues  # noqa: E402
+from lib.paper_content.coverage import coverage_issues  # noqa: E402
 
 
 def _write(root: Path, rel: str, value) -> None:
@@ -69,6 +71,18 @@ class ContentPlanTests(unittest.TestCase):
 
     def sections(self):
         return {s["id"]: s for s in self.plan()["sections"]}
+
+    def test_fresh_english_write_requires_current_plan(self):
+        self.assertEqual(writing_handoff_issues(self.root), [])
+        self.assertTrue(writing_handoff_issues(self.root, require_current_plan=True))
+
+        scaffold(self.root)
+        plan = self.plan()
+        _write(self.root, "reports/PAPER_CONTENT_PLAN.json", {**plan, "schema_version": 2})
+        self.assertEqual(writing_handoff_issues(self.root), [])
+        self.assertTrue(writing_handoff_issues(self.root, require_current_plan=True))
+        _write(self.root, "reports/PAPER_CONTENT_PLAN.json", {**plan, "status": "final"})
+        self.assertEqual(writing_handoff_issues(self.root, require_current_plan=True), [])
 
     def test_scaffold_maps_claims_figures_and_tables(self):
         result = scaffold(self.root)
@@ -168,6 +182,115 @@ class ContentPlanTests(unittest.TestCase):
         issues = content_issues(self.root, stage="write")
         self.assertTrue(any("labels_en" in x for x in issues), issues)
         self.assertTrue(any("FIGURE_CONTEXT" in x and "en" in x for x in issues), issues)
+
+    def test_summary_needs_one_claim_per_main_question_and_its_own_evidence(self):
+        path = self.root / "reports/CLAIMS.json"
+        claims = json.loads(path.read_text(encoding="utf-8"))
+        claims["claims"].extend([
+            dict(claims["claims"][0], claim_id="Q1.2", section="Q1.b",
+                 evidence_refs=[{"bundle": "q1_other"}]),
+            dict(claims["claims"][1], claim_id="Q2.2", section=" Q2: Main conclusion",
+                 importance="primary"),
+        ])
+        _write(self.root, "reports/CLAIMS.json", claims)
+        scaffold(self.root)
+        plan = self.plan()
+        plan["status"] = "final"
+        summary = next(row for row in plan["sections"] if row["id"] == "summary")
+        self.assertEqual(summary["claims"], ["Q1.1", "Q2.2"])
+        summary.update(claims=[], results=[])
+        _write(self.root, "reports/PAPER_CONTENT_PLAN.json", plan)
+        self.assertTrue(any("Q1、Q2" in issue for issue in writing_handoff_issues(self.root)))
+        self.assertEqual(content_issues(self.root, stage="format"), [])
+        summary.update(claims=["Q1.2", "Q2.2"], results=["q1_fields", "q2_sens"])
+        _write(self.root, "reports/PAPER_CONTENT_PLAN.json", plan)
+        issues = writing_handoff_issues(self.root)
+        self.assertTrue(any("Q1.2 缺对应结论证据" in issue for issue in issues), issues)
+        summary["results"][0] = "q1_other"
+        _write(self.root, "reports/PAPER_CONTENT_PLAN.json", plan)
+        self.assertEqual(writing_handoff_issues(self.root), [])
+
+    def test_reopening_v2_upgrades_summary_and_preserves_authored_body(self):
+        scaffold(self.root)
+        plan = self.plan()
+        plan.update(schema_version=2, status="final")
+        summary = next(row for row in plan["sections"] if row["id"] == "summary")
+        model = next(row for row in plan["sections"] if row["id"] == "model")
+        summary.update(claims=[], results=[])
+        model["moves"].append("derive-threshold-from-boundary")
+        _write(self.root, "reports/PAPER_CONTENT_PLAN.json", plan)
+        self.assertEqual(writing_handoff_issues(self.root), [])
+        self.assertEqual(scaffold(self.root)["status"], "UPGRADED")
+        self.assertEqual(self.sections()["model"], model)
+        self.assertEqual(self.sections()["summary"]["claims"], ["Q1.1"])
+        self.assertEqual(self.sections()["summary"]["results"], ["q1_fields"])
+        self.assertEqual(self.plan()["status"], "scaffold")
+
+    def test_required_memo_and_flyer_have_independent_plan_entries_and_anchors(self):
+        _write(self.root, "reports/TASK_CONTRACT.json", {
+            "schema_version": 1, "requirements": [
+                {"id": "city-memo", "paper_document": {"role": "memo", "audience": "city council"}},
+                {"id": "resident-guide", "paper_document": {"role": "flyer", "audience": "residents"}},
+            ],
+        })
+        with self.assertRaisesRegex(ValueError, "启用现有 letter"):
+            scaffold(self.root)
+        structure_path = self.root / "paper/structure.json"
+        structure = json.loads(structure_path.read_text(encoding="utf-8"))
+        structure["enabled"].append("letter")
+        structure["roles"]["letter"] = {"page_kind": "body", "file": "sections/6_letter.tex"}
+        _write(self.root, "paper/structure.json", structure)
+        scaffold(self.root)
+        plan = self.plan()
+        plan["status"] = "final"
+        letter = next(row for row in plan["sections"] if row["id"] == "letter")
+        for row in letter["documents"]:
+            row.update(claims=["Q1.1"], results=["q1_fields"])
+        _write(self.root, "reports/PAPER_CONTENT_PLAN.json", plan)
+        _write(self.root, "paper/sections/6_letter.tex", "\n".join([
+            r"\clearpage",
+            r"\hypertarget{fma-doc-city-memo-start}{}",
+            r"\section*{Advice to the Council}",
+            r"Start in the pilot district.\hypertarget{fma-doc-city-memo-end}{}",
+            r"\clearpage",
+            r"\hypertarget{fma-doc-resident-guide-start}{}",
+            r"\section*{For Residents}",
+            r"Use the existing bus route.\hypertarget{fma-doc-resident-guide-end}{}",
+            r"\clearpage",
+        ]))
+        self.assertEqual(writing_handoff_issues(self.root), [])
+        letter["documents"].pop()
+        _write(self.root, "reports/PAPER_CONTENT_PLAN.json", plan)
+        self.assertTrue(any("缺题面文书：resident-guide" in issue
+                            for issue in writing_handoff_issues(self.root)))
+
+    def test_paper_content_cli_accepts_root_after_the_subcommand(self):
+        self.assertEqual(paper_content_main(["scaffold", "--root", str(self.root)]), 0)
+        self.assertEqual(self.plan()["schema_version"], 3)
+
+    def test_paperfigurehere_is_recognized_and_checked_in_both_projects(self):
+        try:
+            import pymupdf as fitz
+        except ImportError:
+            self.skipTest("Requires PyMuPDF")
+        for base in ("paper", "paper_appendix"):
+            rel = f"{base}/sections/figures.tex"
+            _write(self.root, rel, r"\paperfigurehere[0.6\textwidth]{fig_here}{Pilot case}{fig:here}")
+        figure = self.root / "figures/fig_here.pdf"
+        with fitz.open() as doc:
+            doc.new_page().insert_text((55, 65), "Pilot")
+            doc.save(figure)
+        _write(self.root, "reports/PAPER_CONTENT_PLAN.json", {
+            "status": "final", "sections": [{"id": "model", "figures": ["fig_here"]}],
+        })
+        self.assertEqual(coverage_issues(self.root), [])
+        _write(self.root, "paper_appendix/sections/figures.tex",
+               r"\paperfigurehere{fig_missing}{}{fig:missing}")
+        issues = coverage_issues(self.root)
+        self.assertTrue(any("paper_appendix/" in issue and "找不到渲染文件" in issue
+                            for issue in issues), issues)
+        self.assertTrue(any("paper_appendix/" in issue and "图注 为空" in issue
+                            for issue in issues), issues)
 
 
 if __name__ == "__main__":
