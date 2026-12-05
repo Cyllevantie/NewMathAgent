@@ -12,6 +12,7 @@ import copy
 import dataclasses
 import json
 import sys
+from collections import Counter
 from collections.abc import Mapping
 from itertools import cycle
 from pathlib import Path
@@ -86,8 +87,8 @@ def _named_swatches():
         yield {"line": line, "fill": fill}
 
 
-def named_panel_colors(figures, root):
-    """Resolve names once for the whole paper, including grouped bundle labels."""
+def named_panel_series(figures, root):
+    """Discover the bound series names for each panel."""
     groups_cache = {}
 
     def group_names(bundle, field):
@@ -119,24 +120,35 @@ def named_panel_colors(figures, root):
                 names = _series_names(panel, group_names)
                 if names:
                     panel_names[(figure.get("figure_id"), index)] = names
-    swatches = cycle(_named_swatches())
-    colors = {}
-    for names in panel_names.values():
-        for name in names:
-            if name not in colors:
-                colors[name] = next(swatches)
-    return {key: {name: colors[name] for name in names} for key, names in panel_names.items()}
+    return panel_names
+
+
+def allocate_series_colors(names, *, fixed=None):
+    """Allocate only new names. Preserve every accepted line/fill pair."""
+    colors = dict(fixed or {})
+    missing = list(dict.fromkeys(name for name in names if name not in colors))
+    if not missing:
+        return colors
+    swatches = list(_named_swatches())
+    lines = Counter(str(pair["line"]).lower() for pair in colors.values())
+    fills = Counter(str(pair["fill"]).lower() for pair in colors.values())
+    for name in missing:
+        pair = min(swatches, key=lambda s: (max(lines[s["line"].lower()],
+                                                fills[s["fill"].lower()]),
+                                           lines[s["line"].lower()] + fills[s["fill"].lower()]))
+        colors[name] = pair
+        lines[pair["line"].lower()] += 1
+        fills[pair["fill"].lower()] += 1
+    return colors
 
 
 def apply_named(ctx, names, colors):
-    """Set the series order passed by the actual bound data, not by panel order."""
+    """Apply known colours in binding order; assign a fallback only to unknown names."""
     if not colors:
         return ctx
-    # Names normally come from the bound series. Its binding order is the fallback
-    # for templates that receive parallel arrays instead of labelled containers.
+    # The mapping's order is the fallback for templates with parallel arrays.
     keys = [_series_key(name) for name in names] if names else list(colors)
-    if not keys or any(key not in colors for key in keys):
-        return ctx
+    colors = allocate_series_colors(keys, fixed=colors)
     tokens = copy.deepcopy(ctx.tokens)
     tokens.setdefault("palette", {})["series"] = [colors[name]["line"] for name in keys]
     bars = tokens.setdefault("bars", {})

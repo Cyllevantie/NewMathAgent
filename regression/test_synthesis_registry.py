@@ -13,6 +13,10 @@ DIRECTOR = PROJECT / "skills" / "research-figures" / "director"
 if str(DIRECTOR) not in sys.path:
     sys.path.insert(0, str(DIRECTOR))
 
+if str(DIRECTOR.parent) not in sys.path:
+    sys.path.insert(0, str(DIRECTOR.parent))
+
+from director import build_specs as B  # noqa: E402
 import build_synth_registry as R  # noqa: E402
 import check_synthesis_registry as C  # noqa: E402
 import synthesis_ir as I  # noqa: E402
@@ -61,6 +65,22 @@ class SynthesisRegistryTests(unittest.TestCase):
         self.assertEqual(built["entries"][0]["based_on"], "D73")
         self.assertEqual(built["entries"][0]["claims"], ["C1"])
         self.assertEqual(built["entries"][0]["sources"], ["figure_map"])
+
+    def test_spec_cli_registers_the_current_map_before_rendering(self):
+        mapping = json.loads(self.map.read_text(encoding="utf-8"))
+        figure = mapping["figures"][0]
+        figure["primary_claim"] = "C1"
+        panel = figure["panels"][0]
+        panel.update({"atlas": "custom:" + panel["synth"]["ir"]["id"],
+                      "role": "hero", "why": "覆盖核心数据的结构。"})
+        self.map.write_text(json.dumps(mapping, ensure_ascii=False), encoding="utf-8")
+        claims = self.root / "reports" / "CLAIMS.json"
+        claims.write_text(json.dumps({"claims": [{"claim_id": "C1"}]}), encoding="utf-8")
+        specs = self.root / "figures" / "spec"
+        args = ["--map", str(self.map), "--claims", str(claims), "--out", str(specs)]
+        self.assertEqual(B.main(args), 0)
+        self.assertTrue((specs / "f.json").is_file())
+        self.assertTrue(C.check(self.map)["ok"])
 
     def test_checker_requires_a_fresh_registry(self):
         missing = C.check(self.map)

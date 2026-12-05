@@ -9,7 +9,8 @@
 python skills/research-figures/director/recommend_panels.py --claims reports/CLAIMS.json \
   --out reports/panel_candidates.json
 
-# 1) claim -> figure_map -> 一个图一个 spec（无 figure_map 归属会报错）
+# 1) 选型定稿后扩充本题配色计划，再生成一个图一个 spec
+python skills/research-figures/director/plan_colors.py --root . --map reports/figure_map.json
 python skills/research-figures/director/build_specs.py --claims reports/CLAIMS.json \
   --map reports/figure_map.json --out figures/spec
 

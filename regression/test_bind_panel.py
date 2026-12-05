@@ -112,6 +112,15 @@ class BindPanelTests(unittest.TestCase):
             root = Path(directory)
             data = root / "figures" / "data"
             data.mkdir(parents=True)
+            (root / "reports").mkdir()
+            (root / "reports" / "FIGURE_LABELS.json").write_text(
+                json.dumps({"labels": {"y": "响应"}}, ensure_ascii=False),
+                encoding="utf-8")
+            (data.parent / "DATA_MANIFEST.json").write_text(
+                json.dumps({"schema_version": 2, "figures": {"series": {"fields": {
+                    "t": {"unit": "h", "roles": ["time"]},
+                    "y": {"unit": "kg", "roles": ["value"]},
+                }}}}), encoding="utf-8")
             np.savez(data / "series.npz", t=[0, 1, 2], y=[2, 3, 5])
             written = build_specs.build({"claims": [{"claim_id": "Q1"}]}, {"figures": [{
                 "figure_id": "trend", "primary_claim": "Q1", "panels": [{
@@ -120,16 +129,37 @@ class BindPanelTests(unittest.TestCase):
                     "field_map": {"series": {"form": "list", "x": "t",
                                              "y": ["y"], "label": ["Observed"]}},
                 }],
-            }]}, root / "figures" / "spec")
+            }]}, root / "figures" / "spec", root=root)
             panels = json.loads(written[0].read_text(encoding="utf-8"))["panels"]
             panels[0]["rect_mm"] = (5, 5, 150, 90)
+            self.assertEqual(panels[0]["options"]["xlabel"], "时间 / h")
+            self.assertEqual(panels[0]["options"]["ylabel"], "响应 / kg")
             ctx = studio.context(SKILL / "atlas")
-            fig = studio.canvas(ctx, width_mm=160, height_mm=100, constrained=False)
-            self.addCleanup(plt.close, fig)
-            [ax] = render_bound(fig, panels, root=root, project_root=PROJECT, ctx=ctx)
-            self.assertTrue(any(list(line.get_xdata()) == [0, 1, 2]
-                                and list(line.get_ydata()) == [2, 3, 5]
-                                for line in ax.lines))
+            for options, xlabel in ((panels[0]["options"], "时间 / h"), ({}, "时间 / h"),
+                                    ({"xlabel": "采样时刻 / h"}, "采样时刻 / h")):
+                with self.subTest(options=options):
+                    panels[0]["options"] = options
+                    fig = studio.canvas(ctx, width_mm=160, height_mm=100, constrained=False)
+                    self.addCleanup(plt.close, fig)
+                    [ax] = render_bound(fig, panels, root=root, project_root=PROJECT, ctx=ctx)
+                    self.assertEqual(ax.get_xlabel(), xlabel)
+                    self.assertEqual(ax.get_ylabel(), "响应 / kg")
+                    self.assertTrue(any(list(line.get_xdata()) == [0, 1, 2]
+                                        and list(line.get_ydata()) == [2, 3, 5]
+                                        for line in ax.lines))
+
+    def test_d95_advertises_a_unit_only_when_all_y_fields_agree(self):
+        fields = {"step": {"unit": "1"}, "a": {"unit": "kg"}, "b": {"unit": "kg"}}
+        entry = {"data": {"fields": fields}}
+        field_map = {"series": {"x": "step", "y": ["a", "b"], "form": "list"}}
+        for other_unit, ylabel in (("kg", "Value / kg"), ("m", "Value"), ("", "Value")):
+            with self.subTest(other_unit=other_unit):
+                fields["b"]["unit"] = other_unit
+                defaults = B.d95_axis_defaults(field_map, entry, root=None, language="en")
+                self.assertEqual(defaults, {"xlabel": "step", "ylabel": ylabel})
+        field_map["series"].update(y="a", group="group")
+        defaults = B.d95_axis_defaults(field_map, entry, root=None, language="en")
+        self.assertEqual(defaults, {"xlabel": "step", "ylabel": "a / kg"})
 
     def test_field_template_accepts_xyz_binding(self):
         import numpy as np

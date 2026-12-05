@@ -245,8 +245,9 @@ def _balanced_picks(claims: list[dict]) -> None:
         bind = [item for item in candidates
                 if (item.get("adapt") or {}).get("mode") == "bind"]
         fresh = [item for item in bind if _encoding_key(item) not in used_group]
-        chosen = (max(fresh, key=lambda item: (item.get("score", 0),
-                                               str(item.get("atlas") or "")))
+        chosen = (max(fresh, key=lambda item: (
+            (item.get("readiness") or {}).get("status") == "ready",
+            item.get("score", 0), str(item.get("atlas") or "")))
                   if fresh else None)
         if chosen is None:
             synth = [item for item in candidates
@@ -368,8 +369,14 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
                 rejected.append({"atlas": row["atlas"],
                                  "reason": "figure-only：不能作为面板渲染"})
                 continue
+            direct = None
+            available = fields
+            if pool_mode == "intent" and row["atlas"] in recipe_readiness.DIRECT_PREDICATES:
+                direct = recipe_readiness.candidate(row["atlas"], "bind", "", sources)
+                if direct["status"] == "ready":
+                    available = fields | direct["bindings"]["field_map"].keys()
             assessment = adapt_panel.assess(
-                row["atlas"], row, roles, kinds, fields, series_count)
+                row["atlas"], row, roles, kinds, available, series_count)
             if pool_mode == "intent":
                 if assessment["mode"] == "blocked":
                     rejected.append({
@@ -411,7 +418,7 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
             item = dict(row, score=score, reasons=reasons,
                         applicable=level or "family",
                         adapt=assessment,
-                        readiness=adapt_panel.readiness(row["atlas"], assessment, sources),
+                        readiness=direct or adapt_panel.readiness(row["atlas"], assessment, sources),
                         purpose=adapt_panel.purpose(row["atlas"], row))
             by_family.setdefault(row["family"], []).append(item)
         if pool_mode == "intent" and synth_mod.pool_enabled():
@@ -571,9 +578,12 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
             item.setdefault("readiness", {
                 "status": "needs_binding", "reasons": ["panel_binding_not_checked"],
                 "bindings": {}})
-        candidates.sort(key=lambda item: (-item["score"], item["family"], item["atlas"]))
+        candidates.sort(key=lambda item: (
+            pool_mode == "intent" and item["readiness"]["status"] != "ready",
+            -item["score"], item["family"], item["atlas"]))
         shortlist = [item["atlas"] for item in candidates
-                     if item["readiness"]["status"] == "ready"][:top]
+                     if item["readiness"]["status"] == "ready"
+                     and item["readiness"]["bindings"].get("field_map")][:min(top, 3)]
         picks = None
         if diverse:
             # Greedy paper-level pass: prefer an atlas this paper has not used
@@ -610,6 +620,28 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
         })
     _balanced_picks(out)
     return {"schema_version": 2, "claims": out}
+
+
+def compact_shortlist(doc: dict) -> dict:
+    """The drawing agent reads this first; gates still consume the full pool."""
+    claims = []
+    for claim in doc["claims"]:
+        by_atlas = {item["atlas"]: item for item in claim["candidates"]}
+        ready = []
+        for atlas in claim["shortlist"]:
+            item = by_atlas[atlas]
+            verified = item["readiness"]
+            ready.append({
+                "atlas": atlas,
+                "bundle": verified["bundle"],
+                "fields": verified["bindings"]["fields"],
+                "field_map": verified["bindings"]["field_map"],
+                "family": item["family"],
+                "applicable": item["applicable"],
+                "purpose": item["purpose"],
+            })
+        claims.append({"claim_id": claim["claim_id"], "ready": ready})
+    return {"schema_version": 1, "claims": claims}
 
 
 def _cell(value) -> str:
@@ -678,6 +710,8 @@ def main(argv=None) -> int:
     ap.add_argument("--diverse", action="store_true",
                     help="逐 claim 贪心选未用过的 hero/support，写 diverse_picks")
     ap.add_argument("--out", help="写 JSON 候选池")
+    ap.add_argument("--shortlist-out", help="写每条 claim 最多三个试绑通过的候选")
+    ap.add_argument("--quiet", action="store_true", help="只写文件，省略标准输出")
     ap.add_argument("--markdown", action="store_true", help="stdout 打 Markdown")
     args = ap.parse_args(argv)
     try:
@@ -704,10 +738,19 @@ def main(argv=None) -> int:
             out_path = args.root / out_path
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(text, encoding="utf-8")
-    if args.markdown:
-        print(_markdown(doc))
-    else:
-        print(text, end="")
+    if args.shortlist_out:
+        shortlist_path = Path(args.shortlist_out)
+        if args.root is not None and not shortlist_path.is_absolute():
+            shortlist_path = args.root / shortlist_path
+        shortlist_path.parent.mkdir(parents=True, exist_ok=True)
+        shortlist_path.write_text(
+            json.dumps(compact_shortlist(doc), ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8")
+    if not args.quiet:
+        if args.markdown:
+            print(_markdown(doc))
+        else:
+            print(text, end="")
     return 0
 
 

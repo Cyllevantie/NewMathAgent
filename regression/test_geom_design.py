@@ -184,6 +184,46 @@ class DesignLayerTests(unittest.TestCase):
         self.assertGreater(distance, 1.5)
         self.assertLess(spec["dims"][0]["text_y"], 0.0)
 
+    def test_d115_draws_verified_area_and_keeps_authored_regions(self):
+        import importlib.util
+        import matplotlib.pyplot as plt
+        import numpy as np
+
+        atlas = PROJECT / "skills" / "research-figures" / "atlas"
+        path = atlas / "figures" / "data" / "区域交叠图" / "figure.py"
+        spec = importlib.util.spec_from_file_location("bound_overlap_demo", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        a = np.array([[0, 0], [3, 0], [3, 2], [0, 2]])
+        b = np.array([[1, 1], [4, 1], [4, 3], [1, 3]])
+        for area, expected in [(2, 3), (2.5, 2)]:
+            with self.subTest(area=area):
+                fig, ax = plt.subplots()
+                self.addCleanup(plt.close, fig)
+                module.draw(ax, {"regions": [{"xy": a}, {"xy": b}],
+                                 "overlap": {"area": np.array([area]), "coordinate_unit": "m"}})
+                self.assertEqual(len(ax.patches), expected)
+                self.assertNotEqual(ax.patches[0].get_facecolor(), ax.patches[1].get_facecolor())
+                self.assertEqual(any("2 m²" in text.get_text() for text in ax.texts),
+                                 expected == 3)
+                self.assertEqual(ax.get_xlabel(), "x / m" if expected == 3 else "")
+        # A concave boundary intersecting the strip has two disjoint regions.
+        # The frozen total area cannot label either piece as the whole result.
+        concave = np.array([[0, 0], [6, 0], [6, 6], [4, 6], [4, 2], [2, 2], [2, 6], [0, 6]])
+        band = np.array([[-1, 3], [7, 3], [7, 5], [-1, 5]])
+        fig, ax = plt.subplots()
+        self.addCleanup(plt.close, fig)
+        module.draw(ax, {"regions": [{"xy": concave}, {"xy": band}],
+                         "overlap": {"area": np.array([8]), "coordinate_unit": "m"}})
+        self.assertEqual(len(ax.patches), 2)
+        self.assertFalse(any("8 m²" in text.get_text() for text in ax.texts))
+
+        fig, ax = plt.subplots()
+        self.addCleanup(plt.close, fig)
+        module.draw(ax, {"regions": [{"xy": a, "kind": "polygon", "label": "自定区域"}]})
+        self.assertTrue(any(text.get_text() == "自定区域" for text in ax.texts))
+        self.assertEqual(len(ax.patches), 1)
+
     def test_geometry_template_demos_pass_design_qa(self):
         import importlib.util
         atlas = PROJECT / "skills" / "research-figures" / "atlas"

@@ -40,9 +40,8 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
   ② 重跑渲染脚本（`figures/make_figures.py` / `figures/make_composites.py`）重渲 +
   重新登记 + 重新目检（自述要写实际看到的，别照抄旧 note）；
   ③ `python -m lib.visualization audit` PASS + `figure_lock.py verify` PASS。
-- ⑧ 判 FAIL 的图面项（画法/图注/选型/图计划）都由本阶段就地修；数据项按 `[lock:data]`
-  由 ⑧/驱动转 ⑤，别把图面问题做成数据交回 —— 一次来回要重跑
-  ④⑤⑥⑦⑧，小时级，换来的只是图面改动、一行数值都不动。数据充分性由 ⑤/⑥ 判，不归本阶段。
+- 按 ⑧ 回执就地修画法、图注、选型和图计划。⑤⑥在开画前验收数据。若⑧查到冻结输入异常，
+  驱动保留证据并挂起等人工确认。图面返修用现有数值。
 
 ## 解释设计与局部精修
 
@@ -52,7 +51,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 解释方程、边界、离散或坐标变换的关键机理图，选模板前按 `references/explanation.md` 定本图要讲清的计算关系。先在 `explanation` 写出模型依据和对应图元，再选视图、组件与布局。
 候选的 `adapt.mode` 表示适配策略；`readiness` 表示已核实的执行条件。先看已就绪 shortlist，必要时展开全池；未覆盖的配方按待确认处理，不把策略当作就绪认证。
 compose 草稿默认只规划；决定采用后用 `--execute-plan` 执行同一份计划，再建 spec。派生与来源认证沿已有协议，⑥来源仅按 `docs/ROBUSTNESS_SOURCES.md` 使用已认证标量。
-重点图交审前完成一次有限精修并查看全篇图集。已有 polish queue 先用 `python -m lib.visualization.polish_queue --root .` 校验；无效请求不执行，结构有效不等于已被应用。
+首轮从最难读的主证据或关键机理中选 1–2 张重点图，按 `references/explanation.md` 比较构图、精修首选并在 `VISUAL_REVIEW.md` 留样。交审前查看全篇图集。已有 polish queue 先用 `python -m lib.visualization.polish_queue --root .` 校验；无效请求不执行，结构有效不等于已被应用。
 
 ## 必须产出
 
@@ -124,12 +123,11 @@ reports/FIGURE_PLAN.md            # 本阶段定稿：放置/body_must/absorbed_
   relationship/response_surface/threshold_event/sensitivity/convergence/mechanism，
   `evidence_refs` 指向 bundle 字段或 results，`falsifier` 写可证伪条件。写 figure_map
   前先跑
-  `python skills/research-figures/director/recommend_panels.py --claims reports/CLAIMS.json --out reports/panel_candidates.json`，
-  从全库候选池按 `when/avoid` 选型；**不要手填模板**，也不要把候选池当 figure_map。
-  候选池默认 `--pool-mode intent`：claim 从 statement/claim_type/structure/字段名打
-  用途标签，模板从 `name/when/description/primitives` 打同一套标签；`atlas_applicability`
-  只作排序先验，不先砍池。`adapt_panel.assess` 再判 `bind/degrade/derive/synthesize`，
-  **只有 `blocked` 出池**；候选里的 `adapt.mode/missing/drop/fallback` 要读。
+  `python skills/research-figures/director/recommend_panels.py --claims reports/CLAIMS.json --out reports/panel_candidates.json --shortlist-out reports/panel_shortlist.json --quiet`。
+  先读 `panel_shortlist.json`。每条 claim 最多三项，含通过真实数据试绑的
+  `atlas / bundle / fields / field_map`。选其中最能表达结论的一项，复用其绑定并先出一张小样。
+  某条 claim 的短名单为空或没有合适画法时，再查完整候选池里该 claim 的
+  `readiness / when / avoid`，只核对计划选用的模板。
   `--pool-mode applicability` / `family` 只作对照或调试，不是默认流程。家族表仍参与
   排序、覆盖统计和多样性检查。
   hero 的**角色门禁**仍要求 `applicable="hero"`（或用 `hero_exception` 说明），
@@ -170,8 +168,14 @@ reports/FIGURE_PLAN.md            # 本阶段定稿：放置/body_must/absorbed_
   `figure_id`、`figure_level=main|support`、`section`、`primary_claim`、
   `supporting_claim_ids`、`width_mm`、`height_mm`、`absorbed_bundles`；`panels[]` 写
   `panel_id`、`role`（hero/comparison/distribution/diagnostic/mechanism/robustness/
-  support）、`claim_id`、`atlas`（见 `skills/research-figures/atlas/INDEX.md`）、`fields`、`why`。然后跑
-  `python skills/research-figures/director/build_specs.py --claims reports/CLAIMS.json --map reports/figure_map.json --out figures/spec`；
+  support）、`claim_id`、`atlas`（见 `skills/research-figures/atlas/INDEX.md`）、`fields`、`why`。选定面板后先跑
+  `python skills/research-figures/director/check_figure_map.py --claims reports/CLAIMS.json --map reports/figure_map.json`。
+  `panel_binding_failed` 时按图 ID、面板和模板字段格式修 `field_map` 或换画法，再试绑定。
+  绑定通过后，把已确认的选型及几何决策表写入 `reports/DRAWIO_REPORT.md`。完成导出和目检后补记录。
+  再跑
+  `python skills/research-figures/director/plan_colors.py --root . --map reports/figure_map.json`
+  更新 `reports/color_plan.json`。同题返修沿用已有色样，只给新系列或场变量配色。再跑
+  `python skills/research-figures/director/build_specs.py --claims reports/CLAIMS.json --map reports/figure_map.json --out figures/spec`。该入口同时核对并登记当前合成 IR。
   再跑
   `python skills/research-figures/director/build_panel_plan.py --claims reports/CLAIMS.json --map reports/figure_map.json --out reports/panel_plan.json`。
   写 `reports/VISUAL_REVIEW.md`（可先跑 `build_visual_review.py --map ... --plan ... --out ...`
@@ -232,10 +236,10 @@ reports/FIGURE_PLAN.md            # 本阶段定稿：放置/body_must/absorbed_
 - **几何图**：按需画，不按问数凑。几何关系值得解释才画；几何不同的模型可以各一张
   （共用域一张、动域另起一张；文件名是命名示例，实际数量由本题模型决定）。同一模型
   需要拆成多张时，每张必须回答不同问题（整体/局部/剖面/参数化），不强制合并；没有
-  几何/物理对象的问不配图。每张 180 mm 设计画布、多视角；正文按 163.2 mm 置入并确认
-  字号可读；真正重复（同一问题/同一视图）的旧图必须删掉
-  PDF/SVG/PNG/scene.json 并从 manifest 移除（不要 included=false 留档）。生成器
-  `figures/make_geometry_split.py`；每张跑 `qa_physical3d.py`，并把结果合并写
+  几何/物理对象的问不配图。二维局部、截面与尺寸关系用等比例矢量图。物理立体图每张用
+  180 mm 多视角画布，正文按 163.2 mm 置入检查字号。真正重复（同一问题/同一视图）的旧图
+  删掉 PDF/SVG/PNG/scene.json 并从 manifest 移除。仅物理立体图逐张跑 `qa_physical3d.py`，
+  并把结果合并写
   `reports/FIG_GEOMETRY_3D_QA.json`（`ok=true`，`parts` 用本题的 part 名；每个 part 里
   保留 qa_physical3d 的原始 `report`（嵌套 `pdf`/`png`/`scene`），交付层会递归读
   `errors`/`warnings`，只写顶层空数组会漏掉真实 QA 问题）。
@@ -382,9 +386,10 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
 
 1. 选型链：读 `reports/CLAIMS.json` + `figures/DATA_MANIFEST.json` → 跑
    `python skills/research-figures/director/recommend_panels.py --claims reports/CLAIMS.json
-   --manifest figures/DATA_MANIFEST.json --out reports/panel_candidates.json`
-   生成候选池 → 写 `reports/figure_map.json`（每个面板写 `atlas` / `bundle` /
-   `field_map` / `why`；主图写 `alternatives`）→
+   --manifest figures/DATA_MANIFEST.json --out reports/panel_candidates.json
+   --shortlist-out reports/panel_shortlist.json --quiet`
+   生成候选池 → 先读短名单 → 写 `reports/figure_map.json`（每个面板写 `atlas` / `bundle` /
+   `field_map` / `why`；主图写 `alternatives`）→ 运行上文 `plan_colors.py` →
    `python skills/research-figures/director/build_specs.py --claims reports/CLAIMS.json
    --map reports/figure_map.json --out figures/spec` 生成 spec。
 2. `figures/spec` 是**本阶段的产物**；**不许改** `figures/data`、
@@ -417,7 +422,7 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
 
 ### 1. 数据驱动选图（triage）
 
-先读 `figures/DATA_MANIFEST.json`、`reports/CLAIMS.json`、`reports/panel_candidates.json`、
+先读 `figures/DATA_MANIFEST.json`、`reports/CLAIMS.json`、`reports/panel_shortlist.json`、
 `figures/data/*.npz` 与 `reports/FIGURE_TASKS.md`（④ 的任务清单；返修时看
 `DRAWIO_REPORT.md` / `FIGURE_POLISH_QUEUE.json`，不要读旧 `FIGURE_PLAN.md` 当输入），
 对每张图回答：
@@ -470,8 +475,12 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
 
 每个主图至少比较 **2 个不同家族的候选**（不是 2 个配色）。候选图一律渲染到
 `tmp/figures/<figure_id>/cand_<n>.png`，**不要**写 `figures/`、不要 `save_figure`；
-看完再选一个定稿。候选可以换 atlas / 拆面板 / 改 layout / 改坐标范围（直接改
-`reports/figure_map.json` 与 `figures/spec/<id>.json`）。
+首次试画用
+`python skills/research-figures/director/preview_panels.py --root . --figure <图ID>`，
+打开 `tmp/figures/<图ID>/preview.png` 检查标注、留白和主辅层级。失败时按终端报错只修该图，
+重建 spec 与 panel_plan 后再预览。
+需要换编码时沿用同一冻结证据试画。已经选好面板时，重点图按 `references/explanation.md`
+用 `preview_panels.py --candidate` 比较构图。选定后再把构图写回 `figure_map` 并重建 spec、panel_plan。
 `fig_roadmap` 不适用「2 个配色」——按 §5A 生成 3–4 个**不同结构**的候选（路由树 / 泳道 / 变体）。
 
 ### 3. 自评（打开实际 PNG，在最终物理尺寸看）
@@ -758,8 +767,8 @@ draw.io 整图（技术路线、流程）仍走本节的 schematic/流程图路�
   三维图的具体后端与自检见下面的「第五类非数据图」和
   `references/physical-3d.md`。
 - 小 —— 普通小图（流程/结构/数据流）半栏以内（≈80mm）；**第五类物理立体图例外**：
-  按 `references/physical-3d.md` 的物理立体图口径，同模型合并、不同模型分开，
-  每张 **180 mm 设计画布、多视角**，正文按 163.2 mm 置入并确认字号可读；不要为了“半栏/双面板 120mm”把物理几何压小或硬塞。
+  按 `references/physical-3d.md` 的物理立体图口径，按问题判重、不同模型分开，
+  每张 **180 mm 设计画布、多视角**，正文按 163.2 mm 置入检查字号。
   小图的作用是"把一句话讲清楚"，不是第二个展台。两张同构的小图并排放
   （`9Paper-writing` 用 `\paperfigurepair`），别各占一个整栏位置。
 - **节点更少**：小图节点 ≤ 8 个、层级 ≤ 3 层。节点超标的流程图应按此精简

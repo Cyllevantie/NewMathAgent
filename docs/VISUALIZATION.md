@@ -44,6 +44,7 @@ colorbar_label / xlabel / ylabel`；这 6 个键有回归覆盖。其余可选�
 `claim_id`、`atlas`（见 `skills/research-figures/atlas/INDEX.md`）、`fields`、`why`。然后跑
 
 ```text
+python skills/research-figures/director/plan_colors.py --root . --map reports/figure_map.json
 python skills/research-figures/director/build_specs.py --claims reports/CLAIMS.json --map reports/figure_map.json --out figures/spec
 python skills/research-figures/director/build_panel_plan.py --claims reports/CLAIMS.json --map reports/figure_map.json --out reports/panel_plan.json
 python skills/research-figures/director/build_visual_review.py --map reports/figure_map.json --plan reports/panel_plan.json --out reports/VISUAL_REVIEW.md

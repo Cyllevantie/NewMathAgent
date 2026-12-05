@@ -20,15 +20,14 @@ DEFAULT_HEIGHT = 100.0
 if str(ROOT / "director") not in sys.path:
     sys.path.insert(0, str(ROOT / "director"))
 
-from bind_panel import atlas_manifest, required_fields  # noqa: E402
-from color import named_panel_colors  # noqa: E402
+from bind_panel import atlas_manifest, d95_axis_defaults, required_fields  # noqa: E402
 from custom_panels import (is_custom, is_literal,  # noqa: E402
                            family_of as custom_family,
                            infer_based_on,
                            required_fields as custom_fields)
 if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
-from lib.visualization import field_color
+from plan_colors import field_color_identity, field_key, figure_manifest, panel_colors
 from lib.visualization.explanation import validate as validate_explanation
 
 OPTIONAL_FIELDS = {"labels", "style", "threshold", "level", "annotations", "reference",
@@ -182,32 +181,6 @@ def _atlas_families() -> dict[str, str]:
             for row in (data.get("figures") or []) if isinstance(row, dict)}
 
 
-def _field_color_identity(panel, manifest):
-    fields = panel.get("field_map") or {}
-    for key in ("z", "matrix", "values", "value"):
-        ref = fields.get(key)
-        if isinstance(ref, dict):
-            ref = ref.get("field")
-        if not isinstance(ref, str):
-            continue
-        bundle = (manifest.get("figures") or {}).get(panel.get("bundle"), {})
-        metadata = ((bundle.get("data") or {}).get("fields") or {}).get(ref)
-        if isinstance(metadata, dict):
-            return {"field": ref, "unit": metadata.get("unit", ""),
-                    "quantity": metadata.get("quantity", "")}
-    return {}
-
-
-def _color_registry(root):
-    path = Path(root) / "config" / "visualization.json" if root else None
-    if not path or not path.is_file():
-        return {}
-    try:
-        return _load(path).get("quantity_cmap") or {}
-    except (OSError, ValueError):
-        return {}
-
-
 def _semantic_colors(root) -> dict[str, str]:
     path = Path(root) / "config" / "visualization.json" if root else None
     if not path or not path.is_file():
@@ -216,20 +189,6 @@ def _semantic_colors(root) -> dict[str, str]:
         return dict(_load(path).get("semantic_colors") or {})
     except (OSError, ValueError):
         return {}
-
-
-def _field_color_plan(figures, manifest, root):
-    identities = []
-    for figure in figures:
-        for panel in figure.get("panels") or []:
-            if not isinstance(panel, dict):
-                continue
-            identity = _field_color_identity(panel, manifest)
-            if identity:
-                identities.append(identity)
-    if not identities:
-        return {}
-    return field_color.plan(identities, _color_registry(root))
 
 
 def build(claims_doc: dict, map_doc: dict, out_dir: Path, *, root=None) -> list[Path]:
@@ -247,10 +206,9 @@ def build(claims_doc: dict, map_doc: dict, out_dir: Path, *, root=None) -> list[
     atlas_families = _atlas_families()
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
-    series_colors = named_panel_colors(figures, root)
-    manifest_path = Path(root) / "figures" / "DATA_MANIFEST.json" if root else None
-    manifest = _load(manifest_path) if manifest_path and manifest_path.is_file() else {}
-    planned_colors = _field_color_plan(figures, manifest, root)
+    data_manifest = figure_manifest(root)
+    language = _paper_language(root)
+    series_colors, planned_colors = panel_colors(figures, data_manifest, root)
     for fig in figures:
         problems = validate_explanation(fig, root)
         if problems:
@@ -292,8 +250,7 @@ def build(claims_doc: dict, map_doc: dict, out_dir: Path, *, root=None) -> list[
                         f"{fid}/{pid}: atlas {atlas!r} 不在 claim {cid!r} 的候选池；"
                         "support 必须从池内选，池内无编码时用 custom:<primitive> + based_on；"
                         "只有主图 hero 才能写 off_pool_reason 后留在池外")
-            options = _normalise_options(panel.get("options") or {},
-                                         _paper_language(root))
+            options = _normalise_options(panel.get("options") or {}, language)
             if color_map:
                 # Color semantics are not specific to one figure kind: a
                 # metric/series map must reach every template that can draw
@@ -319,13 +276,11 @@ def build(claims_doc: dict, map_doc: dict, out_dir: Path, *, root=None) -> list[
             colors = series_colors.get((fig.get("figure_id"), panel_index))
             if colors:
                 options["series_colors"] = colors
-            identity = _field_color_identity(panel, manifest)
+            identity = field_color_identity(panel, data_manifest)
             if identity:
                 options["_field_color_identity"] = identity
                 if "cmap" not in options:
-                    key = field_color.identity(
-                        identity.get("quantity") or identity.get("field") or "",
-                        identity.get("unit") or "", "")
+                    key = field_key(identity)
                     if key in planned_colors:
                         options["cmap"] = planned_colors[key]
             synth = panel.get("synth")
@@ -422,6 +377,11 @@ def build(claims_doc: dict, map_doc: dict, out_dir: Path, *, root=None) -> list[
                            if name not in field_map and name not in OPTIONAL_FIELDS]
             if missing:
                 raise ValueError(f"{fid}/{pid}: field_map 缺模板必填字段 {missing}")
+            if atlas == "D95" and not {"xlabel", "ylabel"} <= options.keys():
+                bundle = (data_manifest.get("figures") or {}).get(panel.get("bundle")) or {}
+                for name, value in d95_axis_defaults(
+                        field_map, bundle, root=root, language=language).items():
+                    options.setdefault(name, value)
             entry = {
                 "panel_id": pid, "role": panel.get("role"),
                 "claim_id": cid, "atlas": atlas,
@@ -474,8 +434,21 @@ def main(argv=None) -> int:
     ap.add_argument("--map", required=True)
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
-    written = build(_load(Path(args.claims)), _load(Path(args.map)), Path(args.out),
-                    root=Path(args.map).resolve().parent.parent)
+    map_path = Path(args.map).resolve()
+    root = map_path.parent.parent
+    registry = None
+    if map_path.relative_to(root).as_posix() == "reports/figure_map.json":
+        import build_synth_registry
+        registry = build_synth_registry.build(root)
+        if registry["issues"]:
+            for issue in registry["issues"]:
+                print(f"合成图登记失败：{issue}", file=sys.stderr)
+            return 1
+    written = build(_load(Path(args.claims)), _load(map_path), Path(args.out),
+                    root=root)
+    if registry is not None and (registry["entries"]
+                                 or (root / build_synth_registry.REGISTRY_REL).exists()):
+        build_synth_registry.write_registry(root, registry)
     for path in written:
         print(path)
     return 0

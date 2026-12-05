@@ -245,6 +245,40 @@ def intersect_objects(refs, objects: dict[str, dict]) -> list[tuple[float, float
     return result
 
 
+def verified_convex_overlap(left, right, reported_area) -> list[tuple[float, float]]:
+    """Return a positive intersection only when strict convex boundaries and area agree."""
+    try:
+        arrays = [np.asarray(points, dtype=float) for points in (left, right)]
+        area = np.asarray(reported_area, dtype=float)
+    except (TypeError, ValueError):
+        return []
+    if (area.size != 1 or not 0 < area.item() < math.inf
+            or any(points.ndim != 2 or points.shape[1] != 2 or len(points) < 3
+                   or not np.isfinite(points).all() for points in arrays)):
+        return []
+
+    # Translate before comparing areas to avoid cancellation far from the origin.
+    origin = arrays[0][0]
+    boundaries = []
+    for points in arrays:
+        if np.array_equal(points[0], points[-1]):
+            points = points[:-1]
+        loop = orient_ccw(points - origin)
+        hull = convex_hull(loop)
+        if len(hull) < 3 or len(hull) != len(loop):
+            return []
+        first = loop.index(hull[0])
+        if loop[first:] + loop[:first] != hull:
+            return []
+        boundaries.append(hull)
+
+    intersection = clip_polygon(*boundaries)
+    calculated = polygon_area(intersection)
+    if not (calculated > 0 and math.isclose(calculated, area.item(), rel_tol=1e-8)):
+        return []
+    return [(float(x + origin[0]), float(y + origin[1])) for x, y in intersection]
+
+
 def ring_sites(center, ring_radius: float, n: int,
                start_angle: float = 90.0) -> list[tuple[float, float]]:
     """One centre site plus ``n`` equally spaced sites on a circle."""

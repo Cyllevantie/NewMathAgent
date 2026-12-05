@@ -41,6 +41,14 @@ def _hash(payload: dict) -> str:
     return hashlib.sha1(_canonical(payload).encode("utf-8")).hexdigest()[:10]
 
 
+def content_id(ir: Mapping) -> str:
+    """Identify the renderable IR content independently of claim and layout."""
+    payload = {key: ir.get(key) for key in ("based_on", "family", "bundle",
+                                            "mark", "bindings")}
+    payload["ops"] = ir.get("ops") or []
+    return f"synth:{payload['family']}:{_hash(payload)}"
+
+
 def _mark(profile: dict, bindings: dict) -> dict:
     atlas = str(profile.get("atlas") or "")
     ident = str(profile.get("id") or "")
@@ -331,13 +339,8 @@ def build_ir(plan: dict, profile: dict, *, claim_id: str | None = None,
         height = max(height, 88.0)
     return {
         "schema_version": 1,
-        "id": f"synth:{plan.get('family')}:{_hash(payload)}",
-        "based_on": profile.get("atlas"),
-        "family": family,
-        "bundle": plan.get("bundle"),
-        "mark": mark,
-        "bindings": bindings,
-        "ops": plan.get("ops") or [],
+        "id": content_id(payload),
+        **payload,
         "layout": {"width_mm": width, "height_mm": height},
         "provenance": {
             "claim_id": claim_id,
@@ -608,15 +611,7 @@ def validate_ir(ir: dict, *, root=None) -> dict:
         if name == "derive" and str(op.get("derive_op") or "") not in D.OPS:
             issues.append(f"ops[{index}].derive_op={op.get('derive_op')!r}")
     if ir.get("family") and ident.startswith("synth:"):
-        payload = {
-            "based_on": ir.get("based_on"),
-            "family": ir.get("family"),
-            "bundle": ir.get("bundle"),
-            "mark": ir.get("mark"),
-            "bindings": ir.get("bindings"),
-            "ops": ir.get("ops") or [],
-        }
-        expected = f"synth:{ir.get('family')}:{_hash(payload)}"
+        expected = content_id(ir)
         if ident != expected:
             issues.append(f"id hash 不匹配：{ident!r} != {expected!r}")
     issues.extend(check_ir_literals(ir, root=root))

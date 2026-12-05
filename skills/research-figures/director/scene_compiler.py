@@ -8,7 +8,6 @@ vertices.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import sys
@@ -1066,25 +1065,26 @@ def scene_payload(entry: dict) -> dict:
 def build_scene_ir(scene: dict, *, scene_id: str = "scene",
                    claim_id: str | None = None) -> dict:
     """Wrap a scene as a schematic synthesis IR (validated at build time)."""
+    from synthesis_ir import content_id
+
     compile_scene(scene)
-    digest = hashlib.sha1(json.dumps(
-        {"scene": scene, "scene_id": scene_id},
-        ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:10]
-    mark = {"type": "schematic", "kind": "scene", "params": scene,
-            "template": "scene:" + str(scene_id)}
-    return {
-        "schema_version": 1,
-        "id": "synth:scene:" + digest,
-        "based_on": "scene:" + str(scene_id),
+    template = "scene:" + str(scene_id)
+    payload = {
+        "based_on": template,
         "family": "mechanism",
         "bundle": "",
-        "mark": mark,
-        "bindings": {"schematic": {"kind": "literal",
-                                   "value": str(scene_id)}},
+        "mark": {"type": "schematic", "kind": "scene", "params": scene,
+                 "template": template},
+        "bindings": {"schematic": {"kind": "literal", "value": str(scene_id)}},
         "ops": [],
+    }
+    return {
+        "schema_version": 1,
+        "id": content_id(payload),
+        **payload,
         "layout": {"width_mm": 110.0, "height_mm": 82.0},
         "provenance": {"claim_id": claim_id,
-                       "template": "scene:" + str(scene_id),
+                       "template": template,
                        "template_name": "scene preset",
                        "plan_cost": 0,
                        "plan_reasons": ["scene:literal-preset"]},

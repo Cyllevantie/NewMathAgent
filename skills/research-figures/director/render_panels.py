@@ -653,45 +653,26 @@ def render_bound(fig, specs, *, root, project_root=None,
     ``make_figures.py`` gets specs from ``build_specs``; this helper loads the
     named bundle once and lets ``bind_panel`` construct each template's data.
     """
-    import numpy as np
-    from director.bind_panel import bind_panel
+    from director.bind_panel import bind_bundle_panel, load_bundle
 
     root = Path(root)
-    panel_ctx = ctx or studio.context(project_root or root)
+    templates = Path(project_root or root)
+    panel_ctx = ctx or studio.context(templates)
     bundles = {}
     bound = []
     for item in specs:
-        item = dict(item)
         if "data" not in item:
             name = str(item.get("bundle") or "")
             if not name:
                 raise ValueError(f"面板 {item.get('panel_id')}: 缺 bundle")
             if name not in bundles:
-                path = root / "figures" / "data" / f"{name}.npz"
-                with np.load(path) as npz:
-                    bundles[name] = {key: npz[key] for key in npz.files}
+                bundles[name] = load_bundle(root, name)
             bundle = studio._translate_bundle(bundles[name], panel_ctx)
-            atlas = str(item.get("atlas") or item.get("index") or "")
-            bind_opts = {key: value for key, value in (item.get("options") or {}).items()
-                         if key not in {"panel_title", "color_family", "color_scope",
-                                        "series_colors", "_field_color_identity"}}
-            if custom_panels.is_custom(atlas):
-                if item.get("synth"):
-                    item["data"] = {}
-                else:
-                    item["data"] = custom_panels.bind_custom(
-                        atlas, item.get("field_map") or {}, bundle, root=root)
-                    item["kwargs"] = custom_panels.bind_options(
-                        atlas, {**bind_opts, **(item.get("kwargs") or {})}, root=root)
-            else:
-                from director.bind_panel import bind_options
-                item["kwargs"] = bind_options(
-                    project_root or root, atlas, item.get("kwargs") or {}, data_root=root)
-                item["data"] = bind_panel(
-                    project_root or root, atlas,
-                    item.get("field_map") or {}, bundle,
-                    options=bind_opts, data_root=root)
-        bound.append(item)
+            try:
+                item = bind_bundle_panel(item, bundle, root=root, project_root=templates)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"面板 {item.get('panel_id')}（{item.get('atlas')} / {name}）：{exc}") from exc
+        bound.append(dict(item))
     return render(fig, bound, width_mm=width_mm, height_mm=height_mm,
                   ctx=panel_ctx, strict_outside=strict_outside,
                   outside_warnings=outside_warnings)

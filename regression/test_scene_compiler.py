@@ -19,6 +19,7 @@ import geom_design as D  # noqa: E402
 import geometry_kernel as G  # noqa: E402
 import scene_compiler as C  # noqa: E402
 import synthesis_candidates as SC  # noqa: E402
+import synthesis_ir as I  # noqa: E402
 from render_scene import render  # noqa: E402
 from render_synth import render_ir  # noqa: E402
 
@@ -639,7 +640,7 @@ class SceneCompilerTests(unittest.TestCase):
                 encoding="utf-8-sig"))
         ir = C.build_scene_ir(payload, scene_id="three_circle_common")
         self.assertEqual(ir["mark"]["kind"], "scene")
-        self.assertTrue(ir["id"].startswith("synth:scene:"))
+        self.assertTrue(ir["id"].startswith("synth:mechanism:"))
         with tempfile.TemporaryDirectory(prefix="scene_ir_") as td:
             out = Path(td) / "scene_ir.png"
             render_ir(ir, PROJECT, out)
@@ -652,6 +653,12 @@ class SceneCompilerTests(unittest.TestCase):
         items = SC._mechanism_items(claim, {}, {}, limit=3)
         templates = [item["synth"]["template"] for item in items]
         self.assertIn("scene:three_station_common", templates)
+        scene = next(item for item in items
+                     if item["synth"]["template"] == "scene:three_station_common")
+        ir = scene["synth"]["ir"]
+        verdict = I.validate_ir(ir)
+        self.assertTrue(verdict["ok"], verdict["issues"])
+        self.assertEqual(scene["atlas"], "custom:" + ir["id"])
         claim = {"claim_id": "c2", "claim_type": "mechanism",
                  "statement": "中心站与六个环向检测站按 Voronoi 划分责任区"}
         items = SC._mechanism_items(claim, {}, {}, limit=3)

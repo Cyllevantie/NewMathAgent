@@ -1,6 +1,6 @@
 ---
 name: 8Figure-gate
-description: "绘图门禁（7Route-diagram 之后）：复核全部图的选型、可读性与正文一致性；机械项由驱动跑 visualization audit、figure_lock、director gate、audit_studio 等检查。只判不改：画法/构图 FAIL 回 ⑦；复核发现的数据问题记 KNOWN_DATA_ISSUES，严重时 withheld；机械地板报出的 [lock:data] 由驱动转 ⑤，⑧ 不直接回退。"
+description: "绘图门禁（7Route-diagram 之后）：复核全部图的选型、可读性与正文一致性；机械项由驱动跑 visualization audit、figure_lock、director gate、audit_studio 等检查。只判不改：画法/构图 FAIL 回 ⑦；复核发现的数据问题记 KNOWN_DATA_ISSUES，严重时 withheld；冻结输入异常由驱动挂起，保留证据等人工确认。"
 allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob
 ---
 
@@ -91,7 +91,7 @@ python skills/research-figures/director/check_visual_repetition.py --map reports
 **claim 覆盖/面板 role/重复证据/spec 归属/图例·配色·密度·末行居中**、`check_figure_mix.py`
 的**重复图/atlas 家族计数**、`check_figure_plan.py` 的
 图计划覆盖/`body_must`/`absorbed_by`、`check_layout.py --flow` 的流程图连通性）：
-它报问题就直接判 FAIL，不看你的裁决。`director/gate.py` 对**既无 `CLAIMS.json` 又无
+机械检查报问题即判 FAIL。当前版本的侧车若有上游阻塞项，驱动同时保留两类证据并挂起。`director/gate.py` 对**既无 `CLAIMS.json` 又无
 `figure_map.json`** 的工作区按 legacy 跳过；两者缺一即硬失败（半张图映射不许过）。
 
 缺成图时按实际缺失项写裁决，图面目检记为未验证。机械检查读驱动结果，权限失败的命令不反复重试。
@@ -154,7 +154,7 @@ python skills/research-figures/data-figures/scripts/audit_studio.py --root .
 | 一张大图 | 图 1（分析流程图）是唯一的整栏大图；其余非数据图半栏以内（**例外：第五类物理立体图 `fig_geometry_<part>` 按物理立体图口径每张 180 mm 设计画布、多视角，正文按 163.2 mm 置入并确认字号仍可读，不算“第二张展台”**），**配色沿用 `roadmap_style` 的同一套语义色**（低饱和、灰度可读）；同类同色、同语义同色；**有文字的节点不能是中性灰**（灰只给虚线容器/箭头），`check_roadmap_design.py` 会打回 | 大图缩到 0.7 栏、节点字糊掉；小图用高饱和装饰色抢图 1 的注意力；检验带整排灰框 |
 | 语言 | **所有图种**（主图/支撑图/流程图/SCI 模板拼图）图内解释性文字与模板一致（以 `reports/FIGURE_CONTEXT.json` 的 `language` 为准：中文模板中文、英文模板英文）；**风格名/化合物列名/感官维度/模块名也要用 `reports/FIGURE_LABELS.json` 翻译**（`ctx.data_label`/`P.data_label`），不能拿“数据标签可保留原文”当豁免；方法名/单位符号可保留拉丁写法；普通数据标签和 roadmap 顶点不写等号描述；几何/机理对象的必要短数学标注按 `language.md` §9 绑定用途和来源；渲染后由 `language_check` 抓英文说明句、未映射数据标签和等号 | 中文论文里全英文标题/图例/说明；`Tripel`、`isopentyl_acetate`、`alcohol` 直接上图；`迁移后 = 源值`、`J = 0.5`、`n=12,500` |
 | 画风 | 数据图的配色/字体/字号/面板短描述走 `skills/research-figures/data-figures/assets/style.tokens.json`；主图按 atlas 共享样式（`atlas_runtime/studio.py` 的 `studio.context`）取语义色与字号，配色分配走 `director/color.py`；≥5 序列同时用线型/标记 | 每张图一套 rcParams；红蓝只靠色相区分；图内出现 a/b/c 字母或整图标题（`figure_text_guard` 应已拦截） |
-| 来源数据 | 每个面板有 `figures/source_data/<id>__<panel>.csv`；meta 有 counts/intervals/exclusions；source_data 表头与 spec 的 xlabel/unit 一致（不一致按 `diagram` 交 ⑦）；`[lock:data]` 交 ⑤（再由 ⑤ 回 ④），`[lock:contract]` 回 ⑦ 把 spec 改回 manifest 的值/编码集合；只有 manifest 本身要改语义才经 ⑤ 回 ④ | 只有 PNG，数值无法追溯；source_data 表头还是旧词；bundle/spec 被改过 |
+| 来源数据 | 每个面板有 `figures/source_data/<id>__<panel>.csv`；meta 有 counts/intervals/exclusions；source_data 表头与 spec 的 xlabel/unit 一致（不一致按 `diagram` 交 ⑦）；`[lock:data]` 冻结输入异常由驱动挂起等人工确认；`[lock:contract]` 回 ⑦ 把 spec 改回 manifest 的值/编码集合 | 只有 PNG，数值无法追溯；source_data 表头还是旧词；bundle/spec 被改过 |
 
 完整的选型/语言/统计/来源数据清单见 `../research-figures/data-figures/references/qa.md`；本阶段按它逐张核，
 但**仍然只判不改**。
@@ -169,6 +169,8 @@ python skills/research-figures/data-figures/scripts/audit_studio.py --root .
 ## 后台任务
 
 ⑧ 默认单 agent，不得开 Workflow/Agent 面板（`stage_discipline.md` 十）。若上游遗留下后台任务，交卷前确认它已结束；等不及就显式 `TaskStop`，不要把"剩下的复核"留给下一轮。
+
+对 `VISUAL_REVIEW.md`「重点图精修」中点名的图，打开同宽小样与成品。沿记录的读者问题复述主结论或计算关系，并核对首选是否解决记录中的遮挡、比较口径或主次问题。编译前按预计置入宽度检查图面。影响结论或达到现有硬判据的问题按原 issues 处理，其余美观建议进现有 polish queue；缺少可比较小样作为复核说明。
 
 ## 必须产出
 

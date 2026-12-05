@@ -36,7 +36,7 @@ def _panel(**overrides):
     return panel
 
 
-def _run(map_doc, *, candidates=None, manifest=None):
+def _run(map_doc, *, candidates=None, manifest=None, arrays=None):
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         (root / "reports").mkdir()
@@ -58,6 +58,11 @@ def _run(map_doc, *, candidates=None, manifest=None):
                                            "y": {"unit": "", "shape": [4]},
                                            "m": {"unit": "", "shape": [4]}}}},
             }}, ensure_ascii=False), encoding="utf-8")
+        if arrays is not None:
+            import numpy as np
+
+            (root / "figures" / "data").mkdir()
+            np.savez(root / "figures" / "data" / "b1.npz", **arrays)
         report = Report("figure_map")
         F.check(SimpleNamespace(claims=str(root / "reports" / "CLAIMS.json"),
                                 map_path=str(root / "reports" / "figure_map.json")),
@@ -415,6 +420,153 @@ class FigureMapBindingTests(unittest.TestCase):
         result = _run(_figure(panel, figure_level="support", panels=[panel, second]))
         self.assertFalse(any(i["code"] == "support_encoding_repeated"
                              for i in result["issues"]))
+
+    def test_binding_single_series_uses_the_renderer_container_contract(self):
+        arrays = {"t": [0, 1, 2, 3], "y": [0.0, 1.0, 1.6, 2.0]}
+        candidates = {"claims": [{"claim_id": "C1", "candidates": [{"atlas": "D95"}]}]}
+        for field_map, expected in (
+            ({"series": {"x": "t", "y": "y"}}, False),
+            ({"series": {"form": "list", "x": "t", "y": ["y"]}}, True),
+        ):
+            with self.subTest(field_map=field_map):
+                result = _run(_figure(_panel(atlas="D95", field_map=field_map)),
+                              candidates=candidates, arrays=arrays)
+                self.assertEqual(result["ok"], expected, result)
+                if not expected:
+                    self.assertIn("panel_binding_failed",
+                                  [issue["code"] for issue in result["issues"]])
+
+    def test_binding_region_lists_use_the_renderer_container_contract(self):
+        arrays = {"a": [[0, 0], [2, 0], [0, 2]], "b": [[1, 1], [3, 1], [1, 3]]}
+        manifest = {"schema_version": 2, "figures": {
+            "b1": {"data": {"fields": {"a": {}, "b": {}}}},
+        }}
+        candidates = {"claims": [{"claim_id": "C1", "candidates": [{"atlas": "D115"}]}]}
+        for field_map, expected in (
+            ({"regions": {"a": "a", "b": "b"}}, False),
+            ({"regions": {"list": [{"dict": {"xy": "a"}}, {"dict": {"xy": "b"}}]}}, True),
+        ):
+            with self.subTest(field_map=field_map):
+                result = _run(_figure(_panel(atlas="D115", field_map=field_map)),
+                              candidates=candidates, manifest=manifest, arrays=arrays)
+                self.assertEqual(result["ok"], expected, result)
+                if not expected:
+                    self.assertIn("panel_binding_failed",
+                                  [issue["code"] for issue in result["issues"]])
+
+    def test_preview_draws_bound_numpy_polygons_without_registering(self):
+        import numpy as np
+        from director.preview_panels import preview
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / "figures" / "data"
+            reports = root / "reports"
+            data.mkdir(parents=True)
+            reports.mkdir()
+            bundle = data / "b1.npz"
+            np.savez(bundle, a=[[0, 0], [2, 0], [0, 2]], b=[[1, 1], [3, 1], [1, 3]])
+            before = bundle.read_bytes()
+            field_map = {"regions": {"list": [
+                {"dict": {"xy": "a"}}, {"dict": {"xy": "b"}},
+            ]}}
+            panel = _panel(atlas="D115", field_map=field_map)
+            fig = _figure(panel)
+            BS.build(_claims(), fig, root / "figures" / "spec")
+            plan = {"figures": [{"figure_id": "F1", "width_mm": 160, "height_mm": 100,
+                                "panels": [{"panel_id": "a", "atlas": "D115",
+                                            "rect_mm": [12, 12, 136, 76]}]}]}
+            context_path = reports / "FIGURE_CONTEXT.json"
+            context_path.write_text(json.dumps({"width_mm": 160, "half_width_mm": 80}),
+                                    encoding="utf-8")
+            plan_path = reports / "panel_plan.json"
+            plan["figures"][0]["width_mm"] = 150
+            plan_path.write_text(json.dumps(plan), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"150.*\[160\.0, 80\.0\]"):
+                preview(root, "F1")
+            self.assertFalse((root / "tmp" / "figures" / "F1" / "preview.png").exists())
+
+            plan["figures"][0]["width_mm"] = 159.5
+            plan_path.write_text(json.dumps(plan), encoding="utf-8")
+            output = preview(root, "F1")
+            self.assertEqual(output, root / "tmp" / "figures" / "F1" / "preview.png")
+            self.assertTrue(output.read_bytes().startswith(b"\x89PNG"))
+
+            context_path.unlink()
+            plan["figures"][0]["width_mm"] = 150
+            plan_path.write_text(json.dumps(plan), encoding="utf-8")
+            self.assertEqual(preview(root, "F1"), output)
+            self.assertEqual(bundle.read_bytes(), before)
+            self.assertFalse((root / "figures" / "manifest.json").exists())
+
+    def test_layout_candidates_render_same_data_and_scene_at_placement_width(self):
+        import numpy as np
+        from PIL import Image
+        from director import build_panel_plan
+        from director.preview_panels import DPI, preview
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / "figures" / "data"
+            reports = root / "reports"
+            drafts = root / "tmp" / "figures" / "F1"
+            for folder in (data, reports, drafts):
+                folder.mkdir(parents=True)
+            bundle = data / "b1.npz"
+            np.savez(bundle, a=[[0, 0], [2, 0], [0, 2]], b=[[1, 1], [3, 1], [1, 3]])
+            data_panel = _panel(atlas="D115", field_map={"regions": {"list": [
+                {"dict": {"xy": "a"}}, {"dict": {"xy": "b"}},
+            ]}})
+            scene_panel = _panel(panel_id="b", role="mechanism", atlas="custom:scene",
+                                 scene={"xlim": [-2, 2], "ylim": [-2, 2], "objects": [
+                                     {"id": "region", "type": "circle",
+                                      "center": [0, 0], "r": 1},
+                                 ]})
+            figure_map = _figure(data_panel, panels=[data_panel, scene_panel])
+            spec_dir = root / "figures" / "spec"
+            BS.build(_claims(), figure_map, spec_dir)
+            map_path = reports / "figure_map.json"
+            map_path.write_text(json.dumps(figure_map), encoding="utf-8")
+            plan_path = reports / "panel_plan.json"
+            plan = build_panel_plan.build(_claims(), figure_map)
+            plan_path.write_text(json.dumps(plan), encoding="utf-8")
+            (reports / "FIGURE_CONTEXT.json").write_text(
+                json.dumps({"width_mm": 160, "half_width_mm": 80}), encoding="utf-8")
+            inputs = (bundle, map_path, plan_path, spec_dir / "F1.json")
+            before = {path: path.read_bytes() for path in inputs}
+
+            samples = []
+            for name, layout, order in (
+                ("side", "side_by_side", ["a", "b"]),
+                ("stack", "stack", ["b", "a"]),
+            ):
+                (drafts / f"cand_{name}.json").write_text(
+                    json.dumps({"layout": {"mode": layout}, "panel_order": order}),
+                    encoding="utf-8")
+                path = preview(root, "F1", candidate=name, placed_width_mm=80)
+                self.assertEqual(path, drafts / f"cand_{name}.png")
+                with Image.open(path) as sample:
+                    self.assertAlmostEqual(sample.width, 80 * DPI / 25.4, delta=1)
+                    self.assertAlmostEqual(sample.info["dpi"][0], DPI, delta=0.1)
+                    samples.append(sample.tobytes())
+            self.assertNotEqual(*samples)
+            self.assertEqual(before, {path: path.read_bytes() for path in inputs})
+            self.assertFalse((root / "figures" / "manifest.json").exists())
+
+            draft = drafts / "cand_bad.json"
+            for changes, message in (
+                ({"field_map": {"x": "other"}}, "面板与绑定沿用"),
+                ({"panel_order": ["a", "a"]}, "包含现有的每个面板一次"),
+                ({"layout": {"mode": "single"}}, "single 版式仅适合单面板"),
+            ):
+                with self.subTest(changes=changes):
+                    draft.write_text(json.dumps({"layout": {"mode": "stack"}, **changes}),
+                                     encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, message):
+                        preview(root, "F1", candidate="bad", placed_width_mm=80)
+                    self.assertFalse((drafts / "cand_bad.png").exists())
+            with self.assertRaisesRegex(ValueError, "置入预览宽度"):
+                preview(root, "F1", placed_width_mm=float("nan"))
 
     def test_field_map_value_must_exist_in_the_bundle(self):
         result = _run(_figure(_panel(field_map={"series": {"group": "nope",

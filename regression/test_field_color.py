@@ -3,23 +3,28 @@ from __future__ import annotations
 
 import copy
 import importlib.util
+import json
 import sys
+import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
+import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 import numpy as np
 
 PROJECT = Path(__file__).resolve().parents[1]
 ATLAS = PROJECT / "skills" / "research-figures" / "atlas"
-for path in (PROJECT, ATLAS):
+for path in (PROJECT, ATLAS, ATLAS.parent):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
 from atlas_runtime import studio
+from director import build_specs, color, plan_colors
+from director.render_panels import render_bound
 from lib.visualization.field_color import DIVERGING, SEQUENTIAL, identity, plan, resolve
 
 
@@ -77,6 +82,116 @@ class PaletteIdentityTests(unittest.TestCase):
         cmap = resolve("effect_ratio", registry=registry)
         self.assertTrue(np.allclose(cmap([0, 1.0]),
                                     matplotlib.colormaps["Blues"]([0.25, 0.95])))
+
+
+class PaperPalettePlanTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.data = self.root / "figures/data"
+        self.data.mkdir(parents=True)
+        self.specs = self.root / "figures/spec"
+        self.addCleanup(plt.close, "all")
+        x = np.linspace(0.0, 1.0, 4)
+        y = np.linspace(0.0, 2.0, 5)
+        np.savez(self.data / "profiles.npz", r=x, a=2+x, b=3+x, c=4+x)
+        np.savez(self.data / "fields.npz", x=x, y=y, f=np.add.outer(y, x),
+                 d=np.multiply.outer(y, x))
+        manifest = {"figures": {"fields": {"data": {"fields": {
+            "f": {"quantity": "field_f", "unit": "m"},
+            "d": {"quantity": "field_d", "unit": "m"},
+        }}}}}
+        (self.root / "figures/DATA_MANIFEST.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    def _figure(self, figure_id, atlas, bundle, field_map):
+        return {"figure_id": figure_id, "primary_claim": "Q1", "panels": [{
+            "panel_id": "a", "claim_id": "Q1", "role": "hero", "atlas": atlas,
+            "bundle": bundle, "field_map": field_map, "why": "Show the measured values",
+        }]}
+
+    def _profiles(self, figure_id, series):
+        return self._figure(figure_id, "D05", "profiles", {"r": "r", "series": {
+            "form": "values", "label": list(series), "y": list(series.values()),
+        }})
+
+    def _field(self, figure_id, z):
+        return self._figure(figure_id, "D01", "fields", {"x": "x", "y": "y", "z": z})
+
+    def _build(self, figures):
+        build_specs.build({"claims": [{"claim_id": "Q1"}]}, {"figures": figures},
+                          self.specs, root=self.root)
+
+    def _plot(self, figure_id):
+        panels = json.loads((self.specs / f"{figure_id}.json").read_text(encoding="utf-8"))["panels"]
+        panels[0]["rect_mm"] = (5, 5, 150, 90)
+        fig = plt.figure()
+        return render_bound(fig, panels, root=self.root, project_root=PROJECT,
+                            ctx=studio.context(ATLAS))[0]
+
+    def test_plan_keeps_existing_spec_and_render_colors_after_insertions(self):
+        profiles = self._profiles("original_profiles", {"A": "a", "B": "b"})
+        field = self._field("original_field", "f")
+        path = plan_colors.update_plan(self.root, {"figures": [profiles, field]})
+        self._build([profiles, field])
+        original = json.loads(path.read_text(encoding="utf-8"))
+        stable_files = {name: (self.specs / f"{name}.json").read_bytes()
+                        for name in ("original_profiles", "original_field")}
+        expanded = [self._profiles("new_profiles", {"X": "c", "A": "a"}),
+                    self._field("new_field", "d"), profiles, field]
+
+        pending = path.read_bytes()
+        with self.assertRaisesRegex(ValueError, "plan_colors.py"):
+            self._build(expanded)
+        self.assertEqual(path.read_bytes(), pending)
+        plan_colors.update_plan(self.root, {"figures": expanded})
+        self._build(expanded)
+        for name, content in stable_files.items():
+            self.assertEqual((self.specs / f"{name}.json").read_bytes(), content)
+        accepted = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual({name: accepted["series"][name] for name in ("A", "B")}, original["series"])
+        self.assertNotIn(accepted["series"]["X"], original["series"].values())
+        self.assertEqual(accepted["fields"]["field_f"], original["fields"]["field_f"])
+        self.assertNotEqual(accepted["fields"]["field_d"], accepted["fields"]["field_f"])
+
+        old_axes = self._plot("original_profiles")
+        new_axes = self._plot("new_profiles")
+        for axes, labels in ((old_axes, ("A", "B")), (new_axes, ("X", "A"))):
+            self.assertEqual([mcolors.to_hex(line.get_color()) for line in axes.lines],
+                             [mcolors.to_hex(accepted["series"][label]["line"]) for label in labels])
+        for name, quantity in (("original_field", "field_f"), ("new_field", "field_d")):
+            self.assertEqual(self._plot(name).collections[0].cmap.name,
+                             accepted["fields"][quantity]["m"])
+
+    def test_first_plan_preserves_colors_from_existing_director_specs(self):
+        profiles = self._profiles("profiles", {"A": "a", "B": "b"})
+        field = self._field("field", "f")
+        self._build([profiles, field])
+        prior = {name: (self.specs / f"{name}.json").read_bytes() for name in ("profiles", "field")}
+        expanded = [self._profiles("new_profiles", {"X": "c"}),
+                    self._field("new_field", "d"), profiles, field]
+
+        plan_colors.update_plan(self.root, {"figures": expanded})
+        self._build(expanded)
+        for name, content in prior.items():
+            self.assertEqual((self.specs / f"{name}.json").read_bytes(), content)
+
+    def test_specs_without_a_plan_still_work_without_creating_one(self):
+        self._build([self._profiles("profiles", {"A": "a", "B": "b"}), self._field("field", "f")])
+        self.assertFalse((self.root / plan_colors.PLAN_PATH).exists())
+        self.assertEqual(len(self._plot("profiles").lines), 2)
+
+    def test_mixed_bound_names_fill_only_unfamiliar_entries_in_binding_order(self):
+        ctx = studio.context(ATLAS)
+        accepted = {"A": {"line": "#111111", "fill": "#AAAAAA"},
+                    "B": {"line": "#222222", "fill": "#BBBBBB"}}
+        before = copy.deepcopy(ctx.tokens)
+        actual = color.apply_named(ctx, ["B", "unknown", "A"], accepted)
+        for section, key in (("palette", "line"), ("bars", "fill")):
+            colors = actual.tokens[section]["series"]
+            self.assertEqual([colors[0], colors[2]], [accepted["B"][key], accepted["A"][key]])
+            self.assertEqual(len(set(colors)), 3)
+        self.assertEqual(ctx.tokens, before)
 
 
 class FieldRendererTests(unittest.TestCase):

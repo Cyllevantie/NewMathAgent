@@ -631,7 +631,7 @@ class PanelPlanTests(unittest.TestCase):
         plan = B.build(_claims(), doc)
         text = BV.build(doc, plan)
         section = V._design_section(text)
-        self.assertIn("custom:synth:scene:", section)
+        self.assertIn("custom:synth:mechanism:", section)
         self.assertIn("label_tiny", section)
         self.assertIn("soft", section)
 

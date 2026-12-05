@@ -18,6 +18,8 @@ import re
 import sys
 from pathlib import Path
 
+import numpy as np
+
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
@@ -284,6 +286,11 @@ def style_spec(spec: dict, *, preset: str = "paper",
                scene: dict | None = None,
                width_mm: float | None = None) -> dict:
     """Apply the design layer to a template-authored geom spec."""
+    for region in spec.get("regions") or []:
+        if isinstance(region, dict):
+            for key in ("xy", "points"):
+                if isinstance(region.get(key), np.ndarray):
+                    region[key] = region[key].tolist()
     resolve_region_relations(spec)
     infer_roles(spec)
     apply_design(spec, preset=preset, scene=scene, template=True,

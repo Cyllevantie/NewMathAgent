@@ -36,9 +36,20 @@ def _read_json(path: Path):
         return None
 
 
-def _saved_context(root: Path) -> dict:
+def saved_context(root: Path) -> dict:
+    """Read the saved figure context, if it exists."""
     data = _read_json(Path(root) / "reports" / "FIGURE_CONTEXT.json")
     return data if isinstance(data, dict) else {}
+
+
+def paper_width_issue(ctx: dict, width_mm: float | str | None, field: str) -> str | None:
+    """Check the planned or exported canvas against the paper's column widths."""
+    allowed = [float(ctx.get("width_mm", 0))]
+    if ctx.get("half_width_mm"):
+        allowed.append(float(ctx["half_width_mm"]))
+    if not any(abs(float(width_mm or 0) - width) <= 0.5 for width in allowed):
+        return f"{field}={width_mm} 不是模板允许的宽度 {allowed}"
+    return None
 
 
 def _profile_context(root: Path) -> dict:
@@ -114,7 +125,7 @@ def resolve(root: Path, template: str | None = None, width_mm: float | None = No
     root = Path(root).resolve()
     tokens = _read_json(TOKENS_PATH) or {}
     profile = _profile_context(root)
-    saved = {} if template else _saved_context(root)
+    saved = {} if template else saved_context(root)
     reason = "explicit --template" if template else ""
     if not template:
         profile_template = str(profile.get("template") or "").strip()

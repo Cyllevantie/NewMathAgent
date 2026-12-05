@@ -115,11 +115,59 @@ def series_line(entry: dict, values: dict | None, ref: dict | None = None) -> di
             axis = _vector(values.get(x))
             if (axis is not None and axis.shape == array.shape
                     and _same_x(entry, values, (y, y), x)):
-                return _result("ready", bindings={"x": x, "y": y, "field_map": {
+                return _result("ready", bindings={"x": x, "y": y, "fields": [x, y],
+                                                  "field_map": {
                     "series": {"form": "list", "x": x, "y": [y], "label": [y]}}})
     return _result("unsupported", ["line:needs_matching_numeric_coordinate_and_series"])
 
 
+def region_overlap(entry: dict, values: dict | None, ref: dict | None = None) -> dict:
+    """Bind distinct polygon boundaries referenced by one geometry claim."""
+    ref = ref or {}
+    if ref.get("structure") != "geometry":
+        return _result("unsupported", ["regions:needs_geometry_reference"])
+    if values is None:
+        return _result("needs_binding", ["workspace_data_not_checked"])
+    from bind_panel import overlap_coordinate_unit
+    from geometry_kernel import polygon_area, verified_convex_overlap
+
+    mapping = ref.get("fields") or {}
+    declared = mapping.values()
+    fields = entry.get("fields") or {}
+    polygons = []
+    for name in _roles(entry, "geometry"):
+        if name not in declared:
+            continue
+        try:
+            vertices = np.asarray(values.get(name), dtype=float)
+        except (TypeError, ValueError):
+            continue
+        if (vertices.ndim == 2 and vertices.shape[1] == 2 and len(vertices) >= 3
+                and np.isfinite(vertices).all() and polygon_area(vertices) > 0):
+            polygons.append(name)
+
+    if len(polygons) < 2:
+        return _result("unsupported", ["regions:needs_two_polygon_boundaries"])
+    units = {str((fields[name] or {}).get("unit") or "").strip() for name in polygons}
+    if len(units) != 1:
+        return _result("unsupported", ["regions:coordinates_need_same_unit"])
+    field_map = {"regions": {"list": [{"dict": {"xy": name}} for name in polygons]}}
+    names = list(polygons)
+    area_field = mapping.get("intersection_area") or mapping.get("overlap_area")
+    legacy = mapping.get("value")
+    if not area_field and isinstance(legacy, str) and re.fullmatch(
+            r"(?:(?:[a-z0-9]+)_)*(?:intersection|overlap)_area", legacy.lower()):
+        area_field = legacy
+    if (len(polygons) == 2 and isinstance(area_field, str)
+            and overlap_coordinate_unit(entry, polygons, area_field)
+            and verified_convex_overlap(values[polygons[0]], values[polygons[1]],
+                                        values.get(area_field))):
+        field_map["overlap"] = {"dict": {"area": area_field}}
+        names.append(area_field)
+    return _result("ready", bindings={"fields": names, "field_map": field_map})
+
+
+DIRECT_PREDICATES = {"D95": series_line, "D115": region_overlap}
 PREDICATES = {"dual_axis_line": dual_axis_line}
 
 
@@ -150,18 +198,27 @@ def inputs(root: str | Path | None, refs: list[dict], figures: dict) -> list[dic
                 except (OSError, ValueError, TypeError):
                     pass
         out.append({"bundle": bundle, "entry": entry,
-                    "values": cache[bundle], "ref": ref})
+                    "values": cache[bundle], "ref": ref, "root": root})
     return out
 
 
 def candidate(atlas: str, strategy: str, recipe_name: str, sources: list[dict]) -> dict:
     """Verify one concrete input bundle; never merge roles across bundles."""
     results = []
+    direct = DIRECT_PREDICATES.get(atlas)
     for source in sources:
-        if atlas == "D95":
-            result = series_line(source["entry"], source["values"], source["ref"])
-        else:
+        if direct is None:
             result = recipe(recipe_name, source["entry"], source["values"], source["ref"])
+        else:
+            result = direct(source["entry"], source["values"], source["ref"])
+            if result["status"] == "ready":
+                from bind_panel import PROJECT_ROOT, bind_panel
+                try:
+                    bind_panel(PROJECT_ROOT, atlas, result["bindings"]["field_map"],
+                               source["values"], data_root=source.get("root"),
+                               bundle_name=source["bundle"])
+                except (OSError, KeyError, TypeError, ValueError) as exc:
+                    result = _result("unsupported", [f"binding:{exc}"])
         result = {**result, "bundle": source["bundle"]}
         if result["status"] == "ready":
             return result

@@ -135,6 +135,96 @@ class CandidateReadinessTests(unittest.TestCase):
         self.assertTrue(all(candidates[atlas]["readiness"]["status"] == "ready"
                             for atlas in result["shortlist"]))
 
+    def _coverage(self, split=False):
+        fields = {"a": {"roles": ["geometry"], "unit": "m"},
+                  "b": {"roles": ["geometry"], "unit": "m"}}
+        structure = {"kind": "geometry", "a": "a", "b": "b"}
+        polygons = {"a": [[0, 0], [3, 0], [3, 2], [0, 2]],
+                    "b": [[1, 1], [4, 1], [4, 3], [1, 3]]}
+        directory = self.root / "figures" / "data"
+        if split:
+            self.manifest = {"figures": {}}
+            refs = []
+            for name in ("a", "b"):
+                self.manifest["figures"][name] = {
+                    "fields": {name: fields[name]},
+                    "structures": [{"kind": "geometry", name: name}],
+                }
+                refs.append({"bundle": name, "structure": "geometry", "fields": {name: name}})
+                np.savez(directory / f"{name}.npz", **{name: polygons[name]})
+        else:
+            self.manifest = {"figures": {"coverage": {
+                "fields": fields, "structures": [structure],
+            }}}
+            refs = [{"bundle": "coverage", "structure": "geometry", "fields": {"a": "a", "b": "b"}}]
+            np.savez(directory / "coverage.npz", **polygons)
+        self.claims = {"claims": [{"claim_id": "G1", "claim_type": "mechanism",
+                                  "evidence_shape": "geometry",
+                                  "statement": "两个多边形覆盖区的交叠范围。",
+                                  "evidence_refs": refs}]}
+
+    def test_polygons_in_one_bundle_offer_a_verified_overlap_binding(self):
+        self._coverage()
+        claim = self._build(workspace=self.root)
+        self.assertEqual(claim["shortlist"][0], "D115")
+        self.assertEqual(claim["balanced_pick"], "D115")
+        self.assertEqual(claim["candidates"][0]["atlas"], "D115")
+        pick, = R.compact_shortlist({"claims": [claim]})["claims"][0]["ready"]
+        self.assertEqual(pick["fields"], ["a", "b"])
+        with np.load(self.root / "figures/data/coverage.npz") as data:
+            tied = bind_panel(PROJECT, "D115", pick["field_map"], data)
+            np.testing.assert_array_equal(tied["regions"][0]["xy"], data["a"])
+            np.testing.assert_array_equal(tied["regions"][1]["xy"], data["b"])
+
+    def test_overlap_area_must_be_referenced_and_match_the_boundaries(self):
+        self._coverage()
+        entry = self.manifest["figures"]["coverage"]
+        ref = self.claims["claims"][0]["evidence_refs"][0]
+        path = self.root / "figures/data/coverage.npz"
+        with np.load(path) as data:
+            a, b = data["a"], data["b"]
+        tests = (
+            ("overlap_area", "m²", 2, b, True),
+            ("area_result", "m^2", 2, b, True),
+            ("other_area", "m²", 2, b, False),
+            ("overlap_area", "cm²", 2, b, False),
+            ("overlap_area", "m²", 2.5, b, False),
+            ("overlap_area", "m²", 2, b + [4, 0], False),
+            ("overlap_area", "m²", 2, b + [2, 0], False),
+        )
+        for field, unit, value, right, expected in tests:
+            with self.subTest(field=field, unit=unit, value=value, right=right.tolist()):
+                entry["fields"] = {"a": {"roles": ["geometry"], "unit": "m"},
+                                   "b": {"roles": ["geometry"], "unit": "m"},
+                                   field: {"roles": ["value"], "unit": unit}}
+                area_key = "intersection_area" if field == "area_result" else "value"
+                ref["fields"] = {"a": "a", "b": "b", area_key: field}
+                np.savez(path, a=a, b=right, **{field: [value]})
+                manifest_file = self.root / "figures/DATA_MANIFEST.json"
+                manifest_file.write_text(json.dumps(self.manifest), encoding="utf-8")
+                ready = self._build(workspace=self.root)["candidates"][0]["readiness"]
+                binding = ready["bindings"]["field_map"]
+                self.assertEqual("overlap" in binding, expected)
+                if expected:
+                    self.assertEqual(binding["overlap"], {"dict": {"area": field}})
+                    self.assertIn(field, ready["bindings"]["fields"])
+                    with np.load(path) as source:
+                        data = bind_panel(PROJECT, "D115", binding, source,
+                                          data_root=self.root, bundle_name="coverage")
+                        self.assertEqual(data["overlap"]["coordinate_unit"], "m")
+                        self.assertEqual(data["overlap"]["area"].item(), value)
+                        entry["fields"][field]["unit"] = "km²"
+                        manifest_file.write_text(json.dumps(self.manifest), encoding="utf-8")
+                        data = bind_panel(PROJECT, "D115", binding, source,
+                                          data_root=self.root, bundle_name="coverage")
+                        self.assertNotIn("overlap", data)
+
+    def test_polygons_from_multiple_bundles_do_not_form_a_ready_overlap(self):
+        self._coverage(split=True)
+        claim = self._build(workspace=self.root)
+        self.assertNotIn("D115", claim["shortlist"])
+        self.assertFalse(any(row["atlas"] == "D115" for row in claim["candidates"]))
+
     def test_without_workspace_does_not_claim_data_checked(self):
         result = self._build()
         self.assertFalse(result["shortlist"])
@@ -177,10 +267,15 @@ class CandidateReadinessTests(unittest.TestCase):
         with patch.object(R.synth_mod, "pool_enabled", return_value=False), \
                 redirect_stdout(io.StringIO()):
             status = R.main(["--root", str(self.root), "--claims", "reports/CLAIMS.json",
-                             "--out", "reports/pool.json"])
+                             "--out", "reports/pool.json",
+                             "--shortlist-out", "reports/shortlist.json", "--quiet"])
         self.assertEqual(status, 0)
         payload = json.loads((reports / "pool.json").read_text(encoding="utf-8"))
         self.assertIn("D95", payload["claims"][0]["shortlist"])
+        compact = json.loads((reports / "shortlist.json").read_text(encoding="utf-8"))
+        ready, = compact["claims"][0]["ready"]
+        self.assertEqual((ready["atlas"], ready["bundle"], ready["fields"]),
+                         ("D95", "sample", ["t", "a"]))
 
 
 if __name__ == "__main__":

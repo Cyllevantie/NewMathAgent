@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""检查 figure_map.json 的结构与 claim 覆盖。
+"""检查 figure_map.json 的结构、claim 覆盖和实际数据绑定。
 
 对应 PHASE1C_CONTRACT.md 的 reports/figure_map.json 规则：
 每 claim 恰好一张 primary 图、面板 claim_id 存在、main 图恰好一个 hero、
@@ -26,7 +26,7 @@ try:
     )
     from bind_panel import (atlas_manifest, required_fields, field_roles as atlas_field_roles,
                             option_bindings as atlas_option_bindings,
-                            color_capable)
+                            color_capable, bind_bundle_panel, load_bundle)
     from custom_panels import (family_of as custom_family,
                                is_custom, is_literal,
                                field_roles as custom_field_roles,
@@ -51,7 +51,7 @@ except ModuleNotFoundError:  # 以 director.check_figure_map 方式导入时
     )
     from director.bind_panel import (atlas_manifest, required_fields, field_roles as atlas_field_roles,
                                      option_bindings as atlas_option_bindings,
-                                     color_capable)
+                                     color_capable, bind_bundle_panel, load_bundle)
     from director.custom_panels import (family_of as custom_family,
                                         is_custom, is_literal,
                                         field_roles as custom_field_roles,
@@ -166,7 +166,8 @@ def _field_names(value) -> list[str]:
 
 def _check_binding(panel: dict, figure: dict, where: str, *,
                    pool: dict[str, set[str]], manifest: dict,
-                   project_root: Path, report: Report, counts: dict) -> None:
+                   project_root: Path, report: Report, counts: dict,
+                   bundle_cache: dict | None = None) -> None:
     atlas = str(panel.get("atlas") or "")
     claim_id = str(panel.get("claim_id") or "")
     allowed = pool.get(claim_id)
@@ -194,6 +195,7 @@ def _check_binding(panel: dict, figure: dict, where: str, *,
     synth = panel.get("synth")
     literal_map = panel.get("field_map") or {}
     metadata = {}
+    template_root = project_root
     if not is_custom(atlas):
         for template_root in (project_root, Path(__file__).resolve().parents[3]):
             try:
@@ -259,12 +261,11 @@ def _check_binding(panel: dict, figure: dict, where: str, *,
         return
     if not atlas:
         return
-    try:
-        if is_custom(atlas):
-            manifest_fields = custom_required(atlas)
-        else:
-            manifest_fields = required_fields(atlas_manifest(project_root, atlas))
-    except (KeyError, OSError, ValueError):
+    if is_custom(atlas):
+        manifest_fields = custom_required(atlas)
+    elif metadata:
+        manifest_fields = required_fields(metadata)
+    else:
         manifest_fields = None
         report.advisory("panel_atlas_manifest_missing", where,
                         f"读不到 atlas {atlas!r} 的 manifest，跳过 field_map 覆盖检查")
@@ -304,21 +305,45 @@ def _check_binding(panel: dict, figure: dict, where: str, *,
         report.advisory("panel_bundle_unresolved", where,
                         "无法从 absorbed_bundles 唯一确定 bundle；写 panel.bundle")
         return
-    if str(chosen).startswith("derived/"):
+    registered = False
+    if chosen.startswith("derived/"):
         derived_path = Path(project_root) / "figures" / "derived_manifest.json"
         derived = _load_json(derived_path) or {}
         derived_entry = (derived.get("entries") or {}).get(
             str(chosen).split("/", 1)[-1]) or {}
         data_fields = set(derived_entry.get("fields") or [])
+        registered = bool(derived_entry)
     else:
-        entry = entries.get(chosen) or {}
-        data_fields = set((entry.get("data") or {}).get("fields") or {})
+        manifest_data = (entries.get(chosen) or {}).get("data") or {}
+        data_fields = set(manifest_data.get("fields") or {})
+        registered = bool(manifest_data.get("path"))
+    issue_count = len(report.issues)
     for key, value in field_map.items():
         for name in _field_names(value):
             if name not in data_fields:
                 report.issue("panel_field_unknown", where,
                              f"field_map.{key} 引用的 {name!r} 不在 bundle {chosen} 里")
     counts["panels_with_field_map"] += 1
+    if len(report.issues) != issue_count or manifest_fields is None:
+        return
+    if not registered and not (project_root / "figures" / "data" / f"{chosen}.npz").is_file():
+        report.advisory("panel_binding_unverified", where,
+                        f"没有 bundle {chosen!r} 的 NPZ，已核对结构，实际绑定未验证")
+        return
+    if not panel.get("bundle"):
+        report.issue("panel_bundle_required", where,
+                     f"正式渲染需要显式 bundle，写 panel.bundle={chosen!r}")
+        return
+    if bundle_cache is None:
+        bundle_cache = {}
+    try:
+        if chosen not in bundle_cache:
+            bundle_cache[chosen] = load_bundle(project_root, chosen)
+        bind_bundle_panel(panel, bundle_cache[chosen], root=project_root,
+                          project_root=template_root)
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        report.issue("panel_binding_failed", where,
+                     f"{atlas} 绑定 {chosen!r} 失败，核对 field_map 与模板字段格式：{exc}")
 
 
 def _check_alternatives(figure: dict, where: str, report: Report, counts: dict,
@@ -920,6 +945,7 @@ def check(args, report: Report) -> None:
             panels = raw_panels
 
         panel_claims: list[tuple[str, str]] = []
+        bundle_cache: dict = {}
         seen_panel_ids: dict[str, int] = {}
         for panel_index, panel in enumerate(panels):
             claim_id = _check_panel(
@@ -932,7 +958,7 @@ def check(args, report: Report) -> None:
                 _check_binding(
                     panel, figure, panel_where(fig_index, figure, panel_index, panel),
                     pool=pool, manifest=manifest, project_root=project_root,
-                    report=report, counts=counts)
+                    bundle_cache=bundle_cache, report=report, counts=counts)
             if claim_id is not None:
                 panel_claims.append((panel_where(fig_index, figure, panel_index, panel), claim_id))
 

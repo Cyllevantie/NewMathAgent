@@ -36,6 +36,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from lib.paper_profile import active_language  # noqa: E402
 from lib.visualization.provenance import require_literals  # noqa: E402
 
 ATLAS_REL = Path("skills") / "research-figures" / "atlas"
@@ -210,7 +211,9 @@ def _container(kind: str, spec, bundle):
             if spec.get("form") == "list":
                 return rows
             return {row["label"]: {"x": row["x"], "y": row["y"]} for row in rows}
-        group = _pick(bundle, str(spec.get("group") or ""))
+        if not spec.get("group"):
+            raise ValueError("series 缺 group；单条宽表序列写 form: list、x: 横轴字段、y: [数值字段]")
+        group = _pick(bundle, str(spec["group"]))
         y = _pick(bundle, str(y_spec or ""))
         if spec.get("form") == "list":
             out = []
@@ -298,9 +301,99 @@ def _resolve_field(name: str, spec, bundle):
     return _resolve(spec, bundle)
 
 
+def d95_axis_defaults(field_map: dict, entry: dict, *, root: Path | None,
+                      language: str) -> dict[str, str]:
+    """Describe the columns bound to a D95 series, using only declared units."""
+    series = field_map.get("series")
+    if (not isinstance(series, dict) or set(series) - CONTAINER_KEYS["series"]
+            or series.get("form") == "values"):
+        return {}
+    x = series.get("x")
+    y = series.get("y")
+    if isinstance(y, str):
+        y = [y]
+    if not isinstance(x, str) or not x or not isinstance(y, (list, tuple)) or not y:
+        return {}
+    if not all(isinstance(name, str) and name for name in y):
+        return {}
+    y = list(dict.fromkeys(y))
+    fields = entry.get("fields") or {}
+    legacy_fields = (entry.get("data") or {}).get("fields") or {}
+    labels = {}
+    if root is not None:
+        try:
+            key = "labels_en" if language == "en" else "labels"
+            registered = _load(Path(root) / "reports" / "FIGURE_LABELS.json").get(key)
+            if isinstance(registered, dict):
+                labels = registered
+        except (OSError, ValueError):
+            pass
+
+    def unit(name):
+        declared = (fields.get(name) or {}).get("unit")
+        if declared is None:
+            declared = (legacy_fields.get(name) or {}).get("unit")
+        return str(declared or "").strip()
+
+    def label(name):
+        display = labels.get(name)
+        if isinstance(display, str) and display.strip():
+            return display.strip()
+        roles = (fields.get(name) or {}).get("roles") or []
+        if name == "time" or "time" in roles:
+            return "Time" if language == "en" else "时间"
+        return name
+
+    def with_unit(text, declared):
+        suffix = f" / {declared}"
+        return text + suffix if declared and declared != "1" and not text.endswith(suffix) else text
+
+    y_units = {unit(name) for name in y}
+    y_label = label(y[0]) if len(y) == 1 else ("Value" if language == "en" else "数值")
+    return {"xlabel": with_unit(label(x), unit(x)),
+            "ylabel": with_unit(y_label, next(iter(y_units)) if len(y_units) == 1 else "")}
+
+
+def overlap_coordinate_unit(entry: dict, boundaries: list[str], area_field: str) -> str:
+    """Return the common coordinate unit if the registered area uses its square."""
+    fields = entry.get("fields") or {}
+    units = {str((fields.get(field) or {}).get("unit") or "").strip()
+             for field in boundaries}
+    if len(units) != 1:
+        return ""
+    unit, = units
+    area_unit = str((fields.get(area_field) or {}).get("unit") or "").strip()
+    return unit if unit and area_unit in {f"{unit}²", f"{unit}^2", f"{unit}**2"} else ""
+
+
+def _bind_overlap_unit(field_map: dict, data: dict, root: Path, bundle_name: str) -> None:
+    overlap = data.pop("overlap", None)
+    if not isinstance(overlap, dict) or not bundle_name:
+        return
+    area_spec, region_spec = field_map.get("overlap"), field_map.get("regions")
+    if not isinstance(area_spec, dict) or not isinstance(region_spec, dict):
+        return
+    area = (area_spec.get("dict") or {}).get("area")
+    regions = region_spec.get("list") or []
+    if not isinstance(area, str) or len(regions) != 2:
+        return
+    boundaries = [(row.get("dict") or {}).get("xy") for row in regions
+                  if isinstance(row, dict) and isinstance(row.get("dict"), dict)]
+    if len(boundaries) != 2 or not all(isinstance(name, str) for name in boundaries):
+        return
+    try:
+        manifest = _load(root / "figures" / "DATA_MANIFEST.json")
+    except (OSError, ValueError):
+        return
+    entry = (manifest.get("figures") or {}).get(bundle_name) or {}
+    unit = overlap_coordinate_unit(entry, boundaries, area)
+    if unit:
+        data["overlap"] = {"area": overlap["area"], "coordinate_unit": unit}
+
+
 def bind_panel(root: str | Path, atlas: str, field_map: dict,
                bundle: dict, *, options: dict | None = None,
-               data_root: str | Path | None = None) -> dict:
+               data_root: str | Path | None = None, bundle_name: str = "") -> dict:
     """Build the ``data`` mapping passed to one atlas panel's draw call."""
     if not isinstance(field_map, dict):
         raise ValueError("field_map 必须是对象")
@@ -317,7 +410,58 @@ def bind_panel(root: str | Path, atlas: str, field_map: dict,
             raise ValueError(f"{atlas}: field_map 缺少必填字段 {name!r}")
     for name, value in bind_options(root, atlas, options, data_root=data_root).items():
         data.setdefault(name, value)
+    if atlas == "D95" and bundle_name and not {"xlabel", "ylabel"} <= data.keys():
+        workspace = Path(data_root or root)
+        try:
+            entries = _load(workspace / "figures" / "DATA_MANIFEST.json").get("figures") or {}
+        except (OSError, ValueError):
+            entries = {}
+        defaults = d95_axis_defaults(field_map, entries.get(bundle_name) or {},
+                                     root=workspace, language=active_language(workspace))
+        for name, value in defaults.items():
+            data.setdefault(name, value)
+    if atlas == "D115" and "overlap" in data:
+        _bind_overlap_unit(field_map, data, Path(data_root or root), bundle_name)
     return data
+
+
+def load_bundle(root: Path, name: str) -> dict:
+    """Read the NPZ input used by the director, including registered derived bundles."""
+    import numpy as np
+
+    if not name:
+        raise ValueError("缺 panel.bundle")
+    directory = root / "figures" / "data"
+    path = directory / f"{name}.npz"
+    if not path.resolve().is_relative_to(directory.resolve()):
+        raise ValueError(f"bundle {name!r} 不在 figures/data 内")
+    with np.load(path, allow_pickle=False) as arrays:
+        return {key: arrays[key] for key in arrays.files}
+
+
+def bind_bundle_panel(item: dict, bundle: dict, *, root: Path, project_root: Path) -> dict:
+    """Build the same panel payload for preflight and rendering."""
+    if __package__:
+        from . import custom_panels
+    else:
+        import custom_panels
+
+    atlas = str(item.get("atlas") or item.get("index") or "")
+    options = {key: value for key, value in (item.get("options") or {}).items()
+               if key not in {"panel_title", "color_family", "color_scope",
+                              "series_colors", "_field_color_identity"}}
+    fields = item.get("field_map") or {}
+    kwargs = item.get("kwargs") or {}
+    if custom_panels.is_custom(atlas):
+        if item.get("synth"):
+            return {**item, "data": {}}
+        data = custom_panels.bind_custom(atlas, fields, bundle, root=root)
+        kwargs = custom_panels.bind_options(atlas, {**options, **kwargs}, root=root)
+    else:
+        kwargs = bind_options(project_root, atlas, kwargs, data_root=root)
+        data = bind_panel(project_root, atlas, fields, bundle, options=options, data_root=root,
+                          bundle_name=str(item.get("bundle") or ""))
+    return {**item, "data": data, "kwargs": kwargs}
 
 
 def _draw_params(root: str | Path, atlas: str) -> list[str]:

@@ -100,8 +100,9 @@ def resolve(quantity: object, *, unit: object = "", label: object = "",
         f"{preset}[{lo:g}-{hi:g}]", base(np.linspace(lo, hi, 256)))
 
 
-def plan(identities, registry: Mapping | None = None) -> dict[tuple[str, str], str]:
-    """Allocate distinct presets within a paper, then balance finite-pool reuse."""
+def plan(identities, registry: Mapping | None = None, *,
+         fixed: Mapping | None = None) -> dict[tuple[str, str], str]:
+    """Allocate new field identities around the paper’s fixed assignments."""
     registry = registry or {}
     entries = {}
     for item in identities:
@@ -119,9 +120,9 @@ def plan(identities, registry: Mapping | None = None) -> dict[tuple[str, str], s
         nominal = entry.get("unit") if isinstance(entry, Mapping) else None
         nominal = normalize_unit(nominal if nominal is not None else _NOMINAL_UNITS.get(key[0]))
         return entry is None, bool(key[1] and key[1] != nominal), key
-    used = Counter()
-    allocated = {}
-    for key in sorted(entries, key=priority):
+    allocated = dict(fixed or {})
+    used = Counter(allocated.values())
+    for key in sorted(entries.keys() - allocated.keys(), key=priority):
         quantity, entry = entries[key]
         preferred, pool = _preferred(quantity, *key, entry)
         candidates = tuple(dict.fromkeys((preferred, *pool)))

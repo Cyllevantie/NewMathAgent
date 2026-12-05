@@ -74,8 +74,7 @@ def check(root: Path) -> dict:
     issues: list[str] = []
     advisories: list[str] = []
 
-    ctx_path = root / "reports" / "FIGURE_CONTEXT.json"
-    ctx = _load(ctx_path)
+    ctx = resolve_context.saved_context(root)
     if not ctx:
         ctx = resolve_context.resolve(root)
         advisories.append("reports/FIGURE_CONTEXT.json 不存在；使用即时解析结果（建议先 --write）")
@@ -130,13 +129,10 @@ def check(root: Path) -> dict:
         else:
             if meta.get("language") != ctx.get("language"):
                 issues.append(f"{fid}: meta.language={meta.get('language')!r} 与模板 {ctx.get('language')!r} 不一致")
-            allowed_widths = [float(ctx.get("width_mm", 0))]
-            if ctx.get("half_width_mm"):
-                allowed_widths.append(float(ctx["half_width_mm"]))
-            if not any(abs(float(meta.get("width_mm", 0)) - w) <= 0.5 for w in allowed_widths):
-                issues.append(
-                    f"{fid}: meta.width_mm={meta.get('width_mm')} 不是模板允许的宽度 {allowed_widths}"
-                )
+            width_issue = resolve_context.paper_width_issue(ctx, meta.get("width_mm"),
+                                                            "meta.width_mm")
+            if width_issue:
+                issues.append(f"{fid}: {width_issue}")
             actual = entry.get("width_mm")
             if actual is not None and abs(float(meta.get("width_mm", 0)) - float(actual)) > 0.5:
                 issues.append(f"{fid}: meta.width_mm={meta.get('width_mm')} 与 manifest {actual} 不一致")
