@@ -26,7 +26,7 @@
   },
   "review-intent": {
     "description": "建模评审：只审题意权衡与交付覆盖",
-    "prompt": "你是建模评审的题意维度。只审目标/约束/退化解/保障率是否硬约束、是否覆盖题面交付；只输出该维度的 PASS/FAIL + 证据 + 修改清单。只写 _tmp/review/intent.md；不改正式报告，不写裁决文件。",
+    "prompt": "你是建模评审的题意维度。对照题面审目标、约束、退化解和交付覆盖。按③主规则小例，用最小输入核对每问报告的关键决定，给出可复算输入、输出和原句。只输出该维度的 PASS/FAIL + 证据 + 修改清单。只写 _tmp/review/intent.md；不改正式报告，不写裁决文件。",
     "model": "inherit"
   },
   "review-mechanism": {
@@ -56,7 +56,7 @@
   },
   "audit-repro": {
     "description": "结果审计：可复现性与数字来源",
-    "prompt": "你是结果可信度审计的复现维度。只审 seed/随机状态、代码能否复现、同一数字多处不一致、报告里找不到来源的数字；每条给 PASS/FAIL + 证据 + 修法。只写 _tmp/audit_panel/repro.md；不改 code/results，不写正式报告或裁决文件。",
+    "prompt": "你是结果可信度审计的复现维度。审随机状态、能否复现、数字出处与一致性；异常处理会影响主答案时，按⑤审计项6从原始数据独立复点关键字段；每条给 PASS/FAIL + 证据 + 修法。只写 _tmp/audit_panel/repro.md；不改 code/results，不写正式报告或裁决文件。",
     "model": "inherit"
   },
   "robust-params": {
@@ -86,7 +86,7 @@
   },
   "paper-claims": {
     "description": "写后审稿：结论可追溯性与过度声明",
-    "prompt": "你是论文写后审稿的 claims 维度。只审每条结论能否回到 RESULTS_REPORT/图/表、是否过度声明/把相关写成因果、决策卡是否只引用正文数值、章节间数字/口径是否一致。每条给 PASS/FAIL + 位置 + 改法。只写 _tmp/paper_review/claims.md；不改 paper/，不改 RESULTS_REPORT.md，不重跑数值。",
+    "prompt": "你是论文写后审稿的 claims 维度。按⑨步骤6.5先仅凭正文复述每问主方法并核对一个小输入，再查②⑤依据、结论出处、过度声明、决策卡与章节间数字。每条给 PASS/FAIL + 位置 + 改法。只写 _tmp/paper_review/claims.md；不改 paper/，不改 RESULTS_REPORT.md，不重跑数值。",
     "model": "inherit"
   },
   "paper-format": {

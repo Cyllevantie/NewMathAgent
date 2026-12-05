@@ -4,6 +4,8 @@
 这些用例只测**机制**：契约是否覆盖、锚点是否还指得到、代码/证据/审计是否同一版、
 ⑤ 的 FAIL 能不能正确路由。数学本身是否成立由 ④/⑤ 的探针负责，不在这里假装证明。
 """
+import asyncio
+import hashlib
 import json
 import shutil
 import sys
@@ -87,8 +89,9 @@ def make_root():
     _write(root / "reports" / "IMPLEMENTATION_AUDIT.json",
            json.dumps(audit, ensure_ascii=False, indent=2))
     _write(root / "reports" / "MATH_PROOF_REPORT.md",
-           "# 数学论证\n\n| 契约项 | 论文位置 | ⑤ 认证 | 判定 |\n"
-           "|---|---|---|---|\n| Q3-OT-MAP | 6.2 式(3) | PASS | OK |\n")
+           "# 数学论证\n\n## 实现契约对照\n| 契约项 | 论文位置 | ⑤ 认证 | 判定 |\n"
+           "|---|---|---|---|\n| Q3-OT-MAP | 6.2 式(3) | PASS | OK |\n\n"
+           "## 整题门禁裁决：APPROVED\n")
     return root
 
 
@@ -96,6 +99,64 @@ class ImplementationContractTests(unittest.TestCase):
     def setUp(self):
         self.root = make_root()
         self.addCleanup(shutil.rmtree, self.root, True)
+
+    def _code_runner(self, *, checked=True):
+        from test_workflow import load_server
+
+        if checked:
+            _write(self.root / impl.ENABLED_REL, "{}")
+        s = load_server(self.root)
+        stage = s.STAGES[s.STAGE_IDX["code"]]
+        calls = []
+        async def runner(prompt, sid, cap=None):
+            calls.append(sid)
+            if sid != "code":
+                raise AssertionError(f"不应执行下游阶段 {sid}")
+            _write(self.root / "reports/RESULTS_REPORT.md", "已生成结果 " * 50)
+            return 0, "", False
+
+        s._call = runner
+        return s, stage, calls
+
+    def _code_check_events(self):
+        path = self.root / "runtime/quality/events.jsonl"
+        return [event for event in map(json.loads, path.read_text(encoding="utf-8").splitlines())
+                if event.get("reason") == "implementation_code_check"]
+
+    def test_code_completion_blocks_invalid_existing_contract_before_audit(self):
+        s, stage, calls = self._code_runner()
+        _write(self.root / impl.CONTRACT_REL, '{"schema_version": 1, "entries": []}')
+        s._prepare_workspace = lambda: None
+        s.state["start_index"] = s.STAGE_IDX["code"]
+        asyncio.run(s.run_all())
+        self.assertEqual(calls, ["code"])
+        self.assertTrue(s._artifact_ok(stage), "测试必须有存在性检查认可的产物")
+        self.assertNotIn("code", s._receipt_store().records)
+        self.assertEqual(s.state["pending"]["stage"], "code")
+        self.assertEqual(s.state["pending"]["issues"][0]["id"], "implementation_code_check")
+        self.assertEqual([e["status"] for e in self._code_check_events()], ["FAIL"])
+
+    def test_code_completion_records_checked_versions_and_reuses_results(self):
+        s, stage, calls = self._code_runner()
+        self.assertEqual(asyncio.run(s.run_stage(stage)), "ok")
+        self.assertIn("code", s._receipt_store().records)
+        receipt, = self._code_check_events()
+        self.assertEqual(receipt["status"], "PASS")
+        self.assertEqual(receipt["versions"], {
+            "code_fingerprint": impl.code_fingerprint(self.root),
+            "contract_sha256": hashlib.sha256((self.root / impl.CONTRACT_REL).read_bytes()).hexdigest(),
+            "evidence_sha256": hashlib.sha256((self.root / impl.EVIDENCE_REL).read_bytes()).hexdigest(),
+        })
+        self.assertEqual(asyncio.run(s.run_stage(stage)), "ok")
+        self.assertEqual(calls, ["code"], "复用不能再次调用求解阶段")
+
+    def test_code_completion_keeps_legacy_workspace_without_contract(self):
+        s, stage, calls = self._code_runner(checked=False)
+        (self.root / impl.CONTRACT_REL).unlink()
+        (self.root / impl.EVIDENCE_REL).unlink()
+        self.assertEqual(asyncio.run(s.run_stage(stage)), "ok")
+        self.assertEqual(calls, ["code"])
+        self.assertEqual(self._code_check_events(), [])
 
     def test_valid_contract_passes_all_stages(self):
         for stage in ("code", "audit", "mathproof", "mathproof-final"):
@@ -214,6 +275,43 @@ class ImplementationContractTests(unittest.TestCase):
         decision = impl.mathproof_floor(self.root)
         self.assertEqual(decision["status"], "UNVERIFIED")
         self.assertEqual(decision["reason"], "mathproof_contract_rows_missing")
+
+    def _compare_paper_rule(self, rows, final, *, other_sections=""):
+        _write(self.root / "reports" / "MATH_PROOF_REPORT.md",
+               "# 数学论证\n\n## 实现契约对照（论文与认证）\n"
+               "| 契约 id | 论文位置 | 论文表达 | ⑤ 认证 | 判定 |\n"
+               "| :--- | --- | --- | --- | --- |\n" + "\n".join(rows) + "\n\n"
+               + other_sections + f"\n## 整题门禁裁决：{final}\n")
+        issues = []
+        impl._check_mathproof(self.root, {"Q2-RULE": {}}, issues)
+        return issues
+
+    def test_wrong_direction_cannot_be_reported_as_pass(self):
+        rows = ["| Q2-RULE | 5.2 | 按平均秩选最大的三项 | PASS | NEED_REPAIR |"]
+        self.assertTrue(any("整题裁决却写成通过" in issue
+                            for issue in self._compare_paper_rule(rows, "APPROVED")))
+        self.assertEqual(self._compare_paper_rule(rows, "REVISE_HARD"), [])
+
+    def test_paper_only_penalty_cannot_invent_a_contract_id(self):
+        first = "| Q2-RULE | 5.2 | 用绝对偏差评价候选 | PASS | OK |"
+        invented = "| L2-PENALTY | 5.3 | 加二次罚项 | PASS | OK |"
+        problems = self._compare_paper_rule([first, invented], "APPROVED")
+        self.assertTrue(any("未登记的契约 id" in issue and "L2-PENALTY" in issue
+                            for issue in problems))
+        negative = "## 论文侧回查\n发现认证未包含二次罚项，按真实计算规则修正正文。\n"
+        self.assertEqual(self._compare_paper_rule([first], "REVISE_HARD", other_sections=negative), [])
+
+    def test_plain_text_selection_rule_is_a_valid_comparison(self):
+        row = "| `Q2-RULE` | 5.2 | 按平均秩从小到大选前三项，并列按候选编号 | PASS | OK |"
+        self.assertEqual(self._compare_paper_rule([row], "APPROVED"), [])
+
+    def test_repeated_id_or_id_only_in_another_table_fails_coverage(self):
+        row = "| Q2-RULE | 5.2 | 使用认证规则 | PASS | OK |"
+        self.assertTrue(any("重复的契约 id" in issue
+                            for issue in self._compare_paper_rule([row, row], "APPROVED")))
+        unrelated = "## 另一张表\n| 契约 id | 判定 |\n|---|---|\n| Q2-RULE | OK |\n"
+        self.assertTrue(any("没有逐条登记" in issue and "Q2-RULE" in issue
+                            for issue in self._compare_paper_rule([], "APPROVED", other_sections=unrelated)))
 
     def test_mathproof_floor_blocks_stale_certification(self):
         _write(self.root / "code" / "q3.py",

@@ -25,17 +25,23 @@ from __future__ import annotations
 import json
 import math
 import re
+import time
+from collections import Counter
 from pathlib import Path
 
-try:  # 作为 `lib.web.*` 导入（server/tests）与作为同目录脚本（checker）两条路都能走
-    from workflow_quality import fingerprint
-except ImportError:  # pragma: no cover - 仅在包导入路径下发生
-    from lib.web.workflow_quality import fingerprint
+try:  # 支持包导入和同目录 checker 启动
+    import audit_probe_execution as probe_execution
+    from workflow_quality import atomic_json, fingerprint, read_markdown_verdict
+except ImportError:  # pragma: no cover
+    from lib.web import audit_probe_execution as probe_execution
+    from lib.web.workflow_quality import atomic_json, fingerprint, read_markdown_verdict
 
 CONTRACT_REL = "reports/IMPLEMENTATION_CONTRACT.json"
 EVIDENCE_REL = "reports/IMPLEMENTATION_EVIDENCE.json"
 AUDIT_REL = "reports/IMPLEMENTATION_AUDIT.json"
 MATH_REL = "reports/MATH_PROOF_REPORT.md"
+_MATH_TABLE = "MATH_PROOF_REPORT.md 的「实现契约对照」表"
+_MATH_ROW_DECISIONS = {"OK", "NEED_REPAIR", "NEED_PROOF", "NEED_DOWNGRADE", "UNVERIFIED"}
 # 开关：文件存在 = ④ 必交契约/证据、⑤ 必交独立复核。与 content_quality/innovation/
 #   result_contract 同一约定；旧工作区没有这个开关时，阶段产物门禁不因缺新文件而失败。
 ENABLED_REL = "config/implementation_contract.json"
@@ -154,6 +160,8 @@ def _check_contract(root: Path, contract: dict, issues: list) -> dict:
             issues.append(f"{tag}: id 重复")
             continue
         index[eid] = entry
+        if "strength" in entry and entry["strength"] not in probe_execution.STRENGTHS:
+            issues.append(f"{tag}.strength 须为 primary、strong 或 supporting")
         for field in ("problem", "label", "statement", "invariant"):
             if not _text(entry.get(field), 2):
                 issues.append(f"{tag}.{field} 必须是非空字符串")
@@ -363,22 +371,140 @@ def _check_audit(root: Path, index: dict, audit: dict, issues: list, evidence=No
                               f"（target={gap.get('target')}）：{str(gap.get('evidence') or '')[:160]}")
 
 
+def _mathproof_table(text):
+    """Read the comparison table in its named section, outside fenced examples."""
+    in_section, fence = False, None
+    headings = []
+    rows = []
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith(("```", "~~~")):
+            marker = line[:3]
+            if fence is None or marker == fence:
+                fence = None if fence else marker
+            continue
+        if fence:
+            continue
+        if re.match(r"^#{1,6}\s+", line):
+            if in_section:
+                break
+            in_section = "实现契约对照" in line
+            continue
+        if not in_section:
+            continue
+        if line.startswith("|") and line.endswith("|"):
+            cells = [cell.strip().strip("`*") for cell in re.split(r"(?<!\\)\|", line[1:-1])]
+            if not headings:
+                labels = [re.sub(r"\s+", "", cell).lower() for cell in cells]
+                if ("契约id" in labels or "契约项" in labels) and "判定" in labels:
+                    headings = labels
+            elif not all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells):
+                rows.append(cells)
+        elif headings:
+            break
+    return headings, rows
+
+
 def _check_mathproof(root: Path, index: dict, issues: list) -> None:
     path = root / MATH_REL
     if not path.is_file():
         issues.append(f"缺 `{MATH_REL}`：⑩ 必须先写论文数学论证报告")
         return
-    text = _read(path)
-    missing = [eid for eid in index
-               if not re.search(r"(?m)^\s*\|[^\n]*"
-                                r"(?<![\w.-])" + re.escape(eid) + r"(?![\w.-])", text)]
-    if missing:
-        issues.append(f"MATH_PROOF_REPORT.md 的「实现契约对照」表没有逐条登记：{missing}。"
-                      "⑩ 必须为每条契约写一行「论文位置 / 论文公式与措辞 / ⑤ 认证 / 判定」，"
-                      "只审论文自己的推导，不重做代码实现审计。")
+    headings, rows = _mathproof_table(_read(path))
+    covered = Counter()
+    needs_revision = []
+    if headings:
+        id_column = headings.index("契约id" if "契约id" in headings else "契约项")
+        verdict_column = headings.index("判定")
+        for position, cells in enumerate(rows, 1):
+            if len(cells) != len(headings):
+                issues.append(f"{_MATH_TABLE}第 {position} 行的列数不符。")
+                continue
+            eid, verdict = cells[id_column], cells[verdict_column].upper()
+            covered[eid] += 1
+            if verdict not in _MATH_ROW_DECISIONS:
+                issues.append(f"{_MATH_TABLE} {eid!r} 缺有效判定（{', '.join(sorted(_MATH_ROW_DECISIONS))}）。")
+            elif verdict != "OK":
+                needs_revision.append(eid)
+    missing = sorted(index.keys() - covered.keys())
+    extra = sorted(covered.keys() - index.keys())
+    repeated = sorted(eid for eid, count in covered.items() if count > 1)
+    if missing or not headings:
+        issues.append(f"{_MATH_TABLE}没有逐条登记：{missing}。在该节用「契约 id」和「判定」列逐项登记。")
+    if extra:
+        issues.append(f"{_MATH_TABLE}出现未登记的契约 id：{extra}。论文新增表述放到论文侧回查。")
+    if repeated:
+        issues.append(f"{_MATH_TABLE}出现重复的契约 id：{repeated}。每个 id 只写一次。")
+    overall = read_markdown_verdict(path)
+    if overall["reason"] in {"missing_verdict", "conflicting_verdict"}:
+        issues.append(f"{_MATH_TABLE}无法和整题裁决核对，请补唯一且明确的最终判词。")
+    elif overall["status"] == "PASS" and needs_revision:
+        issues.append(f"{_MATH_TABLE}有未关闭项 {needs_revision}，整题裁决却写成通过。")
 
 
-def validate(root, stage="code"):
+def _selected_audit_rows(contract, audit):
+    if not contract or not audit:
+        return []
+    entries, rows = contract.get("entries"), audit.get("entries")
+    if not isinstance(entries, list) or not isinstance(rows, dict):
+        return []
+    selected = []
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("id"), str) or not probe_execution.selected(entry):
+            continue
+        eid = entry["id"]
+        row = rows.get(eid)
+        if isinstance(row, dict) and row.get("verdict") == "PASS":
+            selected.append((eid, row))
+    return selected
+
+
+def _probe_execution_problems(root, contract, audit, *, require_execution):
+    problems = []
+    for eid, row in _selected_audit_rows(contract, audit):
+        try:
+            current = probe_execution.binding(root, row, CONTRACT_REL, AUDIT_REL)
+            detail = probe_execution.receipt_issue(root, row.get("probe_execution"), eid, current) if require_execution else ""
+        except (OSError, RuntimeError, ValueError) as exc:
+            detail = str(exc)
+        if detail:
+            problems.append(f"{eid}（IMPLEMENTATION_AUDIT）.probe_execution：{detail}")
+    return problems
+
+
+def audit_probe_execution_issues(root):
+    root = Path(root).resolve()
+    contract, _ = _load(root, CONTRACT_REL)
+    audit, _ = _load(root, AUDIT_REL)
+    return _probe_execution_problems(root, contract, audit, require_execution=True)
+
+
+def run_audit_probes(root):
+    """Seal measured runs into the existing ⑤ artifact after the reviewer exits."""
+    root = Path(root).resolve()
+    path = root / AUDIT_REL
+    if not path.is_file():
+        return {}
+    original = path.read_bytes()
+    contract, _ = _load(root, CONTRACT_REL)
+    audit, _ = _load(root, AUDIT_REL)
+    selected = _selected_audit_rows(contract, audit)
+    if not selected or structural_issues(root, "audit", require_probe_execution=False):
+        return {}
+    deadline = time.monotonic() + probe_execution.TOTAL_TIMEOUT_SECONDS
+    statuses = {}
+    for eid, row in selected:
+        receipt = probe_execution.execute(root, eid, row, CONTRACT_REL, AUDIT_REL,
+                                          deadline - time.monotonic())
+        row["probe_execution"] = receipt
+        statuses[eid] = receipt["status"]
+    if path.read_bytes() != original:
+        raise ValueError("独立探针执行期间审计产物被改动，无法写执行回执")
+    atomic_json(path, audit)
+    return statuses
+
+
+def validate(root, stage="code", *, require_probe_execution=True):
     """返回问题列表；空列表 = 通过。
 
     以 `[FINDING]` 开头的是**实质发现**（④ 自检失败 / ⑤ 判定不符），不是格式错：
@@ -402,14 +528,16 @@ def validate(root, stage="code"):
         issues += more
         if audit is not None:
             _check_audit(root, index, audit, issues, evidence=evidence)
+            issues += _probe_execution_problems(root, contract, audit, require_execution=require_probe_execution)
     if stage in ("mathproof-final", "all"):
         _check_mathproof(root, index, issues)
     return issues
 
 
-def structural_issues(root, stage="code"):
+def structural_issues(root, stage="code", *, require_probe_execution=True):
     """只要格式/覆盖问题；`[FINDING]` 留给门禁路由。"""
-    return [p for p in validate(root, stage) if not p.startswith("[FINDING]")]
+    return [p for p in validate(root, stage, require_probe_execution=require_probe_execution)
+            if not p.startswith("[FINDING]")]
 
 
 def findings(root):
@@ -498,7 +626,9 @@ def audit_floor(root):
                             "evidence": "; ".join(_audit_load_issues[:3]),
                             "fix": "⑤ 重写 reports/IMPLEMENTATION_AUDIT.json（合法 JSON、含 entries/gaps）",
                             "recheck": "python lib/web/check_implementation_contract.py --stage audit"}]}
-    problems = structural_issues(root, "audit")
+    structural = structural_issues(root, "audit")
+    execution_issues = [p for p in structural if "（IMPLEMENTATION_AUDIT）.probe_execution：" in p]
+    problems = [p for p in structural if p not in execution_issues]
     audit_problems = [p for p in problems if "IMPLEMENTATION_AUDIT" in p]
     upstream_problems = [p for p in problems if p not in audit_problems]
     if audit_problems and not upstream_problems:
@@ -553,6 +683,13 @@ def audit_floor(root):
                                     "根因在建模报告公式/设计则回 ②，不要让 ⑨ 用论文措辞掩盖。"),
                             "details": details,
                             "recheck": "python lib/web/check_implementation_contract.py --stage audit"}]}
+    if execution_issues:
+        return {"status": "UNVERIFIED", "reason": "implementation_audit_probe_unverified",
+                "hold_for_user": True,
+                "issues": [{"id": "implementation_audit_probe", "severity": "hard",
+                            "evidence": "\n".join(execution_issues),
+                            "fix": "在⑤补齐声明输入与独立短探针，再交驱动执行。",
+                            "recheck": "python lib/web/check_implementation_contract.py --stage audit --probe-plan"}]}
     return None
 
 
@@ -611,8 +748,7 @@ def mathproof_floor(root):
                             "recheck": "python lib/web/check_implementation_contract.py --stage mathproof-final"}]}
     problems = structural_issues(root, "mathproof-final")
     math_rows = [p for p in problems
-                 if "MATH_PROOF_REPORT.md 的「实现契约对照」表没有逐条登记" in p
-                 or "缺 `reports/MATH_PROOF_REPORT.md`" in p]
+                 if p.startswith(_MATH_TABLE) or p.startswith(f"缺 `{MATH_REL}`")]
     other = [p for p in problems if p not in math_rows]
     if other:
         # 认证/证据结构本身有问题：先回 ④/⑤，不要让 ⑩ 反复重写报告。
@@ -632,8 +768,7 @@ def mathproof_floor(root):
         return {"status": "UNVERIFIED", "reason": "mathproof_contract_rows_missing",
                 "issues": [{"id": "mathproof_contract_rows", "severity": "hard",
                             "evidence": "; ".join(math_rows),
-                            "fix": "⑩ 必须在 MATH_PROOF_REPORT.md 的「实现契约对照」表里"
-                                   "逐条登记每个 contract id（论文位置/论文公式/⑤认证/判定），"
-                                   "再写最终裁决；不要只写一句“与代码一致”",
+                            "fix": "在⑩报告的「实现契约对照」表登记每个契约 id 一次，"
+                                    "填论文位置、论文表达、⑤认证和判定，再写相符的整题裁决。",
                             "recheck": "python lib/web/check_implementation_contract.py --stage mathproof-final"}]}
     return None

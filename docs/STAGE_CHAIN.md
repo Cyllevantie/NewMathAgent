@@ -17,7 +17,7 @@
 | ⓪ | 0Intake-readproblem | 读题：把上传的整个文件夹读一遍（题面+附件+数据），产出"我读到了什么"，**跑完停下等人确认**（确认页＝左内嵌原 PDF / 右渲染后的题面／可改＋更正说明） | INTAKE_REPORT.md / INTAKE.json |
 | 0 | 0Start-mathmodel | 问偏好→plan/todo（链外入口，不在 `STAGES` 里） | plan.md / todo.md |
 | 1 | 1Literature-orientation | 文献定向+机理基线（WebSearch） | LITERATURE_DIRECTION.md |
-| 2 | 2Modeling-design | 赛题分析+建模设计（三要素+代码契约+创新台账+方法事实清单） | ANALYSIS_MODELING_REPORT.md, INNOVATION_LEDGER.json, METHODS.json |
+| 2 | 2Modeling-design | 赛题分析+建模设计（按题型说明主方法+代码契约+创新台账+方法事实清单） | ANALYSIS_MODELING_REPORT.md, INNOVATION_LEDGER.json, METHODS.json |
 | 3 | 3Modeling-review-gate | 建模评审门禁（数学/题意/机理/数据设计/创新，独立子 agent 五查；含**设计数学与证明义务**，设计数学错回 ②） | MODELING_REVIEW_REPORT.md |
 | 4 | 4Coding-and-computation | 实现/计算/图/溯源 + 创新 baseline/intervention 复算 + 中心公式/规则的实现契约与自检证据 + 方法实现差异 + 本题产物语义契约 | code/, RESULTS_REPORT.md, IMPLEMENTATION_CONTRACT.json, IMPLEMENTATION_EVIDENCE.json, IMPLEMENTATION_NOTES.json, PROBLEM_CONTRACT.json, INNOVATION_MEASUREMENT.json |
 | 5 | 5Result-credibility-audit | **先做实现保真**（代码实现 == 建模报告中心公式/规则，独立复推）+ **结果层数学一致性**（恒等/边界/端点/数值上界/逐 split 拟合量）+ 数据与结果可信度审计（防小样本高 AUC/泄漏/口径 + 创新增量复核）+ 坐标/事件/交付/物理契约核对 | RESULT_AUDIT_REPORT.md, IMPLEMENTATION_AUDIT.json, INNOVATION_AUDIT.json |

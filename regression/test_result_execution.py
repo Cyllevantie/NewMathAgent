@@ -193,6 +193,15 @@ class ExecutionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'case IDs differ'):
             self.run_variant('candidate')
 
+    def test_same_metric_id_in_different_units_is_not_comparable(self):
+        self.baseline()
+        candidate = self.candidate(alpha=2)
+        candidate['metrics'][0]['unit'] = '%'
+        self.save('candidate', candidate)
+        with self.assertRaisesRegex(ValueError, 'metric unit differs for score'):
+            self.run_variant('candidate')
+        self.assertFalse((self.root/'results/registry.json').exists())
+
     def test_unallowed_actual_parameter_change_is_not_comparable(self):
         self.baseline()
         self.candidate(alpha=2, capacity=11)

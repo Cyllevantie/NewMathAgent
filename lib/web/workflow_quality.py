@@ -105,7 +105,7 @@ def atomic_json(path, data):
     temp.replace(path)
 
 
-def read_verdict(report, stage_id, input_digest, *, allow_v2=False):
+def read_verdict(report, stage_id, input_digest, *, allow_v2=False, require_report_verdict=False):
     """Prefer a bound JSON verdict; strict legacy anchors never default to approval."""
     report = Path(report)
     if not report.is_file():
@@ -159,7 +159,9 @@ def read_verdict(report, stage_id, input_digest, *, allow_v2=False):
                 raise ValueError("claim-only handoff contains a hard error")
             if "target" in data and (not isinstance(data["target"], str) or not data["target"].strip()):
                 raise ValueError("invalid repair target")
-            written = _legacy_verdict(report)
+            written = read_markdown_verdict(report)
+            if require_report_verdict and written["status"] == "UNVERIFIED":
+                return {"status": "UNVERIFIED", "reason": "report_verdict_unconfirmed", "issues": []}
             normalize = lambda status: "PASS" if status in {"PASS", "APPROVED", "CLEAN"} else status
             if written["reason"] == "conflicting_verdict":
                 # Markdown 自身出现互斥判词：无法判断，保守判 UNVERIFIED
@@ -190,10 +192,10 @@ def read_verdict(report, stage_id, input_digest, *, allow_v2=False):
             return dict(data, reason="structured")
         except (ValueError, TypeError, AttributeError, OSError) as exc:
             return {"status": "UNVERIFIED", "reason": str(exc), "issues": []}
-    return _legacy_verdict(report)
+    return read_markdown_verdict(report)
 
 
-def _legacy_verdict(report):
+def read_markdown_verdict(report):
     """从 Markdown 正文里读整题裁决。
 
     两条正则**必须分开**：很多报告会逐问写「- 结论：PASS（Q1 数值正确）」，末尾再写

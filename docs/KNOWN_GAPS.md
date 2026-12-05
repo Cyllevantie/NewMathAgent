@@ -357,7 +357,7 @@ F-5 抽稀+去边线）让 ④ 回退一轮，连带 ⑤结果可信度审计 37
      ② 重渲 + 重新登记 + 重新目检；③ `python -m lib.visualization audit` PASS；
      ④ `python skills/research-figures/data-figures/scripts/figure_lock.py verify --root .` PASS。
    - `skills/8Figure-gate/SKILL.md` 的三处去向：画法/契约（`[lock:contract]`）由 ⑦ 就地改；
-     数据层 `[lock:data]` 由驱动转 ⑤（`target=audit`），由 ⑤ 确认后回 ④，⑧ 不直接回 ④；
+     数据层 `[lock:data]` 由驱动挂起并保留证据，等待人工确认；
      每条 issue 必须带 `figure_id`，⑦ 只重渲被点名的图。
    - 未打回但可优化的项写入 `reports/FIGURE_POLISH_QUEUE.json`；不阻塞链，⑦ 下次运行时按图处理。
 2. 守卫：`regression/test_stale_noise.py::FigurePolishAuthorityTests`（4 条）钉住上面这些措辞

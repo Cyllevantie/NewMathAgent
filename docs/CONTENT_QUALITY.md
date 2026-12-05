@@ -47,6 +47,14 @@
 
 按本题替换示例，覆盖所有影响主结果的硬条件及交付要求；不适用的单位/时间基准写not_applicable并在模型中说明。程序要求四个语义字段一致，但评审必须独立检查它们是否忠于引用原文，不能通过两边一起填错来声称通过。变化时更新锚点，不保留已经失效的原文引用。
 
+题面明确要求将独立信件、备忘录、宣传页或使用指导编入英文解答 PDF 时，在对应 requirement 加 `paper_document`。沿用该条 `source.quote` 与 `model_anchor`，`id` 用 ASCII 字母或数字开头，可含下划线、点和连字符，供编译页定位。
+
+```json
+{"role": "memo", "audience": "题面指定的实际读者", "min_pages": 1, "max_pages": 2}
+```
+
+`role` 取 `letter`、`memo`、`flyer` 或 `guidance`。`audience` 写具体读者，页限只登记题面明确要求的正整数。普通摘要和正文建议沿原写作角色，其他外部交付在原条目写明渠道，旧契约可省略 `paper_document`。②登记，③独立核对题面依据、文书作用和页幅。⑨沿同一 requirement ID 交付，⑭按实际编译页面核对。
+
 附加假设与题面要求分开登记。题面“所有子单元满足”不能弱化为“至少一个满足”；“覆盖全部面积”不能用“发生过一次事件”替代；累计面积足够不自动证明空间覆盖。给出同一区域被重复覆盖而其他区域未覆盖的反例，检查模型是否错误放行。只有题面允许、或题面明确调整过的边界，才可作为主模型；其他放宽设定只能是对照，不能替代主解。
 
 文件存在状态以实际附件清单为准，核对模板的表名、行列、单元格与来源；旧problem.md中的“待补”备注不自动等同缺文件。自建模板不得冒充官方模板。发现输入说明矛盾时记录证据，不能编造缺失或来源认证。
@@ -105,6 +113,11 @@
 - 代码在 ⑤ 之后被改动（`code_fingerprint` 不一致）→ ⑤ 认证过期；⑩ 不得拿旧认证给论文背书。
 - ⑦/⑧/⑨ 不修改这三份文件；⑨ 写中心公式时必须逐条对齐 `IMPLEMENTATION_AUDIT` 的 PASS 项。
 - 结构/覆盖自检：`python lib/web/check_implementation_contract.py --stage code|audit|mathproof|mathproof-final`。
+- ⑤ 对契约中声明 `strength=primary|strong` 且判 PASS 的条目用独立短探针复算。回交前用
+  `--stage audit --probe-plan` 核对声明，驱动随后按已声明的 `probe_inputs` 执行探针并封存
+  `IMPLEMENTATION_AUDIT.entries[id].probe_execution`。版本绑定涵盖探针、代码、契约和声明输入。
+  运行回执记录实际退出状态、执行时间和输出节录。缺失、失败或过期的回执让⑤保持未验证。
+  准则本身是否充分由⑤按题审阅。
   `mathproof` 只验 ⑤ 认证（⑩ 开工前）；`mathproof-final` 另验 ⑩ 的契约对照表。
   `[FINDING]` 是实质发现（④ 自检失败/⑤ 判不符），不是 JSON 格式错。
 

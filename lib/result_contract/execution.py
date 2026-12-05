@@ -399,6 +399,11 @@ def _compare(root, spec, registry):
         problems.append("Comparison requires distinct actual executions")
     if base_spec["problem_id"] != spec["problem_id"]:
         problems.append("Comparison problem_id differs")
+    old_units = {item["id"]: item["unit"].strip() for item in base_spec["metrics"]}
+    for item in spec["metrics"]:
+        metric_id, unit = item["id"], item["unit"].strip()
+        if metric_id in old_units and unit != old_units[metric_id]:
+            problems.append(f"Comparison metric unit differs for {metric_id}: {old_units[metric_id]!r} vs {unit!r}")
     left, right = current["evaluator"], previous["evaluator"]
     if spec["experiment"]["evaluator"]["argv"] != base_spec["experiment"]["evaluator"]["argv"]:
         problems.append("Comparison common evaluator argv template differs")

@@ -450,12 +450,14 @@ def _check_flowchart_issues():
         return []
 
 
+from lib.publication import layout_review
 from lib.publication.checks import audit as audit_publication
+from lib.publication.task_documents import TASK_CONTRACT_PATH, read_task_documents
 from lib.result_contract.core import audit as audit_results, report as result_report
 from lib.result_contract.execution import execution_enabled
 from lib.problem_contract import core as problem_contract
 import check_innovation
-import content_quality, workflow_quality
+import content_quality, upstream_review, workflow_quality
 import implementation_contract as impl_contract
 import upload_guard                      # 上传路径/体量守卫（纯函数，见 lib/web/upload_guard.py）
 # 去哪儿找 claude 可执行文件 —— 实现单独一个模块，好让 `runtime/doctor.py` 共用（无副作用）
@@ -463,7 +465,7 @@ from claude_bin import find_claude, explain as explain_claude
 from receipt_ledger import receipt_ledger_issues
 from content_quality import (enforce as enforce_content, REQUIRED as CONTENT_CHECKS,
                              TARGETS as CONTENT_TARGETS, task_contract_issues,
-                             fix_disposition_issues)
+                             read_fix_dispositions, unresolved_fix_items)
 
 # 项目自己的模型配置：`.env`
 
@@ -991,6 +993,7 @@ state = {"running": False, "stopping": False, "run_id": None, "cur": None,
          #   `_demote_new_soft_on_recheck` 把 ⑫ 自己的首评 soft 全部降成 advisory ⇒ 假 PASS，
          #   ⑫ 的 AI 模板残留判据会被跳过 ⑬。
          "fix_required_owner": "",
+         "fix_required_issues": [],
          # fix_handoff_appendix: ⑪/⑫ 把判词交给 ⑬ 时，记下附录正文的基线指纹。
          #   ⑪/⑫ 的输入指纹只看 paper/，⑬ 只改附录时 `_review_object_stale` 看不见；
          #   交接回来时用它补判一次（见 `_appendix_sections_digest`）。
@@ -1047,6 +1050,7 @@ async def no_store(request, call_next):
         resp.headers["Cache-Control"] = "no-store"
     return resp
 HANDBACK = REPORTS / "HANDBACK_REQUEST.md"
+FIGURE_COLOR_PLAN = "reports/color_plan.json"
 
 def emit(evt, data):
     msg = json.dumps({"evt": evt, "data": data}, ensure_ascii=False)
@@ -1204,6 +1208,37 @@ def _latest_mathproof_baseline():
     return rel(paper), rel(report)
 
 
+def _current_upstream_reviews():
+    if not (ROOT / upstream_review.REVIEW_REL).is_file():
+        return []
+    try:
+        return upstream_review.current_requests(ROOT, _workspace_source_digest() or _source_digest())
+    except (OSError, TypeError, ValueError, AttributeError) as exc:
+        return [{"status": "UNVERIFIED", "reason": f"上游复核记录无法读取：{exc}"}]
+
+
+def _record_upstream_review(stage, decision):
+    """更新复核记录和终件报告，不参与门禁路由或托管。"""
+    sid = stage["id"]
+    try:
+        if sid == "mathproof" and decision.get("stage") == sid:
+            payload = decision.get("upstream_review_requests")
+            if payload:
+                for issue in upstream_review.register(ROOT, _workspace_source_digest() or _source_digest(), payload):
+                    log(f"⑩ {issue}")
+        elif sid == "audit" and (ROOT / upstream_review.REVIEW_REL).is_file():
+            for issue in upstream_review.apply_audit(ROOT, _workspace_source_digest() or _source_digest()):
+                log(f"⑤ {issue}")
+        elif sid == "verify" and (ROOT / upstream_review.REVIEW_REL).is_file():
+            path = REPORTS / stage["report"]
+            text = path.read_text(encoding="utf-8-sig")
+            updated = upstream_review.verify_report_text(text, _current_upstream_reviews())
+            if updated != text:
+                upstream_review.write_verify_report(path, updated)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        log(f"⚠️ 上游复核记录未更新：{exc}")
+
+
 def prompt_for(stage):
     sid, skill, rep = stage["id"], stage["skill"], stage["report"]
     base = f"""你在工作区 {ROOT} 执行「NewMathAgent」建模工作流。
@@ -1285,8 +1320,8 @@ def prompt_for(stage):
                  "`passed`、`evidence`（实际残差/集合/端点值）、`code_fingerprint`"
                  "（用驱动注入的 code/ 指纹原样抄）。中心公式实现不出来、或与题面/设计矛盾 → "
                  "写 `reports/HANDBACK_REQUEST.md` 回 `analysis`，**不要**用一个“看起来像”的"
-                 "公式糊过去。收尾跑 `python lib/web/check_implementation_contract.py --stage code` "
-                 "到 PASS；FAIL 项就是本轮要修的代码 bug，不是措辞问题。")
+                 "公式糊过去。收尾跑 `python lib/web/check_implementation_contract.py --stage code` 到 PASS，"
+                 "失败按点名条目修契约、锚点或自检证据。驱动复验并记录代码/契约/证据版本，通过后才交⑤。")
     if sid == "code":
         base += ("\n\n【方法实现说明·事实层】读 `reports/METHODS.json`（② 的方法清单）；"
                  "逐 `method_id` 写 `reports/IMPLEMENTATION_NOTES.json`："
@@ -1364,7 +1399,9 @@ def prompt_for(stage):
                  "`implementation_fidelity` 必须与 audit 一致：有 FAIL 就 failed + NEEDS_FIX，"
                  "不能写 PASS；⑤ 代码实际表达式与报告公式冲突时，以题面/建模报告为事实基准："
                  "代码错回 ④，公式错回 ②；**不要用改论文措辞掩盖**。收尾跑 "
-                 "`python lib/web/check_implementation_contract.py --stage audit`；"
+                 "关键条目（strength=primary/strong）的 PASS 项另列 `probe_inputs` 文件名单。"
+                 "交回前跑 `python lib/web/check_implementation_contract.py --stage audit --probe-plan`，"
+                 "驱动在阶段结束后运行独立短探针并生成回执。"
                  "`[FINDING]` 是你的审计结论，不是格式错。")
     if sid == "mathproof":
         base += ("\n\n【职责拆分】代码是否实现了设计公式，由 ⑤ 的 "
@@ -1444,18 +1481,19 @@ def prompt_for(stage):
                  "`evidence_refs` 指向 bundle 字段或 results，`falsifier` 写可证伪条件；"
                  "schema 见 `skills/research-figures/PHASE1C_CONTRACT.md`。写 figure_map 前先跑 "
                  "`python skills/research-figures/director/recommend_panels.py --claims reports/CLAIMS.json "
-                 "--out reports/panel_candidates.json`，候选池默认 `--pool-mode intent`："
-                 "claim 从 statement/claim_type/structure/字段名打用途标签，模板从 "
-                 "name/when/description/primitives 打同一套标签；`atlas_applicability` 只作排序先验，"
-                 "不先砍池。`adapt_panel` 再判 bind/degrade/derive/synthesize，只有 blocked 出池；"
-                 "读候选的 `adapt.mode/missing/drop/fallback` 与 `when/avoid`/`data_shape` 选型。"
-                 "`--pool-mode applicability`/`family` 只作对照或调试。hero 默认选 "
+                 "--out reports/panel_candidates.json --shortlist-out reports/panel_shortlist.json --quiet`。"
+                 "先读 `reports/panel_shortlist.json`，从试绑通过的 atlas、bundle、fields、field_map 选一项，"
+                 "先做一张小样，再展开各 claim 的备选。短名单为空或画法不合适再查完整池的该条 claim。"
+                 "hero 默认选 "
                  "`applicable=\"hero\"` 的候选（跨级要写 `hero_exception`）；有合适 `support` 级候选时优先配一个，"
                  "不要拿 hero 级模板硬当 support；保持家族和模板多样；候选池不是 figure_map，"
                  "**不要手填模板**。再写 "
                  "`reports/figure_map.json`：按 claim 分组，figure 写 "
                  "`figure_id/figure_level/primary_claim/supporting_claim_ids/width_mm/height_mm/"
-                 "absorbed_bundles`，panel 写 `panel_id/role/claim_id/atlas/fields/why`。最后跑 "
+                 "absorbed_bundles`，panel 写 `panel_id/role/claim_id/atlas/bundle/fields/field_map/why`。"
+                 "先用 check_figure_map.py 试绑，随即在 DRAWIO_REPORT.md 落已确认的选型和几何决策。再跑 "
+                 "`python skills/research-figures/director/plan_colors.py --root . --map reports/figure_map.json`，"
+                 "保留同题已有配色，再跑 "
                  "`python skills/research-figures/director/build_specs.py --claims reports/CLAIMS.json "
                  "--map reports/figure_map.json --out figures/spec`，再跑 "
                  "`python skills/research-figures/director/build_panel_plan.py --claims reports/CLAIMS.json "
@@ -1543,13 +1581,12 @@ def prompt_for(stage):
                  "（0 FAIL）；⑧ 会把这个检查当机械地板。**按一页 A4 的宽高比设计**"
                  "（W:H≈0.68–0.71；160 mm 宽时高约 226 mm），不要画成 0.59 的窄长条；"
                  "宽度不够先加宽列/横向间距，不要只往下堆框。不要只把画布放大来掩盖拥挤。"
-                 "【几何图】按**模型**拆，不按问数凑：几何不同的模型各一张，几何相同的问合并。"
-                 "若本题正好有共用域/动域两套，可跑 `python figures/make_geometry_split.py`"
-                 "（实际图 id 以本题 manifest 为准，如 `fig_geometry_shared` / `fig_geometry_q4`）；"
-                 "只有一套模型就只画一张，不要硬拆。每张 180 mm、多视角；分别跑 "
-                 "`qa_physical3d.py`，QA 合并写 "
-                 "`reports/FIG_GEOMETRY_3D_QA.json`（ok=true）。旧合图/被拆分后的旧几何图是"
-                 "**重复图**：删掉 PDF/SVG/PNG/scene.json 并从 manifest 移除，不要 included=false 留档。"
+                 "【几何图】按需画，记录各图回答的问题。同一模型回答同一问题时合并；要解释整体、"
+                 "局部边界、剖面或参数化等不同问题时，同一模型可以拆成多张。不同模型分开；无几何关系可为零张。"
+                 "图 id 用本题 manifest 的登记。二维截面与尺寸关系用等比例矢量图。物理立体图查看 "
+                 "`docs/GEOMETRY.md` 的选型与自检，每张用 180 mm 多视角画布，按正文 163.2 mm 置入检查字号。"
+                 "仅物理立体图逐张跑 `qa_physical3d.py`，合并写 `reports/FIG_GEOMETRY_3D_QA.json`（ok=true）。"
+                 "仅真正重复或已被替换的图移除 PDF/SVG/PNG/scene.json 和 manifest 登记。"
                  "【图计划·硬要求】所有图登记/复核完后，跑 "
                  "`python skills/7Route-diagram/scripts/build_figure_plan.py --root . --write` "
                  "生成 `reports/FIGURE_PLAN.md` 初稿；**若它已存在（返修轮），必须加 `--force` "
@@ -1623,6 +1660,10 @@ def prompt_for(stage):
                  "小于 2 GB 只开 1 个，2–4 GB 最多 2 个，4 GB 以上才用 3 个；内存不足宁可顺序跑。"
                  "子 agent 只写 `_tmp/robust/<lens>/`，主 agent 串行收口后再开下一批；用 Workflow 时"
                  "同样分批 pipeline，不要一次 parallel 铺十几路。")
+        base += ("\n\n【⑥交付】本题有图数据交接时，写完本轮稳健性产物后运行 "
+                 "`python lib/web/check_robustness_handoff.py --root . --write`。"
+                 "该命令核验本轮证据、声明充分性和派生视图，通过后签署 `DATA_FREEZE.json`。"
+                 "按报错补本轮产物；先复用已保存的数值结果，不默认重跑主求解器。")
     if sid == "write":
         base += ("\n\n【图计划·先扣图面】先读 `reports/FIGURE_PLAN.md`（⑦ 定稿）与 "
                  "`figures/manifest.json`：`body_must=true` 的图**必须进正文、不能进附录**；"
@@ -1640,6 +1681,8 @@ def prompt_for(stage):
                  "写 `reports/HANDBACK_REQUEST.md` 交回 ⑦，不要自己猜。写完跑 "
                  "`python skills/7Route-diagram/scripts/check_figure_plan.py --root . --stage write`。")
     if sid == "write":
+        base += ("\n\n【主方法冷读】按⑨步骤 6.5，只凭正文先复述各问决定主答案的规则，"
+                 "用一个小输入核对输出，再与⑤认证的规则对照。只补影响读者判断的段落。")
         base += ("\n\n【行文硬规矩】①摘要写方法/结果/结论，**保留主结果必要条件、适用范围及观测/预测性质**；"
                  "不罗列内部流程瑕疵或笼统不足，未证明的结论不得写成成功；②正文、图注、表题与表格单元格"
                  "**都不许解释型括号**（`（主）`、`（平均…）`、`（对照…）` 等；主方案用加粗行/"
@@ -1770,7 +1813,12 @@ def prompt_for(stage):
                  "source_semantics/model_semantics 的 quantifier/scope/unit/time_reference 如实对照且一致。"
                  "题面『每年相对 2023 ±5%』是固定基期波动而非逐年连乘；『所有土地/全部面积』不得弱化为『种过即可/发生过一次』。"
                  "写完后自测 quotes 能在对应文件中逐字命中（子串匹配）。")
+    if sid == "review":
+        base += ("\n\n【主规则小例】由 review-intent 按③语义闭合表，引用题面和报告原句，"
+                 "用最小输入复核各问的关键答案规则，写预期与实际输出。")
     if sid == "analysis":
+        base += ("\n\n【主方法】按②步骤 4 写可独立引用的核心规则。"
+                 "让④能从本题输入得到目标输出，写明会改变这个输出的方向、条件和操作。")
         base += ("\n\n【方法清单·事实层】在建模报告之外写 `reports/METHODS.json`："
                  "只列需要图/机理决策的模型对象、变换、边界、中心数值方案、事件判据、"
                  "数据处理链或算法回路（通常 3–8 条，不是把所有参数都登记）。每条写 "
@@ -1873,6 +1921,11 @@ def prompt_for(stage):
                  "本阶段只审查，不修改被审查的代码、论文或上游报告（包括追加 APPROVED 标记）；"
                  "input_digest 原样抄写，不得自行更新以掩盖审核期间的输入变更。")
         if sid == "verify":
+            if (ROOT / layout_review.REPORT_REL).is_file():
+                try:
+                    base += "\n\n【⑮ 版式改前对照】" + layout_review.verify_note(ROOT)
+                except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+                    base += f"\n\n【⑮ 版式改前对照】差异台账未能读取：{exc}。按 Step 1 回查改前基线。"
             base += ("\n\n【⑮ 收尾自修例外】只允许 15Verification SKILL 的「收尾自修」白名单"
                      "（解释型括号/表图编号/LaTeX 注释字面/符号表漏登/模板残留/名称-实现不符/"
                      "浮体位/错别字）；每处必须写 reports/FINAL_POLISH.json 并重编译核页数。"
@@ -1885,6 +1938,18 @@ def prompt_for(stage):
                      "check_id；模型/结果/实现/证明类问题不写 issue，只用 prior_gate_miss advisory。"
                      "AI 痕迹（`rubric_trace`）只许改表达，不得反转题目取舍、因果、A/B、数值、"
                      "模型、结论或声称强度。")
+    if sid == "audit":
+        pending_reviews = [row for row in _current_upstream_reviews() if row["status"] != "closed"]
+        if pending_reviews:
+            base += ("\n\n【⑩ 留给⑤的上游疑点】先读 `reports/UPSTREAM_REVIEW_REQUESTS.json`，"
+                     "按本阶段技能核对请求编号与现有独立探针。待处理编号："
+                     + json.dumps([row.get("id") for row in pending_reviews if row.get("id")], ensure_ascii=False))
+            try:
+                versions = upstream_review.evidence_versions(ROOT)
+            except OSError:
+                versions = {}
+            if versions:
+                base += "。本轮处置的证据版本 " + json.dumps(versions, ensure_ascii=False)
     log(f"启动阶段 {sid}: claude -p ...")
     return base
 
@@ -2259,8 +2324,12 @@ _LIB_INSTRUCTION_USERS = {
     # 判据本身进入这些阶段的 instructions 指纹，改检查逻辑后旧回执不会静默复用。
     # ⑮ 只读 IMPLEMENTATION_AUDIT（输入），不再跑这些 checker。
     "lib/web/implementation_contract.py": {"code", "audit", "mathproof"},
+    "lib/web/upstream_review.py": {"audit", "mathproof", "verify"},
     "lib/web/check_implementation_contract.py": {"code", "audit", "mathproof"},
+    "lib/web/audit_probe_execution.py": {"audit", "mathproof"},
     "config/implementation_contract.json": {"code", "audit", "mathproof"},
+    "lib/delivery/browser_probe.py": {"demo"},
+    "lib/delivery/browser_probe.js": {"demo"},
     # 创新门禁的**开关**：文件存在 = ③⑤ 的机械地板要跑台账核对。
     #   开关本身也是判据 —— 加/删它必须让 ③⑤ 的裁决失配（否则旧回执会按"没开"的
     #   旧结论复用，台账再坏也拦不住）。⑫ 不跑台账，故不在表内。
@@ -2281,6 +2350,7 @@ _LIB_INSTRUCTION_USERS = {
     "lib/paper_structure": {"write", "format"},
     # English content plan/terms/figure-table coverage: ⑨ writes, ⑭ checks.
     "lib/paper_content": {"write", "format"},
+    "lib/publication/task_documents.py": {"analysis", "review"},
 }
 
 # 这张表（以及 `_REFERENCE_USERS`）**按历史访问证据手维护** —— 新阶段/新引用不会自动进表。
@@ -2435,7 +2505,7 @@ _EXTRA_INPUT_PATHS = {
                   "figures/composite_plan.json",
                   "figures/make_composites.py",
                   "reports/CLAIMS.json", "reports/figure_map.json",
-                  "reports/panel_plan.json", "reports/VISUAL_REVIEW.md",
+                  "reports/panel_plan.json", "reports/VISUAL_REVIEW.md", "reports/synth_registry.json",
                   "skills/research-figures/director",
                   "skills/research-figures/atlas/atlas_runtime",
                   "skills/research-figures/atlas/figures/data",
@@ -2544,6 +2614,17 @@ def _input_paths(stage):
             continue
         art.append("paper" if rep.startswith("paper") else "reports/" + rep)
     art += _expand_rels(_EXTRA_INPUT_PATHS.get(stage["id"], []))
+    if stage["id"] in {"write", "format", "verify"} and (ROOT / TASK_CONTRACT_PATH).is_file():
+        try:
+            tracks_task_documents = bool(read_task_documents(ROOT))
+        except ValueError:
+            tracks_task_documents = True
+        if tracks_task_documents:
+            art.append(TASK_CONTRACT_PATH.as_posix())
+    if stage["id"] == "verify" and (ROOT / upstream_review.REVIEW_REL).is_file():
+        art += [upstream_review.REVIEW_REL, impl_contract.CONTRACT_REL]
+    if stage["id"] == "verify" and (ROOT / layout_review.REPORT_REL).is_file():
+        art.append(layout_review.REPORT_REL)
     # Legacy workspaces have only spec (④ wrote it).  Keep it in the figure
     # stages' inputs until the next ④ run emits DATA_MANIFEST.json; otherwise
     # old receipts would look stale for a contract they never ran under.
@@ -2658,6 +2739,12 @@ def _input_split(stage):
     if stage["id"] == "verify":
         excl += list(_DEMO_OWNED_PATHS)
     art_fp = fingerprint(ROOT, art, exclude=excl)
+    if stage["id"] == "verify" and layout_review.REPORT_REL in art:
+        try:
+            asset_fp = layout_review.current_asset_version(ROOT)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            asset_fp = "UNVERIFIED"
+        art_fp = hashlib.sha256(f"{art_fp}:{asset_fp}".encode("utf-8")).hexdigest()
     # 解释器/工具链按**身份**计入，不按"装在哪"（见 `_env_identity`）：
     #   ④ 及下游的数值结果取决于**哪个版本**的 python 与求解器，不取决于它的盘符。
     if i_code is not None and index >= i_code:
@@ -2865,6 +2952,8 @@ def _output_digest(stage):
     # ⑯ 的合法附录改动不算 write/format 的「产物被改」（见 `_DEMO_OWNED_PATHS`）。
     if stage["id"] in ("write", "format"):
         excl += list(_DEMO_OWNED_PATHS)
+    if stage["id"] == "format" and not (ROOT / layout_review.REPORT_REL).is_file():
+        rels = [rel for rel in rels if rel != layout_review.REPORT_REL]
     return fingerprint(ROOT, rels, exclude=excl)
 
 
@@ -3000,6 +3089,10 @@ def _inbox_path():
     return ROOT / INBOX_REL
 
 
+def _intake_transaction_path():
+    return INTAKE_DIR / "pending_confirmation.json"
+
+
 def _inbox_files():
     """inbox 里**原件**的相对路径（posix、相对仓库根），稳定排序。
 
@@ -3065,14 +3158,9 @@ def _intake_proposal():
 
 
 def _intake_unconfirmed():
-    """本题有一批**上传原件还没被人工确认**。纯盘面推导，不引入任何一次性状态位。
-
-    为什么判据必须是纯盘面的：`regression/test_workflow.py`
-      里有 94 处 `run_all()` 调用，主流写法是从下标 0 跑全链 + 断言 `expected_full_chain()`。
-      若读题跑完**无条件**亮黄灯，这几十条用例当场全红。改成"盘面里有 `request/_inbox/`
-      才算没确认"之后：测试不建 inbox ⇒ 恒为 False ⇒ 既有行为一字不变；真实流程必建 inbox
-      ⇒ 天然生效。而确认时会删掉 inbox ⇒ 确认之后这条自然变 False，链照常往下走。
-    """
+    """待提交记录跨重启生效，即使原件已经移出 inbox 也继续等确认。"""
+    if _intake_transaction_path().exists():
+        return True
     if not _inbox_has_content():
         return False
     rec = _intake_confirmed()
@@ -3142,6 +3230,7 @@ def _intake_panel_fields():
         })
     return {
         "files": rows,
+        "intake_recovery": _intake_transaction_path().exists(),
         "facts": _intake_ai_facts(),
         "json_path": INTAKE_JSON_REL,
         "report_path": INTAKE_REPORT_REL,
@@ -3156,7 +3245,7 @@ def _snapshot_intake():
     for rel in (INTAKE_JSON_REL, INTAKE_REPORT_REL):
         src = ROOT / rel
         if src.is_file():
-            (INTAKE_DIR / Path(rel).name).write_bytes(src.read_bytes())
+            _intake_write_bytes(INTAKE_DIR / Path(rel).name, src.read_bytes())
             n += 1
     return n
 
@@ -3282,109 +3371,73 @@ def _validate_roles(rows):
     return plan
 
 
-def _materialize_inbox(plan, problem_text):
-    """按确认表把原件搬到各就各位。**全成或全不动**：任一失败则 inbox 原样保留。
+def _intake_write_bytes(dst, data):
+    """同目录替换，失败不会覆盖上一次完成的文件。"""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{dst.name}.intake-{uuid.uuid4().hex}")
+    try:
+        tmp.write_bytes(data)
+        tmp.replace(dst)
+    finally:
+        tmp.unlink(missing_ok=True)
 
-    次序照 `_prepare_workspace`（轮转在搬源之前）与 `delivery.package`（先建新的再切换）：
-      ① 先查与**已存在文件**的冲突（同路径同字节放行，否则 400 列出）；
-      ② 逐件先写 `.tmp` 再 `os.replace`（跨盘/中断都安全）；
-      ③ 逐件核验到位；
-      ④ 全过之后才删 `_inbox/`。
-    """
-    moved, kept = [], []
-    # ⓪ 先把**题面正文**定下来并验一遍，再动任何文件。
-    #   题面以**人确认过的那份**为准；面板没回传就回退 AI 在 `reports/INTAKE.json` 里给的
-    #   `problem.text`。
-    #   为什么必须提前：这个函数承诺"**全成或全不动**"，而这里唯一可能以**用户可修复的
-    #     400**（题面为空）退出。若把它排在搬运**之后**，一命中就是"文件搬了一半、
-    #     `_inbox/` 还没删"，而重试时那些目标已经存在（内容相同会被 ① 放行，不同则报冲突）
-    #     ⇒ 用户面对的是一团说不清的状态。
-    #   为什么必须**无条件**写：机械读题拆掉之后，这里是 `request/problem.md` 唯一的写点
-    #     （从前上传时的机械抽取会先写一份）。详见下面写盘处那段。
-    if problem_text is not None:
-        t = problem_text
-    else:
-        _prop = _intake_proposal()
-        _pr = _prop.get("problem") if isinstance(_prop.get("problem"), dict) else {}
-        t = (_pr or {}).get("text")
-    if not str(t or "").strip():
+
+def _intake_file_sha256(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def _intake_copy_verified(src, dst, expected, *, replace=False):
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if dst.is_file():
+        if _intake_file_sha256(dst) == expected:
+            return
+        if not replace:
+            raise OSError(f"目标已有内容不同的文件：{dst}")
+    tmp = dst.with_name(f".{dst.name}.intake-{uuid.uuid4().hex}")
+    try:
+        shutil.copy2(src, tmp)
+        if _intake_file_sha256(tmp) != expected:
+            raise OSError(f"副本与原件的 SHA256 不一致：{dst}")
+        tmp.replace(dst)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _materialize_inbox(plan, problem_text, batch_digest):
+    """先核验落点，再逐件复制。提交之前原件始终留在 inbox。"""
+    if problem_text is None:
+        problem_text = _intake_proposal().get("problem", {}).get("text")
+    if not str(problem_text or "").strip():
         raise HTTPException(400, "题面文本是空的（AI 的读题结果里也没有题面文本）—— 不能这么确认")
-    problem_md = str(t)
-    # ① 预演冲突：目标已存在且**内容不同**的，一律拒绝（不许静默覆盖）
-    for rel, target, role in plan:
-        if not target:
-            continue
-        src, dst = ROOT / rel, ROOT / target
-        if dst.exists() and dst.is_file() and src.is_file() and dst.read_bytes() != src.read_bytes():
-            raise HTTPException(
-                400, f"「{target}」已经有一份不一样的文件了 —— 不覆盖。"
-                     f"把目标改个名（或先删掉旧的）再确认")
-    # ②③ 逐件落盘 + 核验
+    problem_md = str(problem_text).encode("utf-8")
+    kept_dir = INTAKE_DIR / "kept" / batch_digest
+    copies = []
     for rel, target, role in plan:
         src = ROOT / rel
-        if not target:
-            kept.append(f"{rel}（{role}，留在 _inbox 里不动）")
-            continue
-        dst = ROOT / target
+        dst = ROOT / target if target else kept_dir / Path(rel).relative_to(INBOX_REL)
         try:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            tmp = dst.with_name(dst.name + ".tmp-intake")
-            tmp.write_bytes(src.read_bytes())
-            os.replace(tmp, dst)
+            expected = _intake_file_sha256(src)
+            if dst.exists() and (not dst.is_file() or _intake_file_sha256(dst) != expected):
+                raise HTTPException(400, f"「{dst.relative_to(ROOT)}」已存在且与原件不一致 —— 请检查落点")
         except OSError as exc:
-            raise HTTPException(500, f"搬运失败（{rel} → {target}）：{exc}"
-                                     f" —— `_inbox/` 未删，修好后可重新确认") from exc
-        if not dst.is_file() or dst.stat().st_size != src.stat().st_size:
-            raise HTTPException(500, f"搬运后核验不过（{target}）—— `_inbox/` 未删，可重试")
-        moved.append({"from": rel, "to": target, "role": role})
-        if role == "problem":
-            # 题面同时留一份规范名（今天 `kind=problem` 就是这么落 `request/problem.pdf` 的）
-            ext = Path(rel).suffix.lower()
-            pr = ROOT / "request" / ("problem" + ext)
-            try:
-                pr.write_bytes(dst.read_bytes())
-            except OSError as exc:                       # noqa: BLE001
-                log(f"⚠️ 题面副本写不进去（{pr.name}）：{exc}")
-    # 题面正文（内容与空判已在函数开头做完）—— **无条件**写。
-    # 这里是**无条件**写的，不能写成 `if problem_text is not None:` —— 从前**上传时的机械抽取**
-    #   必然已经写过一份 `request/problem.md`，那一步只是"人改过就覆盖"；机械读题拆掉之后，
-    #   这里成了**唯一**的写点 ⇒ 面板没回传（用户没动过那个框、或走的是 CLI/接口）就一个字
-    #   都不写，而 `content_quality._evidence()` 硬判 `source.file` 必须位于 `request/` 下并
-    #   逐字读它、`verify` 门禁的机械地板也依赖它 ⇒ **①–⑯ 全部失去题意锚点**，
-    #   且这里不报错，要等门禁以"找不到题面原文"的形式炸。
-    #   `regression/test_intake.py::test_confirm_writes_the_problem_even_when_the_panel_sends_nothing`
-    #   钉着这条。
-    (ROOT / "request").mkdir(exist_ok=True)
-    (ROOT / "request" / "problem.md").write_text(problem_md, encoding="utf-8")
-    # ④ 先给"留着不动"的那几件搬个家，再删 inbox：
-    #    直接 `rmtree(_inbox)` 会把 `ignore`/`needs_manual` 的原件**一起删掉** —— 而人明确
-    #    选了"不动它"（比如一个 `.zip` 压缩包、别人的旧文件），不该被静默销毁。
-    #    挪到 `runtime/quality/intake/kept/`：那儿既不在轮转的 RELS 里、也不在输入指纹里，
-    #    而且在确认页/日志里说得清它被放到哪了。
-    if kept:
-        keep_dir = INTAKE_DIR / "kept"
-        keep_dir.mkdir(parents=True, exist_ok=True)
-        for rel, _target, role in plan:
-            if _target:
-                continue
-            src = ROOT / rel
-            if not src.is_file():
-                continue
-            dst = keep_dir / Path(rel).relative_to(INBOX_REL)
-            try:
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src, dst)
-            except OSError as exc:                       # noqa: BLE001
-                log(f"⚠️ 留着不动的原件搬不进 {keep_dir}（{rel}）：{exc}")
-    # ⑤ 全过之后才删 inbox（`ignore`/`needs_manual` 的那几件已经搬到 kept/ 了 —— 留在
-    #    inbox 里只会让 `_intake_unconfirmed()` 永远为真）
-    shutil.rmtree(_inbox_path(), ignore_errors=True)
-    return {"moved": moved, "kept": kept,
-            "kept_dir": "runtime/quality/intake/kept" if kept else ""}
+            raise HTTPException(500, f"无法核验原件或落点「{rel}」：{exc}。上传暂存区保留。") from exc
+        copies.append((src, dst, expected, role))
+    for src, dst, expected, role in copies:
+        try:
+            _intake_copy_verified(src, dst, expected)
+            if role == "problem":
+                canonical = ROOT / "request" / ("problem" + src.suffix.lower())
+                _intake_copy_verified(src, canonical, expected, replace=True)
+        except OSError as exc:
+            raise HTTPException(
+                500, f"保全「{src.relative_to(ROOT)}」→「{dst.relative_to(ROOT)}」失败：{exc}。上传暂存区保留。"
+            ) from exc
+    _intake_write_bytes(ROOT / "request/problem.md", problem_md)
 
 
-def _record_confirmation(plan, problem_text, corrections, run_id):
-    """写确认留痕（专用目录，别混进 attest 的 manual/）。返回记录。"""
+def _prepare_confirmation(plan, corrections, run_id):
+    """冻结本次人工确认内容，让重启后重试仍用原来的分类和正文。"""
     human_edits = []
     prop = _intake_proposal()
     ai_roles = {}
@@ -3399,10 +3452,7 @@ def _record_confirmation(plan, problem_text, corrections, run_id):
         "stage": "intake",
         "at": datetime.now().isoformat(),
         "run_id": run_id,
-        # digest 必须取**搬完之后**的 `_source_digest()`：确认之后链真正吃的就是这份输入，
-        #   而 `_intake_unconfirmed()` 是拿它跟当前盘面比的（差一位就要求重新确认）。
-        "digest": _source_digest(),
-        "problem_sha256": hashlib.sha256(str(problem_text or "").encode("utf-8")).hexdigest(),
+        "problem_sha256": _intake_file_sha256(ROOT / "request/problem.md"),
         "table": [{"path": r, "target": t, "role": g} for r, t, g in plan],
         "human_edits": human_edits,
         # 键名必须是 `corrections`：`_intake_hint`（交给 ① 的那段提示）读的就是它。
@@ -3410,17 +3460,19 @@ def _record_confirmation(plan, problem_text, corrections, run_id):
         #   **从来没进过 ①**。两处必须对齐，改的时候别只改一边。
         "corrections": corrections or "",
     }
-    INTAKE_DIR.mkdir(parents=True, exist_ok=True)
-    atomic_json(INTAKE_DIR / "confirmed.json", rec)
     return rec
 
 
-def _append_confirm_section(rec):
+def _append_confirm_section(rec, batch_id):
     """往 `reports/INTAKE_REPORT.md` 追加一段人工确认记录（照 `_append_residual` 的惯例：
     追加、带机器可 grep 的标记）。给提交件与评委看"题面读法经人工核对"。"""
     p = ROOT / INTAKE_REPORT_REL
-    stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
-    lines = [f"\n\n## [HIL-CONFIRM {stamp}] 人工确认", "",
+    text = p.read_text(encoding="utf-8") if p.is_file() else ""
+    marker = f"<!-- intake-batch:{batch_id} -->"
+    if marker in text:
+        return
+    stamp = datetime.fromisoformat(rec["at"]).strftime("%Y-%m-%d %H:%M")
+    lines = [f"\n\n## [HIL-CONFIRM {stamp}] 人工确认", "", marker, "",
              f"- 确认时间：{rec['at']}（run_id={rec['run_id']}）",
              f"- 题面文本哈希：`{rec['problem_sha256'][:16]}`"]
     if rec["human_edits"]:
@@ -3430,35 +3482,102 @@ def _append_confirm_section(rec):
     if rec.get("corrections"):
         lines += ["", "人工更正说明：", "",
                   "> " + str(rec["corrections"]).replace("\n", "\n> ")]
-    try:
-        with open(p, "a", encoding="utf-8") as f:
-            f.write("\n".join(lines) + "\n")
-    except OSError as exc:                               # noqa: BLE001
-        log(f"⚠️ 确认记录追加不进 {INTAKE_REPORT_REL}：{exc}")
+    _intake_write_bytes(p, (text + "\n".join(lines) + "\n").encode("utf-8"))
+
+
+def _commit_intake_confirmation(transaction):
+    """移出整批原件前，先校验待提交记录与原件及落点仍对应。"""
+    batch_id = transaction["batch_id"]
+    if not re.fullmatch(r"[0-9a-f]{32}", batch_id):
+        raise ValueError("确认事务的批次 ID 无效")
+    archive = INTAKE_DIR / "inbox_backup" / batch_id
+    inbox = _inbox_path()
+    if inbox.exists() and archive.exists():
+        raise ValueError("当前 inbox 与该批备份同时存在，请先确认哪一批是待提交原件")
+    original = archive if archive.exists() else inbox
+    if not original.is_dir() or fingerprint(original, ["."]) != transaction["batch_digest"]:
+        raise ValueError(f"原件批次与待提交记录不符，请核对 {original.relative_to(ROOT)}")
+    final_source = fingerprint(ROOT, ["request", "data"], exclude=[INBOX_REL])
+    if final_source != transaction["final_digest"]:
+        raise ValueError("正式题面或数据已经改动，请恢复待提交时的文件后重试")
+    # 重启时保留件也可能被改动。复用相同副本，缺失则从完整的原件补回。
+    kept_dir = INTAKE_DIR / "kept" / transaction["batch_digest"]
+    for row in transaction["confirmation"]["table"]:
+        if row["target"] is None:
+            subpath = Path(row["path"]).relative_to(INBOX_REL)
+            src = original / subpath
+            _intake_copy_verified(src, kept_dir / subpath, _intake_file_sha256(src))
+    if original == inbox:
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        inbox.rename(archive)
+
+    digest = _source_digest()
+    if digest != transaction["final_digest"]:
+        raise ValueError("原件移出后，正式输入与待提交记录不一致")
+    if not (ROOT / INTAKE_JSON_REL).is_file():
+        raise ValueError("缺少本批的读题提案 reports/INTAKE.json，无法保存确认快照")
+    rec = dict(transaction["confirmation"], digest=digest)
+    _append_confirm_section(rec, batch_id)
+    _snapshot_intake()
+    atomic_json(INTAKE_DIR / "confirmed.json", rec)
+    return rec, archive
+
+
+def _restore_intake_confirmation(reason):
+    """用独立事务重建黄灯，普通 pending 即使没落盘也能继续提交。"""
+    stage = STAGES[STAGE_IDX["intake"]]
+    p = _build_pending(stage, "intake", "awaiting_confirmation", reason)
+    p["actions"] = ["confirm"]
+    state["halt_gate"] = True
+    state["stages"]["intake"] = "awaiting_user"
+    _set_pending(p)
+    return p
 
 
 async def _do_intake_confirm(stage, req):
-    """`/api/decision` 的 `confirm` 分支：把确认页的结果落到盘上，然后从 ① 起跑。"""
-    if not (ROOT / INTAKE_JSON_REL).is_file():
-        raise HTTPException(400, "AI 的读题结果不在盘上（缺 reports/INTAKE.json）"
-                                 "—— 先点「再试一次」让它读一遍")
-    plan = _validate_roles(req.roles or [])
-    made = _materialize_inbox(plan, req.problem_text)
-    rec = _record_confirmation(plan, req.problem_text, req.corrections, state.get("run_id", ""))
-    _append_confirm_section(rec)
-    # 快照必须放在**追加人工确认段之后**：快照是"轮转之后幸存的唯一一份"，提交件与 ① 读
-    #   的都是它 ⇒ 它得带上 `[HIL-CONFIRM …]` 那段，否则"题面读法经人工核对"这件事在
-    #   交付物里看不出来。
-    _snapshot_intake()
+    """把确认记录与读题快照安全落盘，再从 ① 起跑。"""
+    path = _intake_transaction_path()
+    try:
+        if path.exists():
+            transaction = json.loads(path.read_text(encoding="utf-8"))
+        else:
+            if not (ROOT / INTAKE_JSON_REL).is_file():
+                raise HTTPException(400, "AI 的读题结果不在盘上（缺 reports/INTAKE.json）"
+                                         "—— 先点「再试一次」让它读一遍")
+            plan = _validate_roles(req.roles or [])
+            batch_digest = fingerprint(_inbox_path(), ["."])
+            _materialize_inbox(plan, req.problem_text, batch_digest)
+            transaction = {
+                "batch_id": uuid.uuid4().hex,
+                "batch_digest": batch_digest,
+                "final_digest": fingerprint(ROOT, ["request", "data"], exclude=[INBOX_REL]),
+                "confirmation": _prepare_confirmation(plan, req.corrections, state.get("run_id", "")),
+            }
+            atomic_json(path, transaction)
+        rec, archive = _commit_intake_confirmation(transaction)
+        path.unlink()
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        reason = f"读题确认未提交：{exc}。原件保留，修复后可继续确认。"
+        if path.exists():
+            _restore_intake_confirmation(reason)
+        raise HTTPException(500, reason) from exc
+
+    # 确认和快照已经落盘，此时只清理有完整落点的冗余副本。
+    try:
+        if archive.resolve().parent != (INTAKE_DIR / "inbox_backup").resolve():
+            raise OSError("备份目录越界")
+        shutil.rmtree(archive)
+    except OSError as exc:
+        log(f"⚠️ 读题已确认，冗余原件备份仍保留在 {archive.relative_to(ROOT)}：{exc}")
+    moved = sum(bool(row["target"]) for row in rec["table"])
     _record_quality(stage, "confirmed",
-                    f"人工确认读题（题面 {len(str(req.problem_text or ''))} 字；"
-                    f"搬运 {len(made['moved'])} 件；人工改过 {len(rec['human_edits'])} 项）")
+                    f"人工确认读题（搬运 {moved} 件；人工改过 {len(rec['human_edits'])} 项）")
     state.setdefault("seed_hints", {})["literature"] = _intake_hint()
     _set_pending(None)
     # 确认读题后自动开启一键托管；只作用于 confirm，不影响其它起链方式。
     state["autopilot"] = True
     state["autopilot_armed"] = False
-    log("✅ [intake] 读题结果已人工确认 → 搬运 " + str(len(made["moved"])) +
+    log("✅ [intake] 读题结果已人工确认 → 搬运 " + str(moved) +
         f" 件、inbox 已清；从 ① 文献定向 起跑（读题结论快照在 runtime/quality/intake/）")
     log("🤖 读题确认后已自动开启一键托管（可再点「托管」取消）")
     return {"ok": True, "action": "confirm", "autopilot": True,
@@ -4600,6 +4719,7 @@ def _build_pending(stage, kind, status, reason, *, verdict="", decision=None, ta
             "fix_required": [str(x) for x in (state.get("fix_required") or [])
                              if str(x).strip()],
             "fix_required_owner": str(state.get("fix_required_owner") or ""),
+            "fix_required_issues": _fix_required_issues(),
             "fix_rounds": {str(k): int(v) for k, v in (state.get("fix_rounds") or {}).items()
                            if isinstance(v, (int, float))},
             "created_at": datetime.now().isoformat()}
@@ -5003,8 +5123,15 @@ def _load_pending():
             state["stages"][sid] = "awaiting_user"
 
     try:
+        if _intake_transaction_path().exists():
+            _restore_intake_confirmation("上一次读题确认尚未提交。请继续确认，已核验的文件会复用。")
+            return
         if PENDING_FILE.exists():
             p = json.loads(PENDING_FILE.read_text(encoding="utf-8"))
+            if (p and p.get("kind") == "intake" and not _intake_unconfirmed()
+                    and (_intake_confirmed() or {}).get("digest") == _source_digest()):
+                _set_pending(None)
+                return
             # 驱动重启后恢复 ⑬ 的交接方：pending 是跨进程落盘的，内存态
             # `fix_loop_return` 不是。没有这一步，暂停-重启-再试一次仍会跳过 ⑪/⑫。
             if p and p.get("stage") == "fix" and p.get("fix_handoff"):
@@ -5018,6 +5145,8 @@ def _load_pending():
                 state["fix_required"] = [str(x) for x in p["fix_required"] if str(x).strip()]
             if p and p.get("fix_required_owner"):
                 state["fix_required_owner"] = str(p["fix_required_owner"])
+            if p:
+                state["fix_required_issues"] = (p.get("fix_required_issues") or [])
             if p and isinstance(p.get("fix_rounds"), dict):
                 state["fix_rounds"] = {
                     str(k): int(v) for k, v in p["fix_rounds"].items()
@@ -5406,6 +5535,59 @@ def _finalize_stage(sid):
         st["elapsed"] = round(float(st["elapsed"]) + (time.time() - st["start"]), 1)
         st["start"] = None
 
+def _code_check_versions():
+    versions = {"code_fingerprint": impl_contract.code_fingerprint(ROOT)}
+    for key, rel in (("contract_sha256", impl_contract.CONTRACT_REL),
+                     ("evidence_sha256", impl_contract.EVIDENCE_REL)):
+        path = ROOT / rel
+        versions[key] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    return versions
+
+
+def _code_completion_floor(stage, *, record=True):
+    """执行与④命令行相同的契约检查，并在现有质量日志留版本回执。"""
+    if not impl_contract.enabled(ROOT):
+        return None
+    versions = {}
+    try:
+        versions = _code_check_versions()
+        problems = impl_contract.validate(ROOT, "code")
+        status = "FAIL" if problems else "PASS"
+        if not versions["code_fingerprint"]:
+            status = "UNVERIFIED"
+            problems.append("无法读取当前 code/ 指纹")
+        elif _code_check_versions() != versions:
+            status = "UNVERIFIED"
+            problems.append("实现保真检查期间代码、契约或证据已改变，需按当前版本重新核验")
+    except (OSError, TypeError, ValueError) as exc:
+        status, problems = "UNVERIFIED", [f"实现保真检查无法完成：{exc}"]
+    if record:
+        _record_quality(stage, status, "implementation_code_check",
+                        checker="implementation_contract", versions=versions, issues=problems)
+    if status == "PASS":
+        return None
+    return {"status": status, "reason": "implementation_code_check_failed",
+            "hold_for_user": True,
+            "issues": [{"id": "implementation_code_check", "severity": "hard",
+                        "category": "implementation", "target": "code",
+                        "evidence": "\n".join(problems),
+                        "fix": "修复点名的④契约、锚点或自检证据后复验；先复用已保存的数值结果。",
+                        "recheck": "python lib/web/check_implementation_contract.py --stage code"}]}
+
+
+def _record_demo_probe(stage, frozen_evidence):
+    from lib.delivery.browser_probe import record
+
+    try:
+        result = record(ROOT, require_spec=True, frozen_evidence=frozen_evidence)
+    except (OSError, ValueError) as exc:
+        result = {"status": "UNVERIFIED", "reason": "browser_receipt_write_failed",
+                  "detail": str(exc), "required": True}
+    _record_quality(stage, result["status"], "demo_browser_probe", probe=result)
+    log(f"⑯ 浏览器探针 {result['status']}：{result['reason']}")
+    return result
+
+
 async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
     sid = stage["id"]; state["cur"] = sid
     state["stages"][sid] = "running"
@@ -5475,6 +5657,8 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
             #   地板不过就不走近路、让它真跑 —— `_gate_decision` 会拿同一条地板判失败，
             #   并把正确的返修目标（analysis/code/format/drawio）交给黄灯。
             and _mechanical_floor(stage) is None):
+        if sid == "code" and _code_completion_floor(stage) is not None:
+            return "code-implementation-floor"
         state["stale_instr"].add(sid)
         # 人工认证过的阶段继续显示为「人工认证」 —— attest 的整个意义就是留下「这一阶段是人放行的」
         #   这个可见痕迹，被 stale 覆盖掉等于又把信息弄丢了（前端明确要求几种完成长得不一样）。
@@ -5486,7 +5670,10 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
         _tick(sid)
         return "stale"
     if (_artifact_ok(stage) and not round_hint and not repair_only and not fix_handoff
-            and _receipt_store().matches(sid, inputs, out_digest)):
+            and _receipt_store().matches(sid, inputs, out_digest)
+            and not (sid == "audit" and store.is_manual(sid) and impl_contract.audit_probe_execution_issues(ROOT))):
+        if sid == "code" and _code_completion_floor(stage) is not None:
+            return "code-implementation-floor"
         # 人工认证过的阶段不能被画成「干净通过」—— 前端明确要求三种完成长得不一样
         # （干净 / 已披露 / 人工认证）。attest 写回执时打了 manual 标记，
         # 这里按标记复现状态；只要该阶段后来真的重跑过，标记就没了。
@@ -5580,6 +5767,9 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
     attempt, limit_attempts = 0, MAX_ATTEMPTS_PER_STAGE
     markers_restore = None            # 见 `_stash_markers_for_restore` 的 docstring
     _succeeded = False                # 本轮走到了"成功"分支吗（见 finally 里那条判据）
+    implementation_blocked = False
+    writing_handoff_blocked = False
+    demo_browser_blocked = False
     # Remove only the completion marker; keep implementation/sections available for repair.
     # Archiving prevents a no-op or failed invocation from passing on an old report/PDF.
     # repair_only：仅裁决格式/一致性问题 → 只清侧车，保留报告本体（审查结论仍有效）。
@@ -5597,8 +5787,24 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
     else:
         _markers = (["paper/main.pdf"] if rep.startswith("paper") else
                     ["reports/" + rep, "reports/" + str(Path(rep).with_suffix(".verdict.json"))])
+    if sid == "fix":
+        _markers.append("reports/FIX_REPORT.json")
+    if sid == "format":
+        _markers.append(layout_review.REPORT_REL)
     markers_restore = _stash_markers_for_restore(sid, _markers)
     try:
+        frozen_demo_evidence = None
+        if sid == "demo":
+            from lib.delivery.browser_probe import evidence_version
+
+            frozen_demo_evidence = evidence_version(ROOT)
+        layout_before, layout_before_error = None, None
+        if sid == "format":
+            authors = {owner: (store.records.get(owner) or {}).get("outputs") for owner in ("write", "fix")}
+            try:
+                layout_before = layout_review.begin(ROOT, source_digest=source_inputs, author_receipts=authors)
+            except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+                layout_before_error = str(exc)
         while attempt < limit_attempts:
             attempt += 1
             if state["stopping"]:
@@ -5640,7 +5846,38 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
                     log(f"↩️ [{sid}] 按交回上游处理且本轮不产生产物 —— 把开跑前搬走的那一份搬回来了")
                 _tick(sid)
                 return "ok"
+            if (sid == "code" and rc == 0 and not stalled and not HANDBACK.exists()
+                    and _code_completion_floor(stage) is not None):
+                implementation_blocked = True
+                return "code-implementation-floor"
             if rc == 0 and not stalled and _artifact_ok(stage):
+                if sid == "audit" and not HANDBACK.exists():
+                    try:
+                        measured = await asyncio.to_thread(impl_contract.run_audit_probes, ROOT)
+                    except (OSError, RuntimeError, ValueError) as exc:
+                        log(f"⑤ 关键探针执行回执未能写入：{exc}")
+                        _record_quality(stage, "unverified", "implementation_audit_probe_receipt", error=str(exc))
+                        return "unverified"
+                    if measured:
+                        _record_quality(stage, "executed", "implementation_audit_probe_receipt", probes=measured)
+                    if state["stopping"]:
+                        break
+                elif sid == "write" and not HANDBACK.exists():
+                    from lib.paper_content.core import writing_handoff_issues
+
+                    issues = writing_handoff_issues(ROOT, require_current_plan=True)
+                    if issues:
+                        writing_handoff_blocked = True
+                        state["last_tail"] = "\n".join(issues)
+                        log("⑨ 写作交付未通过：" + "，".join(issues))
+                        return "write-handoff-floor"
+                elif sid == "demo":
+                    probe = await asyncio.to_thread(_record_demo_probe, stage, frozen_demo_evidence)
+                    if state["stopping"]:
+                        break
+                    if probe.get("required") and probe["status"] != "PASS":
+                        demo_browser_blocked = True
+                        return "demo-browser-floor"
                 # 门禁这一路只比 **artifacts 半份**。
                 #   若写成 `_input_digest(stage) != inputs` —— 那是**整份**（事实 + 做法要求），
                 #   于是「门禁执行期间改了一句 CLAUDE.md / SKILL」就会被判成
@@ -5659,6 +5896,15 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
                     state["stages"][sid] = "unverified"
                     _tick(sid)
                     return "unverified"
+                if sid == "format" and (layout_before is not None or layout_before_error is not None):
+                    try:
+                        if layout_before_error is not None:
+                            raise ValueError(layout_before_error)
+                        layout_review.finish(ROOT, layout_before)
+                    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+                        _record_quality(stage, "UNVERIFIED", "layout_before_after", evidence=str(exc))
+                        atomic_json(ROOT / layout_review.REPORT_REL, {"schema_version": 1, "status": "UNVERIFIED",
+                                    "reason": str(exc), "changes": [], "asset_paths": []})
                 # 成功：清掉可能存在的超时黄灯 —— 「等待决策期间它自己跑完了 → 自动转绿」
                 pend = state.get("pending")
                 if pend and pend.get("stage") == sid:
@@ -5717,7 +5963,9 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
             #        不该被旧产物换回去。骨架会被 ③ 排除（骨架的 status 就是 UNVERIFIED）。
             _produced = bool(_receipt_store().records.get(sid))
             _keep_new = _succeeded or _produced or (
-                rc == 0 and not stalled and _artifact_ok(stage)
+                rc == 0 and not stalled
+                and not (implementation_blocked or writing_handoff_blocked or demo_browser_blocked)
+                and _artifact_ok(stage)
                 and not _looks_like_a_skeleton(stage))
             if state["stopping"] and not _keep_new:
                 markers_restore(force=True)      # 覆盖盘上那份半成品（骨架）—— 见 _restore 的说明
@@ -6134,11 +6382,8 @@ def _mechanical_floor(stage):
         #   ⑫ 不再重跑 —— 否则最后一关又变成内容返修口。
         # `demo.html` 是例外：它由排在 verify **之后**的 16Web-demo 产出，此刻本就不该存在。
         from lib.delivery.checks import precheck_groups
-        owner = {"manifest": "write", "items": "write", "required": "write",
-                 "checklist": "write", "figure_copy": "format",
-                 "appendix": "format", "physical3d": "drawio"}
-        groups = {key: texts for key, texts in precheck_groups(ROOT).items()
-                  if texts and key in owner and owner[key] == "format"}
+        groups = {key: texts for key, texts in
+                  precheck_groups(ROOT, only=("figure_copy", "appendix")).items() if texts}
         if groups:
             label = {"manifest": "提交清单", "items": "清单声明文件",
                      "required": "必交件", "checklist": "末页清单表",
@@ -6175,19 +6420,19 @@ def _prefigure_input_floor():
     return _audit_claim_quality_floor() or robustness_handoff_floor(ROOT)
 
 
+def _figure_input_issue(issue):
+    category = str(issue.get("category") or "").strip().lower()
+    target = _resolve_stage_id(str(issue.get("target") or ""))
+    return category in {"data_integrity", "implementation"} or (
+        target is not None and STAGE_IDX[target] < STAGE_IDX["drawio"])
+
+
 def _hold_figreview_input_failure(decision):
     """Keep upstream failures visible without turning them into figure rework."""
     issues = [issue for issue in (decision.get("issues") or []) if isinstance(issue, dict)]
-
-    def from_upstream(issue):
-        category = str(issue.get("category") or "").strip().lower()
-        target = _resolve_stage_id(str(issue.get("target") or ""))
-        return category in {"data_integrity", "implementation"} or (
-            target is not None and STAGE_IDX[target] < STAGE_IDX["drawio"])
-
     target = _resolve_stage_id(str(decision.get("target") or ""))
     upstream_target = target is not None and STAGE_IDX[target] < STAGE_IDX["drawio"]
-    if any(from_upstream(issue) for issue in issues) or upstream_target:
+    if any(_figure_input_issue(issue) for issue in issues) or upstream_target:
         return dict(decision, status="FAIL", reason="figure_input_invalid",
                     target=None, hold_for_user=True)
     return decision
@@ -6214,6 +6459,37 @@ def _stage_verdict_issues(stage):
     hard = [i for i in rows if str(i.get("severity") or "").lower() == "hard"]
     soft = [i for i in rows if str(i.get("severity") or "").lower() != "hard"]
     return hard, soft
+
+
+def _remember_fix_batch(stage, issues):
+    """Keep the original review with this handoff, even when ⑬ has changed its input digest."""
+    rows = [dict(issue) for issue in issues
+            if isinstance(issue, dict) and str(issue.get("id") or "").strip()]
+    review_digest = _input_digest(stage) if rows else ""
+    for issue in rows:
+        issue["id"] = str(issue["id"]).strip()
+        issue["review_digest"] = review_digest
+    state["fix_required"] = [issue["id"] for issue in rows]
+    state["fix_required_owner"] = stage["id"]
+    state["fix_required_issues"] = rows
+
+
+def _fix_required_issues():
+    """Older pending snapshots remember IDs only; strict mode still treats them as required."""
+    rows = {issue.get("id"): issue for issue in (state.get("fix_required_issues") or [])
+            if isinstance(issue, dict) and isinstance(issue.get("id"), str)}
+    return [rows.get(key, {"id": key}) for key in state.get("fix_required") or []]
+
+
+def _fix_needs_dispositions():
+    # 启用内容质量时强制对账。无配置的旧工作区仍可用原有格式；一旦提供处置表也要验。
+    return (ROOT / "config/content_quality.json").is_file() or (REPORTS / "FIX_REPORT.json").is_file()
+
+
+def _clear_fix_batch():
+    state["fix_required"] = []
+    state["fix_required_owner"] = ""
+    state["fix_required_issues"] = []
 
 
 def _new_fix_batch(prev_ids, decision):
@@ -6281,6 +6557,61 @@ def _demote_new_soft_on_recheck(stage, decision):
     return out
 
 
+def _read_gate_verdict(stage, *, require_report_verdict=False):
+    strict = (ROOT / "config/content_quality.json").exists()
+    # 门禁裁决也享受「只有做法要求变了 ⇒ 不重判」那条宽待（与回执同口径）。
+    #   背景：侧车记的是"这份裁决是在哪版输入上做的"（`input_digest` = artifacts:instructions）。
+    #   而**批量改 SKILL / 规范**会让每个门禁的 instructions 半份都变 ⇒ 侧车一律判"过期" ⇒
+    #   每个门禁都会白重判一遍（点「开始全链」之后 ①② 复用、③ 却被拉起重判）。
+    #   这与上面那条口径矛盾（"改一个错别字和改一条门禁规则在字节层面一模一样" ⇒
+    #   不能因此把贵的阶段拉起来；**事实（artifacts）变了才必须重判**）。
+    #   做法：侧车记的 artifacts 半份与当前**相同** ⇒ 拿侧车记的那份 digest 去读它自己
+    #   （两边自洽 ⇒ 裁决有效）；artifacts 不同 ⇒ 照旧判过期（正文/报告真变了）。
+    _digest = _input_digest(stage)
+    _recorded = _read_sidecar_digest(REPORTS / stage["report"])
+    if _recorded and _recorded.split(":")[0] == _digest.split(":")[0]:
+        _digest = _recorded
+    decision = read_verdict(REPORTS / stage["report"], stage["id"], _digest,
+                            allow_v2=strict, require_report_verdict=require_report_verdict)
+    if strict:
+        if decision.get("reason") == "verdict_conflict":
+            # 正文裁决行与侧车 JSON 冲突：两侧结论不可信，且侧车的 status/target 是 agent 写的、
+            # 未经 enforce 校验 —— 绝不放行（否则可被洗成 REVISE_CLAIM 条件放行或拿非法 target
+            # 崩驱动）。统一判 UNVERIFIED 并要求重产一致裁决。
+            conflict = decision.get("conflict") or {}
+            return {"status": "UNVERIFIED", "reason": "verdict_conflict",
+                    "issues": [{"id": "verdict_conflict", "severity": "hard",
+                                "evidence": f"报告末尾裁决行={conflict.get('markdown')!r}，"
+                                            f"侧车 JSON status={conflict.get('json')!r}；两者必须一致",
+                                "fix": "只改其一使其一致（报告末尾裁决行或 .verdict.json 的 status），"
+                                       "并保证 v2 侧车含 checks 与 typed issues",
+                                "recheck": "重读报告末尾裁决行与侧车 JSON"}]}
+        decision = enforce_content(ROOT, stage["id"], decision, [s["id"] for s in STAGES])
+    return decision
+
+
+def _figreview_floor_with_findings(stage, floor):
+    """Keep a current, completed upstream finding alongside a mechanical figure failure."""
+    try:
+        decision = _read_gate_verdict(stage, require_report_verdict=True)
+    except (OSError, ValueError) as exc:
+        log(f"⑧ 侧车时效无法核对，保留机械检查结果：{exc}")
+        return _hold_figreview_input_failure(floor)
+    if decision.get("reason") == "structured" and decision.get("status") == "FAIL":
+        issues = list(floor.get("issues") or [])
+        present = {issue.get("id") for issue in issues if isinstance(issue, dict)}
+        for issue in decision.get("issues") or []:
+            if issue["severity"] != "hard" or not _figure_input_issue(issue) or issue in issues:
+                continue
+            key = issue["id"]
+            while key in present:
+                key = "sidecar-" + key
+            issues.append(dict(issue, id=key))
+            present.add(key)
+        floor = dict(floor, issues=issues)
+    return _hold_figreview_input_failure(floor)
+
+
 @check_coverage.gate(lambda: ROOT)
 def _gate_decision(stage):
     if not stage.get("gate"):
@@ -6295,7 +6626,7 @@ def _gate_decision(stage):
     floor = _mechanical_floor(stage)
     if floor is not None:
         if stage["id"] == "figreview":
-            floor = _hold_figreview_input_failure(floor)
+            return _figreview_floor_with_findings(stage, floor)
         if stage["id"] == "audit" and floor.get("reason") == "implementation_fidelity_failed":
             # 地板只给一条契约摘要；⑤ 的 typed 裁决里还有图 spec / 措辞两类。
             # 把 hard 放进 issues（面板与 HIL 都渲染），soft 放 advisories
@@ -6321,34 +6652,7 @@ def _gate_decision(stage):
             elif soft:
                 floor = dict(floor, advisories=soft)
         return floor
-    strict = (ROOT / "config/content_quality.json").exists()
-    # 门禁裁决也享受「只有做法要求变了 ⇒ 不重判」那条宽待（与回执同口径）。
-    #   背景：侧车记的是"这份裁决是在哪版输入上做的"（`input_digest` = artifacts:instructions）。
-    #   而**批量改 SKILL / 规范**会让每个门禁的 instructions 半份都变 ⇒ 侧车一律判"过期" ⇒
-    #   每个门禁都会白重判一遍（点「开始全链」之后 ①② 复用、③ 却被拉起重判）。
-    #   这与上面那条口径矛盾（"改一个错别字和改一条门禁规则在字节层面一模一样" ⇒
-    #   不能因此把贵的阶段拉起来；**事实（artifacts）变了才必须重判**）。
-    #   做法：侧车记的 artifacts 半份与当前**相同** ⇒ 拿侧车记的那份 digest 去读它自己
-    #   （两边自洽 ⇒ 裁决有效）；artifacts 不同 ⇒ 照旧判过期（正文/报告真变了）。
-    _digest = _input_digest(stage)
-    _recorded = _read_sidecar_digest(REPORTS / stage["report"])
-    if _recorded and _recorded.split(":")[0] == _digest.split(":")[0]:
-        _digest = _recorded
-    decision = read_verdict(REPORTS / stage["report"], stage["id"], _digest, allow_v2=strict)
-    if strict:
-        if decision.get("reason") == "verdict_conflict":
-            # 正文裁决行与侧车 JSON 冲突：两侧结论不可信，且侧车的 status/target 是 agent 写的、
-            # 未经 enforce 校验 —— 绝不放行（否则可被洗成 REVISE_CLAIM 条件放行或拿非法 target
-            # 崩驱动）。统一判 UNVERIFIED 并要求重产一致裁决。
-            conflict = decision.get("conflict") or {}
-            return {"status": "UNVERIFIED", "reason": "verdict_conflict",
-                    "issues": [{"id": "verdict_conflict", "severity": "hard",
-                                "evidence": f"报告末尾裁决行={conflict.get('markdown')!r}，"
-                                            f"侧车 JSON status={conflict.get('json')!r}；两者必须一致",
-                                "fix": "只改其一使其一致（报告末尾裁决行或 .verdict.json 的 status），"
-                                       "并保证 v2 侧车含 checks 与 typed issues",
-                                "recheck": "重读报告末尾裁决行与侧车 JSON"}]}
-        decision = enforce_content(ROOT, stage["id"], decision, [s["id"] for s in STAGES])
+    decision = _read_gate_verdict(stage)
     decision = _demote_new_soft_on_recheck(stage, decision)
     if stage["id"] == "figreview":
         decision = _hold_figreview_input_failure(decision)
@@ -7141,33 +7445,10 @@ def _open_demo_page():
 
 
 def _maybe_collect_outputs(stage):
-    """⑨ 论文撰写起，每个阶段一跑完，就先把**已就绪的提交件**收一批。
-
-    契约：⑨ 结束、进 ⑩ 的时候，就把需要提交的移入 `产物/提交作品/最新作品`；
-      先移已经做好的，剩下的做好一个移一个。
-      只在**整链收口**时收一次的话，链一旦中途停下（停在 ⑮ 黄灯上就会），那个文件夹
-      一片空白，尽管正文 PDF / 附录 / result*.xlsx 早就做好了 —— 翻它的人看到的是"白干了一天"。
-
-    **覆盖 ⑨ 及之后的每一个阶段**（不是"只在 ⑨/⑭ 收两次"）：
-      契约：⑨ 结束后先把它目前能移入的移入，还没移入的**等它们的阶段完成再移入**；
-      后续阶段的产物若改动了，就**移入后把之前的产物替代**。
-      于是口径是**每完成一个阶段就同步一次**：
-      新产出的项补进去、改动过的项由 `package()` 的原子整体替换换成新版。
-      （只挂 ⑨/⑭ 两个点是个诱人的错：理由是 `package()` 会重建 `其余文件/`（`reports/`+`code/`），
-      而这个量级在本地盘上是**秒级**、不是小时级 —— "太贵"判断错了。）
-
-    失败不上抛：展示区不是交付件，它的失败不该让小时级的链停下。
-    （这句里**刻意不写那个镜像函数的名字** —— `regression/test_workflow.py` 有一条
-    源码级钉子，按 `async def run_stage` → `async def run_all` 切片判"镜像不许挂进
-    run_stage 内部"，本函数正好落在那段切片里，写上名字会让那条钉子误报。）
-    """
+    """⑨ 起同步本阶段已就绪的提交预览，正式包仍等待链尾验收。"""
     if STAGE_IDX[stage["id"]] < STAGE_IDX["write"] or state["stopping"]:
         return
     try:
-        # **必须 `final=False`**：缺省 `final=True` 走严格分支，
-        #   而清单（⑨ 收尾首产）声明了要等 ⑯ 才产出的 `demo.html` ⇒ `package()` 抛「找不到」
-        #   ⇒ 被这里吞成一行日志 ⇒ **每一次同步都失败**、`提交作品/最新作品/` 再也
-        #   不更新（"每阶段把已做好的移入"等于没生效）。
         _collect_outputs(final=False)
     except Exception as exc:                        # noqa: BLE001
         log(f"⚠️ {stage['id']}: 阶段性打包跳过（不影响本阶段结果）：{exc}")
@@ -7282,8 +7563,7 @@ async def run_all():
     if not _preserve_rounds:
         state["fix_rounds"] = {}
         # 全新一条链没有“上一轮判词”可复评；旧 id 留着会让首轮 soft 被误降级。
-        state["fix_required"] = []
-        state["fix_required_owner"] = ""
+        _clear_fix_batch()
     # ⑬ 的交接单：哪一关把「论文侧定点改写」交给了它。取值见 `_FIX_HANDOFF_JUDGES`。
     # 从 ⑬ 重试（start_index == fix）时必须保留 —— 暂停/失败后「再试一次」靠它回跳；
     # 其余起点才清（新链没有可回跳的对象）。
@@ -7395,7 +7675,7 @@ async def run_all():
                 log(f"{j['name']} 上一轮判词已全部关闭，本轮 {n} 条是**新一批**"
                     f" ⇒ 轮数重新计（第 1 / {RUBRIC_FIX_MAX_ROUNDS} 轮）")
 
-        def _back_to_judge(ret_sid):
+        def _back_to_judge(ret_sid, unresolved):
             """⑬ 处理完这一轮 ⇒ **回到把它交下来的那一关复评**。返回 True = 已指回 `index`。
 
             口径：⑫ 没过就亮黄灯，等 ⑬ 处理后再返回 ⑫；
@@ -7403,9 +7683,7 @@ async def run_all():
             ⇒ 同一个机制服务两个门禁，`ret_sid` 就是"改完回哪一关"。
 
             两个闸：
-              ① **那一关得真会重判**（`_review_object_stale`）—— ⑬ 若只写了 `FIX_REPORT.md` 而
-                 没动 `paper/`，它的审查对象一字未变、裁决不可能变，回去只是空转（
-                 3 轮里只有第 1 轮真叫过 ⑬，却对外宣称修了 3 轮）。不动稿就不回。
+              ① 审查对象有变化就回原门禁；原稿不变且必做判词已核实结案才允许继续。
               ② **限量** `RUBRIC_FIX_MAX_ROUNDS`（按门禁分别计数）—— 到顶不再回，让那一关
                  自己转黄灯问人。
             """
@@ -7438,6 +7716,15 @@ async def run_all():
             # 明确把附录题注/附录正文算在审查面里。实测 R7-01/R8-01 两条都落在附录，
             # ⑬ 改完后驱动没回 ⑪，就是这条缝。
             _appendix_moved = (not _stale) and _handoff_appendix_moved(ret_sid)
+            needs_audit = any(issue.get("target") == "audit" for issue in unresolved)
+            if unresolved and (needs_audit or (not _stale and not _appendix_moved)):
+                reason = ("⑬ 仍有实现或结果判词需⑤复核" if needs_audit
+                          else "⑬ 未能关闭全部必做判词，请核对原文与处置证据")
+                _halt(STAGES[STAGE_IDX["fix"]], reason, decision={
+                    "status": "NEEDS_FIX", "reason": "fix_unresolved",
+                    "issues": unresolved, "hold_for_user": True,
+                })
+                return "halt"
             if not _stale and not _appendix_moved:
                 # 两种原因**必须分开说**：
                 #   一律报"没有改动"是错的，实际有两种情形 ——
@@ -7543,6 +7830,27 @@ async def run_all():
                                       fix_handoff=_fix_handoff)
             if state["stopping"]:
                 break
+            if outcome == "code-implementation-floor":
+                decision = _code_completion_floor(stage, record=False)
+                _halt(stage, "implementation_code_check_failed：④实现保真收尾未通过",
+                      "unverified" if not decision or decision["status"] == "UNVERIFIED" else "blocked",
+                      decision=decision)
+                break
+            if outcome == "write-handoff-floor":
+                _halt(stage, "⑨ 首页证据或题面要求的独立文书未通过收尾核对",
+                      decision={"status": "FAIL", "reason": "writing_handoff_failed", "target": "write"})
+                break
+            if outcome == "demo-browser-floor":
+                from lib.delivery.browser_probe import HTML_REL, receipt_status
+
+                probe = receipt_status(ROOT, ROOT / HTML_REL)
+                observation = probe.get("observed") or {}
+                detail = probe.get("detail") or observation.get("detail") or observation.get("reason")
+                reason = f"⑯ 浏览器交互未验过：{probe['reason']}" + (f"（{detail}）" if detail else "")
+                _halt(stage, reason, "blocked" if probe["status"] == "FAIL" else "unverified",
+                      decision={"status": probe["status"], "reason": "demo_browser_probe",
+                                "hold_for_user": True})
+                break
             if outcome == "floor":
                 # 被下游接管的复用路径上机械地板不过：不能静默放行。把 decision.reason
                 #   拼进挂起原因，否则 _is_recheckable_failure 认不出这是地板失败，会按复评跑。
@@ -7590,6 +7898,13 @@ async def run_all():
                 if failure is not None:
                     _halt(stage, "⑥交付未通过，暂不启动⑦", decision=failure)
                     break
+            unresolved_fix = []
+            if stage["id"] == "fix" and _fix_needs_dispositions():
+                dispositions, problems = read_fix_dispositions(ROOT, state.get("fix_required") or [])
+                if problems:
+                    _halt(stage, "⑬ 逐条处置不合规：" + problems[0], decision={"hold_for_user": True})
+                    break
+                unresolved_fix = unresolved_fix_items(ROOT, _fix_required_issues(), dispositions)
             # 阶段完成（含 5 条复用路径：`ok(skip)` / `manual` / `stale` / `taken-over` /
             #   `waived`）→ 镜像进「各阶段产物」。放在这里而不是 `run_stage` 内部，三个理由：
             #   ① `run_stage` 的成功分支在**门禁裁决之前**，会把被否的产物先摆进展示区；
@@ -7698,11 +8013,12 @@ async def run_all():
                 _halt(stage, "未获得当前版本的明确有效裁决", "unverified", kind="failure")
                 break
             decision = _gate_decision(stage)
+            if outcome == "ok" and verdict != "UNVERIFIED":
+                _record_upstream_review(stage, decision)
             if verdict == "ok" and str(state.get("fix_required_owner") or "") == stage["id"]:
                 # 本关已通过，这一批判词关闭；不清的话下一个门禁的首评会继承它
                 # （`_demote_new_soft_on_recheck` 另有 owner 闸，这里再把状态收干净）。
-                state["fix_required"] = []
-                state["fix_required_owner"] = ""
+                _clear_fix_batch()
             _record_quality(stage, verdict, decision["reason"], issues=decision.get("issues", []))
             # 门禁的镜像/阶段性打包**不在这里**（见下面 `index += 1` 之前那段）：
             #   这里只算出了 `decision`，**裁决还没被处置** —— FAIL/stale/到顶的交回都排在
@@ -7815,13 +8131,9 @@ async def run_all():
                     log(f"{stage['id']} 判词为论文侧修改（{len(decision.get('issues') or [])} 项），"
                         f"交 13Repair-by-rubric-verdict 定点改写，改完回本门禁复评"
                         f"（第 {_done + 1} / {RUBRIC_FIX_MAX_ROUNDS} 轮）")
-                    # 把必须逐条处置的判词 id 就地存下，供 13 交处置表时对账。
-                    # 事后重读不行：13 一改 paper/，本门禁的 input_digest 就变了。
-                    state["fix_required"] = [str(i.get("id")) for i in (decision.get("issues") or [])
-                                             if str(i.get("id") or "").strip()]
+                    _remember_fix_batch(stage, decision.get("issues") or [])
                     state["stages"][stage["id"]] = "done(conditional)"
                     state["fix_loop_return"] = stage["id"]   # 13 跑完据此跳回本门禁
-                    state["fix_required_owner"] = stage["id"]
                     # ⑪/⑫ 的输入指纹只覆盖 `paper/`，但它们的审查面含附录；⑬ 只改附录时
                     # `_review_object_stale` 会误判“没动审查对象”。记下交接时的附录基线，
                     # `_back_to_judge` 用它补这一眼（不把附录并进长期指纹，避免 ⑯ 的合法
@@ -7874,12 +8186,9 @@ async def run_all():
                         log(f"{stage['id']} 判词全为论文侧（{len(decision.get('issues') or [])} 项）"
                             f"且本关之后没有写作阶段 ⇒ 交 13Repair-by-rubric-verdict 定点改写，"
                             f"改完回本门禁复评（第 {_done + 1} / {RUBRIC_FIX_MAX_ROUNDS} 轮）")
-                        state["fix_required"] = [str(i.get("id"))
-                                                 for i in (decision.get("issues") or [])
-                                                 if str(i.get("id") or "").strip()]
+                        _remember_fix_batch(stage, decision.get("issues") or [])
                         state["stages"][stage["id"]] = "done(conditional)"
                         state["fix_loop_return"] = stage["id"]
-                        state["fix_required_owner"] = stage["id"]
                         state["fix_handoff_appendix"] = _appendix_sections_digest()
                         _save_receipt(stage)
                         _tick(stage["id"])
@@ -7969,43 +8278,19 @@ async def run_all():
                     for p in problems[:6]:
                         log(f"  · {p}")
                     break
-            # 13Repair-by-rubric-verdict 的逐条处置对账
-
-            # 没有这道校验，一份「什么都没做、也没说为什么」的 FIX_REPORT 与一份
-            # 「逐条核过、两条判词被证伪所以没改」的在驱动眼里完全一样。
-            # 与其它 content-quality 检查一致：只在启用严格模式时生效。
-            if (stage["id"] == "fix" and not state["stopping"]
-                    and (ROOT / "config/content_quality.json").exists()):
-                problems = fix_disposition_issues(ROOT, state.get("fix_required") or [])
-                if problems:
-                    _halt(stage, "13Repair-by-rubric-verdict 的逐条处置不合规：" + problems[0], kind="failure")
-                    break
-            # 13Repair-by-rubric-verdict 修完 ⇒ **回到 12Rubric-final 复评**（
-            #   ⑫ 没过就亮黄灯，等 ⑬ 处理后再返回 ⑫）。13 改的是正文 ⇒ 给 rubric
-            #   的输入指纹换了一版 ⇒ 回到 12 时它被判失效、真重判。
-            #   必须放在**上面那段逐条处置对账之后**：放前面会把它整段跳过
-            #   （`test_fix_must_hand_back_a_disposition_for_every_verdict` 钉着这条）。
             if _fix_handoff:
-                # 这是**唯一活着**的交接单落地点（⑬ 真跑完之后）—— 三种结局都在这里处理，
-                #   别在别处再写一份（在四条复用近路上也各写一份的话，那些路现在都被
-                #   `and not fix_handoff` 挡住 ⇒ 那四份是死代码，还打着"越过它继续往下"的日志
-                #   骗人）。
-                _act = _back_to_judge(_fix_handoff)
-                # ⑬ 已经真的走完一轮并处理了交接单 —— 现在才消费标记。
+                _act = _back_to_judge(_fix_handoff, unresolved_fix)
+                if _act == "halt":
+                    break  # 整批仍需复核，留给黄灯重试/回退。
                 state["fix_loop_return"] = ""
                 state["fix_handoff_appendix"] = ""
                 if _act == "back":
-                    continue
-                # forward / halt：这一批已经收口（或到顶），别让它污染下一个门禁的首评。
-                state["fix_required"] = []
-                state["fix_required_owner"] = ""
-                if _act == "halt":
-                    break                # 到轮数上限 ⇒ 已 _halt 转黄灯，别再往前走
+                    continue  # 原门禁复评时沿用这一批，直到有效裁决关闭它。
+                _clear_fix_batch()
                 # "forward"（⑬ 没动稿：判词不属实 / 判它 not_reproduced）⇒ **越过**刚交接的
                 # 那一关再往前。从 ⑬ 直接 `index += 1` 走到的是 ⑭，再往前就**又撞回 ⑮** ⇒
                 # 而 ⑮ 读到的还是那份没变的裁决 ⇒ 再交接 ⑬ …… 无界空转。
-                # 越过是安全的：`forward` 的判据是"那一关的审查对象**一个字没动**"
-                # ⇒ **已经跑过**的阶段都没有需要重跑的新输入。
+                # 只有审查对象未变且必做判词已核实结案时才 forward；已跑过的阶段无需重做。
                 # 但"没跑过"的不算（暂停之后续跑就会撞上）：
                 #   交接单可能来自**排在 ⑬ 前面**的门禁（⑪ 跨问一致性 / ⑫ 评分标终审）——
                 #   ⑪ 交接时 `index` 被直接指到 ⑬，**⑫ 从没跑过**；此时 `forward` 的
@@ -8028,7 +8313,7 @@ async def run_all():
         #   兜底没丢：⑮验收 本来就排在 ⑭ 之后、⑯Demo 之前（⑯ 还会往
         #   `paper_appendix/` 补一节 demo 展示，见 `_open_demo_page` 上面那段 —— 那是**新增展示**，
         #   不改已有推导，与打磨同性质）；⑫ 的复评由
-        #   ⑫↔⑬ 环路负责（见 `_back_to_judge`）；⑬ 的处置对账由 `fix_disposition_issues` 负责。
+        #   ⑫↔⑬ 环路负责（见 `_back_to_judge`）；⑬ 的处置对账由 `read_fix_dispositions` 负责。
         #   痕迹：被打磨过的内容判官进 `state["layout_superseded"]`，面板上看得见、需要时可手动重跑。
         if index == len(STAGES) and not state["stopping"] and not state["halt_gate"]:
             if _collect_outputs() is False:
@@ -8107,6 +8392,7 @@ def state2dict():
             "halt_reason": state.get("halt_reason", ""),
             # 人工决策（黄灯）：pending 是前端渲染面板的唯一依据
             "pending": state.get("pending"),
+            "upstream_reviews": _current_upstream_reviews(),
             # 各阶段的轻微/可选项。带 pending 的那些已经进了面板，这里另外暴露是为了
             # **判词全部通过（只剩轻微项）时也看得见** —— 那时没有黄灯，面板不出现。
             "advisories": {k: v for k, v in (state.get("adv_by_stage") or {}).items() if v},
@@ -8190,17 +8476,21 @@ def _set_start_index(i):
     #   "题读对了"这个假设上，最后交付出去才发现附件不全/题意理解偏了 —— 那时候返工是小时级。
     #   只拦"从 ⓪ 之后起跑"：从 ⓪ 起跑（含上传后的自动起跑）正是**产生**那份确认的路径，
     #     拦了它这个功能就永远启动不了。确认过之后 `_intake_unconfirmed()` 自动为假 ⇒ 不拦。
+    if _intake_transaction_path().exists():
+        raise HTTPException(409, "读题确认正在恢复，请在 ⓪ 的面板继续提交本批原件")
     if i > STAGE_IDX["intake"] and _intake_unconfirmed():
         raise HTTPException(
             409, "这批上传的原件**还没确认读题结果**（`request/_inbox/` 里还有东西）——"
                  "请先在面板的 ⓪ 读题那盏灯上核对并点「✓ 确认并开始跑链」，"
                  "或者从 ⓪ 重跑让 AI 重读一遍。"
                  "现在从后面起跑，用的是没定稿的题面与还没各就各位的附件。")
+    p = state.get("pending") or {}
+    psid = p.get("stage")
+    if i > STAGE_IDX["fix"] and psid == "fix" and p.get("fix_handoff") and p.get("fix_required"):
+        raise HTTPException(409, "⑬仍有必做判词待复核。请先处理返修黄灯，再开始后续阶段。")
     state["start_index"] = i
     if not i:
         return i
-    p = state.get("pending") or {}
-    psid = p.get("stage")
     if psid in STAGE_IDX and STAGE_IDX[psid] < i:
         log(f"↪️ 本次从「{STAGES[i]['name'] if i < len(STAGES) else '链尾'}」起跑 ⇒ "
             f"丢弃起点之前的黄灯（{STAGES[STAGE_IDX[psid]]['name']}）—— 这一轮不会走到那一步。")
@@ -8318,9 +8608,10 @@ ARTIFACTS = {
              "code", "results"],
     # ⑦ 的产物是**视觉编码 + 数据图渲染 + 非数据图**。spec 归 ⑦；数据包/manifest/lock
     #   是 ④ 的产物，不在 ⑦ 这里（回退 ⑦ 不该搬数据层）。
-    "drawio": ["reports/DRAWIO_REPORT.md", "reports/FIGURE_PLAN.md",
+    "drawio": ["reports/DRAWIO_REPORT.md", "reports/FIGURE_PLAN.md", FIGURE_COLOR_PLAN,
                "reports/CLAIMS.json", "reports/figure_map.json",
                "reports/panel_plan.json", "reports/VISUAL_REVIEW.md",
+               "reports/panel_shortlist.json", "reports/synth_registry.json",
                "reports/METHOD_INVENTORY.json", "reports/MECHANISM_DECISIONS.json",
                "figures/spec",
                "figures/make_figures.py", "figures/make_composites.py",
@@ -8350,7 +8641,7 @@ ARTIFACTS = {
     # 回退/暂存时与 write 同样处理：整目录进 cache/。
     # 提交清单 / 正文末页清单表 / 运行说明.md 由 ⑨ 首产；它负责**对账与修补**
     # （所以仍声明在这里：镜像里该看到它对过账的那一份；own_only 下不重复暂存）。
-    "format": ["reports/FORMAT_REPORT.md", "paper", "paper_appendix",
+    "format": ["reports/FORMAT_REPORT.md", layout_review.REPORT_REL, "paper", "paper_appendix",
                "reports/SUBMISSION_MANIFEST.json", "运行说明.md"],
     "mathproof": ["reports/MATH_PROOF_REPORT.md"],
     "cross": ["reports/CROSS_QUESTION_REVIEW.md"],
@@ -8498,6 +8789,11 @@ def _stage_dir():
     return resolve_stage_dir(ROOT, _delivery_config()["output_dir"])
 
 
+def _submission_preview_dir():
+    """提交预览随阶段快照一起轮转，与正式包分开。"""
+    return _stage_dir() / "提交预览"
+
+
 def _paper_templates():
     """可选的论文模板族（扫 `skills/9Paper-writing/templates/*/*/roles.json`）。"""
     base = ROOT / "skills/9Paper-writing/templates"
@@ -8530,6 +8826,7 @@ def _delivery_status():
     # 归档名只按时间；只有手动归档时用户填的名称才做前缀。
     name, error = delivery_name(""), ""
     sub, stg = _submission_dir(), _stage_dir()
+    preview = _submission_preview_dir()
     # `output_dir` 给**配置原值**（可能为空串）、解析后的绝对路径另放 `resolved` ——
     #   与 `GET /api/delivery` 口径一致。给解析值的话，前端 `fillDelivery` 同时被
     #   `/api/delivery`（原值）与 `/api/state`（解析值）喂 ⇒ 每次 SSE 推事件与 4s 轮询都把
@@ -8544,6 +8841,8 @@ def _delivery_status():
             "submission_dir": str(sub), "stage_dir": str(stg),
             "submission_exists": sub.is_dir() and any(sub.iterdir()),
             "stage_exists": stg.is_dir() and any(stg.iterdir()),
+            "preview_dir": str(preview),
+            "preview_exists": preview.is_dir() and any(preview.iterdir()),
             # 项目根：前端据此把路径显示成相对形式，项目内一眼看得懂、项目外才显示全路径。
             "root": str(ROOT)}
 
@@ -8557,13 +8856,24 @@ class RotationBlocked(Exception):
 
 
 def _rotate_pointers(reason, problem_id):
+    # 命令行打包与 Web 归档可能来自不同进程，使用同一个提交件锁。
+    from lib.delivery.core import package_lock
+
+    try:
+        with package_lock(_submission_dir()):
+            return _rotate_pointers_locked(reason, problem_id)
+    except (OSError, ValueError) as exc:
+        raise RotationBlocked(str(exc)) from exc
+
+
+def _rotate_pointers_locked(reason, problem_id):
     """把两个「最新」指针整目录改名成 `<题目标识_日期_时间>/`，再建两个空的。
 
     与 `package()` 的分工：**轮转管指针目录这个名字，`package()` 管指针目录里面的内容。**
       `package()` 只在自己的 `out.parent` 里造 `.{name}.building-<uuid8>` / `.{name}.old-<uuid8>`
       然后换 `out` 自己，从不碰兄弟目录；轮转只 rename 整个指针、从不进它的内容。
-      两者时间上也是互斥的：轮转只发生在 `_prepare_workspace`（每轮开头，还没打包）
-      或 `/api/archive`（该端点在 `state["running"]` 时 409）。
+      Web 轮转发生在 `_prepare_workspace` 或空闲时的 `/api/archive`；
+      与命令行打包的互斥由提交件锁保障。
 
     为什么不再"把产物整包切进 cache"：那个语义在新结构下是错的
       —— 会把 `cache/`、两个指针、`其他产物/` 一起端进 cache（而且它那道「cache 在产物目录里
@@ -9306,97 +9616,65 @@ def _stash_paths(rels, dest_root=None):
     return stashed
 
 def _collect_outputs(final=True):
-    """整链正常收口后，把工作区打包成**提交形状**的产物（不是工作归档）。
-
-    `final=False` = **阶段性**收（⑨ 及之后每完成一个阶段各一次，见 `_maybe_collect_outputs`）：
-    清单里还没产出的项（`demo.html` 要等 ⑯）跳过、不严格校验。
-    `final=True`（缺省）= **正式交付**那次：缺一件都不行、`check()` 全量校验。
-
-    落点是 **`提交作品/最新作品/`**（`_submission_dir()`），不是产物根 ——
-    产物根下还有 `cache/`、`各阶段产物/`、`其他产物/`，那不是提交件（判据见 `_submission_dir`）。
-
-    布局：提交件根下只放提交项（正文.pdf / 附录A.pdf / demo.html / 运行说明.md /
-    result*.xlsx / 题目附件 / *.py 平铺）+ `其余文件/`；论文的 .tex 工程、辅助脚本、
-    中间数据、内部报告全部进 `其余文件/`。清单由 `9Paper-writing` 收尾写出
-    （`reports/SUBMISSION_MANIFEST.json`；`14Layout-and-format` 保有对账与修补权）——
-    它同时是论文末页清单表的来源，两边必须一致，
-    所以**缺失即报错**，不猜、不静默兜底。
-
-    `package()` 自带原子性：在 `最新作品` 旁边建 staging、成功了才换上去，失败保留上一份。
-    换题归档不在这一步 —— 那是 `_rotate_pointers()` 把 `最新作品` **整目录改名**的事。
-    """
+    """同步阶段预览，或验收并发布链尾的正式提交包。"""
     try:
-        from lib.delivery.checks import check
-        from lib.delivery.core import load_manifest, package, provisional_items
-        out = _submission_dir()
-        provisional = False
-        # 只有**清单文件不存在**才退到内置最小清单：
-        #   用 `except ValueError` 一把兜会把「结构写坏了」也当成「还没写」⇒ 静默改用临时清单，
-        #   链尾还会判 PASS 并报「链完成并收集交付物」—— 一份**残缺的**提交包被当成正式交付。
-        #   存在但坏 ⇒ 让它照常抛（中途那次由 `_maybe_collect_outputs` 兜成一行日志；
-        #   链尾那次判失败，转黄灯让人去修清单，这才是对的）。
-        _manifest = ROOT / "reports" / "SUBMISSION_MANIFEST.json"
-        if _manifest.is_file():
-            items = load_manifest(ROOT)      # 存在但坏 ⇒ 照常抛（见上面注释）
-        else:
-            items = None
-        if items is None:
-            # 盘上没有清单（⑨ 收尾才写；旧工作区 / 被人工删掉 / 刚被回退暂存走时都可能）⇒
-            #   先按内置最小清单把**已就绪的**收进去
-            #   （口径：「9 结束的时候先把已经做好的移入，剩下的做好再移」）。
-            #   为什么值得：链一旦在清单出现之前停下，`最新作品/` 里会一片空白，
-            #   尽管正文 PDF、附录、result*.xlsx 早就做好了。
-            #   这只是**临时占位**：清单出现后会用清单**整份重建**（名字同源、不会打架）。
-            items = provisional_items(ROOT)
-            if not items:
-                log("打包产物：提交清单还没写出来（⑨ 收尾才写），盘上也还没有可收的提交件 ⇒ 先不建包")
-                return False
-            provisional = True
-            log(f"打包产物：提交清单还没写出来（⑨ 收尾才写）⇒ 先按内置最小清单把**已就绪的 "
-                f"{len(items)} 项**收进 提交作品/最新作品/；清单出现后会整份重建")
+        from lib.delivery.checks import require_compliant
+        from lib.delivery.core import build_plan, load_manifest, package, provisional_items
+
+        manifest = REPORTS / "SUBMISSION_MANIFEST.json"
         if not final:
-            # 中途收：清单里**还没产出**的项（`demo.html` 要等 ⑯）跳过，不报错。
-            #   不跳过的坑：清单（⑨ 收尾首产）声明了 demo.html ⇒ 在 ⑨ 跑完那一次就会抛
-            #   「清单里这些提交项在工作区找不到」，**一个文件都收不进去** ——
-            #   于是"⑨ 跑完先收一批"这条等于没生效（用户翻那个文件夹还是空的）。
-            from lib.delivery.core import build_plan
-            left = sorted(p for p, _ in build_plan(ROOT, items)[0] if not (ROOT / p).exists())
-            package(ROOT, out, items, allow_missing=True)
-            if left:
-                log(f"阶段性打包：已把已就绪的收进 提交作品/最新作品/；还差 {len(left)} 项"
-                    f"（{'、'.join(left)[:140]}）—— 后面的阶段产出后会再收一次")
-            else:
-                log("阶段性打包：提交件已全部就绪，收进 提交作品/最新作品/")
+            items = load_manifest(ROOT) if manifest.exists() else provisional_items(ROOT)
+            if not items:
+                log("阶段性打包：盘上还没有可收的提交件")
+                return False
+            preview = _submission_preview_dir()
+            missing = [source for source, _ in build_plan(ROOT, items)[0]
+                       if not (ROOT / source).exists()]
+            package(ROOT, preview, items, allow_missing=True)
+            gap = f"（当前清单还有 {len(missing)} 项待产出）" if missing else ""
+            log(f"阶段性打包：已更新提交预览 → {preview}{gap}，尚未正式验收")
             return True
-        package(ROOT, out, items)
-        problems = check(ROOT, out, items)
-        if problems:
-            if provisional:
-                if final:
-                    # 正式交付不能吞：没有清单时 provisional 只是"先收一批"，
-                    #   它 check 出来的硬问题必须上抛 —— 否则缺核心件的临时包会被报成
-                    #   「链完成并收集交付物」（fail-open）。
-                    log(f"打包产物失败：无提交清单的临时包未通过校验（{len(problems)} 条，"
-                        f"例如 {problems[0]}）—— 先补 reports/SUBMISSION_MANIFEST.json 再收口")
-                    return False
-                # 阶段性打包的临时包**本来就不完整**（demo.html 之类还没产出）⇒ 不合规是预期的；
-                #   正式校验留给 ⑨ 写出清单之后那次（那时 provisional=False）。
-                log(f"阶段性打包：临时包不完整是预期的（{len(problems)} 条，"
-                    f"例如 {problems[0]}）—— 清单写出后会整份重建并严格校验")
-                return True
-            raise ValueError("产物不合规：" + problems[0]
-                             + (f"（另有 {len(problems) - 1} 条）" if len(problems) > 1 else ""))
-        if _manifest.is_file() and "smoke" in json.loads(_manifest.read_text(encoding="utf-8-sig")):
-            from lib.delivery.checks import report as delivery_report
+
+        items = load_manifest(ROOT)
+        out = _submission_dir()
+        run_smoke = "smoke" in json.loads(manifest.read_text(encoding="utf-8-sig"))
+        delivery_check = None
+
+        def validate_candidate(candidate):
+            nonlocal delivery_check
+            require_compliant(ROOT, candidate, items)
+            if not run_smoke:
+                return
+            from lib.delivery.checks import CandidateRejected, report as delivery_report
             from lib.delivery.smoke import smoke
-            result = smoke(out, python=sys.executable)
-            atomic_json(REPORTS / "DELIVERY_CHECK.json", delivery_report(ROOT, out, items, smoke_result=result))
+
+            result = smoke(candidate, python=sys.executable)
             if result["status"] != "PASS":
-                raise ValueError(f"提交包独立运行未通过：{result['status']} / {result['reason']}")
-        return True
-    except Exception as e:
-        log(f"打包产物失败: {e}")
+                details = result.get("evidence") or next(
+                    (row["evidence"] for row in result.get("checks", []) if row.get("evidence")), "")
+                reason = f"{result['status']} / {result['reason']}"
+                if details:
+                    reason += f"（{details[:300]}）"
+                raise ValueError(f"提交包独立运行未通过：{reason}")
+            delivery_check = delivery_report(ROOT, candidate, items, smoke_result=result)
+            if delivery_check["issues"]:
+                raise CandidateRejected(delivery_check["issues"])
+            if delivery_check["smoke"]["status"] != "PASS":
+                raise ValueError(f"提交包独立运行回执未能核验：{delivery_check['smoke']['reason']}")
+
+        package(ROOT, out, items, validate_candidate=validate_candidate)
+    except Exception as exc:
+        log(f"打包产物失败: {exc}")
         return False
+
+    if delivery_check is not None:
+        delivery_check["output_dir"] = str(out)
+        try:
+            atomic_json(REPORTS / "DELIVERY_CHECK.json", delivery_check)
+        except OSError as exc:
+            log(f"⚠️ 正式提交包已验收发布，但无法保存运行回执：{exc}")
+    return True
+
 
 # 「清理全部残留」搬哪些。**只搬本轮的生成物**，不碰框架本身
 # （lib/web/ skills/ docs/ regression/ lib/delivery/ config/ 这些是代码不是产物），
@@ -9571,7 +9849,11 @@ def _redo_from(sid, keep_rounds=False, figure_only=False):
         # `own_only=True`：只搬"本阶段是第一声明者"的产物。见 `_stage_rels` 的说明 ——
         #   少了它，「从 ⑫ 重跑」会把 ⑬⑭ 共同声明的 `paper/`、`paper_appendix/` 整目录
         #   搬进 cache，⑫ 的审查对象当场就没了。
-        return _stage_rels(s["id"], figure_only=figure_only, own_only=True)
+        paths = _stage_rels(s["id"], figure_only=figure_only, own_only=True)
+        if sid == "drawio":
+            # 同题局部返修继承色表。换题随 reports/ 归档。
+            paths = [rel for rel in paths if rel != FIGURE_COLOR_PLAN]
+        return paths
 
     # 「整链从头重跑」的判据：目标阶段是**链上第一个真正干活的阶段**。
     #   三处都写死 `start_i == 0` 的话 —— ⓪ 读题（只读题、只写自己的报告）插到下标 0 之后，
@@ -9636,6 +9918,8 @@ async def redo(req: StageReq):
     """清空某阶段及其后全部产物 → 重跑会从该阶段开始（前序已有产物会自动跳过）。"""
     if state["running"]:
         raise HTTPException(409, "运行中不能移动阶段产物，请先停止并等待执行结束")
+    if _intake_transaction_path().exists():
+        raise HTTPException(409, "读题确认正在恢复，请先在 ⓪ 的面板继续提交")
     sid = req.stage
     if sid not in STAGE_IDX:
         raise HTTPException(400, f"未知阶段 {sid}")
@@ -9662,23 +9946,8 @@ class DeliveryReq(BaseModel):
 
 @app.get("/api/delivery")
 async def get_delivery():
-    """当前产物设置 + 解析后的绝对路径 + 归档会用到的目录名（顺带校验保留字符）。"""
-    from lib.delivery.core import delivery_name, resolve_output_dir
-    cfg = _delivery_config()
-    out = resolve_output_dir(ROOT, cfg["output_dir"])
-    # 归档名只按时间；只有手动归档时用户填的名称才做前缀。
-    archive_name, error = delivery_name(""), ""
-    # `output_dir` 给的是**配置里的原值**（可能为空字符串）—— 前端要拿它回填那个输入框，
-    #   填成解析后的绝对路径会让「留空 = 用默认」这个语义在面板上消失。解析后的值走 `resolved`。
-    sub, stg = _submission_dir(), _stage_dir()
-    return {"output_dir": cfg["output_dir"], "problem_id": cfg["problem_id"],
-            "template": cfg["template"], "templates": _paper_templates(),
-            "resolved": str(out), "archive_name": archive_name, "error": error,
-            "exists": out.is_dir(), "root": str(ROOT),
-            "submission_dir": str(sub), "stage_dir": str(stg),
-            # 看**有没有东西**（空骨架不算「已生成」，与 `_delivery_status` 同口径）
-            "submission_exists": sub.is_dir() and any(sub.iterdir()),
-            "stage_exists": stg.is_dir() and any(stg.iterdir())}
+    """当前产物设置，以及正式包、提交预览与阶段快照的路径。"""
+    return _delivery_status()
 
 
 @app.post("/api/delivery")
@@ -9827,6 +10096,8 @@ async def _wipe(req: WipeReq, scope: str):
          （产物已经没了，那一轮转只会产出两个空归档目录）。
     """
     every = scope == "everything"
+    if not every and _intake_transaction_path().exists():
+        raise HTTPException(409, "读题确认还在恢复，保留原件与事务记录。请先在 ⓪ 面板继续提交。")
     word = WIPE_ALL_CONFIRM_WORD if every else WIPE_CONFIRM_WORD
     if state["running"]:
         raise HTTPException(409, "有链正在跑 —— 先停掉再删（绝不在它跑着的时候动它的文件）")
@@ -10052,6 +10323,8 @@ async def cleanup():
     """
     if state["running"]:
         raise HTTPException(409, "运行中不能清理，请先暂停或停止")
+    if _intake_transaction_path().exists():
+        raise HTTPException(409, "读题确认正在恢复，请先在 ⓪ 的面板继续提交")
     if not state["run_completed"]:
         raise HTTPException(400, "整链还没跑完 —— 中途搬走这些，回退和重跑就没东西可用了")
     present = [rel for rel in CLEANUP_RELS if (ROOT / rel).exists()]
@@ -10243,6 +10516,11 @@ def _consume_resume_action(stage, index, hints):
 async def _apply_decision(req: DecisionReq) -> dict:
     """校验并落实一个人工决策。协程 —— 测试要直接 await 它，不走 HTTP 线程。"""
     p = state.get("pending")
+    if _intake_transaction_path().exists():
+        if req.action != "confirm":
+            raise HTTPException(409, "读题确认正在恢复，请继续提交已核验的文件")
+        if (p or {}).get("kind") != "intake":
+            p = _restore_intake_confirmation("上一笔读题确认尚未提交，请继续确认。")
     # attest 是唯一允许"无黄灯"执行的动作（它答的是「手工改了某阶段的产物，以当前盘面
     #   重新认证」，与有没有黄灯无关），但它**不能**在链正在跑时执行：
     #   `_do_attest` 一律返回 resumed=True，端点据此再起一条 run_all —— 而 run_all 既不看
@@ -10271,13 +10549,15 @@ async def _apply_decision(req: DecisionReq) -> dict:
         raise HTTPException(400, f"当前场景不支持动作 {req.action}（可用：{p.get('actions') or []}）")
     sid = p["stage"]
     stage = next(s for s in STAGES if s["id"] == sid)
+    if (sid == "fix" and p.get("fix_handoff") and p.get("fix_required")
+            and req.action in {"disclose", "attest"}):
+        raise HTTPException(400, "⑬还有必做判词待复核。请重试本阶段或回退到能处理问题的阶段。")
     # ⑬ 的交接单只在「再试一次 / 延长」时保留 —— 这两种动作会让同一轮 ⑬ 继续跑，
     # 跑完必须回跳交接方。回退/披露/认证/停止则放弃这次回跳，标记必须清掉，防止悬空。
     if sid == "fix" and req.action not in ("retry", "extend"):
         state["fix_loop_return"] = ""
         state["fix_handoff_appendix"] = ""
-        state["fix_required"] = []
-        state["fix_required_owner"] = ""
+        _clear_fix_batch()
     eff = None
     if req.extra_seconds is not None:
         eff = max(RETRY_CAP_EXTRA_MIN, min(RETRY_CAP_EXTRA_MAX, int(req.extra_seconds)))
@@ -10349,8 +10629,7 @@ async def _apply_decision(req: DecisionReq) -> dict:
                             for i in (p.get("issues") or [])
                             if isinstance(i, dict) and str(i.get("id") or "").strip()]
         if _recheck_ids:
-            state["fix_required"] = _recheck_ids
-            state["fix_required_owner"] = sid
+            _remember_fix_batch(stage, p.get("issues") or [])
             state.setdefault("fix_rounds", {})[sid] = max(
                 1, int((state.get("fix_rounds") or {}).get(sid, 0)))
             state["preserve_fix_rounds"] = True
@@ -10567,8 +10846,7 @@ async def stop():
     state["fix_loop_return"] = ""
     state["fix_handoff_appendix"] = ""
     # 硬停=放弃这轮交接，连“上一批”一起收掉；否则下一次首评会继承旧 owner。
-    state["fix_required"] = []
-    state["fix_required_owner"] = ""
+    _clear_fix_batch()
     # 硬停同样不许托管在收尾时再起一条链（与暂停同一处置）。
     state["autopilot"] = False
     state["autopilot_armed"] = False
@@ -10736,6 +11014,9 @@ async def _save_inbox(files, paths):
     if not saved:
         shutil.rmtree(staging, ignore_errors=True)
         raise HTTPException(400, "这批上传里没有可用的文件")
+    if _intake_transaction_path().exists():
+        # 上面流式接收上传时，旧 inbox 可能刚刚进入确认。完整的新上传留在 staging。
+        raise HTTPException(409, "⓪ 正在恢复上一笔确认，请先完成确认再换题")
     old = _inbox_path()
     if old.exists():
         shutil.rmtree(old, ignore_errors=True)
@@ -10866,6 +11147,8 @@ async def upload(kind: str = Form(...), files: list[UploadFile] = File(...),
     """
     if state["running"]:
         raise HTTPException(409, "运行中不能更换题目或数据，请先停止")
+    if _intake_transaction_path().exists():
+        raise HTTPException(409, "⓪ 正在恢复上一笔确认，请先完成确认再上传")
     if kind == "folder":
         return await _save_inbox(files, paths or [])
     # 老三条（problem/attachment/data）过去**没有任何体量/件数上限**：`await f.read()`

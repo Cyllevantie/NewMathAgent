@@ -5,6 +5,8 @@ import re
 import unicodedata
 from pathlib import Path
 
+from lib.publication.task_documents import TASK_CONTRACT_PATH, parse_task_document
+
 # 证据锚点按"可核对"而非"逐字节"比对：折叠空白/全角标点/弯引号/Unicode 组合形式，
 # 消除 CRLF、全角逗号、弯引号造成的假 UNVERIFIED；"必须真的出现在项目文件里"不变。
 _FOLD = str.maketrans({
@@ -201,7 +203,7 @@ def task_contract_issues(root):
     reason instead of one generic string.
     """
     root = Path(root).resolve()
-    path = root / "reports/TASK_CONTRACT.json"
+    path = root / TASK_CONTRACT_PATH
     try:
         spec = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeError, ValueError) as exc:
@@ -240,6 +242,10 @@ def task_contract_issues(root):
             except (ValueError, KeyError, TypeError, OSError) as exc:
                 issues.append(f"{key}: {exc}")
                 continue
+            try:
+                parse_task_document(requirement)
+            except ValueError as exc:
+                issues.append(f"{key}: {exc}")
             given, model = requirement.get("source_semantics"), requirement.get("model_semantics")
             if (not isinstance(given, dict) or not isinstance(model, dict)
                     or set(given) != fields or set(model) != fields):
@@ -266,17 +272,8 @@ def task_contract_issues(root):
 FIX_DISPOSITIONS = {"fixed", "not_reproduced", "deferred", "out_of_scope"}
 
 
-def fix_disposition_issues(root, required_ids):
-    """校验 `13Repair-by-rubric-verdict` 的逐条处置表：**每条 must/fatal 判词都必须有一条处置**。
-
-    为什么值得单设一道机械校验：`13Repair-by-rubric-verdict` 的 SKILL 要求「改之前先复核每条判词是不是真的，
-    不属实的记 `not_reproduced` 不动稿」—— 但那是散文。没有这道校验，一份"什么都没做、
-    也没说为什么"的报告，和一份"逐条核过、两条判词被证伪所以没改"的报告，在驱动眼里
-    **完全一样**；而这两者对下一步的意义正好相反（后者该收手，前者该重试）。
-
-    `required_ids` 是上游 rubric 判词里 must/fatal 的 issue id —— 由驱动在 rubric
-    那一关就地取出来存着（不能事后重读：13Repair-by-rubric-verdict 一改 paper/，rubric 的 input_digest 就变了）。
-    """
+def read_fix_dispositions(root, required_ids):
+    """Read and validate ⑬'s report without treating accepted records as closed issues."""
     root = Path(root).resolve()
     try:
         spec = json.loads((root / "reports/FIX_REPORT.json").read_text(encoding="utf-8-sig"))
@@ -285,17 +282,17 @@ def fix_disposition_issues(root, required_ids):
         #   为一次"什么都没做"的调用强收一张空表只会凭空多一条挂起路径。
         #   判据与这道校验的目的自洽：要查的是"每条判词都有处置"，没有判词就没什么可查。
         if not required_ids:
-            return []
-        return [f"逐条处置表缺失或不可读: reports/FIX_REPORT.json（{exc}）。"
+            return {}, []
+        return {}, [f"逐条处置表缺失或不可读: reports/FIX_REPORT.json（{exc}）。"
                 f"本轮有 {len(required_ids)} 条 must/fatal 判词要处置，13Repair-by-rubric-verdict 必须逐条交代。"]
     if not isinstance(spec, dict) or spec.get("schema_version") != 1:
-        return ["逐条处置表结构错误: schema_version 必须为 1"]
+        return {}, ["逐条处置表结构错误: schema_version 必须为 1"]
     if spec.get("stage") != "fix":
-        return [f"逐条处置表 stage 必须为 'fix'，收到 {spec.get('stage')!r}"]
+        return {}, [f"逐条处置表 stage 必须为 'fix'，收到 {spec.get('stage')!r}"]
     items = spec.get("items")
     if not isinstance(items, list):
-        return ["逐条处置表结构错误: items 必须是列表"]
-    seen, issues = set(), []
+        return {}, ["逐条处置表结构错误: items 必须是列表"]
+    seen, issues = {}, []
     for item in items:
         if not isinstance(item, dict):
             issues.append("逐条处置表结构错误: item 必须是对象")
@@ -304,8 +301,8 @@ def fix_disposition_issues(root, required_ids):
         if not isinstance(key, str) or not key.strip() or key in seen:
             issues.append(f"逐条处置表结构错误: 无效或重复的判词 id={key!r}")
             continue
-        seen.add(key)
-        if item.get("disposition") not in FIX_DISPOSITIONS:
+        seen[key] = item
+        if not isinstance(item.get("disposition"), str) or item["disposition"] not in FIX_DISPOSITIONS:
             issues.append(f"{key}: disposition 非法 {item.get('disposition')!r}"
                           f"（合法值 {sorted(FIX_DISPOSITIONS)}）")
             continue
@@ -314,10 +311,66 @@ def fix_disposition_issues(root, required_ids):
                           "「没改」要能指认论文里本来就有")
         if item["disposition"] == "fixed" and not str(item.get("recheck") or "").strip():
             issues.append(f"{key}: disposition=fixed 缺 recheck（复验方式与真实输出）")
-    missing = sorted(set(required_ids) - seen)
+    missing = sorted(set(required_ids) - seen.keys())
     if missing:
         issues.append(f"这些判词没有处置记录: {missing} —— "
                       "每条 must/fatal 判词都必须在 items 里出现一次")
+    return seen, issues
+
+def fix_disposition_issues(root, required_ids):
+    return read_fix_dispositions(root, required_ids)[1]
+
+
+def _fix_anchor_paths(root, anchors, *, verify=True):
+    """Validate quotes and return the resolved paths of their current sources."""
+    root = Path(root).resolve()
+    try:
+        if verify:
+            _evidence(root, anchors)
+        return {(root / anchor["file"]).resolve().relative_to(root) for anchor in anchors}
+    except (KeyError, TypeError, ValueError, OSError, RuntimeError):
+        return set()
+
+
+def _fix_paper_anchors_match(root, anchors, original):
+    root = Path(root).resolve()
+    paper_dirs = {"paper", "paper_appendix"}
+    current = {path for path in _fix_anchor_paths(root, anchors) if path.parts[0] in paper_dirs}
+    # 原判有论文锚点时，返修必须复核那个文件；另一节确有原文也不能代为证伪。
+    basis = {path for anchor in original.get("basis") or []
+             for path in _fix_anchor_paths(root, [anchor], verify=False)
+             if path.parts and path.parts[0] in paper_dirs}
+    return bool(current & basis if basis else current)
+
+
+def unresolved_fix_items(root, required, dispositions):
+    """Find obligations that cannot be closed by ⑬ alone when the manuscript is unchanged."""
+    issues = []
+    for original in required:
+        if original.get("tier") == "optional":
+            continue
+        key = original["id"]
+        item = dispositions.get(key, {})
+        status = item.get("disposition")
+        anchors = item.get("anchors")
+        audit = original.get("category") in {"implementation", "data_integrity", "validation"}
+        audit = audit or (status == "out_of_scope" and item.get("review_stage") == "audit"
+                          and any(path.parts[0] == "code" for path in _fix_anchor_paths(root, anchors)))
+        if audit:
+            detail = "实现或结果判词待⑤独立复核，由⑤判断是否回④。"
+        elif status == "not_reproduced":
+            if _fix_paper_anchors_match(root, anchors, original):
+                continue
+            detail = "缺可核对的原判所在正文或附录锚点，仍需复核。"
+        elif status == "fixed":
+            detail = "登记为已修改，但仍需原门禁复核修改或确认已存在正确表述。"
+        elif status in {"deferred", "out_of_scope"}:
+            detail = f"{status} 仅记录处置情况，这条必做判词仍未关闭。"
+        else:
+            detail = "尚无有效处置。"
+        issues.append(dict(original, severity="hard", target="audit" if audit else None,
+                           evidence=original.get("evidence") or str(item.get("evidence") or detail),
+                           fix=detail))
     return issues
 
 

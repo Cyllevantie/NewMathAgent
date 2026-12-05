@@ -9,6 +9,7 @@
 写法照 `test_stale_noise.py`：**每条正题配一个对照组**，否则断言可能只是恒真。
 """
 import asyncio
+import hashlib
 import json
 import re
 import shutil
@@ -16,6 +17,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
@@ -240,6 +242,94 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual((self.root / "request/problem.md").read_text(encoding="utf-8"),
                          "AI 读到的题面正文\n第二行",
                          "面板没回传题面时没有回退到 AI 的那份 ⇒ request/problem.md 会缺席")
+
+        rec = self.s._intake_confirmed()
+        self.assertEqual(rec["problem_sha256"],
+                         hashlib.sha256((self.root / "request/problem.md").read_bytes()).hexdigest())
+        self.assertEqual(rec["digest"], self.s._source_digest())
+
+    def test_kept_copy_failure_keeps_originals_and_allows_retry(self):
+        self.inbox("题目.pdf", "保留.zip")
+        rows = self.rows_for("题目.pdf") + [{"path": INBOX + "/保留.zip", "role": "needs_manual"}]
+        original_copy = shutil.copy2
+
+        def copy_except_kept(src, dst, *args, **kwargs):
+            if "kept" in Path(dst).parts:
+                raise PermissionError("保留目录受占用")
+            return original_copy(src, dst, *args, **kwargs)
+
+        with patch.object(shutil, "copy2", side_effect=copy_except_kept):
+            with self.assertRaisesRegex(self.s.HTTPException, "保留.zip"):
+                self.confirm(rows)
+        self.assertTrue((self.root / INBOX / "保留.zip").is_file())
+        self.assertIsNone(self.s._intake_confirmed())
+        self.assertTrue(self.s._intake_unconfirmed())
+        out = self.confirm(rows)
+        self.assertEqual(out["resume_from"], "literature")
+        self.assertFalse((self.root / INBOX).exists())
+        copies = list((self.s.INTAKE_DIR / "kept").rglob("保留.zip"))
+        self.assertEqual(len(copies), 1)
+        self.assertEqual(copies[0].read_bytes(), b"x")
+
+    def test_inbox_rename_failure_keeps_entire_batch_and_recovers(self):
+        self.inbox("题目.pdf", "附件.csv")
+        real_rename = Path.rename
+
+        def fail_inbox_rename(src, dst):
+            if src == self.root / INBOX:
+                raise PermissionError("上传暂存区被占用")
+            return real_rename(src, dst)
+
+        with patch.object(Path, "rename", fail_inbox_rename):
+            with self.assertRaisesRegex(self.s.HTTPException, "上传暂存区被占用"):
+                self.confirm(self.rows_for("题目.pdf", "附件.csv"))
+        self.assertEqual(len(self.s._inbox_files()), 2)
+        self.assertTrue(self.s._intake_transaction_path().is_file())
+        self.assertIsNone(self.s._intake_confirmed())
+        out = self.confirm([])
+        self.assertEqual(out["resume_from"], "literature")
+        self.assertFalse(self.s._intake_unconfirmed())
+
+    def test_interrupted_intake_recovers_after_inbox_moved(self):
+        self.inbox("题目.pdf", "保留.zip")
+        rows = self.rows_for("题目.pdf") + [{"path": INBOX + "/保留.zip", "role": "ignore"}]
+        real_atomic_json = self.s.atomic_json
+
+        def fail_confirmed(path, value):
+            if path.name == "confirmed.json":
+                raise PermissionError("正式确认写入中断")
+            return real_atomic_json(path, value)
+
+        with patch.object(self.s, "atomic_json", side_effect=fail_confirmed):
+            with self.assertRaisesRegex(self.s.HTTPException, "正式确认写入中断"):
+                self.confirm(rows, problem_text="保存的人工正文", corrections="保存的更正")
+        self.assertFalse((self.root / INBOX).exists())
+        record_path = self.s._intake_transaction_path()
+        transaction = json.loads(record_path.read_text(encoding="utf-8"))
+        backup = self.s.INTAKE_DIR / "inbox_backup" / transaction["batch_id"]
+        self.assertEqual((backup / "保留.zip").read_bytes(), b"x")
+        self.assertEqual(transaction["batch_digest"], self.s.fingerprint(backup, ["."]))
+        self.assertEqual(transaction["final_digest"], self.s._source_digest())
+        self.assertIsNone(self.s._intake_confirmed())
+        # 普通黄灯也丢了，事务记录本身仍要挡住 ① 并恢复确认。
+        self.s.PENDING_FILE.unlink(missing_ok=True)
+        self.s = load_server(self.root)
+        self.assertTrue(self.s._intake_unconfirmed())
+        self.assertEqual(self.s.state["pending"]["actions"], ["confirm"])
+        self.assertTrue(self.s.state["pending"]["intake_recovery"])
+        with self.assertRaises(self.s.HTTPException) as cm:
+            self.s._set_start_index(self.s.STAGE_IDX["literature"])
+        self.assertEqual(cm.exception.status_code, 409)
+
+        out = self.confirm([], problem_text="重启后默认框里的内容")
+        self.assertEqual(out["resume_from"], "literature")
+        self.assertFalse(record_path.exists())
+        self.assertFalse(self.s._intake_unconfirmed())
+        self.assertEqual(self.s._intake_confirmed()["digest"], self.s._source_digest())
+        self.assertEqual(self.s._intake_confirmed()["corrections"], "保存的更正")
+        self.assertEqual((self.root / "request/problem.md").read_text(encoding="utf-8"), "保存的人工正文")
+        report = (self.s.INTAKE_DIR / "INTAKE_REPORT.md").read_text(encoding="utf-8")
+        self.assertEqual(report.count("[HIL-CONFIRM"), 1)
 
     def test_confirm_refuses_when_neither_side_has_a_problem_text(self):
         """对照组：**人没给、AI 也没给** ⇒ 必须 400，且**一件原件都不许动**。

@@ -2105,6 +2105,10 @@ try {
     <br>点下面的阶段名即从该阶段重跑（会先暂存产物到 cache/，可恢复）。
   </div>
 </div>
+<details id="upstream_reviews" hidden style="padding:8px 18px;border-bottom:1px solid var(--line);font-size:12.5px">
+  <summary id="upstream_reviews_title">待⑤复核</summary>
+  <ul id="upstream_reviews_rows" style="margin:6px 0;padding-left:20px"></ul>
+</details>
 <main>
   <aside>
     <div class="sec">阶段进度</div>
@@ -2240,7 +2244,8 @@ function fillDelivery(d){
   // 改脏标记在 `input` 事件里置上、在保存成功时清掉。
   if(document.activeElement!==dir && !dir.dataset.dirty) dir.value=d.output_dir||'';
   $('dv_msg').textContent = d.error ? ('⚠ '+d.error)
-    : ('提交件 → '+(d.submission_dir||'(未知)')+(d.submission_exists?'（已生成）':'（尚未生成）')
+    : ('正式提交件 → '+(d.submission_dir||'(未知)')+(d.submission_exists?'（已生成）':'（尚未生成）')
+       +(d.preview_exists?' · 提交预览（待验收） → '+d.preview_dir:'')
        +' · 各阶段产物 → '+(d.stage_dir||'(未知)')+(d.stage_exists?'（已生成）':'（尚未生成）')
        +' · 下一个归档名 '+d.archive_name);
   // 比赛/输出模板：option 从 /api/delivery 的 templates 来；只在列表变化时重建，保住选中值。
@@ -2294,7 +2299,8 @@ function fillDelivery(d){
   }
   // 工具栏上「产物」按钮与 chip 的说明：四行落点 + 下一个归档名。
   const title='产物根：'+(d.resolved||d.output_dir||'(默认)')
-    +'\n提交件根：'+(d.submission_dir||'')
+    +'\n正式提交件：'+(d.submission_dir||'')
+    +'\n提交预览（待验收）：'+(d.preview_dir||'')
     +'\n各阶段产物：'+(d.stage_dir||'')
     +'\n下一个归档名：'+d.archive_name+'\n点一下展开/收起';
   $('delivbtn').title=title;
@@ -2876,12 +2882,32 @@ function renderStages(st){
   if(_lastDone===false&&st.run_completed) showGhCard(true);
   _lastDone=!!st.run_completed;
   renderStale(st);
+  renderUpstreamReviews(st.upstream_reviews || []);
   fillDelivery(st.delivery);      // 产物路径/归档名随 SSE 一起刷新
   // 「清理全部残留」只在整链跑完、且盘上确实还有残留时出现 —— 中途搬走 reports/code，
   // 回退和重跑就没东西可读了。
   $('cleanup').style.display = st.can_cleanup ? '' : 'none';
   renderDecision(st);
   _tickTimer();
+}
+
+let _upstreamReviewsSig;
+function renderUpstreamReviews(requests){
+  const sig=JSON.stringify(requests);
+  if(sig===_upstreamReviewsSig) return;
+  _upstreamReviewsSig=sig;
+  const labels={open:'待复核',acknowledged:'⑤ 已接手',closed:'已结案',UNVERIFIED:'待重新核验'};
+  $('upstream_reviews').hidden=!requests.length;
+  const outstanding=requests.filter(row=>row.status!=='closed').length;
+  $('upstream_reviews_title').textContent=`⑩ → ⑤ 上游复核 · ${outstanding} 项待处理`;
+  const items=requests.map(row=>{
+    const item=document.createElement('li');
+    const evidence=row.evidence?.file;
+    const review=row.status==='closed'?row.review?.conclusion:null;
+    item.textContent=[row.id,row.contract_id,labels[row.status]||row.status,evidence,review||row.reason].filter(Boolean).join(' · ');
+    return item;
+  });
+  $('upstream_reviews_rows').replaceChildren(...items);
 }
 
 // 「做法要求变过、但产物没重跑」的已完成阶段。必须显眼 —— 不显眼就是静默放行。
@@ -3164,6 +3190,12 @@ function renderIntakePanel(p){
     delete box.dataset.dirty;                  // 灯灭了 ⇒ 脏标记跟着清（下一盏灯从零开始）
     return;
   }
+  if(p.intake_recovery){
+    box.textContent='这批原件及确认内容已留存。点「确认」继续提交，成功后才会启动①。';
+    box.style.display='block';
+    delete box.dataset.dirty;
+    return;
+  }
   // 用户正在这张表/这个框上改东西时**不许重画**：
   //   这是唯一一个带**可编辑输入**的黄灯面板，而 `/api/state` 每 4 秒轮询一次 ——
   //   状态一变就 `innerHTML=h` 会把已经打了一半的题面/路径/说明**整段冲掉**，
@@ -3294,12 +3326,14 @@ async function decide(action){
   if(action==='rollback'||action==='attest') body.stage=stage;
   // ⓪ 读题确认：把核对过的分类表、题面正文、更正说明一并交上去。
   // 服务端会**再校验一遍**（`_validate_roles`）—— 前端只是收集，不做判定。
-  if(action==='confirm'){
+  if(action==='confirm' && _lastP && _lastP.intake_recovery){
+    if(!confirm('继续提交这批已核验的原件和确认记录？')) return;
+  }else if(action==='confirm'){
     const ik=_ikCollect();
     if(!ik.roles.length){ msg.textContent='确认表读不出来 —— 刷新一下再试。'; return; }
     const n=ik.roles.filter(r=>r.role!=='ignore'&&r.role!=='needs_manual').length;
     if(!confirm('确认 AI 读到的内容？\n\n会把 _inbox 里的文件按上面那张表搬到位（'+n+' 份），'
-               +'删掉 _inbox，然后从 ① 文献定向 开始跑链（并开启一键托管）。\n'
+               +'核验并提交读题确认，然后从 ① 文献定向 开始跑链（并开启一键托管）。\n'
                +'拿不准的行就先改上面那张表里的「角色」或目标路径再确认；'
                +'题面读错了就点右栏的「✎ 改文字」直接改，或在「更正说明」里写清。')) return;
     body.roles=ik.roles; body.problem_text=ik.problem_text; body.corrections=ik.corrections;

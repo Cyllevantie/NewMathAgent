@@ -25,6 +25,8 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 运行 `python -m lib.result_contract audit` 只读核对数值与执行覆盖；主结论或强声明的分区、case ID、参数变化、回放时点和共同评估器，按 `docs/RESULT_CONTRACT.md` 逐项核对 `registry.execution` 及其声明引用。`UNVERIFIED` 保持未验证，`source_kind` 仍需来源语义审查；证据不足交回生产阶段，不补写被审结果或运行事实。
 
+对题面硬交付读实际表或资产与报告锚点，核对成品形式、实体覆盖、成立条件三者能否合起来回答原题。主比较再查实际时点与可见信息、共同对象及指标单位。对照的回执支持运行忠实。依据实际评价对象分别判定能否支持闭合/重构、独立预测效果或干预效果，有一层缺证据时降级相应主张。
+
 ## 问题契约核对（坐标/事件/交付/物理）
 
 本阶段：`python -m lib.problem_contract --root . --stage audit`。它只核对
@@ -33,7 +35,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 - 结果表的坐标系、列定义、表头/表注要求；
 - 空白规则（`coordinates[].blank`）：无空白 / 允许 / 指定空白比例，防止域外格被填满；
 - 事件阈值、bracket、细化步长与 `result*.xlsx` 输出步长；
-- 交付窗口、行数、模型覆盖范围；
+- 交付窗口、行数、声明的实体覆盖及模型范围；
 - 指标登记的单位/精度；
 - 界类型（`claims[].bound.kind`）：数学界/可行界/数值带/经验界及证据文件；
 - 守恒/边界/热力学/非负等 `physical.expr`。
@@ -99,6 +101,12 @@ A/B 打回回 ④（冻结前的正常回退）。C/D 依赖 ⑥ 新增的稳健
 Web 裁决侧车（content-quality 启用时）：另写 `reports/RESULT_AUDIT_REPORT.verdict.json`（v2；本阶段必查 ID 由驱动注入：task_fidelity/quantifiers/stochastic_semantics/implementation_fidelity/feasibility/optimality/comparison_validity/result_proof/claim_scope）。结构、category 路由与锚点要求见 `docs/CONTENT_QUALITY.md`「问题分类与机器裁决」——**模型层错误（约束语义/随机过程/题意映射）必须返修 analysis/code，不得靠改措辞或写进局限放行**；只有模型与实现都对、仅剩纯措辞过强时才可 REVISE_CLAIM 交写作。`implementation_fidelity` 现在**首先**指「代码实现 == 建模报告的中心公式/规则」：实现错时填 `failed`、`category=implementation`（回 ④），不能填 `claim`；若根因是建模公式本身错/含糊，改挂 `task_fidelity` + `category=task_interpretation`（回 ②）——`implementation_fidelity` 在反推表里会被掰回 ④，挂它回不了 ②。报告末尾裁决行与 JSON `status` 必须一致；程序校验不通过一律 UNVERIFIED，重试或披露不构成放行。
 
 ## 实现保真（第一必做项）
+
+若驱动提示有「⑩ 留给⑤的上游疑点」，先读 `reports/UPSTREAM_REVIEW_REQUESTS.json`，按请求编号和现有契约项核对。
+在本轮 `IMPLEMENTATION_AUDIT.json` 的 `upstream_review_dispositions` 中按请求 ID 写处置。
+每项填写 `status`、`conclusion`、`code_fingerprint`、`contract_sha256`，版本值取驱动提示。
+已接手但证据不足填 `acknowledged`。有当前版本独立探针和明确 `PASS` 或 `FAIL` 的契约复核结论时填 `closed`，
+并在 `conclusion` 解释该结论如何回答疑点。实际实现缺陷仍按本阶段现有正式裁决处理。
 
 这一项与下面的数据审计**分开做**：先判“算的对象对不对”，再判“这个数可不可信”。
 
@@ -191,7 +199,11 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/RESULT_AUDIT_R
    **target=analysis 的项**：侧车要有一条 `task_fidelity` 检查为 `failed`，issue 的
    `check_ids` 指向它、`category=task_interpretation`；否则 `enforce` 会判“failed 检查
    未关联返修 issue”/反推回 code，回不到 ②。
-6. **收尾自检**：`python lib/web/check_implementation_contract.py --stage audit`。
+6. **收尾自检**：`python lib/web/check_implementation_contract.py --stage audit --probe-plan`。
+   对 ④ 标 `strength: "primary"` 或 `"strong"` 且本轮判 PASS 的条目，在同一条 `IMPLEMENTATION_AUDIT.entries[id]` 中声明
+   `probe_inputs`，列出探针实际使用的数据或结果文件的项目相对路径。只使用代码和合成小输入时填 `[]`。
+   探针读取当前代码，输出可复核的数值、集合或边界结果，并在断言不符时以非零状态退出。用最小输入复核，保留数值尽量复用。
+   回交后驱动执行声明的短探针，在同一条写 `probe_execution`。人工判定仍由⑤负责。
    `[FINDING]` 开头的是**你的审计发现**，不是 JSON 格式错；按 target 回 ④/②。
    结构错误（锚点失效、漏项、指纹不一致）才是要当场修的格式问题。
 
@@ -237,6 +249,8 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/RESULT_AUDIT_R
 4. 小样本稳定性：阳性极少的分组/类别，波动范围多大（留一或小 bootstrap）；波动过大要求降级为"仅描述/需更多样本"，禁止确定结论。
 5. 标签口径：用哪个标签、报告是否一致；多标签（若存在两个口径不同的结果标签）差异是否处理并披露；结论对标签选择是否敏感。
 6. 可复现性抽查：结果能否由 code/ 复现（seed 是否固定、随机状态是否记录）；若报告的数字代码里找不到来源，标记。
+   若异常或缺失处理会影响主答案，从本题原始数据独立复点关键字段，核对处理前后计数及统计单位。
+   对未知编码先核对字段定义及来源。在本项记录实际输入、计数和结论。
 7. 创新增量核验：逐个 `status=adopted` 的台账项（含 `kind="contribution"`），按 `measurement.source`
    打开结果文件：定量项核对 `baseline_value / intervention_value / delta` 是否真实存在、单位是否
    一致，定性项核对 `evidence` 是否指到具体结果；baseline 与 intervention 是否只差声明的那一处；
@@ -321,7 +335,7 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/RESULT_AUDIT_R
 3. 按审计项逐项读报告 + 查对应代码/结果文件核对（不只看报告措辞）。
 4. 对可疑点做小脚本复核（如重新分层 CV、算 PR-AUC、查特征列）——审计要落到代码与数字，不是感觉。脚本要几分钟内跑得完：本阶段是门禁，核心产物是报告、`IMPLEMENTATION_AUDIT.json` 与侧车，复算有替代品（审不动就如实写"待核实"，别把时间全烧在自己的脚本上）。
 5. 汇总定稿 `RESULT_AUDIT_REPORT.md`；跑
-   `python lib/web/check_implementation_contract.py --stage audit`。
+   `python lib/web/check_implementation_contract.py --stage audit --probe-plan`。
 6. 把第 7 项的结论写到**独立文件** `reports/INNOVATION_AUDIT.json`（不要改台账）：
    ```json
    {"schema_version": 1,

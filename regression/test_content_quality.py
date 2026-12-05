@@ -8,6 +8,7 @@ Locks the intent behind docs/CONTENT_QUALITY.md:
   * constraint/stochastic/task errors route back to analysis, not writing.
 """
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -18,6 +19,7 @@ sys.path.insert(0, str(PROJECT / "lib" / "web"))
 import content_quality as cq
 from content_quality import REQUIRED, task_contract_issues, enforce
 from stage_catalog import stage_ids
+from lib.publication.task_documents import read_task_documents
 
 STAGES = stage_ids()
 
@@ -78,6 +80,50 @@ class ContentQualityTest(unittest.TestCase):
         issues = task_contract_issues(root)
         self.assertEqual(len(issues), 1)
         self.assertIn("demand_ref", issues[0])
+
+    def test_explicit_document_has_one_contract_for_review_and_publication(self):
+        root = make_root()
+        self.addCleanup(shutil.rmtree, root)
+        write_contract(root, "fixed_base", "fixed_base")
+        contract_path = root / "reports/TASK_CONTRACT.json"
+        spec = json.loads(contract_path.read_text(encoding="utf-8"))
+        requirement = spec["requirements"][0]
+        requirement["id"] = "decision.memo"
+        (root / "request/problem.md").write_text("给调度负责人写一至两页备忘录。", encoding="utf-8")
+        requirement["source"]["quote"] = "给调度负责人写一至两页备忘录"
+        model_path = root / requirement["model_anchor"]["file"]
+        model_path.write_text("向调度负责人交付推荐班次和适用条件。", encoding="utf-8")
+        requirement["model_anchor"]["quote"] = "向调度负责人交付推荐班次和适用条件"
+        requirement["source_semantics"] = requirement["model_semantics"] = {
+            "quantifier": "one", "scope": "调度负责人备忘录", "unit": "page",
+            "time_reference": "not_applicable",
+        }
+        document = {"role": "memo", "audience": "调度负责人", "min_pages": 1, "max_pages": 2}
+        requirement["paper_document"] = document
+        contract_path.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(task_contract_issues(root), [])
+        self.assertEqual(read_task_documents(root), {"decision.memo": document})
+
+        for overrides, message in (
+            ({"role": "abstract"}, "paper_document.role"),
+            ({"audience": ""}, "paper_document.audience"),
+            ({"max_pages": True}, "paper_document.max_pages"),
+            ({"min_pages": 3}, "paper_document.min_pages 大于 max_pages"),
+        ):
+            with self.subTest(overrides=overrides):
+                requirement["paper_document"] = {**document, **overrides}
+                contract_path.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+                self.assertTrue(any(message in e for e in task_contract_issues(root)))
+                with self.assertRaisesRegex(ValueError, message):
+                    read_task_documents(root)
+
+    def test_publication_reader_ignores_old_contract_without_documents(self):
+        root = make_root()
+        self.addCleanup(shutil.rmtree, root)
+        (root / "reports/TASK_CONTRACT.json").write_text(
+            '{"schema_version": 0, "requirements": [null]}', encoding="utf-8")
+        self.assertEqual(read_task_documents(root), {})
+        self.assertTrue(task_contract_issues(root))
 
     def test_soft_tagged_stochastic_error_still_routes_to_analysis(self):
         root = make_root()
@@ -702,6 +748,22 @@ class FixDispositionTest(unittest.TestCase):
         self.write({"schema_version": 2, "stage": "fix", "items": []})
         self.assertTrue(any("schema_version" in i
                             for i in cq.fix_disposition_issues(self.root, [])))
+
+
+    def test_mixed_dispositions_retain_unclosed_obligations(self):
+        result = cq.unresolved_fix_items(self.root, [
+            {"id": "r1", "tier": "must", "category": "claim"},
+            {"id": "r2", "tier": "fatal", "category": "claim"},
+            {"id": "r3", "tier": "optional", "category": "claim"},
+            {"id": "r4", "tier": "must", "category": "implementation"},
+        ], {
+            "r1": {"disposition": "fixed"},
+            "r2": {"disposition": "out_of_scope"},
+            "r3": {"disposition": "deferred"},
+            "r4": {"disposition": "not_reproduced"},
+        })
+        self.assertEqual([issue["id"] for issue in result], ["r1", "r2", "r4"])
+        self.assertEqual(result[-1]["target"], "audit")
 
 
 class AdvisoriesIsNotASideDoorTests(unittest.TestCase):

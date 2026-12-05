@@ -37,9 +37,12 @@ def main() -> int:
                     help="code=④；audit=⑤；mathproof=⑩ 开工前的认证；"
                          "mathproof-final=⑩ 收尾（含契约对照表）；all=全链")
     ap.add_argument("--json", action="store_true", help="以 JSON 输出，便于程序消费")
+    ap.add_argument("--probe-plan", action="store_true", help="⑤交回前核对探针声明，执行回执由驱动生成")
     args = ap.parse_args()
+    if args.probe_plan and args.stage != "audit":
+        ap.error("--probe-plan 只用于 --stage audit")
     root = args.root.resolve()
-    problems = impl.validate(root, args.stage)
+    problems = impl.validate(root, args.stage, require_probe_execution=not args.probe_plan)
     findings = [p for p in problems if p.startswith("[FINDING]")]
     structural = [p for p in problems if not p.startswith("[FINDING]")]
     if args.json:

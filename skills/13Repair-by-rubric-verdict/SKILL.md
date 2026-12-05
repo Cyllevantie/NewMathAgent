@@ -1,6 +1,6 @@
 ---
 name: 13Repair-by-rubric-verdict
-description: "按内容门禁判词定点返修（⑪/⑫/⑮ 交下的论文侧判词）。只改论文侧：措辞、结构、摘要与结论表述、创新点表达、图文编辑；动手前逐条复核判词，不属实记 not_reproduced 不动稿；主观第一人称按论文语言统一（中文「本文」、英文 this paper/we）。模型/数值/实现类判词不由本阶段处理；⑫ 已不再交此类判词，若混入按 out_of_scope 交回。改完由驱动对交出判词的那一关复评一次。"
+description: "按内容门禁判词定点返修（⑪/⑫/⑮ 交下的论文侧判词）。只改论文侧：措辞、结构、摘要与结论表述、创新点表达、图文编辑；动手前逐条复核判词，不属实记 not_reproduced 不动稿；主观第一人称按论文语言统一（中文「本文」、英文 this paper/we）。模型/数值/实现类判词不由本阶段处理；⑫ 已不再交此类判词，若混入按 out_of_scope 交回。改稿后回交接门禁复评；原稿不动时，用当前稿的证据锚点逐条结案。"
 allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob
 ---
 
@@ -49,7 +49,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob
 | 引用位置与格式 | 版式（浮体/超页/编译）→ `14Layout-and-format` |
 
 判据：动手前问「这只是换一种说法，还是换了事实？」若是换了事实 —— 停手，
-在报告里写成「不属本阶段能改」，让驱动把它退回对应阶段。
+在处置表记 `out_of_scope` 并给出证据，保留必做项待复核。实现或结果问题建议⑤先审，由⑤决定是否回④。
 
 > 反例（这个阶段最容易犯的错）：判词说「缺少对比实验」，于是把正文里一段描述改写成
 > 「本文与 XX 方法做了对比」—— 而根本没跑过那个对比。**这是伪造证据，绝对禁止**。
@@ -96,9 +96,8 @@ statement/invariant 改写；只有要改认证的 statement/invariant（设计�
 `audit`/`analysis`。不要把“论文抄错公式”当成“要改设计”送上去重审。
 ⑩ 不会在本阶段之后重跑；任何数学含义变化都必须走 `out_of_scope` 交回对应阶段，不要指望门禁兜底。
 
-`not_reproduced` 这一栏是防「照着判词改坏本来对的东西」的机械手段 ——
-与 `stage_discipline.md` 第五节「改前留副本、改后 diff、清单外一律回退」同源。
-它和"改好了"一样是合格的产出，不要为了显得有产出而硬改。
+`not_reproduced` 用于证伪判词，正文无需改动。提交前确认 `anchors` 中至少有一条
+是当前正文或附录的原文。原判带论文 `basis` 时，至少一条必须命中原判引用的文件。
 
 ## 硬规则二：评分标建议加的主观第一人称，一律写成「本文」
 
@@ -181,7 +180,8 @@ statement/invariant 改写；只有要改认证的 statement/invariant（设计�
      "evidence": "paper/sections/5_problem2.tex:88 —— 原「在此基础上，本文进一步分析了…」已按判词改写",
      "recheck": "grep -c \"在此基础上\" paper/sections/*.tex → 0；xelatex 两遍通过"},
     {"id": "R-7",  "disposition": "not_reproduced",
-     "evidence": "判词称「全文无灵敏度分析」，实际 paper/sections/6_check.tex:12 有 6.2 灵敏度分析整节，含 3 组参数扰动表与 1 张可视化",
+     "evidence": "判词称「全文无灵敏度分析」，实际本节给出了 3 组参数扰动结果",
+     "anchors": [{"file": "paper/sections/6_check.tex", "quote": "灵敏度分析"}],
      "recheck": ""},
     {"id": "R-11", "disposition": "deferred",
      "evidence": "判词为 optional：建议补一组与 XX 方法的对比实验。估计需 code 跑 40–60 min + 重出 2 张图 + 改摘要与结论各一句",
@@ -195,12 +195,13 @@ statement/invariant 改写；只有要改认证的 statement/invariant（设计�
 | 值 | 含义 | 要求 |
 |---|---|---|
 | `fixed` | 属实，已按判词定点改 | `evidence` 指认改动位置；`recheck` 写复验方式与真实输出 |
-| `not_reproduced` | 不属实，一个字都没改 | `evidence` 必须引用论文里本来就有那段（文件:行 + 原文） |
+| `not_reproduced` | 复核后证伪，保留原稿 | `evidence` 解释为什么不成立，`anchors` 用 `[{"file":"…","quote":"…"}]` 引当前被审原文 |
 | `deferred` | 属实但代价过大（判词属 `optional`） | `evidence` 写成本估计 |
-| `out_of_scope` | 属模型/数值/实现类，本阶段改不了 | `evidence` 写明该退到哪个阶段、为什么改不了 |
+| `out_of_scope` | 需要别的阶段复核 | `evidence` 说明原因；实现问题可写 `review_stage: "audit"`，并在 `anchors` 引用代码原文 |
 
-`not_reproduced` 和 `fixed` 一样是合格的产出 —— 不要为了显得有产出而硬改。
-反过来，一份"啥也没做也没说为什么"的报告会被驱动判为不合规并打回。
+每条 `must` / `fatal` 都要有处置。原稿未变时，只有锚点可核对的 `not_reproduced`
+允许继续；`fixed` 无实际改动、`deferred`、`out_of_scope` 仍需复核。正文或附录有实质改动，
+由交接门禁检查改动和同批未关闭项。⑤负责核实实现问题，本阶段保留该项待复核。
 
 ### ② `reports/FIX_REPORT.md`（人读）
 

@@ -69,21 +69,17 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 ## 数据冻结（C/D + DATA_FREEZE，本阶段收尾）
 
-⑤ 在 ⑥ 之前运行，C/D 依赖本阶段新增的 `ROBUSTNESS_OUTPUTS/EVIDENCE` 与派生视图，因此由本阶段收尾执行并签冻结：
+⑤ 在⑥之前运行。本题有图数据交接时，核验本轮新增证据、派生视图和交接数据，并签署冻结。没有图数据交接的旧工作区按驱动原口径记不适用。
+
+1. 供⑦作图的预授权标量按 `docs/ROBUSTNESS_SOURCES.md` 用 `execute` 运行，交付记录引用实际 `execution_id`。
+2. 产物齐备后，在工作区根目录运行：
 
 ```bash
-python skills/research-figures/data-figures/scripts/check_derived_data.py --root .
-python lib/web/check_claim_data_sufficiency.py --root .
-# 写 figures/DATA_FREEZE.json 之后：
-python lib/web/check_data_freeze.py --root .
+python lib/web/check_robustness_handoff.py --root . --write
 ```
 
-- C 线：`figures/derived_manifest.json` 与 `FIGURE_DATA_CONTRACT` 探针；派生视图/自定义变换定义可回查。
-- D 线：`lib/web/check_claim_data_sufficiency.py`；claim 所需字段/网格确实进入 bundle。
-- 供⑦作图的预授权标量按 `docs/ROBUSTNESS_SOURCES.md` 用 `execute` 运行并核验；
-  在现有交付记录里引用实际 execution_id。
-- 通过后写 `figures/DATA_FREEZE.json`（owner=`6Robustness`）：`source_hash`、`derived_contract`、`transform_code`、`robustness_outputs`、`robustness_evidence`、`claims`；再跑 `check_data_freeze.py` 直到 PASS。
-- 冻结后 ⑦ 不回 ④；⑧ 的**机械地板** `[lock:data]` 由驱动转 ⑤；⑧ 复核自己发现的数据问题只记 `KNOWN_DATA_ISSUES`。
+3. 命令通过才交付⑦。它会检查稳健性证据、派生视图与变换、声明所需字段及网格，核验后写 `figures/DATA_FREEZE.json`。失败时按报错补齐本轮产物，再运行同一命令。已有基准数值可直接复用。
+4. 冻结后⑦只使用通过的证据画图。⑧机械检查发现冻结输入异常时由驱动停留等人工确认。复核中的数据疑点记入 `KNOWN_DATA_ISSUES`。
 
 ## 稳健性检验维度（按子问题类型选用）
 
@@ -117,6 +113,7 @@ python lib/web/check_data_freeze.py --root .
 1. 读 RESULTS_REPORT 找出每个子问题的关键结论（通常 2-4 条）。
 2. 对每条结论，从"稳健性检验维度"里挑 2-4 个最相关的扰动执行。能复用 4Coding-and-computation 的代码函数就复用（读 code/），优先小改小跑，不重写整条流程。
 3. 用表格汇总结果。**凡是结论改变或敏感度高的，必须在报告里给出数值与解释**，禁止含糊带过。
+   若主结论对应实际选择，沿用已审基线与共同评价条件，优先扰动能改变选择的边界。用已有报告就近写“维持原选择/发生反转/证据不足”，给适用区间和实际证据。单纯诊断按原口径报告敏感度。
 4. 计算统一记录 seed 与随机状态，保证可复现。
 5. **先读 `reports/RESULT_AUDIT_REPORT.md`**（本阶段排在 5Result-credibility-audit 之后）：它已经判过「这份结果可不可信」，并把可疑点写在其中。按它标记的可疑点重点打，不要把扰动档数平均撒在所有结论上。
    若在本阶段发现新的可信度怀疑（指标异常乐观、疑似泄漏、口径存疑），按文末「动态交回规则」交回 5Result-credibility-audit 或对应阶段 —— **不要再往报告里写"待审计项"一栏等它来看**，它已经跑过了。

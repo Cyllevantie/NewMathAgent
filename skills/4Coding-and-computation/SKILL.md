@@ -102,6 +102,8 @@ sys.dont_write_bytecode = True   # 提交包在用户目录运行，不许留下
 
 普通结果用 `python -m lib.result_contract build` 登记数值，并用 `validate` 独立校验；主结论或强声明需要运行事实时，按 `docs/RESULT_CONTRACT.md` 的 `experiment` 协议用 `execute` 运行生产与共同评估器，保留基线与候选的独立路径。只声明实验设计，由运行器生成实际参数、分区、时间与评估证据；在既有 CLAIMS/manifest/结果报告中引用 `registry.execution`。
 
+按已审的主交付逐一回指当前成品路径或面板/字段。在 `RESULTS_REPORT.md` 就近写出实际成品形式、已覆盖对象和仍成立的条件。只有源数据或代表样例时明确记下完成范围，供⑦补齐实际图件形态。比较结果分别交实际变化项、基准/候选的独立验证来源和同信息预算的评估结果。
+
 ## 问题契约（通用，必交）
 
 除了实现保真契约，还要从 `ANALYSIS_MODELING_REPORT.md` 提取**本题的产物语义**，写
@@ -109,7 +111,7 @@ sys.dont_write_bytecode = True   # 提交包在用户目录运行，不许留下
 
 - `coordinates`：结果表的坐标系（physical/material/index）、符号、换算、定义域、表头/表注要求；
 - `events`：事件阈值、bracket、细化步长、输出网格、论文必须出现的步长词；
-- `delivery`：交付窗口、行数、全程序列、模型覆盖范围；
+- `delivery`：交付窗口、行数、全程序列、模型覆盖范围。长表被明确要求逐实体交付时，用 `entity_coverage` 核对实际对象 ID；
 - `claims`：会进论文的指标 id、单位、绝对/相对、精度、误差依据；
 - `benchmarks`：外部参考值、来源、口径与容差；
 - `red_team`：针对每条 claim 的攻击、证据与裁决（survived/refuted/open）；
@@ -151,7 +153,9 @@ python -m lib.problem_contract --root . --stage code
  }]}
 ```
 
-- 每问至少一条；只登记**中心**公式/规则，不要把每个中间量都塞进来（否则 ⑤ 被噪声淹没）。
+- 每问至少登记一条中心公式或规则。直接决定主答案的契约项标 `strength: "primary"`，
+  支撑主要结论的强声明标 `"strong"`。辅助条目可标 `"supporting"` 或省略此字段。
+  ⑤ 对声明为 `primary` 或 `strong` 且待认证的契约项执行独立短探针。
 - `check_kind`：`identity`（矩阵/向量恒等式）、`selection_min`（Top-k = 指标最小的 k 个，含并列规则）、
   `space`（λ 插值/变换所在空间）、`scope`（阈值/拟合/统计口径的作用域）、`equation`/`inequality`、
   `custom`。`identity/selection_min/equation/inequality` 必须给正数 `tolerance`。
@@ -672,6 +676,10 @@ claim_type 由证据结构定，不由句子语法定（例：Q3.1 单值 vs 上
 ## 与建模报告的一致性说明
 ## 可复现运行方式
 ```
+
+影响主答案的数据异常处理写在已有的「数据读取与预处理」节。给出附件与字段、异常判定依据、
+处理前命中数、处理后保留或排除数及统计单位。备选处理或判定边界会改变主要结论时，说明影响或留作⑥核验。
+同类数据按实际字段和来源统计。
 
 所有数据和图表结果都必须出现在 `reports/RESULTS_REPORT.md` 中引用
 

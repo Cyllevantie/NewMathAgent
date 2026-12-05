@@ -12,7 +12,7 @@ import types
 import unittest
 from functools import lru_cache
 from pathlib import Path
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "lib" / "web"))
@@ -507,6 +507,15 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn("禁止使用任何 git 命令", prompt, st["id"])
             self.assertIn("只能读取当前工作区文件", prompt, st["id"])
 
+    def test_drawio_prompt_allows_distinct_questions_of_one_geometry_model(self):
+        prompt = self.s.prompt_for(self.stage("drawio"))
+        geometry = prompt.split("【几何图】", 1)[1].split("【图计划", 1)[0]
+        self.assertIn("同一模型回答同一问题时合并", geometry)
+        self.assertIn("同一模型可以拆成多张", geometry)
+        self.assertIn("无几何关系可为零张", geometry)
+        self.assertIn("仅物理立体图逐张跑 `qa_physical3d.py`", geometry)
+        self.assertNotIn("只有一套模型就只画一张", geometry)
+
     def test_fix_prompt_names_the_judge_that_handed_off(self):
         """⑬ 的 prompt 必须指名本轮判词来自 ⑪/⑫/⑮ 的哪一关。
 
@@ -986,6 +995,38 @@ class WorkflowTests(unittest.TestCase):
         self.s._call = AsyncMock(return_value=(0, "", False))
         self.assertEqual(asyncio.run(self.s.run_stage(st)), "failed")
 
+    def test_write_handoff_checks_new_pdf_before_saving_receipt(self):
+        stage = self.stage("write")
+        self.install_successful_runner()
+        issue = "首页计划缺少 Q2 的主答案证据"
+        with patch("lib.paper_content.core.writing_handoff_issues", return_value=[issue]) as verify:
+            self.assertEqual(asyncio.run(self.s.run_stage(stage)), "write-handoff-floor")
+        verify.assert_called_once_with(self.root, require_current_plan=True)
+        self.assertNotIn("write", self.s._receipt_store().records)
+        self.assertIn(issue, self.s.state["last_tail"])
+
+    def test_declared_task_document_changes_only_its_paper_consumer_inputs(self):
+        consumers = {sid: self.stage(sid) for sid in ("write", "format", "verify")}
+        audit = self.stage("audit")
+        legacy = {sid: self.s._input_split(stage)[0] for sid, stage in consumers.items()}
+        audit_before = self.s._input_split(audit)[0]
+        contract = self.s.REPORTS / "TASK_CONTRACT.json"
+        row = {"id": "operations-memo"}
+        spec = {"schema_version": 1, "requirements": [row]}
+        contract.write_text(json.dumps(spec), encoding="utf-8")
+        self.assertEqual({sid: self.s._input_split(stage)[0] for sid, stage in consumers.items()}, legacy)
+
+        row["paper_document"] = {"role": "memo", "audience": "operations", "max_pages": 2}
+        contract.write_text(json.dumps(spec), encoding="utf-8")
+        declared = {sid: self.s._input_split(stage)[0] for sid, stage in consumers.items()}
+        self.assertTrue(all(declared[sid] != legacy[sid] for sid in consumers))
+
+        row["paper_document"]["max_pages"] = 1
+        contract.write_text(json.dumps(spec), encoding="utf-8")
+        self.assertTrue(all(self.s._input_split(stage)[0] != declared[sid]
+                            for sid, stage in consumers.items()))
+        self.assertEqual(self.s._input_split(audit)[0], audit_before)
+
     def test_an_interrupted_stage_gets_its_previous_report_back(self):
         """阶段**被打断**（暂停 / 强杀）⇒ 开跑前搬走的那一份必须原路搬回。
 
@@ -1167,7 +1208,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("cross", self.s.state.get("adv_by_stage") or {},
                          "复评后 0 条建议，上一轮那批还挂在 📝 上（显示的是一个不存在的裁决）")
 
-    def _resume_with_rubric_verdict(self, verdict, strict=False, spy=None):
+    def _resume_with_rubric_verdict(self, verdict, strict=False, spy=None, *,
+                                    dispositions=None, mutate=True):
         """让链**停在 rubric**（前面每一关都留下回执），再换掉 rubric 的裁决续跑。
 
         三处约束：
@@ -1185,15 +1227,23 @@ class WorkflowTests(unittest.TestCase):
 
         def after(sid):
             calls.append(sid)
+            if sid == "write" and not mutate:
+                for name, text in (("abstract.tex", "原稿已经写明关键边界条件。"),
+                                   ("other.tex", "另一节的无关文字。")):
+                    path = self.root / "paper/blocks" / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(text, encoding="utf-8")
             if sid == "fix":
                 fixed["done"] = True
-                # 只能改 `.tex`：`paper/` 下的 pdf 属于构建产物，刻意不进指纹。
-                # P1 起 `paper/main.tex` 是 ⑭ 的稳定外壳（版式侧，内容判官不看）；
-                # 用 `paper/blocks/abstract.tex` 模拟 ⑬ 改正文，才会让 ⑫ 的复评对象失效。
-                path = self.root / "paper/blocks/abstract.tex"
-                path.parent.mkdir(parents=True, exist_ok=True)
-                prior = path.read_text(encoding="utf-8") if path.exists() else ""
-                path.write_text(prior + "\n% 13Repair-by-rubric-verdict\n", encoding="utf-8")
+                if mutate:
+                    # 复评只看内容；编译出的 PDF 和稳定版式外壳不计入。
+                    path = self.root / "paper/blocks/abstract.tex"
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text("% 13Repair changed this text", encoding="utf-8")
+                if dispositions is not None:
+                    (self.s.REPORTS / "FIX_REPORT.json").write_text(json.dumps({
+                        "schema_version": 1, "stage": "fix", "items": dispositions,
+                    }, ensure_ascii=False), encoding="utf-8")
 
         self.install_successful_runner(failures={"rubric": 1}, after=after)
         if spy is not None:
@@ -1754,6 +1804,51 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(self.s.state.get("halt_gate"))
         self.assertFalse(self.s.state.get("run_completed"))
 
+    def _run_unchanged_fix(self, item):
+        issue = {"id": "R-3", "category": "claim", "tier": "fatal",
+                 "basis": [{"file": "paper/blocks/abstract.tex", "quote": "原稿已经写明关键边界条件。"}]}
+        return self._resume_with_rubric_verdict({
+            "before": {"status": "NEEDS_FIX", "reason": "paper_repair_required", "target": "fix",
+                       "issues": [issue], "advisories": []},
+            "after": {"status": "PASS", "reason": "", "issues": [], "advisories": []},
+        }, strict=True, dispositions=[dict(id="R-3", **item)], mutate=False)
+
+    def test_hard_deferred_repair_halts_and_survives_pending_reload(self):
+        calls = self._run_unchanged_fix({"disposition": "deferred", "evidence": "成本过高"})
+        self.assertNotIn("demo", calls)
+        self.assertFalse(self.s.state["run_completed"])
+        self.assertEqual(self.s.state["pending"]["stage"], "fix")
+        self.assertTrue(self.s.state["pending"]["hold_for_user"])
+        # 即使上游报告文件后来被改写，也按待决策记录恢复原判词和证据。
+        self.report(self.stage("rubric"), "最终结论：PASS")
+        self.s.state.update(fix_required=[], fix_required_owner="", fix_required_issues=[],
+                            fix_loop_return="", fix_handoff_appendix="", pending=None)
+        self.s._load_pending()
+        self.assertEqual(self.s.state["fix_loop_return"], "rubric")
+        self.assertEqual(self.s.state["fix_required"], ["R-3"])
+        self.assertEqual(self.s.state["fix_required_issues"][0]["tier"], "fatal")
+        with self.assertRaises(self.s.HTTPException) as error:
+            self.s._set_start_index(self.s.STAGE_IDX["format"])
+        self.assertEqual(error.exception.status_code, 409)
+
+    def test_not_reproduced_with_original_paper_anchor_can_finish_unchanged(self):
+        calls = self._run_unchanged_fix({
+            "disposition": "not_reproduced", "evidence": "该处已经交代边界条件",
+            "anchors": [{"file": "paper/blocks/abstract.tex", "quote": "原稿已经写明关键边界条件。"}],
+        })
+        self.assertEqual(calls.count("rubric"), 1, calls)
+        self.assertIn("demo", calls)
+        self.assertTrue(self.s.state["run_completed"], self.s.state["halt_reason"])
+        self.assertEqual(self.s.state["fix_required"], [])
+
+    def test_not_reproduced_cannot_close_with_an_unrelated_paper_anchor(self):
+        self._run_unchanged_fix({
+            "disposition": "not_reproduced", "evidence": "这里已有说明",
+            "anchors": [{"file": "paper/blocks/other.tex", "quote": "另一节的无关文字。"}],
+        })
+        self.assertFalse(self.s.state["run_completed"])
+        self.assertIn("原判所在", self.s.state["pending"]["issues"][0]["fix"])
+
     def test_fix_must_hand_back_a_disposition_for_every_verdict(self):
         """13Repair-by-rubric-verdict 交不出逐条处置表 → 打回。
 
@@ -2022,6 +2117,15 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in (sub.parent).iterdir()
                                 if not p.name.startswith(".")),
                          ["最新作品"], "第一处不该留下半份归档")
+
+    def test_rotation_cannot_move_a_submission_mid_check(self):
+        from lib.delivery.core import package_lock
+
+        sub, _ = self._seed_pointers()
+        with package_lock(sub):
+            with self.assertRaises(self.s.RotationBlocked):
+                self.s._rotate_pointers("手动归档", "A")
+        self.assertTrue((sub / "正文.pdf").is_file())
 
     def test_rotation_uses_the_first_free_name_when_it_is_taken(self):
         """撞名（例如用户样板里那个同名空目录）→ 退到 `-2`，且**不覆盖**已有的。"""
@@ -2575,9 +2679,14 @@ class WorkflowTests(unittest.TestCase):
         # 不能把缺核心件的包报成「链完成并收集交付物」。
         self.assertFalse(self.s._real_collect_outputs(),
                          "final=True + 无清单 + 缺核心件 ⇒ 不许报成功")
-        out = self.s._submission_dir()
-        names = sorted(p.name for p in out.iterdir()) if out.is_dir() else []
-        self.assertIn("测试标题.pdf", names, f"临时包该有正文 PDF，实际 {names}")
+        out = self.s._submission_preview_dir()
+        self.assertTrue((out / "测试标题.pdf").is_file())
+        self.assertFalse(self.s._submission_dir().exists(), "预览与失败的候选都不能发布正式包")
+        status = self.s._delivery_status()
+        self.assertEqual(Path(status["preview_dir"]), out)
+        self.assertTrue(status["preview_exists"])
+        self.assertFalse(status["submission_exists"])
+        self.assertEqual(asyncio.run(self.s.get_delivery()), status)
 
     def test_rotation_then_a_failed_package_leaves_the_archive_intact(self):
         """端到端：打包成功 → 换题轮转 → 再打包失败 ⇒ 归档里那份**逐字节不变**。
@@ -2606,7 +2715,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual({p.relative_to(archived[0]).as_posix(): p.read_bytes()
                           for p in archived[0].rglob("*") if p.is_file()}, before,
                          "打包失败动了已归档的那份")
-        leftovers = [p.name for p in sub.parent.iterdir() if p.name.startswith(".")]
+        leftovers = [p.name for p in sub.parent.iterdir()
+                     if p.name.startswith((f".{sub.name}.old-", f".{sub.name}.building-"))]
         self.assertEqual(leftovers, [], f"打包失败留了中间件：{leftovers}")
 
     # 跨盘 / 被占用：暂存工作区原件
@@ -3428,6 +3538,55 @@ class WorkflowTests(unittest.TestCase):
         (self.root / "paper/main.pdf").unlink()      # 清单声明了它，盘上却没有
         self.assertFalse(self.s._real_collect_outputs())
         self.assertEqual((out / "old.txt").read_text(encoding="utf-8"), "previous delivery")
+
+    def test_preview_and_rejected_candidate_leave_the_verified_delivery(self):
+        from lib.delivery.smoke import package_hash
+
+        self._make_submission_workspace()
+        self.assertTrue(self.s._real_collect_outputs())
+        out = self.s._submission_dir()
+        before = package_hash(out)
+        (self.root / "demo/demo.html").write_text(
+            '<script src="missing.js"></script>', encoding="utf-8")
+        self.assertTrue(self.s._real_collect_outputs(final=False))
+        self.assertEqual(package_hash(out), before)
+        self.assertFalse(self.s._real_collect_outputs())
+        self.assertEqual(package_hash(out), before)
+        self.assertFalse(list(out.parent.glob(f".{out.name}.building-*")))
+
+    def test_declared_smoke_validates_before_publish_and_preserves_last_receipt_on_failure(self):
+        from lib.delivery.smoke import package_hash
+
+        self._make_submission_workspace()
+        manifest_path = self.root / "reports/SUBMISSION_MANIFEST.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["smoke"] = {
+            "schema_version": 1,
+            "command": ["{python}", "run_all.py", "--smoke"],
+            "manual": {"file": "运行说明.md", "quote": "python run_all.py --smoke"},
+            "expected": [{"artifact": "smoke-result.json", "pointer": "/value", "value": 2}],
+        }
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+        (self.root / "运行说明.md").write_text("python run_all.py --smoke", encoding="utf-8")
+        script = self.root / "code/run_all.py"
+        program = 'from pathlib import Path\nPath("smoke-result.json").write_text(\'{result}\')\n'
+        script.write_text(program.format(result='{"value":2}'), encoding="utf-8")
+        self.assertTrue(self.s._real_collect_outputs())
+
+        out = self.s._submission_dir()
+        receipt = self.root / "reports/DELIVERY_CHECK.json"
+        before = package_hash(out)
+        last_receipt = receipt.read_bytes()
+        result = json.loads(last_receipt)
+        self.assertEqual(result["smoke"]["status"], "PASS")
+        self.assertEqual(result["smoke"]["package_hash"], before)
+        self.assertEqual(Path(result["output_dir"]), out)
+        script.write_text(program.format(result='{"value":3}'), encoding="utf-8")
+
+        self.assertFalse(self.s._real_collect_outputs())
+        self.assertEqual(package_hash(out), before)
+        self.assertEqual(receipt.read_bytes(), last_receipt)
+        self.assertFalse(list(out.parent.glob(f".{out.name}.building-*")))
 
     def test_compressed_inputs_are_not_ignored(self):
         (self.root / "data").mkdir()
@@ -7201,6 +7360,57 @@ class FigreviewDataContractDecouplingTests(unittest.TestCase):
         decision = {"status": "FAIL", "target": "drawio",
                     "issues": [{"id": "G1", "category": "diagram"}]}
         self.assertIs(self.s._hold_figreview_input_failure(decision), decision)
+
+    def _figure_floor_with_sidecar(self, *, digest="current:old_instructions", status="FAIL",
+                                   report_status="FAIL", severity="hard"):
+        stage = next(stage for stage in self.s.STAGES if stage["id"] == "figreview")
+        config = self.s.ROOT / "config/content_quality.json"
+        config.parent.mkdir(exist_ok=True)
+        config.write_text("{}", encoding="utf-8")
+        self.s._input_digest = Mock(return_value="current:instructions")
+        self.s._mechanical_floor = Mock(return_value={
+            "status": "FAIL", "reason": "figure_evidence_failed", "target": "drawio",
+            "issues": [{"id": "G1", "category": "diagram", "severity": "hard"}],
+        })
+        report = self.s.REPORTS / stage["report"]
+        report.parent.mkdir(exist_ok=True)
+        report.write_text(report_status, encoding="utf-8")
+        report.with_suffix(".verdict.json").write_text(json.dumps({
+            "schema_version": 2, "stage": "figreview", "input_digest": digest, "status": status,
+            "issues": [{"id": "D1", "severity": severity, "category": "implementation",
+                        "target": "code", "evidence": "frozen claim contradicts output",
+                        "fix": "retain evidence for review", "recheck": "compare the handoff"}],
+        }), encoding="utf-8")
+        return self.s._gate_decision(stage)
+
+    def test_current_sidecar_upstream_issue_survives_mechanical_figure_failure(self):
+        result = self._figure_floor_with_sidecar()
+        self.assertEqual(result["status"], "FAIL")
+        self.assertTrue(result["hold_for_user"])
+        self.assertIsNone(result["target"])
+        self.assertEqual([issue["id"] for issue in result["issues"]], ["G1", "D1"])
+
+    def test_only_completed_current_hard_sidecar_issue_changes_figure_route(self):
+        for overrides in ({"digest": "old:instructions"}, {"report_status": "PASS"},
+                          {"report_status": "报告还未定稿"}, {"status": "UNVERIFIED"},
+                          {"severity": "soft"}):
+            with self.subTest(overrides=overrides):
+                result = self._figure_floor_with_sidecar(**overrides)
+                self.assertFalse(result.get("hold_for_user"))
+                self.assertEqual(result["target"], "drawio")
+                self.assertEqual([issue["id"] for issue in result["issues"]], ["G1"])
+
+    def test_color_plan_survives_same_problem_return_to_drawio(self):
+        plan = self.s.ROOT / self.s.FIGURE_COLOR_PLAN
+        plan.parent.mkdir(exist_ok=True)
+        plan.write_text('{"series": {}}', encoding="utf-8")
+        figure_map = self.s.REPORTS / "figure_map.json"
+        figure_map.write_text("{}", encoding="utf-8")
+        self.s._redo_from("drawio", figure_only=True)
+        self.assertTrue(plan.is_file())
+        self.assertFalse(figure_map.exists())
+        self.s._redo_from("literature")
+        self.assertFalse(plan.exists())
 
     def test_a_data_issue_cannot_ride_a_pass(self):
         out = self.s._hold_figreview_input_failure({
