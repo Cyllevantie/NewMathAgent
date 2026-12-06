@@ -6,12 +6,12 @@
 
 将「读题 → 文献 → 建模 → 编码 → 审计 → 绘图 → 写作 → 证明 → 润色 → 排版 → 验收 → 交互 Demo」拆解为 **17 个独立阶段 · 5 大职责域 · 7 道质量门禁**，传进赛题即可端到端跑出可提交的论文 PDF、结果表、源码与离线 3D 交互工作台。
 
-[![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](#快速上手精简依赖版)
-[![Pipeline](https://img.shields.io/badge/Pipeline-17%20Stages%20%C2%B7%205%20Zones-10B981)](#核心能力与五域架构)
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](#快速上手)
+[![Pipeline](https://img.shields.io/badge/Pipeline-17%20Stages%20%C2%B7%205%20Zones-10B981)](#skills-一览)
 [![Templates](https://img.shields.io/badge/Templates-CUMCM%20%7C%20MathorCup%20%7C%20MCM%20%7C%20APMCM-6366F1)](#为什么做-newmathagent实战战绩)
-[![License](https://img.shields.io/badge/Open%20Source-Free%20%26%20Local--First-F59E0B)](#坦诚局限与开源初衷)
+[![License](https://img.shields.io/badge/Open%20Source-Free%20%26%20Local--First-F59E0B)](#快速上手)
 
-[核心亮点](#核心能力与五域架构) · [实战战绩](#为什么做-newmathagent实战战绩) · [界面与产物展示](#界面科研绘图与产物展示) · [快速上手](#快速上手精简依赖版) · [Skills 一览](#skills-一览) · [目录结构](#目录结构)
+[实战战绩](#为什么做-newmathagent实战战绩) · [界面与产物展示](#界面科研绘图与产物展示) · [快速上手](#快速上手) · [Skills 一览](#skills-一览) · [目录结构](#目录结构)
 
 <br>
 
@@ -32,7 +32,6 @@
 | --- | --- | --- |
 | **全国大学生数学建模竞赛（CUMCM）省三等奖** | 早期端到端实跑 | `zh/cumcm-latex`（国赛标准模板） |
 | **MathorCup 高校数学建模挑战赛 二等奖** | 增强科研绘图与契约审计 | `zh/mathorcup-latex` |
-| **亚太杯（APMCM）等待评估中** · **美赛（MCM/ICM）模板持续完善中** | 英文双语写作与五域硬解耦 | `en/apmcm-latex` · `en/mcm-latex` |
 
 我们用四套方法保证持续优化方向正确：
 1. **跨模型客观 Eval**：日常低成本使用 `deepseek-flash[1M]` 跑全链，赛后用 **ChatGPT 等更强外部模型**做客观评审，避免“自家模型吹捧自家输出”。
@@ -42,45 +41,15 @@
 
 ---
 
-## 核心能力与五域架构
-
-为解决长上下文导致的后期输出混乱，以及“收尾阶段突然推荐回到前序重跑、永远跑不完”的死循环，系统将 **17 个阶段硬解耦为 5 个职责域（Z1–Z5）**：
-
-```text
-Z1 建模与计算（0–6） ──[Z1 出口封口]──▶ Z2 图表生产（7–8） ──▶ Z3 论文与证明（9–10）
-                                                                       │
-Z5 排版与终验（14–16） ◀───────────── Z4 质量与润色（11–13） ◀─────────┘
-```
-
-- **五域硬解耦 + 7 道质量门禁**：每个门禁只在所属域内闭环（如 Z4 `cross`/`rubric` 统一路由到 `fix`，Z5 `verify` 仅回 `format` 并限制 `verify → fix` 最多 1 轮）；跨域疑似前序漏检统一转入**只读仲裁器**与**托管三路分流**（误报忽略 / 域内局部修补 / 升级人工），绝不无休止跨大域重跑。
-- **门禁看板 & 全局项目助手**：
-  - 前端新增四泳道**门禁看板**（位于「图片」左侧），实时汇总五域状态、图件渲染进度与跨域仲裁卡片；
-  - 新增可折叠**全局项目助手**侧边抽屉，支持只读文件溯源、受控动作确认，以及**上下文超 50% 自动压缩**防溢出；
-  - 内置并发图渲染文件锁、`render_figure.py --all --workers N` 并行渲染与原生操作系统文件夹选择器。
-- **渐进式 Skill 体系**：全部 17 个阶段 Skill 主文件均精简至 **≤ 250 行**（其中 9 个核心大 Skill 拆分为 `SKILL.md` 路由 + `references/*.md` 按需加载），大幅降低单阶段上下文稀释。
-- **实现保真 + 问题契约**：④ 将建模中心公式/选择规则落成 `IMPLEMENTATION_CONTRACT.json`，⑤ 在稳健性之前独立编写探针复核；④ 另写 `PROBLEM_CONTRACT.json`（坐标系/事件/交付窗口/物理约束），换题只换契约不改检查代码。
-- **人工检查点与一键托管**：⓪ 读题后左右分栏核对原 PDF 与解析结果；跑链后可开启「托管」，门禁不过时自动按回执返修或挂起亮黄灯交人决策。
-
----
-
 ## 界面、科研绘图与产物展示
 
 ### 1. 多主题工作台与实时状态
 
 <img width="1200" alt="驱动面板：左侧是 17 个阶段的进度与逐阶段耗时，右侧是实时运行日志" src="docs/images/panel.png">
 
-工作台支持 **5 套主题**（默认、手绘 Sketch、蓝图 Blueprint、像素 Pixel、深色 Dark）一键切换，右侧联动查看运行日志、Markdown 报告、科研图件与编译后 PDF：
+工作台支持 **5 套主题**一键切换，右侧联动查看运行日志、Markdown 报告、科研图件与编译后 PDF（下图为除 Dark 外的四套主题实拍）：
 
-<table>
-  <tr>
-    <td width="50%"><img alt="深色主题工作台" src="docs/images/ui_dark.jpg"></td>
-    <td width="50%"><img alt="蓝图主题工作台" src="docs/images/ui_blueprint.jpg"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>深色 Dark 主题</sub></td>
-    <td align="center"><sub>蓝图 Blueprint 主题</sub></td>
-  </tr>
-</table>
+<img width="1200" alt="四套工作台主题：手绘 Sketch、蓝图 Blueprint、像素 Pixel、杂志 Editorial" src="docs/images/ui_themes_4in1.jpg">
 
 ### 2. 读题核对与科研绘图能力
 
@@ -95,7 +64,7 @@ Z5 排版与终验（14–16） ◀───────────── Z4 �
   </tr>
 </table>
 
-### 3. 离线单文件 3D 交互式 Demo（Stage ⑯）
+### 3. 离线单文件 3D 交互式 Demo
 
 链路收尾会自动生成单文件离线 `demo.html`（无外部 CDN 依赖，双击即用），将建模结论转化为可调参数、可旋转 3D 场景与实时验算的工作台，并自动截图嵌入附录首页：
 
@@ -124,11 +93,11 @@ Z5 排版与终验（14–16） ◀───────────── Z4 �
 
 ---
 
-## 快速上手（精简依赖版）
+## 快速上手
 
 > 仓库内所有路径均相对于项目根目录。外部工具已做**无损减负**：不再强制要求 Poppler（`pdftoppm`）、Git Bash、Pandoc 或 Node.js。
 
-### 1. 环境准备（仅需 2 个必装外部软件）
+### 1. 环境准备
 
 | 类别 | 组件 | 说明 |
 | --- | --- | --- |
@@ -204,15 +173,6 @@ ANTHROPIC_MODEL=deepseek-flash[1M]
 | [`15Verification`](skills/15Verification/SKILL.md) | 终件确认：终件一致性/编译/版式/PDF 视觉/提交包完整性（内容审查已前移到 ③/⑤/⑥/⑧/⑨/⑩/⑪） | `VERIFY_REPORT.md` |
 | [`16Web-demo`](skills/16Web-demo/SKILL.md) | 交互 Demo、三维主视图、截图 | `demo/`、`DEMO_REPORT.md` |
 
-工具 skills：
-
-| Skill | 用途 |
-| --- | --- |
-| [`research-figures`](skills/research-figures/SKILL.md) | 科研绘图与示意图：claim→候选池→figure_map→主图、108 原子图、bundle/spec/lock、draw.io 示意图 |
-| [`metaheuristic-optimization`](skills/metaheuristic-optimization/SKILL.md) | 启发式优化算法参考 |
-| [`doctor`](skills/doctor/SKILL.md) | 环境检查与安装指引 |
-| [`_references`](skills/_references/SKILL.md) | 各阶段共享规范知识库 |
-
 > 技能源文件统一放在 `skills/`；`.claude/skills` 是本地投影（`runtime/sync_project_skills.py --write` 生成，不提交仓库）。
 
 ---
@@ -234,10 +194,3 @@ ANTHROPIC_MODEL=deepseek-flash[1M]
 | `config/` `docs/` | 门禁配置、[`tinytex-packages.txt`](config/tinytex-packages.txt)、环境与契约文档 |
 | `request/` `data/` | 赛题输入（跑起后会被哈希进阶段指纹，运行期勿手动修改） |
 | `产物/` | 输出与归档（换题时自动按 `<题目标识_日期_时间>/` 归档历史「最新」目录） |
-
----
-
-## 坦诚局限与开源初衷
-
-- **能力边界**：这套通用流程可以帮助零背景同学完整跑完竞赛并拿到奖项，但现阶段**不一定能稳定拿下最高奖**——AI 在超复杂示意图绘制上仍有提升空间，面对“既懂赛题又使用旗舰大模型”的顶尖人类队伍仍有差距；目前也仍依赖外部 Claude Code CLI 作为执行壳，后续会继续优化解耦。
-- **开源初衷**：作者最初只是因为好奇“计算机学生与其花几十小时啃课程，不如打磨一个能进化的数学建模 Agent”。项目做到今天选择**完全开源免费、无任何收费套路**，欢迎下载试用、提 **Issue / PR**，如果对你有帮助，也欢迎点一颗 **Star** 支持后续更新！
