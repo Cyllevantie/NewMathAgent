@@ -282,14 +282,24 @@ class AuthorityBoundaryTests(unittest.TestCase):
     def test_audit_and_robustness_own_the_data_sufficiency_check(self):
         for rel in ("skills/5Result-credibility-audit/SKILL.md",
                     "skills/6Robustness/SKILL.md"):
-            text = (PROJECT / rel).read_text(encoding="utf-8")
+            p = PROJECT / rel
+            parts = [p.read_text(encoding="utf-8")]
+            refs_dir = p.parent / "references"
+            if refs_dir.is_dir():
+                parts.extend(
+                    rf.read_text(encoding="utf-8") for rf in sorted(refs_dir.glob("*.md"))
+                )
+            text = "\n".join(parts)
             self.assertIn("DATA_MANIFEST", text)
             self.assertTrue("数据充分性" in text or "字段/网格" in text,
                             f"{rel} 没有写数据充分性检查")
 
     def test_coding_skill_does_not_assign_visual_encoding(self):
-        text = (PROJECT / "skills/4Coding-and-computation/SKILL.md").read_text(
-            encoding="utf-8")
+        skill_dir = PROJECT / "skills/4Coding-and-computation"
+        text = "\n".join(
+            [(skill_dir / "SKILL.md").read_text(encoding="utf-8")]
+            + [p.read_text(encoding="utf-8") for p in sorted((skill_dir / "references").glob("*.md"))]
+        )
         self.assertIn("视觉编码由 ⑦ 决定", text)
         for forbidden in ("panels", "recipe", "supported_encodings", "layout",
                           "width_mm", "height_mm", "render", "field_mapping"):

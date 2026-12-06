@@ -13,7 +13,13 @@ NORMS = PROJECT / "skills/_references/math_modeling_norms.md"
 
 class SemanticClosureReviewTests(unittest.TestCase):
     def test_skill_requires_the_closure_table_and_reexecution(self):
-        body = SKILL.read_text(encoding="utf-8")
+        parts = [SKILL.read_text(encoding="utf-8")]
+        refs_dir = SKILL.parent / "references"
+        if refs_dir.is_dir():
+            parts.extend(
+                p.read_text(encoding="utf-8") for p in sorted(refs_dir.glob("*.md"))
+            )
+        body = "\n".join(parts)
         for marker in ("语义闭合", "负控制能失败", "回退全序", "选择/组合闭合",
                        "配对同支撑", "复评轮不能只复述旧回执",
                        "references/semantic-closure.md"):

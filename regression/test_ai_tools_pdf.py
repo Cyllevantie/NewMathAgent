@@ -363,7 +363,11 @@ class AiToolsPdfTests(unittest.TestCase):
         self.assertGreater(pdf.stat().st_size, 1000)
 
     def test_docs_and_example_are_wired(self):
-        skill = (PROJECT / "skills/9Paper-writing/SKILL.md").read_text(encoding="utf-8")
+        skill_dir = PROJECT / "skills/9Paper-writing"
+        skill = "\n".join(
+            [ (skill_dir / "SKILL.md").read_text(encoding="utf-8") ]
+            + [p.read_text(encoding="utf-8") for p in sorted((skill_dir / "references").glob("*.md"))]
+        )
         self.assertIn("make_ai_tools_pdf.py", skill)
         self.assertIn("references/ai-tools-pdf.md", skill)
         self.assertIn("AI_TOOL_USAGE.json", skill)

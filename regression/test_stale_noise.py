@@ -566,7 +566,12 @@ class FigurePolishAuthorityTests(unittest.TestCase):
     """
 
     def _skill(self, rel):
-        return (PROJECT / rel).read_text(encoding="utf-8", errors="replace")
+        p = PROJECT / rel
+        parts = [p.read_text(encoding="utf-8", errors="replace")]
+        if p.name == "SKILL.md" and (p.parent / "references").is_dir():
+            parts.extend(rf.read_text(encoding="utf-8", errors="replace")
+                         for rf in sorted((p.parent / "references").glob("*.md")))
+        return "\n".join(parts)
 
     def test_drawio_may_polish_but_must_not_touch_numbers(self):
         t = self._skill("skills/7Route-diagram/SKILL.md")

@@ -467,7 +467,7 @@ from lib.result_contract.core import audit as audit_results, report as result_re
 from lib.result_contract.execution import execution_enabled
 from lib.problem_contract import core as problem_contract
 import check_innovation
-import content_quality, upstream_review, workflow_quality
+import content_quality, upstream_review, workflow_quality, arbitrator, assistant
 import implementation_contract as impl_contract
 import upload_guard                      # 上传路径/体量守卫（纯函数，见 lib/web/upload_guard.py）
 # 去哪儿找 claude 可执行文件 —— 实现单独一个模块，好让 `runtime/doctor.py` 共用（无副作用）
@@ -475,7 +475,9 @@ from claude_bin import find_claude, explain as explain_claude
 from receipt_ledger import receipt_ledger_issues
 from content_quality import (enforce as enforce_content, REQUIRED as CONTENT_CHECKS,
                              TARGETS as CONTENT_TARGETS, task_contract_issues,
-                             read_fix_dispositions, unresolved_fix_items)
+                             read_fix_dispositions, unresolved_fix_items,
+                             ZONES, ZONE_OF, ZONE_RANK, ZONE_NAMES,
+                             stage_zone, is_cross_zone_backward)
 
 # 项目自己的模型配置：`.env`
 
@@ -895,7 +897,7 @@ STAGES = [
     #   “代码实现 == 公式”已前移到 ⑤（⑩ 之前一整条 ⑥⑦⑧⑨），否则代码 bug 要等论文写完
     #   才被发现、回退 ④ 会作废整条下游。认证缺失/FAIL/指纹过期由 mathproof_floor 先拦。
     {"id": "mathproof", "name": "数学论证门禁",   "skill": "10Math-proof-gate",             "report": "MATH_PROOF_REPORT.md",      "gate": "REVISE->write"},
-    {"id": "cross", "name": "跨问一致性",       "skill": "11Cross-question-check",         "report": "CROSS_QUESTION_REVIEW.md",  "gate": "FAIL->write"},
+    {"id": "cross", "name": "跨问一致性",       "skill": "11Cross-question-check",         "report": "CROSS_QUESTION_REVIEW.md",  "gate": "FAIL->fix"},
     {"id": "rubric", "name": "评分标终审",      "skill": "12Rubric-final",               "report": "RUBRIC_REVIEW.md",          "gate": "FAIL->fix"},
     # fix：按评分判词定点返修。**不是 write 的替代品** —— write 在 mathproof/cross 上的
     #   回退边一字未动；fix 只服务 rubric 一家，只做论文侧（措辞/结构/摘要/结论表述）。
@@ -1904,6 +1906,15 @@ def prompt_for(stage):
                          "checks每项含id、status(passed/failed/not_applicable)、reason、"
                          "evidence数组（每项file为相对路径、quote为文件中原样存在的文本）。"
                          "不适用也需依据；失败项必须关联具体修复issue。")
+            elif sid in {"mathproof", "cross", "verify"}:
+                base += ("\n先读取 docs/CONTENT_QUALITY.md（五类阶段域边界）。信任前序冻结域门禁的 PASS，"
+                         "不跨回 Z1/Z2 重审建模、代码或实验设计；只判本阶段负责的文本/证明/一致/终件检查。"
+                         "若发现疑似前序漏检且非本域可修问题，只在 advisories 记 prior_gate_miss=true"
+                         "（severity=hard、写清 why_not_blocking），不写跨域 issue。"
+                         f"本阶段必查ID：{json.dumps(CONTENT_CHECKS.get(sid, []))}。"
+                         "checks每项含id、status(passed/failed/not_applicable)、reason、"
+                         "evidence数组（每项file为相对路径、quote为文件中原样存在的文本）。"
+                         "不适用也需依据；失败项必须关联具体修复issue。")
             else:
                 base += ("\n先读取 docs/CONTENT_QUALITY.md。逐项核对题面、模型、实现与成稿；"
                          "前序审查PASS不免除题意复查。每项问题填写category与check_ids；"
@@ -2252,6 +2263,13 @@ _DEMO_OWNED_PATHS = ("paper_appendix/sections/A_appendix.tex",
 #   ⑫ 没过则把判词交给 ⑬ 就地改写，**改完回到 ⑫ 复评**，最多来回这么多轮；
 #   到顶还不过 ⇒ 转黄灯问人（不再自动回 13）。轮数按门禁记在 `state["fix_rounds"]`，每轮 run_all 清零。
 RUBRIC_FIX_MAX_ROUNDS = 3
+# Z5(⑮ verify) → Z4(⑬ fix) 是唯一受控的相邻域纯文字小修通道，严格限流 1 轮。
+VERIFY_FIX_MAX_ROUNDS = 1
+
+
+def _fix_max_rounds(sid):
+    """按门禁返回 ⑬ 定点返修环路的轮数上限（⑮ 严格限 1 轮，其余用 RUBRIC_FIX_MAX_ROUNDS）。"""
+    return VERIFY_FIX_MAX_ROUNDS if sid == "verify" else RUBRIC_FIX_MAX_ROUNDS
 # ⑮ 的**协议失败**（没报告 / 侧车坏 / 报告与侧车冲突）自动重跑上限：
 #   这类失败没有上游可修的东西，黄灯里的「再试一次」就是重跑 ⑮ 自己。
 #   不让人手点：拿到有效裁决前自动重跑；到顶才转黄灯。
@@ -4173,7 +4191,7 @@ def _default_repair_target(stage_id):
     单独置空推荐目标，引导「再试一次」重跑 ⑮，不套这条默认映射。
     """
     return {"review": "analysis", "audit": "code", "mathproof": "write",
-            "cross": "write", "verify": "format", "rubric": "fix",
+            "cross": "fix", "verify": "format", "rubric": "fix",
             # 图缺陷的**默认**目标是 ⑦：它是唯一渲染图的**前序**阶段，画法/契约/登记都归它。
             # 冻结输入异常不使用默认回退目标。
             "figreview": "drawio"}.get(stage_id)
@@ -4598,35 +4616,39 @@ def _build_pending(stage, kind, status, reason, *, verdict="", decision=None, ta
     # 推荐的回退目标，优先级：agent 显式交回 > 裁决给的 target > 默认映射
     # 正文真的动了才例外：上游没有可修的东西，该重做的是**本门禁**。
     hold_for_user = bool(dec.get("hold_for_user"))
-    if handback is not None and sid == "figreview":
-        # ⑧ 只认图面；发现上游/数据异常时保留证据并等人工，不自动回退 ⑤/⑥/④。
-        # ⑦ 的交回是它在 SKILL 里明确要求的出路，按 handback 正常推荐。
-        hold_for_user |= STAGES[handback]["id"] != "drawio"
+    prior_gate_miss = bool(dec.get("prior_gate_miss"))
+    prior_target = dec.get("prior_gate_miss_target")
+    prior_zone = dec.get("prior_gate_miss_zone")
+    if handback is not None:
+        hb_sid = STAGES[handback]["id"]
+        if sid == "figreview" and hb_sid != "drawio":
+            hold_for_user = True
+            prior_gate_miss = True
+            prior_target = prior_target or hb_sid
+            prior_zone = prior_zone or stage_zone(hb_sid)
+        elif stage.get("gate") and is_cross_zone_backward(sid, hb_sid):
+            hold_for_user = True
+            prior_gate_miss = True
+            prior_target = prior_target or hb_sid
+            prior_zone = prior_zone or stage_zone(hb_sid)
     if hold_for_user or (stale and not stale_findings_ok):
         recommended, source = None, "none"
     elif handback is not None:
         recommended, source = STAGES[handback]["id"], "handback"
     elif sid == "verify" and str(dec.get("reason") or "") in VERIFY_PROTOCOL_RETRY_REASONS:
-        # ⑮ 的**协议失败**：报告或裁决侧车没交出来，不是内容/版式缺陷。默认映射
-        #   会给 ⑭，但那样会让人以为「版式错了」——该重跑的是 ⑮ 自己。
-        #   只给 retry；回退仍可手选（例如工作区明显坏了）。
         recommended, source = None, "none"
     else:
         raw = dec.get("target")
         fb = _default_repair_target(sid)
-        # 逐条**验真**再采用：`_target_index` 只认**前序**阶段，而默认映射
-        #   表里有指向**后序**的目标 —— ⑫评分标终审 的默认目标是 ⑬fix，⑬ 排在 ⑫ 之后 ⇒
-        #   `_target_index('fix', 11)` 抛 ValueError。若 except 直接回落成 `(fb, "default")` 而
-        #   **不再校验**，面板副标题就会写「推荐回退 ⑬按评分判词返修」—— 而回退下拉里
-        #   根本没有 ⑬（candidates 只含前序），点下去也只会 400（⑫ 到顶转黄灯时就是如此）。
-        #   所以：候选按「裁决给的 → 默认映射的」顺序试，**第一个真能回退过去的**才算数；
-        #   都不行就不推荐（下拉不预选，逼用户显式选一个前序阶段）。
         recommended, source = None, "none"
         for cand, src in ((raw, "verdict"), (fb, "default")):
             if not cand:
                 continue
             try:
-                recommended, source = STAGES[_target_index(cand, idx)]["id"], src
+                cand_sid = STAGES[_target_index(cand, idx)]["id"]
+                if is_cross_zone_backward(sid, cand_sid):
+                    continue
+                recommended, source = cand_sid, src
                 break
             except Exception:
                 continue
@@ -4688,8 +4710,17 @@ def _build_pending(stage, kind, status, reason, *, verdict="", decision=None, ta
 
     if hold_for_user:
         actions = [action for action in actions if action != "disclose"]
-    out = {"stage": sid, "kind": kind, "status": status, "reason": reason,
+    if (prior_gate_miss or hold_for_user) and stage.get("gate"):
+        if "dismiss" not in actions:
+            actions = actions + ["dismiss"]
+        if sid in _FIX_HANDOFF_JUDGES and "local_fix" not in actions:
+            actions = actions + ["local_fix"]
+    out = {"stage": sid, "zone": stage_zone(sid), "kind": kind, "status": status, "reason": reason,
             **({"hold_for_user": True} if hold_for_user else {}),
+            **({"prior_gate_miss": True} if prior_gate_miss else {}),
+            **({"prior_gate_miss_target": prior_target} if prior_target else {}),
+            **({"prior_gate_miss_zone": prior_zone} if prior_zone else {}),
+            **({"arbitration": dec.get("arbitration")} if isinstance(dec.get("arbitration"), dict) else {}),
             "verdict": verdict, "report": stage.get("report", ""), "issues": issues,
             # 轻微/可选项**不进返修、不拦链**，但必须让人在决策面板上看得见 ——
             # 「加个对比会更好」这类要靠成本估计判断值不值得为它多跑一轮，
@@ -6195,7 +6226,7 @@ def _mechanical_floor(stage):
         failed = _innovation_floor(stage["id"])
         if failed is not None:
             return failed
-    if (ROOT / "config/content_quality.json").exists() and stage["id"] in {"review", "audit", "cross"}:
+    if (ROOT / "config/content_quality.json").exists() and stage["id"] in {"review", "audit"}:
         problems = task_contract_issues(ROOT)
         if problems:
             return {"status": "NEEDS_FIX", "reason": "task_contract_failed", "target": "analysis",
@@ -6212,14 +6243,10 @@ def _mechanical_floor(stage):
                                 "evidence": "; ".join(results["issues"]),
                                 "fix": "按 docs/RESULT_CONTRACT.md 补全或刷新结构化结果及独立校验；先复用已保存结果，不默认重跑优化器",
                                 "recheck": "python -m lib.result_contract audit"}]}
-    # 结果证据本身由 ⑤ 认证（rendered=False）；论文引用文件是否同步是**论文侧**，
-    #   由 ⑪ 在 ⑩/⑪ 可能改稿之后做最后一次 `rendered=True` 对账，坏了回 ⑨ 重新 export。
-    #   ⑫ 不再跑：它已经收成风味门禁，只读 ⑤/⑪ 的裁决。
-    if stage["id"] == "cross" and ((ROOT / "config/result_contract.json").exists()
-                                   or execution_enabled(ROOT)):
-        # 先分「结果证据本身坏了」（registry/validation/execution → ④）与
-        #   「结果没变、只是论文引用文件旧了」（→ ⑨ 重新 export）。不能一律判 ⑨：
-        #   ⑨ 的 export 只读，拿坏 registry 重跑仍然 FAIL。
+    # 论文数值引用对账（rendered=True）归 Z3（mathproof 门禁前查），坏了域内回 ⑨ 重新 export；
+    # Z4(cross) 不再重查 Z1 results/registry.json（该域在 Z1 出口已冻结）。
+    if stage["id"] == "mathproof" and ((ROOT / "config/result_contract.json").exists()
+                                       or execution_enabled(ROOT)):
         base = result_report(ROOT, rendered=False)
         if base["status"] != "PASS":
             return {"status": base["status"], "reason": "result_contract_failed",
@@ -6242,7 +6269,7 @@ def _mechanical_floor(stage):
                                        "先复用已保存结果，不默认重跑优化器",
                                 "recheck": "python -m lib.result_contract audit --rendered"}]}
     if (ROOT / "config/problem_contract.json").exists() and stage["id"] in (
-            problem_contract.CHECK_STAGES - {"verify"}):
+            problem_contract.CHECK_STAGES - {"verify", "cross"}):
         failed = problem_contract.floor(ROOT, stage["id"])
         if failed is not None:
             return failed
@@ -6428,10 +6455,85 @@ def _read_sidecar_digest(report_path):
 
 
 def _prefigure_input_floor():
-    """Certify the upstream data before stages that can only render it."""
+    """Z1(0–6) 统一出口冻结闸：进入 Z2(⑦ drawio) 前一次性锁死全部上游契约。"""
     from lib.web.check_robustness_handoff import floor as robustness_handoff_floor
 
-    return _audit_claim_quality_floor() or robustness_handoff_floor(ROOT)
+    def _seal(dec):
+        if isinstance(dec, dict):
+            return dict(dec, z1_exit_seal=True)
+        return dec
+
+    if (ROOT / "config/visualization.json").is_file():
+        cq = _audit_claim_quality_floor()
+        if cq is not None:
+            return _seal(cq)
+    rh = robustness_handoff_floor(ROOT)
+    if rh is not None:
+        return _seal(rh)
+    if (ROOT / "config/content_quality.json").exists() and (REPORTS / "TASK_CONTRACT.json").is_file():
+        problems = task_contract_issues(ROOT)
+        if problems:
+            return _seal({"status": "NEEDS_FIX", "reason": "task_contract_failed", "target": "analysis",
+                          "issues": [{"id": "task_contract", "severity": "hard",
+                                      "evidence": "; ".join(problems),
+                                      "fix": "Z1 出口冻结闸：对照原题修复 reports/TASK_CONTRACT.json",
+                                      "recheck": "逐项复核 reports/TASK_CONTRACT.json"}]})
+    if (ROOT / "config/result_contract.json").exists() or execution_enabled(ROOT):
+        results = result_report(ROOT, rendered=False)
+        if results["status"] != "PASS":
+            return _seal({"status": results["status"], "reason": "result_contract_failed", "target": "code",
+                          "issues": [{"id": "result_contract", "severity": "hard",
+                                      "category": "validation", "target": "code",
+                                      "evidence": "; ".join(results["issues"]),
+                                      "fix": "Z1 出口冻结闸：按 docs/RESULT_CONTRACT.md 补全或刷新结构化结果及独立校验",
+                                      "recheck": "python -m lib.result_contract audit"}]})
+    if (ROOT / "config/problem_contract.json").exists():
+        pc = problem_contract.floor(ROOT, "audit")
+        if pc is not None:
+            return _seal(pc)
+    if impl_contract.enabled(ROOT) and not (state.get("waived") or {}).get("audit"):
+        ic = impl_contract.audit_floor(ROOT)
+        if ic is not None:
+            return _seal(ic)
+    if ((ROOT / "config/visualization.json").exists()
+            and (any((ROOT / "figures" / "spec").glob("*.json"))
+                 or any((ROOT / "figures" / "data").glob("*.npz"))
+                 or any((ROOT / "figures").glob("*.lock.json")))):
+        problems = _check_figure_lock_issues()
+        if problems:
+            return _seal({"status": "NEEDS_FIX", "reason": "figure_lock_failed", "target": "code",
+                          "issues": [{"id": "figure_lock", "severity": "hard",
+                                      "category": "data_integrity",
+                                      "evidence": "; ".join(problems),
+                                      "fix": "Z1 出口冻结闸：回 ④ 重出 figures/data + spec + lock",
+                                      "recheck": "python skills/research-figures/data-figures/scripts/"
+                                                 "figure_lock.py verify --root . --no-meta"}]})
+        if ((ROOT / "figures" / "DATA_MANIFEST.json").is_file()
+                or any((ROOT / "figures" / "spec").glob("*.json"))):
+            problems = _check_spec_claims_issues()
+            if problems:
+                return _seal({"status": "NEEDS_FIX", "reason": "figure_spec_claims_failed", "target": "code",
+                              "issues": [{"id": "figure_spec_claims", "severity": "hard",
+                                          "category": "data_integrity",
+                                          "evidence": "; ".join(problems),
+                                          "fix": "Z1 出口冻结闸：回 ④ 修 DATA_MANIFEST.json 与 lock",
+                                          "recheck": "python skills/research-figures/data-figures/scripts/"
+                                                     "check_spec_claims.py --root . --stage audit"}]})
+    return None
+
+
+def _enforce_zone_floor_guard(stage_id, decision):
+    """全局域边界守卫：任何后序域门禁/地板不得给出跨域向后回退推荐（仅保留 verify→fix 1 轮特例）。"""
+    if not isinstance(decision, dict):
+        return decision
+    raw_tgt = _resolve_stage_id(str(decision.get("target") or ""))
+    if raw_tgt and is_cross_zone_backward(stage_id, raw_tgt):
+        return dict(decision, status="FAIL", reason="prior_gate_miss_requires_human",
+                    prior_reason=decision.get("reason") or "",
+                    target=None, hold_for_user=True, prior_gate_miss=True,
+                    prior_gate_miss_target=raw_tgt,
+                    prior_gate_miss_zone=stage_zone(raw_tgt))
+    return decision
 
 
 def _figure_input_issue(issue):
@@ -6665,12 +6767,12 @@ def _gate_decision(stage):
                     floor["advisories"] = soft
             elif soft:
                 floor = dict(floor, advisories=soft)
-        return floor
+        return _enforce_zone_floor_guard(stage["id"], floor)
     decision = _read_gate_verdict(stage)
     decision = _demote_new_soft_on_recheck(stage, decision)
     if stage["id"] == "figreview":
         decision = _hold_figreview_input_failure(decision)
-    return decision
+    return _enforce_zone_floor_guard(stage["id"], decision)
 
 
 def gate_result(stage):
@@ -7688,41 +7790,22 @@ async def run_all():
             sid = str(j.get("id") or "")
             if _new_fix_batch(state.get("fix_required"), decision):
                 state.setdefault("fix_rounds", {})[sid] = 0
+                _max_r = _fix_max_rounds(sid)
                 n = len([i for i in (decision.get("issues") or []) if isinstance(i, dict)])
                 log(f"{j['name']} 上一轮判词已全部关闭，本轮 {n} 条是**新一批**"
-                    f" ⇒ 轮数重新计（第 1 / {RUBRIC_FIX_MAX_ROUNDS} 轮）")
+                    f" ⇒ 轮数重新计（第 1 / {_max_r} 轮）")
 
         def _back_to_judge(ret_sid, unresolved):
-            """⑬ 处理完这一轮 ⇒ **回到把它交下来的那一关复评**。返回 True = 已指回 `index`。
-
-            口径：⑫ 没过就亮黄灯，等 ⑬ 处理后再返回 ⑫；
-            ⑮ 判完给 ⑬ 改，正如 ⑫ 判完给 ⑬ 改一样，⑬ 改完后直接跳回 ⑮。
-            ⇒ 同一个机制服务两个门禁，`ret_sid` 就是"改完回哪一关"。
-
-            两个闸：
-              ① 审查对象有变化就回原门禁；原稿不变且必做判词已核实结案才允许继续。
-              ② **限量** `RUBRIC_FIX_MAX_ROUNDS`（按门禁分别计数）—— 到顶不再回，让那一关
-                 自己转黄灯问人。
-            """
             nonlocal index
             j = next((s for s in STAGES if s["id"] == ret_sid), None)
             if j is None:
                 return "forward"
-            # **轮数先记，再判"有没有动稿"** —— 反过来会无界空转：
-            #   ⑬ 若按 SKILL「判词不属实就不动稿」，先判后记的话 `fix_rounds` 永远不涨
-            #   ⇒ 上限 `RUBRIC_FIX_MAX_ROUNDS` 永不命中 ⇒ 控制流 `index += 1` 从 ⑬ 往前走、
-            #   经 ⑭ 又撞回 ⑮ ⇒ ⑮ 读到的还是那份 claim 裁决 ⇒ 再交接 ⑬ …… **无限循环**
-            #   （run_stage 被调 61 次仍在 fix→format→verify 打转、run_completed 永远 False；
-            #    ⑬ 回执仍新鲜时更省 —— **agent 调用 0 次**，链既不前进也不亮黄灯，只能手点 ⏹）。
-            #   代价：不动稿的轮次也占额度 ⇒ 最坏空转 3 轮就转黄灯，可接受。
             rounds = int((state.get("fix_rounds") or {}).get(ret_sid, 0))
-            if rounds >= RUBRIC_FIX_MAX_ROUNDS:
-                # 到顶**转黄灯**，不是静默往前走（口径是「先最多 3 轮…还不过就转黄灯问人」）。
-                #   只 `return False` 的话 ⇒ 调用方 `index += 1`
-                #   一路往下、链报成功，而那一关的判词**一次都没被处置**。
-                log(f"{j['name']} 已自动来回修 {rounds} 轮（上限 {RUBRIC_FIX_MAX_ROUNDS}）"
+            _max_r = _fix_max_rounds(ret_sid)
+            if rounds >= _max_r:
+                log(f"{j['name']} 已自动来回修 {rounds} 轮（上限 {_max_r}）"
                     f"仍未过 ⇒ 转黄灯交人决定（可回退、可披露，也可再点「再试一次」再加一轮）")
-                _halt(j, f"{j['name']} 的返修环路已到上限（{RUBRIC_FIX_MAX_ROUNDS} 轮）仍未通过"
+                _halt(j, f"{j['name']} 的返修环路已到上限（{_max_r} 轮）仍未通过"
                          f"—— 判词没被处置完，交人决定", "blocked", kind="failure")
                 return "halt"
             state.setdefault("fix_rounds", {})[ret_sid] = rounds + 1
@@ -8123,9 +8206,14 @@ async def run_all():
             # 算出来交给用户定（界面上的下拉默认选中它就是）。
             hb = check_handback(index)
             if hb is not None:
-                hold = stage["id"] == "figreview" and STAGES[hb]["id"] != "drawio"
-                reason = ("图阶段发现上游输入异常，等人工确认" if hold else
-                          f"{stage['id']} 按 SKILL 交回上游：建议退到 `{STAGES[hb]['id']}`")
+                hb_sid = STAGES[hb]["id"]
+                cross_zone = bool(stage.get("gate")) and is_cross_zone_backward(stage["id"], hb_sid)
+                hold = (stage["id"] == "figreview" and hb_sid != "drawio") or cross_zone
+                reason = ("图阶段发现上游输入异常，等人工确认"
+                          if (stage["id"] == "figreview" and hb_sid != "drawio")
+                          else (f"{stage['id']} 发现疑似前序域（{stage_zone(hb_sid)}→`{hb_sid}`）"
+                                f"问题，已拦截跨域自动回退并转人工/仲裁"
+                                if cross_zone else f"{stage['id']} 按 SKILL 交回上游：建议退到 `{hb_sid}`"))
                 _halt(stage, reason, "blocked", kind="failure", handback=hb, decision=decision)
                 break
             # rubric 的正向出路
@@ -8137,17 +8225,16 @@ async def run_all():
             #   落到下面的通用 _halt（黄灯，由用户定退到哪个生产阶段）。
             if (stage["id"] in _FIX_HANDOFF_JUDGES and decision.get("target") == "fix"
                     and verdict not in {"ok", "claim_revision"}):
-                # 自动来回修到了上限 ⇒ 不再前进给 13，落到下面的通用 `_halt` 转黄灯交人
-                #   （口径：「先最多 3 轮…还不过就转黄灯问人」）。
                 _reset_rounds_for_new_batch(stage, decision)
                 _done = int((state.get("fix_rounds") or {}).get(stage["id"], 0))
-                if _done >= RUBRIC_FIX_MAX_ROUNDS:
+                _max_r = _fix_max_rounds(stage["id"])
+                if _done >= _max_r:
                     log(f"{stage['name']} 已自动来回修 {_done} 轮仍未过 ⇒ "
                         f"转黄灯交人决定（可回退、可披露，也可再点「再试一次」再加一轮）")
                 else:
                     log(f"{stage['id']} 判词为论文侧修改（{len(decision.get('issues') or [])} 项），"
                         f"交 13Repair-by-rubric-verdict 定点改写，改完回本门禁复评"
-                        f"（第 {_done + 1} / {RUBRIC_FIX_MAX_ROUNDS} 轮）")
+                        f"（第 {_done + 1} / {_max_r} 轮）")
                     _remember_fix_batch(stage, decision.get("issues") or [])
                     state["stages"][stage["id"]] = "done(conditional)"
                     state["fix_loop_return"] = stage["id"]   # 13 跑完据此跳回本门禁
@@ -8199,10 +8286,11 @@ async def run_all():
                     #   presentation 类判词目标正是 ⑭ ⇒ 那时才去跑 ⑭，自纠正。
                     _reset_rounds_for_new_batch(stage, decision)
                     _done = int((state.get("fix_rounds") or {}).get(stage["id"], 0))
-                    if stage["id"] in _FIX_HANDOFF_JUDGES and _done < RUBRIC_FIX_MAX_ROUNDS:
+                    _max_r = _fix_max_rounds(stage["id"])
+                    if stage["id"] in _FIX_HANDOFF_JUDGES and _done < _max_r:
                         log(f"{stage['id']} 判词全为论文侧（{len(decision.get('issues') or [])} 项）"
                             f"且本关之后没有写作阶段 ⇒ 交 13Repair-by-rubric-verdict 定点改写，"
-                            f"改完回本门禁复评（第 {_done + 1} / {RUBRIC_FIX_MAX_ROUNDS} 轮）")
+                            f"改完回本门禁复评（第 {_done + 1} / {_max_r} 轮）")
                         _remember_fix_batch(stage, decision.get("issues") or [])
                         state["stages"][stage["id"]] = "done(conditional)"
                         state["fix_loop_return"] = stage["id"]
@@ -8214,7 +8302,7 @@ async def run_all():
                     if stage["id"] in _FIX_HANDOFF_JUDGES:
                         log(f"{stage['name']} 已自动来回修 {_done} 轮仍未过 ⇒ 转黄灯交人决定")
                         _halt(stage, f"{stage['name']} 的论文侧判词自动来回修已达上限"
-                                     f"（{RUBRIC_FIX_MAX_ROUNDS} 轮）", "blocked",
+                                     f"（{_max_r} 轮）", "blocked",
                               kind="failure", decision=decision)
                         break
                     _halt(stage, "REVISE_CLAIM 缺少后续写作阶段", kind="driver")
@@ -8425,7 +8513,218 @@ def state2dict():
             "can_cleanup": _can_cleanup(),
             "retry_cap": dict(state.get("retry_cap") or {}),
             "attempts": dict(state.get("attempts") or {}),
+            "board_counts": _build_kanban_board()["counts"],
             "log": list(state["log"])[-200:]}
+
+
+def _kanban_issue_card(stage, item, *, col: str, rounds: int, max_rounds: int, kind: str = "gate") -> dict:
+    """将一条门禁判词/建议/挂起项归一化成前端看板卡片。"""
+    sid = str(stage["id"])
+    rep = str(stage.get("report") or "")
+    report_rel = rep if rep.startswith("paper") else (f"reports/{rep}" if rep else "")
+    if isinstance(item, dict):
+        iid = str(item.get("id") or item.get("check_id") or "")
+        tier = str(item.get("tier") or item.get("severity") or ("optional" if kind == "advisory" else "must"))
+        target = str(item.get("target") or item.get("category") or "")
+        summary = str(item.get("summary") or item.get("message") or item.get("reason") or "").strip()
+        evidence = str(item.get("evidence") or item.get("quote") or "").strip()
+        fix_hint = str(item.get("fix") or item.get("suggestion") or "").strip()
+    else:
+        iid = ""
+        tier = "optional" if kind == "advisory" else "must"
+        target = ""
+        summary = str(item or "").strip()
+        evidence = ""
+        fix_hint = ""
+    return {
+        "id": iid or f"{sid}:{abs(hash(summary)) % 100000}",
+        "kind": kind,
+        "column": col,
+        "tier": tier,
+        "stage_id": sid,
+        "stage_name": stage.get("name") or sid,
+        "report": report_rel,
+        "target": target,
+        "rounds": rounds,
+        "max_rounds": max_rounds,
+        "summary": summary or f"{stage.get('name') or sid} 门禁项",
+        "evidence": evidence,
+        "fix_hint": fix_hint,
+    }
+
+
+def _build_kanban_board() -> dict:
+    """聚合各门禁未结清/已闭环判词与 ⑦ 图表任务卡片，生成 4 泳道看板。"""
+    columns = {"ready": [], "running": [], "blocked": [], "done": []}
+    advisories = []
+    stage_by_id = {s["id"]: s for s in STAGES}
+    issues_map = state.get("issues_by_stage") or {}
+    verdict_map = state.get("verdict_by_stage") or {}
+    adv_map = state.get("adv_by_stage") or {}
+    fix_rounds = state.get("fix_rounds") or {}
+    pending = state.get("pending") if isinstance(state.get("pending"), dict) else None
+    pend_sid = str(pending.get("stage") or "") if pending else ""
+    cur_sid = str(state.get("cur") or "")
+    is_running = bool(state.get("running"))
+    fix_ret = str(state.get("fix_loop_return") or "")
+
+    for s in STAGES:
+        sid = s["id"]
+        rounds = int(fix_rounds.get(sid, 0) or 0)
+        max_r = _fix_max_rounds(sid)
+        gate_spec = str(s.get("gate") or "")
+        gate_target = gate_spec.split("->", 1)[1].strip() if "->" in gate_spec else ""
+        active_for_sid = is_running and (
+            cur_sid == sid
+            or (gate_target and gate_target != "fix" and cur_sid == gate_target)
+            or (cur_sid == "fix" and fix_ret == sid)
+        )
+        raw_issues = list(issues_map.get(sid) or [])
+        if raw_issues:
+            if (pend_sid == sid and pending) or rounds >= max_r:
+                col = "blocked"
+            elif active_for_sid:
+                col = "running"
+            else:
+                col = "ready"
+            for item in raw_issues:
+                columns[col].append(_kanban_issue_card(
+                    s, item, col=col, rounds=rounds, max_rounds=max_r, kind="gate"
+                ))
+        elif pend_sid == sid and pending:
+            pend_issues = list(pending.get("issues") or [])
+            if pend_issues:
+                for item in pend_issues:
+                    columns["blocked"].append(_kanban_issue_card(
+                        s, item, col="blocked", rounds=rounds, max_rounds=max_r, kind="gate"
+                    ))
+            else:
+                columns["blocked"].append(_kanban_issue_card(
+                    s,
+                    {
+                        "id": f"pending-{sid}",
+                        "tier": "fatal" if pending.get("kind") in {"failure", "driver"} else "must",
+                        "target": str(pending.get("target") or "人工决策"),
+                        "summary": str(pending.get("reason") or "等待人工决策"),
+                    },
+                    col="blocked", rounds=rounds, max_rounds=max_r, kind="gate"
+                ))
+
+        vd = verdict_map.get(sid)
+        if isinstance(vd, dict) and vd.get("passed") and not raw_issues and pend_sid != sid:
+            rep = str(s.get("report") or "")
+            report_rel = rep if rep.startswith("paper") else (f"reports/{rep}" if rep else "")
+            columns["done"].append({
+                "id": f"{sid}-pass",
+                "kind": "gate",
+                "column": "done",
+                "tier": "done",
+                "stage_id": sid,
+                "stage_name": s.get("name") or sid,
+                "report": report_rel,
+                "target": "已通过",
+                "rounds": rounds,
+                "max_rounds": max_r,
+                "summary": f"{s.get('name') or sid} 门禁已通过（{vd.get('status') or 'PASS'}）",
+                "evidence": str(vd.get("at") or ""),
+                "fix_hint": "",
+            })
+
+        for item in list(adv_map.get(sid) or []):
+            advisories.append(_kanban_issue_card(
+                s, item, col="advisory", rounds=rounds, max_rounds=max_r, kind="advisory"
+            ))
+
+    fig_board_path = REPORTS / "FIGURE_BOARD.json"
+    if fig_board_path.is_file():
+        try:
+            fb = json.loads(fig_board_path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            fb = None
+        if isinstance(fb, dict):
+            draw_stage = stage_by_id.get("drawio") or {"id": "drawio", "name": "技术路线图"}
+            for card in (fb.get("cards") or []):
+                if not isinstance(card, dict):
+                    continue
+                fid = str(card.get("figure_id") or "").strip()
+                if not fid:
+                    continue
+                st = str(card.get("status") or "")
+                col = "done" if st == "done" else "blocked"
+                warns = [str(w) for w in (card.get("warnings") or []) if w]
+                columns[col].append({
+                    "id": f"fig:{fid}",
+                    "kind": "figure",
+                    "column": col,
+                    "tier": "done" if col == "done" else "fatal",
+                    "stage_id": "drawio",
+                    "stage_name": draw_stage.get("name") or "技术路线图",
+                    "figure_id": fid,
+                    "image": str(card.get("image") or ""),
+                    "report": "reports/FIGURE_BOARD.json",
+                    "target": f"耗时 {card.get('elapsed_s', 0)}s",
+                    "rounds": 0,
+                    "max_rounds": 0,
+                    "summary": f"{fid}（{fb.get('mode', 'preview')}）"
+                               + (f" · {len(warns)} 条提醒" if warns else ""),
+                    "evidence": str(card.get("error") or (warns[0] if warns else "")),
+                    "fix_hint": "",
+                })
+
+    arbs = arbitrator.load_arbitration_log(ROOT)
+    for idx_a, arb in enumerate(arbs[-20:]):
+        if not isinstance(arb, dict):
+            continue
+        asid = str(arb.get("stage") or "")
+        astage = stage_by_id.get(asid) or {"id": asid, "name": asid}
+        verdict_a = str(arb.get("verdict") or "ESCALATE_HUMAN")
+        is_red = bool(arb.get("is_redline"))
+        col_a = "blocked" if (verdict_a == "ESCALATE_HUMAN" and is_red) else "done"
+        columns[col_a].append({
+            "id": f"arb:{idx_a}:{asid}",
+            "kind": "arbitration",
+            "column": col_a,
+            "tier": "fatal" if (verdict_a == "ESCALATE_HUMAN" and is_red) else ("must" if verdict_a == "LOCAL_REPAIR" else "done"),
+            "stage_id": asid,
+            "stage_name": astage.get("name") or asid,
+            "report": "reports/ARBITRATION_LOG.json",
+            "target": str(arb.get("local_target") or verdict_a),
+            "rounds": 0,
+            "max_rounds": 0,
+            "summary": f"[{verdict_a}] {arb.get('rationale') or ''}",
+            "evidence": str(arb.get("repair_hint") or arb.get("reason") or ""),
+            "fix_hint": str(arb.get("repair_hint") or ""),
+        })
+
+    zones_summary = []
+    for zid, zlabel, sids in ZONES:
+        z_states = [state["stages"].get(zsid, "idle") for zsid in sids]
+        z_done = sum(1 for st_v in z_states if str(st_v).startswith("done"))
+        zones_summary.append({
+            "id": zid,
+            "label": zlabel,
+            "stages": list(sids),
+            "done": z_done,
+            "total": len(sids),
+            "complete": z_done == len(sids),
+        })
+
+    counts = {
+        "ready": len(columns["ready"]),
+        "running": len(columns["running"]),
+        "blocked": len(columns["blocked"]),
+        "done": len(columns["done"]),
+        "advisory": len(advisories),
+        "active": len(columns["ready"]) + len(columns["running"]) + len(columns["blocked"]),
+    }
+    return {
+        "schema_version": 1,
+        "columns": columns,
+        "advisories": advisories,
+        "zones": zones_summary,
+        "arbitrations": arbs[-20:],
+        "counts": counts,
+    }
 
 # 质量护栏清单（前端"质量护栏"面板；以后加护栏=在此加一行）
 
@@ -8469,6 +8768,9 @@ class StartReq(BaseModel):
     output_dir: str | None = None     # 产物路径；None/空/项目根 → <根>/产物/
     problem_id: str | None = None     # 兼容旧配置/测试
     template: str | None = None       # 模板族 id；None=沿用配置，空=默认
+    team_number: str | None = None    # 英文赛事队号（如 2600001）
+    problem_chosen: str | None = None # 英文赛事选题（auto 或 A-F）
+    contest_year: str | None = None   # 英文赛事年份（如 2026）
     # from_stage：**从哪个阶段起跑**（缺省 = ① 开始，靠回执逐级复用）。
     # 为什么要有它：不设起点时 `run_all` 的起点恒为 0，
     #   于是"从 ⑨ 重跑"实际是"从 ① 走一遍、靠回执跳过"—— 而**上游门禁会把它拦下来**：
@@ -8567,12 +8869,18 @@ async def start(req: StartReq):
             f"—— 只有这台机器的 Claude Code 自己已登录时才跑得动。照常起链。")
     _set_start_from(req.from_stage)
     # 产物设置随本轮生效并落盘（下次打开页面还在）。
-    if req.output_dir is not None or req.problem_id is not None or req.template is not None:
+    if (req.output_dir is not None or req.problem_id is not None or req.template is not None
+            or req.team_number is not None or req.problem_chosen is not None
+            or req.contest_year is not None):
         cfg = _delivery_config()
         pid = cfg["problem_id"] if req.problem_id is None else req.problem_id
         tpl = cfg["template"] if req.template is None else str(req.template).strip()
         if tpl and tpl not in {t["id"] for t in _paper_templates()}:
             raise HTTPException(400, f"未知模板：{tpl}")
+        team_no = cfg["team_number"] if req.team_number is None else req.team_number
+        prob_ch = cfg["problem_chosen"] if req.problem_chosen is None else req.problem_chosen
+        c_year = cfg["contest_year"] if req.contest_year is None else req.contest_year
+        team_no, prob_ch, c_year = _validate_contest_meta(team_no, prob_ch, c_year)
         # 先校验题目标识再落盘：含 Windows 保留字符的标识一旦进配置，
         #   之后每一次回退/清空都会 500。P1 起面板不再填它，但旧配置/CLI 仍要挡。
         if str(pid or "").strip():
@@ -8583,8 +8891,10 @@ async def start(req: StartReq):
                 raise HTTPException(400, f"题目标识不能这么写：{exc}")
         try:
             _save_delivery_config(cfg["output_dir"] if req.output_dir is None else req.output_dir,
-                                  pid, tpl)
-            if req.template is not None and tpl:
+                                  pid, tpl, team_number=team_no,
+                                  problem_chosen=prob_ch, contest_year=c_year)
+            if (req.template is not None or req.team_number is not None
+                    or req.problem_chosen is not None or req.contest_year is not None) and tpl:
                 _write_effective_profile(tpl)
         except OSError as exc:
             raise HTTPException(400, f"产物设置写不进去：{exc}")
@@ -8698,10 +9008,33 @@ def _delivery_config():
         value = {}
     return {"output_dir": str(value.get("output_dir") or "").strip(),
             "problem_id": str(value.get("problem_id") or "").strip(),
-            "template": str(value.get("template") or "").strip()}
+            "template": str(value.get("template") or "").strip(),
+            "team_number": str(value.get("team_number") or "").strip(),
+            "problem_chosen": str(value.get("problem_chosen") or "").strip(),
+            "contest_year": str(value.get("contest_year") or "").strip()}
 
 
-def _save_delivery_config(output_dir, problem_id, template=None):
+def _validate_contest_meta(team_number, problem_chosen, contest_year):
+    """校验英文赛事元数据（队号/题号/年份），允许空串（走模板默认）。"""
+    tn = str(team_number or "").strip()
+    if tn and not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", tn):
+        raise HTTPException(400, "队号只允许 1–32 位字母、数字、下划线或连字符")
+    pc = str(problem_chosen or "").strip()
+    if pc:
+        if pc.lower() == "auto":
+            pc = "auto"
+        elif len(pc) == 1 and "A" <= pc.upper() <= "F":
+            pc = pc.upper()
+        else:
+            raise HTTPException(400, "题号只允许 auto 或 A–F")
+    cy = str(contest_year or "").strip()
+    if cy and not re.fullmatch(r"20\d{2}", cy):
+        raise HTTPException(400, "赛事年份格式应为 4 位年份（如 2026）")
+    return tn, pc, cy
+
+
+def _save_delivery_config(output_dir, problem_id, template=None, *,
+                          team_number=None, problem_chosen=None, contest_year=None):
     """存产物设置。**归一化在这一层做** —— 单一收口。
 
     为什么不让各调用方自己 `_store_output_dir`：写这份配置的路有**四条**
@@ -8710,9 +9043,18 @@ def _save_delivery_config(output_dir, problem_id, template=None):
       放错那一条的话，归一化等于没接到真正在用的落盘入口。
     """
     current = _delivery_config()
-    atomic_json(DELIVERY_CFG, {"output_dir": _store_output_dir(output_dir),
-                              "problem_id": problem_id or "",
-                              "template": current["template"] if template is None else (template or "")})
+    payload = {
+        "output_dir": _store_output_dir(output_dir),
+        "problem_id": problem_id or "",
+        "template": current["template"] if template is None else (template or ""),
+    }
+    for key, val in (("team_number", team_number),
+                     ("problem_chosen", problem_chosen),
+                     ("contest_year", contest_year)):
+        final = current[key] if val is None else str(val).strip()
+        if final:
+            payload[key] = final
+    atomic_json(DELIVERY_CFG, payload)
 
 
 def _is_unc_path(p):
@@ -8832,6 +9174,11 @@ def _write_effective_profile(template):
     data = json.loads((base / "structure.default.json").read_text(encoding="utf-8"))
     data["profile"] = "frontend_selection"
     data["template"] = template
+    cfg = _delivery_config()
+    if template.startswith("en/") or "team_number" in data:
+        for key in ("team_number", "problem_chosen", "contest_year"):
+            if cfg.get(key):
+                data[key] = cfg[key]
     atomic_json(ROOT / "runtime/effective_profile.json", data)
 
 
@@ -8852,6 +9199,9 @@ def _delivery_status():
     #   建回两个**空**指针，只看 is_dir() 会让面板对一个空提交件报绿灯。
     return {"output_dir": cfg["output_dir"], "resolved": str(out),
             "problem_id": cfg["problem_id"], "template": cfg["template"],
+            "team_number": cfg["team_number"],
+            "problem_chosen": cfg["problem_chosen"],
+            "contest_year": cfg["contest_year"],
             "templates": _paper_templates(),
             "archive_name": name, "error": error, "exists": out.is_dir(),
             # 两个「最新」指针的落点（换题时的归档就是把这俩整目录改名）。
@@ -9959,6 +10309,9 @@ class DeliveryReq(BaseModel):
     output_dir: str | None = None
     problem_id: str | None = None
     template: str | None = None
+    team_number: str | None = None
+    problem_chosen: str | None = None
+    contest_year: str | None = None
 
 
 @app.get("/api/delivery")
@@ -9975,25 +10328,33 @@ async def set_delivery(req: DeliveryReq):
     out_dir = cfg["output_dir"] if req.output_dir is None else req.output_dir
     pid = cfg["problem_id"] if req.problem_id is None else req.problem_id
     tpl = cfg["template"] if req.template is None else str(req.template).strip()
+    team_no = cfg["team_number"] if req.team_number is None else req.team_number
+    prob_ch = cfg["problem_chosen"] if req.problem_chosen is None else req.problem_chosen
+    c_year = cfg["contest_year"] if req.contest_year is None else req.contest_year
     if req.template is not None and state.get("running"):
         raise HTTPException(409, "阶段运行中不能切换模板；先暂停/结束本轮再切换")
     if tpl and tpl not in {t["id"] for t in _paper_templates()}:
         raise HTTPException(400, f"未知模板：{tpl}")
+    team_no, prob_ch, c_year = _validate_contest_meta(team_no, prob_ch, c_year)
     if str(pid or "").strip():
         try:
             delivery_name(pid)
         except ValueError as exc:
             raise HTTPException(400, str(exc))
-    _save_delivery_config(out_dir, pid, tpl)     # 归一化在 _save_delivery_config 里收口
-    if req.template is not None:
+    _save_delivery_config(out_dir, pid, tpl, team_number=team_no,
+                          problem_chosen=prob_ch, contest_year=c_year)     # 归一化在 _save_delivery_config 里收口
+    meta_changed = (req.team_number is not None or req.problem_chosen is not None
+                    or req.contest_year is not None)
+    if req.template is not None or meta_changed:
         try:
             if tpl:
                 _write_effective_profile(tpl)
-            else:
+            elif req.template is not None:
                 (ROOT / "runtime/effective_profile.json").unlink(missing_ok=True)
         except OSError as exc:
             raise HTTPException(500, f"模板选择写不进 runtime/effective_profile.json：{exc}")
-    return {"ok": True, "resolved": str(resolve_output_dir(ROOT, out_dir)), "template": tpl}
+    return {"ok": True, "resolved": str(resolve_output_dir(ROOT, out_dir)), "template": tpl,
+            "team_number": team_no, "problem_chosen": prob_ch, "contest_year": c_year}
 
 
 class ArchiveReq(BaseModel):
@@ -10363,15 +10724,38 @@ async def cleanup():
 
 
 class DecisionReq(BaseModel):
-    action: str                       # retry | rollback | disclose | extend | attest | confirm
-    stage: str | None = None          # rollback / attest 的目标阶段
+    action: str                       # retry | rollback | disclose | extend | attest | confirm | dismiss | local_fix
+    stage: str | None = None          # rollback / attest / local_fix 的目标阶段
     extra_seconds: int | None = None  # extend：**追加**多少秒（不是新的总上限，见 RETRY_CAP_* 注释）
     note: str = ""
+    bypass_hold: bool = False         # 仅仲裁非红线自动披露时内部使用
     # 只有 `confirm`（⓪ 读题确认）用得上；缺省一律不影响既有调用方
 
     problem_text: str | None = None   # 人核对/改过的题面正文（None = 不改，用 AI/机械那份）
     roles: list | None = None         # 逐份原件的去向：[{path, role, target}, …]
     corrections: str | None = None    # 人工更正说明（会进 ① 的提示）
+
+
+def _call_readonly_claude(prompt: str, *, timeout: int = 90) -> str:
+    """复用 .env 配置起一次只读 claude -p（供仲裁器与全局项目助手调用）。"""
+    cbin = _find_claude() or CLAUDE
+    if cbin is None:
+        raise RuntimeError("未找到 claude 可执行文件（请在 .env 设置 WEBDRIVER_CLAUDE）")
+    env = os.environ.copy()
+    _apply_proxy_policy(env)
+    env["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] = "0"
+    cmd = [str(cbin), "-p", prompt, "--permission-mode", "plan"] + _model_settings_args(env)
+    p = subprocess.run(
+        cmd, cwd=str(ROOT), env=env, capture_output=True,
+        text=True, encoding="utf-8", errors="replace", timeout=timeout,
+    )
+    tok = env.get("ANTHROPIC_AUTH_TOKEN") or env.get("ANTHROPIC_API_KEY") or ""
+    scrub = (lambda s: s.replace(tok, _mask_key(tok)) if len(tok) > 8 else s)
+    out = scrub((p.stdout or "").strip())
+    err = scrub((p.stderr or "").strip())
+    if p.returncode != 0 or not out:
+        raise RuntimeError(err or out or f"claude exited with {p.returncode}")
+    return out
 
 
 def _autopilot_decision(p):
@@ -10390,7 +10774,7 @@ def _autopilot_decision(p):
     rec = p.get("recommended")
     if isinstance(rec, str) and rec.strip() and "rollback" in acts:
         rec = rec.strip()
-        if sid == "figreview" and rec != "drawio":
+        if (sid == "figreview" and rec != "drawio") or is_cross_zone_backward(sid, rec):
             return None
         # 自旋闸：只看**速率**，不看总次数 —— 见 `AUTOPILOT_SPIN_WINDOW`。
         #   慢循环（一轮一小时、每轮都在真干活）永远够不到这个阈值 ⇒ 托管就一直开着；
@@ -10423,23 +10807,45 @@ def _recent_rollbacks(now=None):
 
 
 async def _autopilot_fire():
-    """把托管该做的那一步落地。**只能在 `state["running"]` 已经是 False 之后调**。
-
-    为什么不能在 `_halt` 里当场做：`_halt` 是在 `run_all` 内部调的，那一刻 `running`
-      还是 True，`_apply_decision` 会以「链正在运行」为由回 409（超时那一档例外，见下），
-      而 `_start_chain()` 也会与正在收尾的这条链抢 state。所以挂起时只**置位**
-      `autopilot_armed`，等 `run_all` 的 `finally`（那里 `running` 已置 False）再落实。
-    超时那一档是例外：它本来就是"链还在跑、等人工说话"，`_apply_decision` 明确放行，
-      所以在看门狗里**当场**调 —— 不这样就得等到整链停下才延长，等于没延。
-    """
+    """把托管该做的那一步落地。**只能在 `state["running"]` 已经是 False 之后调**。"""
     p = state.get("pending")
-    req = _autopilot_decision(p)
+    if state.get("autopilot") and isinstance(p, dict) and arbitrator.should_arbitrate(p) and not p.get("arbitration"):
+        sid = str(p.get("stage") or "")
+        log(f"⚖️ 托管：对 {sid} 的跨域/卡点挂起拉起按需只读仲裁…")
+        arb = await asyncio.to_thread(arbitrator.run_arbitration, ROOT, p, call_llm=_call_readonly_claude)
+        p["arbitration"] = arb
+        state["last_arbitration"] = arb
+        emit("state", state2dict())
+        verdict_a = arb.get("verdict")
+        log(f"⚖️ 仲裁结论：{verdict_a}（redline={bool(arb.get('is_redline'))}）— {arb.get('rationale', '')}")
+        req = None
+        if verdict_a == "DISMISS_FALSE_POSITIVE":
+            req = DecisionReq(action="dismiss", note=f"[仲裁驳回误判] {arb.get('rationale', '')}")
+        elif verdict_a == "LOCAL_REPAIR":
+            tgt = arb.get("local_target")
+            hint = arb.get("repair_hint") or arb.get("rationale") or ""
+            rounds = int((state.get("fix_rounds") or {}).get(sid, 0))
+            if tgt == "fix" and sid in _FIX_HANDOFF_JUDGES and rounds < _fix_max_rounds(sid):
+                req = DecisionReq(action="local_fix", stage="fix", note=hint)
+            elif (tgt in STAGE_IDX and sid in STAGE_IDX
+                  and STAGE_IDX[tgt] < STAGE_IDX[sid]
+                  and not is_cross_zone_backward(sid, tgt)):
+                req = DecisionReq(action="rollback", stage=tgt, note=hint)
+        elif verdict_a == "ESCALATE_HUMAN" and not arb.get("is_redline"):
+            req = DecisionReq(action="disclose",
+                              note=f"[仲裁诚实降级披露] {arb.get('rationale', '')}",
+                              bypass_hold=True)
+        if req is None:
+            log("🤖 托管：仲裁建议转交人工确认（硬红线或无可安全自动修复的域内目标），保持挂起。")
+            return
+    else:
+        req = _autopilot_decision(p)
     if req is None:
         if state.get("autopilot") and p:
             log(f"🤖 托管：这次挂起（{p.get('kind')}）没有可自动执行的动作 ⇒ 留给你决定")
         return
     log(f"🤖 托管：自动执行 `{req.action}`" + (f" → {req.stage}" if req.stage else "")
-        + ("（阶段超时自动延长）" if req.action == "extend" else "（按推荐目标回退）"))
+        + ("（阶段超时自动延长）" if req.action == "extend" else ""))
     try:
         r = await _apply_decision(req)
     except Exception as exc:                            # noqa: BLE001 —— 托管失败就退回人工
@@ -10562,7 +10968,12 @@ async def _apply_decision(req: DecisionReq) -> dict:
     # attest 例外：它答的是「手工改了前面某个阶段的产物」，与黄灯发生在哪一阶段无关，
     # 而 p["actions"] 是黄灯那一刻的快照（人改文件在其后，快照必然过期）。它自带完整校验
     # （非门禁 / 产物在盘上 / 客观校验通过 / 回执自检），所以不走这张白名单。
-    if req.action != "attest" and req.action not in (p.get("actions") or []):
+    _allow_extra = (
+        (req.action == "disclose" and req.bypass_hold)
+        or (req.action == "dismiss" and (p.get("prior_gate_miss") or p.get("hold_for_user") or p.get("arbitration")))
+        or (req.action == "local_fix" and (p.get("stage") in _FIX_HANDOFF_JUDGES or p.get("arbitration")))
+    )
+    if req.action != "attest" and not _allow_extra and req.action not in (p.get("actions") or []):
         raise HTTPException(400, f"当前场景不支持动作 {req.action}（可用：{p.get('actions') or []}）")
     sid = p["stage"]
     stage = next(s for s in STAGES if s["id"] == sid)
@@ -10752,7 +11163,81 @@ async def _apply_decision(req: DecisionReq) -> dict:
                 "resume_from": (STAGES[_nxt]["id"] if _nxt < len(STAGES) else ""),
                 "resume_index": _nxt, "resumed": True}
 
+    # ⑥ 驳回下游误判（跨域质疑经仲裁或人工确认为假阳性）：记录豁免并放行到下一阶段
+    if req.action == "dismiss":
+        rec = {"digest": _input_digest(stage), "at": datetime.now().isoformat(),
+               "note": req.note, "dismissed_false_positive": True}
+        w = _load_waivers(); w[sid] = rec; _save_waivers(w)
+        state["waived"][sid] = rec
+        arbitrator.append_arbitration_note(ROOT, sid, "dismiss", req.note)
+        _set_pending(None)
+        log(f"⚖️ [{sid}] 驳回下游误判 → 已写入 waivers.json 并放行下一阶段（输入变更自动失效）")
+        _nxt = STAGE_IDX[sid] + 1
+        return {"ok": True, "action": "dismiss",
+                "resume_from": (STAGES[_nxt]["id"] if _nxt < len(STAGES) else ""),
+                "resume_index": _nxt, "resumed": True}
+
+    # ⑦ 本域兜底定点修（交 ⑬ fix 或域内目标）
+    if req.action == "local_fix":
+        tgt = (req.stage or "").strip() or ("fix" if sid in _FIX_HANDOFF_JUDGES else "")
+        if tgt == "fix" and sid in _FIX_HANDOFF_JUDGES:
+            issues_batch = list(p.get("issues") or [])
+            if issues_batch:
+                _remember_fix_batch(stage, issues_batch)
+            state["stages"][sid] = "done(conditional)"
+            state["fix_loop_return"] = sid
+            state["fix_handoff_appendix"] = _appendix_sections_digest()
+            state["preserve_fix_rounds"] = True
+            if (req.note or "").strip():
+                state["seed_hints"] = {"fix": f"【本域兜底定点修】{req.note.strip()}"}
+            arbitrator.append_arbitration_note(ROOT, sid, "local_fix", req.note)
+            _set_pending(None)
+            log(f"🔧 [{sid}] 本域兜底定点修 → 交 13Repair-by-rubric-verdict 改写后回 {sid} 复评")
+            return {"ok": True, "action": "local_fix", "target": "fix",
+                    "resume_from": "fix", "resume_index": STAGE_IDX["fix"], "resumed": True}
+        if tgt in STAGE_IDX and STAGE_IDX[tgt] < STAGE_IDX[sid] and not is_cross_zone_backward(sid, tgt):
+            return await _apply_decision(DecisionReq(action="rollback", stage=tgt, note=req.note))
+        raise HTTPException(400, f"local_fix 不支持目标 {tgt!r}（仅限本域或 ⑬ fix）")
+
     raise HTTPException(400, f"未知动作 {req.action}")
+
+
+@app.post("/api/arbitrate")
+async def arbitrate_pending():
+    """对当前挂起黄灯按需拉起一次只读仲裁，返回三态裁决并写入 pending。"""
+    p = state.get("pending")
+    if not isinstance(p, dict):
+        raise HTTPException(409, "当前没有待仲裁的挂起黄灯")
+    arb = await asyncio.to_thread(arbitrator.run_arbitration, ROOT, p, call_llm=_call_readonly_claude)
+    p["arbitration"] = arb
+    state["last_arbitration"] = arb
+    emit("state", state2dict())
+    return {"ok": True, "arbitration": arb}
+
+
+class AssistantChatReq(BaseModel):
+    message: str
+    history: list = []
+    summary: str = ""
+    focus_files: list[str] = []
+
+
+@app.get("/api/assistant/snapshot")
+async def assistant_snapshot():
+    """返回全局项目助手所需的压缩快照（五域进度、看板、卡点、摘要）。"""
+    return assistant.build_project_snapshot(ROOT, state2dict(), _build_kanban_board())
+
+
+@app.post("/api/assistant/chat")
+async def assistant_chat(req: AssistantChatReq):
+    """全局项目助手对话：只读诊断 + 返回白名单受控动作建议。"""
+    st = state2dict()
+    bd = _build_kanban_board()
+    return await asyncio.to_thread(
+        assistant.ask_assistant,
+        ROOT, req.message, req.history, st, bd,
+        summary=req.summary, focus_files=req.focus_files, call_llm=_call_readonly_claude,
+    )
 
 
 @app.post("/api/decision")
@@ -10905,6 +11390,12 @@ async def autopilot(req: AutopilotReq):
 
 @app.get("/api/state")
 async def get_state(): return state2dict()
+
+
+@app.get("/api/board")
+async def get_board():
+    """门禁判词与图表任务的 4 泳道看板视图（只读）。"""
+    return _build_kanban_board()
 
 # 报告文件名 → 生成它的阶段 id。STAGES 的 report 字段是权威来源；另有几份
 # 由生产阶段顺手写、但不在 STAGES.report 里的报告，在这里补登。
@@ -11467,6 +11958,100 @@ async def browse(path: str = ""):
             "truncated": truncated,
             "is_repo": base == ROOT.resolve(),
             "is_output": base == _delivery_dir().resolve()}
+
+
+_PICK_DIR_LOCK = threading.Lock()
+
+
+class PickDirReq(BaseModel):
+    initial_dir: str | None = None
+
+
+def _run_native_dir_dialog(initial_dir: str) -> tuple[bool, str, str]:
+    """在独立子进程里弹原生系统文件夹选择框（避免 Tk 主线程亲和性冲突）。"""
+    script = (
+        "import sys, tkinter as tk, tkinter.filedialog as fd\n"
+        "try:\n"
+        "    import ctypes\n"
+        "    ctypes.windll.shcore.SetProcessDpiAwareness(1)\n"
+        "except Exception:\n"
+        "    pass\n"
+        "sys.stdout.reconfigure(encoding='utf-8')\n"
+        "init_dir = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] else None\n"
+        "r = tk.Tk()\n"
+        "r.withdraw()\n"
+        "r.attributes('-topmost', True)\n"
+        "r.update()\n"
+        "p = fd.askdirectory(parent=r, title='选择产物目录', initialdir=init_dir, mustexist=False)\n"
+        "r.destroy()\n"
+        "print(p or '')\n"
+    )
+    kwargs = {
+        "capture_output": True,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "timeout": 300,
+    }
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    if flags:
+        kwargs["creationflags"] = flags
+    try:
+        proc = subprocess.run([sys.executable, "-c", script, initial_dir], **kwargs)
+    except Exception as exc:
+        return False, "", str(exc)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or f"exit {proc.returncode}").strip()
+        return False, "", detail
+    return True, (proc.stdout or "").strip(), ""
+
+
+@app.post("/api/pick_dir")
+async def pick_dir(req: PickDirReq):
+    """唤起本机原生系统文件夹选择弹窗；不可用时告知前端降级回 `/api/browse`。"""
+    raw = str(req.initial_dir or "").strip()
+    if raw and _is_unc_path(raw):
+        raise HTTPException(400, "不支持网络路径（UNC）—— 产物目录请选本机磁盘上的目录")
+    init_base = None
+    if raw:
+        cand = Path(raw) if Path(raw).is_absolute() else ROOT / raw
+        try:
+            cand = cand.resolve()
+            if _is_unc_path(cand):
+                raise HTTPException(400, "不支持网络路径（UNC）—— 产物目录请选本机磁盘上的目录")
+            if cand.is_dir():
+                init_base = cand
+        except HTTPException:
+            raise
+        except OSError:
+            init_base = None
+    if init_base is None:
+        d = _delivery_dir()
+        if d.is_dir() and not _is_unc_path(d):
+            init_base = d
+        else:
+            init_base = ROOT
+
+    if not _PICK_DIR_LOCK.acquire(blocking=False):
+        raise HTTPException(409, "系统目录选择框已打开，请先在弹窗中完成选择或取消")
+    try:
+        ok, picked, detail = await asyncio.to_thread(_run_native_dir_dialog, str(init_base))
+    finally:
+        _PICK_DIR_LOCK.release()
+
+    if not ok:
+        return {"ok": False, "fallback": True, "detail": detail}
+    if not picked:
+        return {"ok": True, "cancelled": True, "path": ""}
+    if _is_unc_path(picked):
+        raise HTTPException(400, "不支持网络路径（UNC）—— 产物目录请选本机磁盘上的目录")
+    try:
+        resolved = Path(picked).resolve()
+    except OSError as exc:
+        raise HTTPException(400, f"路径读不了：{exc}") from exc
+    if _is_unc_path(resolved):
+        raise HTTPException(400, "不支持网络路径（UNC）—— 产物目录请选本机磁盘上的目录")
+    return {"ok": True, "cancelled": False, "path": str(resolved)}
 
 
 # `/api/read` 只放行"面板要展示的东西"。`is_relative_to(ROOT)` 只保证没出工作区，

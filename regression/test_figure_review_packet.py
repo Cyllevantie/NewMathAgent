@@ -312,6 +312,60 @@ class FigureReviewPacketTests(unittest.TestCase):
         self.assertTrue(data["ok"])
         self.assertEqual(len(data["figures"]), 2)
 
+    def test_cross_process_manifest_register_is_lossless(self):
+        import concurrent.futures
+
+        for i in range(8):
+            p = self.root / "figures" / f"fig_p_{i}.png"
+            p.write_bytes(f"PNG-{i}".encode("ascii"))
+
+        script = (
+            "import sys; sys.path.insert(0, sys.argv[1]); "
+            "from lib.visualization import evidence; "
+            "i = int(sys.argv[3]); "
+            "evidence.register(sys.argv[2], f'fig_p_{i}', "
+            "artifacts=[f'figures/fig_p_{i}.png'], sources=['reports/figure_map.json'], script='figures/make_figures.py', "
+            "claim=f'Q1.{i}', caption=f'图 {i}', width_mm=160.0, height_mm=100.0)"
+        )
+
+        def _run_one(i):
+            return subprocess.run(
+                [sys.executable, "-B", "-c", script, str(PROJECT), str(self.root), str(i)],
+                capture_output=True, text=True, timeout=60,
+            )
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(_run_one, range(8)))
+        for res in results:
+            self.assertEqual(res.returncode, 0, res.stderr)
+
+        manifest = evidence.load(self.root)
+        self.assertEqual(sorted(manifest["figures"].keys()), [f"fig_p_{i}" for i in range(8)])
+        self.assertFalse((self.root / "figures" / ".manifest.lock").exists())
+
+    def test_render_batch_parallel_isolates_failures_and_writes_board(self):
+        board = render_figure.render_batch(
+            self.root,
+            figure_ids=["fig_q1_coverage", "fig_missing_bad", "fig_q2_response"],
+            final=True,
+            captions={"fig_q1_coverage": "矩形交集示意", "fig_q2_response": "时间响应曲线"},
+            workers=2,
+            review_packet=True,
+        )
+        self.assertFalse(board["ok"])
+        self.assertEqual(board["counts"], {"done": 2, "blocked": 1, "total": 3})
+        by_id = {c["figure_id"]: c for c in board["cards"]}
+        self.assertEqual(by_id["fig_q1_coverage"]["status"], "done")
+        self.assertTrue(by_id["fig_q1_coverage"]["registered"])
+        self.assertEqual(by_id["fig_q2_response"]["status"], "done")
+        self.assertTrue(by_id["fig_q2_response"]["registered"])
+        self.assertEqual(by_id["fig_missing_bad"]["status"], "blocked")
+        self.assertTrue(by_id["fig_missing_bad"]["error"])
+        board_file = self.root / "reports" / "FIGURE_BOARD.json"
+        self.assertTrue(board_file.is_file())
+        saved = json.loads(board_file.read_text(encoding="utf-8"))
+        self.assertEqual(saved["counts"], {"done": 2, "blocked": 1, "total": 3})
+
     def test_hard_issues_catches_empty_body_and_stale_design_and_wires_into_server_floor(self):
         import importlib.util
         import matplotlib as mpl

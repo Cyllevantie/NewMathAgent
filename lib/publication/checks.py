@@ -1241,3 +1241,74 @@ def bind_map(root, spec):
     if structure and structure.get("structure_sha256"):
         data["structure_sha256"] = structure["structure_sha256"]
     write_json(root / "paper/page-map.json", data)
+
+
+def _parse_page_spec(spec: str | None, total_pages: int) -> list[int]:
+    """Parse 1-based comma/range page spec (e.g. '1,3-5') into sorted unique page numbers."""
+    if total_pages <= 0:
+        raise ValueError("PDF 页数必须为正整数")
+    if spec is None or not str(spec).strip():
+        return list(range(1, total_pages + 1))
+    selected: set[int] = set()
+    for part in str(spec).split(","):
+        token = part.strip()
+        if not token:
+            raise ValueError(f"无效的页码片段：{spec!r}")
+        if "-" in token:
+            pieces = token.split("-", 1)
+            try:
+                start = int(pieces[0].strip())
+                end = int(pieces[1].strip())
+            except ValueError as exc:
+                raise ValueError(f"无效的页码范围：{token!r}") from exc
+            if start < 1 or end < start or end > total_pages:
+                raise ValueError(f"页码范围越界：{token!r}（总页数 {total_pages}）")
+            selected.update(range(start, end + 1))
+        else:
+            try:
+                pno = int(token)
+            except ValueError as exc:
+                raise ValueError(f"无效的页码：{token!r}") from exc
+            if pno < 1 or pno > total_pages:
+                raise ValueError(f"页码越界：{pno}（总页数 {total_pages}）")
+            selected.add(pno)
+    return sorted(selected)
+
+
+def render_pdf_pages(
+    pdf_path: str | Path,
+    out_dir: str | Path,
+    *,
+    dpi: int = 160,
+    prefix: str = "page",
+    pages: str | None = None,
+) -> dict:
+    """Render PDF pages to PNG using PyMuPDF (replaces external pdftoppm)."""
+    pdf = Path(pdf_path)
+    if not pdf.is_file():
+        raise FileNotFoundError(f"PDF 不存在：{pdf}")
+    if int(dpi) <= 0:
+        raise ValueError(f"dpi 必须为正整数，实际：{dpi}")
+    import pymupdf as fitz
+
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    with fitz.open(str(pdf)) as document:
+        total_pages = len(document)
+        target_pages = _parse_page_spec(pages, total_pages)
+        for pno in target_pages:
+            page = document[pno - 1]
+            pix = page.get_pixmap(dpi=int(dpi), alpha=False)
+            dest = out / f"{prefix}-{pno:03d}.png"
+            pix.save(str(dest))
+            written.append(dest)
+    return {
+        "pdf": str(pdf),
+        "sha256": sha(pdf),
+        "total_pages": total_pages,
+        "rendered_pages": target_pages,
+        "dpi": int(dpi),
+        "out_dir": str(out),
+        "files": [str(p) for p in written],
+    }

@@ -138,14 +138,13 @@
   失败填 `category=validation`（→code）。若结果本身正确、只是设计规则写错/含糊，把 `result_proof`
   标 `not_applicable`（写明设计规则不可作为判据），另开 `task_fidelity`（→analysis）；不要让
   failed 的 `result_proof` 无 issue 关联。
-- optimality / comparison_validity：数值最优性范围、比较与机制解释是否有证据。
-- proof_validity / proof_applicability：⑩ **只判论文侧**——论文推导是否成立、论文方法句/公式/定义/数值上界是否与 ⑤ 已认证的契约/结果一致。
-  `proof_applicability` 不表示“⑩ 重做代码/设计审计”；代码/设计根因由 ③/⑤ 认证。
-  `proof_validity`/`proof_applicability`/`optimality`/`narrative_consistency` 失败只能填
+- optimality / comparison_validity：数值最优性范围、比较与机制解释是否有证据（由 Z1 ⑤ 审计）。
+- proof_validity / proof_applicability：⑩ **只判论文侧**（Z3 域）——论文推导是否成立、论文方法句/公式/定义/数值上界是否与 ⑤ 已认证的契约/结果一致。
+  `proof_applicability` 不表示“⑩ 重做代码/设计审计”；代码/设计根因由 Z1 ③/⑤ 认证。
+  `proof_validity`/`proof_applicability`/`narrative_consistency` 失败只能填
   `category=proof` 或 `claim`（→write）；⑩ 的侧车出现 `implementation`/`task_interpretation`/
   `validation` 等上游类别会被判 `verdict_malformed`。
-- narrative_consistency：摘要、正文、图注、结论是否都与证据一致（⑩/⑪/⑨ 做全量；⑮ 只判
-  「终件与 ⑨/⑩/⑪ 认证稿一致」，不重做内容一致性的全量审查）。
+- narrative_consistency：摘要、正文、图注、结论是否都与证据一致（⑨/⑩/⑪ 做全量；⑪ 为 Z4 论文内跨问一致性主门禁，交 ⑬ `fix` 域内定点修；⑮ 只判「终件与 ⑨/⑩/⑪/⑬ 认证稿一致」，不重做内容全量审查）。
 - claim_scope：报告里的结论表述是否超出了证据支持的范围 —— 模型、实现、验证都没错，
   只是「话说满了」（如小样本上称「高精度」、best-known 称「全局最优」、区间估计当点估计报）。
   它不在 `RESULT_CHECK_CATEGORY` 反推表里，是 audit 唯一能发 `REVISE_CLAIM` 的通道：
@@ -163,9 +162,9 @@
 
 每个check写 id、status（passed/failed/not_applicable）、reason、evidence（非空数组，每项file与quote；须为项目内文本文件的原文）。不适用也给实际依据。issues只列尚未解决项，包含id、severity、evidence、fix、recheck、category、check_ids（关联failed检查）；⑫ 的 fatal/must 另带 `basis`（依据锚点列表，见下）；解决后从issues删除、更新检查证据。
 
-⑫ 发现上游漏检时，在 `advisories` 写 `prior_gate_miss: true` 的条目：`severity=hard`、
+⑫/⑩/⑪/⑮ 发现疑似上游域漏检时，在 `advisories` 写 `prior_gate_miss: true` 的条目：`severity=hard`、
 `category` 可用 `validation` / `constraint_model` 等生产类别、必须写 `why_not_blocking`
-说明由哪一关负责以及 ⑫ 为何不回退。它不路由、不拦链，PASS 时仍显示在面板建议里。
+说明由哪一关负责以及本门禁为何不跨域回退。它不路由、不拦链，PASS 时仍显示在面板建议里。
 
 | category | 返修阶段 | 处理 |
 |---|---|---|
@@ -216,12 +215,15 @@
 **只剩 `optional` 残留时判 PASS**（`reason: only_optional_remain`）：评分不必全部完美，
 严重的和中等的都处理完即可 —— 一条「加个对比会更好」不该把整链卡住。
 
-### rubric 的正向出路
+### 五类阶段域（Z1–Z5）与正向出路
 
-`11Cross-question-check` / `12Rubric-final` / `15Verification` 的**论文侧判词**
-交给紧随其后的 `13Repair-by-rubric-verdict` 就地改写，**不回退 write 重跑整篇**（write 是小时级）。
-⑫ 只允许 `claim` / `presentation`：模型/数值/实现类判词若出现，判
-`prior_gate_miss_requires_human` 停下交人，**不回退生产阶段**，也不让 ⑬ 改事实。
+- `Z1 (0–6)` 建模与求解冻结域：在 ⑥→⑦ 边界经统一出口冻结闸（`_prefigure_input_floor`）后冻结。
+- `Z2 (7–8)` 可视化冻结域：只画图与审图，不回改 Z1 数据/代码。
+- `Z3 (9–10)` 论文与数学论证域：⑩ `mathproof` 只回 ⑨ `write`。
+- `Z4 (11–13)` 论文一致性与打磨域：`11Cross-question-check` 与 `12Rubric-final` 的论文侧判词统一交给紧随其后的 `13Repair-by-rubric-verdict` 就地改写，**不回退 Z3 `write` 重跑整篇**；`presentation` 延后给 ⑭。
+- `Z5 (14–16)` 终版排版与验收交付域：`15Verification` 默认回 `14Layout-and-format`，仅保留 **`⑮ → ⑬` 相邻域纯文字小修（严格限 1 轮）**，绝不自动回退 ⑨ 及以前。
+
+任何后序域门禁若产生指向上游域（`ZONE_OF[target] < ZONE_OF[stage]`，除 `⑮→⑬` 特例外）的判词，一律由引擎拦截为 `prior_gate_miss_requires_human` 并停下交人/只读仲裁，绝不自动回退生产阶段。
 
 `13Repair-by-rubric-verdict` 跑完，`fix` 可能改了 `paper/` 或 `paper_appendix/`，于是所有"在成稿上做的判断"都失效了。
 但驱动不做整轮重判。 它对内容判官不做收尾复验 —— 按 `RECHECK_STAGES`

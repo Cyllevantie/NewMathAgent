@@ -11,6 +11,7 @@
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -119,12 +120,17 @@ class EnvironmentLockTests(unittest.TestCase):
     def test_lock_names_the_hard_and_optional_tools(self):
         lock = json.loads((PROJECT / "config/environment.lock.json").read_text(encoding="utf-8"))
         tools = lock["tools"]
-        for name in ("claude", "xelatex", "pdftoppm", "bash"):
+        for name in ("claude", "xelatex"):
             self.assertTrue(tools[name]["required"], f"{name} 应是硬依赖")
-        for name in ("drawio", "pandoc", "node", "msedge"):
+        for name in ("drawio", "msedge"):
             self.assertFalse(tools[name]["required"], f"{name} 应是可选依赖")
+        for name in ("pandoc", "pdftoppm", "bash", "node"):
+            self.assertNotIn(name, tools)
         self.assertIn("latex", lock["fonts"])
         self.assertIn("matplotlib", lock["fonts"])
+        tinytex = (PROJECT / "config/tinytex-packages.txt").read_text(encoding="utf-8")
+        for pkg in ("ctex", "xecjk", "geometry", "booktabs"):
+            self.assertIn(pkg, tinytex)
 
 
 class SkillRegistryTests(unittest.TestCase):
@@ -215,7 +221,11 @@ class DocumentationSentinelTests(unittest.TestCase):
         self.assertIn("sys.dont_write_bytecode", text)
 
     def test_roadmap_skill_requires_renderer_provenance(self):
-        text = (PROJECT / "skills/7Route-diagram/SKILL.md").read_text(encoding="utf-8")
+        skill_dir = PROJECT / "skills/7Route-diagram"
+        text = "\n".join(
+            [(skill_dir / "SKILL.md").read_text(encoding="utf-8")]
+            + [p.read_text(encoding="utf-8") for p in sorted((skill_dir / "references").glob("*.md"))]
+        )
         self.assertIn("renderer: drawio", text)
         self.assertIn("renderer: matplotlib", text)
 
@@ -284,6 +294,73 @@ class LaunchPathTests(unittest.TestCase):
             code = self.launch.maybe_reexec_into_project_python([])
         self.assertIsNotNone(code)
         self.assertEqual(code.returncode, 2)
+
+
+class RenderPagesTests(unittest.TestCase):
+    """Built-in PyMuPDF PDF-to-PNG renderer replaces external pdftoppm."""
+
+    def _make_sample_pdf(self, path: Path, pages: int = 3) -> None:
+        import pymupdf as fitz
+
+        with fitz.open() as doc:
+            for idx in range(pages):
+                page = doc.new_page(width=200, height=200)
+                page.insert_text((20, 40), f"Page {idx + 1}")
+            doc.save(str(path))
+
+    def test_render_full_and_selective_pages_and_cli(self):
+        from lib.publication.checks import render_pdf_pages
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pdf = root / "sample.pdf"
+            self._make_sample_pdf(pdf, pages=3)
+
+            full_dir = root / "full"
+            res = render_pdf_pages(pdf, full_dir, dpi=72)
+            self.assertEqual(res["total_pages"], 3)
+            self.assertEqual(res["rendered_pages"], [1, 2, 3])
+            for idx in (1, 2, 3):
+                png = full_dir / f"page-{idx:03d}.png"
+                self.assertTrue(png.is_file(), png)
+                self.assertEqual(png.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+
+            sel_dir = root / "sel"
+            sel = render_pdf_pages(pdf, sel_dir, dpi=72, pages="1,3")
+            self.assertEqual(sel["rendered_pages"], [1, 3])
+            self.assertTrue((sel_dir / "page-001.png").is_file())
+            self.assertFalse((sel_dir / "page-002.png").exists())
+            self.assertTrue((sel_dir / "page-003.png").is_file())
+
+            with self.assertRaises(ValueError):
+                render_pdf_pages(pdf, sel_dir, pages="0")
+            with self.assertRaises(ValueError):
+                render_pdf_pages(pdf, sel_dir, pages="99")
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "lib.publication",
+                    "--root",
+                    str(root),
+                    "render-pages",
+                    "sample.pdf",
+                    "cli_out",
+                    "--dpi",
+                    "72",
+                    "--pages",
+                    "2",
+                ],
+                cwd=str(PROJECT),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            payload = json.loads(proc.stdout)
+            self.assertEqual(payload["rendered_pages"], [2])
+            self.assertTrue((root / "cli_out/page-002.png").is_file())
 
 
 if __name__ == "__main__":

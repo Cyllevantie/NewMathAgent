@@ -88,29 +88,38 @@ class ResultContractTests(unittest.TestCase):
                           '⑫ 又跑了结果契约地板')
 
     def test_cross_result_contract_broken_registry_routes_to_code(self):
-        """⑪ 的 rendered 对账前先分「结果证据坏」与「论文引用旧」；registry 坏归 ④。"""
+        """Z1 出口冻结闸与 Z3(mathproof) 先拦坏 registry；Z4(cross) 不再重跑 Z1 结果契约。"""
         from regression.test_workflow import load_server
         server = load_server(self.root)
         self.put('config/result_contract.json', {'schema_version': 1})
         self.ready()
         self.put('results/registry.json', {'spec': 'results/missing-spec.json'})
-        stage = next(s for s in server.STAGES if s['id'] == 'cross')
-        decision = server._gate_decision(stage)
-        self.assertEqual(decision['reason'], 'result_contract_failed')
-        self.assertEqual(decision['target'], 'code')
-        self.assertEqual(decision['issues'][0].get('category'), 'validation')
+        seal = server._prefigure_input_floor()
+        self.assertIsNotNone(seal)
+        self.assertEqual(seal['reason'], 'result_contract_failed')
+        self.assertEqual(seal['target'], 'code')
+        mathproof = next(s for s in server.STAGES if s['id'] == 'mathproof')
+        mp_dec = server._gate_decision(mathproof)
+        self.assertEqual(mp_dec['reason'], 'prior_gate_miss_requires_human')
+        self.assertIsNone(mp_dec.get('target'))
+        self.assertEqual(mp_dec.get('prior_gate_miss_target'), 'code')
+        cross = next(s for s in server.STAGES if s['id'] == 'cross')
+        self.assertIsNone(server._mechanical_floor(cross),
+                          'Z4(cross) 不应再重跑 Z1 results/registry.json')
 
     def test_cross_floor_detects_stale_rendered_values(self):
-        """⑪ 是最后一个内容门禁：在 ⑩/⑪ 可能改稿后对账 paper/result-values.*。"""
+        """Z3(mathproof) 对账 paper/result-values.*，坏了域内回 ⑨；Z4(cross) 与 ⑫ 不再重跑。"""
         from regression.test_workflow import load_server
         server = load_server(self.root)
         self.put('config/result_contract.json', {'schema_version': 1})
         self.ready()
         (self.root/'paper/result-values.tex').write_text('wrong')
-        stage = next(s for s in server.STAGES if s['id'] == 'cross')
-        decision = server._gate_decision(stage)
+        mathproof = next(s for s in server.STAGES if s['id'] == 'mathproof')
+        decision = server._gate_decision(mathproof)
         self.assertEqual(decision['reason'], 'result_contract_failed')
         self.assertEqual(decision['target'], 'write')
+        cross = next(s for s in server.STAGES if s['id'] == 'cross')
+        self.assertIsNone(server._mechanical_floor(cross))
         rubric = next(s for s in server.STAGES if s['id'] == 'rubric')
         self.assertIsNone(server._mechanical_floor(rubric),
                           '⑫ 又跑了 rendered 结果契约')

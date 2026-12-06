@@ -111,6 +111,14 @@ def base_ledger():
     }
 
 
+def _skill_bundle(rel: str) -> str:
+    p = PROJECT / rel
+    parts = [p.read_text(encoding="utf-8")]
+    if p.name == "SKILL.md" and (p.parent / "references").is_dir():
+        parts.extend(rf.read_text(encoding="utf-8") for rf in sorted((p.parent / "references").glob("*.md")))
+    return "\n".join(parts)
+
+
 class InnovationLedgerTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -1233,11 +1241,11 @@ class InnovationLedgerTests(unittest.TestCase):
                              f"{stage} 不该把设计台账当自己的产物")
 
     def test_docs_and_roles_are_wired(self):
-        stage2 = (PROJECT / "skills/2Modeling-design/SKILL.md").read_text(encoding="utf-8")
+        stage2 = _skill_bundle("skills/2Modeling-design/SKILL.md")
         for token in ("INNOVATION_LEDGER.json", "基线卡", "可证伪", "主答案", "护栏",
                       "check_innovation.py", "idea-adversarial"):
             self.assertIn(token, stage2, token)
-        gate = (PROJECT / "skills/3Modeling-review-gate/SKILL.md").read_text(encoding="utf-8")
+        gate = _skill_bundle("skills/3Modeling-review-gate/SKILL.md")
         for token in ("创新审计", "INNOVATION_LEDGER.json", "review-innovation",
                       "check_innovation.py"):
             self.assertIn(token, gate, token)
@@ -1245,21 +1253,20 @@ class InnovationLedgerTests(unittest.TestCase):
                     "skills/5Result-credibility-audit/SKILL.md",
                     "skills/6Robustness/SKILL.md",
                     "skills/9Paper-writing/SKILL.md"):
-            text = (PROJECT / rel).read_text(encoding="utf-8")
+            text = _skill_bundle(rel)
             self.assertIn("INNOVATION_LEDGER.json", text, rel)
             self.assertIn("check_innovation.py", text, rel)
         for rel in ("skills/5Result-credibility-audit/SKILL.md",
                     "skills/6Robustness/SKILL.md",
                     "skills/9Paper-writing/SKILL.md"):
-            self.assertIn("INNOVATION_AUDIT.json",
-                          (PROJECT / rel).read_text(encoding="utf-8"), rel)
+            self.assertIn("INNOVATION_AUDIT.json", _skill_bundle(rel), rel)
         for rel, sidecar in (
             ("skills/4Coding-and-computation/SKILL.md", "INNOVATION_MEASUREMENT.json"),
             ("skills/5Result-credibility-audit/SKILL.md", "INNOVATION_MEASUREMENT.json"),
             ("skills/6Robustness/SKILL.md", "INNOVATION_ROBUSTNESS.json"),
             ("skills/9Paper-writing/SKILL.md", "INNOVATION_PAPER.json"),
         ):
-            self.assertIn(sidecar, (PROJECT / rel).read_text(encoding="utf-8"), rel)
+            self.assertIn(sidecar, _skill_bundle(rel), rel)
         ledger_doc = (PROJECT / "skills/2Modeling-design/references/innovation-ledger.md").read_text(
             encoding="utf-8")
         for sidecar in ("INNOVATION_MEASUREMENT.json", "INNOVATION_ROBUSTNESS.json",

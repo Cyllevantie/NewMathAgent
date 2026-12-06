@@ -22,7 +22,11 @@ PUBLICATION = PROJECT / "config/publication.apmcm-2026.json"
 
 class ApmcmFormatTests(unittest.TestCase):
     def test_stage_reads_the_apmcm_guide(self):
-        skill = SKILL.read_text(encoding="utf-8")
+        skill_dir = SKILL.parent
+        skill = "\n".join(
+            [SKILL.read_text(encoding="utf-8")]
+            + [p.read_text(encoding="utf-8") for p in sorted((skill_dir / "references").glob("*.md"))]
+        )
         self.assertIn("references/apmcm-format.md", skill)
         self.assertIn("en/apmcm-latex", skill)
 

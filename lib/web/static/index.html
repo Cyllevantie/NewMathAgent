@@ -3,6 +3,26 @@
 <head>
 <meta charset="utf-8"/>
 <title>NewMathAgent</title>
+<aside id="assist_drawer" aria-label="全局项目助手">
+  <div class="as-head">
+    <span>全局项目助手（只读诊断）</span>
+    <span id="assist_ctx" class="as-zchip" style="margin-left:auto" title="上下文占用超过 50% 自动压缩">上下文 0%</span>
+    <button id="assist_refresh" style="font-size:11.5px;padding:2px 8px">刷新快照</button>
+    <button id="assist_clear" style="font-size:11.5px;padding:2px 8px">清空</button>
+    <button id="assist_close" style="font-size:11.5px;padding:2px 8px">✕</button>
+  </div>
+  <div id="assist_zones" class="as-zones"></div>
+  <div class="as-quick">
+    <button type="button" onclick="sendAssist('当前卡在哪？为什么会停在这里？')">当前卡在哪？</button>
+    <button type="button" onclick="sendAssist('分析当前门禁是否误判，对比上游冻结证据给建议')">是否误判？</button>
+    <button type="button" onclick="sendAssist('汇总 Z1–Z5 各域进度和当前待修项')">五域总览</button>
+  </div>
+  <div id="assist_feed"><div class="as-msg bot">你可以随时问我项目全局进度、当前门禁卡点是否误判，或让我给出受控的一步动作建议。</div></div>
+  <div class="as-foot">
+    <textarea id="assist_in" placeholder="问项目全局状态、卡点或仲裁建议（Enter 发送，Shift+Enter 换行）"></textarea>
+    <button id="assist_send" class="primary">发送</button>
+  </div>
+</aside>
 <script>
 /* 主题预绘：必须比样式与正文先跑，否则刷新时会先闪一下默认皮肤再跳成用户选的。
    默认「手绘」；localStorage 记不住时同样落回手绘。
@@ -253,6 +273,46 @@ try {
   /* 文件打不开时的错误态：必须写明 detail/HTTP 状态，不能把查看区清成空白。 */
   .fileerr{color:var(--fail);font-size:13px;padding:14px 4px;line-height:1.8;white-space:pre-wrap}
   .fileerr button{margin-top:8px}
+  #view.boardview{white-space:normal;font-family:inherit;padding:12px 16px}
+  .kb-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;font-size:12.5px}
+  .kb-bar .kb-seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .kb-bar .kb-seg button{border:0;border-radius:0;background:none;color:var(--dim);padding:4px 10px;font-size:12px;cursor:pointer}
+  .kb-bar .kb-seg button.on{background:rgba(77,163,255,.16);color:var(--acc)}
+  .kb-grid{display:grid;grid-template-columns:repeat(4,minmax(210px,1fr));gap:12px;align-items:start}
+  @media(max-width:1100px){.kb-grid{grid-template-columns:repeat(2,minmax(210px,1fr))}}
+  @media(max-width:680px){.kb-grid{grid-template-columns:1fr}}
+  .kb-col{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:140px}
+  .kb-col-h{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:700;padding:2px 4px 8px;border-bottom:1px solid var(--line);margin-bottom:8px;color:var(--fg)}
+  .kb-cnt{font:11px var(--mono,monospace);color:var(--dim);border:1px solid var(--line);border-radius:10px;padding:1px 7px}
+  .kb-card{background:var(--bg);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:6px;padding:8px 9px;margin-bottom:8px;font-size:12px;line-height:1.45}
+  .kb-card.kb-tier-fatal,.kb-card.kb-col-blocked{border-left-color:var(--fail)}
+  .kb-card.kb-tier-must{border-left-color:var(--wait)}
+  .kb-card.kb-tier-done,.kb-card.kb-col-done{border-left-color:var(--ok)}
+  .kb-card-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px;font-size:11px;color:var(--dim)}
+  .kb-pill{border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:10.5px}
+  .kb-card-sum{color:var(--fg);word-break:break-word}
+  .kb-card-ev{margin-top:5px;color:var(--dim);font-size:11px;word-break:break-word;border-left:2px solid var(--line);padding-left:6px}
+  .kb-card-act{margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;font-size:11px}
+  .kb-empty{color:var(--dim);font-size:12px;padding:14px 4px;text-align:center}
+  #board_badge{display:none;margin-left:5px;border-radius:10px;padding:0 6px;font-size:10.5px;font-weight:700;background:rgba(77,163,255,.18);color:var(--acc)}
+  #board_badge.hot{background:rgba(255,95,95,.20);color:var(--fail)}
+  #dc_arb_box{display:none;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:6px;background:rgba(77,163,255,.07);font-size:12px;line-height:1.5}
+  #assist_drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,94vw);z-index:85;background:var(--panel);border-left:1px solid var(--line);box-shadow:-8px 0 28px rgba(0,0,0,.35);display:none;flex-direction:column}
+  #assist_drawer.open{display:flex}
+  .as-head{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:13.5px}
+  .as-zones{display:flex;gap:5px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line);font-size:11px}
+  .as-zchip{border:1px solid var(--line);border-radius:10px;padding:2px 7px;color:var(--dim)}
+  .as-zchip.ok{border-color:var(--ok);color:var(--ok)}
+  .as-quick{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line)}
+  .as-quick button{font-size:11.5px;padding:3px 8px}
+  #assist_feed{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:12.5px;line-height:1.5}
+  .as-msg{padding:8px 10px;border-radius:8px;border:1px solid var(--line);white-space:pre-wrap;word-break:break-word}
+  .as-msg.user{align-self:flex-end;max-width:86%;background:rgba(77,163,255,.14);border-color:rgba(77,163,255,.35)}
+  .as-msg.bot{align-self:flex-start;max-width:96%;background:var(--bg)}
+  .as-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .as-acts button{font-size:11.5px;padding:3px 9px}
+  .as-foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);align-items:flex-end}
+  #assist_in{flex:1;min-height:40px;max-height:110px;resize:vertical;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:12.5px}
   html[data-theme="sketch"] .figcard{border:1.5px solid var(--ink);border-radius:12px 5px 11px 6px/6px 11px 5px 12px;
     box-shadow:2px 2px 0 rgba(51,48,42,.12)}
   html[data-theme="blueprint"] .figcard{border-color:var(--line2);border-radius:3px}
@@ -1999,7 +2059,7 @@ try {
   <!-- 🎨 主题切换：
        与 🤖托管 包在同一个右槽里（不动 .auxrow 的三栏网格结构，也保住
        「delivchip → ghbadge → autopilot」的元素顺序 —— 那条被回归夹具钉着）。 -->
-  <span id="auxbtns"><button id="theme_btn" title="切换主题——点一下换下一套">🎨</button><button id="autopilot">🤖 托管</button></span>
+  <span id="auxbtns"><button id="assist_btn" title="打开全局项目助手（只读诊断与受控动作建议）">项目助手</button><button id="theme_btn" title="切换主题——点一下换下一套">🎨</button><button id="autopilot">🤖 托管</button></span>
   </span>
 </header>
 <div id="uppanel" style="display:none;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px">
@@ -2026,9 +2086,25 @@ try {
   <div style="margin-top:6px;display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end">
     <label>产物路径（留空 = 项目根下的 <code>产物/</code>）<br>
       <input id="dv_dir" type="text" size="46" placeholder="留空 → <项目根>/产物/" style="background:#0d1117;color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:4px">
-      <button id="dv_pick" title="点着选一个目录——由服务端列目录">📁 选…</button></label>
+      <button id="dv_pick" title="弹出系统文件夹选择框（不可用时自动切回内置目录浏览）">📁 选…</button></label>
     <label>当前模板<br>
       <span id="dv_template_desc" style="color:var(--dim);font-size:12px;display:inline-block;max-width:36ch"></span></label>
+    <span id="dv_en_meta" style="display:none;gap:10px;align-items:flex-end;flex-wrap:wrap">
+      <label>队号<br>
+        <input id="dv_team" type="text" size="14" placeholder="如 2600001" style="background:#0d1117;color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:4px"></label>
+      <label>题号<br>
+        <select id="dv_prob" style="background:#0d1117;color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:4px">
+          <option value="auto">auto</option>
+          <option value="A">A</option>
+          <option value="B">B</option>
+          <option value="C">C</option>
+          <option value="D">D</option>
+          <option value="E">E</option>
+          <option value="F">F</option>
+        </select></label>
+      <label>年份<br>
+        <input id="dv_year" type="text" size="6" maxlength="4" placeholder="2026" style="background:#0d1117;color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:4px"></label>
+    </span>
     <button id="dv_archive" title="把两个「最新」（提交作品/最新作品、各阶段产物/最新产物）整目录改名成 <产物>/&lt;名称_日期_时间&gt;/（名称留空则只用时间），再新建两个空的">📦 归档本题并换新</button>
     <button id="dv_wipe" style="color:var(--fail);border-color:#5a2a2a" title="**不归档**，直接把本题的产物与状态删掉（题面与附件保留）。不可恢复">🗑 不归档删除本题</button>
     <button id="dv_wipe_all" style="color:var(--fail);border-color:#5a2a2a" title="把这道题在机器上留下的一切删干净：产物/reports/code/figures/paper/demo、request/（题面与附件）、data/、runtime 状态。**框架与脚本一个不动**。不可恢复，删完要重新上传赛题">🧨 删除全部内容</button>
@@ -2070,7 +2146,11 @@ try {
     <button id="dc_confirm" class="primary" style="display:none" title="把我核对/改过的题面与分类落到盘上，然后从 ① 文献定向 开始跑链，并自动开启一键托管">✓ 确认并开始跑链</button>
     <button id="dc_attest" title="逐条列出要改哪儿（文件:行 + 上下文 + 判词），改完再点「我已修好并重试」">🛠 手工修复</button>
     <button id="dc_disclose">🔶 接受并披露</button>
+    <button id="dc_arbitrate" style="display:none" title="拉起按需只读仲裁，核对上游冻结证据并给出三态裁决">⚖ 运行只读仲裁</button>
+    <button id="dc_dismiss" style="display:none" title="确认下游误判并放行下一阶段（记录 waivers.json）">✓ 驳回误判并继续</button>
+    <button id="dc_local_fix" style="display:none" title="按冻结事实源交 ⑬ 在本域内定点修正">🔧 本域定点修（⑬）</button>
   </div>
+  <div id="dc_arb_box"></div>
   <div id="dc_msg" style="font-size:12px;color:var(--acc);margin-top:7px"></div>
   <div style="font-size:11px;color:var(--dim);margin-top:6px">
     「接受并披露」= 认下已知残余，如实写进论文；「手工修复」= 逐条给出**改哪儿**（文件:行 + 上下文 +
@@ -2120,6 +2200,7 @@ try {
     <div class="tabs">
       <button data-v="log" class="on">运行日志</button>
       <button data-v="md">报告查看</button>
+      <button data-v="board">门禁看板<span id="board_badge"></span></button>
       <button data-v="fig">图片</button>
       <button data-v="pdf">📕 PDF</button>
     </div>
@@ -2212,6 +2293,26 @@ try {
   </div>
 </div>
 
+<aside id="assist_drawer" aria-label="全局项目助手">
+  <div class="as-head">
+    <span>全局项目助手（只读诊断）</span>
+    <span id="assist_ctx" class="as-zchip" style="margin-left:auto" title="上下文占用超过 50% 自动压缩">上下文 0%</span>
+    <button id="assist_refresh" style="font-size:11.5px;padding:2px 8px">刷新快照</button>
+    <button id="assist_clear" style="font-size:11.5px;padding:2px 8px">清空</button>
+    <button id="assist_close" style="font-size:11.5px;padding:2px 8px">✕</button>
+  </div>
+  <div id="assist_zones" class="as-zones"></div>
+  <div class="as-quick">
+    <button type="button" onclick="sendAssist('当前卡在哪？为什么会停在这里？')">当前卡在哪？</button>
+    <button type="button" onclick="sendAssist('分析当前门禁是否误判，对比上游冻结证据给建议')">是否误判？</button>
+    <button type="button" onclick="sendAssist('汇总 Z1–Z5 各域进度和当前待修项')">五域总览</button>
+  </div>
+  <div id="assist_feed"><div class="as-msg bot">你可以随时问我项目全局进度、当前门禁卡点是否误判，或让我给出受控的一步动作建议。</div></div>
+  <div class="as-foot">
+    <textarea id="assist_in" placeholder="问项目全局状态、卡点或仲裁建议（Enter 发送，Shift+Enter 换行）"></textarea>
+    <button id="assist_send" class="primary">发送</button>
+  </div>
+</aside>
 <script>
 const $=id=>document.getElementById(id), view=$('view');
 // 上传
@@ -2290,6 +2391,16 @@ function fillDelivery(d){
     const t=(d.templates||[]).find(x=>x.id===(sel&&sel.value));
     desc.textContent=t?(t.description||t.label||''):'';
   }
+  const enMeta=$('dv_en_meta');
+  if(enMeta){
+    const curTpl=(sel&&sel.value)||d.template||'';
+    const isEn=curTpl.startsWith('en/');
+    enMeta.style.display=isEn?'inline-flex':'none';
+    const tm=$('dv_team'), pr=$('dv_prob'), yr=$('dv_year');
+    if(tm && document.activeElement!==tm && !tm.dataset.dirty) tm.value=d.team_number||'';
+    if(pr && document.activeElement!==pr && !pr.dataset.dirty) pr.value=d.problem_chosen||'auto';
+    if(yr && document.activeElement!==yr && !yr.dataset.dirty) yr.value=d.contest_year||'';
+  }
   const tbtn=$('template_btn');
   if(tbtn && sel){
     const cur=sel.selectedOptions && sel.selectedOptions[0];
@@ -2349,14 +2460,44 @@ async function refreshDelivery(){
 //   必须交：`run_all` 默认从 ① 走、靠回执跳过；上游门禁若是"裁决过期"会被当场真跑一遍，
 //   「从 ⑨ 重跑」就会卡在 ⑤。
 function dvPayload(from){ const o={output_dir:$('dv_dir').value};
-  const sel=$('dv_template'); if(sel && sel.value) o.template=sel.value;
+  const sel=$('dv_template');
+  if(sel && sel.value){
+    o.template=sel.value;
+    if(sel.value.startsWith('en/')){
+      const tm=$('dv_team'), pr=$('dv_prob'), yr=$('dv_year');
+      if(tm) o.team_number=tm.value.trim();
+      if(pr) o.problem_chosen=pr.value;
+      if(yr) o.contest_year=yr.value.trim();
+    }
+  }
   if(from) o.from_stage=from; return JSON.stringify(o); }
 $('delivbtn').onclick=toggleDelivery;      // 与 delivchip 同一出口，见 toggleDelivery 的说明
 
 // 产物设置两个输入框的「改脏」标记（见 fillDelivery：失焦后被轮询回写会让 ▶ 落到旧目录）。
 // 用户一敲键盘就置脏，保存成功/归档成功时清掉。
-['dv_dir'].forEach(id=>{ const el=$(id); if(el) el.addEventListener('input',()=>{ el.dataset.dirty='1'; }); });
-function clearDeliveryDirty(){ ['dv_dir'].forEach(id=>{ const el=$(id); if(el) delete el.dataset.dirty; }); }
+['dv_dir','dv_team','dv_year'].forEach(id=>{ const el=$(id); if(el) el.addEventListener('input',()=>{ el.dataset.dirty='1'; }); });
+function clearDeliveryDirty(){ ['dv_dir','dv_team','dv_prob','dv_year'].forEach(id=>{ const el=$(id); if(el) delete el.dataset.dirty; }); }
+async function saveEnMeta(){
+  const sel=$('dv_template');
+  if(!sel || !sel.value.startsWith('en/')) return;
+  const tm=$('dv_team'), pr=$('dv_prob'), yr=$('dv_year');
+  try{
+    const r=await fetch('/api/delivery',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        team_number:tm?tm.value.trim():'',
+        problem_chosen:pr?pr.value:'auto',
+        contest_year:yr?yr.value.trim():''
+      })});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){ $('dv_msg').textContent='⚠ '+(d.detail||('HTTP '+r.status)); return; }
+    clearDeliveryDirty();
+    refreshDelivery();
+  }catch(e){ $('dv_msg').textContent='⚠ '+e.message; }
+}
+['dv_team','dv_prob','dv_year'].forEach(id=>{
+  const el=$(id);
+  if(el) el.addEventListener('change',()=>{ el.dataset.dirty='1'; saveEnMeta(); });
+});
 
 // 一键托管（右上角）。开着时：阶段超时自动延长、有推荐目标时自动按其回退。
 $('autopilot').onclick=async()=>{
@@ -2793,9 +2934,21 @@ function fillAutopilot(on){
 //   `ReferenceError: Cannot access '_lastDone' before initialization`，
 //   整段脚本停摆、面板全空。声明在使用点之前，这类窗口就不存在。
 let _lastDone=null;
+let _boardFilter='all', _boardShowAdv=false, _boardData=null, _boardReqTok=0, _boardPollAt=0;
+let _assistOpen=false, _assistHistory=[], _assistSummary='', _assistBusy=false;
+function updateBoardBadge(counts){
+  const b=$('board_badge'); if(!b) return;
+  const active=(counts&&counts.active)||0;
+  const blocked=(counts&&counts.blocked)||0;
+  if(!active){ b.style.display='none'; b.classList.remove('hot'); b.textContent=''; return; }
+  b.style.display='inline-block';
+  b.textContent=String(active);
+  b.classList.toggle('hot', blocked>0);
+}
 function renderStages(st){
   if(!st || typeof st!=='object' || !st.stages) return;
   fillAutopilot(!!st.autopilot);
+  updateBoardBadge(st.board_counts);
   const isFailed=s=>['failed','blocked','unverified'].includes(s)||String(s).startsWith('exit');
   const pend=st&&st.pending;
   // 先算出每一行**该长什么样**（外层的 class 与内容分开，class 变化不该重建 innerHTML）
@@ -2892,6 +3045,7 @@ function renderStages(st){
   $('cleanup').style.display = st.can_cleanup ? '' : 'none';
   renderDecision(st);
   _tickTimer();
+  if(curTab==='board' && (Date.now()-_boardPollAt)>1500){ _boardPollAt=Date.now(); loadBoard(); }
 }
 
 let _upstreamReviewsSig;
@@ -3014,6 +3168,7 @@ function renderDecision(st){
   const sig=JSON.stringify([p.stage,p.kind,p.status,p.verdict,acts,p.reason,p.recommended,
                             p.recommended_source,p.attest_default,p.retry_cap_default,
                             p.retry_extra_default,p.retry_extra_max,p.retry_cap_max,
+                            p.prior_gate_miss,p.prior_gate_miss_target,p.arbitration,
                             // ⓪ 读题：分类表/AI 事实也要进签名 —— 否则"同一盏灯、文件清单变了"
                             // （例如用户在别处改了盘上的原件）时面板不重画，显示的是旧表。
                             p.files,p.facts,
@@ -3166,6 +3321,28 @@ function renderDecision(st){
   // 下拉改选后要跟着重算，所以把 onchange 也接上（每次渲染重设一次，幂等）。
   $('dc_stage').onchange = ()=> syncDecideButtons(_lastP);
   syncDecideButtons(p, acts);
+  const arbBox=$('dc_arb_box');
+  if(arbBox){
+    if(p.arbitration){
+      const a=p.arbitration;
+      arbBox.style.display='block';
+      arbBox.innerHTML='<b>⚖ 只读仲裁结论：'+esc(a.verdict||'')+'</b>'
+        +(a.is_redline?' <span style="color:var(--fail)">（红线）</span>':'')
+        +'<div style="margin-top:3px">'+esc(a.rationale||'')+'</div>'
+        +(a.repair_hint?'<div style="color:var(--dim);margin-top:2px">建议修法：'+esc(a.repair_hint)+'</div>':'');
+    }else if(p.prior_gate_miss){
+      arbBox.style.display='block';
+      arbBox.innerHTML='<b>🛡 已拦截跨域回退</b>：当前阶段属于 <code>'+esc(p.zone||'')+'</code>，'
+        +'质疑指向前序域 <code>'+esc(p.prior_gate_miss_zone||'')+' ('+esc(p.prior_gate_miss_target||'')+')</code>。'
+        +'可点「运行只读仲裁」对照上游冻结证据分流，或人工选择「驳回误判 / 本域定点修」。';
+    }else{
+      arbBox.style.display='none';
+      arbBox.innerHTML='';
+    }
+  }
+  if($('dc_arbitrate')) $('dc_arbitrate').style.display=(p.prior_gate_miss||p.hold_for_user)?'':'none';
+  if($('dc_dismiss'))   $('dc_dismiss').style.display=acts.includes('dismiss')?'':'none';
+  if($('dc_local_fix')) $('dc_local_fix').style.display=acts.includes('local_fix')?'':'none';
   $('dc_disclose').style.display = acts.includes('disclose')?'':'none';
   // attest 没有可认证的目标（例如卡在门禁上、前面又没有任何可认证阶段）时必须藏起来 ——
   // 否则按钮可点但只会拿到 400「未知的认证目标 None」，界面上没有任何可行动提示。
@@ -3984,8 +4161,83 @@ function setTab(t){ curTab=t; markTabs(t);
       }
       renderFigGrid(); }); }
   else if(t==='pdf'){ loadPDF(); }
+  else if(t==='board'){ loadBoard(); }
   else if(t==='log'){ renderLog(); }
   else { view.className=''; }
+}
+async function loadBoard(){
+  const tok=++_boardReqTok;
+  if(!_boardData){ view.className='boardview'; view.innerHTML='<i style="color:var(--dim)">加载看板…</i>'; }
+  try{
+    const r=await fetch('/api/board');
+    const d=await r.json();
+    if(!r.ok) throw new Error((d&&d.detail)||('HTTP '+r.status));
+    if(tok!==_boardReqTok) return;
+    _boardData=d;
+    updateBoardBadge(d.counts);
+    if(curTab==='board') renderBoard();
+  }catch(e){
+    if(tok!==_boardReqTok || curTab!=='board') return;
+    view.className='boardview';
+    view.innerHTML='<div class="fileerr">⚠ 看板读取失败：'+esc((e&&e.message)||'请求失败')
+      +'<br><button onclick="loadBoard()">重试</button></div>';
+  }
+}
+function renderBoard(){
+  view.className='boardview';
+  const d=_boardData||{columns:{ready:[],running:[],blocked:[],done:[]},advisories:[],counts:{}};
+  const cols=d.columns||{};
+  const matchFilter=c=>{
+    if(_boardFilter==='gate') return c.kind==='gate';
+    if(_boardFilter==='figure') return c.kind==='figure';
+    if(_boardFilter==='arbitration') return c.kind==='arbitration';
+    return true;
+  };
+  const colDefs=[
+    {k:'ready', t:'待处理 Ready'},
+    {k:'running', t:'处理中 Running'},
+    {k:'blocked', t:'阻塞/人工 Blocked'},
+    {k:'done', t:'已闭环 Done'},
+  ];
+  const cardHtml=c=>{
+    const rnd=(c.max_rounds>0)?`第 ${c.rounds}/${c.max_rounds} 轮`:'';
+    const act=[];
+    if(c.report) act.push(`<a href="#" onclick="openFile('${esc(c.report)}');return false">查看 ${esc(c.report.split('/').pop())}</a>`);
+    if(c.image) act.push(`<a href="#" onclick="openFigure('${esc(c.image)}');return false">看图 ${esc(c.image.split('/').pop())}</a>`);
+    return `<div class="kb-card kb-tier-${esc(c.tier||'must')} kb-col-${esc(c.column||'ready')}">`
+      +`<div class="kb-card-top"><span class="kb-pill">${esc(c.stage_name||c.stage_id||'')}</span>`
+      +`<span class="kb-pill">${esc(c.tier||'')}</span>`
+      +(c.target?`<span>${esc(c.target)}</span>`:'')
+      +(rnd?`<span>${esc(rnd)}</span>`:'')
+      +`</div>`
+      +`<div class="kb-card-sum">${esc(c.summary||'')}</div>`
+      +(c.evidence?`<div class="kb-card-ev">${esc(c.evidence)}</div>`:'')
+      +(act.length?`<div class="kb-card-act">${act.join('')}</div>`:'')
+      +`</div>`;
+  };
+  const advList=(d.advisories||[]).filter(matchFilter);
+  const bar=`<div class="kb-bar">`
+    +`<span class="kb-seg">`
+    +`<button class="${_boardFilter==='all'?'on':''}" onclick="_boardFilter='all';renderBoard()">全部</button>`
+    +`<button class="${_boardFilter==='gate'?'on':''}" onclick="_boardFilter='gate';renderBoard()">门禁判词</button>`
+    +`<button class="${_boardFilter==='figure'?'on':''}" onclick="_boardFilter='figure';renderBoard()">图表任务</button>`
+    +`<button class="${_boardFilter==='arbitration'?'on':''}" onclick="_boardFilter='arbitration';renderBoard()">跨域仲裁</button>`
+    +`</span>`
+    +`<label style="display:inline-flex;align-items:center;gap:4px;color:var(--dim);cursor:pointer">`
+    +`<input type="checkbox" ${_boardShowAdv?'checked':''} onchange="_boardShowAdv=this.checked;renderBoard()">显示可选建议 (${advList.length})</label>`
+    +`<button onclick="loadBoard()">刷新</button>`
+    +`</div>`;
+  const grid=`<div class="kb-grid">`+colDefs.map(cd=>{
+    const items=(cols[cd.k]||[]).filter(matchFilter);
+    return `<div class="kb-col"><div class="kb-col-h"><span>${cd.t}</span><span class="kb-cnt">${items.length}</span></div>`
+      +(items.length?items.map(cardHtml).join(''):'<div class="kb-empty">（空）</div>')
+      +`</div>`;
+  }).join('')+`</div>`;
+  const advHtml=(_boardShowAdv && advList.length)
+    ? `<div style="margin-top:14px"><div class="kb-col-h"><span>可选建议 Advisories</span><span class="kb-cnt">${advList.length}</span></div>`
+      +advList.map(cardHtml).join('')+`</div>`
+    : '';
+  view.innerHTML=bar+grid+advHtml;
 }
 async function loadPDF(){
   view.className=''; view.innerHTML='<i style="color:var(--dim)">加载论文 PDF…</i>';
@@ -4304,7 +4556,42 @@ function dpOpen(){
   dpBrowse($('dv_dir').value.trim() || ((lastSt&&lastSt.delivery&&lastSt.delivery.resolved)||''));
 }
 function dpClose(){ $('dirpop').style.display='none'; }
-$('dv_pick').onclick=dpOpen;
+async function dvPickDir(){
+  const btn=$('dv_pick');
+  if(!btn || btn.disabled) return;
+  const orig=btn.textContent;
+  btn.disabled=true;
+  btn.textContent='选择中…';
+  try{
+    const initDir=$('dv_dir').value.trim() || ((lastSt&&lastSt.delivery&&lastSt.delivery.resolved)||'');
+    const r=await fetch('/api/pick_dir',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({initial_dir:initDir})
+    });
+    const d=await r.json().catch(()=>({}));
+    if(r.status===400 || r.status===409){
+      $('dv_msg').textContent='⚠ '+(d.detail||('HTTP '+r.status));
+      return;
+    }
+    if(!r.ok || d.fallback){
+      dpOpen();
+      return;
+    }
+    if(d.cancelled) return;
+    if(d.ok && d.path){
+      $('dv_dir').value=d.path;
+      $('dv_dir').dataset.dirty='1';
+      $('dv_msg').textContent='选中：'+d.path+'（点「📦 归档本题并换新」或开始跑链时会一起存下来）';
+    }
+  }catch(e){
+    dpOpen();
+  }finally{
+    btn.disabled=false;
+    btn.textContent=orig;
+  }
+}
+$('dv_pick').onclick=dvPickDir;
 $('dp_close').onclick=dpClose;
 $('dp_list').addEventListener('click',e=>{
   const row=e.target.closest('[data-dp]'); if(!row) return;
@@ -4588,6 +4875,136 @@ _iconizeAll();
 $('gh_close').onclick=()=>{$('ghmodal').style.display='none'};
 $('ghmodal').onclick=(e)=>{ if(e.target===$('ghmodal')) $('ghmodal').style.display='none' };
 addEventListener('keydown',(e)=>{ if(e.key==='Escape') $('ghmodal').style.display='none' });
+
+if($('dc_arbitrate')) $('dc_arbitrate').onclick=async()=>{
+  $('dc_msg').textContent='⚖ 正在运行只读仲裁…';
+  try{
+    const r=await fetch('/api/arbitrate',{method:'POST'});
+    const d=await r.json();
+    if(!r.ok) throw new Error(d.detail||('HTTP '+r.status));
+    $('dc_msg').textContent='⚖ 仲裁完成：'+((d.arbitration&&d.arbitration.verdict)||'');
+    _decSig=null;
+    await loadState();
+  }catch(e){ $('dc_msg').textContent='⚠ 仲裁失败：'+((e&&e.message)||e); }
+};
+if($('dc_dismiss')) $('dc_dismiss').onclick=()=>decide('dismiss');
+if($('dc_local_fix')) $('dc_local_fix').onclick=()=>decide('local_fix',{stage:'fix'});
+
+function toggleAssist(force){
+  _assistOpen = (typeof force==='boolean') ? force : !_assistOpen;
+  $('assist_drawer').classList.toggle('open', _assistOpen);
+  if(_assistOpen) refreshAssistSnapshot();
+}
+async function refreshAssistSnapshot(){
+  try{
+    const r=await fetch('/api/assistant/snapshot');
+    const s=await r.json();
+    $('assist_zones').innerHTML=(s.zones||[]).map(z=>
+      `<span class="as-zchip ${z.complete?'ok':''}" title="${esc(z.label||'')}">${esc(z.id)} ${z.done}/${z.total}</span>`
+    ).join('');
+  }catch(e){}
+}
+function _appendAssistMsg(role, text, actions){
+  const box=$('assist_feed');
+  const div=document.createElement('div');
+  div.className='as-msg '+role;
+  div.textContent=text||'';
+  if(Array.isArray(actions) && actions.length){
+    const bar=document.createElement('div');
+    bar.className='as-acts';
+    actions.forEach(act=>{
+      const b=document.createElement('button');
+      b.textContent=act.label||act.type||'执行';
+      b.onclick=()=>runAssistAction(act);
+      bar.appendChild(b);
+    });
+    div.appendChild(bar);
+  }
+  box.appendChild(div);
+  box.scrollTop=box.scrollHeight;
+}
+async function runAssistAction(act){
+  if(!act || !act.type) return;
+  if(act.type==='open_board'){ setTab('board'); return; }
+  if(act.type==='open_file' && act.path){ openFile(act.path); return; }
+  if(act.type==='arbitrate'){
+    if(!confirm('确认对当前挂起黄灯运行只读仲裁？')) return;
+    await fetch('/api/arbitrate',{method:'POST'});
+    await loadState();
+    return;
+  }
+  if(act.type==='decision'){
+    if(!confirm('确认执行受控动作：'+(act.label||act.action)+'？')) return;
+    await fetch('/api/decision',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:act.action,stage:act.stage||null,note:act.note||''})
+    });
+    await loadState();
+    return;
+  }
+  if(act.type==='redo' && act.stage){
+    if(!confirm('确认从阶段 '+act.stage+' 重跑？')) return;
+    await fetch('/api/redo',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({stage:act.stage})
+    });
+    await loadState();
+  }
+}
+async function sendAssist(preset){
+  if(_assistBusy) return;
+  const inp=$('assist_in');
+  const msg=String(preset!=null?preset:(inp?inp.value:'')).trim();
+  if(!msg) return;
+  if(preset==null && inp) inp.value='';
+  _appendAssistMsg('user', msg);
+  const histToSend=_assistHistory.slice();
+  _assistBusy=true;
+  if($('assist_send')) $('assist_send').disabled=true;
+  try{
+    const r=await fetch('/api/assistant/chat',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message:msg,history:histToSend,summary:_assistSummary})
+    });
+    const d=await r.json();
+    if(d&&typeof d.summary==='string') _assistSummary=d.summary;
+    const reply=(d&&d.reply)||'（无返回）';
+    if(d&&Array.isArray(d.history)){
+      _assistHistory=d.history;
+    }else{
+      _assistHistory.push({role:'user',content:msg},{role:'assistant',content:reply});
+    }
+    if(d&&d.compacted){
+      _appendAssistMsg('bot','🗜 上下文已超过 50%，已自动压缩早期对话为摘要。');
+    }
+    _appendAssistMsg('bot', reply, (d&&d.actions)||[]);
+    if($('assist_ctx')&&d&&d.context&&typeof d.context.ratio==='number'){
+      const pct=Math.min(100,Math.round(d.context.ratio*100));
+      $('assist_ctx').textContent='上下文 '+pct+'%';
+      $('assist_ctx').classList.toggle('ok', !d.compacted && pct<50);
+    }
+    if(d&&d.snapshot&&Array.isArray(d.snapshot.zones)){
+      $('assist_zones').innerHTML=d.snapshot.zones.map(z=>
+        `<span class="as-zchip ${z.complete?'ok':''}" title="${esc(z.label||'')}">${esc(z.id)} ${z.done}/${z.total}</span>`
+      ).join('');
+    }
+  }catch(e){
+    _appendAssistMsg('bot','⚠ 请求失败：'+((e&&e.message)||e));
+  }finally{
+    _assistBusy=false;
+    if($('assist_send')) $('assist_send').disabled=false;
+  }
+}
+$('assist_btn').onclick=()=>toggleAssist();
+$('assist_close').onclick=()=>toggleAssist(false);
+$('assist_refresh').onclick=()=>refreshAssistSnapshot();
+$('assist_clear').onclick=()=>{
+  _assistHistory=[]; _assistSummary='';
+  if($('assist_feed')) $('assist_feed').innerHTML='<div class="as-msg bot">对话已清空。你可以随时问我项目全局进度、当前门禁卡点是否误判，或让我给出受控的一步动作建议。</div>';
+  if($('assist_ctx')){ $('assist_ctx').textContent='上下文 0%'; $('assist_ctx').classList.remove('ok'); }
+};
+$('assist_send').onclick=()=>sendAssist();
+$('assist_in').onkeydown=(e)=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendAssist(); } };
 
 (async function boot(){
   let st={configured:false};

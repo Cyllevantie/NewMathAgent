@@ -123,6 +123,41 @@ def _effective_category(issue, stage_order=None, tier=None):
     return derived[0]
 
 
+# 五类阶段域（Z1–Z5）单一真相：每域收口后原则上不再跨回前域重跑。
+# 仅保留 Z5(verify) → Z4(fix) 的严格限流（1 轮）纯文字小修相邻域通道。
+ZONES = (
+    ("Z1", "建模与求解冻结域", ("intake", "literature", "analysis", "review", "code", "audit", "robustness")),
+    ("Z2", "可视化冻结域", ("drawio", "figreview")),
+    ("Z3", "论文与数学论证域", ("write", "mathproof")),
+    ("Z4", "论文一致性与打磨域", ("cross", "rubric", "fix")),
+    ("Z5", "终版排版与验收交付域", ("format", "verify", "demo")),
+)
+ZONE_OF = {sid: zid for zid, _label, sids in ZONES for sid in sids}
+ZONE_NAMES = {zid: label for zid, label, _sids in ZONES}
+ZONE_RANK = {zid: idx for idx, (zid, _label, _sids) in enumerate(ZONES)}
+POST_Z1_GATES = {"mathproof", "cross", "rubric", "verify"}
+
+
+def stage_zone(stage_id):
+    """返回阶段所属域 id（Z1–Z5），未知阶段返回 None。"""
+    return ZONE_OF.get(str(stage_id or "").strip())
+
+
+def is_cross_zone_backward(stage_id, target_id, *, allow_verify_to_fix=True):
+    """判断 target_id 是否跨出 stage_id 所属域并指向更早的域。
+
+    Z5(verify) → Z4(fix) 是唯一受控的相邻域纯文字小修通道（限 1 轮）；
+    其余跨域回退一律拦截为 prior_gate_miss。
+    """
+    src_z = stage_zone(stage_id)
+    tgt_z = stage_zone(target_id)
+    if not src_z or not tgt_z:
+        return False
+    if allow_verify_to_fix and stage_id == "verify" and target_id == "fix":
+        return False
+    return ZONE_RANK[tgt_z] < ZONE_RANK[src_z]
+
+
 REQUIRED = {
     "review": ["task_fidelity", "quantifiers", "stochastic_semantics", "model_assumptions",
                # 设计层数学/证明义务：恒等式、前提、端点/覆盖、协议 well-defined；③ 判、② 修。
@@ -133,28 +168,19 @@ REQUIRED = {
               "result_proof",
               # `claim_scope` 是 audit **唯一**能发 REVISE_CLAIM 的通道，也是它唯一
               #   不被反推表改写的检查项 —— 它**刻意不在** RESULT_CHECK_CATEGORY 里。
-              #   没有它的时候：audit 的 7 项全在反推表里 → 任何 failed 的 category 都会被
-              #   掰回 analysis/code → 「全部未解决项均为 claim」永不成立 → REVISE_CLAIM
-              #   不可达；一份合法的"结论需降级表述"审计要么被判 UNVERIFIED 卡住（不填
-              #   issue 时），要么被转成回 code 重算（填了 issue 时）—— 而它本意只是改一句话。
               "claim_scope"],
-    "mathproof": ["proof_validity", "proof_applicability", "optimality", "narrative_consistency"],
-    "cross": ["task_fidelity", "comparison_validity", "narrative_consistency"],
-    # ⑮ 只做**终件确认**：内容审查（题意/最优性/证明适用性/文本/结构/数值/引用）
-    #   已在 ③/⑤/⑥/⑧/⑨/⑩/⑪ 收口（见 skills/15Verification/SKILL.md）。这里只留四条终件判据：
-    #   · task_fidelity：终件与原题/已认证稿的**抽查**闭合（发现前序漏检时用，不重做全量）；
-    #   · narrative_consistency：最终 PDF/源与 ⑨/⑩/⑪ 认证稿一致（防 ⑭ 越界改内容）；
-    #   · figure_coverage / content_coverage：终件图集与提交包完整。
-    "verify": ["task_fidelity", "narrative_consistency",
-               "figure_coverage", "content_coverage"],
+    # Z3(⑩): 只审论文推导与证明有效/适用性及论文内叙述一致；optimality 已在 Z1 ⑤ 收口。
+    "mathproof": ["proof_validity", "proof_applicability", "narrative_consistency"],
+    # Z4(⑪): 只审论文内跨问一致性（摘要/正文/表/图注/结论的数值与口径自洽）；
+    #   task_fidelity / comparison_validity 已在 Z1 出口冻结，不再在 Z4 重开。
+    "cross": ["narrative_consistency"],
+    # Z5(⑮): 终件确认（版式/页数/图件/提交包与防 ⑭ 越界改坏正文），不再重查 task_fidelity。
+    "verify": ["narrative_consistency", "figure_coverage", "content_coverage"],
     # 评分标终审是**风味门禁**，不是第二个内容审计：模型/结果/稳健性/证明/跨问一致性
     #   由 ③/⑤/⑥/⑩/⑪ 各自检查，⑫ 只读它们的最终裁决并信任。⑫ 自己只判三件事：
     #   · rubric_trace：AI 痕迹/文风（只改表达，不改题目取舍、数值、模型与结论）；
     #   · rubric_paper_adaptation：论文呈现层（题目、摘要、假设、符号、结论表述）是否写清写一致；
     #   · rubric_redline：论文侧合规红线（AI 说明、匿名、模板/页数、引用格式）。
-    #   缺了这个键，enforce 会在 `if stage not in REQUIRED` 处**原样放行** —— 门禁静默空转。
-    #   模型/结果类判词不再进 ⑫：上游 PASS 即信任；发现矛盾只记 advisory「前序漏检」，
-    #   不拦链、不回退生产阶段（`_rubric_route` 的 offscope 分支转人工）。
     "rubric": ["rubric_paper_adaptation", "rubric_trace", "rubric_redline"],
 }
 PASS = {"PASS", "APPROVED", "CLEAN"}
@@ -495,9 +521,9 @@ def enforce(root, stage, decision, stage_order):
             if not isinstance(adv, dict):
                 raise _VerdictError("advisories 的每一项必须是对象")
             cat = adv.get("category")
-            # ⑫ 的「前序门禁漏检」专用 advisory：允许用生产类别（validation/constraint_model…）
-            #   描述 ③/⑤ 负责的问题；它不路由、不拦链，只作为硬建议留在面板上。
-            if stage == "rubric" and adv.get("prior_gate_miss"):
+            # 后序域门禁（⑩/⑪/⑫/⑮）的「前序门禁漏检」专用 advisory：允许用生产类别
+            # （validation/constraint_model…）描述上游域负责的问题；它不路由、不拦链，只作硬建议留痕。
+            if stage in POST_Z1_GATES and adv.get("prior_gate_miss"):
                 if str(adv.get("severity") or "").lower() not in {"hard", "must", "fatal"}:
                     raise _VerdictError(
                         f"advisory {adv.get('id')!r} 标了 prior_gate_miss，severity 必须是 hard"
@@ -506,7 +532,7 @@ def enforce(root, stage, decision, stage_order):
                 if not isinstance(why, str) or not why.strip():
                     raise _VerdictError(
                         f"advisory {adv.get('id')!r} 标了 prior_gate_miss，必须写 "
-                        f"`why_not_blocking`（说明它由哪一关负责、⑫ 为何不回退）")
+                        f"`why_not_blocking`（说明它由哪一关负责、{stage} 为何不跨域回退）")
                 continue
             if cat not in OPTIONAL_OK:
                 raise _VerdictError(
@@ -650,64 +676,82 @@ def enforce(root, stage, decision, stage_order):
             current = stage_order.index(stage)
             if stage == "rubric":
                 return _rubric_route(decision, typed, stage_order, current)
+            # Z4 统一（⑪ cross）：只处理论文内一致性。
+            #   · claim/proof → REVISE_CLAIM（由驱动交 ⑬ fix 域内定点修）；
+            #   · presentation → 延后给 Z5(⑭ format)；
+            #   · 任何指向 Z1/Z2/Z3 的上游类别 → prior_gate_miss_requires_human（绝不自动回退前域）。
+            if stage == "cross":
+                claim_items = [i for i in typed if i["category"] in {"claim", "proof"}]
+                pres_items = [i for i in typed if i["category"] == "presentation"]
+                upstream_items = [i for i in typed if i not in claim_items and i not in pres_items]
+                if upstream_items:
+                    first_tgt = min((TARGETS[i["category"]] for i in upstream_items),
+                                    key=stage_order.index)
+                    return dict(decision, issues=typed, status="FAIL",
+                                reason="prior_gate_miss_requires_human", target=None,
+                                hold_for_user=True, prior_gate_miss=True,
+                                prior_gate_miss_target=first_tgt,
+                                prior_gate_miss_zone=stage_zone(first_tgt))
+                deferred = [dict(i, deferred=True) for i in pres_items]
+                existing_adv = [dict(a, deferred=True)
+                                for a in (decision.get("advisories") or []) if isinstance(a, dict)]
+                if claim_items:
+                    result = dict(decision, issues=claim_items, status="REVISE_CLAIM",
+                                  reason="content_repair_required")
+                    if deferred or existing_adv:
+                        result["advisories"] = existing_adv + deferred
+                    result.pop("target", None)
+                    return result
+                return dict(decision, issues=[], status="PASS",
+                            reason="advisories_deferred",
+                            advisories=existing_adv + deferred)
+            # Z5 选 B（⑮ verify）：绝不回 ⑨ 及以前。
+            #   · 纯 claim → REVISE_CLAIM（由驱动走 ⑮→⑬ 相邻域限 1 轮小修）；
+            #   · presentation（或混合 presentation + claim）→ NEEDS_FIX target="format"；
+            #   · 任何 Z1/Z2/Z3（及非 claim 上游类别）→ prior_gate_miss_requires_human。
+            if stage == "verify":
+                claim_items = [i for i in typed if i["category"] == "claim"]
+                pres_items = [i for i in typed if i["category"] == "presentation"]
+                upstream_items = [i for i in typed if i not in claim_items and i not in pres_items]
+                if upstream_items:
+                    first_tgt = min((TARGETS[i["category"]] for i in upstream_items),
+                                    key=stage_order.index)
+                    return dict(decision, issues=typed, status="FAIL",
+                                reason="prior_gate_miss_requires_human", target=None,
+                                hold_for_user=True, prior_gate_miss=True,
+                                prior_gate_miss_target=first_tgt,
+                                prior_gate_miss_zone=stage_zone(first_tgt))
+                if not pres_items and claim_items:
+                    result = dict(decision, issues=claim_items, status="REVISE_CLAIM",
+                                  reason="content_repair_required")
+                    result.pop("target", None)
+                    return result
+                return dict(decision, issues=typed, target="format", status="NEEDS_FIX",
+                            reason="content_repair_required")
             # `claim` 只能从「检查项不在 RESULT_CHECK_CATEGORY 里」产生，
             #   而 audit 的 REQUIRED 里有 `claim_scope`（唯一一项非反推类）——
             #   审查者对它填 category=claim 时会落到这里，交出有条件放行而不是回退重算。
-            #   其余门禁的通道是 narrative_consistency / figure_coverage / content_coverage。
             claim_only = all(i["category"] == "claim" for i in typed)
-            # cross 也走「纯 claim ⇒ 交写作、不拦链」：两轮判词**全是** `narrative_consistency`
-            #   （文稿表述与数字/图表自洽）+ `category=claim` ⇒ 而 `severity` 在驱动里算出来
-            #   **没人读**（见上面那行 `severity = ...`）⇒ soft 与 hard 一样拦链
-            #   ⇒ 只要还剩一条措辞级不自洽，整链就停在 ⑪。claim 类判词的出路本来就是
-            #   **交给写作**（REVISE_CLAIM ⇒ `run_all` 把清单塞进 write 的 hint
-            #   「必须逐项落实…后续终验须核查」），不是把链停在这里。
-            #   只有**全部**条目都是 claim 才走这条：判词挂在 `task_fidelity` /
-            #   `comparison_validity` 上时，反推表会把它拨成 task_interpretation / validation
-            #   ⇒ 不是纯 claim ⇒ 照旧 NEEDS_FIX、照旧拦链。
-            # `verify` 也走这条：
-            #   ⑮ 的 REQUIRED 里 `content_coverage` / `narrative_consistency` 两条**不在**
-            #   反推表里 ⇒ 审查者填 claim 就留得住 ⇒ 纯 claim 时可走"交写作"。
-            #   这类判词常是**文字级**（例如漏登记一个量 / 「已证明」缺推导指针），
-            #   若因为"没有后续写作阶段"被迫回退 ⑨ 重写整篇，代价是 ≈2h。
-            #   它的出路与 audit/cross **不同**：那两个后面有 `write`，所以交给 write；
-            #   ⑮ 后面没有 ⇒ 由 `run_all` 交给 ⑬ 定点改写、改完回 ⑮ 复评（与 ⑫↔⑬ 同一套）。
-            if stage in {"audit", "cross", "verify"} and claim_only:
+            if stage == "audit" and claim_only:
                 # 纯 claim：显式交接给写作（不是向后返修请求）
                 result = dict(decision, issues=typed, status="REVISE_CLAIM",
                               reason="content_repair_required")
                 result.pop("target", None)
                 return result
-            # 不变量（**机制已核实，不是"producer 都排在门禁之前"**）：
-            # 模型类 category 不会漏放，靠的**不是**「它们的 producer 都排在门禁之前」——
-            # review(第 2 位) 与 implementation/data_integrity/validation(→code=第 3 位)
-            # 恰好相反。真正起作用的是 `_effective_category` 的错分类防护：五个门禁的
-            # REQUIRED 检查项**全部**在 RESULT_CHECK_CATEGORY 里，于是任何 failed 的类别
-            # 都会被反推成 analysis/code 这类，必然落在 backward 侧。
-            # 穷举 5 门禁 × 全部必查项 × 11 个 category（264 组合）：forward 命中数为 0，
-            # 所以下面 `if not backward:` 那条 advisories_deferred 分支**当前不可达**
-            # （留着是为将来新增「producer 排在门禁之后」的类别）。
-            # 改动 STAGES 顺序、TARGETS 或 REQUIRED 时，这条要**重新穷举核**，不要信注释。
             backward = [i for i in typed if stage_order.index(TARGETS[i["category"]]) < current]
             forward = [i for i in typed if stage_order.index(TARGETS[i["category"]]) >= current]
             if not backward:
-                # 本阶段无向后返修项（仅当非 HARD_CHECK_CATEGORY 的检查在早期门禁失败时才可能）：
-                # 延后到目标阶段处理，本关放行但留痕（advisories 由驱动投递到 TARGETS[category]）。
                 return dict(decision, issues=[], status="PASS", reason="advisories_deferred",
                             advisories=[dict(i, deferred=True) for i in forward])
-            # 取「最早的生产阶段」时**先把 claim 排除**：
-            #   claim 的正当出路是"交给写作 / 交给 ⑬ 定点改写"（最便宜），不该把**整单**
-            #   拽回 ⑨ 重写整篇。混合单如：
-            #     「content_coverage→claim」＋「figure_coverage→presentation」
-            #   ⇒ claim→write（第 9 位）比 presentation→format（第 14 位）更早
-            #   ⇒ 会把"几秒级的版式手术"推荐成"重跑 ⑨ 论文撰写（小时级）"，
-            #   与驱动自己的口径直接冲突（`server.py`：「verify 的默认回退目标是
-            #   14Layout-and-format 而不是 9Paper-writing……那是 ⑭ 的活（秒级）」）。
-            #   `pool` 全取自 `backward` ⇒ target 必然仍是**前序**阶段，不会造出非法目标。
-            #   claim 项**仍留在 `issues` 里**（本处不动 `backward`）—— 它只是当轮不再
-            #     决定 target，下一轮复评时它会单独成单、走 claim_only ⇒ 交 ⑬
-            #     （代价：多一次 ⑮ 复评 ≈ 分钟级，而不是 ⑨ 的 ≈2 小时）。
             pool = [i for i in backward if i["category"] != "claim"] or backward
             target = min((TARGETS[i["category"]] for i in pool), key=stage_order.index)
+            if is_cross_zone_backward(stage, target):
+                return dict(decision, issues=backward, status="FAIL",
+                            reason="prior_gate_miss_requires_human", target=None,
+                            hold_for_user=True, prior_gate_miss=True,
+                            prior_gate_miss_target=target,
+                            prior_gate_miss_zone=stage_zone(target),
+                            **({"advisories": [dict(i, deferred=True) for i in forward]} if forward else {}))
             result = dict(decision, issues=backward, target=target, status="NEEDS_FIX",
                           reason="content_repair_required")
             if forward:

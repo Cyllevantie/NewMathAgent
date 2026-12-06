@@ -3,11 +3,14 @@ not proof that a person or model actually inspected the image.
 """
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
 import threading
+import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -47,6 +50,50 @@ def load(root):
     return data
 
 
+@contextmanager
+def _process_lock(lock_path: Path, *, timeout: float = 30.0, stale_after: float = 60.0):
+    """Cross-process exclusive file lock with stale-lock recovery."""
+    lock_path = Path(lock_path)
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + max(0.1, float(timeout))
+    delay = 0.02
+    acquired = False
+    try:
+        while True:
+            try:
+                fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                try:
+                    os.write(fd, f"{os.getpid()}\n".encode("ascii", errors="ignore"))
+                finally:
+                    os.close(fd)
+                acquired = True
+                break
+            except FileExistsError:
+                try:
+                    age = time.time() - lock_path.stat().st_mtime
+                except FileNotFoundError:
+                    continue
+                except OSError:
+                    age = 0.0
+                if age > stale_after:
+                    try:
+                        lock_path.unlink(missing_ok=True)
+                        continue
+                    except OSError:
+                        pass
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"获取 {lock_path.name} 超时")
+                time.sleep(delay)
+                delay = min(0.10, delay * 1.5)
+        yield
+    finally:
+        if acquired:
+            try:
+                lock_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 def _mutate(root, change):
     """改 `figures/manifest.json`：**锁内重读 → 改 → 写**。
 
@@ -61,9 +108,10 @@ def _mutate(root, change):
     （`write_json` 本身已经是原子的 temp+replace，所以这里防的不是写坏，是丢更新。）
     """
     with _MANIFEST_LOCK:
-        data = load(root)
-        change(data)
-        write_json(path_in(root, "figures/manifest.json"), data)
+        with _process_lock(path_in(root, "figures/.manifest.lock")):
+            data = load(root)
+            change(data)
+            write_json(path_in(root, "figures/manifest.json"), data)
 
 
 # 图的**像素**由这几个模块产出 —— 只有它们变了，图才可能变。

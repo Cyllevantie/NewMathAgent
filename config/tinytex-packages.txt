@@ -1,0 +1,37 @@
+# TinyTeX / TeX Live minimal package list for CUMCM, MCM/ICM, and APMCM templates.
+# Install with TinyTeX (`tlmgr`):
+#   PowerShell: tlmgr install (Get-Content config/tinytex-packages.txt | Where-Object { $_ -and -not $_.StartsWith('#') })
+#   Bash:       tlmgr install $(grep -v '^#' config/tinytex-packages.txt | tr '\n' ' ')
+ctex
+xecjk
+unicode-math
+geometry
+hyperref
+amsmath
+amsfonts
+amscls
+tools
+booktabs
+caption
+enumitem
+fancyhdr
+float
+fontspec
+graphics
+lastpage
+listings
+multirow
+newunicodechar
+placeins
+etoolbox
+needspace
+titlesec
+titletoc
+xcolor
+fontsize
+l3kernel
+l3packages
+lm
+lm-math
+zhnumber
+fandol

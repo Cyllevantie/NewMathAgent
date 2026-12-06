@@ -20,13 +20,11 @@ httpx>=0.27
 
 # ---------------- 外部软件----------------
 # Claude Code 整条链的驱动（每阶段跑一次 claude -p）  VSCode/Cursor 扩展或独立 CLI  【硬依赖】
-# XeLaTeX     论文编译                 TeX Live 或 MiKTeX，提供 xelatex    【硬依赖】
-# pdftoppm    PDF 逐页转图（目视验收）  Poppler                             【硬依赖】
-# bash        12Rubric-final 成稿硬错误扫描用的 writing_check.sh  Git Bash（Windows）【硬依赖】
+# XeLaTeX     论文编译（推荐轻量 TinyTeX + config/tinytex-packages.txt，或 MiKTeX / TeX Live） 【硬依赖】
 # SimSun/SimHei/KaiTi  中文论文模板    Windows 中文字体                     【硬依赖】
-# Edge/Chromium 16Web-demo 截图        Microsoft Edge 或 Chromium           【⑯ 需要】
-# Pandoc      导出其他格式             pandoc.org                          【可选】
-# draw.io     画技术路线图             draw.io desktop                     【可选；缺失时记录 renderer=matplotlib】
+# PyMuPDF     PDF 逐页转图（已随上方 Python 包安装，内置 `lib.publication render-pages`，免装 Poppler/pdftoppm）
+# Edge        16Web-demo 截图        Windows 自带 Microsoft Edge（免单独装） 【⑯ 需要】
+# draw.io     画技术路线图           draw.io desktop                     【可选增强；不装也能跑通，自动用 matplotlib 兜底】
 # `python runtime/doctor.py` 核对
 # Claude Code 自动找不到时，在 `.env` 里设 `WEBDRIVER_CLAUDE=<完整路径>`。
 # 配置方法（含 Windows 路径与换机迁移）见 docs/ENVIRONMENT.md。

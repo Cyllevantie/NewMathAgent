@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import copy
 import json
 import math
+import os
 import re
 import sys
+import time
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Sequence
 
@@ -339,11 +343,153 @@ def plot(root: str | Path, figure_id: str, *, final: bool = False, caption: str 
     return result
 
 
+def _plot_worker(task: dict) -> dict:
+    """Render one figure card in a worker process/thread and isolate failures."""
+    t0 = time.monotonic()
+    fid = str(task.get("figure_id") or "")
+    root = str(task.get("root") or "")
+    try:
+        res = plot(
+            root,
+            fid,
+            final=bool(task.get("final", False)),
+            caption=str(task.get("caption") or ""),
+            script=str(task.get("script") or "figures/make_figures.py"),
+            sync_design=False,
+            project_root=task.get("project_root"),
+            allow_duplicate=bool(task.get("allow_duplicate", False)),
+        )
+        packet_path = ""
+        if task.get("review_packet"):
+            templates = Path(task.get("project_root") or PROJECT).resolve()
+            if str(templates) not in sys.path:
+                sys.path.insert(0, str(templates))
+            from lib.visualization.review_packet import build_review_packet
+            rel_pkt = f"reports/FIGURE_REVIEW_PACKET_{fid}.json"
+            build_review_packet(root, figure_ids=[fid], write_path=rel_pkt)
+            packet_path = rel_pkt
+        return {
+            "figure_id": fid,
+            "status": "done",
+            "elapsed_s": round(time.monotonic() - t0, 3),
+            "image": str(res.get("image") or ""),
+            "design": str(res.get("design") or ""),
+            "registered": bool(res.get("registered", False)),
+            "warnings": list(res.get("warnings") or []),
+            "outside_text_count": int(res.get("outside_text_count", 0)),
+            "review_packet": packet_path,
+            "error": "",
+        }
+    except Exception as exc:
+        return {
+            "figure_id": fid,
+            "status": "blocked",
+            "elapsed_s": round(time.monotonic() - t0, 3),
+            "image": "",
+            "design": design_rel(fid) if fid else "",
+            "registered": False,
+            "warnings": [],
+            "outside_text_count": 0,
+            "review_packet": "",
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+
+
+def render_batch(root: str | Path, *, figure_ids: Sequence[str] | None = None,
+                 final: bool = False, captions: dict[str, str] | None = None,
+                 script: str = "figures/make_figures.py",
+                 workers: int | None = None, sync_design: bool = True,
+                 project_root: str | Path | None = None,
+                 allow_duplicate: bool = False,
+                 review_packet: bool = False) -> dict:
+    """Render multiple independent figures in parallel and write reports/FIGURE_BOARD.json."""
+    root_path = Path(root).resolve()
+    if figure_ids is None:
+        fmap = _read_json(_fixed(root_path, "reports/figure_map.json"))
+        targets = [
+            _validate_figure_id(str(row["figure_id"]))
+            for row in (fmap.get("figures") or [])
+            if isinstance(row, dict) and row.get("figure_id")
+        ]
+    else:
+        targets = [_validate_figure_id(fid) for fid in figure_ids]
+    targets = list(dict.fromkeys(targets))
+
+    cap_map = dict(captions or {})
+    cards_by_id: dict[str, dict] = {}
+    tasks: list[dict] = []
+
+    for fid in targets:
+        if sync_design:
+            try:
+                write_figure_designs(root_path, figure_ids=[fid])
+            except Exception as exc:
+                cards_by_id[fid] = {
+                    "figure_id": fid,
+                    "status": "blocked",
+                    "elapsed_s": 0.0,
+                    "image": "",
+                    "design": design_rel(fid),
+                    "registered": False,
+                    "warnings": [],
+                    "outside_text_count": 0,
+                    "review_packet": "",
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+                continue
+        tasks.append({
+            "root": str(root_path),
+            "figure_id": fid,
+            "final": bool(final),
+            "caption": str(cap_map.get(fid) or ""),
+            "script": script,
+            "project_root": str(Path(project_root or PROJECT).resolve()),
+            "allow_duplicate": bool(allow_duplicate),
+            "review_packet": bool(review_packet),
+        })
+
+    if workers is None:
+        workers = min(4, os.cpu_count() or 2)
+    effective_workers = min(max(1, int(workers)), max(1, len(tasks)))
+
+    if effective_workers > 1 and len(tasks) > 1:
+        with concurrent.futures.ProcessPoolExecutor(max_workers=effective_workers) as pool:
+            for card in pool.map(_plot_worker, tasks):
+                cards_by_id[card["figure_id"]] = card
+    else:
+        for task in tasks:
+            card = _plot_worker(task)
+            cards_by_id[card["figure_id"]] = card
+
+    cards = [cards_by_id[fid] for fid in targets]
+    n_done = sum(1 for c in cards if c.get("status") == "done")
+    n_blocked = len(cards) - n_done
+    board = {
+        "schema_version": 1,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "mode": "final" if final else "preview",
+        "workers": effective_workers,
+        "counts": {"done": n_done, "blocked": n_blocked, "total": len(cards)},
+        "ok": n_blocked == 0,
+        "cards": cards,
+    }
+    _atomic_write_bytes(
+        _fixed(root_path, "reports/FIGURE_BOARD.json"),
+        (json.dumps(board, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
+    )
+    return board
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--write-designs", action="store_true")
     parser.add_argument("--figure", help="单个 figure_id")
+    parser.add_argument("--all", action="store_true", help="批量渲染 figure_map 中全部图")
+    parser.add_argument("--figures", default="", help="逗号分隔的多个 figure_id")
+    parser.add_argument("--workers", type=int, default=None, help="并发进程数（默认 min(4, cpu)）")
+    parser.add_argument("--captions", type=Path, default=None, help="JSON 文件：{figure_id: caption}")
+    parser.add_argument("--review-packet", action="store_true", help="批量模式下顺带生成审图证据包")
     parser.add_argument("--final", action="store_true")
     parser.add_argument("--caption", default="")
     parser.add_argument("--script", default="figures/make_figures.py")
@@ -354,8 +500,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         paths = write_figure_designs(args.root)
         print(json.dumps({"ok": True, "designs": [str(p) for p in paths]}, ensure_ascii=False))
         return 0
+    if args.all or args.figures:
+        ids = None if args.all else [s.strip() for s in args.figures.split(",") if s.strip()]
+        cap_map = {}
+        if args.captions is not None:
+            cap_map = _read_json(args.captions)
+        board = render_batch(
+            args.root,
+            figure_ids=ids,
+            final=args.final,
+            captions=cap_map,
+            script=args.script,
+            workers=args.workers,
+            sync_design=not args.no_sync_design,
+            allow_duplicate=args.allow_duplicate,
+            review_packet=args.review_packet,
+        )
+        print(json.dumps(board, ensure_ascii=False, indent=2))
+        return 0 if board.get("ok") else 1
     if not args.figure:
-        parser.error("需要 --figure 或 --write-designs")
+        parser.error("需要 --figure、--figures、--all 或 --write-designs")
     res = plot(
         args.root, args.figure, final=args.final, caption=args.caption,
         script=args.script, sync_design=not args.no_sync_design,

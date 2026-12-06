@@ -107,5 +107,54 @@ class SkillStyleTests(unittest.TestCase):
                           + "\n".join(over), stacklevel=2)
 
 
+class ProgressiveDisclosureTests(unittest.TestCase):
+    """渐进式技能守卫：核心主文件 ≤300 行，且引用的 references/*.md 全部存在、非空、围栏闭合且已同步。"""
+
+    PROGRESSIVE_SKILLS = (
+        "2Modeling-design",
+        "3Modeling-review-gate",
+        "4Coding-and-computation",
+        "5Result-credibility-audit",
+        "7Route-diagram",
+        "8Figure-gate",
+        "9Paper-writing",
+        "14Layout-and-format",
+        "15Verification",
+    )
+
+    def test_progressive_skills_stay_compact_and_references_exist(self):
+        for name in self.PROGRESSIVE_SKILLS:
+            sdir = SKILLS / name
+            body = (sdir / "SKILL.md").read_text(encoding="utf-8")
+            lines = body.splitlines()
+            self.assertLessEqual(
+                len(lines), 300,
+                f"skills/{name}/SKILL.md 有 {len(lines)} 行，超过 300 行渐进式上限",
+            )
+            refs = re.findall(r"(?<![_/])references/[A-Za-z0-9_.-]+\.md", body)
+            self.assertTrue(refs, f"skills/{name}/SKILL.md 未引用任何 references/*.md")
+            for rel in refs:
+                rp = sdir / rel
+                self.assertTrue(rp.is_file(), f"缺少参考文档：skills/{name}/{rel}")
+                ref_text = rp.read_text(encoding="utf-8")
+                self.assertGreater(len(ref_text.strip()), 50,
+                                   f"参考文档过空：skills/{name}/{rel}")
+                fence_count = sum(
+                    1 for ln in ref_text.splitlines() if ln.strip().startswith("```")
+                )
+                self.assertEqual(
+                    fence_count % 2, 0,
+                    f"参考文档代码围栏未闭合：skills/{name}/{rel} ({fence_count} 个围栏)",
+                )
+
+    def test_all_stage_skills_stay_under_300_lines(self):
+        for skill_md in sorted(SKILLS.glob("*/SKILL.md")):
+            lines = skill_md.read_text(encoding="utf-8").splitlines()
+            self.assertLessEqual(
+                len(lines), 300,
+                f"{skill_md.relative_to(PROJECT).as_posix()} 有 {len(lines)} 行，超过 300 行上限",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

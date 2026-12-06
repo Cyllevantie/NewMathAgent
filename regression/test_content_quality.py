@@ -314,20 +314,27 @@ class CrossNarrativeHandoffTest(unittest.TestCase):
                          "纯措辞类判词应当交接写作，而不是把链停在 ⑪")
         self.assertIsNone(out.get("target"))
 
-    def test_a_substantive_issue_on_comparison_validity_still_blocks(self):
-        """反向守卫：判词挂在 comparison_validity 上（反推成 validation）⇒ 照旧 NEEDS_FIX。
-
-        就算审查者把 category 填成 claim 也拦得住 —— 那是 `_effective_category` 的
-        错分类防护，不是审查者自觉。
+    def test_a_substantive_issue_on_comparison_validity_triggers_prior_gate_miss(self):
+        """反向守卫：在 Z4(cross) 若强行挂 comparison_validity 等 Z1 实质项，
+        将被 5-Zone 边界拦截为 prior_gate_miss_requires_human，绝不自动回退 Z1。
         """
         root = make_root()
-        out = enforce(root, "cross", self._verdict(
-            ["comparison_validity"],
-            [{"id": "Y-9", "category": "claim", "check_ids": ["comparison_validity"],
-              "severity": "soft", "evidence": "两问的对比基准不同却并列",
-              "fix": "统一基准", "recheck": "重算"}]), STAGES)
-        self.assertEqual(out["status"], "NEEDS_FIX")
-        self.assertEqual(out["target"], "code")     # validation → code
+        verdict = {"schema_version": 2, "stage": "cross", "input_digest": "d",
+                   "reason": "structured", "status": "FAIL",
+                   "checks": [{"id": "narrative_consistency", "status": "failed",
+                               "reason": "ok",
+                               "evidence": [{"file": "request/problem.md",
+                                             "quote": "相对2023年约±5%变化"}]}],
+                   "issues": [{"id": "Y-9", "category": "validation",
+                               "check_ids": ["narrative_consistency"],
+                               "severity": "hard", "evidence": "两问的对比基准不同却并列",
+                               "fix": "统一基准", "recheck": "重算"}]}
+        out = enforce(root, "cross", verdict, STAGES)
+        self.assertEqual(out["status"], "FAIL")
+        self.assertEqual(out["reason"], "prior_gate_miss_requires_human")
+        self.assertIsNone(out.get("target"))
+        self.assertTrue(out.get("hold_for_user"))
+        self.assertEqual(out.get("prior_gate_miss_target"), "code")
 
 
 def rubric_decision(root, failed, issues, status="FAIL"):
@@ -945,7 +952,7 @@ class VerifyRequiredChecksPinnedTest(unittest.TestCase):
     def test_verify_required_checks_are_pinned(self):
         """⑮ 的必查项被删/改回旧列表时，不能因为用例现取 REQUIRED 而假绿。"""
         self.assertEqual(set(REQUIRED["verify"]), {
-            "task_fidelity", "narrative_consistency",
+            "narrative_consistency",
             "figure_coverage", "content_coverage"})
 
 

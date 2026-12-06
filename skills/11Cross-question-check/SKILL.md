@@ -32,18 +32,14 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 - 若 FAIL：明确"哪个子问题 × 哪个符号/口径/结论"需要改、退回哪个阶段（通常是 2Modeling-design 改符号/口径后重跑 4Coding-and-computation/6Robustness 对应问，或仅 9Paper-writing 措辞修正）
 - 末尾整题结论：PASS（可进终验）/ FAIL（退回）
 
-Web 裁决侧车（content-quality 启用时）：另写 `reports/CROSS_QUESTION_REVIEW.verdict.json`（v2；本阶段必查 ID 由驱动注入：`task_fidelity` / `comparison_validity` / `narrative_consistency`）。
+Web 裁决侧车（content-quality 启用时）：另写 `reports/CROSS_QUESTION_REVIEW.verdict.json`（v2；本阶段必查 ID 由驱动注入：`narrative_consistency`）。
 
-> 判词挂在哪个检查项上，决定了它会不会拦链：
-> 驱动按 `check_ids` 反推类别（`lib/web/content_quality.py` 的 `RESULT_CHECK_CATEGORY`），
-> 而只有纯 `claim` 类判词会走「交给 ⑬ 定点改写、改完回 ⑪ 复评」那条路
-> （REVISE_CLAIM ⇒ `fix_required` 交给 13Repair-by-rubric-verdict，**不是**塞给 ⑨ ——
-> ⑨ 排在 ⑪ 之前，提示送不到）。所以：
-> - 数字/单位/口径/图表与正文不符（能复算证伪）⇒ 挂在 `comparison_validity`（→ validation）
->   或 `task_fidelity`（→ task_interpretation）上 ⇒ 实质类、该拦就拦；
-> - 只是表述不自洽/前后措辞矛盾（结论没错）⇒ 挂 `narrative_consistency` + `category: claim`。
-> 判词若全挂在 `narrative_consistency` 上 ⇒ 会交给 ⑬ 改写并回 ⑪ 复评，不会因为措辞级
-> 问题把整链无限停下；复评仍按上一轮清单 + diff 判。该拦的拦、该放行的放行，靠这一栏分。
+> Z4（⑪–⑬）域内统一收口：
+> `task_fidelity` 与 `comparison_validity` 已在 Z1 出口冻结闸及 ③/⑤ 门禁收口，⑪ 不再重审 Z1 题意或重算基准。
+> ⑪ 专注**论文内跨问一致性**（摘要、正文、图注、表格、结论的数值与符号自洽）：
+> - 表述/数字引述/口径不自洽 ⇒ 挂 `narrative_consistency` + `category: claim` ⇒ 交 Z4 域内 ⑬ `fix` 定点改写并回 ⑪ 复评；
+> - 版式/排版类问题 ⇒ `category: presentation`（延后给 Z5 ⑭ `format`）；
+> - 若确需改前序域（Z1/Z2/Z3）的模型/代码/数据时，不要写跨域返修 issue，而在 `advisories` 记 `prior_gate_miss: true`（`severity=hard` + `why_not_blocking`）；若写入实质 issue，驱动将拦截为 `prior_gate_miss_requires_human` 并转人工/只读仲裁，绝不自动回退前域。
 
 结构、category 路由与锚点要求见 `docs/CONTENT_QUALITY.md`「问题分类与机器裁决」——跨问若暴露题意/模型层不一致（同一约束语义不同、随机过程口径漂移）→ 返修 `analysis`，不能只交给写作措辞。 报告末尾裁决行与 JSON `status` 必须一致；程序校验不通过一律 UNVERIFIED，重试或披露不构成放行。
 
@@ -176,10 +172,10 @@ soft 是首轮漏扫的既有项，不是 ⑬ 修坏的。
 - 不重新建模、不重跑大规模实验；只做一致性与自洽性核对。
 - 发现需要改模型/改口径的真问题时，退回对应阶段并写明，而不是在论文里粉饰。
 
-### 动态交回规则（跨问审查发现真矛盾要修时）
-本审查若发现"必须改某问的建模/代码/数据口径才能消除的矛盾"，除写 PASS/FAIL 报告外，创建 `reports/HANDBACK_REQUEST.md`：
+### 动态交回规则（跨问审查发现疑似前序域硬矛盾时）
+本审查属于 Z4（⑪–⑬）域：普通论文侧不一致直接交 ⑬ `fix` 定点修。仅当确证存在“必须改 Z1/Z2/Z3 建模/代码/数据才能消除的硬矛盾”时，优先在侧车 `advisories` 记 `prior_gate_miss: true`（`severity=hard` + `why_not_blocking`）；若确需停链交人工/只读仲裁，可创建 `reports/HANDBACK_REQUEST.md`：
 ```
-target: <analysis | code | robustness | audit>   # 该矛盾需回退到哪个生产阶段修
+target: <analysis | code | robustness | audit>   # 该矛盾所属的前序阶段（驱动将拦截跨域自动回退并转人工/仲裁）
 reason: <哪问 × 什么矛盾，期望改法>
 ```
-编排器会把它作为回退建议交给用户决策；确认后补跑，再重跑本审查。仅当矛盾属"论文措辞即可弥合"时不触发。
+编排器会按五类域边界拦截跨域自动回退，并交给人工或只读仲裁决定。仅当矛盾属“论文措辞即可弥合”时不触发。

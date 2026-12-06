@@ -109,7 +109,7 @@ python lib/web/check_skeleton.py
 ## 版式
 
 - APMCM：Summary 第 1 页、Contents 第 2 页、References 最多 1 页、正文 + References ≤25 页、附录不限；图宽按 `figure_width_mm`（约 140 mm）。附录顺序固定为 A.1 Interactive Demo（截图在前）→ A.2 补充图 → A.3 补充表 → A.4 Software and Source Code → A.5 Source Code Listings。
-- MCM：Summary 第 1 页、Contents 计入 25 页、References 最多 1 页、全文 ≤25 页；AI 报告在 25 页后；图宽按 `figure_width_mm`（约 150 mm）。
+- MCM：Summary 第 1 页、Contents 计入 25 页、References/附录/代码计入 25 页、全文 ≤25 页；AI 报告在 25 页后；图宽按 `figure_width_mm`（约 150 mm）。
 - References 字号跟模板；模板未指定时与正文同字号。超页先收紧条目间距，仍超再删低价值条目。
 - 不使用 CUMCM 的 `_base`、中文编号、30 页/摘要填充率口径。
 

@@ -27,9 +27,9 @@ Python 3.11 创建专用 venv 后 `python -m pip install -r requirements.txt`。
 
 缺包时先运行 runtime/doctor.py；该检查实际导入库，报告缺失或损坏及版本，不自动安装。未来题目确实需要额外求解器等依赖时，先列明用途、目标环境和安装方式，再按授权补装。不要预装与当前任务无关的大型深度学习或GPU环境。
 
-外部工具分开处理：XeLaTeX 用于现有论文模板，Poppler 用于PDF查看；DrawIO CLI 与 Pandoc 分别用于相应导出，缺少不影响 Matplotlib 数据绘图。Python 包安装到E盘不代表这些外部工具也必须搬家。
+外部工具分开处理：XeLaTeX 用于现有论文模板（推荐轻量 **TinyTeX** 配合 `config/tinytex-packages.txt` 装宏包，或 **MiKTeX**，无需 7GB 完整 TeX Live）；PDF 逐页转 PNG 已由内置 `PyMuPDF`（`python -m lib.publication render-pages`）完成，免装 Poppler/`pdftoppm`；`draw.io` 属于可选增强（不装也能跑通，缺失不影响 Matplotlib 数据绘图与路线图兜底，装了图 1 路线图更精致且保留可编辑源文件）。Python 包安装到 E 盘不代表这些外部工具也必须搬家。
 
-开发机已把现有 XeLaTeX、Pandoc 和 DrawIO 的目录写进 `tool_directories`，供启动器
+开发机已把现有 XeLaTeX 和可选工具目录写进 `tool_directories`，供启动器
 拼进当前进程 PATH；没有重新安装这些工具。某些沙箱会重写子进程 PATH；遇到此情况
 使用配置中的工具完整路径。普通 Windows 进程中已验证启动器的 PATH 继承。
 
@@ -47,8 +47,8 @@ Python 3.11 创建专用 venv 后 `python -m pip install -r requirements.txt`。
    已有的 venv 可以只写配置：`python runtime/bootstrap.py --skip-install --python <解释器>`。
 3. 检查/补 `config/runtime.local.json`：
    `python` = 上一步写好的 venv 解释器（**从旧机器拷来的那份写的是旧路径，必须重写**）；
-   `tool_directories` = xelatex 所在 bin 目录（**硬依赖**，⑨写作/⑭排版/⑮验收全靠它）、pandoc、drawio。
-   drawio 对 `fig_roadmap` 是首选渲染器；缺失时允许 matplotlib 兜底，但必须在
+   `tool_directories` = xelatex 所在 bin 目录（**硬依赖**，⑨写作/⑭排版/⑮验收全靠它；推荐 TinyTeX 或 MiKTeX），以及可选的 drawio 目录。
+   drawio 属于**可选增强**：`fig_roadmap` 首选它（图 1 更精致且可手工微调）；不装也能跑通，自动走 matplotlib 兜底，但必须在
    `reports/DRAWIO_REPORT.md` 写 `renderer: matplotlib` 与原因（否则 ⑧ 会拦）。
 4. 装 claude CLI（VSCode 的 Claude Code 扩展即可）。驱动不是"调 API"，是每个阶段 shell 出一次 `claude -p`；自动找不到就退不出来，此时在 `.env` 里设 `WEBDRIVER_CLAUDE=<完整路径>`。
    驱动默认给每个阶段加 `--setting-sources project,local`、`--strict-mcp-config`，
@@ -63,8 +63,8 @@ Python 3.11 创建专用 venv 后 `python -m pip install -r requirements.txt`。
    `ANTHROPIC_DEFAULT_*_MODEL` 写进 `.env`（写进去才会随 `--settings` 递）。
    **别用别人给的 `.env`**：里面是别人的密钥。
 6. 中文字体：论文模板（ctexart）要 SimSun/SimHei/KaiTi，matplotlib 走 `config/visualization.json` 的字体链（有 DejaVu 兜底，但 DejaVu 没有 CJK 字形 ⇒ 中文会变方框）。英文版 Windows 会缺。
-   `skills/15Verification/scripts/writing_check.sh` 仅手动排障用（不在链上）；若要跑，需要 **bash**（Windows 用 Git Bash）；
-   ⑯ 截图需要 Edge/Chromium。`runtime/doctor.py` 会按 `config/environment.lock.json`
+   `skills/15Verification/scripts/writing_check.sh` 仅手动排障用（不在链上；若要跑，可用 Git Bash，`bash` 已降为可选）；
+   ⑯ 截图使用 Windows 自带 Microsoft Edge（或 Chromium）。`runtime/doctor.py` 会按 `config/environment.lock.json`
    检查这些，不再只查 Python 包。
 7. 换题：`request/`、`data/` 里现在是上一道题的题面与附件，开跑前替换；`runtime/periodic_check.py` 里的"串题残留"词表也要跟着题换（否则哨兵每次误报）。
 8. 放在可写目录（别放 `Program Files`、只读共享、或实时同步/被反病毒锁的目录 —— 驱动 import 期就要建目录写文件）。
@@ -108,8 +108,7 @@ Python 3.11 创建专用 venv 后 `python -m pip install -r requirements.txt`。
 `.claude/skills/.sync.json` 台账）。`run.bat` 启动时自动做；手动启动服务时先跑一次。
 它只解决“技能发现”，真实源文件永远是 `skills/`。
 
-外部工具/字体按 `config/environment.lock.json` 检查；缺硬依赖（xelatex、pdftoppm、
-bash）`doctor` 返回非零，缺可选工具（drawio、node、Edge）只记 warning。
+外部工具/字体按 `config/environment.lock.json` 检查；缺硬依赖（`claude`、`xelatex`、中文字体与 14 个 Python 包）`doctor` 返回非零；可选工具（`drawio`、`msedge`）缺失只记 warning（其中 PDF 转图默认走内置 `PyMuPDF`，Edge 为 Windows 自带）。
 drawio 缺失时 `fig_roadmap` 可走 matplotlib，但必须在 `DRAWIO_REPORT.md` 写
 `renderer: matplotlib`；⑧ 的 `check_renderer.py` 会拦没有留痕的报告。
 

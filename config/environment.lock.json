@@ -18,31 +18,15 @@
     },
     "xelatex": {
       "required": true,
-      "why": "论文/附录/AI 工具说明的 LaTeX 编译（⑨/⑭/⑮/⑯）。"
-    },
-    "pdftoppm": {
-      "required": true,
-      "why": "PDF 逐页转 PNG 目检（⑭/⑮）。没有它无法完成版式视觉验收。"
-    },
-    "bash": {
-      "required": true,
-      "why": "⑫ 成稿硬错误扫描用 skills/15Verification/scripts/writing_check.sh，以 bash 运行；Windows 用 Git Bash。"
+      "why": "论文/附录/AI 工具说明的 LaTeX 编译（⑨/⑭/⑮/⑯）；推荐轻量 TinyTeX（配 config/tinytex-packages.txt）或 MiKTeX，无需 7GB 完整 TeX Live。"
     },
     "drawio": {
       "required": false,
-      "why": "fig_roadmap 的首选渲染器；缺失时允许 matplotlib 兜底，但 DRAWIO_REPORT.md 必须记录 renderer=matplotlib 与原因。"
-    },
-    "pandoc": {
-      "required": false,
-      "why": "可选导出；不参与论文主链。"
-    },
-    "node": {
-      "required": false,
-      "why": "lib/web/healthcheck.py 的 JS 语法检查；不参与生成主链。"
+      "why": "可选增强：不装也能跑通（fig_roadmap 自动走 matplotlib 兜底，DRAWIO_REPORT.md 记 renderer=matplotlib）；装了图 1 路线图更精致且保留可编辑 .drawio 源文件。"
     },
     "msedge": {
       "required": false,
-      "why": "⑯ demo 无头截图；没有 Edge 时可用 chromium/chrome，仍缺则 ⑯ 无法交截图。"
+      "why": "⑯ demo 无头截图（Windows 系统自带 Edge 即可，免手动安装；缺则可用 chromium/chrome）。"
     }
   },
   "fonts": {

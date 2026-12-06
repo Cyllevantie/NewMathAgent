@@ -88,7 +88,17 @@
   \input{references}%
 }
 
+\newif\ifCountedLastPageMarked
+\newcommand{\markcountedlastpage}{%
+  \ifCountedLastPageMarked\else
+    \global\CountedLastPageMarkedtrue
+    \label{CountedLastPage}%
+  \fi
+}
+\AtEndDocument{\markcountedlastpage}
+
 \newcommand{\aireport}{%
+  \markcountedlastpage
   \clearpage
   \pagestyle{empty}%
   \section*{Report on Use of AI}%

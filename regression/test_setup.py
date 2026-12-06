@@ -988,6 +988,83 @@ class OriginGuardTests(unittest.TestCase):
         c = self._client()
         r = c.post("/api/delivery", json={"output_dir": chr(92) * 2 + "evil-host" + chr(92) + "share"})
         self.assertEqual(r.status_code, 400, r.text)
+
+    def test_pick_dir_native_dialog_cases(self):
+        c = self._client()
+        local_dir = self.root / "picked_out"
+        local_dir.mkdir()
+        with unittest.mock.patch.object(self.s, "_run_native_dir_dialog", return_value=(True, str(local_dir), "")):
+            r = c.post("/api/pick_dir", json={"initial_dir": str(self.root)})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"ok": True, "cancelled": False, "path": str(local_dir.resolve())})
+
+        with unittest.mock.patch.object(self.s, "_run_native_dir_dialog", return_value=(True, "", "")):
+            r = c.post("/api/pick_dir", json={})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"ok": True, "cancelled": True, "path": ""})
+
+        with unittest.mock.patch.object(self.s, "_run_native_dir_dialog", return_value=(False, "", "no display")):
+            r = c.post("/api/pick_dir", json={})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"ok": False, "fallback": True, "detail": "no display"})
+
+        unc = chr(92) * 2 + "evil-host" + chr(92) + "share"
+        r = c.post("/api/pick_dir", json={"initial_dir": unc})
+        self.assertEqual(r.status_code, 400, r.text)
+        with unittest.mock.patch.object(self.s, "_run_native_dir_dialog", return_value=(True, unc, "")):
+            r = c.post("/api/pick_dir", json={})
+        self.assertEqual(r.status_code, 400, r.text)
+
+        self.assertTrue(self.s._PICK_DIR_LOCK.acquire(blocking=False))
+        try:
+            r = c.post("/api/pick_dir", json={})
+            self.assertEqual(r.status_code, 409, r.text)
+        finally:
+            self.s._PICK_DIR_LOCK.release()
+
+    def test_kanban_board_aggregates_gates_pending_advisories_and_figures(self):
+        c = self._client()
+        self.s.state["running"] = True
+        self.s.state["cur"] = "fix"
+        self.s.state["fix_loop_return"] = "rubric"
+        self.s.state["fix_rounds"] = {"rubric": 1}
+        self.s.state["issues_by_stage"] = {
+            "rubric": [{"id": "R1", "tier": "must", "target": "fix", "summary": "摘要缺量化结果"}],
+            "cross": [{"id": "C1", "tier": "fatal", "target": "write", "summary": "表2单位不一致"}],
+        }
+        self.s.state["verdict_by_stage"] = {
+            "mathproof": {"status": "PASS", "passed": True, "at": "2026-12-06T14:00:00"},
+        }
+        self.s.state["adv_by_stage"] = {
+            "rubric": [{"id": "A1", "tier": "optional", "summary": "可补敏感性分析表"}],
+        }
+        self.s.state["pending"] = {
+            "stage": "audit", "kind": "failure", "reason": "样本量异常需确认", "issues": []
+        }
+        (self.root / "reports").mkdir(parents=True, exist_ok=True)
+        (self.root / "reports/FIGURE_BOARD.json").write_text(json.dumps({
+            "schema_version": 1,
+            "mode": "final",
+            "cards": [
+                {"figure_id": "fig_1", "status": "done", "image": "figures/fig_1.png", "elapsed_s": 1.2, "warnings": []},
+                {"figure_id": "fig_2", "status": "blocked", "image": "", "elapsed_s": 0.4, "error": "missing spec"},
+            ],
+        }), encoding="utf-8")
+
+        r = c.get("/api/board")
+        self.assertEqual(r.status_code, 200, r.text)
+        b = r.json()
+        cols = b["columns"]
+        self.assertEqual([x["id"] for x in cols["running"]], ["R1"])
+        self.assertEqual([x["id"] for x in cols["ready"]], ["C1"])
+        self.assertEqual([x["id"] for x in cols["blocked"]], ["pending-audit", "fig:fig_2"])
+        self.assertEqual([x["id"] for x in cols["done"]], ["mathproof-pass", "fig:fig_1"])
+        self.assertEqual([x["id"] for x in b["advisories"]], ["A1"])
+        self.assertEqual(b["counts"], {
+            "ready": 1, "running": 1, "blocked": 2, "done": 2, "advisory": 1, "active": 4,
+        })
+        st = c.get("/api/state").json()
+        self.assertEqual(st["board_counts"], b["counts"])
         self.assertFalse(self.s.DELIVERY_CFG.exists(), "被拒了却还是把配置写下去了")
 
 
@@ -1086,6 +1163,12 @@ class SetupPanelFrontendTests(unittest.TestCase):
                       'id="dp_home"', 'id="dp_out"', 'id="dp_use"'):
             self.assertIn(token, h, f"目录选择器缺少 {token}")
         self.assertIn("/api/browse", h, "没接列目录端点")
+        self.assertIn("/api/pick_dir", h, "没接系统文件夹选择端点")
+        self.assertIn("dvPickDir", h, "没接系统文件夹选择函数")
+        self.assertIn('data-v="board"', h, "缺少门禁看板页签")
+        self.assertIn('id="board_badge"', h, "缺少门禁看板角标")
+        self.assertIn("/api/board", h, "没接看板端点")
+        self.assertIn("renderBoard", h, "缺少看板渲染函数")
 
     def test_the_upload_panel_folds_away_after_the_intake_confirm(self):
         """⓪ 读完题、人确认过之后，「上传赛题」那块要**自动收起**（用户 2026-10-15 要求）。

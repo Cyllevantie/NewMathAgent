@@ -594,6 +594,143 @@ class EnglishTemplateTests(unittest.TestCase):
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["warnings"], [])
 
+    def test_mcm_assembles_without_intake_or_analysis_report(self):
+        root = Path(tempfile.mkdtemp(prefix="mcm_no_intake_"))
+        self.addCleanup(shutil.rmtree, root, True)
+        tdir = root / "skills" / "9Paper-writing" / "templates" / "en" / "mcm-latex"
+        shutil.copytree(TEMPLATES / "en/mcm-latex", tdir)
+        shutil.copytree(TEMPLATES / "en/base", tdir.parent / "base")
+        shutil.copytree(tdir, root / "paper")
+        plan = ps.assemble(root, template="en/mcm-latex", out_dir=root / "paper")
+        self.assertEqual(plan["problem_count"], 1)
+        self.assertEqual(plan["problem_count_source"], "template_no_repeat")
+        self.assertEqual(plan["contest_year"], "2026")
+
+    def test_mcm_contest_year_syncs_and_is_checked(self):
+        root = _root_for("en/mcm-latex")
+        self.addCleanup(shutil.rmtree, root, True)
+        profile_path = root / "runtime" / "effective_profile.json"
+        profile_path.parent.mkdir(exist_ok=True)
+        default_profile = json.loads(
+            (TEMPLATES / "en/mcm-latex/structure.default.json").read_text(encoding="utf-8")
+        )
+        default_profile["contest_year"] = "2027"
+        default_profile["team_number"] = "2700123"
+        default_profile["problem_chosen"] = "B"
+        profile_path.write_text(json.dumps(default_profile), encoding="utf-8")
+        plan = ps.assemble(root, profile_path=profile_path, out_dir=root / "paper")
+        self.assertEqual(plan["contest_year"], "2027")
+        shell = (root / "paper/main.tex").read_text(encoding="utf-8")
+        self.assertIn(r"\newcommand{\ContestYear}{2027}", shell)
+        self.assertIn(r"\newcommand{\TeamNumber}{2700123}", shell)
+        self.assertIn(r"\newcommand{\ProblemChosen}{B}", shell)
+        stale = shell.replace(r"\newcommand{\ContestYear}{2027}", r"\newcommand{\ContestYear}{2026}")
+        (root / "paper/main.tex").write_text(stale, encoding="utf-8")
+        issues = ps.check(root, root / "paper")["issues"]
+        self.assertTrue(any("ContestYear" in issue for issue in issues), issues)
+
+    @unittest.skipUnless(shutil.which("xelatex"), "xelatex not installed")
+    def test_mcm_xelatex_layout_and_dynamic_page_total(self):
+        import subprocess
+        import fitz
+        from lib.publication.checks import boundary_page_issues, header_metadata_issues
+
+        policy = json.loads((PROJECT / "config/publication.mcm-icm-2026.json").read_text(encoding="utf-8"))
+        for with_ai in (True, False):
+            with self.subTest(with_ai=with_ai):
+                root = _root_for("en/mcm-latex")
+                self.addCleanup(shutil.rmtree, root, True)
+                shutil.copytree(TEMPLATES / "en/base", root / "paper/base")
+                (root / "config").mkdir()
+                shutil.copy2(PROJECT / "config/publication.mcm-icm-2026.json",
+                             root / "config/publication.mcm-icm-2026.json")
+                profile_path = root / "runtime" / "effective_profile.json"
+                profile_path.parent.mkdir(exist_ok=True)
+                prof = json.loads(
+                    (TEMPLATES / "en/mcm-latex/structure.default.json").read_text(encoding="utf-8")
+                )
+                if not with_ai:
+                    prof["structure"]["disabled"] = ["letter", "appendix", "ai_statement"]
+                profile_path.write_text(json.dumps(prof), encoding="utf-8")
+                ps.assemble(root, profile_path=profile_path, out_dir=root / "paper")
+                if with_ai:
+                    _fill_mcm_ai(root)
+
+                work = root / "paper"
+                for _ in range(2):
+                    res = subprocess.run(
+                        ["xelatex", "-interaction=nonstopmode", "main.tex"],
+                        cwd=work, capture_output=True, text=True, timeout=60,
+                    )
+                    self.assertEqual(res.returncode, 0, res.stdout[-1500:])
+
+                pdf_path = work / "main.pdf"
+                with fitz.open(str(pdf_path)) as doc:
+                    total_pages = len(doc)
+                    expected_counted = total_pages - 1 if with_ai else total_pages
+                    # Page 1: header columns centered and aligned
+                    p1_lines = []
+                    for blk in doc[0].get_text("dict")["blocks"]:
+                        if blk["type"] != 0:
+                            continue
+                        for ln in blk["lines"]:
+                            txt = "".join(sp["text"] for sp in ln["spans"]).strip()
+                            if txt:
+                                p1_lines.append((txt, ln["bbox"]))
+                    def _cx(prefix):
+                        for txt, bbox in p1_lines:
+                            if txt == prefix:
+                                return (bbox[0] + bbox[2]) / 2.0
+                        self.fail(f"missing {prefix!r} on page 1: {[t for t, _ in p1_lines]}")
+                    self.assertLess(abs(_cx("Problem Chosen") - _cx("A")), 5.0)
+                    self.assertLess(abs(_cx("Team Control Number") - _cx("0000000")), 5.0)
+                    self.assertLess(abs(_cx("Summary Sheet") - doc[0].rect.width / 2.0), 10.0)
+
+                    # Assumptions not protruding into left margin
+                    assump_x0 = None
+                    refs_page = None
+                    for pno, page in enumerate(doc, 1):
+                        for blk in page.get_text("dict")["blocks"]:
+                            if blk["type"] != 0:
+                                continue
+                            for ln in blk["lines"]:
+                                txt = "".join(sp["text"] for sp in ln["spans"]).strip()
+                                if txt.startswith("Assumption 1."):
+                                    assump_x0 = ln["bbox"][0]
+                                if txt == "References":
+                                    refs_page = pno
+                    self.assertIsNotNone(assump_x0)
+                    self.assertGreaterEqual(assump_x0, 70.0)
+                    self.assertIsNotNone(refs_page)
+
+                    # Page headers: Page X of expected_counted on counted pages, none on AI page
+                    for pno in range(2, expected_counted + 1):
+                        txt = doc[pno - 1].get_text("text")
+                        self.assertIn(f"Page {pno} of {expected_counted}", txt)
+                    if with_ai:
+                        ai_txt = doc[total_pages - 1].get_text("text")
+                        self.assertNotIn("Team #", ai_txt)
+                        self.assertNotIn("Page ", ai_txt)
+
+                    spans = [
+                        {"kind": "summary", "first": 1, "last": 1, "title": "Summary"},
+                        {"kind": "contents", "first": 2, "last": 2, "title": "Contents"},
+                        {"kind": "body", "first": 3, "last": refs_page - 1, "title": "Body"},
+                        {"kind": "references", "first": refs_page, "last": refs_page, "title": "References"},
+                    ]
+                    if with_ai:
+                        spans.append({"kind": "ai_statement", "first": total_pages, "last": total_pages, "title": "AI"})
+                    mapping = {"schema_version": 1, "spans": spans}
+                    self.assertEqual(boundary_page_issues(doc, mapping, policy), [])
+                    self.assertEqual(header_metadata_issues(root, doc, mapping, policy), [])
+
+                    # Wrong year in structure triggers header_metadata_issues
+                    s_path = root / "paper/structure.json"
+                    s_data = json.loads(s_path.read_text(encoding="utf-8"))
+                    s_data["contest_year"] = "2027"
+                    s_path.write_text(json.dumps(s_data), encoding="utf-8")
+                    self.assertTrue(any("年份" in x for x in header_metadata_issues(root, doc, mapping, policy)))
+
 
 if __name__ == "__main__":
     unittest.main()

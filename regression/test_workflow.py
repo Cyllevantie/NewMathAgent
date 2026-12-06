@@ -918,7 +918,7 @@ class WorkflowTests(unittest.TestCase):
         asyncio.run(self.s.run_all())
         p = self.s.state["pending"]
         self.assertEqual(p["stage"], "cross")
-        self.assertEqual(p["recommended"], "write")           # 默认映射 cross→write
+        self.assertIsNone(p["recommended"])                   # Z4 统一：cross→fix，不自动推荐回退 Z3 write
         asyncio.run(self.s._apply_decision(self.s.DecisionReq(action="rollback", stage="write")))
         calls.clear()
         asyncio.run(self.s.run_all())
@@ -1482,8 +1482,8 @@ class WorkflowTests(unittest.TestCase):
         """
         calls = self._verify_handoff_runner(mutate_paper=True)
         asyncio.run(self.s.run_all())
-        self.assertEqual(calls.count("fix"), self.s.RUBRIC_FIX_MAX_ROUNDS,
-                         f"每轮都改了稿 ⇒ 应当正好来回 {self.s.RUBRIC_FIX_MAX_ROUNDS} 轮：{calls}")
+        self.assertEqual(calls.count("fix"), self.s.VERIFY_FIX_MAX_ROUNDS,
+                         f"verify→fix 严格限 {self.s.VERIFY_FIX_MAX_ROUNDS} 轮：{calls}")
         self.assertTrue(self.s.state["halt_gate"], "到顶必须转黄灯交人")
         self.assertEqual(self.s.state["pending"]["stage"], "verify")
         self.assertFalse(self.s.state["run_completed"])
@@ -6794,6 +6794,27 @@ class TemplateSelectionTests(unittest.TestCase):
     def test_unknown_template_is_rejected(self):
         with self.assertRaises(Exception):
             asyncio.run(self.s.set_delivery(self.s.DeliveryReq(template="no/such")))
+
+    def test_delivery_saves_and_validates_contest_meta(self):
+        res = asyncio.run(self.s.set_delivery(self.s.DeliveryReq(
+            template="en/apmcm-latex",
+            team_number="2612345",
+            problem_chosen="b",
+            contest_year="2027",
+        )))
+        self.assertEqual(res["problem_chosen"], "B")
+        cfg = json.loads((self.root / "config/delivery.local.json").read_text(encoding="utf-8"))
+        self.assertEqual(cfg["team_number"], "2612345")
+        self.assertEqual(cfg["problem_chosen"], "B")
+        self.assertEqual(cfg["contest_year"], "2027")
+        profile = json.loads((self.root / "runtime/effective_profile.json").read_text(encoding="utf-8"))
+        self.assertEqual(profile["team_number"], "2612345")
+        self.assertEqual(profile["problem_chosen"], "B")
+        self.assertEqual(profile["contest_year"], "2027")
+        with self.assertRaises(Exception):
+            asyncio.run(self.s.set_delivery(self.s.DeliveryReq(problem_chosen="Z")))
+        with self.assertRaises(Exception):
+            asyncio.run(self.s.set_delivery(self.s.DeliveryReq(contest_year="26")))
 
 
 class MechanicalFloorWiringTests(unittest.TestCase):

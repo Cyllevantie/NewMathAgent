@@ -11,7 +11,11 @@ PROJECT = Path(__file__).resolve().parents[1]
 
 
 def text(rel):
-    return (PROJECT / rel).read_text(encoding="utf-8")
+    p = PROJECT / rel
+    parts = [p.read_text(encoding="utf-8")]
+    if p.name == "SKILL.md" and (p.parent / "references").is_dir():
+        parts.extend(rf.read_text(encoding="utf-8") for rf in sorted((p.parent / "references").glob("*.md")))
+    return "\n".join(parts)
 
 
 class InstructionConsistencyTests(unittest.TestCase):

@@ -181,7 +181,7 @@ def _analysis_subquestion_count(text: str) -> int | None:
     return len(data_rows) or None
 
 
-def resolve_problem_count(root: Path, profile: dict) -> dict:
+def resolve_problem_count(root: Path, profile: dict, roles: dict | None = None) -> dict:
     structure = profile.get("structure") or {}
     explicit = structure.get("problem_count")
     if isinstance(explicit, int) and not isinstance(explicit, bool) and explicit > 0:
@@ -219,6 +219,13 @@ def resolve_problem_count(root: Path, profile: dict) -> dict:
                     "题面未分问时以建模设计（ANALYSIS_MODELING_REPORT §子问题）为准")
             return {"problem_count": count, "problem_count_source": "analysis_report",
                     "intake_subquestion_count": intake_count, "warnings": warnings}
+
+    if isinstance(roles, dict) and not any(
+        isinstance(role, dict) and role.get("file_pattern") for role in roles.values()
+    ):
+        return {"problem_count": 1, "problem_count_source": "template_no_repeat",
+                "intake_subquestion_count": None,
+                "warnings": ["未找到子问题表；当前模板无重复问题角色，暂按 problem_count=1 装配"]}
 
     raise StructureError(
         "无法确定 problem_count：effective_profile 没有显式值；"
@@ -265,6 +272,9 @@ def sync_meta(root: Path, out_dir: Path, plan: dict) -> None:
         "ProblemChosen": str(plan.get("problem_chosen") or "A"),
         "TeamNumber": str(plan.get("team_number") or ""),
     }
+    contest_year = str(plan.get("contest_year") or "").strip()
+    if contest_year:
+        replacements["ContestYear"] = contest_year
     targets = [Path(out_dir) / "main.tex"]
     appendix = Path(root) / "paper_appendix" / "main.tex"
     if appendix not in targets:
@@ -365,7 +375,7 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
     supplement = list(structure.get("supplement") or [])
     template_dir = Path(root) / TEMPLATES_REL / template
 
-    resolved = resolve_problem_count(root, profile)
+    resolved = resolve_problem_count(root, profile, roles)
     problem_count = resolved["problem_count"]
     warnings = list(resolved.get("warnings") or [])
     if template.startswith("en/") or "problem_chosen" in profile:
@@ -491,6 +501,9 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
         "deliverables": sorted(deliverables),
         "warnings": warnings,
     }
+    contest_year = str(profile.get("contest_year") or "").strip()
+    if contest_year:
+        plan["contest_year"] = contest_year
     return plan
 
 
@@ -530,7 +543,10 @@ def _semantic_digest(plan: dict) -> str:
             "submission", "team_number", "problem_chosen", "problem_count", "enabled",
             "disabled", "supplement",
             "page_kinds", "page_kind_aliases", "section_numbers", "page_markers", "title")
-    return sha256_text(canonical_json({k: plan.get(k) for k in keys}))
+    payload = {k: plan.get(k) for k in keys}
+    if plan.get("contest_year"):
+        payload["contest_year"] = plan.get("contest_year")
+    return sha256_text(canonical_json(payload))
 
 
 def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
@@ -558,6 +574,9 @@ def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
         standalone = root / "paper_appendix"
         if standalone.is_dir():
             render_code_listings(root, standalone)
+    contest_year = str(profile.get("contest_year") or "").strip()
+    if contest_year:
+        plan["contest_year"] = contest_year
     return plan
 
 
@@ -591,8 +610,10 @@ def check(root, out_dir=None) -> dict:
         if not shell.is_file():
             continue
         shell_text = shell.read_text(encoding="utf-8", errors="replace")
-        for macro in ("ProblemChosen", "TeamNumber"):
-            want = plan.get("problem_chosen" if macro == "ProblemChosen" else "team_number")
+        for macro, key in (("ProblemChosen", "problem_chosen"),
+                           ("TeamNumber", "team_number"),
+                           ("ContestYear", "contest_year")):
+            want = plan.get(key)
             if not want:
                 continue
             match = re.search(rf"\\newcommand\{{\\{macro}\}}\{{([^}}]*)\}}", shell_text)

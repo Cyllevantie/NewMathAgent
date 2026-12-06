@@ -191,15 +191,14 @@ C 类（纯定义/直接代入即得/复述题面）不判，跳过，避免为�
 - `REVISE_SOFT`：仅措辞级（字面过强 / 缺前提或余项 / 可披露的过强归因）——挂起后在面板上选「接受并披露」即可放行，并自动记入 `_KNOWN_WRITING_RESIDUALS.md`。
 - 一条 HARD 顶掉全部 SOFT：清单里只要含任何真错误条目，判词必须为 `REVISE_HARD`；只有纯措辞条目才可判 `REVISE_SOFT`。REVISE 时**必须**给出修改清单，禁止只写"不合格"。
 
-Web 裁决侧车（content-quality 启用时）：另写 `reports/MATH_PROOF_REPORT.verdict.json`（v2；本阶段必查 ID 由驱动注入：proof_validity/proof_applicability/optimality/narrative_consistency）。结构、category 路由与锚点要求见 `docs/CONTENT_QUALITY.md`「问题分类与机器裁决」——逐条列「前提→⑤ 认证的模型/代码证据→推导有效步骤→结论适用范围」；**抽象命题/未完成求解不得给最优性背书**。
+Web 裁决侧车（content-quality 启用时）：另写 `reports/MATH_PROOF_REPORT.verdict.json`（v2；本阶段必查 ID 由驱动注入：`proof_validity`/`proof_applicability`/`narrative_consistency`；`optimality` 已在 Z1 ⑤ 收口，不再作为 ⑩ 必查项）。结构、category 路由与锚点要求见 `docs/CONTENT_QUALITY.md`「问题分类与机器裁决」——逐条列「前提→⑤ 认证的模型/代码证据→推导有效步骤→结论适用范围」；**抽象命题/未完成求解不得给最优性背书**。
 
-**⑩ 只允许 `category=proof` / `claim`，目标只有 `write`：**
+**⑩ 只允许 `category=proof` / `claim`，目标只有 `write`（Z3 域内闭环）：**
 
 - `proof_validity`（论文推导本身不成立）→ `proof` → ⑨；
 - `proof_applicability`（论文方法句/公式与 ⑤ 认证的契约/代码不一致）→ `claim`/`proof` → ⑨；
-- `optimality`（论文称最优/最佳但认证结果不支持）→ `claim` → ⑨，由 ⑨ 降级/补证据；
 - `narrative_consistency`（摘要/正文/图注/结论不一致）→ `claim` → ⑨；
-- **不要写 `implementation` / `task_interpretation` / `validation` / `data_integrity` / `experiment`**：这些是 ③/⑤ 的上游类别，`content_quality` 会直接判 `verdict_malformed`。⑤ 认证缺失/FAIL/指纹过期由 Step 0 的机械前置处理，不是 ⑩ 的内容判词。
+- **不要写 `implementation` / `task_interpretation` / `validation` / `data_integrity` / `experiment`**：这些是 Z1(③/⑤) 的上游类别，`content_quality` 会直接判 `verdict_malformed`。若发现疑似前序漏检，仅在 `advisories` 记 `prior_gate_miss: true`（`severity=hard` + `why_not_blocking`）。⑤ 认证缺失/FAIL/指纹过期由 Step 0 的机械前置处理，不是 ⑩ 的内容判词。
 - 若疑点涉及设计或实现根因，在报告「未纳入项」简述，并在本轮裁决侧车另填可选的
   `upstream_review_requests` 数组。每项含 `contract_id`（现有实现契约项）、`reason`、
   `evidence: {file, quote}`（工作区相对路径和可核对原文）。驱动登记为待⑤复核。

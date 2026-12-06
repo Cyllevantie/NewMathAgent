@@ -117,7 +117,13 @@ class FillThresholdDriftTest(unittest.TestCase):
         target = float(cfg["min_kind_fill"]["abstract"]["target"])
         hard = float(cfg["min_kind_fill"]["abstract"]["hard"])
         for rel, min_hits in self.FILES.items():
-            text = (PROJECT / rel).read_text(encoding="utf-8")
+            p = PROJECT / rel
+            text = p.read_text(encoding="utf-8")
+            if p.name == "SKILL.md" and (p.parent / "references").is_dir():
+                text += "\n" + "\n".join(
+                    rf.read_text(encoding="utf-8")
+                    for rf in sorted((p.parent / "references").glob("*.md"))
+                )
             found = self.CANON.findall(text)
             self.assertGreaterEqual(len(found), min_hits,
                                     f"{rel} 的 `target X / hard Y` 只有 {len(found)} 处"

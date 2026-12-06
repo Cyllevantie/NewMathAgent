@@ -183,15 +183,11 @@ class DefectCatchTest(unittest.TestCase):
         self.assertEqual(out["target"], "analysis")
 
     def test_C_unproven_optimality_is_a_paper_claim_after_split(self):
-        """⑩ 只判论文侧：论文称“最优”但认证结果不支持 → ⑨ 降级/补证据。
-
-        结果本身是否支持最优性由 ⑤ 的 result_proof 负责；⑩ 不再把 optimality
-        判词改成回 ④ 的生产阶段请求。
-        """
+        """⑩ 只判论文侧：proof_applicability（如论文称最优但认证结果不支持）→ ⑨ 降级/补证据。"""
         root = make_root()
         write_contract(root, demand_time="fixed_base", legume_scope="all land of each plot")
         out = enforce(root, "mathproof",
-                      decision(root, "mathproof", "optimality", "claim"), STAGES)
+                      decision(root, "mathproof", "proof_applicability", "claim"), STAGES)
         self.assertEqual(out["status"], "NEEDS_FIX")
         self.assertEqual(out["target"], "write")
 
@@ -217,7 +213,7 @@ class DefectCatchTest(unittest.TestCase):
         root = make_root()
         write_contract(root, demand_time="fixed_base", legume_scope="all land of each plot")
         out = enforce(root, "mathproof",
-                      decision(root, "mathproof", "optimality", "validation"), STAGES)
+                      decision(root, "mathproof", "proof_applicability", "validation"), STAGES)
         self.assertEqual(out["status"], "UNVERIFIED")
         self.assertIn("只判论文侧", out["issues"][0]["evidence"])
 
@@ -286,15 +282,17 @@ class ForwardRoutingTest(unittest.TestCase):
         self.assertEqual(out["status"], "NEEDS_FIX")   # format 在 verify 之前 → 向后返修
         self.assertEqual(out["target"], "format")
 
-    def test_E_diagram_defect_on_late_gate_routes_to_drawio(self):
-        """verify 上判「图本身画错了」→ 回 drawio 重画，而不是回 write 重写论文。"""
+    def test_E_diagram_defect_on_late_gate_is_intercepted_as_prior_gate_miss(self):
+        """Z5(verify) 上判「图本身画错了」(diagram→drawio) 属跨域，拦截为 prior_gate_miss_requires_human。"""
         root = make_root()
         write_contract(root, demand_time="fixed_base", legume_scope="all land of each plot")
         out = enforce(root, "verify",
                       decision(root, "verify", "narrative_consistency", "diagram"), STAGES)
-        self.assertNotEqual(out["status"], "UNVERIFIED")
-        self.assertEqual(out["status"], "NEEDS_FIX")
-        self.assertEqual(out["target"], "drawio")
+        self.assertEqual(out["status"], "FAIL")
+        self.assertEqual(out["reason"], "prior_gate_miss_requires_human")
+        self.assertIsNone(out.get("target"))
+        self.assertTrue(out.get("hold_for_user"))
+        self.assertEqual(out.get("prior_gate_miss_target"), "drawio")
 
     def test_stage_order_out_of_sync_is_reported_as_driver_side(self):
         """调用方的阶段顺序表与 TARGETS 不同步时，必须报成「驱动侧」问题。
