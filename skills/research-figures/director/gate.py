@@ -218,6 +218,15 @@ def issues(project_root: str | Path) -> list[str]:
         stale = sorted(p.stem for p in spec_dir.glob("*.json") if p.stem not in mapped)
         if stale:
             out.append(f"spec without figure_map owner: {stale}")
+    design_dir = root / "figures" / "design"
+    if design_dir.is_dir() and any(design_dir.glob("*.json")):
+        try:
+            from render_figure import stale_figure_designs
+        except ModuleNotFoundError:
+            from director.render_figure import stale_figure_designs
+        stale_designs = stale_figure_designs(root, map_path=figure_map, plan_path=panel_plan)
+        for fid in stale_designs:
+            out.append(f"figure_design stale: {fid}（figures/design/{fid}.json 与当前 figure_map/panel_plan 不一致，请重渲该图）")
     from lib.visualization.explanation import coverage
     for figure in _read_json(figure_map).get("figures", []):
         if isinstance(figure, dict) and "explanation" in figure:

@@ -16,6 +16,7 @@ import importlib.util
 import inspect
 import json
 import re
+import sys
 import warnings
 from collections.abc import Mapping
 from dataclasses import replace
@@ -639,8 +640,8 @@ def render(fig, specs, *, width_mm: float = 160.0, height_mm: float = 100.0,
     try:
         for message in figure_encoding.issues(fig):
             print(f"轴编码提醒：{message}", flush=True)
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001
+        print(f"轴编码检查异常（已跳过，不阻断出图）：{exc}", file=sys.stderr, flush=True)
     return made
 
 

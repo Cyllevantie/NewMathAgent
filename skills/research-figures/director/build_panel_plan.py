@@ -485,6 +485,8 @@ def main(argv=None) -> int:
     ap.add_argument("--claims", required=True)
     ap.add_argument("--map", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--root", type=Path, default=None)
+    ap.add_argument("--write-designs", action="store_true")
     args = ap.parse_args(argv)
     try:
         doc = build(_load(Path(args.claims)), _load(Path(args.map)))
@@ -495,6 +497,15 @@ def main(argv=None) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n",
                    encoding="utf-8")
+    if args.write_designs:
+        try:
+            from render_figure import write_figure_designs
+        except ModuleNotFoundError:
+            from director.render_figure import write_figure_designs
+        resolved_out = out.resolve()
+        root = (args.root.resolve() if args.root is not None
+                else (resolved_out.parents[1] if resolved_out.parent.name == "reports" else Path.cwd()))
+        write_figure_designs(root, map_path=Path(args.map), plan_path=out)
     print(out)
     return 0
 

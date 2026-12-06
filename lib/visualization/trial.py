@@ -16,6 +16,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .review_packet import build_review_packet
+
 PROJECT = Path(__file__).resolve().parents[2]
 FIXTURE = PROJECT / "regression/fixtures/figure_trial"
 MARKER = "reports/FIGURE_TRIAL_INPUT.json"
@@ -238,6 +240,13 @@ async def run_trial(path, *, live=False, claude=None, runner=None):
         "input_changes": changed, "error": error, "decision": decision,
         "stopped_after": rows[-1]["stage"] if rows else None,
     }
+    if (root / "figures/manifest.json").is_file():
+        packet = build_review_packet(root)
+        payload["review_packet_summary"] = {
+            "ok": packet["ok"],
+            "figure_count": len(packet["figures"]),
+            "packet_flags": packet["packet_flags"],
+        }
     _json(root / REPORT, payload)
     return payload
 

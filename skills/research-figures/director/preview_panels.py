@@ -80,7 +80,8 @@ def _placed_scale(root: Path, width: float, height: float,
 
 
 def preview(root: Path, figure_id: str, *, candidate: str | None = None,
-            placed_width_mm: float | None = None) -> Path:
+            placed_width_mm: float | None = None,
+            layout_out: Path | None = None) -> Path:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", figure_id):
         raise ValueError("图 ID 只能包含字母、数字、下划线和连字符")
     if candidate is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", candidate):
@@ -128,6 +129,7 @@ def preview(root: Path, figure_id: str, *, candidate: str | None = None,
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from atlas_runtime import studio
+    from director.render_figure import measure_layout_text
     from director.render_panels import render_bound
 
     ctx = studio.context(root)
@@ -136,6 +138,24 @@ def preview(root: Path, figure_id: str, *, candidate: str | None = None,
         try:
             render_bound(fig, panels, root=root, project_root=PROJECT,
                          width_mm=width, height_mm=height, ctx=ctx)
+            if layout_out is not None:
+                layout_text = measure_layout_text(fig)
+                layout_payload = {
+                    "schema_version": 1,
+                    "ok": True,
+                    "figure_id": figure_id,
+                    "image": str(output),
+                    "registered": False,
+                    "width_mm": width,
+                    "height_mm": height,
+                    "outside_text_count": sum(1 for row in layout_text if row["outside"]),
+                    "layout_text": layout_text,
+                }
+                layout_out.parent.mkdir(parents=True, exist_ok=True)
+                layout_out.write_text(
+                    json.dumps(layout_payload, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
+                )
             output.parent.mkdir(parents=True, exist_ok=True)
             if scale == 1.0:
                 fig.savefig(output, dpi=DPI)
@@ -160,10 +180,13 @@ def main() -> int:
     parser.add_argument("--candidate", help="读取 tmp/figures/<图ID>/cand_<候选名>.json")
     parser.add_argument("--placed-width-mm", type=float,
                         help="按预计置入宽度预览，实际排印以编译件为准")
+    parser.add_argument("--layout-out", type=Path, default=None,
+                        help="可选：写入文本包围盒遥测 JSON")
     args = parser.parse_args()
     try:
         print(preview(args.root, args.figure, candidate=args.candidate,
-                      placed_width_mm=args.placed_width_mm))
+                      placed_width_mm=args.placed_width_mm,
+                      layout_out=args.layout_out))
     except (OSError, KeyError, TypeError, ValueError, RuntimeError) as exc:
         parser.exit(1, f"{args.figure} 小样失败：{exc}\n")
     return 0

@@ -195,12 +195,19 @@ def main(argv=None) -> int:
     root = Path(args.root)
     # The gate has one CLI for every checker and does not pass --root.  The
     # claims path is under <project>/reports, so it still names the workspace.
-    if args.root == "." and args.claims:
-        claims = Path(args.claims).resolve()
-        if claims.parent.name.lower() == "reports":
-            root = claims.parent.parent
-        elif claims.parent.parent.name.lower() == "reports":
-            root = claims.parent.parent.parent
+    if args.root == ".":
+        anchor = args.claims or args.map_path
+        if anchor:
+            p = Path(anchor).resolve()
+            if p.parent.name.lower() in {"reports", "figures"}:
+                root = p.parent.parent
+            elif p.parent.parent.name.lower() in {"reports", "figures"}:
+                root = p.parent.parent.parent
+            else:
+                for parent in p.parents:
+                    if (parent / "config/template_profiles.json").is_file() or (parent / "reports").is_dir():
+                        root = parent
+                        break
     result = check(root)
     text = json.dumps(result, ensure_ascii=False, indent=2)
     if args.out:
