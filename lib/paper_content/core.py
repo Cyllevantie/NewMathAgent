@@ -51,7 +51,7 @@ _SECTION_MOVES = {
     "letter": ["problem-specific-response"],
 }
 _TABLE_RE = re.compile(r"^\s*(?:\*\*)?表\s*([0-9]+)")
-_CJK_RE = re.compile(r"[㐀-鿿豈-﫿]")
+_CJK_RE = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
 
 
 def _read_json(path: Path, what: str):
@@ -184,11 +184,19 @@ def _headline_claims(claims: list[dict]) -> dict[str, list[dict]]:
     primary = [claim for claim in claims
                if str(claim.get("importance") or "").lower() == "primary"]
     groups = {}
+    unmatched = []
     for claim in primary:
-        match = _MAIN_QUESTION.match(str(claim.get("section") or "").strip().upper())
+        sec = str(claim.get("section") or "").strip().upper()
+        match = _MAIN_QUESTION.match(sec)
         if match:
             groups.setdefault(match[1], []).append(claim)
-    return groups or ({"primary": primary} if primary else {})
+        else:
+            unmatched.append((sec, claim))
+    if not groups:
+        return {"primary": primary} if primary else {}
+    for sec, claim in unmatched:
+        groups.setdefault(sec or "other", []).append(claim)
+    return groups
 
 
 def _select_evidence(row: dict, by_id: dict, label: str) -> tuple[set[str], list[str]]:
@@ -213,13 +221,128 @@ def _select_evidence(row: dict, by_id: dict, label: str) -> tuple[set[str], list
     return selected, issues
 
 
-def _summary_issues(row: dict, by_id: dict, claims: list[dict]) -> list[str]:
+def _registry_metrics(root: Path | None) -> dict[str, str]:
+    if root is None:
+        return {}
+    path = Path(root) / "results/registry.json"
+    if not path.is_file():
+        return {}
+    try:
+        data = _read_json(path, "results/registry.json")
+    except ValueError:
+        return {}
+    metrics = data.get("metrics") if isinstance(data, dict) else None
+    if not isinstance(metrics, dict):
+        return {}
+    out = {}
+    for key, item in metrics.items():
+        if isinstance(key, str) and isinstance(item, dict):
+            disp = str(item.get("display") or "").strip()
+            if disp:
+                out[key] = disp
+    return out
+
+
+def _token_present(text: str, token: str) -> bool:
+    tok = str(token or "").strip()
+    if not tok:
+        return True
+    norm_text = re.sub(r"\s+", " ", text)
+    norm_tok = re.sub(r"\s+", " ", tok)
+    if re.match(r"^[+-]?\d", norm_tok) or re.search(r"[\d%]$", norm_tok):
+        esc = re.escape(norm_tok)
+        if norm_tok.endswith("%"):
+            esc = re.escape(norm_tok[:-1]) + r"\s*\\?%"
+        return bool(re.search(rf"(?<![0-9A-Za-z.]){esc}(?![0-9A-Za-z.])", norm_text))
+    if re.fullmatch(r"[A-Za-z0-9_.\- ]+", norm_tok):
+        return bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(norm_tok)}(?![A-Za-z0-9_])", norm_text, re.I))
+    return norm_tok.casefold() in norm_text.casefold()
+
+
+def _as_str_list(val) -> list[str]:
+    if val is None:
+        return []
+    if isinstance(val, str):
+        return [val.strip()] if val.strip() else []
+    if isinstance(val, list):
+        return [str(x).strip() for x in val if isinstance(x, str) and x.strip()]
+    return []
+
+
+def _binding_issues(text: str, bindings: list, selected: set[str], by_id: dict,
+                    registry: dict[str, str], label: str) -> list[str]:
+    issues = []
+    used_metrics = re.findall(r"\\ResultValue\s*\{([^{}]+)\}", text)
+    if registry:
+        for mid in used_metrics:
+            if mid.strip() not in registry:
+                issues.append(f"{label} 引用了 results/registry.json 中不存在的指标：\\ResultValue{{{mid}}}")
+    if isinstance(bindings, list):
+        for idx, b in enumerate(bindings, 1):
+            if not isinstance(b, dict):
+                issues.append(f"{label}.bindings[{idx}] 必须是对象")
+                continue
+            cid = str(b.get("claim_id") or "").strip()
+            if cid and cid not in selected:
+                issues.append(f"{label}.bindings[{idx}] 的 claim_id={cid!r} 未在本段 claims 中选中")
+            metric = str(b.get("metric") or "").strip()
+            if metric:
+                has_macro = bool(re.search(rf"\\ResultValue\s*\{{\s*{re.escape(metric)}\s*\}}", text))
+                if registry and metric not in registry:
+                    issues.append(f"{label} 绑定的指标 {metric!r} 不在 results/registry.json 中")
+                elif not has_macro and not (metric in registry and _token_present(text, registry[metric])):
+                    issues.append(f"{label} 缺少指标 {metric!r}（\\ResultValue{{{metric}}} 或对应实测值）")
+            if b.get("value") is not None and str(b.get("value")).strip():
+                vstr = str(b["value"]).strip()
+                if not _token_present(text, vstr):
+                    issues.append(f"{label} 缺少绑定数值：{vstr!r}")
+            for sub in _as_str_list(b.get("subset")):
+                if not _token_present(text, sub):
+                    issues.append(f"{label} 漏写子集/范围限定条件：{sub!r}")
+            for ent in _as_str_list(b.get("entity")):
+                if not _token_present(text, ent):
+                    issues.append(f"{label} 漏写适用实体：{ent!r}")
+    for cid in sorted(selected):
+        claim = by_id.get(cid) or {}
+        for sub in _as_str_list(claim.get("subset")) + _as_str_list(claim.get("scope_keywords")):
+            if not _token_present(text, sub):
+                issues.append(f"{label} 引用了 {cid}，但正文漏写其子集限定：{sub!r}")
+        for ent in _as_str_list(claim.get("entity")) + _as_str_list(claim.get("entities")):
+            if not _token_present(text, ent):
+                issues.append(f"{label} 引用了 {cid}，但正文漏写其适用实体：{ent!r}")
+        for mid in _as_str_list(claim.get("metric_ids")):
+            has_macro = bool(re.search(rf"\\ResultValue\s*\{{\s*{re.escape(mid)}\s*\}}", text))
+            if not has_macro and not (mid in registry and _token_present(text, registry[mid])):
+                issues.append(f"{label} 引用了 {cid}，但正文未落指标 {mid!r}")
+    return issues
+
+
+def _summary_tex_path(root: Path, structure: dict | None) -> Path:
+    roles = (structure or {}).get("roles") if isinstance(structure, dict) else {}
+    srole = roles.get("summary") if isinstance(roles, dict) else {}
+    rel = str((srole or {}).get("block") or (srole or {}).get("file") or "blocks/summary.tex")
+    return Path(root) / "paper" / rel
+
+
+def _summary_issues(row: dict, by_id: dict, claims: list[dict], *,
+                    root: Path | None = None, structure: dict | None = None) -> list[str]:
     selected, issues = _select_evidence(row, by_id, "摘要计划")
     missing = [question for question, group in _headline_claims(claims).items()
                if not any(claim["claim_id"] in selected for claim in group)]
     if missing:
         issues.append("摘要计划缺主问代表结论：" + "、".join(missing)
                       + " —— 从已审计的 primary claims 各选一条足以回答主问的结论")
+    if root is not None:
+        spath = _summary_tex_path(root, structure)
+        if spath.is_file():
+            raw = _strip_comments(spath.read_text(encoding="utf-8-sig"))
+            if not raw.strip() or "<Summary:" in raw:
+                issues.append(f"摘要正文（{spath.relative_to(root).as_posix()}）仍是空串或模板占位符")
+            else:
+                issues.extend(_binding_issues(
+                    raw, row.get("bindings") or [], selected, by_id,
+                    _registry_metrics(root), "摘要正文",
+                ))
     return issues
 
 
@@ -251,16 +374,46 @@ def _seed_documents(row: dict, required: dict) -> None:
 
 
 def _document_issues(root: Path, required: dict, roles: list[str], structure: dict,
-                     letter: dict, by_id: dict) -> list[str]:
+                     letter: dict, by_id: dict,
+                     sections_by_id: dict | None = None) -> list[str]:
     if not required:
         return []
-    if "letter" not in roles:
-        return ["题面指定文书缺已启用的 letter 结构角色：" + "、".join(required)]
-    documents = letter.get("documents")
-    if not isinstance(documents, list):
+    struct_roles = structure.get("roles") if isinstance(structure.get("roles"), dict) else {}
+    resolved_roles: dict[str, str] = {}
+    missing_roles: list[str] = []
+    for requirement_id, spec in required.items():
+        preferred = str((spec or {}).get("role") or "").strip() if isinstance(spec, dict) else ""
+        if preferred and preferred in roles and preferred in struct_roles:
+            resolved_roles[requirement_id] = preferred
+        elif "letter" in roles and "letter" in struct_roles:
+            resolved_roles[requirement_id] = "letter"
+        else:
+            missing_roles.append(requirement_id)
+    if missing_roles:
+        return ["题面指定文书缺已启用的 letter 结构角色：" + "、".join(missing_roles)]
+    documents: list[dict] = []
+    seen_sources: set[int] = set()
+    candidate_sections = [letter] + [
+        (sections_by_id or {}).get(r)
+        for r in resolved_roles.values()
+        if r != "letter" and isinstance((sections_by_id or {}).get(r), dict)
+    ]
+    found_docs_list = False
+    for sec in candidate_sections:
+        if not isinstance(sec, dict) or id(sec) in seen_sources:
+            continue
+        seen_sources.add(id(sec))
+        sec_docs = sec.get("documents")
+        if sec_docs is not None:
+            if not isinstance(sec_docs, list):
+                return ["PAPER_CONTENT_PLAN 的 letter 段须按 requirement_id 登记 documents"]
+            found_docs_list = True
+            documents.extend(sec_docs)
+    if not found_docs_list:
         return ["PAPER_CONTENT_PLAN 的 letter 段须按 requirement_id 登记 documents"]
     seen = set()
     issues = []
+    doc_plans = {}
     for document in documents:
         requirement_id = document.get("requirement_id") if isinstance(document, dict) else None
         if not isinstance(requirement_id, str) or requirement_id not in required:
@@ -274,26 +427,51 @@ def _document_issues(root: Path, required: dict, roles: list[str], structure: di
         issues.extend(evidence_issues)
         if by_id and not selected:
             issues.append(f"题面文书 {requirement_id} 缺正文结论引用")
+        doc_plans[requirement_id] = (document, selected)
     if required.keys() - seen:
         issues.append("letter.documents 缺题面文书：" + "、".join(sorted(required.keys() - seen)))
 
     paper = (root / "paper").resolve()
-    role = structure["roles"]["letter"]
-    path = (paper / str(role.get("file") or "")).resolve()
-    if path.suffix != ".tex" or not path.is_relative_to(paper) or not path.is_file():
-        return issues + ["题面指定文书缺 letter 角色所指的 TeX 文件"]
-    text = _strip_comments(path.read_text(encoding="utf-8-sig"))
+    text_cache: dict[str, str | None] = {}
+    registry = _registry_metrics(root)
     for requirement_id in required:
+        role_name = resolved_roles[requirement_id]
+        if role_name not in text_cache:
+            role = struct_roles[role_name]
+            path = (paper / str(role.get("file") or role.get("block") or "")).resolve()
+            if path.suffix != ".tex" or not path.is_relative_to(paper) or not path.is_file():
+                text_cache[role_name] = None
+            else:
+                text_cache[role_name] = _strip_comments(path.read_text(encoding="utf-8-sig"))
+        text = text_cache[role_name]
+        if text is None:
+            issues.append(f"题面指定文书缺 {role_name} 角色所指的 TeX 文件")
+            continue
         start = rf"\hypertarget{{fma-doc-{requirement_id}-start}}{{}}"
         end = rf"\hypertarget{{fma-doc-{requirement_id}-end}}{{}}"
         if text.count(start) != 1 or text.count(end) != 1:
             issues.append(f"题面文书 {requirement_id} 须各有一个起始和末尾 PDF 锚点")
             continue
         first, last = text.index(start), text.index(end)
+        before_ok = bool(re.search(
+            r"\\clearpage(?:\s*(?:\\(?:phantomsection|FloatBarrier|noindent)\b|\\label\{[^{}]*\}))*\s*$",
+            text[:first]))
         after = text[last + len(end):]
-        if (first >= last or not text[:first].rstrip().endswith(r"\clearpage")
-                or not re.match(r"(?:\s*\\end\{[A-Za-z*]+\})*\s*\\clearpage\b", after)):
+        after_ok = bool(re.match(
+            r"(?:\s*(?:\\end\{[A-Za-z*]+\}|\\(?:phantomsection|FloatBarrier)\b|\\label\{[^{}]*\}))*\s*\\clearpage\b",
+            after))
+        if first >= last or not before_ok or not after_ok:
             issues.append(f"题面文书 {requirement_id} 须按起始和末尾锚点顺序单独分页")
+        if first < last:
+            doc_body = text[first + len(start):last]
+            if not doc_body.strip() or re.search(r"<[^<>\n]{3,}>", doc_body):
+                issues.append(f"题面文书 {requirement_id} 正文为空或仍含模板占位符")
+            else:
+                doc_plan, doc_selected = doc_plans.get(requirement_id, ({}, set()))
+                issues.extend(_binding_issues(
+                    doc_body, doc_plan.get("bindings") or [], doc_selected, by_id,
+                    registry, f"题面文书 {requirement_id}",
+                ))
     return issues
 
 
@@ -549,6 +727,10 @@ def _writing_handoff(root: Path, structure: dict, plan: dict, by_id: dict, claim
         rows = plan.get("sections")
         if not isinstance(rows, list):
             return ["PAPER_CONTENT_PLAN.sections 必须是对象数组"]
+        all_sections = {
+            row["id"]: row for row in rows
+            if isinstance(row, dict) and isinstance(row.get("id"), str)
+        }
         for row in rows:
             sid = row.get("id") if isinstance(row, dict) else None
             if sid in ("summary", "letter"):
@@ -556,9 +738,11 @@ def _writing_handoff(root: Path, structure: dict, plan: dict, by_id: dict, claim
                     issues.append(f"PAPER_CONTENT_PLAN 中 {sid} 段重复")
                 by_section[sid] = row
         if current and "summary" in roles:
-            issues.extend(_summary_issues(by_section.get("summary", {}), by_id, claims))
+            issues.extend(_summary_issues(by_section.get("summary", {}), by_id, claims,
+                                          root=root, structure=structure))
         issues.extend(_document_issues(root, required, roles, structure,
-                                       by_section.get("letter", {}), by_id))
+                                       by_section.get("letter", {}), by_id,
+                                       sections_by_id=all_sections))
         return issues
     except (OSError, TypeError, ValueError) as exc:
         return [str(exc)]
@@ -588,6 +772,21 @@ def writing_handoff_issues(root, *, require_current_plan: bool = False) -> list[
         return _writing_handoff(root, structure, plan, by_id, claims, required)
     except (OSError, ValueError) as exc:
         return [str(exc)]
+
+
+def summary_binding_issues(root) -> list[str]:
+    """Check summary/abstract TeX value, subset, and entity bindings when present."""
+    root = Path(root)
+    try:
+        structure = _structure(root)
+    except ValueError:
+        structure = {}
+    by_id, claims = _claims(root)
+    plan_path = root / PLAN_REL
+    plan = _read_json(plan_path, PLAN_REL) if plan_path.is_file() else {}
+    rows = plan.get("sections") if isinstance(plan, dict) else None
+    summary_row = next((r for r in (rows or []) if isinstance(r, dict) and r.get("id") == "summary"), {})
+    return _summary_issues(summary_row, by_id, claims, root=root, structure=structure)
 
 
 def _terms_issues(root: Path) -> list[str]:

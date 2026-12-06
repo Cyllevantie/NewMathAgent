@@ -1187,12 +1187,38 @@ class InnovationLedgerTests(unittest.TestCase):
 
     def test_new_artifacts_are_declared(self):
         tree = ast.parse((PROJECT / "lib/web/server.py").read_text(encoding="utf-8"))
+        consts = {}
+        for node in tree.body:
+            if (isinstance(node, ast.Assign)
+                    and isinstance(node.value, ast.Constant)
+                    and isinstance(node.value.value, str)):
+                for t in node.targets:
+                    if isinstance(t, ast.Name):
+                        consts[t.id] = node.value.value
+
+        def _eval_node(n):
+            if isinstance(n, ast.Constant):
+                return n.value
+            if isinstance(n, ast.Name) and n.id in consts:
+                return consts[n.id]
+            if isinstance(n, ast.List):
+                return [_eval_node(e) for e in n.elts]
+            if isinstance(n, ast.Tuple):
+                return tuple(_eval_node(e) for e in n.elts)
+            if isinstance(n, ast.Set):
+                return {_eval_node(e) for e in n.elts}
+            if isinstance(n, ast.Dict):
+                return {_eval_node(k): _eval_node(v) for k, v in zip(n.keys, n.values)}
+            if isinstance(n, (ast.Name, ast.Attribute)):
+                return ast.unparse(n)
+            return ast.literal_eval(n)
+
         table = None
         for node in tree.body:
             if (isinstance(node, ast.Assign)
                     and any(isinstance(t, ast.Name) and t.id == "ARTIFACTS"
                             for t in node.targets)):
-                table = ast.literal_eval(node.value)
+                table = _eval_node(node.value)
                 break
         self.assertIsInstance(table, dict, "没找到 ARTIFACTS")
         self.assertIn("reports/INNOVATION_LEDGER.json", table.get("analysis", []))
@@ -1258,6 +1284,24 @@ class InnovationLedgerTests(unittest.TestCase):
             table.get("lib/web/check_innovation.py"),
             {"analysis", "review", "code", "audit", "robustness", "write"},
         )
+
+    def test_measurement_rejects_placeholder_and_mismatched_delta_units(self):
+        import check_innovation as CI
+        issues = []
+        CI._check_delta_units({"delta_unit": "tbd"}, "I1.measurement", issues)
+        self.assertTrue(any("有效单位" in x for x in issues), issues)
+        issues.clear()
+        CI._check_delta_units(
+            {"baseline_unit": "kWh", "intervention_unit": "MWh", "delta_unit": "MWh"},
+            "I1.measurement", issues,
+        )
+        self.assertTrue(any("baseline_unit" in x and "不一致" in x for x in issues), issues)
+        issues.clear()
+        CI._check_delta_units(
+            {"baseline_unit": "m^2/s", "intervention_unit": "m²/s", "delta_unit": r"\mathrm{m}^2/\mathrm{s}"},
+            "I1.measurement", issues,
+        )
+        self.assertEqual(issues, [])
 
 
 if __name__ == "__main__":

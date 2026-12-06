@@ -195,6 +195,13 @@ class BindingProvenanceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             read_reference(self.root, {"artifact": "../outside.json"})
 
+    def test_provenance_normalizes_equivalent_unit_spellings_only(self):
+        from lib.visualization.provenance import _unit
+        self.assertIsNone(_unit(None))
+        self.assertEqual(_unit("m^2/s"), _unit("m² / s"))
+        self.assertEqual(_unit(r"\mathrm{m}^2/\mathrm{s}"), _unit("m²/s"))
+        self.assertNotEqual(_unit("kWh"), _unit("MWh"))
+
 
 if __name__ == "__main__":
     unittest.main()

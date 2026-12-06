@@ -61,11 +61,13 @@ CHECK_KINDS = {
     "scope",          # 阈值/拟合/统计口径的作用域：全量还是折内
     "equation",       # 标量/向量等式两边可独立重算
     "inequality",     # 上界/下界/单调性/可行性不等式
+    "threshold_backsub",   # 推荐门槛/参数回代原约束不等式自洽检验
+    "ranking_consistency", # 实体评分与报告排序方向一致性检验
     "custom",         # 其余可执行探针；必须在 statement/invariant 写清判据
 }
 # 这些检查类型没有数值容差就没有可复核的判据（identity/selection_min 的浮点比较、
-# equation/inequality 的残差）。space/scope 可以是结构断言，容差可选。
-TOLERANCE_REQUIRED = {"identity", "selection_min", "equation", "inequality"}
+# equation/inequality/threshold_backsub 的残差）。space/scope 可以是结构断言，容差可选。
+TOLERANCE_REQUIRED = {"identity", "selection_min", "equation", "inequality", "threshold_backsub"}
 VERDICTS = {"PASS", "FAIL", "UNVERIFIED"}
 TARGETS = {"none", "code", "analysis"}
 _ID_RX = re.compile(r"^[A-Za-z][A-Za-z0-9._-]{1,63}$")
@@ -136,6 +138,134 @@ def _anchor_problem(root: Path, anchor, label: str):
     return None
 
 
+def _resolve_scalar(root: Path, spec, label: str) -> float:
+    if _num(spec):
+        return float(spec)
+    if isinstance(spec, dict):
+        from lib.visualization.provenance import read_reference
+        val, _unit = read_reference(root, spec)
+        if _num(val):
+            return float(val)
+        raise ValueError(f"{label} 引用返回非有限标量：{val!r}")
+    raise ValueError(f"{label} 必须是有限数值或 {{artifact,pointer}}/{{bundle,field}} 引用")
+
+
+def _check_backsub_spec(root: Path, entry: dict, eid: str, issues: list) -> None:
+    spec = entry.get("backsub_spec")
+    if spec is None:
+        return
+    if entry.get("check_kind") not in {"threshold_backsub", "inequality"}:
+        issues.append(f"{eid}.backsub_spec 仅支持 check_kind=threshold_backsub 或 inequality")
+        return
+    if not isinstance(spec, dict):
+        issues.append(f"{eid}.backsub_spec 必须是对象")
+        return
+    raw_params = spec.get("params")
+    constraints = spec.get("constraints")
+    if not isinstance(raw_params, dict) or not raw_params:
+        issues.append(f"{eid}.backsub_spec.params 必须是非空对象")
+        return
+    if not isinstance(constraints, list) or not constraints:
+        issues.append(f"{eid}.backsub_spec.constraints 必须是非空数组")
+        return
+    env = {}
+    for pname, pspec in raw_params.items():
+        if not isinstance(pname, str) or not pname.isidentifier():
+            issues.append(f"{eid}.backsub_spec.params 键名无效：{pname!r}")
+            return
+        try:
+            env[pname] = _resolve_scalar(root, pspec, f"{eid}.backsub_spec.params.{pname}")
+        except (OSError, ValueError, KeyError, TypeError, LookupError) as exc:
+            issues.append(f"{eid}.backsub_spec.params.{pname} 解析失败：{exc}")
+            return
+    from lib.problem_contract.expr import evaluate
+    tol = float(entry.get("tolerance") or 0.0)
+    for pos, row in enumerate(constraints, 1):
+        if not isinstance(row, dict):
+            issues.append(f"{eid}.backsub_spec.constraints[{pos}] 必须是对象")
+            continue
+        cid = str(row.get("id") or f"C{pos}")
+        expr = row.get("expression")
+        rel = row.get("relation")
+        rhs = row.get("rhs", 0.0)
+        if not _text(expr) or rel not in {">=", "<=", ">", "<", "=="} or not _num(rhs):
+            issues.append(f"{eid}.backsub_spec.constraints[{cid}] 缺有效 expression/relation/rhs")
+            continue
+        rhs = float(rhs)
+        try:
+            val = float(evaluate(expr, env))
+        except Exception as exc:  # noqa: BLE001
+            issues.append(f"{eid}.backsub_spec.constraints[{cid}] 表达式求值失败：{exc}")
+            continue
+        if not math.isfinite(val):
+            issues.append(f"{eid}.backsub_spec.constraints[{cid}] 求得非有限值：{val!r}")
+            continue
+        ok = (
+            val - rhs >= -tol if rel == ">="
+            else (val > rhs - tol if tol > 0 else val > rhs) if rel == ">"
+            else rhs - val >= -tol if rel == "<="
+            else (rhs > val - tol if tol > 0 else rhs > val) if rel == "<"
+            else abs(val - rhs) <= tol
+        )
+        if not ok:
+            issues.append(
+                f"[FINDING] {eid}: 推荐门槛回代约束 {cid} 失败"
+                f"（{expr} = {val:.6g}, 要求 {rel} {rhs:.6g}, 容差 {tol:g}；参数={env}）"
+            )
+
+
+def _check_ranking_spec(root: Path, entry: dict, eid: str, issues: list) -> None:
+    spec = entry.get("ranking_spec")
+    if spec is None:
+        return
+    if entry.get("check_kind") not in {"ranking_consistency", "selection_min"}:
+        issues.append(f"{eid}.ranking_spec 仅支持 check_kind=ranking_consistency 或 selection_min")
+        return
+    if not isinstance(spec, dict):
+        issues.append(f"{eid}.ranking_spec 必须是对象")
+        return
+    direction = spec.get("direction")
+    if direction not in {"desc", "asc"}:
+        issues.append(f"{eid}.ranking_spec.direction 必须是 'desc' 或 'asc'")
+        return
+    order = spec.get("reported_order")
+    if (not isinstance(order, list) or not order
+            or any(not isinstance(item, str) or not item.strip() for item in order)):
+        issues.append(f"{eid}.ranking_spec.reported_order 必须是非空实体名数组")
+        return
+    if len(set(order)) != len(order):
+        issues.append(f"{eid}.ranking_spec.reported_order 含重复实体")
+        return
+    raw_scores = spec.get("scores")
+    if isinstance(raw_scores, dict) and "artifact" in raw_scores and "pointer" in raw_scores:
+        try:
+            from lib.visualization.provenance import read_reference
+            raw_scores, _unit = read_reference(root, raw_scores)
+        except (OSError, ValueError, KeyError, TypeError, LookupError) as exc:
+            issues.append(f"{eid}.ranking_spec.scores 读取失败：{exc}")
+            return
+    if not isinstance(raw_scores, dict) or not raw_scores:
+        issues.append(f"{eid}.ranking_spec.scores 必须是非空 {{实体: 数值}} 对象")
+        return
+    scores = {}
+    for ent in order:
+        if ent not in raw_scores:
+            issues.append(f"{eid}.ranking_spec.scores 缺实体 {ent!r}")
+            return
+        if not _num(raw_scores[ent]):
+            issues.append(f"{eid}.ranking_spec.scores[{ent!r}] 必须是有限数值")
+            return
+        scores[ent] = float(raw_scores[ent])
+    tol = float(entry.get("tolerance") or 0.0)
+    for u, v in zip(order, order[1:]):
+        ok = (scores[u] + tol >= scores[v]) if direction == "desc" else (scores[u] - tol <= scores[v])
+        if not ok:
+            issues.append(
+                f"[FINDING] {eid}: 排序一致性失败（direction={direction}）："
+                f"{u}({scores[u]:.6g}) 排在 {v}({scores[v]:.6g}) 之前"
+            )
+
+
 def _check_contract(root: Path, contract: dict, issues: list) -> dict:
     if contract.get("schema_version") != 1:
         issues.append("IMPLEMENTATION_CONTRACT.json 的 schema_version 必须为 1")
@@ -177,6 +307,8 @@ def _check_contract(root: Path, contract: dict, issues: list) -> dict:
         err = _anchor_problem(root, entry.get("model_anchor"), tag)
         if err:
             issues.append(err)
+        _check_backsub_spec(root, entry, tag, issues)
+        _check_ranking_spec(root, entry, tag, issues)
     return index
 
 

@@ -21,7 +21,7 @@ import json
 import re
 from pathlib import Path
 
-_CJK_RE = re.compile(r"[㐀-鿿豈-﫿]")
+_CJK_RE = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
 _PLACEHOLDER_RE = re.compile(r"<[^<>\n]{3,}>|\b(?:TODO|TBD)\b")
 _TABLE_RE = re.compile(r"\\(threelinetable|threelinelinetable)\b")
 _FIG_ARGS = {

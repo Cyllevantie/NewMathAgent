@@ -24,7 +24,7 @@ TERMS_REL = "reports/PAPER_TERMS.json"
 NOTATION_REL = "paper/sections/3_notations.tex"
 DATA_MANIFEST_REL = "figures/DATA_MANIFEST.json"
 VOCAB_REL = "config/paper_terms_vocabulary.json"
-_CJK_RE = re.compile(r"[㐀-鿿豈-﫿]")
+_CJK_RE = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
 _PLACEHOLDER_RE = re.compile(r"<[^<>\n]{3,}>|\b(?:TODO|TBD)\b")
 
 

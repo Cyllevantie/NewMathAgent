@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 
 import numpy as np
 
-from lib.visualization.provenance import read_reference
+from lib.visualization.provenance import _unit, read_reference
 
 from .common import issue, read_json
 from .expr import evaluate
@@ -29,14 +30,14 @@ def _number(value, label, *, text=False):
     return value
 
 
-def _array(value, label):
+def _array(value, label, *, text=False):
     try:
         raw = np.asarray(value, dtype=object)
     except (ValueError, TypeError) as exc:
         raise ValueError(f"{label} 形状不规则") from exc
     if raw.size == 0 or raw.ndim > 2:
         raise ValueError(f"{label} 必须是非空标量/一维/二维数组")
-    return np.array([_number(item, label) for item in raw.flat]).reshape(raw.shape)
+    return np.array([_number(item, label, text=text) for item in raw.flat]).reshape(raw.shape)
 
 
 def _tolerance(spec):
@@ -44,6 +45,40 @@ def _tolerance(spec):
     if value < 0:
         raise ValueError("tolerance 必须非负")
     return value
+
+
+def _header_unit(header: object) -> str | None:
+    text = str(header or "").strip()
+    if not text:
+        return None
+    for pattern in (
+        r"^.+?\(\s*([^()]+?)\s*\)\s*$",
+        r"^.+?\[\s*([^\[\]]+?)\s*\]\s*$",
+        r"^.+?\s+/\s+([^/]+(?:/[^/]+)?)\s*$",
+    ):
+        m = re.match(pattern, text)
+        if m:
+            cand = m.group(1).strip()
+            if cand and not re.fullmatch(r"[+-]?\d+(?:\.\d+)?", cand):
+                return _unit(cand)
+    return None
+
+
+def _table_sidecar_unit(path: Path, header: object, col: int) -> str | None:
+    sidecar = path.with_name(path.name + ".units.json")
+    if not sidecar.is_file():
+        return None
+    try:
+        mapping = read_json(sidecar.parent, sidecar.name)
+    except Exception:
+        return None
+    if not isinstance(mapping, dict):
+        return None
+    hkey = str(header or "").strip()
+    for key in (hkey, str(col)):
+        if key and key in mapping and mapping[key] is not None:
+            return _unit(mapping[key])
+    return None
 
 
 def _reference(root, ref):
@@ -59,8 +94,10 @@ def _reference(root, ref):
         col = ref.get("column")
         if type(col) is not int or col < 1:
             raise ValueError("表引用需要正整数 column（1-based）")
+        header = table["headers"][col - 1] if len(table["headers"]) >= col else ""
+        unit = _table_sidecar_unit(path, header, col) or _header_unit(header)
         value = [row[col - 1] if len(row) >= col else None for row in table["data"]]
-        return value, None
+        return value, unit
     value, unit = read_reference(root, ref)
     if rel and Path(str(rel)).suffix.lower() == ".json":
         if "field" in ref:
@@ -78,7 +115,8 @@ def _reference(root, ref):
 
 def _read_array(root, ref, label):
     value, unit = _reference(root, ref)
-    return _array(value, label), unit
+    is_csv = isinstance(ref, dict) and str(ref.get("artifact") or "").lower().endswith(".csv")
+    return _array(value, label, text=is_csv), unit
 
 
 def _finding(tag, target, exc, *, unverified=False):
@@ -113,14 +151,14 @@ def check_transform(root, transform):
     actual, unit = _read_array(root, transform.get("output"), "transform.output")
     if unit is None:
         raise LookupError("transform.output 来源未独立登记单位，无法认证单位")
-    if unit != transform["unit"]:
+    if _unit(unit) != _unit(transform["unit"]):
         raise ValueError(f"transform.unit={transform['unit']!r} 与输出来源单位 {unit!r} 不一致")
     variables = {}
     for name, ref in inputs.items():
         if not isinstance(name, str) or not name.isidentifier():
             raise ValueError("transform.inputs 的名称须为有效变量名")
         value, stored_unit = _read_array(root, ref, f"inputs.{name}")
-        if "unit" in ref and stored_unit != ref["unit"]:
+        if "unit" in ref and (stored_unit is None or _unit(stored_unit) != _unit(ref["unit"])):
             raise ValueError(f"inputs.{name}.unit 与独立来源单位不符或未登记")
         mode = ref.get("broadcast")
         if mode is not None and mode not in {"rows", "columns"}:
@@ -139,7 +177,7 @@ def check_coordinate_transform(root, entry):
     output, unit = check_transform(root, entry["transform"])
     if "coordinate_values" in entry:
         actual, actual_unit = _read_array(root, entry["coordinate_values"], "实际坐标值")
-        if actual_unit is not None and actual_unit != unit:
+        if actual_unit is not None and _unit(actual_unit) != _unit(unit):
             raise ValueError("coordinate_values 与 transform.output 的单位不一致")
     else:
         table = read_table(root, entry["artifact"], entry)
@@ -150,7 +188,7 @@ def check_coordinate_transform(root, entry):
             raise ValueError("transform 需要实际 coordinate_values 或有效 coordinate_columns")
         actual = np.array([_number(value, "实际坐标表头", text=True)
                            for value in table["headers"][start - 1:end]])
-    if entry.get("unit") != unit:
+    if _unit(entry.get("unit")) != _unit(unit):
         raise ValueError("坐标条目 unit 与 transform.output 独立来源单位不一致")
     if actual.shape != output.shape or not np.allclose(actual, output, rtol=0, atol=_tolerance(entry["transform"])):
         raise ValueError("transform.output 与实际坐标值/形状不一致")
@@ -267,7 +305,7 @@ def check_axis(root, contract, entry):
     actual, actual_unit = _bound_x(root, figure, panel, entry)
     if actual_unit is None:
         raise LookupError("实际 x 字段没有独立登记的单位")
-    if actual_unit != unit:
+    if _unit(actual_unit) != _unit(unit):
         raise ValueError(f"实际 x 单位 {actual_unit!r} 与轴契约 {unit!r} 不一致")
     transform = entry.get("transform")
     needs_transform = (entry["x_kind"] == "physical" and entry.get("x_field") in (contract.get("material_fields") or []))
@@ -275,7 +313,7 @@ def check_axis(root, contract, entry):
         raise ValueError("material/normalized 字段声明为 physical 时需要可执行 transform")
     if transform is not None:
         output, output_unit = check_transform(root, transform)
-        if output_unit != unit or actual.shape != output.shape or not np.allclose(actual, output, rtol=0, atol=_tolerance(transform)):
+        if _unit(output_unit) != _unit(unit) or actual.shape != output.shape or not np.allclose(actual, output, rtol=0, atol=_tolerance(transform)):
             raise ValueError("transform 输出与面板真实 x 绑定的值/形状/单位不一致")
 
 

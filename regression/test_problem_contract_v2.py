@@ -237,6 +237,45 @@ class ContractV2Tests(unittest.TestCase):
         self.contract["schema_version"] = 1
         self.assertTrue(any(item["id"].endswith("version") for item in self.issues()))
 
+    def test_csv_header_and_sidecar_units_and_unit_normalization(self):
+        from lib.problem_contract.semantics import _reference, check_transform
+        (self.root / "results/energy.csv").write_text(
+            "Entity,Energy (MWh),Bare\nA,12.5,3\nB,15.0,4\n", encoding="utf-8"
+        )
+        (self.root / "results/sidecar.csv").write_text(
+            "Entity,Diffusivity\nA,0.5\nB,0.8\n", encoding="utf-8"
+        )
+        (self.root / "results/sidecar.csv.units.json").write_text(
+            json.dumps({"Diffusivity": r"\mathrm{m}^2/\mathrm{s}"}), encoding="utf-8"
+        )
+        vals, unit = _reference(self.root, {"artifact": "results/energy.csv", "column": 2})
+        self.assertEqual(vals, ["12.5", "15.0"])
+        self.assertEqual(unit, "MWh")
+        _, bare_unit = _reference(self.root, {"artifact": "results/energy.csv", "column": 3})
+        self.assertIsNone(bare_unit)
+
+        vals2, unit2 = _reference(self.root, {"artifact": "results/sidecar.csv", "column": 2})
+        self.assertEqual(vals2, ["0.5", "0.8"])
+        self.assertEqual(unit2, "m2/s")
+
+        tr_ok = {
+            "expression": "d * 1.0",
+            "unit": "m²/s",
+            "inputs": {"d": {"artifact": "results/sidecar.csv", "column": 2, "unit": "m^2/s"}},
+            "output": {"artifact": "results/sidecar.csv", "column": 2},
+        }
+        _, out_u = check_transform(self.root, tr_ok)
+        self.assertEqual(out_u, "m2/s")
+
+        tr_bad = {
+            "expression": "e * 1.0",
+            "unit": "kWh",
+            "inputs": {"e": {"artifact": "results/energy.csv", "column": 2}},
+            "output": {"artifact": "results/energy.csv", "column": 2},
+        }
+        with self.assertRaisesRegex(ValueError, "不一致"):
+            check_transform(self.root, tr_bad)
+
 
 if __name__ == "__main__":
     unittest.main()

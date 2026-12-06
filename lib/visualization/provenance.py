@@ -11,6 +11,7 @@ import numpy as np
 
 from lib.result_contract.core import pointer
 from .evidence import path_in, sha
+from .field_color import normalize_unit as _norm_unit
 
 
 def _json(path):
@@ -20,8 +21,8 @@ def _json(path):
 def _unit(value):
     if value is None:
         return None
-    text = str(value).strip()
-    return "1" if text in {"", "dimensionless", "无量纲"} else text
+    text = _norm_unit(value)
+    return "1" if text.casefold() in {"", "dimensionless", "无量纲"} else text
 
 
 def _field_unit(root, bundle, field, seen=()):

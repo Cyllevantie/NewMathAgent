@@ -8,7 +8,7 @@ TASK_CONTRACT_PATH = Path("reports/TASK_CONTRACT.json")
 DOCUMENT_ROLES = ("letter", "memo", "flyer", "guidance")
 _DOCUMENT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 _PAGE_FIELDS = ("min_pages", "max_pages")
-_DOCUMENT_FIELDS = {"role", "audience", *_PAGE_FIELDS}
+_DOCUMENT_FIELDS = {"role", "audience", "page_kind", "counted", *_PAGE_FIELDS}
 
 
 def parse_task_document(requirement):
@@ -36,6 +36,10 @@ def parse_task_document(requirement):
             raise ValueError(f"paper_document.{field} 必须是正整数")
     if "min_pages" in document and "max_pages" in document and document["min_pages"] > document["max_pages"]:
         raise ValueError("paper_document.min_pages 大于 max_pages")
+    if "page_kind" in document and (not isinstance(document["page_kind"], str) or not document["page_kind"].strip()):
+        raise ValueError("paper_document.page_kind 必须是非空字符串")
+    if "counted" in document and type(document["counted"]) is not bool:
+        raise ValueError("paper_document.counted 必须是布尔值")
     return document
 
 

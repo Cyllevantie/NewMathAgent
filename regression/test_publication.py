@@ -82,6 +82,18 @@ class PageCountTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "References 最多 1 页"):
             classify(4, mapping, copy.deepcopy(POLICY))
 
+    def test_references_policy_max_kind_pages_overrides_default_limit(self):
+        mapping = {"schema_version": 1, "spans": [
+            span("abstract", 1, 1), span("body", 2, 2),
+            span("references", 3, 4)]}
+        p2 = copy.deepcopy(POLICY)
+        p2["max_kind_pages"] = {"references": 2}
+        self.assertEqual(classify(4, mapping, p2)["counts"]["references"], 2)
+
+        p_unlim = copy.deepcopy(POLICY)
+        p_unlim["max_kind_pages"] = {"references": None}
+        self.assertEqual(classify(4, mapping, p_unlim)["counts"]["references"], 2)
+
     def test_cumcm_electronic_profile_counts_abstract_and_body(self):
         """计页额度 = **摘要 + 正文**（赛区补充规定）。
 
@@ -473,6 +485,212 @@ class BoundaryPageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             bind_map(self.root, self.root / "spec.json")
 
+    def test_whitespace_normalized_marker_still_catches_shared_page(self):
+        doc = self.fitz.open()
+        doc.new_page().insert_text((50, 100), "ABSTRACT")
+        doc.new_page().insert_text((50, 70), "1. BODY")
+        page = doc.new_page()
+        page.insert_text((50, 70), "body tail line one")
+        page.insert_text((50, 120), "8.   AI   statement")
+        doc.new_page().insert_text((50, 70), "APPENDIX file list")
+        doc.save(self.root / "paper/main.pdf")
+        doc.close()
+        write_json(self.root / "paper/page-map.json",
+                   {"schema_version": 1, "pdf_sha256": sha(self.root / "paper/main.pdf"),
+                    "spans": [span("abstract", 1, 1), span("body", 2, 2),
+                              span("ai_statement", 3, 3), span("appendix", 4, 4)]})
+        r = inspect(self.root)
+        self.assertEqual(r["status"], "FAIL", r["issues"])
+
+    def test_english_formula_clearance_catches_tight_gap_and_passes_normal_gap(self):
+        from lib.publication.checks import formula_clearance_issues
+
+        doc = self.fitz.open()
+        p1 = doc.new_page()
+        p1.insert_text((50, 80), "Consider the following constraint:")
+        p1.insert_text((200, 105), "x + y = 1")
+        p1.insert_text((500, 105), "(1)")
+        p1.insert_text((50, 107), "This prose line overlaps the formula.")
+
+        p2 = doc.new_page()
+        p2.insert_text((50, 80), "Consider the following constraint:")
+        p2.insert_text((200, 105), "x + y = 1")
+        p2.insert_text((500, 105), "(2)")
+        p2.insert_text((50, 128), "This prose line has normal spacing.")
+        try:
+            issues = formula_clearance_issues(doc)
+        finally:
+            doc.close()
+        self.assertEqual(len(issues), 1, issues)
+        self.assertIn("第 1 页公式 (1)", issues[0])
+
+    def test_english_formula_clearance_catches_section_numbered_and_same_line_eqnum(self):
+        from lib.publication.checks import formula_clearance_issues
+
+        doc = self.fitz.open()
+        p1 = doc.new_page()
+        p1.insert_text((50, 80), "Let the cost function satisfy:")
+        p1.insert_text((200, 105), "J(u) = min (a + b)          (3.1)")
+        p1.insert_text((50, 112), "This prose line overlaps equation (3.1).")
+        p2 = doc.new_page()
+        p2.insert_text((50, 80), "Consider the normal equation:")
+        p2.insert_text((200, 105), "x + y = 1          (3.2)")
+        p2.insert_text((50, 130), "This prose line has normal spacing.")
+        try:
+            issues = formula_clearance_issues(doc)
+        finally:
+            doc.close()
+        self.assertEqual(len(issues), 1, issues)
+        self.assertIn("第 1 页公式 (3.1)", issues[0])
+
+    def test_english_style_hints_flags_bare_pointers_and_checks_result_value_bolding(self):
+        from lib.publication.checks import style_hints
+
+        (self.root / "paper/sections").mkdir(parents=True, exist_ok=True)
+        (self.root / "paper/blocks").mkdir(parents=True, exist_ok=True)
+        (self.root / "paper/sections/4_model.tex").write_text(
+            "\\section{Model Development}\n"
+            "The sensitivity results are shown in Figure \\ref{fig:1}.\n"
+            "See Table 2 for details.\n"
+            "Figure \\ref{fig:1} shows that total cost drops by 18.4\\% under Policy B.\n"
+            "Compared with the baseline, the model reduces RMSE from 4.2 to 2.1 (see Fig. 3).\n"
+            "The optimal dispatch reaches \\textbf{\\ResultValue{q1_opt}} MW.\n",
+            encoding="utf-8",
+        )
+        (self.root / "paper/blocks/summary.tex").write_text(
+            "Policy B achieves \\textbf{\\ResultValue{q1_opt}} MW across Peak Hours.\n",
+            encoding="utf-8",
+        )
+        hints = style_hints(self.root)
+        pointer_hints = [h for h in hints if "指路" in h["message"]]
+        self.assertEqual([h["line"] for h in pointer_hints], [2, 3], hints)
+        bold_hints = [h for h in hints if "加粗" in h["message"]]
+        self.assertEqual(bold_hints, [], hints)
+
+        # Removing bolded ResultValue in summary.tex should trigger summary bold hint
+        (self.root / "paper/blocks/summary.tex").write_text(
+            "Policy B achieves \\ResultValue{q1_opt} MW across Peak Hours.\n",
+            encoding="utf-8",
+        )
+        hints2 = style_hints(self.root)
+        self.assertTrue(
+            any("summary.tex" in h["file"] and "摘要里含数字的加粗" in h["message"] for h in hints2),
+            hints2,
+        )
+
+    def test_task_document_page_issues_supports_page_kind_and_uncounted(self):
+        from lib.publication.checks import _task_document_page_issues
+
+        (self.root / "reports").mkdir(parents=True, exist_ok=True)
+        (self.root / "reports/TASK_CONTRACT.json").write_text(json.dumps({
+            "schema_version": 1,
+            "requirements": [
+                {"id": "req_app", "paper_document": {"role": "memo", "audience": "Committee", "page_kind": "appendix"}},
+                {"id": "req_unc", "paper_document": {"role": "flyer", "audience": "Public", "counted": False}},
+            ],
+        }), encoding="utf-8")
+        mapping = {"schema_version": 1, "spans": [span("body", 1, 1), span("appendix", 2, 3)]}
+
+        class _FakePdf:
+            def __len__(self):
+                return 3
+
+            def resolve_names(self):
+                return {
+                    "fma-doc-req_app-start": {"page": 1},
+                    "fma-doc-req_app-end": {"page": 1},
+                    "fma-doc-req_unc-start": {"page": 2},
+                    "fma-doc-req_unc-end": {"page": 2},
+                }
+
+        self.assertEqual(_task_document_page_issues(self.root, _FakePdf(), mapping), [])
+
+        class _BadPdf(_FakePdf):
+            def resolve_names(self):
+                d = super().resolve_names()
+                d["fma-doc-req_app-start"] = {"page": 0}
+                d["fma-doc-req_app-end"] = {"page": 0}
+                return d
+
+        bad = _task_document_page_issues(self.root, _BadPdf(), mapping)
+        self.assertTrue(any("appendix" in x for x in bad), bad)
+
+    def test_chinese_abstract_binding_issues_catches_unknown_metric_and_missing_scope(self):
+        from lib.publication.checks import chinese_abstract_binding_issues
+
+        (self.root / "paper/blocks").mkdir(parents=True, exist_ok=True)
+        (self.root / "results").mkdir(parents=True, exist_ok=True)
+        (self.root / "reports").mkdir(parents=True, exist_ok=True)
+        (self.root / "results/registry.json").write_text(json.dumps({
+            "schema_version": 1,
+            "metrics": {"q1_opt": {"display": "42.5%"}},
+        }), encoding="utf-8")
+        (self.root / "reports/CLAIMS.json").write_text(json.dumps({
+            "schema_version": 2,
+            "claims": [{
+                "claim_id": "Q1.1",
+                "level": "primary",
+                "metric_ids": ["q1_opt"],
+                "subset": ["高峰时段"],
+                "entity": ["方案B"],
+            }],
+        }, ensure_ascii=False), encoding="utf-8")
+        (self.root / "paper/blocks/abstract.tex").write_text(
+            "\\abstractcn{本研究得到 \\ResultValue{q1_opt} 与 \\ResultValue{missing_id}。}",
+            encoding="utf-8",
+        )
+        issues = chinese_abstract_binding_issues(self.root)
+        self.assertTrue(any("missing_id" in x for x in issues), issues)
+        self.assertTrue(any("高峰时段" in x for x in issues), issues)
+        self.assertTrue(any("方案B" in x for x in issues), issues)
+
+        (self.root / "paper/blocks/abstract.tex").write_text(
+            "\\abstractcn{针对方案B在高峰时段的调度，得到 \\ResultValue{q1_opt}。}",
+            encoding="utf-8",
+        )
+        self.assertEqual(chinese_abstract_binding_issues(self.root), [])
+
+    def test_header_metadata_catches_wrong_team_problem_year_and_cross_page_drift(self):
+        from lib.publication.checks import boundary_marker_warnings, header_metadata_issues
+
+        (self.root / "paper/structure.json").write_text(json.dumps({
+            "team_number": "2611328",
+            "problem_chosen": "A",
+            "contest_year": "2026",
+        }), encoding="utf-8")
+        policy = dict(POLICY_MARKS, profile="mcm_icm_2026", header_band_pt=60)
+        doc = self.fitz.open()
+        p1 = doc.new_page()
+        p1.insert_text((50, 40), "2025 MCM/ICM Summary Sheet")
+        p1.insert_text((50, 100), "Team Control Number: 2611327   Problem Chosen: B")
+        p2 = doc.new_page()
+        p2.insert_text((50, 35), "Team # 2611328")
+        p2.insert_text((50, 100), "Body prose starts here without marker.")
+        mapping = {"schema_version": 1, "spans": [span("abstract", 1, 1), span("body", 2, 2)]}
+        try:
+            issues = header_metadata_issues(self.root, doc, mapping, policy)
+            warnings = boundary_marker_warnings(doc, mapping, policy)
+        finally:
+            doc.close()
+        self.assertTrue(any("2611327" in x and "2611328" in x for x in issues), issues)
+        self.assertTrue(any("题号为 'B'" in x for x in issues), issues)
+        self.assertTrue(any("年份为 '2025'" in x for x in issues), issues)
+        self.assertTrue(any("跨页抬头队号不一致" in x for x in issues), issues)
+        self.assertTrue(any("未识别出任何预设起始标记" in w for w in warnings), warnings)
+
+        doc_ok = self.fitz.open()
+        q1 = doc_ok.new_page()
+        q1.insert_text((50, 40), "2026 MCM/ICM Summary Sheet")
+        q1.insert_text((50, 100), "Team Control Number: 2611328   Problem Chosen: A")
+        q2 = doc_ok.new_page()
+        q2.insert_text((50, 35), "Team # 2611328")
+        q2.insert_text((50, 90), "1. BODY")
+        try:
+            self.assertEqual(header_metadata_issues(self.root, doc_ok, mapping, policy), [])
+            self.assertEqual(boundary_marker_warnings(doc_ok, mapping, policy), [])
+        finally:
+            doc_ok.close()
+
 
 def write_appendix_pdf(root, width=595.276, height=841.89, fitz=None):
     """写 `paper_appendix/main.pdf`（默认 A4 单页）。"""
@@ -537,6 +755,17 @@ class AppendixPdfTests(unittest.TestCase):
         write_appendix_pdf(self.root, width=612, height=792, fitz=self.fitz)
         with mock.patch.dict(sys.modules, {"pymupdf": None}):
             self.assertEqual(appendix_pdf_issues(self.root), [])
+
+    def test_appendix_overflow_text_is_flagged(self):
+        self._policy()
+        (self.root / "paper_appendix").mkdir(parents=True, exist_ok=True)
+        doc = self.fitz.open()
+        page = doc.new_page(width=595.276, height=841.89)
+        page.insert_text((585, 100), "Overflowing text past right margin")
+        doc.save(self.root / "paper_appendix/main.pdf")
+        doc.close()
+        issues = appendix_pdf_issues(self.root)
+        self.assertTrue(any("超出纸面的内容" in x for x in issues), issues)
 
 
 class AppendixWordingTests(unittest.TestCase):
@@ -659,3 +888,35 @@ class PdfBindingTests(unittest.TestCase):
         self.assertEqual(s._gate_decision(stage)["reason"], "publication_check_failed")
         bind_map(self.root, self.root / "spec.json")
         self.assertEqual(s.gate_result(stage), "ok")
+
+    def test_duplicate_caption_issues_flags_repeats_but_ignores_narrative_and_contents(self):
+        import pymupdf as fitz
+
+        pdf = self.root / "paper/main.pdf"
+        with fitz.open() as doc:
+            p1 = doc.new_page()
+            p1.insert_text((50, 60), "Figure 2: Contents listing")
+            p2 = doc.new_page()
+            p2.insert_text((50, 60), "Figure 2: First real caption")
+            p2.insert_text((50, 80), "Figure 2 shows the trend in detail.")
+            p3 = doc.new_page()
+            p3.insert_text((50, 60), "Figure 2: Duplicate English caption")
+            p3.insert_text((50, 90), "图 3：中文图题一", fontname="china-s")
+            p3.insert_text((50, 120), "图 3：中文图题二", fontname="china-s")
+            p3.insert_text((50, 150), "图 3 所示为正常正文引用", fontname="china-s")
+            doc.save(pdf)
+        spec = self.root / "spec.json"
+        write_json(spec, {"schema_version": 1, "spans": [
+            span("contents", 1, 1), span("body", 2, 3),
+        ]})
+        bind_map(self.root, spec)
+        result = inspect(self.root)
+        self.assertEqual(result["status"], "FAIL")
+        self.assertTrue(any("Figure 2" in x and "第 2, 3 页" in x for x in result["issues"]),
+                        result["issues"])
+        self.assertTrue(any("图 3" in x for x in result["issues"]), result["issues"])
+        self.assertEqual(len([x for x in result["issues"] if "图/表编号重复" in x]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

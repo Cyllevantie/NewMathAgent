@@ -22,9 +22,8 @@ Options:
   -h, --help             Show this help.
 
 The script intentionally accepts paths from the caller. Defaults are convenience
-fallbacks only; the content-acceptance scan (12Rubric-final, moved from
-15Verification) should infer the project layout and pass the actual files it
-wants checked.
+fallbacks only; this manual helper script should be given the actual layout
+and files you want checked.
 EOF
 }
 
@@ -165,8 +164,12 @@ if [ -z "$RESULTS_FILE" ]; then
   fi
 fi
 
-if [ -z "$PROBLEM_ANALYSIS_FILE" ] && [ -f "$ROOT_DIR/PROBLEM_ANALYSIS.md" ]; then
-  PROBLEM_ANALYSIS_FILE="$ROOT_DIR/PROBLEM_ANALYSIS.md"
+if [ -z "$PROBLEM_ANALYSIS_FILE" ]; then
+  if [ -f "$ROOT_DIR/reports/ANALYSIS_MODELING_REPORT.md" ]; then
+    PROBLEM_ANALYSIS_FILE="$ROOT_DIR/reports/ANALYSIS_MODELING_REPORT.md"
+  elif [ -f "$ROOT_DIR/PROBLEM_ANALYSIS.md" ]; then
+    PROBLEM_ANALYSIS_FILE="$ROOT_DIR/PROBLEM_ANALYSIS.md"
+  fi
 fi
 
 if [ -z "$ALL_RESULTS_FILE" ] && [ -n "$FIGURES_DIR" ] && [ -f "$FIGURES_DIR/all_results.json" ]; then

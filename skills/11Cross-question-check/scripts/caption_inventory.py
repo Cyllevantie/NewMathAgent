@@ -42,8 +42,18 @@ MACROS = {
     "paperfigurepairw": ((2, 1), (6, 5)),
     "paperfigurestack": ((1, 0), (4, 3)),
 }
+MACRO_LABELS = {
+    "paperfigure": (2,),
+    "appfigure": (),
+    "paperfigurepair": (2, 5),
+    "paperfigurepairw": (3, 7),
+    "paperfigurestack": (2, 5),
+}
 # 同一位置可能先有一个可选参数 [宽]；只有 paperfigure/appfigure 有。
 _OPTIONAL = {"paperfigure", "appfigure"}
+_LABEL_RE = re.compile(r"\\label\{([^}]+)\}")
+_ZH_FIGNO_RE = re.compile(r"^\s*(?:图|附图)\s*([A-Za-z]?\d+(?:\.\d+)?)\b")
+_EN_FIGNO_RE = re.compile(r"^\s*(?:Figure|Fig\.?)\s*([A-Za-z]?\d+(?:\.\d+)?)\b", re.I)
 
 
 def _read_braced(text: str, i: int) -> tuple[str, int]:
@@ -151,23 +161,61 @@ def scan_tex(text: str) -> list[dict]:
     return out
 
 
+def _scan_labels(text: str) -> list[str]:
+    labels: list[str] = []
+    for m in _LABEL_RE.finditer(text):
+        if not _in_comment(text, m.start()):
+            lbl = _clean(m.group(1))
+            if lbl:
+                labels.append(lbl)
+    for macro, idx_tuple in MACRO_LABELS.items():
+        if not idx_tuple:
+            continue
+        pattern = re.compile(r"\\" + re.escape(macro) + r"(?![A-Za-z])")
+        need = max(idx_tuple) + 1
+        for m in pattern.finditer(text):
+            if _in_comment(text, m.start()):
+                continue
+            pos = m.end()
+            try:
+                if macro in _OPTIONAL:
+                    _, pos = _read_optional(text, pos)
+                args: list[str] = []
+                for _ in range(need):
+                    arg, pos = _read_braced(text, pos)
+                    args.append(arg)
+            except ValueError:
+                continue
+            for idx in idx_tuple:
+                lbl = _clean(args[idx])
+                if lbl:
+                    labels.append(f"fig:{lbl}" if not lbl.startswith("fig:") else lbl)
+    return labels
+
+
 def build(root: Path) -> dict:
     tex: list[dict] = []
     warnings: list[str] = []
+    duplicates: list[dict] = []
+    labels_by_scope: dict[str, dict[str, list[str]]] = {"body": {}, "appendix": {}}
     for rel_dir in ("paper/sections", "paper/blocks",
                     "paper_appendix/sections", "paper_appendix/blocks"):
         base = root / rel_dir
         if not base.is_dir():
             continue
+        scope = "appendix" if rel_dir.startswith("paper_appendix/") else "body"
         for path in sorted(base.glob("*.tex")):
             try:
                 body = path.read_text(encoding="utf-8")
             except (OSError, UnicodeError) as exc:
                 warnings.append(f"读不了 {path}: {exc}")
                 continue
+            rel_file = path.relative_to(root).as_posix()
             for item in scan_tex(body):
-                item["file"] = path.relative_to(root).as_posix()
+                item["file"] = rel_file
                 tex.append(item)
+            for lbl in _scan_labels(body):
+                labels_by_scope[scope].setdefault(lbl, []).append(rel_file)
     manifest: list[dict] = []
     mpath = root / "figures/manifest.json"
     try:
@@ -194,7 +242,25 @@ def build(root: Path) -> dict:
         warnings.append(f"tex 引用了 {name}，但 figures/manifest.json 里没有")
     for name in sorted(man_figs - tex_figs):
         warnings.append(f"figures/manifest.json 有 {name}，但正文/附录没有图宏引用")
-    return {"tex": tex, "manifest": manifest, "warnings": warnings}
+    figno_hits: dict[str, list[dict]] = {}
+    for item in tex:
+        cap = item.get("caption") or ""
+        m = _ZH_FIGNO_RE.match(cap) or _EN_FIGNO_RE.match(cap)
+        if m:
+            num = m.group(1).upper()
+            figno_hits.setdefault(num, []).append(item)
+    for num, items in sorted(figno_hits.items()):
+        if len(items) >= 2:
+            locs = ", ".join(f"{x['file']}:{x['line']}" for x in items)
+            duplicates.append({"kind": "figure_number", "key": num, "count": len(items), "locations": locs})
+            warnings.append(f"显式图号重复：图 {num} 出现 {len(items)} 次（{locs}）")
+    for scope, mapping in labels_by_scope.items():
+        for lbl, files in sorted(mapping.items()):
+            if len(files) >= 2:
+                locs = ", ".join(files)
+                duplicates.append({"kind": "label", "scope": scope, "key": lbl, "count": len(files), "locations": locs})
+                warnings.append(f"重复 \\label（{scope}）：{lbl} 出现 {len(files)} 次（{locs}）")
+    return {"tex": tex, "manifest": manifest, "duplicates": duplicates, "warnings": warnings}
 
 
 def main(argv: list[str] | None = None) -> int:

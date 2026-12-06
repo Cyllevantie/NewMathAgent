@@ -387,6 +387,59 @@ class ImplementationContractTests(unittest.TestCase):
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         self.assertEqual(impl.audit_floor(self.root)["status"], "NEEDS_FIX")
 
+    def test_threshold_backsub_catches_infeasible_recommendation(self):
+        path = self.root / "reports" / "IMPLEMENTATION_CONTRACT.json"
+        contract = json.loads(path.read_text(encoding="utf-8"))
+        _write(self.root / "results" / "rec.json", json.dumps({"G": {"value": 0.70, "unit": "1"}}))
+        contract["entries"].append({
+            "id": "Q1-THRESH-BACKSUB",
+            "problem": "Q1",
+            "label": "推荐门槛回代约束",
+            "statement": "推荐阈值 G 必须满足 0.63 - G >= 0",
+            "invariant": "0.63 - G >= 0",
+            "check_kind": "threshold_backsub",
+            "tolerance": 1e-6,
+            "model_anchor": {"file": "reports/ANALYSIS_MODELING_REPORT.md", "quote": QUOTE},
+            "backsub_spec": {
+                "params": {"G": {"artifact": "results/rec.json", "pointer": "/G"}},
+                "constraints": [{"id": "C1", "expression": "0.63 - G", "relation": ">=", "rhs": 0.0}],
+            },
+        })
+        path.write_text(json.dumps(contract, ensure_ascii=False), encoding="utf-8")
+        issues = impl.validate(self.root, "code")
+        self.assertTrue(any("[FINDING] Q1-THRESH-BACKSUB" in x and "C1" in x for x in issues), issues)
+
+        _write(self.root / "results" / "rec.json", json.dumps({"G": {"value": 0.60, "unit": "1"}}))
+        issues2 = impl.validate(self.root, "code")
+        self.assertFalse(any("[FINDING] Q1-THRESH-BACKSUB" in x for x in issues2), issues2)
+
+    def test_ranking_consistency_catches_reversed_reported_order(self):
+        path = self.root / "reports" / "IMPLEMENTATION_CONTRACT.json"
+        contract = json.loads(path.read_text(encoding="utf-8"))
+        contract["entries"].append({
+            "id": "Q2-RANK-ORDER",
+            "problem": "Q2",
+            "label": "实体排序方向一致性",
+            "statement": "降序排列必须与评分一致",
+            "invariant": "score[i] >= score[i+1]",
+            "check_kind": "ranking_consistency",
+            "tolerance": 0.0,
+            "model_anchor": {"file": "reports/ANALYSIS_MODELING_REPORT.md", "quote": QUOTE},
+            "ranking_spec": {
+                "direction": "desc",
+                "scores": {"A": 0.91, "B": 0.72, "C": 0.45},
+                "reported_order": ["C", "B", "A"],
+            },
+        })
+        path.write_text(json.dumps(contract, ensure_ascii=False), encoding="utf-8")
+        issues = impl.validate(self.root, "code")
+        self.assertTrue(any("[FINDING] Q2-RANK-ORDER" in x and "排序一致性失败" in x for x in issues), issues)
+
+        contract["entries"][-1]["ranking_spec"]["reported_order"] = ["A", "B", "C"]
+        path.write_text(json.dumps(contract, ensure_ascii=False), encoding="utf-8")
+        issues2 = impl.validate(self.root, "code")
+        self.assertFalse(any("[FINDING] Q2-RANK-ORDER" in x for x in issues2), issues2)
+
 
 if __name__ == "__main__":
     unittest.main()

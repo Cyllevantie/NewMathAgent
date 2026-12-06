@@ -14,7 +14,7 @@ from pathlib import Path
 
 AI_USAGE_REL = "reports/AI_TOOL_USAGE.json"
 AI_BLOCK_REL = "paper/blocks/ai_report.tex"
-_CJK_RE = re.compile(r"[㐀-鿿豈-﫿]")
+_CJK_RE = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
 _PLACEHOLDER_RE = re.compile(r"<[^<>\n]{3,}>|\b(?:TODO|TBD)\b")
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w.-]+")
 _IDENTITY_RE = re.compile(

@@ -90,7 +90,7 @@ def _paper_issue(issue_id: str, evidence: str, fix: str) -> dict:
     return issue(issue_id, "write", evidence, fix)
 
 
-_CJK_RE = re.compile(r"[㐀-鿿豈-﫿]")
+_CJK_RE = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
 
 
 def _english_paper(text) -> bool:

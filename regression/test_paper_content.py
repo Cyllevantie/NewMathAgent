@@ -292,6 +292,143 @@ class ContentPlanTests(unittest.TestCase):
         self.assertTrue(any("paper_appendix/" in issue and "图注 为空" in issue
                             for issue in issues), issues)
 
+    def test_headline_claims_retains_non_qn_primary_claims(self):
+        from lib.paper_content.core import _headline_claims
+        groups = _headline_claims([
+            {"claim_id": "Q1.1", "section": "Q1", "importance": "primary"},
+            {"claim_id": "OV.1", "section": "overall", "importance": "primary"},
+            {"claim_id": "Q1.2", "section": "Q1", "importance": "supporting"},
+        ])
+        self.assertIn("Q1", groups)
+        self.assertIn("OVERALL", groups)
+        self.assertEqual([c["claim_id"] for c in groups["OVERALL"]], ["OV.1"])
+
+    def test_document_issues_allows_phantomsection_and_label_around_clearpage(self):
+        _write(self.root, "reports/TASK_CONTRACT.json", {
+            "schema_version": 1, "requirements": [
+                {"id": "city-memo", "paper_document": {"role": "memo", "audience": "city council"}},
+            ],
+        })
+        structure_path = self.root / "paper/structure.json"
+        structure = json.loads(structure_path.read_text(encoding="utf-8"))
+        structure["enabled"].append("letter")
+        structure["roles"]["letter"] = {"page_kind": "body", "file": "sections/6_letter.tex"}
+        _write(self.root, "paper/structure.json", structure)
+        scaffold(self.root)
+        plan = self.plan()
+        plan["status"] = "final"
+        letter = next(row for row in plan["sections"] if row["id"] == "letter")
+        letter["documents"][0].update(claims=["Q1.1"], results=["q1_fields"])
+        _write(self.root, "reports/PAPER_CONTENT_PLAN.json", plan)
+        _write(self.root, "paper/sections/6_letter.tex", "\n".join([
+            r"\clearpage",
+            r"\phantomsection",
+            r"\label{sec:memo}",
+            r"\hypertarget{fma-doc-city-memo-start}{}",
+            r"\section*{Advice to the Council}",
+            r"Start in the pilot district.\hypertarget{fma-doc-city-memo-end}{}",
+            r"\label{sec:memo-end}",
+            r"\clearpage",
+        ]))
+        self.assertEqual(writing_handoff_issues(self.root), [])
+
+    def test_fullwidth_cjk_punctuation_is_caught_in_terms(self):
+        scaffold(self.root)
+        _write(self.root, "reports/PAPER_TERMS.json", {
+            "schema_version": 1,
+            "terms": [{"id": "moisture", "english": "moisture，content"}],
+        })
+        issues = content_issues(self.root, stage="write")
+        self.assertTrue(any("仍含中文" in x for x in issues), issues)
+
+    def test_summary_and_document_bindings_check_values_subsets_and_entities(self):
+        _write(self.root, "results/registry.json", {
+            "schema_version": 1,
+            "metrics": {"q1_rate": {"display": "42.0%"}},
+        })
+        _write(self.root, "reports/TASK_CONTRACT.json", {
+            "schema_version": 1, "requirements": [
+                {"id": "memo-1", "paper_document": {"role": "memo", "audience": "port"}},
+                {"id": "memo-2", "paper_document": {"role": "memo", "audience": "yard"}},
+            ],
+        })
+        structure = json.loads((self.root / "paper/structure.json").read_text(encoding="utf-8"))
+        structure["enabled"].append("letter")
+        structure["roles"]["summary"] = {"page_kind": "summary", "block": "blocks/summary.tex"}
+        structure["roles"]["letter"] = {"page_kind": "body", "file": "sections/6_letter.tex"}
+        _write(self.root, "paper/structure.json", structure)
+        scaffold(self.root)
+        plan = self.plan()
+        plan["status"] = "final"
+        summary = next(r for r in plan["sections"] if r["id"] == "summary")
+        summary["bindings"] = [{"claim_id": "Q1.1", "metric": "q1_rate", "subset": "non-gaming"}]
+        letter = next(r for r in plan["sections"] if r["id"] == "letter")
+        letter["documents"][0].update(
+            claims=["Q1.1"], results=["q1_fields"],
+            bindings=[{"claim_id": "Q1.1", "entity": "Container 1"}],
+        )
+        letter["documents"][1].update(
+            claims=["Q1.1"], results=["q1_fields"],
+            bindings=[{"claim_id": "Q1.1", "entity": "Container 3"}],
+        )
+        _write(self.root, "reports/PAPER_CONTENT_PLAN.json", plan)
+        _write(self.root, "paper/blocks/summary.tex",
+               r"For the subset, the rate reaches \ResultValue{q1_rate}.")
+        _write(self.root, "paper/sections/6_letter.tex", "\n".join([
+            r"\clearpage",
+            r"\hypertarget{fma-doc-memo-1-start}{}",
+            r"Container 1 achieves 42.0\%.\hypertarget{fma-doc-memo-1-end}{}",
+            r"\clearpage",
+            r"\hypertarget{fma-doc-memo-2-start}{}",
+            r"Yard operations remain stable.\hypertarget{fma-doc-memo-2-end}{}",
+            r"\clearpage",
+        ]))
+        issues = writing_handoff_issues(self.root)
+        self.assertTrue(any("摘要正文" in x and "non-gaming" in x for x in issues), issues)
+        self.assertTrue(any("memo-2" in x and "Container 3" in x for x in issues), issues)
+        self.assertFalse(any("memo-1" in x for x in issues), issues)
+
+        _write(self.root, "paper/blocks/summary.tex",
+               r"For non-gaming cases, the rate reaches \ResultValue{q1_rate}.")
+        _write(self.root, "paper/sections/6_letter.tex", "\n".join([
+            r"\clearpage",
+            r"\hypertarget{fma-doc-memo-1-start}{}",
+            r"Container 1 achieves 42.0\%.\hypertarget{fma-doc-memo-1-end}{}",
+            r"\clearpage",
+            r"\hypertarget{fma-doc-memo-2-start}{}",
+            r"Container 3 improves yard throughput.\hypertarget{fma-doc-memo-2-end}{}",
+            r"\clearpage",
+        ]))
+        self.assertEqual(writing_handoff_issues(self.root), [])
+
+    def test_document_issues_resolves_dedicated_role_without_letter(self):
+        from lib.paper_content.core import _document_issues
+
+        _write(self.root, "results/registry.json", json.dumps({
+            "schema_version": 1,
+            "metrics": {"q1_rate": {"display": "42.0%"}},
+        }))
+        _write(self.root, "paper/sections/6_memo.tex", "\n".join([
+            r"\clearpage",
+            r"\hypertarget{fma-doc-memo-1-start}{}",
+            r"Container 1 achieves \ResultValue{q1_rate}.",
+            r"\hypertarget{fma-doc-memo-1-end}{}",
+            r"\clearpage",
+        ]))
+        required = {"memo-1": {"role": "memo"}}
+        roles = ["summary", "memo"]
+        structure = {"roles": {"memo": {"file": "sections/6_memo.tex"}}}
+        memo_sec = {
+            "id": "memo",
+            "documents": [{"requirement_id": "memo-1", "claims": ["Q1.1"], "results": []}],
+        }
+        by_id = {"Q1.1": {"claim_id": "Q1.1", "metric_ids": ["q1_rate"]}}
+        issues = _document_issues(
+            self.root, required, roles, structure, {}, by_id,
+            sections_by_id={"memo": memo_sec},
+        )
+        self.assertEqual(issues, [], issues)
+
 
 if __name__ == "__main__":
     unittest.main()

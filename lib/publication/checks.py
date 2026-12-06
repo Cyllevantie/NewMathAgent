@@ -47,7 +47,12 @@ def classify(total, mapping, policy):
     if "body" not in pages.values():
         raise ValueError("页面映射没有正文")
     counts = {kind: sum(v == kind for v in pages.values()) for kind in sorted(KINDS)}
-    if counts["references"] > 1:
+    max_kind = policy.get("max_kind_pages")
+    if max_kind is None:
+        max_kind = {}
+    elif not isinstance(max_kind, dict):
+        raise ValueError("分类页数上限配置无效")
+    if "references" not in max_kind and counts["references"] > 1:
         raise ValueError(
             f"References 最多 1 页（当前 {counts['references']} 页）——"
             "请先收紧条目间距；仍超时删低价值条目后再重绑页面映射")
@@ -59,8 +64,12 @@ def classify(total, mapping, policy):
             raise ValueError(f"当前提交规范不允许 {kind} 页面")
     if policy.get("first_kind") and pages[1] != policy["first_kind"]:
         raise ValueError("电子版第一页必须是指定的摘要专页")
-    for kind, maximum in policy.get("max_kind_pages", {}).items():
-        if kind not in KINDS or type(maximum) is not int or maximum < 1:
+    for kind, maximum in max_kind.items():
+        if kind not in KINDS:
+            raise ValueError("分类页数上限无效")
+        if maximum is None:
+            continue
+        if type(maximum) is not int or maximum < 1:
             raise ValueError("分类页数上限无效")
         if counts[kind] > maximum:
             raise ValueError(f"{kind} 超过 {maximum} 页")
@@ -127,11 +136,22 @@ def boundary_page_issues(pdf, mapping, policy):
         if not isinstance(wanted, list) or not wanted:
             continue
         page = pdf[first - 1]
+        _blocks = [b for b in page.get_text("blocks")
+                   if b[6] == 0 and str(b[4]).strip()
+                   and (header_band <= 0 or b[1] >= header_band)]
         tops = []
         for needle in wanted:
             if isinstance(needle, str) and needle:
                 tops += [r.y0 for r in page.search_for(needle)
                          if header_band <= 0 or r.y1 > header_band]
+        if not tops and _blocks:
+            for needle in wanted:
+                if not (isinstance(needle, str) and needle.strip()):
+                    continue
+                norm_needle = " ".join(needle.split()).casefold()
+                for b in _blocks:
+                    if norm_needle in " ".join(str(b[4]).split()).casefold():
+                        tops.append(b[1])
         if not tops:
             continue                      # 认不出标记 ⇒ 不判（见上面"宁可漏"）
         top = min(tops)
@@ -140,9 +160,6 @@ def boundary_page_issues(pdf, mapping, policy):
         #   同一行差 **0.0pt**，而"上一类漏两行下来"差 **55.5pt** ⇒ 6pt 分得干净。
         #   按"标记落在页面前 30%"判会放过 2–3 行的漏网 —— p31 的「八、」在 14.9% 处
         #   也判过，于是正文仍到 p31、计入 31 页；按"最上面那块文字"判才收得住。
-        _blocks = [b for b in page.get_text("blocks")
-                   if b[6] == 0 and str(b[4]).strip()
-                   and (header_band <= 0 or b[1] >= header_band)]
         if not _blocks:
             continue                      # 整页没有文字块（纯图页）⇒ 不判
         first_y = min(b[1] for b in _blocks)
@@ -154,6 +171,154 @@ def boundary_page_issues(pdf, mapping, policy):
                 f"（正文会被少数一页、合计上限会被多数一页）。改法二选一：把上一类**精简到真正"
                 f"收在自己那一页**，或把这一页归回**前一个类别**、再按真实页数重算")
     return out
+
+
+def boundary_marker_warnings(pdf, mapping, policy):
+    """Warn when an English boundary page has prose but matches no configured marker."""
+    marks = policy.get("kind_start_markers") or {}
+    if not isinstance(marks, dict) or not marks:
+        return []
+    header_band = policy.get("header_band_pt", 0)
+    if not isinstance(header_band, (int, float)) or isinstance(header_band, bool) or header_band < 0:
+        header_band = 0
+    out = []
+    for span in (mapping.get("spans") or []):
+        kind, first = span.get("kind"), span.get("first")
+        if not isinstance(first, int) or isinstance(first, bool) or first <= 1 or first > len(pdf):
+            continue
+        wanted = marks.get(kind)
+        if not isinstance(wanted, list) or not wanted:
+            continue
+        if not any(isinstance(w, str) and any(ch.isascii() and ch.isalpha() for ch in w) for w in wanted):
+            continue
+        page = pdf[first - 1]
+        blocks = [b for b in page.get_text("blocks")
+                  if b[6] == 0 and str(b[4]).strip()
+                  and (header_band <= 0 or b[1] >= header_band)]
+        if not blocks:
+            continue
+        body_text = " ".join(str(b[4]) for b in blocks)
+        if not re.search(r"[A-Za-z]{4,}", body_text):
+            continue
+        tops = []
+        for needle in wanted:
+            if isinstance(needle, str) and needle:
+                tops += [r.y0 for r in page.search_for(needle)
+                         if header_band <= 0 or r.y1 > header_band]
+        if not tops:
+            norm_body = " ".join(body_text.split()).casefold()
+            if any(" ".join(n.split()).casefold() in norm_body
+                   for n in wanted if isinstance(n, str) and n.strip()):
+                tops = [blocks[0][1]]
+        if not tops:
+            out.append(
+                f"第{first}页声明为「{span.get('title') or kind}」起始页，但未识别出任何预设起始标记 "
+                f"{wanted} —— 请人工确认该页没有与前一类混排"
+            )
+    return out
+
+
+_TEAM_HDR_RE = re.compile(r"\bTeam\s*(?:Control\s*)?(?:Number\s*[:#]?|#)\s*([A-Za-z0-9_-]{4,})\b", re.I)
+_PROB_HDR_RE = re.compile(r"\bProblem\s+Chosen\s*[:#]?\s*([A-F])\b", re.I)
+_YEAR_HDR_RE = re.compile(r"\b(20\d{2})\s+(?:MCM/ICM|MCM|ICM|APMCM)\b", re.I)
+
+
+def header_metadata_issues(root, pdf, mapping, policy):
+    """Check printed team ID, problem letter, and contest year across PDF pages."""
+    structure = _load_structure(root) or {}
+    expected_team = str(structure.get("team_number") or "").strip()
+    raw_prob = str(structure.get("problem_chosen") or "").strip().upper()
+    expected_prob = raw_prob if len(raw_prob) == 1 and "A" <= raw_prob <= "F" else ""
+    expected_year = str(structure.get("contest_year") or "").strip()
+    if not expected_year:
+        ym = re.search(r"(20\d{2})", str((policy or {}).get("profile") or ""))
+        if ym:
+            expected_year = ym.group(1)
+
+    band = max(float((policy or {}).get("header_band_pt") or 60.0), 75.0)
+    seen_teams: dict[str, set[str]] = {}
+    seen_probs: set[str] = set()
+    seen_years: set[str] = set()
+    issues = []
+
+    for pno, page in enumerate(pdf, 1):
+        blocks = [b for b in page.get_text("blocks") if b[6] == 0 and str(b[4]).strip()]
+        hdr_text = "\n".join(str(b[4]) for b in blocks if b[1] < band)
+        scan_text = "\n".join(str(b[4]) for b in blocks) if pno == 1 else hdr_text
+        if not scan_text.strip():
+            continue
+        for m in _TEAM_HDR_RE.finditer(scan_text):
+            tid = m.group(1).strip()
+            seen_teams.setdefault(tid.casefold(), set()).add(tid)
+            if expected_team and tid.casefold() != expected_team.casefold():
+                issues.append(
+                    f"第 {pno} 页抬头队号为 {tid!r}，与 structure.json 声明的 {expected_team!r} 不一致"
+                )
+        for m in _PROB_HDR_RE.finditer(scan_text):
+            prob = m.group(1).upper()
+            seen_probs.add(prob)
+            if expected_prob and prob != expected_prob:
+                issues.append(
+                    f"第 {pno} 页抬头题号为 {prob!r}，与 structure.json 声明的 {expected_prob!r} 不一致"
+                )
+        for m in _YEAR_HDR_RE.finditer(scan_text):
+            yr = m.group(1)
+            seen_years.add(yr)
+            if expected_year and yr != expected_year:
+                issues.append(
+                    f"第 {pno} 页抬头年份为 {yr!r}，与预期年份 {expected_year!r} 不一致"
+                )
+
+    if len(seen_teams) > 1:
+        vals = sorted({next(iter(v)) for v in seen_teams.values()})
+        issues.append(f"跨页抬头队号不一致：{vals}")
+    if len(seen_probs) > 1:
+        issues.append(f"跨页抬头题号不一致：{sorted(seen_probs)}")
+    if len(seen_years) > 1:
+        issues.append(f"跨页抬头年份不一致：{sorted(seen_years)}")
+    return issues
+
+
+_EN_CAP_RE = re.compile(r"^(Figure|Fig\.|Table)\s+([A-Z]?\d+(?:\.\d+)?)\s*([:.])")
+_ZH_CAP_RE = re.compile(r"^(图|表|附图|附表)\s*([A-Za-z]?\d+(?:\.\d+)?)\s*([:：]|\u3000|\s{1,4}(?=\S))")
+_ZH_NARRATIVE_RE = re.compile(r"所示|如下|见图|见表|给出|表明|对比了|可知|显示|可见")
+
+
+def duplicate_caption_issues(pdf, mapping=None):
+    """Detect duplicate Figure/Table caption numbers across PDF pages (excluding contents)."""
+    contents_pages = {
+        page
+        for span in ((mapping or {}).get("spans") or [])
+        if span.get("kind") == "contents"
+        for page in range(int(span.get("first", 0)), int(span.get("last", 0)) + 1)
+    }
+    seen = {}
+    for pno, page in enumerate(pdf, 1):
+        if pno in contents_pages:
+            continue
+        for lno, raw in enumerate(page.get_text("text").splitlines(), 1):
+            line = raw.strip()
+            if not line:
+                continue
+            m_en = _EN_CAP_RE.match(line)
+            if m_en:
+                raw_kind, num = m_en.group(1), m_en.group(2).upper()
+                kind = "Table" if raw_kind == "Table" else "Figure"
+                seen.setdefault((kind, num), []).append((pno, lno))
+                continue
+            m_zh = _ZH_CAP_RE.match(line)
+            if m_zh:
+                raw_kind, num, sep = m_zh.group(1), m_zh.group(2).upper(), m_zh.group(3)
+                if sep not in (":", "：") and _ZH_NARRATIVE_RE.search(line):
+                    continue
+                kind = "表" if "表" in raw_kind else "图"
+                seen.setdefault((kind, num), []).append((pno, lno))
+    issues = []
+    for (kind, num), locs in sorted(seen.items()):
+        if len(locs) >= 2:
+            pages_str = ", ".join(str(p) for p, _ in locs)
+            issues.append(f"图/表编号重复：{kind} {num} 在第 {pages_str} 页重复出现")
+    return issues
 
 
 def _task_document_page_issues(root, pdf, mapping):
@@ -174,7 +339,24 @@ def _task_document_page_issues(root, pdf, mapping):
             continue
         first, last = start + 1, end + 1
         pages = set(range(first, last + 1))
-        if not pages <= body_pages:
+        expected_kind = str(document.get("page_kind") or "").strip()
+        if expected_kind:
+            allowed_pages = {
+                page for span in mapping["spans"]
+                if span["kind"] == expected_kind
+                for page in range(span["first"], span["last"] + 1)
+            }
+            if not pages <= allowed_pages:
+                issues.append(f"{label} 的物理页 {first}–{last} 须全部归入计页类别 {expected_kind}")
+        elif document.get("counted") is False:
+            allowed_pages = {
+                page for span in mapping["spans"]
+                if span["kind"] in {"body", "appendix"}
+                for page in range(span["first"], span["last"] + 1)
+            }
+            if not pages <= allowed_pages:
+                issues.append(f"{label} 的物理页 {first}–{last} 须归入正文或附录页")
+        elif not pages <= body_pages:
             issues.append(f"{label} 的物理页 {first}–{last} 须全部归入正文计页类别 body")
         overlap = sorted(pages & occupied.keys())
         if overlap:
@@ -225,7 +407,7 @@ CONT_POINTER_RE = re.compile(
     r"\s*[与和、，]\s*(?:附录)?\s*(?:附图|附表|图|表)\s*(~?\s*\\ref\{[^}]*\}|[A-Za-z]?\d+(?:[.-]\d+)*)")
 # 非散文的正文块：这些环境里的「表 4」「图 2」不是引用，**必须先涂掉**（否则句子会跨表合并、整批漏判）
 MASK_ENVS = ("table", "figure", "longtable", "tabular", "minipage", "equation", "align", "verbatim")
-BOLD_RE = re.compile(r"\\(?:textbf|emph)\{([^{}]*)\}")
+BOLD_RE = re.compile(r"\\(?:textbf|emph)\{((?:[^{}]|\{[^{}]*\})*)\}")
 # C3 的「结论词」：残留里带上这些就是有信息的句子，不算纯指引。
 # 只收**断言类**的词。**属性/方法类**的词（收敛、单调、等价、离散、边界…）不算 ——
 # 它们出现在裸指针句里很正常（`网格收敛、步长收敛与场级收敛见图 4、图 5 与表 A3。`
@@ -233,6 +415,32 @@ BOLD_RE = re.compile(r"\\(?:textbf|emph)\{([^{}]*)\}")
 CONCLUSION_WORDS = ("是", "为", "说明", "表明", "可见", "因此", "由于", "达到", "倍", "下降", "上升",
                     "大于", "小于", "相比", "分别", "意味着", "导致", "满足", "一致", "成立",
                     "取决于", "正比", "反比")
+EN_POINTER_RE = re.compile(
+    r"\b(?:Fig(?:ure)?\.?|Tab(?:le)?\.?)\s*(?:~?\s*\\ref\{[^}]*\}|[A-Za-z]?\d+(?:[.-]\d+)*)",
+    re.I,
+)
+EN_POINTER_CUE_RE = re.compile(
+    r"\b(?:shown|illustrated|presented|depicted|displayed|summarized|listed|given|provided|reported|plotted|visualized)\s+in\b"
+    r"|\b(?:see|refer\s+to|as\s+shown\s+in|as\s+in)\b",
+    re.I,
+)
+EN_CONCLUSION_WORDS = frozenset({
+    "increase", "increases", "increased", "decrease", "decreases", "decreased",
+    "drop", "drops", "dropped", "rise", "rises", "rose",
+    "higher", "lower", "exceed", "exceeds", "exceeded",
+    "reach", "reaches", "reached", "optimal", "outperform", "outperforms",
+    "dominant", "sensitive", "robust", "converge", "converges",
+    "confirm", "confirms", "indicate", "indicates", "demonstrate", "demonstrates",
+    "reveal", "reveals", "suggest", "suggests", "because", "therefore",
+    "thus", "hence", "while", "whereas", "compared",
+    "reduce", "reduces", "reduced", "improve", "improves", "improved",
+    "times", "fold", "that",
+})
+_EN_ABBREV_RE = re.compile(r"\b(?:Fig|Tab|Eq|Eqs|Sec|App|No|vs|al|i\.e|e\.g)\.", re.I)
+
+
+def _has_result_number(text: str) -> bool:
+    return bool(re.search(r"\d", text) or re.search(r"\\ResultValue\s*\{", text))
 
 
 def _mask_nonprose(text):
@@ -287,6 +495,61 @@ def _is_bare_pointer(sentence):
     return len(re.findall(r"[\u4e00-\u9fff]", head)) <= 25 and "，" not in head and "：" not in head
 
 
+def _mask_en_dots(text: str) -> str:
+    """Protect abbreviations, decimals, and \\ref{...} dots before sentence splitting."""
+    masked = _EN_ABBREV_RE.sub(lambda m: m.group(0).replace(".", "\x00"), text)
+    masked = re.sub(r"(?<=\d)\.(?=\d)", "\x00", masked)
+    masked = re.sub(r"\\ref\{[^}]*\}", lambda m: m.group(0).replace(".", "\x00"), masked)
+    return masked
+
+
+def _iter_en_sentences(masked_text: str):
+    """Yield (start_line, sentence) for English prose sentences."""
+    buf, start = "", 1
+    for n, line in enumerate(masked_text.splitlines(), 1):
+        stripped = line.strip()
+        if not stripped or re.match(r"^\\(?:(?:sub)*section|chapter)\b", stripped):
+            if buf.strip():
+                yield start, buf.replace("\x00", ".").strip()
+            buf, start = "", n + 1
+            continue
+        if not buf:
+            start = n
+        safe = _mask_en_dots(stripped)
+        buf = f"{buf} {safe}".strip() if buf else safe
+        while True:
+            m = re.search(r"\.(?=\s|$)", buf)
+            if not m:
+                break
+            sent = buf[:m.end()].replace("\x00", ".").strip()
+            buf = buf[m.end():].lstrip()
+            if sent:
+                yield start, sent
+            start = n
+    if buf.strip():
+        yield start, buf.replace("\x00", ".").strip()
+
+
+def _is_en_bare_pointer(sentence: str) -> bool:
+    """Detect English sentences that only point to a figure/table without substantive claims."""
+    if re.search(r"[\u4e00-\u9fff]", sentence):
+        return False
+    if not (EN_POINTER_RE.search(sentence) and EN_POINTER_CUE_RE.search(sentence)):
+        return False
+    without_ptr = EN_POINTER_RE.sub(" ", sentence)
+    without_ptr = re.sub(r"\\ref\{[^}]*\}", " ", without_ptr)
+    if "\\ResultValue" in without_ptr or any(ch in without_ptr for ch in ("%", ";", ":")):
+        return False
+    if re.search(r"\d", without_ptr):
+        return False
+    residue = EN_POINTER_CUE_RE.sub(" ", without_ptr)
+    residue = re.sub(r"\\[a-zA-Z]+\*?(\[[^\]]*\])?(\{[^{}]*\})?", " ", residue)
+    words = re.findall(r"[A-Za-z]+", residue.lower())
+    if any(w in EN_CONCLUSION_WORDS for w in words):
+        return False
+    return len(words) <= 10
+
+
 def style_hints(root):
     """文字层面的两条检查 —— 只给定位线索，不改任何东西。
 
@@ -314,9 +577,14 @@ def style_hints(root):
                     hints.append({"file": rel, "line": start, "message":
                                   "整句只在指路（如图/见表 X 所示）：把图要支撑的结论/机制/量级写进正文，"
                                   "指针只作句尾出处（见 docs/WRITING_QUALITY.md 的「图表引用」一节）"})
+        for start, sent in _iter_en_sentences(_mask_nonprose(raw)):
+            if _is_en_bare_pointer(sent):
+                hints.append({"file": rel, "line": start, "message":
+                              "整句只在指路（shown in / see Figure/Table X）：把图要支撑的结论/机制/量级写进正文，"
+                              "指针只作句尾出处（见 docs/WRITING_QUALITY.md 的「图表引用」一节）"})
     bold = [m.group(1) for p in sorted((Path(root) / "paper").rglob("*.tex"))
             for m in BOLD_RE.finditer(p.read_text(encoding="utf-8-sig"))]
-    numbered = [b for b in bold if re.search(r"\d", b)]
+    numbered = [b for b in bold if _has_result_number(b)]
     if bold and not numbered:
         hints.append({"file": "paper/", "line": 0, "message":
                       f"加粗 {len(bold)} 处**全是结构标签**，没有任何一处包住结果数字 ⇒ "
@@ -327,21 +595,30 @@ def style_hints(root):
     # （N = 小问数）—— 摘要里每个小问的结论都要能被一眼看到。
     sections_dir = Path(root) / "paper" / "sections"
     problem_files = sorted(sections_dir.glob("5_problem*.tex")) if sections_dir.is_dir() else []
+    if not problem_files and sections_dir.is_dir():
+        problem_files = sorted(sections_dir.glob("4_model*.tex"))
     for p in problem_files:
         got = [m.group(1) for m in BOLD_RE.finditer(p.read_text(encoding="utf-8-sig"))]
-        if not any(re.search(r"\d", b) for b in got):
+        if not any(_has_result_number(b) for b in got):
             hints.append({"file": str(p.relative_to(Path(root))).replace("\\", "/"), "line": 0,
                           "message": "本小问**一处结果数字都没加粗** ⇒ 结论数字（带单位/百分号的那个值）"
                                      "要 `\\textbf{}` 让评委一眼看到"})
     abstract_tex = Path(root) / "paper" / "blocks" / "abstract.tex"
+    is_summary_block = False
     if not abstract_tex.is_file():
-        abstract_tex = Path(root) / "paper" / "main.tex"
+        summary_tex = Path(root) / "paper" / "blocks" / "summary.tex"
+        if summary_tex.is_file():
+            abstract_tex = summary_tex
+            is_summary_block = True
+        else:
+            abstract_tex = Path(root) / "paper" / "main.tex"
     if problem_files and abstract_tex.is_file():
         text = abstract_tex.read_text(encoding="utf-8-sig")
         m = re.search(r"\\abstractcn\{(.{100,})", text, re.S)
-        if m:
-            abs_bold = [x.group(1) for x in BOLD_RE.finditer(m.group(1))]
-            n_num = sum(1 for b in abs_bold if re.search(r"\d", b))
+        body_text = m.group(1) if m else (text if is_summary_block else "")
+        if body_text:
+            abs_bold = [x.group(1) for x in BOLD_RE.finditer(body_text)]
+            n_num = sum(1 for b in abs_bold if _has_result_number(b))
             if n_num < len(problem_files):
                 hints.append({"file": abstract_tex.relative_to(Path(root)).as_posix(), "line": 0,
                               "message": f"摘要里含数字的加粗只有 {n_num} 处，少于小问数 "
@@ -376,6 +653,119 @@ def formula_review_issues(root, hints, pdf_hash):
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         return ["公式排版待复核: " + str(exc)]
     return []
+
+
+def _read_registry_display(root: Path) -> dict[str, str]:
+    path = root / "results" / "registry.json"
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    raw = data.get("metrics")
+    out: dict[str, str] = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            if isinstance(v, dict):
+                val = v.get("display") or v.get("formatted") or v.get("value")
+                if val is not None:
+                    out[str(k)] = str(val)
+            elif v is not None:
+                out[str(k)] = str(v)
+    elif isinstance(raw, list):
+        for item in raw:
+            if isinstance(item, dict) and item.get("id"):
+                val = item.get("display") or item.get("formatted") or item.get("value")
+                if val is not None:
+                    out[str(item["id"])] = str(val)
+    return out
+
+
+def _as_str_items(val) -> list[str]:
+    if isinstance(val, str):
+        return [val.strip()] if val.strip() else []
+    if isinstance(val, list):
+        return [str(x).strip() for x in val if isinstance(x, str) and x.strip()]
+    return []
+
+
+def _zh_token_present(norm_text: str, token: str) -> bool:
+    t = " ".join(str(token or "").split())
+    if not t:
+        return True
+    if t.casefold() in norm_text.casefold():
+        return True
+    stripped = t.rstrip("%").strip()
+    if stripped != t and stripped and stripped in norm_text:
+        return True
+    return False
+
+
+def chinese_abstract_binding_issues(root) -> list[str]:
+    """Verify \\ResultValue ids and cited primary-claim subset/entity bindings in abstract.tex."""
+    root = Path(root).resolve()
+    abs_path = root / "paper" / "blocks" / "abstract.tex"
+    if not abs_path.is_file():
+        return []
+    try:
+        raw = abs_path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return []
+    stripped = "\n".join(line.split("%", 1)[0] for line in raw.splitlines())
+    m = re.search(r"\\abstractcn\{(.*)", stripped, re.S)
+    body = m.group(1) if m else stripped
+    norm_body = " ".join(body.split())
+    registry = _read_registry_display(root)
+    issues: list[str] = []
+
+    used_metrics = re.findall(r"\\ResultValue\s*\{([^{}]+)\}", body)
+    if registry:
+        for mid in used_metrics:
+            key = mid.strip()
+            if key not in registry:
+                issues.append(f"中文摘要引用了 results/registry.json 中不存在的指标：\\ResultValue{{{key}}}")
+
+    claims_path = root / "reports" / "CLAIMS.json"
+    if not claims_path.is_file():
+        return issues
+    try:
+        cdata = json.loads(claims_path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return issues
+    claims = cdata.get("claims") if isinstance(cdata, dict) else None
+    if not isinstance(claims, list):
+        return issues
+
+    for claim in claims:
+        if not isinstance(claim, dict):
+            continue
+        cid = str(claim.get("claim_id") or "").strip()
+        if not cid:
+            continue
+        mids = _as_str_items(claim.get("metric_ids"))
+        if not mids:
+            continue
+        subsets = _as_str_items(claim.get("subset")) + _as_str_items(claim.get("scope_keywords"))
+        entities = _as_str_items(claim.get("entity")) + _as_str_items(claim.get("entities"))
+        if not subsets and not entities:
+            continue
+        cited = any(
+            re.search(rf"\\ResultValue\s*\{{\s*{re.escape(mid)}\s*\}}", body)
+            or (mid in registry and registry[mid].strip() and _zh_token_present(norm_body, registry[mid]))
+            for mid in mids
+        )
+        if not cited:
+            continue
+        for sub in subsets:
+            if not _zh_token_present(norm_body, sub):
+                issues.append(f"中文摘要引用了 {cid} 的指标，但漏写子集/范围限定：{sub!r}")
+        for ent in entities:
+            if not _zh_token_present(norm_body, ent):
+                issues.append(f"中文摘要引用了 {cid} 的指标，但漏写适用实体：{ent!r}")
+    return issues
 
 
 # 「写满那一页」：版心填充率
@@ -416,7 +806,8 @@ def _line_pitch(pages):
 FORMULA_MIN_CLEARANCE = 3.0   # pt：编号 display 公式的「下净空」下限（正常档 11.68–18.96）
 
 
-_EQNUM_RE = re.compile(r"^\(\d+\)$")
+_EQNUM_RE = re.compile(r"^\([A-Za-z]?\d+(?:\.\d+)*\)$")
+_MATH_FONT_RE = re.compile(r"cmmi|cmsy|cmex|msam|msbm|math|symbol|mtmi|mtsy|courier|cmtt|mono", re.I)
 
 
 def formula_clearance_issues(pdf):
@@ -442,21 +833,68 @@ def formula_clearance_issues(pdf):
                          for s in line["spans"] for c in s["chars"] if c["c"].strip()]
                 if not chars:
                     continue
+                txt = "".join(c for _, _, c in chars)
+                spaced_parts = []
+                prev_x1 = None
+                last_big_gap_idx = None
+                for _, bbox, ch in chars:
+                    if prev_x1 is not None and bbox[0] - prev_x1 > 1.5:
+                        if bbox[0] - prev_x1 > 12.0:
+                            last_big_gap_idx = len(spaced_parts) + 1
+                        spaced_parts.append(" ")
+                    spaced_parts.append(ch)
+                    prev_x1 = bbox[2]
+                spaced_txt = "".join(spaced_parts)
+                prose_alpha = sum(
+                    1 for f, _, ch in chars
+                    if ("A" <= ch <= "Z" or "a" <= ch <= "z") and not _MATH_FONT_RE.search(f)
+                )
+                en_prose = (
+                    not _EQNUM_RE.match(txt.strip())
+                    and prose_alpha >= 6
+                    and len(re.findall(r"[A-Za-z]{2,}", spaced_txt)) >= 2
+                )
+                span_texts = [
+                    "".join(c["c"] for c in s["chars"]).strip()
+                    for s in line["spans"]
+                ]
+                span_texts = [t for t in span_texts if t]
+                tail_after_gap = (
+                    spaced_txt[last_big_gap_idx:].strip()
+                    if last_big_gap_idx is not None else ""
+                )
+                if _EQNUM_RE.match(txt.strip()):
+                    eqnum = txt.strip()
+                elif len(span_texts) >= 2 and _EQNUM_RE.match(span_texts[-1]):
+                    eqnum = span_texts[-1]
+                elif tail_after_gap and _EQNUM_RE.match(tail_after_gap):
+                    eqnum = tail_after_gap
+                else:
+                    eqnum = ""
+                if eqnum:
+                    en_prose = False
                 rows.append({"y0": min(b[1] for _, b, _ in chars),
                              "y1": max(b[3] for _, b, _ in chars),
                              "nsun": sum(1 for f, _, _ in chars if f == "SimSun"),
-                             "txt": "".join(c for _, _, c in chars)})
+                             "en_prose": en_prose,
+                             "eqnum": eqnum,
+                             "txt": txt})
         rows.sort(key=lambda r: r["y0"])
-        body = [r for r in rows if r["nsun"] >= 4]
+        if any(r["nsun"] >= 4 for r in rows):
+            body = [r for r in rows if r["nsun"] >= 4]
+            non_body = [r for r in rows if r["nsun"] < 4]
+        else:
+            body = [r for r in rows if r["en_prose"]]
+            non_body = [r for r in rows if not r["en_prose"]]
         # 公式块 = 连续的非正文行（行距 < 9pt 合并）
         runs = []
-        for r in [r for r in rows if r["nsun"] < 4]:
+        for r in non_body:
             if runs and r["y0"] - runs[-1][-1]["y1"] < 9.0:
                 runs[-1].append(r)
             else:
                 runs.append([r])
         for run in runs:
-            numbers = [r for r in run if _EQNUM_RE.match(r["txt"].strip())]
+            numbers = [r for r in run if r.get("eqnum")]
             if not numbers:                      # 没有编号 ⇒ 不是编号公式（表格/代码/文件名）
                 continue
             foot = max(r["y1"] for r in run)
@@ -469,7 +907,7 @@ def formula_clearance_issues(pdf):
             if gap < FORMULA_MIN_CLEARANCE:
                 label = " ".join(r["txt"] for r in run)[:40]
                 problems.append(
-                    f"第 {pno} 页公式 {nline['txt'].strip()}「{label}」的下净空只有 {gap:.2f}pt"
+                    f"第 {pno} 页公式 {nline['eqnum']}「{label}」的下净空只有 {gap:.2f}pt"
                     f"（正常档 11.7–19.0pt）—— 压到下一行正文上了。多行公式多因写成 `equation` 套 "
                     f"`aligned`（净空被右侧盒子吃掉），或末行带 `\\frac`；改成 `gather` + 逐行 "
                     f"`\\notag\\\\[-12pt]`、末行改平（配方见 docs/WRITING_QUALITY.md）")
@@ -612,19 +1050,30 @@ def appendix_pdf_issues(root):
         policy = {}
     issues = []
     expected = policy.get("paper_size_mm")
-    if (isinstance(expected, (list, tuple)) and len(expected) == 2
-            and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in expected)):
-        try:
-            with fitz.open(pdf_path) as pdf:
-                for n, page in enumerate(pdf, 1):
+    has_size = (
+        isinstance(expected, (list, tuple)) and len(expected) == 2
+        and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in expected)
+    )
+    try:
+        with fitz.open(pdf_path) as pdf:
+            if len(pdf) == 0:
+                issues.append("附录 PDF 为空（0 页）")
+            for n, page in enumerate(pdf, 1):
+                if has_size:
                     width = page.rect.width * 25.4 / 72
                     height = page.rect.height * 25.4 / 72
                     if (abs(width - expected[0]) > A4_TOLERANCE_MM
                             or abs(height - expected[1]) > A4_TOLERANCE_MM):
                         issues.append(f"附录 PDF 第{n}页不是规范要求的 A4 纸面"
                                       f"（{width:.1f}×{height:.1f} mm）")
-        except (OSError, RuntimeError, ValueError):
-            pass                             # 打不开：不是这条判据能回答的（见 docstring）
+                for block in page.get_text("blocks"):
+                    if (block[0] < -1 or block[1] < -1
+                            or block[2] > page.rect.width + 1
+                            or block[3] > page.rect.height + 1):
+                        issues.append(f"附录 PDF 第{n}页存在超出纸面的内容，需检查裁切")
+                        break
+    except (OSError, RuntimeError, ValueError):
+        pass                             # 打不开：不是这条判据能回答的（见 docstring）
     maximum = policy.get("max_pdf_bytes")
     if type(maximum) is int and maximum > 0:
         size = pdf_path.stat().st_size
@@ -657,6 +1106,9 @@ def inspect(root):
             # 边界页归属（见 `boundary_page_issues`）：`classify` 只信声明的区间，
             # 看不出"某一页物理上横跨两个类别"。这一条就是来堵那个口子的。
             result["issues"].extend(boundary_page_issues(pdf, mapping, policy))
+            result["warnings"].extend(boundary_marker_warnings(pdf, mapping, policy))
+            result["issues"].extend(header_metadata_issues(root, pdf, mapping, policy))
+            result["issues"].extend(duplicate_caption_issues(pdf, mapping))
             result["issues"].extend(_task_document_page_issues(root, pdf, mapping))
             # 「写满那一页」的机械判据：
             # 字符数下限不能反映版心填充：阈值可能落在坏样本之下，而且 warning
@@ -744,8 +1196,11 @@ def inspect(root):
         # 只有 ⑨ 做得了（⑭ 既不能读公式语义、也无权重签），故一并打 `prose_issues` 标记 ——
         # 否则它被判给 ⑭排版 ⇒ ⑭ 下一轮照样报同一条 ⇒ `_mechanical_floor` 死循环。
         _formula = formula_review_issues(root, result["formula_hints"], pdf_hash)
+        _zh_abs = chinese_abstract_binding_issues(root)
         result["issues"].extend(_formula)
         result["prose_issues"].extend(_formula)
+        result["issues"].extend(_zh_abs)
+        result["prose_issues"].extend(_zh_abs)
         result["issues"].extend(_clearance)      # 几何净空（见上面 with 块内的说明）
         result["rule_basis"] = policy["rule_basis"]
         result["pdf_sha256"] = pdf_hash

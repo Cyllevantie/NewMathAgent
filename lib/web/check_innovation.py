@@ -123,12 +123,29 @@ def _num(value) -> bool:
         return False
 
 
+_UNIT_PLACEHOLDERS = {"-", "--", "n/a", "na", "unknown", "tbd", "待定", "无"}
+
+
 def _guard_unit(value) -> str:
     """Normalize supported unit spellings without converting numeric values."""
-    name = str(value or "").strip().casefold()
+    from lib.visualization.field_color import normalize_unit
+    name = normalize_unit(value).casefold()
     return {"℃": "degc", "°c": "degc", "celsius": "degc",
             "℉": "degf", "°f": "degf", "fahrenheit": "degf",
             "年": "year", "years": "year"}.get(name, name)
+
+
+def _check_delta_units(m: dict, tag: str, issues: list) -> None:
+    du = m.get("delta_unit")
+    if not _text(du) or str(du).strip().casefold() in _UNIT_PLACEHOLDERS:
+        issues.append(f"{tag}.delta_unit 必须写明有效单位（如 h、%、kg/m）")
+        return
+    norm_du = _guard_unit(du)
+    for key in ("baseline_unit", "intervention_unit"):
+        if key in m:
+            val = m.get(key)
+            if not _text(val) or _guard_unit(val) != norm_du:
+                issues.append(f"{tag}.{key}={val!r} 与 delta_unit={du!r} 不一致；先统一量纲再作差")
 
 
 def _guard_config(guard: dict, tag: str, issues: list) -> dict | None:
@@ -599,8 +616,7 @@ def _check_contribution_measurement(root: Path, issues, item):
                     f"{tag}.delta={d} 与 intervention_value - baseline_value="
                     f"{expect:.6g} 不一致；贡献的差值也必须和两列对得上"
                 )
-        if not _text(m.get("delta_unit")):
-            issues.append(f"{tag}.delta_unit 必须写明单位（如 h、%、kg/m）")
+        _check_delta_units(m, tag, issues)
     elif not _text(m.get("evidence")):
         issues.append(f"{tag}.evidence 缺失：定性贡献也要写证据/反例/一致性对照")
     if m.get("primary") is not None:
@@ -652,8 +668,7 @@ def _check_measurement(root: Path, issues, adopted):
                         f"{tag}.delta={d} 与 intervention_value - baseline_value="
                         f"{expect:.6g} 不一致；不能自报一个与两列对不上的差值"
                     )
-            if not _text(m.get("delta_unit")):
-                issues.append(f"{tag}.delta_unit 必须写明单位（如 h、%、元）")
+            _check_delta_units(m, tag, issues)
         elif kind == "qualitative":
             if not _text(m.get("evidence")):
                 issues.append(f"{tag}.evidence 缺失：定性结果也要写证据/反例测试")
@@ -696,6 +711,11 @@ def _check_measurement(root: Path, issues, adopted):
             elif policy is not None:
                 if "change_value" in primary:
                     issues.append(f"{ptag} 的 v2 测量不能配 schema_version=1 护栏")
+                if _text(guard.get("unit")) or _text(primary.get("unit")):
+                    if not (_text(guard.get("unit")) and _text(primary.get("unit"))) or (
+                        _guard_unit(primary.get("unit")) != _guard_unit(guard.get("unit"))
+                    ):
+                        issues.append(f"{ptag}.unit 与 primary_guard.unit 不一致；先统一单位再比较")
                 for key in PRIMARY_FIELDS:
                     if key not in primary:
                         issues.append(f"{ptag}.{key} 缺失")

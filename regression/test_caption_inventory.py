@@ -99,6 +99,21 @@ class CaptionInventoryTests(unittest.TestCase):
                         "真实仓库的附录图题必须被清单列出（R7-01 的教训）")
         self.assertTrue(out["manifest"], "figures/manifest.json 的 caption 必须进清单")
 
+    def test_duplicate_figure_number_and_label_are_reported(self):
+        (self.root / "paper/sections/a.tex").write_text(
+            "\\paperfigure[0.8\\textwidth]{fig_main}{图 2：主图}{dup_lbl}\n"
+            "\\paperfigure[0.8\\textwidth]{fig_left}{图 2：另一张图}{other_lbl}\n",
+            encoding="utf-8")
+        (self.root / "paper/sections/b.tex").write_text(
+            "\\label{fig:dup_lbl}\n",
+            encoding="utf-8")
+        out = ci.build(self.root)
+        kinds = {(d["kind"], d["key"]) for d in out["duplicates"]}
+        self.assertIn(("figure_number", "2"), kinds)
+        self.assertIn(("label", "fig:dup_lbl"), kinds)
+        self.assertTrue(any("显式图号重复" in w for w in out["warnings"]))
+        self.assertTrue(any("重复 \\label" in w for w in out["warnings"]))
+
 
 if __name__ == "__main__":
     unittest.main()
