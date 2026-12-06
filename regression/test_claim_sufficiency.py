@@ -132,6 +132,55 @@ class ClaimSufficiencyTests(unittest.TestCase):
                   (["A", "B", "B"], ["1", "5", "6"])]
         self.assertFalse(self._multiple(blocks, explicit=True)["ok"])
 
+    def test_composition_checks_actual_categories_and_non_negative_values(self):
+        def run_comp(cats, vals):
+            np.savez_compressed(self.root / "figures/data/comp.npz",
+                                c=np.asarray(cats), v=np.asarray(vals, float))
+            manifest = {"schema_version": 2, "figures": {"comp": {
+                "data": {"fields": {"c": {"unit": ""}, "v": {"unit": "1"}}},
+                "fields": {"c": {"roles": ["category"]}, "v": {"roles": ["value"]}},
+                "structures": [{"kind": "composition", "category": "c", "value": "v"}],
+            }}}
+            (self.root / "figures/DATA_MANIFEST.json").write_text(
+                json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            claims = {"schema_version": 2, "claims": [{
+                "claim_id": "C1", "claim_type": "composition", "evidence_shape": "composition",
+                "statement": "成分占比。", "falsifier": "若仅一项则假。",
+                "evidence_refs": [{"bundle": "comp", "structure": "composition"}],
+            }]}
+            (self.root / "reports/CLAIMS.json").write_text(
+                json.dumps(claims, ensure_ascii=False), encoding="utf-8")
+            return S.check(self.root)
+
+        self.assertFalse(run_comp(["only"], [1.0])["ok"])
+        self.assertFalse(run_comp(["a", "b"], [-0.2, 1.2])["ok"])
+        self.assertTrue(run_comp(["a", "b"], [0.4, 0.6])["ok"])
+
+    def test_subset_filter_scopes_distribution_stats(self):
+        np.savez_compressed(
+            self.root / "figures/data/sub.npz",
+            y=np.asarray([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], float),
+            g=np.asarray(["a", "a", "a", "b", "b", "b"]),
+            mode=np.asarray(["gaming", "non-gaming", "non-gaming", "non-gaming", "non-gaming", "non-gaming"]),
+        )
+        manifest = {"schema_version": 2, "figures": {"sub": {
+            "data": {"fields": {"y": {"unit": ""}, "g": {"unit": ""}, "mode": {"unit": ""}}},
+            "fields": {"y": {"roles": ["value"]}, "g": {"roles": ["group"]}},
+            "structures": [{"kind": "distribution", "group": "g", "value": "y"}],
+        }}}
+        (self.root / "figures/DATA_MANIFEST.json").write_text(
+            json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+        claims = {"schema_version": 2, "claims": [{
+            "claim_id": "C1", "claim_type": "distribution_shift", "evidence_shape": "distribution",
+            "statement": "非游戏子集分布。", "falsifier": "若不变则假。",
+            "evidence_refs": [{"bundle": "sub", "structure": "distribution",
+                               "filter": {"field": "mode", "equals": "non-gaming"}}],
+        }]}
+        (self.root / "reports/CLAIMS.json").write_text(
+            json.dumps(claims, ensure_ascii=False), encoding="utf-8")
+        res = S.check(self.root)
+        self.assertFalse(res["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

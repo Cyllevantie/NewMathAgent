@@ -344,6 +344,12 @@ class EnglishTemplateTests(unittest.TestCase):
         self.assertTrue(any("附录未合并" in x for x in
                             required_items_issues(tmp, without_appendix)))
 
+    def test_clean_title_rejects_english_placeholder_only(self):
+        from lib.delivery.core import _clean_title
+        self.assertEqual(_clean_title("Paper Title"), "")
+        self.assertEqual(_clean_title("title"), "")
+        self.assertEqual(_clean_title("Optimal Dispatch Model"), "Optimal Dispatch Model")
+
     def test_cumcm_package_uses_the_same_grouped_layout(self):
         from lib.delivery.checks import check
         from lib.delivery.core import package

@@ -360,7 +360,7 @@ def _content_checks(root, stage="format", enabled=None):
     return problems
 
 
-_CJK_RE = re.compile(r"[㐀-鿿豈-﫿]")
+_CJK_RE = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
 
 def _paper_language_problems(root, stage="format"):
     """English paper templates must not emit Chinese in paper-facing LaTeX.

@@ -677,6 +677,9 @@ def required_items_issues(root, items=None):
         if ai_pdf_required(root) and ai not in declared:
             issues.append(f"提交清单没有声明 AI 使用说明（{ai}）—— "
                           "APMCM 的英文 AI 说明是提交件根上的独立 PDF")
+        if (root / "demo/demo.html").is_file() and DEMO_HTML not in declared:
+            issues.append("盘上已有 demo/demo.html，但提交清单没有声明它 —— "
+                          "⑯ 的产物会被漏出提交包")
         return issues
     need = {APPENDIX_PDF, MANUAL}
     if ai_pdf_required(root):

@@ -77,7 +77,7 @@ AI_TOOLS_PDF = "AI工具使用详情.pdf"
 def _clean_title(raw):
     """清理标题里的 Windows 保留字符与空白；占位符返回空串。"""
     title = re.sub(r"[\s\u3000]+", " ", "".join(ch for ch in str(raw) if ch not in _ILLEGAL)).strip()
-    if not title or title.startswith("<") or "论文标题" in title:
+    if not title or title.startswith("<") or "论文标题" in title or title.casefold() in {"paper title", "title"}:
         return ""
     return title
 

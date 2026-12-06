@@ -45,8 +45,33 @@ def _unique(values) -> list:
     return out
 
 
-def _structure_stats(root: Path, bundle: str, structure: dict) -> dict:
-    data = _bundle(root, bundle)
+def _apply_filter(data: dict, flt: dict | None) -> dict:
+    if not isinstance(flt, dict):
+        return data
+    fname = flt.get("field")
+    if not fname or str(fname) not in data:
+        return data
+    arr = np.asarray(data[str(fname)])
+    if arr.ndim != 1:
+        return data
+    if "equals" in flt:
+        mask = arr == flt["equals"]
+    elif "in" in flt:
+        vals = flt["in"] if isinstance(flt["in"], (list, tuple, set)) else [flt["in"]]
+        mask = np.isin(arr, list(vals))
+    elif "not_equals" in flt:
+        mask = arr != flt["not_equals"]
+    else:
+        return data
+    n = len(arr)
+    return {
+        k: (v[mask] if isinstance(v, np.ndarray) and v.ndim == 1 and len(v) == n else v)
+        for k, v in data.items()
+    }
+
+
+def _structure_stats(root: Path, bundle: str, structure: dict, *, flt: dict | None = None) -> dict:
+    data = _apply_filter(_bundle(root, bundle), flt)
     kind = str(structure.get("kind") or "")
 
     def field(name):
@@ -116,9 +141,28 @@ def _structure_stats(root: Path, bundle: str, structure: dict) -> dict:
             lo, hi = float(np.nanmin(value)), float(np.nanmax(value))
             stats["crossing"] = lo <= float(level) <= hi
     if structure.get("kind") == "composition":
-        stats["parts"] = max(1, len([key for key in ("value", "category")
-                                     if structure.get(key)]))
-        stats["summable"] = stats["parts"] >= 2
+        group = field("group")
+        if group is None:
+            group = field("category")
+        value = field("value")
+        parts = len(_unique(group)) if group is not None else (
+            len(np.asarray(value).ravel()) if value is not None else 0
+        )
+        summable = False
+        if parts >= 2 and value is not None:
+            arr = np.asarray(value)
+            if not np.iscomplexobj(arr) and arr.ndim == 1 and arr.size > 0:
+                if group is None or len(arr) == len(group):
+                    try:
+                        farr = np.asarray(arr, dtype=float)
+                        if (np.all(np.isfinite(farr))
+                                and np.all(farr >= -1e-12)
+                                and float(np.sum(farr)) > 0.0):
+                            summable = True
+                    except (TypeError, ValueError):
+                        summable = False
+        stats["parts"] = parts
+        stats["summable"] = summable
     return stats
 
 
@@ -131,7 +175,7 @@ def _evidence(root: Path, ref: dict, figures: dict) -> tuple[dict, dict, dict]:
                       if str(s.get("kind")) == str(ref.get("structure"))), None)
     if structure is None:
         structure = {"kind": str(ref.get("structure") or "")}
-    stats = _structure_stats(root, bundle, structure)
+    stats = _structure_stats(root, bundle, structure, flt=ref.get("filter"))
     return stats, structure, entry
 
 

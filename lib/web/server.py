@@ -93,6 +93,16 @@ def _audit_studio_issues():
         return []
 
 
+def _check_review_packet_issues():
+    """Run hard rendered-body & design-lock checks on registered figures for ⑧."""
+    try:
+        from lib.visualization.review_packet import hard_issues
+        return hard_issues(ROOT)
+    except Exception as exc:
+        log(f"⚠️ ⑧ 绘图门禁：review_packet 检查异常（{exc}）")
+        return []
+
+
 def _check_director_issues():
     """Run figure-director's claim / figure_map / panel / evidence gate for ⑧.
 
@@ -865,7 +875,7 @@ STAGES = [
     #   扰动/bootstrap（贵）。audit 先审实现保真（代码实现 == 建模报告的中心公式/规则），
     #   再审「这份结果可不可信」（泄漏/分析单位/样本量/标签口径）。
     #   实现错或结果不可信时，robustness 在它上面做的所有扰动全是白做 —— 便宜的放前面先筛废品。
-    #   关于 experiment 路由：audit 的 7 个必查项**全部**在 RESULT_CHECK_CATEGORY
+    #   关于 experiment 路由：audit 的 8 个实质必查项（共 9 个必查项，除 claim_scope 外）全部在 RESULT_CHECK_CATEGORY
     #     反推表里，所以 audit 上任何 failed 的 category 都会被掰回 analysis/code ——
     #     `TARGETS["experiment"]="robustness"` 在 audit 上**根本不可达**。
     #     换序的收益因此只有成本论那一条，与路由无关。守着这条事实的用例是
@@ -1801,14 +1811,14 @@ def prompt_for(stage):
                  "定量归因不靠放宽参数凑界。改完重编译 paper/main.pdf；保留其余正确内容，不推倒重写。")
     if sid == "analysis" and (REPORTS / "MODELING_REVIEW_REPORT.md").exists():
         # REVISE 回退重做建模：必须按评审回执修订，不能从零盲写
-        base += ("\n\n注意：reports/MODELING_REVIEW_REPORT.md 是 4review 门禁的上一轮评审回执。"
+        base += ("\n\n注意：reports/MODELING_REVIEW_REPORT.md 是 3Modeling-review-gate 门禁的上一轮评审回执。"
                  "若其裁决为 REVISE，请逐项按其中「修改清单」修订你这份建模报告（修正数学错误、补口径），"
                  "并更新版本号与修订历史说明如何吸收回执；保留正确的主干，不要从零重写整套框架。")
     if sid == "analysis" and (ROOT / "config/content_quality.json").exists():
         # content-quality 契约：题意→模型 映射必须在建模阶段落盘，否则后续门禁全部 NEEDS_FIX→analysis
         base += ("\n\n本工作区启用了 content-quality（config/content_quality.json 存在）。"
                  "除建模报告外，**必须另写 reports/TASK_CONTRACT.json**，格式与逐字锚点要求见 docs/CONTENT_QUALITY.md「题意契约」"
-                 "及 3analysis SKILL 的 TASK_CONTRACT 说明：覆盖题面每条硬条件/交付要求，"
+                 "及 2Modeling-design SKILL 的 TASK_CONTRACT 说明：覆盖题面每条硬条件/交付要求，"
                  "source.quote 为 request/ 下文件原样文本，model_anchor.quote 为本报告原文，"
                  "source_semantics/model_semantics 的 quantifier/scope/unit/time_reference 如实对照且一致。"
                  "题面『每年相对 2023 ±5%』是固定基期波动而非逐年连乘；『所有土地/全部面积』不得弱化为『种过即可/发生过一次』。"
@@ -4304,8 +4314,10 @@ def _taken_over(idx, store):
             #   （artifacts + outputs）。拿整份 digest（含 instructions）比时，改一条共享的
             #   `CLAUDE.md` 就会让所有 owner 的匹配落空 ⇒ 面板误报「产物已改」、
             #   attest 默认指错阶段。
-            if (orec.get("artifacts") == _input_digest(t)
-                    and orec.get("outputs") == _output_digest(t)):
+            oart, _oins = _input_split(t)
+            if (orec.get("artifacts") == oart
+                    and orec.get("outputs") == _output_digest(t)
+                    and _artifact_ok(t)):
                 return t["id"]
         except Exception:
             continue
@@ -6351,11 +6363,13 @@ def _mechanical_floor(stage):
                                 "fix": "按 docs/VISUALIZATION.md 修复图表登记、过期资产或视觉复核",
                                 "recheck": "python -m lib.visualization audit"}]}
     if stage["id"] == "figreview" and (ROOT / "config/visualization.json").exists():
-        problems = (audit_figures(ROOT) + _audit_studio_issues()
-                    + _check_director_issues()
-                    + _check_figure_mix_issues() + _check_figure_plan_issues()
-                    + _check_flowchart_issues() + _check_roadmap_design_issues()
-                    + _check_roadmap_renderer_issues())
+        problems = list(dict.fromkeys(
+            audit_figures(ROOT) + _audit_studio_issues()
+            + _check_director_issues()
+            + _check_review_packet_issues()
+            + _check_figure_mix_issues() + _check_figure_plan_issues()
+            + _check_flowchart_issues() + _check_roadmap_design_issues()
+            + _check_roadmap_renderer_issues()))
         upstream = [p for p in problems if str(p).startswith(
             ("[lock:data]", "check_claim_quality:", "CLAIMS.json 缺失："))]
         visual = [p for p in problems if p not in upstream]
@@ -7500,6 +7514,9 @@ def _backfill_before(index):
     store = _receipt_store()
     for s in STAGES[:index]:
         sid = s["id"]
+        if _waived(sid, s):
+            state["stages"][sid] = "done(disclosed)"
+            continue
         try:
             art, _ins = _input_split(s)
             out = _output_digest(s)
@@ -8336,37 +8353,37 @@ async def run_all():
         if state.get("run_id") != my_run:
             log(f"⚠️ 旧链 run_id={my_run} 收尾：状态已归新链 "
                 f"run_id={state.get('run_id')}，不覆盖 running/cur/阶段计时")
-            return
-        state["running"] = False
-        state["cur"] = None
-        if state["run_start"]:
-            state["elapsed_base"] = round(float(state["elapsed_base"]) + time.time() - state["run_start"], 1)
-            state["run_start"] = None
-        for sid in state["stage_t"]:
-            _finalize_stage(sid)
-        state["progress"]["done"] = sum(str(v).startswith("done") for v in state["stages"].values())
-        # 按的是「暂停」→ 停到**黄灯**，不是硬停。
-        #   硬停会把链丢在一个没有决策入口的死状态里：产物停在半路，人却只能干看着，
-        #   要接着做只能重新点「开始全链」（还得自己猜从哪续）。转黄灯后，
-        #   面板上就能直接选「再试一次 / 回退到某阶段 / 接受并披露 / 我已手工修好」。
-        if state.pop("pause_to_halt", False) and not normal_end and not state["halt_gate"]:
-            try:
-                _halt(STAGES[min(index, len(STAGES) - 1)],
-                      "你按了暂停：下面是停在这一步的上下文，接着选下一步",
-                      "paused", kind="paused")
-            except Exception as exc:
-                log(f"（暂停转黄灯失败，按硬停处理：{exc}）")
-        # 一键托管：走到这里 `state["running"]` 已经是 False ⇒ 可以安全地落实
-        #   （回退 + 起新链）。置位见 `_halt`；超时那一档在 `_call` 的看门狗里当场落实。
-        if state.pop("autopilot_armed", False):
-            try:
-                await _autopilot_fire()
-            except Exception as exc:                    # noqa: BLE001 —— 托管绝不拖垮收尾
-                log(f"⚠️ 托管自动执行异常（已转人工）：{exc}")
-        _clock_persist()
-        emit("state", state2dict())
-        emit("end", state2dict())
-        log("链完成并收集交付物" if normal_end else "链停止或挂起；未产生本轮正式交付")
+        else:
+            state["running"] = False
+            state["cur"] = None
+            if state["run_start"]:
+                state["elapsed_base"] = round(float(state["elapsed_base"]) + time.time() - state["run_start"], 1)
+                state["run_start"] = None
+            for sid in state["stage_t"]:
+                _finalize_stage(sid)
+            state["progress"]["done"] = sum(str(v).startswith("done") for v in state["stages"].values())
+            # 按的是「暂停」→ 停到**黄灯**，不是硬停。
+            #   硬停会把链丢在一个没有决策入口的死状态里：产物停在半路，人却只能干看着，
+            #   要接着做只能重新点「开始全链」（还得自己猜从哪续）。转黄灯后，
+            #   面板上就能直接选「再试一次 / 回退到某阶段 / 接受并披露 / 我已手工修好」。
+            if state.pop("pause_to_halt", False) and not normal_end and not state["halt_gate"]:
+                try:
+                    _halt(STAGES[min(index, len(STAGES) - 1)],
+                          "你按了暂停：下面是停在这一步的上下文，接着选下一步",
+                          "paused", kind="paused")
+                except Exception as exc:
+                    log(f"（暂停转黄灯失败，按硬停处理：{exc}）")
+            # 一键托管：走到这里 `state["running"]` 已经是 False ⇒ 可以安全地落实
+            #   （回退 + 起新链）。置位见 `_halt`；超时那一档在 `_call` 的看门狗里当场落实。
+            if state.pop("autopilot_armed", False):
+                try:
+                    await _autopilot_fire()
+                except Exception as exc:                    # noqa: BLE001 —— 托管绝不拖垮收尾
+                    log(f"⚠️ 托管自动执行异常（已转人工）：{exc}")
+            _clock_persist()
+            emit("state", state2dict())
+            emit("end", state2dict())
+            log("链完成并收集交付物" if normal_end else "链停止或挂起；未产生本轮正式交付")
 
 
 def state2dict():
@@ -11170,21 +11187,31 @@ async def upload(kind: str = Form(...), files: list[UploadFile] = File(...),
             name = (f0.filename or "problem").lower()
             if name.endswith((".pdf",)):
                 pdf_path = target / "problem.pdf"
-                # 流式落盘：`await f0.read()` 会把整份 PDF 读进内存（无上限）
-                # `reject_empty` 等价于 `raw.strip()` 判据：空 PDF 也走 400，
-                #   而不是留给 fitz 抛一个 500。
-                await _stream_upload_to(
-                    f0, pdf_path, upload_guard.MAX_TOTAL_BYTES - 0,
-                    strip_probe=True, reject_empty=True)
-                saved.append("request/problem.pdf")
-                import fitz
-                doc = fitz.open(str(pdf_path))
+                tmp_pdf = target / f".problem.{uuid.uuid4().hex}.tmp.pdf"
+                # 流式落盘到临时文件：校验通过后再原子替换 request/problem.pdf，
+                #   避免坏文件/扫描件覆盖已有题面或残留脏 PDF。
                 try:
-                    text = "\n".join(p.get_text() for p in doc)
+                    await _stream_upload_to(
+                        f0, tmp_pdf, upload_guard.MAX_TOTAL_BYTES - 0,
+                        strip_probe=True, reject_empty=True)
+                    import fitz
+                    try:
+                        doc = fitz.open(stream=tmp_pdf.read_bytes(), filetype="pdf")
+                        try:
+                            text = "\n".join(p.get_text() for p in doc)
+                        finally:
+                            doc.close()
+                    except Exception:
+                        raise HTTPException(400, "该 PDF 无法读取或已损坏，请重新导出可复制文字的 PDF，或改传 .txt/.md")
+                    if len(text.strip()) < 15:
+                        raise HTTPException(400, "该 PDF 无文字层（像是扫描件）。请上传可复制文字的 PDF，或把题面贴成 .txt")
+                    os.replace(tmp_pdf, pdf_path)
                 finally:
-                    doc.close()
-                if len(text.strip()) < 15:
-                    raise HTTPException(400, "该 PDF 无文字层（像是扫描件）。请上传可复制文字的 PDF，或把题面贴成 .txt")
+                    try:
+                        tmp_pdf.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                saved.append("request/problem.pdf")
                 (target / "problem.md").write_text("# 上传的题目（自 problem.pdf 提取）\n\n" + text, encoding="utf-8")
                 saved.append("request/problem.md（PDF 提取文本）")
             elif name.endswith((".md", ".txt")):

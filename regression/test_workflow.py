@@ -1118,6 +1118,27 @@ class WorkflowTests(unittest.TestCase):
                          "⑫ 又在 taken-over 路径上跑了内容地板")
         self.assertTrue(self.s.state["run_completed"], self.s.state["halt_reason"])
 
+    def test_taken_over_matches_split_artifact_digest_for_write(self):
+        self.install_successful_runner()
+        asyncio.run(self.s.run_all())
+        self.assertTrue(self.s.state["run_completed"], self.s.state["halt_reason"])
+        store = self.s._receipt_store()
+        write_idx = self.s.STAGE_IDX["write"]
+        self.assertEqual(self.s._taken_over(write_idx, store), "format")
+
+    def test_backfill_before_preserves_waived_rubric_as_disclosed(self):
+        self.install_successful_runner()
+        asyncio.run(self.s.run_all())
+        rubric = next(st for st in self.s.STAGES if st["id"] == "rubric")
+        self.s._save_waivers({
+            "rubric": {"digest": self.s._input_digest(rubric), "at": "2026-12-06 11:00"}
+        })
+        (self.root / "reports" / "RUBRIC_REVIEW.md").write_text("FAIL\n", encoding="utf-8")
+        self.s.state["stages"]["rubric"] = "idle"
+        self.s._backfill_before(self.s.STAGE_IDX["fix"])
+        self.assertEqual(self.s.state["stages"]["rubric"], "done(disclosed)")
+        self.assertFalse(self.s._rubric_hands_off())
+
     def test_a_cross_verdict_comes_back_to_cross_after_the_repair(self):
         """⑪ 把 claim 判词交给 ⑬ 之后，只要 ⑬ 动了 `paper/`，⑪ **必须复评**。
 
@@ -5689,6 +5710,30 @@ class LegacyUploadLimitTests(unittest.TestCase):
         self.assertEqual(r.status_code, 400)
         self.assertIn("空的", r.json()["detail"])
         self.assertEqual(old.read_bytes(), b"%PDF-old", "空上传不能删掉上一份 PDF")
+
+    def test_corrupt_and_scanned_problem_pdf_return_400_and_preserve_existing_pdf(self):
+        import fitz
+
+        old = self.root / "request/problem.pdf"
+        old.parent.mkdir(parents=True, exist_ok=True)
+        old.write_bytes(b"%PDF-old")
+
+        r_bad = self.client.post("/api/upload", data={"kind": "problem"},
+                                 files=[("files", ("problem.pdf", b"%PDF-1.4 broken bytes"))])
+        self.assertEqual(r_bad.status_code, 400)
+        self.assertEqual(old.read_bytes(), b"%PDF-old")
+        self.assertEqual(list((self.root / "request").glob(".problem.*.tmp.pdf")), [])
+
+        doc = fitz.open()
+        doc.new_page()
+        blank_pdf = doc.tobytes()
+        doc.close()
+        r_scan = self.client.post("/api/upload", data={"kind": "problem"},
+                                  files=[("files", ("problem.pdf", blank_pdf))])
+        self.assertEqual(r_scan.status_code, 400)
+        self.assertIn("无文字层", r_scan.json()["detail"])
+        self.assertEqual(old.read_bytes(), b"%PDF-old")
+        self.assertEqual(list((self.root / "request").glob(".problem.*.tmp.pdf")), [])
 
     def test_problem_text_keeps_the_empty_check(self):
         old = self.root / "request/problem.md"

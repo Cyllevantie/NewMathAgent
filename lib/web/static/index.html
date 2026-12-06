@@ -2349,7 +2349,7 @@ async function refreshDelivery(){
 //   必须交：`run_all` 默认从 ① 走、靠回执跳过；上游门禁若是"裁决过期"会被当场真跑一遍，
 //   「从 ⑨ 重跑」就会卡在 ⑤。
 function dvPayload(from){ const o={output_dir:$('dv_dir').value};
-  const sel=$('dv_template'); if(sel) o.template=sel.value;
+  const sel=$('dv_template'); if(sel && sel.value) o.template=sel.value;
   if(from) o.from_stage=from; return JSON.stringify(o); }
 $('delivbtn').onclick=toggleDelivery;      // 与 delivchip 同一出口，见 toggleDelivery 的说明
 
@@ -2740,8 +2740,11 @@ function showAdv(sid,badge){
   }
   // 上半段：门禁判据（会阻断的那批）。放上面是因为它们才是要命的那批。
   if(iss.length){
+    const _cntNote = adv.length
+      ? '（本关共 '+all.length+' 条：hard '+nH(all)+' · soft '+nS(all)+' · 纯建议 '+(all.length-nH(all)-nS(all))+'）'
+      : '（hard '+nH(iss)+' · soft '+nS(iss)+' · 纯建议 '+(iss.length-nH(iss)-nS(iss))+'）';
     html+='<div class="advhead">🚧 <b style="color:#fff">门禁判据 '+iss.length+' 条</b>'
-      +'（hard '+nH(all)+' · soft '+nS(all)+' · 纯建议 '+(all.length-nH(all)-nS(all))+'）<br>'
+      + _cntNote + '<br>'
       +'这一关<span style="color:#ff9f1a">没通过的</span>判据 —— '
       +'<b style="color:#ff9f1a">会阻断链、进返修单</b>。'
       + legend + '</div>'+iss.map(item).join('');

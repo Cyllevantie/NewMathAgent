@@ -1316,5 +1316,28 @@ class Physical3dQaTest(unittest.TestCase):
         self.assertTrue(any("早于" in i for i in issues), issues)
 
 
+class ApmcmRequiredItemsTest(unittest.TestCase):
+    def setUp(self):
+        self.root = make_workspace()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        pub = json.loads((self.root / "config/publication.json").read_text(encoding="utf-8"))
+        pub["template"] = "en/apmcm-latex"
+        pub["submission"] = {"support": True, "single_pdf": False}
+        (self.root / "config/publication.json").write_text(
+            json.dumps(pub, ensure_ascii=False), encoding="utf-8"
+        )
+        (self.root / "paper/ai_tools/B2026ai.pdf").write_bytes(b"%PDF-1.4 ai")
+
+    def test_apmcm_flags_undeclared_demo_html_on_disk(self):
+        items = [{"path": "正文.pdf", "desc": "body"},
+                 {"path": "附录A.pdf", "desc": "app"}]
+        issues = required_items_issues(self.root, items=items)
+        self.assertTrue(any("demo/demo.html" in i for i in issues), issues)
+
+        items_with_demo = items + [{"path": "demo.html", "desc": "demo"}]
+        issues_ok = required_items_issues(self.root, items=items_with_demo)
+        self.assertFalse(any("demo/demo.html" in i for i in issues_ok), issues_ok)
+
+
 if __name__ == "__main__":
     unittest.main()
