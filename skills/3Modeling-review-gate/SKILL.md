@@ -81,7 +81,7 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/MODELING_REVIE
    全部在驱动的 `RESULT_CHECK_CATEGORY` 反推表里 —— 于是每条 issue 的 `category` 都会被反推成
    实质类（`task_interpretation` / `constraint_model` / `stochastic_model`），`severity` 一律 `hard`。
    写 `severity: "soft"` 或 `"info"` 完全不起作用，只是把「自认为它不重」写进去了而已。
-   （本阶段是六个门禁里唯一所有必查项都被锁死的；别的门禁有未锁的检查项，soft 才可能作数。）
+   （本阶段是七个门禁里唯一所有必查项都被锁死的；别的门禁有未锁的检查项，soft 才可能作数。）
 2. `advisories` 是不拦链通道 —— 这才是不改数值的登记类问题的去处（见下）。
 3. 别拿通道当挡箭牌：实质缺陷塞进 `advisories` 就是洗白，驱动会按 category 判它不合规。
 
@@ -189,7 +189,9 @@ python lib/web/check_innovation.py --stage design
 不过就判 REVISE，退回 ② 补台账；不要替 ② 编候选。机械检查只保证字段齐，下面七条要人判：
 
 1. **基线是否真基线**：每问的头条数字/决策是否清楚；adopted 项的 `baseline_id` 是否指向它，
-   而不是拿“更复杂的模型”当基线。对 `kind=contribution`，基线应是**朴素/不完整模型**
+   而不是拿“更复杂的模型”当基线。同一对照必须在同数据子集、同评价指标与同合理调参预算下进行，
+   严禁故意不调参或跨子集比较的伪基线，并明确区分 `强` 创新与仅在局部条件成立的 `有条件` 关键处理。
+   对 `kind=contribution`，基线应是**朴素/不完整模型**
    （示例（2026A，仅示意）：固定域、体积平均判据、把 R(t) 与 ρ(C) 同时当独立输入），不是主模型；`baseline_id`
    指向的基线卡 `model` 也必须写的是朴素模型（如 `BASE-Q4-N`），卡片写的是主模型 →
    REVISE，退回 ② 单独建朴素基线卡。

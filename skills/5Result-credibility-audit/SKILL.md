@@ -93,7 +93,7 @@ A/B 打回回 ④（冻结前的正常回退）。C/D 依赖 ⑥ 新增的稳健
 > （小样本上称「高精度」、best-known 称「全局最优」、区间估计当点估计报）。
 > 这时**必须挂在 `claim_scope` 这个检查项上**并填 `category: "claim"`：
 > 它是本阶段唯一不在 `RESULT_CHECK_CATEGORY` 反推表里的必查项，只有它能发出 claim 类 issue。
-> 其余 7 个必查项全部在反推表里 —— 无论你填什么 category 都会被按检查项掰回
+> 其余 8 个必查项全部在反推表里 —— 无论你填什么 category 都会被按检查项掰回
 > `analysis`/`code`，于是「只是措辞」的判定会变成回退重算（小时级），那不是你要的。
 > 判定顺序：先问「算错了没有」——错了就是模型/实现问题，正常判 NEEDS_FIX；
 > 确实没错、只是表述超出证据，才是 `claim_scope` + `claim`。
@@ -164,6 +164,7 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/RESULT_AUDIT_R
    - `scope`：检查阈值/拟合/统计口径的来源与作用域（全量拟合、折内拟合、训练/测试）是否与契约声明一致；
      共享预处理若被契约写成“无泄漏”，要查它到底在哪个集合上拟合。
    - `equation` / `inequality`：独立重算两边或界，报实际数值与容差；不能只引用 ④ 的 `passed`。
+   - `threshold_backsub` / `ranking_consistency`：把推荐方案或门槛标量代回原硬约束表达式、按目标方向重排候选分值，确认无违约与排序倒挂。
    - `custom`：按 `statement`/`invariant` 写清的判据独立重算；判据本身含糊 → target=analysis。
 3. **判定**：
    - `PASS`：代码实际表达式满足契约，独立探针在容差内；
@@ -227,7 +228,7 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/RESULT_AUDIT_R
 - **结果 vs 设计**：结果是否满足设计的协议和恒等式；若结果本身正确、只是设计规则写错/含糊，把 `result_proof` 标 `not_applicable`（写明“设计规则不可作为判据”），另开 `task_fidelity` + `task_interpretation`（回 ②），不要用 `result_proof` 回 ④ 重算。若结果确实不满足一个有效的设计规则，则 `result_proof` failed + `validation`（回 ④）。
 - 本题没有数值恒等/边界可核对时，`result_proof` 标 `not_applicable` 并给实际依据。
 
-`result_proof` failed 默认 `category=validation`（回 ④）；证据必须落在 `RESULT_AUDIT_REPORT.md` 的「结果层数学一致性」节，并在侧车里与 failed 检查关联。
+`result_proof` failed 默认 `category=validation`（回 ④）；证据必须落在 `RESULT_AUDIT_REPORT.md` 的「结果层数学一致性」节，并在侧车里与 failed 检查关联。常见六类严谨性反模式与复核处置对照见 `references/rigor-antipatterns.md`。
 
 ## 返修收敛纪律（必读）
 

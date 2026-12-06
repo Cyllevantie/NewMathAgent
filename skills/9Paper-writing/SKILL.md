@@ -16,6 +16,16 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 > **示例边界**：本 SKILL 里的具体题号、图 id、数值与物理量都是示例，规则以「抽象要求」为准；换题时按本题重写，**不要照抄上一份论文的题号、图 id、数值或物理量**。标了「示例（2026A，仅示意）」的段落只作示意，不作通用要求。
 
+## 速查：环节 / 输入 / 产物 / 检查命令 / 失败归属
+
+| 环节 | 核心输入 | 本阶段产物 | 必跑检查命令 | 失败归属 |
+|---|---|---|---|---|
+| 1. 模板与结构装配 | `reports/INTAKE.json`、`ANALYSIS_MODELING_REPORT.md`、`TASK_CONTRACT.json` | `paper/paper-structure.tex`、`paper/structure.json`、`paper/code-listings.tex`（APMCM） | `python -m lib.paper_structure assemble/check` | 结构或 `problem_count` 错由 **⑨ 修输入重装配**；不手改生成物 |
+| 2. 英文计划与术语 | `CLAIMS.json`、`DATA_MANIFEST.json`、`PAPER_TERMS.json` | `reports/PAPER_CONTENT_PLAN.json`、`reports/PAPER_TERMS.json` | `python -m lib.paper_content scaffold/terms/check --root . --stage write` | 未解析术语或计划未 `final` 由 **⑨ 补齐** |
+| 3. 写作与图表/骨架 | `RESULTS_REPORT.md`、`FIGURE_PLAN.md`、`IMPLEMENTATION_AUDIT.json`、`INNOVATION_*.json` | `reports/WRITING_PLAN.md`、`paper/sections/*.tex`、`paper/blocks/*.tex`、`reports/INNOVATION_PAPER.json` | `check_skeleton.py --stage write`、`check_figure_plan.py --stage write`、`check_innovation.py --stage write`、`lib.result_contract audit --rendered`、`lib.problem_contract --stage write` | 骨架/用词/图计划/台账漏记由 **⑨ 就地修**；上游数值错写 `HANDBACK` |
+| 4. 摘要与写后审稿 | 正文全稿、`results/registry.json`、`config/publication.json` | `paper/blocks/abstract.tex` 或 `summary.tex`、`reports/PAPER_QA_REVIEW.md`、`reports/CITATION_CHECK.md` | `python -m lib.publication map`、`python -m lib.publication report` | 摘要填充率 `< hard` 由 **⑨ 补实质内容** |
+| 5. 交付层收尾 | 全部提交文件、`reports/AI_TOOL_USAGE.json` | `reports/SUBMISSION_MANIFEST.json`、`paper/sections/A1_materials.tex`、`运行说明.md`、`paper/ai_tools/*.pdf` | `python -m lib.delivery precheck --groups manifest,items,required,checklist` | 清单/末页表不一致由 **⑨ 修**；版式溢出交 **⑭** |
+
 ## 模板族与 `_base` 共享层
 
 **本阶段写 `sections/`、`blocks/`（内容）与 `paper/paper-structure.tex`（生成物），不碰 `paper/_base/`、`paper/base/` 与 `main.tex` 外壳** ——
@@ -622,7 +632,7 @@ $Bi_h,\ Bi_m$ & 传热 Biot 数、传质 Biot 数 & 无量纲 \\
 表用 `longtable`（不作浮动体，否则会漂到下一节
 标题后面），表标题放在表外（`表 1\quad 符号说明`）—— 模板里都写好了，照抄骨架别自创。
 
-**写作完整性定稿自检（对照 norms）**：①假设节是否只收"建模约定"、判据口径已移正文、**条数 ≤5**、有引入语、条目之间无空距；②用了元启发/迭代算法的，正文或附录是否给了真实超参与复杂度（抄代码，别写默认值）；③CUMCM 摘要 ≤1 页**且版心填充 ≥ target**（`min_kind_fill.abstract`：当前 `target 0.90 / hard 0.80`，以 `config/publication.json` 为准；量法见步骤 6）、关键词 ≤6 且末行不是寡行；④灵敏度章节是否有 ≥1 张可视化（非纯数字表）；⑤正文/附录表格有无内部代号/阶段名/版本串（对照 `../_references/internal_leak_words.md`）；⑥符号表闭环：正文每个符号都在符号表、符号表每条都在正文出现；⑦定义式复算：凡给出指标定义式（如 gap=(UB−π)/UB），按该式复算表中至少一个数字，不符就改。⑧公式间距三条净空（文字→公式 / 公式→公式 / 公式→文字）抽查 2–3 页，三者应落在同一条带（≈20pt，跨度 ≤3pt）；超了先查"公式前面有没有空行""多个公式是不是写成了多个 equation"（见「公式写法纪律」），而不是去调排版参数。以上都是写作期就应满足的，不等后续门禁兜底（本阶段收尾自检 / ⑭ 版式）。
+**写作完整性定稿自检（对照 norms）**：①假设节是否只收"建模约定"、判据口径已移正文、**条数 ≤5**、有引入语、条目之间无空距；②用了元启发/迭代算法的，正文或附录是否给了真实超参与复杂度（抄代码，别写默认值）；③CUMCM 摘要 ≤1 页**且版心填充 ≥ target**（`min_kind_fill.abstract`：当前 `target 0.90 / hard 0.80`，以 `config/publication.json` 为准；量法见步骤 6）、关键词 ≤6 且末行不是寡行；④灵敏度章节是否有 ≥1 张可视化（非纯数字表）；⑤正文/附录表格有无内部代号/阶段名/版本串（对照 `../_references/internal_leak_words.md`）；⑥符号表闭环：正文每个符号都在符号表、符号表每条都在正文出现；⑦定义式复算：凡给出指标定义式（如 gap=(UB−π)/UB），按该式复算表中至少一个数字，不符就改。⑧公式间距三条净空（文字→公式 / 公式→公式 / 公式→文字）抽查 2–3 页，三者应落在同一条带（≈20pt，跨度 ≤3pt）；超了先查"公式前面有没有空行""多个公式是不是写成了多个 equation"（见「公式写法纪律」），而不是去调排版参数。⑨数学断言闭环自检：凡正文出现「定理/命题/引理/推论/证明/恒成立/全局最优/无偏/正交」等强断言，须核对同小节有等式级推导、显式前提与适用边界（或标量采样/误差界证书），禁止拿仿真曲线、图表或局部启发式搜索充当证明，并排查自身结果表是否存在击穿全称量词的局部反例。以上都是写作期就应满足的，不等后续门禁兜底（本阶段收尾自检 / ⑭ 版式）。
 
 ### 步骤 5：参考文献
 
@@ -661,6 +671,8 @@ CUMCM 的 `min_kind_fill.abstract`（0.90/0.80）口径，按所选模板的 pub
 把实际使用的证据 bundle 写进 `results`。其他 primary claims 留在正文对应段。正文、摘要和文书引用同一
 结果 ID，已登记的数使用 `\ResultValue{指标ID}`，并带上基线、样本范围或情景等会改变结论含义的条件。
 论文正文、图内文字、表格单元格、图注/表题全部英文；`reports/` 内部报告继续中文。
+- **摘要与文书「数值—子集条件—实体」三元强绑定**：进入摘要或独立文书的每条核心数值，必须同时可核对三要素——① **数值与单位**（来自 `RESULTS_REPORT.md` / `results/registry.json`，英文稿用 `\ResultValue{指标ID}`）；② **子集/情景条件**（明确全样本、分组、时间窗或假设情景，不把局部结论写成全集）；③ **对应实体**（明确方案/区域/模型对象，不张冠李戴）；收尾由 `python -m lib.paper_content check --root . --stage write` 校验。
+- **独立文书四维分离**（题面 `TASK_CONTRACT.requirements[].paper_document` 要求的 Letter/Memo/Brief/Press Release）：① **受众与语气独立**（按真实决策者/公众/媒体立意，不照搬学术正文推导）；② **行动结论先行**（前两段直接给推荐方案、触发条件与量化收益）；③ **去公式留边界**（不堆砌公式但必须交代阈值、预算/人群范围与执行前提）；④ **物理页锚点守页幅**（用 `fma-doc-<id>-start/end` 标定并守住 `min_pages`/`max_pages`）。跨赛事交付边界展开表见 `references/audience-documents.md`。
 
 **中文模板（CUMCM）**：摘要写在 `paper/blocks/abstract.tex` 的 `\abstractcn{…}` 里（不在 `sections/`，也不在 `main.tex` —— 返修轮次只改 `sections/` 时最容易把摘要整个漏掉）。**写完必须量**：`cd paper && xelatex -interaction=nonstopmode main.tex` 两遍 → `python -m lib.publication report` → 读 `min_kind_fill` 的 `fill` 与 `rows`（`rows` = 还差几行），不够就按行数补实质内容再量一遍，直到 ≥ target（`min_kind_fill.abstract`，当前 `target 0.90 / hard 0.80`）或确认已经写无可写（写无可写时把差值写进 `WRITING_PLAN` 的说明，别默默收工）。
 

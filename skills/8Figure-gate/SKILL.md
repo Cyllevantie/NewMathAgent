@@ -75,8 +75,9 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob
 
 ```bash
 python -m lib.visualization audit     # 必须 PASS
+python -m lib.visualization --root . review-packet --out reports/FIGURE_REVIEW_PACKET.json  # 汇总 PDF/SVG 文本、空图体、设计锁、source_data 极值证据包
 python skills/research-figures/data-figures/scripts/figure_lock.py verify --root .   # 数据层契约
-python skills/research-figures/director/gate.py .   # CLAIMS / figure_map / panel roles / spec ownership + visual_quality（图例·配色·密度·末行居中）
+python skills/research-figures/director/gate.py .   # CLAIMS / figure_map / panel roles / spec ownership + visual_quality + figure_design 一致性
 python skills/research-figures/data-figures/scripts/check_figure_mix.py --root .     # atlas 家族计数 + 吸收记录
 python skills/7Route-diagram/scripts/check_figure_plan.py --root . --stage drawio  # 图计划覆盖/body_must/absorbed_by（可选图放置不判错）
 python skills/7Route-diagram/scripts/check_mechanism_decisions.py --root . --stage drawio  # ②/④事实→⑦唯一机理决策的覆盖与落地（有 METHODS/INVENTORY 时）
@@ -86,6 +87,8 @@ python skills/7Route-diagram/scripts/check_renderer.py --root .                 
 python skills/7Route-diagram/scripts/check_roadmap_design.py --root .  # 是否仍为参考骨架
 python skills/research-figures/director/check_visual_repetition.py --map reports/figure_map.json --plan reports/panel_plan.json  # 软统计，不 FAIL
 ```
+
+`review-packet` 会把每张图导出 `PDF/SVG` 的实际文本、最小字号 `min_pdf_pt`、越界文本 `outside_pdf_labels`、空图体标志 `empty_body`、单图设计锁一致性 `design_stale`、`reports/FIGURE_LAYOUT_<id>.json` 遥测以及 `source_data` 数值极值范围集中打包，供你直接与 `CLAIMS.json` / `RESULTS_REPORT.md` 对账（重点核对空图体、最优符号/正负号相反与坐标轴范围一致性）。
 
 驱动在 `_gate_decision` 里对本阶段直接跑这些检查（含 `director/gate.py` 的
 **claim 覆盖/面板 role/重复证据/spec 归属/图例·配色·密度·末行居中**、`check_figure_mix.py`
@@ -159,7 +162,7 @@ python skills/research-figures/data-figures/scripts/audit_studio.py --root .
 完整的选型/语言/统计/来源数据清单见 `../research-figures/data-figures/references/qa.md`；本阶段按它逐张核，
 但**仍然只判不改**。
 
-多面板数据图再按 `../7Route-diagram/references/paper-figure-checklist.md` 核：3+ 个异质面板加大写 A/B/C… 角标、
+多面板数据图再按 `../7Route-diagram/references/paper-figure-checklist.md` 与 `../7Route-diagram/references/figure-paradigms.md` 核：3+ 个异质面板加大写 A/B/C… 角标、
 结论式面板短标题、同图同实体同色、跨图重复实体同色、图例在对应面板上方、PDF 矢量 + 300 DPI。
 缺面板角标/结论标题或颜色语义冲突判 `issues(category=diagram)` 回 ⑦；仅留白/字号可优化写 polish queue。
 

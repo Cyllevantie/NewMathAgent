@@ -15,6 +15,15 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 **本阶段是数据图视觉编码与渲染的唯一拥有者**，同时负责论文中的非数据型图示（技术路线图、
 求解流程图、模型结构图、数据处理流程图、变量关系图、指标体系图等）。
 
+## 速查：输入 / 产物 / 检查命令 / 失败归属
+
+| 环节 | 核心输入 | 本阶段产物 | 必跑检查命令 | 失败归属 |
+|---|---|---|---|---|
+| 1. 环境与选型链 | `figures/DATA_MANIFEST.json`、`figures/*.lock.json`、`reports/CLAIMS.json`、`reports/FIGURE_TASKS.md` | `reports/FIGURE_CONTEXT.json`、`reports/panel_candidates.json`、`reports/panel_shortlist.json`、`reports/figure_map.json`、`reports/color_plan.json`、`figures/spec/*.json`、`reports/panel_plan.json`、`reports/VISUAL_REVIEW.md` | `figure_lock.py verify --root .`、`director/check_figure_map.py`、`director/gate.py .` | `[lock:data]` 停并挂起等人工确认；`[lock:contract]` 或 `figure_map` 错由 **⑦ 就地修** |
+| 2. 单图试画与独立登记 | `reports/figure_map.json`、`reports/panel_plan.json`、`figures/spec/*.json`、`figures/data/*.npz` | `figures/design/<id>.json`、`tmp/figures/<id>/preview.png`、`figures/<id>.{pdf,svg,png}`、`figures/source_data/*`、`figures/<id>.meta.json`、`figures/manifest.json`、`reports/FIGURE_LAYOUT_<id>.json` | `director/preview_panels.py`、`director/render_figure.py --root . --figure <id> --final`、`python -m lib.visualization audit`、`audit_studio.py --root .`、`check_figure_mix.py --root .` | 画法/图例/字号/配色/`figures/spec` 与 manifest 图注文字由 **⑦ 就地修，不许往上交**；缺数先 `derive_views` / 换编码 / `limited` |
+| 3. 合成图与机理/3D 图 | `reports/METHODS.json`、`reports/IMPLEMENTATION_NOTES.json`、`figures/composite_plan.json`、`docs/GEOMETRY.md` | `reports/METHOD_INVENTORY.json`、`reports/MECHANISM_DECISIONS.json`、`figures/make_composites.py`、`figures/fig_geometry_<part>.*`、`reports/FIG_GEOMETRY_3D_QA.json` | `render_composites.py --root .`、`check_mechanism_decisions.py --root . --stage drawio`、`check_geometry_decisions.py --root .`、`qa_physical3d.py` | 机理决策/场景几何/3D 标签越界由 **⑦ 就地修** |
+| 4. 路线图与图计划 | `reports/ANALYSIS_MODELING_REPORT.md`、`reports/RESULTS_REPORT.md`、`figures/manifest.json` | `reports/ROADMAP_DESIGN.md`、`figures/fig_roadmap.{drawio,pdf,png}`、`reports/FIGURE_PLAN.md`、`reports/DRAWIO_REPORT.md` | `check_layout.py figures/fig_roadmap.drawio --flow`、`check_renderer.py --root .`、`check_roadmap_design.py --root .`、`check_figure_plan.py --root . --stage drawio`、`python -m lib.problem_contract --root . --stage drawio` | 路线图/图计划/`absorbed_by`/轴标题问题由 **⑦ 修**；论文 `\paperfigure` caption 或正文措辞标 `write` 交 **⑨** |
+
 ## 阶段边界
 
 - 本阶段负责：**所有数据图的视觉编码、合成与渲染**（`figures/spec/<id>.json`、
@@ -53,6 +62,15 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 compose 草稿默认只规划；决定采用后用 `--execute-plan` 执行同一份计划，再建 spec。派生与来源认证沿已有协议，⑥来源仅按 `docs/ROBUSTNESS_SOURCES.md` 使用已认证标量。
 首轮从最难读的主证据或关键机理中选 1–2 张重点图，按 `references/explanation.md` 比较构图、精修首选并在 `VISUAL_REVIEW.md` 留样。交审前查看全篇图集。已有 polish queue 先用 `python -m lib.visualization.polish_queue --root .` 校验；无效请求不执行，结构有效不等于已被应用。
 
+### 高分视觉构图范式与四类硬伤拦截
+
+- **四类优先采用的高分构图范式**（重点图与机理主图优先选用，细则见 `references/figure-paradigms.md`）：
+  1. **多视图共坐标解耦**：含几何/机理锚点或双向对比的图，优先共享空间轴或时间轴并排/上下对齐（`pair`/`stack`），不让读者跨页脑补对应关系；
+  2. **视觉主次与工程阈值红线**：背景参考线/基线退灰，响应面或参数扫描仅用单一高亮符号标最优/推荐点，并直接绘出工程上下界或切换阈值线；
+  3. **速览结构与精确分量分离**：结构/机制图负责拓扑与因果流向，另配同尺度条形图或点区间图给出精确分量数值；
+  4. **不确定性与灵敏度并置**：预测主线配置信/预测带（不画裸均值线），多参数敏感性合并为同尺度对比面板，不拆成零碎单线图。
+- **四类交付前必拦硬伤**（⑦ 自检拦截，⑧ 发现即判 FAIL）：① **空图体/白框图**（核 `review-packet` 的 `empty_body` 并目检 PNG）；② **最优点符号或趋势与正文相反**（核 `source_data` `[min, max]` 与图内高亮标注/结论）；③ **轴单位缺失或柱图截断零点夸大差异**；④ **跨图同实体异色、标签出框或图号重复**（核 `color_plan.json`、`FIGURE_LAYOUT_<id>.json` 与 `caption_inventory.py`）。
+
 ## 必须产出
 
 在当前工作目录创建或更新：
@@ -62,6 +80,7 @@ figures/
   make_figures.py                    # 声明式/custom 渲染器（本阶段拥有）
   make_composites.py                 # 合成图入口（本阶段拥有）
   composite_plan.json                # 合成图清单与 absorbed_bundles
+  design/<id>.json                   # 单图设计锁（build_panel_plan --write-designs / render_figure 维护）
   <id>.pdf / <id>.svg / <id>.png     # 数据图成品
   source_data/<id>__<panel>.csv      # 逐面板来源数据
   <id>.meta.json                     # language/width/counts/intervals/exclusions
@@ -80,6 +99,7 @@ reports/METHOD_INVENTORY.json     # 本阶段合并后的方法事实（不写�
 reports/MECHANISM_DECISIONS.json  # 本阶段唯一决策：draw/integrate/merge/skip
 reports/figure_map.json           # figure ↔ claim ↔ panel 路由表
 reports/panel_plan.json           # 每面板 role/atlas/fields/rect_mm/布局签名
+reports/FIGURE_LAYOUT_<id>.json   # 文本包围盒实测遥测（render_figure --final 自动写）
 reports/VISUAL_REVIEW.md          # 构图/配色/重复理由（无 _待填_）
 reports/DRAWIO_REPORT.md
 reports/FIGURE_PLAN.md            # 本阶段定稿：放置/body_must/absorbed_by/尺寸/章节
@@ -523,6 +543,12 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
 **登记必须串行**：`figures/manifest.json` 是整份读—改—写，多个进程同时登记会丢条目
 （`lib/visualization/evidence.py` 的进程内锁挡不住跨进程写）。定稿后再打开一次 PNG，
 确认优化没有引入新的遮挡/裁切。
+
+- **单图设计锁与独立登记**：
+  - 跑 `director/build_panel_plan.py --claims reports/CLAIMS.json --map reports/figure_map.json --out reports/panel_plan.json --write-designs` 为每张图写入设计锁 `figures/design/<fid>.json`。
+  - 预览不登记：`python skills/research-figures/director/render_figure.py --root . --figure <fid>`（输出到 `tmp/figures/<fid>/preview.png`，不改 `figures/` 与 `manifest.json`）。
+  - 定稿或局部返修只重渲被改图：`python skills/research-figures/director/render_figure.py --root . --figure <fid> --final --caption "..."`（校验 `figures/design/<fid>.json`，调用 `studio.save_figure` 独立登记，并写 `reports/FIGURE_LAYOUT_<fid>.json`，不连带重渲未改图）。
+  - 高分视觉范式与四类高频硬伤拦截清单见 `references/figure-paradigms.md`。
 
 ### 5. 多 agent 并行（默认：`fig_roadmap` 3–4 个结构候选）
 
@@ -1131,7 +1157,7 @@ matplotlib 画流程图要点：
 
 方法清单与机理决策以 `reports/METHOD_INVENTORY.json` / `reports/MECHANISM_DECISIONS.json` 为准；
 `DRAWIO_REPORT.md` 的几何/机理表是其中 draw 决策的人读视图，不能与 JSON 冲突。
-嵌入建议只说明每张图适合放入哪个章节和建议 caption。最终的图表插入代码（LaTeX 的 `\begin{figure}...\end{figure}`）由 `9Paper-writing` 根据论文结构决定。
+嵌入建议只说明每张图适合放入哪个章节和建议 caption。最终的图表插入代码（LaTeX 的 `\paperfigure` / `\paperfigurehere` 宏）由 `9Paper-writing` 根据论文结构决定。
 
 ## 质量要求
 

@@ -158,6 +158,7 @@ python -m lib.problem_contract --root . --stage code
   ⑤ 对声明为 `primary` 或 `strong` 且待认证的契约项执行独立短探针。
 - `check_kind`：`identity`（矩阵/向量恒等式）、`selection_min`（Top-k = 指标最小的 k 个，含并列规则）、
   `space`（λ 插值/变换所在空间）、`scope`（阈值/拟合/统计口径的作用域）、`equation`/`inequality`、
+  `threshold_backsub`（推荐方案/门槛回代硬约束自洽）、`ranking_consistency`（排序/Top-k 选型与目标分值一致）、
   `custom`。`identity/selection_min/equation/inequality` 必须给正数 `tolerance`。
   探针要按类型给出**可复核的实际值**，不是只打印 `True`：
 
@@ -168,6 +169,8 @@ python -m lib.problem_contract --root . --stage code
   | `space` | λ=0 恒等、λ=1 完整变换，且中间 λ 的插值空间与声明一致（latent vs 浓度） |
   | `scope` | 阈值/拟合/统计口径实际在哪个集合上算（全量/折内/训练/测试）；与契约声明一致 |
   | `equation`/`inequality` | 两边独立重算的数值与残差/界；给出容差内/外的实际数 |
+  | `threshold_backsub` | 将推荐方案/门槛标量代回全部硬约束表达式，确认无违约项并输出残差余量 |
+  | `ranking_consistency` | 按目标函数方向重排候选集合，确认推荐方案名次/Top-k 选型与分值单调一致 |
 - `model_anchor.quote` 必须是建模报告里**逐字存在**的原文；报告改写后契约锚点要同步更新。
 - **协议量必须全登记**：设计里每个依赖数据拟合/选择的量（系数与权重、正则/平滑/超参数、阈值、
   特征集、插补/归一化统计量、模型选择与停止规则）都要在对应契约项的 `statement`/`invariant`
