@@ -352,12 +352,40 @@ def _main():
         if p is None or not p.exists():
             return 0
         suffix = p.suffix.lower()
+        try:
+            rel = p.relative_to(ROOT.resolve()).as_posix()
+        except Exception:
+            rel = ""
         if suffix == ".py":
             _run_check([sys.executable, "-m", "py_compile", str(p)], "py_compile " + p.name)
         elif suffix == ".drawio":
             checker = ROOT / "skills" / "research-figures/diagrams" / "scripts" / "check_layout.py"
             if checker.exists():
                 _run_check([sys.executable, str(checker), str(p)], "check_layout " + p.name)
+        elif suffix == ".json":
+            if rel.startswith(("reports/", "figures/spec/", "figures/scenes/")):
+                try:
+                    json.loads(p.read_text(encoding="utf-8-sig"))
+                except (OSError, ValueError) as exc:
+                    _warn(f"JSON 语法错误 ({rel}): {exc}")
+                    return 0
+            if rel.startswith("figures/scenes/"):
+                checker = ROOT / "skills" / "research-figures" / "director" / "check_scene.py"
+                if checker.exists():
+                    _run_check([sys.executable, str(checker), "--scene", str(p), "--width-mm", "80"],
+                               "check_scene " + p.name)
+            elif rel in ("reports/METHODS.json", "reports/IMPLEMENTATION_NOTES.json",
+                         "reports/MECHANISM_DECISIONS.json"):
+                stage_map = {
+                    "reports/METHODS.json": "analysis",
+                    "reports/IMPLEMENTATION_NOTES.json": "code",
+                    "reports/MECHANISM_DECISIONS.json": "drawio",
+                }
+                checker = ROOT / "skills" / "7Route-diagram" / "scripts" / "check_mechanism_decisions.py"
+                if checker.exists():
+                    st = stage_map[rel]
+                    _run_check([sys.executable, str(checker), "--root", str(ROOT), "--stage", st],
+                               f"check_mechanism_decisions({st})")
         return 0
 
     return 0

@@ -277,6 +277,62 @@ class CandidateReadinessTests(unittest.TestCase):
         self.assertEqual((ready["atlas"], ready["bundle"], ready["fields"]),
                          ("D95", "sample", ["t", "a"]))
 
+    def test_dual_axis_line_provides_d111_bindable_field_map(self):
+        checked = Q.dual_axis_line(_entry(True), _values(True))
+        self.assertEqual(checked["status"], "ready")
+        self.assertIn("field_map", checked["bindings"])
+        tied = bind_panel(PROJECT, "D111", checked["bindings"]["field_map"],
+                          _values(True), data_root=PROJECT)
+        self.assertIn("left", tied)
+        self.assertIn("right", tied)
+
+    def test_compact_shortlist_stratified_buckets_and_mismatch_hints(self):
+        claims = {"schema_version": 2, "claims": [{
+            "claim_id": "M1", "claim_type": "trend", "evidence_shape": "series",
+            "statement": "温度与含水率随时间变化。",
+            "evidence_refs": [{"bundle": "sample", "structure": "series",
+                               "fields": {"x": "t", "series": ["a", "b"]}}],
+        }]}
+        manifest = {"schema_version": 2, "figures": {
+            "sample": {
+                "fields": {
+                    "t": {"roles": ["x", "time"], "shape": [3], "unit": "h"},
+                    "a": {"roles": ["series", "value"], "shape": [3], "unit": "K"},
+                    "b": {"roles": ["series", "value"], "shape": [3], "unit": "kg/kg"},
+                    "c": {"roles": ["series", "value"], "shape": [3], "unit": "Pa"},
+                },
+                "structures": [
+                    {"kind": "series", "x": "t", "series": ["a", "b", "c"]},
+                    {"kind": "series", "x": "t", "series": [f"s{i}" for i in range(8)]},
+                    {"kind": "groups", "category": "big_cat", "value": "a"},
+                ],
+            }
+        }}
+        manifest["figures"]["sample"]["fields"]["big_cat"] = {"roles": ["category"], "shape": [18]}
+        doc = R.build(claims, manifest, top=5)
+        short = R.compact_shortlist(doc)["claims"][0]
+        self.assertIn("ready", short)
+        self.assertIn("adapted", short)
+        self.assertIn("custom_evidence", short)
+        self.assertIn("adaptation_hints", short)
+        kinds = {h["kind"]: h for h in short["adaptation_hints"]}
+        self.assertEqual(kinds["multi_unit_series"]["strategy"], "split_side_by_side_by_unit")
+        self.assertEqual(kinds["high_series_count"]["strategy"], "select_representative_in_template")
+        self.assertEqual(kinds["high_category_count"]["strategy"], "top_k_plus_summary_in_template")
+
+        two_unit_hints = A.inspect_mismatches(
+            [{"bundle": "b2"}],
+            {"b2": {
+                "fields": {
+                    "t": {"roles": ["x"], "shape": [3], "unit": "h"},
+                    "a": {"roles": ["series"], "shape": [3], "unit": "K"},
+                    "b": {"roles": ["series"], "shape": [3], "unit": "kg/kg"},
+                },
+                "structures": [{"kind": "series", "x": "t", "series": ["a", "b"]}],
+            }},
+        )
+        self.assertEqual(two_unit_hints[0]["strategy"], "dual_axis_template")
+
 
 if __name__ == "__main__":
     unittest.main()

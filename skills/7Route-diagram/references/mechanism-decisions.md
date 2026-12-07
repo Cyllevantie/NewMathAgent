@@ -56,9 +56,10 @@
 }
 ```
 
-- `status`：`implemented` / `equivalent` / `deviates` / `not_implemented`。
-- 前三种必须给 `implemented_as` 与 `where`；`not_implemented` 在 `note` 写原因。
-- 有 `METHODS.json` 时必须逐条覆盖；没有时写空 `notes` + `no_methods_reason`。
+- `status`：`implemented` / `equivalent` / `deviates` / `not_implemented` / `added_in_code`。
+- 前三种及 `added_in_code` 必须给 `implemented_as` 与 `where`；`not_implemented` 在 `note` 写原因。
+- 若 ④ 在求解实现中**新引入了 ② `METHODS.json` 未登记的算法/变换/几何耦合/数值策略**，必须在 `IMPLEMENTATION_NOTES.json` 顶层写 `added_methods`（字段同 `METHODS.json` 的条目，只写事实，不写 `draw/skip/figure_id` 等决策键），并附 `implemented_as` + `where`（或配一条 `status: "added_in_code"` 的 `notes` 条目）。⑦ 会自动将其并入 `METHOD_INVENTORY.json` 并按理解摩擦触发器主动决定是否出机理示意图。
+- 有 `METHODS.json` 时必须逐条覆盖；没有时写空 `notes` + `no_methods_reason`（仅有 `added_methods` 时可不写 `no_methods_reason`）。
 - 收尾：`python skills/7Route-diagram/scripts/check_mechanism_decisions.py --root . --stage code`。
 
 ## 3. ⑦：`reports/METHOD_INVENTORY.json`
@@ -103,8 +104,47 @@
 
 ## 4. ⑦：`reports/MECHANISM_DECISIONS.json`
 
-每个 inventory 方法恰好一条决策。`draw` / `integrate:<figure_id>` / `merge:<figure_id>` /
-`skip:<reason>` 四选一；无配额，0 张合法。
+### 主动触发机理/几何示意图的 5 类理解摩擦触发器
+
+不依赖题面硬编码模板；只要 `ANALYSIS_MODELING_REPORT.md`、`RESULTS_REPORT.md`、`METHODS.json` 或 `IMPLEMENTATION_NOTES.json`（含 `added_methods`）出现下列任一结构性理解摩擦，⑦ 就应主动给出 `draw` 或 `integrate` 决策：
+
+1. **空间几何 / 边界条件不直观**：存在多区域/移动边界/局部控制体/截面或接触角（`spatial` / `geometry` / `boundary`）；
+2. **非平凡离散化或坐标映射**：如 `xi = r/R(t)`、半控制体积分、贴体网格或自适应步长加密；
+3. **多变量耦合 / 反馈回路**：双场或多物理量相互驱动、状态切换或闭环约束；
+4. **代码阶段新引入的复杂/迭代/分支算法**：④ 在 `added_methods` 或 `RESULTS_REPORT.md` 引入的多阶段求解、混合启发式、采样/重加权或迭代收敛机制；
+5. **多层嵌套模型架构**：如双层规划、主从博弈、多代理协同或分层指标耦合。
+
+**问题无关的三类示意图渲染路线**：
+- **二维几何/局部离散/坐标映射**：优先 `custom:scene`（场景 JSON）或干净的 2D 矢量图（克制低饱和填充 + 清晰尺寸标注 + 仅突出关键边界）；
+- **真实三维物理对象/剖切**：`solid3d`/`style3d`（采用克制学术低饱和色阶，标签不压实体，按 `physical-3d.md` 执行）；
+- **新算法/多层耦合/迭代架构**：`draw.io` 或极简矢量框图（节点 ≤ 8、层级 ≤ 3、明确输入/判断分支/反馈回路）。
+
+在 Step 0a 可先跑方法事实自动扫描，直接把 `METHODS.json` + `IMPLEMENTATION_NOTES.json`（含 `added_methods`）映射到 `D82–D145`、`custom:scene` 或 `drawio` 建议：
+
+```powershell
+python skills/research-figures/director/mechanism_select.py --root . --markdown
+```
+
+若走 `custom:scene`（写入 `figure_map.json` 面板或 `figures/scenes/<id>.json`），可从下列最小骨架改写，并用 `check_scene.py` 校验：
+
+```json
+{
+  "design": {"axes": false, "legend": true, "legend_explicit": true},
+  "objects": [
+    {"id": "A", "type": "circle", "center": [0, 0], "r": 2.0, "role": "base", "legend_label": "区域 A"},
+    {"id": "B", "type": "circle", "center": [1.5, 0], "r": 2.0, "role": "secondary", "legend_label": "区域 B"},
+    {"id": "AB", "type": "intersection", "of": ["A", "B"], "role": "result", "legend_label": "可行交集"},
+    {"id": "P", "type": "point", "at": [0.75, 0], "label": "P"},
+    {"id": "d1", "type": "dim", "p0": [0, 0], "p1": [1.5, 0], "text": "d", "offset": -0.35}
+  ]
+}
+```
+
+```powershell
+python skills/research-figures/director/check_scene.py --scene figures/scenes/foo.json --width-mm 80
+```
+
+每个 inventory 方法恰好一条决策。`draw` / `integrate:<figure_id>` / `merge:<figure_id>` / `skip:<reason>` 四选一；无配额，0 张合法。
 
 ```json
 {

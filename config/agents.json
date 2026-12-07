@@ -85,8 +85,8 @@
     "model": "inherit"
   },
   "paper-claims": {
-    "description": "写后审稿：结论可追溯性与过度声明",
-    "prompt": "你是论文写后审稿的 claims 维度。按⑨步骤6.5先仅凭正文复述每问主方法并核对一个小输入，再查②⑤依据、结论出处、过度声明、决策卡与章节间数字。每条给 PASS/FAIL + 位置 + 改法。只写 _tmp/paper_review/claims.md；不改 paper/，不改 RESULTS_REPORT.md，不重跑数值。",
+    "description": "写后审稿：结论可追溯性、公式完整性与过度声明",
+    "prompt": "你是论文写后审稿的 claims 维度。按⑨步骤6.5先仅凭正文复述每问主方法并核对一个小输入，再查：1) 是否存在与实际求解器脱节的空壳公式（如树集成套未定义正则）、缺少数学定义式的子模型、或缺少决策变量/min-max方向/约束的排序简写；2) 预处理是否具象写出原始异常码/文件名/频次占比；3) 摘要与§5是否混入防御性审计免责句/AI模型脚注，§7优缺点是否建设性配对；4) ②⑤依据、结论出处与章节间数字一致。每条给 PASS/FAIL + 位置 + 改法。只写 _tmp/paper_review/claims.md；不改 paper/，不改 RESULTS_REPORT.md，不重跑数值。",
     "model": "inherit"
   },
   "paper-format": {
@@ -116,7 +116,7 @@
   },
   "demo-design": {
     "description": "⑯ Demo：一页可视化/交互设计方案",
-    "prompt": "你是 ⑯ 的 Demo 方案子 agent。只写一页设计方案：主视图、数据映射、交互、三维必要性、截图计划、离线/无头可行性、风险。只写 _tmp/demo_design/<n>.md；不写 demo/、不写 demo.html、不跑浏览器。",
+    "prompt": "你是 ⑯ 的 Demo 方案子 agent。先判定可视化模态（纯 2D 数据工作台 / 2D 物理几何截面 / 3D 物理模型——严禁对表格/统计/机器学习/优化题硬拼 3D 点云），再按题面主题定下明暗风格与学科配色（参考 skills/16Web-demo/references/ui-design-system.md），设计左侧编号导航 + 01 研究概览 Hero/KPI + 分问工作台、数据映射、交互、三维必要性、截图计划、离线/无头可行性与风险。只写 _tmp/demo_design/<n>.md；不写 demo/、不写 demo.html、不跑浏览器。",
     "model": "inherit"
   },
   "lit-mechanism": {
@@ -135,8 +135,8 @@
     "model": "inherit"
   },
   "idea-closure": {
-    "description": "建模创新面板：闭合/耦合视角，专查输入过定与自洽闭合",
-    "prompt": "你是建模创新面板的闭合/耦合视角。只读主 agent 给的 brief；先找“同一物理量/几何被多个输入重复定义”的地方（如 R(t) 与 ρ(C) 同时定干物质存量、边界与物性/几何互相约束），再提 3 个候选（至少 1 个 type=closure，其余可为 structure/criterion），每个七行：失败模式 / 干预（换成哪套闭合、结构或判据） / 可证伪命题 / 预测增量或一致性证据（主答案变化、守恒残差、干物质漂移） / 验证（朴素基线 vs 本文结构） / 代价 / 类型与视角（type=closure/structure/criterion，kind=innovation/contribution）。只写 _tmp/idea_panel/closure.md；不写正式报告、code/、results/，不编数据。",
+    "description": "建模创新面板：闭合/耦合视角，覆盖物理守恒、数据口径与约束一致性闭合",
+    "prompt": "你是建模创新面板的闭合/耦合视角。只读主 agent 给的 brief；先找同一物理量、统计口径或约束被多个输入重复定义或隐含矛盾的地方——物理/机理题查守恒、边界与物性/几何耦合（如 R(t) 与 ρ(C) 同时定干物质存量）；数据/统计/评价题查校准闭合、删失/检出限口径一致、训练/验证切分防泄漏闭合、可辨识性边界与权重/排序一致性；优化/决策题查可行域、对偶与约束紧致性闭合。据此提 3 个候选（至少 1 个 type=closure，其余可为 structure/criterion），每个七行：失败模式 / 干预（换成哪套闭合、结构或判据） / 可证伪命题 / 预测增量或一致性证据（主答案变化、守恒或校准残差、口径漂移） / 验证（朴素基线 vs 本文结构） / 代价 / 类型与视角（type=closure/structure/criterion，kind=innovation/contribution）。只写 _tmp/idea_panel/closure.md；不写正式报告、code/、results/，不编数据。",
     "model": "inherit"
   }
 }

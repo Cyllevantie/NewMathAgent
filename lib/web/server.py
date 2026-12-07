@@ -1324,8 +1324,11 @@ def prompt_for(stage):
                  "`reports/ANALYSIS_MODELING_REPORT.md` 提取每问**会进论文的中心公式/选择规则**，"
                  "写 `reports/IMPLEMENTATION_CONTRACT.json`：每条给 "
                  "`id/problem/label/statement/invariant/check_kind/tolerance/model_anchor`。"
-                 "`check_kind` 用 `identity|selection_min|space|scope|equation|inequality|custom`；"
-                 "`identity/selection_min/equation/inequality` 必须给正数 `tolerance`；"
+                 "`check_kind` 用 `identity|selection_min|space|scope|equation|inequality|"
+                 "threshold_backsub|ranking_consistency|custom`；"
+                 "`identity/selection_min/equation/inequality` 必须给正数 `tolerance`，"
+                 "`threshold_backsub` 建议附可执行 `backsub_spec`（硬约束表达式与变量映射），"
+                 "便于校验器自动复算可行域残差；"
                  "`model_anchor.quote` 必须是建模报告里逐字存在的原文。实现后写 "
                  "`reports/IMPLEMENTATION_EVIDENCE.json`：每条给 "
                  "`code_anchor{file,symbol}`、`probe`（能在当前 code/ 上重跑的 .py）、"
@@ -1337,16 +1340,21 @@ def prompt_for(stage):
     if sid == "code":
         base += ("\n\n【方法实现说明·事实层】读 `reports/METHODS.json`（② 的方法清单）；"
                  "逐 `method_id` 写 `reports/IMPLEMENTATION_NOTES.json`："
-                 "`status` 取 `implemented|equivalent|deviates|not_implemented`，"
-                 "前三种写 `implemented_as` 与 `where`（如 `code/q1.py:solve`），"
-                 "`not_implemented` 在 `note` 写原因。只写“模型说 X、代码实际 Y”，"
+                 "`status` 取 `implemented|equivalent|deviates|not_implemented|added_in_code`，"
+                 "前三种及 `added_in_code` 写 `implemented_as` 与 `where`（如 `code/q1.py:solve`），"
+                 "`not_implemented` 在 `note` 写原因；若代码新引入 ② 未登记的算法/变换/几何耦合，写进顶层 `added_methods`。"
+                 "只写“模型说 X、代码实际 Y”，"
                  "**不写** `draw/skip/merge/integrate/figure_id/target/necessity/"
                  "why_diagram/visual_kind` 等图决策字段 —— "
                  "机理图决策只归 ⑦。`METHODS.json` 不存在时写空 `notes` + "
                  "`no_methods_reason`；存在时必须逐条覆盖。schema 见 "
                  "`skills/7Route-diagram/references/mechanism-decisions.md`。收尾跑 "
                  "`python skills/7Route-diagram/scripts/check_mechanism_decisions.py "
-                 "--root . --stage code` 到 PASS。")
+                 "--root . --stage code` 到 PASS。\n\n"
+                 "【算力探测与智能优化规程】涉及多进程/GPU 前先跑 "
+                 "`python skills/4Coding-and-computation/scripts/detect_compute.py --problem <形态>` 核对并发上限；"
+                 "若 ② 选用 MEALPY / GA / PSO / DE / GWO / WOA 等元启发式算法，"
+                 "必须按 `skills/metaheuristic-optimization/SKILL.md` 核对版本、编码可行性、评估预算与多种子独立重算。")
     if sid == "code":
         base += ("\n\n【注释风格（硬要求）】参考 EasyRead / MathModelAgent："
                  "注释只解释非显然的“为什么 / 口径 / 单位 / 坑”，不要复述代码。"
@@ -1383,7 +1391,10 @@ def prompt_for(stage):
                  "必须在**导入项目模块之前**写 `sys.dont_write_bytecode = True`。否则用户在"
                  "提交包根目录跑一次就会生成 `__pycache__/`，随后 `lib.delivery check` 判"
                  "“根目录出现不该提交的东西”。`其余文件/辅助脚本/` 同样会生成嵌套缓存，"
-                 "交付检查会扫。不要靠运行说明让用户手动设环境变量，代码里的这一行才是硬保证。")
+                 "交付检查会扫。不要靠运行说明让用户手动设环境变量，代码里的这一行才是硬保证。"
+                 "\n\n【交付前一键预检】全部产物写完后运行 "
+                 "`python skills/4Coding-and-computation/scripts/preflight_code.py --root .` "
+                 "一次核对字节码守卫、契约/台账、图数据充分性与注释风格，修到零 FAIL 再收尾。")
     if sid in ("audit", "robustness"):
         base += ("\n\n【图数据充分性归本阶段】`figures/DATA_MANIFEST.json` v2 是 ④ 的图数据契约；"
                  "逐条确认 claim 需要的字段/网格/单位确实在 `figures/data/<id>.npz` 里，"
@@ -1427,7 +1438,11 @@ def prompt_for(stage):
                  "前提、余项与结论范围；③ 论文公式/方法句/定义/数值上界与 ⑤ 认证不一致 → "
                  "NEED_REPAIR 回 `write`；⑩ 不判设计/代码谁错，设计数学归 ③、结果归 ⑤。"
                  "收尾跑 `python lib/web/check_implementation_contract.py --stage mathproof-final`"
-                 "（额外验本报告的契约对照表；开工前那次 `--stage mathproof` 只验 ⑤ 认证）。")
+                 "（额外验本报告的契约对照表；开工前那次 `--stage mathproof` 只验 ⑤ 认证）。"
+                 "【Step 1d 强制全题型执行】无论是否含 Theorem/Proof，一律按 "
+                 "`skills/10Math-proof-gate/references/math-exposition-audit.md` 执行 Step 1d："
+                 "核查公式-求解器同构（禁空壳公式）、子模型显式定义、符号/单位双向闭环、"
+                 "优化/排序目标方向与约束、核心推导留正文、纸笔量级/量纲复算与代码哨兵正文具象核对。")
         _paper_snap, _prev_report = _latest_mathproof_baseline()
         if _paper_snap:
             base += ("\n\n【增量基线（驱动注入，别自己猜路径）】"
@@ -1696,26 +1711,27 @@ def prompt_for(stage):
         base += ("\n\n【主方法冷读】按⑨步骤 6.5，只凭正文先复述各问决定主答案的规则，"
                  "用一个小输入核对输出，再与⑤认证的规则对照。只补影响读者判断的段落。")
         base += ("\n\n【行文硬规矩】①摘要写方法/结果/结论，**保留主结果必要条件、适用范围及观测/预测性质**；"
-                 "不罗列内部流程瑕疵或笼统不足，未证明的结论不得写成成功；②正文、图注、表题与表格单元格"
-                 "**都不许解释型括号**（`（主）`、`（平均…）`、`（对照…）` 等；主方案用加粗行/"
-                 "单独列，指标名放列头）；③正文段落**不用 `\\paragraph{}`/`\\subparagraph{}` "
-                 "段首标签**，直接进入内容。④正文**不写代码/实现层话语**（`登记表`、`登记`、"
-                 "`只读`、`存储底数`、`CSV`、`T0`、`transform_base`、`字段`、`脚本`、`代码`、"
-                 "`工作流`/`pipeline`、`台账`）与**内部流程/判据话术**（`判据`、`门槛`、`预注册`、`预先声明`、`主口径`、"
+                 "不罗列内部流程瑕疵或笼统不足，未证明的结论不得写成成功；严禁在摘要或正文插入 AI 模型润色脚注；"
+                 "②正文、图注、表题与表格单元格**不写审计型或长解释型括号**"
+                 "（`（主）`、`（对照档）`、`（平均…）` 等；允许 `（a）`/`（b）`、短范围与短交叉引用）；"
+                 "③正文段落**不用 `\\paragraph{}`/`\\subparagraph{}` 段首标签**，直接进入内容；"
+                 "④正文**不写内部流程/台账话语**（`登记表`、`只读`、`存储底数`、`transform_base`、"
+                 "`工作流`/`pipeline`、`台账`、`创新台账`、`未跑项`、`不宣称创新`、`结果契约`、`负控制`、"
+                 "`L0约定`、`U5`、`未达要求`、`软判据`、`硬判据`、`预注册`、`预先声明`、`主口径`、"
                  "`审计`、`门禁`、`回执`、`关卡`、`同源`、`判合规`、`缺陷合规`、`不合规`、`检出限合规`、"
-                 "`套绝对阈值`），"
-                 "用“列定义表/列定义、共用、存储形式、数据准备、支撑材料表、参考线、判定条件、预设、"
-                 "由同一套计算得到、是否合格/是否达标/是否满足约束/缺陷不恶化”等读者语言；"
-                 "`合规` 只在法律/监管语境保留，模型判据不要写“判合规/缺陷合规/不合规”；"
-                 "承载结论的正文段（创新点/关键处理、模型求解、结果分析、检验、评价）突出主指标、关键差值或区间；"
+                 "`套绝对阈值`），可用正常数学词（`判据`、`门槛`、`有效位`、`覆盖区间`、`代价为`）与"
+                 "实际求解器名（`Gurobi`/`SciPy`）；"
+                 "承载结论的正文段突出主指标、关键差值或区间与关键方法名；"
                  "不设固定处数、数字或方向词配额，不要求逐个数字段落加粗；"
                  "有数值结果但完全没有结果数字强调时须补充重点，表格、图注、条目标签不能代替正文。"
                  "用 `\\ResultValue{...}` 时主指标写成 `\\textbf{\\ResultValue{...}}`；"
-                 "摘要每问主数字继续加粗。⑥正文**不写附件/文件清单**（`附件`、`空白模板`、`已填写`、"
-                 "`标准化评分表`、`主表`、`阈值表`、`数据说明`、`描述符表`、`校准参考表`）：附件是给定的，正文只写建模输入"
-                 "与它对模型的影响，例如“标签只给标准化值，因此分级只能作相对比较”，"
-                 "不写“哪个文件里有什么”；问题重述只写任务与建模输入。"
+                 "摘要每问主数字继续加粗。⑥正文**不写模板/内部表清单**（`空白模板`、`已填写`、"
+                 "`标准化评分表`、`主表`、`阈值表`、`描述符表`、`校准参考表`）；正常数据溯源（如附件文件名）可写。"
                  "写完全文跑 `python lib/web/check_skeleton.py`，这几类必须 PASS。")
+        base += ("\n\n【数学表达与叙事弧】遵循 `skills/9Paper-writing/references/contest-writing-profiles.md` "
+                 "的国赛/美赛内容档：公式-求解器同构（禁空壳公式）、点名子模型全给显式定义、"
+                 "优化/排序写明 `\\min/\\max` 与 `s.t.` 约束、预处理具象点名代码处理过的原始异常值、"
+                 "提倡渐进式建模与三层结果解读、§7 建设性缺点一对一配对具体技术改进与迁移边界。")
     if sid == "write":
         base += ("\n\n【正文边界】只写模型、结果、验证与重要限制；不写题目/附件的数据覆盖说明、"
                  "项目交付/门禁/图登记/披露话术。若存在 `reports/_KNOWN_WRITING_RESIDUALS.md`，"
@@ -1846,7 +1862,11 @@ def prompt_for(stage):
         base += ("\n\n【多视角面板硬规则】`panel.lenses` 里声明的每个视角，`items` 里都至少要有"
                  "一条同 `lens` 的候选（rejected 也算）；某个视角超时/中断没交回候选时，"
                  "不得把它写进 `panel.lenses` 充数——删掉后不足 4 个不同视角仍然不通过，"
-                 "要重跑缺口视角。`check_innovation --stage design` 会逐视角核对。")
+                 "要重跑缺口视角。区间尺度或近零主指标优先使用 `primary_guard` v2"
+                 "（`schema_version=2`，显式声明 `mode/scale_type/unit/limit`）；"
+                 "锁定 `kill_if` 与负控制前先核对数据尺度与负控制可证伪性"
+                 "（避免高维局部置换导致结构性不变而误降级）；"
+                 "交卷前跑 `python lib/web/check_innovation.py --stage design` 到 PASS。")
     if sid == "write":
         _tpl = _paper_template_id() or "<template>"
         _profile_arg = (" --profile runtime/effective_profile.json"
@@ -1888,6 +1908,12 @@ def prompt_for(stage):
                  "（常量在被哈希的目录里，写回注入值就会改指纹，永远没有不动点）；"
                  "复用判定要**同时比 `_method` 与 `_params`**，指纹只是附加佐证。"
                  "口径见 stage_discipline.md 第四节。")
+    if sid == "demo":
+        base += ("\n\n【展示级工作台与模态分流】开工先读 `skills/16Web-demo/references/ui-design-system.md`："
+                 "按题面领域与 `figures/spec/color_plan.json`（若存在）自主选定浅色科研风或深色精密控制台风与 CSS 配色变量；"
+                 "采用「左侧编号导航 + `01 研究概览`（Hero/代表性视觉/KPI/分问卡）+ 逐问工作台」结构，"
+                 "把数据来源与自检收进侧边抽屉，严禁在主页面底部堆放调试按钮。"
+                 "非物理/非空间几何题**严禁**引入 `scene3d.js` 或硬拼 3D 点云，优先使用整洁 1-2-5 刻度的 2D 交互图表（可按需内联 `skills/16Web-demo/assets/chart2d.js`）。")
     if stage.get("gate"):
         digest = _input_digest(stage)
         verdict = Path(rep).with_suffix(".verdict.json").name
@@ -5948,6 +5974,8 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
                         _record_quality(stage, "UNVERIFIED", "layout_before_after", evidence=str(exc))
                         atomic_json(ROOT / layout_review.REPORT_REL, {"schema_version": 1, "status": "UNVERIFIED",
                                     "reason": str(exc), "changes": [], "asset_paths": []})
+                if sid == "format":
+                    _log_measure_layout(ROOT)
                 # 成功：清掉可能存在的超时黄灯 —— 「等待决策期间它自己跑完了 → 自动转绿」
                 pend = state.get("pending")
                 if pend and pend.get("stage") == sid:
@@ -6210,6 +6238,54 @@ def _innovation_floor(stage_id):
                         "recheck": f"python lib/web/check_innovation.py --stage {check_stage}"}]}
 
 
+def _check_caption_duplicates(root: Path) -> list[str]:
+    """Check duplicate figure numbers or duplicate \\label across paper/ and paper_appendix/."""
+    has_tex = any((root / rel).is_dir() and any((root / rel).glob("*.tex"))
+                  for rel in ("paper/sections", "paper_appendix/sections"))
+    if not has_tex:
+        return []
+    script = ROOT / "skills/11Cross-question-check/scripts/caption_inventory.py"
+    if not script.is_file():
+        return []
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("fma_caption_inventory", script)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        data = mod.build(root)
+    except Exception:  # noqa: BLE001
+        return []
+    dups = data.get("duplicates") or []
+    return [f"{d.get('kind')}重复: {d.get('key')} ({d.get('locations')})"
+            for d in dups if isinstance(d, dict)]
+
+
+def _log_measure_layout(root: Path) -> None:
+    """Non-blocking PDF layout baseline/margin check logged after format completes."""
+    pdf = root / "paper/main.pdf"
+    script = ROOT / "skills/14Layout-and-format/scripts/measure_layout.py"
+    if not pdf.is_file() or not script.is_file():
+        return
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("fma_measure_layout", script)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        prof = mod.resolve_profile(root) if hasattr(mod, "resolve_profile") else mod.DEFAULT_PROFILE
+        res = mod.measure(
+            pdf,
+            baseline=prof.get("baseline", mod.NOMINAL_BASELINE),
+            margin_targets=prof.get("margins"),
+            margin_mode=prof.get("margin_mode", "exact"),
+            min_share=prof.get("min_share", mod.MIN_NOMINAL_SHARE),
+        )
+        issues = res.get("issues") or []
+        if issues:
+            log(f"⚠️ format: measure_layout 提醒: {'; '.join(str(x) for x in issues)}")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _mechanical_floor(stage):
     """门禁的**机械地板**：程序说了算的客观审计（题意契约/结构化结果/版式/图表/提交清单）。
 
@@ -6355,6 +6431,16 @@ def _mechanical_floor(stage):
                                            "figure_lock verify --no-meta。",
                                     "recheck": "python skills/research-figures/data-figures/scripts/"
                                                "check_spec_claims.py --root . --stage audit"}]}
+    if stage["id"] == "cross":
+        dups = _check_caption_duplicates(ROOT)
+        if dups:
+            return {"status": "NEEDS_FIX", "reason": "caption_duplicates",
+                    "target": "write",
+                    "issues": [{"id": "caption_duplicates", "severity": "hard",
+                                "category": "presentation",
+                                "evidence": "; ".join(dups),
+                                "fix": "回 ⑨ 消除重复显式图号或重复 \\label，使正文/附录图题与标签全局唯一",
+                                "recheck": "python skills/11Cross-question-check/scripts/caption_inventory.py --root ."}]}
     if stage["id"] == "verify":
         from lib.publication.checks import policy_path
         _policy_file = policy_path(ROOT)

@@ -36,7 +36,7 @@ if str(HERE) not in sys.path:
 
 from bind_panel import binder_kind  # noqa: E402
 from check_common import applicable_level, preferred_families  # noqa: E402
-from custom_panels import PRIMITIVES as CUSTOM_PRIMITIVES  # noqa: E402
+from custom_panels import PRIMITIVES as CUSTOM_PRIMITIVES, infer_based_on as custom_infer_based_on  # noqa: E402
 import adapt_panel  # noqa: E402
 import intent as intent_mod  # noqa: E402
 import mechanism_select as mech_mod  # noqa: E402
@@ -604,6 +604,7 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
             for item in (hero, support):
                 if item:
                     used_so_far[item["atlas"]] = used_so_far.get(item["atlas"], 0) + 1
+        adaptation_hints = adapt_panel.inspect_mismatches(refs, figures or {})
         out.append({
             "claim_id": cid,
             "claim_type": claim_type,
@@ -613,6 +614,7 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
             "pool_mode": pool_mode,
             "diverse_picks": picks,
             "shortlist": shortlist,
+            "adaptation_hints": adaptation_hints,
             "structures": sorted(kinds),
             "roles": sorted(roles),
             "candidates": candidates,
@@ -622,13 +624,96 @@ def build(claims_doc: dict, manifest_doc: dict, *, top: int = 3,
     return {"schema_version": 2, "claims": out}
 
 
+def _adapted_entry(item: dict) -> dict:
+    atlas = str(item.get("atlas") or "")
+    if item.get("kind") == "synth":
+        synth = item.get("synth") or {}
+        return {
+            "atlas": atlas,
+            "kind": "synth",
+            "source_template": str(synth.get("template") or ""),
+            "family": str(item.get("family") or ""),
+            "bundle": str(synth.get("bundle") or ""),
+            "adapt_mode": "synthesize",
+            "applicable": str(item.get("applicable") or ""),
+            "purpose": str(item.get("purpose") or ""),
+            "how_to_use": "copy synth block from panel_candidates.json",
+        }
+    adapt = item.get("adapt") or {}
+    readiness = item.get("readiness") or {}
+    bindings = readiness.get("bindings") or {}
+    entry = {
+        "atlas": atlas,
+        "kind": "atlas",
+        "family": str(item.get("family") or ""),
+        "adapt_mode": str(adapt.get("mode") or ""),
+        "drop": list(adapt.get("drop") or []),
+        "recipe": str(adapt_panel.template_config(atlas).get("recipe") or ""),
+        "readiness_status": str(readiness.get("status") or "needs_binding"),
+        "applicable": str(item.get("applicable") or ""),
+        "purpose": str(item.get("purpose") or ""),
+    }
+    if readiness.get("bundle"):
+        entry["bundle"] = readiness["bundle"]
+    if bindings.get("field_map"):
+        entry["field_map"] = bindings["field_map"]
+    return entry
+
+
+def _select_adapted(candidates: list[dict], shortlist_set: set[str], limit: int = 2) -> list[dict]:
+    synth_items = []
+    atlas_items = []
+    for item in candidates:
+        atlas = str(item.get("atlas") or "")
+        if not atlas or atlas in shortlist_set:
+            continue
+        if item.get("kind") == "synth" and isinstance((item.get("synth") or {}).get("ir"), dict):
+            synth_items.append(item)
+        elif not atlas.startswith("custom:"):
+            mode = str((item.get("adapt") or {}).get("mode") or "")
+            status = str((item.get("readiness") or {}).get("status") or "")
+            if mode in ("degrade", "derive") and status != "unsupported":
+                atlas_items.append(item)
+    picked: list[dict] = []
+    seen_atlas: set[str] = set()
+    seen_families: set[str] = set()
+    # When both exist, include 1 synth and 1 derive/degrade first for variety
+    if synth_items and atlas_items:
+        s0 = synth_items[0]
+        picked.append(s0)
+        seen_atlas.add(str(s0.get("atlas") or ""))
+        seen_families.add(str(s0.get("family") or ""))
+        a_diff = [a for a in atlas_items if str(a.get("family") or "") not in seen_families]
+        a0 = a_diff[0] if a_diff else atlas_items[0]
+        picked.append(a0)
+        return [_adapted_entry(it) for it in picked[:limit]]
+    combined = synth_items + atlas_items
+    combined.sort(key=lambda it: (-float(it.get("score") or 0.0), str(it.get("atlas") or "")))
+    for it in combined:
+        atlas = str(it.get("atlas") or "")
+        fam = str(it.get("family") or "")
+        if atlas in seen_atlas:
+            continue
+        if len(picked) > 0 and fam in seen_families and any(
+                str(x.get("family") or "") not in seen_families for x in combined):
+            continue
+        picked.append(it)
+        seen_atlas.add(atlas)
+        seen_families.add(fam)
+        if len(picked) >= limit:
+            break
+    return [_adapted_entry(it) for it in picked]
+
+
 def compact_shortlist(doc: dict) -> dict:
     """The drawing agent reads this first; gates still consume the full pool."""
     claims = []
     for claim in doc["claims"]:
-        by_atlas = {item["atlas"]: item for item in claim["candidates"]}
+        candidates = claim.get("candidates") or []
+        by_atlas = {item["atlas"]: item for item in candidates}
+        shortlist_ids = list(claim.get("shortlist") or [])
         ready = []
-        for atlas in claim["shortlist"]:
+        for atlas in shortlist_ids:
             item = by_atlas[atlas]
             verified = item["readiness"]
             ready.append({
@@ -640,7 +725,36 @@ def compact_shortlist(doc: dict) -> dict:
                 "applicable": item["applicable"],
                 "purpose": item["purpose"],
             })
-        claims.append({"claim_id": claim["claim_id"], "ready": ready})
+        adapted = _select_adapted(candidates, set(shortlist_ids), limit=2)
+        custom_candidates = sorted(
+            [item for item in candidates
+             if item.get("kind") == "custom"
+             and not str(item.get("atlas") or "").startswith("custom:synth:")],
+            key=lambda it: (-float(it.get("score") or 0.0), str(it.get("atlas") or "")),
+        )
+        custom_evidence = []
+        for item in custom_candidates[:2]:
+            atlas = str(item.get("atlas") or "")
+            req = list(item.get("required_fields") or [])
+            based_on = custom_infer_based_on(atlas, candidates)
+            custom_evidence.append({
+                "atlas": atlas,
+                "name": str(item.get("name") or ""),
+                "family": str(item.get("family") or ""),
+                "applicable": str(item.get("applicable") or ""),
+                "required_fields": req,
+                "based_on_hint": based_on,
+                "based_on_meta": adapt_panel.template_hints(based_on) if based_on else {},
+                "field_map_skeleton": {k: "<field>" for k in req},
+                "purpose": str(item.get("purpose") or ""),
+            })
+        claims.append({
+            "claim_id": claim["claim_id"],
+            "ready": ready,
+            "adapted": adapted,
+            "custom_evidence": custom_evidence,
+            "adaptation_hints": list(claim.get("adaptation_hints") or []),
+        })
     return {"schema_version": 1, "claims": claims}
 
 

@@ -371,7 +371,7 @@ def _apply_views(doc: dict, root: Path, frozen: set[str] | None = None) -> dict:
         # nearby; keep them off until the layout pass can guarantee that.
         continue
         panels = figure.get("panels") or []
-        if len(panels) >= 4:
+        if len(panels) >= effective_max or explicit_compact:
             continue
         if uses.get("D37", 0) >= 2:
             continue
@@ -439,11 +439,13 @@ def _synth_candidates(figure: dict, claims: dict, manifest: dict,
 
 def _apply_intent(doc: dict, root: Path, claims_doc: dict,
                   manifest: dict, *, min_score: float = 3.0,
-                  frozen: set[str] | None = None) -> dict:
+                  frozen: set[str] | None = None,
+                  max_panels: int | None = None) -> dict:
     """Add or replace one panel using purpose-matched adaptation plans.
 
     Full figures only consider the existing custom-timeline replacement.
     """
+    effective_max = 4 if max_panels is None else max(1, int(max_panels))
     claims = {str(c.get("claim_id")): c for c in claims_doc.get("claims") or []
               if isinstance(c, dict) and c.get("claim_id")}
     uses = Counter(p.get("atlas") for f in doc.get("figures") or []
@@ -452,9 +454,11 @@ def _apply_intent(doc: dict, root: Path, claims_doc: dict,
         if str(figure.get("figure_id") or "") in (frozen or set()):
             continue
         panels = list(figure.get("panels") or [])
+        layout_mode = str((figure.get("layout") or {}).get("mode") or "")
+        explicit_compact = layout_mode in {"single", "side_by_side"}
         has_timeline = any(str(panel.get("atlas")) == "custom:threshold_timeline"
                            for panel in panels)
-        if len(panels) >= 4 and not has_timeline:
+        if (len(panels) >= effective_max or explicit_compact) and not has_timeline:
             continue
         has_table = any(str((p.get("options") or {}).get("kind") or "") == "table"
                         for p in panels)
@@ -503,7 +507,7 @@ def _apply_intent(doc: dict, root: Path, claims_doc: dict,
                     "draft，未改原 figure_map。")
                 uses["D29"] += 1
                 continue
-        if len(panels) >= 4:
+        if len(panels) >= effective_max or explicit_compact:
             continue
         candidates = [c for c in raw_candidates
                       if float(c.get("_score") or 0) >= min_score]
@@ -565,7 +569,7 @@ def _apply_intent(doc: dict, root: Path, claims_doc: dict,
                 # A new panel is only added to a small figure and only for
                 # the figure's primary claim; this keeps a 3-panel figure
                 # from becoming a pile of supporting views.
-                if len(panels) <= 2:
+                if len(panels) <= 2 and len(panels) < effective_max and not explicit_compact:
                     if str(candidate.get("claim_id")) == primary:
                         chosen = candidate
                         break
@@ -678,8 +682,10 @@ def _reduce_d95(doc: dict) -> dict:
 
 def _compose(map_doc: dict, root: str | Path | None = None,
             use_views: bool = True, claims_doc: dict | None = None,
-            manifest_doc: dict | None = None, intent: bool = True) -> dict:
+            manifest_doc: dict | None = None, intent: bool = True,
+            max_panels: int | None = None) -> dict:
     out = copy.deepcopy(map_doc)
+    effective_max = 4 if max_panels is None else max(1, int(max_panels))
     root_path = Path(root) if root is not None else None
     frozen = _frozen_figures(out, root_path)
     out = _drop_rejected(out, root_path)
@@ -688,11 +694,16 @@ def _compose(map_doc: dict, root: str | Path | None = None,
     if intent and root is not None and claims_doc is not None \
             and manifest_doc is not None:
         out = _apply_intent(out, Path(root), claims_doc, manifest_doc,
-                            frozen=frozen)
+                            frozen=frozen, max_panels=max_panels)
     for figure in out.get("figures") or []:
         if str(figure.get("figure_id") or "") in frozen:
             continue
+        layout_mode = str((figure.get("layout") or {}).get("mode") or "")
+        if layout_mode in {"single", "side_by_side"}:
+            continue
         panels = figure.get("panels") or []
+        if len(panels) >= effective_max:
+            continue
         existing_ids = {str(p.get("panel_id")) for p in panels}
         # A zoom panel is already the event-scale view; adding an ECDF/timeline
         # to the same figure duplicates the threshold story and crowds labels.
@@ -723,7 +734,7 @@ def _compose(map_doc: dict, root: str | Path | None = None,
             # A multi-series threshold claim gets an event timeline; a single
             # full-time series gets an ECDF.  The zoom panel of Q3.2 is not a
             # full distribution, so it is left alone.
-            if len(y) >= 2 and len(panels) < 4:
+            if len(y) >= 2 and len(panels) < effective_max:
                 pid = next((c for c in PANEL_LETTERS if c not in existing_ids), "e")
                 existing_ids.add(pid)
                 panels.append(_new_panel(
@@ -733,7 +744,7 @@ def _compose(map_doc: dict, root: str | Path | None = None,
                     "把各序列首次穿越判据的时刻单独列为事件时间轴，"
                     "与曲线面板互为尺度。", "line", pid))
                 added += 1
-            if not is_zoom and len(panels) < 4:
+            if not is_zoom and len(panels) < effective_max:
                 pid = next((c for c in PANEL_LETTERS if c not in existing_ids), "e")
                 existing_ids.add(pid)
                 panels.append(_new_panel(
@@ -757,12 +768,14 @@ def _compose(map_doc: dict, root: str | Path | None = None,
 def compose(map_doc: dict, root: str | Path | None = None,
             use_views: bool = True, claims_doc: dict | None = None,
             manifest_doc: dict | None = None, intent: bool = True,
-            materialize: bool = False) -> dict:
+            materialize: bool = False, max_panels: int | None = None) -> dict:
     """Return a pure draft; explicitly materialize its selected derived inputs."""
     if root is None:
-        return _compose(map_doc, None, use_views, claims_doc, manifest_doc, intent)
+        return _compose(map_doc, None, use_views, claims_doc, manifest_doc,
+                        intent, max_panels=max_panels)
     with derive_views.planning(root) as plan:
-        out = _compose(map_doc, root, use_views, claims_doc, manifest_doc, intent)
+        out = _compose(map_doc, root, use_views, claims_doc, manifest_doc,
+                       intent, max_panels=max_panels)
         bundles = [str(panel.get("bundle") or "")
                    for figure in out.get("figures") or []
                    for panel in figure.get("panels") or []]
@@ -787,6 +800,8 @@ def main(argv=None) -> int:
                       help="校验 --map 中已有 derivation_plan 并执行，不重新选图")
     ap.add_argument("--no-intent", action="store_true",
                     help="只跑原有的 custom/D68 组合，不按用途描述补面板")
+    ap.add_argument("--max-panels", type=int, default=2,
+                    help="每张图自动补面板的上限（默认 2，禁止自动扩成 4 合 1 仪表盘）")
     args = ap.parse_args(argv)
     root = Path(args.root).resolve()
 
@@ -802,7 +817,8 @@ def main(argv=None) -> int:
             draft = compose(_load(input_path(args.map_path)), root=root,
                             claims_doc=_load(input_path(args.claims)),
                             manifest_doc=_load(input_path(args.manifest)),
-                            intent=not args.no_intent, materialize=args.materialize)
+                            intent=not args.no_intent, materialize=args.materialize,
+                            max_panels=args.max_panels)
     except (OSError, ValueError) as exc:
         print(f"FAIL: {exc}")
         return 2

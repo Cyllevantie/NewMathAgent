@@ -342,11 +342,16 @@ def style(ctx: Context, *, width_mm: float | None = None):
                 color=series,
                 linestyle=(linestyles * ((len(series) // max(1, len(linestyles))) + 1))[:len(series)],
             ),
+            "mathtext.fontset": "stixsans",
             "axes.unicode_minus": False,
             "axes.spines.top": False,
             "axes.spines.right": False,
             "axes.axisbelow": True,
-            "legend.frameon": True,
+            "xtick.direction": "out",
+            "ytick.direction": "out",
+            "xtick.major.size": 3.0,
+            "ytick.major.size": 3.0,
+            "legend.frameon": False,
             "legend.framealpha": 0.92,
             "legend.edgecolor": _semantic(ctx, "box"),
             "legend.facecolor": "white",
@@ -387,6 +392,523 @@ def clean(ax, *, grid: str | None = "y", color: str | None = None,
                 color=color or mpl.rcParams.get("grid.color", "#E2E8F0"),
                 linewidth=linewidth)
     return ax
+
+
+def _addon_semantic(ctx: Context | None, key: str, default: str) -> str:
+    if ctx is not None:
+        sem = (ctx.tokens.get("palette") or {}).get("semantic") or {}
+        if key in sem:
+            return str(sem[key])
+    return default
+
+
+def sequential_colors(n: int, ramp: str = "ocean", *,
+                      ctx: Context | None = None,
+                      reverse: bool = False) -> list[str]:
+    """Sample ``n`` smooth hex colours from a curated sequential ramp."""
+    count = max(1, int(n))
+    ramps = ((ctx.tokens.get("bars") or {}).get("sequential_ramps")
+             if ctx is not None else None) or {
+        "ocean": {"cmap": "YlGnBu", "slice": [0.28, 0.86]},
+        "teal": {"cmap": "PuBuGn", "slice": [0.30, 0.88]},
+        "slate_blue": {"cmap": "PuBu", "slice": [0.32, 0.88]},
+        "warm": {"cmap": "YlOrRd", "slice": [0.25, 0.85]},
+    }
+    entry = ramps.get(str(ramp))
+    if isinstance(entry, Mapping):
+        cmap_name = str(entry.get("cmap") or "YlGnBu")
+        sl = entry.get("slice") or [0.25, 0.86]
+        lo, hi = float(sl[0]), float(sl[1])
+    else:
+        cmap_name = str(ramp or "YlGnBu")
+        lo, hi = 0.25, 0.86
+    cmap = mpl.colormaps[cmap_name]
+    pts = np.array([(lo + hi) * 0.5]) if count == 1 else np.linspace(lo, hi, count)
+    if reverse:
+        pts = pts[::-1]
+    return [mcolors.to_hex(cmap(float(p))) for p in pts]
+
+
+def add_threshold_band(ax, *, axis: str = "y", low=None, high=None,
+                       line=None, label: str | None = None,
+                       tone: str = "positive", alpha: float = 0.16,
+                       line_color: str | None = None,
+                       label_pos: str = "right",
+                       ctx: Context | None = None):
+    """Draw a pale translucent target/warning band plus fine dashed threshold."""
+    if getattr(ax, "name", "rectilinear") != "rectilinear":
+        return None
+    tone_map = {
+        "positive": (_addon_semantic(ctx, "band_positive", "#D1FAE5"),
+                     _addon_semantic(ctx, "positive", "#15803D")),
+        "warn": (_addon_semantic(ctx, "band_warn", "#FEE2E2"),
+                 _addon_semantic(ctx, "warn", "#EF4444")),
+        "info": (_addon_semantic(ctx, "band_info", "#E0F2FE"),
+                 _addon_semantic(ctx, "wet", "#0F4D92")),
+        "neutral": (_addon_semantic(ctx, "band_neutral", "#F1F5F9"),
+                    _addon_semantic(ctx, "line", "#475569")),
+    }
+    band_col, default_line_col = tone_map.get(str(tone), tone_map["positive"])
+    lcol = str(line_color or default_line_col)
+    is_x = str(axis).lower() == "x"
+    if low is not None and high is not None:
+        lo, hi = float(low), float(high)
+        if is_x:
+            span = ax.axvspan(lo, hi, color=band_col, alpha=float(alpha),
+                              zorder=0.5, lw=0)
+        else:
+            span = ax.axhspan(lo, hi, color=band_col, alpha=float(alpha),
+                              zorder=0.5, lw=0)
+        span.set_gid("_fma_band")
+    if line is not None:
+        lv = float(line)
+        if is_x:
+            ax.axvline(lv, color=lcol, lw=0.85, ls="--", zorder=1.8)
+        else:
+            ax.axhline(lv, color=lcol, lw=0.85, ls="--", zorder=1.8)
+        if label:
+            fsize = max(5.8, float(mpl.rcParams.get("legend.fontsize", 7.0)) * 0.92)
+            bbox = {"facecolor": "white", "edgecolor": "none",
+                    "alpha": 0.85, "pad": 0.6}
+            if is_x:
+                top_pos = str(label_pos).lower() != "bottom"
+                ax.text(lv, 0.97 if top_pos else 0.03, f" {label}",
+                        transform=ax.get_xaxis_transform(),
+                        ha="left", va="top" if top_pos else "bottom",
+                        fontsize=fsize, color=lcol, bbox=bbox, zorder=5)
+            else:
+                right_pos = str(label_pos).lower() != "left"
+                ax.text(0.985 if right_pos else 0.015, lv, str(label),
+                        transform=ax.get_yaxis_transform(),
+                        ha="right" if right_pos else "left", va="bottom",
+                        fontsize=fsize, color=lcol, bbox=bbox, zorder=5)
+    return ax
+
+
+def _occupancy_grid(ax, n: int = 20) -> np.ndarray:
+    """20x20 occupancy grid in normalised axes coords [0, 1] x [0, 1]."""
+    grid = np.zeros((n, n), dtype=float)
+    x0, x1 = ax.get_xlim()
+    y0, y1 = ax.get_ylim()
+    dx = (x1 - x0) or 1.0
+    dy = (y1 - y0) or 1.0
+
+    def mark_xy(xs, ys):
+        for xv, yv in zip(xs, ys):
+            if not (np.isfinite(xv) and np.isfinite(yv)):
+                continue
+            nx = (float(xv) - x0) / dx
+            ny = (float(yv) - y0) / dy
+            if 0.0 <= nx <= 1.0 and 0.0 <= ny <= 1.0:
+                ix = min(n - 1, max(0, int(nx * n)))
+                iy = min(n - 1, max(0, int(ny * n)))
+                grid[iy, ix] += 1.0
+
+    for ln in ax.get_lines():
+        if not ln.get_visible():
+            continue
+        xd = np.asarray(ln.get_xdata(), dtype=float)
+        yd = np.asarray(ln.get_ydata(), dtype=float)
+        if xd.size == 2 and yd.size == 2 and (
+                abs(xd[1] - xd[0]) < 1e-12 or abs(yd[1] - yd[0]) < 1e-12):
+            continue
+        mark_xy(xd, yd)
+    for col in ax.collections:
+        if not col.get_visible():
+            continue
+        offsets = getattr(col, "get_offsets", lambda: np.empty((0, 2)))()
+        if len(offsets):
+            arr = np.asarray(offsets, dtype=float)
+            if arr.ndim == 2 and arr.shape[1] >= 2:
+                mark_xy(arr[:, 0], arr[:, 1])
+    for patch in ax.patches:
+        if not patch.get_visible() or patch.get_gid() == "_fma_band":
+            continue
+        if isinstance(patch, Rectangle):
+            px0, py0 = patch.get_x(), patch.get_y()
+            px1, py1 = px0 + patch.get_width(), py0 + patch.get_height()
+            ix0 = min(n - 1, max(0, int(((px0 - x0) / dx) * n)))
+            ix1 = min(n - 1, max(0, int(((px1 - x0) / dx) * n)))
+            iy0 = min(n - 1, max(0, int(((py0 - y0) / dy) * n)))
+            iy1 = min(n - 1, max(0, int(((py1 - y0) / dy) * n)))
+            grid[min(iy0, iy1):max(iy0, iy1) + 1,
+                 min(ix0, ix1):max(ix0, ix1) + 1] += 1.0
+    return grid
+
+
+def _auto_quiet_box(ax, size: tuple[float, float] = (0.38, 0.34)) -> list[float]:
+    """Pick the lowest-occupancy [x0, y0, w, h] inside [0.06, 0.94]."""
+    n = 20
+    grid = _occupancy_grid(ax, n=n)
+    w = min(0.50, max(0.18, float(size[0])))
+    h = min(0.50, max(0.18, float(size[1])))
+    candidates = [
+        [0.08, 0.08, w, h],               # lower-left
+        [0.94 - w, 0.92 - h, w, h],       # upper-right
+        [0.94 - w, 0.08, w, h],           # lower-right
+        [0.08, 0.92 - h, w, h],           # upper-left
+        [0.08, max(0.08, 0.50 - h / 2), w, h],      # middle-left
+        [0.94 - w, max(0.08, 0.50 - h / 2), w, h],  # middle-right
+    ]
+    best = candidates[0]
+    best_score = float("inf")
+    for cand in candidates:
+        cx0 = max(0.06, min(0.94 - w, cand[0]))
+        cy0 = max(0.06, min(0.94 - h, cand[1]))
+        ix0 = max(0, int(cx0 * n))
+        ix1 = min(n, max(ix0 + 1, int((cx0 + w) * n) + 1))
+        iy0 = max(0, int(cy0 * n))
+        iy1 = min(n, max(iy0 + 1, int((cy0 + h) * n) + 1))
+        score = float(grid[iy0:iy1, ix0:ix1].sum())
+        if score < best_score:
+            best_score = score
+            best = [cx0, cy0, w, h]
+    return best
+
+
+def add_zoom_inset(ax, *, xlim, ylim=None, bounds="auto",
+                   size: tuple[float, float] = (0.38, 0.34),
+                   label: str | None = None, connect: bool = True,
+                   box_color: str = "#475569", ctx: Context | None = None):
+    """Create an embedded magnified inset axes cloning parent lines/scatters/bands."""
+    if getattr(ax, "name", "rectilinear") != "rectilinear":
+        return None
+    xl0, xl1 = float(xlim[0]), float(xlim[1])
+    if xl1 <= xl0:
+        return None
+    if ylim is None:
+        ys: list[float] = []
+        for ln in ax.get_lines():
+            if not ln.get_visible():
+                continue
+            xd = np.asarray(ln.get_xdata(), dtype=float)
+            yd = np.asarray(ln.get_ydata(), dtype=float)
+            if xd.size == 2 and yd.size == 2 and abs(yd[1] - yd[0]) < 1e-12:
+                continue
+            mask = np.isfinite(xd) & np.isfinite(yd) & (xd >= xl0) & (xd <= xl1)
+            if mask.any():
+                ys.extend(yd[mask].tolist())
+        for col in ax.collections:
+            if not col.get_visible():
+                continue
+            offsets = getattr(col, "get_offsets", lambda: np.empty((0, 2)))()
+            if len(offsets):
+                arr = np.asarray(offsets, dtype=float)
+                if arr.ndim == 2 and arr.shape[1] >= 2:
+                    mask = (arr[:, 0] >= xl0) & (arr[:, 0] <= xl1)
+                    if mask.any():
+                        ys.extend(arr[mask, 1].tolist())
+        if ys:
+            ymin, ymax = float(min(ys)), float(max(ys))
+            pad = max(1e-9, (ymax - ymin) * 0.08)
+            yl0, yl1 = ymin - pad, ymax + pad
+        else:
+            yl0, yl1 = ax.get_ylim()
+    else:
+        yl0, yl1 = float(ylim[0]), float(ylim[1])
+
+    if bounds == "auto" or bounds is None:
+        box = _auto_quiet_box(ax, size=size)
+    else:
+        box = [float(v) for v in bounds]
+
+    axins = ax.inset_axes(box)
+    axins._fma_zoom_inset = True
+    axins.set_facecolor("white")
+    for side in ("top", "right", "bottom", "left"):
+        axins.spines[side].set_visible(True)
+        axins.spines[side].set_color(box_color)
+        axins.spines[side].set_linewidth(0.65)
+
+    for patch in ax.patches:
+        if patch.get_gid() == "_fma_band" and isinstance(patch, (Rectangle, patches.Polygon)):
+            try:
+                xy = patch.get_xy() if hasattr(patch, "get_xy") else None
+                if xy is not None and len(xy) >= 4:
+                    ys_p = [float(pt[1]) for pt in xy]
+                    axins.axhspan(min(ys_p), max(ys_p),
+                                  color=patch.get_facecolor(), zorder=0.5, lw=0)
+            except Exception:  # noqa: BLE001
+                pass
+
+    for ln in ax.get_lines():
+        if not ln.get_visible():
+            continue
+        xd = ln.get_xdata()
+        yd = ln.get_ydata()
+        kw = {
+            "color": ln.get_color(),
+            "linestyle": ln.get_linestyle(),
+            "linewidth": max(0.6, float(ln.get_linewidth()) * 0.85),
+            "alpha": ln.get_alpha(),
+            "zorder": ln.get_zorder(),
+        }
+        mk = ln.get_marker()
+        if mk and mk not in ("None", "none", ""):
+            kw["marker"] = mk
+            kw["markersize"] = max(2.2, float(ln.get_markersize()) * 0.8)
+            kw["markerfacecolor"] = ln.get_markerfacecolor()
+            kw["markeredgecolor"] = ln.get_markeredgecolor()
+            kw["markeredgewidth"] = ln.get_markeredgewidth()
+            if ln.get_markevery() is not None:
+                kw["markevery"] = ln.get_markevery()
+        axins.plot(xd, yd, **kw)
+
+    for col in ax.collections:
+        if not col.get_visible():
+            continue
+        offsets = getattr(col, "get_offsets", lambda: np.empty((0, 2)))()
+        if len(offsets):
+            arr = np.asarray(offsets, dtype=float)
+            if arr.ndim == 2 and arr.shape[1] >= 2:
+                sizes = col.get_sizes()
+                fc = col.get_facecolor()
+                ec = col.get_edgecolor()
+                axins.scatter(arr[:, 0], arr[:, 1],
+                              s=sizes * 0.7 if len(sizes) else 16,
+                              c=fc if len(fc) else None,
+                              edgecolors=ec if len(ec) else "none",
+                              linewidths=0.4, alpha=col.get_alpha(),
+                              zorder=col.get_zorder())
+
+    axins.set_xlim(xl0, xl1)
+    axins.set_ylim(yl0, yl1)
+    typo = _typo(ctx) if ctx is not None else {}
+    min_pt = float(typo.get("min_pt", 6.0))
+    tick_pt = float(typo.get("tick_pt", mpl.rcParams.get("xtick.labelsize", 7.0)))
+    inset_pt = max(min_pt, tick_pt * 0.85)
+    axins.tick_params(labelsize=inset_pt, width=0.5, length=2.2, pad=1.5)
+    from matplotlib.ticker import MaxNLocator
+    axins.xaxis.set_major_locator(MaxNLocator(nbins=4))
+    axins.yaxis.set_major_locator(MaxNLocator(nbins=4))
+    axins.grid(False)
+    if label:
+        axins.text(0.04, 0.94, str(label), transform=axins.transAxes,
+                   ha="left", va="top", fontsize=inset_pt,
+                   fontweight="bold", color=_addon_semantic(ctx, "ink", "#1F2937"),
+                   bbox={"facecolor": "white", "edgecolor": "none",
+                         "alpha": 0.82, "pad": 0.4})
+    if connect:
+        ax.indicate_inset_zoom(axins, edgecolor="#64748B", alpha=0.85, linewidth=0.75)
+    return axins
+
+
+def add_stat_note(ax, lines, *, loc: str = "upper left",
+                  ctx: Context | None = None):
+    """Render frameless Nature-style stat summary in a quiet corner."""
+    if getattr(ax, "name", "rectilinear") != "rectilinear":
+        return None
+    if isinstance(lines, str):
+        text = lines.strip()
+    else:
+        text = "\n".join(str(line).strip() for line in lines if str(line).strip())
+    if not text:
+        return None
+    if str(loc).lower() == "auto":
+        box = _auto_quiet_box(ax, size=(0.30, 0.22))
+        x = box[0] + (0.02 if box[0] < 0.5 else box[2] - 0.02)
+        y = box[1] + (0.02 if box[1] < 0.5 else box[3] - 0.02)
+        ha = "left" if box[0] < 0.5 else "right"
+        va = "bottom" if box[1] < 0.5 else "top"
+    else:
+        coords = {
+            "upper left": (0.03, 0.96, "left", "top"),
+            "upper right": (0.97, 0.96, "right", "top"),
+            "lower left": (0.03, 0.04, "left", "bottom"),
+            "lower right": (0.97, 0.04, "right", "bottom"),
+        }
+        x, y, ha, va = coords.get(str(loc).lower(), coords["upper left"])
+    fsize = float(mpl.rcParams.get("legend.fontsize", 7.0))
+    return ax.text(
+        x, y, text, transform=ax.transAxes, ha=ha, va=va,
+        fontsize=fsize, color=_addon_semantic(ctx, "ink", "#1F2937"),
+        bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.82, "pad": 1.0},
+        zorder=7,
+    )
+
+
+def add_callouts(ax, items: Sequence[Mapping], *, ctx: Context | None = None):
+    """Add crisp highlight markers + thin 0.65 pt leader arrows + frameless labels."""
+    if getattr(ax, "name", "rectilinear") != "rectilinear":
+        return []
+    out = []
+    fsize = max(5.8, float(mpl.rcParams.get("legend.fontsize", 7.0)) * 0.94)
+    default_col = _addon_semantic(ctx, "ink", "#1F2937")
+    leader_col = _addon_semantic(ctx, "line", "#475569")
+    for item in items or []:
+        if not isinstance(item, Mapping):
+            continue
+        try:
+            px, py = float(item["x"]), float(item["y"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        col = str(item.get("color") or default_col)
+        if item.get("marker", True):
+            ax.scatter(
+                [px], [py],
+                marker=str(item.get("marker_shape") or "o"),
+                s=float(item.get("size") or 26),
+                color=str(item.get("marker_color") or col),
+                edgecolor="white", linewidth=0.55, zorder=6,
+            )
+        label = str(item.get("text") or "").strip()
+        if label:
+            dx = float(item.get("dx", 8))
+            dy = float(item.get("dy", 8))
+            rad = float(item.get("rad", 0.12))
+            ann = ax.annotate(
+                label, xy=(px, py), xytext=(dx, dy),
+                textcoords="offset points",
+                ha=str(item.get("ha", "left" if dx >= 0 else "right")),
+                va=str(item.get("va", "bottom" if dy >= 0 else "top")),
+                fontsize=fsize, color=col, zorder=7,
+                arrowprops={"arrowstyle": "-|>", "lw": 0.65, "color": leader_col,
+                            "connectionstyle": f"arc3,rad={rad}",
+                            "shrinkA": 2, "shrinkB": 3},
+                bbox={"facecolor": "white", "edgecolor": "none",
+                      "alpha": 0.85, "pad": 0.5},
+            )
+            out.append(ann)
+    return out
+
+
+def apply_bar_polish(ax, *, color_mode: str | None = None,
+                     sequential_ramp: str = "ocean",
+                     highlight_items: Sequence | None = None,
+                     bar_edge: str = "white",
+                     ctx: Context | None = None):
+    """Apply crisp bar edges, optional smooth sequential ramp, and item highlights."""
+    if getattr(ax, "name", "rectilinear") != "rectilinear":
+        return ax
+    rects = [
+        p for container in ax.containers
+        for p in container
+        if isinstance(p, Rectangle) and p.get_gid() != "_fma_band"
+    ]
+    if not rects:
+        rects = [
+            p for p in ax.patches
+            if isinstance(p, Rectangle)
+            and p.get_gid() != "_fma_band"
+            and p.get_data_transform() == ax.transData
+            and (p.get_width() > 0 or p.get_height() > 0)
+        ]
+    if not rects:
+        return ax
+    edge_col = "#1F2937" if str(bar_edge).lower() == "ink" else "white"
+    edge_lw = 0.45 if edge_col == "#1F2937" else 0.5
+    for p in rects:
+        p.set_edgecolor(edge_col)
+        p.set_linewidth(edge_lw)
+
+    if str(color_mode or "").lower() == "sequential":
+        horiz = all(abs(p.get_x()) < 1e-6 or p.get_width() >= p.get_height()
+                    for p in rects) and len(ax.get_yticklabels()) == len(rects)
+        lengths = np.array([abs(p.get_width()) if horiz else abs(p.get_height())
+                            for p in rects], dtype=float)
+        order = np.argsort(np.argsort(lengths))
+        ramp_cols = sequential_colors(len(rects), sequential_ramp, ctx=ctx)
+        for idx, p in enumerate(rects):
+            p.set_facecolor(ramp_cols[int(order[idx])])
+
+    if highlight_items:
+        targets = {str(x) for x in highlight_items}
+        xlabels = [t.get_text() for t in ax.get_xticklabels()]
+        ylabels = [t.get_text() for t in ax.get_yticklabels()]
+        for idx, p in enumerate(rects):
+            hit = str(idx) in targets
+            if not hit and idx < len(xlabels) and xlabels[idx] in targets:
+                hit = True
+            if not hit and idx < len(ylabels) and ylabels[idx] in targets:
+                hit = True
+            p.set_alpha(0.95 if hit else 0.45)
+    return ax
+
+
+def add_ci_band(ax, x, low, high, *, color=None, alpha: float = 0.16,
+                label: str | None = None, zorder: float = 1.5,
+                ctx: Context | None = None):
+    """Draw a restrained confidence/uncertainty band on ``ax``."""
+    if getattr(ax, "name", "rectilinear") != "rectilinear":
+        return None
+    x_arr = np.asarray(x, dtype=float).reshape(-1)
+    lo_arr = np.asarray(low, dtype=float).reshape(-1)
+    hi_arr = np.asarray(high, dtype=float).reshape(-1)
+    if x_arr.size < 2 or lo_arr.size != x_arr.size or hi_arr.size != x_arr.size:
+        return None
+    mask = np.isfinite(x_arr) & np.isfinite(lo_arr) & np.isfinite(hi_arr)
+    if int(np.count_nonzero(mask)) < 2:
+        return None
+    col = color
+    if col is None and ax.lines:
+        col = ax.lines[0].get_color()
+    if col is None:
+        col = _series(ctx)[0]
+    return ax.fill_between(
+        x_arr[mask], lo_arr[mask], hi_arr[mask],
+        color=col, alpha=float(alpha), linewidth=0.0,
+        label=label, zorder=float(zorder),
+    )
+
+
+def add_secondary_overlay(ax, x, y, *, kind: str = "line", ylabel: str = "",
+                          color=None, label: str | None = None,
+                          alpha: float | None = None, bar_width=None,
+                          lw: float | None = None, ctx: Context | None = None):
+    """Overlay a secondary-unit line or soft background bar series on a twinx axis."""
+    if getattr(ax, "name", "rectilinear") != "rectilinear":
+        return None
+    x_arr = np.asarray(x, dtype=float).reshape(-1)
+    y_arr = np.asarray(y, dtype=float).reshape(-1)
+    if x_arr.size < 1 or y_arr.size != x_arr.size:
+        return None
+    mask = np.isfinite(x_arr) & np.isfinite(y_arr)
+    if not np.any(mask):
+        return None
+    x_val, y_val = x_arr[mask], y_arr[mask]
+
+    palette = _series(ctx)
+    col = color or (palette[1] if len(palette) > 1 else palette[0])
+    spine_lw = float(mpl.rcParams.get("axes.linewidth", 0.7))
+    tick_w = float(mpl.rcParams.get("ytick.major.width", 0.6))
+    font_axis = float(mpl.rcParams.get("axes.labelsize", 8.5))
+    font_tick = float(mpl.rcParams.get("ytick.labelsize", 7.5))
+    line_w = float(lw if lw is not None else mpl.rcParams.get("lines.linewidth", 1.25))
+
+    ax2 = ax.twinx()
+    ax2._fma_secondary_axis = True
+    ax2.set_facecolor("none")
+    for side in ("top", "left", "bottom"):
+        ax2.spines[side].set_visible(False)
+    ax2.spines["right"].set_visible(True)
+    ax2.spines["right"].set_linewidth(spine_lw)
+    ax2.spines["right"].set_color(col)
+    ax2.tick_params(axis="y", which="both", colors=col, width=tick_w,
+                    length=3.0, direction="out", labelsize=font_tick)
+    ax2.tick_params(axis="x", which="both", bottom=False, top=False, labelbottom=False)
+    if ylabel:
+        ax2.set_ylabel(str(ylabel), color=col, fontsize=font_axis)
+
+    mode = str(kind or "line").lower()
+    if mode == "bar":
+        if bar_width is None:
+            diffs = np.diff(np.sort(x_val))
+            pos_diffs = diffs[diffs > 0]
+            bar_width = float(np.median(pos_diffs) * 0.65) if pos_diffs.size else 0.6
+        bar_alpha = 0.28 if alpha is None else float(alpha)
+        ax2.bar(x_val, y_val, width=float(bar_width), color=col, alpha=bar_alpha,
+                edgecolor="white", linewidth=0.5, label=label, zorder=1.0)
+        # Keep primary curves above secondary background bars
+        ax.set_zorder(ax2.get_zorder() + 1)
+        ax.patch.set_visible(False)
+    else:
+        line_alpha = 0.92 if alpha is None else float(alpha)
+        markevery = max(1, x_val.size // 8) if x_val.size > 18 else 1
+        ax2.plot(x_val, y_val, color=col, linewidth=min(line_w, 1.4),
+                 linestyle="--", marker="o",
+                 markersize=min(float(mpl.rcParams.get("lines.markersize", 3.6)), 3.4),
+                 markevery=markevery, alpha=line_alpha, label=label, zorder=3.0)
+    return ax2
 
 
 def field_cmap(ctx: Context, quantity="value", *, unit="", colorbar_label=None,
@@ -682,7 +1204,11 @@ def profile_panel(ax, x, series: Mapping[str, Sequence[float]], ctx: Context, *,
                   normalize: str | None = None,
                   ylim: Sequence[float] | None = None,
                   hline: float | None = None, hline_label: str | None = None,
-                  annotations: Sequence[Mapping] | None = None):
+                  annotations: Sequence[Mapping] | None = None,
+                  zoom_inset: Mapping | None = None,
+                  threshold_band: Mapping | None = None,
+                  stat_note=None,
+                  callouts: Sequence[Mapping] | None = None):
     """Several radial/time profiles, with direct end labels by default.
 
     ``divide_by_value`` / ``normalize='max'`` are presentation-only transforms:
@@ -757,6 +1283,17 @@ def profile_panel(ax, x, series: Mapping[str, Sequence[float]], ctx: Context, *,
                         bbox={"facecolor": "white", "edgecolor": "none",
                               "alpha": 0.95, "pad": 0.6})
     clean(ax)
+    if threshold_band:
+        add_threshold_band(ax, ctx=ctx, **dict(threshold_band))
+    if callouts:
+        add_callouts(ax, callouts, ctx=ctx)
+    if stat_note:
+        if isinstance(stat_note, Mapping):
+            add_stat_note(ax, ctx=ctx, **dict(stat_note))
+        else:
+            add_stat_note(ax, stat_note, ctx=ctx)
+    if zoom_inset:
+        add_zoom_inset(ax, ctx=ctx, **dict(zoom_inset))
     if title:
         ax.set_title(title, loc="left", fontweight="bold", pad=4)
     return ax

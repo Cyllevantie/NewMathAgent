@@ -47,6 +47,24 @@ NAME_ROLE_ALIASES = {
     "categories": "category", "groups": "group",
 }
 _CONFIG: dict | None = None
+_TAXONOMY_INDEX: dict[str, dict] | None = None
+
+
+def _taxonomy_by_atlas() -> dict[str, dict]:
+    global _TAXONOMY_INDEX
+    if _TAXONOMY_INDEX is None:
+        tax_path = Path(__file__).resolve().parents[1] / "atlas" / "taxonomy.json"
+        try:
+            data = json.loads(tax_path.read_text(encoding="utf-8-sig"))
+            rows = data.get("figures") if isinstance(data, dict) else []
+            _TAXONOMY_INDEX = {
+                str(row.get("index")): row
+                for row in (rows or [])
+                if isinstance(row, dict) and row.get("index")
+            }
+        except (OSError, ValueError):
+            _TAXONOMY_INDEX = {}
+    return _TAXONOMY_INDEX
 
 
 def load_config() -> dict:
@@ -195,3 +213,136 @@ def readiness(atlas: str, assessment: dict, sources: list[dict]) -> dict:
 def mode_bonus(mode: str) -> float:
     return {"bind": 0.5, "degrade": 0.35, "derive": 0.25,
             "synthesize": 0.1}.get(str(mode), 0.0)
+
+
+def template_hints(atlas: str, row: dict | None = None) -> dict:
+    """Return concise adaptation and source-template hints for ``atlas``."""
+    atlas_id = str(atlas or "")
+    entry = template_config(atlas_id)
+    tax = _taxonomy_by_atlas().get(atlas_id) or {}
+    folder = str((row or {}).get("folder") or tax.get("folder") or "")
+    figure_py = f"skills/research-figures/atlas/{folder}/figure.py" if folder else ""
+    return {
+        "atlas": atlas_id,
+        "family": str((row or {}).get("family") or tax.get("family") or ""),
+        "recipe": str(entry.get("recipe") or ""),
+        "fallback": str(entry.get("fallback") or ""),
+        "drop_order": list(entry.get("drop_order") or []),
+        "figure_py": figure_py,
+    }
+
+
+def inspect_mismatches(refs: list[dict], figures: dict) -> list[dict]:
+    """Detect unit/cardinality mismatches in referenced bundles and advise in-template adaptation."""
+    hints: list[dict] = []
+    seen: set[tuple[str, str, str]] = set()
+    seen_bundles: set[str] = set()
+
+    for ref in refs or []:
+        if not isinstance(ref, dict):
+            continue
+        bundle = str(ref.get("bundle") or "")
+        if not bundle or bundle in seen_bundles:
+            continue
+        seen_bundles.add(bundle)
+        entry = (figures or {}).get(bundle)
+        if not isinstance(entry, dict):
+            continue
+        fields = entry.get("fields") or {}
+
+        # Group series structures sharing the same x-axis and 1D shape
+        by_x: dict[str, list[str]] = {}
+        for st in entry.get("structures") or []:
+            if not isinstance(st, dict):
+                continue
+            kind = str(st.get("kind") or "")
+            if kind == "series":
+                x = str(st.get("x") or st.get("time") or "")
+                raw_series = st.get("series") or st.get("value") or []
+                if isinstance(raw_series, str):
+                    names = [raw_series]
+                elif isinstance(raw_series, dict):
+                    names = list(raw_series.values())
+                else:
+                    names = [str(n) for n in raw_series if n]
+                if not names:
+                    continue
+                if len(names) > 6:
+                    key = ("high_series_count", bundle, x)
+                    if key not in seen:
+                        seen.add(key)
+                        hints.append({
+                            "kind": "high_series_count",
+                            "bundle": bundle,
+                            "x": x,
+                            "count": len(names),
+                            "limit": 6,
+                            "strategy": "select_representative_in_template",
+                            "advice": "保留原折线/剖面模板（如 D69/D62），抽 4–6 条代表性分位或关键时刻曲线，其余退灰或改用热图/小多图，不平地重造",
+                        })
+                if x:
+                    bucket = by_x.setdefault(x, [])
+                    for n in names:
+                        if n not in bucket:
+                            bucket.append(n)
+            elif kind == "groups":
+                cat = str(st.get("category") or st.get("categories") or "")
+                meta = fields.get(cat) or {}
+                shape = meta.get("shape") or []
+                if isinstance(shape, list) and shape and isinstance(shape[0], int) and shape[0] > 12:
+                    key = ("high_category_count", bundle, cat)
+                    if key not in seen:
+                        seen.add(key)
+                        hints.append({
+                            "kind": "high_category_count",
+                            "bundle": bundle,
+                            "field": cat,
+                            "count": int(shape[0]),
+                            "limit": 12,
+                            "strategy": "top_k_plus_summary_in_template",
+                            "advice": "保留排序条形/棒棒糖模板（如 D141/D72），先用 derive_views --op rank 取 Top-K + 汇总，不平地重造",
+                        })
+
+        for x, names in by_x.items():
+            x_shape = tuple((fields.get(x) or {}).get("shape") or [])
+            unit_map: dict[str, list[str]] = {}
+            for name in names:
+                meta = fields.get(name) or {}
+                u = str(meta.get("unit") or "").strip()
+                if not u:
+                    continue
+                n_shape = tuple(meta.get("shape") or [])
+                if x_shape and n_shape and x_shape != n_shape:
+                    continue
+                unit_map.setdefault(u, []).append(name)
+            if len(unit_map) == 2:
+                key = ("multi_unit_series", bundle, x)
+                if key not in seen:
+                    seen.add(key)
+                    hints.append({
+                        "kind": "multi_unit_series",
+                        "bundle": bundle,
+                        "x": x,
+                        "unit_count": 2,
+                        "unit_groups": [{"unit": u, "fields": flds} for u, flds in unit_map.items()],
+                        "strategy": "dual_axis_template",
+                        "recommended_templates": ["D111", "D78"],
+                        "addon_alternative": "options.secondary_overlay",
+                        "advice": "同 x 轴含 2 种不同量纲，优先双轴模板（D111/D78）或单图 secondary_overlay，勿合并到单 y 轴",
+                    })
+            elif len(unit_map) >= 3:
+                key = ("multi_unit_series", bundle, x)
+                if key not in seen:
+                    seen.add(key)
+                    hints.append({
+                        "kind": "multi_unit_series",
+                        "bundle": bundle,
+                        "x": x,
+                        "unit_count": len(unit_map),
+                        "unit_groups": [{"unit": u, "fields": flds} for u, flds in unit_map.items()],
+                        "strategy": "split_side_by_side_by_unit",
+                        "recommended_layout": "side_by_side",
+                        "advice": "同 x 轴含 >=3 种量纲，按量纲拆为共享 x 轴的并排/堆叠面板，不在同一模板里硬挤多轴",
+                    })
+
+    return hints

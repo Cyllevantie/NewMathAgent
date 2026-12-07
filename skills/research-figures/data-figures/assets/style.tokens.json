@@ -25,7 +25,11 @@
       "muted": "#94A3B8",
       "paper": "#FFFFFF",
       "wet": "#0F4D92",
-      "dry": "#B45309"
+      "dry": "#B45309",
+      "band_positive": "#D1FAE5",
+      "band_warn": "#FEE2E2",
+      "band_info": "#E0F2FE",
+      "band_neutral": "#F1F5F9"
     },
     "quantity": {
       "temperature": "inferno",
@@ -54,10 +58,10 @@
       "panel_title_pt": 9.0,
       "small_pt": 7.5,
       "min_pt": 7.5,
-      "line_width": 1.2,
-      "marker_size": 4.5,
-      "tick_width": 0.8,
-      "spine_width": 0.8
+      "line_width": 1.25,
+      "marker_size": 4.0,
+      "tick_width": 0.6,
+      "spine_width": 0.7
     },
     "en": {
       "font": "Arial",
@@ -74,10 +78,10 @@
       "panel_title_pt": 7.5,
       "small_pt": 6.0,
       "min_pt": 6.0,
-      "line_width": 1.0,
-      "marker_size": 4.0,
-      "tick_width": 0.6,
-      "spine_width": 0.7
+      "line_width": 1.05,
+      "marker_size": 3.6,
+      "tick_width": 0.55,
+      "spine_width": 0.65
     },
     "zh_half": {
       "font": "Microsoft YaHei",
@@ -94,10 +98,10 @@
       "panel_title_pt": 8.0,
       "small_pt": 7.0,
       "min_pt": 7.0,
-      "line_width": 1.0,
-      "marker_size": 4.0,
-      "tick_width": 0.7,
-      "spine_width": 0.7,
+      "line_width": 1.05,
+      "marker_size": 3.6,
+      "tick_width": 0.55,
+      "spine_width": 0.65,
       "_note": "80 mm 半栏；任何渲染后小于 7 pt 的字都必须改布局，不许整体缩小。"
     },
     "en_half": {
@@ -115,10 +119,10 @@
       "panel_title_pt": 7.0,
       "small_pt": 6.0,
       "min_pt": 6.0,
-      "line_width": 0.9,
-      "marker_size": 3.8,
+      "line_width": 0.95,
+      "marker_size": 3.4,
       "tick_width": 0.5,
-      "spine_width": 0.7,
+      "spine_width": 0.6,
       "_note": "88 mm 半栏；Nature 允许 5 pt 地板，但本 skill 以 6 pt 为下限。"
     }
   },
@@ -218,6 +222,36 @@
       "#78D3F8",
       "#F08BB4"
     ],
-    "_note": "柱状图用浅而鲜艳的科研色：亮蓝/薄荷绿/暖黄/紫/天蓝/粉；不用深绿/深海军蓝。红仍留给阈值/警示。配细描边、无 hatch、墨色数值。"
+    "sequential_ramps": {
+      "ocean": {
+        "cmap": "YlGnBu",
+        "slice": [
+          0.28,
+          0.86
+        ]
+      },
+      "teal": {
+        "cmap": "PuBuGn",
+        "slice": [
+          0.3,
+          0.88
+        ]
+      },
+      "slate_blue": {
+        "cmap": "PuBu",
+        "slice": [
+          0.32,
+          0.88
+        ]
+      },
+      "warm": {
+        "cmap": "YlOrRd",
+        "slice": [
+          0.25,
+          0.85
+        ]
+      }
+    },
+    "_note": "柱状图用浅而鲜艳的科研色：亮蓝/薄荷绿/暖黄/紫/天蓝/粉；排序/分布柱图可选 sequential_ramps（YlGnBu 等裁掉近白低端）配细描边、无 hatch、墨色数值。"
   }
 }

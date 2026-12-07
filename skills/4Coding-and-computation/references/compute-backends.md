@@ -44,7 +44,10 @@ A 题就是这个形态：`run_all.py` 十几分钟；GPU 版本要重写内核�
 - 多个独立问（Q1/Q2/Q4 可并行；Q3 依赖 Q2）；
 - 几十–几百组参数扫描；
 - Monte Carlo / bootstrap / PSO 多次重启；
+- 交叉验证折/树模型评估（`--problem cv-ml` / `bootstrap`）：外层多进程并行，内层模型设 `n_jobs=1`，并按 `detect_compute.py` 输出的 `env_hints`（`OMP_NUM_THREADS=1`、`OPENBLAS_NUM_THREADS=1`、`MKL_NUM_THREADS=1`、`NUMEXPR_NUM_THREADS=1`）锁死单线程 BLAS，避免 Windows 多进程线程过载；
 - 独立网格/步长收敛实验。
+
+> **MILP/LP 求解器形态（`--problem milp` / `lp`）**：单个 HiGHS/OR-Tools/Gurobi 求解器内部已多线程并行，外层保持 `cpu-serial`（`workers=1`）并由求解器自用物理核线程；只有多组独立情景并行求解时，才改外层多进程并将求解器内部线程设为 1。
 
 写法：
 
@@ -66,8 +69,7 @@ with ProcessPoolExecutor(max_workers=workers) as ex:
 
 - **单一交付写者**：worker 只写 `_tmp/` 或 `code/outputs/<tag>.json` 这类按任务分开的文件；
   主进程最后串行合并，不在 worker 里写 `results/`、`figures/data`、manifest。
-- **内存按峰值算**：2D 轴对称稀疏 LU 的峰值在 SuperLU 分解阶段；默认
-  `max_workers ≤ 3`（实测 12 路全部 `MemoryError`/`SUPERLU_MALLOC`）。不要按稳态内存估。
+- **内存按峰值与可用量算**：并发上限优先按 `avail_ram_gb`（当前可用内存）而不是总物理内存估算；2D 轴对称稀疏 LU 的峰值在 SuperLU 分解阶段，默认 `max_workers ≤ 3`（实测 12 路全部 `MemoryError`/`SUPERLU_MALLOC`），不要按稳态内存估。
 - **确定性**：每个 worker 固定 seed；结果按 tag 排序后再合并。
 - **可续跑**：每完成一项立刻落盘；重跑读回已完成 tag 跳过（与 `fma-2d-parallelism-limit` 的约定一致）。
 
@@ -100,10 +102,12 @@ with ProcessPoolExecutor(max_workers=workers) as ex:
 python skills/4Coding-and-computation/scripts/detect_compute.py --problem 1d-pde
 python skills/4Coding-and-computation/scripts/detect_compute.py --problem 2d-pde
 python skills/4Coding-and-computation/scripts/detect_compute.py --problem monte-carlo --batch 200000
+python skills/4Coding-and-computation/scripts/detect_compute.py --problem cv-ml
+python skills/4Coding-and-computation/scripts/detect_compute.py --problem milp
 ```
 
-输出包含 CPU 物理/逻辑核、内存、GPU 型号/显存、`torch/cupy/jax` 是否真的能用 GPU，以及
-`recommended_backend` / `workers` / 理由。它不会安装任何东西。
+输出包含 CPU 物理/逻辑核、总内存与当前可用内存（`ram_gb` / `avail_ram_gb`）、GPU 型号/显存、`torch/cupy/jax` 是否真的能用 GPU，以及
+`recommended_backend` / `workers` / `env_hints` / 理由。它不会安装任何东西。
 
 ## 3. A 题实例
 

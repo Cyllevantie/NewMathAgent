@@ -94,6 +94,7 @@
 - 论文面全英文；中文只允许留在内部 reports、注释和代码标识符中。
 - 学术英语清楚、时态一致、段落有主题句；避免模板化 AI 套话、重复段落、空洞过渡。
 - 英文可用 `we/our`；不要套 CUMCM 的中文第一人称禁令，也不要写成口语。
+- 美赛修辞与结构参考 `skills/9Paper-writing/references/contest-writing-profiles.md`（Task-Mapped Summary、渐进式建模、假设三元组与后文闭环、建设性优缺点配对 `Transferability`）。
 - 不写内部工作流词、脚本名、路径、报告名、审计/门禁话术。
 - 章节顺序按模板；MCM 目录与实际标题一致；交叉引用能落到正确节/图/表。
 - 明显的机器翻译腔、整段重复、术语前后不一致 → `must`；影响理解或合规 → `fatal`。

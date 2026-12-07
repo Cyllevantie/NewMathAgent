@@ -14,6 +14,7 @@ groups）把视图一次交齐。本阶段只交**事实与结构**，不交视�
 视觉编码、面板、布局、宽高、配色全部由 ⑦ 决定；④ 不写 `recipe`、`panels`、
 `supported_encodings`、`layout`、`width_mm`、`height_mm`、`render`、`field_mapping`。
 manifest 里出现这些键直接判失败。
+- 若 ④ 在代码实现中新引入了 ② `METHODS.json` 未覆盖的新算法、新坐标系变换或复杂耦合策略，须在 `reports/IMPLEMENTATION_NOTES.json` 的 `added_methods` 中如实登记方法事实（并配 `implemented_as` / `where` 或 `status: "added_in_code"`），供 ⑦ 主动判断是否绘制机理/几何示意图；只写事实，不写图决策键。
 
 `studio.save_data(...)` 的调用口径：
 

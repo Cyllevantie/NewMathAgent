@@ -53,6 +53,16 @@ class ComposeTests(unittest.TestCase):
         atlas = [p["atlas"] for p in doc["figures"][0]["panels"]]
         self.assertEqual(atlas, ["D95", "D01"])
 
+    def test_max_panels_and_compact_layout_prevent_four_panel_expansion(self):
+        doc = _map()
+        out_capped = C.compose(doc, max_panels=2)
+        self.assertEqual(len(out_capped["figures"][0]["panels"]), 2)
+
+        compact = _map()
+        compact["figures"][0]["layout"] = {"mode": "side_by_side"}
+        out_compact = C.compose(compact)
+        self.assertEqual(len(out_compact["figures"][0]["panels"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

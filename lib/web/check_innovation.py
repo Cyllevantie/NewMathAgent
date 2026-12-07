@@ -390,10 +390,11 @@ def _check_schema(data, root: Path, issues):
                 )
             if not ({"closure", "optimization"} & lens_set):
                 issues.append(
-                    "`panel.lenses` 必须含 closure（闭合/输入过定）视角；"
+                    "`panel.lenses` 必须含 closure（闭合/一致性）视角；"
                     "纯优化/决策题可用 optimization 代替。"
-                    "题面输入常把同一物理量重复定义（如同一存量同时由两条关系定出），"
-                    "不查闭合就只能提出机制假设，提不出模型层贡献"
+                    "无论物理/机理题、数据/统计/评价题还是混合优化/决策题，常存在同一量或口径被多处重复定义、"
+                    "校准/删失/防泄漏/可辨识性或可行域/对偶/约束紧致性未闭合的问题，"
+                    "不查闭合就只能提出局部假设，提不出模型层贡献"
                 )
         candidates = panel.get("candidates")
         if not isinstance(candidates, int) or isinstance(candidates, bool) or candidates < 3:

@@ -2,9 +2,12 @@
 """P6.4: select a mechanism schematic from a claim description."""
 from __future__ import annotations
 
+import io
+import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -145,6 +148,77 @@ class MechanismSelectTests(unittest.TestCase):
             self.assertTrue(out.is_file())
             self.assertGreater(out.stat().st_size, 8_000)
 
+    def test_suggest_from_methods_scans_methods_and_added_methods(self):
+        methods_doc = {
+            "schema_version": 1,
+            "methods": [{
+                "method_id": "M-FVM",
+                "name": "径向控制体离散",
+                "kind": "numerical",
+                "problem": "Q1",
+                "statement": "采用同心圆控制体与径向离散进行有限体积积分。",
+                "objects": ["中心控制体", "环形微元"],
+                "relations": ["热湿通量平衡"],
+                "where_used": ["3.1"],
+            }],
+        }
+        notes_doc = {
+            "schema_version": 1,
+            "notes": [{
+                "method_id": "M-FVM",
+                "status": "implemented",
+                "implemented_as": "按径向网格展开有限体积步长",
+                "where": "code/q1.py:solve",
+            }],
+            "added_methods": [{
+                "method_id": "M-CODE-HEUR",
+                "name": "两阶段混合启发式重加权",
+                "kind": "algorithm",
+                "problem": "Q2",
+                "statement": "先构造候选集再进行多阶段迭代重加权与收敛判断。",
+                "objects": ["候选集", "权重向量"],
+                "relations": ["迭代更新"],
+                "where_used": ["4.2"],
+                "implemented_as": "在主求解器中新增两阶段重加权循环",
+                "where": "code/q2.py:reweight",
+            }],
+        }
+        doc = M.suggest_from_methods(methods_doc, notes_doc, profiles=self.profiles)
+        self.assertEqual(doc["method_count"], 2)
+        self.assertEqual(doc["suggested_count"], 2)
+        by_id = {s["method_id"]: s for s in doc["suggestions"]}
+        self.assertIn("spatial_boundary", by_id["M-FVM"]["triggers"])
+        self.assertIn("non_trivial_discretization", by_id["M-FVM"]["triggers"])
+        self.assertEqual(by_id["M-FVM"]["recommended_route"], "atlas_schematic")
+        self.assertTrue(by_id["M-FVM"]["template_matches"])
+        self.assertIn("added_code_algorithm", by_id["M-CODE-HEUR"]["triggers"])
+        self.assertIn(by_id["M-CODE-HEUR"]["recommended_route"], {"drawio_block", "atlas_schematic"})
+
+    def test_cli_scans_methods_and_notes_markdown(self):
+        with tempfile.TemporaryDirectory(prefix="mech_cli_") as td:
+            root = Path(td)
+            (root / "reports").mkdir()
+            (root / "reports" / "METHODS.json").write_text(json.dumps({
+                "schema_version": 1,
+                "methods": [{
+                    "method_id": "M-GEO",
+                    "name": "覆盖圆交集",
+                    "kind": "mechanism",
+                    "problem": "Q1",
+                    "statement": "两条无信号记录共同排除后，剩下的公共区域是两圆的交集。",
+                    "objects": ["圆 A", "圆 B"],
+                    "relations": ["交集"],
+                    "where_used": ["3.1"],
+                }],
+            }, ensure_ascii=False), encoding="utf-8")
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = M.main(["--root", str(root), "--markdown", "--out", "reports/mech_scan.json"])
+            self.assertEqual(rc, 0)
+            self.assertIn("M-GEO", buf.getvalue())
+            out = json.loads((root / "reports" / "mech_scan.json").read_text(encoding="utf-8"))
+            self.assertEqual(out["method_count"], 1)
+
     def test_mechanism_candidate_carries_ir_and_renders(self):
         claim = _claim("斜面上放一个物块，受重力、支持力与摩擦力，倾角 30°。")
         items = C.candidates_for_claim(claim, self.figures,
@@ -164,6 +238,77 @@ class MechanismSelectTests(unittest.TestCase):
             render_ir(ir, PROJECT, out)
             self.assertTrue(out.is_file())
             self.assertGreater(out.stat().st_size, 8_000)
+
+    def test_suggest_from_methods_scans_methods_and_added_methods(self):
+        methods_doc = {
+            "schema_version": 1,
+            "methods": [{
+                "method_id": "M-FVM",
+                "name": "径向控制体离散",
+                "kind": "numerical",
+                "problem": "Q1",
+                "statement": "采用同心圆控制体与径向离散进行有限体积积分。",
+                "objects": ["中心控制体", "环形微元"],
+                "relations": ["热湿通量平衡"],
+                "where_used": ["3.1"],
+            }],
+        }
+        notes_doc = {
+            "schema_version": 1,
+            "notes": [{
+                "method_id": "M-FVM",
+                "status": "implemented",
+                "implemented_as": "按径向网格展开有限体积步长",
+                "where": "code/q1.py:solve",
+            }],
+            "added_methods": [{
+                "method_id": "M-CODE-HEUR",
+                "name": "两阶段混合启发式重加权",
+                "kind": "algorithm",
+                "problem": "Q2",
+                "statement": "先构造候选集再进行多阶段迭代重加权与收敛判断。",
+                "objects": ["候选集", "权重向量"],
+                "relations": ["迭代更新"],
+                "where_used": ["4.2"],
+                "implemented_as": "在主求解器中新增两阶段重加权循环",
+                "where": "code/q2.py:reweight",
+            }],
+        }
+        doc = M.suggest_from_methods(methods_doc, notes_doc, profiles=self.profiles)
+        self.assertEqual(doc["method_count"], 2)
+        self.assertEqual(doc["suggested_count"], 2)
+        by_id = {s["method_id"]: s for s in doc["suggestions"]}
+        self.assertIn("spatial_boundary", by_id["M-FVM"]["triggers"])
+        self.assertIn("non_trivial_discretization", by_id["M-FVM"]["triggers"])
+        self.assertEqual(by_id["M-FVM"]["recommended_route"], "atlas_schematic")
+        self.assertTrue(by_id["M-FVM"]["template_matches"])
+        self.assertIn("added_code_algorithm", by_id["M-CODE-HEUR"]["triggers"])
+        self.assertIn(by_id["M-CODE-HEUR"]["recommended_route"], {"drawio_block", "atlas_schematic"})
+
+    def test_cli_scans_methods_and_notes_markdown(self):
+        with tempfile.TemporaryDirectory(prefix="mech_cli_") as td:
+            root = Path(td)
+            (root / "reports").mkdir()
+            (root / "reports" / "METHODS.json").write_text(json.dumps({
+                "schema_version": 1,
+                "methods": [{
+                    "method_id": "M-GEO",
+                    "name": "覆盖圆交集",
+                    "kind": "mechanism",
+                    "problem": "Q1",
+                    "statement": "两条无信号记录共同排除后，剩下的公共区域是两圆的交集。",
+                    "objects": ["圆 A", "圆 B"],
+                    "relations": ["交集"],
+                    "where_used": ["3.1"],
+                }],
+            }, ensure_ascii=False), encoding="utf-8")
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = M.main(["--root", str(root), "--markdown", "--out", "reports/mech_scan.json"])
+            self.assertEqual(rc, 0)
+            self.assertIn("M-GEO", buf.getvalue())
+            out = json.loads((root / "reports" / "mech_scan.json").read_text(encoding="utf-8"))
+            self.assertEqual(out["method_count"], 1)
 
 
 if __name__ == "__main__":

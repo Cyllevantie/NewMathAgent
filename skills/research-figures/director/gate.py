@@ -237,6 +237,27 @@ def issues(project_root: str | Path) -> list[str]:
     return out
 
 
+def panel_aspect_advisories(project_root: str | Path) -> dict:
+    """Return soft aspect advisories from ``check_panel_aspect`` (never raises)."""
+    root = Path(project_root)
+    figure_map = _find(root, MAP_NAMES)
+    panel_plan = _find(root, ("panel_plan.json",))
+    if figure_map is None or panel_plan is None:
+        return {"status": "NOT_APPLICABLE", "advisories": []}
+    try:
+        try:
+            import check_panel_aspect
+        except ModuleNotFoundError:
+            from director import check_panel_aspect
+        tax_root = root if (root / "skills" / "research-figures" / "atlas" / "taxonomy.json").is_file() else HERE.parents[2]
+        family_of = check_panel_aspect._taxonomy(tax_root)
+        res = check_panel_aspect.check(_read_json(figure_map), _read_json(panel_plan), family_of)
+        return {"status": "OK", "advisories": list(res.get("advisories") or []),
+                "counts": res.get("counts") or {}}
+    except Exception as exc:  # noqa: BLE001
+        return {"status": "ERROR", "advisories": [], "error": f"{type(exc).__name__}: {exc}"}
+
+
 def _utf8_stdio() -> None:
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -257,4 +278,5 @@ if __name__ == "__main__":
         "checker": "director_gate",
         "issues": issues(project),
         "polish_queue": check_polish_queue(project),
+        "panel_aspect": panel_aspect_advisories(project),
     }, ensure_ascii=True, indent=2))

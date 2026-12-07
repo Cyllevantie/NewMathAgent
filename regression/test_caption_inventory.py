@@ -114,6 +114,22 @@ class CaptionInventoryTests(unittest.TestCase):
         self.assertTrue(any("显式图号重复" in w for w in out["warnings"]))
         self.assertTrue(any("重复 \\label" in w for w in out["warnings"]))
 
+    def test_server_check_caption_duplicates_catches_and_passes(self):
+        from lib.web.server import _check_caption_duplicates
+        (self.root / "paper/sections/a.tex").write_text(
+            "\\paperfigure[0.8\\textwidth]{fig_main}{图 1：主图}{l1}\n"
+            "\\paperfigure[0.8\\textwidth]{fig_other}{图 1：副图}{l2}\n",
+            encoding="utf-8",
+        )
+        dups = _check_caption_duplicates(self.root)
+        self.assertTrue(any("figure_number" in d for d in dups))
+        (self.root / "paper/sections/a.tex").write_text(
+            "\\paperfigure[0.8\\textwidth]{fig_main}{图 1：主图}{l1}\n"
+            "\\paperfigure[0.8\\textwidth]{fig_other}{图 2：副图}{l2}\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(_check_caption_duplicates(self.root), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -138,6 +138,7 @@ def _design_section(map_doc: dict, plan_doc: dict | None) -> list[str]:
 
 DESIGN_HEADING = re.compile(r"^#{2,4}\s*设计检查")
 OUTSIDE_HEADING = re.compile(r"^#{2,4}\s*框外警告")
+ASPECT_HEADING = re.compile(r"^#{2,4}\s*宽高比提醒")
 FAMILY_HEADING = re.compile(r"^#{2,4}\s*家族覆盖")
 ANY_HEADING = re.compile(r"^#{1,4}\s+\S")
 
@@ -195,6 +196,49 @@ def refresh_outside(existing: str, section: str) -> str:
     """Replace the ``## 框外警告`` block generated from the warnings ledger."""
     return _replace_section(existing, OUTSIDE_HEADING, section,
                             before=FAMILY_HEADING)
+
+
+def refresh_aspect(existing: str, section: str) -> str:
+    """Replace the ``## 宽高比提醒`` block generated from ``check_panel_aspect``."""
+    return _replace_section(existing, ASPECT_HEADING, section,
+                            before=FAMILY_HEADING)
+
+
+def _aspect_section(map_doc: dict, plan_doc: dict | None) -> list[str]:
+    """Soft aspect advisories from ``check_panel_aspect`` (omitted when clean)."""
+    if not isinstance(plan_doc, dict):
+        return []
+    try:
+        tax = json.loads(TAXONOMY.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return []
+    family_of = {
+        str(row.get("index")): str(row.get("family") or "")
+        for row in (tax.get("figures") or [])
+        if isinstance(row, dict) and row.get("index")
+    }
+    try:
+        import check_panel_aspect
+        result = check_panel_aspect.check(map_doc, plan_doc, family_of)
+    except Exception:  # noqa: BLE001
+        return []
+    advisories = result.get("advisories") or []
+    if not advisories:
+        return []
+    lines = [
+        "## 宽高比提醒",
+        "",
+        "> 来自 `check_panel_aspect.py`：面板宽高比/表位占用的软提醒（不阻断，建议优先调小格或并排）。",
+        "",
+        "| where | code | message |",
+        "|---|---|---|",
+    ]
+    for row in advisories:
+        lines.append(
+            "| " + " | ".join(_cell(row.get(k)) for k in ("where", "code", "message")) + " |"
+        )
+    lines.append("")
+    return lines
 
 
 def _warning_records(warnings_doc) -> list[dict]:
@@ -272,6 +316,7 @@ def build(map_doc: dict, plan_doc: dict | None = None,
             lines += report_lines(figure)
     lines += _design_section(map_doc, plan_doc)
     lines += _outside_section(warnings_doc)
+    lines += _aspect_section(map_doc, plan_doc)
     lines += _family_coverage(map_doc)
     lines += _claim_type_coverage(map_doc, claims_doc)
     return "\n".join(lines).rstrip() + "\n"
@@ -301,9 +346,11 @@ def main(argv=None) -> int:
         if out.exists() and args.refresh_design:
             design = "\n".join(_design_section(map_doc, plan_doc)).strip()
             outside = "\n".join(_outside_section(warnings_doc)).strip()
+            aspect = "\n".join(_aspect_section(map_doc, plan_doc)).strip()
             existing = out.read_text(encoding="utf-8", errors="replace")
             existing = refresh_design(existing, design)
-            out.write_text(refresh_outside(existing, outside), encoding="utf-8")
+            existing = refresh_outside(existing, outside)
+            out.write_text(refresh_aspect(existing, aspect), encoding="utf-8")
             print(out)
             return 0
         if out.exists() and not args.force:

@@ -279,6 +279,30 @@ class FieldRendererTests(unittest.TestCase):
                         if getattr(artist, "get_array", lambda: None)() is not None]
                 self.assertIn("Greens", maps)
 
+    def test_update_plan_with_families_adds_cohesive_paper_families(self):
+        with tempfile.TemporaryDirectory(prefix="color_fam_") as td:
+            root = Path(td)
+            (root / "reports").mkdir()
+            figs = [
+                {"figure_id": "fig_q1", "section": "Q1",
+                 "panels": [{"panel_id": "a", "role": "hero", "atlas": "D69",
+                             "bundle": "b1", "field_map": {"series": {"x": "t", "y": ["A"], "label": ["A"]}}}]},
+                {"figure_id": "fig_q2", "section": "Q2",
+                 "panels": [{"panel_id": "a", "role": "hero", "atlas": "D72",
+                             "bundle": "b2", "field_map": {"categories": "c", "values": "v"}}]},
+            ]
+            path = plan_colors.update_plan(root, {"figures": figs}, with_families=True)
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            self.assertIn("color_families", saved)
+            fams = saved["color_families"]
+            self.assertEqual(fams["primary_family"], "C1")
+            self.assertEqual(fams["secondary_family"], "C4")
+            self.assertEqual(len(fams["assignments"]), 2)
+            # _parse() must still accept the extended color_plan.json cleanly
+            series, fields = plan_colors._parse(saved)
+            self.assertIn("A", series)
+            self.assertEqual(fields, {})
+
 
 if __name__ == "__main__":
     unittest.main()

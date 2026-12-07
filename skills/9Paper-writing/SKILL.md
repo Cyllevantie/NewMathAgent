@@ -22,7 +22,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 |---|---|---|---|---|
 | 1. 模板与结构装配 | `reports/INTAKE.json`、`ANALYSIS_MODELING_REPORT.md`、`TASK_CONTRACT.json` | `paper/paper-structure.tex`、`paper/structure.json`、`paper/code-listings.tex`（APMCM） | `python -m lib.paper_structure assemble/check` | 结构或 `problem_count` 错由 **⑨ 修输入重装配**；不手改生成物 |
 | 2. 英文计划与术语 | `CLAIMS.json`、`DATA_MANIFEST.json`、`PAPER_TERMS.json` | `reports/PAPER_CONTENT_PLAN.json`、`reports/PAPER_TERMS.json` | `python -m lib.paper_content scaffold/terms/check --root . --stage write` | 未解析术语或计划未 `final` 由 **⑨ 补齐** |
-| 3. 写作与图表/骨架 | `RESULTS_REPORT.md`、`FIGURE_PLAN.md`、`IMPLEMENTATION_AUDIT.json`、`INNOVATION_*.json` | `reports/WRITING_PLAN.md`、`paper/sections/*.tex`、`paper/blocks/*.tex`、`reports/INNOVATION_PAPER.json` | `check_skeleton.py --stage write`、`check_figure_plan.py --stage write`、`check_innovation.py --stage write`、`lib.result_contract audit --rendered`、`lib.problem_contract --stage write` | 骨架/用词/图计划/台账漏记由 **⑨ 就地修**；上游数值错写 `HANDBACK` |
+| 3. 写作与图表/骨架 | `RESULTS_REPORT.md`、`FIGURE_PLAN.md`、`FIGURE_STORYBOARD.md`（若存在）、`IMPLEMENTATION_AUDIT.json`、`INNOVATION_*.json` | `reports/WRITING_PLAN.md`、`paper/sections/*.tex`、`paper/blocks/*.tex`、`reports/INNOVATION_PAPER.json` | `check_skeleton.py --stage write`、`check_figure_plan.py --stage write`、`check_innovation.py --stage write`、`lib.result_contract audit --rendered`、`lib.problem_contract --stage write` | 骨架/用词/图计划/台账漏记由 **⑨ 就地修**；上游数值错写 `HANDBACK` |
 | 4. 摘要与写后审稿 | 正文全稿、`results/registry.json`、`config/publication.json` | `paper/blocks/abstract.tex` 或 `summary.tex`、`reports/PAPER_QA_REVIEW.md`、`reports/CITATION_CHECK.md` | `python -m lib.publication map`、`python -m lib.publication report` | 摘要填充率 `< hard` 由 **⑨ 补实质内容** |
 | 5. 交付层收尾 | 全部提交文件、`reports/AI_TOOL_USAGE.json` | `reports/SUBMISSION_MANIFEST.json`、`paper/sections/A1_materials.tex`、`运行说明.md`、`paper/ai_tools/*.pdf` | `python -m lib.delivery precheck --groups manifest,items,required,checklist` | 清单/末页表不一致由 **⑨ 修**；版式溢出交 **⑭** |
 
@@ -37,7 +37,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 | 步骤 4–7：撰写各节、参考文献、摘要、写后审稿面板与交付收尾 | [references/writing-workflow-drafting.md](references/writing-workflow-drafting.md) |
 | 正文用词红线、关键词加粗、创新台账、提交清单与末页清单表 | [references/editorial-and-delivery.md](references/editorial-and-delivery.md) |
 | 交稿前编辑复核、LaTeX 排版细节与可选图风格参考 | [references/latex-and-self-review.md](references/latex-and-self-review.md) |
-| 英文论文 / 美赛 / 亚太赛 / 证据表 / QA / AI 工具使用说明 | [references/english-writing.md](references/english-writing.md) · [references/apmcm-format.md](references/apmcm-format.md) · [references/evidence-tables.md](references/evidence-tables.md) · [references/paper-qa.md](references/paper-qa.md) · [references/ai-tools-pdf.md](references/ai-tools-pdf.md) · [references/audience-documents.md](references/audience-documents.md) |
+| 英文论文 / 美赛 / 亚太赛 / 证据表 / QA / AI 工具使用说明 | [references/contest-writing-profiles.md](references/contest-writing-profiles.md) · [references/english-writing.md](references/english-writing.md) · [references/apmcm-format.md](references/apmcm-format.md) · [references/evidence-tables.md](references/evidence-tables.md) · [references/paper-qa.md](references/paper-qa.md) · [references/ai-tools-pdf.md](references/ai-tools-pdf.md) · [references/audience-documents.md](references/audience-documents.md) |
 
 ## 结构化数值与独立校验
 
@@ -52,7 +52,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 - 坐标表的表注必须解释列义/换算（如变换坐标、时变边界），尤其是 `header_ambiguous=true` 的表；
 - 事件方法段必须写出契约要求的粗步长/细化步长；
-- 交付窗口必须写明“表覆盖哪个时间窗 / 全过程由哪一问承载”；
+- 交付窗口必须写明“表覆盖哪个时间窗 / 全过程对应的子问题”；
 - claim 的单位、绝对/相对口径、精度与误差依据（GCI/误差带），以及禁止把“四位小数”写成精度；
 - 图注/轴标题与图的字段绑定一致。
 

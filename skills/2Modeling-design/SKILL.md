@@ -69,7 +69,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
     `core（true/false）/ baseline_id / failure_mode / intervention / claim / predicted_delta /
     test / kill_if / primary_guard`；全篇最多 1 个 `core=true`。
   - `primary_guard` 只属于 innovation，声明主答案、量纲尺度、比较方式、容许变化与依据；
-    主答案超出护栏且无独立证据 → 不能 adopted。
+    主答案超出护栏且无独立证据 → 不能 adopted。区间尺度或近零主指标优先采用 `primary_guard` v2（`schema_version=2`）；负控制与 `kill_if` 须在定稿前完成可证伪性与数据尺度自检（见 `references/innovation-and-preregistration.md`）。
   - `kind="contribution"` 的 adopted 最多 3 条、`core` 必须 false；必须有
     `contribution / baseline_is_naive / contribution_evidence`，不要求 `primary_guard`。
   - 没有 adopted 时写 `no_adoption_reason`（为什么本题没有值得做的增量），不许空着。

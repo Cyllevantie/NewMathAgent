@@ -152,6 +152,46 @@ class HookLockTests(unittest.TestCase):
                              stage="analysis")
         self.assertEqual(rc, 0)
 
+    def test_post_tool_use_json_and_mechanism_checks(self):
+        # Copy check_mechanism_decisions.py into temp root
+        dst_script = self.root / "skills" / "7Route-diagram" / "scripts" / "check_mechanism_decisions.py"
+        dst_script.parent.mkdir(parents=True)
+        shutil.copy2(PROJECT / "skills" / "7Route-diagram" / "scripts" / "check_mechanism_decisions.py", dst_script)
+        reports = self.root / "reports"
+        reports.mkdir()
+
+        def _post(rel_path: str):
+            ev = {"hook_event_name": "PostToolUse", "tool_name": "Write",
+                  "tool_input": {"file_path": rel_path}, "cwd": str(self.root),
+                  "session_id": "hook-post-test"}
+            env = os.environ.copy()
+            env["PYTHONIOENCODING"] = "utf-8"
+            return subprocess.run(
+                [sys.executable, str(self.root / "runtime" / "hooks" / "fma_hook.py")],
+                input=json.dumps(ev, ensure_ascii=False), capture_output=True,
+                text=True, encoding="utf-8", errors="replace", env=env,
+                cwd=str(self.root), timeout=30)
+
+        # 1) Invalid JSON syntax -> additionalContext warning, rc=0
+        (reports / "METHODS.json").write_text("{bad json", encoding="utf-8")
+        p1 = _post("reports/METHODS.json")
+        self.assertEqual(p1.returncode, 0)
+        self.assertIn("JSON 语法错误", p1.stdout)
+
+        # 2) Valid JSON but invalid METHODS schema -> check_mechanism_decisions warning, rc=0
+        (reports / "METHODS.json").write_text(json.dumps({"schema_version": 2, "methods": []}), encoding="utf-8")
+        p2 = _post("reports/METHODS.json")
+        self.assertEqual(p2.returncode, 0)
+        self.assertIn("check_mechanism_decisions(analysis)", p2.stdout)
+
+        # 3) Valid METHODS.json -> clean empty stdout, rc=0
+        (reports / "METHODS.json").write_text(json.dumps({
+            "schema_version": 1, "methods": [], "no_methods_reason": "no complex mechanisms in this toy problem"
+        }), encoding="utf-8")
+        p3 = _post("reports/METHODS.json")
+        self.assertEqual(p3.returncode, 0)
+        self.assertEqual(p3.stdout.strip(), "")
+
 
 if __name__ == "__main__":
     unittest.main()

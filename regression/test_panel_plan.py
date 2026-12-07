@@ -726,6 +726,31 @@ class PanelPlanTests(unittest.TestCase):
                          ["F1", "F2", "F3"])
         self.assertIn("混排预算", " ".join(result["advisories"]))
 
+    def test_single_and_side_by_side_main_figures_exempt_from_duplicate_signature(self):
+        single_doc = {
+            "schema_version": 1,
+            "figures": [
+                {"figure_id": "F1", "figure_level": "main", "primary_claim": "C1",
+                 "width_mm": 160, "height_mm": 100,
+                 "layout": {"mode": "single"},
+                 "panels": [{"panel_id": "a", "role": "hero", "claim_id": "C1",
+                             "atlas": "D69", "fields": ["x"], "why": "主证据。"}]},
+                {"figure_id": "F2", "figure_level": "main", "primary_claim": "C2",
+                 "width_mm": 160, "height_mm": 100,
+                 "layout": {"mode": "single"},
+                 "panels": [{"panel_id": "a", "role": "hero", "claim_id": "C2",
+                             "atlas": "D14", "fields": ["y"], "why": "主证据。"}]},
+            ],
+        }
+        single_plan = B.build(_claims(), single_doc)
+        self.assertTrue(P.check(single_doc, single_plan)["ok"])
+
+        pair_doc = _map(second=True)
+        pair_doc["figures"][0]["layout"] = {"mode": "side_by_side", "gap_mm": 10}
+        pair_doc["figures"][1]["layout"] = {"mode": "side_by_side", "gap_mm": 10}
+        pair_plan = B.build(_claims(), pair_doc)
+        self.assertTrue(P.check(pair_doc, pair_plan)["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

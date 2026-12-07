@@ -25,7 +25,9 @@ REPORT_REL = "reports/DRAWIO_REPORT.md"
 # category or a diagram form this checker has never seen.  Only the decision
 # vocabulary (`draw`/`integrate`/`merge`/`skip`) and the necessity scale are
 # fixed, because those drive routing and anti-padding.
-NOTE_STATUSES = {"implemented", "equivalent", "deviates", "not_implemented"}
+NOTE_STATUSES = {
+    "implemented", "equivalent", "deviates", "not_implemented", "added_in_code",
+}
 NECESSITIES = {"high", "medium", "low"}
 DECISION_FORBIDDEN = {
     "decision", "decisions", "draw", "skip", "merge", "integrate",
@@ -160,7 +162,7 @@ def _validate_note_row(row, label: str, issues: list[dict], *,
             "implementation_status_invalid", label,
             f"`status` 非法：{status!r}（合法值 {sorted(NOTE_STATUSES)}）",
         ))
-    if status in {"implemented", "equivalent", "deviates"}:
+    if status in {"implemented", "equivalent", "deviates", "added_in_code"}:
         if not _text(row.get("implemented_as"), 4):
             issues.append(_issue("implementation_as_missing", label,
                                  "`implemented_as` 必须写代码实际怎么实现"))
@@ -219,6 +221,63 @@ def validate_methods(root: str | Path, *, required: bool = False) -> tuple[dict,
     return index, issues, advisories
 
 
+def _validate_added_methods(doc: dict, methods: dict, notes_index: dict,
+                            issues: list[dict]) -> dict[str, dict]:
+    raw = doc.get("added_methods")
+    if raw is None:
+        return {}
+    if not isinstance(raw, list):
+        issues.append(_issue("added_methods_not_list", NOTES_REL,
+                             "`added_methods` 必须是数组"))
+        return {}
+    added: dict[str, dict] = {}
+    for pos, row in enumerate(raw, 1):
+        label = f"{NOTES_REL} / added_methods[{pos}]"
+        mid = _validate_method_row(row, label, issues)
+        if not mid:
+            continue
+        if mid in methods:
+            issues.append(_issue("added_method_duplicate", label,
+                                 f"added_methods 与 METHODS.json 重复：{mid}"))
+            continue
+        if mid in added:
+            issues.append(_issue("method_id_duplicate", label,
+                                 f"method_id 重复：{mid}"))
+            continue
+        note_row = notes_index.get(mid) or {}
+        impl = row.get("implementation") if isinstance(row.get("implementation"), dict) else {}
+        has_inline = _text(row.get("implemented_as"), 4) and _text(row.get("where"), 3)
+        has_impl_obj = _text(impl.get("implemented_as"), 4) and _text(impl.get("where"), 3)
+        has_note = (str(note_row.get("status") or "").strip() == "added_in_code"
+                    and _text(note_row.get("implemented_as"), 4)
+                    and _text(note_row.get("where"), 3))
+        if not (has_inline or has_impl_obj or has_note):
+            issues.append(_issue(
+                "added_method_implementation_missing", label,
+                "added_methods 必须写 `implemented_as` + `where`，"
+                "或在 `notes` 配一条 `status=added_in_code` 的实现说明",
+            ))
+        added[mid] = row
+    return added
+
+
+def _added_methods_from_notes(root: Path) -> dict[str, dict]:
+    doc, _ = _load(root, NOTES_REL)
+    if not isinstance(doc, dict):
+        return {}
+    raw = doc.get("added_methods")
+    if not isinstance(raw, list):
+        return {}
+    out: dict[str, dict] = {}
+    for row in raw:
+        if not isinstance(row, dict):
+            continue
+        mid = str(row.get("method_id") or "").strip()
+        if mid and _ID_RX.match(mid):
+            out[mid] = row
+    return out
+
+
 def validate_notes(root: str | Path, methods: dict, *,
                    required: bool = False) -> tuple[dict, list, list]:
     root = Path(root)
@@ -243,6 +302,8 @@ def validate_notes(root: str | Path, methods: dict, *,
         issues.append(_issue("schema_version_invalid", NOTES_REL,
                              "schema_version 必须为 1"))
     rows = doc.get("notes")
+    if rows is None and doc.get("added_methods") is not None:
+        rows = []
     if not isinstance(rows, list):
         issues.append(_issue("notes_not_list", NOTES_REL, "`notes` 必须是数组"))
         return {}, issues, advisories
@@ -257,9 +318,10 @@ def validate_notes(root: str | Path, methods: dict, *,
                                  f"method_id 重复：{mid}"))
             continue
         index[mid] = row
-    if methods:
+    added = _validate_added_methods(doc, methods, index, issues)
+    if methods or added:
         missing = sorted(set(methods) - set(index))
-        extra = sorted(set(index) - set(methods))
+        extra = sorted(set(index) - set(methods) - set(added))
         if missing:
             issues.append(_issue(
                 "implementation_coverage_missing", NOTES_REL,
@@ -268,7 +330,7 @@ def validate_notes(root: str | Path, methods: dict, *,
         if extra:
             issues.append(_issue(
                 "implementation_unknown_method", NOTES_REL,
-                f"实现说明引用了 METHODS.json 里不存在的方法：{extra}",
+                f"实现说明引用了 METHODS.json / added_methods 里不存在的方法：{extra}",
             ))
     return index, issues, advisories
 
@@ -774,9 +836,11 @@ def check(root: str | Path, stage: str = "drawio") -> dict:
         return {"checker": "mechanism_decisions", "issues": issues,
                 "advisories": advisories, "counts": counts,
                 "issue_count": len(issues), "ok": not issues}
+    added_methods = _added_methods_from_notes(root)
+    expected_methods = {**methods, **added_methods}
     inventory_path = root / INVENTORY_REL
     decisions_path = root / DECISIONS_REL
-    if not methods and not inventory_path.is_file() and not decisions_path.is_file():
+    if not expected_methods and not inventory_path.is_file() and not decisions_path.is_file():
         advisories.append(_issue(
             "mechanism_inventory_absent", INVENTORY_REL,
             "没有方法清单/机理图决策；legacy 工作区或本题确实没有方法级图。",
@@ -784,7 +848,7 @@ def check(root: str | Path, stage: str = "drawio") -> dict:
         return {"checker": "mechanism_decisions", "issues": issues,
                 "advisories": advisories, "counts": counts,
                 "issue_count": len(issues), "ok": not issues}
-    inventory, inv_issues, inv_advisories = validate_inventory(root, methods)
+    inventory, inv_issues, inv_advisories = validate_inventory(root, expected_methods)
     issues.extend(inv_issues)
     advisories.extend(inv_advisories)
     decisions, dec_issues, dec_advisories = validate_decisions(root, inventory)

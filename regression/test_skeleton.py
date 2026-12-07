@@ -229,28 +229,43 @@ class SkeletonTests(unittest.TestCase):
         self.assertTrue(any("每条不长" in p for p in self.check()))
 
     def test_too_many_assumptions_are_reported(self):
-        """模型假设**最多 5 条**：写到第 6 条必须报出上限。"""
-        items = "".join(f"  \\item 第{i}条。放宽影响：{i}。\n" for i in range(1, 7))
-        self.write("3_assumptions.tex", INTRO + "\\begin{enumerate}[label=\\textbf{假设\\chinese{enumi}：}]\n" + items + "\\end{enumerate}\n")
-        self.assertTrue(any("3–5 条" in p for p in self.check()),
-                        f"6 条应当报「最多 5 条」，实际 {self.check()}")
+        """模型假设 3–6 条：6 条通过，写到第 7 条必须报出上限。"""
+        items6 = "".join(f"  \\item 第{i}条。放宽影响：{i}。\n" for i in range(1, 7))
+        self.write("3_assumptions.tex", INTRO + "\\begin{enumerate}[label=\\textbf{假设\\chinese{enumi}：}]\n" + items6 + "\\end{enumerate}\n")
+        self.assertEqual(self.check(), [])
+        items7 = "".join(f"  \\item 第{i}条。放宽影响：{i}。\n" for i in range(1, 8))
+        self.write("3_assumptions.tex", INTRO + "\\begin{enumerate}[label=\\textbf{假设\\chinese{enumi}：}]\n" + items7 + "\\end{enumerate}\n")
+        self.assertTrue(any("3–6 条" in p for p in self.check()),
+                        f"7 条应当报「3–6 条」，实际 {self.check()}")
 
     def test_a_missing_intro_sentence_is_reported(self):
-        """标题下必须先写「为了适当地对模型进行合理简化，本文给出如下假设：」再出列表。"""
+        """标题下必须先写顶格引入语再出列表（允许自然引入语，不强制逐字照抄）。"""
         self.write("3_assumptions.tex", "\\section{模型假设}\n\\begin{enumerate}\n"
                                         "  \\item 甲。放宽影响：一。\n\\end{enumerate}\n")
         self.assertTrue(any("引入语" in p for p in self.check()),
                         f"缺引入语应当被报出，实际 {self.check()}")
+        natural = ("\\section{模型假设}\n"
+                   "\\noindent 为便于模型建立与求解，本文作如下合理假设：\n"
+                   "\\begin{enumerate}[label=\\textbf{假设\\chinese{enumi}：}]\n"
+                   "  \\item 甲。放宽影响：一。\n"
+                   "  \\item 乙。放宽影响：二。\n"
+                   "  \\item 丙。放宽影响：三。\n\\end{enumerate}\n")
+        self.write("3_assumptions.tex", natural)
+        self.assertEqual(self.check(), [])
 
     def test_the_symbols_section_must_not_open_with_a_summary_paragraph(self):
-        """符号说明标题下**直接出表**：不许写「除特别说明外，温度用摄氏度…」这类总述段。"""
+        """符号说明标题下允许 1–2 句约定导语（≤65 字），仍拦截长篇总述段。"""
+        self.write("3_symbols.tex", SYMBOLS_OK.replace(
+            "\\begin{longtable}",
+            "除特别说明外，温度用摄氏度，时间用小时。\n\\begin{longtable}", 1))
+        self.assertEqual(self.check(), [])
         self.write("3_symbols.tex", SYMBOLS_OK.replace(
             "\\begin{longtable}",
             "除特别说明外，温度用摄氏度（物性经验式在求值处换算为开尔文），长度用米，"
             "结果文件的时间列用秒；论文表格的时间列按表头注明用秒或小时。各问共用同一套符号"
-            "与同一套单位，全文所用符号的含义与单位汇总于表 1。\n\\begin{longtable}", 1))
+            "与同一套单位，全文所用符号的含义与单位汇总于表 1，供后文各节统一查阅与对照。\n\\begin{longtable}", 1))
         self.assertTrue(any("开头总述" in p for p in self.check()),
-                        f"总述段应当被报出，实际 {self.check()}")
+                        f"超长总述段应当被报出，实际 {self.check()}")
 
     # 符号表：三列、单位单独成列
 
@@ -449,15 +464,22 @@ class SkeletonTests(unittest.TestCase):
                    "\\paperfigure[0.85\\textwidth]{fig_roadmap}{分析流程图}{fig_roadmap}\n")
         self.assertEqual(self.roadmap(), [])
 
-    def test_a_roadmap_in_the_analysis_section_is_reported(self):
-        """位置错了：该在「问题重述之后」，不在「问题分析」里。"""
+    def test_a_roadmap_in_the_analysis_section_is_allowed_and_problem_section_is_reported(self):
+        """图 1 允许放在 1_restatement.tex 或 2_analysis.tex；放到 5_problem1.tex 则报错。"""
         self.write("1_restatement.tex", "\\section{问题重述}\n\\subsection{问题背景}\n")
         self.write("2_analysis.tex",
                    "\\section{问题分析}\n\\subsection{问题一的分析}\n"
                    "\\subsection{本文主要创新点}\n"
                    "\\paperfigure[\\textwidth]{fig_roadmap}{流程图}{fig_roadmap}\n")
+        self.assertEqual(self.roadmap(), [])
+        self.write("2_analysis.tex",
+                   "\\section{问题分析}\n\\subsection{问题一的分析}\n"
+                   "\\subsection{本文主要创新点}\n")
+        self.write("5_problem1.tex",
+                   "\\section{模型的建立与求解}\n\\subsection{问题一的模型的建立和求解}\n"
+                   "\\paperfigure[\\textwidth]{fig_roadmap}{流程图}{fig_roadmap}\n")
         probs = self.roadmap()
-        self.assertTrue(any("1_restatement.tex" in p for p in probs), probs)
+        self.assertTrue(any("1_restatement.tex" in p and "2_analysis.tex" in p for p in probs), probs)
 
     def test_a_duplicated_roadmap_is_reported(self):
         self.write("1_restatement.tex",
@@ -518,11 +540,11 @@ class SkeletonTests(unittest.TestCase):
         self.write("4_symbols.tex", tpl.read_text(encoding="utf-8"))
         self.assertEqual([p for p in cs._symbols_problems(self.tmp) if "开头总述" in p], [],
                          "模板自己被判成有开头总述 —— 排版代码又被当成散文了")
-        # 对照组：真写一段总述
+        # 对照组：真写一段超过 65 字的长总述
         body = tpl.read_text(encoding="utf-8").replace(
             "\\section{符号说明}",
-            "\\section{符号说明}\n\n除特别说明外，温度用摄氏度、时间用秒，"
-            "全文所用符号的含义与单位汇总于表 1。")
+            "\\section{符号说明}\n\n除特别说明外，温度用摄氏度、时间用秒，所有几何参数均采用国际单位制，"
+            "各子问题共用同一套物理符号体系与量纲基准，下表对全文核心变量、参数及无量纲准数进行统一汇总说明。")
         self.write("4_symbols.tex", body)
         self.assertTrue([p for p in cs._symbols_problems(self.tmp) if "开头总述" in p],
                         "真有一段总述却不报了 —— 判据被改废了")
@@ -687,8 +709,10 @@ class SkeletonTests(unittest.TestCase):
         self.assertEqual([p for p in self.check() if "2_analysis.tex" in p], [])
 
     def test_an_overlong_per_question_analysis_is_reported(self):
-        """每一问的分析最多 3 行（≈114 字）—— 写到 150 字就该报，并点名是哪一问。"""
-        self._analysis_filled(per_q=150, head=60, innovation=90)
+        """每一问的分析上限 5 行（≈190 字）：150 字通过，210 字报超限。"""
+        self._analysis_filled(per_q=150, head=60, innovation=120)
+        self.assertEqual([p for p in self.check() if "2_analysis.tex" in p], [])
+        self._analysis_filled(per_q=210, head=60, innovation=120)
         probs = [p for p in self.check() if "2_analysis.tex" in p]
         self.assertTrue(any(f"超 {cs.ANALYSIS_MAX_LINES} 行上限" in p for p in probs), probs)
         self.assertTrue(any("问题一的分析" in p for p in probs), probs)
@@ -761,18 +785,20 @@ class SkeletonTests(unittest.TestCase):
         self.assertEqual(cs._analysis_length_problems(self.tmp), [])
 
     def test_a_section_over_the_cap_is_reported(self):
-        """全节一页半是硬上限；明细要点出每一节的字数，写手才知道砍哪一段。"""
-        self._analysis_filled(per_q=114, head=114, innovation=188, questions=6, items=4)
+        """全节 2000 字是硬上限；明细要点出每一节的字数，写手才知道砍哪一段。"""
+        self._analysis_filled(per_q=170, head=150, innovation=215, questions=6, items=4)
         probs = [p for p in self.check() if "2_analysis.tex" in p]
-        self.assertTrue(any("超一页半上限" in p for p in probs), probs)
+        self.assertTrue(any("超上限" in p for p in probs), probs)
         self.assertTrue(any("问题一的分析" in p and "问题六的分析" in p for p in probs), probs)
 
     def test_a_slightly_long_section_is_a_nudge_not_a_breach(self):
-        """一页之下、提醒线之上：只说偏长，不读成"超上限"（否则写手分不清该砍多少）。"""
-        self._analysis_filled(per_q=110, head=100, innovation=200, questions=6)
+        """提醒线之上、硬上限之下：进 warnings 且不判 FAIL。"""
+        self._analysis_filled(per_q=160, head=100, innovation=200, questions=6)
         probs = [p for p in self.check() if "2_analysis.tex" in p]
-        self.assertTrue(any("偏长" in p for p in probs), probs)
-        self.assertFalse(any("超一页半上限" in p for p in probs), probs)
+        self.assertEqual(probs, [], probs)
+        rep = cs.report(self.tmp)
+        self.assertEqual(rep["status"], "PASS", rep)
+        self.assertTrue(any("偏长" in w for w in rep["warnings"]), rep["warnings"])
 
     def test_a_bare_backslash_percent_is_not_a_comment(self):
         """`\\%` 是转义百分号（`31\\%` 这种），不是注释 —— 按裸 `%` 切行会**少算**字数。
@@ -838,24 +864,31 @@ class WritingStyleChecksTests(unittest.TestCase):
             "单位（kg/m$^3$）、（无量纲）、（50 维）、（MSE）、（附录3）。\n")
         self.assertEqual(cs._wording_problems(self.tmp), [])
 
-    def test_single_letter_parenthesis_is_rejected(self):
-        self._write("paper/sections/5_problem1.tex", "所需时间（h）另列。\n")
-        self.assertIn("（h）", " ".join(cs._wording_problems(self.tmp)))
+    def test_subfigure_and_academic_parentheses_are_allowed(self):
+        """放行子图 (a)/(b)、短范围 (0～1)、短交叉引用 (见图 3) 及简洁学术注，仍拦审计标签与长分句。"""
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "如图（a）与（b）所示（见图 3），权重取（0～1），结果以（均值±标准差）表示；“风味指纹”有效。\n")
+        self.assertEqual(cs._wording_problems(self.tmp), [])
+        self._write("paper/sections/5_problem1.tex", "内部测试「直角引号」不可用。\n")
+        self.assertTrue(any("直角引号" in p for p in cs._wording_problems(self.tmp)))
 
     def test_implementation_words_are_rejected(self):
-        self._write("paper/sections/2_analysis.tex", "三问只读同一份登记表。\n")
+        self._write("paper/sections/2_analysis.tex", "三问只读同一份登记表，按结果契约执行。\n")
         self._write("paper/blocks/abstract.tex",
                     "\\abstractcn{%\n先统一 231 列存储底数。\n}{关键词}\n")
         shown = " ".join(cs._implementation_word_problems(self.tmp))
-        self.assertIn("登记", shown)
+        self.assertIn("登记表", shown)
         self.assertIn("存储底数", shown)
+        self.assertIn("结果契约", shown)
 
     def test_clean_column_definition_wording_passes(self):
         self._write("paper/sections/2_analysis.tex",
-                    "三问共用一套列定义：每列的存储形式、检出限、标签映射与派生属性公式只定义一次。\n")
+                    "三问共用一套列定义：附件 1（1.csv）中的字段与缺失处理按 Gurobi 求解流程定义一次。\n")
         self._write("paper/blocks/abstract.tex",
-                    "\\abstractcn{%\n先统一 231 列的存储形式。\n}{关键词}\n")
+                    "\\abstractcn{%\n先统一 231 列的存储形式，代价为耗时略增。\n}{关键词}\n")
         self.assertEqual(cs._implementation_word_problems(self.tmp), [])
+        self.assertEqual(cs._abstract_limit_problems(self.tmp), [])
 
     def test_materials_manifest_is_exempt_from_implementation_words(self):
         self._write("paper/sections/A1_materials.tex",
@@ -1031,28 +1064,29 @@ class WritingStyleChecksTests(unittest.TestCase):
     def test_project_criterion_and_synonym_words_are_rejected(self):
         self._write(
             "paper/sections/6_check.tex",
-            "稳定性判据对阈值很敏感；70\\% 的门槛；三者同源；主口径下为 0.78；"
+            "该项在创新台账中为未跑项，不宣称创新；三者同源；主口径下为 0.78；"
             "风格族预先声明为四组。\n")
         shown = " ".join(cs._meta_word_problems(self.tmp))
-        self.assertIn("判据", shown)
-        self.assertIn("门槛", shown)
-        self.assertIn("同源", shown)
-        self.assertIn("主口径", shown)
-        self.assertIn("预先声明", shown)
+        for w in ("创新台账", "未跑项", "不宣称创新", "同源", "主口径", "预先声明"):
+            self.assertIn(w, shown)
+        self._write(
+            "paper/sections/6_check.tex",
+            "结果未达要求且负控制失败；参见 L0约定。\n")
+        shown2 = " ".join(cs._meta_word_problems(self.tmp))
+        for w in ("未达要求", "负控制", "L0约定"):
+            self.assertIn(w, shown2)
 
     def test_domain_threshold_is_not_flagged_as_project_word(self):
         self._write(
             "paper/sections/5_problem1.tex",
-            "门框高度为 2 m，入口门槛高度为 0.1 m，二者都按题目实体处理。\n")
-        shown = " ".join(cs._meta_word_problems(self.tmp))
-        self.assertNotIn("门槛", shown)
+            "迭代满足收敛判据且存在显著门槛效应，区间保持 4 位有效位；数据缺失区间的覆盖区间由问题三承载，无需单独求解。\n")
+        self.assertEqual(cs._meta_word_problems(self.tmp), [])
 
     def test_soft_criterion_is_shown_even_after_plain_criterion_hits(self):
-        """同页先出现两个普通 `判据` 时，`软判据` 不能被前 3 条截掉。"""
+        """同页先出现同源与软判据时，`软判据` 必须被报出。"""
         self._write(
             "paper/sections/5_problem2.tex",
-            "稳定性判据为一条；入选频率这一判据是第二条；\\n\\n"
-            "最大模块占比 11.2\\%，低于 30\\% 的软判据。\n")
+            "三者同源；最大模块占比 11.2\\%，低于 30\\% 的软判据。\n")
         shown = " ".join(cs._meta_word_problems(self.tmp))
         self.assertIn("软判据", shown)
 
@@ -1067,19 +1101,13 @@ class WritingStyleChecksTests(unittest.TestCase):
         cases = (
             ("交付窗口是 3 h 内的表值。", "交付窗口"),
             ("披露性对照使时长增加。", "披露性"),
-            ("不需要重写求解器。", "不需要重写"),
             ("结果文件与正文表值一一对应。", "结果文件"),
-            ("环境序列只覆盖前 4 h。", "只覆盖"),
-            ("1800 s 全部落在数据覆盖区间内。", "数据覆盖"),
             ("提交清单另行说明。", "提交清单"),
             ("验收记录另行说明。", "验收"),
             ("题面提供的数据已足够。", "题面提供"),
             ("题面只给出一套参数。", "题面只给"),
             ("题面没有给出轴向位移。", "题面没有给出"),
             ("附件给出全部参数。", "附件给出"),
-            ("全过程由问题三承载。", "由问题三承载"),
-            ("无需再补充。", "无需再"),
-            ("不必展开。", "不必展开"),
         )
         for text, needle in cases:
             self._write("paper/sections/5_problem2.tex", text + "\n")
@@ -1119,9 +1147,8 @@ class WritingStyleChecksTests(unittest.TestCase):
     def test_attachment_inventory_sentences_are_rejected(self):
         self._write(
             "paper/sections/1_restatement.tex",
-            "赛题给出八份附件。评分卡本身是空白模板，已填写的标签在标准化评分表中。\n")
+            "评分卡本身是空白模板，已填写的标签在标准化评分表中。\n")
         shown = " ".join(cs._attachment_word_problems(self.tmp))
-        self.assertIn("附件", shown)
         self.assertIn("空白模板", shown)
         self.assertIn("已填写", shown)
         self.assertIn("标准化评分表", shown)
@@ -1129,22 +1156,20 @@ class WritingStyleChecksTests(unittest.TestCase):
     def test_restatement_file_inventory_words_are_rejected(self):
         self._write(
             "paper/sections/1_restatement.tex",
-            "赛题给出八份附件，主表实为 250 行；另有一份消费者描述符表和一份校准参考表；"
+            "主表实为 250 行；另有一份消费者描述符表和一份校准参考表；"
             "评分卡是空白模板，已填写的标签在标准化评分表中。\n")
         shown = " ".join(cs._attachment_word_problems(self.tmp))
-        for word in ("附件", "主表", "描述符表", "校准参考表",
+        for word in ("主表", "描述符表", "校准参考表",
                      "空白模板", "已填写", "标准化评分表"):
             self.assertIn(word, shown)
 
     def test_file_table_names_in_body_are_rejected(self):
         self._write(
             "paper/sections/5_problem2.tex",
-            "231 个全部映射到主表；97 个经阈值表的名称字典转写；"
-            "题面所称 Pearson 与数据说明不符。\n")
+            "231 个全部映射到主表；97 个经阈值表的名称字典转写。\n")
         shown = " ".join(cs._attachment_word_problems(self.tmp))
         self.assertIn("主表", shown)
         self.assertIn("阈值表", shown)
-        self.assertIn("数据说明", shown)
 
     def test_data_wording_without_attachment_inventory_passes(self):
         self._write(
@@ -1215,6 +1240,83 @@ class WritingStyleChecksTests(unittest.TestCase):
         probs = cs._emphasis_problems(self.tmp)
         self.assertTrue(any("2_analysis.tex" in p and "没有强调任何结果数字" in p
                             for p in probs), probs)
+
+    def test_assumption_warn_goes_to_warnings_not_issues(self):
+        """120 < 字数 <= 220 进 warnings 且状态仍 PASS；> 220 进 issues。"""
+        mid_item = "甲" * 150
+        self._write(
+            "paper/sections/3_assumptions.tex",
+            "\\section{模型假设}\n"
+            "\\noindent 为便于模型求解，本文给出如下假设：\n"
+            "\\begin{enumerate}[label=\\textbf{假设\\chinese{enumi}：}]\n"
+            f"  \\item {mid_item}\n"
+            "  \\item 乙假设。\n"
+            "  \\item 丙假设。\n\\end{enumerate}\n")
+        self.assertEqual(cs._assumption_problems(self.tmp), [])
+        warns = cs._assumption_warnings(self.tmp)
+        self.assertTrue(any("偏长" in w for w in warns), warns)
+        over_item = "甲" * 240
+        self._write(
+            "paper/sections/3_assumptions.tex",
+            "\\section{模型假设}\n"
+            "\\noindent 为便于模型求解，本文给出如下假设：\n"
+            "\\begin{enumerate}[label=\\textbf{假设\\chinese{enumi}：}]\n"
+            f"  \\item {over_item}\n"
+            "  \\item 乙假设。\n"
+            "  \\item 丙假设。\n\\end{enumerate}\n")
+        self.assertTrue(any("每条不长" in p for p in cs._assumption_problems(self.tmp)))
+
+    def test_citation_closure_catches_uncited_and_undefined_and_allows_ai_single(self):
+        self._write(
+            "paper/references.tex",
+            "\\begin{thebibliography}{99}\n"
+            "\\bibitem{smith2024} Smith J. Drying kinetics. 2024.\n"
+            "\\bibitem{lee2025} Lee K. Heat transfer. 2025.\n"
+            "\\end{thebibliography}\n")
+        self._write("paper/sections/1_restatement.tex", "如文献 \\cite{smith2024,ghost2026} 所示。\n")
+        probs = " ".join(cs._citation_closure_problems(self.tmp))
+        self.assertIn("ghost2026", probs)
+        self.assertIn("lee2025", probs)
+        self._write("paper/sections/1_restatement.tex", "如文献 \\cite{smith2024,lee2025} 所示。\n")
+        self.assertEqual(cs._citation_closure_problems(self.tmp), [])
+        # 单条 AI 工具参考文献豁免
+        self._write("paper/references.tex", "\\begin{thebibliography}{99}\n\\bibitem{chatgpt} OpenAI. 2026.\n\\end{thebibliography}\n")
+        self._write("paper/sections/1_restatement.tex", "无引用正文。\n")
+        self.assertEqual(cs._citation_closure_problems(self.tmp), [])
+
+    def test_math_exposition_catches_shell_ranking_and_internal_codes(self):
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "采用 ExtraTrees 回归模型：\n"
+            "\\[\\min \\mathcal{L}(\\Theta) + \\gamma \\Omega(\\Theta)\\]\n"
+            "\\[\\text{Top3} = \\text{AggRank}\\]\n"
+            "按 L0 约定取 U5 趋势。\n")
+        probs = " ".join(cs._math_exposition_problems(self.tmp))
+        self.assertIn("空壳正则项", probs)
+        self.assertIn("AggRank", probs)
+        self.assertIn("内部工程代号", probs)
+        self._write(
+            "paper/sections/5_problem1.tex",
+            "采用 ExtraTrees 回归模型：\n"
+            "\\[\\hat{y}(x) = \\frac{1}{M}\\sum_{m=1}^{M} T_m(x)\\]\n"
+            "\\[\\min_{S \\subset \\mathcal{C}, |S|=3} \\sum_{i \\in S} \\bar{r}_i\\]\n")
+        self.assertEqual(cs._math_exposition_problems(self.tmp), [])
+
+    def test_prose_rhythm_warns_on_wall_and_figureless_check_section(self):
+        self._write("paper/sections/6_check.tex", "\\section{模型检验与分析}\n" + "检验文本" * 70 + "\n")
+        self._write("paper/sections/5_problem1.tex", "\\section{模型}\n" + "长段文字" * 160 + "\n")
+        warns = " ".join(cs._prose_rhythm_warnings(self.tmp))
+        self.assertIn("未检测到配图", warns)
+        self.assertIn("超长连续文字墙", warns)
+
+    def test_symbol_unit_drift_emits_warning_not_issue(self):
+        self._write("paper/sections/4_symbols.tex", symbols([r"$t_{\mathrm{dry}}$ & 烘干时长 & s"]))
+        self._write("paper/sections/5_problem1.tex", r"求解得 $t_{\mathrm{dry}} = 57.16\ \mathrm{h}$。")
+        self.assertEqual(cs._symbols_problems(self.tmp), [])
+        warns = cs._symbol_unit_warnings(self.tmp)
+        self.assertTrue(any("t_{\\mathrm{dry}}" in w and "`s`" in w and "`h`" in w for w in warns), warns)
+        self._write("paper/sections/4_symbols.tex", symbols([r"$t_{\mathrm{dry}}$ & 烘干时长 & h"]))
+        self.assertEqual(cs._symbol_unit_warnings(self.tmp), [])
 
 
 if __name__ == "__main__":

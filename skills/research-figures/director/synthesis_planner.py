@@ -1678,7 +1678,19 @@ def _apply_dual_series(profile, view, bindings, options, transform):
             continue
         names = [str(name) for name in structure.get("series") or []]
         x = str(structure.get("x") or "")
-        if names and x:
+        if not (names and x):
+            continue
+        units = _units(view, names)
+        if len(units) >= 2:
+            by_unit: dict[str, list[str]] = {}
+            for name in names:
+                u = _unit(view, name)
+                if u:
+                    by_unit.setdefault(u, []).append(name)
+            for unit_names in by_unit.values():
+                if _same_shape(view, unit_names + [x]):
+                    groups.setdefault(x, []).append({"x": x, "names": unit_names})
+        else:
             groups.setdefault(x, []).append({"x": x, "names": names})
     pairs = []
     for x, structures in groups.items():
@@ -1725,6 +1737,9 @@ def _apply_dual_series(profile, view, bindings, options, transform):
     new = dict(bindings)
     for name in targets:
         new[name] = binding
+    core_names = {str(s.get("name") or "") for s in (profile.get("slots") or {}).get("core") or []}
+    if "x" in core_names and "x" not in new:
+        new["x"] = {"kind": "field", "name": x, "unit": _unit(view, x)}
     ops = [{"op": "derive", "derive_op": "dual_bands",
             "target": ",".join(targets),
             "source": f"{view['bundle']}:{x}", "params": params,

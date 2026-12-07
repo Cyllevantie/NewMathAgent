@@ -12,7 +12,11 @@ so it cannot acquire a schematic merely because a template slot is empty.
 """
 from __future__ import annotations
 
+import argparse
+import json
 import re
+import sys
+from pathlib import Path
 
 # kind -> atlas template.  One kind per template; the renderer draws the kind.
 KIND_TEMPLATES = {
@@ -417,17 +421,10 @@ def is_mechanism_claim(claim: dict) -> bool:
     return False
 
 
-def select(claim: dict, profiles: dict | None = None, *,
-           limit: int = 3, min_score: float = MIN_SCORE) -> list[dict]:
-    """Rank schematic kinds against one claim's description.
-
-    Returns ``[{kind, template, score, hits}]`` best first.  No match means
-    the claim needs prose or a different evidence form, not a decorated
-    schematic; callers should keep the candidate pool empty in that case.
-    """
-    if not is_mechanism_claim(claim):
-        return []
-    text = claim_text(claim)
+def select_for_text(text: str, profiles: dict | None = None, *,
+                    limit: int = 3, min_score: float = MIN_SCORE) -> list[dict]:
+    """Rank schematic kinds against free text (claim or method description)."""
+    text = str(text or "")
     matches = []
     for kind, (template, terms) in SIGNATURES.items():
         if profiles is not None and template not in profiles:
@@ -445,6 +442,250 @@ def select(claim: dict, profiles: dict | None = None, *,
     return matches[:max(1, int(limit))]
 
 
+def select(claim: dict, profiles: dict | None = None, *,
+           limit: int = 3, min_score: float = MIN_SCORE) -> list[dict]:
+    """Rank schematic kinds against one claim's description.
+
+    Returns ``[{kind, template, score, hits}]`` best first.  No match means
+    the claim needs prose or a different evidence form, not a decorated
+    schematic; callers should keep the candidate pool empty in that case.
+    """
+    if not is_mechanism_claim(claim):
+        return []
+    return select_for_text(claim_text(claim), profiles, limit=limit, min_score=min_score)
+
+
 def signature_templates() -> dict[str, str]:
     """kind -> template, for coverage checks against the profile registry."""
     return dict(KIND_TEMPLATES)
+
+
+def select_scene_for_text(text: str, *, limit: int = 2) -> list[dict]:
+    """Rank ``custom:scene`` presets against free text."""
+    try:
+        import scene_compiler
+    except ImportError:
+        here = Path(__file__).resolve().parent
+        if str(here) not in sys.path:
+            sys.path.insert(0, str(here))
+        try:
+            import scene_compiler
+        except ImportError:
+            return []
+    raw = scene_compiler.select_scene({"statement": str(text or "")}, limit=limit)
+    return [
+        {
+            "id": str(item.get("id") or ""),
+            "score": float(item.get("score") or 0.0),
+            "hits": list(item.get("hits") or []),
+            "core": list(item.get("core") or []),
+            "file": str(item.get("file") or ""),
+        }
+        for item in raw
+    ]
+
+
+_THREE_D_TEMPLATES = frozenset({"D94", "D98", "D101", "D102", "D103", "D104", "D105", "D106", "D109"})
+
+FRICTION_TRIGGERS: list[tuple[str, str, str]] = [
+    ("spatial_boundary",
+     r"空间|几何|多区域|移动边界|控制体|截面|接触角|覆盖|交集|边界条件|区域|多边形|圆环|圆柱|球壳|"
+     r"\b(spatial|geometry|boundary|interface|control\s+volume|coverage|intersection)\b",
+     "空间几何 / 边界条件不直观"),
+    ("non_trivial_discretization",
+     r"离散|有限体积|有限元|坐标变换|坐标映射|贴体网格|自适应步长|网格划分|半控制体|无量纲坐标|xi\s*=|"
+     r"\b(discretiz|finite\s+volume|finite\s+element|mesh|coordinate\s+transform|adaptive\s+step)\b",
+     "非平凡离散化或坐标映射"),
+    ("coupled_feedback",
+     r"耦合|反馈|闭环|双场|状态切换|相互驱动|迭代耦合|"
+     r"\b(coupl|feedback|closed[\s-]+loop|state\s+switch)\b",
+     "多变量耦合 / 反馈回路"),
+    ("added_code_algorithm",
+     r"多阶段|混合启发|启发式|重加权|采样|分支|迭代收敛|退火|遗传|粒子群|剪枝|动态规划|"
+     r"\b(multi[\s-]stage|heuristic|reweight|iterative|branching|metaheuristic|annealing)\b",
+     "代码阶段新引入或复杂/迭代/分支算法"),
+    ("layered_architecture",
+     r"双层规划|主从博弈|多代理|分层|嵌套|协同框架|上下层|"
+     r"\b(bi[\s-]?level|stackelberg|multi[\s-]?agent|hierarchical|nested)\b",
+     "多层嵌套模型架构"),
+]
+
+
+def _method_text(method: dict) -> str:
+    parts = [
+        str(method.get("name") or ""),
+        str(method.get("kind") or ""),
+        str(method.get("statement") or ""),
+        str(method.get("implemented_as") or ""),
+        str(method.get("note") or ""),
+    ]
+    for key in ("objects", "relations", "equations"):
+        vals = method.get(key) or []
+        if isinstance(vals, str):
+            parts.append(vals)
+        elif isinstance(vals, list):
+            parts.extend(str(v) for v in vals if v)
+    return " ".join(p for p in parts if p)
+
+
+def classify_friction_triggers(method: dict, *, from_added: bool = False) -> list[str]:
+    """Identify which of the 5 comprehension-friction triggers apply to a method."""
+    text = _method_text(method)
+    triggers: list[str] = []
+    if from_added or str(method.get("status") or "") == "added_in_code":
+        triggers.append("added_code_algorithm")
+    for tid, pattern, _ in FRICTION_TRIGGERS:
+        if tid in triggers:
+            continue
+        if re.search(pattern, text, re.IGNORECASE):
+            triggers.append(tid)
+    return triggers
+
+
+_SCENE_SKELETON = {
+    "design": {"axes": False, "legend": True, "legend_explicit": True},
+    "objects": [
+        {"id": "A", "type": "circle", "center": [0, 0], "r": 2, "role": "base", "legend_label": "Region A"},
+        {"id": "B", "type": "circle", "center": [1.5, 0], "r": 2, "role": "secondary", "legend_label": "Region B"},
+        {"id": "AB", "type": "intersection", "of": ["A", "B"], "role": "result", "legend_label": "Feasible overlap"},
+    ],
+}
+
+
+def suggest_from_methods(methods_doc: dict | None, notes_doc: dict | None = None, *,
+                         profiles: dict | None = None, limit: int = 3) -> dict:
+    """Scan ``METHODS.json`` + ``IMPLEMENTATION_NOTES.json`` (including ``added_methods``)
+    and recommend schematic templates, ``custom:scene`` presets, or ``draw.io`` blocks."""
+    notes_by_id: dict[str, dict] = {}
+    for row in ((notes_doc or {}).get("notes") or []):
+        if isinstance(row, dict) and row.get("method_id"):
+            notes_by_id[str(row["method_id"])] = row
+
+    entries: list[tuple[dict, bool, str]] = []
+    for row in ((methods_doc or {}).get("methods") or []):
+        if isinstance(row, dict) and row.get("method_id"):
+            merged = dict(row)
+            note = notes_by_id.get(str(row["method_id"]))
+            if note:
+                merged.setdefault("status", note.get("status"))
+                merged.setdefault("implemented_as", note.get("implemented_as"))
+                merged.setdefault("note", note.get("note"))
+            entries.append((merged, False, "METHODS.json"))
+
+    for row in ((notes_doc or {}).get("added_methods") or []):
+        if isinstance(row, dict) and row.get("method_id"):
+            merged = dict(row)
+            note = notes_by_id.get(str(row["method_id"]))
+            if note:
+                merged.setdefault("status", note.get("status"))
+                merged.setdefault("implemented_as", note.get("implemented_as"))
+                merged.setdefault("note", note.get("note"))
+            entries.append((merged, True, "IMPLEMENTATION_NOTES.json:added_methods"))
+
+    suggestions: list[dict] = []
+    for method, from_added, source in entries:
+        text = _method_text(method)
+        triggers = classify_friction_triggers(method, from_added=from_added)
+        t_matches = select_for_text(text, profiles, limit=limit)
+        s_matches = select_scene_for_text(text, limit=2)
+
+        top_tpl = t_matches[0]["template"] if t_matches else ""
+        if top_tpl in _THREE_D_TEMPLATES:
+            route = "physical3d"
+        elif s_matches:
+            route = "custom:scene"
+        elif t_matches:
+            route = "atlas_schematic"
+        elif any(tr in ("spatial_boundary", "non_trivial_discretization") for tr in triggers):
+            route = "custom:scene"
+        elif any(tr in ("added_code_algorithm", "coupled_feedback", "layered_architecture") for tr in triggers):
+            route = "drawio_block"
+        else:
+            route = "skip_candidate"
+
+        item = {
+            "method_id": str(method.get("method_id") or ""),
+            "name": str(method.get("name") or ""),
+            "problem": str(method.get("problem") or ""),
+            "source": source,
+            "triggers": triggers,
+            "recommended_route": route,
+            "template_matches": t_matches,
+            "scene_matches": s_matches,
+        }
+        if route == "custom:scene":
+            if s_matches:
+                item["scene_preset"] = s_matches[0].get("file") or s_matches[0].get("id")
+            else:
+                item["scene_skeleton"] = _SCENE_SKELETON
+        suggestions.append(item)
+
+    suggested_count = sum(1 for s in suggestions if s["recommended_route"] != "skip_candidate")
+    return {
+        "schema_version": 1,
+        "method_count": len(suggestions),
+        "suggested_count": suggested_count,
+        "suggestions": suggestions,
+    }
+
+
+def _load_json(path: Path) -> dict | None:
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _markdown_report(doc: dict) -> str:
+    lines = [
+        "# 机理与几何示意图主动扫描（METHODS + IMPLEMENTATION_NOTES）",
+        "",
+        f"- 扫描方法数：{doc['method_count']}，建议出图/评估数：{doc['suggested_count']}",
+        "",
+        "| method_id | 来源 | 触发器 | 推荐路线 | 候选模板 / Scene |",
+        "|---|---|---|---|---|",
+    ]
+    for s in doc.get("suggestions") or []:
+        trig = ", ".join(s.get("triggers") or []) or "—"
+        tpls = [f"{m['template']}({m['kind']})" for m in (s.get("template_matches") or [])[:2]]
+        scns = [f"scene:{m['id']}" for m in (s.get("scene_matches") or [])[:1]]
+        cands = ", ".join(tpls + scns) or "—"
+        lines.append(
+            f"| {s['method_id']} | {s['source']} | {trig} | {s['recommended_route']} | {cands} |"
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Scan METHODS.json + IMPLEMENTATION_NOTES.json for mechanism/geometry diagrams.")
+    ap.add_argument("--root", type=Path, default=Path("."))
+    ap.add_argument("--methods", default="reports/METHODS.json")
+    ap.add_argument("--notes", default="reports/IMPLEMENTATION_NOTES.json")
+    ap.add_argument("--out", help="Write JSON output to file")
+    ap.add_argument("--markdown", action="store_true", help="Print Markdown summary to stdout")
+    ap.add_argument("--quiet", action="store_true", help="Suppress stdout")
+    args = ap.parse_args(argv)
+
+    root = args.root
+    m_path = Path(args.methods) if Path(args.methods).is_absolute() else root / args.methods
+    n_path = Path(args.notes) if Path(args.notes).is_absolute() else root / args.notes
+    doc = suggest_from_methods(_load_json(m_path), _load_json(n_path))
+
+    if args.out:
+        out_path = Path(args.out) if Path(args.out).is_absolute() else root / args.out
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if not args.quiet:
+        if args.markdown:
+            print(_markdown_report(doc))
+        else:
+            print(json.dumps(doc, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

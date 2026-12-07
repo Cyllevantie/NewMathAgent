@@ -82,9 +82,9 @@
   `STYLE.axes_rect` 反算 rect，保证上下排 axes 左右边对齐、x 轴标题共中心，
   不要手改 `panel_plan.json`。保留 spec 生成的 `options`：分类图按系列名称分配颜色，
   场图用量名和单位选色阶。手工指定颜色时，跨图可比较的同名系列保持同色。
-  **槽位按图型选**：场图/机理图给宽槽；分布图（云雨/小提琴/直方图）给小槽，不占满宽；
+  **槽位按图型选**：优先 **1 面板高信息密度单图** 或 **1×2 同尺度并排**（`single`/`side_by_side`/`stack` 均免除跨图同构惩罚）；2×2 仅用于同质 Small Multiples，禁止异质 4 合 1 仪表盘与默认 KPI 条。场图/机理图给宽槽；分布图（云雨/小提琴/直方图）给小槽，不占满宽；
   单序列折线不放进 3:1 以上的扁条；3 面板优先上1下2（场图+两张分布）或上2下1
-  （两张线图+宽场图）。跑
+  （两张线图+宽场图）。排序/分布柱图可在 `options` 中启用 `color_mode: "sequential"` 与 `sequential_ramp: "ocean"`，曲线/散点单图可声明式挂载 `zoom_inset`、`threshold_band`、`stat_note` 与 `callouts`。跑
   `python skills/research-figures/director/check_panel_aspect.py --map reports/figure_map.json --plan reports/panel_plan.json`，
   按 advisory 改版式。hero 面板承担该问
   主 claim，每张 1–4 个 atlas 面板。**问数由题目决定，不固定四问**：这里指数据主图，

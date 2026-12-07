@@ -104,6 +104,16 @@ sys.dont_write_bytecode = True   # 提交包在用户目录运行，不许留下
 
 按已审的主交付逐一回指当前成品路径或面板/字段。在 `RESULTS_REPORT.md` 就近写出实际成品形式、已覆盖对象和仍成立的条件。只有源数据或代表样例时明确记下完成范围，供⑦补齐实际图件形态。比较结果分别交实际变化项、基准/候选的独立验证来源和同信息预算的评估结果。
 
+## 交付前一键预检
+
+所有产物落盘后，先跑一次聚合自检再交卷：
+
+```bash
+python skills/4Coding-and-computation/scripts/preflight_code.py --root .
+```
+
+脚本一次汇总核对入口脚本 `sys.dont_write_bytecode = True`、实现保真契约、创新台账、方法实现说明、问题契约、结果契约、图数据契约、数据充分性、Claim 质量与注释风格，逐项报 `PASS/FAIL/SKIP`；有 `FAIL` 就按点名命令就地修到全过。
+
 ## 渐进式参考手册（按步骤按需加载）
 
 > 主文件只保留编码纪律、阶段边界与返修入口；进入对应环节时按需读取参考文档：
@@ -114,6 +124,7 @@ sys.dont_write_bytecode = True   # 提交包在用户目录运行，不许留下
 | 执行创新台账 `baseline vs intervention` 对照实验 | [references/innovation-experiments.md](references/innovation-experiments.md) |
 | 导出给 ⑦ 的数据层（`studio.save_data`、`DATA_MANIFEST.json`、`figure_lock.py`） | [references/figure-data-handoff.md](references/figure-data-handoff.md) |
 | 选择 CPU 串行 / 并行 / GPU 计算后端与资源量测 | [references/compute-backends.md](references/compute-backends.md) |
+| 黑箱 / 非凸 / 组合智能优化（MEALPY / GA / PSO / DE / GWO / WOA） | [../metaheuristic-optimization/SKILL.md](../metaheuristic-optimization/SKILL.md) |
 | 生成实证推导与中间证据文件 | [references/evidence-derivation.md](references/evidence-derivation.md) |
 | 落盘 `RESULTS_REPORT.md` 骨架或发现 ② 设计有误需交回 | [references/report-template-and-handback.md](references/report-template-and-handback.md) |
 
@@ -191,7 +202,7 @@ sys.dont_write_bytecode = True   # 提交包在用户目录运行，不许留下
 <产物根>/cache/<题目标识_日期_时间>/工作区原件/…             ← 换题时的工作区原件
 ```
 
-捞法：`ls -dt 产物/cache/*/编码计算 | head -1`（取最新一份），再 `cp -r` 回来；
+捞法：Windows PowerShell 下可用 `Get-ChildItem 产物\cache\*\编码计算 | Sort-Object LastWriteTime -Descending | Select-Object -First 1` 定位最新一份再 `Copy-Item -Recurse` 拷回（POSIX 环境可用 `ls -dt 产物/cache/*/编码计算 | head -1` + `cp -r`）；
 `results/*.json`、`code/outputs/*.json` 与 `IMPLEMENTATION_CONTRACT.json` /
 `IMPLEMENTATION_EVIDENCE.json` 都在里面，先复用它们，只在清单要求时才重算受影响的量
 （增量重算清单见 `../_references/stage_discipline.md` 第一节）。报告里如实写「复用上一版（未受影响：〈理由〉）」。

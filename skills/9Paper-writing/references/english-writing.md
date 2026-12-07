@@ -100,6 +100,8 @@ python lib/web/check_skeleton.py
 
 ## 写作顺序
 
+> 英文美赛（MCM/ICM）与中文国赛的内容级修辞差异（双段标题、1 页 Task-Mapped Summary、Page 2 信息型目录、假设三元组与闭环、渐进式建模、主动语态 `We/Our` 与建设性优缺点及 Transferability）见 [contest-writing-profiles.md](contest-writing-profiles.md) 第二节。
+
 1. 运行 scaffold，核对每个 primary claim 都有落点；按需把 claim 从 `model` 调到 `evaluation` 等段。
 2. 按模板 `structure.json` 的 section 顺序写英文。
 3. 每个 claim 至少有一个英文落点（正文句、表、图或图注）；图/表的每个单元格、表注、图注都用英文。

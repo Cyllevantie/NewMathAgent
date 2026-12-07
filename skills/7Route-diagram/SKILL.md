@@ -19,6 +19,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 | 环节 | 核心输入 | 本阶段产物 | 必跑检查命令 | 失败归属 |
 |---|---|---|---|---|
+| 0. 跨阶段叙事分镜 | `ANALYSIS_MODELING_REPORT.md`、`RESULTS_REPORT.md`、`ROBUSTNESS_REPORT.md`、`CLAIMS.json`、`METHODS.json`、`IMPLEMENTATION_NOTES.json` | `reports/FIGURE_STORYBOARD.md` | 运行 `director/mechanism_select.py --root . --markdown`，核对 5 类理解摩擦触发器并把主动机理图写入 `MECHANISM_DECISIONS.json` | 漏掉代码新引入方法/几何机理图由 **⑦ 补齐** |
 | 1. 环境与选型链 | `figures/DATA_MANIFEST.json`、`figures/*.lock.json`、`reports/CLAIMS.json`、`reports/FIGURE_TASKS.md` | `reports/FIGURE_CONTEXT.json`、`reports/panel_candidates.json`、`reports/panel_shortlist.json`、`reports/figure_map.json`、`reports/color_plan.json`、`figures/spec/*.json`、`reports/panel_plan.json`、`reports/VISUAL_REVIEW.md` | `figure_lock.py verify --root .`、`director/check_figure_map.py`、`director/gate.py .` | `[lock:data]` 停并挂起等人工确认；`[lock:contract]` 或 `figure_map` 错由 **⑦ 就地修** |
 | 2. 单图试画与独立登记 | `reports/figure_map.json`、`reports/panel_plan.json`、`figures/spec/*.json`、`figures/data/*.npz` | `figures/design/<id>.json`、`tmp/figures/<id>/preview.png`、`figures/<id>.{pdf,svg,png}`、`figures/source_data/*`、`figures/<id>.meta.json`、`figures/manifest.json`、`reports/FIGURE_LAYOUT_<id>.json` | `director/preview_panels.py`、`director/render_figure.py --root . --figure <id> --final`、`python -m lib.visualization audit`、`audit_studio.py --root .`、`check_figure_mix.py --root .` | 画法/图例/字号/配色/`figures/spec` 与 manifest 图注文字由 **⑦ 就地修，不许往上交**；缺数先 `derive_views` / 换编码 / `limited` |
 | 3. 合成图与机理/3D 图 | `reports/METHODS.json`、`reports/IMPLEMENTATION_NOTES.json`、`figures/composite_plan.json`、`docs/GEOMETRY.md` | `reports/METHOD_INVENTORY.json`、`reports/MECHANISM_DECISIONS.json`、`figures/make_composites.py`、`figures/fig_geometry_<part>.*`、`reports/FIG_GEOMETRY_3D_QA.json` | `render_composites.py --root .`、`check_mechanism_decisions.py --root . --stage drawio`、`check_geometry_decisions.py --root .`、`qa_physical3d.py` | 机理决策/场景几何/3D 标签越界由 **⑦ 就地修** |
@@ -58,7 +59,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 在 `DRAWIO_REPORT.md` 记录实际错误、缺失成品和未验证项，保留冻结输入。
 
 解释方程、边界、离散或坐标变换的关键机理图，选模板前按 `references/explanation.md` 定本图要讲清的计算关系。先在 `explanation` 写出模型依据和对应图元，再选视图、组件与布局。
-候选的 `adapt.mode` 表示适配策略；`readiness` 表示已核实的执行条件。先看已就绪 shortlist，必要时展开全池；未覆盖的配方按待确认处理，不把策略当作就绪认证。
+候选的 `adapt.mode` 表示适配策略；`readiness` 表示已核实的执行条件。先看分层 `panel_shortlist.json`（`ready` / `adapted` / `custom_evidence` / `adaptation_hints`），量纲或序列数量不匹配时按 `adaptation_hints` 在现有模板内适配（双轴 `D111`/`D78`、`secondary_overlay` 或 `based_on: Dxx`），不平地重造；必要时展开全池。
 compose 草稿默认只规划；决定采用后用 `--execute-plan` 执行同一份计划，再建 spec。派生与来源认证沿已有协议，⑥来源仅按 `docs/ROBUSTNESS_SOURCES.md` 使用已认证标量。
 首轮从最难读的主证据或关键机理中选 1–2 张重点图，按 `references/explanation.md` 比较构图、精修首选并在 `VISUAL_REVIEW.md` 留样。交审前查看全篇图集。已有 polish queue 先用 `python -m lib.visualization.polish_queue --root .` 校验；无效请求不执行，结构有效不等于已被应用。
 
@@ -109,10 +110,8 @@ reports/FIGURE_PLAN.md            # 本阶段定稿：放置/body_must/absorbed_
 都要有成品与 meta；合成图按 `composite_plan.json` 的 id 登记。`[lock:advisory]` 的旧图
 可以暂缺，但本轮新交的图不能缺。
 
-**支撑图先走合成图层**：`render_composites.py` 把 1–4 个面板拼成一张图；`render_specs.py`
-只画单面板或 recipe 能完整表达的图。只有图库和自由组合都覆盖不到的 claim，才在
-`figures/make_figures.py` 的 custom 分支里写。场图 claim 至少给一张
-`field_contour`/`field_heatmap`，不要退化成多条折线。
+**构图纪律（高信息密度单图与同尺度并排优先，禁止 4 合 1 仪表盘）**：数据图默认优先使用**高信息密度单图**（通过 `options` 声明式挂载 `zoom_inset` 局部放大、`threshold_band` 阈值带、`stat_note` 无框统计摘要、`callouts` 关键点引线与 `color_mode: "sequential"` 渐进色阶）或 **1×2 同尺度并排对比**（`side_by_side` / `stack`）；2×2 仅允许用于同质多情景 Small Multiples，禁止把 3–4 个异质面板硬塞进 2×2 仪表盘，也禁止默认添加底部 KPI 卡片条。`render_specs.py` 渲染声明式单图/并排图，`render_composites.py` 仅在确实需要异质联动时把 2 个（极少 3 个）互补面板合成为一张图。场图 claim 至少给一张 `field_contour`/`field_heatmap`，不要退化成多条折线。
+在开始画图前，先按 `references/execution-and-report-template.md` 的 **Step 0a** 读取 ②/④/⑥ 报告与 `IMPLEMENTATION_NOTES.json`（含 `added_methods`）产出 `reports/FIGURE_STORYBOARD.md`，并用 `references/mechanism-decisions.md` 的 **5 类理解摩擦触发器**主动识别需要解释的几何、边界、坐标系或新算法结构图。
 
 **数量纪律（图 1 必出，其余少而精）**：
 

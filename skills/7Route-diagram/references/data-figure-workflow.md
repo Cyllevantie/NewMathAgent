@@ -22,29 +22,35 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
   **不要反过来要求 ④ 删 bundle/claim**。主图承担每问的场/矩阵主视觉，
   support 用合成图把折线/柱/点/云雨/3D 组合起来（§5.4）。具体每张放几个面板、谁和谁拼，
   由你按 claim 和视觉重量决定，不套固定清单。
-- **合成图层**：支撑图不是「一个 bundle 一张单面板」，而是 1–4 个异质面板合成一张图
-  （柱 + 剖面、矩阵 + 剖面、时程 + 尾段、点图组）。在
-  `figures/composite_plan.json` 写 `schema_version: 2` 的 `composites`：每张 1–4 个面板，
-  每个面板写 `bundle / recipe / fields / field_mapping / options / axes_mm`，来源包可以不同；
-  并写 `absorbed`（本图完整承载的 bundle 列表；只用了一部分就写 `[]`）。
-  渲完 `render_specs.py` 后跑
-  `python skills/research-figures/data-figures/scripts/render_composites.py --root .`；
-  它会写 `figures/composite_plan.json`（含 `absorbed_bundles`）。被吸收的 bundle **保留**
-  bundle/spec/lock，`render_specs.py` 会自动跳过，不要删 spec 或 panel。
-  统计按**图**计：一张合成图里四个同类型面板只算一张图；同一张图里出现不同类型时，
-  每种类型各算一次（`check_figure_mix` 已按这个口径统计）。
-  没有 v2 计划时不生成合成图；不存在固定图库，也不存在“九张默认图”。
-  超过 4 个面板会被拒绝——多出来的证据另起一张合成图，不要塞成一张巨图。
-  面板按论证顺序排，主面板先画；自由组合仍受同一套图型/字号/文字规则约束。
-  下面是**默认参考，不是硬闸**；实际排版、配比、数量由你按 claim、数据和版面自己定，
-  目标是画面美观、种类多、颜色协调——不要为了守参考把图做丑。
-  默认参考：线/柱/点/哑铃这类轻面板可以 4 个挤一张；场图、矩阵、3D、瀑布这类重面板
-  建议一张只放 1 个并占大块（约 ≥28% 画布），最多再配 2 个轻面板；云雨算轻面板，
-  建议 ≤3 个面板一起放。2 个面板建议两边都有内容（线 ≥2 条、柱/点 ≥3 类，或重面板/对比）；
-  2 个面板左右并排，3 个面板“左大 + 右侧两叠”，4 个轻面板 2×2。画面尽量填满，
-  不要只放一张大图旁边留大片空白。3D 响应面用 `quantity=response_surface`
-  （coolwarm，蓝-白-红，参照 `rf_tpe_surface_replica`）。写计划时可省略 `axes_mm`
-  用自动排版；有更好的构图就自己给 `axes_mm`。主图不受这些限制，由 ⑦ 按证据链自己决定。
+- **构图与合成图层纪律（单图富集 + 1×2 并排优先，禁止异质 2×2 仪表盘）**：
+  - 默认版式优先采用 **1 面板高信息密度单图**（`layout.mode: "single"`）或 **1×2 同尺度并排/上下对齐对比**（`side_by_side` / `stack`），在 LaTeX 侧也可自然并排两张半栏单图；
+  - **禁止异质 2×2 四合一大仪表盘**，也**禁止默认底部 KPI 卡片条**。`2×2` 只白名单保留给**同质 Small Multiples**（同一物理量、同一模板、4 个不同情景/工况对比）；
+  - 赛事节奏参考（读 `reports/FIGURE_CONTEXT.json` 的 `language` / `template`）：CUMCM（中文）常见 1×2 共坐标对比 + 局部放大/阈值单图；MCM/ICM（英文）常见高密度单图 + 同质情景对照组；两者均不堆砌 4 面板异质拼图；
+  - `figures/composite_plan.json`（`schema_version: 2`）仅在确实需要异质互补时把 **2 个（极少 3 个）** 面板合成为一张图（如左场图 + 右剖面/分布），并写 `absorbed`；`compose_figures.py` 默认 `--max-panels 2`，不会把单图/双图自动扩成 4 面板；
+  - 声明式单图通过 `panel_addons`（见下文速查表）把 `zoom_inset`、`threshold_band`、`stat_note`、`callouts` 与 `color_mode: "sequential"` 直接声明在 `options` 中，无需手写自定义画图脚本。
+
+### 声明式单图富集速查（`options` 挂载，由 `director/panel_addons.py` 自动执行）
+
+| 能力 | `options` 字段 | 适用场景与效果 |
+|---|---|---|
+| 局部放大窗 | `zoom_inset: {"xlim": [1.4, 2.0], "bounds": "auto", "label": "边界放大"}` | 曲线/散点密集区或边界梯度细节放大；`ylim` 省略时自动按 `xlim` 裁剪，`bounds="auto"` 自动找最空象限落位并带细连接线 |
+| 阈值/目标带 | `threshold_band: {"axis": "y", "low": 0, "high": 0.15, "line": 0.15, "label": "达标阈值 C=0.15", "tone": "positive"}` | 可行域/安全区淡色底带 + 0.85 pt 虚线 + 无框贴边直标（多条可用 `threshold_bands: [...]`） |
+| 无框统计角标 | `stat_note: {"lines": ["$R^2 = 0.76$", "Slope = 6.18", "$p < 0.001, n = 45$"], "loc": "upper left"}` | 回归/检验图角落无边框统计摘要（`loc` 支持 `"auto"`） |
+| 关键点引线标注 | `callouts: [{"x": 0.78, "y": 5.8, "text": "USA 2028", "dx": -12, "dy": 10}]` | 极值/拐点/典型案例高亮标记 + 0.65 pt 细引线 + 无框文本 |
+| 渐进色阶柱图 | `color_mode: "sequential", sequential_ramp: "ocean", highlight_items: ["Cyprus"]` | 排序柱图/条形图按数值大小自动映射 `YlGnBu`/`PuBuGn`/`PuBu`/`YlOrRd` 裁白连续渐变色阶 + 细白描边，并可弱化非重点条目 |
+| 置信/不确定带 | `ci_band: {"x": "t", "low": "y_lo", "high": "y_hi", "alpha": 0.16, "label": "95% CI"}` | 单图内直接叠加平滑预测/置信带（多条用 `ci_bands`）；字符串字段名由 `render_bound` 自动从 bundle 解析 |
+| 单轴融合叠加 | `secondary_overlay: {"x": "t", "y": "flux", "kind": "bar", "ylabel": "Flux", "label": "通量"}` | 在同一坐标框内叠加次轴折线（`kind="line"`）或柔底背景柱（`kind="bar"`），实现真·单图双量纲融合而不拼 4 格仪表盘 |
+
+示例（在 `figure_map.json` 或 `figures/spec/*.json` 的 `panel.options` 中直接写）：
+
+```json
+"options": {
+  "ci_band": {"x": "r", "low": "C_lo", "high": "C_hi", "label": "95% CI"},
+  "threshold_band": {"axis": "y", "low": 0.0, "high": 0.15, "line": 0.15, "label": "达标阈值 0.15", "tone": "positive"},
+  "zoom_inset": {"xlim": [1.4, 2.0], "bounds": "auto", "label": "边界梯度放大"},
+  "callouts": [{"x": 2.0, "y": 0.06, "text": "表面达标", "dx": -18, "dy": 14}]
+}
+```
 - `[lock:data]` ⇒ 数据层在锁之后变了，**不要画**。本阶段不判定数据充分性、也不写
   `HANDBACK_REQUEST`：在 `reports/DRAWIO_REPORT.md` 记下锁失败，停止受影响的数据图渲染。
   驱动保留证据等待人工确认，图阶段只读冻结数据。
@@ -61,7 +67,7 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
    --manifest figures/DATA_MANIFEST.json --out reports/panel_candidates.json
    --shortlist-out reports/panel_shortlist.json --quiet`
    生成候选池 → 先读短名单 → 写 `reports/figure_map.json`（每个面板写 `atlas` / `bundle` /
-   `field_map` / `why`；主图写 `alternatives`）→ 运行上文 `plan_colors.py` →
+   `field_map` / `why`；主图写 `alternatives`）→ 运行上文 `plan_colors.py`（加 `--with-families` 可同步生成整篇 `C1–C10` 颜色家族轮换方案） →
    `python skills/research-figures/director/build_specs.py --claims reports/CLAIMS.json
    --map reports/figure_map.json --out figures/spec` 生成 spec。
 2. `figures/spec` 是**本阶段的产物**；**不许改** `figures/data`、
@@ -102,7 +108,13 @@ python skills/research-figures/data-figures/scripts/figure_lock.py verify --root
 - 它支持哪条 claim？claim 的 statement / `claim_type` / `evidence_shape` 分别给出什么用途标签？
 - 候选池里该 claim 的 `adapt.mode` 是 `bind/degrade/derive/synthesize` 哪些？
   `missing/drop/fallback` 怎么处理？只有 `blocked` 出池；`required_fields` 只在
-  `build_specs`/渲染阶段核对 `field_map`，不用来先验砍池。
+  `build_specs`/渲染阶段核对 `field_map`，不用来先验砍池。`panel_shortlist.json` 按四桶输出：`ready`（直接可绑）、`adapted`（`degrade`/`derive`/`synth` 合成与自适应模板）、`custom_evidence`（带 `based_on_hint` 与 `field_map_skeleton` 的专用证据基元）与 `adaptation_hints`（量纲/数量不匹配诊断）。
+- **量纲与数量不匹配时优先在模板内适配，不平地重造**：
+  - 同 `x` 轴含 2 种不同量纲：优先选 `D111`/`D78` 双轴模板，或在主模板 `options` 挂载 `secondary_overlay`；
+  - 同 `x` 轴含 ≥3 种量纲：按量纲拆为共享 `x` 的 `side_by_side` / `stack` 面板，不往单轴硬塞；
+  - 序列数 >6：保留原折线/剖面模板（如 `D69`/`D62`），抽 4–6 条代表性分位或关键时刻曲线，其余退灰；
+  - 类别数 >12：保留排序条形/棒棒糖模板（如 `D141`/`D72`），先用 `derive_views --op rank` 取 Top-K + 汇总；
+  - 必须用 `custom:*` 时优先挂 `based_on: Dxx`，复用该模板的坐标轴、图例与配色逻辑。
 - 选中的 atlas 是否在池内？**support 必须在池内**；池外 support 直接 FAIL。
   只有主图 hero 允许写 `off_pool_reason` 后留在池外；support 若要池外编码，改用
   `custom:<primitive>` + `based_on`，不要继续用旧的默认柱图。

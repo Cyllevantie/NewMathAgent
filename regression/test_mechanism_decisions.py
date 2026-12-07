@@ -476,6 +476,83 @@ class MechanismDecisionTests(unittest.TestCase):
             self.assertFalse(result["ok"])
             self.assertIn("implementation_unknown_method", _codes(result))
 
+    def test_added_methods_in_code_pass_and_require_inventory_and_decision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            added = {
+                "method_id": "M-CODE-NEW",
+                "name": "adaptive surrogate sampler",
+                "kind": "algorithm",
+                "problem": "Q2",
+                "statement": "Code introduces a 2-stage adaptive boundary refinement loop.",
+                "objects": ["coarse grid", "boundary band"],
+                "relations": ["error > tol triggers local split"],
+                "where_used": ["Section 4.2"],
+                "implemented_as": "2-stage adaptive sampler",
+                "where": "code/q2.py:refine",
+            }
+            notes = _notes()
+            notes["added_methods"] = [added]
+            notes["notes"].append({
+                "method_id": "M-CODE-NEW",
+                "status": "added_in_code",
+                "implemented_as": "2-stage adaptive sampler",
+                "where": "code/q2.py:refine",
+            })
+            _write(root, notes=notes)
+            self.assertTrue(M.check(root, "code")["ok"])
+
+            # Without inventory/decision coverage in drawio stage, it must fail
+            missing_res = M.check(root, "drawio")
+            self.assertFalse(missing_res["ok"])
+            self.assertIn("inventory_coverage_missing", _codes(missing_res))
+
+        with tempfile.TemporaryDirectory() as tmp2:
+            root2 = Path(tmp2)
+            # Once inventoried and decided, it passes
+            inv = _inventory()
+            inv["methods"].append({
+                **added,
+                "source": ["reports/IMPLEMENTATION_NOTES.json"],
+                "implementation": {
+                    "status": "added_in_code",
+                    "implemented_as": "2-stage adaptive sampler",
+                    "where": "code/q2.py:refine",
+                },
+            })
+            decs = _decisions()
+            decs["decisions"].append(_decision(
+                "M-CODE-NEW", "draw:fig_mechanism_a", figure_id="fig_mechanism_a",
+                view="adaptive refinement loop",
+                question="How does the 2-stage sampler refine the boundary?",
+                answers="Cells exceeding tol split around the boundary.",
+                complements="fig_q1", claim="Q2.1", visual_kind="flow",
+                chain="M1 geometry + M-CODE-NEW refinement",
+            ))
+            _write(root2, notes=notes, inventory=inv, decisions=decs)
+            draw_res = M.check(root2, "drawio")
+            self.assertTrue(draw_res["ok"], draw_res["issues"])
+
+    def test_added_methods_rejects_leaked_decision_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            notes = _notes()
+            notes["added_methods"] = [{
+                "method_id": "M-CODE-LEAK",
+                "name": "bad leak",
+                "kind": "algorithm",
+                "problem": "Q1",
+                "statement": "Should not carry decision keys.",
+                "objects": ["a"],
+                "where_used": ["S1"],
+                "implemented_as": "foo",
+                "where": "code/q1.py:f",
+                "draw": "fig_bad",
+            }]
+            _write(Path(tmp), notes=notes)
+            res = M.check(Path(tmp), "code")
+            self.assertFalse(res["ok"])
+            self.assertIn("decision_leaked_into_facts", _codes(res))
+
 
 if __name__ == "__main__":
     unittest.main()

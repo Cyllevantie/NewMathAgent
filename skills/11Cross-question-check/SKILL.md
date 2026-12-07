@@ -48,7 +48,7 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/CROSS_QUESTION
 先跑 `python -m lib.problem_contract --root . --stage cross`，把机械结果并入 §1 覆盖表：
 
 - 同一指标在不同问的单位、绝对/相对口径、精度是否与 `PROBLEM_CONTRACT.json` 的 `claims` 一致；
-- 某问的交付窗口/全过程承载是否在另一问被正确引用（`delivery` 的 `series`/`model_scope`）；
+- 某问的交付窗口/全过程对应子问题是否在另一问被正确引用（`delivery` 的 `series`/`model_scope`）；
 - 坐标表/图注的列义是否跨问混用（`coordinates`/`figures` 的 `system`、`mapping`）；
 - 事件阈值/步长是否被后问改口径（`events` 的 `threshold`/`output_step`）。
 
@@ -67,7 +67,7 @@ Web 裁决侧车（content-quality 启用时）：另写 `reports/CROSS_QUESTION
 4. 结论自洽：相邻子问题如果都在回答相近问题（如都是"最优时点"），结论之间是否矛盾（例如一问说不分组、另一问给了分组，必须有桥接解释；不准静默矛盾）。
 5. 数值量级协调：不同问报告的同一指标量级是否一致；可疑跳变要标记。
 6. 对"跨问复用结果"做反向抽查：若某问结论强依赖另一问的中间值，独立口算/复核该中间值是否成立。
-7. 全称量词反例与图/表编号唯一性：核对摘要及各问正文中的全称声称（全部/所有/均优于）是否被自身结果表或图表中的局部项反例推翻；结合 `caption_inventory.py` 的 `duplicates` 与 `python -m lib.publication check` 核对图/表编号及 `\label` 全篇无重复。
+7. 全称量词反例与图/表编号唯一性：核对摘要及各问正文中的全称声称（全部/所有/均优于）是否被自身结果表或图表中的局部项反例推翻；结合 `caption_inventory.py` 的 `duplicates` 与 `python -m lib.publication check` 核对图/表编号及 `\label` 全篇无重复；核对符号表单位与正文全篇一致（防表写 s、文写 h 等单位漂移）。
 
 ## 首轮全量、复评增量（硬规则）
 

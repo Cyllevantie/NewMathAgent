@@ -8,6 +8,7 @@
     以及盘上已产出的 demo.html 是否真的逐字内联了引擎。
   · `lib/delivery/checks.demo_3d_issues` —— 交付侧的机械抓手（正式打包时跑）。
 """
+import json
 import re
 import shutil
 import subprocess
@@ -98,6 +99,50 @@ class SkillMandateTests(unittest.TestCase):
         self.assertIn("name: 16Web-demo", head)
         self.assertIn("allowed-tools", head)
         self.assertIn("_references/stage_discipline.md", self.text)
+
+    def test_ui_design_system_and_anti_fake_3d_rules(self):
+        """16Web-demo 必须指向展示级设计系统、允许按题面自主定色，并严禁表格题伪三维。"""
+        design_doc = PROJECT / "skills/16Web-demo/references/ui-design-system.md"
+        self.assertTrue(design_doc.is_file(), "缺少 ui-design-system.md")
+        self.assertIn("skills/16Web-demo/references/ui-design-system.md", self.text)
+        self.assertNotIn("UI 留白", self.text)
+        self.assertIn("严禁伪三维", self.text)
+        self.assertIn("不要读或内联 `scene3d.js`", self.text)
+        self.assertIn("按题面主题自主决定", self.text)
+
+
+class Chart2DAssetTests(unittest.TestCase):
+    """零依赖 2D 图表资产自包含、语法合法且满足 DPR 幂等与 1-2-5 刻度行为。"""
+
+    def test_chart2d_asset_is_self_contained_and_valid_js(self):
+        chart2d = PROJECT / "skills/16Web-demo/assets/chart2d.js"
+        self.assertTrue(chart2d.is_file(), "缺少 skills/16Web-demo/assets/chart2d.js")
+        text = chart2d.read_text(encoding="utf-8")
+        self.assertEqual(_RESOURCE_REF.findall(text), [])
+        self.assertNotIn("</scr" + "ipt", text)
+        self.assertNotIn("<!--", text)
+        node = shutil.which("node")
+        if node is None:
+            raise unittest.SkipTest("没有 node —— 跳过 chart2d.js 语法与行为测试")
+        chk = subprocess.run([node, "--check", str(chart2d)], capture_output=True, text=True)
+        self.assertEqual(chk.returncode, 0, chk.stderr)
+        probe = (
+            "const fs = require('fs');\n"
+            "global.window = { devicePixelRatio: 1.25 };\n"
+            "const cv = { id: 'c1', width: 0, height: 0, getContext: () => ({ setTransform() {}, clearRect() {}, fillRect() {} }) };\n"
+            "global.document = { getElementById: (id) => (id === 'c1' ? cv : null) };\n"
+            f"eval(fs.readFileSync({json.dumps(str(chart2d))}, 'utf8'));\n"
+            "const ticks = Chart2D.niceTicks(0, 6, 4);\n"
+            "if (!Array.isArray(ticks) || ticks[0] !== 0 || ticks[ticks.length - 1] !== 6) throw new Error('bad ticks:' + ticks);\n"
+            "Chart2D.setup('c1', 600, 300, '#fff');\n"
+            "const w0 = cv.width, h0 = cv.height;\n"
+            "for (let i = 0; i < 40; i++) Chart2D.setup('#c1', 600, 300, '#fff');\n"
+            "if (cv.width !== w0 || cv.height !== h0 || w0 !== 750) throw new Error('dpr drift:' + w0 + '->' + cv.width);\n"
+            "const placed = Chart2D.placeLabels([{x:590,y:20},{x:585,y:22}], {right:600});\n"
+            "if (placed[0].align !== 'right' || Math.abs(placed[1].ly - placed[0].ly) < 15) throw new Error('bad placeLabels');\n"
+        )
+        run = subprocess.run([node, "-e", probe], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
 
 class ShippedDemoTests(unittest.TestCase):

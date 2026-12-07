@@ -17,6 +17,7 @@ python skills/research-figures/diagrams/scripts/check_layout.py figures/fig_road
 python skills/7Route-diagram/scripts/check_renderer.py --root .                       # fig_roadmap 的渲染器留痕
 python skills/7Route-diagram/scripts/check_roadmap_design.py --root .  # 是否仍为参考骨架
 python skills/research-figures/director/check_visual_repetition.py --map reports/figure_map.json --plan reports/panel_plan.json  # 软统计，不 FAIL
+python skills/research-figures/director/check_panel_aspect.py --map reports/figure_map.json --plan reports/panel_plan.json        # 宽高比/稀疏表软提醒（已接入 build_visual_review 与 gate）
 ```
 
 `review-packet` 会把每张图导出 `PDF/SVG` 的实际文本、最小字号 `min_pdf_pt`、越界文本 `outside_pdf_labels`、空图体标志 `empty_body`、单图设计锁一致性 `design_stale`、`reports/FIGURE_LAYOUT_<id>.json` 遥测以及 `source_data` 数值极值范围集中打包，供你直接与 `CLAIMS.json` / `RESULTS_REPORT.md` 对账（重点核对空图体、最优符号/正负号相反与坐标轴范围一致性）。

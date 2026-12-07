@@ -125,7 +125,10 @@ def check(map_doc: dict, plan_doc: dict) -> dict:
                         issues.append(
                             f"{fid}: stack 布局的 axes 左/右边未对齐"
                             f"（left {sorted(lefts)}，right {sorted(rights)}）")
-            if str(plan.get("figure_level") or figure.get("figure_level") or "main") == "main":
+            layout_mode = str(layout.get("mode") or "")
+            if (str(plan.get("figure_level") or figure.get("figure_level") or "main") == "main"
+                    and len(rects) > 1
+                    and layout_mode not in {"single", "side_by_side", "stack"}):
                 signatures.setdefault(sig, []).append(fid)
         elif str(plan.get("figure_level") or figure.get("figure_level") or "main") == "main":
             advisories.append(f"{fid}: main 图没有完整 rect_mm，无法比较布局签名")

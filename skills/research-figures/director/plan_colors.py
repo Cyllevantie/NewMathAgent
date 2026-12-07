@@ -143,7 +143,57 @@ def _legacy_colors(root, figures, manifest, names):
     return series, fields
 
 
-def update_plan(root, map_doc):
+def suggest_paper_families(figures, *, primary: str = "C1",
+                           secondary: str | None = "C4",
+                           max_families: int = 2) -> dict:
+    """Assign paper-wide C1–C10 color families via ``atlas/tools/pick_color_family.py``."""
+    tools_dir = DIRECTOR.parent / "atlas" / "tools"
+    if str(tools_dir) not in sys.path:
+        sys.path.insert(0, str(tools_dir))
+    from color_family_lib import load_profiles
+    from pick_color_family import assign
+
+    profiles = load_profiles()
+    plan_items = []
+    fig_map: list[tuple[str, str]] = []
+    for figure in figures or []:
+        if not isinstance(figure, dict):
+            continue
+        fid = str(figure.get("figure_id") or "")
+        section = str(figure.get("section") or "")
+        atlas_ref = ""
+        for panel in figure.get("panels") or []:
+            if not isinstance(panel, dict):
+                continue
+            cand = str(panel.get("atlas") or "")
+            if cand and not cand.startswith("custom:") and cand in profiles:
+                atlas_ref = cand
+                if panel.get("role") == "hero":
+                    break
+        if atlas_ref:
+            item = {"ref": atlas_ref, "section": section}
+            if figure.get("color_family"):
+                item["family"] = str(figure["color_family"])
+            plan_items.append(item)
+            fig_map.append((fid, atlas_ref))
+    if not plan_items:
+        return {"primary_family": primary, "secondary_family": secondary,
+                "families_used": [], "assignments": []}
+    plan_doc = {
+        "primary_family": primary,
+        "secondary_family": secondary,
+        "max_families": max_families,
+        "figures": plan_items,
+    }
+    res = assign(plan_doc)
+    for (fid, _ref), assigned in zip(fig_map, res.get("assignments") or []):
+        assigned["figure_id"] = fid
+    return res
+
+
+def update_plan(root, map_doc, *, with_families: bool = False,
+                primary_family: str = "C1",
+                secondary_family: str | None = "C4"):
     figures = map_doc.get("figures") if isinstance(map_doc, dict) else None
     if not isinstance(figures, list) or any(not isinstance(figure, dict) for figure in figures):
         raise ValueError("figure_map.json: figures 必须是对象数组")
@@ -162,6 +212,13 @@ def update_plan(root, map_doc):
     for (quantity, unit), cmap in fields.items():
         grouped.setdefault(quantity, {})[unit] = cmap
     plan = {"schema_version": 1, "series": series, "fields": grouped}
+    if with_families:
+        plan["color_families"] = suggest_paper_families(
+            figures, primary=primary_family, secondary=secondary_family,
+            max_families=2 if secondary_family else 1,
+        )
+    elif isinstance(old, dict) and "color_families" in old:
+        plan["color_families"] = old["color_families"]
     _parse(plan)
     if not path.exists() or plan != old:
         write_json(path, plan)
@@ -172,8 +229,18 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--map", default="reports/figure_map.json")
+    parser.add_argument("--with-families", action="store_true",
+                        help="写入整篇 C1–C10 颜色家族轮换方案到 color_families")
+    parser.add_argument("--primary-family", default="C1")
+    parser.add_argument("--secondary-family", default="C4")
     args = parser.parse_args(argv)
-    print(update_plan(args.root, _load(path_in(args.root, args.map))))
+    print(update_plan(
+        args.root,
+        _load(path_in(args.root, args.map)),
+        with_families=args.with_families,
+        primary_family=args.primary_family,
+        secondary_family=args.secondary_family or None,
+    ))
     return 0
 
 

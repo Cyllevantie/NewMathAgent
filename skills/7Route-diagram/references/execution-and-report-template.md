@@ -2,6 +2,14 @@
 
 ## 工作流程
 
+### Step 0a: 跨阶段叙事分镜 (`reports/FIGURE_STORYBOARD.md`)
+
+在渲染任何图之前，先通读上游文档构建全篇叙事分镜，打通 ④→⑦→⑨ 的论证链路（不颠倒 ⑦→⑧→⑨ 顺序）：
+1. 读取 `reports/ANALYSIS_MODELING_REPORT.md`、`reports/RESULTS_REPORT.md`、`reports/ROBUSTNESS_REPORT.md`（若存在）、`reports/CLAIMS.json`、`reports/METHODS.json` 与 `reports/IMPLEMENTATION_NOTES.json`（含 `added_methods`），并运行 `python skills/research-figures/director/mechanism_select.py --root . --markdown` 获取方法/几何图候选建议。
+2. 按章节/子问题列出核心论点，标明每张数据图主推结论与推荐的**单图富集选项**（`zoom_inset` / `threshold_band` / `stat_note` / `callouts` / `color_mode: "sequential"`）或 `1×2` 并排对照关系。
+3. 逐项核对 `references/mechanism-decisions.md` 的 **5 类理解摩擦触发器**，对代码阶段新引入的复杂算法、空间边界或坐标映射主动登记为机理示意图需求（写入 `METHOD_INVENTORY.json` / `MECHANISM_DECISIONS.json`）。
+4. 将分镜落盘到 `reports/FIGURE_STORYBOARD.md`（章节 | 图 ID | 核心论点 | 视觉形式/富集选项 | 关联方法/触发器），供本阶段选型与 ⑨ 写作对齐章节叙事。
+
 ### Step 0: 先渲染数据图（本阶段是唯一渲染者）
 
 按上面「数据图渲染」与「出图工作流」两节：验锁 → 先跑 `render_specs.py` 与

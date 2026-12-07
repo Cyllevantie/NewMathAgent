@@ -66,18 +66,7 @@ manifest 只写 `claims` / `structures` / `fields` / `statistics` / `sources`；
 热点移动这些只有从场里才看得见的结论就没有数据支撑。④ 应把 `A_field`/`B_field`
 和对应的坐标/时间一并交出去；⑦ 才能在场图、分布、剖面之间选。
 
-**换了配色，就要在 `reports/FIGURE_TASKS.md` 里点名受影响的非数据图资产**
-
-本阶段是图规划的作者 —— 而**配色改动不会自动传到 `.drawio` 资产**：那些图的颜色是
-「烤」在文件里的，`config/visualization.json` 怎么改都碰不到它们。全局换了现代配色后，
-三张示意图跟着配置自动重渲，而 `fig_roadmap` 一点没变 —— ⑦ 读到了 SKILL 里的规矩，
-但它的任务清单来自输入 ⇒ 清单里没有这一项，它不会自己推断出来。
-
-**所以**：只要本轮动过 `config/visualization.json` 的 `palette` 或语义键，计划里就要写一条
-「受影响的非数据图：`figures/*.drawio`（逐个列名）+ 按语义键重画 + 判据（PNG 里能看到
-`palette[0]` 或 `warn`）」。
-
-—— 「改生成器」不等于「把规矩写进 SKILL」就算完：还要让执行者读到它。
+> 配色方案与 `.drawio` 非数据图的视觉风格统一由 ⑦ 通过 `plan_colors.py` 与 `figures/spec/color_plan.json` 决定；本阶段不修改 `config/visualization.json`，也不写 `FIGURE_TASKS.md` 配色变更通知。
 
 准备给论文并排的图，两张的宽高比要一致 —— `\paperfigurepair` 让它们各占半栏；
 一个 4:3、一个 16:9 并排放会一高一矮。同构的两张图（如两个时刻、两种口径）

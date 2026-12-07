@@ -92,7 +92,17 @@ def dual_axis_line(entry: dict, values: dict | None, ref: dict | None = None) ->
                 break
     if not pairs:
         return _result("unsupported", ["dual_axis:units_shape_or_coordinate_mismatch"])
-    return _result("ready", bindings={"pairs": pairs})
+    first = pairs[0]
+    field_map = {
+        "x": first["x"],
+        "left": {"dict": {first["left"]: first["left"]}},
+        "right": {"dict": {first["right"]: first["right"]}},
+    }
+    return _result("ready", bindings={
+        "pairs": pairs,
+        "fields": [first["x"], first["left"], first["right"]],
+        "field_map": field_map,
+    })
 
 
 def series_line(entry: dict, values: dict | None, ref: dict | None = None) -> dict:

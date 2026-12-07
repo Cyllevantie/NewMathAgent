@@ -26,7 +26,7 @@ from atlas_runtime import panel_layout, panel_registry, studio
 from atlas_runtime.panel_context import panel_style
 from atlas_runtime.subfigure import render_subfigure
 from director.axis import include_endpoint_ticks
-from director import color, custom_panels, figure_encoding
+from director import color, custom_panels, figure_encoding, panel_addons
 
 
 def _atlas_root() -> Path:
@@ -367,6 +367,8 @@ def _lift_legends(fig, panels) -> None:
     renderer = fig.canvas.get_renderer()
     for panel in panels:
         for ax in _panel_axes(panel):
+            if getattr(ax, "_fma_zoom_inset", False) or getattr(ax, "_fma_secondary_axis", False):
+                continue
             legend = ax.get_legend()
             if legend is None or not legend.get_visible():
                 continue
@@ -412,6 +414,8 @@ def _ensure_legend(ax) -> None:
     is which.  A panel may choose placement, but the key is part of the
     encoding, not decoration.
     """
+    if getattr(ax, "_fma_zoom_inset", False) or getattr(ax, "_fma_secondary_axis", False):
+        return
     if ax.get_legend() is not None:
         return
     handles, labels = ax.get_legend_handles_labels()
@@ -468,8 +472,9 @@ def render(fig, specs, *, width_mm: float = 160.0, height_mm: float = 100.0,
         letter = (studio.panel_letter(item.get("panel_id"), panel_index)
                   if label_panels else "")
         atlas = str(item.get("atlas") or item.get("index") or "")
-        call_kwargs = dict(item.get("kwargs") or {})
+        call_kwargs = panel_addons.strip_addon_kwargs(dict(item.get("kwargs") or {}))
         options = item.get("options") or {}
+        bundle_data = item.get("_bundle_data")
         heading = options.get("panel_title")
         color_family = (call_kwargs.pop("color_family", None)
                         or item.get("color_family") or options.get("color_family"))
@@ -535,6 +540,7 @@ def render(fig, specs, *, width_mm: float = 160.0, height_mm: float = 100.0,
                 with panel_style(panel_ctx, width_mm=rect[2]):
                     render_synth.draw_ir(fig, ax, synth["ir"], panel_ctx.root,
                                          ctx=panel_ctx, cache={})
+                    panel_addons.apply(ax, options, ctx=panel_ctx, bundle=bundle_data)
                 if synth["ir"].get("design_ok") is False:
                     codes = [str(issue.get("code")) for issue in
                              synth["ir"].get("design_issues") or []]
@@ -545,6 +551,7 @@ def render(fig, specs, *, width_mm: float = 160.0, height_mm: float = 100.0,
                 with panel_style(panel_ctx, width_mm=rect[2]):
                     custom_panels.draw_custom(ax, atlas, item.get("data") or {},
                                               panel_ctx, **call_kwargs)
+                    panel_addons.apply(ax, options, ctx=panel_ctx, bundle=bundle_data)
             if heading is not None:
                 _place_panel_heading(ax, heading, item["rect_mm"], width_mm,
                                      height_mm, panel_ctx, letter=letter)
@@ -590,6 +597,7 @@ def render(fig, specs, *, width_mm: float = 160.0, height_mm: float = 100.0,
             _check_heatmap_size(entry, data)
             with panel_style(panel_ctx, width_mm=rect[2]):
                 draw_with_ctx(ax, data, **kwargs)
+                panel_addons.apply(ax, options, ctx=panel_ctx, bundle=bundle_data)
             if endpoint_ticks:
                 include_endpoint_ticks(ax, "y", max_value=endpoint_max)
             if heading is not None:
@@ -615,9 +623,16 @@ def render(fig, specs, *, width_mm: float = 160.0, height_mm: float = 100.0,
                             f"面板 {item.get('panel_id') or item.get('atlas')} "
                             f"的子图模板 {folder} 按 axes_rect 对齐后超出画布："
                             f"{sub_rect}；请调整 panel_plan 的 rect")
-            made.append(render_subfigure(fig, sub_rect, panel_ctx, draw_with_ctx, data,
-                                         width_mm=width_mm, height_mm=height_mm,
-                                         **kwargs))
+            sub = render_subfigure(fig, sub_rect, panel_ctx, draw_with_ctx, data,
+                                   width_mm=width_mm, height_mm=height_mm,
+                                   **kwargs)
+            if any(k in options for k in panel_addons.ADDON_KEYS):
+                sub_axes = [ax for ax in _panel_axes(sub)
+                            if getattr(ax, "name", "rectilinear") == "rectilinear"]
+                if sub_axes:
+                    with panel_style(panel_ctx, width_mm=sub_rect[2]):
+                        panel_addons.apply(sub_axes[0], options, ctx=panel_ctx, bundle=bundle_data)
+            made.append(sub)
             if letter:
                 studio.add_panel_letter(fig, letter, item["rect_mm"],
                                         width_mm=width_mm, height_mm=height_mm,
@@ -662,6 +677,7 @@ def render_bound(fig, specs, *, root, project_root=None,
     bundles = {}
     bound = []
     for item in specs:
+        bundle_data = None
         if "data" not in item:
             name = str(item.get("bundle") or "")
             if not name:
@@ -669,11 +685,15 @@ def render_bound(fig, specs, *, root, project_root=None,
             if name not in bundles:
                 bundles[name] = load_bundle(root, name)
             bundle = studio._translate_bundle(bundles[name], panel_ctx)
+            bundle_data = bundle
             try:
                 item = bind_bundle_panel(item, bundle, root=root, project_root=templates)
             except (KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"面板 {item.get('panel_id')}（{item.get('atlas')} / {name}）：{exc}") from exc
-        bound.append(dict(item))
+        item_copy = dict(item)
+        if bundle_data is not None:
+            item_copy["_bundle_data"] = bundle_data
+        bound.append(item_copy)
     return render(fig, bound, width_mm=width_mm, height_mm=height_mm,
                   ctx=panel_ctx, strict_outside=strict_outside,
                   outside_warnings=outside_warnings)

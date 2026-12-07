@@ -159,6 +159,33 @@ class DualAxisTests(unittest.TestCase):
         self.assertEqual(d78[0]["synth"]["ir"]["mark"]["type"],
                          "dual_axis")
 
+    def test_single_series_structure_with_two_units_plans_d78(self):
+        view = _series_view(
+            "mixed_single", "t",
+            {"t": "h", "T_center": "°C", "C_surface": "kg/kg"},
+            [["T_center", "C_surface"]],
+        )
+        plan = self._plan(
+            view,
+            claim_text="温度与含水率随时间同步变化",
+            claim_type="trend",
+        )
+        self.assertEqual(plan["mode"], "synthesize")
+        self.assertEqual(plan["bindings"]["bars"]["bars"], ["T_center"])
+        self.assertEqual(plan["bindings"]["bars"]["lines"], ["C_surface"])
+
+        same_unit_view = _series_view(
+            "same_single", "t",
+            {"t": "h", "T_center": "°C", "T_surface": "°C"},
+            [["T_center", "T_surface"]],
+        )
+        blocked_plan = self._plan(
+            same_unit_view,
+            claim_text="中心与表面温度随时间变化",
+            claim_type="trend",
+        )
+        self.assertEqual(blocked_plan["mode"], "blocked")
+
 
 if __name__ == "__main__":
     unittest.main()

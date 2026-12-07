@@ -82,6 +82,7 @@ reports/CLAIMS.json
 - 图内只写面板短描述；3+ 个异质面板按顺序用大写 A/B/C… 角标，2 个对比或同 claim 同字段的面板不加字母；小写 a/b/c 面板字母、整图标题、来源注脚由
   `figure_text_guard`（数据图/主图）和 `roadmap_style.validate_vertices`（路线图）在保存前拦截；标题和图注交 LaTeX。
 - **KPI 条不默认**；只有 claim 确实需要时才加。
+- **单图富集与单轴融合（`director/panel_addons.py`）**：面板 `options` 支持直接挂载 `zoom_inset`（`xlim` + `bounds="auto"` 自动避让最空象限局部放大）、`threshold_band` / `threshold_bands`（淡色阈值带 + 虚线 + 贴边直标）、`stat_note`（无框统计摘要）、`callouts`（关键点细引线标注）、`color_mode: "sequential"` / `sequential_ramp` / `highlight_items`（排序柱图平滑渐变色阶与高亮），以及 `ci_band` / `secondary_overlay`（单轴置信带与次轴线/柔底柱融合）。`panel_shortlist.json` 同步输出 `ready` / `adapted` / `custom_evidence` / `adaptation_hints` 四桶，量纲或数量不匹配时优先在模板内适配；优先高信息密度单图或 1×2 并排对比，禁止异质 2×2 四合一大仪表盘。
 
 ## 模块边界
 

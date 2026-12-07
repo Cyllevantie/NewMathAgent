@@ -2,7 +2,9 @@
 """Panel-aspect policy: chart type must match the slot shape (soft report)."""
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -73,6 +75,28 @@ class AspectTests(unittest.TestCase):
         result = A.check(_doc([{"panel_id": "a", "atlas": "D01"}]),
                          _plan({"a": [16, 20, 128, 60]}), FAMILY)
         self.assertEqual(result["advisories"], [])
+
+    def test_build_visual_review_and_gate_panel_aspect_advisories(self):
+        import director.build_visual_review as BVR
+        import director.gate as G
+        map_doc = _doc([{"panel_id": "a", "atlas": "D11", "role": "hero", "claim_id": "Q1"}])
+        plan_doc = _plan({"a": [16, 30, 128, 56]})
+        md = BVR.build(map_doc, plan_doc)
+        self.assertIn("## 宽高比提醒", md)
+        self.assertIn("distribution_too_wide", md)
+
+        clean_md = BVR.build(_doc([{"panel_id": "a", "atlas": "D01", "role": "hero", "claim_id": "Q1"}]),
+                             _plan({"a": [16, 20, 128, 60]}))
+        self.assertNotIn("## 宽高比提醒", clean_md)
+
+        with tempfile.TemporaryDirectory(prefix="aspect_gate_") as td:
+            root = Path(td)
+            (root / "reports").mkdir()
+            (root / "reports" / "figure_map.json").write_text(json.dumps(map_doc), encoding="utf-8")
+            (root / "reports" / "panel_plan.json").write_text(json.dumps(plan_doc), encoding="utf-8")
+            res = G.panel_aspect_advisories(root)
+            self.assertEqual(res["status"], "OK")
+            self.assertTrue(any(a["code"] == "distribution_too_wide" for a in res["advisories"]))
 
 
 if __name__ == "__main__":
