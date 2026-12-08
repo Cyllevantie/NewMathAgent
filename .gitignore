@@ -40,13 +40,13 @@ runtime/tool_calls.jsonl
 /运行说明.md
 
 # 单图模板默认输出目录（render_template.py）
-绘图复刻/
-figures_demo/
+/绘图复刻/
+/figures_demo/
 .mplconfig/
 
 # 临时与探针脚本
-tmp/
-_tmp/
+/tmp/
+/_tmp/
 
 # LaTeX 中间文件
 *.aux
