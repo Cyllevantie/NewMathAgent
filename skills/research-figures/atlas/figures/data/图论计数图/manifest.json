@@ -1,0 +1,46 @@
+{
+  "id": "graph_count",
+  "index": "D145",
+  "name": "图论计数图",
+  "kind": "figure",
+  "data_shape": "groups (nodes, edges, caption) -> graph row + summary",
+  "required_fields": [
+    "groups"
+  ],
+  "optional_fields": [
+    "summary",
+    "node_color",
+    "node_size",
+    "edge_color",
+    "edge_lw",
+    "caption_size"
+  ],
+  "when": "要用几个小图说明分组计数/覆盖选择，并在图下给出求和时",
+  "avoid": "单个关系网络用 D42/D80/D81；流程图用 D125",
+  "fallback": "schematic_generic",
+  "description": "1×N 个小图并排，实心点表示覆盖选择，空心点为未选；每图下方写组数与总数，底部一行写求和。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 4,
+    "max": 16
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "schematic_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "node_link",
+    "marker",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

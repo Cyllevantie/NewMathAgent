@@ -1,0 +1,40 @@
+{
+  "id": "circular_network",
+  "index": "D81",
+  "name": "环形网络图",
+  "kind": "figure",
+  "data_shape": "nodes + signed weighted edges",
+  "required_fields": [
+    "nodes",
+    "edges"
+  ],
+  "when": "对象围成一圈、正负关联呈环形结构时，用圆内连线与点大小同时看枢纽和极性",
+  "avoid": "节点少于 6 个时环会空，改用普通网络图；超过约 30 个时标签会拥挤",
+  "fallback": "chord_diagram",
+  "description": "环形网络图：节点沿整圆排布，圆内连线按相关方向着色，节点大小随节点度变化。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "circular",
+  "weight": "medium",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 6,
+    "max": 30
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "network"
+  ],
+  "view": "network",
+  "primitives": [
+    "node_link",
+    "edge",
+    "marker",
+    "radial_label"
+  ],
+  "style_pack": "statistical"
+}

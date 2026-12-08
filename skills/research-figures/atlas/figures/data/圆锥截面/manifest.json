@@ -1,0 +1,38 @@
+{
+  "id": "conic_section_3d",
+  "index": "D91",
+  "name": "圆锥截面",
+  "kind": "figure",
+  "data_shape": "section type -> projected double cone + cutting plane",
+  "required_fields": [
+    "section"
+  ],
+  "when": "用二维投影画双圆锥与斜截面的几何示意，强调截面曲线（椭圆）",
+  "avoid": "需要真实三维渲染或精确解析曲线方程时；纯数据分布图",
+  "fallback": "schematic_generic",
+  "description": "圆锥截面：双圆锥的二维正交投影，半透明斜截面截出椭圆，交线用红色加粗，虚线轴线连接顶点与上下锥口。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 1,
+    "max": 3
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "construction_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "cone",
+    "cut_plane",
+    "intersection_curve"
+  ],
+  "style_pack": "mechanism_line",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

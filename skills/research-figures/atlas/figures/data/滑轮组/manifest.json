@@ -1,0 +1,41 @@
+{
+  "id": "pulley_system",
+  "index": "D84",
+  "name": "滑轮组",
+  "kind": "figure",
+  "data_shape": "labels -> pulley schematic",
+  "required_fields": [
+    "mass_label",
+    "fixed_label",
+    "movable_label"
+  ],
+  "when": "定滑轮与动滑轮组成的提升装置示意：绳绕两轮、动滑轮下挂重物、自由端向下施力",
+  "avoid": "需要多个滑轮组或滑轮与斜面、小车组合时另画",
+  "fallback": "schematic_generic",
+  "description": "滑轮组：天花板下吊一个定滑轮，绳从梁上固定点绕过动滑轮底部，再绕过定滑轮顶部，自由端向下拉；动滑轮下挂标有 m 的重物。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 4
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "schematic_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "pulley",
+    "rope",
+    "block",
+    "force_arrow"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

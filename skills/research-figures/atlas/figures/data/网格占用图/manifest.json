@@ -1,0 +1,59 @@
+{
+  "id": "grid_occupancy",
+  "index": "D143",
+  "name": "网格占用图",
+  "kind": "panel",
+  "data_shape": "rows + columns + cells(row,column,group) -> categorical grid",
+  "required_fields": [
+    "rows",
+    "columns",
+    "cells"
+  ],
+  "optional_fields": [
+    "groups",
+    "group_labels",
+    "colors",
+    "default_group",
+    "xlabel",
+    "ylabel",
+    "title",
+    "legend",
+    "legend_loc",
+    "empty_color",
+    "grid_color",
+    "cell_lw",
+    "alpha",
+    "rotate"
+  ],
+  "when": "行列都是离散分类、要看哪些格子被占用或属于哪一组时",
+  "avoid": "连续二维场用 D01/D02；时间-资源占用块用 D121；数值矩阵用 D12/D14",
+  "fallback": "time_frequency_occupancy",
+  "description": "行列分类的方格图，空格白底、占用格按组着色；适合作余数×商、时隙×信道等离散占用示意。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "light",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 16
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "axis",
+    "annotation",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "time_frequency_occupancy"
+  ],
+  "alternative_of": []
+}

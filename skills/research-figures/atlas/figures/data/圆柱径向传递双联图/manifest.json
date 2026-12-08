@@ -1,0 +1,52 @@
+{
+  "id": "cylinder_radial_pair",
+  "index": "D114",
+  "name": "圆柱径向传递双联图",
+  "kind": "panel",
+  "data_shape": "geometry + transfer boundaries -> schematic",
+  "required_fields": [
+    "labels"
+  ],
+  "optional_fields": [
+    "radius",
+    "length",
+    "labels",
+    "title"
+  ],
+  "when": "圆柱几何、热/湿传递方向与径向环形微元要在一屏交代：左侧纵剖圆柱，右侧圆截面",
+  "avoid": "只要径向离散网格时用 D110；只要径向场色带时用 D109",
+  "fallback": "schematic_generic",
+  "description": "左：纵剖圆柱 + 热空气/水分边界箭头 + 半径/长度；右：圆截面环形微元 + 半径与热湿通量方向；底部图例。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 12
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "section",
+    "construction_2d"
+  ],
+  "view": "section",
+  "primitives": [
+    "cylinder",
+    "concentric_annuli",
+    "arrow",
+    "dimension",
+    "label",
+    "axis"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [
+    "cylinder_field_cutaway",
+    "section_structure",
+    "radial_fv_pair"
+  ]
+}

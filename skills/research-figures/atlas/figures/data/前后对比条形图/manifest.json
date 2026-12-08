@@ -1,0 +1,44 @@
+{
+  "id": "before_after_bar",
+  "index": "D128",
+  "name": "前后对比条形图",
+  "kind": "panel",
+  "data_shape": "before/after -> stacked segments + delta",
+  "required_fields": [
+    "before",
+    "after"
+  ],
+  "optional_fields": [
+    "xlabel"
+  ],
+  "when": "只有改前/改后两组构成，要同时读各段变化与总差值时",
+  "avoid": "多方案多阶段用 D123；只要总量排名用 D72；连续时间用 D51",
+  "fallback": "horizontal_stacked_bar",
+  "description": "两根横向堆叠条上下对照，右端用双向箭头标总差值。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "light",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 10
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "stack",
+    "annotation",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

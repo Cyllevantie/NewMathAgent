@@ -1,0 +1,39 @@
+{
+  "id": "multi_stacked_bar",
+  "index": "D56",
+  "name": "多系列水平堆叠条形图",
+  "data_shape": "category × multiple components",
+  "required_fields": [
+    "categories",
+    "components"
+  ],
+  "when": "每个类别由多个组成部分堆叠，横向比较总量与构成",
+  "avoid": "组成部分不共享同一总量；类别过多时",
+  "fallback": "stacked_composition / grouped_bars",
+  "description": "多系列水平堆叠条形图：每个类别由多个组成部分横向堆叠。",
+  "kind": "figure",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 10
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "stack",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical"
+}

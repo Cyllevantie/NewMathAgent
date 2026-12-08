@@ -1,0 +1,42 @@
+{
+  "id": "diagnostic_strip",
+  "kind": "figure",
+  "data_shape": "one main panel + residual/error strip",
+  "required_fields": [
+    "main",
+    "diagnostics"
+  ],
+  "when": "预测/拟合图要同时交代误差和偏差",
+  "avoid": "没有独立残差/误差数据时",
+  "fallback": "prediction_marginal",
+  "implemented": "studio.diagnostic_strip",
+  "demo_function": "diagnostic_strip",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D47",
+  "name": "主图 + 残差条带",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "stitch",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "regression_scatter"
+  ],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "marker",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical"
+}

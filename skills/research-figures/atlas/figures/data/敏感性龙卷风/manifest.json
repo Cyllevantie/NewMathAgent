@@ -1,0 +1,57 @@
+{
+  "id": "sensitivity_tornado",
+  "kind": "figure",
+  "data_shape": "parameters × (low, high) -> deviation from baseline",
+  "required_fields": [
+    "params",
+    "low",
+    "high"
+  ],
+  "when": "敏感性分析：各参数相对基准的正负偏移与量级，需按影响排序",
+  "avoid": "只有一个点值、没有 low/high 区间或基准时；纯排序用带数值条形图",
+  "fallback": "",
+  "implemented": "",
+  "demo_function": "sensitivity_tornado",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D46",
+  "name": "敏感性龙卷风",
+  "family": "category",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 12
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "marker",
+    "line",
+    "annotation",
+    "axis"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "baseline",
+    "xlabel",
+    "title",
+    "sort",
+    "value_fmt"
+  ],
+  "optional_fields": [
+    "baseline",
+    "xlabel",
+    "title",
+    "limits",
+    "value_fmt",
+    "sort"
+  ]
+}

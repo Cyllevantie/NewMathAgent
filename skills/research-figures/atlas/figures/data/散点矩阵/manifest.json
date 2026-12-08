@@ -1,0 +1,45 @@
+{
+  "id": "scatter_matrix",
+  "kind": "figure",
+  "data_shape": "variables -> 1D arrays",
+  "required_fields": [
+    "data"
+  ],
+  "when": "4–8 个连续变量的联合结构；要看非线性/离群",
+  "avoid": "变量 >8 或样本量巨大（用 hexbin/密度）",
+  "fallback": "correlation_matrix",
+  "implemented": "studio.scatter_matrix",
+  "demo_function": "scatter_matrix",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D20",
+  "name": "散点矩阵",
+  "family": "matrix",
+  "weight": "medium",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 4,
+    "max": 8
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "histogram_kde"
+  ],
+  "alternative_of": [
+    "correlation_matrix"
+  ],
+  "drawing_mode": [
+    "matrix",
+    "line"
+  ],
+  "view": "matrix",
+  "primitives": [
+    "grid",
+    "marker",
+    "bars",
+    "cell_label",
+    "axis"
+  ],
+  "style_pack": "statistical"
+}

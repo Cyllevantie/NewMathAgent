@@ -1,0 +1,72 @@
+{
+  "id": "sampled_bars",
+  "kind": "figure",
+  "data_shape": "x × series（按选定的 x 抽样）",
+  "required_fields": [
+    "x",
+    "series"
+  ],
+  "when": "时间序列只在少数检查点（起点/峰值/终点）比较，不需要连续轨迹；不需要连续折线时用它替代 profiles",
+  "avoid": "claim 依赖连续变化/斜率/交点；抽样点会把这些信息丢掉",
+  "fallback": "profiles",
+  "implemented": "studio.sampled_bars",
+  "demo_function": "sampled_bars",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D15",
+  "name": "抽样柱",
+  "family": "category",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "overlay_ok": [
+    "profiles"
+  ],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "axis",
+    "grid",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "times",
+    "n_samples",
+    "category_fmt",
+    "xlabel",
+    "ylabel",
+    "title",
+    "horizontal",
+    "value_fmt",
+    "value_labels",
+    "hatches",
+    "hline",
+    "level",
+    "hline_label",
+    "level_label"
+  ],
+  "optional_fields": [
+    "series_labels",
+    "times",
+    "n_samples",
+    "xlabel",
+    "ylabel",
+    "title",
+    "horizontal",
+    "value_fmt",
+    "value_labels",
+    "hatches",
+    "level",
+    "level_label"
+  ]
+}

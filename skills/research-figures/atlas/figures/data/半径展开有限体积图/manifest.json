@@ -1,0 +1,52 @@
+{
+  "id": "radial_fv_strip",
+  "index": "D131",
+  "name": "半径展开有限体积图",
+  "kind": "panel",
+  "data_shape": "radius + n_cells + labels -> unwrapped FV strip",
+  "required_fields": [
+    "labels"
+  ],
+  "optional_fields": [
+    "radius",
+    "n_cells",
+    "show_env",
+    "title"
+  ],
+  "when": "要单独说明径向网格展开后的节点、界面、中心/表面边界时",
+  "avoid": "要同时讲圆截面控制体时用 D130 再拼；只要二维剖面构造用 D99",
+  "fallback": "schematic_generic",
+  "description": "半径展开的有限体积条带：交替网格、节点、中心与表面边界、环境箭头、节点编号与半径轴。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "section",
+    "construction_2d"
+  ],
+  "view": "section",
+  "primitives": [
+    "grid",
+    "arrow",
+    "dimension",
+    "label",
+    "axis",
+    "marker"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "radial_control_volumes"
+  ],
+  "alternative_of": [
+    "radial_fv_pair"
+  ]
+}

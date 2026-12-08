@@ -1,0 +1,59 @@
+{
+  "id": "field_raincloud",
+  "kind": "figure",
+  "data_shape": "grid: x × y -> z，按时间或空间分组",
+  "required_fields": [
+    "x",
+    "y",
+    "z"
+  ],
+  "when": "场数据的 claim 是“分布怎么移动/变窄”，不是逐格读数：把每个时间（或每个半径带）的切片画成一组雨云",
+  "avoid": "需要精确读出某一条等值线位置时（配一张剖面/场图，不要只靠分布）",
+  "fallback": "field_contour",
+  "implemented": "studio.field_raincloud",
+  "demo_function": "field_raincloud",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D11",
+  "name": "场分组云雨",
+  "family": "distribution",
+  "weight": "medium",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 10
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "distribution_shape",
+    "jitter",
+    "dot_interval",
+    "line",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "group_by",
+    "groups",
+    "times",
+    "n_groups",
+    "xlabel",
+    "group_labels",
+    "reference",
+    "level",
+    "reference_label",
+    "level_label",
+    "logx",
+    "title",
+    "value_labels",
+    "value_fmt"
+  ]
+}

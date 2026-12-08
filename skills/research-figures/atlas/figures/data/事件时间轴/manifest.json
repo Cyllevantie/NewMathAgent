@@ -1,0 +1,47 @@
+{
+  "id": "timeline",
+  "kind": "figure",
+  "data_shape": "event × time",
+  "required_fields": [
+    "events"
+  ],
+  "when": "机理事件、阶段推进、关键转折",
+  "avoid": "事件没有明确时间/顺序时",
+  "fallback": "profiles",
+  "implemented": "studio.timeline_panel",
+  "demo_function": "timeline",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D29",
+  "name": "事件时间轴",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 10
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "axis",
+    "marker",
+    "annotation",
+    "line"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "title",
+    "xlabel"
+  ],
+  "optional_fields": [
+    "xlabel",
+    "title"
+  ]
+}

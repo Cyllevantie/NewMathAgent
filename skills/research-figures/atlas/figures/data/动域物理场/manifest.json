@@ -1,0 +1,60 @@
+{
+  "id": "field_moving",
+  "kind": "figure",
+  "data_shape": "moving grid: xi × t -> z, one R(t) per row",
+  "required_fields": [
+    "x",
+    "y",
+    "z",
+    "radius"
+  ],
+  "when": "移动域/收缩域：物理半径 r=xi*R(t)，域边界本身是 claim",
+  "avoid": "域不收缩、或只有材料坐标读数时",
+  "fallback": "field_contour",
+  "implemented": "studio.field_moving",
+  "demo_function": "field_moving",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D04",
+  "name": "动域物理场",
+  "family": "field3d",
+  "weight": "heavy",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [
+    "field_contour",
+    "field_front"
+  ],
+  "drawing_mode": [
+    "field"
+  ],
+  "view": "matrix",
+  "primitives": [
+    "heatmap",
+    "colorbar",
+    "line",
+    "annotation",
+    "axis"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "quantity",
+    "colorbar_label",
+    "level",
+    "level_label",
+    "xlabel",
+    "ylabel",
+    "vmin",
+    "vmax",
+    "gamma",
+    "r_lines",
+    "annotations",
+    "title"
+  ]
+}

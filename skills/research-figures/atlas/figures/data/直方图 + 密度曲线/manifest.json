@@ -1,0 +1,43 @@
+{
+  "id": "histogram_kde",
+  "index": "D54",
+  "name": "直方图 + 密度曲线",
+  "data_shape": "one numeric variable",
+  "required_fields": [
+    "values"
+  ],
+  "when": "看单变量分布形状（偏态/双峰/离群）；频数直方图叠加 KDE",
+  "avoid": "样本太少（<20）；只关心均值/中位数时",
+  "fallback": "distribution_box",
+  "description": "直方图 + 密度曲线：频数直方图叠加 KDE。",
+  "kind": "figure",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "distribution",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "overlay",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "distribution_box"
+  ],
+  "alternative_of": [
+    "ecdf"
+  ],
+  "drawing_mode": [
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "kde",
+    "distribution_shape",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical"
+}

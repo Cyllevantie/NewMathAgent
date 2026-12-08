@@ -1,0 +1,43 @@
+{
+  "id": "hist_kde_compare",
+  "index": "D58",
+  "name": "双分布直方图 + KDE 对比",
+  "data_shape": "two group distributions",
+  "required_fields": [
+    "groups"
+  ],
+  "when": "两组观测的分布对比：叠加直方图 + KDE 曲线",
+  "avoid": "组数超过三组；样本太少时",
+  "fallback": "histogram_kde / distribution_box",
+  "description": "双分布直方图 + KDE 对比：两组直方图与密度曲线叠加。",
+  "kind": "figure",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "distribution",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "overlay",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "distribution_box"
+  ],
+  "alternative_of": [
+    "histogram_kde"
+  ],
+  "drawing_mode": [
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "kde",
+    "distribution_shape",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical"
+}

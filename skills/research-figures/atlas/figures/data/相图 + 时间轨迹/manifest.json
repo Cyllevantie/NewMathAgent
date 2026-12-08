@@ -1,0 +1,47 @@
+{
+  "id": "phase_trajectory",
+  "index": "D67",
+  "name": "相图 + 时间轨迹",
+  "kind": "figure",
+  "data_shape": "x: 1D 浓度（对数轴）；y: 1D 温度；field: (ny, nx) 填充相区；path: {x, y} 轨迹折线",
+  "required_fields": [
+    "x",
+    "y",
+    "field",
+    "path"
+  ],
+  "when": "要看二维相区与一条随时间推进的轨迹：填充相区打底，白色虚线画第二套等值线，红色折线给出轨迹。",
+  "avoid": "只有一个标量场、没有轨迹时用场等高线；轨迹点没有先后顺序、或点云本身是重点时用回归散点图。",
+  "fallback": "field_contour / trajectory",
+  "description": "相图 + 时间轨迹：对数浓度轴上的蓝阶填充相区、白色虚线等值线，叠加一条红色折返轨迹。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "field3d",
+  "weight": "heavy",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "overlay",
+  "overlay_ok": [
+    "trajectory"
+  ],
+  "stitch_ok": [],
+  "alternative_of": [
+    "field_contour"
+  ],
+  "drawing_mode": [
+    "field",
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "contour",
+    "line",
+    "annotation",
+    "axis"
+  ],
+  "style_pack": "statistical"
+}

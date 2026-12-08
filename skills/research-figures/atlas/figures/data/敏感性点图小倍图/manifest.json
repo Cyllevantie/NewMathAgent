@@ -1,0 +1,41 @@
+{
+  "id": "sensitivity_dot_grid",
+  "index": "D68",
+  "name": "敏感性点图小倍图",
+  "kind": "figure",
+  "data_shape": "panels -> {labels, values, reference}",
+  "required_fields": [
+    "panels"
+  ],
+  "when": "并排比较多组方案在同一指标上的落点，每格用红色虚线标出参照值，适合敏感性或稳健性对比",
+  "avoid": "需要展示分布、区间或显著性时；单个面板类别超过 8 个时",
+  "fallback": "dot_interval / sensitivity_tornado",
+  "description": "敏感性点图小倍图：2×2 水平点图，逐面板比较各方案的平均指标，红色虚线为参照值，各面板横轴独立。",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "stitch",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "dot_interval"
+  ],
+  "alternative_of": [],
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "marker",
+    "axis",
+    "annotation",
+    "grid",
+    "line"
+  ],
+  "style_pack": "statistical"
+}

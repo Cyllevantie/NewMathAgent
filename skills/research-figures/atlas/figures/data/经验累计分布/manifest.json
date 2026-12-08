@@ -1,0 +1,53 @@
+{
+  "id": "ecdf",
+  "kind": "figure",
+  "data_shape": "group × observation",
+  "required_fields": [
+    "groups"
+  ],
+  "when": "直接读“小于某值的比例”；多组同图",
+  "avoid": "只需均值/中位数",
+  "fallback": "distribution_box",
+  "implemented": "studio.ecdf",
+  "demo_function": "ecdf",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D38",
+  "name": "经验累计分布",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line",
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "ecdf",
+    "line",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "xlabel",
+    "ylabel",
+    "title",
+    "logx"
+  ],
+  "optional_fields": [
+    "level",
+    "xlabel",
+    "ylabel",
+    "title",
+    "logx"
+  ]
+}

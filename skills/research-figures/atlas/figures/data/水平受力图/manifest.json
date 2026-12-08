@@ -1,0 +1,37 @@
+{
+  "id": "block_forces",
+  "index": "D83",
+  "name": "水平受力图",
+  "kind": "figure",
+  "data_shape": "one block on a horizontal floor -> {angle, mass_label, stacked, top_label, show_*, force_labels}",
+  "required_fields": [],
+  "when": "画水平地面上单个物块的受力示意：N 竖直向上、mg 竖直向下、f 水平向左、F 与水平线成 θ 向右上，并标出 θ 角；可叠一块标 m 的小物块",
+  "avoid": "斜面受力、多物体连接或三维立体受力示意；这些需要各自的几何示意，不是水平面上的单块受力",
+  "fallback": "schematic_generic",
+  "description": "水平受力图：白底等比例示意，水平地面带剖面线；冷色主方块（可叠暖色小方块），四支红色力箭头从方块中心出发，灰色虚线水平线与角度弧标出 θ。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 6
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "schematic_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "block",
+    "force_arrow",
+    "angle_arc",
+    "label"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

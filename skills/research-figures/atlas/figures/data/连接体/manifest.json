@@ -1,0 +1,41 @@
+{
+  "id": "connected_bodies",
+  "index": "D85",
+  "name": "连接体",
+  "kind": "figure",
+  "data_shape": "mass_labels + show_friction + show_acceleration",
+  "required_fields": [
+    "mass_labels",
+    "show_friction",
+    "show_acceleration"
+  ],
+  "when": "水平桌面上物块经桌边定滑轮用绳连接悬挂物块，只标注加速度与摩擦力的方向",
+  "avoid": "需要完整受力分析（重力、支持力、张力）或多滑轮组、斜面连接体时",
+  "fallback": "schematic_generic",
+  "description": "连接体：水平桌面上物块 A 经桌边定滑轮用绳连接悬挂物块 B，标出 A 向右、B 向下的加速度 a 与 A 所受向左的摩擦力 f。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 4
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "schematic_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "block",
+    "pulley",
+    "rope",
+    "force_arrow"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

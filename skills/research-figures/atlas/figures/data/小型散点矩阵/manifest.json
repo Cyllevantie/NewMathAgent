@@ -1,0 +1,47 @@
+{
+  "id": "pairplot_small",
+  "index": "D60",
+  "name": "小型散点矩阵",
+  "kind": "figure",
+  "requires": [
+    "D49",
+    "D54"
+  ],
+  "data_shape": "variables -> 1D arrays",
+  "required_fields": [
+    "data"
+  ],
+  "when": "2-4 个变量的紧凑散点矩阵：下三角回归散点，对角直方图+KDE，上三角相关系数",
+  "avoid": "变量超过 4 个时改用 D20 散点矩阵，或分成多张",
+  "fallback": "scatter_matrix",
+  "description": "小型散点矩阵：D49 的散点+拟合与 D54 的直方图+KDE 拼成 2-4 变量的配对图。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "matrix",
+  "weight": "medium",
+  "stitch_role": "standalone",
+  "label_capacity": {
+    "min": 2,
+    "max": 4
+  },
+  "composition": "stitch",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "matrix",
+    "line",
+    "distribution"
+  ],
+  "view": "matrix",
+  "primitives": [
+    "heatmap",
+    "cell_label",
+    "colorbar",
+    "marker",
+    "fit_line",
+    "bars"
+  ],
+  "style_pack": "statistical"
+}

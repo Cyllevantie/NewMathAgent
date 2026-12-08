@@ -1,0 +1,51 @@
+{
+  "id": "signed_stacked_bar",
+  "index": "D142",
+  "name": "正负堆叠柱图",
+  "kind": "panel",
+  "data_shape": "categories + components (values can be negative) -> signed stack",
+  "required_fields": [
+    "categories",
+    "components"
+  ],
+  "optional_fields": [
+    "totals",
+    "total_label",
+    "ylabel",
+    "bar_width",
+    "rotate"
+  ],
+  "when": "同一类别下正/负分量分向堆叠，并用菱形标总变化时",
+  "avoid": "全正堆叠用 D17；前后两根对比用 D128；瀑布用 D45",
+  "fallback": "stacked_composition",
+  "description": "正分量向上、负分量向下堆叠；菱形标总变化，图例按分量区分。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 12
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "stack",
+    "marker",
+    "annotation",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "stacked_composition"
+  ],
+  "alternative_of": []
+}

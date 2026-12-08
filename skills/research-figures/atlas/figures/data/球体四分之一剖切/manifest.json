@@ -1,0 +1,41 @@
+{
+  "id": "sphere_quarter_cut",
+  "index": "D104",
+  "name": "球体四分之一剖切",
+  "kind": "figure",
+  "data_shape": "geometry + dimensions + labels -> line drawing",
+  "required_fields": [
+    "R",
+    "labels"
+  ],
+  "when": "需要看球体去掉四分之一后的内部与剖切面位置时",
+  "avoid": "只需要球形外观时用 D101 的渐变蓝；只需要二维圆截面时用 D99",
+  "fallback": "schematic_generic",
+  "description": "等轴测线框画球体四分之一剖切：球面经纬线、两个剖切面、球心与半径标注。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "axonometric",
+    "wireframe"
+  ],
+  "view": "cutaway",
+  "primitives": [
+    "sphere",
+    "quarter_cut",
+    "hidden_line",
+    "dimension"
+  ],
+  "style_pack": "mechanism_line",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

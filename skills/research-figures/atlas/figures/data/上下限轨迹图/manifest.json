@@ -1,0 +1,56 @@
+{
+  "id": "bounded_trajectory",
+  "index": "D132",
+  "name": "上下限轨迹图",
+  "kind": "panel",
+  "data_shape": "x + y + upper/lower bounds -> trajectory with limits",
+  "required_fields": [
+    "x",
+    "y"
+  ],
+  "optional_fields": [
+    "upper",
+    "lower",
+    "upper_label",
+    "lower_label",
+    "band",
+    "xlabel",
+    "ylabel",
+    "label",
+    "legend"
+  ],
+  "when": "一条轨迹要同时对照上下两条限值（SOC/温度/压力安全区间）时",
+  "avoid": "只有一条参考线用 D95；要比较多条轨迹用 D51/D69；只要区间带用 D95 bands",
+  "fallback": "annotated_line",
+  "description": "轨迹线 + 上下限虚线 + 半透明允许带；端点加圆点，图例给出轨迹与上下限。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "line",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 3,
+    "max": 8
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "band",
+    "marker",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "annotated_line"
+  ],
+  "alternative_of": [
+    "annotated_line"
+  ]
+}

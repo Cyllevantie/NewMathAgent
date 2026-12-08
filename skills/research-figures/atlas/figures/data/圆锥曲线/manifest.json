@@ -1,0 +1,39 @@
+{
+  "id": "conic_sections",
+  "index": "D90",
+  "name": "圆锥曲线",
+  "kind": "figure",
+  "data_shape": "panels -> ordered conic panel names (ellipse / parabola / hyperbola)",
+  "required_fields": [
+    "panels"
+  ],
+  "when": "需要在同一行并置椭圆、抛物线、双曲线，并标出两个焦点、准线与渐近线时",
+  "avoid": "需要画三维截交线或立体圆锥时用三维几何类图；需要散点拟合时用回归散点图",
+  "fallback": "schematic_generic",
+  "description": "圆锥曲线：1×3 等比例面板依次给出椭圆、抛物线、双曲线；曲线为蓝色实线，焦点为红点，长短轴、准线与渐近线为浅灰虚线。",
+  "demo_function": "draw(fig, data)",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 3,
+    "max": 9
+  },
+  "composition": "stitch",
+  "drawing_mode": [
+    "construction_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "ellipse",
+    "parabola",
+    "hyperbola",
+    "focus_directrix"
+  ],
+  "style_pack": "mechanism_line",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

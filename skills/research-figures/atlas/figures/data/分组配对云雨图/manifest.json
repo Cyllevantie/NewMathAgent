@@ -1,0 +1,41 @@
+{
+  "id": "grouped_paired_raincloud",
+  "index": "D59",
+  "name": "分组配对云雨图",
+  "kind": "figure",
+  "data_shape": "series -> (before, after) paired arrays",
+  "required_fields": [
+    "data"
+  ],
+  "when": "多组在前后两个条件下的分布对比：外侧半小提琴 + 内侧点/箱线/均值菱形 + 条件括号",
+  "avoid": "只有一组时用 D07 配对云雨；样本太少时",
+  "fallback": "paired_raincloud / paired_dumbbell",
+  "description": "分组配对云雨图：每个条件内按组放半小提琴，点/箱线/均值菱形在内侧，底部条件括号。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "distribution",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "distribution_shape",
+    "box",
+    "jitter",
+    "marker",
+    "line",
+    "annotation"
+  ],
+  "style_pack": "statistical"
+}

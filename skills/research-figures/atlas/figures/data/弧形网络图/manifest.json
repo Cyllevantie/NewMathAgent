@@ -1,0 +1,40 @@
+{
+  "id": "arc_network",
+  "index": "D80",
+  "name": "弧形网络图",
+  "kind": "figure",
+  "data_shape": "nodes + signed weighted edges",
+  "required_fields": [
+    "nodes",
+    "edges"
+  ],
+  "when": "一组对象沿弧排布、正负关联交叉时，用弧内连线与点大小一起读出结构与枢纽",
+  "avoid": "节点少于 6 个时弧线会退化，改用普通网络图或相关矩阵",
+  "fallback": "chord_diagram",
+  "description": "弧形网络图：节点沿半圆弧排布，弧内连线按相关方向着色，节点大小随节点度变化。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "circular",
+  "weight": "medium",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 6,
+    "max": 30
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "network"
+  ],
+  "view": "network",
+  "primitives": [
+    "node_link",
+    "edge",
+    "marker",
+    "radial_label"
+  ],
+  "style_pack": "statistical"
+}

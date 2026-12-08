@@ -1,0 +1,42 @@
+{
+  "id": "section_structure",
+  "index": "D99",
+  "name": "2D 剖切结构图",
+  "kind": "figure",
+  "data_shape": "geometry + dimensions + labels -> section view",
+  "required_fields": [
+    "R",
+    "r",
+    "L",
+    "labels"
+  ],
+  "when": "只讲二维剖面构造与尺寸：壁厚、内径、外径、长度",
+  "avoid": "需要三维外形或内部走向时用 D98 / D100；只需要外观整体时用 D101",
+  "fallback": "schematic_generic",
+  "description": "沿轴线剖开空心圆筒，只画上下两侧壁的纵剖面：斜线切纹、中心线与外径/内径/壁厚/长度四个尺寸。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 6
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "section"
+  ],
+  "view": "section",
+  "primitives": [
+    "tube",
+    "section_hatch",
+    "centerline",
+    "dimension"
+  ],
+  "style_pack": "mechanism_section",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

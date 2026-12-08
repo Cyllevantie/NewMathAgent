@@ -1,0 +1,56 @@
+{
+  "id": "paired_dumbbell",
+  "kind": "figure",
+  "data_shape": "paired: subject × before/after",
+  "required_fields": [
+    "before",
+    "after"
+  ],
+  "when": "配对样本量小、每对都要看见；雨云图太密时",
+  "avoid": "样本量很大且分布形状是主要信息时",
+  "fallback": "paired_raincloud",
+  "implemented": "studio.paired_dumbbell",
+  "demo_function": "paired_dumbbell",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D08",
+  "name": "配对哑铃",
+  "family": "distribution",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 12
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "marker",
+    "line",
+    "grid",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "labels",
+    "row_labels",
+    "ylabel",
+    "title",
+    "show_delta",
+    "delta_fmt"
+  ],
+  "optional_fields": [
+    "subject_id",
+    "labels",
+    "row_labels",
+    "ylabel",
+    "title"
+  ]
+}

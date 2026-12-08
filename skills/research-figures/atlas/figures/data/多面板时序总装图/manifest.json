@@ -1,0 +1,70 @@
+{
+  "id": "stacked_time_panels",
+  "index": "D134",
+  "name": "多面板时序总装图",
+  "kind": "figure",
+  "data_shape": "x + panels (series[] or y) -> stacked shared-x time panels",
+  "required_fields": [
+    "x",
+    "panels"
+  ],
+  "optional_fields": [
+    "xlabel",
+    "xlim",
+    "series",
+    "step",
+    "drawstyle",
+    "ls",
+    "lw",
+    "marker",
+    "ms",
+    "fill",
+    "fill_base",
+    "alpha",
+    "tag",
+    "ylabel",
+    "ylim",
+    "hline",
+    "legend",
+    "legend_loc",
+    "legend_ncol",
+    "grid",
+    "hspan",
+    "vspan",
+    "date_axis",
+    "date_format",
+    "date_fmt",
+    "date_rotate"
+  ],
+  "when": "同一时间轴上有 2–3 个量（价格/负荷/储能），且某个量需要多条曲线（负荷/光伏/净负荷）时",
+  "avoid": "单面板多序列用 D51/D95；双轴用 D111；阶段划分用 D112",
+  "fallback": "multi_series_line",
+  "description": "2–3 个共享 x 的时序面板纵向叠放；每个面板可放多条序列（实线/虚线/点线/step/标记），上方面板隐藏 x 刻度，底部统一时间轴。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "line",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 16
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "marker",
+    "band",
+    "axis",
+    "annotation",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

@@ -1,0 +1,41 @@
+{
+  "id": "spring_mass",
+  "index": "D86",
+  "name": "弹簧振子",
+  "kind": "figure",
+  "data_shape": "labels + equilibrium toggle -> schematic",
+  "required_fields": [
+    "mass_label",
+    "spring_label",
+    "show_equilibrium"
+  ],
+  "when": "弹簧振子的结构示意图：竖直墙经水平弹簧连接地面物块，可用虚线标出平衡位置并画出水平位移 x，适合讲解简谐振动、回复力与位移关系",
+  "avoid": "需要多自由度耦合、弹簧串并联或多个振子对比时用实体关系示意图另行组织；需要位移-时间或相平面曲线时用相轨迹/多序列折线图",
+  "fallback": "schematic_generic",
+  "description": "弹簧振子：左侧竖直墙面（剖面线）与地面（剖面线）构成固定边界，水平折线弹簧把墙和物块 m 连起来，弹簧上方标 k，虚线标平衡位置，蓝色水平箭头标位移 x。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 4
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "schematic_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "wall",
+    "spring",
+    "block",
+    "dimension"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

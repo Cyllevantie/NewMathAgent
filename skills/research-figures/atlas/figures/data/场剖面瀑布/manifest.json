@@ -1,0 +1,59 @@
+{
+  "id": "field_waterfall",
+  "kind": "figure",
+  "data_shape": "grid: x × y -> z",
+  "required_fields": [
+    "x",
+    "y",
+    "z"
+  ],
+  "when": "场随时间的演化用一组剖面表达；不需要逐格热力图",
+  "avoid": "需要逐格极值或纹理时",
+  "fallback": "field_heatmap",
+  "implemented": "studio.field_waterfall_panel",
+  "demo_function": "field_waterfall",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D03",
+  "name": "场剖面瀑布",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "overlay_ok": [
+    "grouped_bars"
+  ],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "axis",
+    "annotation",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "times",
+    "n_profiles",
+    "xlabel",
+    "ylabel",
+    "logy",
+    "direct",
+    "legend",
+    "legend_loc",
+    "legend_ncol",
+    "legend_bbox",
+    "ylim",
+    "hline",
+    "hline_label",
+    "title"
+  ]
+}

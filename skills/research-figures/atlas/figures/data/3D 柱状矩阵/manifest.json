@@ -1,0 +1,43 @@
+{
+  "id": "bar3d_matrix",
+  "index": "D73",
+  "name": "3D 柱状矩阵",
+  "kind": "figure",
+  "data_shape": "grid: months × years -> values",
+  "required_fields": [
+    "months",
+    "years",
+    "values"
+  ],
+  "when": "两个离散维度（如月份 × 年份）的逐格数值需要同时用柱高和柱色表达",
+  "avoid": "格点超过约 15 × 8 时遮挡严重；只有一维类别时用普通柱图",
+  "fallback": "annotated_heatmap",
+  "description": "3D 柱状矩阵：两个离散维度铺成网格，每格一根柱，柱高表示数值、柱色按同一数值连续映射，浅色墙面与细网格。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "field3d",
+  "weight": "heavy",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 4,
+    "max": 24
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "surface3d",
+    "category"
+  ],
+  "view": "3d",
+  "primitives": [
+    "bars",
+    "mesh",
+    "grid",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical"
+}

@@ -1,0 +1,44 @@
+{
+  "id": "multi_panel_dot_interval",
+  "index": "D63",
+  "name": "多面板点区间图",
+  "kind": "figure",
+  "data_shape": "panel list × category × point estimate + interval",
+  "required_fields": [
+    "panels[].labels",
+    "panels[].values",
+    "panels[].low",
+    "panels[].high"
+  ],
+  "when": "同一批对象在 2–3 个指标上的点估计与区间需要纵向对照；各面板共享左侧类别列、各自 x 轴",
+  "avoid": "只有一个指标时用点区间图；各面板 x 轴同量纲、应合并成一张图时",
+  "fallback": "dot_interval",
+  "description": "多面板点区间图：多个面板共用一列类别标签，每行画点估计、误差须与可选单次样本空心点。",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "stitch",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "dot_interval"
+  ],
+  "alternative_of": [],
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "dot_interval",
+    "error_bar",
+    "marker",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical"
+}

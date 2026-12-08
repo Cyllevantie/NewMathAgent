@@ -1,0 +1,41 @@
+{
+  "id": "chord_diagram",
+  "index": "D32",
+  "name": "和弦图",
+  "kind": "figure",
+  "data_shape": "nodes (label, weight, color) + weighted links",
+  "required_fields": [
+    "nodes",
+    "links"
+  ],
+  "when": "展示节点之间的流向或关联强度；节点多、连线密时层次最明显",
+  "avoid": "节点少于 8 个时不要用（标签会被裁切、环也空），改用普通网络图或桑基图",
+  "fallback": "schematic_generic / stacked_composition",
+  "description": "和弦图：节点弧宽按权重分配，连线在圆内编织成带，适合密集的流向与关联结构。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "circular",
+  "weight": "heavy",
+  "stitch_role": "standalone",
+  "label_capacity": {
+    "min": 8,
+    "max": 30
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "network",
+    "polar_ring"
+  ],
+  "view": "radial",
+  "primitives": [
+    "chord",
+    "ring",
+    "radial_label",
+    "edge"
+  ],
+  "style_pack": "statistical"
+}

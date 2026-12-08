@@ -1,0 +1,49 @@
+{
+  "id": "time_slot_strip",
+  "index": "D133",
+  "name": "时间片条带图",
+  "kind": "panel",
+  "data_shape": "slots (start,end,state,row) -> segmented timeline",
+  "required_fields": [
+    "slots"
+  ],
+  "optional_fields": [
+    "states",
+    "state_labels",
+    "rows",
+    "xlim",
+    "xlabel",
+    "legend_loc"
+  ],
+  "when": "要按离散时间片展示可用/受限/不可用状态，或逐任务剩余时间条带时",
+  "avoid": "连续曲线用 D51/D95；任务甘特用 D127；阶段划分用 D112",
+  "fallback": "horizontal_stacked_bar",
+  "description": "单行/多行离散时间片按状态着色，顶部图例，横轴为小时；每个 slot 可写短标签。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "light",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 3,
+    "max": 8
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "axis",
+    "annotation",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "schedule_gantt"
+  ],
+  "alternative_of": []
+}

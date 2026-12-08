@@ -1,0 +1,39 @@
+{
+  "id": "roulette_curve",
+  "index": "D93",
+  "name": "滚轮轨迹图",
+  "kind": "figure",
+  "data_shape": "{r, periods} -> cycloid",
+  "required_fields": [
+    "r",
+    "periods"
+  ],
+  "when": "讲解圆沿直线滚动时圆周上一点的轨迹：用摆线、滚动圆与半径/角度标注说明参数关系",
+  "avoid": "需要比较真实数据轨迹或多组轨迹时，用相轨迹（D27）",
+  "fallback": "trajectory",
+  "description": "滚轮轨迹图：水平地面上一半径为 r 的圆滚动，圆周点 P 划出摆线；t=π 处画出滚动圆、半径 OP、圆心 O、r 与圆心角 θ，起始位置用浅灰虚线圆标出。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 4
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "construction_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "circle",
+    "cycloid",
+    "tangent_arrow"
+  ],
+  "style_pack": "mechanism_line",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

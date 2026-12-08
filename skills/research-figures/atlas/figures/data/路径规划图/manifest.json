@@ -1,0 +1,55 @@
+{
+  "id": "route_map",
+  "index": "D118",
+  "name": "路径规划图",
+  "kind": "panel",
+  "data_shape": "path + points + boundary -> route schematic",
+  "required_fields": [
+    "lines"
+  ],
+  "optional_fields": [
+    "points",
+    "regions",
+    "arrows",
+    "texts",
+    "xlim",
+    "ylim",
+    "xlabel",
+    "ylabel",
+    "grid"
+  ],
+  "when": "要展示一条按访问顺序连接的路径、起点/终点/失败点与目标边界时",
+  "avoid": "要强调覆盖范围时用 D116；只是节点关系、没有几何坐标时用 D42",
+  "fallback": "schematic_generic",
+  "description": "带方向的闭合/开放路径、站点标记与目标边界；起点、终点、失败点用不同 marker 区分。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 12
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "construction_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "path",
+    "point",
+    "arrow",
+    "label",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "coverage_layout",
+    "sector_region"
+  ],
+  "alternative_of": []
+}

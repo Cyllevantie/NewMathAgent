@@ -1,0 +1,49 @@
+{
+  "id": "field_front",
+  "index": "D66",
+  "name": "场图 + 前沿曲线",
+  "kind": "figure",
+  "data_shape": "网格场 x × y -> z，外加掩膜边界与前沿两条曲线",
+  "required_fields": [
+    "x",
+    "y",
+    "z",
+    "mask_boundary",
+    "front"
+  ],
+  "when": "二维场要同时表达阈值前沿：场值连续变化，前沿把域分成已反应区与未反应区，前沿以外没有观测数据",
+  "avoid": "只需要场的逐格读数或单条等值线；没有前沿曲线时用 field_contour / field_heatmap",
+  "fallback": "field_contour",
+  "description": "二维填色等值场 + 灰色掩膜区 + 红色阈值前沿 + 核心区/前沿两处文字标注 + 顶部横向色标；白底、仅保留左/下轴线。",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "field3d",
+  "weight": "heavy",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "overlay",
+  "overlay_ok": [
+    "trajectory"
+  ],
+  "stitch_ok": [],
+  "alternative_of": [
+    "field_contour",
+    "field_heatmap"
+  ],
+  "drawing_mode": [
+    "field",
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "contour",
+    "colorbar",
+    "line",
+    "annotation",
+    "axis"
+  ],
+  "style_pack": "statistical"
+}

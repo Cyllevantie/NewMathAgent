@@ -1,0 +1,45 @@
+{
+  "id": "hollow_cylinder_cut",
+  "index": "D103",
+  "name": "空心圆筒剖切",
+  "kind": "figure",
+  "data_shape": "geometry + dimensions + labels -> schematic",
+  "required_fields": [
+    "R",
+    "r",
+    "L",
+    "w0",
+    "w1",
+    "labels"
+  ],
+  "when": "需要看空心圆筒的壁厚、内孔与开窗位置，且只要干净线稿时",
+  "avoid": "需要体积感或渐变时用 D98 / D101；只需要二维剖面时用 D99",
+  "fallback": "schematic_generic",
+  "description": "等轴测线框画空心圆筒：外筒、内孔、中部开窗、长度/外径/壁厚三个尺寸。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "axonometric",
+    "wireframe"
+  ],
+  "view": "cutaway",
+  "primitives": [
+    "tube",
+    "window",
+    "hidden_line",
+    "dimension"
+  ],
+  "style_pack": "mechanism_line",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

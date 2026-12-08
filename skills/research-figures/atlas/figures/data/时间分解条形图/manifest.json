@@ -1,0 +1,54 @@
+{
+  "id": "time_breakdown_bar",
+  "index": "D123",
+  "name": "时间分解条形图",
+  "kind": "panel",
+  "data_shape": "rows -> segments (label,value) + total",
+  "required_fields": [
+    "rows"
+  ],
+  "optional_fields": [
+    "xlabel",
+    "bar_height",
+    "min_label",
+    "legend_loc",
+    "note",
+    "show_total",
+    "note_color",
+    "note_size"
+  ],
+  "when": "要比较几种方案的耗时构成，并在同一根条上读出各阶段用时与总计",
+  "avoid": "只需要总量排名时用 D72；连续时间曲线用 D51/D95；资源占用块用 D121",
+  "fallback": "horizontal_stacked_bar",
+  "description": "横向堆叠条形图：每行一个方案，段内标数值，右端可标总计或行端结论；图例按阶段共用。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 12
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "stack",
+    "axis",
+    "annotation",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "time_frequency_occupancy"
+  ],
+  "alternative_of": [
+    "horizontal_stacked_bar"
+  ]
+}

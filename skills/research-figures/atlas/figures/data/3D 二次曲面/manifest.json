@@ -1,0 +1,35 @@
+{
+  "id": "quadric_surface",
+  "index": "D94",
+  "name": "3D 二次曲面",
+  "kind": "figure",
+  "data_shape": "kind + (a, b, c) -> one 3D quadric surface",
+  "required_fields": [],
+  "when": "数学、几何或机理示意需要展示标准二次曲面形状时，如单叶双曲面、双叶双曲面、椭圆抛物面、双曲抛物面",
+  "avoid": "真实数据驱动的三维响应面/地形用 D25 3D 响应面；需要二维投影、切片或等高线配套时用 D26 3D 曲面 + 投影",
+  "fallback": "surface3d / contour",
+  "description": "3D 二次曲面：按 kind 画单叶/双叶双曲面或椭圆/双曲抛物面，曲面按 z 用 parula 色阶画成彩色细网格（不填充面），白墙浅灰网格，无图题、无色标。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "heavy",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "surface3d"
+  ],
+  "view": "3d",
+  "primitives": [
+    "parametric_surface",
+    "mesh"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

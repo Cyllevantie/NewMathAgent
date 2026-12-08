@@ -1,0 +1,52 @@
+{
+  "id": "time_frequency_occupancy",
+  "index": "D121",
+  "name": "时频占用图",
+  "kind": "figure",
+  "data_shape": "blocks (x0,x1,y0,y1,group) -> occupancy rectangles",
+  "required_fields": [
+    "blocks"
+  ],
+  "optional_fields": [
+    "groups",
+    "group_labels",
+    "xlim",
+    "ylim",
+    "xlabel",
+    "ylabel",
+    "grid",
+    "legend_ncol",
+    "zoom"
+  ],
+  "when": "要展示不同时间点占用了哪些资源/频段、哪些块互相冲突或共用时",
+  "avoid": "连续曲线用 D51/D95；单一时序的阶段划分用 D112；甘特式任务条用 D123",
+  "fallback": "grouped_bars",
+  "description": "时间-资源平面上的彩色占用块，按组着色并配图例；块之间可直接看出重叠与空档。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 12
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "axis",
+    "annotation",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "time_breakdown_bar"
+  ],
+  "alternative_of": []
+}

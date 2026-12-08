@@ -1,0 +1,52 @@
+{
+  "id": "phase_timeline",
+  "index": "D112",
+  "name": "阶段划分时序图",
+  "kind": "panel",
+  "data_shape": "time series + phase intervals",
+  "required_fields": [
+    "x",
+    "y",
+    "phases"
+  ],
+  "optional_fields": [
+    "xlabel",
+    "ylabel",
+    "reference",
+    "transition",
+    "title"
+  ],
+  "when": "一条时序曲线要同时交代阶段边界、阶段名称与转折时刻（如预热平衡→恒温干燥）",
+  "avoid": "只有离散事件没有连续曲线时用 D29；只是普通参考线时用 D95",
+  "fallback": "annotated_line",
+  "description": "曲线 + 阶段底色 + 顶部区间括号 + 转折虚线 + 水平参考线。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "line",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "band",
+    "annotation",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [
+    "timeline",
+    "annotated_line"
+  ]
+}

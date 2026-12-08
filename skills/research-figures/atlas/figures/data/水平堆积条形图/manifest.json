@@ -1,0 +1,41 @@
+{
+  "id": "horizontal_stacked_bar",
+  "kind": "figure",
+  "index": "D51",
+  "name": "水平堆积条形图",
+  "data_shape": "category × two additive parts",
+  "required_fields": [
+    "categories",
+    "part_a",
+    "part_b"
+  ],
+  "when": "每个类别由两段构成，需要同时比较总量和构成时",
+  "avoid": "两段不共享同一总量；类别很多且标签读不清时",
+  "fallback": "grouped_bars / stacked_composition",
+  "description": "水平堆积条形图：同一类别由两段构成（A + B），类别之间并列比较。",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 10
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "stack",
+    "axis",
+    "annotation",
+    "grid"
+  ],
+  "style_pack": "statistical"
+}

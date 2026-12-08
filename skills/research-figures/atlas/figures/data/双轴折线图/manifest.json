@@ -1,0 +1,67 @@
+{
+  "id": "dual_axis_lines",
+  "index": "D111",
+  "name": "双轴折线图",
+  "kind": "panel",
+  "data_shape": "x -> left series + right series",
+  "required_fields": [
+    "x",
+    "left",
+    "right"
+  ],
+  "optional_fields": [
+    "xlabel",
+    "ylabel_left",
+    "ylabel_right",
+    "spans",
+    "reference",
+    "markers",
+    "legend",
+    "title",
+    "left_step",
+    "right_step",
+    "left_fill",
+    "right_fill",
+    "fill_alpha",
+    "fill_base",
+    "ls_left",
+    "ls_right",
+    "date_axis",
+    "date_format",
+    "date_fmt",
+    "date_rotate"
+  ],
+  "when": "两个量纲不同的指标随同一有序 x 变化，且都要用折线读趋势、平台或转折",
+  "avoid": "能用同一轴直接比较时；只要柱线组合时用 D78",
+  "fallback": "multi_series_line",
+  "description": "左轴读第一组折线，右轴读第二组折线；支持阶段色带、参考线、标记，以及逐侧阶梯线/填充。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "line",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "marker",
+    "axis",
+    "grid",
+    "band",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [
+    "dual_axis_bar_line"
+  ]
+}

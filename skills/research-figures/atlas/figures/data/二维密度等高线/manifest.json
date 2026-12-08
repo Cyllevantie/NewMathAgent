@@ -1,0 +1,43 @@
+{
+  "id": "kde_contour",
+  "index": "D97",
+  "name": "二维密度等高线",
+  "kind": "figure",
+  "data_shape": "points (N,2) -> 2D KDE density field",
+  "required_fields": [
+    "points"
+  ],
+  "when": "二维散点存在聚集或多峰结构，要看密度分布而不是单个点的位置",
+  "avoid": "样本太少（不足几十个）时 KDE 不稳定；已有规则网格的场数据时用 D02 场等高线",
+  "fallback": "density_scatter_fit",
+  "description": "二维密度等高线：由散点估计二维高斯 KDE，7 级暖色填色等高线叠加细等值线，星形标记候选点，右侧色标给出密度。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "field3d",
+  "weight": "medium",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "overlay_ok": [
+    "density_scatter_fit"
+  ],
+  "stitch_ok": [],
+  "alternative_of": [
+    "field_contour"
+  ],
+  "drawing_mode": [
+    "field"
+  ],
+  "view": "2d",
+  "primitives": [
+    "contour",
+    "colorbar",
+    "marker",
+    "axis"
+  ],
+  "style_pack": "statistical"
+}

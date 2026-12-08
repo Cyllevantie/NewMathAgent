@@ -1,0 +1,41 @@
+{
+  "id": "circular_heatmap",
+  "index": "D33",
+  "name": "环形热图",
+  "kind": "figure",
+  "data_shape": "values (rings × items) + item labels + group counts",
+  "required_fields": [
+    "values"
+  ],
+  "when": "对象沿圆周分组、多个指标做同心环；每个环有独立双向色阶，适合同时比较大量对象的多项指标",
+  "avoid": "对象少于 8 个时环会显得空；逐对象文字超过 40 个时自动隐藏，只保留分组图例",
+  "fallback": "heatmap / correlation_matrix",
+  "description": "环形热图：分组对象沿圆周展开，指标作为同心环，每环一个双向色阶，中心分组图例，右侧指标色标。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "circular",
+  "weight": "heavy",
+  "stitch_role": "standalone",
+  "label_capacity": {
+    "min": 8,
+    "max": 40
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "matrix",
+    "polar_ring"
+  ],
+  "view": "radial",
+  "primitives": [
+    "heatmap",
+    "ring",
+    "colorbar",
+    "polar_grid",
+    "cell_label"
+  ],
+  "style_pack": "statistical"
+}

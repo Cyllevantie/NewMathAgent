@@ -1,0 +1,46 @@
+{
+  "id": "schedule_gantt",
+  "index": "D127",
+  "name": "调度甘特图",
+  "kind": "panel",
+  "data_shape": "tasks (label,start,end,group,milestone)",
+  "required_fields": [
+    "tasks"
+  ],
+  "optional_fields": [
+    "groups",
+    "xlabel",
+    "ylabel",
+    "bar_height",
+    "legend_ncol"
+  ],
+  "when": "要展示多行任务在时间轴上的先后、重叠、空档与里程碑时",
+  "avoid": "资源占用块用 D121；阶段划分曲线用 D112；只要总量用 D123",
+  "fallback": "horizontal_stacked_bar",
+  "description": "任务行 + 时间条 + 里程碑；按组着色，图例共用。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 12
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "axis",
+    "annotation",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

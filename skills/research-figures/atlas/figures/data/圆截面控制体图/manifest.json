@@ -1,0 +1,51 @@
+{
+  "id": "radial_control_volumes",
+  "index": "D130",
+  "name": "圆截面控制体图",
+  "kind": "panel",
+  "data_shape": "radius + n_rings + labels -> circular control volumes",
+  "required_fields": [
+    "labels"
+  ],
+  "optional_fields": [
+    "radius",
+    "n_rings",
+    "show_flux",
+    "title"
+  ],
+  "when": "要单独说明圆截面上的中心/内部/表面控制体与热湿边界时",
+  "avoid": "要同时讲半径展开网格时用 D131 再拼；只要几何剖切用 D99/D109",
+  "fallback": "schematic_generic",
+  "description": "圆截面同心网格，中心/内部/表面控制体分别填色，外圈热流与水分箭头标出边界。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "section",
+    "construction_2d"
+  ],
+  "view": "section",
+  "primitives": [
+    "circle",
+    "concentric_annuli",
+    "arrow",
+    "label",
+    "axis"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "radial_fv_strip"
+  ],
+  "alternative_of": [
+    "radial_fv_pair"
+  ]
+}

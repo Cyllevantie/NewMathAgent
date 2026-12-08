@@ -1,0 +1,53 @@
+{
+  "id": "streamfield",
+  "kind": "figure",
+  "data_shape": "grid: x × y -> (u, v)",
+  "required_fields": [
+    "x",
+    "y",
+    "u",
+    "v"
+  ],
+  "when": "向量场/流场；要看方向和强度",
+  "avoid": "采样太稀、箭头会误导时",
+  "fallback": "field_heatmap",
+  "implemented": "studio.streamfield",
+  "demo_function": "streamfield",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D41",
+  "name": "流线场",
+  "family": "field3d",
+  "weight": "heavy",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "overlay_ok": [
+    "field_heatmap",
+    "field_contour"
+  ],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "field"
+  ],
+  "view": "2d",
+  "primitives": [
+    "streamline",
+    "colorbar",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "density",
+    "colorbar_label",
+    "xlabel",
+    "ylabel",
+    "title",
+    "cmap"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "id": "shap_combo",
+  "kind": "figure",
+  "data_shape": "",
+  "required_fields": [],
+  "when": "",
+  "avoid": "",
+  "fallback": "",
+  "implemented": "",
+  "demo_function": "shap",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D31",
+  "name": "SHAP 组合图",
+  "family": "matrix",
+  "weight": "medium",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 3,
+    "max": 15
+  },
+  "composition": "stitch",
+  "requires": [
+    "D56",
+    "D57"
+  ],
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "category",
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "jitter",
+    "marker",
+    "colorbar",
+    "axis"
+  ],
+  "style_pack": "statistical"
+}

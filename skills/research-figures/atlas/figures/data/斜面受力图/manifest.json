@@ -1,0 +1,40 @@
+{
+  "id": "inclined_plane_forces",
+  "index": "D82",
+  "name": "斜面受力图",
+  "kind": "figure",
+  "data_shape": "angle + mass_label + force flags -> schematic",
+  "required_fields": [
+    "angle"
+  ],
+  "when": "说明斜面上一块物块的受力：重力、支持力、摩擦力与可选推力，并标出倾角",
+  "avoid": "需要一般实体、流程或结构示意而非具体受力时用 D42 实体关系示意图",
+  "fallback": "schematic_generic",
+  "description": "斜面受力图：直角三角形楔块上放一个与斜面平行的物块，从质心画出 mg、N、f 与可选 F，左端用角度弧标出倾角。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "schematic_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "wedge",
+    "block",
+    "force_arrow",
+    "angle_arc",
+    "label"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

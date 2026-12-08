@@ -1,0 +1,52 @@
+{
+  "id": "raincloud",
+  "kind": "figure",
+  "data_shape": "groups × observations",
+  "required_fields": [
+    "groups"
+  ],
+  "when": "多组分布比较，要同时看密度形状、中位数和原始点；sci-box 10 的雨云语法",
+  "avoid": "每组 <3 个观测或组数 >10 时（改箱线/点图）",
+  "fallback": "distribution_box",
+  "implemented": "studio.raincloud_groups",
+  "demo_function": "raincloud",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D10",
+  "name": "分组云雨",
+  "family": "distribution",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 10
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "distribution_shape",
+    "jitter",
+    "dot_interval",
+    "line",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "ylabel",
+    "xlabel",
+    "sort",
+    "logx",
+    "value_labels",
+    "value_fmt",
+    "title",
+    "reference",
+    "reference_label"
+  ]
+}

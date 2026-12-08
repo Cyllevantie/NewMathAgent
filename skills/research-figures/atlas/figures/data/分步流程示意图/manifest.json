@@ -1,0 +1,45 @@
+{
+  "id": "process_steps",
+  "index": "D125",
+  "name": "分步流程示意图",
+  "kind": "figure",
+  "data_shape": "steps -> ordered mini geometry specs",
+  "required_fields": [
+    "steps"
+  ],
+  "optional_fields": [
+    "cols"
+  ],
+  "when": "一个策略/算法需要按 4–6 步讲清，每步都要画一点几何关系时",
+  "avoid": "只有文字流程用 D42；单步几何用 D115-D119；时间顺序用 D29/D112",
+  "fallback": "schematic_generic",
+  "description": "2×3 个几何小步按阅读顺序排列，每格只保留该步的点/线/面与一句短名。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "medium",
+  "stitch_role": "standalone",
+  "label_capacity": {
+    "min": 6,
+    "max": 12
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "construction_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "circle",
+    "polygon",
+    "sector",
+    "path",
+    "point",
+    "arrow",
+    "label"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

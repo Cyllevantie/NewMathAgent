@@ -1,0 +1,40 @@
+{
+  "id": "free_body_diagram",
+  "index": "D88",
+  "name": "受力分析图",
+  "kind": "figure",
+  "data_shape": "body_label + forces[{label, angle, length}]",
+  "required_fields": [
+    "body_label",
+    "forces"
+  ],
+  "when": "单个物体的受力分析示意：力箭头从物体中心按角度与长度向外画出，斜向力自动标出与水平方向的夹角",
+  "avoid": "需要画出斜面、接触面或多物体系统的完整场景时用 D42 实体关系示意图",
+  "fallback": "schematic_generic",
+  "description": "受力分析图：中心小球代表研究对象，力箭头按 angle/length 画出，浅灰虚线给出水平/竖直参考，斜向力带角度弧。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "schematic_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "sphere",
+    "force_arrow",
+    "angle_arc",
+    "label"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

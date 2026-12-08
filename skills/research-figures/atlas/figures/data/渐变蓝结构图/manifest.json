@@ -1,0 +1,42 @@
+{
+  "id": "gradient_solid_structure",
+  "index": "D101",
+  "name": "渐变蓝结构图",
+  "kind": "figure",
+  "data_shape": "geometry + dimensions + labels -> whole-object view",
+  "required_fields": [
+    "R",
+    "r",
+    "L",
+    "labels"
+  ],
+  "when": "只表现物理对象的外观整体：不剖切、不开窗，用渐变压出体积",
+  "avoid": "任何剖切、截面或内部构造展示都用 D98 / D99 / D100",
+  "fallback": "schematic_generic",
+  "description": "用深蓝—亮青白—深蓝渐变画完整空心圆筒的外观整体：主体渐变、右端环形端面，不剖切。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "medium",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 2,
+    "max": 4
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "solid"
+  ],
+  "view": "whole",
+  "primitives": [
+    "tube",
+    "gradient_fill",
+    "end_face",
+    "dimension"
+  ],
+  "style_pack": "mechanism_solid",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

@@ -1,0 +1,47 @@
+{
+  "id": "distribution_violin",
+  "kind": "figure",
+  "data_shape": "groups × observations",
+  "required_fields": [
+    "groups"
+  ],
+  "when": "组间分布形状差异明显、样本量足够估密度",
+  "avoid": "小样本（密度估计不稳）",
+  "fallback": "distribution_box",
+  "implemented": "studio.distribution_violin",
+  "demo_function": "distribution_violin",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D36",
+  "name": "全小提琴",
+  "family": "distribution",
+  "weight": "medium",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "distribution_shape",
+    "jitter",
+    "box",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "ylabel",
+    "xlabel",
+    "logy",
+    "title",
+    "show_points",
+    "seed"
+  ]
+}

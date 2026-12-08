@@ -1,0 +1,48 @@
+{
+  "id": "taylor_diagram",
+  "index": "D23",
+  "name": "Taylor 图",
+  "kind": "figure",
+  "data_shape": "model -> (std, correlation) + observed reference",
+  "required_fields": [
+    "points"
+  ],
+  "when": "同时比较多个模型或重建结果与参考场的标准差和相关系数",
+  "avoid": "只比较单一误差指标时用散点图或残差图",
+  "fallback": "regression_scatter / residual_panel",
+  "description": "Taylor 图：标准差半径、相关系数射线、以观测点为心的 RMS 等值线。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "circular",
+  "weight": "medium",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "polar_ring"
+  ],
+  "view": "radial",
+  "primitives": [
+    "polar_grid",
+    "ring",
+    "radial_label",
+    "contour",
+    "marker",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "observed_std",
+    "rmax",
+    "colors",
+    "legend",
+    "title"
+  ]
+}

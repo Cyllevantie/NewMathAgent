@@ -1,0 +1,40 @@
+{
+  "id": "waterfall3d",
+  "index": "D96",
+  "name": "3D 瀑布剖面",
+  "kind": "figure",
+  "data_shape": "series: x -> y, offset by batch label",
+  "required_fields": [
+    "series"
+  ],
+  "when": "多批次或多时刻的剖面沿 y 轴错位排布，用半透明填充幕布加顶部曲线展示剖面形态随批次的变化",
+  "avoid": "只有一两条剖面时用 D05 多时刻剖面族；需要连续曲面而不是离散剖面时用 D25 3D 响应面",
+  "fallback": "profiles",
+  "description": "3D 瀑布剖面：每条剖面沿 y 轴偏移，从 z=0 到曲线填充半透明幕布，后层浅、前层深，顶部曲线给出剖面形态。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "field3d",
+  "weight": "heavy",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 4,
+    "max": 10
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "surface3d",
+    "line"
+  ],
+  "view": "3d",
+  "primitives": [
+    "line",
+    "surface",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical"
+}

@@ -1,0 +1,68 @@
+{
+  "id": "dual_axis_bar_line",
+  "index": "D78",
+  "name": "双轴柱线组合图",
+  "kind": "figure",
+  "data_shape": "x categories × bar series (left axis) + line series (right axis)",
+  "required_fields": [
+    "x",
+    "bars",
+    "lines"
+  ],
+  "when": "同一组有序类别上同时有柱和线两种家族，且柱可能堆叠、正负或放在右轴时",
+  "avoid": "两种量纲可换算到同一轴、或序列超过 4 条时；双轴容易让读者把两条轴的比例关系误读",
+  "fallback": "grouped_bars / multi_series_line",
+  "description": "双轴混合图：柱/堆叠柱/正负柱读一侧 y 轴，折线/阶梯线读另一侧；可翻转柱线所在轴，支持柱顶/线点标签与参考线。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 3,
+    "max": 16
+  },
+  "composition": "overlay",
+  "requires": [
+    "D16",
+    "D28"
+  ],
+  "overlay_ok": [
+    "multi_series_line"
+  ],
+  "stitch_ok": [
+    "grouped_bars"
+  ],
+  "alternative_of": [],
+  "drawing_mode": [
+    "category",
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "line",
+    "marker",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "xlabel",
+    "ylabel_left",
+    "ylabel_right",
+    "legend",
+    "bar_axis",
+    "stacked",
+    "allow_negative",
+    "line_step",
+    "hlines",
+    "bar_value_labels",
+    "line_value_labels",
+    "bar_colors",
+    "line_colors",
+    "bar_width",
+    "bar_gap"
+  ]
+}

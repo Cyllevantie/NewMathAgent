@@ -1,0 +1,62 @@
+{
+  "id": "field_zoom",
+  "index": "D144",
+  "name": "全场局部放大图",
+  "kind": "figure",
+  "data_shape": "x + y + z(ny,nx) + zoom -> overview + zoomed field",
+  "required_fields": [
+    "x",
+    "y",
+    "z",
+    "zoom"
+  ],
+  "optional_fields": [
+    "xlabel",
+    "ylabel",
+    "colorbar_label",
+    "quantity",
+    "cmap",
+    "lognorm",
+    "zoom_lognorm",
+    "main_title",
+    "zoom_title",
+    "marks",
+    "zoom_box",
+    "vmin_main",
+    "vmax_main",
+    "vmin_zoom",
+    "vmax_zoom",
+    "grid"
+  ],
+  "when": "要看整体分布并放大局部最优点/边界，且主图与放大窗需要不同色标时",
+  "avoid": "只看全场用 D01/D02；只看局部用 D01；时间-资源占用用 D121",
+  "fallback": "field_heatmap",
+  "description": "左侧整体场图（可对数色标）、右侧局部放大（可线性色标），主图画虚线取景框，两窗各自色标。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "field3d",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 16
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "field"
+  ],
+  "view": "2d",
+  "primitives": [
+    "heatmap",
+    "colorbar",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "field_heatmap"
+  ],
+  "alternative_of": []
+}

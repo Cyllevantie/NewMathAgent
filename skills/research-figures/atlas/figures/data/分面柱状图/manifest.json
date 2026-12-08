@@ -1,0 +1,47 @@
+{
+  "id": "faceted_bars",
+  "index": "D140",
+  "name": "分面柱状图",
+  "kind": "figure",
+  "data_shape": "panels (x/categories, values, reference) -> 1xN bar facets",
+  "required_fields": [
+    "panels"
+  ],
+  "optional_fields": [
+    "value_labels",
+    "colors",
+    "value_fmt",
+    "value_texts"
+  ],
+  "when": "2–3 个面板各自是一组柱/直方图，共享类别或各自数值轴时",
+  "avoid": "单面板柱图用 D72；共享 x 的折线分面用 D68；多指标堆叠柱用 D16",
+  "fallback": "grouped_bars",
+  "description": "1×N 个柱状/直方图面板；每面板可写标题、参考线、数值标签，x 可数值或类别。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 12
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "axis",
+    "annotation",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "small_multiples"
+  ],
+  "alternative_of": []
+}

@@ -1,0 +1,43 @@
+{
+  "id": "oblique_cylinder_cut",
+  "index": "D102",
+  "name": "圆柱体斜切剖",
+  "kind": "figure",
+  "data_shape": "geometry + dimensions + labels -> schematic",
+  "required_fields": [
+    "R",
+    "L",
+    "angle",
+    "labels"
+  ],
+  "when": "需要看圆柱被斜平面切开的立体形状、切面位置与可见母线时",
+  "avoid": "只需要二维剖面尺寸时用 D99；只需要整体外观时用 D101",
+  "fallback": "schematic_generic",
+  "description": "等轴测透明线框画圆柱斜切：左端椭圆、可见母线、斜切面椭圆，橙色只标斜切面。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "axonometric",
+    "wireframe"
+  ],
+  "view": "cutaway",
+  "primitives": [
+    "cylinder",
+    "oblique_cut",
+    "hidden_line",
+    "dimension"
+  ],
+  "style_pack": "mechanism_line",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

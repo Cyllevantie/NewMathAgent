@@ -1,0 +1,54 @@
+{
+  "id": "radial_fv_pair",
+  "index": "D110",
+  "name": "径向离散双联图",
+  "kind": "panel",
+  "data_shape": "geometry + control volumes -> schematic",
+  "required_fields": [
+    "labels"
+  ],
+  "optional_fields": [
+    "radius",
+    "n_rings",
+    "n_cells",
+    "labels",
+    "title"
+  ],
+  "when": "圆柱/圆盘的径向离散要与几何、边界和网格编号一起讲时：左侧圆截面控制体，右侧半径展开的有限体积条带",
+  "avoid": "只讲几何外形时用 D102/D103；只讲二维剖面构造时用 D99；只画径向场色带时用 D109",
+  "fallback": "schematic_generic",
+  "description": "圆截面控制体（中心/内部/表面）与半径展开有限体积网格并置；热/湿边界箭头和节点编号同屏。 作为组合示例保留；新图优先选 D130 + D131 自行拼版。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "medium",
+  "stitch_role": "standalone",
+  "label_capacity": {
+    "min": 2,
+    "max": 10
+  },
+  "composition": "stitch",
+  "drawing_mode": [
+    "section",
+    "construction_2d"
+  ],
+  "view": "section",
+  "primitives": [
+    "circle",
+    "concentric_annuli",
+    "grid",
+    "arrow",
+    "dimension",
+    "label",
+    "axis",
+    "marker"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [
+    "radial_control_volumes",
+    "radial_fv_strip"
+  ]
+}

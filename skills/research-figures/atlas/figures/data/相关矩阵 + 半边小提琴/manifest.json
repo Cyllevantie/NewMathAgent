@@ -1,0 +1,38 @@
+{
+  "id": "split_violin_corr_matrix",
+  "kind": "figure",
+  "data_shape": "",
+  "required_fields": [],
+  "when": "",
+  "avoid": "",
+  "fallback": "",
+  "implemented": "",
+  "demo_function": "split_violin_corr",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D34",
+  "name": "相关矩阵 + 半边小提琴",
+  "family": "matrix",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 10
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "matrix",
+    "distribution"
+  ],
+  "view": "matrix",
+  "primitives": [
+    "heatmap",
+    "cell_label",
+    "kde",
+    "grid"
+  ],
+  "style_pack": "statistical"
+}

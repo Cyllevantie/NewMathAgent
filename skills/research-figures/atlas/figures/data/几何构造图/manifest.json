@@ -1,0 +1,55 @@
+{
+  "id": "geometry_construction",
+  "index": "D119",
+  "name": "几何构造图",
+  "kind": "panel",
+  "data_shape": "polygons + auxiliary lines + points + dimensions -> construction schematic",
+  "required_fields": [
+    "lines"
+  ],
+  "optional_fields": [
+    "regions",
+    "points",
+    "angles",
+    "dims",
+    "texts",
+    "xlim",
+    "ylim",
+    "axis",
+    "ticks"
+  ],
+  "when": "要画三角形/多边形加辅助线、垂足、切线、角度弧与尺寸标注的几何构造时",
+  "avoid": "要表达区域覆盖关系时用 D115/D116；要画圆锥曲线时用 D90",
+  "fallback": "schematic_generic",
+  "description": "三角形/多边形、辅助线、垂足、外接圆、角度弧与尺寸标注的通用几何画布。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 3,
+    "max": 10
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "construction_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "polygon",
+    "line",
+    "angle_arc",
+    "dimension",
+    "point",
+    "label"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "region_overlap",
+    "sector_region"
+  ],
+  "alternative_of": []
+}

@@ -1,0 +1,42 @@
+{
+  "id": "bar3d_grouped",
+  "index": "D75",
+  "name": "3D 分组柱图",
+  "kind": "figure",
+  "data_shape": "grid: (variable1, variable2) -> values + 0–4 group index per cell",
+  "required_fields": [
+    "variable1",
+    "variable2",
+    "values",
+    "groups"
+  ],
+  "when": "两个离散维度的格点上比较一个数值，并按类别给柱子上色",
+  "avoid": "格点超过 12×12 时后柱遮挡严重；需要并排比较多个序列时用二维分组柱",
+  "fallback": "grouped_bars / heatmap",
+  "description": "3D 分组柱图：两个离散维度铺成格点，每格一根柱，柱高是第三个变量；柱子按 0–4 的类别索引着色，图例区分组别，黑描边、白墙细网格。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "field3d",
+  "weight": "heavy",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 4,
+    "max": 30
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "category",
+    "surface3d"
+  ],
+  "view": "3d",
+  "primitives": [
+    "bars",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical"
+}

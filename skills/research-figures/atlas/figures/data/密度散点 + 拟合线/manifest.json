@@ -1,0 +1,51 @@
+{
+  "id": "density_scatter_fit",
+  "index": "D65",
+  "name": "密度散点 + 拟合线",
+  "kind": "figure",
+  "data_shape": "paired x, y",
+  "required_fields": [
+    "x",
+    "y"
+  ],
+  "when": "大样本下两变量的一致性/校准诊断：密集半透明散点看分布，拟合线看趋势，y=x 参考线看偏离，右下角汇总 n、斜率、相关系数与标准差比",
+  "avoid": "样本少于约 500 时散点密度不足以形成云；需要置信带时用 regression_scatter，需要边缘分布时用 prediction_marginal",
+  "fallback": "regression_scatter / prediction_marginal",
+  "description": "密度散点 + 拟合线：半透明密集散点、线性拟合、45° 参考对角线和可自定义的统计注记。",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "overlay",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [
+    "regression_scatter"
+  ],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "marker",
+    "fit_line",
+    "line",
+    "annotation",
+    "axis"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "stats",
+    "stats_text",
+    "stats_pos",
+    "stats_size",
+    "stats_linespacing",
+    "identity",
+    "limit"
+  ]
+}

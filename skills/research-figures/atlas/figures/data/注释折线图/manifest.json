@@ -1,0 +1,50 @@
+{
+  "id": "annotated_line",
+  "index": "D95",
+  "name": "注释折线图",
+  "kind": "figure",
+  "data_shape": "series -> {label, x, y, color?} + reference / bands / markers / annotations",
+  "required_fields": [
+    "series"
+  ],
+  "when": "两条累计/趋势折线同屏对比，需要标出参考水平、关键区间与转折点",
+  "avoid": "序列超过 3 条或不需要任何注释时用多序列折线图 D69",
+  "fallback": "multi_series_line",
+  "description": "注释折线图：两条趋势折线 + 水平参考虚线 + 半透明区间色带 + 转折点空心圆与竖直虚线；x 可为数值或类目。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "line",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "marker",
+    "band",
+    "annotation",
+    "axis"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "xlabel",
+    "ylabel",
+    "legend",
+    "categories",
+    "category_positions",
+    "rotate",
+    "xlim",
+    "ylim"
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "small_multiples",
+  "kind": "figure",
+  "data_shape": "facet: group × x -> y",
+  "required_fields": [
+    "r",
+    "series",
+    "facets"
+  ],
+  "when": "序列多、共享坐标比较形状；比一张拥挤的折线图清楚",
+  "avoid": "只有 2–3 条序列时",
+  "fallback": "profiles",
+  "implemented": "studio.small_multiples",
+  "demo_function": "small_multiples",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D06",
+  "name": "分面小倍图",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 12
+  },
+  "composition": "stitch",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "axis",
+    "annotation",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "optional_fields": [
+    "xlabel",
+    "ylabel",
+    "ncols",
+    "sharey"
+  ]
+}

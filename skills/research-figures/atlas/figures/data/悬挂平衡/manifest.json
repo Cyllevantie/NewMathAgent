@@ -1,0 +1,41 @@
+{
+  "id": "suspension_equilibrium",
+  "index": "D89",
+  "name": "悬挂平衡",
+  "kind": "figure",
+  "data_shape": "angle + mass_label + anchor_labels[2]",
+  "required_fields": [
+    "angle",
+    "mass_label",
+    "anchor_labels"
+  ],
+  "when": "两根绳从天花板上的两个固定点 A、B 汇于 C、C 下用竖直绳悬挂重物的静力平衡示意；C 点用弧线标出两绳夹角",
+  "avoid": "需要逐物体画重力、支持力、张力箭头时用受力分析图；三根及以上绳、滑轮组或多物体系统不适用",
+  "fallback": "schematic_generic",
+  "description": "悬挂平衡：天花板带剖面线，两个固定点 A（左）、B（右），两根斜绳汇于 C，C 点下方竖直绳挂重物并标 m，C 点夹角弧标出 angle。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 6
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "schematic_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "ceiling",
+    "rope",
+    "block",
+    "angle_arc"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

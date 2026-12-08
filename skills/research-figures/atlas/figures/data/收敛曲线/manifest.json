@@ -1,0 +1,54 @@
+{
+  "id": "convergence",
+  "kind": "figure",
+  "data_shape": "resolution × metric",
+  "required_fields": [
+    "resolution",
+    "values",
+    "reference"
+  ],
+  "when": "网格/步长/迭代收敛；要看是否进入平台",
+  "avoid": "只有两个分辨率、无法判断趋势时",
+  "fallback": "dot_interval",
+  "implemented": "studio.convergence_panel",
+  "demo_function": "convergence",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D28",
+  "name": "收敛曲线",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "marker",
+    "annotation",
+    "axis"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "xlabel",
+    "ylabel",
+    "value_labels",
+    "value_fmt",
+    "vline",
+    "title",
+    "reference",
+    "logx",
+    "logy",
+    "normalize",
+    "band_pct"
+  ]
+}

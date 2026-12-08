@@ -1,0 +1,44 @@
+{
+  "id": "schematic_generic",
+  "kind": "figure",
+  "data_shape": "entities + relations",
+  "required_fields": [
+    "entities",
+    "relations"
+  ],
+  "when": "流程、结构、边界条件、变量关系",
+  "avoid": "能用一张数据图说清时",
+  "fallback": "wireframe_structure",
+  "implemented": "studio.schematic_generic",
+  "demo_function": "schematic_generic",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D42",
+  "name": "实体关系示意图",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 10
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "schematic_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "node_link",
+    "arrow",
+    "label"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "options": [
+    "title",
+    "box_w",
+    "box_h"
+  ]
+}

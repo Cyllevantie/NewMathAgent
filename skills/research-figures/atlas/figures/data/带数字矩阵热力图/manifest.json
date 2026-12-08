@@ -1,0 +1,54 @@
+{
+  "id": "annotated_heatmap",
+  "kind": "figure",
+  "data_shape": "rows × columns -> values（二维矩阵，逐格数值）",
+  "required_fields": [
+    "rows",
+    "columns",
+    "matrix"
+  ],
+  "when": "矩阵不大（默认 10×8 抽样，可自行决定；每格数值是证据）：参数×情景、C×T 粗网格、敏感性表；格子里写数字",
+  "avoid": "矩阵太大且不需要逐格读数；或只是色块结构时用普通 heatmap",
+  "fallback": "annotated_heatmap",
+  "implemented": "studio.heatmap_panel(annotate=True)",
+  "demo_function": "annotated_heatmap",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D18",
+  "name": "带数字矩阵热力图",
+  "family": "matrix",
+  "weight": "medium",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 2,
+    "max": 20
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "matrix"
+  ],
+  "view": "matrix",
+  "primitives": [
+    "heatmap",
+    "cell_label",
+    "colorbar",
+    "grid",
+    "axis"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "max_rows",
+    "max_cols",
+    "quantity",
+    "colorbar_label",
+    "cmap",
+    "annotate",
+    "label_rotation",
+    "value_fmt",
+    "correlation",
+    "title"
+  ]
+}

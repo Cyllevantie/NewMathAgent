@@ -1,0 +1,40 @@
+{
+  "id": "circular_bar",
+  "index": "D74",
+  "name": "环形条形图",
+  "kind": "figure",
+  "data_shape": "groups -> [{label, color?, items: [{label, value, err?}]}]",
+  "required_fields": [
+    "groups"
+  ],
+  "when": "类别分成若干组沿圆周排布，比较各组内多个类别的大小，同时用颜色区分组别；条端需要表示不确定度时",
+  "avoid": "标签少于 10 个时环会显得空，改用普通条形图；超过 45 个时外圈标签会拥挤",
+  "fallback": "grouped_bars / sampled_bars",
+  "description": "环形条形图：数十分成组的细条沿圆周排布，条形从内圈向外伸展、末端带误差须，每组一色；组名作为该组标签块首行，径向刻度在顶部留白内。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "circular",
+  "weight": "medium",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 10,
+    "max": 45
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "polar_ring"
+  ],
+  "view": "radial",
+  "primitives": [
+    "bars",
+    "error_bar",
+    "polar_grid",
+    "radial_label",
+    "axis"
+  ],
+  "style_pack": "statistical"
+}

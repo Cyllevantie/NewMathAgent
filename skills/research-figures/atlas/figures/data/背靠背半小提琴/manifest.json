@@ -1,0 +1,56 @@
+{
+  "id": "split_raincloud",
+  "kind": "figure",
+  "data_shape": "category × (two observation arrays)",
+  "required_fields": [
+    "groups"
+  ],
+  "when": "每个类别下要对比两组分布（如中心 vs 表面、前窗 vs 后窗）；sci-box 05 的背靠背半小提琴语法",
+  "avoid": "需要散点/原始个体时（用 raincloud）；两组样本量差很多时先说明",
+  "fallback": "raincloud",
+  "implemented": "studio.split_raincloud",
+  "demo_function": "split_raincloud",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D12",
+  "name": "背靠背半小提琴",
+  "family": "distribution",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "distribution_shape",
+    "dot_interval",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "labels",
+    "xlabel",
+    "title",
+    "colors",
+    "legend",
+    "logx",
+    "xlim"
+  ],
+  "optional_fields": [
+    "labels",
+    "xlabel",
+    "title",
+    "legend",
+    "logx",
+    "xlim"
+  ]
+}

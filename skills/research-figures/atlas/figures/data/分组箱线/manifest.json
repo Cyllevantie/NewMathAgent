@@ -1,0 +1,41 @@
+{
+  "id": "distribution_box",
+  "kind": "figure",
+  "data_shape": "groups × observations",
+  "required_fields": [
+    "groups"
+  ],
+  "when": "多组分布比较、离群点和四分位是重点",
+  "avoid": "样本量 <5、或需要看双峰时",
+  "fallback": "distribution_strip",
+  "implemented": "studio.distribution_box",
+  "demo_function": "distribution_box",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D09",
+  "name": "分组箱线",
+  "family": "distribution",
+  "weight": "light",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 12
+  },
+  "composition": "atomic",
+  "overlay_ok": [
+    "mean_dot_plot"
+  ],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "box",
+    "jitter",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical"
+}

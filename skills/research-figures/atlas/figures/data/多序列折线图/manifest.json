@@ -1,0 +1,42 @@
+{
+  "id": "multi_series_line",
+  "index": "D69",
+  "name": "多序列折线图",
+  "kind": "figure",
+  "data_shape": "series -> {x, y, color?, marker?, linestyle?}",
+  "required_fields": [
+    "series"
+  ],
+  "when": "多条命名序列随有序名次变化，需要同时用颜色、标记和线型区分",
+  "avoid": "序列超过 8 条或名次点过多时；只有一条序列时用普通折线",
+  "fallback": "grouped_bars / sampled_bars",
+  "description": "多序列折线图：每条序列一种颜色、标记和线型，带图例和浅色横向网格。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "overlay_ok": [
+    "convergence"
+  ],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "marker",
+    "axis",
+    "annotation",
+    "grid"
+  ],
+  "style_pack": "statistical"
+}

@@ -25,18 +25,18 @@ runtime/tool_calls.jsonl
 .fma_panel_lock
 
 # 赛题输入：你自己上传的原件与附件，按需保留在本机，不进仓库
-request/
-data/
+/request/
+/data/
 
 # 跑题产出的工作区（换题时整目录归档，不进仓库）
-产物/
-reports/
-paper/
-paper_appendix/
-code/
-results/
-figures/
-demo/
+/产物/
+/reports/
+/paper/
+/paper_appendix/
+/code/
+/results/
+/figures/
+/demo/
 /运行说明.md
 
 # 单图模板默认输出目录（render_template.py）

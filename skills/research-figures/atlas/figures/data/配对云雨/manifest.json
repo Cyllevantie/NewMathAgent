@@ -1,0 +1,53 @@
+{
+  "id": "paired_raincloud",
+  "kind": "figure",
+  "data_shape": "paired: subject × before/after",
+  "required_fields": [
+    "before",
+    "after"
+  ],
+  "when": "同一对象前后测、有可靠配对 ID；要同时看原始点、分布和效应",
+  "avoid": "只有汇总均值、没有个体观测时",
+  "fallback": "paired_dumbbell",
+  "implemented": "studio.paired_raincloud",
+  "demo_function": "paired_raincloud",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D07",
+  "name": "配对云雨",
+  "family": "distribution",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 2
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "distribution_shape",
+    "jitter",
+    "line",
+    "dot_interval",
+    "axis"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "labels",
+    "ylabel",
+    "xlabel",
+    "title",
+    "seed"
+  ],
+  "optional_fields": [
+    "subject_id",
+    "labels",
+    "row_labels"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "dot_matrix_heatmap",
+  "index": "D64",
+  "name": "气泡矩阵图",
+  "kind": "figure",
+  "data_shape": "rows × columns -> value in [-1, 1]",
+  "required_fields": [
+    "rows",
+    "columns",
+    "values"
+  ],
+  "when": "中等规模矩阵（约 8 行 × 20–30 列）看整体模式与少数强格：每格一枚固定大小圆点，颜色编码发散数值",
+  "avoid": "需要读精确数值时用带数字矩阵热力图；列数过多、点会拥挤时",
+  "fallback": "annotated_heatmap",
+  "description": "气泡矩阵图：行×列每格一枚固定大小圆点，颜色编码 [-1, 1] 的发散数值，右侧配发散色标。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "matrix",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 60
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [
+    "annotated_heatmap"
+  ],
+  "drawing_mode": [
+    "matrix"
+  ],
+  "view": "matrix",
+  "primitives": [
+    "marker",
+    "grid",
+    "colorbar",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical"
+}

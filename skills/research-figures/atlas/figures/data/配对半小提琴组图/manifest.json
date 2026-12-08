@@ -1,0 +1,38 @@
+{
+  "id": "paired_split_violin_grid",
+  "index": "D55",
+  "name": "配对半小提琴组图",
+  "data_shape": "feature × two paired groups",
+  "required_fields": [
+    "features"
+  ],
+  "when": "多个特征的两组分布对照；每特征一栏，左右半小提琴 + 分位数虚线",
+  "avoid": "两组不是配对/同尺度；特征过多时",
+  "fallback": "split_raincloud / paired_raincloud",
+  "description": "配对半小提琴组图：每个特征一栏，左右两组半小提琴对照。",
+  "kind": "figure",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "distribution",
+  "weight": "medium",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 2,
+    "max": 6
+  },
+  "composition": "stitch",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "distribution_shape",
+    "kde",
+    "line",
+    "axis"
+  ],
+  "style_pack": "statistical"
+}

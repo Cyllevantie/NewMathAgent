@@ -1,0 +1,42 @@
+{
+  "id": "shap_beeswarm",
+  "index": "D57",
+  "name": "SHAP 蜂群图",
+  "data_shape": "samples × features SHAP values + feature values",
+  "required_fields": [
+    "features",
+    "shap_values",
+    "feature_values"
+  ],
+  "when": "SHAP 值按特征分行的蜂群散点；颜色表示特征值高低",
+  "avoid": "没有真实 SHAP 值/特征值；样本太少时",
+  "fallback": "feature_importance / dot_interval",
+  "description": "SHAP 蜂群图：每个特征一行，SHAP 值散点按密度抖动，颜色表示特征值。",
+  "kind": "figure",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "matrix",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 3,
+    "max": 12
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "matrix"
+  ],
+  "view": "2d",
+  "primitives": [
+    "jitter",
+    "marker",
+    "colorbar",
+    "line",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical"
+}

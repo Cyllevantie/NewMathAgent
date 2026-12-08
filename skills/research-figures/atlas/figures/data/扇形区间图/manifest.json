@@ -1,0 +1,57 @@
+{
+  "id": "sector_region",
+  "index": "D117",
+  "name": "扇形区间图",
+  "kind": "panel",
+  "data_shape": "sectors + annuli + rays + angles -> geometry schematic",
+  "required_fields": [
+    "regions"
+  ],
+  "optional_fields": [
+    "rays",
+    "angles",
+    "dims",
+    "points",
+    "texts",
+    "xlim",
+    "ylim",
+    "xlabel",
+    "ylabel",
+    "grid"
+  ],
+  "when": "要按方位角、张角或环带表达可行方向、目标扇区与候选区间时",
+  "avoid": "没有角度结构时用 D115/D116；要画完整圆盘覆盖时用 D116",
+  "fallback": "schematic_generic",
+  "description": "目标扇区、保证区域与环带候选区叠放；方位射线、角度弧和径向范围标注同屏。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 10
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "construction_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "sector",
+    "angle_arc",
+    "arrow",
+    "dimension",
+    "label",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "region_overlap",
+    "coverage_layout"
+  ],
+  "alternative_of": []
+}

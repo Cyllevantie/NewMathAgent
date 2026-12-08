@@ -1,0 +1,66 @@
+{
+  "id": "sensitivity_facets",
+  "index": "D139",
+  "name": "单因素敏感性小倍图",
+  "kind": "figure",
+  "data_shape": "panels (x + y | series[]) -> 1xN sensitivity facets",
+  "required_fields": [
+    "panels"
+  ],
+  "optional_fields": [
+    "zero",
+    "series",
+    "highlight",
+    "label",
+    "color",
+    "yerr",
+    "ls",
+    "lw",
+    "marker",
+    "ms",
+    "alpha",
+    "zorder",
+    "legend",
+    "legend_loc",
+    "legend_ncol",
+    "title",
+    "xlabel",
+    "ylabel",
+    "annotations"
+  ],
+  "when": "2–3 个单因素各有自己的 x 轴，要看相对变化、参数扫描线族、误差棒与零线时",
+  "avoid": "共享 x 的剖面族用 D68；只要一张敏感性曲线用 D95；龙卷风用 D46",
+  "fallback": "small_multiples",
+  "description": "1×N 个独立 x 的单因素面板；每面板可放一组灰色扫描线并高亮一条均值线，带误差棒、零线和端点标注。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "line",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 16
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "error_bar",
+    "marker",
+    "annotation",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "small_multiples"
+  ],
+  "alternative_of": [
+    "small_multiples"
+  ]
+}

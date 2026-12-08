@@ -1,0 +1,61 @@
+{
+  "id": "grouped_bars",
+  "kind": "figure",
+  "data_shape": "category × series -> value",
+  "required_fields": [
+    "categories",
+    "series"
+  ],
+  "when": "2–12 个类别、2–5 个序列，读者要直接读数",
+  "avoid": "类别 >8、或要看分布/不确定性时",
+  "fallback": "dot_interval",
+  "implemented": "studio.grouped_bars",
+  "demo_function": "grouped_bars",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D16",
+  "name": "分组柱",
+  "family": "category",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 12
+  },
+  "composition": "atomic",
+  "overlay_ok": [
+    "multi_series_line"
+  ],
+  "stitch_ok": [
+    "dot_interval"
+  ],
+  "alternative_of": [],
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "axis",
+    "grid",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "ylabel",
+    "xlabel",
+    "value_fmt",
+    "horizontal",
+    "hatches",
+    "value_labels",
+    "hline",
+    "hline_label",
+    "errors",
+    "title",
+    "rotate_labels",
+    "bar_colors",
+    "value_texts",
+    "annotations",
+    "arrows"
+  ]
+}

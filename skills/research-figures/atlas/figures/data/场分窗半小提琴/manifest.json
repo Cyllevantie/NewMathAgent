@@ -1,0 +1,58 @@
+{
+  "id": "field_split_raincloud",
+  "kind": "figure",
+  "data_shape": "grid: x × y -> z；按时间窗分组，按空间带劈开",
+  "required_fields": [
+    "x",
+    "y",
+    "z"
+  ],
+  "when": "温度/浓度场要表达“每个时间窗内中心区与表面区的分布差”，而不是画两张热力图；options.anomaly=true 先减径向均值（ΔT）",
+  "avoid": "相关性矩阵本身是 claim 时（确定性场的空间自相关是构造出来的，不要硬做相关矩阵）",
+  "fallback": "field_raincloud",
+  "implemented": "studio.field_split_raincloud",
+  "demo_function": "field_split_raincloud",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D13",
+  "name": "场分窗半小提琴",
+  "family": "distribution",
+  "weight": "medium",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 10
+  },
+  "composition": "atomic",
+  "overlay_ok": [
+    "mean_dot_plot"
+  ],
+  "stitch_ok": [
+    "distribution_box"
+  ],
+  "alternative_of": [],
+  "drawing_mode": [
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "distribution_shape",
+    "ridge",
+    "jitter",
+    "box",
+    "axis"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "windows",
+    "bands",
+    "n_windows",
+    "band_labels",
+    "time_unit",
+    "xlabel",
+    "title",
+    "logx",
+    "xlim",
+    "anomaly"
+  ]
+}

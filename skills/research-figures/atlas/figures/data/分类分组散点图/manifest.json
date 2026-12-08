@@ -1,0 +1,50 @@
+{
+  "id": "grouped_category_points",
+  "index": "D138",
+  "name": "分类分组散点图",
+  "kind": "panel",
+  "data_shape": "categories + series (label,values,marker) -> grouped points",
+  "required_fields": [
+    "categories",
+    "series"
+  ],
+  "optional_fields": [
+    "xlabel",
+    "ylabel",
+    "group_width",
+    "alpha",
+    "rotate",
+    "legend"
+  ],
+  "when": "同一类别下多组观测用不同 marker 并列，不连线、不堆叠时",
+  "avoid": "需要箱线用 D53；配对前后用 D07；柱状比较用 D16",
+  "fallback": "grouped_bars",
+  "description": "类别轴 + 每组横向偏移的散点；不同组用 marker 和颜色区分，无连接线。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "distribution",
+  "weight": "light",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 12
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "marker",
+    "axis",
+    "grid",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "box_mean_line"
+  ],
+  "alternative_of": []
+}

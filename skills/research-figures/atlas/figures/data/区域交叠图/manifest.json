@@ -1,0 +1,58 @@
+{
+  "id": "region_overlap",
+  "index": "D115",
+  "name": "区域交叠图",
+  "kind": "panel",
+  "data_shape": "regions + points + labels -> geometry schematic",
+  "required_fields": [
+    "regions"
+  ],
+  "optional_fields": [
+    "points",
+    "lines",
+    "arrows",
+    "texts",
+    "xlim",
+    "ylim",
+    "xlabel",
+    "ylabel",
+    "grid",
+    "legend",
+    "overlap"
+  ],
+  "when": "要说明两个以上圆形/多边形区域的公共部分、排除关系或可行域交集时",
+  "avoid": "只要单圆覆盖范围时用 D116；要按角度切分时用 D117；纯关系图用 D42",
+  "fallback": "schematic_generic",
+  "description": "多个半透明区域叠加，公共交集用高亮多边形标出；中心点、区域名与条件框同屏。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 12
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "construction_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "circle",
+    "polygon",
+    "point",
+    "label",
+    "annotation",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "coverage_layout",
+    "sector_region"
+  ],
+  "alternative_of": []
+}

@@ -1,0 +1,50 @@
+{
+  "id": "surface3d_projection",
+  "kind": "figure",
+  "data_shape": "grid: x × y -> z",
+  "required_fields": [
+    "x",
+    "y",
+    "z"
+  ],
+  "when": "3D 曲面 + 二维投影/切片配套，避免投影歧义",
+  "avoid": "没有二维投影、读者无法读值时",
+  "fallback": "surface3d",
+  "implemented": "studio.surface3d_panel(projection_ax=...)",
+  "demo_function": "surface3d_projection",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D26",
+  "name": "3D 曲面 + 投影",
+  "family": "field3d",
+  "weight": "heavy",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "stitch",
+  "requires": [
+    "D25"
+  ],
+  "overlay_ok": [],
+  "stitch_ok": [
+    "surface3d",
+    "field_contour"
+  ],
+  "alternative_of": [],
+  "drawing_mode": [
+    "surface3d",
+    "field"
+  ],
+  "view": "3d",
+  "primitives": [
+    "surface",
+    "mesh",
+    "contour",
+    "projection",
+    "colorbar",
+    "axis"
+  ],
+  "style_pack": "statistical"
+}

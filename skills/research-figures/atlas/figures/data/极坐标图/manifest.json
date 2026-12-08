@@ -1,0 +1,39 @@
+{
+  "id": "polar_plot",
+  "index": "D92",
+  "name": "极坐标图",
+  "kind": "figure",
+  "data_shape": "curve + a -> polar grid",
+  "required_fields": [
+    "curve",
+    "a"
+  ],
+  "when": "变量以极坐标 (r, θ) 给出时：极角每 30° 一条网格线、半径 1/2/3 三圈，用来展示心脏线等极坐标曲线并标出关键点",
+  "avoid": "数据是直角坐标 (x, y) 时用普通折线/散点图；需要比较多个类别时用雷达图",
+  "fallback": "radar / multi_series_line",
+  "description": "极坐标图：30° 间隔的极角网格与 1/2/3 三圈半径网格，绘制心脏线 r = a(1+cosθ)，在 θ=π/3 处标出关键点 P，极轴标注 θ。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "construction_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "polar_grid",
+    "polar_curve",
+    "point"
+  ],
+  "style_pack": "mechanism_line",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

@@ -1,0 +1,46 @@
+{
+  "id": "dual_heatmap",
+  "index": "D135",
+  "name": "双热图对比",
+  "kind": "figure",
+  "data_shape": "x + panels (matrix,y,title,colorbar_label,cmap)",
+  "required_fields": [
+    "x",
+    "panels"
+  ],
+  "optional_fields": [
+    "xlabel"
+  ],
+  "when": "两幅同 x 的热图（RMSE 与 bias、两个指标、两个时刻）要上下对照且各自色标时",
+  "avoid": "单幅热图用 D01；相关矩阵用 D14/D34；两幅不同 x 用 D134",
+  "fallback": "field_heatmap",
+  "description": "上下两张热图共享 x，各自独立色标；矩阵按 len(y) × len(x) 校验。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "matrix",
+  "weight": "heavy",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 10
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "matrix"
+  ],
+  "view": "matrix",
+  "primitives": [
+    "heatmap",
+    "colorbar",
+    "axis",
+    "annotation",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [
+    "field_heatmap"
+  ]
+}

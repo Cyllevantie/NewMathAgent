@@ -1,0 +1,50 @@
+{
+  "id": "horizontal_labeled_bar",
+  "index": "D141",
+  "name": "横向数值条形图",
+  "kind": "panel",
+  "data_shape": "categories -> values (horizontal)",
+  "required_fields": [
+    "categories",
+    "values"
+  ],
+  "optional_fields": [
+    "xlabel",
+    "highlight_index",
+    "highlight_color",
+    "bar_height"
+  ],
+  "when": "类别名较长、要横向排列并逐条读出数值时",
+  "avoid": "竖向柱用 D72；分组柱用 D16；只要排名点图用 D70",
+  "fallback": "labeled_bar",
+  "description": "类别在 y、数值在 x；条端标数值，可高亮一条，无竖向标签拥挤。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "light",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 12
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "annotation",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "labeled_bar"
+  ],
+  "alternative_of": [
+    "labeled_bar"
+  ]
+}

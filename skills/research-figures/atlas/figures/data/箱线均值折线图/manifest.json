@@ -1,0 +1,43 @@
+{
+  "id": "box_mean_line",
+  "kind": "figure",
+  "index": "D53",
+  "name": "箱线均值折线图",
+  "data_shape": "ordered group × observations",
+  "required_fields": [
+    "groups",
+    "labels"
+  ],
+  "when": "有序组的箱线（25–75%、1.5IQR 须、中位线）+ 均值折线，强调趋势",
+  "avoid": "组序没有实际含义；只关心单个分布时",
+  "fallback": "distribution_box / boxplot",
+  "description": "箱线均值折线图：有序组的箱线 + 均值折线，强调组间趋势。",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "distribution",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 3,
+    "max": 12
+  },
+  "composition": "overlay",
+  "overlay_ok": [
+    "mean_dot_plot"
+  ],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "distribution",
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "box",
+    "marker",
+    "line",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical"
+}

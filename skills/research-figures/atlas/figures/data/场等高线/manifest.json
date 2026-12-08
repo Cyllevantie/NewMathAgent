@@ -1,0 +1,57 @@
+{
+  "id": "field_contour",
+  "kind": "figure",
+  "data_shape": "grid: x × y -> z",
+  "required_fields": [
+    "x",
+    "y",
+    "z",
+    "level"
+  ],
+  "when": "场里有阈值、干前沿、相界或分区；要突出某一层",
+  "avoid": "数据是稀疏散点、没有规则网格时",
+  "fallback": "field_heatmap",
+  "implemented": "studio.field_panel(kind='contour')",
+  "demo_function": "field_contour",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D02",
+  "name": "场等高线",
+  "family": "field3d",
+  "weight": "heavy",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [
+    "field_heatmap",
+    "field_front"
+  ],
+  "drawing_mode": [
+    "field"
+  ],
+  "view": "2d",
+  "primitives": [
+    "contour",
+    "colorbar",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "optional_fields": [
+    "quantity",
+    "level",
+    "level_label",
+    "colorbar_label",
+    "xlabel",
+    "ylabel",
+    "lognorm",
+    "isoline_levels",
+    "isoline_labels",
+    "annotations"
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "id": "field_heatmap",
+  "kind": "figure",
+  "data_shape": "grid: x × y -> z",
+  "required_fields": [
+    "x",
+    "y",
+    "z"
+  ],
+  "when": "二维场的逐格读数；行列是离散网格或需要锚定具体格点",
+  "avoid": "场里有明确阈值/前沿、需要读等值线形状时",
+  "fallback": "field_contour",
+  "implemented": "studio.field_panel(kind='heatmap')",
+  "demo_function": "field_heatmap",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D01",
+  "name": "场热力图",
+  "family": "field3d",
+  "weight": "heavy",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [
+    "field_contour",
+    "field_front"
+  ],
+  "drawing_mode": [
+    "field"
+  ],
+  "view": "matrix",
+  "primitives": [
+    "heatmap",
+    "colorbar",
+    "axis"
+  ],
+  "style_pack": "statistical",
+  "optional_fields": [
+    "quantity",
+    "level",
+    "level_label",
+    "colorbar_label",
+    "xlabel",
+    "ylabel",
+    "lognorm",
+    "isoline_levels",
+    "isoline_labels",
+    "annotations"
+  ]
+}

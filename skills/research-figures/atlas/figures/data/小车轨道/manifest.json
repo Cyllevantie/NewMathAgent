@@ -1,0 +1,42 @@
+{
+  "id": "cart_track",
+  "index": "D87",
+  "name": "小车轨道",
+  "kind": "figure",
+  "data_shape": "cart schematic: velocity label + flag toggle + displacement marks",
+  "required_fields": [
+    "velocity_label",
+    "show_flag",
+    "track_marks"
+  ],
+  "when": "水平轨道上小车的运动示意：车顶小旗、向右的速度箭头、轨道下方的虚线与两端短竖线位移标记",
+  "avoid": "需要定量的位移-时间曲线，或多物体受力分析时",
+  "fallback": "schematic_generic",
+  "description": "小车轨道：水平桌面线加浅灰斜剖面线，矩形车身配两个圆轮，车顶立三角小旗，车身右侧画速度箭头，轨道下方画虚线位移标记。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 1,
+    "max": 3
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "schematic_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "cart",
+    "wheel",
+    "track",
+    "velocity_arrow",
+    "dimension"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

@@ -1,0 +1,45 @@
+{
+  "id": "mean_dot_plot",
+  "index": "D70",
+  "name": "均值点图",
+  "kind": "figure",
+  "data_shape": "positions -> mean, lower, upper + optional reference",
+  "required_fields": [
+    "positions",
+    "mean",
+    "lower",
+    "upper"
+  ],
+  "when": "有序候选的均值与上下范围需要同时展示，并可附一条参考线",
+  "avoid": "没有范围/须线时用普通点图；需要逐项标注多个指标时用多面板点区间图",
+  "fallback": "dot_interval",
+  "description": "均值点图：有序位置的均值点与上下须线，附参考线和少量文字注记。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "overlay_ok": [
+    "dot_interval"
+  ],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "marker",
+    "error_bar",
+    "line",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical"
+}

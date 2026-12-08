@@ -1,0 +1,47 @@
+{
+  "id": "residual_panel",
+  "kind": "figure",
+  "data_shape": "observation × prediction -> residual",
+  "required_fields": [
+    "observed",
+    "predicted"
+  ],
+  "when": "要看误差随观测值/预测值的变化",
+  "avoid": "观测与预测不是一一对应时",
+  "fallback": "prediction_marginal",
+  "implemented": "studio.residual_panel",
+  "demo_function": "residual_panel",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D40",
+  "name": "残差图",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "marker",
+    "line",
+    "band",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "xlabel",
+    "ylabel",
+    "title",
+    "show_band"
+  ]
+}

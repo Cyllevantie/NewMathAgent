@@ -1,0 +1,48 @@
+{
+  "id": "prediction_marginal",
+  "index": "D21",
+  "name": "预测-观测边缘图",
+  "kind": "figure",
+  "data_shape": "group -> (actual, predicted) paired arrays",
+  "required_fields": [
+    "data"
+  ],
+  "when": "预测值与观测值的一致性，带顶部/右侧 Hist+KDE 边缘分布和 R²/RMSE",
+  "avoid": "样本少于 20 时 KDE 不可靠；只需要残差时用 residual_panel",
+  "fallback": "residual_panel / regression_scatter",
+  "description": "预测-观测边缘图：空心散点 + 顶部/右侧 Hist+KDE 边缘分布 + 指标框；支持五色家族，默认蓝/赭。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "line",
+  "weight": "medium",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "stitch",
+  "requires": [
+    "D49",
+    "D54"
+  ],
+  "overlay_ok": [],
+  "stitch_ok": [
+    "regression_scatter"
+  ],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line",
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "marker",
+    "fit_line",
+    "distribution_shape",
+    "kde",
+    "annotation",
+    "axis"
+  ],
+  "style_pack": "statistical"
+}

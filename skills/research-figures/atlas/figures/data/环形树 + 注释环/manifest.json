@@ -1,0 +1,45 @@
+{
+  "id": "circular_tree_annotated",
+  "index": "D76",
+  "name": "环形树 + 注释环",
+  "kind": "figure",
+  "data_shape": "leaf_counts -> clade_names + abundance + proportion (None = 未检出)",
+  "required_fields": [
+    "clade_names",
+    "leaf_counts",
+    "abundance",
+    "proportion"
+  ],
+  "when": "叶节点沿圆周展开的层次树，外圈同时挂长度条与数值色块；适合展示分类单元的结构关系，并在同一条弧上对比两条附加指标",
+  "avoid": "叶节点少于 20 个时圆周会显得稀疏；只需要展示单个指标时用环形热图更直接",
+  "fallback": "circular_heatmap",
+  "description": "环形树 + 注释环：类群与叶节点沿圆周做径向层次树，外圈第一条为按类群着色的长度条，第二条为数值色块，右侧配类群图例、色标与未检出图例。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "circular",
+  "weight": "heavy",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 20,
+    "max": 120
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "network",
+    "polar_ring"
+  ],
+  "view": "radial",
+  "primitives": [
+    "tree",
+    "ring",
+    "bars",
+    "heatmap",
+    "colorbar",
+    "radial_label"
+  ],
+  "style_pack": "statistical"
+}

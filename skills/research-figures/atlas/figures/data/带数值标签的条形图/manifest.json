@@ -1,0 +1,42 @@
+{
+  "id": "labeled_bar",
+  "index": "D72",
+  "name": "带数值标签的条形图",
+  "kind": "figure",
+  "data_shape": "categories -> values",
+  "required_fields": [
+    "categories",
+    "values"
+  ],
+  "when": "20–25 个有序类别对比同一指标，读者要逐根读出柱高数值",
+  "avoid": "类别超过 30、标签过长无法竖排、或需要比较多个序列时",
+  "fallback": "dot_interval",
+  "description": "带数值标签的条形图：有序类别的竖向柱，柱顶直接标注数值，浅色横向网格，类别名竖排。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 3,
+    "max": 30
+  },
+  "composition": "atomic",
+  "overlay_ok": [
+    "multi_series_line"
+  ],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "annotation",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical"
+}

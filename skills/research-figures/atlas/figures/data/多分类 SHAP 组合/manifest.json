@@ -1,0 +1,48 @@
+{
+  "id": "multiclass_shap_combo",
+  "index": "D61",
+  "name": "多分类 SHAP 组合",
+  "kind": "figure",
+  "requires": [
+    "D56",
+    "D57"
+  ],
+  "data_shape": "importance matrix + per-class SHAP matrices + feature values",
+  "required_fields": [
+    "importances",
+    "shap_by_class",
+    "feature_values"
+  ],
+  "when": "多分类模型：左侧用堆叠重要性条比较各类别，右侧每个类别一个 SHAP 蜂群面板",
+  "avoid": "只有一个类别时用 D57；只需要重要性排序时用 D56",
+  "fallback": "D56 / D57 / D31",
+  "description": "多分类 SHAP 组合：D56 的堆叠重要性条 + D57 的蜂群面板拼成一张图。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "matrix",
+  "weight": "heavy",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 3,
+    "max": 30
+  },
+  "composition": "stitch",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "matrix",
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "stack",
+    "jitter",
+    "marker",
+    "colorbar",
+    "grid"
+  ],
+  "style_pack": "statistical"
+}

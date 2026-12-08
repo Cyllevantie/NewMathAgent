@@ -1,0 +1,46 @@
+{
+  "id": "cylinder_field_cutaway",
+  "index": "D109",
+  "name": "圆柱体径向场剖切",
+  "kind": "figure",
+  "data_shape": "geometry + radial field + labels -> schematic",
+  "required_fields": [
+    "radius_cm",
+    "profile",
+    "length_cm",
+    "labels"
+  ],
+  "when": "圆柱/圆盘等几何体的径向场（湿度/温度/浓度）要与几何、边界一起看时",
+  "avoid": "只要纯几何剖切时用 D102/D103；只要二维场或剖面时用 D01/D02/D05",
+  "fallback": "schematic_generic",
+  "description": "纵剖圆柱 + 镜像径向场 + 边界/长度/半径标注；几何与场同屏。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "axonometric",
+    "field"
+  ],
+  "view": "cutaway",
+  "primitives": [
+    "cylinder",
+    "heatmap",
+    "arrow",
+    "dimension"
+  ],
+  "style_pack": "mechanism_line",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [
+    "oblique_cylinder_cut",
+    "hollow_cylinder_cut"
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "id": "trajectory",
+  "kind": "figure",
+  "data_shape": "path: t -> (x, y) or (x, y, z)",
+  "required_fields": [
+    "x",
+    "y"
+  ],
+  "when": "状态随时间的轨迹、相图、优化路径",
+  "avoid": "路径没有顺序、或点云本身是重点时",
+  "fallback": "profiles",
+  "implemented": "studio.trajectory_panel",
+  "demo_function": "trajectory",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D27",
+  "name": "相轨迹",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "overlay_ok": [
+    "field_heatmap"
+  ],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "marker",
+    "colorbar",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "order",
+    "t",
+    "xlabel",
+    "ylabel",
+    "title",
+    "stride",
+    "point_size"
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "id": "profiles",
+  "kind": "figure",
+  "data_shape": "series: t × r -> C",
+  "required_fields": [
+    "r",
+    "series"
+  ],
+  "when": "沿一个空间/时间切片比较多个时刻或位置",
+  "avoid": "超过 8 条同图序列、或读者只需要两条时",
+  "fallback": "small_multiples",
+  "implemented": "studio.profile_panel",
+  "demo_function": "profiles",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D05",
+  "name": "多时刻剖面族",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "overlay_ok": [
+    "grouped_bars"
+  ],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "marker",
+    "axis",
+    "annotation",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "xlabel",
+    "ylabel",
+    "direct",
+    "markers",
+    "markevery",
+    "legend",
+    "legend_ncol",
+    "normalize",
+    "divide_by_value",
+    "title"
+  ],
+  "optional_fields": [
+    "series_labels",
+    "xlabel",
+    "ylabel",
+    "logy",
+    "logx",
+    "direct",
+    "markers",
+    "markevery",
+    "legend",
+    "title",
+    "colors",
+    "legend_loc",
+    "legend_bbox",
+    "legend_ncol",
+    "divide_by_value",
+    "normalize",
+    "ylim",
+    "hline",
+    "hline_label",
+    "annotations"
+  ]
+}

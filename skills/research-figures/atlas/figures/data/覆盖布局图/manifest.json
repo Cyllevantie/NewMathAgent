@@ -1,0 +1,55 @@
+{
+  "id": "coverage_layout",
+  "index": "D116",
+  "name": "覆盖布局图",
+  "kind": "panel",
+  "data_shape": "stations + coverage disks + target boundary -> geometry schematic",
+  "required_fields": [
+    "regions",
+    "points"
+  ],
+  "optional_fields": [
+    "lines",
+    "texts",
+    "xlim",
+    "ylim",
+    "xlabel",
+    "ylabel",
+    "grid"
+  ],
+  "when": "要展示站点布点、每个站点的覆盖圆、目标边界与近站凸包之间的关系时",
+  "avoid": "要强调公共交集时用 D115；要画按角度切分的扇区时用 D117；有真实场数据时用 D01/D02",
+  "fallback": "schematic_generic",
+  "description": "站点、覆盖圆、目标边界与近站凸包同屏；覆盖圆半透明叠加，凸包标出近站范围。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 3,
+    "max": 14
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "construction_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "circle",
+    "convex_hull",
+    "point",
+    "label",
+    "annotation",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "region_overlap",
+    "route_map"
+  ],
+  "alternative_of": []
+}

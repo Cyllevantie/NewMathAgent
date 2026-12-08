@@ -1,0 +1,68 @@
+{
+  "id": "quadrant_scatter",
+  "index": "D122",
+  "name": "四象限分组散点",
+  "kind": "panel",
+  "data_shape": "x + y + groups + thresholds -> quadrant scatter",
+  "required_fields": [
+    "x",
+    "y"
+  ],
+  "optional_fields": [
+    "groups",
+    "group_labels",
+    "x_threshold",
+    "y_threshold",
+    "quadrant_labels",
+    "centroids",
+    "logx",
+    "logy",
+    "xlabel",
+    "ylabel"
+  ],
+  "when": "要按成本/效益、风险/收益等两条阈值把样本分成四类，并看组中心落在哪个象限时",
+  "avoid": "只拟合一条趋势线时用 D49；只要排名时用 D70/D72",
+  "fallback": "regression_scatter",
+  "description": "四象限/阈值分组散点：阈值线与 y=x 恒等线可选，组中心与象限名同屏；每组可独立 marker。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "line",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 12
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "point",
+    "axis",
+    "annotation",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [
+    "mean_dot_plot",
+    "annotated_line"
+  ],
+  "alternative_of": [
+    "regression_scatter"
+  ],
+  "options": [
+    "x_threshold",
+    "y_threshold",
+    "identity",
+    "identity_color",
+    "markers",
+    "centroids",
+    "quadrant_labels",
+    "legend_loc",
+    "legend_ncol"
+  ]
+}

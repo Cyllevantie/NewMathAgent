@@ -1,0 +1,52 @@
+{
+  "id": "polar_field_section",
+  "index": "D113",
+  "name": "截面场云图",
+  "kind": "panel",
+  "data_shape": "radius -> value",
+  "required_fields": [
+    "r",
+    "values"
+  ],
+  "optional_fields": [
+    "quantity",
+    "unit",
+    "levels",
+    "contours",
+    "title"
+  ],
+  "when": "同一时刻的径向剖面要还原成圆截面上的连续场（温度/含水率/浓度），并与色标一起读",
+  "avoid": "要看时间×半径的完整场时用 D01/D02；要几何剖切时用 D109",
+  "fallback": "field_contour",
+  "description": "由一条径向剖面在极坐标网格上填色等值线，外圈为实际半径，右侧色标给量纲。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "field3d",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 6
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "field"
+  ],
+  "view": "section",
+  "primitives": [
+    "contour",
+    "colorbar",
+    "circle",
+    "radial_label",
+    "axis"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [
+    "field_heatmap",
+    "field_contour",
+    "cylinder_field_cutaway"
+  ]
+}

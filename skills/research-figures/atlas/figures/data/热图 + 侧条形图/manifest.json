@@ -1,0 +1,45 @@
+{
+  "id": "heatmap_side_bar",
+  "index": "D77",
+  "name": "热图 + 侧条形图",
+  "kind": "figure",
+  "data_shape": "rows × columns -> matrix + column_groups + side_values",
+  "required_fields": [
+    "rows",
+    "columns",
+    "matrix",
+    "column_groups",
+    "side_values"
+  ],
+  "when": "同一个矩阵既要看列分组下的块状结构，又要在同一行序上比较逐行汇总值：列分组色带在上、热图居中、水平条形在右",
+  "avoid": "行汇总值没有解释力，或列没有分组时用普通热力图；需要逐格写数字时用带数字矩阵热力图",
+  "fallback": "annotated_heatmap",
+  "description": "热图 + 侧条形图：顶部色带标出列分组，热图按行读块状结构，右侧水平条形按同一行序给出逐行汇总值，热图配独立色标。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "matrix",
+  "weight": "heavy",
+  "stitch_role": "main",
+  "label_capacity": {
+    "min": 4,
+    "max": 45
+  },
+  "composition": "stitch",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "matrix",
+    "category"
+  ],
+  "view": "matrix",
+  "primitives": [
+    "heatmap",
+    "band",
+    "bars",
+    "colorbar",
+    "axis"
+  ],
+  "style_pack": "statistical"
+}

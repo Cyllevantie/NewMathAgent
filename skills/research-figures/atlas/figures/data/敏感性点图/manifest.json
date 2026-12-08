@@ -1,0 +1,49 @@
+{
+  "id": "sensitivity_dot",
+  "index": "D71",
+  "name": "敏感性点图",
+  "kind": "figure",
+  "data_shape": "labels -> values + optional reference",
+  "required_fields": [
+    "labels",
+    "values"
+  ],
+  "when": "一组方案在同一指标上的水平点图对比，用红色虚线标出参照值",
+  "avoid": "需要同时比较多个指标/多组面板时用 D68 敏感性点图小倍图",
+  "fallback": "dot_interval",
+  "description": "敏感性点图：单面板水平点图，方案名在左、指标值在右，红色虚线给出参照值。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "category",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 12
+  },
+  "composition": "atomic",
+  "overlay_ok": [
+    "dot_interval"
+  ],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "marker",
+    "axis",
+    "annotation",
+    "grid",
+    "line"
+  ],
+  "style_pack": "statistical",
+  "optional_fields": [
+    "xlabel",
+    "unit",
+    "reference",
+    "title"
+  ]
+}

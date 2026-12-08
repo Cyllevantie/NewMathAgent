@@ -1,0 +1,39 @@
+{
+  "id": "roc_curve_ci",
+  "index": "D30",
+  "name": "CV ROC + 波动带",
+  "kind": "figure",
+  "data_shape": "model -> list of fold ROC curves (fpr, tpr) or (y_true, y_score)",
+  "required_fields": [
+    "curves"
+  ],
+  "when": "多模型交叉验证 ROC 对比，需要展示折间波动与均值曲线",
+  "avoid": "只有一条 ROC 曲线；没有折级结果时",
+  "fallback": "roc_curve",
+  "description": "CV ROC + 波动带：每折一条阶梯曲线，均值线 + 折间波动带；指标表与图注可选。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "band",
+    "grid",
+    "axis"
+  ],
+  "style_pack": "statistical"
+}

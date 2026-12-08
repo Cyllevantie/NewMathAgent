@@ -1,0 +1,51 @@
+{
+  "id": "regression_scatter",
+  "index": "D49",
+  "name": "回归散点图",
+  "data_shape": "paired x, y",
+  "required_fields": [
+    "x",
+    "y"
+  ],
+  "when": "两变量关系、趋势与置信带；散点 + 线性拟合 + 95% 置信带",
+  "avoid": "关系明显非线性、离群点主导或样本太少时",
+  "fallback": "scatter_matrix / correlation_matrix",
+  "description": "回归散点图：散点 + 线性拟合 + 95% 置信带。",
+  "kind": "figure",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "overlay",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [
+    "density_scatter_fit"
+  ],
+  "drawing_mode": [
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "marker",
+    "fit_line",
+    "band",
+    "axis"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "xlabel",
+    "ylabel",
+    "title",
+    "point_size",
+    "color",
+    "colorbar_label",
+    "fit",
+    "cmap"
+  ]
+}

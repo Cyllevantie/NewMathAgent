@@ -1,0 +1,55 @@
+{
+  "id": "stacked_composition",
+  "kind": "figure",
+  "data_shape": "category × component -> value (sum meaningful)",
+  "required_fields": [
+    "categories",
+    "components"
+  ],
+  "when": "组成/占比，且各类别总和有明确意义",
+  "avoid": "总和没有意义、或组件 >6 时",
+  "fallback": "grouped_bars",
+  "implemented": "studio.stacked_composition",
+  "demo_function": "stacked_composition",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "index": "D17",
+  "name": "堆叠组成",
+  "family": "category",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 2,
+    "max": 8
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "bars",
+    "stack",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "options": [
+    "ylabel",
+    "normalize",
+    "legend",
+    "title",
+    "hatches",
+    "show_values",
+    "value_components",
+    "value_fmt",
+    "value_min",
+    "label_size",
+    "show_total",
+    "total_fmt"
+  ],
+  "description": "堆叠柱/100% 堆叠柱；可逐段标数值、按组件筛选标签、柱顶标合计，并可关闭默认 hatch。"
+}

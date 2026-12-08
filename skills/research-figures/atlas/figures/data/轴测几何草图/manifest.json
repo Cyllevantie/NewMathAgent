@@ -1,0 +1,50 @@
+{
+  "id": "axonometric_sketch",
+  "index": "D129",
+  "name": "轴测几何草图",
+  "kind": "panel",
+  "data_shape": "3D points/lines/polygons -> oblique projection",
+  "required_fields": [
+    "polygons"
+  ],
+  "optional_fields": [
+    "lines",
+    "points",
+    "arrows",
+    "texts",
+    "projection",
+    "xlim",
+    "ylim"
+  ],
+  "when": "要画三维点/线/面关系，但不需要真实透视相机时",
+  "avoid": "完整立体剖切用 D98-D108；平面构造用 D115-D119；三维曲面用 D94",
+  "fallback": "schematic_generic",
+  "description": "固定斜投影 X=x+kx*z、Y=y+ky*z；点/线/多边形/法向箭头同屏，虚线表示遮挡边。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "mechanism",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 4,
+    "max": 10
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "construction_2d"
+  ],
+  "view": "2d",
+  "primitives": [
+    "projection",
+    "polygon",
+    "line",
+    "point",
+    "arrow",
+    "label"
+  ],
+  "style_pack": "mechanism_schematic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": []
+}

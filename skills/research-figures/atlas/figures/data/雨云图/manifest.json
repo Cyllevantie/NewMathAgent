@@ -1,0 +1,39 @@
+{
+  "id": "raincloud_panel",
+  "kind": "figure",
+  "index": "D52",
+  "name": "雨云图",
+  "data_shape": "group × observations",
+  "required_fields": [
+    "groups"
+  ],
+  "when": "按组比较分布形状：半小提琴 + 箱线 + 散点",
+  "avoid": "每组观测太少（<5）无法估密度；只关心一个中位数时",
+  "fallback": "distribution_box",
+  "description": "雨云图：半小提琴密度 + 箱线 + 散点，按组比较分布。",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "distribution",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 2,
+    "max": 6
+  },
+  "composition": "atomic",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [],
+  "drawing_mode": [
+    "distribution"
+  ],
+  "view": "2d",
+  "primitives": [
+    "distribution_shape",
+    "kde",
+    "box",
+    "jitter",
+    "axis"
+  ],
+  "style_pack": "statistical"
+}

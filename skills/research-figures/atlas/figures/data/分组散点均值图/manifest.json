@@ -1,0 +1,77 @@
+{
+  "id": "grouped_jitter_mean",
+  "index": "D137",
+  "name": "分组散点均值图",
+  "kind": "panel",
+  "data_shape": "categories + observations per group -> jitter + mean line",
+  "required_fields": [
+    "categories",
+    "observations"
+  ],
+  "optional_fields": [
+    "errors",
+    "error",
+    "mean_label",
+    "point_label",
+    "xlabel",
+    "ylabel",
+    "jitter",
+    "show_points",
+    "legend",
+    "mean_style",
+    "mean_half_width",
+    "reference",
+    "reference_label",
+    "trajectories",
+    "trajectory_color",
+    "trajectory_alpha",
+    "trajectory_lw",
+    "trajectory_marker",
+    "trajectory_ms",
+    "trajectory_label",
+    "range_band",
+    "band_color",
+    "band_alpha",
+    "range_label",
+    "value_labels",
+    "value_fmt",
+    "value_offset",
+    "value_size"
+  ],
+  "when": "每组有多个原始观测，要看散点分布 + 组均值趋势与误差时",
+  "avoid": "只要箱线用 D53；只要均值点用 D70；分组柱用 D16",
+  "fallback": "box_mean_line",
+  "description": "每组观测横向抖动散点，叠加组均值折线或短横、误差棒与图例；可选场景轨迹线和观测 min–max 带。",
+  "demo_function": "draw",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "distribution",
+  "weight": "medium",
+  "stitch_role": "both",
+  "label_capacity": {
+    "min": 3,
+    "max": 10
+  },
+  "composition": "atomic",
+  "drawing_mode": [
+    "distribution",
+    "line"
+  ],
+  "view": "2d",
+  "primitives": [
+    "jitter",
+    "marker",
+    "line",
+    "error_bar",
+    "axis",
+    "grid"
+  ],
+  "style_pack": "statistical",
+  "overlay_ok": [
+    "mean_dot_plot"
+  ],
+  "stitch_ok": [
+    "box_mean_line"
+  ],
+  "alternative_of": []
+}

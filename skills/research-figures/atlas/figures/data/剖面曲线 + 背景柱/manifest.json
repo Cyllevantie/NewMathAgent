@@ -1,0 +1,48 @@
+{
+  "id": "profile_with_bars",
+  "kind": "figure",
+  "index": "D62",
+  "name": "剖面曲线 + 背景柱",
+  "data_shape": "x positions × (profile, baseline, bars) + optional threshold",
+  "required_fields": [
+    "x",
+    "profile"
+  ],
+  "when": "沿有序维度看剖面曲线，同时要用背景柱交代强度/权重，并有一条基线可对照",
+  "avoid": "维度没有顺序；背景柱与曲线量纲差太远、必须双轴时",
+  "fallback": "convergence",
+  "description": "剖面曲线 + 背景柱：有序剖面的折线叠在浅色背景柱上，附对照基线与阈值线。",
+  "example": "example.png",
+  "style_in": "figure.py",
+  "family": "line",
+  "weight": "light",
+  "stitch_role": "support",
+  "label_capacity": {
+    "min": 0,
+    "max": 0
+  },
+  "composition": "overlay",
+  "overlay_ok": [],
+  "stitch_ok": [],
+  "alternative_of": [
+    "grouped_bars"
+  ],
+  "drawing_mode": [
+    "line",
+    "category"
+  ],
+  "view": "2d",
+  "primitives": [
+    "line",
+    "marker",
+    "bars",
+    "axis",
+    "annotation"
+  ],
+  "style_pack": "statistical",
+  "optional_fields": [
+    "baseline",
+    "bars",
+    "threshold"
+  ]
+}
