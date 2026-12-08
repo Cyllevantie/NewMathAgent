@@ -93,6 +93,14 @@ Step 5/6 的数值与问题契约只由主 agent 做**只读抽查**，不单独
 | 收尾自修（仅限文字/格式白名单）与 FINAL_POLISH.json 规范 | [references/final-polish-whitelist.md](references/final-polish-whitelist.md) |
 
 
+## 收尾闸（终件一次跑完）
+
+`python -m lib.gate run --step verify --include-mutating` 一次跑完本阶段登记的五条判据（正文骨架 /
+结构化结果 / 版式 / 提交件 / PDF 字体），并给出一句结论。`--include-mutating` 是必需的：
+`lib.result_contract validate` 会写 `results/validation.json` 回执。**逐条照抄，不许改判**：`unavailable` 是
+「补环境后重跑」、不是通过；`skipped` 必须带原因（`not-applicable` / `needs-input`）。
+口径见 `../_references/gate_reporting.md`，契约与实测样本见 `docs/CHECKER_CONTRACT.md`。
+
 ## 动态交回规则
 
 本阶段**机械地板唯一的回退目标**是 `14Layout-and-format`：编译、模板、版式、超页、PDF 视觉、

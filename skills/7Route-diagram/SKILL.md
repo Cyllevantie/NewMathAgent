@@ -146,6 +146,14 @@ reports/FIGURE_PLAN.md            # 本阶段定稿：放置/body_must/absorbed_
 | 绘制技术路线图 / 机制决策 / 3D 物理立体图 / 解释设计 | [references/route-diagram.md](references/route-diagram.md) · [references/mechanism-decisions.md](references/mechanism-decisions.md) · [references/physical-3d.md](references/physical-3d.md) · [references/explanation.md](references/explanation.md) |
 | 图面范式库与论文图自检清单 | [references/figure-paradigms.md](references/figure-paradigms.md) · [references/paper-figure-checklist.md](references/paper-figure-checklist.md) |
 
+## 出图后立刻验
+
+- **图有没有被登记与目检**：`python -m lib.visualization audit`。按
+  `_references/gate_reporting.md` 的口径报：零图零清单不是「图没问题」，是 `NA`。
+- **字体嵌入在源头设**：出图脚本照 `lib/visualization/charts.py:78` 设
+  `pdf.fonttype=42` / `svg.fonttype=none`；终件 PDF 的字体嵌入由 ⑭/⑮ 的
+  `pdf_fonts` 统一验（它只查 paper/、paper_appendix/、产物/，不查 figures/）。
+
 ## 质量要求
 
 - 图示服务论文论证，不为装饰而画。
