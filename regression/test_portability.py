@@ -170,6 +170,23 @@ class SkillRegistryTests(unittest.TestCase):
         self.sync_mod.sync(self.root, write=True)
         self.assertFalse((self.root / ".claude/skills/beta").exists())
 
+    def test_main_skips_projection_under_zcode_kernel(self):
+        '''FMA_KERNEL=zcode 时这层投影是空转：ZCode 不从 .claude/skills 发现技能。
+
+        留着它只会让人以为「项目技能已经注册过了」。claude 内核或显式
+        --kernel-agnostic 才真跑。
+        '''
+        import contextlib
+        import io as _io
+        import json as _json
+        buf = _io.StringIO()
+        with mock.patch.dict(os.environ, {"FMA_KERNEL": "zcode"}, clear=False),                 contextlib.redirect_stdout(buf):
+            rc = self.sync_mod.main(["--json"])
+        self.assertEqual(rc, 0)
+        data = _json.loads(buf.getvalue().strip().splitlines()[-1])
+        self.assertEqual(data.get("status"), "skipped", data)
+        self.assertFalse((self.root / ".claude/skills").exists())
+
     def test_clean_removes_projection(self):
         self.sync_mod.sync(self.root, write=True)
         self.assertTrue((self.root / ".claude/skills").is_dir())

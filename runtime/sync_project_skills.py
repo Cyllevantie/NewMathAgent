@@ -202,7 +202,21 @@ def main(argv=None):
     ap.add_argument("--check", action="store_true", help="只检查（默认）")
     ap.add_argument("--clean", action="store_true", help="删除投影")
     ap.add_argument("--json", action="store_true", help="输出 JSON")
+    ap.add_argument("--kernel-agnostic", action="store_true",
+                    help="不判断内核（默认会按 FMA_KERNEL 决定是否跳过）")
     a = ap.parse_args(argv)
+    # 内核是 ZCode 时这层投影是**空转**：ZCode 不从 .claude/skills 发现技能
+    #   （它读 .zcode/skills、.agents/skills，见 docs/usage/08-skills.md），
+    #   而驱动本来就是直读 skills/<name>/SKILL.md。留着它只会让人以为「已经注册过了」。
+    #   `--kernel-agnostic` 是给「两个内核都要用」的场景留的出口。
+    if not a.kernel_agnostic and (os.environ.get("FMA_KERNEL") or "zcode").strip().lower() == "zcode":
+        result = {"status": "skipped",
+                  "reason": "FMA_KERNEL=zcode：ZCode 不从 .claude/skills 发现技能，投影无意义"}
+        if a.json:
+            _say(json.dumps(result, ensure_ascii=False))
+        else:
+            _say("跳过：FMA_KERNEL=zcode（要用 Claude 内核时设 FMA_KERNEL=claude 或加 --kernel-agnostic）")
+        return 0
     if a.clean:
         removed = clean()
         result = {"status": "cleaned" if removed else "absent"}
