@@ -154,6 +154,36 @@ class MultiAgentConfigTests(unittest.TestCase):
         self.assertIn("_load_pending()", text)
 
 
+
+class ClaudeSettingsKeyTests(unittest.TestCase):
+    '''.claude/settings.json 只服务 Claude 回退内核，且不许写 CLI 不认的键。
+
+    三条都是实测/核实报告里的结论：
+      · settings 的 env 块放 CLAUDE_CODE_EFFORT_LEVEL 会压过 --effort（按阶段配档位失效）；
+      · ultracode / enableWorkflows 不是 CLI 的键（CLI 是 disableWorkflows +
+        workflowKeywordTriggerEnabled，缺省 true），写了等于没写；
+      · effortLevel / maxEffortLevel 是产品专有键，不该在这里重复声明。
+    '''
+
+    FORBIDDEN = ("ultracode", "enableWorkflows", "effortLevel", "maxEffortLevel")
+
+    def _settings(self):
+        return json.loads((PROJECT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+
+    def test_no_cli_unknown_keys(self):
+        data = self._settings()
+        for key in self.FORBIDDEN:
+            self.assertNotIn(key, data, key + " 不是 CLI 认的键，写了等于没写")
+        self.assertNotIn("CLAUDE_CODE_EFFORT_LEVEL", (data.get("env") or {}),
+                         "它压过 --effort，会让按阶段配推理档失效")
+
+    def test_hooks_still_present_for_the_fallback_kernel(self):
+        data = self._settings()
+        hooks = data.get("hooks") or {}
+        for event in ("PreToolUse", "PostToolUse", "Stop"):
+            self.assertIn(event, hooks, "Claude 回退内核仍需要这些 hook")
+
+
 class ZCodeAgentMirrorTests(unittest.TestCase):
     """`.zcode/agents/*.md` 与 `config/agents.json` 的一一对应。
 
