@@ -121,5 +121,36 @@ class PrepareTests(unittest.TestCase):
         self.assertNotIn("HOME", env)
 
 
+    def test_reasoning_level_follows_the_stage_override(self):
+        """P0-2 的落点：按阶段配推理档，而不是全链一个值。
+
+        只有一个全局值时，为了 ④ 求解把全链拉到 max，等于让 ③⑪⑫ 这类判读阶段
+        也按最高档烧钱。这里钉住「阶段覆盖 > 全局」这条优先级。
+        """
+        self.profile["reasoningLevel"] = "medium"
+        self.profile["reasoningByStage"] = {"code": "max", "rubric": "low"}
+        (self.root / "config" / "model_profile.json").write_text(
+            json.dumps(self.profile), encoding="utf-8")
+        got = {}
+        with mock.patch.dict(os.environ, {"FMA_KERNEL_TEST_KEY": "sk-test"}, clear=False):
+            for sid in ("code", "rubric", "write"):
+                k = Z.ZCodeKernel()
+                k.prepare(K.base.CallSpec(prompt="x", sid=sid, cwd=self.root, root=self.root))
+                home = self.root / "runtime" / "kernel" / "zcode" / sid / "home"
+                pc = json.loads((home / ".zcode" / "v2" / "provider_config.json").read_text(encoding="utf-8"))
+                got[sid] = pc["config"]["defaultModelSelection"]["options"].get("reasoningLevel")
+        self.assertEqual(got, {"code": "max", "rubric": "low", "write": "medium"})
+
+    def test_tool_concurrency_is_mapped_from_env(self):
+        """P0-6 的驱动侧旋钮：不改 SKILL 的「并行 spawn N 个」，在执行层给上限。"""
+        with mock.patch.dict(os.environ, {"FMA_KERNEL_TEST_KEY": "sk-test",
+                                          "FMA_TOOL_CONCURRENCY": "3"}, clear=False):
+            k = Z.ZCodeKernel()
+            k.prepare(K.base.CallSpec(prompt="x", sid="verify", cwd=self.root, root=self.root))
+        home = self.root / "runtime" / "kernel" / "zcode" / "verify" / "home"
+        cc = json.loads((home / ".zcode" / "cli" / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(cc["toolConcurrency"], {"maxConcurrency": 3})
+
+
 if __name__ == "__main__":
     unittest.main()

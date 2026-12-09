@@ -15,6 +15,12 @@
   "contextWindow": 1000000,
   "_contextWindow说明": "上下文窗口（token）。面板下拉给 1000000 / 500000 / 自定义。它只是自动压缩阈值的分母（core/src/compact/policy.ts），真实窗口由 provider 决定：填大了不会报错，只会被上游截断。",
   "reasoningLevel": "",
+  "reasoningByStage": {
+    "_说明": "按阶段覆盖推理档（优先级高于 reasoningLevel）。成本清单 P0-2 的原话就是「按阶段配」：只有一个全局值时，为了 ④ 求解把全链拉到 max，等于让 ③⑪⑫ 判读阶段也按最高档烧钱。键用阶段 id（见 lib/web/server.py 的 STAGES）。",
+    "code": "max",
+    "review": "medium",
+    "rubric": "low"
+  },
   "_reasoningLevel说明": "推理档位（写进 defaultModelSelection.options.reasoningLevel）。空=用模型默认。取值必须是该模型支持的档位，写不支持的值会被模型规则拒绝。",
   "prices": {
     "_说明": "ZCode 不报美元成本（全仓库 0 处 costUsd），成本由 token × 单价换算。单位：美元 / 百万 token。",

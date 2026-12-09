@@ -184,7 +184,14 @@ class ZCodeKernel(base.Kernel):
         model_id = str(profile.get("modelId") or spec.model or "").strip()
         provider_id = str(provider.get("providerId") or "fma").strip()
         ctx = profile.get("contextWindow")
-        reasoning = str(profile.get("reasoningLevel") or spec.effort or "").strip()
+        # 推理档：先看按阶段的覆盖表，再看全局值。
+        #   成本清单 P0-2 的原话是「按阶段配推理档」—— 只有一个全局值时，为了 ④ 的求解
+        #   把全链拉到 max，等于让 ③⑪⑫ 这些判读阶段也按最高档烧钱。覆盖表把这两件事分开：
+        #       "reasoningByStage": {"code": "max", "review": "medium", "rubric": "low"}
+        by_stage = profile.get("reasoningByStage") or {}
+        reasoning = str(by_stage.get(spec.sid)
+                        or profile.get("reasoningLevel")
+                        or spec.effort or "").strip()
 
         # 模型规则：用 manualProviderModelRules（手动定义）才能写 properties.contextWindow。
         # 证据：`packages/provider/src/config/manual-model-config.ts:11-16` 把 contextWindow
@@ -269,6 +276,13 @@ class ZCodeKernel(base.Kernel):
         hooks = self._hook_config(spec)
         if hooks:
             cli_config["hooks"] = hooks
+        # 工具并发上限（成本清单 P0-6：面板一次 spawn N 个子 agent 会把成本乘以 N）。
+        #   为什么不改 SKILL 里的「并行 spawn N 个」：那是作者的评审纪律（多视角独立），
+        #   动它等于改判据；而 ZCode 自己有 toolConcurrency.maxConcurrency，
+        #   在**执行层**给个上限更稳，也不影响「几个视角」这件事。
+        conc = (os.environ.get("FMA_TOOL_CONCURRENCY") or "").strip()
+        if conc.isdigit() and int(conc) > 0:
+            cli_config["toolConcurrency"] = {"maxConcurrency": int(conc)}
         self._write_json(home / ".zcode" / "cli" / "config.json", cli_config)
 
     def _home_dir(self, spec: base.CallSpec) -> Path:
