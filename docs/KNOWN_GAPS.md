@@ -537,6 +537,13 @@ G12 关掉之后，一次"画法类 FAIL"的代价已从 2h51m 降到 ~50 min �
 因此阶段 2（用 ⓪ intake 真跑一个阶段）只做了一半：进程起来了、事件流接住了、失败原因读对了，
 但「产物落盘 + tool_calls.jsonl 有行」这一半还缺证据。
 
+附带踩到并已修进代码的两个坑：
+  · `ZCODE_BUILTIN_PROVIDER_CONFIG_FILE` 与 `ZCODE_PERSONAL_PROVIDER_CONFIG_FILE` 必须**同时**给
+    （provider-node/src/runtime-paths.ts:21-30），只给一个时 CLI 不报配置错，
+    而报 `Select a model before sending a message`；
+  · 缺 modelId/baseUrl 时不要隔离 —— 会写出「模型选不到」的半截配置，症状同上。
+用本地假 provider 绕过账号也不行：模型 registry 需要完整模型规则，手造规则仍被判选不到。
+
 为什么现在没做：构建要装 Node + pnpm 并跑 `pnpm --filter @zcode/cli... build`，属于环境安装，
 不在「改代码」的范围里；而拿源码当证据已经够写契约（每条都带 `文件:行号`，见 `lib/web/kernel/README.md`）。
 

@@ -152,6 +152,41 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual(cc["toolConcurrency"], {"maxConcurrency": 3})
 
 
+    def test_incomplete_profile_is_not_isolated(self):
+        """缺 modelId/baseUrl 时不许隔离：会写出一份「选不到模型」的配置。
+
+        真机症状（2026-12-10，v0.18.3）：配置里模型不在 registry 时，CLI 直接
+        以 1 退出并打印 "Select a model before sending a message" —— 不报配置错，
+        只报"没选模型"，很难归因。所以宁可不隔离，也不能写半截配置。
+        """
+        self.profile["provider"]["baseUrl"] = ""
+        (self.root / "config" / "model_profile.json").write_text(
+            json.dumps(self.profile), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"FMA_KERNEL_TEST_KEY": "sk-test"}, clear=False):
+            k = Z.ZCodeKernel()
+            k.prepare(K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root))
+            env = k.env_overrides(K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root))
+        home = self.root / "runtime" / "kernel" / "zcode" / "code" / "home"
+        self.assertFalse((home / ".zcode" / "v2" / "provider_config.json").exists())
+        self.assertNotIn("ZCODE_PERSONAL_PROVIDER_CONFIG_FILE", env)
+
+    def test_builtin_and_personal_paths_come_together(self):
+        """ZCode 规定两个 env 必须同时给，只给一个会 throw（runtime-paths.ts:21-30）。
+
+        这条是实测踩出来的：只给 builtin 时 CLI 报 "Select a model"，
+        因为它退回真实用户配置，而那份没有默认选择。
+        """
+        with mock.patch.dict(os.environ, {"FMA_KERNEL_TEST_KEY": "sk-test"}, clear=False):
+            k = Z.ZCodeKernel()
+            spec = K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root)
+            k.prepare(spec)
+            env = k.env_overrides(spec)
+        self.assertIn("ZCODE_PERSONAL_PROVIDER_CONFIG_FILE", env)
+        # builtin 只有在能定位到桌面安装时才注入；注入时两者必须同时在场。
+        if "ZCODE_BUILTIN_PROVIDER_CONFIG_FILE" in env:
+            self.assertIn("ZCODE_PERSONAL_PROVIDER_CONFIG_FILE", env)
+
+
 class ParseLineTests(unittest.TestCase):
     """事件解析的钉子。真机跑过一轮（v0.18.3），这里把观测到的形状固化成用例。"""
 

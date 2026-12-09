@@ -208,6 +208,12 @@ class ZCodeKernel(base.Kernel):
 
         model_id = str(profile.get("modelId") or spec.model or "").strip()
         provider_id = str(provider.get("providerId") or "fma").strip()
+        base_url = str(provider.get("baseUrl") or "").strip()
+        if not model_id or not base_url:
+            # 缺 modelId 或 baseUrl 时**不要**隔离：写出来的 provider 配置里模型选不到，
+            #   真机症状就是 CLI 直接报 "Select a model before sending a message"（实测）。
+            #   这种情况下宁可退回用户自己的登录态，也不要造一份半截配置。
+            return None
         ctx = profile.get("contextWindow")
         # 推理档：先看按阶段的覆盖表，再看全局值。
         #   成本清单 P0-2 的原话是「按阶段配推理档」—— 只有一个全局值时，为了 ④ 的求解
@@ -253,7 +259,7 @@ class ZCodeKernel(base.Kernel):
                             "access": {"type": "api-key", "apiKey": api_key},
                             "api": {
                                 "type": str(provider.get("apiType") or "anthropic-messages"),
-                                "baseUrl": str(provider.get("baseUrl") or ""),
+                                "baseUrl": base_url,
                             },
                             "personalModelIds": [model_id] if model_id else [],
                         },
@@ -403,6 +409,14 @@ class ZCodeKernel(base.Kernel):
                 env["HOME"] = str(home)
                 env["USERPROFILE"] = str(home)
                 env["ZCODE_DATA_BASE_DIR"] = str(home)
+                # 个人 provider 配置也要**显式指过去**：ZCode 的 runtime-paths 规定
+                #   ZCODE_BUILTIN_PROVIDER_CONFIG_FILE 与 ZCODE_PERSONAL_PROVIDER_CONFIG_FILE
+                #   必须同时给，只给一个会 throw（provider-node/src/runtime-paths.ts:21-30）。
+                #   实测症状：只给 builtin 时 CLI 报「Select a model before sending a message」
+                #   —— 因为它退回了真实用户配置，而那份没有默认选择。
+                personal = home / ".zcode" / "v2" / "provider_config.json"
+                if personal.is_file():
+                    env["ZCODE_PERSONAL_PROVIDER_CONFIG_FILE"] = str(personal)
         # 与 FMA_STAGE 配套：让 hook 侧脚本能按阶段归档（ZCode 的 hook stdin 也带 session 信息）。
         # builtin provider 配置：桌面版把 CLI 装成 resources/glm/zcode.cjs 时，
         # 它旁边没有 provider/zcode-builtin.json，必须显式指到 resources/config/provider/ 那份；

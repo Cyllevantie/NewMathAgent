@@ -103,3 +103,14 @@ FMA_KERNEL=claude   # 回退
 `turn.failed` 被正确解析成 `KIND_TURN_FAILED` 并带上原文。**唯一没过的是「一次成功回合」** ——
 本机 ZCode 账号的 GLM Coding Plan 已到期（provider 侧 1309），换 provider 又受内置配置覆盖，属于账号状态，
 不是代码问题。要关掉最后这一格：续订/换可用 provider 后重跑 ⓪ intake。
+### 还有一条坑：两个 provider-config env 必须同时给
+
+```text
+provider-node/src/runtime-paths.ts:21-30
+  ZCODE_BUILTIN_PROVIDER_CONFIG_FILE + ZCODE_PERSONAL_PROVIDER_CONFIG_FILE
+  只给一个 ⇒ throw ⇒ CLI 退回真实用户配置 ⇒ 报 Select a model before sending a message
+```
+
+所以 `env_overrides()` 在隔离时**两个都设**；并且 `prepare()` 在缺 `modelId`/`baseUrl` 时
+直接**不隔离**（写半截配置比不隔离更糟：症状是「选不到模型」，看不出根因）。
+
