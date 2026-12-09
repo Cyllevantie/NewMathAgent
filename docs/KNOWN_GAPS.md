@@ -526,16 +526,37 @@ G12 关掉之后，一次"画法类 FAIL"的代价已从 2h51m 降到 ~50 min �
 其中 P5（流程图那个 L 形灰底块）的守卫在 `lib/visualization/quality.py::_edge_band_width`。
 ---
 
-## G17 · 内核已切到 ZCode，且已用真 CLI 跑通调用面；但**一次成功回合**还差账号状态
+## G17 · 内核已切到 ZCode —— **已关闭**（2026-12-10：真机跑通成功回合）
+
+> 已关闭 —— 关闭方式与三条硬约束见下，别删。
 
 是什么（2026-12-10 更新）：本机装有 ZCode 桌面版，它自带真的 Agent CLI
 （`%LOCALAPPDATA%\Programs\ZCode\resources\glm\zcode.cjs`，v0.18.3），
 所以调用面**已经真机验过**：启动器发现、argv、事件信封、`turn.failed` 解析、builtin 配置注入全部跑通。
 
-仍缺的一格：**一次成功回合**。本机 ZCode 账号的 GLM Coding Plan 已到期，provider 回
-`[1309] 套餐已到期`；换到个人 provider 又被内置配置的默认选择覆盖。这属于账号状态，不是代码问题。
-因此阶段 2（用 ⓪ intake 真跑一个阶段）只做了一半：进程起来了、事件流接住了、失败原因读对了，
-但「产物落盘 + tool_calls.jsonl 有行」这一半还缺证据。
+**已关闭（2026-12-10）**：换成个人 provider（dashscope 的 deepseek-v4.1-flash-1017）后
+真机跑通了一次成功回合 —— 隔离 HOME、走我们自己的 prepare/env/argv/parse_line/_absorb_note/记账：
+
+```text
+exit 0 · kinds={text, usage, turn_end, result} · 正文「可以」
+sessionId sess_9e1ea47d-… · projection totalTokenCount=8700 contextWindow=200000
+cost.jsonl: tokens=8700 cost_usd=0.00131403 · sessions.json 落了 session_id
+```
+
+关闭过程中撞出的**三条硬约束**（都写进代码 + 用例了）：
+
+1. `defaultModelSelection.options` **不能为空** —— 带 `reasoningLevel` 时选择被采纳，
+   省略或给 `{}` 时被**静默丢弃**，CLI 退回 registry 顺序去打排在前面的内置 provider
+   （本机表现＝GLM 1309 套餐到期）。所以没配档位时要补默认档。
+2. **不能合成** provider 配置：合成的没有该模型的 `optionSpecs`/`inputFormat`，
+   CLI 判「模型不在 registry」⇒ 同样报 Select a model。要**复制用户那份**、只改选择与窗口。
+3. `contextWindow` 不能同时写进智能桶与手动桶（`rule-data-schema.ts:70-84` 的 superRefine
+   会让**整份**配置失效，症状仍是 Select a model）。
+
+仍未验的一格（比上面更窄）：`properties.contextWindow` 确实写进了配置，但
+`result.projection.contextWindow` 报的是 provider 的事实值（200000）—— 两者谁先用于
+自动压缩阈值**没验**，要一次长上下文实跑才能分辨。所以「选 500K 就真的按 500K 压缩」
+这句现在还**不能**宣称。
 
 附带踩到并已修进代码的两个坑：
   · `ZCODE_BUILTIN_PROVIDER_CONFIG_FILE` 与 `ZCODE_PERSONAL_PROVIDER_CONFIG_FILE` 必须**同时**给
