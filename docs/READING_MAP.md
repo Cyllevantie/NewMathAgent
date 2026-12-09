@@ -1,7 +1,7 @@
 # 阶段读取表（唯一权威）
 
 > 2026-12 从 `CLAUDE.md` 搬到这里。两条约束同时成立，所以只能落 `docs/`：
->  · ZCode 只装配 `AGENTS.md`，**不读** `CLAUDE.md`（`docs/usage/11-memory.md`）⇒ 表不能只留在 CLAUDE.md；
+>  · ZCode 只装配 `AGENTS.md`，**不读** `CLAUDE.md`（依据：ZCode 源码 usage 指南的「指令与记忆」一节）⇒ 表不能只留在 CLAUDE.md；
 >  · 但 `AGENTS.md` 与 `CLAUDE.md` **都进指纹**（`lib/web/server.py` 的 `_input_split` 的 `ins` 列表）
 >    ⇒ 表放 AGENTS.md 里的话，加一个阶段就把每个阶段标成 `done(stale-instr)`，面板一片黄条。
 > 放 `docs/` 之后：改链不再产生 stale 噪音，真改 SKILL/规范才照旧触发。

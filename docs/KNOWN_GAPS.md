@@ -524,3 +524,30 @@ G12 关掉之后，一次"画法类 FAIL"的代价已从 2h51m 降到 ~50 min �
 
 `待修台账.md` 的 P1–P10 全部闭环（P1–P6、P8、P8b、P9、P10 早先已做；P7 即上表第 1 条）。
 其中 P5（流程图那个 L 形灰底块）的守卫在 `lib/visualization/quality.py::_edge_band_width`。
+---
+
+## G17 · 内核已切到 ZCode，但 ZCode 侧**一次都没真跑过**
+
+是什么：`lib/web/kernel/` 已经把「换内核」收敛成一层，`zcode.py` 也按源码实现了
+argv / 事件 / 配置物化；但本机没有 Node 24.14.0 + pnpm 10.33.2，**没有构建、没有安装** zcode。
+所以 `FMA_KERNEL=zcode` 现在会 `choose(allow_fallback=True)` 回退到 claude，并在日志里写一行
+「zcode 未找到可执行文件，本次回退到 Claude Code」。
+
+为什么现在没做：构建要装 Node + pnpm 并跑 `pnpm --filter @zcode/cli... build`，属于环境安装，
+不在「改代码」的范围里；而拿源码当证据已经够写契约（每条都带 `文件:行号`，见 `lib/web/kernel/README.md`）。
+
+怎么关掉（可执行步骤）：
+1. 装 Node 24.14.0 + pnpm 10.33.2（版本以 ZCode 的 `mise.toml` 为准）；
+2. `pnpm install --frozen-lockfile && pnpm --filter @zcode/cli... build`；
+3. `node apps/zcode-cli/packages/cli/dist/zcode.cjs doctor --json`；
+4. 在 `.env` 写 `WEBDRIVER_ZCODE=<zcode.cjs 绝对路径>`，跑 ⓪ intake 一个阶段；
+5. 跑 `zcode hooks trust review/grant`（项目 Hook 默认**未信任**，不授权就静默不执行）；
+6. 有了真实 `runtime/cost.jsonl` 之后，再回头核成本清单里那些「省 12 路 / 省一半」的估计。
+
+影响面：在此之前，`AGENTS.md` 的装配、`.zcode/agents/*.md` 的角色注册、`provider_config.json` 的
+上下文窗口物化、Hook 的 git 禁区**全部只到「代码写了」这一步**，没有运行时证据。
+汇报时必须这么说，不能写成「已迁移完成」。
+
+相关：G4（`_REFERENCES_USERS` 保守给全）在内核换成 ZCode 后**继续有效** —— 访问记录的依据
+还是 Claude 的 transcript；按 Issue #2 §3.4 的建议先不收紧。
+
