@@ -138,5 +138,16 @@ hooks trust    rc=0  {}
 
 **`skills=0` 这一条是重点**：隔离不做，用户机器上的 110 个技能会进阶段上下文；
 本项目的纪律是「阶段只读仓库 skills/<name>/SKILL.md」。
+## 排障入口（换内核之后「现在跑的是谁」不该靠翻日志）
+
+```text
+GET  /api/kernel            面板/脚本问一次：内核、启动器、可用性、模型档案（不含密钥）
+python runtime/kernel_probe.py    体检：启动器 / 注入的 env / argv / doctor / skills / hooks trust
+python runtime/kernel_probe.py --live   另跑一次极短 prompt（花 token）
+runtime/cost.jsonl          每次调用的 token / 上下文 / 美元（没配单价写 null）
+runtime/sessions.json       阶段 -> session_id（--resume 的唯一依据）
+runtime/subagents.jsonl     子 agent 台账（多 agent 编排只读这一份）
+```
+
 
 

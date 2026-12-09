@@ -3959,6 +3959,7 @@ def _claude_worker(cmd, sh, kernel=None):
                 if _note.data.get("tool"):
                     L(f"  🛠 [{sid}] {_note.data.get('tool')}: {_note.data.get('arg', '')}")
                 elif _note.kind == kernel_mod.base.KIND_SUBAGENT:
+                    _record_subagent(sid, _note.data, sh)
                     # 子 agent 派遣/回话：面板上要能看出「派了谁」。
                     #   这不只是好看 —— 多 agent 编排要判断「子 agent 到底有没有起」，
                     #   而 ZCode 把这三类事件落成 catch-all（见 kernel/zcode.py:_as_subagent）。
@@ -5454,6 +5455,35 @@ def _cost_from_usage(usage, prices):
         return None
     return round((inp * prices["in"] + out * prices["out"]
                   + cr * prices["cache_r"] + cw * prices["cache_w"]) / 1000000.0, 8)
+
+
+SUBAGENT_LOG = LOG_DIR / "subagents.jsonl"
+
+
+def _record_subagent(sid, data, sh):
+    """把一条子 agent 事件落盘（runtime/subagents.jsonl）。
+
+    为什么单独一份：主 agent 的「派活 -> 回报 -> 再派」是多 agent 编排的主循环，
+    而 ZCode 的子 agent 事件在线上没有独立 type（全落 catch-all 的 session.updated，
+    见 kernel/zcode.py 的 _as_subagent）。驱动这里统一成一条结构化记录，
+    编排器只读这份日志，不必理解内核原始事件。
+
+    与 _record_kernel_accounting 同一条纪律：旁路，写失败只留日志，不影响阶段结论。
+    """
+    try:
+        row = {
+            "ts": datetime.now().isoformat(timespec="seconds"),
+            "sid": sid,
+            "agent_id": (data or {}).get("agent_id", ""),
+            "agent_type": (data or {}).get("agent_type", ""),
+            "description": (data or {}).get("description", ""),
+            "status": (data or {}).get("status", ""),
+        }
+        SUBAGENT_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with SUBAGENT_LOG.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + chr(10))
+    except Exception as exc:
+        log("子agent 台账写入失败（" + type(exc).__name__ + "）：" + str(exc)[:120])
 
 
 def _record_kernel_accounting(sh, sid, kern):
@@ -12102,6 +12132,45 @@ def _load_model_profile():
         return data if isinstance(data, dict) else {}
     except Exception:
         return {}
+
+
+@app.get("/api/kernel")
+async def get_kernel():
+    """面板/排障问一次：现在用的哪个内核、启动器是什么、模型档案长什么样。
+
+    为什么要这条接口：内核可切换之后，「我到底在跑 zcode 还是 claude」这件事
+    只能靠翻日志。面板上必须一眼看到，否则「改了 .env 没生效」这类问题
+    要重演一遍。返回里**不含密钥**（provider 的 apiKeyEnv 只报变量名）。
+    """
+    kern, note = kernel_mod.choose(allow_fallback=True)
+    launcher = []
+    try:
+        launcher = [str(x) for x in (kern._resolve_launcher() or [])]   # noqa: SLF001
+    except Exception:
+        launcher = []
+    prof = kernel_mod.zcode.load_model_profile(ROOT) or {}
+    provider = prof.get("provider") or {}
+    return {
+        "ok": True,
+        "kernel": getattr(kern, "name", "?"),
+        "display": getattr(kern, "display", "?"),
+        "requested": kernel_mod.kernel_name(),
+        "note": note,
+        "launcher": launcher,
+        "waits_for_background": bool(getattr(kern, "waits_for_background", False)),
+        "available": kernel_mod.available(),
+        "model_profile": {
+            "source": prof.get("_source", ""),
+            "model": prof.get("modelId", ""),
+            "context_window": prof.get("contextWindow"),
+            "reasoning_level": prof.get("reasoningLevel", ""),
+            "reasoning_by_stage": prof.get("reasoningByStage") or {},
+            "provider_id": provider.get("providerId", ""),
+            "api_type": provider.get("apiType", ""),
+            "api_key_env": provider.get("apiKeyEnv", ""),
+            "isolate": bool(prof.get("isolate", True)),
+        },
+    }
 
 
 @app.get("/api/model_profile")

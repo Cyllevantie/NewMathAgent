@@ -140,6 +140,13 @@ def load_model_profile(root: Path) -> dict:
             try:
                 data = json.loads(p.read_text(encoding="utf-8"))
                 if isinstance(data, dict):
+                    # 只留真字段：`.example` 里那些下划线开头的是给人看的说明，
+                    #   混进来会污染 /api/kernel 的输出，也可能被误当成阶段键用。
+                    data = {k: v for k, v in data.items() if not str(k).startswith("_")}
+                    nested = data.get("reasoningByStage")
+                    if isinstance(nested, dict):
+                        data["reasoningByStage"] = {k: v for k, v in nested.items()
+                                                    if not str(k).startswith("_")}
                     data["_source"] = str(p)
                     return data
             except Exception:

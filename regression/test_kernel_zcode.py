@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import json as _json
 import os
 import sys
 import tempfile
@@ -277,6 +278,34 @@ class ParseLineTests(unittest.TestCase):
         k = Z.ZCodeKernel()
         self.assertIsNone(k.parse_line({"type": "something.new", "payload": {}}))
         self.assertIsNone(k.parse_line({"type": "session.updated", "payload": {"x": 1}}))
+
+
+
+class SubagentLedgerTests(unittest.TestCase):
+    '''子 agent 台账：多 agent 编排只读这一份，不必理解内核原始事件。'''
+
+    def test_record_writes_one_structured_row(self):
+        import tempfile as _tf
+        from pathlib import Path as _P
+        from regression.test_workflow import load_server
+        tmp = _P(_tf.mkdtemp())
+        s = load_server(tmp)
+        s._record_subagent("review", {"agent_id": "a1", "agent_type": "review-math",
+                                        "description": "数学审查", "status": "running"}, {})
+        log_path = tmp / "runtime" / "subagents.jsonl"
+        self.assertTrue(log_path.is_file(), "台账没落盘")
+        row = _json.loads(log_path.read_text(encoding="utf-8").splitlines()[0])
+        self.assertEqual(row["sid"], "review")
+        self.assertEqual(row["agent_type"], "review-math")
+        self.assertEqual(row["status"], "running")
+
+    def test_record_never_raises(self):
+        import tempfile as _tf
+        from pathlib import Path as _P
+        from regression.test_workflow import load_server
+        s = load_server(_P(_tf.mkdtemp()))
+        s.SUBAGENT_LOG = _P("Z:/definitely/not/writable/x.jsonl")   # 故意不可写
+        s._record_subagent("review", {"agent_id": "a1"}, {})         # 不许抛
 
 
 if __name__ == "__main__":

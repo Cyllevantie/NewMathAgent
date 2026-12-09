@@ -27,6 +27,7 @@ runtime/tool_calls.jsonl
 # 内核账本：每次调用的 token/美元/会话 id（本机运行痕迹，不进仓库）
 runtime/cost.jsonl
 runtime/sessions.json
+runtime/subagents.jsonl
 .fma_panel_lock
 # 内核隔离目录：每阶段一份 HOME / ZCode 数据基目录（含明文 provider 配置，绝不入库）
 runtime/kernel/
