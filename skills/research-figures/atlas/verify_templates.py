@@ -19,6 +19,7 @@ example.png —— 「验证模板能跑」这个动作本身就是写操作，�
 from __future__ import annotations
 
 import argparse
+import io
 import runpy
 from pathlib import Path
 
@@ -41,11 +42,17 @@ def _install_save_hook(out_dir, written):
     def savefig(self, fname, *args, **kwargs):
         target = Path(fname)
         if out_dir is None:
-            written.append((str(target), None))   # None = 被丢弃
+            # **仍然真渲染一次**，只是渲到内存（BytesIO）。
+            #   只 return None 的话 savefig 里的序列化根本不发生 —— 那等于只验了 draw()、
+            #   没验「这张图能不能存出来」，而且跑得飞快（实测 142 张 9.6 秒 vs 真渲染约 150 秒），
+            #   快本身就是"没干活"的证据。
+            buf = io.BytesIO()
+            original(self, buf, *args, **kwargs)
+            written.append((str(target), None, len(buf.getvalue())))
             return None
         out_dir.mkdir(parents=True, exist_ok=True)
         dst = out_dir / (target.parent.name + ".png")
-        written.append((str(target), str(dst)))
+        written.append((str(target), str(dst), None))
         # 仍然真的渲染一次：只有真渲染才验证得出模板能不能跑。
         return original(self, dst, *args, **kwargs)
 
@@ -101,12 +108,17 @@ def main(argv=None):
         from matplotlib.figure import Figure
         Figure.savefig = original
 
-    dropped = sum(1 for _, dst in written if dst is None)
+    dropped = sum(1 for row in written if row[1] is None)
     redirected = len(written) - dropped
     print()
     print("渲染成功 %d / %d" % (ok, len(targets)))
-    print("拦截 savefig %d 次：丢弃 %d，改写到 %s %d" % (
+    print("拦截 savefig %d 次：渲到内存 %d，改写到 %s %d" % (
         len(written), dropped, out_dir if out_dir else "（无）", redirected))
+    # 渲到内存的字节数：能看出"确实出了图"，而不是空跑一圈。
+    sizes = [b for _, _, b in written if isinstance(b, int)]
+    if sizes:
+        print("内存渲染字节：min=%d max=%d 合计=%.1f MB" % (
+            min(sizes), max(sizes), sum(sizes) / 1048576.0))
     if bad:
         print("失败清单：")
         for name, typ, msg in bad:
