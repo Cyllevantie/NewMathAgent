@@ -362,8 +362,14 @@ probes：一串「改完之后才会出现在正文里」的检索串。四条�
 
 ## 九、后台 Workflow / 子 agent 必须收尾（硬红线）
 
-`Workflow` 工具是**后台任务**：调用后它自己继续跑，你结束回合**不会**取消它。`claude -p`
-只有在**所有后台任务结束后**才会退出 —— 交卷时还挂着后台 Workflow，阶段进程就永远不退。
+`Workflow` 工具是**后台任务**：调用后它自己继续跑，你结束回合**不会**取消它。
+阶段进程（内核可能是 ZCode 或 Claude，见 `lib/web/kernel/README.md`）在**所有后台任务结束后**
+才会退出 —— 交卷时还挂着后台 Workflow，阶段进程就永远不退。
+
+> 两个内核在这件事上语义一致，但**机制不同**（别按内核猜行为）：
+>   · Claude：`-p` 自己等后台任务；等太久要靠驱动的看门狗收尾；
+>   · ZCode：`-p` 自己等（`waitForHeadlessSettle`，**不设超时**），驱动侧 `_result_exit_ready`
+>     在内核声明 `waits_bg` 时**只认** `result` 才肯提前收（否则会杀掉正在等的子 agent）。
 
 1. 用 Workflow 做交叉复核/验证后，写最终报告、输出最终答复**之前**必须确认它已结束：
    收到完成通知，或读 journal（`<session>/subagents/workflows/<wf>/journal.jsonl`）的

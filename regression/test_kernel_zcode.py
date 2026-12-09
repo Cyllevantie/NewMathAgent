@@ -108,16 +108,45 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual(cc["permission"]["disallowedTools"],
                          Z.DISALLOWED_DEFAULT.split())
 
-    def test_prepare_without_key_does_not_isolate(self):
-        """没有密钥时不能隔离：隔离目录里没有登录态，硬隔离等于让每个阶段 401。"""
-        with mock.patch.dict(os.environ, {}, clear=False):
+    def test_prepare_borrows_the_user_provider_when_no_key(self):
+        """没给密钥时**借用用户自己的 provider 配置**，但仍然隔离。
+
+        为什么必须隔离（实测，runtime/kernel_probe.py）：不隔离会继承用户级 skills，
+        本机发现 **110** 个；隔离后 skills=0。而本项目硬纪律是「阶段只读仓库
+        skills/<name>/SKILL.md」，用户技能混进来等于换了一套做法。
+        """
+        user_home = Path(tempfile.mkdtemp())
+        (user_home / ".zcode" / "v2").mkdir(parents=True)
+        user_pc = user_home / ".zcode" / "v2" / "provider_config.json"
+        user_pc.write_text(json.dumps({"schemaVersion": 1, "config": {
+            "providerConfigRules": {"providerRules": []},
+            "modelConfigRules": {"providerModelRules": [], "manualProviderModelRules": []},
+            "defaultModelSelection": {"providerId": "p", "modelId": "m"}}}), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"USERPROFILE": str(user_home)}, clear=False):
             os.environ.pop("FMA_KERNEL_TEST_KEY", None)
             k = Z.ZCodeKernel()
             spec = K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root)
             k.prepare(spec)
             env = k.env_overrides(spec)
         home = self.root / "runtime" / "kernel" / "zcode" / "code" / "home"
-        self.assertFalse((home / ".zcode").exists(), "没密钥却建了隔离目录")
+        copied = home / ".zcode" / "v2" / "provider_config.json"
+        self.assertTrue(copied.is_file(), "没借用用户 provider 配置")
+        self.assertEqual(json.loads(copied.read_text(encoding="utf-8")),
+                         json.loads(user_pc.read_text(encoding="utf-8")))
+        self.assertIn("HOME", env)
+        self.assertIn("ZCODE_PERSONAL_PROVIDER_CONFIG_FILE", env)
+
+    def test_no_isolation_when_nothing_can_be_borrowed(self):
+        """既没密钥、也没有用户 provider 文件 ⇒ 只能退回不隔离（否则必然 401）。"""
+        empty_home = Path(tempfile.mkdtemp())
+        with mock.patch.dict(os.environ, {"USERPROFILE": str(empty_home)}, clear=False):
+            os.environ.pop("FMA_KERNEL_TEST_KEY", None)
+            k = Z.ZCodeKernel()
+            spec = K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root)
+            k.prepare(spec)
+            env = k.env_overrides(spec)
+        home = self.root / "runtime" / "kernel" / "zcode" / "code" / "home"
+        self.assertFalse((home / ".zcode" / "v2" / "provider_config.json").exists())
         self.assertNotIn("HOME", env)
 
 

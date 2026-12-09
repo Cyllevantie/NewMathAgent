@@ -199,8 +199,22 @@ class ZCodeKernel(base.Kernel):
         if env_key:
             api_key = (os.environ.get(env_key) or "").strip()
         if not api_key:
-            # 没有密钥就**不能**隔离：隔离目录里没有登录态，硬隔离等于让每个阶段都 401。
-            # 这时退回用户自己的配置，并在驱动日志里说清楚（由 server 侧 log 一行）。
+            # model_profile 里没给密钥 ⇒ **借用用户自己的 provider 配置**：
+            #   把真实那份 provider_config.json 原样复制进隔离目录，既保住凭据、又保住隔离。
+            #   为什么必须隔离：不隔离会继承用户级的 skills / plugins / memory ——
+            #   实测（runtime/kernel_probe.py）本机发现 **110** 个用户技能，
+            #   而本项目硬纪律是「阶段只读仓库 skills/<name>/SKILL.md」。
+            #   复制的是同一台机器上用户自己的文件，不打印、不外传；目录在 runtime/ 下（gitignore）。
+            user_pc = Path(os.environ.get("USERPROFILE") or Path.home()) / ".zcode" / "v2" / "provider_config.json"
+            if not user_pc.is_file():
+                return None
+            try:
+                data = json.loads(user_pc.read_text(encoding="utf-8"))
+            except Exception:
+                return None
+            home = self._home_dir(spec)
+            self._write_json(home / ".zcode" / "v2" / "provider_config.json", data)
+            self._write_cli_config(home, spec)
             return None
         home = self._home_dir(spec)
         (home / ".zcode" / "v2").mkdir(parents=True, exist_ok=True)
@@ -278,6 +292,10 @@ class ZCodeKernel(base.Kernel):
         }
         self._write_json(home / ".zcode" / "v2" / "provider_config.json", provider_config)
 
+        self._write_cli_config(home, spec)
+
+    def _write_cli_config(self, home: Path, spec: base.CallSpec) -> None:
+        """写隔离目录里的运行配置（两个分支共用：自造 provider / 借用用户 provider）。"""
         # 运行配置：关掉一切「会自己找东西」的扩展，只留必要项。
         #   · features.skill=false —— 阶段读的是 `<project>/skills/<name>/SKILL.md`，不靠发现；
         #   · features.memory=false —— 记忆会跨题污染（数学建模换题频繁）；
@@ -401,9 +419,10 @@ class ZCodeKernel(base.Kernel):
         profile = load_model_profile(spec.root)
         env = {}
         if profile and profile.get("isolate", True):
-            provider = profile.get("provider") or {}
-            env_key = (provider.get("apiKeyEnv") or "").strip()
-            if env_key and (os.environ.get(env_key) or "").strip():
+            # 判据是「隔离目录里真的有一份 provider 配置」，不是「有没有密钥」：
+            #   prepare() 有两条路（自造 / 借用用户那份），两条都会落同一个文件。
+            #   用密钥判会漏掉借用那条（实测：skills 仍发现 110 个用户技能）。
+            if (self._home_dir(spec) / ".zcode" / "v2" / "provider_config.json").is_file():
                 home = self._home_dir(spec)
                 home.mkdir(parents=True, exist_ok=True)
                 env["HOME"] = str(home)
