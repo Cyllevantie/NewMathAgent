@@ -1,0 +1,26 @@
+{
+  "_说明": "内核与模型档案。驱动 `lib/web/kernel/zcode.py` 读它，物化成 ZCode 自己的 provider_config.json；Web 面板的「模型设置」写它。缺省读本文件（.example），有 model_profile.json 时以它为准（该文件 gitignore）。",
+  "kernel": "zcode",
+  "isolate": true,
+  "_isolate说明": "true=给每个阶段独立的 HOME/USERPROFILE/ZCODE_DATA_BASE_DIR（不污染用户全局配置）。隔离需要 provider.apiKeyEnv 有值，否则自动退回用户自己的配置并在日志里说明。",
+  "provider": {
+    "providerId": "fma",
+    "providerName": "FMA Provider",
+    "apiType": "anthropic-messages",
+    "baseUrl": "https://api.example.com",
+    "apiKeyEnv": "ZCODE_API_KEY"
+  },
+  "_apiType可选": ["anthropic-messages", "openai-chat-completions", "openai-responses", "google-generative-ai", "google-interactions"],
+  "modelId": "example-model",
+  "contextWindow": 1000000,
+  "_contextWindow说明": "上下文窗口（token）。面板下拉给 1000000 / 500000 / 自定义。它只是自动压缩阈值的分母（core/src/compact/policy.ts），真实窗口由 provider 决定：填大了不会报错，只会被上游截断。",
+  "reasoningLevel": "",
+  "_reasoningLevel说明": "推理档位（写进 defaultModelSelection.options.reasoningLevel）。空=用模型默认。取值必须是该模型支持的档位，写不支持的值会被模型规则拒绝。",
+  "prices": {
+    "_说明": "ZCode 不报美元成本（全仓库 0 处 costUsd），成本由 token × 单价换算。单位：美元 / 百万 token。",
+    "inputPerMTok": 0,
+    "outputPerMTok": 0,
+    "cacheReadPerMTok": 0,
+    "cacheWritePerMTok": 0
+  }
+}

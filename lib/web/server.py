@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from lib.visualization.evidence import audit as audit_figures
 from lib import check_coverage
+from lib.web import kernel as kernel_mod
 
 
 def _figure_check_coverage(checker, *, data=None, returncode=0, error=None):
@@ -1253,16 +1254,18 @@ def _record_upstream_review(stage, decision):
 
 def prompt_for(stage):
     sid, skill, rep = stage["id"], stage["skill"], stage["report"]
+    # ⚠️ pid 是**唯一会变**的东西，所以它必须在提示词**最末尾**。
+    #   成本清单核实的 F3 / P1-8：原来 pid 落在这段提示的第 484 字节，于是每个阶段、
+    #   每次重启后的前缀缓存全部 miss —— 前缀里只要有一个字节不同，后面几千 token 就不能复用。
+    #   挪到尾部之后，前缀（工作区路径 + 阶段 + 技能 + 硬红线）逐字节稳定，只剩尾巴不同。
+    #   注意 `ROOT` 也进前缀：换机器/换目录仍会 miss，那是物理必然，不在这里处理。
     base = f"""你在工作区 {ROOT} 执行「NewMathAgent」建模工作流。
-先读取工作区根 CLAUDE.md 了解阶段链与产物契约（阶段清单见 docs/STAGE_CHAIN.md），再打开 skills/{skill}/SKILL.md，按其全部要求完成「{sid}」阶段。
+阶段链与产物契约见工作区根 AGENTS.md（内核已自动装配进上下文，不必再读一遍）；
+阶段清单见 docs/STAGE_CHAIN.md，本阶段必读 docs 见 docs/READING_MAP.md。
+再打开 skills/{skill}/SKILL.md，按其全部要求完成「{sid}」阶段。
 只做该阶段，不要跳级、不要动其它阶段的产出。完成后按该 SKILL.md 要求写报告。
-输入契约（若存在）来自 reports/ 下前序报告；README/CLAUDE.md 里有每个报告含义。
-【硬红线】驱动此刻的 pid 是 {os.getpid()}（也写在 runtime/driver.pid）。**永不许按进程名杀进程**
-（taskkill /IM、Stop-Process -Name python 之类一律不行）：驱动本身就是个 python.exe，
-在 tasklist 里跟你起的后台计算长得一模一样，杀掉它这一轮白跑、不留任何诊断（真实发生过）。
-要停自己的后台任务只用 TaskStop；它之后底层子进程还在跑是正常的、不归你管。
-**你自己起的进程真跑飞了**是唯一例外，且只能「按 pid、且先读 runtime/driver.pid 跳过它」
-（读不到那个文件 ⇒ 一个都不杀）—— 完整三步见 skills/_references/stage_discipline.md 第七节。"""
+输入契约（若存在）来自 reports/ 下前序报告；README.md 里有每个报告含义。"""
+    # 技能边界：项目自己的阶段技能是 `skills/<name>/SKILL.md` 文件，不是用户级 Skill 工具。
     # 技能边界：项目自己的阶段技能是 `skills/<name>/SKILL.md` 文件，不是 Claude 的
     #   用户级 Skill 工具。把这条写死进每个阶段，避免“本机恰好装了 scibox-diagram 之类”
     #   时 agent 改走另一套做法（会踩环境依赖坑）。
@@ -1997,7 +2000,17 @@ def prompt_for(stage):
                 versions = {}
             if versions:
                 base += "。本轮处置的证据版本 " + json.dumps(versions, ensure_ascii=False)
-    log(f"启动阶段 {sid}: claude -p ...")
+    # ── 唯一会变的一段必须放在**最后**：pid ──
+    #   它每重启一次就变，放前面等于把整段前缀缓存作废（成本清单 F3 / P1-8 的实测：
+    #   pid 原在提示词第 484 字节，前缀 100% miss）。放最后，前缀逐字节稳定。
+    base += ("\n\n【硬红线】驱动此刻的 pid 是 " + str(os.getpid())
+             + "（也写在 runtime/driver.pid）。**永不许按进程名杀进程**"
+             "（taskkill /IM、Stop-Process -Name python 之类一律不行）：驱动本身就是个 python.exe，"
+             "在 tasklist 里跟你起的后台计算长得一模一样，杀掉它这一轮白跑、不留任何诊断（真实发生过）。"
+             "要停自己的后台任务只用 TaskStop；它之后底层子进程还在跑是正常的、不归你管。"
+             "**你自己起的真跑飞的进程**是唯一例外，且只能「按 pid、且先读 runtime/driver.pid 跳过它」"
+             "（读不到那个文件 ⇒ 一个都不杀）—— 完整三步见 skills/_references/stage_discipline.md 第七节。")
+    log("启动阶段 " + sid + "（内核 " + kernel_mod.kernel_name() + "）")
     return base
 
 def _artifact_ok(stage):
@@ -3842,10 +3855,25 @@ def _model_settings_args(env, project_keys=None):
     return ["--settings", json.dumps({"env": cfg})]
 
 
-def _claude_worker(cmd, sh):
+# 内核层注入：内核包不 import 本模块（会循环），这两个函数在**定义之后**注册进去。
+#   · `_find_claude` 现取扩展目录（扩展更新会换目录名），不能让内核缓存；
+#   · `_model_settings_args` 要读 env 才算得出 `--settings`，只有 Claude 内核用得上。
+kernel_mod.register_find_claude(_find_claude)
+kernel_mod.register_model_settings_args(_model_settings_args)
+
+
+def _claude_worker(cmd, sh, kernel=None):
     """在线程里跑 claude。Windows 事件循环对管道 readline 的 wait_for 取消不可靠，
     故把阻塞读取移出事件循环；看门狗在外部用 ctypes 探测子进程是否真在干活。
     线程内只往 sh 里写（GIL 保护下安全），日志交给主循环定时排空（emit 只能在事件循环线程）。"""
+    # 内核对象：_call 传进来；单测/AST 提取场景下可能没有（那就按 claude 解析）。
+    #   不用 try/except 兜 NameError，而是 globals().get —— 提取出来的命名空间里没有这名字时
+    #   返回 None 是「这里确实没有内核」的诚实答复，而不是把异常吞掉。
+    kern = kernel
+    if kern is None:
+        _km = globals().get("kernel_mod")
+        if _km is not None:
+            kern = _km.ClaudeKernel()
     # 出站代理：只把 API 端点摘出代理（规则与理由见上面 `_apply_proxy_policy()` 那段）。
     #   模块级已经改过 `os.environ`，这里这份拷贝自然带着；
     # 再调一次是**幂等**的兜底 —— `_claude_worker` 是可被单测直接调用的入口，
@@ -3876,7 +3904,8 @@ def _claude_worker(cmd, sh):
     # 模型三键随 `--settings` 走：光在 env 里递，claude 会用它自己 settings 里那套
     #   （见 `_model_settings_args`）。放在这里而不是 `_call` 里 —— 两个 spawn 口
     #   （阶段调用、开屏「测试连接」）都在 subprocess 前一步拿到这份算好的 env。
-    p = subprocess.Popen(cmd + _model_settings_args(env), cwd=str(ROOT), stdout=subprocess.PIPE,
+    cmd = cmd + (kern.late_argv(env) if kern is not None else _model_settings_args(env))
+    p = subprocess.Popen(cmd, cwd=str(ROOT), stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env)
     sh["pid"] = p.pid
     # 登记 pid：服务被外部强杀时子进程会变孤儿，下次启动靠这份登记把它们收掉。
@@ -3902,40 +3931,31 @@ def _claude_worker(cmd, sh):
                 continue
             try:
                 obj = json.loads(raw)
-                # “主 agent 的回合结束了”是收尾判据的一半（另一半是报告落盘，见
-                # `_result_exit_ready`）：后台 Workflow 会让 -p 在所有任务结束后才退出，
-                # 不记这个时间就只能陪它空转到墙钟上限。
-                _note_stream_event(obj, sh)
-                msg = obj.get("message") or {}
-                content = msg.get("content", []) or []
-                if isinstance(content, str):
-                    if content.strip(): tail = (tail + content)[-4000:]
-                    continue
-                for c in content:
-                    if not isinstance(c, dict): continue
-                    if c.get("type") == "text" and c.get("text", "").strip():
-                        tail = (tail + c["text"])[-4000:]
-                    elif c.get("type") == "tool_use":
-                        nm = c.get("name", "")
-                        # 名字白名单**不许有**。只记某几个名字的话，`PowerShell`/`Grep`/`Glob`
-                        #   的调用**一条都不进日志** —— 唯一的痕迹是它报错时那条「工具报错」日志行
-                        #   （那里只看 is_error）。而日志是**唯一**的事后依据：漏记之后，
-                        #   "日志里没有"会被读成"没发生"，连"某个阶段自己搬过文件"都看不出来
-                        #   （典型的误判形态：以为是回退的暂存没搬走，实际是它自己搬回来的）。
-                        #   所以跑过的每条工具调用都要留痕，不许按名字挑着记。`short()` 已限长。
-                        arg = c.get("input", {})
-                        a = short(str(arg.get("command") or arg.get("file_path")
-                                       or arg.get("pattern") or arg.get("description") or arg))
-                        L(f"  🛠 [{sid}] {nm}: {a}")
-                    elif c.get("type") == "tool_result" and c.get("is_error"):
-                        e = short(str(c.get("content", ""))[-400:])
-                        L(f"  ✗ [{sid}] 工具报错: {e}")
             except Exception:
-                # 非 JSON 行：可能是 claude 报错/提示，保留供诊断
-                if raw:
-                    tail = (tail + raw)[-4000:]
-                    if any(k in raw for k in ("Error", "error", "失败", "denied")):
-                        L(f"  ⚠ [{sid}] 非JSON: {short(raw, 160)}")
+                # 非 JSON 行：可能是 CLI 报错/提示，保留供诊断
+                tail = (tail + raw)[-4000:]
+                if any(k in raw for k in ("Error", "error", "失败", "denied")):
+                    L(f"  ⚠ [{sid}] 非JSON: {short(raw, 160)}")
+                continue
+            # 事件解析归内核；状态机（回合结束 / 用量）统一走 _absorb_note。
+            notes = []
+            if kern is not None:
+                _n = kern.parse_line(obj)
+                if _n is not None:
+                    notes.append(_n)
+                notes.extend(kern.scan_content(obj) or [])
+            if not notes:
+                continue
+            for _note in notes:
+                _absorb_note(_note, sh)
+                if _note.tail:
+                    tail = (tail + _note.tail)[-4000:]
+                if _note.log:
+                    L(_note.log)
+                if _note.data.get("tool"):
+                    L(f"  🛠 [{sid}] {_note.data.get('tool')}: {_note.data.get('arg', '')}")
+                elif _note.kind == kernel_mod.base.KIND_TOOL_ERROR:
+                    L(f"  ✗ [{sid}] 工具报错: {short(str(_note.data.get('text', ''))[-400:])}")
     except Exception as exc:
         # 不能裸 `pass`：worker 里除 Popen 之外的任何异常（读管道出错、解码、p.wait 竞态）
         #   若不留痕迹，`_call` 只还回 (-1, "", False)，run_stage 只打一句
@@ -4038,39 +4058,60 @@ RESULT_EXIT_QUIET = _num("FMA_RESULT_EXIT_QUIET", 60)   # 收到最终 result �
 TURN_EXIT_QUIET = _num("FMA_TURN_EXIT_QUIET", 600)      # 回合结束+报告落盘后，再等多久（秒）
 
 
-def _note_stream_event(obj, sh):
-    """从 stream-json 行记下“主 agent 的回合结束”（见 `_result_exit_ready`）。"""
-    if not isinstance(obj, dict):
+def _absorb_note(note, sh):
+    """把内核解析出来的一条 StreamNote 落到 sh 上（**驱动侧唯一**的状态机）。
+
+    为什么状态机留在驱动、不留在内核：回合结束是看门狗与兜底的共同起点，
+    两个内核各写一遍迟早出现「claude 认 Stop hook、zcode 认 turn.completed，兜底只认一个」。
+    内核只负责把一行 stdout 翻译成 kind，这里负责全部判据。
+    """
+    if note is None:
         return
-    sid = obj.get("session_id")
-    if sid and not sh.get("session_id"):
-        sh["session_id"] = sid            # init 事件带的会话 id，用来过滤子 agent 的 hook
-    if obj.get("type") == "assistant" and not obj.get("parent_tool_use_id"):
-        # 主 agent 又说话了（后台任务回来把它唤醒）⇒ 上一个“回合结束”作废，重新计时。
-        # 只认主 agent 的 assistant（子 agent 的被 --forward-subagent-text 转发时带
-        # parent_tool_use_id），否则后台复核的每句话都会把计时清掉，兜底永远不触发。
+    kind = note.kind
+    data = note.data or {}
+    sid_in = data.get("session_id")
+    if sid_in and not sh.get("session_id"):
+        sh["session_id"] = sid_in        # init 事件带的会话 id，用来过滤子 agent 的收尾事件
+    if kind == kernel_mod.base.KIND_MAIN_MESSAGE:
+        # 主 agent 又说话了（后台任务回来把它唤醒）⇒ 上一个「回合结束」作废，重新计时。
         sh["turn_end_at"] = 0.0
         return
-    if obj.get("type") == "result":
+    if kind == kernel_mod.base.KIND_RESULT:
         sh["result_seen"] = True
         sh["turn_end_at"] = time.time()
-    elif obj.get("type") == "system" and obj.get("subtype") in (
-            "hook_response", "stop_hook_summary"):
-        # Stop hook 的收尾事件 = 主 agent 的回合结束。开启 --include-hook-events 后，
-        # 流里是 `system/hook_response` + `hook_event:"Stop"`；
-        # `stop_hook_summary` 是会话转录里的同义事件，保留兼容。
-        if obj.get("subtype") == "hook_response":
-            if obj.get("hook_event") != "Stop" and obj.get("hook_name") != "Stop":
-                return
-        # 子 agent 的 hook / stop summary 也会被转发；只认主会话的收尾事件
-        # （见上 session_id）。这条过滤必须放在 subtype 分支之外：只过滤
-        # hook_response 时，子 agent 的 stop_hook_summary 仍会把主 agent 的
-        # 计时清零，兜底就永远不触发。
-        if (sh.get("session_id") and obj.get("session_id")
-                and obj["session_id"] != sh["session_id"]):
+        _merge_usage(sh, data)
+        return
+    if kind == kernel_mod.base.KIND_TURN_END:
+        # 子 agent 的 hook / 回合完成也会被转发；只认主会话的收尾事件。
+        #   这条过滤必须在 turn_end 分支里做：只过滤 hook_response 时，
+        #   子 agent 的 stop_hook_summary 仍会把主 agent 的计时清零，兜底就永远不触发。
+        if sh.get("session_id") and sid_in and sid_in != sh["session_id"]:
             return
         sh["turn_end_at"] = time.time()
+        _merge_usage(sh, data)
+        return
+    _merge_usage(sh, data)
 
+
+def _merge_usage(sh, data):
+    """把用量/上下文累进 sh（成本计量用；内核能给多少就记多少，缺的不猜）。"""
+    if not isinstance(data, dict):
+        return
+    if data.get("usage") is not None:
+        sh["last_usage"] = data["usage"]
+    if data.get("cost_usd") is not None:
+        # Claude 直接报美元；ZCode 没有这个字段（全仓库 0 处 costUsd），由单价表换算。
+        sh["cost_usd"] = data["cost_usd"]
+    for src, dst in (("total_tokens", "total_tokens"), ("context_window", "context_window"),
+                     ("context_used", "context_used"), ("cache_hit", "cache_hit"),
+                     ("token_count", "token_count"), ("projection", "projection")):
+        if data.get(src) is not None:
+            sh[dst] = data[src]
+
+
+def _note_stream_event(obj, sh):
+    """旧签名保留（回归测试直接调它）：等价于「用 Claude 内核解析一行」。"""
+    _absorb_note(kernel_mod.ClaudeKernel().parse_line(obj), sh)
 
 def _stage_report_file(sid):
     """本阶段声明的报告文件（盘上存在才返回）。write 的 report 是 `paper/main`，按 ROOT 找。"""
@@ -4099,6 +4140,11 @@ def _result_exit_ready(sid, t0, sh, now):
     会继续更新 `last_out`，这里自然不成立 —— 正常的面板等待不会被误杀。
     报告必须在本阶段开跑之后写过（mtime >= t0-5），防止拿上一轮的旧报告判完成。
     """
+    # 内核自己会等后台任务（zcode 的 -p 会等到没有后台 Agent/Bash/workflow 才退出）；
+    #   这种内核下「回合结束 + 报告落盘」**不能**当收尾判据 —— 第一个回合结束时后台复核往往
+    #   还在跑，杀掉进程树就把它们的结果作废了。只认 result（会话终止）才允许提前收。
+    if sh.get("waits_bg") and not sh.get("result_seen"):
+        return False
     turn_end = float(sh.get("turn_end_at") or 0)
     if not turn_end:
         return False
@@ -5349,52 +5395,159 @@ STAGE_MCP = {
 STAGE_JSON_SCHEMA = {}
 
 
+# ── 内核账本：成本 / 会话 / 上下文（成本清单 P0-1、P1-15 的落点）──
+#
+# 为什么要单独一份 jsonl：内核换了之后成本口径也换了 ——
+#   · Claude 直接报 total_cost_usd；
+#   · ZCode 不报美元（全仓库 0 处 costUsd），只能 token × 单价。
+# 两种都要落到同一张表里才比得出「改完到底省没省」，所以统一成：
+#   {ts, sid, kernel, model, tokens, context_window, context_used, cost_usd, session_id}
+# 单价读 config/model_profile.json 的 prices（单位：美元 / 百万 token）；没配就算不出，
+# cost_usd 写 null 而不写 0 —— 0 会被读成「免费」，null 才是「没这个数」。
+COST_LOG = LOG_DIR / "cost.jsonl"
+SESSION_MAP = LOG_DIR / "sessions.json"
+
+
+def _price_table():
+    try:
+        prof = kernel_mod.zcode.load_model_profile(ROOT)
+    except Exception:
+        prof = {}
+    prices = (prof or {}).get("prices") or {}
+
+    def num(key):
+        val = prices.get(key)
+        return float(val) if isinstance(val, (int, float)) and val else 0.0
+
+    return {"in": num("inputPerMTok"), "out": num("outputPerMTok"),
+            "cache_r": num("cacheReadPerMTok"), "cache_w": num("cacheWritePerMTok")}
+
+
+def _cost_from_usage(usage, prices):
+    """按 usage 算美元。一个 token 字段都拿不到就返回 None（不要假装 0）。"""
+    if not isinstance(usage, dict):
+        return None
+
+    def pick(*keys):
+        for k in keys:
+            v = usage.get(k)
+            if isinstance(v, (int, float)):
+                return float(v)
+        return 0.0
+
+    inp = pick("input_tokens", "inputTokens", "prompt_tokens")
+    out = pick("output_tokens", "outputTokens", "completion_tokens")
+    cr = pick("cache_read_input_tokens", "cacheReadTokens", "cache_read_tokens")
+    cw = pick("cache_creation_input_tokens", "cacheWriteTokens", "cache_creation_tokens")
+    if not any((inp, out, cr, cw)):
+        return None
+    return round((inp * prices["in"] + out * prices["out"]
+                  + cr * prices["cache_r"] + cw * prices["cache_w"]) / 1000000.0, 8)
+
+
+def _record_kernel_accounting(sh, sid, kern):
+    """把这次调用的用量写进 cost.jsonl，并把 session_id 记进 sessions.json。
+
+    一个 try 包住全部：账本是**旁路**，写失败绝不能影响阶段结论（产物已经在盘上了）。
+    但也不能静默 —— 打一行日志，否则「成本表怎么一直是空的」查不出来。
+    """
+    try:
+        usage = sh.get("last_usage")
+        cost = sh.get("cost_usd")
+        if cost is None:
+            prices = _price_table()
+            # 单价全 0 = 没配价格。这时算出来必然是 0.0，而 0 会被读成「免费」，
+            #   所以判据是「配没配价」而不是「算不算得出」：没配就写 null。
+            if any(prices.values()):
+                cost = _cost_from_usage(usage, prices)
+        row = {
+            "ts": datetime.now().isoformat(timespec="seconds"),
+            "sid": sid,
+            "kernel": getattr(kern, "name", "?"),
+            "model": MODEL or "",
+            "tokens": sh.get("total_tokens"),
+            "context_window": sh.get("context_window"),
+            "context_used": sh.get("context_used"),
+            "cost_usd": cost,
+            "usage": usage,
+            "session_id": sh.get("session_id") or "",
+            "rc": sh.get("rc"),
+            "tail_chars": len(sh.get("tail") or ""),
+        }
+        COST_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with COST_LOG.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + chr(10))
+        if row["session_id"]:
+            # 续会话（--resume）的唯一依据：内核给的 session id 必须落盘，
+            #   否则进程一退就丢，返修只能从头跑（成本清单 P1-15）。
+            data = {}
+            if SESSION_MAP.is_file():
+                try:
+                    data = json.loads(SESSION_MAP.read_text(encoding="utf-8")) or {}
+                except Exception:
+                    data = {}
+            data[sid] = row["session_id"]
+            tmp = SESSION_MAP.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            os.replace(tmp, SESSION_MAP)
+    except Exception as exc:
+        log("⚠️ 内核账本写入失败（" + type(exc).__name__ + "）：" + str(exc)[:160]
+            + " —— 不影响本阶段结论，但成本/续会话会缺这一条")
+
+
+def _resume_session_for(sid):
+    """返修时能不能续会话。FMA_RESUME=1 才启用（默认关：会话历史可能与新产物不一致）。"""
+    if os.environ.get("FMA_RESUME") != "1":
+        return ""
+    try:
+        data = json.loads(SESSION_MAP.read_text(encoding="utf-8")) or {}
+    except Exception:
+        return ""
+    return str(data.get(sid) or "")
+
+
 async def _call(prompt, sid, cap=None):
-    # 每次 spawn 现取当前 claude.exe（扩展更新会换目录名；启动缓存会过期导致全链秒失败）
-    cbin = _find_claude() or CLAUDE
-    if cbin is None:
-        log("⚠️ 未找到 claude.exe（VSCode 扩展可能正在更新），本次调用放弃。")
-        return (-1, "claude.exe not found (extension updating?)", False)
-    cmd = [str(cbin), "-p", prompt, "--output-format", "stream-json", "--verbose"]
-    # 项目级隔离：
-    #   · 只加载仓库 `.claude/settings.json` 与 `.claude/settings.local.json`，
-    #     不读用户级 `~/.claude/**`（settings / CLAUDE.md / skills / agents）。
-    #     否则同一份仓库在“装过别的技能”的机器上会换一套做法 —— 这是环境依赖的典型表现。
-    #   · MCP 只认本阶段 `--mcp-config` 显式给的文件；用户自己的 MCP server 不再
-    #     偷偷挂到所有阶段上。
-    #   · 默认连 Skill 工具一起关：阶段 agent 的输入是 `skills/<name>/SKILL.md` 文件，
-    #     不靠技能发现；要调试项目技能可设 FMA_DISABLE_SKILLS=0。
-    cmd += ["--setting-sources", "project,local"]
-    cmd += ["--strict-mcp-config"]
-    if os.environ.get("FMA_DISABLE_SKILLS", "1") != "0":
-        cmd += ["--disable-slash-commands"]
-    if MODEL: cmd += ["--model", MODEL]
-    if STAGE_EFFORT:
-        cmd += ["--effort", STAGE_EFFORT]
-    agents_file = ROOT / "config" / "agents.json"
-    if agents_file.is_file():
-        cmd += ["--agents", str(agents_file)]
-    mcp_file = STAGE_MCP.get(sid)
-    if mcp_file and mcp_file.is_file():
-        cmd += ["--mcp-config", str(mcp_file)]
-    # Stop hook 事件是“主 agent 的回合结束”在流里的唯一信号（`_result_exit_ready`
-    # 靠它收掉后台 Workflow 留下的进程）——必须始终加。不加这个 flag 时流里只有
-    # result；而 result 恰好在后台任务未结束时不会发出，兜底就永远不触发。
-    cmd += ["--include-hook-events"]
-    # 面板排障开关：只控制子 agent 文本转发（这个才会把 web_run.log 撑爆）。
-    if os.environ.get("FMA_STREAM_DETAIL") == "1":
-        cmd += ["--forward-subagent-text"]
-    schema_file = STAGE_JSON_SCHEMA.get(sid)
-    if schema_file and schema_file.is_file():
-        cmd += ["--json-schema", schema_file.read_text(encoding="utf-8").strip()]
-    if PERMS == "bypass": cmd += ["--dangerously-skip-permissions"]
-    else: cmd += ["--permission-mode", "acceptEdits"]
+    # 内核选择：FMA_KERNEL 缺省 zcode。找不到可执行文件就回退到另一个可用内核，
+    #   并在日志里说清楚 —— 静默降级会让阶段产物换一套行为，事后完全无法解释。
+    kern, knote = kernel_mod.choose(allow_fallback=True)
+    if knote:
+        log("⚠️ 内核：" + knote)
+    if kern.find_executable() is None:
+        log("⚠️ 未找到 " + kern.display + " 可执行文件（未安装 / 正在更新），本次调用放弃。")
+        return (-1, kern.name + " not found", False)
+    spec = kernel_mod.base.CallSpec(
+        prompt=prompt, sid=sid, cwd=ROOT, root=ROOT,
+        model=MODEL, effort=STAGE_EFFORT,
+        agents_file=ROOT / "config" / "agents.json",
+        mcp_file=STAGE_MCP.get(sid),
+        schema_file=STAGE_JSON_SCHEMA.get(sid),
+        perms=PERMS,
+        stream_detail=(os.environ.get("FMA_STREAM_DETAIL") == "1"),
+        disable_skills=(os.environ.get("FMA_DISABLE_SKILLS", "1") != "0"),
+        session_id=_resume_session_for(sid),
+    )
+    try:
+        kern.prepare(spec)
+    except Exception as exc:
+        # 配置物化失败 = 内核拿不到模型/密钥；硬跑只会 401 或偷偷走用户全局配置（更坏）。
+        log("⚠️ 内核配置物化失败（" + type(exc).__name__ + "）：" + str(exc)[:200] + " → 本次调用放弃")
+        return (-1, "kernel prepare failed", False)
+    cmd = kern.build_argv(spec)
+    # 真实生效的模式打进日志：yolo 不等于「无条件执行」（alwaysAsk 与 Hook 仍能拦），
+    #   面板上必须能看出这次用的是哪一档（见 docs/usage/05-permissions.md）。
+    log("  ⚙ [" + sid + "] 内核=" + kern.name
+        + " 模式=" + ("yolo" if PERMS == "bypass" else "edit")
+        + ("" if not spec.model else " 模型=" + spec.model))
     sh = {"pid": None, "rc": None, "tail": "", "done": False,
           "stalled": False, "sid": sid, "last_out": time.time(), "lines": [],
           "workflow_run_id": state.get("run_id") or "", "source_digest": _source_digest(),
           # 主 agent 的回合结束时间 / 是否收到最终 result / 是否由看门狗按“已交卷”收尾
-          "turn_end_at": 0.0, "result_seen": False, "early_exit": False}
-    task = asyncio.create_task(asyncio.to_thread(_claude_worker, cmd, sh))
+          "turn_end_at": 0.0, "result_seen": False, "early_exit": False,
+          # 内核是否会自己等后台任务结束（zcode 会，claude 不会）。
+          #   会等的内核不许用「回合结束 + 报告落盘」提前杀进程树 —— 那会杀掉它正在等的
+          #   子 agent，等于把后台复核结果直接作废（正是历史 80 分钟空转要解决的问题）。
+          "waits_bg": bool(getattr(kern, "waits_for_background", False))}
+    task = asyncio.create_task(asyncio.to_thread(_claude_worker, cmd, sh, kern))
     pid = None
     def drain():
         # worker 线程只往 lines 里攒；这里在事件循环线程里真正 log/emit（线程安全）
@@ -5565,6 +5718,7 @@ async def _call(prompt, sid, cap=None):
     except Exception:
         pass
     stalled = bool(sh["stalled"]) and not sh.get("early_exit")
+    _record_kernel_accounting(sh, sid, kern)
     return (sh["rc"] if sh["rc"] is not None else -1), sh["tail"], stalled
 
 # 计时：跨重跑/跨重启累计
@@ -11906,6 +12060,88 @@ async def set_model_config(req: ModelConfigReq):
     _apply_proxy_policy()
     log("🧩 模型配置已更新：" + _model_config_note())
     return {"ok": True, "wrote": wrote, **_model_config_status()}
+
+
+class ModelProfileReq(BaseModel):
+    model: str | None = None
+    context_window: int | None = None
+    reasoning_level: str | None = None
+    isolate: bool | None = None
+
+
+def _model_profile_path():
+    """模型档案的落点：`config/model_profile.json`（有 `.example` 兜底）。
+
+    为什么单独一份文件、而不是塞进 `.env`：`.env` 只有字符串三键，而这里要表达
+    「上下文窗口 = 1000000 / 500000」「推理档位」这种**结构化**选择，且 ZCode 内核要把它
+    物化成自己的 `provider_config.json`（见 `lib/web/kernel/zcode.py:prepare`）。
+    它同样**不进任何阶段的指纹**（和 `.env` 一样属于驱动侧旋钮，见 `_env_identity` 那段纪律）。
+    """
+    live = ROOT / "config" / "model_profile.json"
+    if live.is_file():
+        return live
+    return ROOT / "config" / "model_profile.json.example"
+
+
+def _load_model_profile():
+    p = _model_profile_path()
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+@app.get("/api/model_profile")
+async def get_model_profile():
+    """开屏配置页问一次：当前模型档案（上下文窗口 / 推理档 / 是否隔离）。"""
+    data = _load_model_profile()
+    return {
+        "ok": True,
+        "model": data.get("modelId") or "",
+        "context_window": data.get("contextWindow"),
+        "reasoning_level": data.get("reasoningLevel") or "",
+        "isolate": bool(data.get("isolate", True)),
+        "kernel": kernel_mod.kernel_name(),
+        "source": str(_model_profile_path().relative_to(ROOT)).replace("\\", "/"),
+    }
+
+
+@app.post("/api/model_profile")
+async def set_model_profile(req: ModelProfileReq):
+    """写模型档案。**只改传进来的字段**（留空 = 不改），与 `/api/model_config` 同一语义。
+
+    上下文窗口的取值约束：必须是正整数；给 0 或负数一律 400 —— 静默夹取会让
+    「我明明选了 500K，怎么还在压缩」这种问题查不到根因。
+    """
+    live = ROOT / "config" / "model_profile.json"
+    data = _load_model_profile()
+    if req.model is not None and req.model.strip():
+        data["modelId"] = req.model.strip()
+    if req.context_window is not None:
+        if req.context_window <= 0:
+            raise HTTPException(400, "context_window 必须是正整数（1000000 / 500000 …）")
+        data["contextWindow"] = int(req.context_window)
+    if req.reasoning_level is not None:
+        data["reasoningLevel"] = req.reasoning_level.strip()
+    if req.isolate is not None:
+        data["isolate"] = bool(req.isolate)
+    payload = json.dumps(data, ensure_ascii=False, indent=2)
+    try:
+        live.parent.mkdir(parents=True, exist_ok=True)
+        tmp = live.with_suffix(".json.tmp")
+        tmp.write_text(payload, encoding="utf-8")
+        os.replace(tmp, live)
+    except OSError as exc:
+        raise HTTPException(500, f"model_profile.json 写入失败：{exc}") from exc
+    log("🧩 模型档案已更新：contextWindow=%s reasoningLevel=%s" % (
+        data.get("contextWindow"), data.get("reasoningLevel") or "-"))
+    return {"ok": True, "model": data.get("modelId") or "",
+            "context_window": data.get("contextWindow"),
+            "reasoning_level": data.get("reasoningLevel") or "",
+            "isolate": bool(data.get("isolate", True)),
+            "kernel": kernel_mod.kernel_name(),
+            "source": "config/model_profile.json"}
 
 
 @app.post("/api/model_config/test")

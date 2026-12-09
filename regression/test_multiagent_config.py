@@ -73,13 +73,26 @@ class MultiAgentConfigTests(unittest.TestCase):
         self.assertIn("多 agent 面板的锁协议", text)
 
     def test_server_wires_agents_mcp_and_effort(self):
-        text = (PROJECT / "lib" / "web" / "server.py").read_text(encoding="utf-8")
-        self.assertIn('"--agents"', text)
-        self.assertIn("STAGE_MCP", text)
-        self.assertIn("--mcp-config", text)
-        self.assertIn("STAGE_EFFORT", text)
-        self.assertIn('"--effort"', text)
-        self.assertIn('env["FMA_STAGE"]', text)
+        """内核层的 argv 拼装已搬到 `lib/web/kernel/`（见该包 README）。
+
+        断言分两半，防止「搬走之后没人再传」：
+          · 驱动侧仍要把 agents/mcp/effort/阶段归属**传给**内核（CallSpec）；
+          · Claude 内核侧仍要把它们翻成自己的 flag。
+        """
+        server = (PROJECT / "lib" / "web" / "server.py").read_text(encoding="utf-8")
+        self.assertIn("STAGE_MCP", server)
+        self.assertIn("STAGE_EFFORT", server)
+        self.assertIn('env["FMA_STAGE"]', server)
+        self.assertIn("kernel_mod.base.CallSpec", server)
+        claude = (PROJECT / "lib" / "web" / "kernel" / "claude.py").read_text(encoding="utf-8")
+        self.assertIn('"--agents"', claude)
+        self.assertIn("--mcp-config", claude)
+        self.assertIn('"--effort"', claude)
+        zcode = (PROJECT / "lib" / "web" / "kernel" / "zcode.py").read_text(encoding="utf-8")
+        self.assertIn('"--prompt"', zcode)
+        self.assertIn('"--mode"', zcode)
+        self.assertIn('stream-json', zcode)
+        self.assertIn("--disallowed-tools", zcode)
 
     def test_literature_mcp_config_is_pinned_and_portable(self):
         # `literature.json` is a local opt-in file and is gitignored; the
@@ -139,6 +152,39 @@ class MultiAgentConfigTests(unittest.TestCase):
         self.assertIn('if not os.environ.get("FMA_STAGE"):', text)
         self.assertIn("_clock_load()", text)
         self.assertIn("_load_pending()", text)
+
+
+class ZCodeAgentMirrorTests(unittest.TestCase):
+    """`.zcode/agents/*.md` 与 `config/agents.json` 的一一对应。
+
+    内核换到 ZCode 之后，子 agent 角色**不再**靠 `--agents` 注册，而是靠
+    `.zcode/agents/<角色>.md` 的 frontmatter（`docs/design/v2/tool/07-subagent.md`）。
+    两份清单一旦漂移，表现是「某个审查角色静默退化成 general-purpose」——
+    不报错，只是裁决变松，最难发现。
+    """
+
+    def test_registry_and_zcode_files_match(self):
+        agents = json.loads((PROJECT / "config" / "agents.json").read_text(encoding="utf-8"))
+        root = PROJECT / ".zcode" / "agents"
+        self.assertTrue(root.is_dir(), "缺少 .zcode/agents/（ZCode 内核找不到任何角色）")
+        files = {p.stem: p for p in root.glob("*.md")}
+        self.assertEqual(set(files), set(agents),
+                         "config/agents.json 与 .zcode/agents/ 的角色集合不一致")
+
+    def test_each_file_has_matching_frontmatter_and_prompt(self):
+        agents = json.loads((PROJECT / "config" / "agents.json").read_text(encoding="utf-8"))
+        for path in sorted((PROJECT / ".zcode" / "agents").glob("*.md")):
+            name = path.stem
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(role=name):
+                self.assertTrue(text.startswith("---"), "缺少 frontmatter")
+                # name 必须与文件名一致：ZCode 拿 frontmatter 的 name 当 subagent_type，
+                #   不一致时调用方按文件名写就找不到（静默退化）。
+                self.assertIn("name: " + name, text)
+                self.assertIn("description: ", text)
+                body = text.split("---", 2)[-1].strip()
+                self.assertEqual(body, agents[name]["prompt"].strip(),
+                                 "正文必须与 agents.json 的 prompt 逐字一致")
 
 
 if __name__ == "__main__":

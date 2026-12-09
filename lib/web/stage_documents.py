@@ -157,9 +157,15 @@ def derive_documents(root: Path, stages: list[dict]) -> dict[str, str]:
     return outputs
 
 
+#: 阶段读取表所在文件。2026-12 从 CLAUDE.md 搬出来：
+#:   ZCode 只装配 AGENTS.md、不读 CLAUDE.md（docs/usage/11-memory.md）；而两份指令文件
+#:   都进指纹（server.py 的 _input_split 的 ins 列表），所以表最终落 docs/，两份只留指针。
+READING_MAP = "docs/READING_MAP.md"
+
+
 def validate_reading_map(root: Path, stages: list[dict]) -> None:
     """Validate the reading map as keyed responsibilities, independent of row order."""
-    relative = "CLAUDE.md"
+    relative = READING_MAP
     lines = _read(root, relative).splitlines(keepends=True)
     start, end = _table_rows(lines, "| 阶段 | 必读（≤2） | 备注 |", relative)
     catalog = {stage["id"]: (i, stage["skill"]) for i, stage in enumerate(stages)}

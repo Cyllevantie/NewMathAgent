@@ -10,7 +10,11 @@ from lib.web.stage_documents import StageDocumentError, derive_documents, valida
 
 
 PROJECT = Path(__file__).resolve().parents[1]
-DOCUMENTS = ("README.md", "docs/STAGE_CHAIN.md", "skills/0Start-mathmodel/SKILL.md", "CLAUDE.md", "AGENTS.md")
+#: 阶段读取表 2026-12 从 CLAUDE.md 搬到 docs/READING_MAP.md（ZCode 只装配 AGENTS.md；
+#: 而两份指令文件都进指纹，所以表落 docs/）。DOCUMENTS 前三个是**生成型**文档，后三个只校验。
+DOCUMENTS = ("README.md", "docs/STAGE_CHAIN.md", "skills/0Start-mathmodel/SKILL.md",
+             "CLAUDE.md", "AGENTS.md", "docs/READING_MAP.md")
+READING_MAP = "docs/READING_MAP.md"
 
 
 def stages():
@@ -135,18 +139,18 @@ class StageDocumentTests(unittest.TestCase):
                 lines[index] = row
             return "".join(lines)
 
-        self.change("CLAUDE.md", reverse)
+        self.change(READING_MAP, reverse)
         validate_reading_map(self.root, self.stages)
 
     def test_reading_map_rejects_bad_identity_unknown_and_duplicate(self):
-        original = (self.root / "CLAUDE.md").read_bytes()
+        original = (self.root / READING_MAP).read_bytes()
         for before, after, error in (("① literature", "② literature", "identity"),
                                      ("write（9Paper-writing）", "write（8Figure-gate）", "identity"),
                                      ("① literature", "① unknown", "unknown"),
                                      ("② analysis", "① literature", "duplicate")):
             with self.subTest(after=after):
-                (self.root / "CLAUDE.md").write_bytes(original)
-                self.change("CLAUDE.md", lambda text: text.replace(before, after, 1))
+                (self.root / READING_MAP).write_bytes(original)
+                self.change(READING_MAP, lambda text: text.replace(before, after, 1))
                 with self.assertRaisesRegex(StageDocumentError, error):
                     validate_reading_map(self.root, self.stages)
 

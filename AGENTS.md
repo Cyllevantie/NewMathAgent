@@ -9,7 +9,7 @@
 ## 怎么开始
 
 1. 把赛题放好：`request/problem.md`（题面）、`request/attachments/`、`data/`。
-2. 运行总控 skill：让 Codex 读取并执行 `skills/0Start-mathmodel/SKILL.md`
+2. 运行总控 skill：让阶段 agent（内核见 `lib/web/kernel/`）读取并执行 `skills/0Start-mathmodel/SKILL.md`
    （或直接说"开始跑 1start"）。
 3. 按 `plan.md` + `todo.md` 顺序推进各阶段（阶段清单见 `docs/STAGE_CHAIN.md`）。
 
@@ -24,7 +24,7 @@
 - 串题残留 = 把整段流水线日志按词表粗扫，防上一赛题领域词泄漏进本次（换题回归哨兵）。**换新题后更新** `config/leak_words.json` 的 `leak_words`：把刚跑完那题的领域词 append 进去；当前题自己的领域词绝不加入。
 - 定时唤醒（cron/ScheduleWakeup）只在会话空闲触发、会被新消息顶掉；可靠兜底 = 链结束的后台通知，或随时喊一句"看下"手动查。
 
-> 每阶段该读哪些 docs：见 `CLAUDE.md` 的「阶段读取表（唯一权威）」（每阶段 ≤2 份）。 本节不重复。
+> 每阶段该读哪些 docs：见 `docs/READING_MAP.md` 的「阶段读取表（唯一权威）」（每阶段 ≤2 份）。本节不重复。
 
 ## 绝不许杀进程（硬红线，与"资源占用"无关）
 
@@ -53,7 +53,7 @@
 
 ## 后台 Workflow / 子 agent 必须收尾（硬红线）
 
-**`Workflow` 是后台任务：调用后它自己继续跑，你结束回合不会取消它。** `claude -p` 只有在
+**`Workflow` 是后台任务：调用后它自己继续跑，你结束回合不会取消它。** 阶段进程只有在
 所有后台任务结束后才退出 —— 交卷时还挂着后台 Workflow，阶段进程永远不退，驱动一直记作
 running，每 10 分钟自动延长一次，只能靠人按暂停。
 
@@ -124,7 +124,7 @@ check`，对象是提交件根不是产物根）。提交清单 `reports/SUBMISS
 
 ## 依赖
 
-- 运行于 Codex（当前模型为 DeepSeek）。
+- 运行于 **ZCode CLI**（内核可切换：`FMA_KERNEL=zcode|claude`，见 `lib/web/kernel/README.md`；当前模型为 DeepSeek）。
 - 阶段只读仓库 `skills/<name>/SKILL.md`；不依赖用户级技能或用户级模型配置。
   Claude 驱动侧由 `_call` 的 `--setting-sources project,local` + `--strict-mcp-config`
   强制隔离；项目技能投影由 `runtime/sync_project_skills.py --write` 生成。

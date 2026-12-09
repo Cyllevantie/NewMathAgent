@@ -3,6 +3,8 @@
 config/*.local.json
 config/mcp/*.json
 .claude/settings.local.json
+# 模型档案：本机选择的模型/上下文窗口/推理档（.example 才是模板）
+config/model_profile.json
 # 由 runtime/sync_project_skills.py 生成的项目技能投影（不提交，避免双份源文件）
 .claude/skills/
 
@@ -22,7 +24,12 @@ runtime/driver.pid
 runtime/_restart_pid
 runtime/effective_profile.json
 runtime/tool_calls.jsonl
+# 内核账本：每次调用的 token/美元/会话 id（本机运行痕迹，不进仓库）
+runtime/cost.jsonl
+runtime/sessions.json
 .fma_panel_lock
+# 内核隔离目录：每阶段一份 HOME / ZCode 数据基目录（含明文 provider 配置，绝不入库）
+runtime/kernel/
 
 # 赛题输入：你自己上传的原件与附件，按需保留在本机，不进仓库
 /request/

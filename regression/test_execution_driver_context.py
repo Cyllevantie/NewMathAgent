@@ -20,9 +20,35 @@ class BeforeSpawn(Exception):
 def load_dispatch(root, environ, state, digest):
     """只执行派发准备与 worker 的 spawn 边界，隔离服务模块副作用。"""
     tree = ast.parse(SERVER.read_text(encoding="utf-8-sig"))
+    # 内核层桩：`_call` 现在先问内核要 argv（见 lib/web/kernel/）。这里只关心
+    #   「派发快照有没有传进子进程环境」，所以内核只要能返回一条 argv 就够。
+    class _Kernel:
+        name = "claude"
+        display = "Claude Code"
+        waits_for_background = False
+        def find_executable(self):
+            return "unused-claude.exe"
+        def prepare(self, spec):
+            return None
+        def build_argv(self, spec):
+            return ["unused-claude.exe", "-p", spec.prompt]
+        def late_argv(self, env):
+            return []
+        def parse_line(self, obj):
+            return None
+        def scan_content(self, obj):
+            return []
+    kernel_mod = types.SimpleNamespace(
+        choose=lambda allow_fallback=False: (_Kernel(), ""),
+        base=types.SimpleNamespace(CallSpec=lambda **kw: types.SimpleNamespace(**kw),
+                                   KIND_TOOL_ERROR="tool_error"),
+        ClaudeKernel=_Kernel,
+    )
     ns = {
         "os": types.SimpleNamespace(environ=environ), "time": time,
         "ROOT": root, "state": state, "_source_digest": digest,
+        "log": lambda *_a, **_k: None,
+        "kernel_mod": kernel_mod,
         "_find_claude": lambda: "unused-claude.exe", "CLAUDE": None,
         "MODEL": "", "STAGE_EFFORT": "", "STAGE_MCP": {},
         "STAGE_JSON_SCHEMA": {}, "PERMS": "acceptEdits",

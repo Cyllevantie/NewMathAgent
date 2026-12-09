@@ -140,6 +140,30 @@ def claude_status():
     return doctor_report()
 
 
+def kernel_status():
+    """内核可执行文件在不在（zcode / claude 各自一条）。
+
+    与驱动共用同一份实现：`lib/web/kernel/` 的 `available()`。**别在这里重写发现逻辑** ——
+    两处迟早漂移，而漂移的表现是「doctor 全绿、驱动却起不来」。
+
+    为什么两个都报：`FMA_KERNEL` 可切，`choose(allow_fallback=True)` 会在缺件时回退。
+    只报当前那一个的话，回退发生后从 doctor 上完全看不出来。
+    """
+    here = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(here))
+    try:
+        from lib.web import kernel as kernel_mod
+    except Exception as exc:                      # noqa: BLE001 —— 报出来即可，别让 doctor 自己崩
+        return {"status": "UNKNOWN", "detail": f"读不到 lib/web/kernel/：{exc}", "kernels": {}}
+    rows = kernel_mod.available()
+    try:
+        current = kernel_mod.kernel_name()
+    except Exception:
+        current = "?"
+    ok_any = any(row.get("ok") for row in rows.values())
+    return {"status": "OK" if ok_any else "MISSING", "current": current, "kernels": rows}
+
+
 def _check_tools(missing, warnings, tool_dirs):
     lock = _load_lock()
     specs = lock.get("tools") or {}
@@ -252,10 +276,14 @@ def main():
     python_info = _check_python(missing, warnings)
     packages = _check_packages(missing, warnings)
     claude = claude_status()
-    if claude.get("status") != "OK":
-        # 与其余缺失项分开列：它缺了是**驱动根本起不来**（import 期 SystemExit），
-        #   不是"某个功能用不了"，严重程度不一样，混在一起会被当成可选依赖划过去。
-        missing.append("claude")
+    kernel = kernel_status()
+    # 判据是「有一个内核能用」，不是「claude 能用」：内核已可切换（FMA_KERNEL=zcode|claude），
+    #   把 claude 单独当硬依赖会让「只用 zcode」的机器永远红。
+    if kernel.get("status") != "OK":
+        # 与其余缺失项分开列：内核全缺 = **驱动根本起不来**，不是"某个功能用不了"。
+        missing.append("kernel")
+    elif claude.get("status") != "OK":
+        warnings.append("claude 不可用（当前内核回退到 zcode 或已切走）；如需回退到 claude 内核请先修它")
     tool_dirs = _tool_dirs()
     tools = _check_tools(missing, warnings, tool_dirs)
     fonts = _check_fonts(missing, warnings)
@@ -267,6 +295,7 @@ def main():
         "missing": missing,
         "warnings": warnings,
         "claude": claude,
+        "kernel": kernel,
         "external_tools": tools,
         "fonts": fonts,
         "project_skills": project_skills,

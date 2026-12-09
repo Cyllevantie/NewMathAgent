@@ -83,6 +83,11 @@ class StageIsolationTests(unittest.TestCase):
         self._real_worker = self.s._claude_worker
         self.s._claude_worker = fake_worker
         self.addCleanup(setattr, self.s, "_claude_worker", self._real_worker)
+        # 这一组断的是「Claude 内核的 argv 隔离」：ZCode 侧没有这些 flag（模型/隔离全走配置文件），
+        #   所以必须显式钉住内核，否则 FMA_KERNEL 缺省 zcode 时这一组会在别的层面失败。
+        patcher = mock.patch.dict(os.environ, {"FMA_KERNEL": "claude"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def _spawn_cmd(self):
         import asyncio

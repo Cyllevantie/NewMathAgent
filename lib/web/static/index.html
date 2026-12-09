@@ -2248,6 +2248,12 @@ try {
         <!-- 这一行是 div 不是 label：勾选框要跟在「# 模型」后面，
              而 label 套 label 是非法 HTML ⇒ 改用 aria-label 给输入框挂名字。 -->
         <div class="field field-model"><span class="k"><code>ANTHROPIC_MODEL</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_model" class="input" type="text" spellcheck="false" aria-label="ANTHROPIC_MODEL" placeholder="deepseek-flash"><span class="notecell"><em>模型</em><label class="check cb"><input id="cf_1m" type="checkbox"><span class="box" aria-hidden="true"></span><span class="lbl">声明支持 1M</span></label></span></div>
+        <!-- 上下文窗口：**不是**模型名后缀的替代品。
+             后缀 `[1M]` 是 Claude 内核的模型名声明；这里写的是「这条链用多大的窗口」，
+             ZCode 内核会把它物化成 provider_config.json 的 properties.contextWindow，
+             它同时决定自动压缩阈值（core/src/compact/policy.ts）。 -->
+        <div class="field"><span class="k"><code>CONTEXT</code></span><span class="eq" aria-hidden="true">=</span><select id="cf_ctx" class="input" aria-label="上下文窗口"><option value="">跟随模型默认</option><option value="1000000">1M（1,000,000 token）</option><option value="500000">500K（500,000 token）</option><option value="custom">自定义…</option></select><span class="notecell"><em>上下文窗口</em></span></div>
+        <div class="field" id="cf_ctx_row" style="display:none"><span class="k"><code>  ↳</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_ctx_custom" class="input" type="number" min="1" step="1000" placeholder="自定义 token 数，例如 800000" aria-label="自定义上下文窗口"><span class="notecell"><em>token</em></span></div>
         </div>
         <div class="cfg-row">
           <button id="cf_test">🔌 测试连接</button>
@@ -4705,6 +4711,47 @@ $('cf_1m').addEventListener('change',syncSuffixBox);
 // 保存/测试用的模型名就是框里那串 —— 后缀已由 `syncSuffixBox` 写进去了，这里**不再**拼一次
 // （再拼一次就成了 `x[1m][1m]`）。
 function modelFromForm(){ return $('cf_model').value.trim(); }
+// ── 上下文窗口（模型档案）────────────────────────────────────────────
+// 为什么不复用「声明支持 1M」那个勾选框：那个改的是**模型名后缀**（Claude 内核口径），
+//   这里改的是**这条链实际用多大窗口**（ZCode 内核读 properties.contextWindow）。
+//   两件事在 ZCode 内核下完全不同，所以分开两个控件；提示里必须写清副作用：
+//   窗口调小 ⇒ 自动压缩更早触发 ⇒ 单轮更省 token，但回合数可能变多。
+const PRESET_CTX = ['1000000','500000'];
+function fillProfile(st){
+  if(!st) return;
+  const v = st.context_window ? String(st.context_window) : '';
+  const sel = $('cf_ctx');
+  if(PRESET_CTX.includes(v)){ sel.value = v; $('cf_ctx_row').style.display='none'; }
+  else if(v){ sel.value = 'custom'; $('cf_ctx_custom').value = v; $('cf_ctx_row').style.display=''; }
+  else { sel.value = ''; $('cf_ctx_row').style.display='none'; }
+}
+function ctxFromForm(){
+  const sel = $('cf_ctx').value;
+  if(sel === 'custom'){
+    const n = parseInt($('cf_ctx_custom').value, 10);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  return sel ? parseInt(sel, 10) : null;
+}
+$('cf_ctx').addEventListener('change',()=>{
+  // 只在「自定义」时露出数字框，别的档位立刻收起（避免残留值被误当生效值）。
+  $('cf_ctx_row').style.display = ($('cf_ctx').value === 'custom') ? '' : 'none';
+  if($('cf_ctx').value !== 'custom') $('cf_ctx_custom').value = '';
+});
+async function saveProfile(){
+  const ctx = ctxFromForm();
+  if($('cf_ctx').value === 'custom' && ctx === null){
+    throw new Error('自定义上下文窗口要填一个正整数（token 数）。');
+  }
+  // 模型 id 用**去掉后缀**的那份：后缀是模型名声明，不是 provider 的模型 id。
+  const body = { model: modelFromForm().replace(/\[[^\]]*\]\s*$/,'').trim() };
+  if(ctx !== null) body.context_window = ctx;
+  const r = await fetch('/api/model_profile',{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const d = await r.json();
+  if(!r.ok) throw new Error(d.detail||('HTTP '+r.status));
+  return d;
+}
 $('cf_test').onclick=async()=>{
   const btn=$('cf_test'); btn.disabled=true;
   $('cf_msg').textContent='测试中…（调用一次 claude，可能要几秒）';
@@ -4742,7 +4789,12 @@ $('cf_save').onclick=async()=>{
         +' —— 三项都齐了才能开跑。';
       return;
     }
-    $('cf_msg').textContent='✓ 已保存（写进 .env 并当场生效）';
+    // 模型档案（上下文窗口）与 .env 三键分开存：前者是结构化旋钮，后者是凭据字符串。
+    //   档案写失败不该把已经成功的凭据保存一起回滚，但也**不能**静默 —— 面板上要说一句。
+    let profNote = '';
+    try{ await saveProfile(); }
+    catch(e){ profNote = '（上下文窗口没存上：'+esc(e.message)+'）'; }
+    $('cf_msg').textContent='✓ 已保存（写进 .env 并当场生效）'+profNote;
     setTimeout(()=>{ splHide(); setTimeout(startMain,520); },420);
   }catch(e){ $('cf_msg').textContent='⚠ '+e.message; }
 };
@@ -5011,6 +5063,9 @@ $('assist_in').onkeydown=(e)=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDef
   try{ st=await (await fetch('/api/model_config')).json(); }
   catch(e){ _cfgProbeFailed=true; }        // 读不到配置状态 ⇒ 不能把用户锁在开屏页
   fillCfg(st);
+  // 模型档案单独读一条：它读不到时面板保持「跟随模型默认」，不挡进入。
+  try{ fillProfile(await (await fetch('/api/model_profile')).json()); }
+  catch(e){ /* 读不到就按默认；不要因为档案缺失把用户锁在开屏页 */ }
   if(_cfgProbeFailed){
     $('cf_msg').textContent='⚠ 读不到配置状态（服务端 /api/model_config 没响应）'
       +' —— 可以直接进主界面，或先看看服务端日志。';
