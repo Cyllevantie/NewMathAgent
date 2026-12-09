@@ -90,6 +90,14 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent
 | 交付包对账修补、两个 PDF 与重画图的口子 | [references/delivery-and-redraw.md](references/delivery-and-redraw.md) |
 
 
+## 收尾闸（排版层）
+
+- 中文直引号：先 `python -m lib.gate one cjk_quotes` 看清单，再决定是否 `--write`。
+- 字体嵌入：`python -m lib.gate one pdf_fonts` —— 每一页用到的字体都要嵌。
+- 页数与页映射：`python -m lib.publication --root . check`。
+- 整步汇总：`python -m lib.gate run --step format`；NA/pass 口径见
+  `../_references/gate_reporting.md`。
+
 ## 返修纪律
 
 本阶段经常被 `15Verification` 退回（它的默认回退目标就是本阶段）。按回执返修时，

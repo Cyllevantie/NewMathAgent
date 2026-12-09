@@ -86,6 +86,14 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob
 对 `VISUAL_REVIEW.md`「重点图精修」中点名的图，打开同宽小样与成品。沿记录的读者问题复述主结论或计算关系，并核对首选是否解决记录中的遮挡、比较口径或主次问题。编译前按预计置入宽度检查图面。影响结论或达到现有硬判据的问题按原 issues 处理，其余美观建议进现有 polish queue；缺少可比较小样作为复核说明。
 
 
+## 收尾闸（图件的机械判据）
+
+- 图的登记与目检：`python -m lib.visualization audit`。零图零清单时它自述 PASS —— 那是
+  「没有可查对象」，按 `NA` 记，**不要**写成「图没问题」。
+- 整步汇总：`python -m lib.gate run --step figreview`。NA/pass 口径见
+  `../_references/gate_reporting.md`，契约见 `docs/CHECKER_CONTRACT.md`。
+  （字体嵌入不在本步：`pdf_fonts` 只查 paper/、paper_appendix/、产物/，本阶段还没有成稿 PDF。）
+
 ## 交回规则
 
 判 FAIL 时**不要**自己去改图。写完报告与侧车即可 —— 驱动默认按 `FAIL->drawio` 回退到 ⑦，

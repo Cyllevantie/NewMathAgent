@@ -106,6 +106,17 @@ try:
         ck((ROOT / "lib/paper_structure" / f).is_file(), f"缺 lib/paper_structure/{f}")
         py_compile.compile(str(ROOT / "lib/paper_structure" / f), doraise=True)
     ck(True, "lib/paper_structure/*.py 全部编译通过")
+    # 质检器契约层：登记表与归一器写坏时这里直接红，而不是等到某个阶段跑闸才发现。
+    for f in ["__init__.py", "__main__.py", "classify.py", "specs.py", "runner.py",
+              "report.py", "cli.py"]:
+        ck((ROOT / "lib/gate" / f).is_file(), f"缺 lib/gate/{f}")
+        py_compile.compile(str(ROOT / "lib/gate" / f), doraise=True)
+    ck(True, "lib/gate/*.py 全部编译通过")
+    for f in ["__init__.py", "_scan.py", "md_formula_wrap.py", "cjk_quotes.py",
+              "pdf_fonts.py", "asset_manifest.py"]:
+        ck((ROOT / "lib/gate/checks" / f).is_file(), f"缺 lib/gate/checks/{f}")
+        py_compile.compile(str(ROOT / "lib/gate/checks" / f), doraise=True)
+    ck(True, "lib/gate/checks/*.py 全部编译通过")
     sys.path.insert(0, str(ROOT))
     from lib.delivery.core import (OTHER_DIR, STAGES_PARENT, STAGES_POINTER, SUBMISSION_PARENT,
                                SUBMISSION_POINTER, delivery_name)

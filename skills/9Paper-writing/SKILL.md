@@ -91,6 +91,15 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 国赛电子版：不要目录、摘要首张连续编号、附录为支撑材料清单（源码不排进论文；代码以散装 `.py` 提交并在清单表逐项登记）、论文与支撑包分别限 20MB、身份匿名化。其他赛事依据明确规则另设口径。
 
+## 交稿前的机械自检
+
+- 散文里的裸 LaTeX（缺 `$` 包围）：`python -m lib.gate one md_formula_wrap`。
+- 中文正文里的 ASCII 直引号：`python -m lib.gate one cjk_quotes`；要落盘用
+  `python -m lib.gate.checks.cjk_quotes --root . --write`（先看清单再写）。
+- 骨架/表格/符号/措辞：`python lib/web/check_skeleton.py --stage write`。
+- 整步汇总：`python -m lib.gate run --step write`。`skipped` 要带原因，`unavailable` 不许当通过；
+  口径见 `../_references/gate_reporting.md`。
+
 ## 返修只动清单内（被门禁退回时必读）
 
 按回执返修时，**改动范围必须严格等于回执清单**。四条硬纪律的权威表述见

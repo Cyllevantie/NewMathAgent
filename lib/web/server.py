@@ -2456,6 +2456,7 @@ _REFERENCE_USERS = {
     "stage_discipline.md": {"literature", "analysis", "review", "code", "robustness",
                             "drawio", "figreview", "write", "format"},
     "internal_leak_words.md": {"write", "verify"},
+    "gate_reporting.md": {"drawio", "figreview", "write", "format", "verify"},
     "SKILL.md": set(),          # `_references/` 的目录索引，记录里无人读
 }
 # 上面每条都并入"证据不足"的阶段 —— 纪律①：给多了只是多跑一轮，给少了会让阶段漏掉真变化。

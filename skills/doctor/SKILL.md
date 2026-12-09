@@ -16,31 +16,32 @@ allowed-tools: PowerShell, Read, Write
 
 ### 核心工具
 
-| 工具 | 用途 | 检测命令 |
-| --- | --- | --- |
-| `xelatex` | 论文编译（9Paper-writing 初见、14Layout-and-format 是编译与逐页视觉验收的主力、15Verification 复核，中文模板必需） | `command -v xelatex` |
-| `python3` | 数值计算与图表（4Coding-and-computation） | `command -v python3` |
-| `drawio` / `draw.io` | DrawIO 流程图导出 PDF（7Route-diagram） | `command -v drawio \|\| command -v draw.io` |
-| `pdftoppm` | PDF 转 PNG 视觉检查（15Verification） | `command -v pdftoppm` |
-| `mutool` | PDF 转 PNG 备用（15Verification） | `command -v mutool` |
-| `magick` | PDF 转 PNG 备用（15Verification） | `command -v magick` |
-| `bash` | 手动排障可用 `skills/15Verification/scripts/writing_check.sh`（不在链上；Windows 用 Git Bash） | `command -v bash` |
-| Edge/Chromium | 16Web-demo 的 demo 截图 | `command -v msedge` 或常见安装路径 |
-| SimSun/SimHei/KaiTi | 中文论文模板 / AI 工具说明 PDF | `fc-list` 或字体目录 |
+| 工具 | 缺失后损失的能力 | 严重度 | 检测命令 |
+| --- | --- | --- | --- |
+| `xelatex` | **出不了 PDF**：9Paper-writing 的编译、14Layout-and-format 的逐页验收、15Verification 的复核全部停摆 | 阻断 | `command -v xelatex` |
+| `python3` | 跑不了任何计算与检查器（4Coding-and-computation 起不了步） | 阻断 | `command -v python3` |
+| `drawio` / `draw.io` | 流程图只能走 matplotlib，`DRAWIO_REPORT.md` 必须记 `renderer: matplotlib` | 可绕行 | `command -v drawio \|\| command -v draw.io` |
+| `pdftoppm` | **做不了 PDF 逐页视觉检查**（14Layout-and-format / 15Verification 的目检只剩元数据） | 中等 | `command -v pdftoppm` |
+| `mutool` | 同上，只是备用路线 | 低 | `command -v mutool` |
+| `magick` | 同上，只是备用路线 | 低 | `command -v magick` |
+| `bash` | 手动排障用不了 `skills/15Verification/scripts/writing_check.sh`（不在链上） | 低 | `command -v bash` |
+| Edge/Chromium | 16Web-demo 截不了 demo 图 | 视任务 | `command -v msedge` 或常见安装路径 |
+| SimSun/SimHei/KaiTi | 中文论文模板与 AI 工具说明 PDF 会缺字或编译失败（`environment.lock` 的 `fonts.latex` 缺一项就进 `missing`） | 阻断 | `fc-list` 或字体目录 |
 
 ### Python 包
 
-| 包 | 用途 |
-| --- | --- |
-| `numpy` | 数值计算 |
-| `scipy` | 科学计算、优化求解 |
-| `pandas` | 数据处理 |
-| `matplotlib` | 图表生成 |
-| `scikit-learn` | 机器学习建模 |
-| `openpyxl` | 读写 Excel 数据附件 |
+| 包 | 缺失后损失的能力 | 严重度 |
+| --- | --- | --- |
+| `numpy` | 数值计算基本不可用 | 阻断 |
+| `scipy` | 优化/插值/统计检验受限，得手写替代实现 | 中等 |
+| `pandas` | 读不了表格附件，数据建档失效 | 阻断 |
+| `matplotlib` | 出不了数据图（7Route-diagram 停摆） | 阻断 |
+| `scikit-learn` | 机器学习类模型受限 | 中等 |
+| `openpyxl` | **读不了 `.xlsx` 赛题附件**（不少赛题直接给 Excel） | 中等 |
 
 完整清单以 `requirements.txt` 为准；`doctor.py` 会逐个实际导入（含 sympy、PyMuPDF、
-Pillow、FastAPI/uvicorn/pydantic、python-multipart、httpx）。
+Pillow、FastAPI/uvicorn/pydantic、python-multipart、httpx）。上表「严重度」是人工分级；
+`doctor.py` 的硬/软只按 `config/environment.lock.json` 的 `required` 判。
 
 ## 工作流程
 
@@ -242,6 +243,8 @@ Doctor 检查完成（macOS）
 ## 注意事项
 
 - 执行安装前必须获得用户明确确认，不得静默安装。
+- `doctor.py` 退 1 时**不许直接开工**：先把必需项补齐，或把「已知悉并接受」写进报告，再往下走。
+- 版本号必须来自真实探测（`--version` 真跑、包真 import）；没跑就写 `null`，不要凭印象填。
 - Windows 下建议在 PowerShell（管理员）或 Git Bash 中运行，部分命令需要管理员权限。
 - Linux 的 `sudo` 命令会请求密码，执行前告知用户。
 - drawio 缺失可走 matplotlib，但必须在 `DRAWIO_REPORT.md` 写 `renderer: matplotlib`；

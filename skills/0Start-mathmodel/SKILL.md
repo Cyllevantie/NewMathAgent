@@ -194,6 +194,13 @@ workflow:
 | 验证和验收 | `15Verification` | 终件确认：终件与 ⑨/⑩/⑪ 认证稿一致/编译/页数模板/PDF 视觉/提交包完整性；内容审查已前移到 ③/⑤/⑥/⑧/⑨/⑩/⑪。只审，仅「收尾自修」文字/格式白名单可直接改。 | `VERIFY_REPORT.md` |
 | 交互式 Demo | `16Web-demo` | 把"条件/参数→结果"式结论做成可交互网页（真实数据、实时重算）。排在最后，不影响论文。 | `demo/`、`DEMO_REPORT.md` |
 
+## 交付前的整步自检
+
+阶段收尾时用 `python -m lib.gate run --step <step>` 一次跑完本阶段登记的检查器（`python -m lib.gate list`
+查全部 step）；含改写型检查器的步骤（如 verify 的 `lib.result_contract validate`）加 `--include-mutating`。并按
+`skills/_references/gate_reporting.md` 的口径报结论：`unavailable` 不许当通过、`skipped` 必须带原因。
+各条检查器的原生参数与退出码语义登记在 `lib/gate/specs.py`，契约与实测样本见 `docs/CHECKER_CONTRACT.md`。
+
 ## 阶段边界与门禁节奏
 
 阶段边界：
