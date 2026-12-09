@@ -35,11 +35,30 @@ class ClaudeKernel(base.Kernel):
     waits_for_background = False          # 靠 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 + 看门狗
 
     def find_executable(self) -> Optional[str]:
-        """由 server 注入（`_find_claude()` 会现取扩展目录，缓存会过期）。"""
+        """找 claude 可执行文件。两条路，顺序有讲究：
+
+        1. 驱动注入的 `_find_claude()` —— 它会**现取**扩展目录（扩展更新会换目录名，缓存会过期）；
+        2. 没注入时退回 `lib/web/claude_bin.find_claude()` —— 自检（`runtime/doctor.py`）
+           与单测不会去 import server（那会连带 fastapi/uvicorn 与一堆副作用），
+           所以必须有这条退路，否则自检会谎报「claude 不在」。
+        """
         from . import _find_claude as fn  # type: ignore[attr-defined]
-        if fn is None:
+        if fn is not None:
+            return fn()
+        try:
+            from claude_bin import find_claude   # lib/web 在 sys.path 上时
+        except Exception:
+            try:
+                from ..claude_bin import find_claude  # 作为包的子模块导入时
+            except Exception:
+                return None
+        try:
+            found = find_claude()
+        except Exception:
             return None
-        return fn()
+        # 统一成 str：`claude_bin.find_claude()` 可能返回 Path，
+        #   而 doctor 会把结果直接 json.dumps —— Path 不可序列化，直接让自检崩（实测）。
+        return str(found) if found else None
 
     def build_argv(self, spec: base.CallSpec) -> list:
         cbin = self.find_executable() or "claude"

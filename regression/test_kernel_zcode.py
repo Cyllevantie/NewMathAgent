@@ -187,6 +187,26 @@ class PrepareTests(unittest.TestCase):
             self.assertIn("ZCODE_PERSONAL_PROVIDER_CONFIG_FILE", env)
 
 
+
+class AvailableTests(unittest.TestCase):
+    '''available() 的结果会被 runtime/doctor.py 直接 json.dumps。
+
+    实测踩过：claude 内核退回 claude_bin.find_claude() 时返回的是 Path，
+    doctor 当场 TypeError: Object of type WindowsPath is not JSON serializable。
+    所以这条钉的是「自检不许因为一个返回值类型就崩」。
+    '''
+
+    def test_available_is_json_serializable(self):
+        rows = K.available()
+        json.dumps(rows)          # 不抛就是通过
+        self.assertIn("zcode", rows)
+        for name, row in rows.items():
+            self.assertIsInstance(row.get("ok"), bool, name)
+            self.assertTrue(row.get("exe") is None or isinstance(row.get("exe"), str), name)
+            for item in row.get("launcher") or []:
+                self.assertIsInstance(item, str, name)
+
+
 class ParseLineTests(unittest.TestCase):
     """事件解析的钉子。真机跑过一轮（v0.18.3），这里把观测到的形状固化成用例。"""
 

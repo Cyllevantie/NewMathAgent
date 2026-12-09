@@ -75,10 +75,18 @@ def available() -> dict:
         try:
             exe = k.find_executable()
         except Exception as exc:  # 探测本身不许把自检打挂
-            exe = None
             out[name] = {"ok": False, "exe": None, "error": "%s: %s" % (type(exc).__name__, exc)}
             continue
-        out[name] = {"ok": bool(exe), "exe": exe}
+        row = {"ok": bool(exe), "exe": exe}
+        # 有启动器的内核（zcode 可能是 node + zcode.cjs 两段）把完整 argv 前缀也报出来：
+        #   否则自检只会显示 node.exe，看的人以为「用的是 node」。
+        resolver = getattr(k, "_resolve_launcher", None)
+        if callable(resolver):
+            try:
+                row["launcher"] = [str(x) for x in resolver()]
+            except Exception:
+                pass
+        out[name] = row
     return out
 
 
