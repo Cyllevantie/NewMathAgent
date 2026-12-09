@@ -479,8 +479,9 @@ class ZCodeKernel(base.Kernel):
             rule.setdefault("config", {}).setdefault("access", {})["apiKey"] = api_key
         # 选择必须带**非空 options**：空对象/缺省会静默丢弃（A/B 实测）。
         by_stage = profile.get("reasoningByStage") or {}
-        level = str(by_stage.get(spec.sid) or profile.get("reasoningLevel")
-                    or spec.effort or "").strip() or "medium"
+        wanted = str(by_stage.get(spec.sid) or profile.get("reasoningLevel")
+                     or spec.effort or "").strip()
+        level = ZCodeKernel._pick_reasoning_level(rule, wanted)
         conf["defaultModelSelection"] = {"providerId": provider_id, "modelId": model_id,
                                         "options": {"reasoningLevel": level}}
         # 上下文窗口：优先改手动桶里匹配的那条；没有就补一条手动规则。
@@ -510,6 +511,32 @@ class ZCodeKernel(base.Kernel):
                 mc["manualProviderModelRules"] = manual
         self._write_json(home / ".zcode" / "v2" / "provider_config.json", data)
         return True
+
+    @staticmethod
+    def _pick_reasoning_level(rule, wanted):
+        """把「想要的档位」调成**这个模型真支持**的档位。
+
+        为什么必须调：档位不被支持时，CLI 不是报「档位不支持」，而是把整个选择**丢掉**，
+        然后按 registry 顺序去打内置 provider —— 表现成「模型选不到 / 套餐到期」，
+        完全看不出根因。真机两次踩到：
+          · deepseek-v4.1-flash-1017 的 optionSpecs.reasoningLevel 是 null（不声明档位），
+            给它写 "medium" ⇒ 选择被丢；写 "max" ⇒ 正常出回合；
+          · qwen4-max 只声明 ["high","xhigh","max"] ⇒ 写 "medium" 同样被丢。
+
+        规则：模型声明了合法值时优先用它（顺序 medium → high → 第一个）；
+              没声明时用 wanted，wanted 为空则用 "max"（实测该模型可用）。
+        """
+        cfg = (rule.get("config") or {})
+        spec = ((cfg.get("optionSpecs") or {}).get("reasoningLevel") or {})
+        values = [str(v) for v in (spec.get("values") or []) if str(v).strip()]
+        if values:
+            if wanted and wanted in values:
+                return wanted
+            for pref in ("medium", "high"):
+                if pref in values:
+                    return pref
+            return values[0]
+        return wanted or "max"
 
     @staticmethod
     def _write_cli_config(home, spec):

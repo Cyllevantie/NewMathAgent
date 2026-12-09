@@ -114,7 +114,10 @@ def main(argv=None):
     print("\n=== live：真跑一次极短 prompt ===")
     work = ROOT / "_tmp" / "kernel-probe"
     work.mkdir(parents=True, exist_ok=True)
-    live = K.base.CallSpec(prompt="只回两个字：可以", sid="probe-live", cwd=work, root=work)
+    # root 必须是**仓库根**（`load_model_profile(root)` 从 root/config 读档案），
+    #   只有 cwd 用临时目录。写错这一处会让 prepare() 读不到档案 ⇒ 不隔离 ⇒
+    #   用回用户真实配置 ⇒ 打到内置 provider（实测表现为 GLM 套餐到期，很难归因）。
+    live = K.base.CallSpec(prompt="只回两个字：可以", sid="probe-live", cwd=work, root=ROOT)
     try:
         k.prepare(live)
     except Exception:
@@ -124,7 +127,7 @@ def main(argv=None):
     proc = subprocess.Popen(k.build_argv(live), cwd=str(work), env=lenv,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
     import io as _io
-    kinds, tools = {}, []
+    kinds, tools, nonjson = {}, [], []
     for raw in _io.TextIOWrapper(proc.stdout, encoding="utf-8", errors="replace"):
         line = raw.strip()
         if not line:
@@ -132,6 +135,9 @@ def main(argv=None):
         try:
             obj = json.loads(line)
         except Exception:
+            # 非 JSON 行是**唯一**能看到真实错因的地方（实测：GLM 1309、Select a model 都在这里）
+            if any(k2 in line for k2 in ("Error", "error", "错误", "失败", "denied")):
+                nonjson.append(line[:220])
             continue
         n = k.parse_line(obj)
         if n is None:
@@ -142,7 +148,18 @@ def main(argv=None):
     proc.wait()
     print("  exit:", proc.returncode, "| kinds:", kinds)
     print("  工具调用:", tools or "（无）")
-    return 0
+    for line in nonjson[:5]:
+        print("  ⚠ 非JSON:", line)
+    # ── 判据：成功回合 = exit 0 且同时见到 turn_end 与 result ──
+    #   只看 exit 不够：CLI 对「回合失败」也常返回非 0 就不说了，更麻烦的是有些失败
+    #   仍返回 0。真机遇到过两种"看起来像成功"的形态（GLM 1309、Select a model），
+    #   都只体现在非 JSON 行里。所以这里额外把非 JSON 诊断行打出来。
+    ok = (proc.returncode == 0
+          and kinds.get(K.base.KIND_TURN_END)
+          and kinds.get(K.base.KIND_RESULT))
+    print("  判定:", "✅ 成功回合（turn_end + result 齐全）" if ok
+          else "❌ 未拿到成功回合（看上面的非 JSON 行与 kinds）")
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

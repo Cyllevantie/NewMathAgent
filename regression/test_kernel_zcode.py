@@ -318,6 +318,36 @@ class SelectionConfigTests(unittest.TestCase):
         self.assertEqual(hit["config"]["properties"]["contextWindow"], 500000)
 
 
+class ReasoningLevelPickTests(unittest.TestCase):
+    '''档位必须调成该模型真支持的值，否则整个选择被静默丢弃。
+
+    真机两次踩到：deepseek-v4.1-flash-1017 的 optionSpecs.reasoningLevel 是 null
+    （写 medium 被丢、写 max 正常）；qwen4-max 只声明 [high, xhigh, max]。
+    症状不是「档位不支持」，而是「模型选不到」—— 所以这里钉死归一化规则。
+    '''
+
+    def _rule(self, values):
+        spec = {} if values is None else {"values": values}
+        return {"providerId": "p", "modelId": "m",
+                "config": {"enabled": True, "optionSpecs": {"reasoningLevel": spec}}}
+
+    def test_declared_values_win_over_the_wanted_level(self):
+        rule = self._rule(["high", "xhigh", "max"])
+        self.assertEqual(Z.ZCodeKernel._pick_reasoning_level(rule, "medium"), "high")
+        self.assertEqual(Z.ZCodeKernel._pick_reasoning_level(rule, "max"), "max")
+
+    def test_medium_wins_when_the_model_declares_it(self):
+        rule = self._rule(["low", "medium", "high"])
+        self.assertEqual(Z.ZCodeKernel._pick_reasoning_level(rule, ""), "medium")
+
+    def test_undeclared_spec_falls_back_to_max(self):
+        # 该模型不声明档位：真机实测 max 可用、medium 会被丢。
+        rule = self._rule(None)
+        self.assertEqual(Z.ZCodeKernel._pick_reasoning_level(rule, ""), "max")
+        self.assertEqual(Z.ZCodeKernel._pick_reasoning_level(rule, "xhigh"), "xhigh")
+
+
+
 class ParseLineTests(unittest.TestCase):
     """事件解析的钉子。真机跑过一轮（v0.18.3），这里把观测到的形状固化成用例。"""
 
