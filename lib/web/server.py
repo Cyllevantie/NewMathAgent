@@ -3958,6 +3958,13 @@ def _claude_worker(cmd, sh, kernel=None):
                     L(_note.log)
                 if _note.data.get("tool"):
                     L(f"  🛠 [{sid}] {_note.data.get('tool')}: {_note.data.get('arg', '')}")
+                elif _note.kind == kernel_mod.base.KIND_SUBAGENT:
+                    # 子 agent 派遣/回话：面板上要能看出「派了谁」。
+                    #   这不只是好看 —— 多 agent 编排要判断「子 agent 到底有没有起」，
+                    #   而 ZCode 把这三类事件落成 catch-all（见 kernel/zcode.py:_as_subagent）。
+                    _who = _note.data.get("agent_type") or _note.data.get("agent_id") or "?"
+                    _desc = _note.data.get("description") or ""
+                    L(f"  🧩 [{sid}] 子agent {_who}" + (f": {_desc}" if _desc else ""))
                 elif _note.kind == kernel_mod.base.KIND_TOOL_ERROR:
                     L(f"  ✗ [{sid}] 工具报错: {short(str(_note.data.get('text', ''))[-400:])}")
     except Exception as exc:

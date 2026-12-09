@@ -103,6 +103,31 @@ def _which_zcode():
     return (None, None)
 
 
+def _as_subagent(payload):
+    """从 session.updated 的载荷里认「这是子 agent 事件」。不是就返回 None。
+
+    为什么靠特征而不是类型：ZCode 的 session-mapper 把 subagent_spawned /
+    subagent_message / subagent_stopped 全落成 catch-all 的 session.updated
+    （`session-mapper.ts:1556-1557` 的 default 分支），线上**没有** subagent 前缀的 type。
+    载荷字段是 Record<string, unknown>（core/src/subagent/runner.ts），按「出现即认定」最稳。
+
+    这层判别是多 agent 编排的铺垫：上层只关心「派了谁、什么时候回来」，
+    不关心内核原始事件名（见 lib/web/kernel/README.md 的 kind 对照表）。
+    """
+    if not isinstance(payload, dict):
+        return None
+    agent_id = payload.get("agentId") or payload.get("subagentId")
+    agent_type = payload.get("agentType") or payload.get("subagentType")
+    if not (agent_id or agent_type):
+        return None
+    return {
+        "agent_id": str(agent_id) if agent_id else "",
+        "agent_type": str(agent_type) if agent_type else "",
+        "description": str(payload.get("description") or payload.get("name") or "")[:120],
+        "status": str(payload.get("status") or payload.get("outcome") or ""),
+    }
+
+
 def load_model_profile(root: Path) -> dict:
     """读 `config/model_profile.json`（缺省回落 `.example`）。
 
@@ -449,7 +474,10 @@ class ZCodeKernel(base.Kernel):
 
         if typ == "result":
             # 终止行（`packages/cli/src/prompt-command.ts:397-415`）。
-            proj = payload.get("projection") if isinstance(obj.get("projection"), dict) else (obj.get("projection") or {})
+            # `projection` 在**顶层**（prompt-command.ts:407-413），不在 payload 里。
+            #   这里别写反：先看顶层，再看 payload（兼容旧构建把 projection 塞进 payload 的形态）。
+            top_proj = obj.get("projection")
+            proj = top_proj if isinstance(top_proj, dict) else (payload.get("projection") or {})
             data["usage"] = obj.get("usage")
             data["projection"] = proj
             if isinstance(proj, dict):
@@ -490,8 +518,16 @@ class ZCodeKernel(base.Kernel):
             return None
 
         if typ == "session.updated":
-            # catch-all：`model_complete` 落这里（`session-mapper.ts:1556-1557`）。
-            # 它对成本计量有用：缓存命中率 + 上下文窗口 + 本步用量。
+            # catch-all：未映射的内部事件都落这里（`session-mapper.ts:1556-1557`）。
+            #   实测确认（2026-12，真 CLI）：hook 运行事件也是 session.updated。
+            # 两类有用载荷依次判：
+            #   1) 子 agent 事件（subagent_spawned / subagent_message / subagent_stopped）
+            #      —— 它们没有独立 type，只能靠载荷特征认（core/src/subagent/runner.ts:2161-2186
+            #      发的是 Record<string, unknown>，字段随入口变，所以按出现即认定）；
+            #   2) model_complete：缓存命中率 + 上下文窗口 + 本步用量。
+            sub = _as_subagent(payload)
+            if sub is not None:
+                return base.StreamNote(base.KIND_SUBAGENT, data=sub)
             if payload.get("cacheHit") or payload.get("contextWindow"):
                 return base.StreamNote(base.KIND_USAGE, data={
                     "cache_hit": payload.get("cacheHit"),
@@ -500,9 +536,6 @@ class ZCodeKernel(base.Kernel):
                     "stop_reason": payload.get("stopReason"),
                 })
             return None
-
-        if typ.startswith("subagent"):
-            return base.StreamNote("subagent", data={"type": typ, "payload": payload})
 
         return None
 

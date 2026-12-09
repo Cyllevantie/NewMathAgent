@@ -152,5 +152,48 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual(cc["toolConcurrency"], {"maxConcurrency": 3})
 
 
+class ParseLineTests(unittest.TestCase):
+    """事件解析的钉子。真机跑过一轮（v0.18.3），这里把观测到的形状固化成用例。"""
+
+    def test_turn_completed_is_the_turn_end_signal(self):
+        k = Z.ZCodeKernel()
+        note = k.parse_line({"type": "turn.completed",
+                             "payload": {"response": "可以", "tokenCount": 12,
+                                         "toolCallCount": 0, "resultType": "success"}})
+        self.assertEqual(note.kind, K.base.KIND_TURN_END)
+        self.assertEqual(note.data.get("token_count"), 12)
+
+    def test_result_carries_projection_for_cost_metering(self):
+        k = Z.ZCodeKernel()
+        note = k.parse_line({"type": "result", "sessionId": "sess_x", "response": "ok",
+                             "usage": {"input_tokens": 10},
+                             "projection": {"totalTokenCount": 99, "contextUsed": 5,
+                                            "contextWindow": 1000000}})
+        self.assertEqual(note.kind, K.base.KIND_RESULT)
+        self.assertEqual(note.data["context_window"], 1000000)
+        self.assertEqual(note.data["total_tokens"], 99)
+
+    def test_subagent_events_are_recognised_through_the_catch_all_type(self):
+        """真机：subagent_* 没有独立 type，全落 session.updated，只能靠载荷特征认。"""
+        k = Z.ZCodeKernel()
+        note = k.parse_line({"type": "session.updated",
+                             "payload": {"agentId": "agent-7", "agentType": "review-math",
+                                         "description": "数学审查"}})
+        self.assertEqual(note.kind, K.base.KIND_SUBAGENT)
+        self.assertEqual(note.data["agent_type"], "review-math")
+
+    def test_model_complete_payload_becomes_a_usage_note(self):
+        k = Z.ZCodeKernel()
+        note = k.parse_line({"type": "session.updated",
+                             "payload": {"cacheHit": {"hitRate": 0.5}, "contextWindow": 500000}})
+        self.assertEqual(note.kind, K.base.KIND_USAGE)
+        self.assertEqual(note.data["context_window"], 500000)
+
+    def test_unknown_event_is_ignored_not_crashed(self):
+        k = Z.ZCodeKernel()
+        self.assertIsNone(k.parse_line({"type": "something.new", "payload": {}}))
+        self.assertIsNone(k.parse_line({"type": "session.updated", "payload": {"x": 1}}))
+
+
 if __name__ == "__main__":
     unittest.main()
