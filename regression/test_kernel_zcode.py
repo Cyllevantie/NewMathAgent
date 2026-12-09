@@ -1,0 +1,125 @@
+# -*- coding: utf-8 -*-
+"""zcode 内核的启动器发现与配置物化（不 spawn 真 CLI，纯本地断言）。
+
+为什么这些必须测：实测发现两条「照文档写就会踩」的坑 ——
+  1. 桌面版装出来的 zcode.exe 是 246MB 的 Electron 壳，**不是** CLI；
+     真正的 CLI 在它旁边 resources/glm/zcode.cjs，需要用 node 跑；
+  2. 那个 cjs 旁边没有 provider/zcode-builtin.json，不显式指定
+     ZCODE_BUILTIN_PROVIDER_CONFIG_FILE 时 CLI 直接以 1 退出。
+两条都是「不报错、只不工作」的类型，所以钉成用例。
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+PROJECT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT))
+
+from lib.web import kernel as K            # noqa: E402
+from lib.web.kernel import zcode as Z      # noqa: E402
+
+
+class LauncherDiscoveryTests(unittest.TestCase):
+    def _fake_install(self, *, cjs: bool, exe: bool, resources: bool):
+        root = Path(tempfile.mkdtemp())
+        programs = root / "Programs" / "ZCode"
+        programs.mkdir(parents=True)
+        if resources:
+            (programs / "resources").mkdir()
+        if cjs:
+            (programs / "resources" / "glm").mkdir(parents=True, exist_ok=True)
+            (programs / "resources" / "glm" / "zcode.cjs").write_text("// stub", encoding="utf-8")
+            (programs / "resources" / "config" / "provider").mkdir(parents=True, exist_ok=True)
+            (programs / "resources" / "config" / "provider" / "zcode-builtin.json").write_text("{}", encoding="utf-8")
+        if exe:
+            (programs / "zcode.exe").write_bytes(b"MZ")
+        return root
+
+    def test_desktop_cli_bundle_wins_and_runs_through_node(self):
+        root = self._fake_install(cjs=True, exe=True, resources=True)
+        env = {"LOCALAPPDATA": str(root), "APPDATA": "", "PATH": os.environ.get("PATH", "")}
+        with mock.patch.dict(os.environ, env, clear=False):
+            os.environ.pop("WEBDRIVER_ZCODE", None)
+            os.environ.pop("ZCODE_BIN", None)
+            k = Z.ZCodeKernel()
+            launcher = k._resolve_launcher()
+        self.assertGreaterEqual(len(launcher), 2, launcher)
+        self.assertTrue(str(launcher[1]).endswith("zcode.cjs"), launcher)
+        self.assertTrue(str(launcher[0]).lower().endswith("node.exe") or "node" in str(launcher[0]).lower())
+
+    def test_electron_shell_alone_is_not_treated_as_cli(self):
+        """只有 zcode.exe + resources/ ⇒ 那是桌面壳，发现逻辑必须跳过它。"""
+        root = self._fake_install(cjs=False, exe=True, resources=True)
+        env = {"LOCALAPPDATA": str(root), "APPDATA": "", "PATH": ""}
+        with mock.patch.dict(os.environ, env, clear=False):
+            os.environ.pop("WEBDRIVER_ZCODE", None)
+            os.environ.pop("ZCODE_BIN", None)
+            kind, path = Z._which_zcode()
+        self.assertIsNone(path, "桌面壳被当成 CLI 了：" + str(path))
+
+    def test_standalone_exe_without_resources_is_accepted(self):
+        root = self._fake_install(cjs=False, exe=True, resources=False)
+        env = {"LOCALAPPDATA": str(root), "APPDATA": "", "PATH": ""}
+        with mock.patch.dict(os.environ, env, clear=False):
+            os.environ.pop("WEBDRIVER_ZCODE", None)
+            os.environ.pop("ZCODE_BIN", None)
+            kind, path = Z._which_zcode()
+        self.assertEqual(kind, "exe")
+        self.assertTrue(str(path).endswith("zcode.exe"))
+
+
+class PrepareTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "config").mkdir()
+        (self.root / "runtime" / "hooks").mkdir(parents=True)
+        (self.root / "runtime" / "hooks" / "fma_hook.py").write_text("# stub", encoding="utf-8")
+        self.profile = {
+            "isolate": True,
+            "provider": {"providerId": "fma", "providerName": "FMA",
+                         "apiType": "anthropic-messages", "baseUrl": "https://example.invalid",
+                         "apiKeyEnv": "FMA_KERNEL_TEST_KEY"},
+            "modelId": "demo", "contextWindow": 500000, "reasoningLevel": "high",
+        }
+        (self.root / "config" / "model_profile.json").write_text(
+            json.dumps(self.profile), encoding="utf-8")
+
+    def test_prepare_writes_provider_and_runtime_config(self):
+        with mock.patch.dict(os.environ, {"FMA_KERNEL_TEST_KEY": "sk-test"}, clear=False):
+            k = Z.ZCodeKernel()
+            spec = K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root)
+            k.prepare(spec)
+        home = self.root / "runtime" / "kernel" / "zcode" / "code" / "home"
+        pc = json.loads((home / ".zcode" / "v2" / "provider_config.json").read_text(encoding="utf-8"))
+        cc = json.loads((home / ".zcode" / "cli" / "config.json").read_text(encoding="utf-8"))
+        # 上下文窗口必须落在 manualProviderModelRules（只有手动桶能写 properties.contextWindow）
+        rule = pc["config"]["modelConfigRules"]["manualProviderModelRules"][0]
+        self.assertEqual(rule["config"]["properties"]["contextWindow"], 500000)
+        self.assertEqual(pc["config"]["defaultModelSelection"]["options"]["reasoningLevel"], "high")
+        # hooks 必须写在**用户级**配置里：项目级要过工作区信任，而 -p 无人值守拿不到授权
+        self.assertTrue(cc["hooks"]["enabled"])
+        self.assertEqual(sorted(cc["hooks"]["events"]), ["PostToolUse", "PreToolUse", "Stop"])
+        self.assertEqual(cc["permission"]["disallowedTools"],
+                         Z.DISALLOWED_DEFAULT.split())
+
+    def test_prepare_without_key_does_not_isolate(self):
+        """没有密钥时不能隔离：隔离目录里没有登录态，硬隔离等于让每个阶段 401。"""
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("FMA_KERNEL_TEST_KEY", None)
+            k = Z.ZCodeKernel()
+            spec = K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root)
+            k.prepare(spec)
+            env = k.env_overrides(spec)
+        home = self.root / "runtime" / "kernel" / "zcode" / "code" / "home"
+        self.assertFalse((home / ".zcode").exists(), "没密钥却建了隔离目录")
+        self.assertNotIn("HOME", env)
+
+
+if __name__ == "__main__":
+    unittest.main()

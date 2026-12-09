@@ -526,12 +526,16 @@ G12 关掉之后，一次"画法类 FAIL"的代价已从 2h51m 降到 ~50 min �
 其中 P5（流程图那个 L 形灰底块）的守卫在 `lib/visualization/quality.py::_edge_band_width`。
 ---
 
-## G17 · 内核已切到 ZCode，但 ZCode 侧**一次都没真跑过**
+## G17 · 内核已切到 ZCode，且已用真 CLI 跑通调用面；但**一次成功回合**还差账号状态
 
-是什么：`lib/web/kernel/` 已经把「换内核」收敛成一层，`zcode.py` 也按源码实现了
-argv / 事件 / 配置物化；但本机没有 Node 24.14.0 + pnpm 10.33.2，**没有构建、没有安装** zcode。
-所以 `FMA_KERNEL=zcode` 现在会 `choose(allow_fallback=True)` 回退到 claude，并在日志里写一行
-「zcode 未找到可执行文件，本次回退到 Claude Code」。
+是什么（2026-12-10 更新）：本机装有 ZCode 桌面版，它自带真的 Agent CLI
+（`%LOCALAPPDATA%\Programs\ZCode\resources\glm\zcode.cjs`，v0.18.3），
+所以调用面**已经真机验过**：启动器发现、argv、事件信封、`turn.failed` 解析、builtin 配置注入全部跑通。
+
+仍缺的一格：**一次成功回合**。本机 ZCode 账号的 GLM Coding Plan 已到期，provider 回
+`[1309] 套餐已到期`；换到个人 provider 又被内置配置的默认选择覆盖。这属于账号状态，不是代码问题。
+因此阶段 2（用 ⓪ intake 真跑一个阶段）只做了一半：进程起来了、事件流接住了、失败原因读对了，
+但「产物落盘 + tool_calls.jsonl 有行」这一半还缺证据。
 
 为什么现在没做：构建要装 Node + pnpm 并跑 `pnpm --filter @zcode/cli... build`，属于环境安装，
 不在「改代码」的范围里；而拿源码当证据已经够写契约（每条都带 `文件:行号`，见 `lib/web/kernel/README.md`）。
@@ -545,7 +549,7 @@ argv / 事件 / 配置物化；但本机没有 Node 24.14.0 + pnpm 10.33.2，**�
 6. 有了真实 `runtime/cost.jsonl` 之后，再回头核成本清单里那些「省 12 路 / 省一半」的估计。
 
 影响面：在此之前，`AGENTS.md` 的装配、`.zcode/agents/*.md` 的角色注册、`provider_config.json` 的
-上下文窗口物化、Hook 的 git 禁区**全部只到「代码写了」这一步**，没有运行时证据。
+上下文窗口物化、Hook 的 git 禁区**只到「代码写了 + 配置物化验过」这一步**，没有「跑完一个阶段」的证据。
 汇报时必须这么说，不能写成「已迁移完成」。
 
 相关：G4（`_REFERENCES_USERS` 保守给全）在内核换成 ZCode 后**继续有效** —— 访问记录的依据

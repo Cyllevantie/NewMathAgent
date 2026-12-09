@@ -85,3 +85,21 @@ FMA_KERNEL=claude   # 回退
 - ZCode 侧**没有在真机跑过**：本机没有 Node 24 + pnpm，源码只读未构建。
 - `prepare()` 的配置物化只在「有 `apiKeyEnv` 且环境里有值」时隔离；否则退回用户全局配置并靠日志提醒。
 - `FMA_ZCODE_DISALLOWED` / `FMA_ZCODE_WORKFLOW_MODE` 两个逃生口还没在文档里同步（等阶段 2 实测后一起写）。
+## 实测记录（2026-12-10，真机）
+
+本机装有 ZCode **桌面版**，它自带一份真的 Agent CLI，因此契约的以下几条从「源码推断」升级为「运行观测」：
+
+| 事项 | 实测结果 |
+|---|---|
+| CLI 在哪 | `%LOCALAPPDATA%\Programs\ZCode\resources\glm\zcode.cjs`（`node <cjs>` 跑，`--version` = **0.18.3**） |
+| ⚠️ 陷阱 | 同目录 `zcode.exe` 是 **246 MB 的 Electron 桌面壳**，拿它当 CLI 跑会静默起 GUI。发现逻辑必须优先 cjs |
+| ⚠️ 陷阱 | 它旁边没有 `provider\zcode-builtin.json`；不设 `ZCODE_BUILTIN_PROVIDER_CONFIG_FILE` 时 CLI 直接退出 1：「无法定位 CLI ZCode Built-in Provider Config」 |
+| 事件信封 | 与 `session-mapper.ts:325-335` 逐字段一致：`eventId, payload, seq, sessionId, timestamp, traceId, turnId, type` |
+| 线上 type | 实测命中 `session.updated`（hook 运行事件落这里，验证了「未映射类型走 catch-all」）、`session.titleUpdated`、`turn.started`、`turn.failed` |
+| stdout 有非 JSON 行 | 有：`ZCode Built-in updated revision=52 source=CDN` 与 provider 异常的堆栈。所以流解析必须容忍非 JSON（我们的 worker 一直这么做） |
+| 回合失败长什么样 | `turn.failed` 且 `payload.error.message` 带 provider 原文（实测 `[1309][您的GLM Coding Plan套餐已到期…]`） |
+
+**端到端验证到哪一步**：内核的 `_resolve_launcher` / `build_argv` / `parse_line` / builtin 注入全部按真 CLI 跑通；
+`turn.failed` 被正确解析成 `KIND_TURN_FAILED` 并带上原文。**唯一没过的是「一次成功回合」** ——
+本机 ZCode 账号的 GLM Coding Plan 已到期（provider 侧 1309），换 provider 又受内置配置覆盖，属于账号状态，
+不是代码问题。要关掉最后这一格：续订/换可用 provider 后重跑 ⓪ intake。

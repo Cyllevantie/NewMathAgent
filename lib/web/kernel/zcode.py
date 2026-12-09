@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -36,37 +37,70 @@ from . import base
 DISALLOWED_DEFAULT = "AskUserQuestion EnterPlanMode ExitPlanMode"
 
 
-def _which_zcode() -> Optional[str]:
-    """找 zcode 可执行文件。三条路与 `claude_bin.py` 同构，但**独立实现**（互不牵连）。
+#: 桌面版自带的 CLI bundle 相对位置（实测 2026-12：ZCode Desktop 把 Agent CLI 打成
+#: resources/glm/zcode.cjs，靠 node 跑；同目录 zcode.exe 是 246MB 的 Electron 桌面壳，
+#: **不是** CLI —— 拿它当 CLI 跑 --prompt 会静默起一个 GUI）。
+DESKTOP_CLI_REL = Path("resources") / "glm" / "zcode.cjs"
+#: 桌面版自带的 builtin provider 配置。缺它时 CLI 直接以 1 退出并打印
+#: 「无法定位 CLI ZCode Built-in Provider Config」（实测）。
+DESKTOP_BUILTIN_REL = Path("resources") / "config" / "provider" / "zcode-builtin.json"
+BUILTIN_ENV = "ZCODE_BUILTIN_PROVIDER_CONFIG_FILE"
 
-    1. 覆盖键 `WEBDRIVER_ZCODE`（绝对路径）—— 排障/固定版本用；
-    2. `ZCODE_BIN`（兼容旧名）；
-    3. PATH + 几个常见安装位置。
-    """
-    for key in ("WEBDRIVER_ZCODE", "ZCODE_BIN"):
-        raw = (os.environ.get(key) or "").strip().strip('"')
-        if raw and Path(raw).exists():
-            return raw
-    for name in ("zcode.exe", "zcode.cmd", "zcode"):
+
+def _find_node() -> Optional[str]:
+    for name in ("node.exe", "node"):
         hit = shutil.which(name)
         if hit:
             return hit
-    cands = []
-    home = Path.home()
-    cands += [home / ".local" / "bin" / "zcode", home / ".local" / "bin" / "zcode.exe"]
-    appdata = os.environ.get("APPDATA") or ""
-    if appdata:
-        cands += [Path(appdata) / "npm" / "zcode.cmd", Path(appdata) / "npm" / "zcode"]
+    try:
+        cand = Path(r"C:\Program Files\nodejs\node.exe")
+        if cand.exists():
+            return str(cand)
+    except OSError:
+        pass
+    return None
+
+
+def _which_zcode():
+    """找 zcode 启动器。返回 (kind, path)：kind 是 exe（真 CLI）或 cjs（Node bundle）。
+
+    顺序：覆盖键 -> PATH -> 桌面版 resources/glm/zcode.cjs。
+    桌面壳 zcode.exe 只有在其旁边没有 resources/ 目录时才认（那是独立 CLI 安装形态）。
+    """
+    for key in ("WEBDRIVER_ZCODE", "ZCODE_BIN"):
+        raw = (os.environ.get(key) or "").strip().strip(chr(34))
+        if not raw:
+            continue
+        cand = Path(raw)
+        if cand.suffix.lower() == ".cjs" and cand.exists() and _find_node():
+            return ("cjs", str(cand))
+        if cand.exists():
+            return ("exe", str(cand))
+    for name in ("zcode.cmd", "zcode"):
+        hit = shutil.which(name)
+        if hit:
+            return ("exe", hit)
     local = os.environ.get("LOCALAPPDATA") or ""
+    appdata = os.environ.get("APPDATA") or ""
+    roots = []
     if local:
-        cands += [Path(local) / "Programs" / "zcode" / "zcode.exe"]
-    for p in cands:
+        roots.append(Path(local) / "Programs" / "ZCode")
+    if appdata:
+        roots.append(Path(appdata) / "npm")
+    for root in roots:
         try:
-            if p.exists():
-                return str(p)
+            cjs = root / DESKTOP_CLI_REL
+            if cjs.is_file() and _find_node():
+                return ("cjs", str(cjs))
+            exe = root / "zcode.exe"
+            if exe.is_file() and not (root / "resources").is_dir():
+                return ("exe", str(exe))
+            cmd = root / "zcode.cmd"
+            if cmd.is_file():
+                return ("exe", str(cmd))
         except OSError:
             continue
-    return None
+    return (None, None)
 
 
 def load_model_profile(root: Path) -> dict:
@@ -97,10 +131,26 @@ class ZCodeKernel(base.Kernel):
         self._session_id = ""
         self._usage = None
         self._context_window = None
+        self._launcher = None          # ["node", "…/zcode.cjs"] 或 ["…/zcode.exe"]
 
     # ── 可执行文件 ──
+    def _resolve_launcher(self):
+        if self._launcher is not None:
+            return self._launcher
+        kind, path = _which_zcode()
+        if not path:
+            self._launcher = []
+        elif kind == "cjs":
+            node = _find_node()
+            self._launcher = [node, path] if node else []
+        else:
+            self._launcher = [path]
+        return self._launcher
+
     def find_executable(self) -> Optional[str]:
-        return _which_zcode()
+        launcher = self._resolve_launcher()
+        # 返回真正会被执行的那个（cjs 模式下是 node），available() 据此判可用。
+        return launcher[0] if launcher else None
 
     # ── 配置物化 ──
     def prepare(self, spec: base.CallSpec) -> None:
@@ -212,6 +262,13 @@ class ZCodeKernel(base.Kernel):
         mcp_servers = self._read_mcp(spec.mcp_file)
         if mcp_servers:
             cli_config["mcp"] = {"servers": mcp_servers}
+        # 权限：注册层已经用 --disallowed-tools 摘过一次，这里再兜一层（配置文件口径）。
+        cli_config["permission"] = {
+            "disallowedTools": [x for x in DISALLOWED_DEFAULT.split() if x],
+        }
+        hooks = self._hook_config(spec)
+        if hooks:
+            cli_config["hooks"] = hooks
         self._write_json(home / ".zcode" / "cli" / "config.json", cli_config)
 
     def _home_dir(self, spec: base.CallSpec) -> Path:
@@ -229,6 +286,45 @@ class ZCodeKernel(base.Kernel):
         tmp = path.with_suffix(path.suffix + ".tmp")
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(tmp, path)
+
+    def _hook_config(self, spec: base.CallSpec) -> dict:
+        """把 fma_hook.py 挂成 ZCode 的事件钩子。
+
+        为什么写在「用户级」配置（隔离 HOME 的 cli/config.json）而不是项目级：
+        项目级 Hook 必须过工作区信任（review + grant），而 -p 无人值守没有交互客户端
+        ⇒ 信任没建立时 Hook 静默不执行。源码依据：
+        core/src/hooks/configured-runner.ts:75-113 —— 只有 workspace（项目）快照出来的
+        registration 带 admission（信任闸门），用户配置里的 hook 不带。
+        无人值守场景下这是唯一能保证「Hook 一定会跑」的放法。
+
+        与 Claude 四类事件的对应关系：
+          PreToolUse / PostToolUse / Stop -> 同名（docs/usage/09-hooks.md）
+          SubagentStop -> ZCode 没有这个事件（事件集只有 7 个，
+            见 adapters/src/config/schema.ts:282-293）。
+        子 agent 结束的观测因此退化：改用 subagent_spawned / subagent_message 事件流，
+        不再有「子 agent 结束就补一条上下文」这个能力。这是真退化，写在这里免得以后
+        有人以为 Hook 迁移是 1:1 的。
+
+        用 type=process + 绝对解释器路径，不用 type=command：后者走 shell，Windows 上
+        要处理 .cmd / 引号 / 空格，且 PATH 里的 python 不一定是本项目 venv。
+        """
+        hook_script = spec.root / "runtime" / "hooks" / "fma_hook.py"
+        if not hook_script.is_file():
+            return {}
+        interp = sys.executable or "python"
+        def entry():
+            return {"type": "process", "command": interp, "args": [str(hook_script)],
+                    "timeoutMs": 10000}
+        return {
+            "enabled": True,
+            "timeoutMs": 10000,
+            "events": {
+                "PreToolUse": [{"matcher": "Write|Edit|MultiEdit|PowerShell|Bash",
+                                "hooks": [entry()]}],
+                "PostToolUse": [{"matcher": "Write|Edit|MultiEdit", "hooks": [entry()]}],
+                "Stop": [{"hooks": [entry()]}],
+            },
+        }
 
     @staticmethod
     def _read_mcp(path) -> dict:
@@ -269,13 +365,23 @@ class ZCodeKernel(base.Kernel):
                 env["USERPROFILE"] = str(home)
                 env["ZCODE_DATA_BASE_DIR"] = str(home)
         # 与 FMA_STAGE 配套：让 hook 侧脚本能按阶段归档（ZCode 的 hook stdin 也带 session 信息）。
+        # builtin provider 配置：桌面版把 CLI 装成 resources/glm/zcode.cjs 时，
+        # 它旁边没有 provider/zcode-builtin.json，必须显式指到 resources/config/provider/ 那份；
+        # 否则 CLI 直接以 1 退出并打印「无法定位 CLI ZCode Built-in Provider Config」（实测）。
+        if not (os.environ.get(BUILTIN_ENV) or "").strip():
+            for item in self._resolve_launcher():
+                if str(item).lower().endswith(".cjs"):
+                    cand = Path(item).parents[2] / DESKTOP_BUILTIN_REL
+                    if cand.is_file():
+                        env[BUILTIN_ENV] = str(cand)
+                    break
         env["FMA_STAGE"] = spec.sid
         return env
 
     # ── argv ──
     def build_argv(self, spec: base.CallSpec) -> list:
-        cbin = self.find_executable() or "zcode"
-        cmd = [str(cbin), "--prompt", spec.prompt, "--cwd", str(spec.cwd)]
+        cmd = list(self._resolve_launcher()) or ["zcode"]
+        cmd += ["--prompt", spec.prompt, "--cwd", str(spec.cwd)]
         # 权限模式：Claude 的 bypass → yolo；acceptEdits → edit。
         # 语义差别（`docs/usage/05-permissions.md`）：yolo 跳过普通提示，但 alwaysAsk 与 Hook 仍能拦；
         # 所以驱动**不能**把 yolo 当「无条件执行」。真实生效模式由 server 打进日志。
