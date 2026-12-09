@@ -71,6 +71,15 @@ class AuditProbeExecutionTests(unittest.TestCase):
         self.assertIn("data/probe-input.txt", receipt["binding"]["inputs"])
         self.assertFalse((self.root / "unexpected").exists())
 
+    def test_receipt_argv_survives_a_checkout_root_move(self):
+        self._select()
+        self.assertEqual(impl.run_audit_probes(self.root), {self.entry: "PASS"})
+        audit = self._read(self.audit_path)
+        receipt = audit["entries"][self.entry]["probe_execution"]
+        receipt["argv"][2] = "D:/old/checkout/" + receipt["binding"]["script"]
+        _write(self.audit_path, json.dumps(audit, ensure_ascii=False))
+        self.assertEqual(impl.audit_probe_execution_issues(self.root), [])
+
     def test_changed_probe_code_contract_or_input_invalidates_receipt(self):
         self._select()
         impl.run_audit_probes(self.root)
