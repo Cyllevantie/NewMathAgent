@@ -34,6 +34,11 @@ def load_dispatch(root, environ, state, digest):
             return ["unused-claude.exe", "-p", spec.prompt]
         def late_argv(self, env):
             return []
+        def env_overrides(self, spec):
+            # 内核注入的环境变量必须真的进子进程：漏传过一次，症状是 ZCode 报
+            # 「无法定位 CLI ZCode Built-in Provider Config」（隔离与 builtin 路径全丢），
+            # 而日志里只看到 CLI 的报错，看不出是驱动没传。
+            return {"FMA_KERNEL_PROBE": "1"}
         def parse_line(self, obj):
             return None
         def scan_content(self, obj):
@@ -89,6 +94,8 @@ class ExecutionDriverContextTests(unittest.TestCase):
             self.assertEqual(child_env["FMA_WORKFLOW_RUN_ID"], "workflow-one")
             self.assertEqual(child_env["FMA_SOURCE_DIGEST"], "input-one")
             self.assertEqual(child_env["FMA_STAGE"], "code")
+            self.assertEqual(child_env["FMA_KERNEL_PROBE"], "1",
+                             "内核 env_overrides 没进子进程（隔离与 builtin 路径会一起丢）")
             digest.assert_called_once_with()
             self.assertEqual(env["FMA_WORKFLOW_RUN_ID"], "spoof")
 

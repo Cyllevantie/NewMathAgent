@@ -3884,6 +3884,11 @@ def _claude_worker(cmd, sh, kernel=None):
     # 而单测（以及任何 import 后才设 `ANTHROPIC_BASE_URL` 的用法）晚于模块级那次。
     env = os.environ.copy()
     _apply_proxy_policy(env)
+    # 内核注入的环境变量（隔离 HOME / ZCode 的两个 provider-config 路径 / 进程内开关）。
+    #   漏这一步的后果实测过：ZCode 拿到的是**继承来的** USERPROFILE，于是
+    #   「无法定位 CLI ZCode Built-in Provider Config」→ exit 1，而 web_run.log 里
+    #   只看到一句 CLI 报错，看不出是驱动没传。走 sh 取而不是加参数，理由见上面那段。
+    env.update((sh.get("kernel_env") if isinstance(sh, dict) else None) or {})
     # 必须关掉 CLI 的「等后台任务」10 分钟上限，否则门禁阶段会被**静默掐死**。
     #   3Modeling-review-gate / 10Math-proof-gate / 11Cross-question-check / 12Rubric-final 的 SKILL 都要求「并行 spawn N 个
     #   独立子 agent 分维度审」；Agent 工具默认 run_in_background=true，于是主 agent 的回合在
@@ -5574,6 +5579,16 @@ async def _call(prompt, sid, cap=None):
         log("⚠️ 内核配置物化失败（" + type(exc).__name__ + "）：" + str(exc)[:200] + " → 本次调用放弃")
         return (-1, "kernel prepare failed", False)
     cmd = kern.build_argv(spec)
+    # 内核要的环境变量（隔离 HOME / ZCode 的两个 provider-config 路径 / 进程内开关）。
+    #   ⚠️ 这一段**必须**真的进到子进程环境里：漏了它，ZCode 内核的隔离与
+    #   ZCODE_BUILTIN_PROVIDER_CONFIG_FILE 全不生效，真机表现是
+    #   「无法定位 CLI ZCode Built-in Provider Config」→ exit 1，而日志里看不出是漏传。
+    #   走 sh 而不是加参数：既有测试桩都是 (cmd, sh) 两参数（见 _claude_worker 注释）。
+    try:
+        kernel_env = kern.env_overrides(spec) or {}
+    except Exception as exc:
+        log("⚠️ 内核 env 计算失败（" + type(exc).__name__ + "）：" + str(exc)[:160] + " → 本次调用放弃")
+        return (-1, "kernel env failed", False)
     # 真实生效的模式打进日志：yolo 不等于「无条件执行」（alwaysAsk 与 Hook 仍能拦），
     #   面板上必须能看出这次用的是哪一档（见 docs/usage/05-permissions.md）。
     log("  ⚙ [" + sid + "] 内核=" + kern.name
@@ -5588,7 +5603,7 @@ async def _call(prompt, sid, cap=None):
           #   会等的内核不许用「回合结束 + 报告落盘」提前杀进程树 —— 那会杀掉它正在等的
           #   子 agent，等于把后台复核结果直接作废（正是历史 80 分钟空转要解决的问题）。
           "waits_bg": bool(getattr(kern, "waits_for_background", False)),
-          "kernel": kern}
+          "kernel": kern, "kernel_env": kernel_env}
     task = asyncio.create_task(asyncio.to_thread(_claude_worker, cmd, sh))
     pid = None
     def drain():
