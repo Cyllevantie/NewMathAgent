@@ -553,6 +553,22 @@ cost.jsonl: tokens=8700 cost_usd=0.00131403 · sessions.json 落了 session_id
 3. `contextWindow` 不能同时写进智能桶与手动桶（`rule-data-schema.ts:70-84` 的 superRefine
    会让**整份**配置失效，症状仍是 Select a model）。
 
+**驱动侧也补齐了**（同日晚些时候，用 `server._call()` 直跑而非 probe）：
+
+```text
+rc=0 stalled=False 10.1s · tail=「可以可以」
+cost.jsonl: tokens=13459 context_window=200000 cost_usd=0.0022634
+sessions.json: {"intake": "sess_b91d91d8-…"}
+runtime/tool_calls.jsonl 末行: stage=intake event=Stop session=sess_b91d91d8-…
+```
+
+最后一行是关键：**hook 在隔离 HOME 下真的执行了**（用户级配置不走工作区信任闸门），
+并且 `FMA_STAGE` 与 session id 都拿到了 —— 之前 Hook 迁移一直只是「代码写了」。
+
+顺带修掉一个真回归：`_claude_worker` 从来**没有**合并 `kern.env_overrides()`，
+所以隔离与 builtin 路径在驱动路径上一直没生效（症状是 exit 1 + 「无法定位
+Built-in Provider Config」，日志里看不出是驱动没传）。已修 + 加断言。
+
 仍未验的一格（比上面更窄）：`properties.contextWindow` 确实写进了配置，但
 `result.projection.contextWindow` 报的是 provider 的事实值（200000）—— 两者谁先用于
 自动压缩阈值**没验**，要一次长上下文实跑才能分辨。所以「选 500K 就真的按 500K 压缩」
