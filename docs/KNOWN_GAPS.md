@@ -543,6 +543,10 @@ G12 关掉之后，一次"画法类 FAIL"的代价已从 2h51m 降到 ~50 min �
     而报 `Select a model before sending a message`；
   · 缺 modelId/baseUrl 时不要隔离 —— 会写出「模型选不到」的半截配置，症状同上。
 用本地假 provider 绕过账号也不行：模型 registry 需要完整模型规则，手造规则仍被判选不到。
+另外换模型的三条路都试过且都不通（个人配置 defaultModelSelection / 手造 provider /
+ZCODE_MODEL+ZCODE_PROVIDER 旧环境变量），根因是 resolveInitialModelSelection 在
+configuredDefault 不可选时按 registry 顺序兜底，而 registry 里排前面的是内置 account provider；
+CLI 又没有 --model。⇒ 只能在 App/TUI 里选一次模型，或续订。
 
 为什么现在没做：构建要装 Node + pnpm 并跑 `pnpm --filter @zcode/cli... build`，属于环境安装，
 不在「改代码」的范围里；而拿源码当证据已经够写契约（每条都带 `文件:行号`，见 `lib/web/kernel/README.md`）。

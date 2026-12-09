@@ -113,4 +113,30 @@ provider-node/src/runtime-paths.ts:21-30
 
 所以 `env_overrides()` 在隔离时**两个都设**；并且 `prepare()` 在缺 `modelId`/`baseUrl` 时
 直接**不隔离**（写半截配置比不隔离更糟：症状是「选不到模型」，看不出根因）。
+## 体检：`runtime/kernel_probe.py`
+
+换内核的失败大多不是报错，而是「某个能力静默没了」。这个脚本**不花模型费**地问清楚：
+
+```bash
+.venv/Scripts/python.exe runtime/kernel_probe.py            # 本地核对
+.venv/Scripts/python.exe runtime/kernel_probe.py --live      # 另跑一次极短 prompt（花 token）
+.venv/Scripts/python.exe runtime/kernel_probe.py --kernel claude
+```
+
+它报：启动器（可能是 node + cjs 两段）、我们**注入**了哪些 env（不是继承来的）、argv、
+以及 CLI 自己的 `doctor` / `skills list` / `hooks trust status`。
+
+2026-12-10 的实测样张（本机）：
+
+```text
+注入 env: HOME / USERPROFILE / ZCODE_DATA_BASE_DIR / ZCODE_PERSONAL_PROVIDER_CONFIG_FILE
+          / ZCODE_BUILTIN_PROVIDER_CONFIG_FILE / FMA_STAGE
+skills list    rc=0  skills=0  diagnostics=0      ← 隔离前是 110
+hooks trust    rc=0  {}
+.zcode/agents/*.md: 28 个
+```
+
+**`skills=0` 这一条是重点**：隔离不做，用户机器上的 110 个技能会进阶段上下文；
+本项目的纪律是「阶段只读仓库 skills/<name>/SKILL.md」。
+
 
