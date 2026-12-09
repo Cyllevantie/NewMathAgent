@@ -226,6 +226,15 @@ class ZCodeKernel(base.Kernel):
         home = self._home_dir(spec)
         (home / ".zcode" / "v2").mkdir(parents=True, exist_ok=True)
         (home / ".zcode" / "cli").mkdir(parents=True, exist_ok=True)
+        # 有密钥时也**优先复制用户的 provider 配置**，只覆盖「选择 + 上下文窗口」。
+        #   为什么不从零合成：真机验过（2026-12-10）—— 合成的配置里没有该模型的
+        #   optionSpecs / inputFormat，CLI 于是判「模型不在 registry」⇒ 静默退回内置
+        #   provider；而复用用户那份（含完整模型规则）时，同一个模型 exit 0、真出回合。
+        #   隔离的语义没变：两个 env 仍指向隔离目录，用户全局文件一个字节不动。
+        reused = self._reuse_user_provider_config(spec, home, profile, provider, api_key)
+        if reused:
+            self._write_cli_config(home, spec)
+            return None
 
         model_id = str(profile.get("modelId") or spec.model or "").strip()
         provider_id = str(provider.get("providerId") or "fma").strip()
@@ -253,10 +262,14 @@ class ZCodeKernel(base.Kernel):
         if isinstance(ctx, (int, float)) and ctx > 0:
             model_props["contextWindow"] = int(ctx)
         option_specs = {}
-        options = {}
-        if reasoning:
-            # reasoningLevel 是「模型支持的档位」，写进 options 才是本次选择。
-            options["reasoningLevel"] = reasoning
+        # ⚠️ `options` **不能是空对象**。真机 A/B（2026-12-10，v0.18.3）：
+        #   · `{"providerId":X,"modelId":Y,"options":{"reasoningLevel":"max"}}` → 选择被采纳，
+        #     真的走了 X/Y，拿到 exit 0 + turn_end + result；
+        #   · 省略 options 或给 `{}` → 选择被**静默丢弃**，CLI 退回 registry 顺序，
+        #     于是打了排在前面的内置 provider（本机表现为 GLM 1309 套餐已到期）。
+        # 所以这里必须有值：没配档位时给一个中间档（medium），而不是留空。
+        # 代价写清：medium 是"猜"的默认值；要精确控制就在 model_profile 里写 reasoningLevel。
+        options = {"reasoningLevel": reasoning or "medium"}
         manual_rules = []
         if model_id:
             manual_rules.append({
@@ -420,6 +433,113 @@ class ZCodeKernel(base.Kernel):
             item.setdefault("enabled", True)
             out[name] = item
         return out
+
+    def _reuse_user_provider_config(self, spec, home, profile, provider, api_key):
+        """复制用户自己的 provider 配置，只改**选择**与**上下文窗口**。成功返回 True。
+
+        真机依据（2026-12-10，v0.18.3）：
+          · 合成一份最小 provider 配置 ⇒ CLI 报 "Select a model before sending a message"；
+          · 复制用户那份 + 只改 defaultModelSelection（**options 非空**）⇒ exit 0、
+            turn_end + result 齐全，usage 里 inputTokens=29956 真实存在。
+        所以正确做法是「复用它已有的 provider/模型规则」，而不是替它重新发明。
+        """
+        user_pc = Path(os.environ.get("USERPROFILE") or Path.home()) / ".zcode" / "v2" / "provider_config.json"
+        if not user_pc.is_file():
+            return False
+        try:
+            data = json.loads(user_pc.read_text(encoding="utf-8"))
+        except Exception:
+            return False
+        conf = data.get("config")
+        if not isinstance(conf, dict):
+            return False
+        rules = ((conf.get("providerConfigRules") or {}).get("providerRules") or [])
+        provider_id = str(provider.get("providerId") or "").strip()
+        model_id = str(profile.get("modelId") or spec.model or "").strip()
+        if provider_id:
+            known = [r for r in rules if str(r.get("providerId")) == provider_id]
+        else:
+            # 没指定 providerId ⇒ 退一步用配置里第一个「有 key 且列了模型」的普通 provider。
+            known = [r for r in rules
+                     if (r.get("config") or {}).get("access", {}).get("apiKey")
+                     and (r.get("config") or {}).get("personalModelIds")
+                     and "bigmodel" not in str(r.get("providerId"))
+                     and not str(r.get("providerId")).startswith("account:")]
+        if not known:
+            return False
+        rule = known[0]
+        provider_id = str(rule.get("providerId"))
+        if not model_id:
+            ids = (rule.get("config") or {}).get("personalModelIds") or []
+            model_id = str(ids[0]) if ids else ""
+        if not model_id:
+            return False
+        if api_key:
+            # 环境里给了密钥就以它为准（隔离配置里不沿用文件里的旧 key）。
+            rule.setdefault("config", {}).setdefault("access", {})["apiKey"] = api_key
+        # 选择必须带**非空 options**：空对象/缺省会静默丢弃（A/B 实测）。
+        by_stage = profile.get("reasoningByStage") or {}
+        level = str(by_stage.get(spec.sid) or profile.get("reasoningLevel")
+                    or spec.effort or "").strip() or "medium"
+        conf["defaultModelSelection"] = {"providerId": provider_id, "modelId": model_id,
+                                        "options": {"reasoningLevel": level}}
+        # 上下文窗口：优先改手动桶里匹配的那条；没有就补一条手动规则。
+        ctx = profile.get("contextWindow")
+        if isinstance(ctx, (int, float)) and ctx > 0:
+            # ⚠️ 同一个 provider/model **不能同时**出现在智能桶与手动桶 ——
+            #   `rule-data-schema.ts:70-84` 的 superRefine 会直接判整份配置无效，
+            #   而失效后 CLI 只报「Select a model before sending a message」（实测，很难归因）。
+            #   所以顺序是：手动桶有就改手动桶 → 智能桶有就改智能桶 → 都没有才补一条手动规则。
+            mc = conf.setdefault("modelConfigRules", {})
+            buckets = (("manualProviderModelRules", mc.get("manualProviderModelRules") or []),
+                       ("providerModelRules", mc.get("providerModelRules") or []))
+            patched = False
+            for key, rows in buckets:
+                hit = next((m for m in rows
+                            if str(m.get("providerId")) == provider_id
+                            and str(m.get("modelId")) == model_id), None)
+                if hit is not None:
+                    hit.setdefault("config", {}).setdefault("properties", {})["contextWindow"] = int(ctx)
+                    patched = True
+                    break
+            if not patched:
+                manual = mc.get("manualProviderModelRules") or []
+                manual.append({"providerId": provider_id, "modelId": model_id,
+                               "config": {"enabled": True,
+                                          "properties": {"contextWindow": int(ctx)}}})
+                mc["manualProviderModelRules"] = manual
+        self._write_json(home / ".zcode" / "v2" / "provider_config.json", data)
+        return True
+
+    @staticmethod
+    def _write_cli_config(home, spec):
+        """运行配置（工具并发 / 权限 / hooks / 扩展开关）——隔离目录里的那一份。"""
+        cli_config = {
+            "features": {"mcp": bool(spec.mcp_file and spec.mcp_file.is_file()),
+                         "subagent": True, "memory": False, "skill": False},
+            "memory": {"use": False},
+            "plugins": {"enabled": False},
+            "skills": {"enabled": False},
+            "hooks": {"enabled": True},
+            "ui": {"locale": "zh-CN"},
+            "modelStream": {"idleTimeoutMs": 600000},
+            "permission": {"disallowedTools": [x for x in DISALLOWED_DEFAULT.split() if x]},
+        }
+        conc = (os.environ.get("FMA_TOOL_CONCURRENCY") or "").strip()
+        if conc.isdigit() and int(conc) > 0:
+            cli_config["toolConcurrency"] = {"maxConcurrency": int(conc)}
+        mcp_servers = ZCodeKernel._read_mcp(spec.mcp_file)
+        if mcp_servers:
+            cli_config["mcp"] = {"servers": mcp_servers}
+        hooks = ZCodeKernel._hook_config_static(spec)
+        if hooks:
+            cli_config["hooks"] = hooks
+        ZCodeKernel._write_json(home / ".zcode" / "cli" / "config.json", cli_config)
+
+    @staticmethod
+    def _hook_config_static(spec):
+        kernel = ZCodeKernel()
+        return kernel._hook_config(spec)
 
     # ── 环境变量 ──
     def env_overrides(self, spec: base.CallSpec) -> dict:

@@ -237,6 +237,87 @@ class AvailableTests(unittest.TestCase):
                 self.assertIsInstance(item, str, name)
 
 
+
+
+class SelectionConfigTests(unittest.TestCase):
+    '''模型选择与上下文窗口落点（真机 A/B 得出的两条硬约束）。'''
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "config").mkdir()
+        (self.root / "runtime" / "hooks").mkdir(parents=True)
+        (self.root / "runtime" / "hooks" / "fma_hook.py").write_text("# stub", encoding="utf-8")
+        self.profile = {
+            "isolate": True,
+            "provider": {"providerId": "fma", "providerName": "FMA",
+                         "apiType": "anthropic-messages", "baseUrl": "https://example.invalid",
+                         "apiKeyEnv": "FMA_KERNEL_TEST_KEY"},
+            "modelId": "demo", "contextWindow": 500000, "reasoningLevel": "high",
+        }
+        (self.root / "config" / "model_profile.json").write_text(
+            json.dumps(self.profile), encoding="utf-8")
+
+    def test_selection_always_carries_non_empty_options(self):
+        '''defaultModelSelection 的 options 不能是空对象。
+
+        真机 A/B（2026-12-10，v0.18.3）：带 options 里 reasoningLevel 时选择被采纳
+        （exit 0、真出回合）；省略或给空对象时选择被**静默丢弃**，CLI 退回 registry 顺序，
+        于是打了排在前面的内置 provider（本机表现为 GLM 1309 套餐到期）。
+        所以没配档位时必须补一个默认档，而不是留空。
+        '''
+        self.profile.pop("reasoningByStage", None)
+        self.profile["reasoningLevel"] = ""
+        (self.root / "config" / "model_profile.json").write_text(
+            json.dumps(self.profile), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"FMA_KERNEL_TEST_KEY": "sk-test"}, clear=False):
+            k = Z.ZCodeKernel()
+            k.prepare(K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root))
+        home = self.root / "runtime" / "kernel" / "zcode" / "code" / "home"
+        pc = json.loads((home / ".zcode" / "v2" / "provider_config.json").read_text(encoding="utf-8"))
+        opts = pc["config"]["defaultModelSelection"].get("options")
+        self.assertTrue(opts, "options 为空会被 CLI 静默丢弃")
+        self.assertIn("reasoningLevel", opts)
+
+    def test_context_window_never_lands_in_both_buckets(self):
+        '''同一 provider/model 不能同时在智能桶与手动桶（rule-data-schema:70-84）。
+
+        双写会让整份 provider 配置失效，而失效后的症状只是
+        「Select a model before sending a message」—— 实测踩过，很难归因。
+        '''
+        agents = {
+            "schemaVersion": 1,
+            "config": {
+                "providerConfigRules": {"providerRules": [{
+                    "providerId": "fma", "providerName": "FMA",
+                    "config": {"group": "standard-personal",
+                               "access": {"type": "api-key", "apiKey": "sk-user"},
+                               "api": {"type": "anthropic-messages", "baseUrl": "https://x.invalid"},
+                               "personalModelIds": ["demo"]}}]},
+                "modelConfigRules": {
+                    "providerModelRules": [{"providerId": "fma", "modelId": "demo",
+                                            "config": {"enabled": True, "properties": {}}}],
+                    "manualProviderModelRules": []},
+                "defaultModelSelection": {"providerId": "fma", "modelId": "demo"},
+            },
+        }
+        (self.root / ".zcode" / "v2").mkdir(parents=True, exist_ok=True)
+        (self.root / ".zcode" / "v2" / "provider_config.json").write_text(json.dumps(agents), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"FMA_KERNEL_TEST_KEY": "sk-test",
+                                          "USERPROFILE": str(self.root)}, clear=False):
+            k = Z.ZCodeKernel()
+            k.prepare(K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root))
+        home = self.root / "runtime" / "kernel" / "zcode" / "code" / "home"
+        pc = json.loads((home / ".zcode" / "v2" / "provider_config.json").read_text(encoding="utf-8"))
+        mc = pc["config"]["modelConfigRules"]
+        smart = [m for m in (mc.get("providerModelRules") or [])
+                 if m["providerId"] == "fma" and m["modelId"] == "demo"]
+        manual = [m for m in (mc.get("manualProviderModelRules") or [])
+                  if m["providerId"] == "fma" and m["modelId"] == "demo"]
+        self.assertEqual(len(smart) + len(manual), 1, "同一模型只能在一侧有规则")
+        hit = (smart + manual)[0]
+        self.assertEqual(hit["config"]["properties"]["contextWindow"], 500000)
+
+
 class ParseLineTests(unittest.TestCase):
     """事件解析的钉子。真机跑过一轮（v0.18.3），这里把观测到的形状固化成用例。"""
 
