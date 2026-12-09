@@ -106,6 +106,25 @@ class PanelAddonsTests(unittest.TestCase):
         self.assertEqual(panel_addons.strip_addon_kwargs({"zoom_inset": {}, "foo": 1}), {"foo": 1})
         plt.close(fig)
 
+    def test_stat_note_in_data_is_not_forwarded_to_grouped_bars(self):
+        ctx = studio.context(PROJECT)
+        fig = studio.canvas(ctx, width_mm=160.0, height_mm=100.0)
+        specs = [{
+            "panel_id": "a",
+            "atlas": "D16",
+            "rect_mm": [16.0, 14.0, 60.0, 50.0],
+            "data": {
+                "categories": ["a", "b"],
+                "series": {"v": [1.0, 2.0]},
+                "stat_note": "n = 2",
+            },
+            "options": {"stat_note": "n = 2"},
+        }]
+        made = render_panels.render(fig, specs, width_mm=160.0, height_mm=100.0, ctx=ctx)
+        self.assertEqual(len(made), 1)
+        self.assertTrue(any("n = 2" in text.get_text() for text in made[0].texts))
+        plt.close(fig)
+
     def test_ci_band_and_secondary_overlay_via_render_bound(self):
         ctx = studio.context(PROJECT)
         with tempfile.TemporaryDirectory(prefix="addons_bound_") as td:

@@ -497,8 +497,12 @@ def render(fig, specs, *, width_mm: float = 160.0, height_mm: float = 100.0,
                     merged[key] = options[key]
             if merged is not None:
                 data = merged
-                item = dict(item)
-                item["data"] = data
+            # Add-on options are applied after the template.  Do not forward
+            # them through a `**kwargs` draw: D16 would pass `stat_note` to
+            # grouped_bars(), which rejects it.
+            data = panel_addons.strip_addon_kwargs(data)
+            item = dict(item)
+            item["data"] = data
 
         def apply_colors(panel_ctx):
             if field_identity:
