@@ -93,6 +93,15 @@ def execute(root, entry_id, row, contract_rel, audit_rel, remaining):
     return receipt
 
 
+def _same_script(actual, declared):
+    """Match a recorded probe by relative path; its absolute root may have moved."""
+    actual = str(actual or "").replace("\\", "/")
+    declared = str(declared or "").replace("\\", "/").lstrip("./")
+    if not actual or not declared:
+        return False
+    return actual == declared or actual.endswith("/" + declared)
+
+
 def receipt_issue(root, receipt, entry_id, current):
     if (not isinstance(receipt, dict) or receipt.get("writer") != WRITER
             or type(receipt.get("schema_version")) is not int or receipt["schema_version"] != 1
@@ -103,7 +112,7 @@ def receipt_issue(root, receipt, entry_id, current):
         return "探针、代码、契约或声明输入已变化，回执已过期"
     argv = receipt.get("argv")
     if (not isinstance(argv, list) or len(argv) != 3 or not isinstance(argv[0], str) or not argv[0]
-            or argv[1:] != ["-B", str(root / current["script"])]):
+            or argv[1] != "-B" or not _same_script(argv[2], current["script"])):
         return "回执的实际执行命令与声明探针不一致"
     if receipt.get("status") != "PASS" or type(receipt.get("returncode")) is not int or receipt["returncode"] != 0:
         return str(receipt.get("error") or "关键探针没有成功执行")

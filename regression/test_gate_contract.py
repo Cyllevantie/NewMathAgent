@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -173,6 +174,10 @@ class RegistryTests(unittest.TestCase):
         for needed in ("analysis", "write", "format", "verify", "figreview"):
             self.assertIn(needed, steps)
 
+    def test_duplicate_name_can_be_selected_by_step(self):
+        self.assertEqual(gate_specs.spec_by_name("check_skeleton.py").step, "write")
+        self.assertEqual(gate_specs.spec_by_name("check_skeleton.py", "format").step, "format")
+
 
 class RunnerTests(unittest.TestCase):
     def setUp(self):
@@ -204,6 +209,18 @@ class RunnerTests(unittest.TestCase):
                               argv=("-c", "print('should not run')"),
                               requires=("no/such/path",))
         row = gate_runner.run_one(one, self.ctx)
+        self.assertEqual(row["status"], "skipped")
+        self.assertEqual(row["skip_kind"], "needs-input")
+        self.assertEqual(row["stdout"], "")
+
+    def test_partially_present_requires_is_needs_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "present").mkdir()
+            one = gate_specs.Spec(name="needs-partial", step="tool",
+                                  argv=("-c", "print('should not run')"),
+                                  requires=("present", "missing"))
+            row = gate_runner.run_one(one, gate_runner.context(root, sys.executable))
         self.assertEqual(row["status"], "skipped")
         self.assertEqual(row["skip_kind"], "needs-input")
         self.assertEqual(row["stdout"], "")

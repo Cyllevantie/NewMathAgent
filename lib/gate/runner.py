@@ -72,7 +72,7 @@ def absent_objects(spec, root):
     if not wanted:
         return None
     root = Path(root)
-    if any((root / item).exists() for item in wanted):
+    if all((root / item).exists() for item in wanted):
         return None
     return "对象不存在：" + "、".join(wanted)
 

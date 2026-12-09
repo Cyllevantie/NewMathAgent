@@ -151,10 +151,10 @@ CHECKER_SPECS = (
 )
 
 
-def spec_by_name(name):
-    """Return the first spec with this name (names repeat across steps)."""
+def spec_by_name(name, step=None):
+    """Return the first spec with this name; a step disambiguates repeated names."""
     for spec in CHECKER_SPECS:
-        if spec.name == name:
+        if spec.name == name and (step is None or spec.step == step):
             return spec
     raise KeyError(name)
 

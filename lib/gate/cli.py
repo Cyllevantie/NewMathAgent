@@ -68,7 +68,7 @@ def _run(step, args):
     ctx = _runner.context(args.root, args.python)
     if args.specs:
         try:
-            picked = tuple(spec_by_name(name) for name in args.specs)
+            picked = tuple(spec_by_name(name, step) for name in args.specs)
         except KeyError as exc:
             print(f"未知检查器：{exc.args[0]}（用 python -m lib.gate list 查名字）")
             return 2
@@ -107,7 +107,7 @@ def _cmd_run(args):
 
 def _cmd_one(args):
     try:
-        spec = spec_by_name(args.name)
+        spec = spec_by_name(args.name, args.step)
     except KeyError:
         print(f"未知检查器：{args.name}（用 python -m lib.gate list 查名字）")
         return 2
@@ -138,6 +138,7 @@ def main(argv=None):
     one = sub.add_parser("one", help="单跑一条")
     one.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
                      help="同全局 --json（放在子命令后也行）")
+    one.add_argument("--step", default=None, help="同名检查器的 step（如 check_skeleton.py）")
     one.add_argument("name")
     args = ap.parse_args(argv)
     if args.action == "list":
