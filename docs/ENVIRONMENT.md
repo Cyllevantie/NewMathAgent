@@ -50,12 +50,19 @@ Python 3.11 创建专用 venv 后 `python -m pip install -r requirements.txt`。
    `tool_directories` = xelatex 所在 bin 目录（**硬依赖**，⑨写作/⑭排版/⑮验收全靠它；推荐 TinyTeX 或 MiKTeX），以及可选的 drawio 目录。
    drawio 属于**可选增强**：`fig_roadmap` 首选它（图 1 更精致且可手工微调）；不装也能跑通，自动走 matplotlib 兜底，但必须在
    `reports/DRAWIO_REPORT.md` 写 `renderer: matplotlib` 与原因（否则 ⑧ 会拦）。
-4. 装 claude CLI（VSCode 的 Claude Code 扩展即可）。驱动不是"调 API"，是每个阶段 shell 出一次 `claude -p`；自动找不到就退不出来，此时在 `.env` 里设 `WEBDRIVER_CLAUDE=<完整路径>`。
-   驱动默认给每个阶段加 `--setting-sources project,local`、`--strict-mcp-config`，
+4. 装**内核 CLI**。驱动不是"调 API"，是每个阶段 shell 出一次内核命令：
+   - 缺省 **ZCode CLI**（`zcode`）：在 `.env` 里设 `WEBDRIVER_ZCODE=<完整路径>`；
+     模型/推理档/上下文窗口走 `config/model_profile.json`（模板 `.example`），
+     子 agent 角色走 `.zcode/agents/*.md`，指令文件是 `AGENTS.md`；
+   - 回退 **Claude Code**（`FMA_KERNEL=claude`）：装 VSCode/Cursor 扩展或 CLI，
+     找不到时设 `WEBDRIVER_CLAUDE=<完整路径>`。
+   两个内核的 argv 与事件契约见 `lib/web/kernel/README.md`；`runtime/doctor.py` 的
+   `kernel` 项会报「哪个能用、当前选的是哪个」。
+   Claude 内核下驱动仍给每个阶段加 `--setting-sources project,local`、`--strict-mcp-config`，
    并关闭 Skill 工具（`FMA_DISABLE_SKILLS=1`，可设 0 调试）：阶段只认仓库
    `skills/<name>/SKILL.md`，用户级 `~/.claude/skills`、用户 settings 和用户 MCP
    不会混进来。项目技能投影由 `runtime/sync_project_skills.py --write` 生成到
-   `.claude/skills`（`run.bat` 启动时自动做）。
+   `.claude/skills`（`run.bat` 启动时自动做；ZCode 内核不需要这一层）。
 5. 把 `.env.example` 复制成 `.env`，至少填三样：`ANTHROPIC_BASE_URL`（端点）、
    `ANTHROPIC_AUTH_TOKEN`（密钥，或 `ANTHROPIC_API_KEY`）、`ANTHROPIC_MODEL`（模型）。
    **一个模型走到底**：子 agent 由 `config/agents.json` 的 `model: inherit` 跟随主模型；

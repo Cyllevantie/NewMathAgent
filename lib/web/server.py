@@ -3869,7 +3869,11 @@ def _claude_worker(cmd, sh, kernel=None):
     # 内核对象：_call 传进来；单测/AST 提取场景下可能没有（那就按 claude 解析）。
     #   不用 try/except 兜 NameError，而是 globals().get —— 提取出来的命名空间里没有这名字时
     #   返回 None 是「这里确实没有内核」的诚实答复，而不是把异常吞掉。
-    kern = kernel
+    # 内核对象由 `_call` 放进 sh["kernel"]，而不是当第三个参数传进来：
+    #   既有单测/桩函数都是按 (cmd, sh) 两参数写的（regression/test_portability.py 等），
+    #   加参数会让它们静默 TypeError —— 线程里抛错 ⇒ sh["done"] 永不置位 ⇒ 看门狗空转到
+    #   300 秒才放弃。这类故障表现为「测试卡住」而不是「测试失败」，最难查。
+    kern = sh.get("kernel") if isinstance(sh, dict) else None
     if kern is None:
         _km = globals().get("kernel_mod")
         if _km is not None:
@@ -5546,8 +5550,9 @@ async def _call(prompt, sid, cap=None):
           # 内核是否会自己等后台任务结束（zcode 会，claude 不会）。
           #   会等的内核不许用「回合结束 + 报告落盘」提前杀进程树 —— 那会杀掉它正在等的
           #   子 agent，等于把后台复核结果直接作废（正是历史 80 分钟空转要解决的问题）。
-          "waits_bg": bool(getattr(kern, "waits_for_background", False))}
-    task = asyncio.create_task(asyncio.to_thread(_claude_worker, cmd, sh, kern))
+          "waits_bg": bool(getattr(kern, "waits_for_background", False)),
+          "kernel": kern}
+    task = asyncio.create_task(asyncio.to_thread(_claude_worker, cmd, sh))
     pid = None
     def drain():
         # worker 线程只往 lines 里攒；这里在事件循环线程里真正 log/emit（线程安全）

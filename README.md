@@ -102,7 +102,7 @@
 | 类别 | 组件 | 说明 |
 | --- | --- | --- |
 | **必装** | **Python 3.11** | `requirements.lock.txt` 在 3.11 认证；3.12+ 会被 `doctor` 拦截 |
-| **必装** | **Claude Code** | 安装 VSCode/Cursor 的 Claude Code 扩展或 CLI；找不到时在 `.env` 设 `WEBDRIVER_CLAUDE=<路径>` |
+| **必装** | **内核 CLI（二选一）** | 缺省 **ZCode CLI**（`zcode`，找不到时在 `.env` 设 `WEBDRIVER_ZCODE=<路径>`）；回退用 Claude Code（设 `FMA_KERNEL=claude`，`WEBDRIVER_CLAUDE=<路径>`）。两者都找不到驱动起不来，`runtime/doctor.py` 的 `kernel` 项会报 |
 | **必装** | **XeLaTeX** | 论文编译必需；**推荐轻量 TinyTeX**（搭配 [`config/tinytex-packages.txt`](config/tinytex-packages.txt) 仅约 300–500 MB，免装 7 GB TeX Live）或 MiKTeX |
 | **内置 / 自带** | **PyMuPDF · Edge · 中文字体** | `PyMuPDF` 随 Python 依赖安装并替代 `pdftoppm`（`python -m lib.publication render-pages`）；Windows 自带 Edge 与 `SimSun/SimHei/KaiTi` |
 | **可选增强** | **draw.io desktop** | 不装也能跑通（`fig_roadmap` 自动走 matplotlib 兜底并登记）；装了路线图更精致且保留可编辑 `.drawio` 源文件 |

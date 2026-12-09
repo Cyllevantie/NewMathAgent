@@ -54,6 +54,9 @@ def load_dispatch(root, environ, state, digest):
         "STAGE_JSON_SCHEMA": {}, "PERMS": "acceptEdits",
         "_apply_proxy_policy": lambda env: None,
         "_model_settings_args": lambda env: [],
+        # 账本/续会话是 _call 的旁路依赖，这里只需要它们存在（返回空即"不续会话"）。
+        "_resume_session_for": lambda sid: "",
+        "_record_kernel_accounting": lambda *a, **k: None,
     }
     worker = next(n for n in tree.body
                   if isinstance(n, ast.FunctionDef) and n.name == "_claude_worker")
