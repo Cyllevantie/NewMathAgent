@@ -1208,6 +1208,25 @@ class ZCodeModelProfileTests(unittest.TestCase):
         self.assertNotIn(secret, result["detail"])
         self.assertIn("sk-", result["detail"])
 
+    def test_invalid_api_type_is_rejected_and_trailing_slash_is_normalized(self):
+        with self.assertRaises(self.s.HTTPException) as cm:
+            asyncio.run(self.s.set_model_profile(self.s.ModelProfileReq(
+                model="DeepSeek-V4.1-Flash",
+                provider_base_url="https://api.topzdc.click/v1/",
+                api_type="invalid-protocol",
+                api_key="sk-test",
+            )))
+        self.assertEqual(cm.exception.status_code, 400)
+
+        saved = asyncio.run(self.s.set_model_profile(self.s.ModelProfileReq(
+            model="DeepSeek-V4.1-Flash",
+            provider_base_url="https://api.topzdc.click/v1/",
+            api_type="openai-chat-completions",
+            api_key="sk-test",
+        )))
+        self.assertEqual(saved["provider_base_url"], "https://api.topzdc.click/v1")
+        self.assertEqual(saved["api_type"], "openai-chat-completions")
+
 
 class OriginGuardTests(unittest.TestCase):
     """跨站写请求必须被 403 挡掉（安全控制，坏了不会有人立刻发现）。"""
@@ -1395,8 +1414,8 @@ class SetupPanelFrontendTests(unittest.TestCase):
 
     def test_the_config_form_has_zcode_profile_fields(self):
         h = _html()
-        for token in ('id="cf_zcode_base"', 'id="cf_zcode_key"', 'id="cf_model"',
-                      'id="cf_ctx"', 'id="cf_test"', 'id="cf_save"'):
+        for token in ('id="cf_zcode_base"', 'id="cf_zcode_api_type"', 'id="cf_zcode_key"',
+                      'id="cf_model"', 'id="cf_ctx"', 'id="cf_test"', 'id="cf_save"'):
             self.assertIn(token, h, f"配置表单缺少 {token}")
         self.assertIn("/api/model_config", h, "表单没接配置端点")
         self.assertIn("/api/model_profile", h, "表单没接 ZCode 模型档案")

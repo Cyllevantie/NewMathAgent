@@ -587,6 +587,8 @@ CLI 又没有 --model。⇒ 只能在 App/TUI 里选一次模型，或续订。
 
 源码构建与阶段 Hook 授权清单属于真机回合之前的历史待办。G17 的后续成功回合已验证桌面版 CLI 的驱动调用、Hook 与记账路径；当前仍待实测的是长上下文下 `contextWindow` 对自动压缩触发点的影响。
 
+> 2026-12-10 复核修订（换第三方中转站连不上的根因）：上述第 2 条误以为「不能合成 provider 配置」，核对 `zai-org/ZCode` 源码后确认真实根因是三处配置缺陷：① 合成/新增 `contextWindow` 时把残缺对象写进了全字段必填且 `.strict()` 的 `manualProviderModelRules`（触发 `decodeProviderConfigFile()` Zod 失败并清空整份配置），正确做法是写进稀疏桶 `providerModelRules`、`manualProviderModelRules` 留 `[]`；② 复用本机 provider 换模型时未把新 `modelId` 写入 `personalModelIds`（触发 `model-not-found`），且换不同域名中转站时未清旧 `templateId`；③ `_pick_reasoning_level` 传入了没有 `optionSpecs` 的 `providerRule`，且合成路径默认填 `"medium"`（但 `deepseek-v4.1-flash` 仅支持 `disabled/low/high/max`，兜底 `.*` 仅支持 `disabled/enabled`）。三处已一并修正，开屏页同步补齐 `provider.apiType` 协议选择。
+
 相关：G4（`_REFERENCES_USERS` 保守给全）在内核换成 ZCode 后**继续有效** —— 访问记录的依据
 还是历史会话 transcript；按 Issue #2 §3.4 的建议先不收紧。
 

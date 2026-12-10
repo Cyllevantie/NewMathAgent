@@ -115,6 +115,10 @@ class PrepareTests(unittest.TestCase):
         (self.root / "config").mkdir()
         (self.root / "runtime" / "hooks").mkdir(parents=True)
         (self.root / "runtime" / "hooks" / "fma_hook.py").write_text("# stub", encoding="utf-8")
+        # 隔离本机是否安装 ZCode Desktop，避免本机 zcode-builtin.json 影响抽象模型 "demo" 的单测。
+        patcher = mock.patch.object(Z.ZCodeKernel, "_resolve_builtin_provider_config_path", return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.profile = {
             "isolate": True,
             "provider": {"providerId": "fma", "providerName": "FMA",
@@ -133,8 +137,10 @@ class PrepareTests(unittest.TestCase):
         home = self.root / "runtime" / "kernel" / "zcode" / "code" / "home"
         pc = json.loads((home / ".zcode" / "v2" / "provider_config.json").read_text(encoding="utf-8"))
         cc = json.loads((home / ".zcode" / "cli" / "config.json").read_text(encoding="utf-8"))
-        # 上下文窗口必须落在 manualProviderModelRules（只有手动桶能写 properties.contextWindow）
-        rule = pc["config"]["modelConfigRules"]["manualProviderModelRules"][0]
+        # 上下文窗口必须写入稀疏桶 providerModelRules；manualProviderModelRules 要求全部能力字段必填，
+        # 写入残缺对象会导致 ZCode decodeProviderConfigFile() Zod 校验失败并整份丢弃配置。
+        self.assertEqual(pc["config"]["modelConfigRules"]["manualProviderModelRules"], [])
+        rule = pc["config"]["modelConfigRules"]["providerModelRules"][0]
         self.assertEqual(rule["config"]["properties"]["contextWindow"], 500000)
         self.assertEqual(pc["config"]["defaultModelSelection"]["options"]["reasoningLevel"], "high")
         # hooks 必须写在**用户级**配置里：项目级要过工作区信任，而 -p 无人值守拿不到授权
@@ -279,6 +285,9 @@ class SelectionConfigTests(unittest.TestCase):
         (self.root / "config").mkdir()
         (self.root / "runtime" / "hooks").mkdir(parents=True)
         (self.root / "runtime" / "hooks" / "fma_hook.py").write_text("# stub", encoding="utf-8")
+        patcher = mock.patch.object(Z.ZCodeKernel, "_resolve_builtin_provider_config_path", return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.profile = {
             "isolate": True,
             "provider": {"providerId": "fma", "providerName": "FMA",
@@ -620,6 +629,226 @@ class ReasoningLevelPickTests(unittest.TestCase):
         rule = self._rule(None)
         self.assertEqual(Z.ZCodeKernel._pick_reasoning_level(rule, ""), "max")
         self.assertEqual(Z.ZCodeKernel._pick_reasoning_level(rule, "xhigh"), "xhigh")
+
+    def test_wildcard_disabled_enabled_maps_reasoning_levels_to_enabled(self):
+        # ZCode builtin 的 `.*` 兜底规则只允许 ["disabled", "enabled"]，不能误选 disabled。
+        rule = self._rule(["disabled", "enabled"])
+        self.assertEqual(Z.ZCodeKernel._pick_reasoning_level(rule, "max"), "enabled")
+        self.assertEqual(Z.ZCodeKernel._pick_reasoning_level(rule, "medium"), "enabled")
+        self.assertEqual(Z.ZCodeKernel._pick_reasoning_level(rule, ""), "enabled")
+        self.assertEqual(Z.ZCodeKernel._pick_reasoning_level(rule, "disabled"), "disabled")
+
+
+class RelaySwitchAndSchemaTests(unittest.TestCase):
+    """切换第三方中转站时，生成的隔离 provider_config.json 必须满足 ZCode 严格 Zod 契约。"""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "config").mkdir()
+        (self.root / "runtime" / "hooks").mkdir(parents=True)
+        (self.root / "runtime" / "hooks" / "fma_hook.py").write_text("# stub", encoding="utf-8")
+        self.builtin = self.root / "zcode-builtin.json"
+        self.builtin.write_text(json.dumps({
+            "schemaVersion": 1,
+            "config": {
+                "modelConfigRules": {
+                    "modelRules": [
+                        {
+                            "modelMatch": ".*",
+                            "config": {
+                                "enabled": True,
+                                "optionSpecs": {
+                                    "reasoningLevel": {"values": ["disabled", "enabled"], "map": "{}"},
+                                },
+                            },
+                        },
+                        {
+                            "modelMatch": ".*deepseek-v4[.-]1-flash.*",
+                            "config": {
+                                "optionSpecs": {
+                                    "reasoningLevel": {"values": ["disabled", "low", "high", "max"]},
+                                },
+                            },
+                        },
+                    ],
+                    "modelApiRules": [],
+                    "providerSiteRules": [],
+                },
+            },
+        }), encoding="utf-8")
+
+    def _assert_zcode_schema_valid(self, pc: dict):
+        """按 zai-org/ZCode provider-config-file-codec.ts & rule-data-schema.ts 核对结构契约。"""
+        self.assertEqual(pc.get("schemaVersion"), 1)
+        conf = pc["config"]
+        self.assertTrue(set(conf).issubset({
+            "providerOrder", "providerConfigRules", "modelConfigRules", "defaultModelSelection"}))
+        providers = conf["providerConfigRules"]["providerRules"]
+        self.assertTrue(providers)
+        mc = conf["modelConfigRules"]
+        smart = mc["providerModelRules"]
+        manual = mc["manualProviderModelRules"]
+        # 1. manualProviderModelRules 不许写残缺对象（必须有完整 properties + optionSpecs）
+        for item in manual:
+            cfg = item["config"]
+            self.assertIn("optionSpecs", cfg, "manualProviderModelRules 缺必填 optionSpecs")
+            self.assertIn("reasoningLevel", cfg["optionSpecs"])
+            self.assertIn("maxOutputTokens", cfg["optionSpecs"])
+            props = cfg.get("properties") or {}
+            for req_key in ("contextWindow", "inputFormat", "supportsJsonSchemaOutput",
+                            "supportsNativeWebSearch", "supportsMidConversationSystem"):
+                self.assertIn(req_key, props, f"manualProviderModelRules 缺必填 properties.{req_key}")
+        # 2. 智能桶与手动桶互斥
+        smart_ids = {(r["providerId"], r["modelId"]) for r in smart}
+        manual_ids = {(r["providerId"], r["modelId"]) for r in manual}
+        self.assertFalse(smart_ids & manual_ids, "同一模型不能同时出现在智能桶与手动桶")
+        # 3. defaultModelSelection 选中的 provider 与 model 必须真的登记在 personalModelIds 里
+        sel = conf["defaultModelSelection"]
+        p_hit = next((p for p in providers if p["providerId"] == sel["providerId"]), None)
+        self.assertIsNotNone(p_hit, "defaultModelSelection.providerId 不在 providerRules 中")
+        p_cfg = p_hit["config"]
+        self.assertIn(sel["modelId"], p_cfg.get("personalModelIds") or [],
+                      "defaultModelSelection.modelId 不在 personalModelIds 中（ZCode 会报 model-not-found）")
+        self.assertIn(p_cfg["api"]["type"], Z.VALID_API_TYPES)
+        self.assertTrue((p_cfg["access"].get("apiKey") or "").strip())
+        self.assertEqual(p_cfg["access"].get("type"), "api-key")
+        self.assertTrue((sel.get("options") or {}).get("reasoningLevel"))
+
+    def test_synthetic_relay_config_is_schema_valid_for_deepseek_and_custom_models(self):
+        empty_home = Path(tempfile.mkdtemp())
+        profile = {
+            "isolate": True,
+            "provider": {
+                "providerId": "fma", "providerName": "Relay 1",
+                "apiType": "anthropic-messages",
+                "baseUrl": "https://api.topzdc.click/v1/",
+                "apiKeyEnv": "ZCODE_TEST_API_KEY",
+            },
+            "modelId": "DeepSeek-V4.1-Flash",
+            "contextWindow": 1000000,
+            "reasoningLevel": "",
+            "reasoningByStage": {"review": "medium"},
+        }
+        (self.root / "config" / "model_profile.json").write_text(json.dumps(profile), encoding="utf-8")
+        with mock.patch.dict(os.environ, {
+            "ZCODE_TEST_API_KEY": "sk-relay-1",
+            "USERPROFILE": str(empty_home),
+            "ZCODE_BUILTIN_PROVIDER_CONFIG_FILE": str(self.builtin),
+        }, clear=False):
+            kernel = Z.ZCodeKernel()
+            kernel.prepare(K.base.CallSpec(prompt="x", sid="review", cwd=self.root, root=self.root))
+        pc = json.loads((self.root / "runtime/kernel/zcode/review/home/.zcode/v2/provider_config.json")
+                        .read_text(encoding="utf-8"))
+        self._assert_zcode_schema_valid(pc)
+        self.assertEqual(pc["config"]["modelConfigRules"]["manualProviderModelRules"], [])
+        self.assertEqual(pc["config"]["modelConfigRules"]["providerModelRules"][0]
+                         ["config"]["properties"]["contextWindow"], 1000000)
+        self.assertEqual(pc["config"]["providerConfigRules"]["providerRules"][0]
+                         ["config"]["api"]["baseUrl"], "https://api.topzdc.click/v1")
+        # DeepSeek-V4.1-Flash 不支持 medium，必须归一化到 ["disabled", "low", "high", "max"] 内的 high
+        self.assertEqual(pc["config"]["defaultModelSelection"]["options"]["reasoningLevel"], "high")
+
+        # 未知自定义模型命中 `.*`（仅支持 disabled/enabled），必须归一化为 enabled 而非 max/medium
+        profile["modelId"] = "custom-relay-model"
+        (self.root / "config" / "model_profile.json").write_text(json.dumps(profile), encoding="utf-8")
+        with mock.patch.dict(os.environ, {
+            "ZCODE_TEST_API_KEY": "sk-relay-1",
+            "USERPROFILE": str(empty_home),
+            "ZCODE_BUILTIN_PROVIDER_CONFIG_FILE": str(self.builtin),
+        }, clear=False):
+            kernel = Z.ZCodeKernel()
+            kernel.prepare(K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root, effort="max"))
+        pc2 = json.loads((self.root / "runtime/kernel/zcode/code/home/.zcode/v2/provider_config.json")
+                         .read_text(encoding="utf-8"))
+        self._assert_zcode_schema_valid(pc2)
+        self.assertEqual(pc2["config"]["defaultModelSelection"]["options"]["reasoningLevel"], "enabled")
+
+    def test_switching_relay_and_model_over_existing_user_provider_updates_personal_models_and_strips_template(self):
+        user_home = Path(tempfile.mkdtemp())
+        user_pc = user_home / ".zcode" / "v2" / "provider_config.json"
+        user_pc.parent.mkdir(parents=True)
+        original = {
+            "schemaVersion": 1,
+            "config": {
+                "providerConfigRules": {"providerRules": [{
+                    "providerId": "dashscope",
+                    "templateId": "dashscope",
+                    "providerName": "Old DashScope",
+                    "config": {
+                        "group": "standard-personal",
+                        "access": {"type": "zhipu-coding-plan-api-key", "apiKey": "sk-old"},
+                        "api": {"type": "openai-chat-completions",
+                                "baseUrl": "https://dashscope.aliyuncs.com/compatible-mode/v1"},
+                        "personalModelIds": ["qwen4-max"],
+                    },
+                }]},
+                "modelConfigRules": {"providerModelRules": [], "manualProviderModelRules": []},
+                "defaultModelSelection": {"providerId": "dashscope", "modelId": "qwen4-max",
+                                          "options": {"reasoningLevel": "high"}},
+            },
+        }
+        user_pc.write_text(json.dumps(original), encoding="utf-8")
+        profile = {
+            "isolate": True,
+            "provider": {
+                "providerId": "dashscope", "providerName": "Relay 2",
+                "apiType": "anthropic-messages",
+                "baseUrl": "https://sub2api.yuchat.top/",
+                "apiKeyEnv": "ZCODE_TEST_API_KEY",
+            },
+            "modelId": "deepseek-v4.1-flash",
+            "contextWindow": 1000000,
+            "reasoningLevel": "medium",
+        }
+        (self.root / "config" / "model_profile.json").write_text(json.dumps(profile), encoding="utf-8")
+        with mock.patch.dict(os.environ, {
+            "ZCODE_TEST_API_KEY": "sk-relay-2",
+            "USERPROFILE": str(user_home),
+            "ZCODE_BUILTIN_PROVIDER_CONFIG_FILE": str(self.builtin),
+        }, clear=False):
+            kernel = Z.ZCodeKernel()
+            kernel.prepare(K.base.CallSpec(prompt="x", sid="analysis", cwd=self.root, root=self.root))
+        pc = json.loads((self.root / "runtime/kernel/zcode/analysis/home/.zcode/v2/provider_config.json")
+                        .read_text(encoding="utf-8"))
+        self._assert_zcode_schema_valid(pc)
+        rule = pc["config"]["providerConfigRules"]["providerRules"][0]
+        self.assertNotIn("templateId", rule, "换不同域名中转站时必须清掉旧 templateId")
+        self.assertIn("deepseek-v4.1-flash", rule["config"]["personalModelIds"])
+        self.assertEqual(rule["config"]["api"], {
+            "type": "anthropic-messages", "baseUrl": "https://sub2api.yuchat.top"})
+        self.assertEqual(rule["config"]["access"], {"type": "api-key", "apiKey": "sk-relay-2"})
+        self.assertEqual(pc["config"]["defaultModelSelection"]["options"]["reasoningLevel"], "high")
+        self.assertEqual(pc["config"]["modelConfigRules"]["manualProviderModelRules"], [])
+        self.assertEqual(pc["config"]["modelConfigRules"]["providerModelRules"][0]
+                         ["config"]["properties"]["contextWindow"], 1000000)
+        # 用户全局文件绝不被改写
+        self.assertEqual(json.loads(user_pc.read_text(encoding="utf-8")), original)
+
+    def test_extracted_cjs_locates_sibling_builtin_provider_config(self):
+        extracted = Path(tempfile.mkdtemp())
+        cjs = extracted / "zcode.cjs"
+        cjs.write_text("// stub", encoding="utf-8")
+        builtin = extracted / "config" / "provider" / "zcode-builtin.json"
+        builtin.parent.mkdir(parents=True)
+        builtin.write_text("{}", encoding="utf-8")
+        profile = {
+            "isolate": True,
+            "provider": {"providerId": "fma", "apiType": "anthropic-messages",
+                         "baseUrl": "https://api.topzdc.click/v1", "apiKeyEnv": "ZCODE_TEST_API_KEY"},
+            "modelId": "DeepSeek-V4.1-Flash",
+        }
+        (self.root / "config" / "model_profile.json").write_text(json.dumps(profile), encoding="utf-8")
+        with mock.patch.dict(os.environ, {
+            "ZCODE_TEST_API_KEY": "sk-relay",
+            "WEBDRIVER_ZCODE": str(cjs),
+            "ZCODE_BUILTIN_PROVIDER_CONFIG_FILE": "",
+            "USERPROFILE": str(extracted),
+        }, clear=False):
+            kernel = Z.ZCodeKernel()
+            spec = K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root)
+            kernel.prepare(spec)
+            env = kernel.env_overrides(spec)
+        self.assertEqual(env.get("ZCODE_BUILTIN_PROVIDER_CONFIG_FILE"), str(builtin))
 
 
 

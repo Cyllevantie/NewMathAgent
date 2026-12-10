@@ -2243,6 +2243,7 @@ try {
         <!-- 字段共用 `.fields` 容器间距，保持端点、密钥和模型栏位一致。 -->
         <div class="fields">
         <label class="field"><span class="k"><code>provider.baseUrl</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_zcode_base" class="input" type="text" spellcheck="false" placeholder="https://…"><em>端点</em></label>
+        <div class="field"><span class="k"><code>provider.apiType</code></span><span class="eq" aria-hidden="true">=</span><select id="cf_zcode_api_type" class="input" aria-label="API 协议"><option value="anthropic-messages">anthropic-messages（Anthropic 协议）</option><option value="openai-chat-completions">openai-chat-completions（OpenAI 兼容）</option><option value="openai-responses">openai-responses（OpenAI Responses）</option><option value="google-generative-ai">google-generative-ai（Gemini）</option><option value="google-interactions">google-interactions（Gemini Interactions）</option></select><span class="notecell"><em>协议</em></span></div>
         <label class="field"><span class="k"><code>ZCODE_API_KEY</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_zcode_key" class="input" type="password" spellcheck="false" placeholder="留空保持不变"><em>密钥</em></label>
         <label class="field field-model"><span class="k"><code>modelId</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_model" class="input" type="text" spellcheck="false" aria-label="模型"><em>模型</em></label>
         <!-- contextWindow 由 ZCode provider model rule 使用，并影响自动压缩阈值。 -->
@@ -4694,6 +4695,10 @@ function splHide(){
   setTimeout(()=>s.classList.remove('on','leaving'),480);
 }
 function modelFromForm(){ return $('cf_model').value.trim(); }
+function apiTypeFromForm(){
+  const sel=$('cf_zcode_api_type');
+  return (sel&&sel.value&&sel.value.trim())||_zcodeProvider.api_type||'anthropic-messages';
+}
 // ── 上下文窗口（模型档案）────────────────────────────────────────────
 // contextWindow 由 ZCode provider model rule 使用，并影响自动压缩阈值。
 const PRESET_CTX = ['1000000','500000'];
@@ -4702,6 +4707,7 @@ function fillProfile(st){
   $('cf_model').value=String(st.model||'');
   $('cf_zcode_base').value=st.provider_base_url||'';
   _zcodeProvider={provider_id:st.provider_id||'',provider_name:st.provider_name||'',api_type:st.api_type||''};
+  if($('cf_zcode_api_type')) $('cf_zcode_api_type').value=st.api_type||'anthropic-messages';
   $('cf_zcode_key').value='';
   $('cf_zcode_key').placeholder=st.api_key_present
     ?'已设置（'+(st.credential_source==='user_provider'?'本机 ZCode provider':(st.api_key_env||'ZCODE_API_KEY'))+'）—— 留空保持不变'
@@ -4735,7 +4741,7 @@ async function saveProfile(){
     provider_base_url: $('cf_zcode_base').value.trim(),
     provider_id: _zcodeProvider.provider_id,
     provider_name: _zcodeProvider.provider_name,
-    api_type: _zcodeProvider.api_type,
+    api_type: apiTypeFromForm(),
   };
   const key=$('cf_zcode_key').value.trim();
   if(key) body.api_key=key;
@@ -4757,7 +4763,7 @@ $('cf_test').onclick=async()=>{
     const body={
       model, provider_base_url:providerBaseUrl,
       provider_id:_zcodeProvider.provider_id, provider_name:_zcodeProvider.provider_name,
-      api_type:_zcodeProvider.api_type, context_window:ctxFromForm()
+      api_type:apiTypeFromForm(), context_window:ctxFromForm()
     };
     const key=$('cf_zcode_key').value.trim();
     if(key) body.api_key=key;

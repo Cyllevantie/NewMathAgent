@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -31,6 +32,21 @@ from typing import Optional
 from urllib.parse import urlparse
 
 from . import base
+
+#: ZCode 支持的上游 API 协议类型（见 packages/provider/src/config/provider-data-schema.ts）。
+VALID_API_TYPES = (
+    "anthropic-messages",
+    "openai-chat-completions",
+    "openai-responses",
+    "google-generative-ai",
+    "google-interactions",
+)
+
+#: 当本机拿不到 `zcode-builtin.json`（如独立 SEA 可执行文件或无安装环境的单测）时，
+#: 对已知不支持 `medium` 等档位的模型族兜底，避免写出非法 reasoningLevel 被 CLI 静默丢弃。
+_BUILTIN_REASONING_FALLBACKS = (
+    (r".*deepseek-v4(?:[.-]1)?-(?:flash|pro).*", ("disabled", "low", "high", "max")),
+)
 
 # `--disallowed-tools` 在**注册层**整项移除（`docs/usage/04-tools.md`）。
 # 无人值守任务必须摘掉这三个：没有交互客户端时它们只会失败，还会把回合拖进计划模式。
@@ -234,6 +250,128 @@ def _personal_provider_config_path(environ=None) -> Path:
         return Path(configured)
     home = Path(env.get("USERPROFILE") or Path.home())
     return home / ".zcode" / "v2" / "provider_config.json"
+
+
+def _normalize_base_url(value: str) -> str:
+    return str(value or "").strip().rstrip("/")
+
+
+def _url_host(value: str) -> str:
+    try:
+        return (urlparse(str(value or "").strip()).hostname or "").strip().lower()
+    except ValueError:
+        return ""
+
+
+def _normalize_base_url_for_rule_match(value: str) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    try:
+        parsed = urlparse(raw)
+        if not parsed.scheme or not parsed.netloc:
+            return raw.rstrip("/")
+        path = (parsed.path or "").rstrip("/")
+        return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}{path}"
+    except ValueError:
+        return raw.rstrip("/")
+
+
+def _matches_rule_pattern(pattern: str, value: str, *, ignore_case: bool = False) -> bool:
+    if not pattern:
+        return False
+    try:
+        flags = re.IGNORECASE if ignore_case else 0
+        return bool(re.match(f"^(?:{pattern})$", value, flags))
+    except re.error:
+        return False
+
+
+def _extract_reasoning_values(rule) -> list[str]:
+    if isinstance(rule, (list, tuple)):
+        return [str(v).strip() for v in rule if str(v).strip()]
+    if not isinstance(rule, dict):
+        return []
+    cfg = rule.get("config") or {}
+    if not isinstance(cfg, dict):
+        return []
+    spec = (cfg.get("optionSpecs") or {}).get("reasoningLevel") or {}
+    if not isinstance(spec, dict):
+        return []
+    return [str(v).strip() for v in (spec.get("values") or []) if str(v).strip()]
+
+
+def _find_personal_model_rule(conf: dict, provider_id: str, model_id: str) -> Optional[dict]:
+    mc = conf.get("modelConfigRules") if isinstance(conf, dict) else None
+    if not isinstance(mc, dict):
+        return None
+    for bucket in ("manualProviderModelRules", "providerModelRules"):
+        for item in (mc.get(bucket) or []):
+            if (isinstance(item, dict)
+                    and str(item.get("providerId")) == provider_id
+                    and str(item.get("modelId")) == model_id):
+                return item
+    return None
+
+
+def _load_builtin_reasoning_values(
+    builtin_path: Optional[Path], *, model_id: str, api_type: str = "", base_url: str = "",
+) -> list[str]:
+    """按 ZCode `zcode-builtin.json` 的分层规则求该模型合法的 `reasoningLevel.values`。
+
+    真机/源码依据（`packages/provider/src/config/model-config.ts`）：
+      · `modelRules` 按 `modelMatch`（忽略大小写）叠加；
+      · `modelApiRules` 按 `modelMatch` + `apiTypeMatch` 叠加；
+      · `providerSiteRules` 按 `modelMatch` + `baseUrlMatch`（+ 可选 `apiTypeMatch`）叠加。
+    未命中任何特定模型时 `modelMatch: ".*"` 声明的是 `["disabled", "enabled"]`，
+    `deepseek-v4.1-flash` 声明的是 `["disabled", "low", "high", "max"]` —— 两者都没有 `"medium"`。
+    """
+    values: list[str] = []
+    if builtin_path and builtin_path.is_file():
+        try:
+            data = json.loads(builtin_path.read_text(encoding="utf-8"))
+            mc = ((data.get("config") or {}).get("modelConfigRules") or {}) if isinstance(data, dict) else {}
+        except (OSError, ValueError, AttributeError, TypeError):
+            mc = {}
+        if isinstance(mc, dict):
+            norm_url = _normalize_base_url_for_rule_match(base_url)
+            for rule in (mc.get("modelRules") or []):
+                if isinstance(rule, dict) and _matches_rule_pattern(
+                        str(rule.get("modelMatch") or ""), model_id, ignore_case=True):
+                    found = _extract_reasoning_values(rule)
+                    if found:
+                        values = found
+            for rule in (mc.get("modelApiRules") or []):
+                if not isinstance(rule, dict):
+                    continue
+                if not _matches_rule_pattern(str(rule.get("modelMatch") or ""), model_id, ignore_case=True):
+                    continue
+                if api_type and not _matches_rule_pattern(str(rule.get("apiTypeMatch") or ""), api_type):
+                    continue
+                if not api_type and rule.get("apiTypeMatch"):
+                    continue
+                found = _extract_reasoning_values(rule)
+                if found:
+                    values = found
+            for rule in (mc.get("providerSiteRules") or []):
+                if not isinstance(rule, dict):
+                    continue
+                if not _matches_rule_pattern(str(rule.get("modelMatch") or ""), model_id, ignore_case=True):
+                    continue
+                if not norm_url or not _matches_rule_pattern(str(rule.get("baseUrlMatch") or ""), norm_url):
+                    continue
+                api_pat = str(rule.get("apiTypeMatch") or "")
+                if api_pat and (not api_type or not _matches_rule_pattern(api_pat, api_type)):
+                    continue
+                found = _extract_reasoning_values(rule)
+                if found:
+                    values = found
+            if values:
+                return values
+    for pattern, fallback in _BUILTIN_REASONING_FALLBACKS:
+        if _matches_rule_pattern(pattern, model_id, ignore_case=True):
+            return list(fallback)
+    return []
 
 
 def _is_example_value(value: str) -> bool:
@@ -476,47 +614,36 @@ class ZCodeKernel(base.Kernel):
 
         model_id = str(profile.get("modelId") or spec.model or "").strip()
         provider_id = str(provider.get("providerId") or "fma").strip()
-        base_url = str(provider.get("baseUrl") or "").strip()
+        base_url = _normalize_base_url(provider.get("baseUrl") or "")
         if not model_id or not base_url:
             # 缺 modelId 或 baseUrl 时**不要**隔离：写出来的 provider 配置里模型选不到，
             #   真机症状就是 CLI 直接报 "Select a model before sending a message"（实测）。
             #   这种情况下宁可退回用户自己的登录态，也不要造一份半截配置。
             return None
+        api_type = str(provider.get("apiType") or "anthropic-messages").strip() or "anthropic-messages"
         ctx = profile.get("contextWindow")
-        # 推理档：先看按阶段的覆盖表，再看全局值。
-        #   成本清单 P0-2 的原话是「按阶段配推理档」—— 只有一个全局值时，为了 ④ 的求解
-        #   把全链拉到 max，等于让 ③⑪⑫ 这些判读阶段也按最高档烧钱。覆盖表把这两件事分开：
-        #       "reasoningByStage": {"code": "max", "review": "medium", "rubric": "low"}
+        # 推理档：先看按阶段的覆盖表，再看全局值，再看 spec.effort，最后按模型声明归一化。
         by_stage = profile.get("reasoningByStage") or {}
-        reasoning = str(by_stage.get(spec.sid)
-                        or profile.get("reasoningLevel")
-                        or spec.effort or "").strip()
-
-        # 模型规则：用 manualProviderModelRules（手动定义）才能写 properties.contextWindow。
-        # 证据：`packages/provider/src/config/manual-model-config.ts:11-16` 把 contextWindow
-        # 列为可编辑叶子；`rule-data-schema.ts:70-84` 规定同一 provider/model 不能同时出现在
-        # 智能桶与手动桶，所以这里**只**写手动桶。
-        model_props = {}
-        if isinstance(ctx, (int, float)) and ctx > 0:
-            model_props["contextWindow"] = int(ctx)
-        option_specs = {}
-        # ⚠️ `options` **不能是空对象**。真机 A/B（2026-12-10，v0.18.3）：
-        #   · `{"providerId":X,"modelId":Y,"options":{"reasoningLevel":"max"}}` → 选择被采纳，
-        #     真的走了 X/Y，拿到 exit 0 + turn_end + result；
-        #   · 省略 options 或给 `{}` → 选择被**静默丢弃**，CLI 退回 registry 顺序，
-        #     于是打了排在前面的内置 provider（本机表现为 GLM 1309 套餐已到期）。
-        # 所以这里必须有值：没配档位时给一个中间档（medium），而不是留空。
-        # 代价写清：medium 是"猜"的默认值；要精确控制就在 model_profile 里写 reasoningLevel。
-        options = {"reasoningLevel": reasoning or "medium"}
-        manual_rules = []
-        if model_id:
-            manual_rules.append({
+        wanted = str(by_stage.get(spec.sid)
+                     or profile.get("reasoningLevel")
+                     or spec.effort or "").strip()
+        level = self._resolve_reasoning_level(
+            model_id=model_id, api_type=api_type, base_url=base_url, wanted=wanted)
+        # ⚠️ `options` **不能是空对象**（省略或 `{}` 会被 ZCode 静默丢弃），
+        #   且 reasoningLevel 必须落在模型合法值集合内（如 deepseek-v4.1-flash 仅支持
+        #   disabled/low/high/max，未知自定义模型仅支持 disabled/enabled —— 两者都没有 medium）。
+        options = {"reasoningLevel": level}
+        # ⚠️ 上下文窗口必须写入稀疏覆盖桶 `providerModelRules`（`modelConfigDataSchema`，所有字段可选）。
+        #   `manualProviderModelRules` 使用的是全字段必填且 `.strict()` 的 `manualModelConfigSchema`
+        #   （packages/provider/src/config/manual-model-config.ts），写入残缺对象会导致
+        #   `decodeProviderConfigFile()` Zod 校验失败，整份隔离 provider_config.json 被清空丢弃！
+        provider_model_rules = []
+        if model_id and isinstance(ctx, (int, float)) and ctx > 0:
+            provider_model_rules.append({
                 "providerId": provider_id,
                 "modelId": model_id,
                 "config": {
-                    "enabled": True,
-                    "properties": model_props,
-                    "optionSpecs": option_specs,
+                    "properties": {"contextWindow": int(ctx)},
                 },
             })
         provider_config = {
@@ -530,7 +657,7 @@ class ZCodeKernel(base.Kernel):
                             "group": "standard-personal",
                             "access": {"type": "api-key", "apiKey": api_key},
                             "api": {
-                                "type": str(provider.get("apiType") or "anthropic-messages"),
+                                "type": api_type,
                                 "baseUrl": base_url,
                             },
                             "personalModelIds": [model_id] if model_id else [],
@@ -538,8 +665,8 @@ class ZCodeKernel(base.Kernel):
                     }],
                 },
                 "modelConfigRules": {
-                    "providerModelRules": [],
-                    "manualProviderModelRules": manual_rules,
+                    "providerModelRules": provider_model_rules,
+                    "manualProviderModelRules": [],
                 },
                 "defaultModelSelection": {
                     "providerId": provider_id,
@@ -646,6 +773,10 @@ class ZCodeKernel(base.Kernel):
         }
 
     @staticmethod
+    def _hook_config_static(spec: base.CallSpec) -> dict:
+        return ZCodeKernel()._hook_config(spec)
+
+    @staticmethod
     def _read_mcp(path) -> dict:
         """把 `{"mcpServers": {...}}` 配置转成 ZCode 形态 `{"name": {type,...}}`。
 
@@ -714,36 +845,60 @@ class ZCodeKernel(base.Kernel):
         # 保留用户规则中的 model options、input format 等 registry 元数据，同时使
         # model_profile.json 里明确配置的 provider 字段在隔离副本中生效。
         # `.example` 是未配置模板，里面的 example.com 不能覆盖本机已有的真实端点。
+        provider_config = rule.setdefault("config", {})
+        api_config = provider_config.setdefault("api", {})
+        original_host = _url_host(api_config.get("baseUrl") or "")
+        switched_host = False
         if _profile_allows_provider_override(profile):
             provider_name = str(provider.get("providerName") or "").strip()
             if provider_name:
                 rule["providerName"] = provider_name
-            provider_config = rule.setdefault("config", {})
-            api_config = provider_config.setdefault("api", {})
             api_type = str(provider.get("apiType") or "").strip()
-            base_url = str(provider.get("baseUrl") or "").strip()
+            base_url = _normalize_base_url(provider.get("baseUrl") or "")
             if api_type:
                 api_config["type"] = api_type
             if base_url:
+                new_host = _url_host(base_url)
+                switched_host = bool(original_host and new_host and new_host != original_host)
                 api_config["baseUrl"] = base_url
+            # 切换了不同模型时，必须把新 model_id 登记进 personalModelIds；
+            # 否则 ZCode ProviderRegistry 查不到该模型，直接报 model-not-found。
+            personal_ids = list(provider_config.get("personalModelIds") or [])
+            builtin_ids = list(provider_config.get("builtinModelIds") or [])
+            if model_id not in personal_ids and model_id not in builtin_ids:
+                personal_ids.append(model_id)
+                provider_config["personalModelIds"] = personal_ids
+            # 换到了不同域名的中转站时，清除旧厂商模板绑定，避免旧 templateModelRules 错配。
+            if switched_host:
+                rule.pop("templateId", None)
+                provider_config["group"] = "standard-personal"
         if api_key:
             # 环境里给了密钥就以它为准（隔离配置里不沿用文件里的旧 key）。
-            rule.setdefault("config", {}).setdefault("access", {})["apiKey"] = api_key
-        # 选择必须带**非空 options**：空对象/缺省会静默丢弃（A/B 实测）。
+            access = provider_config.setdefault("access", {})
+            if switched_host or not access.get("type"):
+                access["type"] = "api-key"
+            access["apiKey"] = api_key
+        # 选择必须带**非空 options**，且档位必须按「该模型的模型规则 + builtin 规则」归一化
+        # （旧代码传的是 providerRule，它永远没有 optionSpecs）。
         by_stage = profile.get("reasoningByStage") or {}
         wanted = str(by_stage.get(spec.sid) or profile.get("reasoningLevel")
                      or spec.effort or "").strip()
-        level = ZCodeKernel._pick_reasoning_level(rule, wanted)
+        model_rule = _find_personal_model_rule(conf, provider_id, model_id)
+        level = self._resolve_reasoning_level(
+            model_id=model_id,
+            api_type=str(api_config.get("type") or ""),
+            base_url=str(api_config.get("baseUrl") or ""),
+            wanted=wanted,
+            personal_model_rule=model_rule,
+        )
         conf["defaultModelSelection"] = {"providerId": provider_id, "modelId": model_id,
                                         "options": {"reasoningLevel": level}}
-        # 上下文窗口：优先改手动桶里匹配的那条；没有就补一条手动规则。
+        # 上下文窗口：先看现有手动桶 / 智能桶（互斥，绝不双写）；都没有时写进稀疏桶 providerModelRules。
         ctx = profile.get("contextWindow")
         if isinstance(ctx, (int, float)) and ctx > 0 or (
                 "contextWindow" in profile and ctx is None):
-            # ⚠️ 同一个 provider/model **不能同时**出现在智能桶与手动桶 ——
-            #   `rule-data-schema.ts:70-84` 的 superRefine 会直接判整份配置无效，
-            #   而失效后 CLI 只报「Select a model before sending a message」（实测，很难归因）。
-            #   所以顺序是：手动桶有就改手动桶 → 智能桶有就改智能桶 → 都没有才补一条手动规则。
+            # ⚠️ 同一个 provider/model **不能同时**出现在智能桶与手动桶（rule-data-schema.ts）；
+            #   且 `manualProviderModelRules` 要求全部能力字段必填，不能往里追加残缺对象。
             mc = conf.setdefault("modelConfigRules", {})
             buckets = (("manualProviderModelRules", mc.get("manualProviderModelRules") or []),
                        ("providerModelRules", mc.get("providerModelRules") or []))
@@ -756,18 +911,59 @@ class ZCodeKernel(base.Kernel):
                     properties = hit.setdefault("config", {}).setdefault("properties", {})
                     if isinstance(ctx, (int, float)) and ctx > 0:
                         properties["contextWindow"] = int(ctx)
-                    else:
+                    elif key == "providerModelRules":
+                        # manualProviderModelRules 的 properties.contextWindow 是必填正整数，不能删空。
                         properties.pop("contextWindow", None)
                     patched = True
                     break
             if not patched and isinstance(ctx, (int, float)) and ctx > 0:
-                manual = mc.get("manualProviderModelRules") or []
-                manual.append({"providerId": provider_id, "modelId": model_id,
-                               "config": {"enabled": True,
-                                          "properties": {"contextWindow": int(ctx)}}})
-                mc["manualProviderModelRules"] = manual
+                smart = mc.get("providerModelRules") or []
+                smart.append({"providerId": provider_id, "modelId": model_id,
+                              "config": {"properties": {"contextWindow": int(ctx)}}})
+                mc["providerModelRules"] = smart
         self._write_json(home / ".zcode" / "v2" / "provider_config.json", data)
         return True
+
+    def _resolve_builtin_provider_config_path(self) -> Optional[Path]:
+        """定位 ZCode 的 `zcode-builtin.json`（兼容环境变量、桌面版与单独提取的 CLI 布局）。"""
+        configured = (os.environ.get(BUILTIN_ENV) or "").strip()
+        if configured:
+            cand = Path(configured)
+            if cand.is_file():
+                return cand
+        candidates = []
+        for item in self._resolve_launcher():
+            p = Path(item)
+            low = str(item).lower()
+            if low.endswith(".cjs") or "zcode" in p.name.lower():
+                if len(p.parents) >= 3:
+                    candidates.append(p.parents[2] / DESKTOP_BUILTIN_REL)
+                if len(p.parents) >= 2:
+                    candidates.append(p.parents[1] / "config" / "provider" / "zcode-builtin.json")
+                candidates.append(p.parent / "config" / "provider" / "zcode-builtin.json")
+                candidates.append(p.parent / "provider" / "zcode-builtin.json")
+        for cand in candidates:
+            try:
+                if cand.is_file():
+                    return cand
+            except OSError:
+                continue
+        return None
+
+    def _resolve_reasoning_level(
+        self, *, model_id: str, api_type: str = "", base_url: str = "",
+        wanted: str = "", personal_model_rule: Optional[dict] = None,
+    ) -> str:
+        personal_values = _extract_reasoning_values(personal_model_rule)
+        if personal_values:
+            return self._pick_reasoning_level(personal_values, wanted)
+        builtin_values = _load_builtin_reasoning_values(
+            self._resolve_builtin_provider_config_path(),
+            model_id=model_id, api_type=api_type, base_url=base_url,
+        )
+        if builtin_values:
+            return self._pick_reasoning_level(builtin_values, wanted)
+        return self._pick_reasoning_level(personal_model_rule or {}, wanted)
 
     @staticmethod
     def _pick_reasoning_level(rule, wanted):
@@ -775,55 +971,36 @@ class ZCodeKernel(base.Kernel):
 
         为什么必须调：档位不被支持时，CLI 不是报「档位不支持」，而是把整个选择**丢掉**，
         然后按 registry 顺序去打内置 provider —— 表现成「模型选不到 / 套餐到期」，
-        完全看不出根因。真机两次踩到：
-          · deepseek-v4.1-flash-1017 的 optionSpecs.reasoningLevel 是 null（不声明档位），
-            给它写 "medium" ⇒ 选择被丢；写 "max" ⇒ 正常出回合；
-          · qwen4-max 只声明 ["high","xhigh","max"] ⇒ 写 "medium" 同样被丢。
+        完全看不出根因。
+          · deepseek-v4.1-flash 只声明 ["disabled","low","high","max"]（没有 medium）；
+          · 未知自定义模型命中兜底 `.*` 只声明 ["disabled","enabled"]（既无 medium 也无 max）；
+          · qwen4-max 只声明 ["high","xhigh","max"]。
 
-        规则：模型声明了合法值时优先用它（顺序 medium → high → 第一个）；
-              没声明时用 wanted，wanted 为空则用 "max"（实测该模型可用）。
+        规则：有合法值集合时按意图就近匹配（避免把开启推理映射成 disabled）；
+              完全无声明时用 wanted，wanted 为空则用 "max"。
         """
-        cfg = (rule.get("config") or {})
-        spec = ((cfg.get("optionSpecs") or {}).get("reasoningLevel") or {})
-        values = [str(v) for v in (spec.get("values") or []) if str(v).strip()]
+        values = _extract_reasoning_values(rule)
+        wanted_norm = str(wanted or "").strip()
         if values:
-            if wanted and wanted in values:
-                return wanted
-            for pref in ("medium", "high"):
+            if wanted_norm and wanted_norm in values:
+                return wanted_norm
+            pref_map = {
+                "": ("medium", "high", "enabled", "max", "low"),
+                "medium": ("high", "enabled", "low", "max"),
+                "high": ("high", "max", "enabled", "medium", "low"),
+                "xhigh": ("xhigh", "max", "high", "enabled", "medium"),
+                "max": ("max", "xhigh", "high", "enabled", "medium", "low"),
+                "low": ("low", "medium", "enabled", "high", "max"),
+                "disabled": ("disabled", "none", "low"),
+                "none": ("disabled", "none", "low"),
+                "off": ("disabled", "none", "low"),
+            }
+            for pref in pref_map.get(wanted_norm.lower(), ("high", "enabled", "medium", "max", "low")):
                 if pref in values:
                     return pref
-            return values[0]
-        return wanted or "max"
-
-    @staticmethod
-    def _write_cli_config(home, spec):
-        """运行配置（工具并发 / 权限 / hooks / 扩展开关）——隔离目录里的那一份。"""
-        cli_config = {
-            "features": {"mcp": bool(spec.mcp_file and spec.mcp_file.is_file()),
-                         "subagent": True, "memory": False, "skill": False},
-            "memory": {"use": False},
-            "plugins": {"enabled": False},
-            "skills": {"enabled": False},
-            "hooks": {"enabled": True},
-            "ui": {"locale": "zh-CN"},
-            "modelStream": {"idleTimeoutMs": 600000},
-            "permission": {"disallowedTools": [x for x in DISALLOWED_DEFAULT.split() if x]},
-        }
-        conc = (os.environ.get("FMA_TOOL_CONCURRENCY") or "").strip()
-        if conc.isdigit() and int(conc) > 0:
-            cli_config["toolConcurrency"] = {"maxConcurrency": int(conc)}
-        mcp_servers = ZCodeKernel._read_mcp(spec.mcp_file)
-        if mcp_servers:
-            cli_config["mcp"] = {"servers": mcp_servers}
-        hooks = ZCodeKernel._hook_config_static(spec)
-        if hooks:
-            cli_config["hooks"] = hooks
-        ZCodeKernel._write_json(home / ".zcode" / "cli" / "config.json", cli_config)
-
-    @staticmethod
-    def _hook_config_static(spec):
-        kernel = ZCodeKernel()
-        return kernel._hook_config(spec)
+            non_disabled = [v for v in values if v.lower() not in ("disabled", "none", "off")]
+            return non_disabled[0] if non_disabled else values[0]
+        return wanted_norm or "max"
 
     # ── 环境变量 ──
     def env_overrides(self, spec: base.CallSpec) -> dict:
@@ -848,16 +1025,14 @@ class ZCodeKernel(base.Kernel):
                 if personal.is_file():
                     env["ZCODE_PERSONAL_PROVIDER_CONFIG_FILE"] = str(personal)
         # 与 FMA_STAGE 配套：让 hook 侧脚本能按阶段归档（ZCode 的 hook stdin 也带 session 信息）。
-        # builtin provider 配置：桌面版把 CLI 装成 resources/glm/zcode.cjs 时，
-        # 它旁边没有 provider/zcode-builtin.json，必须显式指到 resources/config/provider/ 那份；
-        # 否则 CLI 直接以 1 退出并打印「无法定位 CLI ZCode Built-in Provider Config」（实测）。
+        # builtin provider 配置：桌面版或提取的 .cjs CLI 旁边没有 provider/zcode-builtin.json 时
+        # 必须显式指过去，否则 CLI 直接以 1 退出并打印「无法定位 CLI ZCode Built-in Provider Config」。
         if not (os.environ.get(BUILTIN_ENV) or "").strip():
-            for item in self._resolve_launcher():
-                if str(item).lower().endswith(".cjs"):
-                    cand = Path(item).parents[2] / DESKTOP_BUILTIN_REL
-                    if cand.is_file():
-                        env[BUILTIN_ENV] = str(cand)
-                    break
+            launcher = self._resolve_launcher()
+            if any(str(item).lower().endswith(".cjs") for item in launcher):
+                builtin_path = self._resolve_builtin_provider_config_path()
+                if builtin_path is not None:
+                    env[BUILTIN_ENV] = str(builtin_path)
         env["FMA_STAGE"] = spec.sid
         return env
 

@@ -80,6 +80,18 @@ class KernelAccountingTests(unittest.TestCase):
         self.assertEqual(summary["cost_reported_calls"], 0)
         self.assertEqual(summary["tokens_reported_calls"], 0)
 
+    def test_cost_row_records_model_id_from_model_profile_when_env_model_is_empty(self):
+        (self.root / "config").mkdir(parents=True, exist_ok=True)
+        (self.root / "config" / "model_profile.json").write_text(json.dumps({
+            "modelId": "DeepSeek-V4.1-Flash",
+            "provider": {"providerId": "fma", "apiType": "anthropic-messages",
+                         "baseUrl": "https://api.topzdc.click/v1", "apiKeyEnv": "ZCODE_API_KEY"},
+        }), encoding="utf-8")
+        self.server.MODEL = ""
+        self._record(usage={"input_tokens": 100, "output_tokens": 20}, tokens=120)
+        row = json.loads(self.server.COST_LOG.read_text(encoding="utf-8").splitlines()[0])
+        self.assertEqual(row["model"], "DeepSeek-V4.1-Flash")
+
 
 if __name__ == "__main__":
     unittest.main()

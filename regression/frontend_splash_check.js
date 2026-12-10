@@ -100,7 +100,8 @@ async function runCase(label, cfg, expectMain, failConfig) {
   const zcode = await runCase('开屏读取配置', { configured: false, missing: ['凭据'], profile }, false);
   const zcodeFields = zcode
     && zcode.get('cf_model').value === 'qwen-test'
-    && zcode.get('cf_zcode_base').value === 'https://provider.test/v1';
+    && zcode.get('cf_zcode_base').value === 'https://provider.test/v1'
+    && zcode.get('cf_zcode_api_type').value === 'openai-chat-completions';
   console.log((zcodeFields?'✓':'✗')+' ZCode 配置页显示 provider 档案');
   if(!zcodeFields) bad++;
   const splashScript=SCRIPT.slice(SCRIPT.indexOf('// 开屏页'),SCRIPT.indexOf('// SSE 只负责实时推送'));
@@ -128,6 +129,7 @@ async function runCase(label, cfg, expectMain, failConfig) {
     if(!ok) bad++;
     zcode.get('cf_model').value='saved-qwen';
     zcode.get('cf_zcode_base').value='https://saved.provider.test/v1';
+    zcode.get('cf_zcode_api_type').value='anthropic-messages';
     zcode.get('cf_zcode_key').value='saved-secret';
     zcode.get('cf_ctx').value='500000';
     await zcode.get('cf_save').onclick();
@@ -136,6 +138,7 @@ async function runCase(label, cfg, expectMain, failConfig) {
     const saved=savedBody.model==='saved-qwen'
       &&savedBody.provider_base_url==='https://saved.provider.test/v1'
       &&savedBody.provider_id==='provider-test'
+      &&savedBody.api_type==='anthropic-messages'
       &&savedBody.api_key==='saved-secret'
       &&savedBody.context_window===500000;
     console.log((saved?'✓':'✗')+' ZCode 保存发送 provider 档案表单值');

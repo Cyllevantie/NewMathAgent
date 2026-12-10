@@ -5350,6 +5350,23 @@ def _record_subagent(sid, data, sh):
         log("子agent 台账写入失败（" + type(exc).__name__ + "）：" + str(exc)[:120])
 
 
+def _active_model_name():
+    """读取当前生效的 ZCode 模型名（供日志与 cost.jsonl 记账使用）。"""
+    try:
+        prof = kernel_mod.zcode.load_model_profile(ROOT) or {}
+        model_id = str(prof.get("modelId") or "").strip()
+        if model_id and not kernel_mod.zcode._is_example_value(model_id):
+            return model_id
+    except Exception:
+        pass
+    if MODEL:
+        return MODEL
+    try:
+        return str(kernel_mod.ZCodeKernel.configuration_status(ROOT).get("model") or "")
+    except Exception:
+        return ""
+
+
 def _record_kernel_accounting(sh, sid, kern):
     """把这次调用的用量写进 cost.jsonl，并把 session_id 记进 sessions.json。
 
@@ -5372,7 +5389,7 @@ def _record_kernel_accounting(sh, sid, kern):
             "run_id": sh.get("workflow_run_id") or "",
             "sid": sid,
             "kernel": getattr(kern, "name", "?"),
-            "model": MODEL or "",
+            "model": sh.get("model") or _active_model_name() or MODEL or "",
             "tokens": sh.get("total_tokens"),
             "context_window": sh.get("context_window"),
             "context_used": sh.get("context_used"),
@@ -5457,9 +5474,19 @@ async def _call(prompt, sid, cap=None):
         log("⚠️ 未找到 " + kern.display + " 可执行文件（未安装 / 正在更新），本次调用放弃。")
         return (-1, kern.name + " not found", False)
     resume_session_id = _resume_session_for(sid)
+    active_model = MODEL
+    zmod = getattr(kernel_mod, "zcode", None)
+    if not active_model and zmod is not None:
+        try:
+            prof = zmod.load_model_profile(ROOT) or {}
+            cand = str(prof.get("modelId") or "").strip()
+            if cand and not zmod._is_example_value(cand):
+                active_model = cand
+        except Exception:
+            pass
     spec = kernel_mod.base.CallSpec(
         prompt=prompt, sid=sid, cwd=ROOT, root=ROOT,
-        model=MODEL, effort=STAGE_EFFORT,
+        model=active_model, effort=STAGE_EFFORT,
         agents_file=ROOT / "config" / "agents.json",
         mcp_file=STAGE_MCP.get(sid),
         schema_file=STAGE_JSON_SCHEMA.get(sid),
@@ -5499,6 +5526,7 @@ async def _call(prompt, sid, cap=None):
           #   否则会中断它正在等待的
           #   子 agent，等于把后台复核结果直接作废（正是历史 80 分钟空转要解决的问题）。
           "waits_bg": bool(getattr(kern, "waits_for_background", False)),
+          "model": active_model,
           "kernel": kern, "kernel_spec": spec, "kernel_env": kernel_env}
     task = asyncio.create_task(asyncio.to_thread(_kernel_worker, cmd, sh))
     pid = None
@@ -11998,9 +12026,15 @@ def _zcode_test_profile(req):
     if req and req.provider_name is not None and req.provider_name.strip():
         provider["providerName"] = req.provider_name.strip()
     if req and req.api_type is not None and req.api_type.strip():
-        provider["apiType"] = req.api_type.strip()
+        api_type = req.api_type.strip()
+        if api_type not in kernel_mod.zcode.VALID_API_TYPES:
+            raise HTTPException(
+                400,
+                f"provider.apiType 无效：{api_type}（可选：{', '.join(kernel_mod.zcode.VALID_API_TYPES)}）",
+            )
+        provider["apiType"] = api_type
     if req and "provider_base_url" in fields_set:
-        base_url = req.provider_base_url.strip()
+        base_url = kernel_mod.zcode._normalize_base_url(req.provider_base_url)
         if not base_url:
             raise HTTPException(400, "ZCode 连接测试需要填写 provider.baseUrl")
         try:
@@ -12013,7 +12047,7 @@ def _zcode_test_profile(req):
             raise HTTPException(400, "provider.baseUrl 不能使用示例占位值")
         provider["baseUrl"] = base_url
     elif req and req.provider_base_url is not None and req.provider_base_url.strip():
-        provider["baseUrl"] = req.provider_base_url.strip()
+        provider["baseUrl"] = kernel_mod.zcode._normalize_base_url(req.provider_base_url)
     if req and "context_window" in fields_set:
         if req.context_window is None:
             profile["contextWindow"] = None
@@ -12105,9 +12139,13 @@ def _run_zcode_prompt(prompt, *, timeout, sid_prefix, readonly=False,
             prepared_path = kernel._home_dir(spec) / ".zcode" / "v2" / "provider_config.json"
             prepared = kernel_mod.zcode._provider_configuration(prepared_path)
             expected_provider = profile.get("provider") if isinstance(profile.get("provider"), dict) else {}
+            expected_base_url = kernel_mod.zcode._normalize_base_url(expected_provider.get("baseUrl") or "")
+            prepared_base_url = kernel_mod.zcode._normalize_base_url(prepared.get("base_url") or "")
+            expected_api_type = str(expected_provider.get("apiType") or "").strip()
             if (not prepared.get("has_api_key")
                     or prepared.get("model_id") != str(profile.get("modelId") or "").strip()
-                    or prepared.get("base_url") != str(expected_provider.get("baseUrl") or "").strip()
+                    or prepared_base_url != expected_base_url
+                    or (expected_api_type and prepared.get("api_type") != expected_api_type)
                     or (expected_provider.get("providerId")
                         and prepared.get("provider_id") != str(expected_provider.get("providerId")))):
                 raise RuntimeError("隔离配置未包含本次测试指定的模型、端点和凭据")
@@ -12338,12 +12376,19 @@ async def set_model_profile(req: ModelProfileReq):
         provider = {}
         data["provider"] = provider
     for field, key in ((req.provider_id, "providerId"),
-                       (req.provider_name, "providerName"),
-                       (req.api_type, "apiType")):
+                       (req.provider_name, "providerName")):
         if field is not None and field.strip():
             provider[key] = field.strip()
+    if req.api_type is not None and req.api_type.strip():
+        api_type = req.api_type.strip()
+        if api_type not in kernel_mod.zcode.VALID_API_TYPES:
+            raise HTTPException(
+                400,
+                f"provider.apiType 无效：{api_type}（可选：{', '.join(kernel_mod.zcode.VALID_API_TYPES)}）",
+            )
+        provider["apiType"] = api_type
     if req.provider_base_url is not None:
-        base_url = req.provider_base_url.strip()
+        base_url = kernel_mod.zcode._normalize_base_url(req.provider_base_url)
         if base_url:
             try:
                 parsed = urlparse(base_url)
@@ -12398,6 +12443,7 @@ async def set_model_profile(req: ModelProfileReq):
             "context_window": data.get("contextWindow"),
             "reasoning_level": data.get("reasoningLevel") or "",
             "provider_base_url": (data.get("provider") or {}).get("baseUrl") or "",
+            "api_type": (data.get("provider") or {}).get("apiType") or "",
             "api_key_env": (data.get("provider") or {}).get("apiKeyEnv") or "ZCODE_API_KEY",
             "api_key_present": bool((os.environ.get((data.get("provider") or {}).get("apiKeyEnv") or "ZCODE_API_KEY") or "").strip()),
             "isolate": bool(data.get("isolate", True)),
