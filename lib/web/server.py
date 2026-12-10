@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""NewMathAgent Web 驱动：以 ZCode CLI 逐阶段驱动 skill 链。
+"""NewMathAgent Web 驱动：以 headless claude -p 逐阶段驱动 skill 链。
 FastAPI + SSE；阶段编排 + 门禁回退；可复用 reports 断点续跑。
 用法: python server.py [--port 8901]   （在 new math agent 根目录下启动）
 """
-import asyncio, atexit, ctypes, hashlib, io, json, math, os, re, shutil, stat, subprocess, sys, threading, time, uuid
+import asyncio, atexit, ctypes, hashlib, io, json, os, re, shutil, stat, subprocess, sys, threading, time, uuid
 import webbrowser   # 整链跑完时把 ⑯ 的 demo 用系统默认浏览器打开（见 `_open_demo_page`）
 from ctypes import wintypes
 from urllib.parse import urlparse
@@ -24,7 +24,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from lib.visualization.evidence import audit as audit_figures
 from lib import check_coverage
 from lib.web import kernel as kernel_mod
-from lib.web.kernel.process import collect_process_output
 
 
 def _figure_check_coverage(checker, *, data=None, returncode=0, error=None):
@@ -472,6 +471,8 @@ import check_innovation
 import content_quality, upstream_review, workflow_quality, arbitrator, assistant
 import implementation_contract as impl_contract
 import upload_guard                      # 上传路径/体量守卫（纯函数，见 lib/web/upload_guard.py）
+# 去哪儿找 claude 可执行文件 —— 实现单独一个模块，好让 `runtime/doctor.py` 共用（无副作用）
+from claude_bin import find_claude, explain as explain_claude
 from receipt_ledger import receipt_ledger_issues
 from content_quality import (enforce as enforce_content, REQUIRED as CONTENT_CHECKS,
                              TARGETS as CONTENT_TARGETS, task_contract_issues,
@@ -479,15 +480,32 @@ from content_quality import (enforce as enforce_content, REQUIRED as CONTENT_CHE
                              ZONES, ZONE_OF, ZONE_RANK, ZONE_NAMES,
                              stage_zone, is_cross_zone_backward)
 
-# 项目自己的模型配置：`.env` 中保存 ZCode provider 密钥和运行参数。
+# 项目自己的模型配置：`.env`
+
+# 模型、地址、密钥来自项目根目录的 `.env`：启动时读进来塞进 `os.environ`，
+# 调 `claude -p` 时再以 `--settings` 一并递给子进程（`_model_settings_args`）。
+# **两条缺一不可**：CLI 读的是它自己的 settings 链，用户级 `~/.claude/settings.json`
+# 里的 `env` 块压得过继承来的环境变量 ⇒ 只塞环境变量时，`.env` 里那把钥匙**从未被用过**，
+# 而链照样跑得出结果（用的是别人的凭据），查起来极难。
+#
+# 为什么需要它：不读 `.env` 时，`_call()` 里 `env = os.environ.copy()` 起的 `claude -p`
+# 只能拿**这台机器**上 Claude CLI 自己的登录与设置（`~/.claude/`）——换台机器/Runner
+# 就跑不起来，而且"现在到底在用哪个模型、打哪个地址"在仓库里**看不见**。
+# 有了 `.env`，配置**跟着这个仓库走**，且面板/日志里能看见（密钥打码）。
 DOTENV = ROOT / ".env"
-_DOTENV_KNOWN = ("ZCODE_API_KEY", "WEBDRIVER_ZCODE", "WEBDRIVER_MODEL",
-                 "FMA_EFFORT", "FMA_ZCODE_MODE",
+# 只认识这几个名字（Claude Code CLI 自己的变量名）—— 不另造一套别名，
+# 免得"填了没生效"这种最难查的故障。
+_DOTENV_KNOWN = ("ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY",
+                 "ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL",
+                 "ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL",
+                 "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_FABLE_MODEL",
+                 "CLAUDE_CODE_SUBAGENT_MODEL",
                  # 出站代理策略，见下面「出站代理」那段
                  "FMA_API_PROXY", "FMA_NO_PROXY_EXTRA",
                  # 阶段技能隔离（默认 1；调试项目 Skill 工具时设 0）
-                 "FMA_DISABLE_SKILLS", "FMA_ZCODE_DISALLOWED",
-                 "FMA_ZCODE_WORKFLOW_MODE", "ZCODE_PERSONAL_PROVIDER_CONFIG_FILE")
+                 "FMA_DISABLE_SKILLS",
+                 # claude 可执行文件的显式路径（不填就按 ~/.vscode 等目录动态找，见 _find_claude）
+                 "WEBDRIVER_CLAUDE")
 
 
 def _load_dotenv(path=None):
@@ -533,7 +551,7 @@ def _load_dotenv(path=None):
             #   不加这一步，`.env.example` 里那一批"取消注释就能用"的行会出错 ——
             #   例如 `# FMA_STALL_SILENT=300        # 判假死` 取消注释后，注释会被算进值
             #   ⇒ 数字解析失败退回默认（以为设了 300，其实没有）；
-            #   更糟的是 `WEBDRIVER_MODEL=x # 主力模型` ⇒ 模型名带着注释去调用，直接失败且看不出原因。
+            #   更糟的是 `ANTHROPIC_MODEL=x # 主力模型` ⇒ 模型名带着注释去调用，直接失败且看不出原因。
             #   规则照 POSIX dotenv 惯例：`#` **只有前面有空白**时才算注释（`a#b` 是值本身）。
             v = re.split(r"\s+#", v, 1)[0].strip()
         if not k:
@@ -561,18 +579,46 @@ def _mask_key(v):
     return (v[:4] + "…" + v[-2:]) if len(v) > 10 else ("（已设）" if v else "（未设）")
 
 
+def _model_config_note():
+    """给人看的一行：现在用的是哪套配置（**密钥打码**）。"""
+    # 三种来源要分清：`.env` 在、但它每一条都被环境里已有的值挡回去时，
+    #   不能报成"没有 .env"，否则日志会一直显示"没有 .env"，而文件明明在
+    #   （VSCode 跑的子进程环境里就自带 ANTHROPIC_BASE_URL）。
+    if _DOTENV_KEYS:
+        src = f"项目 `.env`（{DOTENV.name}）"
+    elif DOTENV.is_file():
+        src = f"项目 `.env` 在，但里面的键环境里已有 ⇒ **以环境为准**"
+    else:
+        src = "机器上的 Claude CLI 配置（没有 .env）"
+    parts = [f"ANTHROPIC_BASE_URL={os.environ.get('ANTHROPIC_BASE_URL') or '（未设，用 CLI 默认）'}",
+             f"ANTHROPIC_MODEL={os.environ.get('ANTHROPIC_MODEL') or '（未设，用 CLI 默认）'}"]
+    key = os.environ.get("ANTHROPIC_AUTH_TOKEN") or os.environ.get("ANTHROPIC_API_KEY")
+    parts.append(f"密钥={_mask_key(key)}")
+    return f"🧩 模型配置来源：{src}；" + "；".join(parts)
+
+
+#: 配置页认的三件套（与 `.env.example`、`regression/test_local_decoupling.py` 同一份口径）
+_MODEL_KEYS = ("ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_MODEL")
+
+
 def _model_config_status():
-    """Return the single ZCode kernel's model-profile configuration status."""
-    status = kernel_mod.ZCodeKernel.configuration_status(ROOT)
-    return {**status, "kernel": "zcode", "note": _zcode_model_config_note(status)}
+    """开屏配置页要的"配好没有"。**密钥只回打码值，绝不回明文。**
 
-
-def _validate_dotenv_values(values):
-    for key, value in values.items():
-        if value is None:
-            continue
-        if len(str(key).splitlines()) > 1 or len(str(value).splitlines()) > 1:
-            raise ValueError(f"配置值不能包含换行：{key}")
+    判据只看**生效值**，不看文件：`.env` 只是一个来源，`:95-96` 的规则是"已存在的环境变量
+      优先"（VSCode 集成终端就是带着 `ANTHROPIC_*` 起来的）。文件里写了、环境把它挡回去时，
+      真实生效的**不是**文件那份 —— 所以"配好了"必须以 `os.environ` 为准，否则配置页会说
+      "配好了"而实际用的是别的。
+    """
+    key = os.environ.get("ANTHROPIC_AUTH_TOKEN") or os.environ.get("ANTHROPIC_API_KEY")
+    missing = [k for k in _MODEL_KEYS
+               if not (key if k == "ANTHROPIC_AUTH_TOKEN" else os.environ.get(k))]
+    return {"configured": not missing, "missing": missing,
+            "base_url": os.environ.get("ANTHROPIC_BASE_URL") or "",
+            "model": os.environ.get("ANTHROPIC_MODEL") or "",
+            "has_key": bool(key), "key_masked": _mask_key(key),
+            "dotenv_exists": DOTENV.is_file(),
+            "blocked_by_env": bool(DOTENV.is_file() and not _DOTENV_KEYS),
+            "note": _model_config_note()}
 
 
 def _write_dotenv_keys(values):
@@ -587,12 +633,21 @@ def _write_dotenv_keys(values):
          静默删光，还回一句"已保存"。
       ② **原子写**：写同目录临时文件再 `os.replace`。`.env` 里是唯一一份密钥，写一半崩就没了。
       ③ **值里不许有换行/回车**：值会被原样拼成 `键=值`，一个换行就能在文件里**伪造出**任意
-         配置键（允许 `.env` 配置 ZCode 启动器路径和个人 provider 文件路径）。
+         配置键（能注入 `WEBDRIVER_CLAUDE=<任意 exe>`，下次启动 `_find_claude()` 指哪用哪）。
          键名同理（现在是硬编码三件套，防的是将来加键时手滑）。
     """
-    # 判据必须与**读取端**一致：`_load_dotenv` 用 `text.splitlines()` 切行，而
-    #   `str.splitlines()` 认的不止 `\r\n`。所以以切完仍是一行作为唯一判据。
-    _validate_dotenv_values(values)
+    for k, v in values.items():
+        if v is None:
+            continue
+        # 判据必须与**读取端**一致：`_load_dotenv` 用 `text.splitlines()` 切行，而
+        #   `str.splitlines()` 认的不止 `\r\n` —— 还有 `\x0b \x0c \x1c \x1d \x1e \x85
+        #      `（只挡 `\r\n` 时，
+        #   值里塞一个 `\x0c` 照样能在 .env 里伪造出 `WEBDRIVER_CLAUDE=…` 那样的独立键，
+        #   而下次启动 `_find_claude()` 指哪用哪）。
+        #   所以直接拿"切完之后还是不是一行"当判据，别自己列字符集 —— 以后读取端改口径，
+        #   这里自动跟着走，不会再漂。
+        if len(str(k).splitlines()) > 1 or len(str(v).splitlines()) > 1:
+            raise ValueError(f"配置值不能包含换行：{k}")
     bom = False
     if DOTENV.is_file():
         raw = DOTENV.read_bytes()                                     # 见 ①：读不出来就让它抛
@@ -620,11 +675,8 @@ def _write_dotenv_keys(values):
     text = "\n".join(out) + "\n"
     tmp = DOTENV.with_name(DOTENV.name + "." + uuid.uuid4().hex[:8] + ".tmp")
     # 原文件有 BOM 就带回去（`utf-8-sig` 读会把它吃掉，写的时候得自己补）
-    try:
-        tmp.write_bytes((("﻿" if bom else "") + text).encode("utf-8"))
-        os.replace(tmp, DOTENV)                  # 见 ②：原子替换
-    finally:
-        tmp.unlink(missing_ok=True)
+    tmp.write_bytes((("﻿" if bom else "") + text).encode("utf-8"))
+    os.replace(tmp, DOTENV)                      # 见 ②：原子替换
     return sorted(done)
 
 
@@ -635,10 +687,10 @@ def _write_dotenv_keys(values):
 # 策略是**反过来的** —— 把 API 主机从代理里**摘出去**。
 #
 # 为什么要按主机摘代理 —— 卡在「谁读环境变量、谁读注册表」不一致：
-#   · ZCode（Node/undici）**不读** Windows 系统代理（注册表 ProxyEnable=1、
+#   · `claude -p`（Node/undici）**不读** Windows 系统代理（注册表 ProxyEnable=1、
 #     ProxyServer=127.0.0.1:7897，Clash 的「系统代理」开关改的就是它），只读 HTTPS_PROXY
 #     这类**环境变量** ⇒ 环境里没有就直连 ⇒ 梯子开不开都通。
-#     在终端里直接运行 ZCode 也遵循这套代理行为。
+#     在终端里手敲 claude 一直好使，就是因为走的是这条路，不是运气。
 #   · Python（urllib/requests）**读**注册表：本机 `urllib.request.getproxies()` 会返回
 #     `{'https': 'http://127.0.0.1:7897', ...}`（环境变量一个都没有）⇒ 梯子一关、7897 没人听，
 #     就是 connection refused。驱动自己、以及阶段 agent 跑的 Python 脚本都在这条路上。
@@ -646,10 +698,10 @@ def _write_dotenv_keys(values):
 #     注册表来的代理）⇒ 正确做法是**只把 API 主机摘出代理**，外网搜索照旧走梯子。
 #
 # 两条实现约束：
-#   ① 不许把厂商域名（如 `api.deepseek.com`）**硬编码**进来。ZCode endpoint 由已物化配置
-#      里的 `provider.baseUrl` 提供。硬编码一个域名 = **换端点那天
-#      静默失效**（新端点悄悄走梯子，梯子一关又是 connection refused）。
-#   ② 光改子进程那一次 `env` 拷贝不够 ⇒ **驱动自己跑的 Python 没被保护**（上面第二条）。
+#   ① 不许把厂商域名（如 `api.deepseek.com`）**硬编码**进来。端点由 `.env` 里的
+#      `ANTHROPIC_BASE_URL` 显式配置，硬编码一个域名 = **换端点那天静默失效**
+#      （新端点悄悄走梯子，梯子一关又是 connection refused）。要从配置推导。
+#   ② 光改 claude 子进程那一次 `env` 拷贝不够 ⇒ **驱动自己跑的 Python 没被保护**（上面第二条）。
 #      所以策略要写在模块级 `os.environ` 里，整棵进程树一致。
 # 放模块级而不放 `__main__`：要覆盖"驱动 spawn 的 Python 工具"，就得改自身的 `os.environ`；
 # 而 agent `from server import STAGES` 时跟着改一遍是**无害**的（只往 NO_PROXY 加主机）。
@@ -662,7 +714,7 @@ def _api_proxy_mode():
     """出站代理策略（`.env` 里的 `FMA_API_PROXY`）：
 
       · `auto`（默认）：**API 端点直连**，其余（外网搜索等）照旧走系统/环境代理；
-      · `system`：一个字节都不改 —— 与直接运行 ZCode 时一致，代理按环境变量配置；
+      · `system`：一个字节都不改 —— 和你在终端里直接敲 `claude` 完全一致，梯子怎么设就怎么走；
       · `off`：`NO_PROXY=*`，**所有**出站都直连（没梯子、或不想让任何东西走代理时用）。
     """
     m = (os.environ.get("FMA_API_PROXY") or "auto").strip().lower()
@@ -670,15 +722,8 @@ def _api_proxy_mode():
 
 
 def _api_direct_hosts(base_url=None):
-    """从当前内核端点推出「该直连的主机」——**不写死任何厂商域名**。"""
-    if base_url is None:
-        base_url = globals().get("_ACTIVE_API_BASE_URL")
-        if base_url is None:
-            try:
-                base_url = kernel_mod.ZCodeKernel.configured_api_base_url(ROOT)
-            except Exception:
-                base_url = ""
-    url = base_url or ""
+    """从 `ANTHROPIC_BASE_URL` 推出「该直连的主机」——**不写死任何厂商域名**。"""
+    url = base_url if base_url is not None else os.environ.get("ANTHROPIC_BASE_URL", "")
     try:
         host = (urlparse(url or "").hostname or "").strip().lower()
     except ValueError:
@@ -735,7 +780,7 @@ def _apply_proxy_policy(env=None, base_url=None):
 
 
 def _mask_proxy_url(v):
-    """代理地址里可能带 `user:pass@`，日志中将凭据遮盖。"""
+    """代理地址里可能带 `user:pass@`（公司代理常见）—— 日志会被翻，把凭据打掉（同 `_model_config_note`）。"""
     v = str(v or "")
     if "@" in v:
         pre, _, post = v.partition("@")
@@ -761,7 +806,7 @@ def _detected_proxy():
     return ""
 
 
-def _proxy_note(base_url=None, source=None):
+def _proxy_note():
     """给人看的一行：这一轮 API 到底走不走梯子。
 
     为什么值得单列一行：这类故障的症状是"梯子开着/关着时好时坏"，而原因藏在
@@ -775,25 +820,45 @@ def _proxy_note(base_url=None, source=None):
         return f"🌐 网络：策略=system（一个字节都不改，完全跟随环境）{tail}"
     if mode == "off":
         return f"🌐 网络：策略=off（NO_PROXY=*，所有出站都直连）{tail}"
-    hosts = _proxy_policy_hosts(base_url) if base_url is not None else _proxy_policy_hosts()
+    hosts = _proxy_policy_hosts()
     if not hosts:
-        endpoint = source or "ZCode provider.baseUrl"
-        return (f"🌐 网络：策略=auto，但 `{endpoint}` 没设（或没解析出主机）"
-                "⇒ **没给任何主机摘代理**；需要时配置 ZCode provider endpoint 或 `FMA_NO_PROXY_EXTRA`"
-                f"{tail}")
-    src = source or ("ZCode provider.baseUrl" if _api_direct_hosts() else "FMA_NO_PROXY_EXTRA")
+        return ("🌐 网络：策略=auto，但 `ANTHROPIC_BASE_URL` 没设（或没解析出主机）"
+                "⇒ **没给任何主机摘代理**；要的就是这个就没事，不是的话填 `ANTHROPIC_BASE_URL` "
+                f"或 `FMA_NO_PROXY_EXTRA`{tail}")
+    src = "ANTHROPIC_BASE_URL" if _api_direct_hosts() else "FMA_NO_PROXY_EXTRA"
     return f"🌐 网络：策略=auto；API 直连名单 [{', '.join(hosts)}]（来自 {src}）{tail}"
 
 
+_apply_proxy_policy()
+
+
+def _find_claude():
+    """动态发现 claude(.exe)。**实现在 `lib/web/claude_bin.py`**。
+
+    为什么单独成一个模块：`runtime/doctor.py`（新机器上第一个该跑的自检）也要报 claude
+    的情况，而本文件是在 **import 期**发现找不到就地退出的 ⇒ 分开实现会撞出"doctor 全绿、
+    驱动却起不来"这种最难查的组合。共用同一份实现后，doctor 也能报出
+    "去哪儿找过、为什么没找到"。
+
+    这里保留这个名字：`_find_claude` 是对外契约（回归用例直接调 `server._find_claude`），
+    且 `_call()` 每次 spawn 都现取一次（扩展更新会换目录名，缓存会过期）。
+    """
+    return find_claude()
+
+CLAUDE = _find_claude()
+if CLAUDE is None:
+    raise SystemExit(explain_claude())
 REPORTS = ROOT / "reports"; REPORTS.mkdir(exist_ok=True)
 LOG_DIR = ROOT / "runtime"; LOG_DIR.mkdir(exist_ok=True)
 
-MODEL = os.environ.get("WEBDRIVER_MODEL", "")          # 空 = 用 ZCode 档案中的模型
+MODEL = os.environ.get("WEBDRIVER_MODEL", "")          # 空=用 claude 默认（取 CLI 自己的配置）
 # 阶段推理档位：默认 max；可用 FMA_EFFORT=low/medium/high/xhigh/max 覆盖。
 # 某些代理环境下 effort 档位可能没有可观测差异；这里仍统一用 max，保证行为一致。
 STAGE_EFFORT = (os.environ.get("FMA_EFFORT", "max") or "max").strip().lower()
 if STAGE_EFFORT not in ("low", "medium", "high", "xhigh", "max"):
     STAGE_EFFORT = "max"
+PERMS = os.environ.get("WEBDRIVER_PERMS", "bypass")     # bypass|acceptEdits
+
 # 阶段链（与 skills/ 一致）
 
 STAGES = [
@@ -888,7 +953,6 @@ state = {"running": False, "stopping": False, "run_id": None, "cur": None,
          "stages": {s["id"]: "idle" for s in STAGES},
          "stage_t": {s["id"]: {"elapsed": 0.0, "start": None} for s in STAGES},
          "progress": {"done": 0, "total": len(STAGES)}, "rounds": {},
-         "cost_by_stage": {},
          "run_start": None, "elapsed_base": 0.0, "run_completed": False,
          "halt_gate": False, "halt_reason": "",
          # start_index：本轮 **从第几个阶段起跑**（`/api/start` 带 `from_stage` 时置）。
@@ -981,7 +1045,7 @@ async def no_store(request, call_next):
     不触发预检，因此任意网页都能在本服务开着时向 127.0.0.1:8901 发 POST。
     带 `Origin: http://evil.example` 的 `POST /api/upload`（multipart）与
     `POST /api/problem-text` 都会被受理 —— 也就是可以把 `request/problem.md` 整体换掉，
-            而链随后以 ZCode yolo 模式把题面交给阶段 agent。
+    而链随后以 bypass 权限把题面喂给 agent。
     规则：**不带 Origin/Referer 的放行**（curl/CLI/脚本都不带），带了就必须是本机。
     """
     if request.method not in ("GET", "HEAD", "OPTIONS"):
@@ -1202,12 +1266,12 @@ def prompt_for(stage):
 只做该阶段，不要跳级、不要动其它阶段的产出。完成后按该 SKILL.md 要求写报告。
 输入契约（若存在）来自 reports/ 下前序报告；README.md 里有每个报告含义。"""
     # 技能边界：项目自己的阶段技能是 `skills/<name>/SKILL.md` 文件，不是用户级 Skill 工具。
-    # 技能边界：项目自己的阶段技能是 `skills/<name>/SKILL.md` 文件，不依赖 CLI 技能发现。
-    #   把这条写死进每个阶段，避免“本机恰好装了 scibox-diagram 之类”
+    # 技能边界：项目自己的阶段技能是 `skills/<name>/SKILL.md` 文件，不是 Claude 的
+    #   用户级 Skill 工具。把这条写死进每个阶段，避免“本机恰好装了 scibox-diagram 之类”
     #   时 agent 改走另一套做法（会踩环境依赖坑）。
     base += ("\n\n【技能边界】本阶段的全部做法依据都在工作区 `skills/` 下；"
              "需要某个技能时**直接读 `skills/<name>/SKILL.md`**。"
-             "禁止调用、读取或模仿工作区以外的技能，也禁止调用任何项目外 skill。"
+             "禁止调用、读取或模仿用户级 `~/.claude/skills` 下的技能，也禁止调用任何项目外 skill。"
              "如果本机没有某个技能，按仓库内对应 SKILL.md 的兜底路径做，不要去找替代技能。")
     # 所有阶段统一硬红线：禁止从 Git 历史恢复用户已删除的归档/历史文件。
     #   这条不是某一个 SKILL 的局部纪律 —— 阶段 agent 可能用 `git show HEAD:...`
@@ -1218,13 +1282,13 @@ def prompt_for(stage):
              "只能读取当前工作区文件；用户已经删除的归档不得用 git 恢复，"
              "历史版本也不得作为本轮结论、模型结构或探针内核的依据。"
              "需要规范/文献时读 skills/ 与 docs/，不要读 Git 历史。")
-    # Workflow 是后台任务，结束回合不会取消它；交卷时还挂着，ZCode 就不会退出。
+    # Workflow 是后台任务，结束回合不会取消它；交卷时还挂着，`claude -p` 就不退出。
     #   报告已写完、后台还留着 verify agent 时，阶段会继续空转，日志里只有
     #   每 10 分钟一条「自动延长」。所有阶段统一注入，别只写在 ⑧ 的 SKILL 里。
     base += ("\n\n【后台 Workflow 必须收尾】`Workflow` 工具调用后会在后台继续跑，"
              "**结束回合不会取消它**。如果你用它做交叉复核/验证，必须在写最终报告、输出最终答复"
              "**之前**等它结束（收到完成通知，或 journal 里 `started` 条数 == `result` 条数）；"
-             "等不及就显式 `TaskStop` 取消。交卷时还留着后台 Workflow ⇒ ZCode 不会退出；"
+             "等不及就显式 `TaskStop` 取消。交卷时还留着后台 Workflow ⇒ `claude -p` 不会退出；"
              "驱动会在「回合结束 + 报告落盘 + 600 秒没有主 agent 输出」后强制结束进程树并按正常完成收尾，"
              "剩下没回来的复核结果**直接作废**（面板锁存在时不收）。"
              "后台 Agent 子任务同理：要么等它回来，要么显式停掉，不要留给下一轮。")
@@ -1946,7 +2010,7 @@ def prompt_for(stage):
              "要停自己的后台任务只用 TaskStop；它之后底层子进程还在跑是正常的、不归你管。"
              "**你自己起的真跑飞的进程**是唯一例外，且只能「按 pid、且先读 runtime/driver.pid 跳过它」"
              "（读不到那个文件 ⇒ 一个都不杀）—— 完整三步见 skills/_references/stage_discipline.md 第七节。")
-    log("启动阶段 " + sid + "（内核 ZCode）")
+    log("启动阶段 " + sid + "（内核 " + kernel_mod.kernel_name() + "）")
     return base
 
 def _artifact_ok(stage):
@@ -2170,8 +2234,8 @@ def _gate_logic_fingerprint():
 #   从"163 分钟"降成"面板上一行蓝条"。这个不对称消失之后，就该往"真"的方向靠 ——
 #   漏一条的代价（拿着旧判据静默判过）一点没变，多一条的代价却没了。
 #
-# 表的依据 = **开发会话原始记录里的每一次工具调用**（`tmp/deps_classify.py` 读取
-# 本工作区对应的会话记录，**含 PowerShell/Grep/Glob**）。
+# 表的依据 = **会话原始记录里的每一次工具调用**（`tmp/deps_classify.py` 读
+# `~/.claude/projects/<本工作区>/*.jsonl`，**含 PowerShell/Grep/Glob**）。
 #   **别拿只记七个工具名的旧日志当依据**：那种日志里 `PowerShell` 的调用一条都没有
 #      （当前渲染器对每个 `tool_use` 都记；白名单已删）。按旧日志挖出来的结论是残的。
 #   按完整记录重挖 + 分类（`tmp/deps_classify.py`：`Get-Item`/`Test-Path`/列目录这类
@@ -2423,7 +2487,7 @@ _REFERENCE_USERS = {f: users | _REFERENCE_USERS_DEFAULT
 # 自证**」）。⑭ 的输入里 ⑬ 的返修记录同理 —— 那是 ~2h 一次的空跑。
 #
 # 摘的依据与纪律（与上面两张表同一套，`tmp/deps_classify.py` 那条线）：
-#   依据 = **开发会话原始记录里的每一次工具调用**（按本工作区归档的会话记录），
+#   依据 = **会话原始记录里的每一次工具调用**（`~/.claude/projects/<本工作区 slug>/*.jsonl`），
 #   不是 `web_run.log`（那份只记 7 个工具名，是残的）。
 #   统计口径（"提过这个报告名"的调用次数 / 该阶段可认身份的会话数）：
 #     ① ⑬ fix（4 个会话）：只碰自己的 FIX_REPORT.md。
@@ -2676,7 +2740,7 @@ def _input_split(stage):
     - `artifacts`（返回第 1 项）——**产物所基于的事实**：题面/数据/plan/前序阶段的报告/
       code/结果/解释器环境。变了 ⇒ 产物真的可能过期，**必须重做**。
     - `instructions`（返回第 2 项）——**做法要求**：本阶段的 SKILL、`_references`、工作区说明
-      `AGENTS.md`、驱动发给它的注入指令、各模块与规范文档。变了 ⇒ 产物**可能**
+      `CLAUDE.md`/`AGENTS.md`、驱动发给它的注入指令、各模块与规范文档。变了 ⇒ 产物**可能**
       要按新要求重做 —— 但「要不要」是**价值判断**，驱动判不了：改一个错别字和改一条门禁
       规则，在字节层面一模一样。
 
@@ -2705,7 +2769,7 @@ def _input_split(stage):
 
     # instructions：做法要求
 
-    ins = ["skills/" + stage["skill"], "AGENTS.md"]
+    ins = ["skills/" + stage["skill"], "CLAUDE.md", "AGENTS.md"]
     # `skills/_references` **按文件**给，不再是整目录—— 见 _REFERENCE_USERS
     #   上面那段：整目录进指纹会让该目录下任何一次编辑命中**全部 16 个阶段**，而门禁不享受
     #   stale 宽待 ⇒ 改一条只管论文措辞的规矩也要把 ③⑤ 拖起来真重判。
@@ -2784,7 +2848,7 @@ def _later_paper_owner(stage, owners=None):
 
     = 「论文此后又被合法打磨过（⑬ 按判词返修 / ⑭ 排版与版式）」这件事的机器判据。
     只比**事实半份**（`artifacts` + `outputs`），**不比 `instructions`** —— 改一条共享的做法
-    要求（`AGENTS.md`）不该让这条失效；与 `_taken_over_by` 用的是同一套判据。
+    要求（`CLAUDE.md`）不该让这条失效；与 `_taken_over_by` 用的是同一套判据。
 
     为什么要有它：⑩⑪⑫ 是**内容判官**，它们判完就是内容定稿；
       之后 ⑫⑬⑭ 只打磨措辞与版式，却因为「它读的那个 `paper/sections/*.tex` 字节变了」被
@@ -3711,8 +3775,8 @@ def _snapshot_pids():
     return procs
 
 def _tree_cpu_seconds(pid):
-    """阶段进程树的累计 CPU 秒。计算子进程在烧 CPU 时也算“活着”，
-    避免内核等待本地长计算时被误判假死。取不到则退回只看单进程。"""
+    """进程树(claude + 它 spawn 的全部子进程)的累计 CPU 秒。计算子进程在烧 CPU 时也算"活着"，
+    避免 claude 空闲等本地长计算却被误判假死。取不到则退回只看单进程。"""
     try:
         procs = _snapshot_pids()
         desc = set()
@@ -3738,68 +3802,122 @@ def _kill_tree(pid):
     except Exception:
         pass
 
-def _selected_api_endpoint():
-    """Return the active ZCode endpoint and its diagnostic label."""
-    return kernel_mod.ZCodeKernel.configured_api_base_url(ROOT), "ZCode provider.baseUrl"
+# claude 调用（线程读 stdout + 异步看门狗判活/强杀）
+
+#: 模型相关环境变量：全部要随 `--settings` 递进去，否则用户级
+#: `~/.claude/settings.json` 的 `env` 会压过子进程环境。
+#: API_KEY 与 AUTH_TOKEN 二选一；子 agent / 后台小活也必须由项目配置，
+#: 不能靠“本机恰好有这么一份 settings”。
+MODEL_ENV_KEYS = (
+    "ANTHROPIC_BASE_URL",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_MODEL",
+    "ANTHROPIC_SMALL_FAST_MODEL",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL",
+    "ANTHROPIC_DEFAULT_FABLE_MODEL",
+    "CLAUDE_CODE_SUBAGENT_MODEL",
+)
 
 
-_ACTIVE_API_BASE_URL, _ACTIVE_API_SOURCE = _selected_api_endpoint()
-_apply_proxy_policy(base_url=_ACTIVE_API_BASE_URL)
+def _model_settings_args(env, project_keys=None):
+    """把项目 `/.env` 里的模型键做成 `--settings` 的两个参数。
+
+    为什么**只**放子进程 env 不管用（实测）：`claude` 读的是**它自己的
+      settings 链**，用户级 `~/.claude/settings.json` 里的 `env` 块压得过继承来的环境变量。
+      把 `ANTHROPIC_BASE_URL` 指到一个本地监听再 spawn，claude **一个请求都不发**、
+      照样把话答完 —— 也就是说 `.env` 里那把钥匙从来没被用过（面板上「测试连接」通了、
+      真跑也出结果，走的却全是 settings 里那套）。命令行 `--settings` 是唯一压得过它的
+      通道：同一把令牌，从这里递进去才会真的出现在请求头上。
+
+    **档位别名只认 `.env` 里写过的键**（`_DOTENV_KEYS`）：驱动进程可能继承 Claude Code
+      自己的用户级 env（本机 `~/.claude/settings.json` 就有 `ANTHROPIC_DEFAULT_*` /
+      `CLAUDE_CODE_SUBAGENT_MODEL`）。把继承来的值原样塞进 `--settings` 等于又把机器
+      配置带了回来 —— 换台机器结果就会变。基础四键仍沿用“环境变量优先”的旧口径
+      （临时 `$env:` 调试时要生效）。
+
+    只带**非空**的键；**没有令牌/API_KEY 就一概不插手**：订阅/登录态用户（以及从仓库
+      克隆下来还没配 `.env` 的人）靠 claude 自己的凭据跑；塞一份空 env 等于把人家的登录
+      顶掉，而只把端点强指过去、又没有令牌可用，只会把他们从"能跑"变成 401 —— 比不改更坏。
+    """
+    base_keys = {"ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN",
+                 "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL"}
+    keys = set(_DOTENV_KEYS if project_keys is None else project_keys)
+    cfg = {k: (env.get(k) or "").strip() for k in MODEL_ENV_KEYS
+           if k in base_keys or k in keys}
+    # 两种凭据二选一都算“配了”：只看 AUTH_TOKEN 的话，只填 API_KEY 的用户
+    #   的 `.env` 完全没进 `--settings`，最后仍走用户级 settings/CLI 登录。
+    if not (cfg.get("ANTHROPIC_AUTH_TOKEN") or cfg.get("ANTHROPIC_API_KEY")):
+        return []
+    cfg = {k: v for k, v in cfg.items() if v}
+    return ["--settings", json.dumps({"env": cfg})]
 
 
-def _kernel_worker(cmd, sh):
-    """在线程里跑 ZCode。Windows 事件循环对管道 readline 的 wait_for 取消不可靠，
+# 内核层注入：内核包不 import 本模块（会循环），这两个函数在**定义之后**注册进去。
+#   · `_find_claude` 现取扩展目录（扩展更新会换目录名），不能让内核缓存；
+#   · `_model_settings_args` 要读 env 才算得出 `--settings`，只有 Claude 内核用得上。
+kernel_mod.register_find_claude(_find_claude)
+kernel_mod.register_model_settings_args(_model_settings_args)
+
+
+def _claude_worker(cmd, sh, kernel=None):
+    """在线程里跑 claude。Windows 事件循环对管道 readline 的 wait_for 取消不可靠，
     故把阻塞读取移出事件循环；看门狗在外部用 ctypes 探测子进程是否真在干活。
     线程内只往 sh 里写（GIL 保护下安全），日志交给主循环定时排空（emit 只能在事件循环线程）。"""
-    # 内核对象由 `_call` 放进 sh，worker 与阶段 spawn 使用同一份配置和事件解析器。
-    def startup_failed(exc):
-        message = f"{type(exc).__name__}: {str(exc)[:200]}"
-        try:
-            sh["rc"] = -1
-            sh["tail"] = message
-            lines = sh.get("lines")
-            if lines is not None:
-                lines.append(f"  ✗ [{sh.get('sid') or '?'}] 启动阶段进程失败: {message}")
-        finally:
-            sh["done"] = True
-
-    try:
-        kern = sh.get("kernel") or kernel_mod.ZCodeKernel()
-        # 出站代理：只把 API 端点摘出代理（规则与理由见上面 `_apply_proxy_policy()` 那段）。
-        #   模块级已经改过 `os.environ`，这里这份拷贝自然带着；
-        # 再调一次是**幂等**的兜底 —— `_kernel_worker` 也是可被单测直接调用的入口。
-        env = os.environ.copy()
-        # 内核注入的环境变量（隔离 HOME / ZCode 的两个 provider-config 路径 / 进程内开关）。
-        #   漏这一步的后果实测过：ZCode 拿到的是**继承来的** USERPROFILE，于是
-        #   「无法定位 CLI ZCode Built-in Provider Config」→ exit 1，而 web_run.log 里
-        #   只看到一句 CLI 报错，看不出是驱动没传。走 sh 取而不是加参数，理由见上面那段。
-        env.update((sh.get("kernel_env") if isinstance(sh, dict) else None) or {})
-        base_url = None
-        if kern is not None:
-            endpoint = getattr(kern, "api_base_url", None)
-            spec = sh.get("kernel_spec") if isinstance(sh, dict) else None
-            if callable(endpoint) and spec is not None:
-                try:
-                    base_url = endpoint(spec) or None
-                except Exception as exc:
-                    L = sh.get("lines", []).append if isinstance(sh, dict) else None
-                    if L:
-                        L(f"  ⚠ [{sh.get('sid', '?')}] 读取内核 API 端点失败：{type(exc).__name__}: {str(exc)[:120]}")
-        _apply_proxy_policy(env, base_url=base_url)
-        # hook 的 tool_calls.jsonl 用 FMA_STAGE 归属阶段；不注入的话，
-        # 日志里 stage 永远为空，工具调用证据无法按阶段归档。
-        env["FMA_STAGE"] = str(sh.get("sid") or "")
-        # 运行归属取派发快照，避免线程延迟后被下一条链的状态覆盖。
-        env["FMA_WORKFLOW_RUN_ID"] = str(sh.get("workflow_run_id") or "")
-        env["FMA_SOURCE_DIGEST"] = str(sh.get("source_digest") or "")
-        p = subprocess.Popen(cmd, cwd=str(ROOT), stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env)
-    except Exception as exc:
-        # argv/env 构造或 Popen 失败时都要放掉 _call 的等待者。
-        startup_failed(exc)
-        return
+    # 内核对象：_call 传进来；单测/AST 提取场景下可能没有（那就按 claude 解析）。
+    #   不用 try/except 兜 NameError，而是 globals().get —— 提取出来的命名空间里没有这名字时
+    #   返回 None 是「这里确实没有内核」的诚实答复，而不是把异常吞掉。
+    # 内核对象由 `_call` 放进 sh["kernel"]，而不是当第三个参数传进来：
+    #   既有单测/桩函数都是按 (cmd, sh) 两参数写的（regression/test_portability.py 等），
+    #   加参数会让它们静默 TypeError —— 线程里抛错 ⇒ sh["done"] 永不置位 ⇒ 看门狗空转到
+    #   300 秒才放弃。这类故障表现为「测试卡住」而不是「测试失败」，最难查。
+    kern = sh.get("kernel") if isinstance(sh, dict) else None
+    if kern is None:
+        _km = globals().get("kernel_mod")
+        if _km is not None:
+            kern = _km.ClaudeKernel()
+    # 出站代理：只把 API 端点摘出代理（规则与理由见上面 `_apply_proxy_policy()` 那段）。
+    #   模块级已经改过 `os.environ`，这里这份拷贝自然带着；
+    # 再调一次是**幂等**的兜底 —— `_claude_worker` 是可被单测直接调用的入口，
+    # 而单测（以及任何 import 后才设 `ANTHROPIC_BASE_URL` 的用法）晚于模块级那次。
+    env = os.environ.copy()
+    _apply_proxy_policy(env)
+    # 内核注入的环境变量（隔离 HOME / ZCode 的两个 provider-config 路径 / 进程内开关）。
+    #   漏这一步的后果实测过：ZCode 拿到的是**继承来的** USERPROFILE，于是
+    #   「无法定位 CLI ZCode Built-in Provider Config」→ exit 1，而 web_run.log 里
+    #   只看到一句 CLI 报错，看不出是驱动没传。走 sh 取而不是加参数，理由见上面那段。
+    env.update((sh.get("kernel_env") if isinstance(sh, dict) else None) or {})
+    # 必须关掉 CLI 的「等后台任务」10 分钟上限，否则门禁阶段会被**静默掐死**。
+    #   3Modeling-review-gate / 10Math-proof-gate / 11Cross-question-check / 12Rubric-final 的 SKILL 都要求「并行 spawn N 个
+    #   独立子 agent 分维度审」；Agent 工具默认 run_in_background=true，于是主 agent 的回合在
+    #   "等子 agent"处结束，`claude -p` 进入等待。CLI 那边默认等 600s 就打印
+    #     「Background tasks still running after 600s; terminating.」
+    #   然后**直接结束整个 -p 会话**——子 agent 被杀、主 agent 再没机会写报告、进程 rc=0。
+    #   表现为：`review 执行第 1 次失败 rc=0 stalled=False artifact=False`——一个"成功退出却没产物"
+    #   的哑谜，日志里查不出原因（进程 rc=0 正常退出，报告文件却从未写出）。
+    #   注意 600s 是 CLI 自己起算的，与阶段真实进度无关：子 agent 陆续回来、主 agent
+    #   只要还在等，到点就整个 -p 会话被终止。
+    #   设 0 = 无限等。**不会**因此无限挂起：本驱动的看门狗仍在管——无输出且无 CPU 且无连接
+    #   满 STALL_SILENT=300s（或有连接满 STALL_CONN=1200s）→ 转黄灯交人工；墙钟上限
+    #   _effective_limits 默认 30 分钟 → 同样转黄灯（OVERTIME_KILL=False 不杀，等你决定）；
+    #   /api/stop 与「取消并重试」随时强杀进程树。这些都比 CLI 那个 600s 更懂"慢但在干活"。
+    env["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] = "0"
+    # hook 的 tool_calls.jsonl 用 FMA_STAGE 归属阶段；不注入的话，
+    # 日志里 stage 永远为空，工具调用证据无法按阶段归档。
+    env["FMA_STAGE"] = str(sh.get("sid") or "")
+    # 运行归属取派发快照，避免线程延迟后被下一条链的状态覆盖。
+    env["FMA_WORKFLOW_RUN_ID"] = str(sh.get("workflow_run_id") or "")
+    env["FMA_SOURCE_DIGEST"] = str(sh.get("source_digest") or "")
+    # 模型三键随 `--settings` 走：光在 env 里递，claude 会用它自己 settings 里那套
+    #   （见 `_model_settings_args`）。放在这里而不是 `_call` 里 —— 两个 spawn 口
+    #   （阶段调用、开屏「测试连接」）都在 subprocess 前一步拿到这份算好的 env。
+    cmd = cmd + (kern.late_argv(env) if kern is not None else _model_settings_args(env))
+    p = subprocess.Popen(cmd, cwd=str(ROOT), stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env)
     sh["pid"] = p.pid
-    # 登记 pid：暂停兜底会据此找到当前驱动创建且仍活跃的阶段子进程。
+    # 登记 pid：服务被外部强杀时子进程会变孤儿，下次启动靠这份登记把它们收掉。
     _register_stage_pid(p.pid)
     # 工具调用日志的展示长度：110 字符在宽屏日志面板里只占左半行，
     #   后半截命令被吞掉，看起来像“前端截断”。500 与 hook 的 tool_calls.jsonl
@@ -3828,7 +3946,6 @@ def _kernel_worker(cmd, sh):
                 if any(k in raw for k in ("Error", "error", "失败", "denied")):
                     L(f"  ⚠ [{sid}] 非JSON: {short(raw, 160)}")
                 continue
-            _remember_main_session_event(obj, sh)
             # 事件解析归内核；状态机（回合结束 / 用量）统一走 _absorb_note。
             notes = []
             if kern is not None:
@@ -3868,14 +3985,8 @@ def _kernel_worker(cmd, sh):
     # `early_exit`：主 agent 已交卷、报告已落盘，看门狗主动结束了它留下的后台任务。
     #   这是**正常完成**，不是被打断 —— rc 必须按 0 交回去，否则 run_stage 会走失败/
     #   回滚路径，把刚写好的裁决一起撤掉。
-    worker_rc = 0 if sh.get("early_exit") else (
+    sh["rc"] = 0 if sh.get("early_exit") else (
         p.returncode if p.returncode is not None else -1)
-    if worker_rc == 0 and sh.get("turn_failed"):
-        worker_rc = 1
-        failure = sh.get("turn_failure") or "turn.failed"
-        tail = (tail + "\n" + "turn.failed: " + str(failure))[-4000:]
-        L(f"  ✗ [{sid}] 内核报告主回合失败，但进程返回 0，按失败收尾: {failure}")
-    sh["rc"] = worker_rc
     sh["tail"] = tail
     sh["done"] = True
 
@@ -3914,20 +4025,13 @@ def _flag(name, default):
     return default
 
 
-ZCODE_MODE = (os.environ.get("FMA_ZCODE_MODE") or "yolo").strip().lower()
-if ZCODE_MODE not in ("yolo", "edit"):
-    _RUNTIME_ENV_BAD.append(
-        f"FMA_ZCODE_MODE={ZCODE_MODE!r} 不是 ZCode 权限模式（yolo/edit）⇒ 用默认 yolo")
-    ZCODE_MODE = "yolo"
-
-
 STALL_SILENT = _num("FMA_STALL_SILENT", 300)   # 无输出+无连接+无CPU 连续这么久 → 判假死
 STALL_CONN = _num("FMA_STALL_CONN", 1200)      # 仅有半开连接而无输出/CPU 的最长容忍
 STALL_SAMPLE = _num("FMA_STALL_SAMPLE", 5)     # 看门狗采样间隔（秒）
 
 # 人工决策（黄灯）
 
-MAX_ATTEMPTS_PER_STAGE = 1   # 每阶段只执行 1 次：失败即转黄灯交用户决定（见 AGENTS.md 工作流说明）
+MAX_ATTEMPTS_PER_STAGE = 1   # 每阶段只执行 1 次：失败即转黄灯交用户决定（见 CLAUDE.md 工作流说明）
 # 「延长本次限时」的口径：
 #     默认 30 分钟 → 到点亮黄灯问 → 你**追加** 10 分钟 ⇒ 本次临时上限 40 分钟
 #     → 40 到点**再问一次** → 再追加…（反复迭代，直到 CALL_HARD_CAP）
@@ -3950,9 +4054,9 @@ RETRY_CAP_MIN = RETRY_CAP_EXTRA_MIN          # 兼容旧名：等于 RETRY_CAP_E
 # 超限（墙钟上限 / 假死）时是否仍强杀。False = 转黄灯但让任务继续跑，由用户决定（默认）；
 # 置 True 则退回旧行为（立即强杀并走失败路径）。
 OVERTIME_KILL = _flag("FMA_OVERTIME_KILL", False)
-# 环境类启动错误自动重试一次，不占用阶段失败次数。
+# 环境类错误（claude 路径失效）自动重试一次，不打扰用户 —— 这不是阶段失败
 AUTO_RETRY_ENV_ERROR = _flag("FMA_AUTO_RETRY_ENV_ERROR", True)
-CALL_HARD_CAP = _num("FMA_CALL_HARD_CAP", 10800)   # 单次内核调用硬上限（秒）= 3h。抬高它的唯一理由是：
+CALL_HARD_CAP = _num("FMA_CALL_HARD_CAP", 10800)   # 单次 claude 调用硬上限（秒）= 3h。抬高它的唯一理由是：
                         # **这个上限拦的是"慢但真在干活"，不是假死** —— 真假死由看门狗负责（无输出+无
                         # CPU+无连接 300s；仅有连接宽限 STALL_CONN=1200s），比它灵敏得多。下面这一例：
                         # code 跑 112min 仍在做真活（网格 N 400→3200、长时间步 60→5s、26 项校验、
@@ -3962,7 +4066,7 @@ CALL_PROTOCOL_CAP = _num("FMA_CALL_PROTOCOL_CAP", 900)  # 协议级修复（只�
 WAIT_AFTER_KILL = _num("FMA_WAIT_AFTER_KILL", 60)       # 看门狗强杀后最多再等读循环结束多久（秒）
 # 「主 agent 已交卷，但后台任务还持有进程」的收尾
 
-#   Workflow/后台 Agent 会让 ZCode 在所有后台任务结束后才退出。主 agent 已经
+#   Workflow/后台 Agent 会让 `claude -p` 在所有后台任务结束后才退出。主 agent 已经
 #   输出最终答复、报告也已落盘时，继续等只会陪后台复核空转（只剩少数 verify agent
 #   时进程仍会空转，日志里只有每 10 分钟一次自动延长）。
 #   看门狗按 `_result_exit_ready` 结束进程树，并按**正常完成**（rc=0）收尾 —— 不是
@@ -3974,7 +4078,8 @@ TURN_EXIT_QUIET = _num("FMA_TURN_EXIT_QUIET", 600)      # 回合结束+报告落
 def _absorb_note(note, sh):
     """把内核解析出来的一条 StreamNote 落到 sh 上（**驱动侧唯一**的状态机）。
 
-    状态机留在驱动中，回合结束是看门狗与兜底的共同起点，事件解析和收尾判据保持一致。
+    为什么状态机留在驱动、不留在内核：回合结束是看门狗与兜底的共同起点，
+    两个内核各写一遍迟早出现「claude 认 Stop hook、zcode 认 turn.completed，兜底只认一个」。
     内核只负责把一行 stdout 翻译成 kind，这里负责全部判据。
     """
     if note is None:
@@ -3993,14 +4098,6 @@ def _absorb_note(note, sh):
         sh["turn_end_at"] = time.time()
         _merge_usage(sh, data)
         return
-    if kind == kernel_mod.base.KIND_TURN_FAILED:
-        # ZCode 也会转发子 agent 的事件。只记主会话的失败，避免一个子任务
-        #   失败就把整阶段判成失败。session_id 在 turn.started 原始事件上先登记。
-        if sh.get("session_id") and sid_in and sid_in != sh["session_id"]:
-            return
-        sh["turn_failed"] = True
-        sh["turn_failure"] = str(data.get("failure_message") or "turn.failed")[:200]
-        return
     if kind == kernel_mod.base.KIND_TURN_END:
         # 子 agent 的 hook / 回合完成也会被转发；只认主会话的收尾事件。
         #   这条过滤必须在 turn_end 分支里做：只过滤 hook_response 时，
@@ -4013,28 +4110,15 @@ def _absorb_note(note, sh):
     _merge_usage(sh, data)
 
 
-def _remember_main_session_event(obj, sh):
-    """记下 ZCode 的主 session id；turn.started 本身不产生可展示的 StreamNote。"""
-    if not isinstance(obj, dict) or obj.get("type") != "turn.started":
-        return
-    sid = obj.get("sessionId")
-    if not sid:
-        return
-    sid = str(sid)
-    if not sh.get("session_id"):
-        sh["session_id"] = sid
-    if sid == sh.get("session_id"):
-        # 同一主会话开始新回合时，之前回合的失败不代表这次调用失败。
-        sh["turn_failed"] = False
-        sh.pop("turn_failure", None)
-
-
 def _merge_usage(sh, data):
     """把用量/上下文累进 sh（成本计量用；内核能给多少就记多少，缺的不猜）。"""
     if not isinstance(data, dict):
         return
     if data.get("usage") is not None:
         sh["last_usage"] = data["usage"]
+    if data.get("cost_usd") is not None:
+        # Claude 直接报美元；ZCode 没有这个字段（全仓库 0 处 costUsd），由单价表换算。
+        sh["cost_usd"] = data["cost_usd"]
     for src, dst in (("total_tokens", "total_tokens"), ("context_window", "context_window"),
                      ("context_used", "context_used"), ("cache_hit", "cache_hit"),
                      ("token_count", "token_count"), ("projection", "projection")):
@@ -4043,8 +4127,8 @@ def _merge_usage(sh, data):
 
 
 def _note_stream_event(obj, sh):
-    """保留驱动回归入口，按 ZCode 事件契约吸收一行。"""
-    _absorb_note(kernel_mod.ZCodeKernel().parse_line(obj), sh)
+    """旧签名保留（回归测试直接调它）：等价于「用 Claude 内核解析一行」。"""
+    _absorb_note(kernel_mod.ClaudeKernel().parse_line(obj), sh)
 
 def _stage_report_file(sid):
     """本阶段声明的报告文件（盘上存在才返回）。write 的 report 是 `paper/main`，按 ROOT 找。"""
@@ -4336,7 +4420,7 @@ def _taken_over(idx, store):
             orec = store.records.get(t["id"]) or {}
             # 与 `_later_paper_owner` / `_taken_over_by` 同一套判据：**只比事实半份**
             #   （artifacts + outputs）。拿整份 digest（含 instructions）比时，改一条共享的
-            #   `AGENTS.md` 就会让所有 owner 的匹配落空 ⇒ 面板误报「产物已改」、
+            #   `CLAUDE.md` 就会让所有 owner 的匹配落空 ⇒ 面板误报「产物已改」、
             #   attest 默认指错阶段。
             oart, _oins = _input_split(t)
             if (orec.get("artifacts") == oart
@@ -4841,10 +4925,13 @@ def _append_residual(stage, reason, verdict, issues, note, run_id):
     return p
 
 
-# 阶段 agent PID 登记与暂停兜底
+# 阶段 agent 的 pid 登记 + 孤儿收容
 
-# 暂停请求遇到“驱动 running 标志已清空，但阶段仍显示 running”的叠链残留时，
-#   用登记表识别由当前驱动实例创建且仍存活的阶段进程；不会在启动时扫描或收容进程。
+# 为什么需要：驱动把每个阶段 spawn 成 `claude -p` **子进程**。走界面上的「停止」时驱动
+#   会 `taskkill /T` 强杀进程树；但用 `taskkill /F` 杀**服务本身**（外部强杀、任务管理器
+#   结束进程、崩溃）时，**子进程不会被一起杀** —— 它们变成孤儿继续跑、继续往 reports/ 写。
+#   孤儿的危害：它和新起一轮的 analysis 会并发改写**同一份报告与题意契约**，
+#   结果是契约锚点对不上、门禁判 task_contract_failed —— 现场看起来只是"随机失败"。
 STAGE_PIDS = LOG_DIR / "quality" / "stage_pids.json"
 # 驱动自己的 pid 档案（`runtime/driver.pid`）。
 #
@@ -4854,7 +4941,7 @@ STAGE_PIDS = LOG_DIR / "quality" / "stage_pids.json"
 #
 # 档案两个用途：
 #   ① 阶段 agent 的纪律里点名"`runtime/driver.pid` 里那个 pid 永远不许碰"
-#      （`AGENTS.md` 与 `skills/_references/stage_discipline.md` 都有明确说明）；
+#      （`CLAUDE.md` / `AGENTS.md` / `skills/_references/stage_discipline.md` 三处都写了）；
 #   ② 下一任驱动启动时能说出**上一任没有正常退出**（而不是只留一句泛泛的"被外部强杀"），
 #      并把 pid 打进就绪横幅 —— 下次再出这种事，一眼就知道死的是哪个 pid。
 DRIVER_PID = LOG_DIR / "driver.pid"
@@ -4964,12 +5051,13 @@ def _live_stage_pids() -> list[int]:
 
 
 def _register_stage_pid(pid):
-    """登记阶段 agent pid 与创建它的驱动实例，供暂停兜底识别本实例的活跃子进程。
+    """记下刚 spawn 的阶段 agent pid **连同"是哪个驱动实例 spawn 的"**，供下次启动时收容。
 
     为什么要记 driver：这份登记表是**跨实例共享**的一个文件。同时活着两个驱动时
       （例如手动 `python lib/web/server.py --port 8902` 再起一个做试验 —— `run.bat`
-      有端口探测会挡，手动起挡不住），暂停兜底不能把**另一实例正在用的阶段 agent**
-      当成当前实例的子进程。记下 spawn 者后，只会返回由当前驱动实例创建且仍存活的阶段进程。
+      有端口探测会挡，手动起挡不住），第二实例启动时的收容会把**第一实例正在用的阶段 agent**
+      当成孤儿杀掉。这与"自己人杀自己人"是同一类问题（见下面 `_reap_orphan_agents` 的说明）。
+      记下 spawn 者之后，收容前先看它还在不在：还在 ⇒ 那不是孤儿，跳过。
     只留最近 50 条，防无限增长。
     """
     try:
@@ -4982,6 +5070,83 @@ def _register_stage_pid(pid):
         atomic_json(STAGE_PIDS, (data + [{"pid": int(pid), "driver": os.getpid()}])[-50:])
     except Exception:
         pass
+
+
+def _claude_processes():
+    """一次查询拿回所有 claude.exe 的 (pid, 命令行)。
+
+    一个一个 pid 去查会为每个起一次 PowerShell（每次 1~2 秒）；进程表很小，一次全拿更省。
+    """
+    try:
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "Get-CimInstance Win32_Process -Filter \"Name='claude.exe'\" | "
+             "Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress"],
+            capture_output=True, text=True, timeout=25, encoding="utf-8", errors="replace")
+        raw = (r.stdout or "").strip()
+        if not raw:
+            return []
+        data = json.loads(raw)
+        if isinstance(data, dict):
+            data = [data]
+        return [(int(d["ProcessId"]), str(d.get("CommandLine") or ""))
+                for d in data if isinstance(d, dict) and d.get("ProcessId")]
+    except Exception:
+        return []
+
+
+def _reap_orphan_agents(kill=None):
+    """启动时收掉上一轮遗留的**孤儿阶段 agent**，返回收掉的个数。
+
+    只杀「pid 在驱动自己的登记表里」**且**「命令行确实指向本工作区」的进程 ——
+    用户别的 claude 会话（包括正在跑这个服务的 VSCode 扩展）命令行里没有本工作区路径，
+    不会被误伤。杀进程树（`/T`），因为阶段 agent 自己还会 spawn 子 agent。
+
+    **绝不杀自己**：当前进程的 pid 一律跳过。这一条不是多余的 —— `_register_stage_pid()`
+      把正在跑的阶段 agent 自己也登记进表里，若这段逻辑从 agent 进程内被触发（模块级调用
+      时就会），它会把自己 `taskkill /F /T` 掉，以 exit code 1 静默死亡。
+      见 `if __name__ == "__main__"` 处那段说明。
+
+    **也不杀"别人正在用的"**：登记表是跨实例共享的，条目里记着 spawn 它的那个驱动。
+      收容前先看那个驱动还在不在 —— 还在 ⇒ 那不是孤儿，跳过。
+      没有这一条时：手动再起一个驱动（`--port 8902`）就会把第一个实例正在跑的阶段 agent 杀掉，
+      与"自己人杀自己人"是同一类问题。老格式（纯 int，不知道谁 spawn 的）按孤儿处理。
+    """
+    try:
+        if not STAGE_PIDS.is_file():
+            return 0
+        entries = [_stage_pid_entry(e) for e in json.loads(STAGE_PIDS.read_text(encoding="utf-8"))]
+        STAGE_PIDS.unlink(missing_ok=True)
+    except Exception:
+        return 0
+    owners = {p: d for p, d in (e for e in entries if e)}
+    pids = set(owners)
+    pids.discard(os.getpid())          # 不杀自己（见 docstring）
+    if not pids:
+        return 0
+    root = str(ROOT).replace("\\", "/").lower()
+    kill = kill or (lambda pid: subprocess.run(
+        ["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, timeout=15))
+    killed = []
+    for pid, cmdline in _claude_processes():
+        if pid not in pids or pid == os.getpid():
+            continue
+        if root not in cmdline.replace("\\", "/").lower():
+            continue                      # pid 被复用，或不是本工作区的调用 —— 不动
+        owner = owners.get(pid)
+        if owner and owner != os.getpid() and _pid_alive(owner):
+            # 另一个**还活着**的驱动实例 spawn 的 ⇒ 它正在用这个 agent，不是孤儿。
+            log(f"（跳过 pid {pid}：spawn 它的驱动 pid {owner} 还活着 —— 那不是孤儿）")
+            continue
+        try:
+            kill(pid)
+            killed.append(pid)
+        except Exception:
+            pass
+    if killed:
+        log(f"🧹 收掉上一轮遗留的阶段 agent 孤儿进程 {len(killed)} 个（pid {killed}）——"
+            "它们的父进程（服务）被外部强杀时没被一起带走，会继续往 reports/ 写。")
+    return len(killed)
 
 
 # 待决策项的落盘（重启存活）
@@ -5249,9 +5414,11 @@ STAGE_JSON_SCHEMA = {}
 
 # ── 内核账本：成本 / 会话 / 上下文（成本清单 P0-1、P1-15 的落点）──
 #
-# 为什么要单独一份 jsonl：ZCode 不报美元（全仓库 0 处 costUsd），只能 token × 单价。
-# 统一记入：
-#   {ts, run_id, sid, kernel, model, tokens, context_window, context_used, cost_usd, session_id}
+# 为什么要单独一份 jsonl：内核换了之后成本口径也换了 ——
+#   · Claude 直接报 total_cost_usd；
+#   · ZCode 不报美元（全仓库 0 处 costUsd），只能 token × 单价。
+# 两种都要落到同一张表里才比得出「改完到底省没省」，所以统一成：
+#   {ts, sid, kernel, model, tokens, context_window, context_used, cost_usd, session_id}
 # 单价读 config/model_profile.json 的 prices（单位：美元 / 百万 token）；没配就算不出，
 # cost_usd 写 null 而不写 0 —— 0 会被读成「免费」，null 才是「没这个数」。
 COST_LOG = LOG_DIR / "cost.jsonl"
@@ -5267,9 +5434,7 @@ def _price_table():
 
     def num(key):
         val = prices.get(key)
-        if isinstance(val, bool) or not isinstance(val, (int, float)):
-            return 0.0
-        return float(val) if math.isfinite(val) and val > 0 else 0.0
+        return float(val) if isinstance(val, (int, float)) and val else 0.0
 
     return {"in": num("inputPerMTok"), "out": num("outputPerMTok"),
             "cache_r": num("cacheReadPerMTok"), "cache_w": num("cacheWritePerMTok")}
@@ -5282,9 +5447,9 @@ def _cost_from_usage(usage, prices):
 
     def pick(*keys):
         for k in keys:
-            v = _accounting_number(usage.get(k))
-            if v is not None:
-                return v
+            v = usage.get(k)
+            if isinstance(v, (int, float)):
+                return float(v)
         return 0.0
 
     inp = pick("input_tokens", "inputTokens", "prompt_tokens")
@@ -5293,32 +5458,8 @@ def _cost_from_usage(usage, prices):
     cw = pick("cache_creation_input_tokens", "cacheWriteTokens", "cache_creation_tokens")
     if not any((inp, out, cr, cw)):
         return None
-    amount = (inp * prices["in"] + out * prices["out"]
-              + cr * prices["cache_r"] + cw * prices["cache_w"]) / 1000000.0
-    return round(amount, 8) if math.isfinite(amount) and amount >= 0 else None
-
-
-def _accounting_number(value):
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    if not math.isfinite(value) or value < 0:
-        return None
-    return float(value)
-
-
-def _accounting_token(value):
-    number = _accounting_number(value)
-    return int(number) if number is not None else None
-
-
-def _usage_token_count(usage, *keys):
-    if not isinstance(usage, dict):
-        return None
-    for key in keys:
-        value = _accounting_token(usage.get(key))
-        if value is not None:
-            return value
-    return None
+    return round((inp * prices["in"] + out * prices["out"]
+                  + cr * prices["cache_r"] + cw * prices["cache_w"]) / 1000000.0, 8)
 
 
 SUBAGENT_LOG = LOG_DIR / "subagents.jsonl"
@@ -5358,18 +5499,15 @@ def _record_kernel_accounting(sh, sid, kern):
     """
     try:
         usage = sh.get("last_usage")
-        cost = None
-        cost_source = "unreported"
-        prices = _price_table()
-        # 单价全 0 = 没配价格。这时算出来必然是 0.0，而 0 会被读成「免费」，
-        #   所以判据是「配没配价」而不是「算不算得出」：没配就写 null。
-        if any(prices.values()):
-            cost = _cost_from_usage(usage, prices)
-            if cost is not None:
-                cost_source = "price_table"
+        cost = sh.get("cost_usd")
+        if cost is None:
+            prices = _price_table()
+            # 单价全 0 = 没配价格。这时算出来必然是 0.0，而 0 会被读成「免费」，
+            #   所以判据是「配没配价」而不是「算不算得出」：没配就写 null。
+            if any(prices.values()):
+                cost = _cost_from_usage(usage, prices)
         row = {
             "ts": datetime.now().isoformat(timespec="seconds"),
-            "run_id": sh.get("workflow_run_id") or "",
             "sid": sid,
             "kernel": getattr(kern, "name", "?"),
             "model": MODEL or "",
@@ -5377,7 +5515,6 @@ def _record_kernel_accounting(sh, sid, kern):
             "context_window": sh.get("context_window"),
             "context_used": sh.get("context_used"),
             "cost_usd": cost,
-            "cost_source": cost_source,
             "usage": usage,
             "session_id": sh.get("session_id") or "",
             "rc": sh.get("rc"),
@@ -5386,41 +5523,6 @@ def _record_kernel_accounting(sh, sid, kern):
         COST_LOG.parent.mkdir(parents=True, exist_ok=True)
         with COST_LOG.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + chr(10))
-        input_tokens = _usage_token_count(usage, "input_tokens", "inputTokens", "prompt_tokens")
-        output_tokens = _usage_token_count(usage, "output_tokens", "outputTokens", "completion_tokens")
-        cache_read_tokens = _usage_token_count(
-            usage, "cache_read_input_tokens", "cacheReadInputTokens", "cacheReadTokens", "cache_read_tokens")
-        cache_write_tokens = _usage_token_count(
-            usage, "cache_creation_input_tokens", "cacheCreationInputTokens", "cacheWriteTokens",
-            "cache_creation_tokens")
-        total_tokens = _accounting_token(row["tokens"])
-        detailed_tokens = [value for value in
-                           (input_tokens, output_tokens, cache_read_tokens, cache_write_tokens)
-                           if value is not None]
-        if total_tokens is None and detailed_tokens:
-            total_tokens = sum(detailed_tokens)
-        token_reported = total_tokens is not None or bool(detailed_tokens)
-        if not row["run_id"] or row["run_id"] == state.get("run_id"):
-            summary = state.setdefault("cost_by_stage", {}).setdefault(sid, {
-                "calls": 0,
-                "cost_reported_calls": 0,
-                "tokens_reported_calls": 0,
-                "priced_cost_calls": 0,
-                "cost_usd_total": 0.0,
-                "total_tokens": 0,
-                "input_tokens": 0,
-                "output_tokens": 0,
-            })
-            summary["calls"] += 1
-            if cost is not None:
-                summary["cost_reported_calls"] += 1
-                summary["cost_usd_total"] = round(summary["cost_usd_total"] + cost, 8)
-                summary["priced_cost_calls"] += 1
-            if token_reported:
-                summary["tokens_reported_calls"] += 1
-            summary["total_tokens"] += total_tokens or 0
-            summary["input_tokens"] += input_tokens or 0
-            summary["output_tokens"] += output_tokens or 0
         if row["session_id"]:
             # 续会话（--resume）的唯一依据：内核给的 session id 必须落盘，
             #   否则进程一退就丢，返修只能从头跑（成本清单 P1-15）。
@@ -5451,22 +5553,24 @@ def _resume_session_for(sid):
 
 
 async def _call(prompt, sid, cap=None):
-    # 阶段执行固定使用 ZCode。找不到 CLI 时明确失败，不切换到其他执行器。
-    kern = kernel_mod.get_kernel()
+    # 内核选择：FMA_KERNEL 缺省 zcode。找不到可执行文件就回退到另一个可用内核，
+    #   并在日志里说清楚 —— 静默降级会让阶段产物换一套行为，事后完全无法解释。
+    kern, knote = kernel_mod.choose(allow_fallback=True)
+    if knote:
+        log("⚠️ 内核：" + knote)
     if kern.find_executable() is None:
         log("⚠️ 未找到 " + kern.display + " 可执行文件（未安装 / 正在更新），本次调用放弃。")
         return (-1, kern.name + " not found", False)
-    resume_session_id = _resume_session_for(sid)
     spec = kernel_mod.base.CallSpec(
         prompt=prompt, sid=sid, cwd=ROOT, root=ROOT,
         model=MODEL, effort=STAGE_EFFORT,
         agents_file=ROOT / "config" / "agents.json",
         mcp_file=STAGE_MCP.get(sid),
         schema_file=STAGE_JSON_SCHEMA.get(sid),
-        mode=ZCODE_MODE,
+        perms=PERMS,
         stream_detail=(os.environ.get("FMA_STREAM_DETAIL") == "1"),
         disable_skills=(os.environ.get("FMA_DISABLE_SKILLS", "1") != "0"),
-        session_id=resume_session_id,
+        session_id=_resume_session_for(sid),
     )
     try:
         kern.prepare(spec)
@@ -5479,28 +5583,28 @@ async def _call(prompt, sid, cap=None):
     #   ⚠️ 这一段**必须**真的进到子进程环境里：漏了它，ZCode 内核的隔离与
     #   ZCODE_BUILTIN_PROVIDER_CONFIG_FILE 全不生效，真机表现是
     #   「无法定位 CLI ZCode Built-in Provider Config」→ exit 1，而日志里看不出是漏传。
-    #   走 sh 而不是加参数：既有测试桩都是 (cmd, sh) 两参数（见 _kernel_worker 注释）。
+    #   走 sh 而不是加参数：既有测试桩都是 (cmd, sh) 两参数（见 _claude_worker 注释）。
     try:
         kernel_env = kern.env_overrides(spec) or {}
     except Exception as exc:
         log("⚠️ 内核 env 计算失败（" + type(exc).__name__ + "）：" + str(exc)[:160] + " → 本次调用放弃")
         return (-1, "kernel env failed", False)
-    # yolo 不等于「无条件执行」（alwaysAsk 与 Hook 仍能拦），面板日志必须显示实际模式。
+    # 真实生效的模式打进日志：yolo 不等于「无条件执行」（alwaysAsk 与 Hook 仍能拦），
+    #   面板上必须能看出这次用的是哪一档（见 docs/usage/05-permissions.md）。
     log("  ⚙ [" + sid + "] 内核=" + kern.name
-        + " 模式=" + ZCODE_MODE
+        + " 模式=" + ("yolo" if PERMS == "bypass" else "edit")
         + ("" if not spec.model else " 模型=" + spec.model))
     sh = {"pid": None, "rc": None, "tail": "", "done": False,
           "stalled": False, "sid": sid, "last_out": time.time(), "lines": [],
           "workflow_run_id": state.get("run_id") or "", "source_digest": _source_digest(),
           # 主 agent 的回合结束时间 / 是否收到最终 result / 是否由看门狗按“已交卷”收尾
           "turn_end_at": 0.0, "result_seen": False, "early_exit": False,
-          "session_id": resume_session_id, "turn_failed": False,
-          # ZCode 会自行等后台任务结束，不可用「回合结束 + 报告落盘」提前结束进程树，
-          #   否则会中断它正在等待的
+          # 内核是否会自己等后台任务结束（zcode 会，claude 不会）。
+          #   会等的内核不许用「回合结束 + 报告落盘」提前杀进程树 —— 那会杀掉它正在等的
           #   子 agent，等于把后台复核结果直接作废（正是历史 80 分钟空转要解决的问题）。
           "waits_bg": bool(getattr(kern, "waits_for_background", False)),
-          "kernel": kern, "kernel_spec": spec, "kernel_env": kernel_env}
-    task = asyncio.create_task(asyncio.to_thread(_kernel_worker, cmd, sh))
+          "kernel": kern, "kernel_env": kernel_env}
+    task = asyncio.create_task(asyncio.to_thread(_claude_worker, cmd, sh))
     pid = None
     def drain():
         # worker 线程只往 lines 里攒；这里在事件循环线程里真正 log/emit（线程安全）
@@ -5516,7 +5620,7 @@ async def _call(prompt, sid, cap=None):
             await asyncio.sleep(0.05)
         idle_since, last_cpu, t0 = time.time(), None, time.time()
         # 循环条件**不能**写成 `and pid is not None`：Popen 若慢于那 10 秒（首次启动时
-        #   安全软件扫描 ZCode 启动器时），`pid` 永远是 None → 整个看门狗**一次都不进**
+        #   杀毒软件扫描 claude.exe 是常见情形），`pid` 永远是 None → 整个看门狗**一次都不进**
         #   → `state["stopping"]` 永远不会被读到、`/api/stop` 对这次调用完全无效、阶段永久
         #   停在 running、`state["running"]` 恒 True —— 与下面那段注释描述的故障同源。
         #   改成一进循环就重读 pid（worker 写进 sh 之后立刻可见），没拿到就只跳过"需要 pid 的"
@@ -5561,7 +5665,7 @@ async def _call(prompt, sid, cap=None):
                     f"结束进程树，按正常完成收尾")
                 break
             out_recent = (now - sh["last_out"]) < 8
-            cpu = _tree_cpu_seconds(pid)          # 整棵进程树（含计算子进程）的 CPU，长计算不误判
+            cpu = _tree_cpu_seconds(pid)          # 整棵进程树(claude+其计算子进程)的 CPU，长计算不误判
             cpu_up = (cpu is not None and last_cpu is not None and cpu - last_cpu > 0.4)
             if cpu is not None:
                 last_cpu = cpu
@@ -5791,7 +5895,7 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
             except OSError:
                 _rev_before = None
     # 「只有指令变了」的宽待：产物所基于的**事实**没变、产物本身也没被改，只是做法要求
-    #   （SKILL / _references / AGENTS.md / 驱动注入指令）变了 —— 那**不自动重跑**，
+    #   （SKILL / _references / CLAUDE.md / 驱动注入指令）变了 —— 那**不自动重跑**，
     #   只标 `done(stale-instr)` 并记进 state["stale_instr"] 让人看得见。
     #   理由：改一个错别字和改一条门禁规则在字节层面一模一样，驱动判不了「要不要重做」；
     #   而错判成"要重做"的代价是小时级的 code 从零重来，且会**推翻人手工认证的产物**
@@ -5956,7 +6060,7 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
     #   第 2 次再调时 `tgt.exists()` ⇒ 全跳过 ⇒ 拿到的是**空 mapping** ⇒ 这次若被打断，
     #   `markers_restore(force=True)` 遍历空表什么都不做、随后 rmtree 把那份删掉
     #   ⇒ `reports/` 与暂存**两头都没有**（下游回执的 artifacts 半份随即失配 ⇒ 下游整段重跑）。
-    #   可复现的触发路径：环境类错误 `rc=-1 + "not found"`（ZCode 启动器暂时不可用）触发第 2 次尝试。
+    #   可复现的触发路径：环境类错误 `rc=-1 + "not found"`（claude.exe 换了目录）触发第 2 次尝试。
     #   `rep` / `markers` 三个分支与 attempt 无关，hoist 出来语义不变。
     rep = stage["report"]
     if repair_only and not rep.startswith("paper"):
@@ -6057,11 +6161,11 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
                         return "demo-browser-floor"
                 # 门禁这一路只比 **artifacts 半份**。
                 #   若写成 `_input_digest(stage) != inputs` —— 那是**整份**（事实 + 做法要求），
-                #   于是「门禁执行期间改了一句 AGENTS.md / SKILL」就会被判成
+                #   于是「门禁执行期间改了一句 CLAUDE.md / SKILL」就会被判成
                 #   "输入在该阶段执行期间被改动，不能冒充成功交付"**硬挂**。
                 #   而 `_input_split` 的整套设计恰恰相反：改了做法要求 → 只标 stale，不硬挂
                 #   （见该函数 docstring 与上面那段宽待注释）。两处自相矛盾。
-                #   典型后果：加 ⑧ 的同时顺手改了 AGENTS.md，正在跑的 ③ 建模评审
+                #   典型后果：加 ⑧ 的同时顺手改了 CLAUDE.md/AGENTS.md，正在跑的 ③ 建模评审
                 #   门禁当场挂成 `unverified`，而它审的那份报告一个字都没动 —— 而它给出的
                 #   提示还指错了方向（"往 request/data 放文件、或改了被审论文/代码"，两件都没发生）。
                 #   真正要防的是**门禁改了被审对象**，那在 artifacts 半份里；做法要求变了交给
@@ -6102,11 +6206,11 @@ async def run_stage(stage, round_hint="", repair_only=False, fix_handoff=False):
                         log(f"⚠️ {sid}: 返修改动对照生成失败（不影响本阶段结果）：{exc}")
                 _tick(sid)
                 return "ok"
-            # 环境类错误（ZCode 启动器暂时不可用）自动重试一次，不占用阶段失败次数。
+            # 环境类错误（claude.exe 路径失效）自动重试一次，不打扰用户 —— 这不是阶段失败
             if rc == -1 and env_retry_left > 0 and "not found" in (tail or ""):
                 env_retry_left -= 1
                 limit_attempts += 1          # 不占用阶段尝试额度
-                log(f"{sid} 环境错误（ZCode 启动器未找到）→ 自动重试一次")
+                log(f"{sid} 环境错误（claude.exe 未找到）→ 自动重试一次")
                 continue
             log(f"{sid} 执行第 {attempt} 次失败 rc={rc} stalled={stalled} artifact={_artifact_ok(stage)}")
     finally:
@@ -6204,7 +6308,7 @@ _LEGACY_STAGE_ALIASES = {
     # 更早的一批名字（`lib/web/healthcheck.py` 的「无旧编号残留」清单里就有它们）
     "2analysis-modeling": "analysis", "3coding-visual": "code",
     "5writing": "write", "6verity": "verify",
-    # 人类口语/文档里出现过的写法（3analysis 是历史说明中的旧行标签）
+    # 人类口语/文档里出现过的写法（3analysis 是 CLAUDE.md 与 CONTENT_QUALITY.md 里的旧行标签）
     "3analysis": "analysis", "writing": "write", "formatting": "format",
     "绘图门禁": "figreview",
 }
@@ -7843,7 +7947,6 @@ def _backfill_before(index):
 
 async def run_all():
     state["run_id"] = uuid.uuid4().hex[:8]
-    state["cost_by_stage"] = {}
     state["stopping"] = False
     # pause_to_halt 是**一次性信号**：上一轮暂停过、这一轮是重新起的，
     # 不清掉的话这轮会因为一个陈旧信号在收尾时莫名转黄灯。
@@ -8677,8 +8780,6 @@ def state2dict():
     return {"running": state["running"], "cur": state["cur"], "run_id": state["run_id"],
             "stages": dict(state["stages"]), "stage_t": {k: dict(v) for k, v in state["stage_t"].items()},
             "progress": dict(state["progress"]), "rounds": dict(state["rounds"]),
-            # 本次链运行的跨内核阶段用量与费用汇总；逐次明细仍保存在 runtime/cost.jsonl。
-            "cost_by_stage": {k: dict(v) for k, v in (state.get("cost_by_stage") or {}).items()},
             "elapsed_total": elapsed,
             # 做法要求变过、但产物没重跑的已完成阶段。**必须暴露** —— 不暴露就是静默放行。
             "stale_instr": sorted(state.get("stale_instr") or []),
@@ -9062,7 +9163,8 @@ async def start(req: StartReq):
     #   判据与开屏页/`_model_config_note()` 同一份（看生效值，不是看 .env 有没有那个文件）。
     _mc = _model_config_status()
     if not _mc["configured"]:
-        log(f"⚠️ 当前 {_mc.get('kernel') or '模型'} 内核没有可用配置（缺 {'、'.join(_mc['missing'])}）。照常起链。")
+        log(f"⚠️ 没找到模型配置（缺 {'、'.join(_mc['missing'])}；`.env` 与环境里都没有）"
+            f"—— 只有这台机器的 Claude Code 自己已登录时才跑得动。照常起链。")
     _set_start_from(req.from_stage)
     # 产物设置随本轮生效并落盘（下次打开页面还在）。
     if (req.output_dir is not None or req.problem_id is not None or req.template is not None
@@ -10284,7 +10386,7 @@ def _taken_over_by(stage):
       口径：「如果 12 判断过了，那就没 13 什么事了，后续什么 14、15 都跟 12 和 13 没关系了」。
 
     判「接管者的产物还在盘上」只比**事实半份**（`artifacts` + `outputs`），**不比
-      `instructions`**：改一条**共享的**做法要求（`AGENTS.md`）会让拥有者
+      `instructions`**：改一条**共享的**做法要求（`CLAUDE.md`）会让拥有者
       自己的回执也失效 —— 拿整份 digest 去比必然落空 ⇒ 接管失效 ⇒ **⑨ 整篇重写**。
       而这条分支的本意只是「论文已被下游合法改写过（⑭ 版式精修 / ⑬ 按判词返修），
       别再重写一遍把它推翻」。所以判据就该是「它的产物还没被动过」。
@@ -10655,7 +10757,7 @@ async def _wipe(req: WipeReq, scope: str):
       「清空全部」也是移进 cache）—— 所以这里三道闸：运行中 409、必须原样打暗号、
       每一步删了什么逐条回给面板并写日志（人要能看出"到底动了什么"）。
     边界随 `scope` 分两档，**框架本体两档都不碰**（`lib/ skills/ docs/ regression/ config/`、
-      `AGENTS.md`、`.env`、`config/*.local.json`、项目自带的试跑示例目录 都是项目自己的东西，不是题的产物）：
+      `CLAUDE.md`、`.env`、`config/*.local.json`、项目自带的试跑示例目录 都是项目自己的东西，不是题的产物）：
       · `products`（不归档删除本题）：删产物 + 删状态，**保留题面与附件** ——
         `request/`（题面、附件、`_inbox/`）与 `data/` 一个字节都不动，那是传进来的原件；
       · `everything`（删除全部内容）：连 `request/`、`data/`、`_tmp/`、`产物/cache/` 的全部归档、
@@ -10932,12 +11034,26 @@ class DecisionReq(BaseModel):
     corrections: str | None = None    # 人工更正说明（会进 ① 的提示）
 
 
-def _call_readonly(prompt: str, *, timeout: int = 90) -> str:
-    """用 ZCode 做一次只读调用，供仲裁器与全局项目助手使用。"""
-    result = _run_zcode_prompt(prompt, timeout=timeout, sid_prefix="readonly", readonly=True)
-    if not result.get("ok"):
-        raise RuntimeError(result.get("detail") or "ZCode 只读调用失败")
-    return result.get("reply") or ""
+def _call_readonly_claude(prompt: str, *, timeout: int = 90) -> str:
+    """复用 .env 配置起一次只读 claude -p（供仲裁器与全局项目助手调用）。"""
+    cbin = _find_claude() or CLAUDE
+    if cbin is None:
+        raise RuntimeError("未找到 claude 可执行文件（请在 .env 设置 WEBDRIVER_CLAUDE）")
+    env = os.environ.copy()
+    _apply_proxy_policy(env)
+    env["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] = "0"
+    cmd = [str(cbin), "-p", prompt, "--permission-mode", "plan"] + _model_settings_args(env)
+    p = subprocess.run(
+        cmd, cwd=str(ROOT), env=env, capture_output=True,
+        text=True, encoding="utf-8", errors="replace", timeout=timeout,
+    )
+    tok = env.get("ANTHROPIC_AUTH_TOKEN") or env.get("ANTHROPIC_API_KEY") or ""
+    scrub = (lambda s: s.replace(tok, _mask_key(tok)) if len(tok) > 8 else s)
+    out = scrub((p.stdout or "").strip())
+    err = scrub((p.stderr or "").strip())
+    if p.returncode != 0 or not out:
+        raise RuntimeError(err or out or f"claude exited with {p.returncode}")
+    return out
 
 
 def _autopilot_decision(p):
@@ -10994,7 +11110,7 @@ async def _autopilot_fire():
     if state.get("autopilot") and isinstance(p, dict) and arbitrator.should_arbitrate(p) and not p.get("arbitration"):
         sid = str(p.get("stage") or "")
         log(f"⚖️ 托管：对 {sid} 的跨域/卡点挂起拉起按需只读仲裁…")
-        arb = await asyncio.to_thread(arbitrator.run_arbitration, ROOT, p, call_llm=_call_readonly)
+        arb = await asyncio.to_thread(arbitrator.run_arbitration, ROOT, p, call_llm=_call_readonly_claude)
         p["arbitration"] = arb
         state["last_arbitration"] = arb
         emit("state", state2dict())
@@ -11390,7 +11506,7 @@ async def arbitrate_pending():
     p = state.get("pending")
     if not isinstance(p, dict):
         raise HTTPException(409, "当前没有待仲裁的挂起黄灯")
-    arb = await asyncio.to_thread(arbitrator.run_arbitration, ROOT, p, call_llm=_call_readonly)
+    arb = await asyncio.to_thread(arbitrator.run_arbitration, ROOT, p, call_llm=_call_readonly_claude)
     p["arbitration"] = arb
     state["last_arbitration"] = arb
     emit("state", state2dict())
@@ -11418,7 +11534,7 @@ async def assistant_chat(req: AssistantChatReq):
     return await asyncio.to_thread(
         assistant.ask_assistant,
         ROOT, req.message, req.history, st, bd,
-        summary=req.summary, focus_files=req.focus_files, call_llm=_call_readonly,
+        summary=req.summary, focus_files=req.focus_files, call_llm=_call_readonly_claude,
     )
 
 
@@ -11958,227 +12074,10 @@ async def pdfs():
 TEST_CONNECT_TIMEOUT = 120
 
 
-def _zcode_model_config_note(status):
-    source = "ZCode 模型档案" if status.get("source") == "model_profile" else "本机 ZCode provider"
-    return (f"配置来源：{source}；模型={status.get('model') or '（未设）'}；"
-            f"端点={status.get('base_url') or '（未设）'}；"
-            f"密钥变量={status.get('api_key_env') or '（本机登录态）'}；"
-            f"密钥已设置={bool(status.get('api_key_present'))}")
-
-
-def _zcode_test_profile(req):
-    profile = dict(kernel_mod.zcode.load_model_profile(ROOT) or {})
-    provider = dict(profile.get("provider") or {})
-    fields_set = _request_fields_set(req) if req is not None else set()
-    source = Path(str(profile.get("_source") or "")).name
-    if source == "model_profile.json.example":
-        personal = kernel_mod.zcode._provider_configuration(
-            kernel_mod.zcode._personal_provider_config_path())
-        if personal.get("has_api_key") and personal.get("model_id") and personal.get("base_url"):
-            profile["modelId"] = personal["model_id"]
-            profile["contextWindow"] = personal.get("context_window")
-            profile["reasoningLevel"] = personal.get("reasoning_level") or ""
-            provider.update({
-                "providerId": personal.get("provider_id") or "",
-                "providerName": personal.get("provider_name") or "",
-                "apiType": personal.get("api_type") or "",
-                "baseUrl": personal.get("base_url") or "",
-            })
-    if req and "model" in fields_set:
-        model = (req.model or "").strip()
-        if not model:
-            raise HTTPException(400, "ZCode 连接测试需要填写模型名")
-        profile["modelId"] = re.sub(r"\[[^\]]*\]\s*$", "", model).strip()
-        if not profile["modelId"]:
-            raise HTTPException(400, "ZCode 模型名不能为空")
-    elif req and req.model is not None and req.model.strip():
-        profile["modelId"] = re.sub(r"\[[^\]]*\]\s*$", "", req.model.strip()).strip()
-    if req and req.provider_id is not None and req.provider_id.strip():
-        provider["providerId"] = req.provider_id.strip()
-    if req and req.provider_name is not None and req.provider_name.strip():
-        provider["providerName"] = req.provider_name.strip()
-    if req and req.api_type is not None and req.api_type.strip():
-        provider["apiType"] = req.api_type.strip()
-    if req and "provider_base_url" in fields_set:
-        base_url = req.provider_base_url.strip()
-        if not base_url:
-            raise HTTPException(400, "ZCode 连接测试需要填写 provider.baseUrl")
-        try:
-            parsed = urlparse(base_url)
-        except ValueError as exc:
-            raise HTTPException(400, f"provider.baseUrl 无效：{exc}") from exc
-        if parsed.scheme not in ("http", "https") or not parsed.hostname:
-            raise HTTPException(400, "provider.baseUrl 必须是带 http:// 或 https:// 的 URL")
-        if kernel_mod.zcode._is_example_value(base_url):
-            raise HTTPException(400, "provider.baseUrl 不能使用示例占位值")
-        provider["baseUrl"] = base_url
-    elif req and req.provider_base_url is not None and req.provider_base_url.strip():
-        provider["baseUrl"] = req.provider_base_url.strip()
-    if req and "context_window" in fields_set:
-        if req.context_window is None:
-            profile["contextWindow"] = None
-        elif req.context_window > 0:
-            profile["contextWindow"] = int(req.context_window)
-    if req and req.reasoning_level is not None:
-        profile["reasoningLevel"] = req.reasoning_level.strip()
-    profile["provider"] = provider
-    profile["isolate"] = True
-    if req and ({"model", "provider_base_url"} & fields_set):
-        profile["_explicit_provider_override"] = True
-    base_url = str(provider.get("baseUrl") or "").strip()
-    if not kernel_mod.zcode._profile_has_usable_provider(profile):
-        raise HTTPException(400, "ZCode 连接测试需要可用的模型名和 provider.baseUrl")
-    try:
-        parsed = urlparse(base_url)
-    except ValueError as exc:
-        raise HTTPException(400, f"provider.baseUrl 无效：{exc}") from exc
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise HTTPException(400, "provider.baseUrl 必须是带 http:// 或 https:// 的 URL")
-    return profile
-
-
-def _zcode_secrets(kernel, spec, env, profile, api_key_override):
-    provider = profile.get("provider") if isinstance(profile.get("provider"), dict) else {}
-    env_key = str(provider.get("apiKeyEnv") or "").strip()
-    secrets = [api_key_override, env.get(env_key, "") if env_key else ""]
-    config_path = env.get("ZCODE_PERSONAL_PROVIDER_CONFIG_FILE")
-    if not config_path:
-        config_path = kernel._home_dir(spec) / ".zcode" / "v2" / "provider_config.json"
-    try:
-        data = json.loads(Path(config_path).read_text(encoding="utf-8"))
-        rules = (((data.get("config") or {}).get("providerConfigRules") or {}).get("providerRules") or [])
-        secrets.extend(str(((rule.get("config") or {}).get("access") or {}).get("apiKey") or "")
-                       for rule in rules if isinstance(rule, dict))
-    except (OSError, ValueError, AttributeError, TypeError):
-        pass
-    return [value for value in secrets if value]
-
-
-def _scrub_secrets(value, secrets):
-    text = str(value or "")
-    for secret in sorted(set(secrets), key=len, reverse=True):
-        text = text.replace(secret, _mask_key(secret))
-    return text
-
-
-def _run_zcode_process(cmd, *, cwd, env, timeout):
-    proc = subprocess.Popen(
-        cmd, cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    stdout, stderr, timed_out = collect_process_output(proc, timeout=timeout)
-    completed = subprocess.CompletedProcess(
-        cmd, proc.returncode if proc.returncode is not None else -1,
-        stdout.decode("utf-8", "replace"), stderr.decode("utf-8", "replace"))
-    return completed, timed_out
-
-
-def _run_zcode_prompt(prompt, *, timeout, sid_prefix, readonly=False,
-                      profile_override=None, api_key_override="",
-                      require_provider_config=False):
-    kernel = kernel_mod.ZCodeKernel()
-    if kernel.find_executable() is None:
-        return {"ok": False, "detail": "未找到 ZCode CLI，请检查 WEBDRIVER_ZCODE 与 Node 配置"}
-
-    sid = f"{sid_prefix}-{uuid.uuid4().hex[:10]}"
-    work = ROOT / "_tmp" / "kernel-probe" / sid
-    work.mkdir(parents=True, exist_ok=True)
-    profile = profile_override or kernel_mod.zcode.load_model_profile(ROOT) or {}
-    spec = kernel_mod.base.CallSpec(
-        prompt=prompt, sid=sid, cwd=work, root=ROOT,
-        model=str(profile.get("modelId") or MODEL), effort=STAGE_EFFORT,
-        agents_file=ROOT / "config" / "agents.json", mode="edit" if readonly else ZCODE_MODE,
-        stream_detail=True, disable_skills=True,
-        model_profile_override=profile,
-        disallowed_tools=(" ".join(sorted(set(
-            (os.environ.get("FMA_ZCODE_DISALLOWED") or kernel_mod.zcode.DISALLOWED_DEFAULT).split())
-            | ({"Write", "Edit", "MultiEdit", "Bash", "PowerShell"} if readonly else set())))
-            if readonly else None),
-    )
-    home_parent = kernel._home_dir(spec).parent
-    started = time.time()
-    endpoint = ""
-    secrets = [api_key_override] if api_key_override else []
-    env = os.environ.copy()
-    try:
-        kernel.prepare(spec, api_key_override=api_key_override)
-        if require_provider_config:
-            prepared_path = kernel._home_dir(spec) / ".zcode" / "v2" / "provider_config.json"
-            prepared = kernel_mod.zcode._provider_configuration(prepared_path)
-            expected_provider = profile.get("provider") if isinstance(profile.get("provider"), dict) else {}
-            if (not prepared.get("has_api_key")
-                    or prepared.get("model_id") != str(profile.get("modelId") or "").strip()
-                    or prepared.get("base_url") != str(expected_provider.get("baseUrl") or "").strip()
-                    or (expected_provider.get("providerId")
-                        and prepared.get("provider_id") != str(expected_provider.get("providerId")))):
-                raise RuntimeError("隔离配置未包含本次测试指定的模型、端点和凭据")
-        env.update(kernel.env_overrides(spec) or {})
-        endpoint = kernel.api_base_url(spec)
-        secrets = _zcode_secrets(kernel, spec, env, profile, api_key_override)
-        _apply_proxy_policy(env, base_url=endpoint)
-        cmd = kernel.build_argv(spec)
-        proc, timed_out = _run_zcode_process(cmd, cwd=work, env=env, timeout=timeout)
-        if timed_out:
-            return {"ok": False, "detail": f"{timeout} 秒内没有回应 —— 多半是端点或代理不通",
-                    "ms": int((time.time() - started) * 1000),
-                    "proxy": _proxy_note(base_url=endpoint, source="ZCode provider.baseUrl")}
-    except subprocess.TimeoutExpired:
-        return {"ok": False, "detail": f"{timeout} 秒内没有回应 —— 多半是端点或代理不通",
-                "ms": int((time.time() - started) * 1000),
-                "proxy": _proxy_note(base_url=endpoint, source="ZCode provider.baseUrl")}
-    except (OSError, RuntimeError, ValueError, TypeError) as exc:
-        secrets = list(dict.fromkeys(
-            secrets + _zcode_secrets(kernel, spec, env, profile, api_key_override)))
-        detail = _scrub_secrets(f"{type(exc).__name__}: {str(exc)[:220]}", secrets)
-        return {"ok": False, "detail": detail,
-                "proxy": _proxy_note(base_url=endpoint, source="ZCode provider.baseUrl")}
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-        shutil.rmtree(home_parent, ignore_errors=True)
-
-    failure = ""
-    response = ""
-    result_seen = False
-    for line in (proc.stdout or "").splitlines():
-        try:
-            obj = json.loads(line)
-        except (TypeError, ValueError):
-            continue
-        note = kernel.parse_line(obj)
-        if note is None:
-            continue
-        if note.kind == kernel_mod.base.KIND_TURN_FAILED:
-            failure = str(note.data.get("failure_message") or "turn.failed")
-        elif note.kind == kernel_mod.base.KIND_RESULT:
-            result_seen = True
-            response = note.tail or response
-        elif note.tail:
-            response = (response + note.tail)[-1000:]
-    ok = proc.returncode == 0 and result_seen and not failure
-    if failure:
-        detail = failure
-    elif not result_seen:
-        detail = f"ZCode 没返回最终 result 事件（退出码 {proc.returncode}）"
-        stderr = _scrub_secrets((proc.stderr or "").strip(), secrets)
-        if stderr:
-            detail += "；CLI stderr：" + stderr[-400:]
-    else:
-        detail = (proc.stderr or "").strip()
-        if proc.returncode != 0:
-            detail = f"ZCode 退出码 {proc.returncode}" + ("；" + detail if detail else "")
-    return {"ok": ok, "returncode": proc.returncode,
-            "ms": int((time.time() - started) * 1000),
-            "reply": _scrub_secrets(response[:400], secrets),
-            "detail": _scrub_secrets(detail[:600], secrets),
-            "proxy": _proxy_note(base_url=endpoint, source="ZCode provider.baseUrl")}
-
-
-async def _test_zcode_config(req=None):
-    profile = _zcode_test_profile(req)
-    api_key = (req.api_key or "").strip() if req else ""
-    return await asyncio.to_thread(
-        _run_zcode_prompt, "只回两个字：可以", timeout=TEST_CONNECT_TIMEOUT,
-        sid_prefix="probe", readonly=True, profile_override=profile,
-        api_key_override=api_key, require_provider_config=True)
+class ModelConfigReq(BaseModel):
+    base_url: str | None = None
+    auth_token: str | None = None
+    model: str | None = None
 
 
 @app.get("/api/model_config")
@@ -12191,35 +12090,40 @@ async def get_model_config():
     return {"ok": True, **_model_config_status()}
 
 
+@app.post("/api/model_config")
+async def set_model_config(req: ModelConfigReq):
+    """保存配置：写 `.env` + **直写 `os.environ`** + 重跑代理策略。
+
+    为什么必须直写 `os.environ`：`_load_dotenv()` **只在 import 期跑一次**（`:102`），而且
+      `:95-96` 是"已存在的环境变量优先" ⇒ 从带 `ANTHROPIC_*` 的 shell 里起的进程（VSCode
+      集成终端就是这样）会把刚写进文件的值**静默挡回去**，表现就是"存了却没生效"。
+    为什么不重启也不担心回执：`.env` 不进任何阶段的指纹（`:2072-2074` 那条设计约束），
+      阶段 agent 是子进程、会继承新的 `os.environ` ⇒ 就地生效是安全的。
+    留空 = 不改这一项（见 `_write_dotenv_keys`）：密钥在面板上只显示打码值，
+      用户不改就不该重填、更不该被抹掉。
+    """
+    values = {"ANTHROPIC_BASE_URL": (req.base_url or "").strip() or None,
+              "ANTHROPIC_AUTH_TOKEN": (req.auth_token or "").strip() or None,
+              "ANTHROPIC_MODEL": (req.model or "").strip() or None}
+    try:
+        wrote = _write_dotenv_keys(values)
+    except ValueError as exc:                    # 值里含换行等非法内容 ⇒ 400，别写坏 .env
+        raise HTTPException(400, str(exc)) from exc
+    except OSError as exc:                       # 读不出来 / 写不进去 —— **不**静默继续（见 ①）
+        raise HTTPException(500, f".env 读写失败：{exc} —— 文件没被改动，先确认它可读写") from exc
+    for k, v in values.items():
+        if v is not None:
+            os.environ[k] = v
+    _apply_proxy_policy()
+    log("🧩 模型配置已更新：" + _model_config_note())
+    return {"ok": True, "wrote": wrote, **_model_config_status()}
+
+
 class ModelProfileReq(BaseModel):
     model: str | None = None
     context_window: int | None = None
     reasoning_level: str | None = None
     isolate: bool | None = None
-    provider_id: str | None = None
-    provider_name: str | None = None
-    api_type: str | None = None
-    provider_base_url: str | None = None
-    api_key: str | None = None
-
-
-def _request_fields_set(req):
-    fields = getattr(req, "model_fields_set", None)
-    if fields is None:
-        fields = getattr(req, "__fields_set__", set())
-    return fields
-
-
-def _restore_file_bytes(path: Path, original: bytes | None):
-    if original is None:
-        path.unlink(missing_ok=True)
-        return
-    temp = path.with_name(path.name + ".restore." + uuid.uuid4().hex)
-    try:
-        temp.write_bytes(original)
-        os.replace(temp, path)
-    finally:
-        temp.unlink(missing_ok=True)
 
 
 def _model_profile_path():
@@ -12247,8 +12151,13 @@ def _load_model_profile():
 
 @app.get("/api/kernel")
 async def get_kernel():
-    """Report the ZCode launcher and non-secret model profile state."""
-    kern = kernel_mod.get_kernel()
+    """面板/排障问一次：现在用的哪个内核、启动器是什么、模型档案长什么样。
+
+    为什么要这条接口：内核可切换之后，「我到底在跑 zcode 还是 claude」这件事
+    只能靠翻日志。面板上必须一眼看到，否则「改了 .env 没生效」这类问题
+    要重演一遍。返回里**不含密钥**（provider 的 apiKeyEnv 只报变量名）。
+    """
+    kern, note = kernel_mod.choose(allow_fallback=True)
     launcher = []
     try:
         launcher = [str(x) for x in (kern._resolve_launcher() or [])]   # noqa: SLF001
@@ -12258,8 +12167,10 @@ async def get_kernel():
     provider = prof.get("provider") or {}
     return {
         "ok": True,
-        "kernel": "zcode",
-        "display": kern.display,
+        "kernel": getattr(kern, "name", "?"),
+        "display": getattr(kern, "display", "?"),
+        "requested": kernel_mod.kernel_name(),
+        "note": note,
         "launcher": launcher,
         "waits_for_background": bool(getattr(kern, "waits_for_background", False)),
         "available": kernel_mod.available(),
@@ -12281,32 +12192,14 @@ async def get_kernel():
 async def get_model_profile():
     """开屏配置页问一次：当前模型档案（上下文窗口 / 推理档 / 是否隔离）。"""
     data = _load_model_profile()
-    configuration = kernel_mod.ZCodeKernel.configuration_status(ROOT)
-    profile = kernel_mod.zcode.load_model_profile(ROOT)
-    profile_provider = data.get("provider") if isinstance(data.get("provider"), dict) else {}
-    using_user_provider = configuration.get("source") == "user_provider"
     return {
         "ok": True,
-        "model": (configuration.get("model") if using_user_provider else data.get("modelId")) or "",
-        "context_window": (configuration.get("context_window") if using_user_provider
-                            else data.get("contextWindow")),
-        "reasoning_level": (configuration.get("reasoning_level") if using_user_provider
-                            else data.get("reasoningLevel")) or "",
+        "model": data.get("modelId") or "",
+        "context_window": data.get("contextWindow"),
+        "reasoning_level": data.get("reasoningLevel") or "",
         "isolate": bool(data.get("isolate", True)),
-        "provider_base_url": (configuration.get("base_url") if using_user_provider
-                               else profile_provider.get("baseUrl")) or configuration.get("base_url") or "",
-        "provider_id": (configuration.get("provider_id") if using_user_provider
-                        else profile_provider.get("providerId")) or "",
-        "provider_name": (configuration.get("provider_name") if using_user_provider
-                          else profile_provider.get("providerName")) or "",
-        "api_type": (configuration.get("api_type") if using_user_provider
-                     else profile_provider.get("apiType")) or "",
-        "api_key_env": profile_provider.get("apiKeyEnv") or configuration.get("api_key_env") or "ZCODE_API_KEY",
-        "api_key_present": configuration.get("api_key_present", False),
-        "credential_source": configuration.get("credential_source"),
-        "has_user_provider": configuration.get("has_user_provider", False),
-        "kernel": "zcode",
-        "source": str(profile.get("_source") or "").replace("\\", "/"),
+        "kernel": kernel_mod.kernel_name(),
+        "source": str(_model_profile_path().relative_to(ROOT)).replace("\\", "/"),
     }
 
 
@@ -12317,15 +12210,11 @@ async def set_model_profile(req: ModelProfileReq):
     上下文窗口的取值约束：必须是正整数；给 0 或负数一律 400 —— 静默夹取会让
     「我明明选了 500K，怎么还在压缩」这种问题查不到根因。
     """
-    global _ACTIVE_API_BASE_URL, _ACTIVE_API_SOURCE
     live = ROOT / "config" / "model_profile.json"
     data = _load_model_profile()
     if req.model is not None and req.model.strip():
         data["modelId"] = req.model.strip()
-    fields_set = _request_fields_set(req)
-    if "context_window" in fields_set and req.context_window is None:
-        data["contextWindow"] = None
-    elif req.context_window is not None:
+    if req.context_window is not None:
         if req.context_window <= 0:
             raise HTTPException(400, "context_window 必须是正整数（1000000 / 500000 …）")
         data["contextWindow"] = int(req.context_window)
@@ -12333,82 +12222,83 @@ async def set_model_profile(req: ModelProfileReq):
         data["reasoningLevel"] = req.reasoning_level.strip()
     if req.isolate is not None:
         data["isolate"] = bool(req.isolate)
-    provider = data.setdefault("provider", {})
-    if not isinstance(provider, dict):
-        provider = {}
-        data["provider"] = provider
-    for field, key in ((req.provider_id, "providerId"),
-                       (req.provider_name, "providerName"),
-                       (req.api_type, "apiType")):
-        if field is not None and field.strip():
-            provider[key] = field.strip()
-    if req.provider_base_url is not None:
-        base_url = req.provider_base_url.strip()
-        if base_url:
-            try:
-                parsed = urlparse(base_url)
-            except ValueError as exc:
-                raise HTTPException(400, f"provider.baseUrl 无效：{exc}") from exc
-            if parsed.scheme not in ("http", "https") or not parsed.hostname:
-                raise HTTPException(400, "provider.baseUrl 必须是带 http:// 或 https:// 的 URL")
-            provider["baseUrl"] = base_url
-    api_key = (req.api_key or "").strip()
-    key_name = ""
-    if api_key:
-        key_name = str(provider.get("apiKeyEnv") or "ZCODE_API_KEY").strip()
-        if key_name != "ZCODE_API_KEY":
-            raise HTTPException(400, "面板只保存 ZCODE_API_KEY；其他 apiKeyEnv 请在 .env 中配置")
-        provider["apiKeyEnv"] = key_name
-    dotenv_values = {key_name: api_key} if api_key else {}
-    try:
-        _validate_dotenv_values(dotenv_values)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from exc
-
     payload = json.dumps(data, ensure_ascii=False, indent=2)
-    temp_profile = live.with_name(live.name + "." + uuid.uuid4().hex + ".tmp")
-    dotenv_before = None
-    dotenv_written = False
     try:
         live.parent.mkdir(parents=True, exist_ok=True)
-        temp_profile.write_text(payload, encoding="utf-8")
-        if api_key:
-            dotenv_before = DOTENV.read_bytes() if DOTENV.is_file() else None
-            _write_dotenv_keys(dotenv_values)
-            dotenv_written = True
-        os.replace(temp_profile, live)
-    except ValueError as exc:
-        temp_profile.unlink(missing_ok=True)
-        raise HTTPException(400, str(exc)) from exc
+        tmp = live.with_suffix(".json.tmp")
+        tmp.write_text(payload, encoding="utf-8")
+        os.replace(tmp, live)
     except OSError as exc:
-        temp_profile.unlink(missing_ok=True)
-        if dotenv_written:
-            try:
-                _restore_file_bytes(DOTENV, dotenv_before)
-            except OSError as rollback_exc:
-                raise HTTPException(500, f"模型档案写入失败：{exc}；.env 回滚失败：{rollback_exc}") from exc
         raise HTTPException(500, f"model_profile.json 写入失败：{exc}") from exc
-    if api_key:
-        os.environ[key_name] = api_key
-    _ACTIVE_API_BASE_URL, _ACTIVE_API_SOURCE = _selected_api_endpoint()
-    _apply_proxy_policy(base_url=_ACTIVE_API_BASE_URL)
-    log("🧩 ZCode 模型档案已更新：contextWindow=%s reasoningLevel=%s" % (
+    log("🧩 模型档案已更新：contextWindow=%s reasoningLevel=%s" % (
         data.get("contextWindow"), data.get("reasoningLevel") or "-"))
     return {"ok": True, "model": data.get("modelId") or "",
             "context_window": data.get("contextWindow"),
             "reasoning_level": data.get("reasoningLevel") or "",
-            "provider_base_url": (data.get("provider") or {}).get("baseUrl") or "",
-            "api_key_env": (data.get("provider") or {}).get("apiKeyEnv") or "ZCODE_API_KEY",
-            "api_key_present": bool((os.environ.get((data.get("provider") or {}).get("apiKeyEnv") or "ZCODE_API_KEY") or "").strip()),
             "isolate": bool(data.get("isolate", True)),
-            "kernel": "zcode",
+            "kernel": kernel_mod.kernel_name(),
             "source": "config/model_profile.json"}
 
 
 @app.post("/api/model_config/test")
-async def test_model_config(req: ModelProfileReq | None = None):
-    """Test the current ZCode form values in an isolated, temporary configuration."""
-    return await _test_zcode_config(req)
+async def test_model_config(req: ModelConfigReq | None = None):
+    """真打一次 `claude -p`，看能不能通 —— 这就是"测试连接"。
+
+    为什么**不**自己发 HTTP 打 `ANTHROPIC_BASE_URL`（`:134-143` 有这条约定）：
+      `claude`（Node/undici）只读 `HTTPS_PROXY` 这类**环境变量**，而 Python（urllib/requests）
+      读 **Windows 注册表系统代理**（梯子改的就是它）。两条路的代理来源不同 ⇒ 用 Python 测的是
+      **另一条网络路径**，测通了真跑仍可能不通、反之亦然。所以这里照 `_claude_worker` 的 env
+      构造（`os.environ.copy()` + `_apply_proxy_policy(env)`）spawn 一次真调用。
+    `req` 是**可选的**覆盖值：面板上刚填、**还没保存**的那三个键。给了就按它测 —— 否则
+      填完点"测试连接"，测的是**上一条**配置，通了也说明不了他刚填的这组能用。
+      覆盖只作用于**这次子进程的 env 副本**，不写文件、也不动 `os.environ`。
+    用**默认输出**（不是 `stream-json`）：这里只要"通没通、回没回话"，不需要逐行解析。
+    绝不缓存"这次成功了" —— 每次都真打一次。缓存的"配好了"会在密钥过期后骗人。
+    """
+    cbin = _find_claude() or CLAUDE
+    if cbin is None:                             # 正常情况下 import 期就 SystemExit 了，兜底而已
+        return {"ok": False, "detail": "没找到 claude 可执行文件（在 .env 里设 WEBDRIVER_CLAUDE）",
+                "proxy": _proxy_note(), "note": _model_config_note()}
+    ov_base = (req.base_url or "").strip() if req else ""
+    env = os.environ.copy()
+    if req:
+        for key, val in (("ANTHROPIC_BASE_URL", ov_base),
+                         ("ANTHROPIC_AUTH_TOKEN", (req.auth_token or "").strip()),
+                         ("ANTHROPIC_MODEL", (req.model or "").strip())):
+            if val:
+                env[key] = val
+    # 代理策略必须按**这次用的端点**推（见 `_apply_proxy_policy` 的 `base_url` 参数）
+    _apply_proxy_policy(env, base_url=ov_base or None)
+    env["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] = "0"   # 与真调用同一条（`:2000`）
+    # 三键必须随 `--settings` 递（见 `_model_settings_args`）：只靠 env 的话，这里测的是
+    #   claude 自己 settings 里那套 —— 填什么都会"连通正常"，而真跑时压根没用你填的配置。
+    cmd = [str(cbin), "-p", "只回两个字：可以"] + _model_settings_args(env)
+    t0 = time.time()
+    try:
+        # 必须丢线程跑：这是同步阻塞调用，直接放在 async 端点里会把整个事件循环（含 SSE 与
+        #   4 秒轮询）一起冻住，面板在测试期间完全不响应。
+        p = await asyncio.to_thread(
+            subprocess.run, cmd, cwd=str(ROOT), env=env, capture_output=True,
+            text=True, encoding="utf-8", errors="replace", timeout=TEST_CONNECT_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "detail": f"{TEST_CONNECT_TIMEOUT} 秒内没有回应 —— 多半是端点或代理不通",
+                "ms": int((time.time() - t0) * 1000), "proxy": _proxy_note(),
+                "note": _model_config_note()}
+    except OSError as exc:
+        return {"ok": False, "detail": f"起不来：{exc}", "proxy": _proxy_note(),
+                "note": _model_config_note()}
+    # 把回显里的密钥抹掉再往回送：CLI 报认证错时**有可能**把请求头/令牌打进 stderr，
+    #   而这段会原样进浏览器与日志。这里只是兜底 —— 按长度阈值来，短串不动（免得把
+    #   正常文本里的子串误抹）。
+    def _scrub(s):
+        tok = env.get("ANTHROPIC_AUTH_TOKEN") or env.get("ANTHROPIC_API_KEY") or ""
+        return s.replace(tok, _mask_key(tok)) if len(tok) > 8 else s
+    out = _scrub((p.stdout or "").strip())
+    err = _scrub((p.stderr or "").strip())
+    return {"ok": p.returncode == 0 and bool(out),
+            "returncode": p.returncode, "ms": int((time.time() - t0) * 1000),
+            "reply": out[:400], "detail": (err or out)[:600],
+            "proxy": _proxy_note(), "note": _model_config_note()}
 
 
 @app.get("/api/browse")
@@ -12821,7 +12711,7 @@ def _recover_pending_markers():
 
 
 if not os.environ.get("FMA_STAGE"):
-    # 阶段 agent 被 `_kernel_worker` 注入 FMA_STAGE；它们常 `from server import STAGES`
+    # 阶段 agent 被 `_claude_worker` 注入 FMA_STAGE；它们常 `from server import STAGES`
     #   或门禁函数。这些恢复动作会跑指纹/机械地板、写 runtime/web_run.log，甚至重写
     #   verdict 档 —— 不能让一个"只是 import 一下"的子进程在正式产物旁边再跑一遍。
     #   服务器自己是 `__main__`、没有 FMA_STAGE，照旧在启动时恢复。
@@ -12830,23 +12720,49 @@ if not os.environ.get("FMA_STAGE"):
     _restore_stale_instr()      # 从回执反推「按旧要求交付」，重启后蓝条不许消失
     _restore_issues_by_stage()  # 从盘上反推「还有哪一关判了没结清」，重启后 📝 角标不许消失
     _restore_verdicts_by_stage()  # 判词留档读回内存：重启后 📝 里的「最终判词」还在（过没过都留）
-# `_recover_pending_markers()`搬文件，因此只在服务器 main 入口执行。
+# `_recover_pending_markers()` **不能放在模块级**：
+#   它**搬文件**，而门禁/生产阶段的 agent 正是被鼓励 `from server import STAGES` 的
+#   ⇒ agent 一 import 就把**正在被审的那份报告**从 `_pending_markers/` 搬回 `reports/`
+#   （把它自己刚写的那一份顶掉），整轮产物与裁决从此对不上。
+#   与 `_reap_orphan_agents()` 同一个道理（见下面 `__main__` 里那段说明）。改在 `__main__` 里调。
+# `_reap_orphan_agents()` **不能放在模块级**，见 `if __name__ == "__main__"` 里的说明。
 
 if __name__ == "__main__":
     import argparse
+    # 收容孤儿必须**只在「作为服务器启动」时**跑，不能放模块级。
+    #   模块级的那一版会让**任何一个 import 本文件的进程**执行它 —— 而门禁/生产阶段的 agent
+    #   正是被鼓励这么干的（"用项目自带的门禁函数验证产物"，如
+    #   `sys.path.insert(0, .../web); from server import STAGES`）。
+    #   而 `_register_stage_pid()` 恰恰把**当前正在跑的那个阶段 agent 自己**登记在表里，
+    #   `_reap_orphan_agents()` 又只按「pid 在登记表里 且 命令行含项目根」两条匹配 ——
+    #   于是 agent 一 import 就把**自己**`taskkill /F /T` 掉，进程以 **exit code 1** 退出。
+    #   现场表现：`阶段执行第 1 次失败 rc=1`，无任何诊断，且产物可能已写了一半。
+    #   日志里的形态（🧹 行号与 rc=1 行号相邻）：
+    #   · 三次都一样：回收器跑完几秒内，某个阶段的 agent 以 rc=1 退出；
+    #   · 退出码恒为 1、没有任何诊断输出 —— 典型的"被外部杀掉"。
+    #   即「驱动自己的孤儿回收器在杀正在干活的阶段 agent」，不是模型的问题。
+    # **先搬回原件，再读黄灯**（顺序不能反）：
+    #   `_load_pending()` 在**模块级**（import 时就跑了）—— 那时报告还扣在
+    #   `_pending_markers/` 里 ⇒ `_action_set` 判 `_artifact_ok(stage)` 为假
+    #   ⇒ 复活的黄灯**丢掉「接受并披露」那个按钮**（明明有产物可披露）。
+    #   所以这里再读一次：上面刚把文件搬回盘上，这一次算得出来。
+    # 上一任驱动有没有留下"没正常退出"的档案：必须在 `_write_driver_pid()` **之前**读，
+    #   否则读到的是自己刚写的那份。`_clear_driver_pid()` 只在正常退出时删它 ⇒
+    #   档案还在、而那个 pid 已经不在了 = 它没走⏹（被杀/崩溃/断电）。见 `DRIVER_PID` 那段注释。
     _prev = _driver_pid_record()
     if _prev and not _pid_alive(_prev.get("pid")):
         # 到这一步说明**既不是 Ctrl+C、也不是关窗口**（两者都会撤掉这份档案）⇒ 真被强杀了。
         log(f"⚠️ 上一任驱动（pid {_prev.get('pid')}，起于 {_prev.get('started_at') or '?'}）"
             f"**没有留下正常退出的记录** —— 既不是 Ctrl+C 停的（那会撤档），也不是**关窗口**停的"
             f"（那会留一行「控制台窗口被关闭」）⇒ 多半是被 **taskkill 之类强杀**，或者崩溃/断电。"
-            f"阶段 agent 误把驱动当成 stray python 杀掉（见 AGENTS.md「绝不许杀进程」）。"
-            f"如果阶段子进程仍在运行，不会在启动时扫描或清理；这一轮从哪接着跑由面板决定。")
+            f"阶段 agent 误把驱动当成 stray python 杀掉（见 CLAUDE.md「绝不许杀进程」）。"
+            f"紧接着那条「收掉孤儿」就是它留下的；这一轮从哪接着跑由面板决定。")
     _recover_pending_markers()
     _load_pending()          # 幂等：按 PENDING_FILE 重建 pending 与阶段状态
-    # 把当前 ZCode 模型配置状态打出来，密钥只报状态、不回显。
-    log(_model_config_status()["note"])
-    log(_proxy_note(base_url=_ACTIVE_API_BASE_URL, source=_ACTIVE_API_SOURCE))
+    # 把「现在用的是哪套模型配置」打出来（密钥打码）—— 要的就是"显式"：
+    #   不打开 `.env` 也能从日志里确认这一轮到底打哪个地址、用哪个模型。
+    log(_model_config_note())
+    log(_proxy_note())     # 这一轮 API 到底走不走梯子（这类故障的症状是"时好时坏"）
     for line in _DOTENV_BAD:
         log(f"⚠️ .env 这一行没读懂（已跳过）：{line}")
     for line in _RUNTIME_ENV_BAD:
@@ -12855,6 +12771,7 @@ if __name__ == "__main__":
     if DOTENV.is_file() and not _DOTENV_KEYS:
         log(f"⚠️ {DOTENV.name} 在，但里面一条可用配置都没读到 —— 是不是键写错了？"
             f"认这些名字：{'、'.join(_DOTENV_KNOWN)}")
+    _reap_orphan_agents()
     ap = argparse.ArgumentParser(); ap.add_argument("--port", type=int, default=8901)
     a = ap.parse_args()
     if _stdout_shadows_the_log():
@@ -12871,9 +12788,5 @@ if __name__ == "__main__":
         log(f"（控制台事件处理器没装上：{exc} —— 关窗口时少一行留痕，不影响运行）")
     _write_driver_pid(a.port)
     atexit.register(_clear_driver_pid)        # 正常退出（Ctrl+C / uvicorn 收尾）时撤档
-    zcode = kernel_mod.available().get("zcode", {})
-    launcher = zcode.get("exe") or "未找到"
-    log(f"web 就绪 http://127.0.0.1:{a.port}  kernel=zcode  launcher={launcher}  pid={os.getpid()}")
-    if not zcode.get("ok"):
-        log("⚠️ 未找到 ZCode CLI。请按 docs/ENVIRONMENT.md 安装并配置后再运行阶段。")
+    log(f"web 就绪 http://127.0.0.1:{a.port}  claude={CLAUDE.name}  pid={os.getpid()}")
     uvicorn.run(app, host="127.0.0.1", port=a.port)

@@ -51,7 +51,7 @@ allowed-tools: PowerShell, Read, Write, Edit, Grep, Glob, Agent, WebSearch, WebF
 
 1. 若运行环境挂载了项目内 `config/mcp/literature.json` 的 `arxiv` / `paper-search`，先用它们做定向检索
    （`arxiv` 默认挂载；`paper-search` 是可选多库增强）；结果落 `reports/LITERATURE_DIRECTION.md` 或 `_tmp/lit/`。
-2. ZCode 的 WebSearch / WebFetch 工具（若当前运行环境可用）。
+2. Claude Code 的 WebSearch / WebFetch 工具（若当前运行环境可用）。
 3. 不可用时回退到 Bash + python 请求公开接口：CrossRef API、PubMed E-utilities、arXiv API（如 `https://api.crossref.org/works?query=...&rows=5`）。
 
 MCP 超时或不可用时按上面的顺序继续，不阻塞本阶段；检索结果同样要按真实题录核验，不把 MCP 返回当成已核验。

@@ -11,10 +11,8 @@ import importlib
 import importlib.metadata
 import json
 import os
-import re
 import shutil
 import sys
-from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -126,178 +124,54 @@ def _same_minor(a, b):
     return bool(parts(a)) and parts(a) == parts(b)
 
 
-@contextmanager
-def _temporary_environment(values):
-    """临时提供 doctor 从项目 `.env` 解析出的 CLI 配置，并恢复原环境。"""
-    previous = {name: os.environ.get(name) for name in values}
-    os.environ.update(values)
+def claude_status():
+    """`claude` 可执行文件在不在 —— 与驱动**共用同一份实现**。
+
+    为什么必须有这一项：驱动是在 **import 期**发现找不到 claude 就地退出的，而本脚本
+      只看 Python 包与外部工具 ⇒ 查不出"doctor 全绿、驱动却起不来"这种组合。发现逻辑
+      不在这里重写一遍，免得两处迟早漂移。
+    """
+    here = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(here / "lib" / "web"))
     try:
-        yield
-    finally:
-        for name, value in previous.items():
-            if value is None:
-                os.environ.pop(name, None)
-            else:
-                os.environ[name] = value
+        from claude_bin import doctor_report
+    except Exception as exc:                      # noqa: BLE001 —— 报出来即可，别让 doctor 自己崩
+        return {"status": "UNKNOWN", "detail": f"读不到 lib/web/claude_bin.py：{exc}"}
+    return doctor_report()
 
 
-def _kernel_dotenv_values(root=None, environ=None):
-    root = Path(root or ROOT)
-    env = os.environ if environ is None else environ
-    values = {}
-    for name in ("WEBDRIVER_ZCODE", "ZCODE_BIN"):
-        direct = str(env.get(name) or "").strip()
-        if direct:
-            values[name] = direct
-            continue
-        dotenv_value, _ = _dotenv_value(name, root=root, environ={})
-        if dotenv_value:
-            values[name] = dotenv_value
-    return values
+def kernel_status():
+    """内核可执行文件在不在（zcode / claude 各自一条）。
 
+    与驱动共用同一份实现：`lib/web/kernel/` 的 `available()`。**别在这里重写发现逻辑** ——
+    两处迟早漂移，而漂移的表现是「doctor 全绿、驱动却起不来」。
 
-def kernel_status(root=None, environ=None):
-    """报告项目唯一的 ZCode CLI 是否可用。"""
+    为什么两个都报：`FMA_KERNEL` 可切，`choose(allow_fallback=True)` 会在缺件时回退。
+    只报当前那一个的话，回退发生后从 doctor 上完全看不出来。
+    """
     here = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(here))
     try:
         from lib.web import kernel as kernel_mod
     except Exception as exc:                      # noqa: BLE001 —— 报出来即可，别让 doctor 自己崩
-        return {"status": "UNKNOWN", "available": False, "path": None,
-                "detail": f"读不到 lib/web/kernel/：{exc}", "kernel": "zcode"}
-    with _temporary_environment(_kernel_dotenv_values(root=root, environ=environ)):
-        try:
-            kernel = kernel_mod.ZCodeKernel()
-            launcher = kernel.find_executable()
-            resolver = getattr(kernel, "_resolve_launcher", None)
-            argv = resolver() if callable(resolver) else None
-            path = str(argv[-1] if argv and len(argv) > 1 else launcher) if launcher else None
-            note = "" if launcher else "未找到 ZCode CLI；请在 .env 中设置 WEBDRIVER_ZCODE"
-        except Exception as exc:
-            launcher = None
-            argv = None
-            path = None
-            note = f"ZCode CLI 探测失败：{type(exc).__name__}: {exc}"
-    row = {"ok": bool(launcher), "exe": launcher, "path": path}
-    if argv:
-        row["launcher"] = [str(item) for item in argv]
-    return {
-        "status": "OK" if launcher else "MISSING",
-        "available": bool(launcher),
-        "path": path,
-        "kernel": "zcode",
-        "note": note,
-        "kernels": {"zcode": row},
-    }
-
-
-def _dotenv_value(name, root=None, environ=None):
-    """查找当前环境或项目 `.env` 中的一个非空值，不返回给报告调用方。"""
-    env = os.environ if environ is None else environ
-    value = str(env.get(name) or "").strip()
-    if value:
-        return value, "environment"
-
-    dotenv = Path(root or ROOT) / ".env"
+        return {"status": "UNKNOWN", "detail": f"读不到 lib/web/kernel/：{exc}", "kernels": {}}
+    rows = kernel_mod.available()
     try:
-        lines = dotenv.read_text(encoding="utf-8-sig").splitlines()
-    except (OSError, UnicodeError):
-        return "", None
-    for raw in lines:
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith("export "):
-            line = line[len("export "):].lstrip()
-        if "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        if key.strip() != name:
-            continue
-        if value[:1].isspace() and value.lstrip().startswith("#"):
-            value = ""
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
-            value = value[1:-1]
-        else:
-            value = re.split(r"\s+#", value, 1)[0].strip()
-        if value:
-            return value, "dotenv"
-    return "", None
+        current = kernel_mod.kernel_name()
+    except Exception:
+        current = "?"
+    ok_any = any(row.get("ok") for row in rows.values())
+    return {"status": "OK" if ok_any else "MISSING", "current": current, "kernels": rows}
 
 
-def model_profile_status(root=None, environ=None):
-    """报告 ZCode profile 的来源和凭据状态，永不返回凭据值。"""
-    root = Path(root or ROOT)
-    config_dir = root / "config"
-    profile = None
-    source = None
-    parse_warnings = []
-    for filename in ("model_profile.json", "model_profile.json.example"):
-        path = config_dir / filename
-        if not path.is_file():
-            continue
-        try:
-            data = json.loads(path.read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError) as exc:
-            parse_warnings.append(f"{filename} 无法读取：{type(exc).__name__}")
-            continue
-        if isinstance(data, dict):
-            profile = data
-            source = filename
-            break
-        parse_warnings.append(f"{filename} 顶层必须是 JSON 对象")
-
-    if profile is None:
-        return {
-            "status": "MISSING",
-            "source": None,
-            "api_key_env": None,
-            "api_key_present": False,
-            "credential_source": None,
-            "warnings": parse_warnings + ["没有可用的 model_profile.json 或 .example"],
-        }
-
-    provider = profile.get("provider") if isinstance(profile.get("provider"), dict) else {}
-    env_key = str(provider.get("apiKeyEnv") or "").strip()
-    model_id = str(profile.get("modelId") or "").strip().lower()
-    base_url = str(provider.get("baseUrl") or "").strip().lower()
-    api_key_present = False
-    credential_source = None
-    if env_key:
-        key_value, credential_source = _dotenv_value(env_key, root=root, environ=environ)
-        api_key_present = bool(key_value.strip())
-
-    warnings = list(parse_warnings)
-    if source == "model_profile.json.example":
-        warnings.append("当前使用示例模型档案；请确认 provider 与 modelId 已按本机配置")
-    if ("example.com" in base_url or "example.net" in base_url or "example.org" in base_url
-            or base_url.endswith(".example") or base_url.endswith(".invalid")
-            or model_id.startswith("example-") or "placeholder" in model_id):
-        warnings.append("model_profile.json 中的 provider.baseUrl 或 modelId 仍是示例占位值")
-    if profile.get("isolate", True) and not api_key_present:
-        warnings.append("档案密钥环境变量未设置；ZCode 将尝试复用本机 provider 配置")
-
-    return {
-        "status": "WARN" if warnings else "OK",
-        "source": source,
-        "isolate": bool(profile.get("isolate", True)),
-        "api_key_env": env_key or None,
-        "api_key_present": api_key_present,
-        "credential_source": credential_source,
-        "warnings": warnings,
-    }
-
-
-def _check_tools(missing, warnings, tool_dirs, kernel=None):
+def _check_tools(missing, warnings, tool_dirs):
     lock = _load_lock()
     specs = lock.get("tools") or {}
     found = {}
     for name, spec in specs.items():
-        if name == "zcode":
-            path = (kernel or {}).get("path") if (kernel or {}).get("status") == "OK" else None
-        else:
-            path = _which_tool(name, tool_dirs)
+        if name == "claude":
+            continue
+        path = _which_tool(name, tool_dirs)
         found[name] = path
         required = bool(spec.get("required"))
         why = str(spec.get("why") or "")
@@ -383,41 +257,52 @@ def _check_packages(missing, warnings):
     return results
 
 
+def _check_project_skills(warnings):
+    try:
+        sys.path.insert(0, str(ROOT / "runtime"))
+        import sync_project_skills
+        issues = sync_project_skills.sync(ROOT, write=False)
+    except Exception as exc:                    # noqa: BLE001
+        issues = [f"无法检查项目技能注册：{exc}"]
+    if issues:
+        warnings.append("项目技能未注册/漂移："
+                        + "；".join(issues)[:600]
+                        + "（跑 `python runtime/sync_project_skills.py --write`）")
+    return {"status": "OK" if not issues else "WARN", "issues": issues}
+
+
 def main():
     missing, warnings = [], []
     python_info = _check_python(missing, warnings)
     packages = _check_packages(missing, warnings)
+    claude = claude_status()
     kernel = kernel_status()
-    kernel_spec = (_load_lock().get("kernel") or {})
-    if kernel_spec.get("required", True):
-        policy = kernel_spec.get("policy")
-        if policy != "zcode":
-            missing.append("kernel")
-            warnings.append(f"environment.lock.json 的 kernel policy 应为 'zcode'，实际为 {policy!r}")
-    if kernel.get("note"):
-        warnings.append(kernel["note"])
+    # 判据是「有一个内核能用」，不是「claude 能用」：内核已可切换（FMA_KERNEL=zcode|claude），
+    #   把 claude 单独当硬依赖会让「只用 zcode」的机器永远红。
+    if kernel.get("status") != "OK":
+        # 与其余缺失项分开列：内核全缺 = **驱动根本起不来**，不是"某个功能用不了"。
+        missing.append("kernel")
+    elif claude.get("status") != "OK":
+        warnings.append("claude 不可用（当前内核回退到 zcode 或已切走）；如需回退到 claude 内核请先修它")
     tool_dirs = _tool_dirs()
-    tools = _check_tools(missing, warnings, tool_dirs, kernel)
-    if (kernel_spec.get("required", True) and kernel_spec.get("policy") == "zcode"
-            and not kernel.get("available") and "zcode" not in missing):
-        missing.append("kernel:zcode")
+    tools = _check_tools(missing, warnings, tool_dirs)
     fonts = _check_fonts(missing, warnings)
-    profile = model_profile_status()
-    warnings.extend(profile.get("warnings", []))
+    project_skills = _check_project_skills(warnings)
     print(json.dumps({
         "python": sys.executable,
         "python_info": python_info,
         "packages": packages,
         "missing": missing,
         "warnings": warnings,
+        "claude": claude,
         "kernel": kernel,
-        "model_profile": profile,
         "external_tools": tools,
         "fonts": fonts,
+        "project_skills": project_skills,
         "environment_lock": {"path": LOCK_REL if (ROOT / LOCK_REL).is_file() else None},
         "note": "required=true 缺失进 missing；可选工具/补丁差异进 warnings。"
                 "DrawIO 缺失允许 matplotlib 兜底，但 DRAWIO_REPORT.md 必须记录 renderer。"
-                "API key values are never included. No installation performed.",
+                "No installation performed.",
     }, ensure_ascii=True, indent=2))
     return bool(missing)
 

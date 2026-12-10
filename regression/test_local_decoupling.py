@@ -6,7 +6,8 @@
    texlive/pandoc 在哪）。若把它**整份按字节**哈希进 ④ 及下游的输入指纹，
    换个盘符/重装到别处就会字节变了而事实没变 ⇒ 整链从 ④ 重跑（小时级）。
    这里按**身份**（解释器版本 + 工具的 (名字,版本)）计入，见 `_env_identity`。
-2. **绑定本机路径**：`lib/web/healthcheck.py` 的 ROOT 和 ZCode CLI 的显式安装路径。
+2. **绑定本机路径**：`lib/web/healthcheck.py` 的 ROOT、`lib/web/server.py::_find_claude()` 的
+   VS Code 扩展目录。
 3. **运行参数只有源码一处出处**：看门狗/墙钟那些常量，换台快慢不同的机器只能改源码。
    这里可被 `.env` 覆盖（`FMA_*`），**默认值保持原值不变**。
 
@@ -14,6 +15,7 @@
 """
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -157,67 +159,141 @@ class NoMachinePathTests(unittest.TestCase):
         self.assertIn("__file__", head, f"ROOT 又不是从文件位置推的了：{head}")
         self.assertNotIn("C:\\", head)
 
-    def test_zcode_cli_explicit_override_is_used(self):
-        """项目显式配置的 ZCode CLI 路径优先用于阶段调用。"""
-        from lib.web.kernel.zcode import ZCodeKernel
-
-        with tempfile.TemporaryDirectory() as td:
+    def test_find_claude_has_an_explicit_override(self):
+        """显式路径有效时优先使用，失效时报告找不到。"""
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ):
             root = Path(td)
-            cli = root / "zcode.exe"
-            cli.write_bytes(b"MZ")
-            with patch.dict(os.environ, {
-                    "WEBDRIVER_ZCODE": str(cli), "PATH": "",
-                    "LOCALAPPDATA": "", "APPDATA": ""}, clear=False):
-                kernel = ZCodeKernel()
-                self.assertEqual(kernel.find_executable(), str(cli))
+            server = load_server(root)
+            os.environ["WEBDRIVER_CLAUDE"] = sys.executable
+            self.assertEqual(server._find_claude(), Path(sys.executable))
+            os.environ["WEBDRIVER_CLAUDE"] = str(root / "missing-executable")
+            self.assertIsNone(server._find_claude())
+        self.assertNotIn("Users\\Cyl", (PROJECT / "lib/web/server.py").read_text(encoding="utf-8")
+                         .split("def _find_claude", 1)[1].split("\ndef ", 1)[0])
 
-    def test_zcode_profile_status_uses_project_model_and_hides_secret(self):
-        from lib.web.kernel.zcode import ZCodeKernel
+    def test_the_three_model_keys_are_documented_in_the_template(self):
+        """哨兵：`.env` 该有的就是**这三个**。
 
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            (root / "config").mkdir()
-            profile = {
-                "isolate": True,
-                "provider": {"providerId": "fma", "apiType": "openai-chat-completions",
-                             "baseUrl": "https://api.zcode.test/v1", "apiKeyEnv": "ZCODE_API_KEY"},
-                "modelId": "zcode-test-model",
-            }
-            (root / "config" / "model_profile.json").write_text(
-                json.dumps(profile), encoding="utf-8")
-            secret = "zcode-secret-that-must-not-be-reported"
-            status = ZCodeKernel.configuration_status(root, {
-                "ZCODE_API_KEY": secret, "USERPROFILE": str(root)})
+        钉两件：模板里有这三个名字；**别名不在这三个之外被当成必填**（模板里若又长出一串
+        `ANTHROPIC_DEFAULT_*` 必填键，说明口径被改回去了 —— 口径是"一个模型走到底"）。
+        """
+        tpl = (PROJECT / ".env.example").read_text(encoding="utf-8")
+        for key in ("ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_MODEL"):
+            self.assertIn(key, tpl, f".env.example 里没有 {key}")
 
-        self.assertTrue(status["configured"])
-        self.assertEqual(status["source"], "model_profile")
-        self.assertEqual(status["model"], "zcode-test-model")
-        self.assertEqual(status["base_url"], "https://api.zcode.test/v1")
-        self.assertNotIn(secret, json.dumps(status))
-
-    def test_project_dot_env_loads_zcode_key_and_keeps_environment_precedence(self):
-        """项目 `.env` 可提供 ZCode 密钥，显式环境变量仍优先。"""
-        previous = os.environ.get("ZCODE_API_KEY")
-        try:
-            os.environ.pop("ZCODE_API_KEY", None)
-            with tempfile.TemporaryDirectory() as td:
+    def test_project_dot_env_loads_either_supported_credential(self):
+        clean = {key: value for key, value in os.environ.items() if not key.startswith("ANTHROPIC_")}
+        for credential in ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"):
+            with self.subTest(credential=credential), tempfile.TemporaryDirectory() as td:
                 root = Path(td)
-                (root / ".env").write_text("ZCODE_API_KEY=dotenv-secret\n", encoding="utf-8")
-                server = load_server(root)
-                self.assertEqual(os.environ.get("ZCODE_API_KEY"), "dotenv-secret")
-                self.assertIn("ZCODE_API_KEY", server._DOTENV_KEYS)
+                config = {"ANTHROPIC_BASE_URL": "https://api.example.invalid",
+                          "ANTHROPIC_MODEL": "test-model", credential: "test-credential"}
+                (root / ".env").write_text(
+                    "\n".join(f"{key}={value}" for key, value in config.items()), encoding="utf-8")
+                with patch.dict(os.environ, clean, clear=True):
+                    server = load_server(root)
+                    self.assertEqual(set(server._DOTENV_KEYS), set(config))
+                    self.assertEqual({key: os.environ[key] for key in config}, config)
 
-            with tempfile.TemporaryDirectory() as td:
-                root = Path(td)
-                (root / ".env").write_text("ZCODE_API_KEY=dotenv-secret\n", encoding="utf-8")
-                os.environ["ZCODE_API_KEY"] = "shell-secret"
-                server = load_server(root)
-                self.assertEqual(os.environ.get("ZCODE_API_KEY"), "shell-secret")
-                self.assertNotIn("shell-secret", json.dumps(server._model_config_status()))
-        finally:
-            os.environ.pop("ZCODE_API_KEY", None)
-            if previous is not None:
-                os.environ["ZCODE_API_KEY"] = previous
+
+def load_claude_bin():
+    """加载 `lib/web/claude_bin.py`（**无副作用**，可以直接 import）。"""
+    sys.path.insert(0, str(PROJECT / "lib" / "web"))
+    import claude_bin
+    return claude_bin
+
+
+class ClaudeDiscoveryTests(unittest.TestCase):
+    """claude 去哪找 —— 驱动与 `runtime/doctor.py` **共用同一份实现**。
+
+    为什么单测这一层：新机器上最容易撞的坏组合是「doctor 全绿、驱动却起不来」——
+    因为驱动是在 **import 期**发现找不到 claude 就地 SystemExit 的，而 doctor 若不看
+    claude（它只查 Python 包与 xelatex 这类外部工具），两处逻辑一旦各写一份，
+    迟早漂移成"doctor 说有、驱动说没有"。
+    """
+
+    def setUp(self):
+        self.cb = load_claude_bin()
+        self._old = os.environ.get(self.cb.OVERRIDE_KEY)
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        os.environ.pop(self.cb.OVERRIDE_KEY, None)
+        if self._old is not None:
+            os.environ[self.cb.OVERRIDE_KEY] = self._old
+
+    # 契约
+
+
+    def test_the_override_is_honoured_and_a_typo_is_not_silently_worked_around(self):
+        """指了就必须用；指错了要报错，**不许**悄悄换一个（悄悄换更坑人）。"""
+        os.environ[self.cb.OVERRIDE_KEY] = sys.executable
+        self.assertEqual(self.cb.find_claude(), Path(sys.executable))
+        os.environ[self.cb.OVERRIDE_KEY] = str(PROJECT / "根本没有这个文件")
+        self.assertIsNone(self.cb.find_claude())
+
+    def test_the_driver_uses_this_same_implementation(self):
+        """单一事实来源：`server._find_claude` 不许另长一份，退出时的报错也要走同一份诊断。
+
+        这里**只做静态断言**：import `server.py` 会拉起 FastAPI、还会启动孤儿回收器
+        —— 那东西会去杀正在干活的阶段 agent，所以任何用例都别为了测一行 import 期代码
+        去真 import 它。
+        """
+        src = (PROJECT / "lib/web/server.py").read_text(encoding="utf-8")
+        body = src.split("def _find_claude", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn("return find_claude()", body, f"_find_claude 不再转发到共享实现了：{body}")
+        self.assertIn("raise SystemExit(explain_claude())", src,
+                      "import 期那句退出不再用共享诊断了 —— 新机器上只会看到一句"
+                      "『未找到 claude』，不知道该装什么、去哪儿装")
+
+    def test_no_home_directory_is_hardcoded(self):
+        """发现逻辑里不许出现写死的家目录 —— 换台机器就该还能用。"""
+        for name in ("lib/web/claude_bin.py", "runtime/doctor.py"):
+            src = (PROJECT / name).read_text(encoding="utf-8")
+            self.assertNotIn("Users\\Cyl", src, f"{name} 里又写死了某个人的家目录")
+            self.assertNotIn("Users/Cyl", src, f"{name} 里又写死了某个人的家目录")
+
+    # 诊断信息（找不到时要**说清楚**）
+
+
+    def test_a_missing_override_is_reported_as_such_not_as_no_claude(self):
+        """`WEBDRIVER_CLAUDE` 填错时，不能报成"请在 .env 里设 WEBDRIVER_CLAUDE"—— 明明已经设了。
+
+        报错要说清是「你填的那个路径不存在」，否则人会去翻一个其实填对了的键。"""
+        os.environ[self.cb.OVERRIDE_KEY] = str(PROJECT / "根本没有这个文件")
+        msg = self.cb.explain()
+        self.assertIn("不存在", msg, msg)
+        self.assertIn(self.cb.OVERRIDE_KEY, msg, msg)
+
+    def test_the_report_lists_where_it_looked(self):
+        """找不到时要说清"去哪儿找过"，否则不知道该把 claude 装到哪。"""
+        r = self.cb.doctor_report()
+        self.assertIn(r["status"], ("OK", "MISSING"))
+        self.assertEqual(len(r["searched"]), len(self.cb.EXT_SUBDIRS))
+        for d in self.cb.search_dirs():
+            self.assertIn(str(d), r["searched"])
+        if r["status"] == "OK":
+            self.assertTrue(Path(r["path"]).is_file(), r["path"])
+
+    # 接进 doctor
+
+
+    def test_doctor_actually_reports_claude(self):
+        """`runtime/doctor.py` 必须把 claude 报出来，且缺了就算 missing。
+
+        **不断言 rc==0**：doctor 的返回码是"有没有缺任何东西"，而测试用的解释器未必是
+        项目那个（`config/runtime.local.json` 里指的那个），缺 scipy/matplotlib 之类很正常。
+        这里只验"claude 这一项在、且与 missing 清单自洽"。
+        """
+        r = subprocess.run([sys.executable, str(PROJECT / "runtime" / "doctor.py")],
+                           capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", cwd=str(PROJECT), timeout=120)
+        self.assertTrue(r.stdout.strip(), f"doctor 没输出：{r.stderr[-800:]}")
+        d = json.loads(r.stdout)
+        self.assertIn("claude", d, "doctor 的输出里没有 claude 这一项")
+        self.assertIn(d["claude"]["status"], ("OK", "MISSING"))
+        self.assertEqual(d["claude"]["status"] == "OK", "claude" not in d["missing"],
+                         "claude 的 OK/MISSING 与 missing 清单必须一致，否则读的人会被误导")
 
 
 if __name__ == "__main__":

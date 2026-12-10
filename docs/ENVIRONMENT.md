@@ -50,23 +50,25 @@ Python 3.11 创建专用 venv 后 `python -m pip install -r requirements.txt`。
    `tool_directories` = xelatex 所在 bin 目录（**硬依赖**，⑨写作/⑭排版/⑮验收全靠它；推荐 TinyTeX 或 MiKTeX），以及可选的 drawio 目录。
    drawio 属于**可选增强**：`fig_roadmap` 首选它（图 1 更精致且可手工微调）；不装也能跑通，自动走 matplotlib 兜底，但必须在
    `reports/DRAWIO_REPORT.md` 写 `renderer: matplotlib` 与原因（否则 ⑧ 会拦）。
-4. 安装 **ZCode CLI**。驱动会为每个阶段启动 ZCode 的无头 CLI，不直接调用模型 HTTP API。
-   `.env` 中的 `WEBDRIVER_ZCODE` 可指定 CLI 完整路径；留空时按 PATH 与 ZCode 桌面版安装位置查找。
-   桌面版的 `zcode.exe` 是 Electron 外壳，内置 CLI 位于 `resources/glm/zcode.cjs`，需要 Node.js 启动。
-   模型、推理档与上下文窗口在 `config/model_profile.json` 中配置，模板为 `.example`；
-   provider 凭据使用档案 `provider.apiKeyEnv` 指定的环境变量，模板默认是 `ZCODE_API_KEY`。
-   子 agent 角色由 `.zcode/agents/*.md` 注册，项目指令使用根目录 `AGENTS.md`。
-   阶段执行、事件与隔离契约见 `lib/web/kernel/README.md`；`runtime/doctor.py` 会检查
-   ZCode CLI 是否可用、实际启动器路径以及模型配置状态。
-5. 将 `.env.example` 复制成 `.env`，然后在开屏配置页填写 provider 端点、模型名和密钥。
-   保存后，端点与模型进入 `config/model_profile.json`，密钥进入项目 `.env`。
-   连接测试使用当前表单内容创建一次性隔离配置，不保存表单。也可手工配置
-   `provider.apiKeyEnv` 指向的环境变量。示例档案中的 URL、模型名和密钥都是占位值，
-   不会作为真实配置使用。密钥留空时可复用本机 provider 凭据；已保存档案指定的 provider
-   必须在本机配置中存在，档案中的模型、端点和上下文窗口才会应用到隔离副本。
-   本机 provider 文件保持不变，`ZCODE_PERSONAL_PROVIDER_CONFIG_FILE` 可指定其自定义路径。
-   子 agent 默认继承主会话模型，阶段模型选项统一由模型档案控制。不要使用他人 `.env`，
-   其中可能包含个人密钥。
+4. 装**内核 CLI**。驱动不是"调 API"，是每个阶段 shell 出一次内核命令：
+   - 缺省 **ZCode CLI**（`zcode`）：在 `.env` 里设 `WEBDRIVER_ZCODE=<完整路径>`；
+     模型/推理档/上下文窗口走 `config/model_profile.json`（模板 `.example`），
+     子 agent 角色走 `.zcode/agents/*.md`，指令文件是 `AGENTS.md`；
+   - 回退 **Claude Code**（`FMA_KERNEL=claude`）：装 VSCode/Cursor 扩展或 CLI，
+     找不到时设 `WEBDRIVER_CLAUDE=<完整路径>`。
+   两个内核的 argv 与事件契约见 `lib/web/kernel/README.md`；`runtime/doctor.py` 的
+   `kernel` 项会报「哪个能用、当前选的是哪个」。
+   Claude 内核下驱动仍给每个阶段加 `--setting-sources project,local`、`--strict-mcp-config`，
+   并关闭 Skill 工具（`FMA_DISABLE_SKILLS=1`，可设 0 调试）：阶段只认仓库
+   `skills/<name>/SKILL.md`，用户级 `~/.claude/skills`、用户 settings 和用户 MCP
+   不会混进来。项目技能投影由 `runtime/sync_project_skills.py --write` 生成到
+   `.claude/skills`（`run.bat` 启动时自动做；ZCode 内核不需要这一层）。
+5. 把 `.env.example` 复制成 `.env`，至少填三样：`ANTHROPIC_BASE_URL`（端点）、
+   `ANTHROPIC_AUTH_TOKEN`（密钥，或 `ANTHROPIC_API_KEY`）、`ANTHROPIC_MODEL`（模型）。
+   **一个模型走到底**：子 agent 由 `config/agents.json` 的 `model: inherit` 跟随主模型；
+   需要单独指定后台小活/档位时，再把 `CLAUDE_CODE_SUBAGENT_MODEL` /
+   `ANTHROPIC_DEFAULT_*_MODEL` 写进 `.env`（写进去才会随 `--settings` 递）。
+   **别用别人给的 `.env`**：里面是别人的密钥。
 6. 中文字体：论文模板（ctexart）要 SimSun/SimHei/KaiTi，matplotlib 走 `config/visualization.json` 的字体链（有 DejaVu 兜底，但 DejaVu 没有 CJK 字形 ⇒ 中文会变方框）。英文版 Windows 会缺。
    `skills/15Verification/scripts/writing_check.sh` 仅手动排障用（不在链上；若要跑，可用 Git Bash，`bash` 已降为可选）；
    ⑯ 截图使用 Windows 自带 Microsoft Edge（或 Chromium）。`runtime/doctor.py` 会按 `config/environment.lock.json`
@@ -75,31 +77,46 @@ Python 3.11 创建专用 venv 后 `python -m pip install -r requirements.txt`。
 8. 放在可写目录（别放 `Program Files`、只读共享、或实时同步/被反病毒锁的目录 —— 驱动 import 期就要建目录写文件）。
 9. 双击 `run.bat` —— 首次缺 `config/runtime.local.json` 时会先调 `setup.bat` 建环境；
    然后起驱动 + 等就绪 + 打开面板。起不来它会列出按概率排的原因。
-10. 自检：`run.ps1 runtime/doctor.py`（解释器身份、包版本、ZCode CLI、外部工具和字体
-    逐项检查；硬依赖缺失返回非零，可选工具缺失进 `warnings`），以及
+10. 自检：`run.ps1 runtime/doctor.py`（解释器身份、包版本、外部工具、字体、项目技能注册
+    逐项检查；硬依赖缺失返回非零，补丁差异/可选工具缺失进 `warnings`）、
     `python lib/web/healthcheck.py`（技能、结构、前端与本机端点检查）。
+    项目技能投影可单独跑 `python runtime/sync_project_skills.py --check`。
 
 驱动本身是 Windows 专有的（`taskkill`、`ctypes`/`wintypes`、`winreg`、PowerShell 抓进程表），迁移目标得是 Windows。
 
-## ZCode 模型端点与出站代理
+## 模型 API 与出站代理（项目根 `.env`）
 
-模型端点在 `config/model_profile.json` 的 `provider.baseUrl` 中配置，密钥由
-`provider.apiKeyEnv` 指定并保存在项目根 `.env`。驱动启动时读取 `.env`，但不会覆盖
-进程里已经存在的环境变量。空值表示未设置。连接测试和阶段调用都以模型档案为配置来源，
-连接测试临时采用表单当前值。
+模型端点和密钥放在项目根 `.env`（模板见 `.env.example`），驱动启动时读进 `os.environ`，调 `claude -p` 时**再以 `--settings` 递给各阶段子进程**（命令行给的 settings 优先级最高）—— 两条缺一不可：CLI 读的是它自己的 settings 链，用户级 `~/.claude/settings.json` 里的 `env` 块压得过继承来的环境变量，只塞环境变量时 `.env` 里那把钥匙**从未被用过**而链照样跑得出结果（2026-10-04 实测）。两条一起给，配置才真的跟着仓库走、不再依赖这台机器上 Claude CLI 自己的登录与设置。启动日志会打印一行（密钥打码）：`🧩 模型配置来源：…`。认的名字就是 CLI 自己的那几个：`ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`（或 `ANTHROPIC_API_KEY`）、`ANTHROPIC_MODEL`、`ANTHROPIC_SMALL_FAST_MODEL`；**已存在的环境变量优先**（临时 `$env:X=...` 调试时那个生效，不被文件悄悄盖掉）。空值 = 没设（`KEY=` 只是把那行摆出来，不会往环境里塞空串）。`.env` 里有密钥，别连整个目录一起外发。
 
-阶段调用从物化后的 provider 配置读取 API 主机，代理由 `FMA_API_PROXY` 控制，默认 `auto`。
-`auto` 只把当前 ZCode API 主机设为直连，外网搜索继续使用代理；`system` 保持系统和进程代理，
-`off` 通过 `NO_PROXY=*` 让所有出站直连。`FMA_NO_PROXY_EXTRA` 可增加额外直连主机。
-CLI 子进程使用代理环境变量，Python（urllib/requests）读取 Windows 系统代理。
-连接测试按当前表单端点应用代理策略，启动日志会记录本轮策略。
+**口径：一个模型走到底，但所有档位都由项目 `.env` 交代。** 驱动现在把
+`ANTHROPIC_API_KEY`、`ANTHROPIC_SMALL_FAST_MODEL`、`CLAUDE_CODE_SUBAGENT_MODEL`
+和 `ANTHROPIC_DEFAULT_*` 放进 `--settings`，但**档位别名只认 `.env` 里写过的键**
+（`_DOTENV_KEYS`）：驱动进程从 Claude Code 继承来的用户级 env 不会被原样转发。
+`config/agents.json` 的每个子 agent 显式写 `model: inherit`。这样即使新机器没有
+`~/.claude/settings.json`，子 agent 也不会回落到 CLI 自带的官方模型 id。**仍然推荐**
+在 `.env` 里写 `CLAUDE_CODE_SUBAGENT_MODEL=<主模型名>` 作为兜底；不写也能靠
+`inherit` 跟主模型。
 
-外部工具与字体按 `config/environment.lock.json` 检查。硬依赖包括 ZCode CLI、`xelatex`、
-中文字体与 14 个 Python 包。其他可选工具（`drawio`、`msedge`）缺失只记 warning，
-PDF 转图默认使用内置 `PyMuPDF`。
+> `regression/test_local_decoupling.py` 的哨兵仍然要求模板里有那三个基础键；
+> 新加的键都必须通过 `--settings` 递，不能只塞环境变量（用户级 settings 会压过它）。
+
+## 阶段隔离与项目自包含
+
+`lib/web/server.py::_call` 启动每个阶段时固定加：
+
+- `--setting-sources project,local`：只加载仓库 `.claude/settings.json` /
+  `.claude/settings.local.json`，不读用户级 `~/.claude/**`；
+- `--strict-mcp-config`：只加载本阶段 `--mcp-config` 指定的项目 MCP；
+- `--disable-slash-commands`（默认）：阶段输入是 `skills/<name>/SKILL.md` 文件，
+  不依赖 Skill 工具；用户级技能因此不可见。调试项目技能可设 `FMA_DISABLE_SKILLS=0`。
+
+项目技能投影：`runtime/sync_project_skills.py --write` 把 `skills/*` 注册到
+`.claude/skills/`（POSIX 用相对 symlink；Windows 链接失败退化为副本，并写
+`.claude/skills/.sync.json` 台账）。`run.bat` 启动时自动做；手动启动服务时先跑一次。
+它只解决“技能发现”，真实源文件永远是 `skills/`。
+
+外部工具/字体按 `config/environment.lock.json` 检查；缺硬依赖（`claude`、`xelatex`、中文字体与 14 个 Python 包）`doctor` 返回非零；可选工具（`drawio`、`msedge`）缺失只记 warning（其中 PDF 转图默认走内置 `PyMuPDF`，Edge 为 Windows 自带）。
 drawio 缺失时 `fig_roadmap` 可走 matplotlib，但必须在 `DRAWIO_REPORT.md` 写
 `renderer: matplotlib`；⑧ 的 `check_renderer.py` 会拦没有留痕的报告。
 
-ZCode 档案中的 `contextWindow` 是写入 provider model rule 的配置值，并作为自动压缩策略计算阈值的分母；实际 provider 窗口由上游决定。当前尚未通过长上下文运行确认这个配置如何影响实际压缩触发点，因此不能把填写 500K 或 1M 当作已验证的实际生效值。
-
-ZCode 内核还有三个由项目 `.env` 控制的运行参数。`FMA_ZCODE_MODE` 设为 `yolo` 或 `edit`，默认 `yolo`，控制阶段 CLI 的权限模式；无效值回落为 `yolo`。`FMA_ZCODE_DISALLOWED` 设置 `--disallowed-tools` 的禁用工具列表，留空时使用内置默认列表 `AskUserQuestion EnterPlanMode ExitPlanMode`。`FMA_ZCODE_WORKFLOW_MODE` 非空时会传入 `--workflow-mode` 和指定值，留空时不传该参数并使用 CLI 默认模式。
+代理由 `FMA_API_PROXY` 控制，默认 `auto`：**只把 API 主机摘出代理**（主机从 `ANTHROPIC_BASE_URL` 推出来，不写死任何厂商域名；换端点自动跟着换），外网搜索照旧走代理。为什么需要它：`claude`（Node/undici）只读 `HTTPS_PROXY` 这类环境变量，而 Python（urllib/requests）读 Windows 系统代理（Clash 的「系统代理」开关改的就是它，注册表 `ProxyServer=127.0.0.1:7897`）—— 梯子一关、7897 没人监听，Python 侧就是 connection refused。`no_proxy` 对两条路都有效，所以策略是"只摘 API"。另两个取值：`system` = 一个字节都不改（和你在终端里直接敲 `claude` 完全一致）、`off` = `NO_PROXY=*` 全部直连。启动日志同样打一行 `🌐 网络：策略=…`，写清这一轮到底走不走梯子。

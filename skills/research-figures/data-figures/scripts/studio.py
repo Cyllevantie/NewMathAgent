@@ -32,7 +32,7 @@ from typing import Iterable, Mapping, Sequence
 import numpy as np
 
 def _find_project_root(start: Path) -> Path:
-    """Walk up to the project root from this script or a standalone skill bundle."""
+    """Walk up to the project root; the .claude projection has one more level."""
     for parent in (start, *start.parents):
         if (parent / "lib" / "visualization").is_dir():
             return parent
@@ -65,7 +65,7 @@ try:
     from lib.visualization import charts  # noqa: E402
     from lib.visualization.export import export as _export  # noqa: E402
     from lib.visualization.manifest_contract import role_issues as _role_issues  # noqa: E402
-except ModuleNotFoundError:                 # standalone skill bundle
+except ModuleNotFoundError:                 # standalone skill / .claude projection
     from atlas_lib.visualization import charts  # noqa: E402
     from atlas_lib.visualization.export import export as _export  # noqa: E402
     _role_issues = None

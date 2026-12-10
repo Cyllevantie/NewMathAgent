@@ -1,0 +1,65 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|PowerShell|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/runtime/hooks/fma_hook.py"
+            ]
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/runtime/hooks/fma_hook.py"
+            ]
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/runtime/hooks/fma_hook.py"
+            ]
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/runtime/hooks/fma_hook.py"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "_说明": "本文件只服务 **Claude 内核**（FMA_KERNEL=claude 的回退路径）。ZCode 内核不读它：那边走 cli/config.json + .zcode/agents/*.md。",
+  "_2026-12-10_修正": [
+    "生效顺序的实测结论（成本清单核实报告 §2 / F7）：settings 的 env 块里放 CLAUDE_CODE_EFFORT_LEVEL 会**压过** --effort，所以原来那句 max 让按阶段配档位失效；已删，改由驱动的 --effort 说话。",
+    "ultracode / enableWorkflows 不是 CLI 认的键（CLI 是 disableWorkflows + workflowKeywordTriggerEnabled，缺省 true）；写了等于没写，还让人以为开了什么。已删，语义由缺省值表达。",
+    "effortLevel / maxEffortLevel 同理：它们是产品专有键，由 --effort 与 FMA_EFFORT 决定，不在这里重复声明。"
+  ]
+  ,"env": {}
+}

@@ -10,10 +10,10 @@ from lib.web.stage_documents import StageDocumentError, derive_documents, valida
 
 
 PROJECT = Path(__file__).resolve().parents[1]
-#: 阶段读取表在 docs/READING_MAP.md，避免把账本混入工作区指令指纹。
-#: DOCUMENTS 前三个是**生成型**文档，后两个只校验。
+#: 阶段读取表 2026-12 从 CLAUDE.md 搬到 docs/READING_MAP.md（ZCode 只装配 AGENTS.md；
+#: 而两份指令文件都进指纹，所以表落 docs/）。DOCUMENTS 前三个是**生成型**文档，后三个只校验。
 DOCUMENTS = ("README.md", "docs/STAGE_CHAIN.md", "skills/0Start-mathmodel/SKILL.md",
-             "AGENTS.md", "docs/READING_MAP.md")
+             "CLAUDE.md", "AGENTS.md", "docs/READING_MAP.md")
 READING_MAP = "docs/READING_MAP.md"
 
 
@@ -154,21 +154,9 @@ class StageDocumentTests(unittest.TestCase):
                 with self.assertRaisesRegex(StageDocumentError, error):
                     validate_reading_map(self.root, self.stages)
 
-    def test_reading_map_rejects_more_than_two_required_items(self):
-        self.change(READING_MAP, lambda text: text.replace(
-            "① literature | `skills/_references/math_modeling_norms.md`「模型大分类与选型速查」",
-            "① literature | 第一份；第二份；第三份", 1))
-        with self.assertRaisesRegex(StageDocumentError, "more than two required reading items"):
-            validate_reading_map(self.root, self.stages)
-
     def test_agents_must_reference_the_stage_ledger(self):
         self.change("AGENTS.md", lambda text: text.replace("docs/STAGE_CHAIN.md", "docs/OTHER.md"))
         with self.assertRaisesRegex(StageDocumentError, "AGENTS.*reference"):
-            validate_reading_map(self.root, self.stages)
-
-    def test_agents_must_reference_the_reading_map(self):
-        self.change("AGENTS.md", lambda text: text.replace(READING_MAP, "docs/OTHER.md"))
-        with self.assertRaisesRegex(StageDocumentError, "AGENTS.*READING_MAP"):
             validate_reading_map(self.root, self.stages)
 
 

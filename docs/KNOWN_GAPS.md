@@ -31,7 +31,7 @@
 整份 digest 改成只比事实半份（`_taken_over_by`）。动机：⑨ 的产物是
 `paper/` + `paper_appendix/`，而 ⑩排版 与 ⑮按评分判词返修 都会合法改写它们 ⇒
 ⑨ 的 `outputs` 半份必然对自己的回执失配 ⇒ 走不到 `stale` 那条近路；
-而拿整份 digest 比「拥有者的回执有效」时，改一条共享的做法要求（`AGENTS.md`）
+而拿整份 digest 比「拥有者的回执有效」时，改一条共享的做法要求（`CLAUDE.md`）
 会让拥有者自己的回执也失效 ⇒ 接管必然落空 ⇒ ⑨ 整篇重写（小时级，且推翻下游成果）。
 
 缺口（修正后，比最初记的更大）：不是「`fix` 那一支没覆盖」，而是
@@ -47,7 +47,7 @@
    `after = lambda sid: (self.root/"paper/main.tex").write_text(...) if sid == "format" else None`
    ⇒ ⑨ 的 `outputs` 因此漂移 ⇒ 才到得了接管分支。
 2. 新增 `test_the_paper_is_not_rewritten_when_the_owner_is_only_instruction_stale`
-   （`regression/test_workflow.py`）：改 `AGENTS.md` 后断言 `write` 不在 `calls` 里、
+   （`regression/test_workflow.py`）：改 `CLAUDE.md` 后断言 `write` 不在 `calls` 里、
    且 `write` 在 `state["stale_instr"]` 里。
 3. 验了它是真守卫：把 `_taken_over_by` 桩回改之前的判据（只认 `format`、比整份 digest）
    ⇒ ⑨ 重跑 ⇒ 这条测试变红（改后 False / 改前 True）。
@@ -565,7 +565,7 @@ runtime/tool_calls.jsonl 末行: stage=intake event=Stop session=sess_b91d91d8-�
 最后一行是关键：**hook 在隔离 HOME 下真的执行了**（用户级配置不走工作区信任闸门），
 并且 `FMA_STAGE` 与 session id 都拿到了 —— 之前 Hook 迁移一直只是「代码写了」。
 
-顺带修掉一个真回归：旧 worker 从来**没有**合并 `kern.env_overrides()`，
+顺带修掉一个真回归：`_claude_worker` 从来**没有**合并 `kern.env_overrides()`，
 所以隔离与 builtin 路径在驱动路径上一直没生效（症状是 exit 1 + 「无法定位
 Built-in Provider Config」，日志里看不出是驱动没传）。已修 + 加断言。
 
@@ -585,8 +585,21 @@ ZCODE_MODEL+ZCODE_PROVIDER 旧环境变量），根因是 resolveInitialModelSel
 configuredDefault 不可选时按 registry 顺序兜底，而 registry 里排前面的是内置 account provider；
 CLI 又没有 --model。⇒ 只能在 App/TUI 里选一次模型，或续订。
 
-源码构建与阶段 Hook 授权清单属于真机回合之前的历史待办。G17 的后续成功回合已验证桌面版 CLI 的驱动调用、Hook 与记账路径；当前仍待实测的是长上下文下 `contextWindow` 对自动压缩触发点的影响。
+为什么现在没做：构建要装 Node + pnpm 并跑 `pnpm --filter @zcode/cli... build`，属于环境安装，
+不在「改代码」的范围里；而拿源码当证据已经够写契约（每条都带 `文件:行号`，见 `lib/web/kernel/README.md`）。
+
+怎么关掉（可执行步骤）：
+1. 装 Node 24.14.0 + pnpm 10.33.2（版本以 ZCode 的 `mise.toml` 为准）；
+2. `pnpm install --frozen-lockfile && pnpm --filter @zcode/cli... build`；
+3. `node apps/zcode-cli/packages/cli/dist/zcode.cjs doctor --json`；
+4. 在 `.env` 写 `WEBDRIVER_ZCODE=<zcode.cjs 绝对路径>`，跑 ⓪ intake 一个阶段；
+5. 跑 `zcode hooks trust review/grant`（项目 Hook 默认**未信任**，不授权就静默不执行）；
+6. 有了真实 `runtime/cost.jsonl` 之后，再回头核成本清单里那些「省 12 路 / 省一半」的估计。
+
+影响面：在此之前，`AGENTS.md` 的装配、`.zcode/agents/*.md` 的角色注册、`provider_config.json` 的
+上下文窗口物化、Hook 的 git 禁区**只到「代码写了 + 配置物化验过」这一步**，没有「跑完一个阶段」的证据。
+汇报时必须这么说，不能写成「已迁移完成」。
 
 相关：G4（`_REFERENCES_USERS` 保守给全）在内核换成 ZCode 后**继续有效** —— 访问记录的依据
-还是历史会话 transcript；按 Issue #2 §3.4 的建议先不收紧。
+还是 Claude 的 transcript；按 Issue #2 §3.4 的建议先不收紧。
 

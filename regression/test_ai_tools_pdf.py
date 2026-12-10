@@ -22,7 +22,7 @@ def payload_en():
         "competition": "2026 APMCM Asia and Pacific Mathematical Contest in Modeling",
         "problem": "Problem B: Dual-Modal Temporal Fusion for Converter Steelmaking",
         "tools": [
-            {"name": "ZCode CLI",
+            {"name": "Claude Code (Anthropic)",
              "access": "Agentic coding environment / command line",
              "purpose": "Code drafting and debugging, numerical checks, LaTeX formatting"},
         ],
@@ -316,7 +316,7 @@ class AiToolsPdfTests(unittest.TestCase):
             self.assertIn(heading, tex)
         self.assertIn("Prompt:", tex)
         self.assertIn("Team member:", tex)
-        self.assertIn("ZCode CLI", tex)
+        self.assertIn("Claude Code (Anthropic)", tex)
         self.assertIn("Checked every symbol", tex)
 
     def test_auto_language_reads_structure_json(self):

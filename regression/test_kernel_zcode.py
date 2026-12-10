@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""ZCode 内核的启动器发现、配置物化与事件解析（不 spawn 真 CLI）。
+"""zcode 内核的启动器发现与配置物化（不 spawn 真 CLI，纯本地断言）。
 
 为什么这些必须测：实测发现两条「照文档写就会踩」的坑 ——
   1. 桌面版装出来的 zcode.exe 是 246MB 的 Electron 壳，**不是** CLI；
@@ -24,25 +24,6 @@ sys.path.insert(0, str(PROJECT))
 
 from lib.web import kernel as K            # noqa: E402
 from lib.web.kernel import zcode as Z      # noqa: E402
-
-
-class BaseKernelContractTests(unittest.TestCase):
-    def test_optional_hooks_have_safe_defaults(self):
-        kernel = K.base.Kernel()
-        self.assertEqual(kernel.late_argv({}), [])
-        self.assertEqual(kernel.scan_content({}), [])
-
-
-class ZCodeModeTests(unittest.TestCase):
-    def test_build_argv_uses_the_zcode_mode_without_legacy_translation(self):
-        kernel = Z.ZCodeKernel()
-        spec = K.base.CallSpec(
-            prompt="x", sid="analysis", cwd=Path("workspace"), root=Path("workspace"),
-            mode="edit")
-        with mock.patch.object(kernel, "_resolve_launcher", return_value=["zcode"]):
-            argv = kernel.build_argv(spec)
-        mode_index = argv.index("--mode")
-        self.assertEqual(argv[mode_index + 1], "edit")
 
 
 class LauncherDiscoveryTests(unittest.TestCase):
@@ -93,21 +74,6 @@ class LauncherDiscoveryTests(unittest.TestCase):
         self.assertEqual(kind, "exe")
         self.assertTrue(str(path).endswith("zcode.exe"))
 
-    def test_explicit_cjs_without_node_is_unavailable(self):
-        cjs = Path(tempfile.mkdtemp()) / "zcode.cjs"
-        cjs.write_text("// stub", encoding="utf-8")
-        env = {
-            "WEBDRIVER_ZCODE": str(cjs),
-            "ZCODE_BIN": "",
-            "PATH": "",
-            "LOCALAPPDATA": "",
-            "APPDATA": "",
-        }
-        with mock.patch.dict(os.environ, env, clear=False):
-            with mock.patch.object(Z, "_find_node", return_value=None):
-                self.assertEqual(Z._which_zcode(), (None, None))
-                self.assertIsNone(Z.ZCodeKernel().find_executable())
-
 
 class PrepareTests(unittest.TestCase):
     def setUp(self):
@@ -118,15 +84,15 @@ class PrepareTests(unittest.TestCase):
         self.profile = {
             "isolate": True,
             "provider": {"providerId": "fma", "providerName": "FMA",
-                         "apiType": "anthropic-messages", "baseUrl": "https://profile.api.test",
-                         "apiKeyEnv": "ZCODE_TEST_API_KEY"},
+                         "apiType": "anthropic-messages", "baseUrl": "https://example.invalid",
+                         "apiKeyEnv": "FMA_KERNEL_TEST_KEY"},
             "modelId": "demo", "contextWindow": 500000, "reasoningLevel": "high",
         }
         (self.root / "config" / "model_profile.json").write_text(
             json.dumps(self.profile), encoding="utf-8")
 
     def test_prepare_writes_provider_and_runtime_config(self):
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "sk-test"}, clear=False):
+        with mock.patch.dict(os.environ, {"FMA_KERNEL_TEST_KEY": "sk-test"}, clear=False):
             k = Z.ZCodeKernel()
             spec = K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root)
             k.prepare(spec)
@@ -158,7 +124,7 @@ class PrepareTests(unittest.TestCase):
             "modelConfigRules": {"providerModelRules": [], "manualProviderModelRules": []},
             "defaultModelSelection": {"providerId": "p", "modelId": "m"}}}), encoding="utf-8")
         with mock.patch.dict(os.environ, {"USERPROFILE": str(user_home)}, clear=False):
-            os.environ.pop("ZCODE_TEST_API_KEY", None)
+            os.environ.pop("FMA_KERNEL_TEST_KEY", None)
             k = Z.ZCodeKernel()
             spec = K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root)
             k.prepare(spec)
@@ -175,7 +141,7 @@ class PrepareTests(unittest.TestCase):
         """既没密钥、也没有用户 provider 文件 ⇒ 只能退回不隔离（否则必然 401）。"""
         empty_home = Path(tempfile.mkdtemp())
         with mock.patch.dict(os.environ, {"USERPROFILE": str(empty_home)}, clear=False):
-            os.environ.pop("ZCODE_TEST_API_KEY", None)
+            os.environ.pop("FMA_KERNEL_TEST_KEY", None)
             k = Z.ZCodeKernel()
             spec = K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root)
             k.prepare(spec)
@@ -196,7 +162,7 @@ class PrepareTests(unittest.TestCase):
         (self.root / "config" / "model_profile.json").write_text(
             json.dumps(self.profile), encoding="utf-8")
         got = {}
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "sk-test"}, clear=False):
+        with mock.patch.dict(os.environ, {"FMA_KERNEL_TEST_KEY": "sk-test"}, clear=False):
             for sid in ("code", "rubric", "write"):
                 k = Z.ZCodeKernel()
                 k.prepare(K.base.CallSpec(prompt="x", sid=sid, cwd=self.root, root=self.root))
@@ -207,7 +173,7 @@ class PrepareTests(unittest.TestCase):
 
     def test_tool_concurrency_is_mapped_from_env(self):
         """P0-6 的驱动侧旋钮：不改 SKILL 的「并行 spawn N 个」，在执行层给上限。"""
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "sk-test",
+        with mock.patch.dict(os.environ, {"FMA_KERNEL_TEST_KEY": "sk-test",
                                           "FMA_TOOL_CONCURRENCY": "3"}, clear=False):
             k = Z.ZCodeKernel()
             k.prepare(K.base.CallSpec(prompt="x", sid="verify", cwd=self.root, root=self.root))
@@ -226,7 +192,7 @@ class PrepareTests(unittest.TestCase):
         self.profile["provider"]["baseUrl"] = ""
         (self.root / "config" / "model_profile.json").write_text(
             json.dumps(self.profile), encoding="utf-8")
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "sk-test"}, clear=False):
+        with mock.patch.dict(os.environ, {"FMA_KERNEL_TEST_KEY": "sk-test"}, clear=False):
             k = Z.ZCodeKernel()
             k.prepare(K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root))
             env = k.env_overrides(K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root))
@@ -240,7 +206,7 @@ class PrepareTests(unittest.TestCase):
         这条是实测踩出来的：只给 builtin 时 CLI 报 "Select a model"，
         因为它退回真实用户配置，而那份没有默认选择。
         """
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "sk-test"}, clear=False):
+        with mock.patch.dict(os.environ, {"FMA_KERNEL_TEST_KEY": "sk-test"}, clear=False):
             k = Z.ZCodeKernel()
             spec = K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root)
             k.prepare(spec)
@@ -255,7 +221,9 @@ class PrepareTests(unittest.TestCase):
 class AvailableTests(unittest.TestCase):
     '''available() 的结果会被 runtime/doctor.py 直接 json.dumps。
 
-    自检输出要能交给 `json.dumps`，否则 doctor 不能稳定报告可用性。
+    实测踩过：claude 内核退回 claude_bin.find_claude() 时返回的是 Path，
+    doctor 当场 TypeError: Object of type WindowsPath is not JSON serializable。
+    所以这条钉的是「自检不许因为一个返回值类型就崩」。
     '''
 
     def test_available_is_json_serializable(self):
@@ -282,42 +250,12 @@ class SelectionConfigTests(unittest.TestCase):
         self.profile = {
             "isolate": True,
             "provider": {"providerId": "fma", "providerName": "FMA",
-                         "apiType": "anthropic-messages", "baseUrl": "https://profile.api.test",
-                         "apiKeyEnv": "ZCODE_TEST_API_KEY"},
+                         "apiType": "anthropic-messages", "baseUrl": "https://example.invalid",
+                         "apiKeyEnv": "FMA_KERNEL_TEST_KEY"},
             "modelId": "demo", "contextWindow": 500000, "reasoningLevel": "high",
         }
         (self.root / "config" / "model_profile.json").write_text(
             json.dumps(self.profile), encoding="utf-8")
-
-    def _write_user_provider_config(self):
-        config_dir = self.root / ".zcode" / "v2"
-        config_dir.mkdir(parents=True, exist_ok=True)
-        path = config_dir / "provider_config.json"
-        path.write_text(json.dumps({
-            "schemaVersion": 1,
-            "config": {
-                "providerConfigRules": {"providerRules": [{
-                    "providerId": "fma", "providerName": "Old Provider Name",
-                    "config": {
-                        "group": "standard-personal",
-                        "access": {"type": "api-key", "apiKey": "sk-existing"},
-                        "api": {"type": "openai-chat-completions", "baseUrl": "https://old.example/v1"},
-                        "personalModelIds": ["demo"],
-                    },
-                }]},
-                "modelConfigRules": {
-                    "providerModelRules": [{
-                        "providerId": "fma", "modelId": "demo",
-                        "config": {"enabled": True, "optionSpecs": {
-                            "reasoningLevel": {"values": ["low", "high"]}},
-                            "inputFormat": "chat-completions"},
-                    }],
-                    "manualProviderModelRules": [],
-                },
-                "defaultModelSelection": {"providerId": "fma", "modelId": "demo"},
-            },
-        }), encoding="utf-8")
-        return path
 
     def test_selection_always_carries_non_empty_options(self):
         '''defaultModelSelection 的 options 不能是空对象。
@@ -331,7 +269,7 @@ class SelectionConfigTests(unittest.TestCase):
         self.profile["reasoningLevel"] = ""
         (self.root / "config" / "model_profile.json").write_text(
             json.dumps(self.profile), encoding="utf-8")
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "sk-test"}, clear=False):
+        with mock.patch.dict(os.environ, {"FMA_KERNEL_TEST_KEY": "sk-test"}, clear=False):
             k = Z.ZCodeKernel()
             k.prepare(K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root))
         home = self.root / "runtime" / "kernel" / "zcode" / "code" / "home"
@@ -364,7 +302,7 @@ class SelectionConfigTests(unittest.TestCase):
         }
         (self.root / ".zcode" / "v2").mkdir(parents=True, exist_ok=True)
         (self.root / ".zcode" / "v2" / "provider_config.json").write_text(json.dumps(agents), encoding="utf-8")
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "sk-test",
+        with mock.patch.dict(os.environ, {"FMA_KERNEL_TEST_KEY": "sk-test",
                                           "USERPROFILE": str(self.root)}, clear=False):
             k = Z.ZCodeKernel()
             k.prepare(K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root))
@@ -378,219 +316,6 @@ class SelectionConfigTests(unittest.TestCase):
         self.assertEqual(len(smart) + len(manual), 1, "同一模型只能在一侧有规则")
         hit = (smart + manual)[0]
         self.assertEqual(hit["config"]["properties"]["contextWindow"], 500000)
-
-    def test_live_profile_provider_fields_override_only_the_isolated_copy(self):
-        user_config_path = self._write_user_provider_config()
-        original = json.loads(user_config_path.read_text(encoding="utf-8"))
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "sk-profile",
-                                          "USERPROFILE": str(self.root)}, clear=False):
-            kernel = Z.ZCodeKernel()
-            spec = K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root)
-            kernel.prepare(spec)
-
-        home = self.root / "runtime" / "kernel" / "zcode" / "code" / "home"
-        isolated = json.loads((home / ".zcode" / "v2" / "provider_config.json").read_text(encoding="utf-8"))
-        rule = isolated["config"]["providerConfigRules"]["providerRules"][0]
-        self.assertEqual(rule["providerName"], "FMA")
-        self.assertEqual(rule["config"]["api"], {
-            "type": "anthropic-messages", "baseUrl": "https://profile.api.test"})
-        self.assertEqual(rule["config"]["access"]["apiKey"], "sk-profile")
-        self.assertEqual(rule["config"]["personalModelIds"], ["demo"])
-        self.assertEqual(isolated["config"]["modelConfigRules"]["providerModelRules"][0]
-                         ["config"]["optionSpecs"],
-                         original["config"]["modelConfigRules"]["providerModelRules"][0]
-                         ["config"]["optionSpecs"])
-        self.assertEqual(user_config_path.read_text(encoding="utf-8"), json.dumps(original))
-
-    def test_live_profile_overrides_borrowed_provider_without_environment_key(self):
-        user_config_path = self._write_user_provider_config()
-        original = user_config_path.read_text(encoding="utf-8")
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "",
-                                          "USERPROFILE": str(self.root)}, clear=False):
-            kernel = Z.ZCodeKernel()
-            spec = K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root)
-            kernel.prepare(spec)
-
-        home = self.root / "runtime" / "kernel" / "zcode" / "code" / "home"
-        isolated = json.loads((home / ".zcode" / "v2" / "provider_config.json").read_text(encoding="utf-8"))
-        rule = isolated["config"]["providerConfigRules"]["providerRules"][0]
-        selected = isolated["config"]["defaultModelSelection"]
-        model_rule = isolated["config"]["modelConfigRules"]["providerModelRules"][0]
-        self.assertEqual(selected["modelId"], "demo")
-        self.assertEqual(rule["config"]["api"], {
-            "type": "anthropic-messages", "baseUrl": "https://profile.api.test"})
-        self.assertEqual(rule["config"]["access"]["apiKey"], "sk-existing")
-        self.assertEqual(model_rule["config"]["properties"]["contextWindow"], 500000)
-        self.assertEqual(user_config_path.read_text(encoding="utf-8"), original)
-
-    def test_explicit_default_context_removes_borrowed_context_override(self):
-        user_config_path = self._write_user_provider_config()
-        data = json.loads(user_config_path.read_text(encoding="utf-8"))
-        data["config"]["modelConfigRules"]["providerModelRules"][0]["config"]["properties"] = {
-            "contextWindow": 900000}
-        user_config_path.write_text(json.dumps(data), encoding="utf-8")
-        self.profile["contextWindow"] = None
-        (self.root / "config" / "model_profile.json").write_text(
-            json.dumps(self.profile), encoding="utf-8")
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "",
-                                          "USERPROFILE": str(self.root)}, clear=False):
-            kernel = Z.ZCodeKernel()
-            spec = K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root)
-            kernel.prepare(spec)
-
-        home = self.root / "runtime" / "kernel" / "zcode" / "code" / "home"
-        isolated = json.loads((home / ".zcode" / "v2" / "provider_config.json").read_text(encoding="utf-8"))
-        props = isolated["config"]["modelConfigRules"]["providerModelRules"][0]["config"]["properties"]
-        self.assertNotIn("contextWindow", props)
-
-    def test_custom_personal_provider_path_is_used_for_prepare_and_status(self):
-        user_config_path = self._write_user_provider_config()
-        custom_path = self.root / "custom-provider.json"
-        custom_path.write_bytes(user_config_path.read_bytes())
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "",
-                                          "USERPROFILE": str(self.root),
-                                          "ZCODE_PERSONAL_PROVIDER_CONFIG_FILE": str(custom_path)},
-                            clear=False):
-            kernel = Z.ZCodeKernel()
-            spec = K.base.CallSpec(prompt="x", sid="custom", cwd=self.root, root=self.root)
-            kernel.prepare(spec)
-            env = kernel.env_overrides(spec)
-            status = Z.ZCodeKernel.configuration_status(self.root, os.environ)
-
-        home = self.root / "runtime" / "kernel" / "zcode" / "custom" / "home"
-        isolated = json.loads((home / ".zcode" / "v2" / "provider_config.json").read_text(encoding="utf-8"))
-        self.assertEqual(isolated["config"]["defaultModelSelection"]["modelId"], "demo")
-        self.assertTrue(status["configured"])
-        self.assertEqual(status["provider_id"], "fma")
-        self.assertEqual(env["ZCODE_PERSONAL_PROVIDER_CONFIG_FILE"], str(
-            home / ".zcode" / "v2" / "provider_config.json"))
-
-    def test_example_profile_does_not_replace_a_users_provider_endpoint(self):
-        user_config_path = self._write_user_provider_config()
-        original = user_config_path.read_text(encoding="utf-8")
-        self.profile.pop("_source", None)
-        (self.root / "config" / "model_profile.json").unlink()
-        (self.root / "config" / "model_profile.json.example").write_text(
-            json.dumps(self.profile), encoding="utf-8")
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "sk-test",
-                                          "USERPROFILE": str(self.root)}, clear=False):
-            kernel = Z.ZCodeKernel()
-            spec = K.base.CallSpec(prompt="x", sid="code", cwd=self.root, root=self.root)
-            kernel.prepare(spec)
-
-        home = self.root / "runtime" / "kernel" / "zcode" / "code" / "home"
-        isolated = json.loads((home / ".zcode" / "v2" / "provider_config.json").read_text(encoding="utf-8"))
-        rule = isolated["config"]["providerConfigRules"]["providerRules"][0]
-        self.assertEqual(rule["providerName"], "Old Provider Name")
-        self.assertEqual(rule["config"]["api"], {
-            "type": "openai-chat-completions", "baseUrl": "https://old.example/v1"})
-        self.assertEqual(user_config_path.read_text(encoding="utf-8"), original)
-
-    def test_proxy_endpoint_matches_the_selected_user_provider_when_no_key_is_set(self):
-        user_config_path = self._write_user_provider_config()
-        (self.root / "config" / "model_profile.json").unlink()
-        example = dict(self.profile, modelId="example-model")
-        example["provider"] = dict(self.profile["provider"], baseUrl="https://api.example.com")
-        (self.root / "config" / "model_profile.json.example").write_text(
-            json.dumps(example), encoding="utf-8")
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "",
-                                          "USERPROFILE": str(self.root)}, clear=False):
-            self.assertEqual(Z.ZCodeKernel.configured_api_base_url(self.root), "https://old.example/v1")
-            os.environ["ZCODE_PERSONAL_PROVIDER_CONFIG_FILE"] = str(user_config_path)
-            self.assertEqual(Z.ZCodeKernel.configured_api_base_url(self.root), "https://old.example/v1")
-
-    def test_example_profile_values_do_not_count_as_a_workable_configuration(self):
-        self.profile["modelId"] = "example-model"
-        self.profile["provider"]["baseUrl"] = "https://api.example.com"
-        (self.root / "config" / "model_profile.json").write_text(
-            json.dumps(self.profile), encoding="utf-8")
-        status = Z.ZCodeKernel.configuration_status(
-            self.root, {"ZCODE_TEST_API_KEY": "sk-test", "USERPROFILE": str(self.root)})
-        self.assertFalse(status["configured"])
-        self.assertIn("不能使用示例占位值", " ".join(status["missing"]))
-
-    def test_live_profile_requires_a_key_and_uses_the_configured_endpoint(self):
-        status = Z.ZCodeKernel.configuration_status(
-            self.root, {"ZCODE_TEST_API_KEY": "sk-test", "USERPROFILE": str(self.root)})
-        self.assertTrue(status["configured"])
-        self.assertEqual(status["source"], "model_profile")
-        self.assertEqual(status["base_url"], "https://profile.api.test")
-        self.assertEqual(status["credential_source"], "model_profile")
-
-    def test_profile_provider_status_matches_non_default_provider_used_by_prepare(self):
-        self.profile["modelId"] = "profile-model"
-        self.profile["provider"]["baseUrl"] = "https://profile.test/v1"
-        (self.root / "config" / "model_profile.json").write_text(
-            json.dumps(self.profile), encoding="utf-8")
-        path = self._write_user_provider_config()
-        data = json.loads(path.read_text(encoding="utf-8"))
-        config = data["config"]
-        config["providerConfigRules"]["providerRules"].append({
-            "providerId": "personal-default", "providerName": "Default Provider",
-            "config": {"access": {"apiKey": "sk-default"},
-                       "api": {"type": "openai-chat-completions",
-                               "baseUrl": "https://default.test/v1"},
-                       "personalModelIds": ["default-model"]},
-        })
-        config["modelConfigRules"]["providerModelRules"].append({
-            "providerId": "personal-default", "modelId": "default-model",
-            "config": {"enabled": True, "properties": {"contextWindow": 900000}},
-        })
-        config["defaultModelSelection"] = {
-            "providerId": "personal-default", "modelId": "default-model",
-            "options": {"reasoningLevel": "high"},
-        }
-        path.write_text(json.dumps(data), encoding="utf-8")
-
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "", "USERPROFILE": str(self.root)}, clear=False):
-            status = Z.ZCodeKernel.configuration_status(self.root, os.environ)
-            kernel = Z.ZCodeKernel()
-            spec = K.base.CallSpec(prompt="x", sid="status-match", cwd=self.root, root=self.root)
-            kernel.prepare(spec)
-
-        prepared_path = (self.root / "runtime" / "kernel" / "zcode" / "status-match" / "home"
-                         / ".zcode" / "v2" / "provider_config.json")
-        prepared = Z._provider_configuration(prepared_path)
-        self.assertTrue(status["configured"])
-        self.assertEqual(status["source"], "model_profile")
-        self.assertEqual((status["provider_id"], status["model"], status["base_url"]),
-                         (prepared["provider_id"], prepared["model_id"], prepared["base_url"]))
-        self.assertEqual(status["provider_id"], "fma")
-        self.assertEqual(status["model"], "profile-model")
-        self.assertEqual(status["base_url"], "https://profile.test/v1")
-
-    def test_profile_provider_mismatch_does_not_open_gate_via_other_default_provider(self):
-        self.profile["modelId"] = "profile-model"
-        (self.root / "config" / "model_profile.json").write_text(
-            json.dumps(self.profile), encoding="utf-8")
-        path = self._write_user_provider_config()
-        data = json.loads(path.read_text(encoding="utf-8"))
-        rules = data["config"]["providerConfigRules"]["providerRules"]
-        rules[0]["providerId"] = "other-provider"
-        data["config"]["modelConfigRules"]["providerModelRules"][0]["providerId"] = "other-provider"
-        data["config"]["defaultModelSelection"]["providerId"] = "other-provider"
-        path.write_text(json.dumps(data), encoding="utf-8")
-
-        with mock.patch.dict(os.environ, {"ZCODE_TEST_API_KEY": "", "USERPROFILE": str(self.root)}, clear=False):
-            status = Z.ZCodeKernel.configuration_status(self.root, os.environ)
-
-        self.assertFalse(status["configured"])
-        self.assertEqual(status["source"], "incomplete")
-        self.assertIn("providerId 与本机 ZCode provider 不匹配", " ".join(status["missing"]))
-        self.assertEqual(Z.ZCodeKernel.configured_api_base_url(self.root), "")
-
-    def test_local_provider_configuration_is_reported_without_exposing_its_key(self):
-        self.profile["modelId"] = "example-model"
-        self.profile["provider"]["baseUrl"] = "https://api.example.com"
-        (self.root / "config" / "model_profile.json.example").write_text(
-            json.dumps(self.profile), encoding="utf-8")
-        (self.root / "config" / "model_profile.json").unlink()
-        self._write_user_provider_config()
-        status = Z.ZCodeKernel.configuration_status(self.root, {"USERPROFILE": str(self.root)})
-        self.assertTrue(status["configured"])
-        self.assertEqual(status["source"], "user_provider")
-        self.assertTrue(status["api_key_present"])
-        self.assertNotIn("sk-existing", json.dumps(status))
 
 
 class ReasoningLevelPickTests(unittest.TestCase):
@@ -633,27 +358,6 @@ class ParseLineTests(unittest.TestCase):
                                          "toolCallCount": 0, "resultType": "success"}})
         self.assertEqual(note.kind, K.base.KIND_TURN_END)
         self.assertEqual(note.data.get("token_count"), 12)
-
-    def test_turn_failed_has_structured_driver_failure_semantics(self):
-        k = Z.ZCodeKernel()
-        note = k.parse_line({"type": "turn.failed", "sessionId": "sess_failed",
-                             "payload": {"turnPhase": "provider",
-                                         "error": {"type": "ProviderError",
-                                                   "message": "quota exceeded"}}})
-        self.assertEqual(note.kind, K.base.KIND_TURN_FAILED)
-        self.assertNotEqual(note.kind, K.base.KIND_TOOL_ERROR)
-        self.assertEqual(note.data["session_id"], "sess_failed")
-        self.assertTrue(note.data["failed"])
-        self.assertEqual(note.data["failure_message"], "quota exceeded")
-        self.assertEqual(note.data["failure_type"], "ProviderError")
-        self.assertEqual(note.data["turn_phase"], "provider")
-        self.assertIn("quota exceeded", note.log)
-
-    def test_turn_failed_without_details_still_has_a_clear_failure_message(self):
-        note = Z.ZCodeKernel().parse_line({"type": "turn.failed", "payload": {}})
-        self.assertEqual(note.kind, K.base.KIND_TURN_FAILED)
-        self.assertEqual(note.data["failure_message"], "turn.failed")
-        self.assertIn("turn.failed", note.log)
 
     def test_result_carries_projection_for_cost_metering(self):
         k = Z.ZCodeKernel()

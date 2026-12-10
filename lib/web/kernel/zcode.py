@@ -14,11 +14,12 @@
 | 回合完成 payload | 同上 `:682-698` |
 | `contextWindow` 可编辑 | `packages/provider/src/config/manual-model-config.ts:11-16` |
 
-驱动集成的关键契约：
-  1. **回合结束有独立事件** `turn.completed`，阶段收尾判据不依赖 Hook 子系统；
-  2. **`-p` 自己等后台任务结束**，驱动不会用短时限中止它等待的子任务；
-  3. **模型设置来自配置文件**，包括 provider、推理档、上下文窗口、MCP 和 Hook，
-     所以 `prepare()` 会先把配置物化到隔离目录。
+与 Claude 的三处关键差异（也是本内核存在的主要理由）：
+  1. **回合结束有独立事件** `turn.completed` —— 不需要 Stop hook，收尾判据不依赖 hook 子系统；
+  2. **`-p` 自己等后台任务结束** —— 不设超时，历史「交卷后空转 80 分钟」「600 秒被掐死」两个
+     事故的根因直接消失，驱动侧 `_result_exit_ready` 退化成兜底；
+  3. **没有 `--model` / `--settings` / `--effort`** —— 模型、推理档、上下文窗口、MCP、Hook
+     全部走配置文件，所以 `prepare()` 要先把配置物化到隔离目录。
 """
 from __future__ import annotations
 
@@ -28,7 +29,6 @@ import shutil
 import sys
 from pathlib import Path
 from typing import Optional
-from urllib.parse import urlparse
 
 from . import base
 
@@ -72,11 +72,9 @@ def _which_zcode():
         if not raw:
             continue
         cand = Path(raw)
-        if cand.suffix.lower() == ".cjs":
-            if cand.is_file() and _find_node():
-                return ("cjs", str(cand))
-            continue
-        if cand.is_file():
+        if cand.suffix.lower() == ".cjs" and cand.exists() and _find_node():
+            return ("cjs", str(cand))
+        if cand.exists():
             return ("exe", str(cand))
     for name in ("zcode.cmd", "zcode"):
         hit = shutil.which(name)
@@ -156,114 +154,6 @@ def load_model_profile(root: Path) -> dict:
     return {}
 
 
-def _provider_configuration(path: Path, provider_id=None, model_id=None) -> dict:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        conf = data.get("config") if isinstance(data, dict) else None
-        if not isinstance(conf, dict):
-            return {}
-        selection = conf.get("defaultModelSelection") or {}
-        selected_provider_id = str(provider_id or selection.get("providerId") or "")
-        selected_model_id = str(model_id or (
-            selection.get("modelId") if selected_provider_id == str(selection.get("providerId") or "")
-            else "") or "")
-        rules = (conf.get("providerConfigRules") or {}).get("providerRules") or []
-        rule = next((item for item in rules
-                     if str(item.get("providerId")) == selected_provider_id), None)
-        if not isinstance(rule, dict):
-            return {}
-        if not selected_model_id:
-            ids = (rule.get("config") or {}).get("personalModelIds") or []
-            selected_model_id = str(ids[0]) if ids else ""
-        if not selected_model_id:
-            return {}
-        api = (rule.get("config") or {}).get("api") or {}
-        access = (rule.get("config") or {}).get("access") or {}
-        model_config = conf.get("modelConfigRules") or {}
-        model_rule = next((item for bucket in ("manualProviderModelRules", "providerModelRules")
-                           for item in (model_config.get(bucket) or [])
-                           if str(item.get("providerId")) == selected_provider_id
-                           and str(item.get("modelId")) == selected_model_id), None)
-        model_properties = ((model_rule or {}).get("config") or {}).get("properties") or {}
-        options = selection.get("options") if isinstance(selection.get("options"), dict) else {}
-        return {
-            "provider_id": selected_provider_id,
-            "provider_name": str(rule.get("providerName") or ""),
-            "api_type": str(api.get("type") or ""),
-            "model_id": selected_model_id,
-            "base_url": str(api.get("baseUrl") or "").strip(),
-            "has_api_key": bool(str(access.get("apiKey") or "").strip()),
-            "context_window": model_properties.get("contextWindow"),
-            "reasoning_level": str(options.get("reasoningLevel") or ""),
-        }
-    except (OSError, ValueError, AttributeError, TypeError):
-        return {}
-
-
-def _provider_configuration_for_profile(path: Path, profile: dict) -> dict:
-    provider = profile.get("provider") if isinstance(profile.get("provider"), dict) else {}
-    provider_id = str(provider.get("providerId") or "").strip()
-    model_id = str(profile.get("modelId") or "").strip()
-    if provider_id:
-        return _provider_configuration(path, provider_id=provider_id, model_id=model_id)
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        conf = data.get("config") if isinstance(data, dict) else None
-        rules = ((conf or {}).get("providerConfigRules") or {}).get("providerRules") or []
-        rule = next((item for item in rules
-                     if (item.get("config") or {}).get("access", {}).get("apiKey")
-                     and (item.get("config") or {}).get("personalModelIds")
-                     and "bigmodel" not in str(item.get("providerId"))
-                     and not str(item.get("providerId")).startswith("account:")), None)
-        if not isinstance(rule, dict):
-            return {}
-        return _provider_configuration(
-            path, provider_id=str(rule.get("providerId") or ""), model_id=model_id)
-    except (OSError, ValueError, AttributeError, TypeError):
-        return {}
-
-
-def _provider_base_url(path: Path) -> str:
-    return str(_provider_configuration(path).get("base_url") or "")
-
-
-def _personal_provider_config_path(environ=None) -> Path:
-    env = os.environ if environ is None else environ
-    configured = str(env.get("ZCODE_PERSONAL_PROVIDER_CONFIG_FILE") or "").strip()
-    if configured:
-        return Path(configured)
-    home = Path(env.get("USERPROFILE") or Path.home())
-    return home / ".zcode" / "v2" / "provider_config.json"
-
-
-def _is_example_value(value: str) -> bool:
-    value = str(value or "").strip().lower()
-    return (not value or "placeholder" in value or value.startswith("example-")
-            or "example.com" in value or "example.net" in value or "example.org" in value
-            or value.endswith(".example") or value.endswith(".invalid"))
-
-
-def _profile_has_usable_provider(profile: dict) -> bool:
-    provider = profile.get("provider") if isinstance(profile.get("provider"), dict) else {}
-    model_id = str(profile.get("modelId") or "").strip()
-    base_url = str(provider.get("baseUrl") or "").strip()
-    if _is_example_value(model_id) or _is_example_value(base_url):
-        return False
-    try:
-        return bool(urlparse(base_url).hostname)
-    except ValueError:
-        return False
-
-
-def _profile_allows_provider_override(profile: dict) -> bool:
-    source = Path(str(profile.get("_source") or "")).name
-    return source == "model_profile.json" or bool(profile.get("_explicit_provider_override"))
-
-
-def _profile_requires_provider_match(profile: dict) -> bool:
-    return bool(profile.get("_explicit_provider_override"))
-
-
 class ZCodeKernel(base.Kernel):
     name = "zcode"
     display = "ZCode CLI"
@@ -274,12 +164,6 @@ class ZCodeKernel(base.Kernel):
         self._usage = None
         self._context_window = None
         self._launcher = None          # ["node", "…/zcode.cjs"] 或 ["…/zcode.exe"]
-
-    @staticmethod
-    def _profile_for_spec(spec: base.CallSpec) -> dict:
-        if isinstance(spec.model_profile_override, dict):
-            return spec.model_profile_override
-        return load_model_profile(spec.root)
 
     # ── 可执行文件 ──
     def _resolve_launcher(self):
@@ -300,122 +184,8 @@ class ZCodeKernel(base.Kernel):
         # 返回真正会被执行的那个（cjs 模式下是 node），available() 据此判可用。
         return launcher[0] if launcher else None
 
-    @staticmethod
-    def configured_api_base_url(root: Path) -> str:
-        """Resolve the endpoint selected by the same profile/config fallback used by prepare()."""
-        profile = load_model_profile(root)
-        provider = profile.get("provider") if isinstance(profile.get("provider"), dict) else {}
-        env_key = str(provider.get("apiKeyEnv") or "").strip()
-        has_key = bool((os.environ.get(env_key) or "").strip()) if env_key else False
-        personal_path = _personal_provider_config_path()
-        personal_for_profile = _provider_configuration_for_profile(personal_path, profile)
-        is_live_profile = (Path(str(profile.get("_source") or "")).name == "model_profile.json"
-                           and _profile_has_usable_provider(profile))
-        if (profile.get("isolate", True) and is_live_profile
-                and (has_key or personal_for_profile.get("has_api_key"))):
-            configured = str(provider.get("baseUrl") or "").strip()
-            if configured:
-                return configured
-        if profile.get("isolate", True) and is_live_profile:
-            return ""
-
-        return _provider_base_url(personal_path)
-
-    @staticmethod
-    def configuration_status(root: Path, environ=None) -> dict:
-        env = os.environ if environ is None else environ
-        profile = load_model_profile(root)
-        provider = profile.get("provider") if isinstance(profile.get("provider"), dict) else {}
-        env_key = str(provider.get("apiKeyEnv") or "").strip()
-        api_key_present = bool((env.get(env_key) or "").strip()) if env_key else False
-        source = Path(str(profile.get("_source") or "")).name
-        model_id = str(profile.get("modelId") or "").strip()
-        base_url = str(provider.get("baseUrl") or "").strip()
-        has_live_profile = source == "model_profile.json"
-
-        personal_path = _personal_provider_config_path(env)
-        personal = _provider_configuration(personal_path)
-        personal_for_profile = _provider_configuration_for_profile(personal_path, profile)
-        profile_usable = _profile_has_usable_provider(profile)
-        profile_uses_personal = has_live_profile and profile_usable and profile.get("isolate", True)
-        effective_personal = personal_for_profile if profile_uses_personal else personal
-        profile_ready = (has_live_profile and profile_usable
-                         and profile.get("isolate", True)
-                         and bool(model_id) and bool(base_url)
-                         and (api_key_present or personal_for_profile.get("has_api_key")))
-        personal_ready = bool(effective_personal.get("model_id") and effective_personal.get("base_url")
-                              and effective_personal.get("has_api_key"))
-        configured = profile_ready or personal_ready
-        if profile_ready:
-            config_source = "model_profile"
-        elif personal_ready:
-            config_source = "user_provider"
-        else:
-            config_source = "incomplete"
-
-        missing = []
-        if not configured:
-            if has_live_profile and not model_id:
-                missing.append("model_profile.json 的 modelId")
-            if has_live_profile and not base_url:
-                missing.append("model_profile.json 的 provider.baseUrl")
-            if has_live_profile and not _profile_has_usable_provider(profile):
-                missing.append("model_profile.json 中真实的模型名与 provider.baseUrl（不能使用示例占位值）")
-            if has_live_profile and profile_usable and profile.get("isolate", True) and not api_key_present:
-                missing.append(f"环境变量 {env_key or 'provider.apiKeyEnv'} 或匹配 providerId 的本机 ZCode provider 配置")
-                if personal.get("has_api_key") and not personal_for_profile.get("has_api_key"):
-                    missing.append("model_profile.json 的 providerId 与本机 ZCode provider 不匹配")
-            if not has_live_profile:
-                if profile and not _profile_has_usable_provider(profile):
-                    missing.append("model_profile.json.example 含示例占位值，需要保存真实模型档案或配置本机 ZCode provider")
-                else:
-                    missing.append("真实 model_profile.json 与凭据，或可复用的本机 ZCode provider 配置")
-
-        return {
-            "configured": configured,
-            "source": config_source,
-            "profile_source": source or None,
-            "api_key_env": env_key or None,
-            "api_key_present": api_key_present or bool(
-                effective_personal.get("has_api_key")),
-            "credential_source": "model_profile" if api_key_present and profile_ready
-            else "user_provider" if effective_personal.get("has_api_key") else None,
-            "has_user_provider": personal_ready,
-            "provider_id": str(provider.get("providerId") or "") if profile_ready
-            else str(effective_personal.get("provider_id") or ""),
-            "provider_name": str(provider.get("providerName") or "") if profile_ready
-            else str(effective_personal.get("provider_name") or ""),
-            "api_type": str(provider.get("apiType") or "") if profile_ready
-            else str(effective_personal.get("api_type") or ""),
-            "context_window": profile.get("contextWindow") if profile_ready
-            else effective_personal.get("context_window"),
-            "reasoning_level": profile.get("reasoningLevel") if profile_ready
-            else str(effective_personal.get("reasoning_level") or ""),
-            "model": model_id if profile_ready else str(effective_personal.get("model_id") or ""),
-            "base_url": base_url if profile_ready else str(effective_personal.get("base_url") or ""),
-            "missing": missing,
-        }
-
-    def api_base_url(self, spec: base.CallSpec) -> str:
-        """Read the prepared isolated provider when available, otherwise the active user config."""
-        if self._profile_for_spec(spec).get("isolate", True):
-            path = self._home_dir(spec) / ".zcode" / "v2" / "provider_config.json"
-            configured = _provider_base_url(path)
-            if configured:
-                return configured
-        profile = self._profile_for_spec(spec)
-        provider = profile.get("provider") if isinstance(profile.get("provider"), dict) else {}
-        env_key = str(provider.get("apiKeyEnv") or "").strip()
-        has_key = bool((os.environ.get(env_key) or "").strip()) if env_key else False
-        personal = _provider_configuration_for_profile(_personal_provider_config_path(), profile)
-        if (Path(str(profile.get("_source") or "")).name == "model_profile.json"
-                and _profile_has_usable_provider(profile)
-                and (has_key or personal.get("has_api_key"))):
-            return str(provider.get("baseUrl") or "").strip()
-        return self.configured_api_base_url(spec.root)
-
     # ── 配置物化 ──
-    def prepare(self, spec: base.CallSpec, *, api_key_override: str = "") -> None:
+    def prepare(self, spec: base.CallSpec) -> None:
         """把模型/运行配置写进**本阶段独立的**数据目录。
 
         为什么必须隔离：ZCode 的个人配置在 `~/.zcode/v2/provider_config.json`、运行配置在
@@ -425,39 +195,31 @@ class ZCodeKernel(base.Kernel):
         隔离靠三件一起设（同文档）：`HOME`、`USERPROFILE`、`ZCODE_DATA_BASE_DIR`。
         只设 `ZCODE_STORAGE_DIR` 不够（它只控制部分存储路径）。
         """
-        profile = self._profile_for_spec(spec)
+        profile = load_model_profile(spec.root)
         self._usage = None
         self._session_id = spec.session_id or ""
         if not profile or not profile.get("isolate", True):
             return None
         provider = profile.get("provider") or {}
-        api_key = str(api_key_override or "").strip()
+        api_key = ""
         env_key = (provider.get("apiKeyEnv") or "").strip()
-        if not api_key and env_key:
+        if env_key:
             api_key = (os.environ.get(env_key) or "").strip()
-        if not api_key or not _profile_has_usable_provider(profile):
+        if not api_key:
             # model_profile 里没给密钥 ⇒ **借用用户自己的 provider 配置**：
             #   把真实那份 provider_config.json 原样复制进隔离目录，既保住凭据、又保住隔离。
             #   为什么必须隔离：不隔离会继承用户级的 skills / plugins / memory ——
             #   实测（runtime/kernel_probe.py）本机发现 **110** 个用户技能，
             #   而本项目硬纪律是「阶段只读仓库 skills/<name>/SKILL.md」。
             #   复制的是同一台机器上用户自己的文件，不打印、不外传；目录在 runtime/ 下（gitignore）。
-            user_pc = _personal_provider_config_path()
+            user_pc = Path(os.environ.get("USERPROFILE") or Path.home()) / ".zcode" / "v2" / "provider_config.json"
             if not user_pc.is_file():
-                if _profile_requires_provider_match(profile) and _profile_has_usable_provider(profile):
-                    raise RuntimeError("模型档案没有密钥，且找不到可复用的本机 ZCode provider")
                 return None
-            home = self._home_dir(spec)
-            if _profile_allows_provider_override(profile) and _profile_has_usable_provider(profile):
-                if self._reuse_user_provider_config(spec, home, profile, provider, api_key):
-                    self._write_cli_config(home, spec)
-                    return None
-                if _profile_requires_provider_match(profile):
-                    raise RuntimeError("模型档案指定的 providerId 不存在于本机 ZCode provider 配置")
             try:
                 data = json.loads(user_pc.read_text(encoding="utf-8"))
             except Exception:
                 return None
+            home = self._home_dir(spec)
             self._write_json(home / ".zcode" / "v2" / "provider_config.json", data)
             self._write_cli_config(home, spec)
             return None
@@ -618,8 +380,10 @@ class ZCodeKernel(base.Kernel):
         registration 带 admission（信任闸门），用户配置里的 hook 不带。
         无人值守场景下这是唯一能保证「Hook 一定会跑」的放法。
 
-        ZCode 支持 PreToolUse / PostToolUse / Stop 事件（docs/usage/09-hooks.md），
-        但不提供 SubagentStop 事件（事件集只有 7 个，见 adapters/src/config/schema.ts:282-293）。
+        与 Claude 四类事件的对应关系：
+          PreToolUse / PostToolUse / Stop -> 同名（docs/usage/09-hooks.md）
+          SubagentStop -> ZCode 没有这个事件（事件集只有 7 个，
+            见 adapters/src/config/schema.ts:282-293）。
         子 agent 结束的观测因此退化：改用 subagent_spawned / subagent_message 事件流，
         不再有「子 agent 结束就补一条上下文」这个能力。这是真退化，写在这里免得以后
         有人以为 Hook 迁移是 1:1 的。
@@ -647,7 +411,7 @@ class ZCodeKernel(base.Kernel):
 
     @staticmethod
     def _read_mcp(path) -> dict:
-        """把 `{"mcpServers": {...}}` 配置转成 ZCode 形态 `{"name": {type,...}}`。
+        """把 Claude 形态的 `{"mcpServers": {...}}` 转成 ZCode 形态 `{"name": {type,...}}`。
 
         ZCode 要求每个 server 显式声明 `type`（`docs/usage/07-mcp.md`）；缺 type 时按有无 `url`
         推断 stdio / http，推断不出来就丢弃并让上层日志说一句。
@@ -671,16 +435,15 @@ class ZCodeKernel(base.Kernel):
         return out
 
     def _reuse_user_provider_config(self, spec, home, profile, provider, api_key):
-        """复制用户自己的 provider 配置并应用档案中的选项。成功返回 True。
+        """复制用户自己的 provider 配置，只改**选择**与**上下文窗口**。成功返回 True。
 
         真机依据（2026-12-10，v0.18.3）：
           · 合成一份最小 provider 配置 ⇒ CLI 报 "Select a model before sending a message"；
           · 复制用户那份 + 只改 defaultModelSelection（**options 非空**）⇒ exit 0、
             turn_end + result 齐全，usage 里 inputTokens=29956 真实存在。
         所以正确做法是「复用它已有的 provider/模型规则」，而不是替它重新发明。
-        档案显式提供的端点/API 类型/名称覆盖在副本上，用户原文件保持不变。
         """
-        user_pc = _personal_provider_config_path()
+        user_pc = Path(os.environ.get("USERPROFILE") or Path.home()) / ".zcode" / "v2" / "provider_config.json"
         if not user_pc.is_file():
             return False
         try:
@@ -711,21 +474,6 @@ class ZCodeKernel(base.Kernel):
             model_id = str(ids[0]) if ids else ""
         if not model_id:
             return False
-        # 保留用户规则中的 model options、input format 等 registry 元数据，同时使
-        # model_profile.json 里明确配置的 provider 字段在隔离副本中生效。
-        # `.example` 是未配置模板，里面的 example.com 不能覆盖本机已有的真实端点。
-        if _profile_allows_provider_override(profile):
-            provider_name = str(provider.get("providerName") or "").strip()
-            if provider_name:
-                rule["providerName"] = provider_name
-            provider_config = rule.setdefault("config", {})
-            api_config = provider_config.setdefault("api", {})
-            api_type = str(provider.get("apiType") or "").strip()
-            base_url = str(provider.get("baseUrl") or "").strip()
-            if api_type:
-                api_config["type"] = api_type
-            if base_url:
-                api_config["baseUrl"] = base_url
         if api_key:
             # 环境里给了密钥就以它为准（隔离配置里不沿用文件里的旧 key）。
             rule.setdefault("config", {}).setdefault("access", {})["apiKey"] = api_key
@@ -738,8 +486,7 @@ class ZCodeKernel(base.Kernel):
                                         "options": {"reasoningLevel": level}}
         # 上下文窗口：优先改手动桶里匹配的那条；没有就补一条手动规则。
         ctx = profile.get("contextWindow")
-        if isinstance(ctx, (int, float)) and ctx > 0 or (
-                "contextWindow" in profile and ctx is None):
+        if isinstance(ctx, (int, float)) and ctx > 0:
             # ⚠️ 同一个 provider/model **不能同时**出现在智能桶与手动桶 ——
             #   `rule-data-schema.ts:70-84` 的 superRefine 会直接判整份配置无效，
             #   而失效后 CLI 只报「Select a model before sending a message」（实测，很难归因）。
@@ -753,14 +500,10 @@ class ZCodeKernel(base.Kernel):
                             if str(m.get("providerId")) == provider_id
                             and str(m.get("modelId")) == model_id), None)
                 if hit is not None:
-                    properties = hit.setdefault("config", {}).setdefault("properties", {})
-                    if isinstance(ctx, (int, float)) and ctx > 0:
-                        properties["contextWindow"] = int(ctx)
-                    else:
-                        properties.pop("contextWindow", None)
+                    hit.setdefault("config", {}).setdefault("properties", {})["contextWindow"] = int(ctx)
                     patched = True
                     break
-            if not patched and isinstance(ctx, (int, float)) and ctx > 0:
+            if not patched:
                 manual = mc.get("manualProviderModelRules") or []
                 manual.append({"providerId": provider_id, "modelId": model_id,
                                "config": {"enabled": True,
@@ -827,7 +570,7 @@ class ZCodeKernel(base.Kernel):
 
     # ── 环境变量 ──
     def env_overrides(self, spec: base.CallSpec) -> dict:
-        profile = self._profile_for_spec(spec)
+        profile = load_model_profile(spec.root)
         env = {}
         if profile and profile.get("isolate", True):
             # 判据是「隔离目录里真的有一份 provider 配置」，不是「有没有密钥」：
@@ -865,13 +608,14 @@ class ZCodeKernel(base.Kernel):
     def build_argv(self, spec: base.CallSpec) -> list:
         cmd = list(self._resolve_launcher()) or ["zcode"]
         cmd += ["--prompt", spec.prompt, "--cwd", str(spec.cwd)]
-        # yolo 跳过普通提示，但 alwaysAsk 与 Hook 仍能拦，所以它不等于「无条件执行」。
-        cmd += ["--mode", spec.mode]
+        # 权限模式：Claude 的 bypass → yolo；acceptEdits → edit。
+        # 语义差别（`docs/usage/05-permissions.md`）：yolo 跳过普通提示，但 alwaysAsk 与 Hook 仍能拦；
+        # 所以驱动**不能**把 yolo 当「无条件执行」。真实生效模式由 server 打进日志。
+        cmd += ["--mode", "yolo" if spec.perms == "bypass" else "edit"]
         cmd += ["--output-format", "stream-json", "--no-color"]
         if spec.stream_detail:
             cmd += ["--verbose"]
-        disallowed = (spec.disallowed_tools if spec.disallowed_tools is not None
-                      else (os.environ.get("FMA_ZCODE_DISALLOWED") or DISALLOWED_DEFAULT)).strip()
+        disallowed = (os.environ.get("FMA_ZCODE_DISALLOWED") or DISALLOWED_DEFAULT).strip()
         if disallowed:
             cmd += ["--disallowed-tools", disallowed]
         # 工作流：默认 disabled（`docs/usage/06-sessions.md`）。
@@ -910,13 +654,8 @@ class ZCodeKernel(base.Kernel):
 
         if typ == "turn.failed":
             err = payload.get("error") if isinstance(payload.get("error"), dict) else {}
-            msg = str(err.get("message") or payload.get("turnPhase") or "turn.failed")[:200]
+            msg = str(err.get("message") or payload.get("turnPhase") or "")[:200]
             data["failed"] = True
-            data["failure_message"] = msg
-            if payload.get("turnPhase"):
-                data["turn_phase"] = str(payload["turnPhase"])[:100]
-            if err.get("type"):
-                data["failure_type"] = str(err["type"])[:100]
             return base.StreamNote(base.KIND_TURN_FAILED,
                                    log="  ✗ 回合失败: " + msg, data=data)
 

@@ -13,4 +13,4 @@ python -m lib.visualization.trial run --workspace <该目录>
 
 默认run只验证实际run_stage的⑦→⑧调用边界，替换模型runner；输出明确为stage_boundary_only，不代表图面或审美验收通过。
 
-真实无参考试跑显式使用prepare的--with-tools生成不含凭据、论文或运行状态的工具快照，再使用run --live。本机local配置不拷贝，试跑runtime只记录当前解释器，不沿用原工作区交付目录。模型档案从config/model_profile.json读取，缺失时使用config/model_profile.json.example；档案中的provider.apiKeyEnv指定凭据变量名，默认是ZCODE_API_KEY，凭据通过项目.env或调用进程环境提供。安装位置需要覆盖时可在.env设置WEBDRIVER_ZCODE。真实模式使用ZCode edit模式，至多调用⑦、⑧各一次。每阶段调用的墙钟上限为600秒，由驱动看门狗收尾。完成后核正式⑧裁决并停止，不调用生产start/redo接口。model_stage_calls记录阶段调用数，model_api_calls不估算真实请求数。试跑不打印凭据。输入哈希在阶段前后核对，工作目录隔离由试跑器负责，进程的文件访问边界由执行环境负责。
+真实无参考试跑显式使用prepare的--with-tools生成不含凭据、论文或运行状态的工具快照，再使用run --live。本机local配置不拷贝，试跑runtime只记录当前解释器，不沿用原工作区交付目录。模型、端点和凭据须在调用进程的环境中明确配置；可以用--claude指定CLI。真实模式使用独立目录和acceptEdits权限，至多启动⑦、⑧各一次。每阶段CLI调用的墙钟上限为600秒，由驱动看门狗收尾。完成后核正式⑧裁决并停止，不调用生产start/redo接口。model_stage_calls记录阶段CLI调用数，model_api_calls不估算真实请求数。试跑不打印凭据。输入哈希在阶段前后核对，工作目录隔离由试跑器负责，进程的文件访问边界由执行环境负责。

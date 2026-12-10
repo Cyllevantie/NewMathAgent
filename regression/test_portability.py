@@ -1,7 +1,16 @@
 # -*- coding: utf-8 -*-
-"""跨机自包含哨兵：ZCode 隔离、模型档案、PATH、环境清单与渲染器留痕。"""
+"""跨机自包含哨兵：项目技能、模型键、PATH、环境清单与渲染器留痕。
+
+这些用例对应 2026-10-30 的“参考别的 agent 项目做隔离”改动：
+  · 阶段 claude -p 只加载 project/local，用户级 skills/settings/MCP 不进来；
+  · 模型/子 agent/小模型键全部随 `--settings` 递；
+  · 项目技能注册到 `.claude/skills`，并有可检出的漂移台账；
+  · launch.py 把项目解释器目录放进 PATH，配置缺解释器时硬失败；
+  · fig_roadmap 报告必须写 renderer。
+"""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,131 +24,174 @@ sys.path.insert(0, str(PROJECT / "regression"))
 from test_workflow import load_server  # noqa: E402
 
 
+class ModelEnvArgsTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.s = load_server(self.root)
+
+    def test_api_key_only_is_passed_via_settings(self):
+        env = {"ANTHROPIC_BASE_URL": "https://api.probe.test/anthropic",
+               "ANTHROPIC_API_KEY": "sk-probe-not-a-real-key",
+               "ANTHROPIC_MODEL": "probe-model[1M]"}
+        args = self.s._model_settings_args(env)
+        self.assertIn("--settings", args)
+        got = json.loads(args[args.index("--settings") + 1])["env"]
+        self.assertEqual(got["ANTHROPIC_API_KEY"], "sk-probe-not-a-real-key")
+        self.assertEqual(got["ANTHROPIC_MODEL"], "probe-model[1M]")
+
+    def test_subagent_and_small_fast_are_passed(self):
+        env = {"ANTHROPIC_AUTH_TOKEN": "sk-probe-not-a-real-key",
+               "CLAUDE_CODE_SUBAGENT_MODEL": "probe-sub",
+               "ANTHROPIC_SMALL_FAST_MODEL": "probe-fast"}
+        got = json.loads(self.s._model_settings_args(
+            env, project_keys={"CLAUDE_CODE_SUBAGENT_MODEL",
+                               "ANTHROPIC_SMALL_FAST_MODEL"})[1])["env"]
+        self.assertEqual(got["CLAUDE_CODE_SUBAGENT_MODEL"], "probe-sub")
+        self.assertEqual(got["ANTHROPIC_SMALL_FAST_MODEL"], "probe-fast")
+
+    def test_no_credentials_still_means_no_interference(self):
+        """对照组：没有令牌/API_KEY ⇒ 不塞 --settings，保留登录态用户凭据。"""
+        self.assertEqual(self.s._model_settings_args(
+            {"ANTHROPIC_BASE_URL": "https://api.probe.test", "ANTHROPIC_MODEL": "m"}), [])
+
+    def test_inherited_user_aliases_are_not_forwarded(self):
+        """驱动从 Claude Code 继承了用户级 env 时，不能把那些档位再塞进 --settings。"""
+        env = {"ANTHROPIC_AUTH_TOKEN": "sk-probe-not-a-real-key",
+               "CLAUDE_CODE_SUBAGENT_MODEL": "from-user-settings",
+               "ANTHROPIC_DEFAULT_HAIKU_MODEL": "from-user-settings"}
+        got = json.loads(self.s._model_settings_args(
+            env, project_keys={"ANTHROPIC_AUTH_TOKEN"})[1])["env"]
+        self.assertNotIn("CLAUDE_CODE_SUBAGENT_MODEL", got)
+        self.assertNotIn("ANTHROPIC_DEFAULT_HAIKU_MODEL", got)
+
+
 class StageIsolationTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.s = load_server(self.root)
-        self.config = self.root / "config"
-        self.config.mkdir(exist_ok=True)
-        self.profile = {
-            "isolate": True,
-            "provider": {"providerId": "fma", "providerName": "FMA",
-                         "apiType": "openai-chat-completions",
-                         "baseUrl": "https://zcode.endpoint.test/v1",
-                         "apiKeyEnv": "ZCODE_API_KEY"},
-            "modelId": "probe-model", "contextWindow": 500000,
-        }
-        (self.config / "model_profile.json").write_text(
-            json.dumps(self.profile), encoding="utf-8")
-
-    def test_stage_call_uses_zcode_profile_and_isolated_provider_paths(self):
-        captured = {}
+        self.captured = {}
+        captured = self.captured
 
         def fake_worker(cmd, sh):
             captured["cmd"] = list(cmd)
-            captured["sh"] = sh
             sh.update({"pid": 424242, "rc": 0, "tail": "", "done": True})
 
-        with mock.patch.dict(os.environ, {"ZCODE_API_KEY": "test-api-key"}, clear=False), \
-             mock.patch.object(self.s.kernel_mod.ZCodeKernel, "_resolve_launcher",
-                               return_value=["fake-zcode"]), \
-             mock.patch.object(self.s, "_kernel_worker", side_effect=fake_worker):
-            import asyncio
-            result = asyncio.run(self.s._call("x", "review"))
+        self._real_worker = self.s._claude_worker
+        self.s._claude_worker = fake_worker
+        self.addCleanup(setattr, self.s, "_claude_worker", self._real_worker)
+        # 这一组断的是「Claude 内核的 argv 隔离」：ZCode 侧没有这些 flag（模型/隔离全走配置文件），
+        #   所以必须显式钉住内核，否则 FMA_KERNEL 缺省 zcode 时这一组会在别的层面失败。
+        patcher = mock.patch.dict(os.environ, {"FMA_KERNEL": "claude"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
-        self.assertEqual(result[0], 0)
-        self.assertEqual(captured["cmd"][0], "fake-zcode")
-        self.assertNotIn("--model", captured["cmd"])
-        self.assertNotIn("--settings", captured["cmd"])
-        kernel_env = captured["sh"]["kernel_env"]
-        home = Path(kernel_env["HOME"])
-        self.assertEqual(Path(kernel_env["USERPROFILE"]), home)
-        self.assertEqual(Path(kernel_env["ZCODE_DATA_BASE_DIR"]), home)
-        provider_path = Path(kernel_env["ZCODE_PERSONAL_PROVIDER_CONFIG_FILE"])
-        self.assertEqual(provider_path, home / ".zcode" / "v2" / "provider_config.json")
-        self.assertTrue(provider_path.is_file())
-        provider = json.loads(provider_path.read_text(encoding="utf-8"))["config"]
-        self.assertEqual(provider["defaultModelSelection"]["modelId"], "probe-model")
-        self.assertEqual(provider["providerConfigRules"]["providerRules"][0]
-                         ["config"]["access"]["apiKey"], "test-api-key")
+    def _spawn_cmd(self):
+        import asyncio
+        asyncio.run(self.s._call("x", "review"))
+        return self.captured["cmd"]
 
-    def test_prompt_uses_repository_skill_source(self):
+    def test_stage_is_project_only_and_mcp_is_strict(self):
+        cmd = self._spawn_cmd()
+        i = cmd.index("--setting-sources")
+        self.assertEqual(cmd[i + 1], "project,local")
+        self.assertIn("--strict-mcp-config", cmd)
+
+    def test_stage_disables_skill_tool_by_default(self):
+        cmd = self._spawn_cmd()
+        self.assertIn("--disable-slash-commands", cmd,
+                      "默认必须关掉用户级 skill 发现；项目阶段读的是 skills/<name>/SKILL.md")
+
+    def test_prompt_forbids_user_level_skills(self):
         stage = next(s for s in self.s.STAGES if s["id"] == "drawio")
         text = self.s.prompt_for(stage)
-        self.assertIn("skills/", text)
-        self.assertIn("仓库", text)
+        self.assertIn("技能边界", text)
+        self.assertIn("禁止调用", text)
+        self.assertIn("~/.claude/skills", text)
+
+
+class AgentModelTests(unittest.TestCase):
+    def test_every_project_agent_explicitly_inherits_the_main_model(self):
+        agents = json.loads((PROJECT / "config/agents.json").read_text(encoding="utf-8"))
+        bad = [name for name, spec in agents.items()
+               if not isinstance(spec, dict) or spec.get("model") != "inherit"]
+        self.assertEqual(bad, [], f"这些子 agent 没有显式 model: inherit：{bad}")
 
 
 class EnvironmentLockTests(unittest.TestCase):
     def test_lock_names_the_hard_and_optional_tools(self):
         lock = json.loads((PROJECT / "config/environment.lock.json").read_text(encoding="utf-8"))
         tools = lock["tools"]
-        self.assertEqual(lock["kernel"]["policy"], "zcode")
-        self.assertTrue(lock["kernel"]["required"], "ZCode 是项目唯一的硬依赖内核")
-        self.assertNotIn("claude", tools)
-        self.assertTrue(tools["zcode"]["required"], "ZCode CLI 应是硬依赖")
-        self.assertTrue(tools["xelatex"]["required"], "XeLaTeX 应是硬依赖")
+        for name in ("claude", "xelatex"):
+            self.assertTrue(tools[name]["required"], f"{name} 应是硬依赖")
         for name in ("drawio", "msedge"):
             self.assertFalse(tools[name]["required"], f"{name} 应是可选依赖")
         for name in ("pandoc", "pdftoppm", "bash", "node"):
             self.assertNotIn(name, tools)
         self.assertIn("latex", lock["fonts"])
         self.assertIn("matplotlib", lock["fonts"])
-        profile = json.loads((PROJECT / "config/model_profile.json.example").read_text(encoding="utf-8"))
-        self.assertNotIn("kernel", profile)
-        self.assertEqual(profile["provider"]["apiKeyEnv"], "ZCODE_API_KEY")
-        env_example = (PROJECT / ".env.example").read_text(encoding="utf-8")
-        self.assertIn("FMA_ZCODE_DISALLOWED=", env_example)
-        self.assertIn("FMA_ZCODE_WORKFLOW_MODE=", env_example)
-        self.assertIn("ZCODE_API_KEY=", env_example)
         tinytex = (PROJECT / "config/tinytex-packages.txt").read_text(encoding="utf-8")
         for pkg in ("ctex", "xecjk", "geometry", "booktabs"):
             self.assertIn(pkg, tinytex)
 
-    def test_model_profile_diagnostic_does_not_echo_credentials(self):
+
+class SkillRegistryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        for name in ("alpha", "beta"):
+            d = self.root / "skills" / name
+            d.mkdir(parents=True)
+            (d / "SKILL.md").write_text(f"# {name}\n", encoding="utf-8")
+            (d / "payload.txt").write_text(name, encoding="utf-8")
         sys.path.insert(0, str(PROJECT / "runtime"))
-        import doctor
+        import sync_project_skills
+        self.sync_mod = sync_project_skills
 
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            (root / "config").mkdir()
-            (root / "config/model_profile.json.example").write_text(
-                json.dumps({
-                    "isolate": True,
-                    "provider": {"apiKeyEnv": "ZCODE_API_KEY"},
-                    "modelId": "example-model",
-                }), encoding="utf-8")
-            secret = "should-never-appear-in-doctor-output"
-            (root / ".env").write_text(f"ZCODE_API_KEY={secret}\n", encoding="utf-8")
+    def test_write_check_and_drift(self):
+        self.assertEqual(self.sync_mod.sync(self.root, write=True), [])
+        self.assertTrue((self.root / ".claude/skills/alpha/SKILL.md").is_file())
+        self.assertEqual(self.sync_mod.sync(self.root, write=False), [])
+        (self.root / "skills/alpha/payload.txt").write_text("changed", encoding="utf-8")
+        issues = self.sync_mod.sync(self.root, write=False)
+        self.assertTrue(any("漂移" in x for x in issues), issues)
+        self.assertEqual(self.sync_mod.sync(self.root, write=True), [])
+        self.assertEqual(self.sync_mod.sync(self.root, write=False), [])
 
-            result = doctor.model_profile_status(root=root, environ={})
-            serialized = json.dumps(result)
+    def test_stale_projection_is_removed(self):
+        self.sync_mod.sync(self.root, write=True)
+        shutil.rmtree(self.root / "skills/beta")
+        issues = self.sync_mod.sync(self.root, write=False)
+        self.assertTrue(any("多余" in x for x in issues), issues)
+        self.sync_mod.sync(self.root, write=True)
+        self.assertFalse((self.root / ".claude/skills/beta").exists())
 
-        self.assertTrue(result["api_key_present"])
-        self.assertEqual(result["credential_source"], "dotenv")
-        self.assertEqual(result["api_key_env"], "ZCODE_API_KEY")
-        self.assertNotIn(secret, serialized)
-        self.assertEqual(result["source"], "model_profile.json.example")
-        self.assertTrue(any("示例模型档案" in warning for warning in result["warnings"]))
-        self.assertTrue(any("占位值" in warning for warning in result["warnings"]))
+    def test_main_skips_projection_under_zcode_kernel(self):
+        '''FMA_KERNEL=zcode 时这层投影是空转：ZCode 不从 .claude/skills 发现技能。
 
-    def test_zcode_diagnostic_uses_dotenv_with_environment_precedence(self):
-        sys.path.insert(0, str(PROJECT / "runtime"))
-        import doctor
+        留着它只会让人以为「项目技能已经注册过了」。claude 内核或显式
+        --kernel-agnostic 才真跑。
+        '''
+        import contextlib
+        import io as _io
+        import json as _json
+        buf = _io.StringIO()
+        with mock.patch.dict(os.environ, {"FMA_KERNEL": "zcode"}, clear=False),                 contextlib.redirect_stdout(buf):
+            rc = self.sync_mod.main(["--json"])
+        self.assertEqual(rc, 0)
+        data = _json.loads(buf.getvalue().strip().splitlines()[-1])
+        self.assertEqual(data.get("status"), "skipped", data)
+        self.assertFalse((self.root / ".claude/skills").exists())
 
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            (root / ".env").write_text(
-                "WEBDRIVER_ZCODE=C:/dotenv/zcode.exe\n",
-                encoding="utf-8")
-            values = doctor._kernel_dotenv_values(root=root, environ={
-                "WEBDRIVER_ZCODE": "C:/tools/zcode.exe"})
-
-        self.assertEqual(values, {
-            "WEBDRIVER_ZCODE": "C:/tools/zcode.exe",
-        })
+    def test_clean_removes_projection(self):
+        self.sync_mod.sync(self.root, write=True)
+        self.assertTrue((self.root / ".claude/skills").is_dir())
+        self.sync_mod.clean(self.root)
+        self.assertFalse((self.root / ".claude/skills").exists())
 
 
 class RendererCheckTests(unittest.TestCase):

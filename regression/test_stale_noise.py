@@ -6,7 +6,7 @@
 
 1. **`prompt_for` 里写死了阶段数** —— 而那正是 `_prompt_fingerprint()` 哈希的东西：
    `_code_fingerprint(prompt_for.__code__)`。改一个数字 = 每个阶段的注入指令都变。
-2. **`AGENTS.md` 被整文件哈希**（`_input_split` 的 `ins` 列表），
+2. **`CLAUDE.md` / `AGENTS.md` 被整文件哈希**（`_input_split` 的 `ins` 列表），
    而阶段链的编号表就写在这两个文件里 —— 加一行表 = 每个阶段都变。
 
 所以账本住在 `docs/STAGE_CHAIN.md`（**不在** `ins` 里），注入 prompt 里不带数字：
@@ -41,7 +41,7 @@ class StaleNoiseTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.s = load_server(self.root)
-        _copy_fixture_files(self.root, "AGENTS.md", LEDGER,
+        _copy_fixture_files(self.root, "CLAUDE.md", "AGENTS.md", LEDGER,
                             *(f"skills/{stage['skill']}/SKILL.md" for stage in self.s.STAGES))
 
     def _ins(self, sid):
@@ -61,13 +61,14 @@ class StaleNoiseTests(unittest.TestCase):
                           "注入 prompt 里又写死阶段数了 —— 加/删一个阶段会把每个阶段标成 stale")
 
     def test_the_workspace_docs_hold_no_stage_table(self):
-        """AGENTS.md 被整文件哈希，编号表不许住在这里。"""
-        t = (PROJECT / "AGENTS.md").read_text(encoding="utf-8")
-        self.assertNotIn("| # | Skill | 作用 | 产出 |", t,
-                         "AGENTS.md 里又出现了阶段链编号表 —— 它会进每个阶段的指纹")
-        self.assertIsNone(__import__("re").search(r"\d+\s*个阶段", t),
-                          "AGENTS.md 里又写死了阶段数")
-        self.assertIn(LEDGER, t, f"AGENTS.md 该指向账本 {LEDGER}")
+        """CLAUDE.md / AGENTS.md 被整文件哈希，编号表不许住在这里。"""
+        for rel in ("CLAUDE.md", "AGENTS.md"):
+            t = (PROJECT / rel).read_text(encoding="utf-8")
+            self.assertNotIn("| # | Skill | 作用 | 产出 |", t,
+                             f"{rel} 里又出现了阶段链编号表 —— 它会进每个阶段的指纹")
+            self.assertIsNone(__import__("re").search(r"\d+\s*个阶段", t),
+                              f"{rel} 里又写死了阶段数")
+            self.assertIn(LEDGER, t, f"{rel} 该指向账本 {LEDGER}")
 
     def test_the_ledger_exists_and_is_not_fingerprinted(self):
         p = PROJECT / LEDGER
@@ -113,10 +114,10 @@ class StaleNoiseTests(unittest.TestCase):
         self.assertNotEqual(self._ins("analysis"), before,
                             "改了阶段的 SKILL 却不触发失效 —— 那 stale 机制就废了")
 
-    def test_changing_agents_md_still_changes_the_digest(self):
-        """AGENTS.md 里的操作性内容必须进指纹，只有阶段账本被移出指令文件。"""
+    def test_changing_claude_md_still_changes_the_digest(self):
+        """CLAUDE.md 里**操作性**的内容仍必须进指纹（只有账本被挪走，不是整份排除）。"""
         before = self._ins("analysis")
-        p = self.root / "AGENTS.md"
+        p = self.root / "CLAUDE.md"
         p.write_text(p.read_text(encoding="utf-8") + "\n- 新规矩：论文数值必须来自 reports。\n",
                      encoding="utf-8")
         self.assertNotEqual(self._ins("analysis"), before)
@@ -126,12 +127,12 @@ class GateMidRunInstructionEditTests(unittest.TestCase):
     """门禁执行期间改「做法要求」不许判死。
 
     `run_stage` 收尾那道"输入在执行期间被改动"的闸门，门禁那一路若比的是
-    `_input_digest(stage)` —— **整份**（事实 + 做法要求），那么改一句 `AGENTS.md`
+    `_input_digest(stage)` —— **整份**（事实 + 做法要求），那么改一句 `CLAUDE.md`
     或改一个 SKILL，就会把一个六分钟前开始的评审当场打成 `unverified` 硬挂，
     而它审的报告一个字都没动。这与 `_input_split` 的整套设计自相矛盾
     （那里明写"改了做法要求 → 只标 stale，不硬挂"）。
 
-    症状：改 `AGENTS.md` 时，正在跑的 ③ 建模评审门禁跟着挂了，
+    症状：改 `CLAUDE.md`/`AGENTS.md` 时，正在跑的 ③ 建模评审门禁跟着挂了，
     提示还写着"常因：往 request//data 放文件、或门禁改了被审论文"—— 两件都没发生。
     """
 
@@ -149,12 +150,12 @@ class GateMidRunInstructionEditTests(unittest.TestCase):
         """行为级：改做法要求后，artifacts 半份不变 → 不该触发那道闸门。"""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            _copy_fixture_files(root, "AGENTS.md", "skills/3Modeling-review-gate/SKILL.md")
+            _copy_fixture_files(root, "CLAUDE.md", "AGENTS.md", "skills/3Modeling-review-gate/SKILL.md")
             s = load_server(root)
             stage = next(x for x in s.STAGES if x["id"] == "review")
             art_before = s._input_split(stage)[0]
             full_before = s._input_split(stage)[1]
-            p = root / "AGENTS.md"
+            p = root / "CLAUDE.md"
             p.write_text(p.read_text(encoding="utf-8") + "\n- 一句新要求\n", encoding="utf-8")
             self.assertEqual(s._input_split(stage)[0], art_before,
                              "改做法要求不该动 artifacts 半份")

@@ -1,5 +1,5 @@
 {
-  "_说明": "项目运行环境清单。runtime/doctor.py 按它检查；不自动安装。kernel.policy 声明内核能力门槛；工具 required=true 缺失时 doctor 返回非零，required=false 缺失只记 warning（相关阶段必须显式降级/记录）。",
+  "_说明": "项目运行环境清单。runtime/doctor.py 按它检查；不自动安装。required=true 缺失时 doctor 返回非零；required=false 缺失只记 warning（相关阶段必须显式降级/记录）。",
   "schema_version": 1,
   "python": {
     "major": 3,
@@ -7,19 +7,14 @@
     "reason": "requirements.lock.txt 在本机 Python 3.11 上测过；3.12+ 未认证。"
   },
   "requirements_lock": "requirements.lock.txt",
-  "kernel": {
-    "required": true,
-    "policy": "zcode",
-    "why": "NewMathAgent 深度绑定 ZCode CLI；未找到 ZCode 时驱动无法运行，不提供其他 CLI 回退。"
-  },
   "packages": {
     "policy": "warn_patch",
     "reason": "主/次版本不符是硬问题；同一主次版本的补丁差异可能只是本机热修，先记 warning。"
   },
   "tools": {
-    "zcode": {
+    "claude": {
       "required": true,
-      "why": "项目唯一内核；CLI 可来自独立安装或 ZCode Desktop 自带的 Agent CLI。"
+      "why": "每个阶段以 claude -p 启动；缺了驱动 import 期即退出。"
     },
     "xelatex": {
       "required": true,

@@ -41,26 +41,6 @@ class FigureTrialTests(unittest.TestCase):
                                              encoding="utf-8")
         return 0, "fixture runner", False
 
-    def enable_live_tools(self, profile=True):
-        marker = self.read(trial.MARKER)
-        marker["with_tools"] = True
-        trial._json(self.root / trial.MARKER, marker)
-        for name in ("skills/7Route-diagram/SKILL.md", "skills/8Figure-gate/SKILL.md",
-                     "skills/research-figures/data-figures/scripts/studio.py",
-                     "config/runtime.local.json"):
-            path = self.root / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("{}", encoding="utf-8")
-        if profile:
-            trial._json(self.root / trial.MODEL_PROFILE, {
-                "modelId": "fixture-model",
-                "provider": {
-                    "baseUrl": "https://fixture.example/v1",
-                    "apiType": "openai-compatible",
-                    "apiKeyEnv": "ZCODE_API_KEY",
-                },
-            })
-
     def test_fixture_contains_real_v2_locks_and_valid_freeze(self):
         self.assertEqual(self.read("reports/CLAIMS.json")["schema_version"], 2)
         self.assertEqual(self.read("figures/DATA_MANIFEST.json")["schema_version"], 2)
@@ -165,14 +145,12 @@ class FigureTrialTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "离线runner"):
             self.run_trial(live=True, runner=self.runner)
 
-    def test_live_rejects_missing_zcode_credential_before_loading_driver(self):
-        self.enable_live_tools()
-        project = Path(self.temp.name) / "project"
-        project.mkdir()
-        (project / ".env").write_text("", encoding="utf-8")
-        with patch.object(trial, "PROJECT", project), patch.dict(os.environ, {}, clear=True), \
-                patch.object(trial, "_load_driver") as loader:
-            with self.assertRaisesRegex(ValueError, "ZCode 配置"):
+    def test_live_does_not_fall_back_to_an_unconfigured_model(self):
+        marker = self.read(trial.MARKER)
+        marker["with_tools"] = True
+        trial._json(self.root / trial.MARKER, marker)
+        with patch.dict(os.environ, {}, clear=True), patch.object(trial, "_load_driver") as loader:
+            with self.assertRaisesRegex(ValueError, "显式配置"):
                 self.run_trial(live=True)
             loader.assert_not_called()
 
@@ -186,20 +164,11 @@ class FigureTrialTests(unittest.TestCase):
         for name in ("lib", "config", "docs", "skills/7Route-diagram",
                      "skills/8Figure-gate", "skills/research-figures", "skills/_references"):
             (source / name).mkdir(parents=True, exist_ok=True)
-        for name in ("AGENTS.md", "README.md"):
+        for name in ("CLAUDE.md", "AGENTS.md", "README.md"):
             (source / name).write_text("fixture", encoding="utf-8")
         for name in ("runtime.local.json", "delivery.local.json", ".env"):
             (source / "config" / name).write_text("private", encoding="utf-8")
         (source / "config/visualization.json").write_text("{}", encoding="utf-8")
-        trial._json(source / trial.MODEL_PROFILE, {
-            "modelId": "fixture-model",
-            "provider": {
-                "baseUrl": "https://fixture.example/v1",
-                "apiType": "openai-compatible",
-                "apiKeyEnv": "ZCODE_API_KEY",
-                "apiKey": "private-profile-secret",
-            },
-        })
         with patch.object(trial, "PROJECT", source):
             trial._copy_tools(target)
         runtime = json.loads((target / "config/runtime.local.json").read_text(encoding="utf-8"))
@@ -207,80 +176,55 @@ class FigureTrialTests(unittest.TestCase):
         self.assertTrue((target / "config/visualization.json").is_file())
         self.assertFalse((target / "config/delivery.local.json").exists())
         self.assertFalse((target / "config/.env").exists())
-        profile = json.loads((target / trial.MODEL_PROFILE).read_text(encoding="utf-8"))
-        self.assertEqual(profile["provider"]["apiKeyEnv"], "ZCODE_API_KEY")
-        self.assertNotIn("apiKey", profile["provider"])
-        self.assertNotIn("private-profile-secret", json.dumps(profile))
 
     def test_live_rejects_a_missing_tool_snapshot_before_loading(self):
         marker = self.read(trial.MARKER)
         marker["with_tools"] = True
         trial._json(self.root / trial.MARKER, marker)
-        env = {"ZCODE_API_KEY": "fixture"}
+        env = {"ANTHROPIC_MODEL": "fixture", "ANTHROPIC_BASE_URL": "http://localhost",
+               "ANTHROPIC_API_KEY": "fixture"}
         with patch.dict(os.environ, env), patch.object(trial, "_load_driver") as loader:
             with self.assertRaisesRegex(ValueError, "工具快照不完整"):
                 self.run_trial(live=True)
             loader.assert_not_called()
 
+    def test_explicit_live_cli_works_without_autodiscovery(self):
+        cli = Path(self.temp.name) / "claude.exe"
+        cli.touch()
+        web = PROJECT / "lib/web"
+        with patch.object(sys, "path", [str(web), *sys.path]):
+            import claude_bin
+            with patch.object(claude_bin, "find_claude", return_value=None) as discover:
+                driver = trial._load_driver(self.root, live=True, claude=cli)
+        discover.assert_not_called()
+        self.assertEqual(driver.CLAUDE, cli.resolve())
+        self.assertEqual(driver._find_claude(), cli.resolve())
+        self.assertEqual(driver.PERMS, "acceptEdits")
+        self.assertTrue(driver.OVERTIME_KILL)
+
     def test_live_stops_after_the_first_stalled_call_and_passes_a_finite_cap(self):
-        self.enable_live_tools()
-        project = Path(self.temp.name) / "project"
-        project.mkdir()
-        (project / ".env").write_text(
-            'export ZCODE_API_KEY="fixture-secret"\nWEBDRIVER_ZCODE=C:/fixture/zcode.exe\n',
-            encoding="utf-8")
-
-        model_call = AsyncMock(return_value=(1, "fixture timeout", True))
-
-        class FakeDriver:
-            STAGES = [{"id": "drawio", "report": "DRAWIO_REPORT.md"},
-                      {"id": "figreview", "report": "FIGURE_REVIEW_REPORT.md"}]
-
-            def __init__(self):
-                self.state = {}
-                self.ZCODE_MODE = "yolo"
-                self._call = model_call
-
-            async def run_stage(self, stage):
-                if self.ZCODE_MODE != "edit":
-                    raise AssertionError("live trial did not select ZCode edit mode")
-                code, _, _ = await self._call("fixture", stage["id"], cap=1200)
-                return "ok" if code == 0 else "failed"
-
-        driver = FakeDriver()
-
-        def load_driver(root, *, live=False):
-            self.assertTrue(live)
-            self.assertEqual(driver.ZCODE_MODE, "yolo")
-            self.assertEqual(os.environ.get("ZCODE_API_KEY"), "fixture-secret")
-            self.assertEqual(os.environ.get("WEBDRIVER_ZCODE"), "C:/fixture/zcode.exe")
-            profile = json.loads((root / trial.MODEL_PROFILE).read_text(encoding="utf-8"))
-            self.assertEqual(profile["modelId"], "fixture-model")
-            self.assertNotIn("apiKey", profile["provider"])
-            return driver
-
-        with patch.object(trial, "PROJECT", project), patch.dict(os.environ, {}, clear=True), \
-                patch.object(trial, "_load_driver", side_effect=load_driver):
+        marker = self.read(trial.MARKER)
+        marker["with_tools"] = True
+        trial._json(self.root / trial.MARKER, marker)
+        for name in ("skills/7Route-diagram/SKILL.md", "skills/8Figure-gate/SKILL.md",
+                     "skills/research-figures/data-figures/scripts/studio.py",
+                     "config/runtime.local.json"):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("{}", encoding="utf-8")
+        driver = trial._load_driver(self.root)
+        call = AsyncMock(return_value=(1, "fixture timeout", True))
+        driver._call = call
+        env = {"ANTHROPIC_MODEL": "fixture", "ANTHROPIC_BASE_URL": "http://localhost",
+               "ANTHROPIC_API_KEY": "fixture"}
+        with patch.dict(os.environ, env, clear=True), patch.object(trial, "_load_driver", return_value=driver):
             result = self.run_trial(live=True)
-            self.assertNotIn("ZCODE_API_KEY", os.environ)
-            self.assertNotIn("WEBDRIVER_ZCODE", os.environ)
         self.assertFalse(result["ok"])
         self.assertEqual(result["stage_calls"], ["drawio"])
         self.assertEqual(result["stopped_after"], "drawio")
         self.assertEqual(result["model_stage_cap_seconds"], trial.LIVE_STAGE_CAP_S)
-        model_call.assert_awaited_once()
-        self.assertEqual(model_call.await_args.kwargs["cap"], trial.LIVE_STAGE_CAP_S)
-
-    def test_live_rejects_missing_profile_before_loading_driver(self):
-        self.enable_live_tools(profile=False)
-        project = Path(self.temp.name) / "project"
-        project.mkdir()
-        (project / ".env").write_text("ZCODE_API_KEY=fixture\n", encoding="utf-8")
-        with patch.object(trial, "PROJECT", project), patch.dict(os.environ, {}, clear=True), \
-                patch.object(trial, "_load_driver") as loader:
-            with self.assertRaisesRegex(ValueError, "模型档案"):
-                self.run_trial(live=True)
-            loader.assert_not_called()
+        call.assert_awaited_once()
+        self.assertEqual(call.await_args.kwargs["cap"], trial.LIVE_STAGE_CAP_S)
 
     def test_project_directory_is_never_a_trial_target(self):
         for target in (PROJECT, PROJECT / "tmp/trial", PROJECT.parent):

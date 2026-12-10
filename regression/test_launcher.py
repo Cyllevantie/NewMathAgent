@@ -3,7 +3,7 @@
 
 为什么要测：这是**双击**入口 —— 出错时没人看得到堆栈，只会看到一个闪一下就没的窗口。
 所以两条硬性质：① 已经在跑就**不许再起第二个**（同端口会抢，两条链还会同时写产物与回执）；
-② 起不来时要把**能照着做的原因**打出来（缺依赖 / 没找到 ZCode CLI / 端口被占），别只留一句"失败"。
+② 起不来时要把**能照着做的原因**打出来（缺依赖 / 没找到 claude / 端口被占），别只留一句"失败"。
 
 `test_it_starts_waits_and_reports` 是**真跑一遍**：把 launch.py 复制进一个临时目录，
 旁边放一个假 `lib/web/server.py`（只答 `/api/state`），让它真起进程、真轮询、真报 URL。
@@ -119,7 +119,6 @@ class LauncherTests(unittest.TestCase):
                                                                 self.wfile.write(b'{"running": false}')),
                                          "log_message": lambda *a: None}))
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)
         self.assertIsNotNone(launch.driver_state(port), "活着的服务该被认出")
         self.assertIsNone(launch.driver_state(free_port()), "没人听的端口该是 None")
@@ -184,7 +183,7 @@ class LauncherTests(unittest.TestCase):
             code = self._run_main(["--port", str(port), "--no-browser"], wait=1)
         out = "".join(buf)
         self.assertEqual(code, 1)
-        for hint in ("doctor", "WEBDRIVER_ZCODE", "port"):
+        for hint in ("doctor", "WEBDRIVER_CLAUDE", "port"):
             self.assertIn(hint, out, f"没提示 {hint}：{out[-400:]}")
 
     def _kill_stub(self, port):

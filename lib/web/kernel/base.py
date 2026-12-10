@@ -1,8 +1,15 @@
 # -*- coding: utf-8 -*-
-"""ZCode CLI 与 Web 驱动之间的事件和调用数据结构。
+"""内核抽象层的公共契约：一个 CLI 内核只需要实现 4 个方法。
 
-事件解析留在 `ZCodeKernel`，阶段状态机、看门狗和日志判据留在驱动。内核把一行 stdout
-翻译成 `StreamNote`，驱动据此更新 `turn_end_at`、`result_seen` 和阶段状态。
+为什么要这一层（而不是在 `_call()` 里加 if 分支）：
+  · `_call()` 现在是 224 行，把「找可执行文件 / 拼 flag / 读事件流 / 判退出」揉在一起；
+    两个内核各写一遍这四件事，但**判据只能有一份**（见 AGENTS.md 的「判据唯一」口径）。
+  · 「回合结束」这条判据是 `_result_exit_ready` 与看门狗收尾的唯一起点；两个内核各写一遍，
+    迟早出现「claude 认 Stop hook、zcode 认 turn.completed，但兜底只认其中一个」的裂缝。
+  · 所以：**事件解析归内核，状态机归驱动**。内核只把一行 stdout 翻译成 `StreamNote`，
+    驱动拿到 kind 之后自己决定 `turn_end_at` / `result_seen` / 日志怎么写。
+
+参考：`lib/web/kernel/README.md` 记录了每个 kind 的来源与证据（Claude / ZCode 各一套）。
 """
 from __future__ import annotations
 
@@ -41,21 +48,19 @@ class CallSpec:
     sid: str
     cwd: Path
     root: Path
-    model: str = ""                   # 空 = 用 ZCode 模型档案中的默认模型
-    effort: str = ""                  # 空 = 由 ZCode 模型档案或阶段配置决定推理档
+    model: str = ""                   # 空 = 用内核自己的默认（Claude: --model，ZCode: 配置文件）
+    effort: str = ""                  # 空 = 不指定（Claude: --effort，ZCode: thoughtLevel/reasoningLevel）
     agents_file: Optional[Path] = None
     mcp_file: Optional[Path] = None
     schema_file: Optional[Path] = None
-    mode: str = "yolo"                # yolo | edit（由 FMA_ZCODE_MODE 决定）
+    perms: str = "bypass"             # bypass | acceptEdits（由驱动按 .env 决定）
     stream_detail: bool = False
     disable_skills: bool = True
-    session_id: str = ""              # 非空 = 续 ZCode 会话
-    model_profile_override: Optional[dict] = None  # 单次探测用，不持久化
-    disallowed_tools: Optional[str] = None          # None = 使用内核/项目默认值
+    session_id: str = ""              # 非空 = 续会话（Claude: --resume，ZCode: --resume）
 
 
 class Kernel:
-    """CLI 执行契约，由 ZCode 内核实现。"""
+    """一个 CLI 内核。子类实现 4 个方法，其余继承。"""
 
     name = "base"
     display = "base"
@@ -79,20 +84,12 @@ class Kernel:
         """额外环境变量（隔离目录、CLI 自己的开关）。默认无。"""
         return {}
 
-    def late_argv(self, env: dict) -> list[str]:
-        """可选的环境相关 argv 补充。ZCode 当前不需要额外参数。"""
-        return []
-
     # ── 5. 事件 ──
     def parse_line(self, obj: dict) -> Optional[StreamNote]:
         """把一行已 JSON 解析的对象翻译成 StreamNote；不关心就返回 None。"""
         raise NotImplementedError
 
-    def scan_content(self, obj: dict) -> list[StreamNote]:
-        """可选的正文/工具内容解析，事件本身已完整表达时返回空列表。"""
-        return []
-
-    # ── 本次调用是否会原生等待后台任务结束 ──
+    # ── 可选：本次调用是否原生「等后台任务结束」（zcode 有，claude 靠环境变量+看门狗）──
     waits_for_background = False
 
     # ── 可选：最终用量（成本计量）。内核能给就给，给不了返回 None ──

@@ -2,10 +2,10 @@
 
 > 编排的唯一权威是 `lib/web/server.py` 的 `STAGES` 字面量。
 > `lib/web/stage_catalog.py` 通过 AST 读取它，派生前端常量、离线裁决顺序与完整阶段表的顺序、编号。
-> 各阶段的职责和额外产物说明仍由维护者编写；每阶段该读哪些 docs 见 `docs/READING_MAP.md`。
+> 各阶段的职责和额外产物说明仍由维护者编写；每阶段该读哪些 docs 见 `CLAUDE.md` 的阶段读取表。
 
-为什么这张表不在 `AGENTS.md` 里：
-`AGENTS.md` 的全文哈希是各阶段「做法要求」指纹的一部分
+为什么这张表不在 `CLAUDE.md`/`AGENTS.md` 里：
+`CLAUDE.md` 与 `AGENTS.md` 的全文哈希是各阶段「做法要求」指纹的一部分
 （`lib/web/server.py:_input_split` 的 `ins` 列表）。加一个阶段、改一次编号就会把
 每一个阶段标成 `done(stale-instr)`（面板顶部一条黄条 + 阶段上的提示）——
 这些标记对"文献定向怎么读题""编码怎么算"毫无信息量，纯属噪音。
@@ -51,7 +51,7 @@ python lib/web/stage_catalog.py --write
   UI 显示别名由 `stage_catalog` 的展示规则维护，不改变运行阶段字典。
 - 同步命令整理 `README.md`、本表及 `skills/0Start-mathmodel/SKILL.md` 的完整阶段表与示例。
   它按 skill 身份保留职责、额外产物和其余正文；新增阶段须先补齐这些人工说明。
-- `docs/READING_MAP.md` 的阶段读取表是部分阶段的职责映射，行序不表示运行顺序。
+- `CLAUDE.md` 的阶段读取表是部分阶段的职责映射，行序不表示运行顺序。
   工具只校验其中的编号、id、skill 与重复项，不重排、不补写；`AGENTS.md` 也保持只读。
 
 ## 改链时要维护的职责

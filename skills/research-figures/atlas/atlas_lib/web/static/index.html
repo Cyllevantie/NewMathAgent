@@ -391,7 +391,7 @@ try {
     padding-left:11px;border-left:3px solid var(--acc);line-height:1.2;
     text-shadow:0 0 20px rgba(77,163,255,.28);animation:spl-rise-sm .32s cubic-bezier(.16,1,.3,1) .38s both}
   /* 三个字段的容器：间距靠容器的 gap，不靠每个字段的下边距。
-     `.field:last-of-type` 会误伤密钥行（它成了最后一个 label），三行间距不再相等。 */
+     `.field:last-of-type` 会误伤 AUTH_TOKEN（它成了最后一个 label），三行间距不再相等。 */
   #splash .cfg .fields{display:flex;flex-direction:column;gap:20px}
   /* 每个字段一行： KEY = ____ ，中文字注在输入框下面 */
   #splash .cfg .field{display:grid;grid-template-columns:minmax(196px,max-content) 1ch minmax(0,1fr);
@@ -2100,7 +2100,7 @@ try {
     <b>多数情况不必全部重跑。</b>按改的东西选：
     ① 改<b>绘图代码</b>（<code>lib/visualization/*.py</code>）→ 只需重跑 <b>⑭ 排版与版式</b>（它重跑渲染脚本重画图并重新登记），<b>数值不必重算</b>；⑮ 验收的图表证据检查也会自动报「图片已改变」并推荐它。
     若变的是<b>数据</b>（<code>code/outputs/</code>）那就要回 <b>④ 编码计算</b>，不是重画能解决的。
-    ② 改<b>措辞类说明</b>（AGENTS.md 等）→ 通常什么都不用做。
+    ② 改<b>措辞类说明</b>（CLAUDE.md 等）→ 通常什么都不用做。
     ③ 改<b>某个阶段自己的 SKILL</b> → 只重跑那个阶段。
     <br>点下面的阶段名即从该阶段重跑（会先暂存产物到 cache/，可恢复）。
   </div>
@@ -2155,14 +2155,14 @@ try {
       <div class="cfg">
         <h2>模型配置</h2>
         <!-- 三个字段包在 `.fields` 里：容器 `gap:20px`，而不是每个字段各带下边距。
-             `.field:last-of-type` 会误伤密钥行（勾选框搬进模型行后它成了最后一个
+             `.field:last-of-type` 会误伤 AUTH_TOKEN（勾选框搬进模型行后它成了最后一个
              label），三行间距不再相等。 -->
         <div class="fields">
-        <label class="field"><span class="k"><code>provider.baseUrl</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_base" class="input" type="text" spellcheck="false" placeholder="https://…"><em>端点</em></label>
-        <label class="field"><span class="k"><code>ZCODE_API_KEY</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_key" class="input" type="password" spellcheck="false" placeholder="留空保持不变"><em>密钥</em></label>
+        <label class="field"><span class="k"><code>ANTHROPIC_BASE_URL</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_base" class="input" type="text" spellcheck="false" placeholder="https://…"><em>端点</em></label>
+        <label class="field"><span class="k"><code>ANTHROPIC_AUTH_TOKEN</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_key" class="input" type="password" spellcheck="false" placeholder="留空保持不变"><em>密钥</em></label>
         <!-- 这一行是 div 不是 label：勾选框要跟在「# 模型」后面，
              而 label 套 label 是非法 HTML ⇒ 改用 aria-label 给输入框挂名字。 -->
-        <div class="field field-model"><span class="k"><code>modelId</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_model" class="input" type="text" spellcheck="false" aria-label="modelId" placeholder="模型名称"><span class="notecell"><em>模型</em><label class="check cb"><input id="cf_1m" type="checkbox"><span class="box" aria-hidden="true"></span><span class="lbl">上下文窗口 1M</span></label></span></div>
+        <div class="field field-model"><span class="k"><code>ANTHROPIC_MODEL</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_model" class="input" type="text" spellcheck="false" aria-label="ANTHROPIC_MODEL" placeholder="deepseek-flash"><span class="notecell"><em>模型</em><label class="check cb"><input id="cf_1m" type="checkbox"><span class="box" aria-hidden="true"></span><span class="lbl">声明支持 1M</span></label></span></div>
         </div>
         <div class="cfg-row">
           <button id="cf_test">🔌 测试连接</button>
@@ -3974,14 +3974,14 @@ $('start').onclick=async()=>{
   $('stop').style.display='';
   // 先看一眼模型配置再开跑：三键不齐时**别闷头起链** —— 用户会等半小时才发现
   //   某个阶段在报"密钥无效"。判据与开屏页同一个（`/api/model_config`，看的是生效值）。
-  //   **只提示、不硬拦**：可复用的本机 ZCode provider 配置是合法路径（新克隆的仓库
-  //   可能没有项目 `.env` 凭据，但本机 provider 仍可用）。
+  //   **只提示、不硬拦**：机器上的 Claude Code 自己已登录是合法路径（新克隆的仓库
+  //   本来就可能是这种），那种情况 `.env` 与环境里都没键、但照样跑得动。
   try{
     const mc=await (await fetch('/api/model_config')).json();
     if(mc && mc.configured===false){
       const miss=(mc.missing||[]).join('、')||'模型三键';
-      const go=confirm('ZCode 模型配置没找到（缺 '+miss+'）。\n\n'
-        +'只有本机存在可用的 ZCode provider 配置时才可以点「确定」继续。\n\n'
+      const go=confirm('模型配置没找到（缺 '+miss+'）：`.env` 与环境里都没有。\n\n'
+        +'**只有**这台机器的 Claude Code 自己已登录时才跑得动 —— 那种情况可以点「确定」继续。\n\n'
         +'点「取消」回开屏页去填配置。');
       if(!go){ splShow('config'); return; }
     }
@@ -4340,11 +4340,12 @@ $('dv_wipe_all').onclick=async()=>{
 
 // 开屏页（品牌 + 配置向导）
 
-let _mainStarted=false, _inMain=false, _cfgProbeFailed=false;
+let _cfgSuffix='[1m]', _mainStarted=false, _inMain=false, _cfgProbeFailed=false;
 function splShow(mode){
   const s=$('splash');
   s.dataset.mode=mode;                       // boot = 只看一眼动画；config = 表单模式
-  // 「直接进入」：配置页上常驻，供已配置本机 ZCode provider、尚未填写项目档案的用户进入。
+  // 「直接进入」：配置页上常驻。它也是"机器上 claude CLI 已登录、没有 .env"那条路的出口：
+  //   那种情况下三个键本来就是空的，没有它就会被锁死在开屏页。
   $('cf_back').style.display=(mode==='config')?'inline-block':'none';
   s.classList.remove('leaving'); s.classList.add('on');
 }
@@ -4354,26 +4355,40 @@ function splHide(){
   setTimeout(()=>s.classList.remove('on','leaving'),480);
 }
 function fillCfg(st){
-  $('cf_base').value=st.provider_base_url||'';
-  $('cf_model').value=st.model||'';
-  $('cf_1m').checked=Number(st.context_window)>=1000000;
+  $('cf_base').value=st.base_url||'';
+  const m=/\[[^\]]*\]\s*$/.exec(st.model||'');
+  _cfgSuffix=m?m[0].trim():'[1m]';           // 保留盘上的写法（[1M]），别悄悄改大小写
+  $('cf_model').value=(st.model||'').replace(/\[[^\]]*\]\s*$/,'');
+  $('cf_1m').checked=!!m;
+  // 装载时也要把后缀写进框里。
+  //   只把后缀剥掉、写回只发生在勾选框 change 时 ⇒ 刷新后框里是 `deepseek-flash`、
+  //   勾选框却勾着。这不只是显示问题：`modelFromForm()` 取的是框里的值，
+  //   在这个状态下点「保存并进入」会把 `[1M]` 悄悄丢掉（写回 .env 的模型名少了后缀）。
+  syncSuffixBox();
   $('cf_key').value='';
-  $('cf_key').placeholder=st.api_key_present?'已设置——留空保持不变':'留空保持不变';
+  $('cf_key').placeholder=st.has_key?('已设置（'+st.key_masked+'）—— 留空保持不变'):'留空保持不变';
   $('cf_msg').textContent='';
 }
-function modelFromForm(){ return $('cf_model').value.trim(); }
-function profileFromForm(){
-  return {provider_base_url:$('cf_base').value.trim(),
-          api_key:$('cf_key').value.trim(), model:modelFromForm(),
-          context_window:$('cf_1m').checked?1000000:null};
+// 勾选框：当场把后缀写进模型框，看到的就是会存下去的；取消勾选就摘掉。
+// `_cfgSuffix` 是从原值里**原样**取的后缀（盘上现在是 `[1M]` 大写），不会把大小写改掉。
+function syncSuffixBox(){
+  const el=$('cf_model'), cb=$('cf_1m');
+  if(!el||!cb) return;
+  const base=el.value.trim().replace(/\[[^\]]*\]\s*$/,'').trim();
+  el.value = cb.checked ? (base+_cfgSuffix) : base;
 }
+$('cf_1m').addEventListener('change',syncSuffixBox);
+// 保存/测试用的模型名就是框里那串 —— 后缀已由 `syncSuffixBox` 写进去了，这里**不再**拼一次
+// （再拼一次就成了 `x[1m][1m]`）。
+function modelFromForm(){ return $('cf_model').value.trim(); }
 $('cf_test').onclick=async()=>{
   const btn=$('cf_test'); btn.disabled=true;
-  $('cf_msg').textContent='测试中…（调用一次 ZCode，可能要几秒）';
+  $('cf_msg').textContent='测试中…（调用一次 claude，可能要几秒）';
   try{
     const r=await fetch('/api/model_config/test',{method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(profileFromForm())});
+      body:JSON.stringify({base_url:$('cf_base').value.trim(),
+                           auth_token:$('cf_key').value.trim(), model:modelFromForm()})});
     const d=await r.json();
     $('cf_msg').innerHTML = d.ok
       ? ('<b style="color:#2ecc71">✓ 连通正常</b>（'+(d.ms||0)+' ms）')
@@ -4385,23 +4400,25 @@ $('cf_test').onclick=async()=>{
   btn.disabled=false;
 };
 $('cf_save').onclick=async()=>{
-  const body=profileFromForm();
-  if(!body.provider_base_url||!body.model){ $('cf_msg').textContent='端点和模型都要填。'; return; }
+  const body={base_url:$('cf_base').value.trim(),auth_token:$('cf_key').value.trim(),
+              model:modelFromForm()};
+  if(!body.base_url||!body.model){ $('cf_msg').textContent='端点和模型都要填。'; return; }
   $('cf_msg').textContent='保存中…';
   try{
-    const r=await fetch('/api/model_profile',{method:'POST',
+    const r=await fetch('/api/model_config',{method:'POST',
       headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const d=await r.json();
     if(!r.ok){ $('cf_msg').textContent='⚠ '+(d.detail||('HTTP '+r.status)); return; }
-    const status=await (await fetch('/api/model_config')).json();
-    const profile=await (await fetch('/api/model_profile')).json();
-    fillCfg({...status,...profile});
-    if(!status.configured){
-      $('cf_msg').innerHTML='⚠ 已保存，但还差：<b>'+esc((status.missing||[]).join('、'))+'</b>'
-        +' —— 需要有效的 ZCode 模型、provider 端点和凭据。';
+    fillCfg(d);
+    // 保存成功 ≠ 配好了：`POST` 的 `None` 语义是"留空 = 不改"，所以用户只填了模型、
+    //   没填密钥时这一趟照样 200，但 `configured` 仍是 false。不看这一条就进主界面，
+    //   等于**从侧门绕过 boot() 的门控**（没密钥也能进去，第一次跑阶段才炸）。
+    if(!d.configured){
+      $('cf_msg').innerHTML='⚠ 已保存，但还差：<b>'+esc((d.missing||[]).join('、'))+'</b>'
+        +' —— 三项都齐了才能开跑。';
       return;
     }
-    $('cf_msg').textContent='✓ 已保存到模型档案并当场生效';
+    $('cf_msg').textContent='✓ 已保存（写进 .env 并当场生效）';
     setTimeout(()=>{ splHide(); setTimeout(startMain,520); },420);
   }catch(e){ $('cf_msg').textContent='⚠ '+e.message; }
 };
@@ -4537,11 +4554,7 @@ addEventListener('keydown',(e)=>{ if(e.key==='Escape') $('ghmodal').style.displa
 
 (async function boot(){
   let st={configured:false};
-  try{
-    const status=await (await fetch('/api/model_config')).json();
-    const profile=await (await fetch('/api/model_profile')).json();
-    st={...status,...profile};
-  }
+  try{ st=await (await fetch('/api/model_config')).json(); }
   catch(e){ _cfgProbeFailed=true; }        // 读不到配置状态 ⇒ 不能把用户锁在开屏页
   fillCfg(st);
   if(_cfgProbeFailed){

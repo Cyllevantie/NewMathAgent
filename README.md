@@ -95,14 +95,14 @@
 
 ## 快速上手
 
-> 仓库内所有路径均相对于项目根目录。外部工具已做**无损减负**：不再强制要求 Poppler（`pdftoppm`）、Git Bash 或 Pandoc。Node.js 仅在通过桌面版附带的 `.cjs` CLI 启动器运行 ZCode 时需要。
+> 仓库内所有路径均相对于项目根目录。外部工具已做**无损减负**：不再强制要求 Poppler（`pdftoppm`）、Git Bash、Pandoc 或 Node.js。
 
 ### 1. 环境准备
 
 | 类别 | 组件 | 说明 |
 | --- | --- | --- |
 | **必装** | **Python 3.11** | `requirements.lock.txt` 在 3.11 认证；3.12+ 会被 `doctor` 拦截 |
-| **必装** | **ZCode CLI** | 项目唯一阶段执行内核；留空时自动查找，找不到时在 `.env` 设 `WEBDRIVER_ZCODE=<路径>`。桌面版的 Electron `zcode.exe` 是 GUI 外壳，CLI 位于 `resources/glm/zcode.cjs`，使用该启动器需要 Node.js |
+| **必装** | **内核 CLI（二选一）** | 缺省 **ZCode CLI**（`zcode`，找不到时在 `.env` 设 `WEBDRIVER_ZCODE=<路径>`）；回退用 Claude Code（设 `FMA_KERNEL=claude`，`WEBDRIVER_CLAUDE=<路径>`）。两者都找不到驱动起不来，`runtime/doctor.py` 的 `kernel` 项会报 |
 | **必装** | **XeLaTeX** | 论文编译必需；**推荐轻量 TinyTeX**（搭配 [`config/tinytex-packages.txt`](config/tinytex-packages.txt) 仅约 300–500 MB，免装 7 GB TeX Live）或 MiKTeX |
 | **内置 / 自带** | **PyMuPDF · Edge · 中文字体** | `PyMuPDF` 随 Python 依赖安装并替代 `pdftoppm`（`python -m lib.publication render-pages`）；Windows 自带 Edge 与 `SimSun/SimHei/KaiTi` |
 | **可选增强** | **draw.io desktop** | 不装也能跑通（`fig_roadmap` 自动走 matplotlib 兜底并登记）；装了路线图更精致且保留可编辑 `.drawio` 源文件 |
@@ -112,22 +112,26 @@
 双击根目录 **`setup.bat`**（或执行 `python runtime/bootstrap.py`），脚本会自动创建 `.venv`、安装 `requirements.txt` 并生成本机 `config/runtime.local.json`。如有外部工具未在默认 PATH，可在 `config/runtime.local.json` 的 `tool_directories` 中补充 XeLaTeX / draw.io 的 bin 目录。
 
 ```bash
-# 自检 Python 包、ZCode CLI、外部工具与字体（不自动安装）
+# 自检 Python 包、外部工具、字体与项目技能注册（不自动安装）
 python runtime/doctor.py
+
+# 同步项目技能投影到 .claude/skills（run.bat 启动时也会自动执行）
+python runtime/sync_project_skills.py --write
 ```
 
 ### 3. 配置模型并启动
 
-双击 **`run.bat`** 启动 Web 驱动并自动打开控制面板。首次使用会弹出 ZCode provider 配置页，填写模型 API 端点、密钥、模型名和上下文窗口；推荐使用性价比较高的 `deepseek-flash`：
+双击 **`run.bat`** 启动 Web 驱动并自动打开控制面板。首次使用会自动弹出 API 配置页（也可手动填写项目根 `.env`），推荐使用性价比较高的 `deepseek-flash[1M]`：
+
+<div align="center">
+<img width="960" alt="开屏的模型配置页：端点、密钥、模型名三个键在网页上填，模型名旁有 [1M] 勾选框，左下是「测试连接」" src="docs/images/env.png">
+</div>
 
 ```dotenv
-ZCODE_API_KEY=your-api-key
+ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
+ANTHROPIC_AUTH_TOKEN=your-api-key
+ANTHROPIC_MODEL=deepseek-flash[1M]
 ```
-
-provider 端点和模型名保存在 `config/model_profile.json`。`provider.apiType` 可选
-`anthropic-messages`、`openai-chat-completions`、`openai-responses`、
-`google-generative-ai` 或 `google-interactions`；选择 Anthropic Messages API 协议时，
-仍由 ZCode CLI 执行阶段并读取对应 provider 档案。
 
 命令行精细控制可使用 `run.ps1`：
 
@@ -169,7 +173,7 @@ provider 端点和模型名保存在 `config/model_profile.json`。`provider.api
 | [`15Verification`](skills/15Verification/SKILL.md) | 终件确认：终件一致性/编译/版式/PDF 视觉/提交包完整性（内容审查已前移到 ③/⑤/⑥/⑧/⑨/⑩/⑪） | `VERIFY_REPORT.md` |
 | [`16Web-demo`](skills/16Web-demo/SKILL.md) | 交互 Demo、三维主视图、截图 | `demo/`、`DEMO_REPORT.md` |
 
-> 阶段 Skill 源文件统一放在 `skills/`，阶段执行指令使用根目录 `AGENTS.md`。ZCode 子 agent 角色定义位于 `.zcode/agents/`。
+> 技能源文件统一放在 `skills/`；`.claude/skills` 是本地投影（`runtime/sync_project_skills.py --write` 生成，不提交仓库）。
 
 ---
 
@@ -185,7 +189,7 @@ provider 端点和模型名保存在 `config/model_profile.json`。`provider.api
 | `lib/problem_contract/` | 通用问题契约（`python -m lib.problem_contract --stage code\|audit\|drawio\|write\|cross\|verify`） |
 | `skills/` | 17 个阶段 Skill + 工具 Skill（渐进式 `SKILL.md` + `references/`），顺序见 [`docs/STAGE_CHAIN.md`](docs/STAGE_CHAIN.md) |
 | `setup.bat` / `run.bat` | 一键初始化环境与启动面板 |
-| `runtime/` | 引导与运行期工具：`bootstrap.py`、`launch.py`、`doctor.py`、`kernel_probe.py`、`web_run.log` |
+| `runtime/` | 引导与运行期工具：`bootstrap.py`、`launch.py`、`doctor.py`、`sync_project_skills.py`、`web_run.log` |
 | `regression/` | 完整回归测试套件，干净检出上应全绿 |
 | `config/` `docs/` | 门禁配置、[`tinytex-packages.txt`](config/tinytex-packages.txt)、环境与契约文档 |
 | `request/` `data/` | 赛题输入（跑起后会被哈希进阶段指纹，运行期勿手动修改） |
