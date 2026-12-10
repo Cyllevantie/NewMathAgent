@@ -2180,7 +2180,7 @@ try {
     <b>多数情况不必全部重跑。</b>按改的东西选：
     ① 改<b>绘图代码</b>（<code>lib/visualization/*.py</code>）→ 只需重跑 <b>⑭ 排版与版式</b>（它重跑渲染脚本重画图并重新登记），<b>数值不必重算</b>；⑮ 验收的图表证据检查也会自动报「图片已改变」并推荐它。
     若变的是<b>数据</b>（<code>code/outputs/</code>）那就要回 <b>④ 编码计算</b>，不是重画能解决的。
-    ② 改<b>措辞类说明</b>（CLAUDE.md 等）→ 通常什么都不用做。
+    ② 改<b>措辞类说明</b>（AGENTS.md 等）→ 通常什么都不用做。
     ③ 改<b>某个阶段自己的 SKILL</b> → 只重跑那个阶段。
     <br>点下面的阶段名即从该阶段重跑（会先暂存产物到 cache/，可恢复）。
   </div>
@@ -2216,8 +2216,8 @@ try {
   <div class="vignette" aria-hidden="true"></div>
   <!-- `#splash_inner` 就是那个终端窗口（皮挂在 term 上）。
        里面每一个 id / class 都是回归用例钉住的契约：splash_inner、hero-title、hero-kicker
-       （必须在中文标题之前）、第二行的 ht-line + ht-indent 组合，以及 cf_base / cf_key / cf_model /
-       cf_1m / cf_test / cf_save / cf_back / cf_msg —— 换皮时一个都不许改名，
+       （必须在中文标题之前）、第二行的 ht-line + ht-indent 组合，以及 cf_model / cf_zcode_base /
+       cf_zcode_key / cf_test / cf_save / cf_back / cf_msg —— 换皮时一个都不许改名，
        `regression/test_setup.py` 与 `frontend_splash_check.js` 盯着它们。
        本注释不写出那两个 class 属性的字面形态：`test_the_english_name_sits_above_the_chinese_title`
        按属性字面量在整份文件里定位元素，注释里先出现一次就会把锚点指到注释上而不是元素上。 -->
@@ -2239,19 +2239,13 @@ try {
       </div>
       <div class="cfg">
         <h2>模型配置</h2>
-        <!-- 三个字段包在 `.fields` 里：容器 `gap:20px`，而不是每个字段各带下边距。
-             `.field:last-of-type` 会误伤 AUTH_TOKEN（勾选框搬进模型行后它成了最后一个
-             label），三行间距不再相等。 -->
+        <p style="color:var(--dim);font-size:12px;margin:0 0 16px">配置用于 ZCode CLI 的连接测试与阶段调用。</p>
+        <!-- 字段共用 `.fields` 容器间距，保持端点、密钥和模型栏位一致。 -->
         <div class="fields">
-        <label class="field"><span class="k"><code>ANTHROPIC_BASE_URL</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_base" class="input" type="text" spellcheck="false" placeholder="https://…"><em>端点</em></label>
-        <label class="field"><span class="k"><code>ANTHROPIC_AUTH_TOKEN</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_key" class="input" type="password" spellcheck="false" placeholder="留空保持不变"><em>密钥</em></label>
-        <!-- 这一行是 div 不是 label：勾选框要跟在「# 模型」后面，
-             而 label 套 label 是非法 HTML ⇒ 改用 aria-label 给输入框挂名字。 -->
-        <div class="field field-model"><span class="k"><code>ANTHROPIC_MODEL</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_model" class="input" type="text" spellcheck="false" aria-label="ANTHROPIC_MODEL" placeholder="deepseek-flash"><span class="notecell"><em>模型</em><label class="check cb"><input id="cf_1m" type="checkbox"><span class="box" aria-hidden="true"></span><span class="lbl">声明支持 1M</span></label></span></div>
-        <!-- 上下文窗口：**不是**模型名后缀的替代品。
-             后缀 `[1M]` 是 Claude 内核的模型名声明；这里写的是「这条链用多大的窗口」，
-             ZCode 内核会把它物化成 provider_config.json 的 properties.contextWindow，
-             它同时决定自动压缩阈值（core/src/compact/policy.ts）。 -->
+        <label class="field"><span class="k"><code>provider.baseUrl</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_zcode_base" class="input" type="text" spellcheck="false" placeholder="https://…"><em>端点</em></label>
+        <label class="field"><span class="k"><code>ZCODE_API_KEY</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_zcode_key" class="input" type="password" spellcheck="false" placeholder="留空保持不变"><em>密钥</em></label>
+        <label class="field field-model"><span class="k"><code>modelId</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_model" class="input" type="text" spellcheck="false" aria-label="模型"><em>模型</em></label>
+        <!-- contextWindow 由 ZCode provider model rule 使用，并影响自动压缩阈值。 -->
         <div class="field"><span class="k"><code>CONTEXT</code></span><span class="eq" aria-hidden="true">=</span><select id="cf_ctx" class="input" aria-label="上下文窗口"><option value="">跟随模型默认</option><option value="1000000">1M（1,000,000 token）</option><option value="500000">500K（500,000 token）</option><option value="custom">自定义…</option></select><span class="notecell"><em>上下文窗口</em></span></div>
         <div class="field" id="cf_ctx_row" style="display:none"><span class="k"><code>  ↳</code></span><span class="eq" aria-hidden="true">=</span><input id="cf_ctx_custom" class="input" type="number" min="1" step="1000" placeholder="自定义 token 数，例如 800000" aria-label="自定义上下文窗口"><span class="notecell"><em>token</em></span></div>
         </div>
@@ -2942,6 +2936,24 @@ function fillAutopilot(on){
 let _lastDone=null;
 let _boardFilter='all', _boardShowAdv=false, _boardData=null, _boardReqTok=0, _boardPollAt=0;
 let _assistOpen=false, _assistHistory=[], _assistSummary='', _assistBusy=false;
+function stageUsageBadge(usage){
+  const calls=Math.max(0,Math.floor(Number(usage&&usage.calls)||0));
+  if(!calls) return '';
+  const costCalls=Math.min(calls,Math.max(0,Math.floor(Number(usage.cost_reported_calls)||0)));
+  const tokenCalls=Math.min(calls,Math.max(0,Math.floor(Number(usage.tokens_reported_calls)||0)));
+  const amount=Number(usage.cost_usd_total);
+  const hasCost=costCalls>0&&Number.isFinite(amount);
+  const amountText=hasCost?(amount<0.01?amount.toFixed(6):amount.toFixed(4)):'未估算';
+  const tokens=Math.max(0,Number(usage.total_tokens)||0).toLocaleString();
+  const inputTokens=Math.max(0,Number(usage.input_tokens)||0).toLocaleString();
+  const outputTokens=Math.max(0,Number(usage.output_tokens)||0).toLocaleString();
+  const costCoverage=`${costCalls}/${calls}`;
+  const tokenCoverage=`${tokenCalls}/${calls}`;
+  const pricedCostCalls=Math.max(0,Math.floor(Number(usage.priced_cost_calls)||0));
+  const label=hasCost?`估算费用 $${amountText} · ${costCoverage}`:`费用未估算 · ${costCoverage}`;
+  const detail=`当前运行 ${calls} 次调用。按价格表估算费用 ${pricedCostCalls} 次。Token 用量已知 ${tokenCoverage} 次。总量 ${tokens} token，输入 ${inputTokens} token，输出 ${outputTokens} token。`;
+  return `<span title="${detail}" style="color:var(--dim);font-size:11px;margin-left:5px">${label}</span>`;
+}
 function updateBoardBadge(counts){
   const b=$('board_badge'); if(!b) return;
   const active=(counts&&counts.active)||0;
@@ -2974,6 +2986,7 @@ function renderStages(st){
     // 时间包一层 `.tsk`：设计稿里运行行的时间是带框的计时章（琥珀描边 + 底纹）。
     // 纯文本没法只给它上风格，得有个抓手。
     const ts=sec>1?(' <span class="tsk">⏱'+fmtHMS(Math.round(sec))+'</span>'):'';
+    const usageTag=stageUsageBadge((st&&st.cost_by_stage?st.cost_by_stage[id]:null)||null);
     // 四种「完成」必须长得不一样：✅ 干净通过 / 🔶 披露放行 / 🔧 人工认证 / ⚠ 按旧要求交付。
     // 把后者画成 ✅ 等于对读报告的人撒谎 —— 它是在**旧的做法要求下**做出来的。
     const tag=wait?((pend&&pend.kind==='overtime'&&pend.stage===id)?'⏱':'⏳')
@@ -3004,7 +3017,7 @@ function renderStages(st){
       :'';
     return {id, cls, html:
       `<div class="dotline"><span class="dot"></span><span class="sname" title="${STAGE_NAME[id]||id}">${STAGE_NAME[id]||id}</span>`
-      +`<span style="color:var(--dim);margin-left:auto;font-size:11px">${advTag}${advTag?' ':''}${_icHTML(tag)}${ts}</span></div>`};
+       +`<span style="color:var(--dim);margin-left:auto;font-size:11px">${advTag}${advTag?' ':''}${_icHTML(tag)}${usageTag}${ts}</span></div>`};
   });
   const box=$('stages');
   rows.forEach((r,i)=>{
@@ -4267,18 +4280,14 @@ async function loadPDF(){
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.v));
 $('start').onclick=async()=>{
   $('stop').style.display='';
-  // 先看一眼模型配置再开跑：三键不齐时**别闷头起链** —— 用户会等半小时才发现
-  //   某个阶段在报"密钥无效"。判据与开屏页同一个（`/api/model_config`，看的是生效值）。
-  //   **只提示、不硬拦**：机器上的 Claude Code 自己已登录是合法路径（新克隆的仓库
-  //   本来就可能是这种），那种情况 `.env` 与环境里都没键、但照样跑得动。
+  // 没有可用的 ZCode provider 时回到配置页，避免启动一条无法认证的长链。
   try{
     const mc=await (await fetch('/api/model_config')).json();
     if(mc && mc.configured===false){
-      const miss=(mc.missing||[]).join('、')||'模型三键';
-      const go=confirm('模型配置没找到（缺 '+miss+'）：`.env` 与环境里都没有。\n\n'
-        +'**只有**这台机器的 Claude Code 自己已登录时才跑得动 —— 那种情况可以点「确定」继续。\n\n'
-        +'点「取消」回开屏页去填配置。');
-      if(!go){ splShow('config'); return; }
+      const miss=(mc.missing||[]).join('、')||'ZCode provider 配置';
+      splShow('config');
+      $('cf_msg').textContent='⚠ 当前没有可用的 ZCode 模型配置（缺 '+miss+'），请先填写 provider 配置。';
+      return;
     }
   }catch(e){ /* 查不通就不拦：这只是个提醒，不该因为它挡住起链 */ }
   // 产物设置随本轮一起提交 —— 用户可能是先填了路径、没点保存就点开始。
@@ -4670,12 +4679,12 @@ $('dv_wipe_all').onclick=async()=>{
 
 // 开屏页（品牌 + 配置向导）
 
-let _cfgSuffix='[1m]', _mainStarted=false, _inMain=false, _cfgProbeFailed=false;
+let _mainStarted=false, _inMain=false, _cfgProbeFailed=false;
+let _zcodeProvider={provider_id:'',provider_name:'',api_type:''};
 function splShow(mode){
   const s=$('splash');
   s.dataset.mode=mode;                       // boot = 只看一眼动画；config = 表单模式
-  // 「直接进入」：配置页上常驻。它也是"机器上 claude CLI 已登录、没有 .env"那条路的出口：
-  //   那种情况下三个键本来就是空的，没有它就会被锁死在开屏页。
+  // 「直接进入」保留给需要先查看主界面或补齐本机配置的情况。
   $('cf_back').style.display=(mode==='config')?'inline-block':'none';
   s.classList.remove('leaving'); s.classList.add('on');
 }
@@ -4684,41 +4693,19 @@ function splHide(){
   s.classList.add('leaving');
   setTimeout(()=>s.classList.remove('on','leaving'),480);
 }
-function fillCfg(st){
-  $('cf_base').value=st.base_url||'';
-  const m=/\[[^\]]*\]\s*$/.exec(st.model||'');
-  _cfgSuffix=m?m[0].trim():'[1m]';           // 保留盘上的写法（[1M]），别悄悄改大小写
-  $('cf_model').value=(st.model||'').replace(/\[[^\]]*\]\s*$/,'');
-  $('cf_1m').checked=!!m;
-  // 装载时也要把后缀写进框里。
-  //   只把后缀剥掉、写回只发生在勾选框 change 时 ⇒ 刷新后框里是 `deepseek-flash`、
-  //   勾选框却勾着。这不只是显示问题：`modelFromForm()` 取的是框里的值，
-  //   在这个状态下点「保存并进入」会把 `[1M]` 悄悄丢掉（写回 .env 的模型名少了后缀）。
-  syncSuffixBox();
-  $('cf_key').value='';
-  $('cf_key').placeholder=st.has_key?('已设置（'+st.key_masked+'）—— 留空保持不变'):'留空保持不变';
-  $('cf_msg').textContent='';
-}
-// 勾选框：当场把后缀写进模型框，看到的就是会存下去的；取消勾选就摘掉。
-// `_cfgSuffix` 是从原值里**原样**取的后缀（盘上现在是 `[1M]` 大写），不会把大小写改掉。
-function syncSuffixBox(){
-  const el=$('cf_model'), cb=$('cf_1m');
-  if(!el||!cb) return;
-  const base=el.value.trim().replace(/\[[^\]]*\]\s*$/,'').trim();
-  el.value = cb.checked ? (base+_cfgSuffix) : base;
-}
-$('cf_1m').addEventListener('change',syncSuffixBox);
-// 保存/测试用的模型名就是框里那串 —— 后缀已由 `syncSuffixBox` 写进去了，这里**不再**拼一次
-// （再拼一次就成了 `x[1m][1m]`）。
 function modelFromForm(){ return $('cf_model').value.trim(); }
 // ── 上下文窗口（模型档案）────────────────────────────────────────────
-// 为什么不复用「声明支持 1M」那个勾选框：那个改的是**模型名后缀**（Claude 内核口径），
-//   这里改的是**这条链实际用多大窗口**（ZCode 内核读 properties.contextWindow）。
-//   两件事在 ZCode 内核下完全不同，所以分开两个控件；提示里必须写清副作用：
-//   窗口调小 ⇒ 自动压缩更早触发 ⇒ 单轮更省 token，但回合数可能变多。
+// contextWindow 由 ZCode provider model rule 使用，并影响自动压缩阈值。
 const PRESET_CTX = ['1000000','500000'];
 function fillProfile(st){
   if(!st) return;
+  $('cf_model').value=String(st.model||'');
+  $('cf_zcode_base').value=st.provider_base_url||'';
+  _zcodeProvider={provider_id:st.provider_id||'',provider_name:st.provider_name||'',api_type:st.api_type||''};
+  $('cf_zcode_key').value='';
+  $('cf_zcode_key').placeholder=st.api_key_present
+    ?'已设置（'+(st.credential_source==='user_provider'?'本机 ZCode provider':(st.api_key_env||'ZCODE_API_KEY'))+'）—— 留空保持不变'
+    :'留空则尝试复用本机 ZCode provider';
   const v = st.context_window ? String(st.context_window) : '';
   const sel = $('cf_ctx');
   if(PRESET_CTX.includes(v)){ sel.value = v; $('cf_ctx_row').style.display='none'; }
@@ -4743,9 +4730,17 @@ async function saveProfile(){
   if($('cf_ctx').value === 'custom' && ctx === null){
     throw new Error('自定义上下文窗口要填一个正整数（token 数）。');
   }
-  // 模型 id 用**去掉后缀**的那份：后缀是模型名声明，不是 provider 的模型 id。
-  const body = { model: modelFromForm().replace(/\[[^\]]*\]\s*$/,'').trim() };
-  if(ctx !== null) body.context_window = ctx;
+  const body = {
+    model: modelFromForm(),
+    provider_base_url: $('cf_zcode_base').value.trim(),
+    provider_id: _zcodeProvider.provider_id,
+    provider_name: _zcodeProvider.provider_name,
+    api_type: _zcodeProvider.api_type,
+  };
+  const key=$('cf_zcode_key').value.trim();
+  if(key) body.api_key=key;
+  // 显式 null 表示「跟随模型默认」，服务端据此清掉旧的 contextWindow。
+  body.context_window = ctx;
   const r = await fetch('/api/model_profile',{method:'POST',
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const d = await r.json();
@@ -4754,12 +4749,21 @@ async function saveProfile(){
 }
 $('cf_test').onclick=async()=>{
   const btn=$('cf_test'); btn.disabled=true;
-  $('cf_msg').textContent='测试中…（调用一次 claude，可能要几秒）';
+  $('cf_msg').textContent='测试中…（使用当前表单值，不保存配置）';
   try{
+    const model=modelFromForm();
+    const providerBaseUrl=$('cf_zcode_base').value.trim();
+    if(!model || !providerBaseUrl) throw new Error('模型名和 provider.baseUrl 都要填写。');
+    const body={
+      model, provider_base_url:providerBaseUrl,
+      provider_id:_zcodeProvider.provider_id, provider_name:_zcodeProvider.provider_name,
+      api_type:_zcodeProvider.api_type, context_window:ctxFromForm()
+    };
+    const key=$('cf_zcode_key').value.trim();
+    if(key) body.api_key=key;
     const r=await fetch('/api/model_config/test',{method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({base_url:$('cf_base').value.trim(),
-                           auth_token:$('cf_key').value.trim(), model:modelFromForm()})});
+      body:JSON.stringify(body)});
     const d=await r.json();
     $('cf_msg').innerHTML = d.ok
       ? ('<b style="color:#2ecc71">✓ 连通正常</b>（'+(d.ms||0)+' ms）')
@@ -4771,30 +4775,23 @@ $('cf_test').onclick=async()=>{
   btn.disabled=false;
 };
 $('cf_save').onclick=async()=>{
-  const body={base_url:$('cf_base').value.trim(),auth_token:$('cf_key').value.trim(),
-              model:modelFromForm()};
-  if(!body.base_url||!body.model){ $('cf_msg').textContent='端点和模型都要填。'; return; }
+  const model=modelFromForm();
+  const providerBaseUrl=$('cf_zcode_base').value.trim();
+  if(!model || !providerBaseUrl){
+    $('cf_msg').textContent='模型名和 provider.baseUrl 都要填写。';
+    return;
+  }
   $('cf_msg').textContent='保存中…';
   try{
-    const r=await fetch('/api/model_config',{method:'POST',
-      headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    const d=await r.json();
-    if(!r.ok){ $('cf_msg').textContent='⚠ '+(d.detail||('HTTP '+r.status)); return; }
-    fillCfg(d);
-    // 保存成功 ≠ 配好了：`POST` 的 `None` 语义是"留空 = 不改"，所以用户只填了模型、
-    //   没填密钥时这一趟照样 200，但 `configured` 仍是 false。不看这一条就进主界面，
-    //   等于**从侧门绕过 boot() 的门控**（没密钥也能进去，第一次跑阶段才炸）。
-    if(!d.configured){
-      $('cf_msg').innerHTML='⚠ 已保存，但还差：<b>'+esc((d.missing||[]).join('、'))+'</b>'
-        +' —— 三项都齐了才能开跑。';
+    await saveProfile();
+    const config=await (await fetch('/api/model_config')).json();
+    fillProfile(await (await fetch('/api/model_profile')).json());
+    if(!config.configured){
+      $('cf_msg').innerHTML='⚠ 模型档案已保存，还需要：<b>'
+        +esc((config.missing||[]).join('、'))+'</b>';
       return;
     }
-    // 模型档案（上下文窗口）与 .env 三键分开存：前者是结构化旋钮，后者是凭据字符串。
-    //   档案写失败不该把已经成功的凭据保存一起回滚，但也**不能**静默 —— 面板上要说一句。
-    let profNote = '';
-    try{ await saveProfile(); }
-    catch(e){ profNote = '（上下文窗口没存上：'+esc(e.message)+'）'; }
-    $('cf_msg').textContent='✓ 已保存（写进 .env 并当场生效）'+profNote;
+    $('cf_msg').textContent='✓ ZCode 模型档案已保存';
     setTimeout(()=>{ splHide(); setTimeout(startMain,520); },420);
   }catch(e){ $('cf_msg').textContent='⚠ '+e.message; }
 };
@@ -5062,7 +5059,6 @@ $('assist_in').onkeydown=(e)=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDef
   let st={configured:false};
   try{ st=await (await fetch('/api/model_config')).json(); }
   catch(e){ _cfgProbeFailed=true; }        // 读不到配置状态 ⇒ 不能把用户锁在开屏页
-  fillCfg(st);
   // 模型档案单独读一条：它读不到时面板保持「跟随模型默认」，不挡进入。
   try{ fillProfile(await (await fetch('/api/model_profile')).json()); }
   catch(e){ /* 读不到就按默认；不要因为档案缺失把用户锁在开屏页 */ }

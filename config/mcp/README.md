@@ -9,7 +9,8 @@
 
 ## 怎么写
 
-`literature.json` / `browser.json` 就是 Claude Code 的标准 MCP 配置（`mcpServers` 对象）。
+`literature.json` / `browser.json` 使用 ZCode CLI 的 `mcp.servers` 配置对象。
+示例片段采用 MCP server 配置字段，ZCode 物化配置时会将 `mcpServers` 或 `servers` 转换为此格式。
 例如（命令与包名按你本机实际安装的改，别照抄占位符）：
 
 ```json
@@ -74,9 +75,9 @@ cp config/mcp/literature.json.example config/mcp/literature.json
 硬规则：
 
 - **不要把密钥写进仓库**；用 `${ENV_VAR}` 或 MCP 自己的凭据机制。
-- 驱动默认加 `--strict-mcp-config`：**只**加载本阶段 `--mcp-config` 指定的服务器，
-  用户自己配置的 MCP 不会混入。要临时用别的服务器，请写进这两个项目文件，
-  不要依赖 `~/.claude` 的全局 MCP（否则换台机器结果会变）。
-- 写完先单独跑一次对应阶段（或 `claude -p --mcp-config ...`）确认服务器能起；
+- 阶段使用隔离的 ZCode CLI 配置：**只**加载本阶段配置文件中指定的服务器，
+  用户全局 MCP 不会混入。要临时用别的服务器，请写进对应项目文件，
+  不要依赖个人全局 MCP（否则换台机器结果会变）。
+- 写完先单独跑一次对应阶段，确认服务器能起；
   起不来就删掉文件，驱动会回到不挂 MCP 的旧行为。
 - 其他阶段不挂 MCP；不要为了“统一”给所有阶段塞同一个配置。

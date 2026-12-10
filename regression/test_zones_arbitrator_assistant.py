@@ -171,7 +171,7 @@ class ArbitratorAndAutopilotTests(unittest.TestCase):
                 "repair_hint": "",
                 "rationale": "上游 ⑤ 已认证通过，本条属下游误判。",
             }, ensure_ascii=False)
-            with patch.object(s, "_call_readonly_claude", side_effect=fake_llm), \
+            with patch.object(s, "_call_readonly", side_effect=fake_llm), \
                  patch.object(s, "_start_chain") as mock_start:
                 asyncio.run(s._autopilot_fire())
                 mock_start.assert_called_once()
@@ -204,7 +204,7 @@ class ArbitratorAndAutopilotTests(unittest.TestCase):
                 "repair_hint": "按 registry 数值更新表 2 引用",
                 "rationale": "上游事实源正确，仅论文引用偏差。",
             }, ensure_ascii=False)
-            with patch.object(s, "_call_readonly_claude", side_effect=fake_llm), \
+            with patch.object(s, "_call_readonly", side_effect=fake_llm), \
                  patch.object(s, "_start_chain") as mock_start:
                 asyncio.run(s._autopilot_fire())
                 mock_start.assert_called_once()
@@ -236,7 +236,7 @@ class ArbitratorAndAutopilotTests(unittest.TestCase):
                 "repair_hint": "",
                 "rationale": "上游结果违反物理守恒，属硬红线。",
             }, ensure_ascii=False)
-            with patch.object(s, "_call_readonly_claude", side_effect=fake_llm), \
+            with patch.object(s, "_call_readonly", side_effect=fake_llm), \
                  patch.object(s, "_start_chain") as mock_start:
                 asyncio.run(s._autopilot_fire())
                 mock_start.assert_not_called()
@@ -275,7 +275,7 @@ class AssistantAndUITests(unittest.TestCase):
             snap = asyncio.run(s.assistant_snapshot())
             self.assertEqual(len(snap["zones"]), 5)
             fake_llm = lambda _p: '当前状态正常。\n```json-actions\n[{"type":"open_board","label":"打开看板"}]\n```'
-            with patch.object(s, "_call_readonly_claude", side_effect=fake_llm):
+            with patch.object(s, "_call_readonly", side_effect=fake_llm):
                 res = asyncio.run(s.assistant_chat(s.AssistantChatReq(message="现在怎么样？")))
             self.assertTrue(res["ok"])
             self.assertEqual(res["reply"], "当前状态正常。")
@@ -374,7 +374,7 @@ class AssistantAndUITests(unittest.TestCase):
             self.assertIn("[压缩对话]", res2["summary"])
 
             # 验证服务端 /api/assistant/chat 支持 summary 入参并透传压缩字段
-            with patch.object(s, "_call_readonly_claude", side_effect=fake_llm):
+            with patch.object(s, "_call_readonly", side_effect=fake_llm):
                 api_res = asyncio.run(s.assistant_chat(
                     s.AssistantChatReq(message="继续", history=long_hist[:2], summary="旧记忆")
                 ))

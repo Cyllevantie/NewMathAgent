@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""内核体检：把「换内核之后到底对齐了没有」问清楚，且**不花一分钱模型费**。
+"""检查 ZCode CLI 启动、配置隔离和协议状态，且默认不花模型费。
 
 它做三件事：
   1. 报出驱动会用的启动器、argv、以及隔离用的环境变量（与 _call 同一条路径）；
@@ -7,14 +7,12 @@
   3. --live 可选：真跑一次极短 prompt，把事件流里的工具名与子 agent 事件打出来
      （这一步会花 token，默认关闭）。
 
-为什么需要它：换内核的失败大多不是「报错」，而是「某个能力静默没了」——
-比如技能发现路径变了、项目 Hook 没被信任、子 agent 角色没注册。
-这些都要有人**问一句**才看得见。
+为什么需要它：CLI 升级或新机器初始化后，启动器、Hook、skill 隔离和角色配置可能变化。
+探针将这些运行条件集中显示，便于在启动完整工作流前核对。
 
 用法：
     python runtime/kernel_probe.py                # 只做本地核对
     python runtime/kernel_probe.py --live         # 另跑一次极短 prompt（花 token）
-    python runtime/kernel_probe.py --kernel claude
 """
 from __future__ import annotations
 
@@ -27,12 +25,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from lib.web.kernel.process import collect_process_output
+
+LIVE_TIMEOUT = 180
+LIVE_CLEANUP_TIMEOUT = 10
 
 
-def _kernel(kernel_name):
+def _kernel():
     from lib.web import kernel as K
-    k, note = K.choose(kernel_name, allow_fallback=False)
-    return K, k, note
+    return K, K.get_kernel()
 
 
 def _run(argv, cwd, env, timeout=120):
@@ -45,15 +46,21 @@ def _run(argv, cwd, env, timeout=120):
     return proc.returncode, out
 
 
+def _collect_live_output(proc, timeout=LIVE_TIMEOUT):
+    """Collect a live probe with a deadline and bounded direct-child cleanup."""
+    stdout, _stderr, timed_out = collect_process_output(
+        proc, timeout=timeout, cleanup_timeout=LIVE_CLEANUP_TIMEOUT)
+    return stdout, timed_out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="内核体检（默认不花模型费）")
-    ap.add_argument("--kernel", default=None, help="zcode / claude，缺省读 FMA_KERNEL")
     ap.add_argument("--live", action="store_true", help="另跑一次极短 prompt（会花 token）")
     args = ap.parse_args(argv)
 
-    K, k, note = _kernel(args.kernel)
-    print("=== 内核 ===")
-    print("  选择:", k.name, "(%s)" % k.display, ("；" + note) if note else "")
+    K, k = _kernel()
+    print("=== ZCode CLI ===")
+    print("  启动器状态:", k.display)
     launcher = getattr(k, "_resolve_launcher", None)
     print("  启动器:", launcher() if callable(launcher) else k.find_executable())
     print("  waits_for_background:", getattr(k, "waits_for_background", None))
@@ -72,10 +79,6 @@ def main(argv=None):
     argv_list = k.build_argv(spec)
     print("  argv:", argv_list[:6], "..." if len(argv_list) > 6 else "")
 
-    if k.name != "zcode":
-        print("\n（claude 内核没有这几条本地子命令，跳过扩展面核对）")
-        return 0
-
     cli = list(launcher()) if callable(launcher) else [k.find_executable()]
     print("\n=== 本地命令核对（不花模型费）===")
     rc, out = _run(cli + ["doctor", "--json"], ROOT, env)
@@ -93,7 +96,7 @@ def main(argv=None):
     except Exception:
         print("  skills list    rc=%s  （非 JSON，前 120 字）%s" % (rc, out[:120]))
 
-    # hooks trust：项目 Hook 默认**未信任**，不授权就静默不执行（本驱动改写在用户级配置里绕开它）
+    # hooks trust：显示 CLI 当前工作区信任状态，供诊断使用。
     rc, out = _run(cli + ["hooks", "trust", "status", "--workspace", str(ROOT), "--json"], ROOT, env)
     try:
         data = json.loads(out)
@@ -124,12 +127,17 @@ def main(argv=None):
         pass
     lenv = dict(os.environ)
     lenv.update(k.env_overrides(live))
-    proc = subprocess.Popen(k.build_argv(live), cwd=str(work), env=lenv,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
-    import io as _io
+    try:
+        proc = subprocess.Popen(k.build_argv(live), cwd=str(work), env=lenv,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                stdin=subprocess.DEVNULL)
+    except OSError as exc:
+        print("  启动失败:", type(exc).__name__, exc)
+        return 1
+    output, timed_out = _collect_live_output(proc)
     kinds, tools, nonjson = {}, [], []
-    for raw in _io.TextIOWrapper(proc.stdout, encoding="utf-8", errors="replace"):
-        line = raw.strip()
+    for raw in output.splitlines():
+        line = raw.decode("utf-8", "replace").strip()
         if not line:
             continue
         try:
@@ -145,8 +153,10 @@ def main(argv=None):
         kinds[n.kind] = kinds.get(n.kind, 0) + 1
         if n.kind == K.base.KIND_TOOL:
             tools.append(n.data)
-    proc.wait()
     print("  exit:", proc.returncode, "| kinds:", kinds)
+    if timed_out:
+        print("  ⚠ live probe 超过 %s 秒，仅结束本探针直接启动的子进程 pid=%s" % (
+            LIVE_TIMEOUT, proc.pid))
     print("  工具调用:", tools or "（无）")
     for line in nonjson[:5]:
         print("  ⚠ 非JSON:", line)
@@ -154,7 +164,7 @@ def main(argv=None):
     #   只看 exit 不够：CLI 对「回合失败」也常返回非 0 就不说了，更麻烦的是有些失败
     #   仍返回 0。真机遇到过两种"看起来像成功"的形态（GLM 1309、Select a model），
     #   都只体现在非 JSON 行里。所以这里额外把非 JSON 诊断行打出来。
-    ok = (proc.returncode == 0
+    ok = (not timed_out and proc.returncode == 0
           and kinds.get(K.base.KIND_TURN_END)
           and kinds.get(K.base.KIND_RESULT))
     print("  判定:", "✅ 成功回合（turn_end + result 齐全）" if ok

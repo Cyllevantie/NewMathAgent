@@ -281,14 +281,13 @@ class ManifestOwnershipContractTest(unittest.TestCase):
         self.assertIn("9Paper-writing", text)
         self.assertNotIn("由 format 阶段生成", text)
 
-    def test_agents_and_claude_agree_on_the_manifest_owner(self):
-        """AGENTS.md 是 CLAUDE.md 的镜像（Codex 侧读它）—— 两份都得是 ⑨ 首产。"""
-        for rel in ("AGENTS.md", "CLAUDE.md"):
-            text = (PROJECT / rel).read_text(encoding="utf-8")
-            self.assertIn("由 9Paper-writing", text, rel)
-            # 负断言只钉「⑭ 写/生成清单」这类**旧归属**；「对账与修补由 ⑭ 负责」是合法句子。
-            self.assertNotIn("由 14Layout-and-format 写", text, rel)
-            self.assertNotIn("由 14Layout-and-format 生成", text, rel)
+    def test_agents_manifest_owner(self):
+        """唯一的工作区操作说明必须保留清单的首产归属。"""
+        text = (PROJECT / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("由 9Paper-writing", text)
+        # 负断言只钉「⑭ 写/生成清单」这类**旧归属**；「对账与修补由 ⑭ 负责」是合法句子。
+        self.assertNotIn("由 14Layout-and-format 写", text)
+        self.assertNotIn("由 14Layout-and-format 生成", text)
 
 
 class ChecklistConsistencyTest(unittest.TestCase):

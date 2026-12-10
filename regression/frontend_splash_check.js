@@ -2,7 +2,7 @@
 //   ① 配置齐了 ⇒ 走 boot 模式，过渡动画之后**才**建 EventSource（主界面起来）
 //   ② 没配好  ⇒ 停在 config 模式，**不建** EventSource、**不起**轮询
 //      （否则主界面会在配置页后面偷跑：轮询照打、日志照刷，"没配好"就只是个摆设）
-//   ③ `[1M]` 勾选框**保留原写法**（盘上现在是 [1M]，不许被悄悄改成 [1m]）
+//   ③ 配置表单只保留 ZCode provider 档案，测试和保存都采用当前表单值
 // 手法：setTimeout/setInterval 换成"收集回调、由测试手动触发" ⇒ "过渡之后"是可测的。
 const fs = require('fs');
 const path = require('path');
@@ -14,7 +14,7 @@ const SCRIPT = [...HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1];
 const tick = () => new Promise((r) => setImmediate(r));
 
 function makeEnv() {
-  const els = {}; let esCount = 0; const intervals = []; const timers = []; const fetches = [];
+  const els = {}; let esCount = 0; const intervals = []; const timers = []; const fetches = []; const requests = [];
   const node = (id) => els[id] || (els[id] = {
     id, style: {}, dataset: {}, children: [null], innerHTML: '', textContent: '', value: '',
     className: '', placeholder: '', checked: false, disabled: false,
@@ -35,8 +35,9 @@ function makeEnv() {
   global.prompt = () => null;
   global.esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  global.fetch = async (url) => {
+  global.fetch = async (url, options = {}) => {
     fetches.push(String(url));
+    requests.push({url:String(url), options});
     const u = String(url);
     if (ENV.failConfig && u.startsWith('/api/model_config') && !u.includes('/test'))
       throw new Error('boom');
@@ -44,6 +45,8 @@ function makeEnv() {
       return { ok: true, json: async () => ({ ok: true, ms: 123, reply: '可以', proxy: '🌐 策略=auto' }) };
     if (u.startsWith('/api/model_config'))
       return { ok: true, json: async () => Object.assign({ ok: true }, ENV.cfg) };
+    if (u.startsWith('/api/model_profile'))
+      return { ok: true, json: async () => ENV.profile };
     if (u.startsWith('/api/browse'))
       return { ok: true, json: async () => ({ ok: true, path: 'C:\\repo', parent: 'C:\\',
                                               dirs: ['a', 'b'], truncated: false }) };
@@ -52,14 +55,15 @@ function makeEnv() {
   global.__runTimers = () => {                    // 跑光所有排队的定时器（含它们新排的）
     for (let i = 0; i < 40 && timers.length; i++) timers.shift()[0]();
   };
-  global.__state = () => ({ esCount, intervals, fetches, els, get: node });
+  global.__state = () => ({ esCount, intervals, fetches, requests, els, get: node });
   return global.__state;
 }
 
-const ENV = { cfg: {} };
+const ENV = { cfg: {}, profile: {} };
 let bad = 0;
 
 async function runCase(label, cfg, expectMain, failConfig) {
+  ENV.profile = cfg.profile || {};
   ENV.cfg = cfg; ENV.failConfig = !!failConfig;
   const state = makeEnv();
   try {
@@ -81,54 +85,94 @@ async function runCase(label, cfg, expectMain, failConfig) {
     ' splash.mode=' + String(mode).padEnd(7) + ' 建SSE=' + String(started).padEnd(5) +
     ' 状态轮询=' + (polling ? '有' : '无').padEnd(3) +
     ' 模型框=' + JSON.stringify(s.get('cf_model').value).padEnd(20) +
-    ' [1m]勾选=' + s.get('cf_1m').checked + ' 直接进入按钮=' + (s.get('cf_back').style.display||'none'));
+    ' provider=' + JSON.stringify(s.get('cf_zcode_base').value).padEnd(35) +
+    ' 直接进入按钮=' + (s.get('cf_back').style.display||'none'));
   if (!ok) bad++;
   return s;
 }
 
 (async () => {
-  await runCase('配好了', { configured: true, base_url: 'https://api.x.com',
-    model: 'deepseek-flash[1M]', has_key: true, key_masked: 'sk-1…ab', note: '🧩 .env' }, true);
-  await runCase('没配好', { configured: false, missing: ['ANTHROPIC_MODEL'], base_url: '',
-    model: '', has_key: false, note: '🧩 CLI' }, false);
-  await runCase('无后缀模型', { configured: true, base_url: 'https://api.x.com',
-    model: 'gpt-x', has_key: true, key_masked: '（已设）', note: '' }, true);
+  const profile={ model: 'qwen-test', provider_base_url: 'https://provider.test/v1',
+    provider_id: 'provider-test', provider_name: 'Provider Test', api_type: 'openai-chat-completions',
+    context_window: 500000, api_key_present: true, api_key_env: 'ZCODE_API_KEY' };
+  await runCase('ZCode 已配置', { configured: true, source: 'model_profile', profile }, true);
+  await runCase('ZCode 未配置', { configured: false, missing: ['model_profile.json 的 provider.baseUrl'], profile: {} }, false);
+  const zcode = await runCase('开屏读取配置', { configured: false, missing: ['凭据'], profile }, false);
+  const zcodeFields = zcode
+    && zcode.get('cf_model').value === 'qwen-test'
+    && zcode.get('cf_zcode_base').value === 'https://provider.test/v1';
+  console.log((zcodeFields?'✓':'✗')+' ZCode 配置页显示 provider 档案');
+  if(!zcodeFields) bad++;
+  const splashScript=SCRIPT.slice(SCRIPT.indexOf('// 开屏页'),SCRIPT.indexOf('// SSE 只负责实时推送'));
+  const noLegacy= !splashScript.includes('_cfgKernel')
+    && !/Claude|claude|ANTHROPIC|cf_anthropic|cf_base|cf_key|cf_1m/.test(splashScript)
+    && !/ANTHROPIC_(BASE_URL|AUTH_TOKEN|MODEL)/.test(HTML);
+  console.log((noLegacy?'✓':'✗')+' 开屏只包含 ZCode provider 配置');
+  if(!noLegacy) bad++;
+  if(zcode){
+    zcode.get('cf_model').value='unsaved-qwen';
+    zcode.get('cf_zcode_base').value='https://unsaved.provider.test/v1';
+    zcode.get('cf_zcode_key').value='unsaved-secret';
+    zcode.get('cf_ctx').value='';
+    await zcode.get('cf_test').onclick();
+    const call=zcode.requests.find(x=>x.url==='/api/model_config/test');
+    let body={}; try{ body=JSON.parse(call.options.body); }catch(e){}
+    const ok=body.model==='unsaved-qwen'
+      &&body.provider_base_url==='https://unsaved.provider.test/v1'
+      &&body.provider_id==='provider-test'
+      &&body.provider_name==='Provider Test'
+      &&body.api_type==='openai-chat-completions'
+      &&body.api_key==='unsaved-secret'
+      &&body.context_window===null;
+    console.log((ok?'✓':'✗')+' ZCode 测试使用未保存表单值并发送默认上下文');
+    if(!ok) bad++;
+    zcode.get('cf_model').value='saved-qwen';
+    zcode.get('cf_zcode_base').value='https://saved.provider.test/v1';
+    zcode.get('cf_zcode_key').value='saved-secret';
+    zcode.get('cf_ctx').value='500000';
+    await zcode.get('cf_save').onclick();
+    const save=zcode.requests.find(x=>x.url==='/api/model_profile'&&x.options.method==='POST');
+    let savedBody={}; try{ savedBody=JSON.parse(save.options.body); }catch(e){}
+    const saved=savedBody.model==='saved-qwen'
+      &&savedBody.provider_base_url==='https://saved.provider.test/v1'
+      &&savedBody.provider_id==='provider-test'
+      &&savedBody.api_key==='saved-secret'
+      &&savedBody.context_window===500000;
+    console.log((saved?'✓':'✗')+' ZCode 保存发送 provider 档案表单值');
+    if(!saved) bad++;
+
+    zcode.get('cf_model').value='';
+    zcode.get('cf_zcode_base').value='';
+    const testsBefore=zcode.requests.filter(x=>x.url==='/api/model_config/test').length;
+    await zcode.get('cf_test').onclick();
+    const blankRejected=zcode.requests.filter(x=>x.url==='/api/model_config/test').length===testsBefore
+      &&zcode.get('cf_msg').textContent.includes('都要填写');
+    console.log((blankRejected?'✓':'✗')+' 空模型或端点时不发送测试请求');
+    if(!blankRejected) bad++;
+  }
   const s = await runCase('配置端点挂了', {configured:false}, false, true);
   // 配置页上「直接进入」常驻（按钮文案就叫这个）—— 也覆盖"读不到配置状态"那条路
   const notLocked = s && s.get('cf_back').style.display === 'inline-block';
   console.log((notLocked?'✓':'✗') + ' 配置页上"直接进入"常驻：' + (s?s.get('cf_back').style.display:'?'));
   if(!notLocked) bad++;
 
-  // 勾选框：勾上要把后缀**当场写进模型框**（勾上后模型名后面要出现 [1m]）。
-  //   这里**真的触发 change 事件**（桩节点记录了监听器）—— 顺带把"接线"也验了，
-  //   比直接调函数强：函数改名/没绑上都会被抓到。
+  // 配置缺失时点击开跑必须返回 provider 配置页，不能向 /api/start 发起调用。
   {
-    const s = makeEnv(); ENV.failConfig = false;   // 别继承上一条的「端点挂了」
-    ENV.cfg = { configured:false, base_url:'https://x', model:'deepseek-flash[1M]', has_key:true };
+    const state=makeEnv(); ENV.failConfig=false; ENV.cfg={configured:false,missing:['模型密钥']};
     new Function(SCRIPT)();
     await tick(); await tick();
-    const cb = s().get('cf_1m'), el = s().get('cf_model');
-    // 装载态也必须是"框里有后缀 + 勾选框勾上"（刷新后 [1M] 必须显示在模型名后面）。
-    //   那不只是显示问题：`modelFromForm()` 取的是**框里的值**，装载时不写回 ⇒ 一点「保存并进入」
-    //   就会把 `[1M]` 悄悄丢掉。所以这条断言直接钉"装载后的框里带不带后缀"。
-    const loaded = el.value, loadedChecked = cb.checked;
-    cb.checked = false;
-    (cb._ls.change || []).forEach(f => f());
-    const off = el.value;
-    cb.checked = true;
-    (cb._ls.change || []).forEach(f => f());
-    const on = el.value;
-    const ok = loaded === 'deepseek-flash[1M]' && loadedChecked === true
-            && off === 'deepseek-flash' && on === 'deepseek-flash[1M]';
-    console.log((ok?'✓':'✗') + ' 勾选框与装载态：装载 ' + JSON.stringify(loaded) + '(' + loadedChecked + ')'
-                + ' → 取消 ' + JSON.stringify(off) + ' → 勾 ' + JSON.stringify(on)
-                + '（原值大写 [1M] 要保住）');
-    if (!ok) bad++;
+    await state().get('start').onclick();
+    const blocked=state().get('splash').dataset.mode==='config'
+      &&!state().requests.some(x=>x.url==='/api/start')
+      &&state().get('cf_msg').textContent.includes('请先填写 provider 配置');
+    console.log((blocked?'✓':'✗')+' 缺少 ZCode 配置时不启动建模链');
+    if(!blocked) bad++;
   }
+
   // boot 模式（配好了直接进）下不该显示「直接进入」—— 那时没有配置页
   {
     const s2 = makeEnv(); ENV.failConfig = false;
-    ENV.cfg = { configured:true, base_url:'https://x', model:'m', has_key:true };
+    ENV.cfg = { configured:true };
     new Function(SCRIPT)();
     await tick(); await tick();
     const shown = s2().get('cf_back').style.display || 'none';
@@ -136,6 +180,6 @@ async function runCase(label, cfg, expectMain, failConfig) {
     console.log((ok2?'✓':'✗') + ' boot 模式下不显示「直接进入」：' + shown);
     if (!ok2) bad++;
   }
-  console.log(bad ? ('★ ' + bad + ' 例不符') : '启动门控与 [1M] 回读符合预期（含不锁死）');
+  console.log(bad ? ('★ ' + bad + ' 例不符') : 'ZCode 配置、测试和启动门控符合预期（含不锁死）');
   process.exit(bad ? 1 : 0);
 })();

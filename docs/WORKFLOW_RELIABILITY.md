@@ -9,6 +9,11 @@
 | 行为 | 目的 | 验证用例 |
 | --- | --- | --- |
 | 阶段必须成功退出并生成本次完成标记 | 旧报告不能替代本次执行 | 非零退出、无操作调用、旧文件无回执用例 |
+| 子进程启动失败要立即释放 worker 等待者 | argv/env/Popen 异常不能伪装成五分钟的“尚未拿到 pid” | `test_execution_driver_context` 启动失败用例 |
+| live 内核探针有时限，超时只结束探针的直接子进程 | 探针不可无限挂起，也不扫描或终止无关进程 | `test_kernel_probe` 超时与继承管道用例 |
+| 主会话回合失败按 session id 归属 | 子 agent 失败不能误判成主阶段失败 | `test_workflow.ResultExitTests` turn.failed 用例 |
+| 阶段费用徽章来自本次 ZCode 调用账本 | 区分 CLI 实报、按价格表估算、token 覆盖率与缺失数据；旧 run 的延迟收尾不污染当前统计 | `test_kernel_accounting`、`frontend_cost_check.js` |
+| 阶段代理绕过名单跟随 ZCode provider endpoint | 模型连接测试按新填端点执行 | `test_proxy` endpoint 用例、`test_execution_driver_context` |
 | 裁决 JSON + 严格旧格式兼容 | 不以任意位置的 PASS 字样推断批准 | 否定语句、冲突裁决、过期哈希、JSON/正文冲突用例 |
 | 统一静态门禁与人工决策 | 跨问 FAIL、终验 FAIL 必须触发处理动作 | 正常链、建模返修、跨问返修、失败耗尽用例 |
 | **失败或超时一律转黄灯等人工决策**（⑮ 的协议失败按 `PROTOCOL_AUTO_RETRY_MAX` 自动重跑；其余不再自动重试、不再自动回退） | 重试次数耗尽不能改变质量结论 | 持续终验失败只执行三次终验，不执行 demo/收集 |
@@ -85,6 +90,4 @@ python -m py_compile lib/web/server.py lib/web/workflow_quality.py regression/te
 
 ## 回退
 
-`runtime/maintenance_20260907_before/` 存放上版文件：server.py、index.html、AGENTS.md、CLAUDE.md；本版为 lib/web/workflow_quality.py、regression/test_workflow.py 和本文档。
-
-需要回退时先停止服务，再将那四份备份恢复到原路径；保留 quality 与 cache 中的证据。回退前先另存当前版本。不要在运行中混用两版驱动文件。
+这段维护记录来自 2026-09-07。当前工作区未包含 `runtime/maintenance_20260907_before/`，不能按旧记录中的备份路径执行回退。

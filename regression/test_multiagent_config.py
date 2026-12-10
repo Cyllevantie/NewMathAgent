@@ -6,28 +6,40 @@ server.py 忘了传 --agents，都要等阶段真跑起来才发现。这里只�
 """
 import json
 import re
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
+
+from lib.web.kernel import base, ZCodeKernel  # noqa: E402
 
 
 class MultiAgentConfigTests(unittest.TestCase):
-    def test_settings_hooks_point_to_existing_script(self):
-        data = json.loads((PROJECT / ".claude/settings.json").read_text(encoding="utf-8"))
-        hooks = data.get("hooks") or {}
-        for event in ("PreToolUse", "PostToolUse", "SubagentStop", "Stop"):
-            self.assertIn(event, hooks, event)
-        specs = [h for rule in hooks["PreToolUse"] for h in rule.get("hooks", [])]
-        self.assertTrue(specs)
-        # exec form：command 是可执行文件，args 用 CLAUDE_PROJECT_DIR 占位，
-        # 避免把绝对路径烤进 settings（换目录部署后 hook 会静默失效）。
-        self.assertTrue(any(str(h.get("command", "")).lower().endswith("python")
-                            for h in specs), specs)
-        self.assertTrue(any("${CLAUDE_PROJECT_DIR}" in " ".join(h.get("args", []))
-                            and "runtime/hooks/fma_hook.py" in " ".join(h.get("args", []))
-                            for h in specs), specs)
-        self.assertTrue((PROJECT / "runtime" / "hooks" / "fma_hook.py").is_file())
+    def test_zcode_hooks_use_the_project_hook_script(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            hook_script = root / "runtime/hooks/fma_hook.py"
+            hook_script.parent.mkdir(parents=True)
+            hook_script.write_text("# hook fixture\n", encoding="utf-8")
+            spec = base.CallSpec(prompt="probe", sid="review", cwd=root, root=root,
+                                 mode="edit")
+            hooks = ZCodeKernel._hook_config_static(spec)
+        self.assertTrue(hooks.get("enabled"))
+        events = hooks.get("events") or {}
+        for event in ("PreToolUse", "PostToolUse", "Stop"):
+            self.assertIn(event, events, event)
+            self.assertTrue(events[event], event)
+            self.assertTrue(all(
+                Path(entry["command"]).is_absolute()
+                and entry["type"] == "process"
+                and str(hook_script) in entry.get("args", [])
+                for rule in events[event] for entry in rule.get("hooks", [])), event)
+        self.assertNotIn("SubagentStop", events,
+                         "ZCode hook event set has no SubagentStop event")
 
     def test_agents_json_has_panel_roles(self):
         agents = json.loads((PROJECT / "config" / "agents.json").read_text(encoding="utf-8"))
@@ -73,26 +85,24 @@ class MultiAgentConfigTests(unittest.TestCase):
         self.assertIn("多 agent 面板的锁协议", text)
 
     def test_server_wires_agents_mcp_and_effort(self):
-        """内核层的 argv 拼装已搬到 `lib/web/kernel/`（见该包 README）。
+        """ZCode receives the mode, model, effort, MCP, and stage ownership inputs.
 
-        断言分两半，防止「搬走之后没人再传」：
-          · 驱动侧仍要把 agents/mcp/effort/阶段归属**传给**内核（CallSpec）；
-          · Claude 内核侧仍要把它们翻成自己的 flag。
+        The role files are discovered through `.zcode/agents/`, and the mode is a
+        native ZCode option. Neither depends on a second kernel's argument adapter.
         """
         server = (PROJECT / "lib" / "web" / "server.py").read_text(encoding="utf-8")
         self.assertIn("STAGE_MCP", server)
         self.assertIn("STAGE_EFFORT", server)
+        self.assertIn("ZCODE_MODE", server)
         self.assertIn('env["FMA_STAGE"]', server)
         self.assertIn("kernel_mod.base.CallSpec", server)
-        claude = (PROJECT / "lib" / "web" / "kernel" / "claude.py").read_text(encoding="utf-8")
-        self.assertIn('"--agents"', claude)
-        self.assertIn("--mcp-config", claude)
-        self.assertIn('"--effort"', claude)
+        self.assertIn("mode=ZCODE_MODE", server)
         zcode = (PROJECT / "lib" / "web" / "kernel" / "zcode.py").read_text(encoding="utf-8")
         self.assertIn('"--prompt"', zcode)
         self.assertIn('"--mode"', zcode)
         self.assertIn('stream-json', zcode)
         self.assertIn("--disallowed-tools", zcode)
+        self.assertIn('spec.mode', zcode)
 
     def test_literature_mcp_config_is_pinned_and_portable(self):
         # `literature.json` is a local opt-in file and is gitignored; the
@@ -153,35 +163,6 @@ class MultiAgentConfigTests(unittest.TestCase):
         self.assertIn("_clock_load()", text)
         self.assertIn("_load_pending()", text)
 
-
-
-class ClaudeSettingsKeyTests(unittest.TestCase):
-    '''.claude/settings.json 只服务 Claude 回退内核，且不许写 CLI 不认的键。
-
-    三条都是实测/核实报告里的结论：
-      · settings 的 env 块放 CLAUDE_CODE_EFFORT_LEVEL 会压过 --effort（按阶段配档位失效）；
-      · ultracode / enableWorkflows 不是 CLI 的键（CLI 是 disableWorkflows +
-        workflowKeywordTriggerEnabled，缺省 true），写了等于没写；
-      · effortLevel / maxEffortLevel 是产品专有键，不该在这里重复声明。
-    '''
-
-    FORBIDDEN = ("ultracode", "enableWorkflows", "effortLevel", "maxEffortLevel")
-
-    def _settings(self):
-        return json.loads((PROJECT / ".claude" / "settings.json").read_text(encoding="utf-8"))
-
-    def test_no_cli_unknown_keys(self):
-        data = self._settings()
-        for key in self.FORBIDDEN:
-            self.assertNotIn(key, data, key + " 不是 CLI 认的键，写了等于没写")
-        self.assertNotIn("CLAUDE_CODE_EFFORT_LEVEL", (data.get("env") or {}),
-                         "它压过 --effort，会让按阶段配推理档失效")
-
-    def test_hooks_still_present_for_the_fallback_kernel(self):
-        data = self._settings()
-        hooks = data.get("hooks") or {}
-        for event in ("PreToolUse", "PostToolUse", "Stop"):
-            self.assertIn(event, hooks, "Claude 回退内核仍需要这些 hook")
 
 
 class ZCodeAgentMirrorTests(unittest.TestCase):

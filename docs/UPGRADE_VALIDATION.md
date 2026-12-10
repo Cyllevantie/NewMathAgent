@@ -28,7 +28,7 @@
 | 覆盖八批改动的相关模块联合回归 | 758 项：757 通过、1 项因既有真实赛题样例缺失跳过；无失败或错误 |
 | 第8批修改前后同一组状态/暂停续跑/披露/认证/旧契约基线 | 前后各 56 项全部通过，无跳过 |
 | 17 个阶段的定义、事实指纹、指令指纹 | 前后逐项相同 |
-| 第8批保护文件 | `server.py`、`CLAUDE.md`、`AGENTS.md` 全文 SHA256 与第7批结束时相同 |
+| 第8批保护文件（当时） | `server.py`、当时存在的 `CLAUDE.md`、`AGENTS.md` 全文 SHA256 与第7批结束时相同 |
 | 阶段派生检查 | `python -m lib.web.stage_catalog --check` 通过 |
 | 项目自检 | `python lib/web/healthcheck.py`：105 项通过、0 异常 |
 | 技能投影 | `runtime/sync_project_skills.py --check` 通过 |
@@ -42,7 +42,7 @@
 
 - 87 个文件缺失错误对应当前工作区没有的旧赛题 `DATA_MANIFEST`、`CLAIMS`、`figure_map` 和场景索引。
 - 1 个导入错误对应缺失的赛题专用 `figures.make_figures`。
-- 1 个失败对应干净环境检查没有取得本机 `ANTHROPIC_AUTH_TOKEN`。
+- 1 个失败对应当时的干净环境检查没有取得本机旧版 `ANTHROPIC_AUTH_TOKEN`；这是该次历史回归的环境缺项，不是当前 ZCode 凭据配置项。
 
 未恢复这些赛题产物，未修改模型凭证，也未将相关旧测试改为跳过。该全套结果不能表述为全量通过。完整日志位于 `C:/tmp/fma_upgrade_all_20261114.log`。
 

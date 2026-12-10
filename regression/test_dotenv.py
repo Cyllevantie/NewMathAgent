@@ -91,8 +91,7 @@ class DotenvTests(unittest.TestCase):
         self.assertIn("第 2 行", bad[0])
 
     def test_an_existing_env_var_wins(self):
-        """已存在的环境变量优先：临时 `$env:ANTHROPIC_MODEL=...` 调试时，那个优先 ——
-        否则 `.env` 会把人当场设的值悄悄盖掉（最难查的一类故障）。"""
+        """已存在的环境变量优先，临时调试值不会被 `.env` 悄悄盖掉。"""
         os.environ["T_A"] = "来自环境"
         self.p.write_text("T_A=来自文件\n", encoding="utf-8")
         got, _ = self.fn(self.p)
@@ -107,7 +106,7 @@ class DotenvTests(unittest.TestCase):
         """`KEY=` = **没设**，不许往环境里塞一个空字符串。
 
         为什么较真：`.env` / `.env.example` 里成片是 `KEY=` 这种"把键摆出来"的写法
-        （`ANTHROPIC_API_KEY=`、`ANTHROPIC_SMALL_FAST_MODEL=` 就是）。塞空串进去，
+        （`ZCODE_API_KEY=`、`WEBDRIVER_ZCODE=` 就是）。塞空串进去，
         按 `"KEY" in os.environ` 判"存在"的工具会以为"设了但为空"，那是另一回事；
         而且返回的"读到的键"也会虚报，让启动日志说"读到了 API_KEY"。
         """

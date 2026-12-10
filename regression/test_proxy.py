@@ -1,15 +1,13 @@
 # -*- coding: utf-8 -*-
 """出站代理策略：**只把 API 端点摘出代理**（`lib/web/server.py::_apply_proxy_policy` 那一族）。
 
-为什么要钉：这类故障的症状是"梯子开着/关着时好时坏"，而真因藏在
-「谁读环境变量、谁读注册表」里 —— `claude`（Node/undici）只读环境变量，所以一直好使；
-Python（urllib/requests）读 **Windows 注册表**的系统代理（Clash 的「系统代理」开关
-改的就是它），梯子一关就是 connection refused。
-`no_proxy` 对两条路都有效 —— 所以策略是「只把 API 主机摘出去，外网搜索照旧走代理」。
+为什么要钉：这类故障的症状是"梯子开着/关着时好时坏"，而 ZCode CLI 与
+Python（urllib/requests）对 Windows 系统代理的读取路径可能不同。策略只把 API 主机摘出代理，
+外网搜索照旧走代理。
 
 这里最要紧的一条是 `test_no_vendor_host_is_hardcoded`：把 `api.deepseek.com` 写死进
-`_claude_worker` 的话，端点一换就**静默失效**（新端点默默走梯子，梯子一关又是不明不白的
-connection refused）。主机必须从 `ANTHROPIC_BASE_URL` 推，这条用例就是防止它再被写回去。
+ZCode endpoint 写死在驱动里，端点一换就**静默失效**。主机必须跟随当前 provider endpoint，
+这组用例会用多个端点验证名单随配置变化。
 
 用 AST 抠函数来测，**不 import server.py** —— 那会拉起 FastAPI 并执行模块级副作用。
 """
@@ -28,7 +26,7 @@ _FUNCS = ("_api_proxy_mode", "_api_direct_hosts", "_api_no_proxy_extra", "_proxy
           "_apply_proxy_policy", "_mask_proxy_url", "_detected_proxy", "_proxy_note")
 _CONSTS = ("_PUBLIC_SUFFIX_SLD", "_FMA_PROXY_MODES")
 # 这些是测试自己会动的环境变量，每条用例前后都清干净
-_TOUCHED = ("ANTHROPIC_BASE_URL", "FMA_API_PROXY", "FMA_NO_PROXY_EXTRA",
+_TOUCHED = ("FMA_API_PROXY", "FMA_NO_PROXY_EXTRA",
             "NO_PROXY", "no_proxy", "HTTPS_PROXY", "https_proxy")
 
 
@@ -74,7 +72,7 @@ class ProxyPolicyTests(unittest.TestCase):
     def test_no_vendor_host_is_hardcoded(self):
         """回归钉：厂商域名不许以**代码字面量**的形式出现在 server.py 里。
 
-        把 `api.deepseek.com` 写死在 `_claude_worker` 的话，换端点就**静默失效** ——
+        把 `api.deepseek.com` 写死在驱动里的话，换端点就**静默失效** ——
         新端点默默走梯子，梯子一关又是不明不白的 connection refused。注释里提它是允许的，
         所以按 AST 只看**字符串常量**，不扫注释。
         """
@@ -85,24 +83,23 @@ class ProxyPolicyTests(unittest.TestCase):
         self.assertEqual(bad, [], f"又有把厂商域名写死的字面量了：{bad}")
 
     def test_hosts_follow_the_configured_endpoint(self):
-        os.environ["ANTHROPIC_BASE_URL"] = "https://api.deepseek.com/anthropic"
+        self.m._ACTIVE_API_BASE_URL = "https://api.deepseek.com/v1"
         self.assertEqual(self.m._api_direct_hosts(), ["api.deepseek.com", ".deepseek.com"])
         # 换成别家 —— 名单必须跟着换（主机写死的话这里会原地不动）
-        os.environ["ANTHROPIC_BASE_URL"] = "https://relay.some-other-vendor.io/v1"
+        self.m._ACTIVE_API_BASE_URL = "https://relay.some-other-vendor.io/v1"
         self.assertEqual(self.m._api_direct_hosts(), ["relay.some-other-vendor.io", ".some-other-vendor.io"])
 
     def test_public_suffix_parent_is_not_stripped(self):
         """`foo.com.cn` 的父域是 `com.cn`（公共后缀）—— 摘它会连累整个顶级域，不摘。"""
-        os.environ["ANTHROPIC_BASE_URL"] = "https://api.example.com.cn/anthropic"
-        self.assertEqual(self.m._api_direct_hosts(), ["api.example.com.cn"])
-        os.environ["ANTHROPIC_BASE_URL"] = "https://api.example.co.uk/x"
-        self.assertEqual(self.m._api_direct_hosts(), ["api.example.co.uk"])
+        self.assertEqual(self.m._api_direct_hosts("https://api.example.com.cn/v1"),
+                         ["api.example.com.cn"])
+        self.assertEqual(self.m._api_direct_hosts("https://api.example.co.uk/x"),
+                         ["api.example.co.uk"])
 
     def test_unset_or_unparsable_endpoint_yields_nothing(self):
-        """留空 = 不摘任何主机（用 CLI 默认地址的人有自己的代理策略，不该由本工具猜）。"""
+        """空 endpoint = 不摘任何主机，代理策略不猜 ZCode 未声明的地址。"""
         for url in ("", "   ", "这不是一个地址", "api.deepseek.com", "https://"):
-            os.environ["ANTHROPIC_BASE_URL"] = url
-            self.assertEqual(self.m._api_direct_hosts(), [], f"{url!r} 不该推出主机")
+            self.assertEqual(self.m._api_direct_hosts(url), [], f"{url!r} 不该推出主机")
 
     def test_extra_hosts_from_env(self):
         os.environ["FMA_NO_PROXY_EXTRA"] = "mirrors.aliyun.com, pypi.tuna.tsinghua.edu.cn;x.com"
@@ -113,7 +110,7 @@ class ProxyPolicyTests(unittest.TestCase):
 
 
     def test_apply_appends_without_clobbering_and_is_idempotent(self):
-        os.environ["ANTHROPIC_BASE_URL"] = "https://api.deepseek.com/anthropic"
+        self.m._ACTIVE_API_BASE_URL = "https://api.deepseek.com/v1"
         env = {"NO_PROXY": "localhost,127.0.0.1"}
         added = self.m._apply_proxy_policy(env)
         self.assertEqual(added, ["api.deepseek.com", ".deepseek.com"])
@@ -122,16 +119,29 @@ class ProxyPolicyTests(unittest.TestCase):
         self.assertEqual(self.m._apply_proxy_policy(env), [], "第二次调用不该再堆一遍")
         self.assertEqual(env["NO_PROXY"].count("api.deepseek.com"), 1)
 
+    def test_explicit_kernel_endpoint_can_drive_the_bypass_list(self):
+        """A ZCode provider endpoint can be passed directly to the proxy policy."""
+        env = {"NO_PROXY": "localhost"}
+        added = self.m._apply_proxy_policy(env, base_url="https://zcode.endpoint.test/v1")
+        self.assertEqual(added, ["zcode.endpoint.test", ".endpoint.test"])
+        self.assertIn("zcode.endpoint.test", env["NO_PROXY"])
+
+    def test_explicit_empty_endpoint_does_not_fall_back_to_active_endpoint(self):
+        self.m._ACTIVE_API_BASE_URL = "https://zcode.endpoint.test/v1"
+        env = {}
+        self.assertEqual(self.m._apply_proxy_policy(env, base_url=""), [])
+        self.assertEqual(env, {})
+
     def test_apply_writes_both_env_copies_when_given_none(self):
         """`env=None` 时改的是 `os.environ` 本身 —— 整棵进程树（含驱动自己跑的 Python）才一致。"""
-        os.environ["ANTHROPIC_BASE_URL"] = "https://api.deepseek.com/anthropic"
+        self.m._ACTIVE_API_BASE_URL = "https://api.deepseek.com/v1"
         self.m._apply_proxy_policy()
         self.assertIn("api.deepseek.com", os.environ.get("NO_PROXY", ""))
         self.assertIn("api.deepseek.com", os.environ.get("no_proxy", ""))
 
     def test_system_mode_changes_nothing(self):
-        """`system` = 和你在终端里直接敲 `claude` 完全一致 —— 一个字节都不改。"""
-        os.environ["ANTHROPIC_BASE_URL"] = "https://api.deepseek.com/anthropic"
+        """`system` = 服从系统代理设置，策略本身一个字节都不改。"""
+        self.m._ACTIVE_API_BASE_URL = "https://api.deepseek.com/v1"
         os.environ["FMA_API_PROXY"] = "system"
         env = {}
         self.assertEqual(self.m._apply_proxy_policy(env), [])
@@ -158,11 +168,11 @@ class ProxyPolicyTests(unittest.TestCase):
 
 
     def test_note_says_what_it_did(self):
-        os.environ["ANTHROPIC_BASE_URL"] = "https://api.deepseek.com/anthropic"
+        self.m._ACTIVE_API_BASE_URL = "https://api.deepseek.com/v1"
         self.m._apply_proxy_policy()
         note = self.m._proxy_note()
         self.assertIn("api.deepseek.com", note)
-        self.assertIn("ANTHROPIC_BASE_URL", note, "要说清名单是从哪来的")
+        self.assertIn("ZCode provider.baseUrl", note, "要说清名单是从哪来的")
         self.assertIn("网络", note)
 
     def test_note_warns_when_the_endpoint_is_missing(self):
@@ -171,7 +181,7 @@ class ProxyPolicyTests(unittest.TestCase):
 
     def test_proxy_credentials_are_masked_in_the_log(self):
         """代理地址常带 `user:pass@` —— 日志会被翻，凭据不能原样进去。"""
-        os.environ["ANTHROPIC_BASE_URL"] = "https://api.deepseek.com/anthropic"
+        self.m._ACTIVE_API_BASE_URL = "https://api.deepseek.com/v1"
         os.environ["HTTPS_PROXY"] = "http://alice:s3cr3t@corp-proxy:8080"
         note = self.m._proxy_note()
         self.assertNotIn("s3cr3t", note)

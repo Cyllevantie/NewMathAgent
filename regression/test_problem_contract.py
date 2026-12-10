@@ -18,7 +18,7 @@ if str(PROJECT) not in sys.path:
 from lib.problem_contract import floor, hard_problems, migrate_v2, problems, report, validate  # noqa: E402
 
 sys.path.insert(0, str(PROJECT / "regression"))
-try:  # reuse the driver's isolated loader; it AST-replaces ROOT/CLAUDE
+try:  # reuse the driver's isolated loader; it AST-replaces the project ROOT
     from test_workflow import load_server as _load_server  # noqa: E402
 except Exception:  # pragma: no cover - only if the sibling test module is absent
     _load_server = None

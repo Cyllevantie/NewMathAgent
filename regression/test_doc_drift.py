@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 LIVE_GLOBS = ("lib/**/*.py", "lib/web/static/index.html", "skills/**/*.md",
               "skills/**/*.tex", "skills/skills.sh.json", "docs/**/*.md",
-              "README.md", "CLAUDE.md", "AGENTS.md")
+              "README.md", "AGENTS.md")
 EXEMPT = {(PROJECT / "docs/KNOWN_GAPS.md").resolve()}
 
 

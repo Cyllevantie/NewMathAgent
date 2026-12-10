@@ -23,48 +23,56 @@ def load_dispatch(root, environ, state, digest):
     # 内核层桩：`_call` 现在先问内核要 argv（见 lib/web/kernel/）。这里只关心
     #   「派发快照有没有传进子进程环境」，所以内核只要能返回一条 argv 就够。
     class _Kernel:
-        name = "claude"
-        display = "Claude Code"
+        name = "zcode"
+        display = "ZCode"
         waits_for_background = False
         def find_executable(self):
-            return "unused-claude.exe"
+            return "unused-zcode.exe"
         def prepare(self, spec):
             return None
         def build_argv(self, spec):
-            return ["unused-claude.exe", "-p", spec.prompt]
+            return ["unused-zcode.exe", "--prompt", spec.prompt]
         def late_argv(self, env):
             return []
         def env_overrides(self, spec):
             # 内核注入的环境变量必须真的进子进程：漏传过一次，症状是 ZCode 报
             # 「无法定位 CLI ZCode Built-in Provider Config」（隔离与 builtin 路径全丢），
             # 而日志里只看到 CLI 的报错，看不出是驱动没传。
-            return {"FMA_KERNEL_PROBE": "1"}
+            return {"FMA_ZCODE_PROBE": "1"}
+        def api_base_url(self, spec):
+            return "https://zcode.endpoint.test/v1"
         def parse_line(self, obj):
             return None
         def scan_content(self, obj):
             return []
+    call_specs = []
+    def make_call_spec(**kwargs):
+        spec = types.SimpleNamespace(**kwargs)
+        call_specs.append(spec)
+        return spec
     kernel_mod = types.SimpleNamespace(
-        choose=lambda allow_fallback=False: (_Kernel(), ""),
-        base=types.SimpleNamespace(CallSpec=lambda **kw: types.SimpleNamespace(**kw),
+        get_kernel=_Kernel,
+        base=types.SimpleNamespace(CallSpec=make_call_spec,
                                    KIND_TOOL_ERROR="tool_error"),
-        ClaudeKernel=_Kernel,
+        ZCodeKernel=_Kernel,
     )
+    proxy_calls = []
     ns = {
         "os": types.SimpleNamespace(environ=environ), "time": time,
         "ROOT": root, "state": state, "_source_digest": digest,
         "log": lambda *_a, **_k: None,
         "kernel_mod": kernel_mod,
-        "_find_claude": lambda: "unused-claude.exe", "CLAUDE": None,
         "MODEL": "", "STAGE_EFFORT": "", "STAGE_MCP": {},
-        "STAGE_JSON_SCHEMA": {}, "PERMS": "acceptEdits",
-        "_apply_proxy_policy": lambda env: None,
-        "_model_settings_args": lambda env: [],
+        "STAGE_JSON_SCHEMA": {}, "ZCODE_MODE": "edit",
+        "_apply_proxy_policy": lambda env, base_url=None: proxy_calls.append(base_url),
         # 账本/续会话是 _call 的旁路依赖，这里只需要它们存在（返回空即"不续会话"）。
         "_resume_session_for": lambda sid: "",
         "_record_kernel_accounting": lambda *a, **k: None,
     }
+    ns["_proxy_calls"] = proxy_calls
+    ns["_call_specs"] = call_specs
     worker = next(n for n in tree.body
-                  if isinstance(n, ast.FunctionDef) and n.name == "_claude_worker")
+                  if isinstance(n, ast.FunctionDef) and n.name == "_kernel_worker")
     call = next(n for n in tree.body
                 if isinstance(n, ast.AsyncFunctionDef) and n.name == "_call")
     boundary = next(i for i, n in enumerate(call.body)
@@ -88,14 +96,17 @@ class ExecutionDriverContextTests(unittest.TestCase):
             sh = asyncio.run(ns["_call"]("unused", "code"))
             state["run_id"] = "workflow-two"
             digest.return_value = "input-two"
-            with self.assertRaises(BeforeSpawn):
-                ns["_claude_worker"](["unused-claude.exe"], sh)
+            ns["_kernel_worker"](["unused-zcode.exe"], sh)
+            self.assertTrue(sh["done"], "Popen 抛错也必须通知看门狗 worker 已结束")
+            self.assertEqual(sh["rc"], -1)
             child_env = spawn.call_args.kwargs["env"]
             self.assertEqual(child_env["FMA_WORKFLOW_RUN_ID"], "workflow-one")
             self.assertEqual(child_env["FMA_SOURCE_DIGEST"], "input-one")
             self.assertEqual(child_env["FMA_STAGE"], "code")
-            self.assertEqual(child_env["FMA_KERNEL_PROBE"], "1",
+            self.assertEqual(child_env["FMA_ZCODE_PROBE"], "1",
                              "内核 env_overrides 没进子进程（隔离与 builtin 路径会一起丢）")
+            self.assertEqual(ns["_call_specs"][0].mode, "edit")
+            self.assertEqual(ns["_proxy_calls"], ["https://zcode.endpoint.test/v1"])
             digest.assert_called_once_with()
             self.assertEqual(env["FMA_WORKFLOW_RUN_ID"], "spoof")
 
@@ -103,8 +114,10 @@ class ExecutionDriverContextTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             env = {"FMA_WORKFLOW_RUN_ID": "spoof", "FMA_SOURCE_DIGEST": "spoof"}
             ns, spawn = load_dispatch(Path(directory), env, {}, lambda: "actual-input")
-            with self.assertRaises(BeforeSpawn):
-                ns["_claude_worker"](["unused-claude.exe"], {"sid": "code"})
+            sh = {"sid": "code", "lines": []}
+            ns["_kernel_worker"](["unused-zcode.exe"], sh)
+            self.assertTrue(sh["done"])
+            self.assertEqual(sh["rc"], -1)
             child_env = spawn.call_args.kwargs["env"]
             self.assertEqual(child_env["FMA_WORKFLOW_RUN_ID"], "")
             self.assertEqual(child_env["FMA_SOURCE_DIGEST"], "")
@@ -113,12 +126,23 @@ class ExecutionDriverContextTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             ns, spawn = load_dispatch(Path(directory), {}, {"run_id": None}, lambda: "input")
             sh = asyncio.run(ns["_call"]("unused", "audit"))
-            with self.assertRaises(BeforeSpawn):
-                ns["_claude_worker"](["unused-claude.exe"], sh)
+            ns["_kernel_worker"](["unused-zcode.exe"], sh)
+            self.assertTrue(sh["done"])
             child_env = spawn.call_args.kwargs["env"]
             self.assertEqual(child_env["FMA_WORKFLOW_RUN_ID"], "")
             self.assertEqual(child_env["FMA_SOURCE_DIGEST"], "input")
             self.assertEqual(child_env["FMA_STAGE"], "audit")
+
+    def test_worker_start_failure_releases_waiter_and_keeps_diagnostic(self):
+        with tempfile.TemporaryDirectory() as directory:
+            ns, spawn = load_dispatch(Path(directory), {}, {}, lambda: "input")
+            spawn.side_effect = OSError("executable disappeared")
+            sh = {"sid": "code", "lines": []}
+            ns["_kernel_worker"](["unused-zcode.exe"], sh)
+            self.assertTrue(sh["done"])
+            self.assertEqual(sh["rc"], -1)
+            self.assertIn("executable disappeared", sh["tail"])
+            self.assertTrue(any("启动阶段进程失败" in line for line in sh["lines"]))
 
 
 if __name__ == "__main__":

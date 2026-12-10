@@ -391,7 +391,7 @@ default_internal_terms = [
     "RESULTS_REPORT",
     "ANALYSIS_MODELING_REPORT.md",
     "PROBLEM_ANALYSIS.md",
-    "CLAUDE.md",
+    "AGENTS.md",
     "figures/*.json",
     "_tmp/",
 ]
