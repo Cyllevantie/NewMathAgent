@@ -1,0 +1,32 @@
+{
+  "_说明": "内核与模型档案。驱动 `lib/web/kernel/zcode.py` 读它，物化成 ZCode 自己的 provider_config.json；Web 面板的「模型设置」写它。缺省读本文件（.example），有 model_profile.json 时以它为准（该文件 gitignore）。",
+  "isolate": true,
+  "_isolate说明": "true=给每个阶段独立的 HOME/USERPROFILE/ZCODE_DATA_BASE_DIR 和 provider 配置（不污染用户全局配置）。有 apiKeyEnv 密钥时使用档案 provider；未提供时复用本机中匹配 providerId 的 provider 凭据并将档案选择应用到隔离副本。找不到匹配 provider 时配置不完整，不能依赖 ZCode CLI 登录态替代档案密钥。",
+  "provider": {
+    "providerId": "fma",
+    "providerName": "FMA Provider",
+    "apiType": "anthropic-messages",
+    "baseUrl": "https://api.example.com",
+    "apiKeyEnv": "ZCODE_API_KEY"
+  },
+  "_apiType可选": ["anthropic-messages", "openai-chat-completions", "openai-responses", "google-generative-ai", "google-interactions"],
+  "_apiType说明": "API 协议类型，不代表阶段执行内核。所有 provider 均通过 ZCode CLI 调用；anthropic-messages 表示 provider 使用 Anthropic Messages API 协议。",
+  "modelId": "example-model",
+  "contextWindow": 1000000,
+  "_contextWindow说明": "上下文窗口（token）。面板下拉给 1000000 / 500000 / 自定义，选择跟随模型默认会清除该字段。它只是自动压缩阈值的分母（core/src/compact/policy.ts），真实窗口由 provider 决定：填大了不会报错，只会被上游截断。",
+  "reasoningLevel": "",
+  "reasoningByStage": {
+    "_说明": "按阶段覆盖推理档（优先级高于 reasoningLevel）。成本清单 P0-2 的原话就是「按阶段配」：只有一个全局值时，为了 ④ 求解把全链拉到 max，等于让 ③⑪⑫ 判读阶段也按最高档烧钱。键用阶段 id（见 lib/web/server.py 的 STAGES）。",
+    "code": "max",
+    "review": "high",
+    "rubric": "low"
+  },
+  "_reasoningLevel说明": "推理档位（写进 defaultModelSelection.options.reasoningLevel）。空=用模型默认。取值必须是该模型支持的档位，写不支持的值会被模型规则拒绝。",
+  "prices": {
+    "_说明": "ZCode 不报美元成本（全仓库 0 处 costUsd），成本由 token × 单价换算。单位：美元 / 百万 token。",
+    "inputPerMTok": 0,
+    "outputPerMTok": 0,
+    "cacheReadPerMTok": 0,
+    "cacheWritePerMTok": 0
+  }
+}

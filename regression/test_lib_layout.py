@@ -43,7 +43,18 @@ PATH_RX = re.compile(
 MODULE_RX = re.compile(r"(?<![\w-])-m\s+([\w.]+)(?=\s|$)")
 
 #: **明知**盘上没有、但引用是对的：运行期状态文件 + 只在你自己机器上的本地配置。
-INTENTIONALLY_ABSENT = ("config/runtime.local.json", "config/delivery.local.json")
+INTENTIONALLY_ABSENT = (
+    "config/runtime.local.json",
+    "config/delivery.local.json",
+    # 内核改成可切换之后新增的两个「本机才有」的配置：
+    #   · model_profile.json：模型/上下文窗口/推理档（.example 才是模板，真文件 gitignore）；
+    #   · mcp/literature.json、mcp/browser.json：按阶段挂的 MCP（仓库里只有 .example）。
+    # 这三条在**新克隆**的机器上必然不存在，所以只能进白名单 —— 否则哨兵对所有人常红，
+    # 常红的哨兵等于没有（这条纪律见本文件开头）。
+    "config/model_profile.json",
+    "config/mcp/literature.json",
+    "config/mcp/browser.json",
+)
 ABSENT_PREFIXES = ("runtime/",)
 
 

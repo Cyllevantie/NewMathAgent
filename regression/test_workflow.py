@@ -28,8 +28,6 @@ def _compile_driver(path, source):
             names = [t.id for t in node.targets if isinstance(t, ast.Name)]
             if "ROOT" in names:
                 node.value = ast.Name(id="_test_driver_root", ctx=ast.Load())
-            if "CLAUDE" in names:
-                node.value = ast.parse("Path('fake-runner')", mode="eval").body
     return compile(ast.fix_missing_locations(tree), path, "exec")
 
 
@@ -90,6 +88,25 @@ class DemoOwnershipFingerprintTest(unittest.TestCase):
         self.assertNotEqual(self.s._output_digest(w), after[0])
 
 
+class ZCodeModeEnvironmentTests(unittest.TestCase):
+    """The driver accepts the ZCode-native yolo/edit modes from FMA_ZCODE_MODE."""
+
+    def _mode_for(self, configured):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+                os.environ, {"FMA_ZCODE_MODE": configured}):
+            return load_server(Path(directory)).ZCODE_MODE
+
+    def test_supported_modes_are_passed_through(self):
+        for configured in ("yolo", "edit"):
+            with self.subTest(mode=configured):
+                self.assertEqual(self._mode_for(configured), configured)
+
+    def test_legacy_or_unknown_modes_fall_back_to_yolo(self):
+        for configured in ("unsupported-mode", "invalid"):
+            with self.subTest(mode=configured):
+                self.assertEqual(self._mode_for(configured), "yolo")
+
+
 class WorkflowTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -133,38 +150,47 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotEqual(asyncio.run(self.s.run_stage(st)), "ok")
 
     def test_stage_agent_is_allowed_to_wait_for_its_subagents(self):
-        """门禁阶段必须能等自己的子 agent —— 不能被 CLI 的 600s 上限掐死。
-
-        3Modeling-review-gate / 10Math-proof-gate / 11Cross-question-check / 12Rubric-final 的 SKILL 都要求「并行 spawn N 个
-        独立子 agent」；Agent 工具默认后台运行，主 agent 的回合就结束在"等子 agent"处。
-        `claude -p` 默认只等 600s，到点打印「Background tasks still running after 600s;
-        terminating.」并**结束整个会话** —— 子 agent 被杀、报告从未写出，而进程 rc=0，
-        于是只留下 `执行第 1 次失败 rc=0 stalled=False artifact=False` 这个查不出原因的哑谜：
-        报告缺失被记成"阶段失败"，真因却在 CLI 的等待上限上。
-        """
+        """ZCode 原生等待后台子 agent，驱动把模式与该能力交给 worker。"""
         captured = {}
-        class FakePopen:
-            def __init__(self, cmd, **kw):
-                captured.update(kw.get("env") or {})
-                self.pid, self.returncode = 424242, 0
-                self.stdout = io.BytesIO(b"")
-            def wait(self):
-                return self.returncode
-        real = self.s.subprocess.Popen
-        self.s.subprocess.Popen = FakePopen
-        self.addCleanup(setattr, self.s.subprocess, "Popen", real)
-        sh = {"pid": None, "lines": [], "sid": "review", "last_out": 0.0, "tail": ""}
-        # 出站代理那条既有行为不能被这条改动顶掉：**API 主机**要被摘出代理（Clash 开/关都能连上）。
-        # 主机是**从 `ANTHROPIC_BASE_URL` 推**出来的，不是写死的厂商域名 —— 所以这里显式设一个
-        #   测试端点（见 test_proxy.py：换端点必须跟着换，硬编码 deepseek 会在换端点时静默失效）。
-        old = os.environ.get("ANTHROPIC_BASE_URL")
-        os.environ["ANTHROPIC_BASE_URL"] = "https://api.example-endpoint.test/anthropic"
-        self.addCleanup(lambda: os.environ.__setitem__("ANTHROPIC_BASE_URL", old) if old is not None
-                        else os.environ.pop("ANTHROPIC_BASE_URL", None))
-        self.s._claude_worker(["claude", "-p", "x"], sh)
-        self.assertEqual(captured.get("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"), "0",
-                         "未关掉 CLI 的后台等待上限：等子 agent 的阶段会被 600s 静默掐死")
-        self.assertIn("api.example-endpoint.test", captured.get("NO_PROXY", ""))
+
+        class FakeKernel:
+            name = "zcode"
+            display = "ZCode"
+            waits_for_background = True
+
+            def find_executable(self):
+                return "unused-zcode.exe"
+
+            def prepare(self, _spec):
+                return None
+
+            def build_argv(self, spec):
+                return ["unused-zcode.exe", "--prompt", spec.prompt]
+
+            def env_overrides(self, _spec):
+                return {}
+
+            def parse_line(self, _obj):
+                return None
+
+            def scan_content(self, _obj):
+                return []
+
+        kernel = FakeKernel()
+        self.s.kernel_mod.get_kernel = lambda: kernel
+        self.s.ZCODE_MODE = "yolo"
+        self.s._apply_proxy_policy = lambda *_args, **_kwargs: None
+        self.s._record_kernel_accounting = Mock()
+
+        def worker(_cmd, sh):
+            captured["mode"] = sh["kernel_spec"].mode
+            captured["waits_bg"] = sh["waits_bg"]
+            sh.update(pid=424242, rc=0, done=True)
+
+        self.s._kernel_worker = worker
+        result = asyncio.run(self.s._call("probe", "review"))
+        self.assertEqual(result, (0, "", False))
+        self.assertEqual(captured, {"mode": "yolo", "waits_bg": True})
 
     def assert_gate_rejected_without_delivering(self, sid, expect_in_reason):
         """门禁判否 ⇒ **不打包**，而且必须是**门禁**拦下的（不是驱动自己崩了）。
@@ -3233,68 +3259,15 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(self.s.state["run_completed"],
                         f"复用的一轮不该拿上一轮的台账去自检：{self.s.state.get('halt_reason')}")
 
-    def test_orphan_agent_reaper_only_kills_our_own_stale_agents(self):
-        """收容孤儿：只杀「登记过」**且**「命令行指向本工作区」的。
-
-        为什么需要：`taskkill /F` 杀**服务**时子进程不会被一起带走，孤儿会继续往 reports/
-        写 —— 孤儿 analysis 会与新起一轮的 analysis 并发改写同一份报告与题意契约。
-        为什么不能全杀：可能还开着**别的** claude 会话（比如 VSCode 扩展）——
-        它们的命令行里没有本工作区路径，必须放过。
-        """
-        q = self.root / "runtime/quality"
-        q.mkdir(parents=True, exist_ok=True)
-        (q / "stage_pids.json").write_text(json.dumps([111, 222, 333]), encoding="utf-8")
-        mine = str(self.root)
-        self.s._claude_processes = lambda: [
-            (111, f"claude.exe -p 你在工作区 {mine} 执行 literature"),   # 本工作区的孤儿 → 杀
-            (222, "claude.exe --input-format stream-json"),              # 别的会话 → 放过
-            (444, f"claude.exe -p {mine}"),                              # 没登记 → 放过
-        ]
-        killed = []
-        n = self.s._reap_orphan_agents(kill=killed.append)
-        self.assertEqual(n, 1)
-        self.assertEqual(killed, [111])
-        self.assertFalse((q / "stage_pids.json").exists(), "收完要清登记表")
-
-    def test_orphan_reaper_is_a_noop_without_a_registry(self):
-        self.assertEqual(self.s._reap_orphan_agents(kill=lambda p: None), 0)
-
-    def test_orphan_reaper_never_kills_the_process_that_calls_it(self):
-        """回收器**绝不能杀自己** —— 否则阶段 agent 一 import 本文件就把自己干掉。
-
-        `_register_stage_pid()` 把**正在跑的那个阶段 agent 自己**也登记在表里，
-        而回收器的匹配条件只有「pid 在表里」+「命令行含项目根」——两条它自己都满足。
-        现场表现：`rc=1`，无任何诊断（Windows 上被 taskkill /F 掉的进程退出码就是 1）。
-        此时 runtime/web_run.log 里 🧹 行号与 rc=1 行号相邻，可据此认定。
-        """
-        q = self.root / "runtime/quality"
-        q.mkdir(parents=True, exist_ok=True)
-        me = os.getpid()
-        (q / "stage_pids.json").write_text(json.dumps([me, 111]), encoding="utf-8")
-        mine = str(self.root)
-        self.s._claude_processes = lambda: [
-            (me,  f"claude.exe -p 你在 {mine} 执行 review"),   # 就是调用方自己 → 必须放过
-            (111, f"claude.exe -p 你在 {mine} 执行 review"),   # 真孤儿 → 杀
-        ]
-        killed = []
-        self.assertEqual(self.s._reap_orphan_agents(kill=killed.append), 1)
-        self.assertEqual(killed, [111])
-        self.assertNotIn(me, killed)
-
-    def test_importing_server_never_reaps_orphans(self):
-        """孤儿回收必须在「作为服务器启动」时跑，不能在模块级。
-
-        模块级的话，**任何** import 本文件的进程都会执行它，而门禁 SKILL 恰恰鼓励 agent
-        用「项目自带的门禁函数」自检（`from server import STAGES`）—— 于是 agent 自杀。
-        这里用「登记表有没有被消费掉」当探针：回收器第一件事就是 unlink 它。
-        """
+    def test_importing_server_does_not_consume_stage_pid_registry(self):
+        """导入驱动只为取常量/门禁函数时，不应清理运行时 PID 登记表。"""
         q = self.root / "runtime/quality"
         q.mkdir(parents=True, exist_ok=True)
         reg = q / "stage_pids.json"
         reg.write_text(json.dumps([999999]), encoding="utf-8")
         load_server(self.root)          # 等价于 agent 的 `from server import STAGES`
         self.assertTrue(reg.exists(),
-                        "import 触发了孤儿回收（登记表被消费）—— 调用它的 agent 会把自己杀掉")
+                        "import 不应消费运行时的阶段 PID 登记表")
 
     def test_stage_pid_registration_is_bounded_and_deduped(self):
         """登记表只留最近 50 个、且不重复 —— 它不该随运行次数无限增长。
@@ -4160,14 +4133,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.s._canon({3, 1, 2}, code_type), self.s._canon({2, 3, 1}, code_type))
         script = ("import sys; sys.path.insert(0, 'lib/web'); sys.argv=['x']; import server; "
                   "print(server._prompt_fingerprint(), server._gate_logic_fingerprint())")
-        # 这是全仓**唯一**一处跑真 server.py 的子进程（其余都走 `load_server` 的 AST 改写，
-        #   那会把 ROOT 与 CLAUDE 换掉）。而真 server.py 在 import 期就会 `_find_claude()`
-        #   —— 一台没装 VSCode Claude 扩展、PATH 里也没有 claude 的机器上它会 `SystemExit`
-        #   ⇒ 子进程 rc≠0、stdout 为空 ⇒ 最后那句 `assertTrue("")` 红。显式喂一个存在的路径
-        #   即可（`_find_claude` 只要求 `p.exists()`，不校验它是不是真 claude），
-        #   断言的内容（两个指纹跨进程一致）不受影响。
+        # 这是全仓唯一一处在子进程中导入真实 server.py 的测试。驱动导入不应
+        #   要求 ZCode CLI 已安装，因为这里只验证源码指纹的跨进程确定性。
         #   注意别去掉 `cwd=str(PROJECT)`：脚本里 `sys.path.insert(0,'lib/web')` 是相对路径。
-        env = {**os.environ, "WEBDRIVER_CLAUDE": sys.executable}
+        env = os.environ.copy()
         outs = {subprocess.run([sys.executable, "-c", script], cwd=str(PROJECT), env=env,
                                capture_output=True, text=True,
                                encoding="utf-8", errors="replace").stdout.strip()
@@ -4329,7 +4298,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertGreater(calls.count("audit"), 0)
 
     def test_instruction_change_marks_stale_instead_of_rerunning_expensive_stages(self):
-        """改「做法要求」（SKILL/规范/CLAUDE.md/注入指令）**不该**让贵的生产阶段从零重跑。
+        """改「做法要求」（SKILL/规范/AGENTS.md/注入指令）**不该**让贵的生产阶段从零重跑。
 
         若把产物类输入与指令类输入混在同一个 digest 里：改一个错别字 = 全链重跑
         （code 一步就是小时级），而且**人手工认证过的产物也会被一句话推翻** ——
@@ -4346,8 +4315,8 @@ class WorkflowTests(unittest.TestCase):
         asyncio.run(s.run_all())
         self.assertTrue(s.state["run_completed"], s.state["halt_reason"])
 
-        # 改一处**做法要求**：工作区说明（CLAUDE.md 在各阶段的 instructions 里）
-        (self.root / "CLAUDE.md").write_text("# 改了说明\n")
+        # 改一处**做法要求**：工作区说明（AGENTS.md 在各阶段的 instructions 里）
+        (self.root / "AGENTS.md").write_text("# 改了说明\n")
         calls.clear()
         asyncio.run(s.run_all())
         self.assertTrue(s.state["run_completed"], s.state["halt_reason"])
@@ -4426,7 +4395,7 @@ class WorkflowTests(unittest.TestCase):
         # 同时做两件事：① 改一处「做法要求」（门禁本会只标记不重跑）；
         # ② 打开 ⑤ 的问题契约地板（没有契约 ⇒ 必然失败），钉住
         #    「stale 近路不能吞机械地板」。交付配置一并改 ⑦ 的输入，顺带覆盖非门禁重跑。
-        (self.root / "CLAUDE.md").write_text("# 改了说明\n")
+        (self.root / "AGENTS.md").write_text("# 改了说明\n")
         (self.root / "config").mkdir(exist_ok=True)
         (self.root / "config/delivery.local.json").write_text(
             json.dumps({"output_dir": "", "problem_id": "2026A"}), encoding="utf-8")
@@ -4448,7 +4417,7 @@ class WorkflowTests(unittest.TestCase):
         self.install_successful_runner()
         s = self.s
         asyncio.run(s.run_all())
-        (self.root / "CLAUDE.md").write_text("# 改了说明\n")
+        (self.root / "AGENTS.md").write_text("# 改了说明\n")
         asyncio.run(s.run_all())
         self.assertIn("analysis", s.state["stale_instr"])
 
@@ -4457,7 +4426,7 @@ class WorkflowTests(unittest.TestCase):
                       "重启后标记丢了 —— 蓝条消失，而阶段还挂着「按旧要求交付」")
         self.assertEqual(s2.state["stages"]["analysis"], "done(stale-instr)")
         # 真正的不变量：反推出来的集合必须与链上当时算的**完全一致**。
-        #   （别拿「某个阶段不在里面」当守卫 —— `CLAUDE.md` 在每个阶段的 instructions 里，
+        #   （别拿「某个阶段不在里面」当守卫 —— `AGENTS.md` 在每个阶段的 instructions 里，
         #   改它之后**所有有回执的阶段**都该被标记，挑一个出来断言「不在」是错的。）
         self.assertEqual(set(s2.state["stale_instr"]), set(s.state["stale_instr"]),
                          "重启后反推的标记集合与链上算的不一致")
@@ -4475,7 +4444,7 @@ class WorkflowTests(unittest.TestCase):
         asyncio.run(s.run_all())
         self.assertTrue(s.state["run_completed"], s.state["halt_reason"])
 
-        (self.root / "CLAUDE.md").write_text("# 改了说明\n")
+        (self.root / "AGENTS.md").write_text("# 改了说明\n")
         calls.clear()
         asyncio.run(s.run_all())
         self.assertNotIn("write", calls,
@@ -4485,7 +4454,7 @@ class WorkflowTests(unittest.TestCase):
     def test_the_paper_is_not_rewritten_when_the_owner_is_only_instruction_stale(self):
         """改一条**共享的**做法要求之后，⑨ 不许整篇重写。
 
-        接管分支若用**整份** digest 判「拥有者（⑭/⑬）的回执有效」—— `CLAUDE.md`
+        接管分支若用**整份** digest 判「拥有者（⑭/⑬）的回执有效」—— `AGENTS.md`
         一变，拥有者自己的回执**也失配** ⇒ 接管必然落空 ⇒ ⑨ 整篇重写（小时级，且推翻
         下游的版式/返修成果）。判据改成「它的**产物**还没被动过」（只比事实半份）才堵得住。
 
@@ -4503,7 +4472,7 @@ class WorkflowTests(unittest.TestCase):
         asyncio.run(s.run_all())
         self.assertTrue(s.state["run_completed"], s.state["halt_reason"])
 
-        (self.root / "CLAUDE.md").write_text("# 改了说明\n")     # 共享的做法要求变了
+        (self.root / "AGENTS.md").write_text("# 改了说明\n")     # 共享的做法要求变了
         calls.clear()
         asyncio.run(s.run_all())
         self.assertNotIn("write", calls,
@@ -4515,7 +4484,7 @@ class WorkflowTests(unittest.TestCase):
         self.install_successful_runner()
         s = self.s
         asyncio.run(s.run_all())
-        (self.root / "CLAUDE.md").write_text("# 改了说明\n")
+        (self.root / "AGENTS.md").write_text("# 改了说明\n")
         asyncio.run(s.run_all())
         self.assertIn("analysis", s.state["stale_instr"])
         # 真的重跑 analysis（清掉它的回执 → 下一轮没有回执可复用 → 走正常执行路径）
@@ -5089,7 +5058,26 @@ class OvertimeLampTests(unittest.TestCase):
         s.STALL_SILENT = 1e9          # 只测**墙钟上限**那条路，别让假死抢戏
         s.STALL_CONN = 1e9
         s.state["retry_cap"]["code"] = cap_seconds
-        s._find_claude = lambda: Path("fake-runner")
+
+        class FakeKernel:
+            name = "zcode"
+            display = "ZCode"
+            waits_for_background = False
+
+            def find_executable(self):
+                return "fake-zcode"
+
+            def prepare(self, _spec):
+                return None
+
+            def build_argv(self, spec):
+                return ["fake-zcode", "--prompt", spec.prompt]
+
+            def env_overrides(self, _spec):
+                return {}
+
+        s.kernel_mod.get_kernel = FakeKernel
+        s._record_kernel_accounting = Mock()
         s._tree_cpu_seconds = lambda pid: None
         s._refresh_tcp = lambda: set()
         s._kill_tree = lambda pid: None
@@ -5101,7 +5089,7 @@ class OvertimeLampTests(unittest.TestCase):
             sh["rc"] = 0
             sh["done"] = True
 
-        s._claude_worker = fake_worker
+        s._kernel_worker = fake_worker
         return stop
 
     def _await_overtime(self, limit, timeout=8.0):
@@ -5411,9 +5399,11 @@ class ReadEndpointGuardTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.s = load_server(self.root)
         files = {
-            ".env": "ANTHROPIC_AUTH_TOKEN=supersecret\n",
+            ".env": "ZCODE_API_KEY=supersecret\n",
             ".git/config": "[core]\n",
-            ".claude/settings.json": "{}\n",
+            ".zcode/cli/config.json": "{}\n",
+            ".zcode/agents/review-math.md": "---\nname: review-math\n---\n",
+            "config/model_profile.json": "{}\n",
             "config/delivery.local.json": "{}\n",
             "runtime/effective_profile.json": "{}\n",
             "lib/secret.py": "SECRET = 1\n",
@@ -5447,7 +5437,8 @@ class ReadEndpointGuardTests(unittest.TestCase):
         return self.client.get("/api/read", params={"path": path}, headers=headers or None)
 
     def test_sensitive_paths_inside_the_workspace_are_refused(self):
-        for rel in (".env", ".git/config", ".claude/settings.json",
+        for rel in (".env", ".git/config", ".zcode/cli/config.json",
+                    ".zcode/agents/review-math.md", "config/model_profile.json",
                     "config/delivery.local.json", "runtime/effective_profile.json",
                     "lib/secret.py", "skills/x/SKILL.md", "regression/x.py",
                     "reports/.hidden"):
@@ -7284,7 +7275,7 @@ class ResultExitTests(unittest.TestCase):
     """主 agent 已交卷、后台 Workflow 还持有进程时，看门狗按正常完成收尾。
 
     这条判据防的是 2026-10-23 ⑧ 的 80 分钟空转：裁决 19:59 已落盘并输出最终答复，
-    19:26 起的 25-agent Workflow 还剩 5 个 verify；`claude -p` 不退，CPU 又有增量，
+    19:26 起的 25-agent Workflow 还剩 5 个 verify；ZCode CLI 不退，CPU 又有增量，
     假死判据（无输出且无 CPU）永远不响，自动延长每 10 分钟一次。
     """
 
@@ -7301,9 +7292,35 @@ class ResultExitTests(unittest.TestCase):
         os.utime(p, (mtime, mtime))
         return p
 
-    def test_stop_hook_summary_marks_the_turn_end(self):
+    def _run_zcode_worker_events(self, events):
+        class FakePopen:
+            pid = 987654
+            returncode = 0
+
+            def __init__(self, *_args, **_kwargs):
+                self.stdout = io.BytesIO(b"".join(
+                    (json.dumps(event) + "\n").encode("utf-8") for event in events))
+
+            def wait(self):
+                return self.returncode
+
+        real_popen = self.s.subprocess.Popen
+        real_register = self.s._register_stage_pid
+        self.s.subprocess.Popen = FakePopen
+        self.s._register_stage_pid = lambda _pid: None
+        self.addCleanup(setattr, self.s.subprocess, "Popen", real_popen)
+        self.addCleanup(setattr, self.s, "_register_stage_pid", real_register)
+        sh = {"pid": None, "rc": None, "tail": "", "done": False,
+              "stalled": False, "sid": "code", "last_out": time.time(),
+              "lines": [], "kernel": self.s.kernel_mod.ZCodeKernel(),
+              "kernel_env": {}}
+        self.s._kernel_worker(["zcode"], sh)
+        return sh
+
+    def test_turn_completed_marks_the_turn_end(self):
         sh = {"turn_end_at": 0.0, "result_seen": False}
-        self.s._note_stream_event({"type": "system", "subtype": "stop_hook_summary"}, sh)
+        self.s._note_stream_event({"type": "turn.completed", "sessionId": "main",
+                                   "payload": {"tokenCount": 12}}, sh)
         self.assertGreater(sh["turn_end_at"], 0)
         self.assertFalse(sh["result_seen"])
 
@@ -7313,41 +7330,79 @@ class ResultExitTests(unittest.TestCase):
         self.assertTrue(sh["result_seen"])
         self.assertGreater(sh["turn_end_at"], 0)
 
-    def test_the_stop_hook_marks_the_turn_end(self):
-        """实测流里是 hook_response + hook_event=Stop（不是 stop_hook_summary）。"""
+    def test_unknown_hook_events_do_not_mark_the_turn_end(self):
+        """ZCode Hook 细节事件不作为回合结束信号。"""
         sh = {"turn_end_at": 0.0, "result_seen": False}
         self.s._note_stream_event(
             {"type": "system", "subtype": "hook_response", "hook_event": "Stop"}, sh)
-        self.assertGreater(sh["turn_end_at"], 0)
-        self.assertFalse(sh["result_seen"])
-
-    def test_other_hook_events_do_not_mark_the_turn_end(self):
-        sh = {"turn_end_at": 0.0, "result_seen": False}
-        self.s._note_stream_event(
-            {"type": "system", "subtype": "hook_response", "hook_event": "PreToolUse"}, sh)
         self.assertEqual(sh["turn_end_at"], 0.0)
 
-    def test_a_subagent_stop_hook_is_ignored(self):
-        """只认主会话的 Stop；子 agent 的 hook 即使被转发也不能当成交卷。"""
+    def test_a_subagent_turn_completed_is_ignored(self):
+        """只认主会话的 turn.completed；子 agent 的回合结束不能当成交卷。"""
         sh = {"turn_end_at": 0.0, "result_seen": False, "session_id": "main"}
         self.s._note_stream_event(
-            {"type": "system", "subtype": "hook_response", "hook_event": "Stop",
-             "session_id": "sub"}, sh)
+            {"type": "turn.completed", "sessionId": "sub", "payload": {}}, sh)
         self.assertEqual(sh["turn_end_at"], 0.0)
         self.s._note_stream_event(
-            {"type": "system", "subtype": "hook_response", "hook_event": "Stop",
-             "session_id": "main"}, sh)
+            {"type": "turn.completed", "sessionId": "main", "payload": {}}, sh)
         self.assertGreater(sh["turn_end_at"], 0)
 
-    def test_a_subagent_stop_summary_is_ignored(self):
-        """stop_hook_summary 也要按 session_id 过滤；子 agent 的收尾不能清零主计时。"""
+    def test_a_subagent_turn_completed_does_not_change_the_main_turn_end(self):
+        """主会话结束时间不应被子 agent 的 turn.completed 更新。"""
         sh = {"turn_end_at": 0.0, "result_seen": False, "session_id": "main"}
         self.s._note_stream_event(
-            {"type": "system", "subtype": "stop_hook_summary", "session_id": "sub"}, sh)
+            {"type": "turn.completed", "sessionId": "sub", "payload": {}}, sh)
         self.assertEqual(sh["turn_end_at"], 0.0)
-        self.s._note_stream_event(
-            {"type": "system", "subtype": "stop_hook_summary", "session_id": "main"}, sh)
-        self.assertGreater(sh["turn_end_at"], 0)
+
+    def test_a_subagent_turn_failure_does_not_fail_the_main_call(self):
+        """ZCode 的 turn.failed 可能来自子 agent，必须先认出 turn.started 的主 session。"""
+        sh = {"turn_failed": False}
+        self.s._remember_main_session_event(
+            {"type": "turn.started", "sessionId": "main"}, sh)
+        note = self.s.kernel_mod.base.StreamNote(
+            self.s.kernel_mod.base.KIND_TURN_FAILED,
+            data={"session_id": "sub", "failure_message": "subagent error"})
+        self.s._absorb_note(note, sh)
+        self.assertEqual(sh["session_id"], "main")
+        self.assertFalse(sh["turn_failed"])
+        self.assertNotIn("turn_failure", sh)
+
+    def test_main_turn_failure_is_recorded_and_a_new_main_turn_clears_it(self):
+        sh = {"turn_failed": False}
+        self.s._remember_main_session_event(
+            {"type": "turn.started", "sessionId": "main"}, sh)
+        note = self.s.kernel_mod.base.StreamNote(
+            self.s.kernel_mod.base.KIND_TURN_FAILED,
+            data={"session_id": "main", "failure_message": "provider rejected request"})
+        self.s._absorb_note(note, sh)
+        self.assertTrue(sh["turn_failed"])
+        self.assertEqual(sh["turn_failure"], "provider rejected request")
+        self.s._remember_main_session_event(
+            {"type": "turn.started", "sessionId": "main"}, sh)
+        self.assertFalse(sh["turn_failed"])
+        self.assertNotIn("turn_failure", sh)
+
+    def test_child_turn_failed_does_not_turn_successful_process_into_failure(self):
+        sh = self._run_zcode_worker_events([
+            {"type": "turn.started", "sessionId": "main"},
+            {"type": "turn.failed", "sessionId": "child",
+             "payload": {"error": {"message": "subagent error"}}},
+        ])
+        self.assertTrue(sh["done"])
+        self.assertEqual(sh["session_id"], "main")
+        self.assertFalse(sh["turn_failed"])
+        self.assertEqual(sh["rc"], 0)
+
+    def test_main_turn_failed_forces_failure_when_process_exits_zero(self):
+        sh = self._run_zcode_worker_events([
+            {"type": "turn.started", "sessionId": "main"},
+            {"type": "turn.failed", "sessionId": "main",
+             "payload": {"error": {"message": "provider rejected request"}}},
+        ])
+        self.assertTrue(sh["done"])
+        self.assertTrue(sh["turn_failed"])
+        self.assertEqual(sh["rc"], 1)
+        self.assertIn("provider rejected request", sh["tail"])
 
     def test_a_panel_lock_blocks_the_early_exit(self):
         """⑨ 写后审稿：主 agent 先落稿、再开面板等子 agent —— 锁还在就不许收尾。"""
@@ -7373,12 +7428,13 @@ class ResultExitTests(unittest.TestCase):
         self.assertTrue(self.s._result_exit_ready("figreview", now - 800, sh, now))
 
     def test_a_resumed_turn_is_not_ready(self):
-        """面板等待：主 agent 回合结束后被后台通知唤醒过 → 不许杀。"""
+        """主 agent 回合结束后又开始说话 → 清除旧结束时间，不允许提前收尾。"""
         now = time.time()
         self._report(now - 30)
         sh = {"turn_end_at": now - 700, "last_out": now - 700, "result_seen": False,
               "session_id": "main"}
-        self.s._note_stream_event({"type": "assistant", "session_id": "main"}, sh)
+        note = self.s.kernel_mod.base.StreamNote(self.s.kernel_mod.base.KIND_MAIN_MESSAGE)
+        self.s._absorb_note(note, sh)
         self.assertFalse(self.s._result_exit_ready("figreview", now - 800, sh, now))
 
     def test_a_subagent_message_does_not_reset_the_turn(self):

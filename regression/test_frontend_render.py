@@ -30,13 +30,18 @@ def _run(fixture):
 
 
 class FrontendRenderTests(unittest.TestCase):
+    def test_reported_stage_costs_render_with_coverage(self):
+        """阶段用量徽章区分有回报、部分回报与未报告的费用。"""
+        rc, out = _run("frontend_cost_check.js")
+        self.assertEqual(rc, 0, "阶段成本徽章夹具失败：\n" + out[-1500:])
+
     def test_the_intake_panel_renders_balanced_and_complete(self):
         """确认页那几段真跑：四种输入下标签配平、不抛错、该有的都在、无机械残留。"""
         rc, out = _run("frontend_render_check.js")
         self.assertEqual(rc, 0, "确认页渲染夹具失败：\n" + out[-1500:])
 
-    def test_the_splash_gates_the_main_ui_and_the_1m_box_works(self):
-        """开屏页真跑：配好了才进主界面、没配好不建 SSE/不起轮询、勾选框把后缀写进模型框。"""
+    def test_the_splash_requires_zcode_provider_config_before_starting_main_ui(self):
+        """开屏页真跑：ZCode 配置可用后才进主界面；未配置时不建 SSE、不启动状态轮询。"""
         rc, out = _run("frontend_splash_check.js")
         self.assertEqual(rc, 0, "开屏页夹具失败：\n" + out[-1500:])
 

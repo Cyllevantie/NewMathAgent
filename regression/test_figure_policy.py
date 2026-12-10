@@ -982,6 +982,15 @@ class VendoredFigureCopyTests(unittest.TestCase):
         self.assertFalse(path.exists(),
                          "vendored 旧驱动副本不应留在 atlas_lib/web")
 
+    def test_vendored_claude_launcher_and_ui_are_removed(self):
+        web = PROJECT / "skills/research-figures/atlas/atlas_lib/web"
+        self.assertFalse((web / "claude_bin.py").exists(),
+                         "ZCode-only 项目不应打包 Claude CLI 查找器")
+        static = (web / "static/index.html").read_text(encoding="utf-8").lower()
+        for stale in ("claude code", "claude cli", "webdriver_claude",
+                      "anthropic_base_url", "anthropic_auth_token"):
+            self.assertNotIn(stale, static, stale)
+
     def test_atlas_charts_prefers_the_project_config(self):
         path = (PROJECT / "skills/research-figures/atlas/atlas_lib"
                 / "visualization/charts.py")

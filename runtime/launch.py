@@ -33,7 +33,7 @@ RUNTIME_CFG = ROOT / "config" / "runtime.local.json"
 LOG = ROOT / "runtime" / "web_run.log"
 SERVER = ROOT / "lib" / "web" / "server.py"
 DEFAULT_PORT = 8901
-# 起来之后等它答应多久（秒）。驱动 import 期要建 FastAPI、读回执、收容孤儿，
+# 起来之后等它答应多久（秒）。驱动 import 期要建 FastAPI 并读回执，
 # 冷启动几秒；装依赖不全时它会当场退出，这段等待就是给那种情况留的余地。
 STARTUP_WAIT = 60
 
@@ -103,7 +103,7 @@ def apply_python_dir():
 
     为什么必须做：stage SKILL 里有大量裸 `python ...` 命令（`run.ps1` 会拼 PATH，
     但 `run.bat` 走 launch.py 这条路）。只“换成项目解释器重跑”不够 —— 重跑出来的
-    驱动进程仍把原来的 PATH 传给 `claude`，阶段 agent 的 `python` 仍可能落到 base 环境。
+    驱动进程仍把原来的 PATH 传给 ZCode CLI，阶段 agent 的 `python` 仍可能落到 base 环境。
     """
     want = configured_python()
     if not want:
@@ -183,7 +183,7 @@ def main():
             "不要用系统 python 顶替。")
         return 2
 
-    # 已经在跑就别起第二个：同端口会抢，而且两条链同时写产物（见 CLAUDE.md）
+    # 已经在跑就别起第二个：同端口会抢，而且两条链同时写产物（见 AGENTS.md）
     state = driver_state(a.port)
     if state is not None:
         say(f"✔ 驱动**已经在跑**（{a.port}），不再起第二个。")
@@ -203,20 +203,6 @@ def main():
     python_dir = apply_python_dir()
     if python_dir:
         say(f"＋ 项目解释器目录已加进 PATH：{python_dir}")
-
-    # 项目技能注册：Claude Code 只从 .claude/skills 发现技能；源文件仍在 skills/。
-    #   生成失败不阻塞启动（阶段 agent 直接读 skills/<name>/SKILL.md），但要留一条可见日志。
-    if (ROOT / "skills").is_dir():
-        try:
-            sys.path.insert(0, str(Path(__file__).resolve().parent))
-            import sync_project_skills
-            issues = sync_project_skills.sync(str(ROOT), write=True)
-            if issues:
-                say("⚠ 项目技能注册未完成：" + "；".join(issues)[:500])
-            else:
-                say("＋ 项目技能已注册到 .claude/skills（源文件仍以 skills/ 为准）")
-        except Exception as exc:                # noqa: BLE001
-            say(f"⚠ 项目技能注册失败（不阻塞启动）：{type(exc).__name__}: {exc}")
 
     say(f"▶ 启动驱动：{SERVER.name} --port {a.port}")
     flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)   # 独立的窗口 ⇒ 它的日志看得见、
@@ -245,7 +231,7 @@ def main():
     if not ok:
         say(f"✗ {STARTUP_WAIT} 秒内没起来。可能的原因按概率排：")
         say("   ① 依赖没装全 —— 跑 `run.ps1 runtime/doctor.py`（或 python runtime/doctor.py）看缺什么")
-        say("   ② 没找到 claude —— 在 .env 里设 WEBDRIVER_CLAUDE=<claude 可执行文件完整路径>")
+        say("   ② 没找到 ZCode CLI —— 在 .env 里设 WEBDRIVER_ZCODE=<ZCode CLI 完整路径>")
         say("   ③ 端口被别的程序占了 —— 换一个：run.bat --port 8902")
         say(f"   ④ 驱动窗口里应该有原因；它最后写进日志的是：")
         t = tail(LOG)

@@ -10,7 +10,11 @@ from lib.web.stage_documents import StageDocumentError, derive_documents, valida
 
 
 PROJECT = Path(__file__).resolve().parents[1]
-DOCUMENTS = ("README.md", "docs/STAGE_CHAIN.md", "skills/0Start-mathmodel/SKILL.md", "CLAUDE.md", "AGENTS.md")
+#: 阶段读取表在 docs/READING_MAP.md，避免把账本混入工作区指令指纹。
+#: DOCUMENTS 前三个是**生成型**文档，后两个只校验。
+DOCUMENTS = ("README.md", "docs/STAGE_CHAIN.md", "skills/0Start-mathmodel/SKILL.md",
+             "AGENTS.md", "docs/READING_MAP.md")
+READING_MAP = "docs/READING_MAP.md"
 
 
 def stages():
@@ -135,24 +139,36 @@ class StageDocumentTests(unittest.TestCase):
                 lines[index] = row
             return "".join(lines)
 
-        self.change("CLAUDE.md", reverse)
+        self.change(READING_MAP, reverse)
         validate_reading_map(self.root, self.stages)
 
     def test_reading_map_rejects_bad_identity_unknown_and_duplicate(self):
-        original = (self.root / "CLAUDE.md").read_bytes()
+        original = (self.root / READING_MAP).read_bytes()
         for before, after, error in (("① literature", "② literature", "identity"),
                                      ("write（9Paper-writing）", "write（8Figure-gate）", "identity"),
                                      ("① literature", "① unknown", "unknown"),
                                      ("② analysis", "① literature", "duplicate")):
             with self.subTest(after=after):
-                (self.root / "CLAUDE.md").write_bytes(original)
-                self.change("CLAUDE.md", lambda text: text.replace(before, after, 1))
+                (self.root / READING_MAP).write_bytes(original)
+                self.change(READING_MAP, lambda text: text.replace(before, after, 1))
                 with self.assertRaisesRegex(StageDocumentError, error):
                     validate_reading_map(self.root, self.stages)
+
+    def test_reading_map_rejects_more_than_two_required_items(self):
+        self.change(READING_MAP, lambda text: text.replace(
+            "① literature | `skills/_references/math_modeling_norms.md`「模型大分类与选型速查」",
+            "① literature | 第一份；第二份；第三份", 1))
+        with self.assertRaisesRegex(StageDocumentError, "more than two required reading items"):
+            validate_reading_map(self.root, self.stages)
 
     def test_agents_must_reference_the_stage_ledger(self):
         self.change("AGENTS.md", lambda text: text.replace("docs/STAGE_CHAIN.md", "docs/OTHER.md"))
         with self.assertRaisesRegex(StageDocumentError, "AGENTS.*reference"):
+            validate_reading_map(self.root, self.stages)
+
+    def test_agents_must_reference_the_reading_map(self):
+        self.change("AGENTS.md", lambda text: text.replace(READING_MAP, "docs/OTHER.md"))
+        with self.assertRaisesRegex(StageDocumentError, "AGENTS.*READING_MAP"):
             validate_reading_map(self.root, self.stages)
 
 

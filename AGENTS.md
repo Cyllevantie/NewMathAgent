@@ -9,7 +9,7 @@
 ## 怎么开始
 
 1. 把赛题放好：`request/problem.md`（题面）、`request/attachments/`、`data/`。
-2. 运行总控 skill：让 Codex 读取并执行 `skills/0Start-mathmodel/SKILL.md`
+2. 运行总控 skill：让阶段 agent（内核见 `lib/web/kernel/`）读取并执行 `skills/0Start-mathmodel/SKILL.md`
    （或直接说"开始跑 1start"）。
 3. 按 `plan.md` + `todo.md` 顺序推进各阶段（阶段清单见 `docs/STAGE_CHAIN.md`）。
 
@@ -24,7 +24,7 @@
 - 串题残留 = 把整段流水线日志按词表粗扫，防上一赛题领域词泄漏进本次（换题回归哨兵）。**换新题后更新** `config/leak_words.json` 的 `leak_words`：把刚跑完那题的领域词 append 进去；当前题自己的领域词绝不加入。
 - 定时唤醒（cron/ScheduleWakeup）只在会话空闲触发、会被新消息顶掉；可靠兜底 = 链结束的后台通知，或随时喊一句"看下"手动查。
 
-> 每阶段该读哪些 docs：见 `CLAUDE.md` 的「阶段读取表（唯一权威）」（每阶段 ≤2 份）。 本节不重复。
+> 每阶段该读哪些 docs：见 `docs/READING_MAP.md` 的「阶段读取表（唯一权威）」（每阶段 ≤2 份）。本节不重复。
 
 ## 绝不许杀进程（硬红线，与"资源占用"无关）
 
@@ -48,12 +48,12 @@
   **那是正常的、不归你管**，不要去扫也不要杀。
 - 自己起的进程**跑飞了**（死循环/停不下来）也不能按名字杀：只按 pid（`taskkill /PID <你记下的>`），
   **不许 `/IM`、不许 `/T`**；拿不准就别杀，请人在面板上按 ⏹。
-- 看到"像是孤儿"的 python：**不要管** —— 驱动下次启动会自己收容（`_reap_orphan_agents`）。
+- 看到"像是孤儿"的 python：**不要管**。驱动不按进程名或启动期进程扫描来收容它们；阶段 PID 登记仅供暂停兜底路径识别当前驱动登记的阶段进程。
 - 阶段侧的唯一权威表述（含"跑飞了怎么办"的完整步骤）：`skills/_references/stage_discipline.md` 第七节。
 
 ## 后台 Workflow / 子 agent 必须收尾（硬红线）
 
-**`Workflow` 是后台任务：调用后它自己继续跑，你结束回合不会取消它。** `claude -p` 只有在
+**`Workflow` 是后台任务：调用后它自己继续跑，你结束回合不会取消它。** 阶段进程只有在
 所有后台任务结束后才退出 —— 交卷时还挂着后台 Workflow，阶段进程永远不退，驱动一直记作
 running，每 10 分钟自动延长一次，只能靠人按暂停。
 
@@ -124,12 +124,12 @@ check`，对象是提交件根不是产物根）。提交清单 `reports/SUBMISS
 
 ## 依赖
 
-- 运行于 Codex（当前模型为 DeepSeek）。
-- 阶段只读仓库 `skills/<name>/SKILL.md`；不依赖用户级技能或用户级模型配置。
-  Claude 驱动侧由 `_call` 的 `--setting-sources project,local` + `--strict-mcp-config`
-  强制隔离；项目技能投影由 `runtime/sync_project_skills.py --write` 生成。
+- 运行于 **ZCode CLI**（项目唯一阶段执行内核，见 `lib/web/kernel/README.md`；当前模型为 DeepSeek）。
+- 阶段只读仓库 `skills/<name>/SKILL.md`，根目录 `AGENTS.md` 是阶段指令入口，
+  ZCode 子 agent 角色定义在 `.zcode/agents/`。阶段使用隔离的 HOME、USERPROFILE、
+  ZCODE_DATA_BASE_DIR 与 provider 配置，避免混入用户级技能、MCP 或模型选择。
 - 写作排版依赖 xelatex；手动排障的 `writing_check.sh` 还依赖 bash（Git Bash），⑯ 截图依赖 Edge/Chromium。
   `runtime/doctor.py` 按 `config/environment.lock.json` 检查；drawio 缺失时
   `DRAWIO_REPORT.md` 必须记录 `renderer: matplotlib`。
 
-**改文档 ≠ 全链重跑**：驱动把阶段输入拆成两半 —— 「产物所依据的事实」（题面/数据/前序报告/code/结果）变了自动重做；「做法要求」（SKILL / `_references` / `CLAUDE.md` / 驱动注入指令）变了只标记不重跑（面板上一条蓝条，阶段上标「按旧要求交付」），由人决定要不要按新要求重来。门禁也走同一条路：驱动在字节层面分不清「改了错别字」与「改了判据」，所以不替人做这个判断；要按新判据重判就从该阶段重跑。事实（被审对象）变了仍旧自动重判 —— 那是「论文里的数与你交出去的代码不是一回事」的唯一防线。
+**改文档 ≠ 全链重跑**：驱动把阶段输入拆成两半 —— 「产物所依据的事实」（题面/数据/前序报告/code/结果）变了自动重做；「做法要求」（SKILL / `_references` / `AGENTS.md` / 驱动注入指令）变了只标记不重跑（面板上一条蓝条，阶段上标「按旧要求交付」），由人决定要不要按新要求重来。门禁也走同一条路：驱动在字节层面分不清「改了错别字」与「改了判据」，所以不替人做这个判断；要按新判据重判就从该阶段重跑。事实（被审对象）变了仍旧自动重判 —— 那是「论文里的数与你交出去的代码不是一回事」的唯一防线。

@@ -53,8 +53,8 @@ contribution** 用 `key_processing` / note 写成「关键处理X」；不能写
 
 1. 主 agent 先建 `_tmp/idea_panel/`，把题面、子问题拆解、Step 0 硬约束、**基线卡、失败模式清单**
    写进 `_tmp/idea_panel/brief.md`。子 agent 只读这份 brief，不读整个仓库。
-   （用 Write 直接写 `brief.md` 即可，它会自动建目录；不要依赖 PowerShell `New-Item`——
-   本次实测它在 `acceptEdits` 下会被拒绝，白费一轮。）
+   （用 Write 直接写 `brief.md` 即可，它会自动建目录；不要依赖 PowerShell `New-Item`，
+   试跑中该命令被执行环境拒绝过，白费一轮。）
    建好 brief 后，按 `../_references/stage_discipline.md` 八建 `.fma_panel_lock`；收齐候选后先删锁，再写正式报告。
 2. 用 Agent 工具启动 **4 个**子 agent（优先 `config/agents.json` 的
    `idea-mechanism` / `idea-data` / `idea-adversarial` / `idea-closure`；不可用时 general-purpose；
@@ -107,8 +107,7 @@ contribution** 用 `key_processing` / note 写成「关键处理X」；不能写
 - 不得违反 Step 0 的题面硬约束，不得编数据；
 - 采用前先做代价 / 收益判断：竞赛时间内能否实现、能否被 ③ 复核、④ 能否测出 delta；
 - 子 agent 只写 `_tmp/idea_panel/`，正式报告与台账只由主 agent 写。
-- 本机 headless `claude -p` 已实测可用 Agent 工具（2 个并行子 agent，约 32 s 全部完成）；
-  若你的 CLI 版本禁用，按第 5 条退回，不要因此判阶段失败。
+- 子 agent 是否可用取决于当前 ZCode CLI 环境；若不可用，按第 5 条退回，不要因此判阶段失败。
 
 ### Step 3.7: 评分与预注册（硬门槛，不是 1–5 分）
 

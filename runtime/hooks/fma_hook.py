@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""NewMathAgent 的 Claude Code hook：工具日志 + 写入后自检 + 面板期路径护栏。
+"""NewMathAgent 的 ZCode CLI hook：工具日志 + 写入后自检 + 面板期路径护栏。
 
-由 `.claude/settings.json` 在 PreToolUse / PostToolUse / SubagentStop / Stop 时调用。
+由阶段隔离配置在 PreToolUse / PostToolUse / Stop 时调用。
 只依赖标准库；任何异常都吞掉并 exit 0（PostToolUse 不能把一次成功写入变成失败）。
 PostToolUse 的自检失败用 `hookSpecificOutput.additionalContext` 回注给 agent，
 不阻断写入；普通 stdout 只进 transcript，agent 看不到。
@@ -16,7 +16,7 @@ import sys
 import time
 from pathlib import Path
 
-# Claude Code 通过 stdio 传 UTF-8 JSON；Windows 的 Python 默认 GBK，
+# ZCode CLI 通过 stdio 传 UTF-8 JSON；Windows 的 Python 默认 GBK，
 # 不显式改会把中文路径/命令读成代理字符，日志写入也会失败。
 for _stream in (sys.stdin, sys.stdout, sys.stderr):
     try:

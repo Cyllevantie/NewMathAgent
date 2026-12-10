@@ -6,28 +6,40 @@ server.py 忘了传 --agents，都要等阶段真跑起来才发现。这里只�
 """
 import json
 import re
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
+
+from lib.web.kernel import base, ZCodeKernel  # noqa: E402
 
 
 class MultiAgentConfigTests(unittest.TestCase):
-    def test_settings_hooks_point_to_existing_script(self):
-        data = json.loads((PROJECT / ".claude/settings.json").read_text(encoding="utf-8"))
-        hooks = data.get("hooks") or {}
-        for event in ("PreToolUse", "PostToolUse", "SubagentStop", "Stop"):
-            self.assertIn(event, hooks, event)
-        specs = [h for rule in hooks["PreToolUse"] for h in rule.get("hooks", [])]
-        self.assertTrue(specs)
-        # exec form：command 是可执行文件，args 用 CLAUDE_PROJECT_DIR 占位，
-        # 避免把绝对路径烤进 settings（换目录部署后 hook 会静默失效）。
-        self.assertTrue(any(str(h.get("command", "")).lower().endswith("python")
-                            for h in specs), specs)
-        self.assertTrue(any("${CLAUDE_PROJECT_DIR}" in " ".join(h.get("args", []))
-                            and "runtime/hooks/fma_hook.py" in " ".join(h.get("args", []))
-                            for h in specs), specs)
-        self.assertTrue((PROJECT / "runtime" / "hooks" / "fma_hook.py").is_file())
+    def test_zcode_hooks_use_the_project_hook_script(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            hook_script = root / "runtime/hooks/fma_hook.py"
+            hook_script.parent.mkdir(parents=True)
+            hook_script.write_text("# hook fixture\n", encoding="utf-8")
+            spec = base.CallSpec(prompt="probe", sid="review", cwd=root, root=root,
+                                 mode="edit")
+            hooks = ZCodeKernel._hook_config_static(spec)
+        self.assertTrue(hooks.get("enabled"))
+        events = hooks.get("events") or {}
+        for event in ("PreToolUse", "PostToolUse", "Stop"):
+            self.assertIn(event, events, event)
+            self.assertTrue(events[event], event)
+            self.assertTrue(all(
+                Path(entry["command"]).is_absolute()
+                and entry["type"] == "process"
+                and str(hook_script) in entry.get("args", [])
+                for rule in events[event] for entry in rule.get("hooks", [])), event)
+        self.assertNotIn("SubagentStop", events,
+                         "ZCode hook event set has no SubagentStop event")
 
     def test_agents_json_has_panel_roles(self):
         agents = json.loads((PROJECT / "config" / "agents.json").read_text(encoding="utf-8"))
@@ -73,13 +85,24 @@ class MultiAgentConfigTests(unittest.TestCase):
         self.assertIn("多 agent 面板的锁协议", text)
 
     def test_server_wires_agents_mcp_and_effort(self):
-        text = (PROJECT / "lib" / "web" / "server.py").read_text(encoding="utf-8")
-        self.assertIn('"--agents"', text)
-        self.assertIn("STAGE_MCP", text)
-        self.assertIn("--mcp-config", text)
-        self.assertIn("STAGE_EFFORT", text)
-        self.assertIn('"--effort"', text)
-        self.assertIn('env["FMA_STAGE"]', text)
+        """ZCode receives the mode, model, effort, MCP, and stage ownership inputs.
+
+        The role files are discovered through `.zcode/agents/`, and the mode is a
+        native ZCode option. Neither depends on a second kernel's argument adapter.
+        """
+        server = (PROJECT / "lib" / "web" / "server.py").read_text(encoding="utf-8")
+        self.assertIn("STAGE_MCP", server)
+        self.assertIn("STAGE_EFFORT", server)
+        self.assertIn("ZCODE_MODE", server)
+        self.assertIn('env["FMA_STAGE"]', server)
+        self.assertIn("kernel_mod.base.CallSpec", server)
+        self.assertIn("mode=ZCODE_MODE", server)
+        zcode = (PROJECT / "lib" / "web" / "kernel" / "zcode.py").read_text(encoding="utf-8")
+        self.assertIn('"--prompt"', zcode)
+        self.assertIn('"--mode"', zcode)
+        self.assertIn('stream-json', zcode)
+        self.assertIn("--disallowed-tools", zcode)
+        self.assertIn('spec.mode', zcode)
 
     def test_literature_mcp_config_is_pinned_and_portable(self):
         # `literature.json` is a local opt-in file and is gitignored; the
@@ -139,6 +162,40 @@ class MultiAgentConfigTests(unittest.TestCase):
         self.assertIn('if not os.environ.get("FMA_STAGE"):', text)
         self.assertIn("_clock_load()", text)
         self.assertIn("_load_pending()", text)
+
+
+
+class ZCodeAgentMirrorTests(unittest.TestCase):
+    """`.zcode/agents/*.md` 与 `config/agents.json` 的一一对应。
+
+    内核换到 ZCode 之后，子 agent 角色**不再**靠 `--agents` 注册，而是靠
+    `.zcode/agents/<角色>.md` 的 frontmatter（`docs/design/v2/tool/07-subagent.md`）。
+    两份清单一旦漂移，表现是「某个审查角色静默退化成 general-purpose」——
+    不报错，只是裁决变松，最难发现。
+    """
+
+    def test_registry_and_zcode_files_match(self):
+        agents = json.loads((PROJECT / "config" / "agents.json").read_text(encoding="utf-8"))
+        root = PROJECT / ".zcode" / "agents"
+        self.assertTrue(root.is_dir(), "缺少 .zcode/agents/（ZCode 内核找不到任何角色）")
+        files = {p.stem: p for p in root.glob("*.md")}
+        self.assertEqual(set(files), set(agents),
+                         "config/agents.json 与 .zcode/agents/ 的角色集合不一致")
+
+    def test_each_file_has_matching_frontmatter_and_prompt(self):
+        agents = json.loads((PROJECT / "config" / "agents.json").read_text(encoding="utf-8"))
+        for path in sorted((PROJECT / ".zcode" / "agents").glob("*.md")):
+            name = path.stem
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(role=name):
+                self.assertTrue(text.startswith("---"), "缺少 frontmatter")
+                # name 必须与文件名一致：ZCode 拿 frontmatter 的 name 当 subagent_type，
+                #   不一致时调用方按文件名写就找不到（静默退化）。
+                self.assertIn("name: " + name, text)
+                self.assertIn("description: ", text)
+                body = text.split("---", 2)[-1].strip()
+                self.assertEqual(body, agents[name]["prompt"].strip(),
+                                 "正文必须与 agents.json 的 prompt 逐字一致")
 
 
 if __name__ == "__main__":

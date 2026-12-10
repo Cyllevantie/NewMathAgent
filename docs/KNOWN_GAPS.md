@@ -31,7 +31,7 @@
 整份 digest 改成只比事实半份（`_taken_over_by`）。动机：⑨ 的产物是
 `paper/` + `paper_appendix/`，而 ⑩排版 与 ⑮按评分判词返修 都会合法改写它们 ⇒
 ⑨ 的 `outputs` 半份必然对自己的回执失配 ⇒ 走不到 `stale` 那条近路；
-而拿整份 digest 比「拥有者的回执有效」时，改一条共享的做法要求（`CLAUDE.md`）
+而拿整份 digest 比「拥有者的回执有效」时，改一条共享的做法要求（`AGENTS.md`）
 会让拥有者自己的回执也失效 ⇒ 接管必然落空 ⇒ ⑨ 整篇重写（小时级，且推翻下游成果）。
 
 缺口（修正后，比最初记的更大）：不是「`fix` 那一支没覆盖」，而是
@@ -47,7 +47,7 @@
    `after = lambda sid: (self.root/"paper/main.tex").write_text(...) if sid == "format" else None`
    ⇒ ⑨ 的 `outputs` 因此漂移 ⇒ 才到得了接管分支。
 2. 新增 `test_the_paper_is_not_rewritten_when_the_owner_is_only_instruction_stale`
-   （`regression/test_workflow.py`）：改 `CLAUDE.md` 后断言 `write` 不在 `calls` 里、
+   （`regression/test_workflow.py`）：改 `AGENTS.md` 后断言 `write` 不在 `calls` 里、
    且 `write` 在 `state["stale_instr"]` 里。
 3. 验了它是真守卫：把 `_taken_over_by` 桩回改之前的判据（只认 `format`、比整份 digest）
    ⇒ ⑨ 重跑 ⇒ 这条测试变红（改后 False / 改前 True）。
@@ -524,3 +524,71 @@ G12 关掉之后，一次"画法类 FAIL"的代价已从 2h51m 降到 ~50 min �
 
 `待修台账.md` 的 P1–P10 全部闭环（P1–P6、P8、P8b、P9、P10 早先已做；P7 即上表第 1 条）。
 其中 P5（流程图那个 L 形灰底块）的守卫在 `lib/visualization/quality.py::_edge_band_width`。
+---
+
+## G17 · 内核已切到 ZCode —— **已关闭**（2026-12-10：真机跑通成功回合）
+
+> 已关闭 —— 关闭方式与三条硬约束见下，别删。
+
+是什么（2026-12-10 更新）：本机装有 ZCode 桌面版，它自带真的 Agent CLI
+（`%LOCALAPPDATA%\Programs\ZCode\resources\glm\zcode.cjs`，v0.18.3），
+所以调用面**已经真机验过**：启动器发现、argv、事件信封、`turn.failed` 解析、builtin 配置注入全部跑通。
+
+**已关闭（2026-12-10）**：换成个人 provider（dashscope 的 deepseek-v4.1-flash-1017）后
+真机跑通了一次成功回合 —— 隔离 HOME、走我们自己的 prepare/env/argv/parse_line/_absorb_note/记账：
+
+```text
+exit 0 · kinds={text, usage, turn_end, result} · 正文「可以」
+sessionId sess_9e1ea47d-… · projection totalTokenCount=8700 contextWindow=200000
+cost.jsonl: tokens=8700 cost_usd=0.00131403 · sessions.json 落了 session_id
+```
+
+关闭过程中撞出的**三条硬约束**（都写进代码 + 用例了）：
+
+1. `defaultModelSelection.options` **不能为空** —— 带 `reasoningLevel` 时选择被采纳，
+   省略或给 `{}` 时被**静默丢弃**，CLI 退回 registry 顺序去打排在前面的内置 provider
+   （本机表现＝GLM 1309 套餐到期）。所以没配档位时要补默认档。
+2. **不能合成** provider 配置：合成的没有该模型的 `optionSpecs`/`inputFormat`，
+   CLI 判「模型不在 registry」⇒ 同样报 Select a model。要**复制用户那份**、只改选择与窗口。
+3. `contextWindow` 不能同时写进智能桶与手动桶（`rule-data-schema.ts:70-84` 的 superRefine
+   会让**整份**配置失效，症状仍是 Select a model）。
+
+**驱动侧也补齐了**（同日晚些时候，用 `server._call()` 直跑而非 probe）：
+
+```text
+rc=0 stalled=False 10.1s · tail=「可以可以」
+cost.jsonl: tokens=13459 context_window=200000 cost_usd=0.0022634
+sessions.json: {"intake": "sess_b91d91d8-…"}
+runtime/tool_calls.jsonl 末行: stage=intake event=Stop session=sess_b91d91d8-…
+```
+
+最后一行是关键：**hook 在隔离 HOME 下真的执行了**（用户级配置不走工作区信任闸门），
+并且 `FMA_STAGE` 与 session id 都拿到了 —— 之前 Hook 迁移一直只是「代码写了」。
+
+顺带修掉一个真回归：旧 worker 从来**没有**合并 `kern.env_overrides()`，
+所以隔离与 builtin 路径在驱动路径上一直没生效（症状是 exit 1 + 「无法定位
+Built-in Provider Config」，日志里看不出是驱动没传）。已修 + 加断言。
+
+仍未验的一格（比上面更窄）：`properties.contextWindow` 确实写进了配置，但
+`result.projection.contextWindow` 报的是 provider 的事实值（200000）—— 两者谁先用于
+自动压缩阈值**没验**，要一次长上下文实跑才能分辨。所以「选 500K 就真的按 500K 压缩」
+这句现在还**不能**宣称。
+
+附带踩到并已修进代码的两个坑：
+  · `ZCODE_BUILTIN_PROVIDER_CONFIG_FILE` 与 `ZCODE_PERSONAL_PROVIDER_CONFIG_FILE` 必须**同时**给
+    （provider-node/src/runtime-paths.ts:21-30），只给一个时 CLI 不报配置错，
+    而报 `Select a model before sending a message`；
+  · 缺 modelId/baseUrl 时不要隔离 —— 会写出「模型选不到」的半截配置，症状同上。
+用本地假 provider 绕过账号也不行：模型 registry 需要完整模型规则，手造规则仍被判选不到。
+另外换模型的三条路都试过且都不通（个人配置 defaultModelSelection / 手造 provider /
+ZCODE_MODEL+ZCODE_PROVIDER 旧环境变量），根因是 resolveInitialModelSelection 在
+configuredDefault 不可选时按 registry 顺序兜底，而 registry 里排前面的是内置 account provider；
+CLI 又没有 --model。⇒ 只能在 App/TUI 里选一次模型，或续订。
+
+源码构建与阶段 Hook 授权清单属于真机回合之前的历史待办。G17 的后续成功回合已验证桌面版 CLI 的驱动调用、Hook 与记账路径；当前仍待实测的是长上下文下 `contextWindow` 对自动压缩触发点的影响。
+
+> 2026-12-10 复核修订（换第三方中转站连不上的根因）：上述第 2 条误以为「不能合成 provider 配置」，核对 `zai-org/ZCode` 源码后确认真实根因是三处配置缺陷：① 合成/新增 `contextWindow` 时把残缺对象写进了全字段必填且 `.strict()` 的 `manualProviderModelRules`（触发 `decodeProviderConfigFile()` Zod 失败并清空整份配置），正确做法是写进稀疏桶 `providerModelRules`、`manualProviderModelRules` 留 `[]`；② 复用本机 provider 换模型时未把新 `modelId` 写入 `personalModelIds`（触发 `model-not-found`），且换不同域名中转站时未清旧 `templateId`；③ `_pick_reasoning_level` 传入了没有 `optionSpecs` 的 `providerRule`，且合成路径默认填 `"medium"`（但 `deepseek-v4.1-flash` 仅支持 `disabled/low/high/max`，兜底 `.*` 仅支持 `disabled/enabled`）。三处已一并修正，开屏页同步补齐 `provider.apiType` 协议选择。
+
+相关：G4（`_REFERENCES_USERS` 保守给全）在内核换成 ZCode 后**继续有效** —— 访问记录的依据
+还是历史会话 transcript；按 Issue #2 §3.4 的建议先不收紧。
+

@@ -144,7 +144,8 @@ class StageGenerationTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         for rel in ("lib/web/server.py", "lib/web/static/index.html", "README.md",
-                    "docs/STAGE_CHAIN.md", "skills/0Start-mathmodel/SKILL.md", "CLAUDE.md", "AGENTS.md"):
+                    "docs/STAGE_CHAIN.md", "skills/0Start-mathmodel/SKILL.md",
+                    "docs/READING_MAP.md", "AGENTS.md"):
             target = self.root / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(PROJECT / rel, target)
@@ -174,7 +175,7 @@ class StageGenerationTests(unittest.TestCase):
 
     def test_protected_source_and_workspace_rules_are_not_rewritten(self):
         before = {rel: (self.root / rel).read_bytes()
-                  for rel in ("lib/web/server.py", "CLAUDE.md", "AGENTS.md")}
+                  for rel in ("lib/web/server.py", "AGENTS.md")}
         catalog.sync(self.root, write=True)
         for rel, data in before.items():
             self.assertEqual((self.root / rel).read_bytes(), data, rel)

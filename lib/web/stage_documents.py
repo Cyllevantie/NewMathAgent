@@ -157,11 +157,15 @@ def derive_documents(root: Path, stages: list[dict]) -> dict[str, str]:
     return outputs
 
 
+#: 阶段读取表所在文件。表放在 docs/，避免把阶段目录编号混入阶段指令指纹。
+READING_MAP = "docs/READING_MAP.md"
+
+
 def validate_reading_map(root: Path, stages: list[dict]) -> None:
     """Validate the reading map as keyed responsibilities, independent of row order."""
-    relative = "CLAUDE.md"
+    relative = READING_MAP
     lines = _read(root, relative).splitlines(keepends=True)
-    start, end = _table_rows(lines, "| 阶段 | 必读（≤2） | 备注 |", relative)
+    start, end = _table_rows(lines, "| 阶段 | 核心必读（≤2份） | 备注 |", relative)
     catalog = {stage["id"]: (i, stage["skill"]) for i, stage in enumerate(stages)}
     seen = set()
     for line in lines[start:end]:
@@ -173,8 +177,15 @@ def validate_reading_map(root: Path, stages: list[dict]) -> None:
         if sid in seen:
             raise StageDocumentError(f"{relative}: duplicate reading-map stage: {sid}")
         seen.add(sid)
+        reading_items = [item.strip() for item in _cell(line, 1, relative)[2].split("；") if item.strip()]
+        if not reading_items:
+            raise StageDocumentError(f"{relative}: stage {sid} must list at least one required reading item")
+        if len(reading_items) > 2:
+            raise StageDocumentError(f"{relative}: stage {sid} has more than two required reading items")
         index, expected_skill = catalog[sid]
         if index >= len(_CIRCLES) or circle != _CIRCLES[index] or (skill and skill != expected_skill):
             raise StageDocumentError(f"{relative}: reading-map identity disagrees with catalog: {cell}")
-    if "docs/STAGE_CHAIN.md" not in _read(root, "AGENTS.md"):
-        raise StageDocumentError("AGENTS.md: missing docs/STAGE_CHAIN.md reference")
+    agents = _read(root, "AGENTS.md")
+    for reference in ("docs/STAGE_CHAIN.md", READING_MAP):
+        if reference not in agents:
+            raise StageDocumentError(f"AGENTS.md: missing {reference} reference")

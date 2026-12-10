@@ -7,7 +7,6 @@
 手法照 `test_intake.py`：用 `load_server` 把 ROOT 指到临时目录，**不碰真工作区**。
 """
 import asyncio
-import io
 import json
 import os
 import shutil
@@ -92,7 +91,7 @@ class StoreOutputDirTests(unittest.TestCase):
 
 
 _FRAMEWORK_MARKERS = ("lib/web/server.py", "skills/fixture/SKILL.md",
-                      "docs/fixture.md", "CLAUDE.md", "AGENTS.md")
+                      "docs/fixture.md", "AGENTS.md")
 _FRAMEWORK_CONTENT = "# 框架文件\n"
 
 
@@ -201,7 +200,7 @@ class WipeProblemTests(unittest.TestCase):
         self.assertEqual((r / "request/problem.md").read_text(encoding="utf-8"), "题面正文")
         self.assertTrue((r / "request/attachments/附件1.xlsx").is_file())
         self.assertEqual((r / "data/d.csv").read_text(encoding="utf-8"), "a,b\n1,2\n")
-        for rel in ("lib/web/server.py", "skills", "docs", "CLAUDE.md"):
+        for rel in ("lib/web/server.py", "skills", "docs", "AGENTS.md"):
             self.assertTrue((PROJECT / rel).exists(), f"框架本体 {rel} 不该被动")
         for rel in _FRAMEWORK_MARKERS:
             self.assertEqual((r / rel).read_text(encoding="utf-8"), _FRAMEWORK_CONTENT, rel)
@@ -411,7 +410,7 @@ class WipeEverythingTests(unittest.TestCase):
         """
         _seed_a_run_workspace(self.s)
         self.wipe()
-        for rel in ("lib/web/server.py", "skills", "docs", "CLAUDE.md", "AGENTS.md",
+        for rel in ("lib/web/server.py", "skills", "docs", "AGENTS.md",
                     "config/runtime.local.json", ".env", "2026A试跑示例/q1.py"):
             self.assertTrue((self.root / rel).exists(), f"{rel} 是项目自己的东西，不该被删")
         for rel in _FRAMEWORK_MARKERS:
@@ -691,7 +690,7 @@ class IntakeProposalTypeTests(unittest.TestCase):
 
 
 class ModelConfigWriteTests(unittest.TestCase):
-    """写 `.env` 这条路：**里面是唯一一份密钥**，所以每条边界都要钉住。"""
+    """ZCode 模型配置写入 `.env` 时保留其他设置并安全处理密钥。"""
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -701,45 +700,45 @@ class ModelConfigWriteTests(unittest.TestCase):
         self.env = self.root / ".env"
 
     def test_it_keeps_every_other_line(self):
-        """只动指定的键，其余行（注释、FMA_* 旋钮、WEBDRIVER_*）一字不动。"""
-        self.env.write_text("# 注释\nFMA_API_PROXY=auto\nANTHROPIC_MODEL=old\nexport ANTHROPIC_BASE_URL=https://a\n",
-                            encoding="utf-8")
-        wrote = self.s._write_dotenv_keys({"ANTHROPIC_MODEL": "new", "ANTHROPIC_AUTH_TOKEN": "tok"})
+        """更新 ZCode 密钥时保留注释、运行旋钮与 CLI 路径。"""
+        self.env.write_text(
+            "# 注释\nFMA_API_PROXY=auto\nZCODE_API_KEY=old\n"
+            "export WEBDRIVER_ZCODE=C:/tools/zcode.exe\n",
+            encoding="utf-8")
+        wrote = self.s._write_dotenv_keys({"ZCODE_API_KEY": "new"})
         text = self.env.read_text(encoding="utf-8")
         self.assertIn("# 注释", text)
         self.assertIn("FMA_API_PROXY=auto", text)
-        self.assertIn("ANTHROPIC_MODEL=new", text)
-        self.assertIn("ANTHROPIC_AUTH_TOKEN=tok", text)
-        self.assertNotIn("ANTHROPIC_MODEL=old", text)
-        self.assertIn("export ANTHROPIC_BASE_URL=https://a", text, "带 export 的行要保持原样")
-        self.assertEqual(wrote, ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_MODEL"])
+        self.assertIn("ZCODE_API_KEY=new", text)
+        self.assertNotIn("ZCODE_API_KEY=old", text)
+        self.assertIn("export WEBDRIVER_ZCODE=C:/tools/zcode.exe", text,
+                      "未修改的 ZCode CLI 路径应保持原样")
+        self.assertEqual(wrote, ["ZCODE_API_KEY"])
 
     def test_a_value_with_a_newline_is_refused(self):
         """值里含换行 ⇒ 抛错，**一个字节都不许写**。
 
-        不拦的话，一个换行就能在 `.env` 里伪造出任意配置键 —— 比如注入
-        `WEBDRIVER_CLAUDE=<任意 exe>`，而下次启动 `_find_claude()` 指哪用哪。
+        不拦的话，一个换行就能在 `.env` 里伪造出任意配置键，比如替换 `WEBDRIVER_ZCODE`。
         """
-        before = b"ANTHROPIC_MODEL=old\n"
+        before = b"ZCODE_API_KEY=old\n"
         self.env.write_bytes(before)
         with self.assertRaises(ValueError):
-            self.s._write_dotenv_keys({"ANTHROPIC_AUTH_TOKEN": "t\nWEBDRIVER_CLAUDE=C:/evil.exe"})
+            self.s._write_dotenv_keys({"ZCODE_API_KEY": "t\nWEBDRIVER_ZCODE=C:/evil.exe"})
         self.assertEqual(self.env.read_bytes(), before, ".env 被改动了")
 
     def test_all_line_breaks_are_refused_not_just_crlf(self):
         """判据必须与**读取端**同一套：`_load_dotenv` 用 `text.splitlines()` 切行，
         而 `str.splitlines()` 认的不止 `\\r\\n` —— 还有 `\\x0b \\x0c \\x1c \\x1d \\x1e \\x85 \\u2028 \\u2029`。
 
-        只挡 `\\r\\n` 时，值里塞一个 `\\x0c` 照样能在 `.env` 里伪造出 `WEBDRIVER_CLAUDE=…`
-        那样的**独立键**（下次启动 `_find_claude()` 指哪用哪，每个阶段跑那个 exe）。
+        只挡 `\\r\\n` 时，值里塞一个 `\\x0c` 照样能在 `.env` 里伪造出 `WEBDRIVER_ZCODE=…`。
         """
         for ch in ("\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", " ", " ",
                    "\r", "\n"):
             with self.subTest(break_char=hex(ord(ch))):
-                before = b"ANTHROPIC_MODEL=old\n"
+                before = b"ZCODE_API_KEY=old\n"
                 self.env.write_bytes(before)
                 with self.assertRaises(ValueError):
-                    self.s._write_dotenv_keys({"ANTHROPIC_AUTH_TOKEN": f"t{ch}WEBDRIVER_CLAUDE=x"})
+                    self.s._write_dotenv_keys({"ZCODE_API_KEY": f"t{ch}WEBDRIVER_ZCODE=x"})
                 self.assertEqual(self.env.read_bytes(), before)
 
     def test_it_does_not_truncate_when_the_read_fails(self):
@@ -748,18 +747,18 @@ class ModelConfigWriteTests(unittest.TestCase):
         当成空文件继续写（`except (OSError, UnicodeError): lines = []`）会把整个 `.env`
         截成三行，别的配置全没了，还回一句"已保存"。这里用一个**非法 UTF-8** 的文件模拟读不出来。
         """
-        self.env.write_bytes(b"ANTHROPIC_MODEL=old\n\xff\xfe\x00garbage\n")
+        self.env.write_bytes(b"ZCODE_API_KEY=old\n\xff\xfe\x00garbage\n")
         with self.assertRaises((ValueError, UnicodeError, OSError)):
-            self.s._write_dotenv_keys({"ANTHROPIC_MODEL": "new"})
+            self.s._write_dotenv_keys({"ZCODE_API_KEY": "new"})
         self.assertIn(b"\xff\xfe", self.env.read_bytes(), "原文件被动过了")
 
     def test_the_write_is_atomic_and_keeps_the_bom(self):
         """写完不留临时文件；原文件有 BOM 就带回去（`utf-8-sig` 读会把它吃掉）。"""
-        self.env.write_bytes("\ufeffANTHROPIC_MODEL=old\n".encode("utf-8"))
-        self.s._write_dotenv_keys({"ANTHROPIC_MODEL": "new"})
+        self.env.write_bytes("\ufeffZCODE_API_KEY=old\n".encode("utf-8"))
+        self.s._write_dotenv_keys({"ZCODE_API_KEY": "new"})
         raw = self.env.read_bytes()
         self.assertTrue(raw.startswith(b"\xef\xbb\xbf"), "BOM 丢了")
-        self.assertIn(b"ANTHROPIC_MODEL=new", raw)
+        self.assertIn(b"ZCODE_API_KEY=new", raw)
         self.assertEqual([p.name for p in self.root.glob(".env.*.tmp")], [], "残留了临时文件")
 
     def test_the_round_trip_through_load_dotenv_works(self):
@@ -770,9 +769,11 @@ class ModelConfigWriteTests(unittest.TestCase):
         不摘掉的话它会把新值静默挡回去，测出来的是"没生效"，看着像产品 bug，其实是测试没摆对
         场景（VSCode 集成终端起驱动就是这个情形）。
         """
-        self.env.write_text("ANTHROPIC_BASE_URL=https://old\n", encoding="utf-8")
-        self.s._write_dotenv_keys({"ANTHROPIC_BASE_URL": "https://new", "ANTHROPIC_MODEL": "m[1m]"})
-        keys = ("ANTHROPIC_MODEL", "ANTHROPIC_BASE_URL")
+        self.env.write_text("ZCODE_API_KEY=old-secret\nWEBDRIVER_ZCODE=C:/old/zcode.exe\n",
+                            encoding="utf-8")
+        self.s._write_dotenv_keys({"ZCODE_API_KEY": "new-secret",
+                                   "WEBDRIVER_ZCODE": "C:/new/zcode.exe"})
+        keys = ("ZCODE_API_KEY", "WEBDRIVER_ZCODE")
         saved = {k: os.environ.pop(k, None) for k in keys}
 
         def _restore():                      # 严格还原：原来没有的也要摘掉，别漏给别的用例
@@ -784,130 +785,447 @@ class ModelConfigWriteTests(unittest.TestCase):
         # `_load_dotenv` 的契约是"**把值设进 `os.environ`**"（返回值只是键名清单）⇒ 断言环境
         written, bad = self.s._load_dotenv(self.env)
         self.assertEqual(bad, [])
-        self.assertIn("ANTHROPIC_MODEL", written)
-        self.assertEqual(os.environ.get("ANTHROPIC_MODEL"), "m[1m]")
-        self.assertEqual(os.environ.get("ANTHROPIC_BASE_URL"), "https://new")
+        self.assertEqual(set(written), set(keys))
+        self.assertEqual(os.environ.get("ZCODE_API_KEY"), "new-secret")
+        self.assertEqual(os.environ.get("WEBDRIVER_ZCODE"), "C:/new/zcode.exe")
 
 
-class ModelConfigReachesClaudeTests(unittest.TestCase):
-    """模型三键必须**随命令行**递进去 —— 只放子进程 env 是无效的。
-
-    2026-10-04 实测：把 `ANTHROPIC_BASE_URL` 指到一个本地监听再 spawn `claude -p`，
-    它**一个请求都不发**、照样把话答完 —— 用的是 `~/.claude/settings.json` 的 `env` 那套。
-    后果：开屏页填的钥匙/.env 里那把钥匙从头到尾没被用过，而「测试连接」照样「连通正常」、
-    链也照样出结果（走的是别的凭据）。命令行 `--settings` 是压得过它的那条通道：
-    同一把令牌从那里递，请求头上才真是它。
-
-    每条正题都配一条对照组 —— 少了它们，一个无条件塞 `--settings` 的实现也能全绿，
-    而那种实现会把"订阅/登录态用户"的凭据顶掉。
-    """
-
-    MODEL_KEYS = ("ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_MODEL")
-
+class ZCodeModelProfileTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        (self.root / "config").mkdir()
         self.s = load_server(self.root)
-        self.captured = {}
+        self.profile = {
+            "isolate": True,
+            "provider": {"providerId": "fma", "providerName": "FMA",
+                         "apiType": "anthropic-messages", "baseUrl": "https://api.real.test/v1",
+                         "apiKeyEnv": "ZCODE_API_KEY"},
+            "modelId": "model-real", "contextWindow": 500000,
+        }
 
-        captured = self.captured
+    def test_model_profile_opens_the_zcode_gate_without_echoing_credentials(self):
+        (self.root / "config" / "model_profile.json").write_text(
+            json.dumps(self.profile), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"USERPROFILE": str(self.root),
+                                          "ZCODE_API_KEY": "sk-zcode"}, clear=False):
+            status = self.s._model_config_status()
+        self.assertTrue(status["configured"])
+        self.assertEqual(status["kernel"], "zcode")
+        self.assertEqual(status["source"], "model_profile")
+        self.assertEqual(status["api_key_env"], "ZCODE_API_KEY")
+        self.assertTrue(status["api_key_present"])
+        self.assertNotIn("SECRET", json.dumps(status))
+        self.assertNotIn("sk-zcode", json.dumps(status))
 
-        class FakePopen:
-            def __init__(self, cmd, **kw):
-                captured["cmd"] = list(cmd)
-                self.pid, self.returncode = 424242, 0
-                self.stdout = io.BytesIO(b"")
+    def test_example_profile_is_not_enough_to_open_the_zcode_gate(self):
+        example = dict(self.profile, modelId="example-model")
+        example["provider"] = dict(self.profile["provider"], baseUrl="https://api.example.com")
+        (self.root / "config" / "model_profile.json.example").write_text(
+            json.dumps(example), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"USERPROFILE": str(self.root),
+                                          "ZCODE_API_KEY": "sk-zcode"}, clear=False):
+            status = self.s._model_config_status()
+        self.assertFalse(status["configured"])
+        self.assertTrue(any("占位值" in item for item in status["missing"]))
 
-            def wait(self):
-                return self.returncode
+    def test_profile_save_persists_endpoint_and_key_without_echoing_the_key(self):
+        (self.root / "config" / "model_profile.json.example").write_text(
+            json.dumps(self.profile), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"USERPROFILE": str(self.root),
+                                          "ZCODE_API_KEY": ""}, clear=False):
+            result = asyncio.run(self.s.set_model_profile(self.s.ModelProfileReq(
+                model="model-new", context_window=500000,
+                provider_base_url="https://new.provider.test/v1", api_key="sk-new-key")))
+        saved = json.loads((self.root / "config" / "model_profile.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["modelId"], "model-new")
+        self.assertEqual(saved["provider"]["baseUrl"], "https://new.provider.test/v1")
+        self.assertEqual(saved["provider"]["apiKeyEnv"], "ZCODE_API_KEY")
+        self.assertIn("ZCODE_API_KEY=sk-new-key", (self.root / ".env").read_text(encoding="utf-8"))
+        self.assertNotIn("SECRET", json.dumps(result))
+        self.assertNotIn("sk-new-key", json.dumps(result))
 
-        real = self.s.subprocess.Popen
-        self.s.subprocess.Popen = FakePopen
-        self.addCleanup(setattr, self.s.subprocess, "Popen", real)
+    def test_context_window_can_be_cleared_to_follow_model_default(self):
+        profile_path = self.root / "config" / "model_profile.json"
+        profile_path.write_text(json.dumps(self.profile), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"USERPROFILE": str(self.root)}, clear=False):
+            asyncio.run(self.s.set_model_profile(self.s.ModelProfileReq(context_window=500000)))
+            asyncio.run(self.s.set_model_profile(self.s.ModelProfileReq(context_window=None)))
+        saved = json.loads(profile_path.read_text(encoding="utf-8"))
+        self.assertIsNone(saved["contextWindow"])
 
-    def _set_env(self, values):
-        """把三个键设成 `values`（没列的一律清掉），跑完还原。"""
-        for k in self.MODEL_KEYS:
-            old = os.environ.get(k)
-            self.addCleanup(lambda k=k, old=old: os.environ.__setitem__(k, old)
-                            if old is not None else os.environ.pop(k, None))
-            os.environ.pop(k, None)
-        os.environ.update(values)
+    def test_invalid_api_key_does_not_partially_write_profile_or_dotenv(self):
+        profile_path = self.root / "config" / "model_profile.json"
+        original_profile = json.dumps(self.profile)
+        profile_path.write_text(original_profile, encoding="utf-8")
+        dotenv = self.root / ".env"
+        original_dotenv = "ZCODE_API_KEY=before\nKEEP=this\n"
+        dotenv.write_text(original_dotenv, encoding="utf-8")
+        with self.assertRaises(self.s.HTTPException) as cm:
+            asyncio.run(self.s.set_model_profile(self.s.ModelProfileReq(
+                model="partial-model",
+                api_key="key-value\nWEBDRIVER_ZCODE=C:/unexpected/zcode.exe")))
+        self.assertEqual(cm.exception.status_code, 400)
+        self.assertEqual(profile_path.read_text(encoding="utf-8"), original_profile)
+        self.assertEqual(dotenv.read_text(encoding="utf-8"), original_dotenv)
 
-    def _spawn(self):
-        sh = {"pid": None, "lines": [], "sid": "review", "last_out": 0.0, "tail": ""}
-        self.s._claude_worker(["claude", "-p", "x"], sh)
-        return self.captured["cmd"]
+    def test_profile_write_failure_restores_dotenv(self):
+        profile_path = self.root / "config" / "model_profile.json"
+        original_profile = json.dumps(self.profile)
+        profile_path.write_text(original_profile, encoding="utf-8")
+        dotenv = self.root / ".env"
+        original_dotenv = "ZCODE_API_KEY=before\nKEEP=this\n"
+        dotenv.write_text(original_dotenv, encoding="utf-8")
+        real_replace = os.replace
 
-    def _settings_env(self, cmd):
-        self.assertIn("--settings", cmd,
-                      "没把模型配置递给 claude —— 它会用用户级 settings 里那套，"
-                      "`.env`/开屏页填的钥匙等于没填")
-        return json.loads(cmd[cmd.index("--settings") + 1])["env"]
+        def fail_profile_replace(src, dst):
+            if Path(dst) == profile_path:
+                raise OSError("simulated model_profile replace failure")
+            return real_replace(src, dst)
 
-    def test_the_three_keys_ride_along_in_settings(self):
-        cfg = {"ANTHROPIC_BASE_URL": "https://api.probe.test/anthropic",
-               "ANTHROPIC_AUTH_TOKEN": "sk-probe-not-a-real-key",
-               "ANTHROPIC_MODEL": "probe-model[1M]"}
-        self._set_env(cfg)
-        self.assertEqual(self._settings_env(self._spawn()), cfg)
+        with mock.patch.dict(os.environ, {"ZCODE_API_KEY": "before"}, clear=False), \
+             mock.patch.object(self.s.os, "replace", side_effect=fail_profile_replace):
+            with self.assertRaises(self.s.HTTPException) as cm:
+                asyncio.run(self.s.set_model_profile(self.s.ModelProfileReq(
+                    model="new-model", api_key="new-api-key")))
+            self.assertEqual(os.environ["ZCODE_API_KEY"], "before")
+        self.assertEqual(cm.exception.status_code, 500)
+        self.assertEqual(profile_path.read_text(encoding="utf-8"), original_profile)
+        self.assertEqual(dotenv.read_text(encoding="utf-8"), original_dotenv)
 
-    def test_only_the_configured_keys_are_passed(self):
-        """有令牌时只带配过的键 —— 不许编出一个空端点/空模型名塞给人家。"""
-        self._set_env({"ANTHROPIC_AUTH_TOKEN": "sk-probe-not-a-real-key",
-                       "ANTHROPIC_MODEL": "probe-model[1M]"})
-        self.assertEqual(self._settings_env(self._spawn()),
-                         {"ANTHROPIC_AUTH_TOKEN": "sk-probe-not-a-real-key",
-                          "ANTHROPIC_MODEL": "probe-model[1M]"})
+    def test_profile_save_writes_dotenv_before_updating_process_environment(self):
+        real_write = self.s._write_dotenv_keys
 
-    def test_a_logged_in_user_keeps_their_own_credentials(self):
-        """对照组①：一个键都没配 ⇒ **不许**塞 `--settings`。
+        def write_before_environment_update(values):
+            self.assertEqual(os.environ.get("ZCODE_API_KEY"), "before")
+            return real_write(values)
 
-        订阅/登录态用户靠 claude 自己的凭据跑；塞一份空 env 进去等于把人家的登录顶掉
-        —— 那是"修好了 A 弄坏了 B"。
-        """
-        self._set_env({})
-        self.assertNotIn("--settings", self._spawn())
+        with mock.patch.dict(os.environ, {"ZCODE_API_KEY": "before"}, clear=False), \
+             mock.patch.object(self.s, "_write_dotenv_keys",
+                               side_effect=write_before_environment_update) as write_dotenv:
+            result = asyncio.run(self.s.set_model_profile(self.s.ModelProfileReq(
+                model="saved-model", provider_base_url="https://saved.provider.test/v1",
+                api_key="new-api-key")))
 
-    def test_no_token_means_no_interference(self):
-        """对照组②：只填了端点和模型名、**没有令牌** ⇒ 同样不插手。
+            write_dotenv.assert_called_once_with({"ZCODE_API_KEY": "new-api-key"})
+            self.assertEqual(os.environ["ZCODE_API_KEY"], "new-api-key")
+        self.assertTrue(result["ok"])
+        self.assertNotIn("new-api-key", json.dumps(result))
 
-        从仓库克隆下来还没配 `.env` 的人正落在这一档（仓库里那份 `.env` 的令牌就是空的）：
-        强指端点而不给令牌只会把本来能跑的他顶成 401。判定"配没配"的那把尺子是**令牌**。
-        """
-        self._set_env({"ANTHROPIC_BASE_URL": "https://api.probe.test/anthropic",
-                       "ANTHROPIC_MODEL": "probe-model[1M]"})
-        self.assertNotIn("--settings", self._spawn())
+    def test_user_provider_boot_profile_shows_effective_model_and_provider(self):
+        example = dict(self.profile, modelId="example-model")
+        example["provider"] = dict(self.profile["provider"], baseUrl="https://api.example.com")
+        (self.root / "config" / "model_profile.json.example").write_text(
+            json.dumps(example), encoding="utf-8")
+        personal = self.root / ".zcode" / "v2" / "provider_config.json"
+        personal.parent.mkdir(parents=True)
+        personal.write_text(json.dumps({"config": {
+            "providerConfigRules": {"providerRules": [{"providerId": "personal-id",
+                "providerName": "Personal Provider", "config": {
+                    "api": {"type": "openai-chat-completions", "baseUrl": "https://personal.test/v1"},
+                    "access": {"apiKey": "personal-secret"}}}]},
+            "modelConfigRules": {"providerModelRules": [{"providerId": "personal-id",
+                "modelId": "personal-model", "config": {"properties": {"contextWindow": 900000}}}]},
+            "defaultModelSelection": {"providerId": "personal-id", "modelId": "personal-model",
+                                      "options": {"reasoningLevel": "high"}}}}), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"USERPROFILE": str(self.root)}, clear=False):
+            result = asyncio.run(self.s.get_model_profile())
+        self.assertTrue(Path(result["source"]).as_posix().endswith("config/model_profile.json.example"))
+        self.assertEqual(result["model"], "personal-model")
+        self.assertEqual(result["provider_id"], "personal-id")
+        self.assertEqual(result["provider_name"], "Personal Provider")
+        self.assertEqual(result["api_type"], "openai-chat-completions")
+        self.assertEqual(result["provider_base_url"], "https://personal.test/v1")
+        self.assertEqual(result["context_window"], 900000)
 
-    def test_the_test_button_also_passes_them(self):
-        """「测试连接」走的是**另一个 spawn 口**（`subprocess.run`），必须同样带上。
+    def test_readonly_callback_dispatches_to_zcode_without_async_mismatch(self):
+        with mock.patch.object(self.s, "_run_zcode_prompt",
+                               return_value={"ok": True, "reply": "审查结果"}) as run:
+            result = self.s._call_readonly("请只读审查")
+        self.assertEqual(result, "审查结果")
+        run.assert_called_once_with("请只读审查", timeout=90, sid_prefix="readonly", readonly=True)
 
-        那个按钮测的就是"我刚填的这组能不能用"；不带 `--settings` 的话，它测的其实是
-        claude 自己 settings 里那套 —— 于是**填什么都会「连通正常」**，
-        正是用户看到的那一幕。
-        """
-        ran = {}
+    def test_zcode_connection_test_uses_the_prepared_profile_endpoint(self):
+        self.profile["provider"]["apiKeyEnv"] = "ZCODE_API_KEY"
+        (self.root / "config" / "model_profile.json").write_text(
+            json.dumps(self.profile), encoding="utf-8")
+        kernel = self.s.kernel_mod.ZCodeKernel()
+        kernel.find_executable = mock.Mock(return_value="zcode")
+        kernel.env_overrides = mock.Mock(return_value={"ZCODE_PERSONAL_PROVIDER_CONFIG_FILE": "isolated.json"})
+        kernel.api_base_url = mock.Mock(return_value="https://api.real.test/v1")
+        kernel.build_argv = mock.Mock(return_value=["zcode", "--output-format", "stream-json"])
+        captured = {}
 
-        class Done:
-            returncode, stdout, stderr = 0, "可以", ""
+        def run(cmd, **kwargs):
+            captured["cmd"] = list(cmd)
+            captured["env"] = kwargs["env"]
+            return (self.s.subprocess.CompletedProcess(
+                cmd, 0,
+                stdout=json.dumps({"type": "result", "response": "可以", "projection": {}}),
+                stderr=""), False)
 
-        def fake_run(cmd, **kw):
-            ran["cmd"] = list(cmd)
-            return Done()
+        with mock.patch.dict(os.environ, {"USERPROFILE": str(self.root),
+                                          "ZCODE_API_KEY": "sk-test"}, clear=False), \
+             mock.patch.object(self.s.kernel_mod, "ZCodeKernel", return_value=kernel), \
+             mock.patch.object(self.s, "_run_zcode_process", side_effect=run), \
+             mock.patch.object(self.s, "_apply_proxy_policy") as proxy_policy:
+            result = asyncio.run(self.s.test_model_config(self.s.ModelProfileReq()))
 
-        real = self.s.subprocess.run
-        self.s.subprocess.run = fake_run
-        self.addCleanup(setattr, self.s.subprocess, "run", real)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(captured["cmd"][0], "zcode")
+        self.assertEqual(captured["env"]["ZCODE_PERSONAL_PROVIDER_CONFIG_FILE"], "isolated.json")
+        proxy_policy.assert_called_once_with(captured["env"], base_url="https://api.real.test/v1")
 
-        out = asyncio.run(self.s.test_model_config(self.s.ModelConfigReq(
-            base_url="https://api.probe.test/anthropic",
-            auth_token="sk-probe-not-a-real-key", model="probe-model[1M]")))
-        self.assertTrue(out.get("ok"), out)
-        self.assertEqual(self._settings_env(ran["cmd"]),
-                         {"ANTHROPIC_BASE_URL": "https://api.probe.test/anthropic",
-                          "ANTHROPIC_AUTH_TOKEN": "sk-probe-not-a-real-key",
-                          "ANTHROPIC_MODEL": "probe-model[1M]"})
+    def test_zcode_connection_test_uses_unsaved_profile_values_without_persisting(self):
+        saved = dict(self.profile)
+        saved["provider"] = dict(self.profile["provider"], baseUrl="https://saved.provider.test/v1")
+        saved["modelId"] = "saved-model"
+        saved_text = json.dumps(saved)
+        profile_path = self.root / "config" / "model_profile.json"
+        profile_path.write_text(saved_text, encoding="utf-8")
+        kernel = self.s.kernel_mod.ZCodeKernel()
+        kernel.find_executable = mock.Mock(return_value="zcode")
+        prepared = {}
+        real_prepare = kernel.prepare
+
+        def prepare(spec, **kwargs):
+            prepared.update(spec=spec, kwargs=kwargs)
+            result = real_prepare(spec, **kwargs)
+            provider_path = kernel._home_dir(spec) / ".zcode" / "v2" / "provider_config.json"
+            prepared["provider_config"] = json.loads(provider_path.read_text(encoding="utf-8"))
+            return result
+
+        kernel.prepare = mock.Mock(side_effect=prepare)
+        kernel.env_overrides = mock.Mock(return_value={})
+        kernel.api_base_url = mock.Mock(side_effect=lambda spec:
+                                       spec.model_profile_override["provider"]["baseUrl"])
+        kernel.build_argv = mock.Mock(return_value=["zcode", "--output-format", "stream-json"])
+
+        def run(cmd, **kwargs):
+            return (self.s.subprocess.CompletedProcess(
+                cmd, 0,
+                stdout=json.dumps({"type": "result", "response": "可以", "projection": {}}),
+                stderr=""), False)
+
+        request = self.s.ModelProfileReq(
+            model="unsaved-model", provider_id="fma", provider_name="FMA",
+            api_type="anthropic-messages", provider_base_url="https://unsaved.provider.test/v1",
+            api_key="sk-unsaved", context_window=None)
+        with mock.patch.dict(os.environ, {"USERPROFILE": str(self.root)}, clear=False), \
+             mock.patch.object(self.s.kernel_mod, "ZCodeKernel", return_value=kernel), \
+             mock.patch.object(self.s, "_run_zcode_process", side_effect=run), \
+             mock.patch.object(self.s, "_apply_proxy_policy") as proxy_policy:
+            result = asyncio.run(self.s.test_model_config(request))
+
+        self.assertTrue(result["ok"], result)
+        profile = prepared["spec"].model_profile_override
+        self.assertEqual(profile["modelId"], "unsaved-model")
+        self.assertEqual(profile["provider"]["baseUrl"], "https://unsaved.provider.test/v1")
+        self.assertIsNone(profile["contextWindow"])
+        self.assertEqual(prepared["kwargs"]["api_key_override"], "sk-unsaved")
+        isolated = prepared["provider_config"]
+        self.assertEqual(isolated["config"]["defaultModelSelection"]["modelId"], "unsaved-model")
+        self.assertEqual(isolated["config"]["providerConfigRules"]["providerRules"][0]
+                         ["config"]["api"]["baseUrl"], "https://unsaved.provider.test/v1")
+        proxy_policy.assert_called_once_with(mock.ANY, base_url="https://unsaved.provider.test/v1")
+        self.assertEqual(profile_path.read_text(encoding="utf-8"), saved_text)
+        self.assertFalse((self.root / ".env").exists())
+
+    def test_zcode_connection_test_applies_form_values_over_example_profile(self):
+        example = dict(self.profile, modelId="example-model")
+        example["provider"] = dict(self.profile["provider"], baseUrl="https://api.example.com")
+        example_path = self.root / "config" / "model_profile.json.example"
+        example_path.write_text(json.dumps(example), encoding="utf-8")
+        personal_path = self.root / ".zcode" / "v2" / "provider_config.json"
+        personal_path.parent.mkdir(parents=True)
+        personal = {
+            "schemaVersion": 1,
+            "config": {
+                "providerConfigRules": {"providerRules": [{
+                    "providerId": "fma", "providerName": "Personal FMA",
+                    "config": {
+                        "group": "standard-personal",
+                        "access": {"type": "api-key", "apiKey": "sk-existing"},
+                        "api": {"type": "openai-chat-completions",
+                                "baseUrl": "https://saved.provider.test/v1"},
+                        "personalModelIds": ["demo"],
+                    },
+                }]},
+                "modelConfigRules": {"providerModelRules": [{
+                    "providerId": "fma", "modelId": "demo",
+                    "config": {"enabled": True,
+                               "properties": {"contextWindow": 900000},
+                               "optionSpecs": {"reasoningLevel": {"values": ["low", "high"]}}},
+                }], "manualProviderModelRules": []},
+                "defaultModelSelection": {"providerId": "fma", "modelId": "demo",
+                                          "options": {"reasoningLevel": "high"}},
+            },
+        }
+        original_personal = json.dumps(personal)
+        personal_path.write_text(original_personal, encoding="utf-8")
+
+        kernel = self.s.kernel_mod.ZCodeKernel()
+        kernel.find_executable = mock.Mock(return_value="zcode")
+        real_prepare = kernel.prepare
+        prepared = {}
+
+        def prepare(spec, **kwargs):
+            result = real_prepare(spec, **kwargs)
+            provider_path = kernel._home_dir(spec) / ".zcode" / "v2" / "provider_config.json"
+            prepared["provider_config"] = json.loads(provider_path.read_text(encoding="utf-8"))
+            prepared["spec"] = spec
+            return result
+
+        kernel.prepare = mock.Mock(side_effect=prepare)
+        kernel.build_argv = mock.Mock(return_value=["zcode", "--output-format", "stream-json"])
+
+        def run(cmd, **kwargs):
+            return (self.s.subprocess.CompletedProcess(
+                cmd, 0,
+                stdout=json.dumps({"type": "result", "response": "可以", "projection": {}}),
+                stderr=""), False)
+
+        request = self.s.ModelProfileReq(
+            model="demo", provider_id="fma", provider_name="FMA",
+            api_type="openai-chat-completions",
+            provider_base_url="https://unsaved.provider.test/v1", api_key="",
+            context_window=None, reasoning_level="high")
+        with mock.patch.dict(os.environ, {"USERPROFILE": str(self.root),
+                                          "ZCODE_API_KEY": ""}, clear=False), \
+             mock.patch.object(self.s.kernel_mod, "ZCodeKernel", return_value=kernel), \
+             mock.patch.object(self.s, "_run_zcode_process", side_effect=run), \
+             mock.patch.object(self.s, "_apply_proxy_policy") as proxy_policy:
+            result = asyncio.run(self.s.test_model_config(request))
+
+        self.assertTrue(result["ok"], result)
+        config = prepared["provider_config"]["config"]
+        selection = config["defaultModelSelection"]
+        provider_rule = config["providerConfigRules"]["providerRules"][0]
+        self.assertEqual(selection["modelId"], "demo")
+        self.assertEqual(provider_rule["config"]["api"]["baseUrl"],
+                         "https://unsaved.provider.test/v1")
+        self.assertEqual(provider_rule["config"]["access"]["apiKey"], "sk-existing")
+        self.assertEqual(personal_path.read_text(encoding="utf-8"), original_personal)
+        self.assertEqual(example_path.read_text(encoding="utf-8"), json.dumps(example))
+        proxy_policy.assert_called_once_with(mock.ANY, base_url="https://unsaved.provider.test/v1")
+
+    def test_zcode_connection_test_rejects_blank_model_and_endpoint_without_fallback(self):
+        (self.root / "config" / "model_profile.json").write_text(
+            json.dumps(self.profile), encoding="utf-8")
+        invalid_requests = (
+            self.s.ModelProfileReq(model="", provider_base_url="https://new.provider.test/v1"),
+            self.s.ModelProfileReq(model="model-new", provider_base_url=""),
+        )
+        with mock.patch.object(self.s, "_run_zcode_prompt") as run:
+            for request in invalid_requests:
+                with self.subTest(model=request.model, base_url=request.provider_base_url):
+                    with self.assertRaises(self.s.HTTPException) as cm:
+                        asyncio.run(self.s.test_model_config(request))
+                    self.assertEqual(cm.exception.status_code, 400)
+            run.assert_not_called()
+
+    def test_zcode_connection_test_does_not_use_cli_login_without_provider_config(self):
+        cli_config = self.root / ".zcode" / "cli" / "config.json"
+        cli_config.parent.mkdir(parents=True)
+        cli_config.write_text('{"authentication": {"loggedIn": true}}', encoding="utf-8")
+        with mock.patch.dict(os.environ, {"USERPROFILE": str(self.root)}, clear=False), \
+             mock.patch.object(self.s, "_run_zcode_prompt") as run:
+            with self.assertRaises(self.s.HTTPException) as cm:
+                asyncio.run(self.s.test_model_config(self.s.ModelProfileReq()))
+        self.assertEqual(cm.exception.status_code, 400)
+        run.assert_not_called()
+
+    def test_zcode_connection_test_with_valid_form_does_not_fall_back_to_cli_login(self):
+        cli_config = self.root / ".zcode" / "cli" / "config.json"
+        cli_config.parent.mkdir(parents=True)
+        cli_config.write_text('{"authentication": {"loggedIn": true}}', encoding="utf-8")
+        kernel = self.s.kernel_mod.ZCodeKernel()
+        kernel.find_executable = mock.Mock(return_value="zcode")
+        with mock.patch.dict(os.environ, {"USERPROFILE": str(self.root),
+                                          "ZCODE_API_KEY": ""}, clear=False), \
+             mock.patch.object(self.s.kernel_mod, "ZCodeKernel", return_value=kernel), \
+             mock.patch.object(self.s, "_run_zcode_process") as run:
+            result = asyncio.run(self.s.test_model_config(self.s.ModelProfileReq(
+                model="model-new", provider_id="fma", provider_base_url="https://api.test/v1")))
+        self.assertFalse(result["ok"])
+        self.assertIn("找不到可复用的本机 ZCode provider", result["detail"])
+        run.assert_not_called()
+
+    def test_secret_scrubbing_handles_a_short_key_that_prefixes_a_long_key(self):
+        short_secret = "sk-test"
+        long_secret = "sk-test-long-secret"
+        scrubbed = self.s._scrub_secrets(long_secret, [short_secret, long_secret])
+        self.assertEqual(scrubbed, self.s._mask_key(long_secret))
+        self.assertNotIn(long_secret, scrubbed)
+
+    def test_zcode_connection_test_scrubs_key_from_failure_and_stderr(self):
+        secret = "sk-test-secret"
+        (self.root / "config" / "model_profile.json").write_text(
+            json.dumps(self.profile), encoding="utf-8")
+        kernel = self.s.kernel_mod.ZCodeKernel()
+        kernel.find_executable = mock.Mock(return_value="zcode")
+        kernel.env_overrides = mock.Mock(return_value={})
+        kernel.api_base_url = mock.Mock(return_value="https://api.real.test/v1")
+        kernel.build_argv = mock.Mock(return_value=["zcode"])
+
+        def run(cmd, **kwargs):
+            event = {"type": "turn.failed", "payload": {"error": {"message": secret}}}
+            return (self.s.subprocess.CompletedProcess(cmd, 1, stdout=json.dumps(event), stderr=secret), False)
+
+        with mock.patch.dict(os.environ, {"USERPROFILE": str(self.root)}, clear=False), \
+             mock.patch.object(self.s.kernel_mod, "ZCodeKernel", return_value=kernel), \
+             mock.patch.object(self.s, "_run_zcode_process", side_effect=run):
+            result = asyncio.run(self.s.test_model_config(self.s.ModelProfileReq(
+                api_key=secret, model="model-new", provider_base_url="https://api.real.test/v1")))
+
+        self.assertFalse(result["ok"])
+        self.assertNotIn(secret, result["detail"])
+
+    def test_zcode_connection_test_reports_sanitized_stderr_when_result_is_missing(self):
+        secret = "sk-test-secret"
+        (self.root / "config" / "model_profile.json").write_text(
+            json.dumps(self.profile), encoding="utf-8")
+        kernel = self.s.kernel_mod.ZCodeKernel()
+        kernel.find_executable = mock.Mock(return_value="zcode")
+        kernel.env_overrides = mock.Mock(return_value={})
+        kernel.api_base_url = mock.Mock(return_value="https://api.real.test/v1")
+        kernel.build_argv = mock.Mock(return_value=["zcode"])
+
+        def run(cmd, **kwargs):
+            return (self.s.subprocess.CompletedProcess(
+                cmd, 2, stdout="", stderr=f"Provider rejected request with token {secret}"), False)
+
+        with mock.patch.dict(os.environ, {"USERPROFILE": str(self.root)}, clear=False), \
+             mock.patch.object(self.s.kernel_mod, "ZCodeKernel", return_value=kernel), \
+             mock.patch.object(self.s, "_run_zcode_process", side_effect=run):
+            result = asyncio.run(self.s.test_model_config(self.s.ModelProfileReq(
+                api_key=secret, model="model-new", provider_base_url="https://api.real.test/v1")))
+
+        self.assertFalse(result["ok"])
+        self.assertIn("退出码 2", result["detail"])
+        self.assertIn("CLI stderr", result["detail"])
+        self.assertNotIn(secret, result["detail"])
+        self.assertIn("sk-", result["detail"])
+
+    def test_invalid_api_type_is_rejected_and_trailing_slash_is_normalized(self):
+        with self.assertRaises(self.s.HTTPException) as cm:
+            asyncio.run(self.s.set_model_profile(self.s.ModelProfileReq(
+                model="DeepSeek-V4.1-Flash",
+                provider_base_url="https://api.topzdc.click/v1/",
+                api_type="invalid-protocol",
+                api_key="sk-test",
+            )))
+        self.assertEqual(cm.exception.status_code, 400)
+
+        saved = asyncio.run(self.s.set_model_profile(self.s.ModelProfileReq(
+            model="DeepSeek-V4.1-Flash",
+            provider_base_url="https://api.topzdc.click/v1/",
+            api_type="openai-chat-completions",
+            api_key="sk-test",
+        )))
+        self.assertEqual(saved["provider_base_url"], "https://api.topzdc.click/v1")
+        self.assertEqual(saved["api_type"], "openai-chat-completions")
 
 
 class OriginGuardTests(unittest.TestCase):
@@ -1094,29 +1412,22 @@ class SetupPanelFrontendTests(unittest.TestCase):
         self.assertIn("$('delivbtn').title=title", h)
         self.assertIn("下一个归档名", h)
 
-    def test_the_config_form_has_the_three_keys_and_the_1m_box(self):
+    def test_the_config_form_has_zcode_profile_fields(self):
         h = _html()
-        for token in ('id="cf_base"', 'id="cf_key"', 'id="cf_model"', 'id="cf_1m"',
-                      'id="cf_test"', 'id="cf_save"'):
+        for token in ('id="cf_zcode_base"', 'id="cf_zcode_api_type"', 'id="cf_zcode_key"',
+                      'id="cf_model"', 'id="cf_ctx"', 'id="cf_test"', 'id="cf_save"'):
             self.assertIn(token, h, f"配置表单缺少 {token}")
         self.assertIn("/api/model_config", h, "表单没接配置端点")
-        self.assertIn("_cfgSuffix", h, "没有保留原有 [1m] 写法的机制")
+        self.assertIn("/api/model_profile", h, "表单没接 ZCode 模型档案")
+        self.assertNotIn('id="cf_1m"', h, "旧模型名后缀复选框不应再出现")
 
-    def test_the_1m_box_writes_the_suffix_into_the_field(self):
-        """勾选框要把后缀**当场写进模型框**（勾上之后模型名后面出现 `[1m]`）。
-
-        **这条只钉"接线"，钉不住"效果"**（别以为它能替代行为用例）：把真正写回那一行
-        （`el.value = cb.checked ? …`）删掉，这条**照样绿**。
-        真正管效果的是行为夹具 `regression/test_frontend_render.py`（桩 DOM + 真触发 change 事件），
-        那条会红。所以两条都在：这条查接线（改名/漏绑没重复拼），那条查行为。
-        另：`modelFromForm` **不能**再拼一次后缀（再拼一次会成 `x[1m][1m]`）。
-        """
+    def test_the_context_window_selector_keeps_supported_values(self):
+        """上下文窗口留在 profile 配置里，模型名不再附加 CLI 后缀。"""
         h = _html()
-        self.assertIn("function syncSuffixBox(", h)
-        self.assertIn("$('cf_1m').addEventListener('change'", h, "勾选框没接 change 事件")
-        seg = h[h.index("function modelFromForm()"):]
-        seg = seg[:seg.index("\n")]
-        self.assertNotIn("_cfgSuffix", seg, "modelFromForm 又拼了一遍后缀 ⇒ 会变成 [1m][1m]")
+        self.assertIn('<option value="1000000">1M（1,000,000 token）</option>', h)
+        self.assertIn('<option value="500000">500K（500,000 token）</option>', h)
+        self.assertNotIn("syncSuffixBox", h)
+        self.assertNotIn("_cfgSuffix", h)
 
     def test_the_two_buttons_keep_their_wording(self):
         """两个按钮的文案是 `保存并进入` / `直接进入`。
@@ -1201,20 +1512,17 @@ class SetupPanelFrontendTests(unittest.TestCase):
         self.assertIn("function dvPanel(", h, "没有统一出口")
         self.assertIn("dvPanel(p.style.display==='none'", h, "开关没走统一出口")
 
-    def test_the_start_button_warns_when_no_model_config_is_found(self):
-        """点 ▶ 之前必须查一次模型配置：三键不齐就弹确认框，而不是闷头起链。
-
-        为什么要它：2026-10-15 的现场是"`.env` 里有端点、没密钥"（跑的其实是环境里那把），
-        而点 ▶ 时**一道校验都没有** —— 用户会等半小时才发现某个阶段在报"密钥无效"。
-        **只提示、不硬拦**：机器上的 Claude Code 自己已登录是合法路径，那种情况下三键本来就是空的。
-        """
+    def test_the_start_button_returns_to_setup_when_zcode_is_unconfigured(self):
+        """缺少 ZCode 模型配置时回到配置页，且不提交 `/api/start`。"""
         h = _html()
         seg = h[h.index("$('start').onclick"):]
         seg = seg[:seg.index("\n};")]
         self.assertIn("/api/model_config", seg, "起链前没查模型配置")
-        self.assertIn("configured", seg, "没判'配没配'")
-        self.assertIn("confirm(", seg, "没弹确认框")
+        self.assertIn("mc.configured===false", seg, "没有阻止未配置时起链")
+        self.assertIn("return;", seg, "缺配置时仍会继续启动")
         self.assertIn("splShow('config')", seg, "没给'回开屏页去配'的出口")
+        self.assertLess(seg.index("mc.configured===false"), seg.index("/api/start"),
+                        "必须先验证 ZCode 配置，再提交起链请求")
 
     def test_the_wipe_button_needs_both_a_confirm_and_the_word(self):
         """删除是**不可逆**的，所以它必须过两道：`confirm` 弹窗 + 手输暗号。"""
@@ -1283,8 +1591,8 @@ class SetupPanelFrontendTests(unittest.TestCase):
         h = _html()
         seg = h[h.index("$('cf_save').onclick"):]
         seg = seg[:seg.index("\n};")]
-        self.assertIn("if(!d.configured)", seg, "保存后没有检查是否真的配齐了")
-        self.assertIn("d.missing", seg, "没告诉用户还差哪几项")
+        self.assertIn("if(!config.configured)", seg, "保存后没有重新检查是否真的配齐了")
+        self.assertIn("config.missing", seg, "没告诉用户还差哪几项")
 
     def test_startup_is_gated_on_a_single_config_probe(self):
         """启动必须先问一次配置，且**配置页期间不得**建 SSE / 起状态轮询。
@@ -1690,7 +1998,7 @@ class DriverPidTests(unittest.TestCase):
         src = (PROJECT / "lib/web/server.py").read_text(encoding="utf-8")
         self.assertIn("SetConsoleCtrlHandler(_console_ctrl", src, "没装控制台事件处理器")
         seg = src[src.index("上一任驱动（pid"):]
-        seg = seg[:seg.index("紧接着那条「收掉孤儿」")]
+        seg = seg[:seg.index("如果阶段子进程仍在运行")]
         self.assertIn("关窗口", seg, "文案没说清'关窗口'这条已被排除")
         self.assertIn("taskkill", seg, "文案没点出最可能的真凶")
 
@@ -1716,51 +2024,13 @@ class DriverPidTests(unittest.TestCase):
         # 断言口径而不是某个固定措辞 —— 写死一句话，改一次措辞它就假红一次。
         self.assertIn("按进程名", text, "没写清'永不许按进程名杀'")
 
-    def test_the_reaper_skips_agents_owned_by_a_still_living_driver(self):
-        """登记表**跨实例共享** ⇒ 收容前必须先看"spawn 它的那个驱动还在不在"。
-
-        没有这一条时：手动再起一个驱动（`--port 8902`）就会把第一个实例正在跑的阶段 agent
-        当成孤儿杀掉 —— 与"自己人杀自己人"是同一族事故。
-        对照组：owner 已经死了 ⇒ 照收（不然这条就变成"永远不收"了）。
-        """
-        # "另一个还活着的驱动"就用本测试进程的父进程 —— 它一定活着、且不是我自己（不另起进程，
-        #   免得为一条用例引入 subprocess）。
-        owner = os.getppid()
-        self.assertTrue(self.s._pid_alive(owner), "前提不成立：父进程应当活着")
-        self.s._register_stage_pid(4242)
-        path = self.s.STAGE_PIDS
-        data = json.loads(path.read_text(encoding="utf-8"))
-        self.assertEqual(data[0].get("driver"), os.getpid(), "登记时没记下是哪个驱动 spawn 的")
-        data[0]["driver"] = owner                         # 假装是"另一个还活着的驱动"起的
-        path.write_text(json.dumps(data), encoding="utf-8")
-        self.s._claude_processes = lambda: [(4242, str(self.root))]
-        killed = []
-        self.s._reap_orphan_agents(kill=lambda pid: killed.append(pid))
-        self.assertEqual(killed, [], "把另一个活着的驱动正在用的阶段 agent 当孤儿杀了")
-
-        # 对照组：owner 不在了 ⇒ 该收就得收
-        data[0]["driver"] = 999999
-        path.write_text(json.dumps(data), encoding="utf-8")
-        killed = []
-        self.s._reap_orphan_agents(kill=lambda pid: killed.append(pid))
-        self.assertEqual(killed, [4242], "owner 已死却不收 —— 那孤儿就永远没人管了")
-
-    def test_an_old_style_registry_entry_is_still_reaped(self):
-        """兼容：老格式（纯 int，不知道谁 spawn 的）按孤儿处理，不许因为读不出字段就放弃收容。"""
-        self.s.STAGE_PIDS.parent.mkdir(parents=True, exist_ok=True)
-        self.s.STAGE_PIDS.write_text(json.dumps([4243]), encoding="utf-8")
-        self.s._claude_processes = lambda: [(4243, str(self.root))]
-        killed = []
-        self.s._reap_orphan_agents(kill=lambda pid: killed.append(pid))
-        self.assertEqual(killed, [4243])
-
     def test_the_rule_is_written_where_the_agents_will_read_it(self):
         """硬红线必须落在**阶段 agent 真会读到的**那几份文件里，且点名 driver.pid。
 
         只写一句"不要杀进程"不够 —— 触发那次事故的推断是"python 只可能是我自己的"，
         所以规矩里必须出现「驱动本身就是个 python.exe」与 `runtime/driver.pid`。
         """
-        for rel in ("CLAUDE.md", "AGENTS.md", "skills/_references/stage_discipline.md"):
+        for rel in ("AGENTS.md", "skills/_references/stage_discipline.md"):
             text = (PROJECT / rel).read_text(encoding="utf-8")
             self.assertIn("绝不许杀进程", text, f"{rel} 里没有这条硬红线")
             self.assertIn("taskkill", text, f"{rel} 没点名具体的命令")

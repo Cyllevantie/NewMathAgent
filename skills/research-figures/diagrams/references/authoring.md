@@ -15,7 +15,7 @@
 ## 1. 骨架
 
 ```xml
-<mxfile host="app.diagrams.net" agent="claude-code" version="24.7.17" pages="1">
+<mxfile host="app.diagrams.net" agent="NewMathAgent" version="24.7.17" pages="1">
   <diagram id="fig" name="示意图">
     <mxGraphModel dx="954" dy="1296" grid="0" gridSize="10" guides="1" tooltips="1"
                   connect="1" arrows="1" fold="1" page="1" pageScale="1"

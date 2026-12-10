@@ -1,6 +1,6 @@
 # `pip install -r requirements.lock.txt`；
 # `python runtime/doctor.py` 核对。
-# 外部软件（Claude Code / XeLaTeX / Poppler / Pandoc / draw.io）见 requirements.txt 末节。
+# 外部软件（ZCode CLI / XeLaTeX / Poppler / Pandoc / draw.io）见 requirements.txt 末节。
 # 本文件用于复现
 annotated-doc==0.0.5
 annotated-types==0.8.0
