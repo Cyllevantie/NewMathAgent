@@ -47,6 +47,16 @@ def find_headless_browser() -> str | None:
     return None
 
 
+def _katex_dir() -> Path:
+    return Path(__file__).resolve().parent / "html_templates" / "katex"
+
+
+def has_local_katex() -> bool:
+    """Return True when the bundled offline KaTeX CSS/JS/auto-render assets exist."""
+    kd = _katex_dir()
+    return (kd / "katex.min.css").is_file() and (kd / "katex.min.js").is_file() and (kd / "contrib" / "auto-render.min.js").is_file()
+
+
 def _inject_page_width_and_palette(html_text: str, width_mm: float, height_mm: float, palette: str) -> str:
     page_rule = f"@page {{ size: {width_mm:.1f}mm {height_mm:.1f}mm; margin: 0; }}"
     updated = re.sub(r"@page\s*\{[^}]*\}", page_rule, html_text, count=1)
@@ -57,6 +67,28 @@ def _inject_page_width_and_palette(html_text: str, width_mm: float, height_mm: f
             updated = re.sub(r'data-palette="[^"]*"', f'data-palette="{palette}"', updated, count=1)
         else:
             updated = updated.replace("<body", f'<body data-palette="{palette}"', 1)
+
+    # Rewrite relative katex/ asset paths to absolute file:// URIs so HTML stored anywhere in work/ renders offline.
+    kd = _katex_dir()
+    if has_local_katex():
+        katex_uri = kd.as_uri().rstrip("/")
+        updated = updated.replace('href="katex/', f'href="{katex_uri}/')
+        updated = updated.replace('src="katex/', f'src="{katex_uri}/')
+        if "katex.min.css" not in updated and ("$" in updated or "math-tex" in updated):
+            katex_head = (
+                f'<link rel="stylesheet" href="{katex_uri}/katex.min.css" />\n'
+                f'<script src="{katex_uri}/katex.min.js"></script>\n'
+                f'<script src="{katex_uri}/contrib/auto-render.min.js"></script>\n'
+            )
+            updated = updated.replace("</head>", katex_head + "</head>", 1)
+        if "renderMathInElement" not in updated and "katex.min.js" in updated:
+            katex_boot = (
+                "<script>document.addEventListener('DOMContentLoaded',function(){"
+                "if(window.renderMathInElement){renderMathInElement(document.body,{"
+                "delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],"
+                "throwOnError:false});}});</script>\n"
+            )
+            updated = updated.replace("</body>", katex_boot + "</body>", 1)
     return updated
 
 
@@ -81,6 +113,7 @@ def check_pdf_geometry(
         scale = (expected_width_mm / width_mm) if (expected_width_mm and width_mm > 1.0) else 1.0
 
         min_font = 999.0
+        min_math_script = 999.0
         span_boxes: list[tuple[tuple[float, float, float, float], str]] = []
         text_dict = page.get_text("dict")
         for block in text_dict.get("blocks") or []:
@@ -88,15 +121,21 @@ def check_pdf_geometry(
                 continue
             for line in block.get("lines") or []:
                 for span in line.get("spans") or []:
-                    txt = str(span.get("text") or "").strip()
+                    raw_txt = str(span.get("text") or "")
+                    txt = re.sub(r"[\u200b\u200c\u200d\ufeff]+", "", raw_txt).strip()
                     if not txt:
                         continue
                     size_pt = float(span.get("size") or 0.0) * scale
+                    font_name = str(span.get("font") or "")
+                    is_math_script = font_name.startswith("KaTeX_") and len(txt) <= 8 and size_pt < min_printed_font_pt
                     if size_pt > 0.1:
-                        min_font = min(min_font, size_pt)
+                        if is_math_script:
+                            min_math_script = min(min_math_script, size_pt)
+                        else:
+                            min_font = min(min_font, size_pt)
                     bbox = tuple(float(v) for v in span.get("bbox") or (0, 0, 0, 0))
-                    # Ignore decorative arrow glyphs for overlap checks.
-                    if len(txt) >= 2:
+                    # Ignore decorative arrow glyphs and math scripts for pairwise text overlap checks.
+                    if len(txt) >= 2 and not font_name.startswith("KaTeX_"):
                         span_boxes.append((bbox, txt))
                     if bbox[0] < -1.0 or bbox[1] < -1.0 or bbox[2] > rect.width + 1.5 or bbox[3] > rect.height + 1.5:
                         issues.append(
@@ -113,6 +152,14 @@ def check_pdf_geometry(
                     "code": "font_too_small",
                     "severity": "major",
                     "description": f"Printed minimum font {min_font:.2f}pt is below {min_printed_font_pt:.1f}pt at {expected_width_mm or width_mm:.1f}mm width.",
+                }
+            )
+        if min_math_script < 999.0 and min_math_script < 5.5:
+            issues.append(
+                {
+                    "code": "math_script_too_small",
+                    "severity": "major",
+                    "description": f"Printed math subscript/superscript {min_math_script:.2f}pt is below 5.5pt.",
                 }
             )
 
@@ -195,6 +242,7 @@ def export_html_to_pdf(
             "--disable-gpu",
             "--no-sandbox",
             "--no-pdf-header-footer",
+            "--virtual-time-budget=2000",
             f"--print-to-pdf={out_pdf}",
             staged_html.as_uri(),
         ]

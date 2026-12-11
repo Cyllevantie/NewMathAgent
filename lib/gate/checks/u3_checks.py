@@ -79,11 +79,16 @@ def check_claim_code_check(root: Path) -> int:
     if not isinstance(reg, dict):
         return _emit("claim_code_check", "FAIL", ["results/registry.json 不是合法 JSON 对象"])
 
-    items = reg.get("metrics") if isinstance(reg.get("metrics"), dict) else reg
+    if isinstance(reg.get("results"), dict):
+        items = reg["results"]
+    elif isinstance(reg.get("metrics"), dict):
+        items = reg["metrics"]
+    else:
+        items = reg
     issues: list[str] = []
     checked = 0
     for key, val in items.items():
-        if key in ("schema_version", "updated_at", "meta"):
+        if key in ("schema_version", "updated_at", "meta", "results", "metrics"):
             continue
         if not isinstance(val, dict):
             continue
@@ -93,6 +98,8 @@ def check_claim_code_check(root: Path) -> int:
             issues.append(f"结果 `{key}` 缺少 source/script 溯源字段")
             continue
         src_clean = src.split("#", 1)[0].split(":", 1)[0].strip()
+        if src_clean.startswith("work/"):
+            src_clean = src_clean[len("work/") :]
         if src_clean and not (root / src_clean).exists():
             issues.append(f"结果 `{key}` 指向的溯源文件不存在: {src_clean}")
 

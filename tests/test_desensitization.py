@@ -15,7 +15,12 @@ SCAN_DIRS = (
     "templates",
     "knowledge",
     "config",
+    "runtime",
     "web/src",
+)
+ROOT_SCAN_FILES = (
+    "run.bat",
+    "run.ps1",
 )
 
 TEXT_SUFFIXES = {
@@ -62,8 +67,15 @@ def _iter_scanned_files() -> list[Path]:
                 continue
             if "__pycache__" in path.parts or "node_modules" in path.parts:
                 continue
+            rel_posix = path.relative_to(APP_ROOT).as_posix()
+            if rel_posix.startswith("runtime/zcode-custom/") or rel_posix.startswith("core/figures/html_templates/katex/"):
+                continue
             if path.suffix.lower() in TEXT_SUFFIXES:
                 files.append(path)
+    for root_file in ROOT_SCAN_FILES:
+        cand = APP_ROOT / root_file
+        if cand.is_file():
+            files.append(cand)
     return sorted(files)
 
 

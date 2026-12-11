@@ -2,41 +2,56 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
+<link rel="stylesheet" href="katex/katex.min.css" />
 <link rel="stylesheet" href="themes.css" />
-<style>@page { size: 160mm 62mm; margin: 0; }</style>
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<style>@page { size: 160mm 80mm; margin: 0; }</style>
 </head>
 <body data-palette="blue">
   <div class="canvas">
     <div class="title-bar">
       <span>决策建议与政策落地实施矩阵图</span>
-      <span class="subtitle">decision-framework</span>
+      <span class="subtitle">Action Priority Matrix & Rollout Roadmap</span>
+    </div>
+    <div class="grid-2" style="margin-bottom:2.2mm;">
+      <div class="matrix-cell priority">
+        <div class="node-title">第一象限：高收益 · 低阻力（立即部署）</div>
+        <div class="node-body">动态参数微调与瓶颈资源重配，短期实现目标提升 $\Delta J > 12\%$</div>
+      </div>
+      <div class="matrix-cell">
+        <div class="node-title">第二象限：高收益 · 高投入（中长期战略）</div>
+        <div class="node-body">核心设施扩容与智能调度平台建设，分期投资控制风险</div>
+      </div>
+      <div class="matrix-cell">
+        <div class="node-title">第三象限：稳态监控 · 低成本（常规运维）</div>
+        <div class="node-body">建立关键指标阈值预警面板，定期滚动校准模型参数</div>
+      </div>
+      <div class="matrix-cell">
+        <div class="node-title">第四象限：高敏风险 · 严控区（应急兜底）</div>
+        <div class="node-body">针对压力测试失稳情景预置备用冗余方案与熔断机制</div>
+      </div>
     </div>
     <div class="row">
-    <div class="node">
-      <div class="node-title">短期止损措施</div>
-      <div class="node-body">立即可执行的高弹性杠杆参数调整</div>
-      <div class="math-chip">0-3 个月</div>
+      <div class="badge-pill">阶段 1（0–3 月）试点验证</div>
+      <div class="arrow">&#8594;</div>
+      <div class="badge-pill">阶段 2（3–12 月）规模推广</div>
+      <div class="arrow">&#8594;</div>
+      <div class="badge-pill">阶段 3（12 月+）闭环迭代与制度化评估</div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">中期机制优化</div>
-      <div class="node-body">资源重配、动态定价与监控预警</div>
-      <div class="math-chip">3-12 个月</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">长期结构升级</div>
-      <div class="node-body">基础设施冗余与跨区域协同治理</div>
-      <div class="math-chip">1-3 年</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node highlight">
-      <div class="node-title">量化预期收益</div>
-      <div class="node-body">成本降幅、风险缓释与 KPI 追踪</div>
-      <div class="math-chip">Frozen KPIs</div>
-    </div>
-    </div>
-    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+    <div class="footer-note">注：每项政策建议均锚定正文量化模型增益区间与敏感性边界，不作空泛定性陈述。</div>
   </div>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$", right: "$", display: false}
+        ],
+        output: "html",
+        throwOnError: false
+      });
+    }
+  </script>
 </body>
 </html>

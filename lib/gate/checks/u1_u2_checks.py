@@ -186,11 +186,11 @@ def check_modeling_probes(root: Path) -> int:
         )
         if p.is_file()
     ]
-    models_dir = root / "models"
-    if models_dir.is_dir():
-        design_files.extend(sorted(models_dir.glob("*.md")))
+    for models_dir in (root / "reports" / "models", root / "models"):
+        if models_dir.is_dir():
+            design_files.extend(sorted(models_dir.glob("*.md")))
     if not design_files:
-        return _emit("modeling_probes", "NEEDS_INPUT", ["缺少 U2 建模文档 (reports/MODEL_DESIGN.md 或 models/*.md)"])
+        return _emit("modeling_probes", "NEEDS_INPUT", ["缺少 U2 建模文档 (reports/MODEL_DESIGN.md 或 reports/models/*.md)"])
 
     issues: list[str] = []
     advisories: list[str] = []

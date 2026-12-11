@@ -2,41 +2,54 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
+<link rel="stylesheet" href="katex/katex.min.css" />
 <link rel="stylesheet" href="themes.css" />
-<style>@page { size: 160mm 62mm; margin: 0; }</style>
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<style>@page { size: 160mm 84mm; margin: 0; }</style>
 </head>
 <body data-palette="blue">
   <div class="canvas">
     <div class="title-bar">
       <span>多子问题跨尺度耦合与反馈传递图</span>
-      <span class="subtitle">system-coupling</span>
+      <span class="subtitle">Cross-Question Coupling Matrix</span>
     </div>
-    <div class="row">
-    <div class="node">
-      <div class="node-title">子问题一输出</div>
-      <div class="node-body">机理参数标定与基准状态量</div>
-      <div class="math-chip">results/q1.json</div>
+    <div class="grid-2">
+      <div class="node">
+        <div class="node-title">问题一：机理建模与基础特征</div>
+        <div class="node-body">提取关键状态参数与基准分布，向下游输出物理边界</div>
+        <div class="math-chip">$\text{Out}_1: (\hat{\theta},\; C_{\text{base}})$</div>
+      </div>
+      <div class="node">
+        <div class="node-title">问题二：核心优化与调度求解</div>
+        <div class="node-body">接收问题一参数建立规划主模型，输出基准最优策略</div>
+        <div class="math-chip">$\text{Out}_2: (x^*,\; J^*)$</div>
+      </div>
+      <div class="node highlight">
+        <div class="node-title">问题四：综合评价与政策推广</div>
+        <div class="node-body">整合全链定量指标与敏感性结论，形成可落地决策建议</div>
+        <div class="math-chip">$\text{Out}_4: (\text{Score},\; \text{Plan})$</div>
+      </div>
+      <div class="node">
+        <div class="node-title">问题三：不确定性与动态拓展</div>
+        <div class="node-body">将随机扰动与多情景冲击引入问题二，检验方案韧性</div>
+        <div class="math-chip">$\text{Out}_3: (\Delta J,\; \text{CVaR})$</div>
+      </div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">子问题二耦合</div>
-      <div class="node-body">嵌入 Q1 参数求解最优调度策略</div>
-      <div class="math-chip">results/q2.json</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">子问题三扩展</div>
-      <div class="node-body">引入不确定性与多场景动态鲁棒</div>
-      <div class="math-chip">results/q3.json</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node highlight">
-      <div class="node-title">全局一致性校核</div>
-      <div class="node-body">跨问单位、守恒与摘要真值对齐</div>
-      <div class="math-chip">registry.json</div>
-    </div>
-    </div>
-    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+    <div class="feedback-strip">主传递链：Q1 &#8594; Q2 &#8594; Q3 &#8594; Q4 &#8195;|&#8195; 反向校准：Q3 极端失稳反馈修正 Q2 约束冗余系数</div>
+    <div class="footer-note">注：四问共享统一符号表（shared_symbols.md）与冻结数值台账，零跨问数值矛盾。</div>
   </div>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$", right: "$", display: false}
+        ],
+        output: "html",
+        throwOnError: false
+      });
+    }
+  </script>
 </body>
 </html>

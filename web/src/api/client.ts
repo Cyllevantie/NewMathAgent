@@ -6,6 +6,7 @@ import type {
   CacheTelemetryPayload,
   ConfirmMode,
   DiscoveredModel,
+  DoctorReport,
   FigureTemplatesResponse,
   FocusPatchProposal,
   HealthInfo,
@@ -14,6 +15,7 @@ import type {
   WorkflowStatusResponse,
   WorkspaceCategory,
   WorkspaceDetailResponse,
+  WorkspaceFiguresResponse,
   WorkspaceListResponse,
 } from "./types";
 
@@ -39,6 +41,7 @@ async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   health: () => reqJson<HealthInfo>("/api/health"),
+  doctor: () => reqJson<DoctorReport>("/api/health/doctor"),
 
   listWorkspaces: (params?: { q?: string; category?: string; contest?: string; sort?: string }) => {
     const qs = new URLSearchParams();
@@ -162,10 +165,13 @@ export const api = {
       },
     ),
 
+  listWorkspaceFigures: (projectId: string) =>
+    reqJson<WorkspaceFiguresResponse>(`/api/workspaces/${encodeURIComponent(projectId)}/figures`),
+
   figureRedo: (
     projectId: string,
     figId: string,
-    payload: { instruction?: string; template_id?: string; palette?: string; adopt?: boolean },
+    payload: { instruction?: string; template_id?: string; palette?: string; sandbox_dir?: string; adopt?: boolean },
   ) =>
     reqJson<Record<string, unknown>>(
       `/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/redo`,

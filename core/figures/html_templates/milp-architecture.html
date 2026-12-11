@@ -2,41 +2,54 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
+<link rel="stylesheet" href="katex/katex.min.css" />
 <link rel="stylesheet" href="themes.css" />
-<style>@page { size: 160mm 62mm; margin: 0; }</style>
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<style>@page { size: 160mm 82mm; margin: 0; }</style>
 </head>
 <body data-palette="blue">
   <div class="canvas">
     <div class="title-bar">
-      <span>混合整数规划分解与割平面求解架构</span>
-      <span class="subtitle">milp-architecture</span>
+      <span>混合整数规划主—子双层分解架构</span>
+      <span class="subtitle">Master-Subproblem Decomposition & Cuts</span>
     </div>
-    <div class="row">
-    <div class="node">
-      <div class="node-title">主问题 (MP)</div>
-      <div class="node-body">整数选址/排班决策与下界松弛</div>
-      <div class="math-chip">LB_k</div>
+    <div class="node highlight" style="margin-bottom:2.2mm;">
+      <div class="node-title">上层主问题（Master Problem · 整数选址与启停决策）</div>
+      <div class="row" style="align-items:center;">
+        <div class="node-body" style="flex:1;">决定离散规划变量与目标下界估计，迭代纳入子问题回传割平面：</div>
+        <div class="math-chip">$\min\; c^{\top} y + \eta \quad \text{s.t. } y \in \{0,1\}^m,\; \text{Cuts}$</div>
+      </div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">子问题 (SP)</div>
-      <div class="node-body">连续流/调度可行性与对偶乘子</div>
-      <div class="math-chip">UB_k, pi*</div>
+    <div class="grid-2" style="margin-bottom:2.2mm;">
+      <div class="feedback-strip" style="margin-top:0;">&#8595; 下传当前整数解 $\bar{y}^{(k)}$ 与当前下界 $\text{LB}$</div>
+      <div class="feedback-strip" style="margin-top:0;">&#8593; 回传最优割 / 可行割并更新上界 $\text{UB}$</div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">最优/可行割</div>
-      <div class="node-body">Benders 割或 DFJ 子回路消除割</div>
-      <div class="math-chip">theta >= f(pi, z)</div>
+    <div class="grid-2">
+      <div class="node">
+        <div class="node-title">下层子问题 A：连续流分配（LP）</div>
+        <div class="node-body">给定 $\bar{y}^{(k)}$ 求解对偶乘子，生成最优性割</div>
+        <div class="math-chip">$\eta \ge \pi^{\top}(h - E y)$</div>
+      </div>
+      <div class="node">
+        <div class="node-title">下层子问题 B：不可行射线检验</div>
+        <div class="node-body">若原问题无解，提取极射线构造可行性割</div>
+        <div class="math-chip">$\rho^{\top}(h - E y) \le 0$</div>
+      </div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node highlight">
-      <div class="node-title">收敛判据</div>
-      <div class="node-body">上下界相对间隙满足预设精度</div>
-      <div class="math-chip">(UB-LB)/UB <= eps</div>
-    </div>
-    </div>
-    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+    <div class="footer-note">注：当 (UB - LB) / UB <= 0.5% 时终止迭代并输出全局近似最优证明界。</div>
   </div>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$", right: "$", display: false}
+        ],
+        output: "html",
+        throwOnError: false
+      });
+    }
+  </script>
 </body>
 </html>

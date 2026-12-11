@@ -241,6 +241,7 @@ export interface ArtifactsResponse {
 
 export interface FigureTemplateItem {
   id: string;
+  title?: string;
   name: string;
   category: string;
   section?: string;
@@ -251,10 +252,46 @@ export interface FigureTemplateItem {
 
 export interface FigureRecipeItem {
   id: string;
+  title?: string;
   name: string;
   category: string;
   description: string;
+  keywords?: string[];
   highlights?: string[];
+  code?: string;
+}
+
+export interface WorkspaceFigureItem {
+  fig_id: string;
+  track?: string;
+  pdf_path?: string;
+  png_path?: string;
+  preview_url?: string;
+  min_font_pt?: number;
+  width_mm?: number;
+  status?: string;
+  vision_exit_code?: number;
+}
+
+export interface WorkspaceFiguresResponse {
+  project_id: string;
+  count: number;
+  figures: WorkspaceFigureItem[];
+}
+
+export interface DoctorCheckItem {
+  id: string;
+  label: string;
+  status: "ok" | "warn" | "fail";
+  detail: string;
+  hint: string;
+}
+
+export interface DoctorReport {
+  ok: boolean;
+  overall: "ok" | "warn" | "fail";
+  app_root: string;
+  checks: DoctorCheckItem[];
 }
 
 export interface FigureTemplatesResponse {

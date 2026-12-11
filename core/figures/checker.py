@@ -34,6 +34,7 @@ class FigureCheckResult:
     min_font_pt: float
     sha256: str
     cached: bool
+    vision_status: str = "skipped_unconfigured"
     issues: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -48,6 +49,7 @@ class FigureCheckResult:
             "min_font_pt": self.min_font_pt,
             "sha256": self.sha256,
             "cached": self.cached,
+            "vision_status": self.vision_status,
             "issues": self.issues,
         }
 
@@ -179,14 +181,24 @@ def inspect_figure(
         issues.extend(scan_script_for_hardcoded_arrays(src_path))
 
     if track == "physical3d":
-        issues.extend(run_physical3d_qa(pdf_resolved))
+        issues.extend(run_physical3d_qa(pdf_resolved, png_path=png_path, placed_width_mm=width_mm))
 
     cached_entry = ledger.lookup(digest)
     cached = False
     vision_code = 0
-    if cached_entry is not None and vision_fn is None:
+    vision_checked = False
+    vision_status = "skipped_unconfigured"
+
+    can_use_cache = (
+        cached_entry is not None
+        and int(cached_entry.get("exit_code", 2)) in (0, 1)
+        and (vision_fn is None or bool(cached_entry.get("vision_checked")))
+    )
+    if can_use_cache and cached_entry is not None:
         cached = True
+        vision_checked = bool(cached_entry.get("vision_checked"))
         vision_code = int(cached_entry.get("exit_code") or 0)
+        vision_status = "cached_pass" if vision_code == 0 else "cached_fail"
         for item in cached_entry.get("issues") or []:
             if item not in issues:
                 issues.append(item)
@@ -194,9 +206,29 @@ def inspect_figure(
         v_code, v_issues = vision_fn(png_path, {"fig_id": fig_id, "width_mm": width_mm, "geom": geom})
         vision_code = int(v_code)
         issues.extend(v_issues)
+        if vision_code in (0, 1):
+            vision_checked = True
+            vision_status = "passed" if vision_code == 0 else "failed"
+        else:
+            vision_status = "unavailable"
 
-    exit_code = 2 if vision_code == 2 else (1 if (issues or vision_code == 1) else 0)
-    ledger.record(digest=digest, fig_id=fig_id, exit_code=exit_code, issues=issues)
+    blocking_issues = [i for i in issues if str(i.get("severity") or "major") != "info"]
+    if blocking_issues or vision_code == 1:
+        exit_code = 1
+    elif vision_code == 2:
+        exit_code = 2
+    else:
+        exit_code = 0
+
+    if exit_code in (0, 1):
+        ledger.record(
+            digest=digest,
+            fig_id=fig_id,
+            exit_code=exit_code,
+            issues=issues,
+            reviewer="mechanical+vision" if vision_checked else "mechanical",
+            vision_checked=vision_checked,
+        )
 
     if update_registry:
         rel_pdf = (
@@ -241,5 +273,6 @@ def inspect_figure(
         min_font_pt=float(geom.get("min_font_pt") or 0.0),
         sha256=digest,
         cached=cached,
+        vision_status=vision_status,
         issues=issues,
     )

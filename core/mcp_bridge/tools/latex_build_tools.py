@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import difflib
+import json
 import re
 import shutil
 import subprocess
@@ -13,8 +14,12 @@ from typing import Any
 import mcp.types as types
 import pymupdf
 
+from core.figures.vision_client import make_vision_callback
+from core.figures.vision_ledger import VisionLedger, sha256_file
 from core.mcp_bridge.protocol import ToolSpec, image_and_json_result, json_result
 from core.mcp_bridge.server import MCPBridgeContext
+from lib.gate.checks import cjk_quotes
+from lib.validators import measure_layout
 
 _ERROR_LINE_RE = re.compile(r"^!\s+.*|^l\.\d+\s+.*", re.MULTILINE)
 _OVERFULL_RE = re.compile(r"Overfull \\hbox \(([0-9.]+)pt too wide\)")
@@ -26,18 +31,62 @@ def _snapshot_paper_dir(ctx: MCPBridgeContext) -> Path | None:
     if not ctx.ws.paper_dir.is_dir():
         return None
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
-    snap_dir = ctx.ws.versions_dir / f"precompile_{stamp}"
-    snap_dir.mkdir(parents=True, exist_ok=True)
+    snap_paper_dir = ctx.ws.versions_dir / "precompile" / stamp / "paper"
+    snap_paper_dir.mkdir(parents=True, exist_ok=True)
     for tex in sorted(ctx.ws.paper_dir.rglob("*.tex")):
         rel = tex.relative_to(ctx.ws.paper_dir)
-        dst = snap_dir / rel
+        dst = snap_paper_dir / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(tex, dst)
-    return snap_dir
+    return snap_paper_dir
 
 
-def _run_precompile_fixes(paper_dir: Path) -> list[str]:
-    """Apply deterministic, safe precompile hygiene fixes (slash normalization and stray tabular breaks)."""
+def _detect_contest_lang(ctx: MCPBridgeContext) -> str:
+    for cand in (ctx.ws.project_json, ctx.ws.task_contract_json):
+        if not cand.is_file():
+            continue
+        try:
+            data = json.loads(cand.read_text(encoding="utf-8-sig"))
+            prof = data.get("contest_profile") if isinstance(data, dict) else None
+            if isinstance(prof, dict) and prof.get("lang") in ("zh", "en"):
+                return str(prof["lang"])
+        except (OSError, ValueError):
+            pass
+    return "zh"
+
+
+def _fix_missing_table_row_breaks(text: str) -> str:
+    """Append missing `\\\\` before \\hline/\\midrule/\\bottomrule on tabular data rows to prevent Misplaced \\noalign."""
+    lines = text.splitlines()
+    in_tabular = False
+    for idx in range(len(lines)):
+        stripped = lines[idx].strip()
+        if re.search(r"\\begin\{tabular\*?\}|\\begin\{longtable\}", stripped):
+            in_tabular = True
+            continue
+        if re.search(r"\\end\{tabular\*?\}|\\end\{longtable\}", stripped):
+            in_tabular = False
+            continue
+        if not in_tabular:
+            continue
+        if re.match(r"^\\(?:hline|midrule|bottomrule|cline\b|cmidrule\b)", stripped):
+            prev = idx - 1
+            while prev >= 0 and (not lines[prev].strip() or lines[prev].lstrip().startswith("%")):
+                prev -= 1
+            if prev >= 0:
+                prev_code = re.sub(r"(?<!\\)%.*$", "", lines[prev]).rstrip()
+                if (
+                    "&" in prev_code
+                    and not prev_code.endswith("\\\\")
+                    and not re.search(r"\\\\\s*\[[^\]]*\]$", prev_code)
+                    and not re.search(r"\\(?:toprule|midrule|bottomrule|hline|begin\{tabular)", prev_code)
+                ):
+                    lines[prev] = prev_code + " \\\\"
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
+
+
+def _run_precompile_fixes(paper_dir: Path, *, lang: str = "zh") -> list[str]:
+    """Apply deterministic, safe precompile hygiene fixes (paths, table breaks, and CJK quotes)."""
     fixed_files: list[str] = []
     for tex in sorted(paper_dir.rglob("*.tex")):
         # Do not rewrite shared style shells under _base/ or base/.
@@ -50,6 +99,9 @@ def _run_precompile_fixes(paper_dir: Path) -> list[str]:
         )
         # Replace accidental trailing `\-` at line ends inside table rows with clean `\\`.
         updated = re.sub(r"(?m)^([^%\n]*&[^%\n]*)\\-\s*$", r"\1\\\\", updated)
+        updated = _fix_missing_table_row_breaks(updated)
+        if lang == "zh" and tex.name not in cjk_quotes.SKIP_NAMES:
+            updated, _ = cjk_quotes.normalize_document(updated)
         if updated != original:
             tex.write_bytes(updated.replace("\r\n", "\n").encode("utf-8"))
             fixed_files.append(tex.relative_to(paper_dir).as_posix())
@@ -117,7 +169,8 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
         return {"ok": False, "status": "unavailable", "error": "xelatex executable not found on PATH."}
 
     snap_dir = _snapshot_paper_dir(ctx)
-    fixed_files = _run_precompile_fixes(paper_dir) if precompile_fix else []
+    contest_lang = _detect_contest_lang(ctx)
+    fixed_files = _run_precompile_fixes(paper_dir, lang=contest_lang) if precompile_fix else []
 
     last_stdout = ""
     last_rc = 0
@@ -149,12 +202,34 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
 
     pdf_path = tex_path.with_suffix(".pdf")
     page_count = 0
+    layout_metrics: dict[str, Any] = {}
     if pdf_path.is_file():
         try:
             with pymupdf.open(str(pdf_path)) as doc:
                 page_count = len(doc)
         except Exception:
             page_count = 0
+        try:
+            prof = (
+                measure_layout.LAYOUT_PROFILES["en/mcm-latex"]
+                if contest_lang == "en"
+                else measure_layout.LAYOUT_PROFILES["zh/cumcm-latex"]
+            )
+            mrep = measure_layout.measure(
+                str(pdf_path),
+                baseline=prof["baseline"],
+                margin_targets=prof["margins"],
+                margin_mode=prof["margin_mode"],
+                min_share=prof["min_share"],
+            )
+            layout_metrics = {
+                "ok": bool(mrep.get("ok", True)),
+                "nominal_share": mrep.get("nominal_share"),
+                "margins_mm": mrep.get("margins_mm") or {},
+                "issues": list(mrep.get("issues") or [])[:6],
+            }
+        except Exception:
+            layout_metrics = {}
 
     drift = _compute_layout_drift_diff(paper_dir, snap_dir)
     return {
@@ -165,6 +240,7 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
         "snapshot_dir": snap_dir.relative_to(ctx.ws.root).as_posix() if snap_dir else "",
         "precompile_fixed_files": fixed_files,
         "layout_drift_diff": drift,
+        "layout_metrics": layout_metrics,
         **diagnostics,
     }
 
@@ -215,6 +291,11 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
     rendered_paths: list[Path] = []
     issues: list[dict[str, Any]] = []
     checked_pages: list[int] = []
+    use_vision = bool(args.get("use_vision", True))
+    vision_fn = make_vision_callback(mode="pdf_page", app_paths=ctx.app_paths) if use_vision else None
+    vision_ledger = VisionLedger(out_dir / "pdf_vision_ledger.json")
+    vision_unavailable = False
+    vision_status = "skipped_unconfigured"
 
     with pymupdf.open(str(pdf_path)) as doc:
         total = len(doc)
@@ -246,17 +327,45 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
                     )
                     break
 
-    exit_code = 1 if issues else 0
+            if vision_fn is not None:
+                digest = sha256_file(img_path)
+                cached = vision_ledger.lookup(digest)
+                if cached is not None and bool(cached.get("vision_checked")) and int(cached.get("exit_code", 2)) in (0, 1):
+                    vision_status = "cached"
+                    for item in cached.get("issues") or []:
+                        issues.append({"page": pno, **item})
+                else:
+                    v_code, v_issues = vision_fn(img_path, {"page": pno, "total_pages": total})
+                    if v_code in (0, 1):
+                        vision_status = "passed" if (v_code == 0 and vision_status != "failed") else "failed"
+                        tagged = [{"page": pno, **it} for it in v_issues]
+                        issues.extend(tagged)
+                        vision_ledger.record(
+                            digest=digest,
+                            fig_id=f"{pdf_path.stem}_p{pno:02d}",
+                            exit_code=v_code,
+                            issues=v_issues,
+                            reviewer="pdf_vision",
+                            vision_checked=True,
+                        )
+                    else:
+                        vision_unavailable = True
+                        vision_status = "unavailable"
+                        issues.extend({"page": pno, **it} for it in v_issues)
+
+    blocking = [i for i in issues if str(i.get("severity") or "major") != "info"]
+    exit_code = 1 if blocking else (2 if vision_unavailable else 0)
     payload = {
-        "ok": True,
+        "ok": exit_code in (0, 1),
         "exit_code": exit_code,
+        "vision_status": vision_status,
         "pdf_path": pdf_path.relative_to(ctx.ws.root).as_posix(),
         "total_pages": total,
         "checked_pages": checked_pages,
         "rendered_images": [p.relative_to(ctx.ws.root).as_posix() for p in rendered_paths],
         "issues": issues,
     }
-    return image_and_json_result(payload, rendered_paths)
+    return image_and_json_result(payload, rendered_paths, is_error=(exit_code == 2))
 
 
 def get_tool_specs() -> list[ToolSpec]:

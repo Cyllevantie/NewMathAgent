@@ -18,6 +18,7 @@ from core.mcp_bridge.server import MCPBridgeContext
 CROSSREF_WORKS_URL = "https://api.crossref.org/works"
 SEMANTIC_SCHOLAR_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
 DBLP_SEARCH_URL = "https://dblp.org/search/publ/api"
+AMINER_SEARCH_URL = "https://datacenter.aminer.cn/gateway/open_platform/api/paper/search"
 HTTP_TIMEOUT_S = 10.0
 
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
@@ -90,14 +91,104 @@ def _build_bibtex_and_bibitem(entry: LiteratureEntry) -> tuple[str, str]:
     return bib, bibitem
 
 
-def _http_get_json(url: str, params: dict[str, Any] | None = None, client: httpx.Client | None = None) -> tuple[int, Any]:
+def _resolve_aminer_key(ctx: MCPBridgeContext) -> str:
+    env_key = os.environ.get("AMINER_API_KEY", "").strip()
+    if env_key:
+        return env_key
+    env_file = ctx.app_paths.env_file
+    if env_file.is_file():
+        try:
+            for line in env_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                stripped = line.strip()
+                if not stripped or stripped.startswith("#") or "=" not in stripped:
+                    continue
+                k, v = stripped.split("=", 1)
+                if k.strip() == "AMINER_API_KEY":
+                    return v.strip().strip('"').strip("'")
+        except OSError:
+            pass
+    return ""
+
+
+def _http_get_json(
+    url: str,
+    params: dict[str, Any] | None = None,
+    client: httpx.Client | None = None,
+    extra_headers: dict[str, str] | None = None,
+) -> tuple[int, Any]:
     headers = {"User-Agent": "NewMathAgent/2.0 (academic-citation-verification)", "Accept": "application/json"}
+    if extra_headers:
+        headers.update(extra_headers)
     if client is not None:
         resp = client.get(url, params=params, headers=headers)
         return resp.status_code, (resp.json() if resp.status_code == 200 else {})
     with httpx.Client(timeout=HTTP_TIMEOUT_S, follow_redirects=True) as own:
         resp = own.get(url, params=params, headers=headers)
         return resp.status_code, (resp.json() if resp.status_code == 200 else {})
+
+
+def _search_aminer(
+    query: str,
+    *,
+    limit: int,
+    year_from: int | None,
+    api_key: str,
+    http_client: httpx.Client | None = None,
+) -> list[dict[str, Any]]:
+    code, data = _http_get_json(
+        AMINER_SEARCH_URL,
+        params={"title": query, "page": 0, "size": limit},
+        client=http_client,
+        extra_headers={"Authorization": api_key},
+    )
+    if code != 200 or not isinstance(data, dict):
+        return []
+    raw_items = data.get("data")
+    if isinstance(raw_items, dict):
+        raw_items = raw_items.get("items") or raw_items.get("list") or []
+    if not isinstance(raw_items, list):
+        return []
+    out: list[dict[str, Any]] = []
+    for item in raw_items:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title_zh") or item.get("title") or "").strip()
+        if not title:
+            continue
+        yr_raw = item.get("year")
+        yr = int(yr_raw) if str(yr_raw or "").isdigit() else None
+        if isinstance(year_from, int) and yr is not None and yr < year_from:
+            continue
+        raw_auth = item.get("authors") or []
+        authors: list[str] = []
+        for a in raw_auth:
+            if isinstance(a, dict):
+                nm = str(a.get("name_zh") or a.get("name") or "").strip()
+                if nm:
+                    authors.append(nm)
+            elif isinstance(a, str) and a.strip():
+                authors.append(a.strip())
+        venue_obj = item.get("venue")
+        venue = (
+            str(venue_obj.get("raw_zh") or venue_obj.get("raw") or "")
+            if isinstance(venue_obj, dict)
+            else str(venue_obj or "")
+        ).strip()
+        doi = str(item.get("doi") or "").strip()
+        out.append(
+            {
+                "title": title,
+                "authors": authors[:8],
+                "year": yr,
+                "venue": venue,
+                "doi": doi,
+                "url": str(item.get("url") or (f"https://doi.org/{doi}" if doi else "")),
+                "lang": _detect_lang(title),
+                "source": "aminer",
+                "retracted": False,
+            }
+        )
+    return out
 
 
 def handle_search_papers(
@@ -114,6 +205,23 @@ def handle_search_papers(
     year_from = args.get("year_from")
     results: list[dict[str, Any]] = []
     sources_tried: list[str] = []
+
+    # 0. Optional AMiner Chinese academic channel when AMINER_API_KEY is configured.
+    aminer_key = _resolve_aminer_key(ctx)
+    if aminer_key and (_detect_lang(query) == "zh" or str(args.get("source") or "").lower() == "aminer"):
+        try:
+            sources_tried.append("aminer")
+            results.extend(
+                _search_aminer(
+                    query,
+                    limit=limit,
+                    year_from=year_from if isinstance(year_from, int) else None,
+                    api_key=aminer_key,
+                    http_client=http_client,
+                )
+            )
+        except Exception:
+            pass
 
     # 1. Crossref
     try:

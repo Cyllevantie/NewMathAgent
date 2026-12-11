@@ -1,0 +1,178 @@
+"""One-click launcher for NewMathAgent V2 single-port FastAPI server and web workspace panel."""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+import webbrowser
+from pathlib import Path
+
+APP_ROOT = Path(__file__).resolve().parents[1]
+if str(APP_ROOT) not in sys.path:
+    sys.path.insert(0, str(APP_ROOT))
+
+
+def _has_runtime_deps() -> bool:
+    return all(importlib.util.find_spec(mod) is not None for mod in ("fastapi", "uvicorn", "pydantic"))
+
+
+def _discover_project_python() -> Path | None:
+    """Locate a project virtual or conda Python interpreter with required dependencies."""
+    candidates: list[Path] = []
+    local_cfg = APP_ROOT / "config" / "runtime.local.json"
+    if local_cfg.is_file():
+        try:
+            data = json.loads(local_cfg.read_text(encoding="utf-8"))
+            raw = str(data.get("python") or "").strip()
+            if raw:
+                candidates.append(Path(raw))
+        except (OSError, ValueError):
+            pass
+
+    candidates.extend(
+        [
+            APP_ROOT / ".venv" / "Scripts" / "python.exe",
+            APP_ROOT / ".venv" / "bin" / "python",
+            Path(r"E:\miniconda3\envs\NewMathAgent\python.exe"),
+            Path.home() / "miniconda3" / "envs" / "NewMathAgent" / "python.exe",
+            Path.home() / "anaconda3" / "envs" / "NewMathAgent" / "python.exe",
+        ]
+    )
+    current = Path(sys.executable).resolve()
+    for cand in candidates:
+        if cand.is_file() and cand.resolve() != current:
+            return cand.resolve()
+    return None
+
+
+def _reexec_if_needed() -> None:
+    if _has_runtime_deps():
+        return
+    alt = _discover_project_python()
+    if alt is not None:
+        env = dict(os.environ)
+        env["PYTHONUTF8"] = "1"
+        env["NMA_REEXEC_DONE"] = "1"
+        if os.environ.get("NMA_REEXEC_DONE") != "1":
+            rc = subprocess.call([str(alt), str(Path(__file__).resolve()), *sys.argv[1:]], env=env, cwd=str(APP_ROOT))
+            raise SystemExit(rc)
+
+
+def _port_is_open(host: str, port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(0.35)
+        return sock.connect_ex((host, port)) == 0
+
+
+def _health_ok(url: str) -> bool:
+    try:
+        with urllib.request.urlopen(f"{url}/api/health", timeout=1.5) as resp:
+            if resp.status != 200:
+                return False
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            return isinstance(data, dict) and data.get("status") == "ok"
+    except Exception:
+        return False
+
+
+def _choose_port(host: str, preferred: int) -> tuple[int, bool]:
+    """Return (port, already_running_same_service)."""
+    for port in range(preferred, preferred + 15):
+        if not _port_is_open(host, port):
+            return port, False
+        if _health_ok(f"http://{host}:{port}"):
+            return port, True
+    raise RuntimeError(f"No available port found in range {preferred}..{preferred + 14}.")
+
+
+def _open_browser_when_ready(url: str, stop_event: threading.Event) -> None:
+    deadline = time.monotonic() + 20.0
+    while not stop_event.is_set() and time.monotonic() < deadline:
+        if _health_ok(url):
+            webbrowser.open(url)
+            return
+        time.sleep(0.35)
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+    _reexec_if_needed()
+
+    ap = argparse.ArgumentParser(description="NewMathAgent 一键启动器")
+    ap.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1）")
+    ap.add_argument("--port", type=int, default=8000, help="首选端口（默认 8000，占用时自动顺延）")
+    ap.add_argument("--no-browser", action="store_true", help="仅启动服务，不自动打开浏览器")
+    ap.add_argument("--doctor", action="store_true", help="仅运行环境诊断后退出")
+    ap.add_argument("--check-only", action="store_true", help="检查依赖与端口可用性后退出")
+    args = ap.parse_args(argv)
+
+    os.environ["PYTHONUTF8"] = "1"
+    os.chdir(str(APP_ROOT))
+
+    from runtime.doctor import main as doctor_main
+    from runtime.doctor import run_doctor
+
+    if args.doctor:
+        return doctor_main([])
+
+    report = run_doctor()
+    if not report["ok"]:
+        print("[!] 检测到缺失关键运行依赖，请先修复以下项：")
+        for row in report["checks"]:
+            if row["status"] == "fail":
+                print(f"    - {row['label']}: {row['detail']} ({row['hint']})")
+        return 1
+
+    for row in report["checks"]:
+        if row["status"] == "warn":
+            print(f"[提示] {row['label']}: {row['detail']}")
+            if row["hint"]:
+                print(f"       {row['hint']}")
+
+    port, already_running = _choose_port(args.host, args.port)
+    url = f"http://{args.host}:{port}"
+
+    if args.check_only:
+        state = "already_running" if already_running else "ready"
+        print(json.dumps({"ok": True, "url": url, "state": state, "overall": report["overall"]}, ensure_ascii=False))
+        return 0
+
+    if already_running:
+        print(f"[OK] NewMathAgent 已在运行：{url}")
+        if not args.no_browser:
+            webbrowser.open(url)
+        return 0
+
+    print(f"正在启动 NewMathAgent 服务：{url}")
+    print("按 Ctrl+C 停止服务。")
+
+    stop_evt = threading.Event()
+    if not args.no_browser:
+        threading.Thread(target=_open_browser_when_ready, args=(url, stop_evt), daemon=True).start()
+
+    try:
+        import uvicorn
+
+        uvicorn.run("api.app:app", host=args.host, port=port, log_level="info")
+    except KeyboardInterrupt:
+        print("\n服务已停止。")
+    finally:
+        stop_evt.set()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

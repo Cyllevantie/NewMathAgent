@@ -19,6 +19,7 @@ from api.services.workflow_hooks import build_default_workflow_hooks
 from core.contracts.app_paths import AppPaths
 from core.runner.zcode_runner import detect_zcode_runtime
 from core.workspace.manager import WorkspaceManager
+from runtime.doctor import run_doctor
 
 
 def create_app(
@@ -64,6 +65,10 @@ def create_app(
             "engine_source": source,
             "has_web_dist": (paths.web_dist_dir / "index.html").is_file(),
         }
+
+    @app.get("/api/health/doctor")
+    def health_doctor() -> dict[str, Any]:
+        return run_doctor(paths)
 
     dist_dir = paths.web_dist_dir
     assets_dir = dist_dir / "assets"

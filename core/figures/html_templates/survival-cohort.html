@@ -2,41 +2,61 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
+<link rel="stylesheet" href="katex/katex.min.css" />
 <link rel="stylesheet" href="themes.css" />
-<style>@page { size: 160mm 62mm; margin: 0; }</style>
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<style>@page { size: 160mm 74mm; margin: 0; }</style>
 </head>
 <body data-palette="blue">
   <div class="canvas">
     <div class="title-bar">
       <span>生存分析删失队列与风险评估流程</span>
-      <span class="subtitle">survival-cohort</span>
+      <span class="subtitle">Cohort Screening, Censoring & Hazard Estimation</span>
     </div>
-    <div class="row">
-    <div class="node">
-      <div class="node-title">队列纳排与删失</div>
-      <div class="node-body">区分事件终点与右删失/区间删失</div>
-      <div class="math-chip">(T_i, delta_i)</div>
+    <div class="row" style="align-items:center;">
+      <div class="node" style="flex:0.95;">
+        <div class="node-title">原始入组队列</div>
+        <div class="node-body">随访记录与基线协变量 $Z$</div>
+        <div class="math-chip">$N_0$ 样本</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node" style="flex:1;">
+        <div class="node-title">纳排清洗与随访对齐</div>
+        <div class="node-body">剔除缺失终点、定义时间原点 $t_0$</div>
+        <div class="math-chip">$T_i = \min(T_i^*, C_i)$</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="col" style="flex:1.05;">
+        <div class="node side">
+          <div class="node-title">终点事件分支 ($\delta_i=1$)</div>
+          <div class="node-body">精确观测到失效或达标时刻</div>
+        </div>
+        <div class="node dashed">
+          <div class="node-title">右删失分支 ($\delta_i=0$)</div>
+          <div class="node-body">失访或研究终止，保留部分信息</div>
+        </div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node highlight" style="flex:1.15;">
+        <div class="node-title">KM 估计与 Cox 回归</div>
+        <div class="node-body">Log-Rank 检验与比例风险假定校验</div>
+        <div class="math-chip">$h(t|Z) = h_0(t)\exp(\beta^{\top} Z)$</div>
+      </div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">非参数分层</div>
-      <div class="node-body">Kaplan-Meier 曲线与 Log-Rank 检验</div>
-      <div class="math-chip">S_hat(t), p_logrank</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">风险回归建模</div>
-      <div class="node-body">Cox PH 检验或 Weibull AFT 替代</div>
-      <div class="math-chip">h(t|x) = h_0(t) exp(b^T x)</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node highlight">
-      <div class="node-title">风险分层决策</div>
-      <div class="node-body">C-index 验证与最优干预窗口定位</div>
-      <div class="math-chip">t_opt*, C-index</div>
-    </div>
-    </div>
-    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+    <div class="footer-note">注：报告在险人数表、中位生存期及各协变量 HR 与 95% 置信区间。</div>
   </div>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$", right: "$", display: false}
+        ],
+        output: "html",
+        throwOnError: false
+      });
+    }
+  </script>
 </body>
 </html>

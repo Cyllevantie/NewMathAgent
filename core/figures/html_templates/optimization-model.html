@@ -2,41 +2,64 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
+<link rel="stylesheet" href="katex/katex.min.css" />
 <link rel="stylesheet" href="themes.css" />
-<style>@page { size: 160mm 62mm; margin: 0; }</style>
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<style>@page { size: 160mm 76mm; margin: 0; }</style>
 </head>
 <body data-palette="blue">
   <div class="canvas">
     <div class="title-bar">
-      <span>优化模型输入-约束-目标架构图</span>
-      <span class="subtitle">optimization-model</span>
+      <span>优化模型输入—约束—目标架构图</span>
+      <span class="subtitle">Input-Constraint-Objective Architecture</span>
     </div>
-    <div class="row">
-    <div class="node">
-      <div class="node-title">输入参数</div>
-      <div class="node-body">需求矩阵、产能上限、单位成本与时间窗</div>
-      <div class="math-chip">D_ij, C_k, w_t</div>
+    <div class="grid-1-2-1">
+      <div class="col">
+        <div class="node side">
+          <div class="node-title">已知输入参数</div>
+          <div class="node-body">资源上限、需求预测与成本系数矩阵</div>
+          <div class="math-chip">$c, b, A$</div>
+        </div>
+        <div class="node side">
+          <div class="node-title">决策变量定义</div>
+          <div class="node-body">连续分配量与 0-1 启停状态变量</div>
+          <div class="math-chip">$x \ge 0,\; y \in \{0,1\}$</div>
+        </div>
+      </div>
+      <div class="node highlight">
+        <div class="node-title">核心数学规划主模型</div>
+        <div class="node-body">兼顾经济成本最小化与系统风险抑制：</div>
+        <div class="math-chip">$\min_{x,y}\; c^{\top} x + \lambda R(x,y)$</div>
+        <div class="node-body" style="margin-top:1.5mm;">硬约束：容量守恒、时空衔接与整数逻辑</div>
+        <div class="math-chip">$A x + B y \le b,\; H x = d$</div>
+      </div>
+      <div class="col">
+        <div class="node">
+          <div class="node-title">最优调度解</div>
+          <div class="node-body">全局最优或证明界内策略方案</div>
+          <div class="math-chip">$(x^*, y^*)$</div>
+        </div>
+        <div class="node">
+          <div class="node-title">对偶与松弛审计</div>
+          <div class="node-body">识别紧约束瓶颈与影子价格</div>
+          <div class="math-chip">$\mu^* \ge 0,\; s^* = 0$</div>
+        </div>
+      </div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">决策变量</div>
-      <div class="node-body">分配量 x_ij、启停指示 z_k 与路径流</div>
-      <div class="math-chip">x >= 0, z in {0,1}</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">约束集合</div>
-      <div class="node-body">守恒平衡、容量紧界与逻辑线性化</div>
-      <div class="math-chip">Ax <= b</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node highlight">
-      <div class="node-title">最优解输出</div>
-      <div class="node-body">最优目标值、影子价格与松弛审计</div>
-      <div class="math-chip">J*, slack_i</div>
-    </div>
-    </div>
-    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+    <div class="footer-note">注：硬约束残差与对偶乘子均经独立脚本复核，杜绝边界退化解。</div>
   </div>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$", right: "$", display: false}
+        ],
+        output: "html",
+        throwOnError: false
+      });
+    }
+  </script>
 </body>
 </html>

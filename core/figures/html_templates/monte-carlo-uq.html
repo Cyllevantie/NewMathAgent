@@ -2,41 +2,62 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
+<link rel="stylesheet" href="katex/katex.min.css" />
 <link rel="stylesheet" href="themes.css" />
-<style>@page { size: 160mm 62mm; margin: 0; }</style>
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<style>@page { size: 160mm 80mm; margin: 0; }</style>
 </head>
 <body data-palette="blue">
   <div class="canvas">
     <div class="title-bar">
       <span>蒙特卡洛不确定性传播与收敛流程图</span>
-      <span class="subtitle">monte-carlo-uq</span>
+      <span class="subtitle">Uncertainty Quantification & Tail Risk</span>
     </div>
-    <div class="row">
-    <div class="node">
-      <div class="node-title">输入分布拟合</div>
-      <div class="node-body">历史数据 KS 检验标定边缘分布与相关</div>
-      <div class="math-chip">theta ~ F_hat</div>
+    <div class="row" style="margin-bottom:2.2mm;">
+      <div class="node">
+        <div class="node-title">1. 先验分布拟合</div>
+        <div class="node-body">对不确定参数执行 KS / AD 拟合检验</div>
+        <div class="math-chip">$\theta \sim P(\theta)$</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node">
+        <div class="node-title">2. 拉丁超立方抽样</div>
+        <div class="node-body">分层低差异序列提升抽样覆盖效率</div>
+        <div class="math-chip">$\{\theta^{(m)}\}_{m=1}^M$</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node">
+        <div class="node-title">3. 批量模型前向仿真</div>
+        <div class="node-body">固定随机种子并行求解目标响应分布</div>
+        <div class="math-chip">$Y^{(m)} = \mathcal{M}(\theta^{(m)})$</div>
+      </div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">拉丁超立方采样</div>
-      <div class="node-body">固定随机种子生成 N 组独立情景</div>
-      <div class="math-chip">N = 100 -> 5000</div>
+    <div class="grid-2">
+      <div class="node side">
+        <div class="node-title">4. 样本量收敛诊断</div>
+        <div class="node-body">跟踪均值与标准误随 $M$ 增大之衰减速率</div>
+        <div class="math-chip">$\text{SE}(\bar{Y}) = \sigma / \sqrt{M} < \tau$</div>
+      </div>
+      <div class="node highlight">
+        <div class="node-title">5. 尾部风险与分位决策指标</div>
+        <div class="node-body">提取 95% 置信区间与极端尾部损失均值</div>
+        <div class="math-chip">$\text{VaR}_{0.95},\; \text{CVaR}_{0.95}$</div>
+      </div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">批量机理传播</div>
-      <div class="node-body">向量化并行求解输出目标分布</div>
-      <div class="math-chip">Y^(k) = M(theta^(k))</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node highlight">
-      <div class="node-title">收敛与尾部分析</div>
-      <div class="node-body">均值/95%分位漂移 < 1% 与 VaR/CVaR</div>
-      <div class="math-chip">CVaR_0.95</div>
-    </div>
-    </div>
-    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+    <div class="footer-note">注：记录随机种子、有效样本规模 M 及收敛判据，保证仿真实验完全可复现。</div>
   </div>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$", right: "$", display: false}
+        ],
+        output: "html",
+        throwOnError: false
+      });
+    }
+  </script>
 </body>
 </html>

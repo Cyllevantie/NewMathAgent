@@ -8,24 +8,35 @@ from typing import Any
 import mcp.types as types
 
 from core.figures.checker import inspect_figure
-from core.figures.figure_match import rank_templates
+from core.figures.figure_match import rank_recipes, rank_templates
 from core.figures.html_export import export_html_to_pdf
+from core.figures.vision_client import make_vision_callback
 from core.mcp_bridge.protocol import ToolSpec, image_and_json_result, json_result
 from core.mcp_bridge.server import MCPBridgeContext
 
 
 def handle_pick_figure_template(_ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
-    """Score and return top HTML+CSS diagram templates with matching reasons."""
+    """Score and return top HTML+KaTeX diagram templates and matching Matplotlib chart recipes."""
+    scene = str(args.get("scene") or "")
+    section = str(args.get("section") or "")
+    keywords = str(args.get("keywords") or "")
+    top_k = int(args.get("top_k") or 3)
     matches = rank_templates(
-        scene=str(args.get("scene") or ""),
-        section=str(args.get("section") or ""),
-        keywords=str(args.get("keywords") or ""),
-        top_k=int(args.get("top_k") or 3),
+        scene=scene,
+        section=section,
+        keywords=keywords,
+        top_k=top_k,
+    )
+    recipe_matches = rank_recipes(
+        category=section if scene == "chart" else "",
+        keywords=f"{scene} {section} {keywords}",
+        top_k=top_k,
     )
     return {
         "ok": True,
         "palettes": ["ink", "blue", "mist", "print"],
         "matches": [m.to_dict() for m in matches],
+        "recipes": recipe_matches,
     }
 
 
@@ -97,6 +108,8 @@ def handle_check_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.Ca
             src_rel = f"work/{src_rel.lstrip('/')}"
         src_path = ctx.ws.ensure_within_workspace(src_rel)
 
+    use_vision = bool(args.get("use_vision", True))
+    vision_fn = make_vision_callback(mode="figure", app_paths=ctx.app_paths) if use_vision else None
     result = inspect_figure(
         ctx.ws,
         fig_id=fig_id,
@@ -104,6 +117,7 @@ def handle_check_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.Ca
         src_path=src_path,
         track=track,
         expected_width_mm=float(expected_width) if isinstance(expected_width, (int, float)) else None,
+        vision_fn=vision_fn,
     )
     images = [Path(result.png_path)] if result.png_path and Path(result.png_path).is_file() else []
     return image_and_json_result(result.to_dict(), images, is_error=(result.exit_code == 2))

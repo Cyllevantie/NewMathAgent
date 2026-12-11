@@ -7,10 +7,10 @@ from core.knowledge.search import load_knowledge_index, search_knowledge
 
 
 def test_knowledge_index_completeness_and_card_size_budget() -> None:
-    """Verify all 20 structured cards exist on disk and stay within the 6 KB card size budget."""
+    """Verify all structured cards exist on disk and stay within the 6 KB card size budget."""
     paths = AppPaths.default()
     cards = load_knowledge_index(paths.knowledge_dir)
-    assert len(cards) == 20
+    assert len(cards) >= 22
 
     categories = {c.category for c in cards}
     assert categories == {"problem_types", "methods", "contests", "pitfalls"}

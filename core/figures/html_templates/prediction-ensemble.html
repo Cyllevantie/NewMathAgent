@@ -2,41 +2,59 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
+<link rel="stylesheet" href="katex/katex.min.css" />
 <link rel="stylesheet" href="themes.css" />
-<style>@page { size: 160mm 62mm; margin: 0; }</style>
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<style>@page { size: 160mm 84mm; margin: 0; }</style>
 </head>
 <body data-palette="blue">
   <div class="canvas">
     <div class="title-bar">
       <span>时间序列分解与多模型集成预测框架</span>
-      <span class="subtitle">prediction-ensemble</span>
+      <span class="subtitle">Decomposition & Stacking Forecast Architecture</span>
     </div>
-    <div class="row">
-    <div class="node">
-      <div class="node-title">时序分解预处理</div>
-      <div class="node-body">趋势项 T_t、季节项 S_t 与残差 R_t</div>
-      <div class="math-chip">y_t = T_t + S_t + R_t</div>
+    <div class="row" style="align-items:stretch;">
+      <div class="node" style="flex:0.9;">
+        <div class="node-title">输入序列分解</div>
+        <div class="node-body">STL 拆解趋势、周期与随机残差</div>
+        <div class="math-chip">$y_t = T_t + S_t + R_t$</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="col" style="flex:1.35;">
+        <div class="node side">
+          <div class="node-title">支路 A：统计时序模型</div>
+          <div class="node-body">SARIMAX 捕获线性自相关与外生变量</div>
+        </div>
+        <div class="node side">
+          <div class="node-title">支路 B：梯度提升树</div>
+          <div class="node-body">LightGBM 建模非线性滞后与日历交互</div>
+        </div>
+        <div class="node side">
+          <div class="node-title">支路 C：深度序列网络</div>
+          <div class="node-body">LSTM/TCN 提取长程依赖与突变特征</div>
+        </div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node highlight" style="flex:1.15;">
+        <div class="node-title">滚动验证与元融合</div>
+        <div class="node-body">严格时序切分防未来泄漏，非负加权融合并输出 95% 预测区间</div>
+        <div class="math-chip">$\hat{y} = \sum w_k \hat{y}^{(k)}$</div>
+      </div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">异构基模型池</div>
-      <div class="node-body">SARIMA + LightGBM + 状态空间并行</div>
-      <div class="math-chip">y_hat^(m)</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">滚动窗口验证</div>
-      <div class="node-body">防泄露 Expanding Window 误差定权</div>
-      <div class="math-chip">w_m ~ 1 / RMSE_m^2</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node highlight">
-      <div class="node-title">区间预测输出</div>
-      <div class="node-body">点预测与 95% 分位数置信带</div>
-      <div class="math-chip">PICP, MASE < 1</div>
-    </div>
-    </div>
-    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+    <div class="footer-note">注：权重经 Walk-Forward 滚动验证集优化，并报告 RMSE、MAE 与区间覆盖率 PICP。</div>
   </div>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$", right: "$", display: false}
+        ],
+        output: "html",
+        throwOnError: false
+      });
+    }
+  </script>
 </body>
 </html>

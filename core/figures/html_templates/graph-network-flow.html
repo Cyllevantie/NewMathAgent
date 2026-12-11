@@ -2,41 +2,61 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
+<link rel="stylesheet" href="katex/katex.min.css" />
 <link rel="stylesheet" href="themes.css" />
-<style>@page { size: 160mm 62mm; margin: 0; }</style>
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<style>@page { size: 160mm 78mm; margin: 0; }</style>
 </head>
 <body data-palette="blue">
   <div class="canvas">
     <div class="title-bar">
       <span>复杂网络拓扑与物流路径调度架构</span>
-      <span class="subtitle">graph-network-flow</span>
+      <span class="subtitle">Network Flow & Routing Architecture</span>
     </div>
-    <div class="row">
-    <div class="node">
-      <div class="node-title">空间图构建</div>
-      <div class="node-body">Haversine 距离矩阵与边容量约束</div>
-      <div class="math-chip">G = (V, E, W)</div>
+    <div class="row" style="align-items:stretch;">
+      <div class="col" style="flex:0.85;">
+        <div class="node">
+          <div class="node-title">源点层 $V_S$</div>
+          <div class="node-body">供应基地 / 配送中心容量上限 $S_i$</div>
+        </div>
+        <div class="node">
+          <div class="node-title">车队与时间窗</div>
+          <div class="node-body">载重上限 $Q_k$ 与软硬时间窗 $[e_j, l_j]$</div>
+        </div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node highlight" style="flex:1.35;">
+        <div class="node-title">中转枢纽与有向赋权网络 $G=(V,E,W)$</div>
+        <div class="node-body">流守恒、边容量约束与子回路消除（MTZ）：</div>
+        <div class="math-chip">$\sum_j f_{ij} - \sum_j f_{ji} = b_i,\; 0 \le f_{ij} \le u_{ij}$</div>
+        <div class="node-body" style="margin-top:1.4mm;">融合关键节点度中心性与介数中心性评估抗毁度</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="col" style="flex:0.9;">
+        <div class="node">
+          <div class="node-title">需求终端 $V_D$</div>
+          <div class="node-body">服务满足率与路径里程输出</div>
+        </div>
+        <div class="node side">
+          <div class="node-title">抗毁性压力测试</div>
+          <div class="node-body">随机故障 vs 蓄意断边连通度衰减</div>
+        </div>
+      </div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">流平衡约束</div>
-      <div class="node-body">源汇点净流量与中转节点守恒</div>
-      <div class="math-chip">sum f_in - sum f_out = b_v</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">路径与时间窗</div>
-      <div class="node-body">载重累计、服务时长与子回路消除</div>
-      <div class="math-chip">a_i <= t_i <= b_i</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node highlight">
-      <div class="node-title">鲁棒抗毁分析</div>
-      <div class="node-body">随机故障 vs 蓄意攻击 LCC 衰减</div>
-      <div class="math-chip">LCC(q), E_glob</div>
-    </div>
-    </div>
-    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+    <div class="footer-note">注：空间路径图与时间窗甘特图均直接读取冻结的节点访问序列生成。</div>
   </div>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$", right: "$", display: false}
+        ],
+        output: "html",
+        throwOnError: false
+      });
+    }
+  </script>
 </body>
 </html>

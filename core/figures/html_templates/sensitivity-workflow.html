@@ -2,41 +2,52 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
+<link rel="stylesheet" href="katex/katex.min.css" />
 <link rel="stylesheet" href="themes.css" />
-<style>@page { size: 160mm 62mm; margin: 0; }</style>
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<style>@page { size: 160mm 82mm; margin: 0; }</style>
 </head>
 <body data-palette="blue">
   <div class="canvas">
     <div class="title-bar">
       <span>全局敏感性与极端压力测试验证架构</span>
-      <span class="subtitle">sensitivity-workflow</span>
+      <span class="subtitle">Three-Track Robustness & Stress Verification</span>
+    </div>
+    <div class="row" style="margin-bottom:2mm;">
+      <div class="layer-label">轨道一<br/>局部扰动</div>
+      <div class="node">
+        <div class="node-title">单因素 OAT 与刀刃解快筛</div>
+        <div class="node-body">在基准解邻域执行 $\pm 5\%, \pm 10\%, \pm 20\%$ 扫参，生成龙卷风灵敏度排序与斜率界</div>
+      </div>
+    </div>
+    <div class="row" style="margin-bottom:2mm;">
+      <div class="layer-label">轨道二<br/>全局交互</div>
+      <div class="node">
+        <div class="node-title">Sobol 全局方差分解</div>
+        <div class="node-body">量化一阶主效应 $S_i$ 与总阶交互效应 $S_{Ti}$，识别多参数联合放大区域</div>
+      </div>
     </div>
     <div class="row">
-    <div class="node">
-      <div class="node-title">局部 OAT 扫描</div>
-      <div class="node-body">核心参数 +-5%/10%/20% 弹性排序</div>
-      <div class="math-chip">E_i = dlnY / dlnp_i</div>
+      <div class="layer-label">轨道三<br/>极端冲击</div>
+      <div class="node highlight">
+        <div class="node-title">多情景压力测试与韧性评级</div>
+        <div class="node-body">构造需求骤增、供给中断与成本翻倍情景，评估目标降幅、可行率与应急切换策略</div>
+      </div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">Sobol 全局分解</div>
-      <div class="node-body">一阶主效应 S_i 与交互总效应 S_Ti</div>
-      <div class="math-chip">S_Ti - S_i</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">极端压力情景</div>
-      <div class="node-body">复合冲击下系统失稳临界点定位</div>
-      <div class="math-chip">theta_crit</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node highlight">
-      <div class="node-title">稳健改进预案</div>
-      <div class="node-body">冗余缓冲配置与策略切换阈值</div>
-      <div class="math-chip">Delta_Loss <= 5%</div>
-    </div>
-    </div>
-    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+    <div class="footer-note">注：若 ±5% 小扰动触发目标骤降 >50% 或边界退化，立即阻断并回溯修正模型。</div>
   </div>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$", right: "$", display: false}
+        ],
+        output: "html",
+        throwOnError: false
+      });
+    }
+  </script>
 </body>
 </html>

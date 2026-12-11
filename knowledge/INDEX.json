@@ -426,6 +426,52 @@
       "contest": [],
       "problem_type": [],
       "size_bytes": 1616
+    },
+    {
+      "id": "m_metaheuristic_mealpy",
+      "category": "methods",
+      "title": "元启发式智能优化算法与MEALPY实验规范",
+      "summary": "黑箱/非凸/组合优化元启发式选型边界、MEALPY版本核对、可行编码、多随机种子与独立回代验算。",
+      "file": "methods/metaheuristic_mealpy.md",
+      "tags": [
+        "元启发式",
+        "智能优化",
+        "mealpy",
+        "pso",
+        "ga",
+        "de",
+        "gwo",
+        "woa",
+        "群智能",
+        "进化算法",
+        "遗传算法",
+        "粒子群"
+      ],
+      "contest": [],
+      "problem_type": [
+        "optimization"
+      ],
+      "size_bytes": 1350
+    },
+    {
+      "id": "p_error_prevention",
+      "category": "pitfalls",
+      "title": "数模全流程高频错误预防清单",
+      "summary": "量纲齐次、时间泄漏、刀刃解、防硬编码、印刷字号>=8pt、英文附录零中文注释与表格noalign防错。",
+      "file": "pitfalls/modeling_error_prevention.md",
+      "tags": [
+        "防错",
+        "错误预防",
+        "量纲",
+        "泄漏",
+        "刀刃解",
+        "noalign",
+        "缺字",
+        "硬编码"
+      ],
+      "contest": [],
+      "problem_type": [],
+      "size_bytes": 1320
     }
   ]
 }

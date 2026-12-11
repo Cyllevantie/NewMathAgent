@@ -237,15 +237,20 @@ def check_layout_drift_diff(root: Path) -> int:
             return _emit("layout_drift_diff", "FAIL", issues)
         return _emit("layout_drift_diff", "PASS", [])
 
-    snap_dir = root.parent / ".workspace" / "versions" / "precompile"
-    if not snap_dir.is_dir():
-        return _emit("layout_drift_diff", "NOT_APPLICABLE", [])
-
-    snaps = sorted(p for p in snap_dir.iterdir() if p.is_dir())
-    if not snaps:
-        return _emit("layout_drift_diff", "NOT_APPLICABLE", [])
-    latest_paper = snaps[-1] / "paper"
-    if not latest_paper.is_dir():
+    versions_dir = root.parent / ".workspace" / "versions"
+    snap_dir = versions_dir / "precompile"
+    latest_paper: Path | None = None
+    if snap_dir.is_dir():
+        snaps = sorted(p for p in snap_dir.iterdir() if p.is_dir())
+        if snaps:
+            cand = snaps[-1] / "paper"
+            latest_paper = cand if cand.is_dir() else snaps[-1]
+    if latest_paper is None and versions_dir.is_dir():
+        flat_snaps = sorted(p for p in versions_dir.glob("precompile_*") if p.is_dir())
+        if flat_snaps:
+            cand = flat_snaps[-1] / "paper"
+            latest_paper = cand if cand.is_dir() else flat_snaps[-1]
+    if latest_paper is None or not latest_paper.is_dir():
         return _emit("layout_drift_diff", "NOT_APPLICABLE", [])
 
     before_sources = {

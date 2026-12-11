@@ -1,7 +1,7 @@
-/** Figure template library browsing 15 HTML+KaTeX templates x 4 palettes and 30 data chart recipes. */
+/** Figure template library browsing 15 HTML+KaTeX templates x 4 palettes and 30 runnable chart recipes. */
 
 import { useEffect, useState } from "react";
-import { Palette, Search, Sparkles } from "lucide-react";
+import { Code2, Copy, Palette, Search, Sparkles } from "lucide-react";
 import { api } from "../api/client";
 import type { FigureTemplatesResponse } from "../api/types";
 
@@ -22,24 +22,24 @@ export function FigureLibraryView({ activeProjectId }: FigureLibraryViewProps) {
   const [palette, setPalette] = useState("blue");
   const [query, setQuery] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
+  const [expandedRecipe, setExpandedRecipe] = useState<string | null>(null);
 
   useEffect(() => {
     api.getFigureTemplates().then(setData).catch(() => {});
   }, []);
 
-  const templates = (data?.templates || []).filter((t) =>
-    query.trim()
-      ? `${t.name} ${t.category} ${t.description} ${(t.keywords || []).join(" ")}`
-          .toLowerCase()
-          .includes(query.trim().toLowerCase())
-      : true,
-  );
+  const templates = (data?.templates || []).filter((t) => {
+    const label = t.title || t.name || t.id;
+    const sec = t.section || t.category || "";
+    const text = `${label} ${sec} ${t.description || ""} ${(t.keywords || []).join(" ")} ${t.id}`.toLowerCase();
+    return query.trim() ? text.includes(query.trim().toLowerCase()) : true;
+  });
 
-  const recipes = (data?.recipes || []).filter((r) =>
-    query.trim()
-      ? `${r.name} ${r.category} ${r.description}`.toLowerCase().includes(query.trim().toLowerCase())
-      : true,
-  );
+  const recipes = (data?.recipes || []).filter((r) => {
+    const label = r.title || r.name || r.id;
+    const text = `${label} ${r.category || ""} ${r.description || ""} ${(r.keywords || []).join(" ")} ${(r.highlights || []).join(" ")} ${r.id}`.toLowerCase();
+    return query.trim() ? text.includes(query.trim().toLowerCase()) : true;
+  });
 
   const applyTemplate = async (templateId: string) => {
     if (!activeProjectId) {
@@ -47,15 +47,28 @@ export function FigureLibraryView({ activeProjectId }: FigureLibraryViewProps) {
       return;
     }
     try {
-      await api.figureRedo(activeProjectId, `fig_${templateId.replace(/[^a-zA-Z0-9_]/g, "_")}`, {
+      const res = await api.figureRedo(activeProjectId, `fig_${templateId.replace(/[^a-zA-Z0-9_]/g, "_")}`, {
         template_id: templateId,
         palette,
         instruction: `使用模板 ${templateId} 与 ${palette} 配色在沙盒生成图表`,
         adopt: false,
       });
-      setStatusMsg(`已在工作区 ${activeProjectId} 沙盒发起模板「${templateId}」(${palette}) 套用。`);
+      if (res.accepted === false && res.error) {
+        setStatusMsg(`沙盒渲染失败：${String(res.error)}`);
+      } else {
+        setStatusMsg(`已在工作区 ${activeProjectId} 沙盒完成模板「${templateId}」(${palette}) 矢量渲染与质检。`);
+      }
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const copyCode = async (recipeId: string, code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setStatusMsg(`已复制配方 ${recipeId} 的 plot_utils 可运行代码。`);
+    } catch {
+      setStatusMsg(`请手动展开并复制配方 ${recipeId} 代码。`);
     }
   };
 
@@ -65,7 +78,7 @@ export function FigureLibraryView({ activeProjectId }: FigureLibraryViewProps) {
         <div>
           <h1 className="page-title" style={{ fontSize: 22 }}>图表模板库</h1>
           <div className="muted" style={{ fontSize: 12.5 }}>
-            {data?.count || 0} 套 HTML+KaTeX 矢量流程图模板 × 4 学术配色 · {data?.recipe_count || 0} 套叙事数据图配方
+            {data?.count || 0} 套离线 HTML+KaTeX 矢量流程图模板 × 4 学术配色 · {data?.recipe_count || 0} 套可运行数据图配方
           </div>
         </div>
 
@@ -130,11 +143,13 @@ export function FigureLibraryView({ activeProjectId }: FigureLibraryViewProps) {
         <div className="grid-cards">
           {templates.map((tpl) => {
             const swatch = PALETTE_SWATCHES[palette] || PALETTE_SWATCHES.blue;
+            const label = tpl.title || tpl.name || tpl.id;
+            const sec = tpl.section || tpl.category || "diagram";
             return (
               <div key={tpl.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <strong>{tpl.name}</strong>
-                  <span className="badge badge-gray">{tpl.category}</span>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <strong>{label}</strong>
+                  <span className="badge badge-gray">{sec}</span>
                 </div>
                 <div
                   style={{
@@ -154,10 +169,17 @@ export function FigureLibraryView({ activeProjectId }: FigureLibraryViewProps) {
                   </span>
                   <span style={{ color: swatch[1], fontWeight: 700 }}>→</span>
                   <span style={{ padding: "4px 10px", borderRadius: 6, background: swatch[1], color: "#fff", fontSize: 11 }}>
-                    节点 B
+                    KaTeX 公式
                   </span>
                 </div>
                 <div className="muted" style={{ fontSize: 12.5, flex: 1 }}>{tpl.description}</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                  {(tpl.keywords || []).slice(0, 4).map((kw) => (
+                    <span key={kw} className="badge badge-gray" style={{ fontSize: 10.5 }}>
+                      {kw}
+                    </span>
+                  ))}
+                </div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span className="mono muted" style={{ fontSize: 11 }}>{tpl.id}</span>
                   <button className="btn btn-sm" onClick={() => applyTemplate(tpl.id)}>
@@ -170,16 +192,60 @@ export function FigureLibraryView({ activeProjectId }: FigureLibraryViewProps) {
         </div>
       ) : (
         <div className="grid-cards">
-          {recipes.map((rec) => (
-            <div key={rec.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <strong>{rec.name}</strong>
-                <span className="badge badge-blue">{rec.category}</span>
+          {recipes.map((rec) => {
+            const label = rec.title || rec.name || rec.id;
+            const isOpen = expandedRecipe === rec.id;
+            return (
+              <div key={rec.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <strong>{label}</strong>
+                  <span className="badge badge-blue">{rec.category}</span>
+                </div>
+                <div className="muted" style={{ fontSize: 12.5, flex: 1 }}>{rec.description}</div>
+                {rec.highlights && rec.highlights.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                    {rec.highlights.map((h) => (
+                      <span key={h} className="badge badge-gray" style={{ fontSize: 10.5 }}>
+                        {h}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                  <span className="mono muted" style={{ fontSize: 11 }}>{rec.id}</span>
+                  {rec.code && (
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button
+                        className="btn btn-sm"
+                        onClick={() => setExpandedRecipe(isOpen ? null : rec.id)}
+                      >
+                        <Code2 size={12} /> {isOpen ? "收起代码" : "查看代码"}
+                      </button>
+                      <button className="btn btn-sm" onClick={() => copyCode(rec.id, rec.code || "")}>
+                        <Copy size={12} /> 复制
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {isOpen && rec.code && (
+                  <pre
+                    className="mono"
+                    style={{
+                      margin: 0,
+                      padding: 10,
+                      borderRadius: 6,
+                      background: "var(--bg-subtle)",
+                      fontSize: 11,
+                      overflowX: "auto",
+                      maxHeight: 220,
+                    }}
+                  >
+                    {rec.code}
+                  </pre>
+                )}
               </div>
-              <div className="muted" style={{ fontSize: 12.5, flex: 1 }}>{rec.description}</div>
-              <div className="mono muted" style={{ fontSize: 11 }}>{rec.id}</div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

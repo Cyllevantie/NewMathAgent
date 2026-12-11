@@ -17,6 +17,13 @@ This repository incorporates or builds upon open-source software components list
 - License: MIT License
 - Usage: Prefix-preserving context compaction boundary planning, balanced tool-pair boundary alignment, and atomic shadow backup concepts adapted into the TypeScript runtime patch archived under `tools/build_zcode_runtime/patches/02_live_compact_engine.patch`.
 
-## 3. Transitive Bundled JS/TS Runtime Notices
+## 3. KaTeX Math Rendering Library (MIT)
+
+- Project: KaTeX (`KaTeX/KaTeX`)
+- Version: `v0.19.1`
+- License: MIT License
+- Usage: Offline mathematical typesetting stylesheet, renderer scripts, and WOFF2 web fonts bundled under `core/figures/html_templates/katex/` for local headless vector PDF diagram export.
+
+## 4. Transitive Bundled JS/TS Runtime Notices
 
 The complete generated license notices for all transitive JavaScript/TypeScript packages bundled inside `runtime/zcode-custom/zcode-nma.cjs` are archived verbatim in `runtime/zcode-custom/THIRD-PARTY-NOTICES.md`.

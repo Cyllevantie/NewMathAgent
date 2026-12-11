@@ -57,6 +57,7 @@ class VisionLedger:
         exit_code: int,
         issues: list[dict[str, Any]],
         reviewer: str = "mechanical+vision",
+        vision_checked: bool = False,
     ) -> dict[str, Any]:
         """Store one figure inspection verdict keyed by SHA256 digest."""
         data = self._load()
@@ -66,6 +67,7 @@ class VisionLedger:
             "exit_code": int(exit_code),
             "issues": issues,
             "reviewer": reviewer,
+            "vision_checked": bool(vision_checked),
             "updated_at": utc_now_iso(),
         }
         data["entries"][digest] = entry

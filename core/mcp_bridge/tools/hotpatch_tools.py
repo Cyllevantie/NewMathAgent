@@ -100,7 +100,11 @@ def _tell_task(ctx: Any, args: dict[str, Any]) -> dict[str, Any]:
     sender = str(args.get("sender") or "assistant")
     if not task_id or not message:
         return {"ok": False, "error": "task_id and message are required."}
-    mailbox = post_mailbox_message(ctx.ws.mailbox_dir, task_id, message, sender=sender)
+    mailbox = post_mailbox_message(
+        ctx.ws.mailbox_dir,
+        task_id,
+        {"sender": sender, "message": message},
+    )
     return {"ok": True, "task_id": task_id, "mailbox_path": str(mailbox)}
 
 

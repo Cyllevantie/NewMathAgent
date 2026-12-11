@@ -120,3 +120,39 @@ def rank_templates(
 
     ranked.sort(key=lambda m: (-m.score, m.id))
     return ranked[: max(1, int(top_k))]
+
+
+def rank_recipes(
+    *,
+    category: str = "",
+    keywords: str = "",
+    top_k: int = 3,
+    figures_dir: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Score academic Matplotlib chart recipes by category and bilingual keyword overlap."""
+    recipes = load_recipes(figures_dir)
+    if not recipes:
+        return []
+    raw_query = f"{category} {keywords}".strip().lower()
+    query_terms = _split_terms(raw_query)
+    cat_low = category.strip().lower()
+
+    scored: list[tuple[float, str, dict[str, Any]]] = []
+    for rec in recipes:
+        score = 1.0
+        rec_cat = str(rec.get("category") or "").lower()
+        rec_title = str(rec.get("title") or "").lower()
+        rec_id = str(rec.get("id") or "")
+        rec_kws = [str(k).lower() for k in (rec.get("keywords") or [])]
+        if cat_low and (cat_low in rec_cat or rec_cat in cat_low):
+            score += 4.0
+        for kw in rec_kws:
+            if kw and (kw in raw_query or any(t in kw or kw in t for t in query_terms)):
+                score += 2.4
+        for term in query_terms:
+            if term in rec_title or term in rec_id.lower():
+                score += 2.0
+        scored.append((score, rec_id, {**rec, "score": round(score, 2)}))
+
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return [row[2] for row in scored[: max(1, int(top_k))]]

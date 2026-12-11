@@ -2,41 +2,64 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
+<link rel="stylesheet" href="katex/katex.min.css" />
 <link rel="stylesheet" href="themes.css" />
-<style>@page { size: 160mm 62mm; margin: 0; }</style>
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<style>@page { size: 160mm 84mm; margin: 0; }</style>
 </head>
 <body data-palette="blue">
   <div class="canvas">
     <div class="title-bar">
-      <span>多目标优化 NSGA-II / ε-约束求解流程</span>
-      <span class="subtitle">nsga2-flow</span>
+      <span>多目标优化 NSGA-II 闭环求解流程</span>
+      <span class="subtitle">Non-dominated Sorting & Crowding Loop</span>
     </div>
     <div class="row">
-    <div class="node">
-      <div class="node-title">初始化与编码</div>
-      <div class="node-body">可行解启发式注入与约束修复</div>
-      <div class="math-chip">P_0, |P|=N</div>
+      <div class="node">
+        <div class="node-title">1. 编码与初始化</div>
+        <div class="node-body">拉丁超立方生成可行初始种群</div>
+        <div class="math-chip">$P_0,\; |P_0|=N$</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node">
+        <div class="node-title">2. 快速非支配排序</div>
+        <div class="node-body">分层划分 Pareto 等级与拥挤距离</div>
+        <div class="math-chip">$F_1, F_2, \dots, d_c$</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node">
+        <div class="node-title">3. 选择交叉变异</div>
+        <div class="node-body">二元锦标赛与多项式变异生成子代</div>
+        <div class="math-chip">$Q_t \leftarrow \text{SBX}(P_t)$</div>
+      </div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">快速非支配排序</div>
-      <div class="node-body">分级前沿 F_1, F_2 与拥挤度计算</div>
-      <div class="math-chip">rank(i), dist(i)</div>
+    <div class="arrow-down">&#8595; 合并精英池 $R_t = P_t \cup Q_t$</div>
+    <div class="row">
+      <div class="node dashed">
+        <div class="node-title">4. 精英截断与收敛判据</div>
+        <div class="node-body">按支配等级和拥挤度保留前 $N$ 个体；检验超体积增益 $\Delta \text{HV} < \epsilon$</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node highlight">
+        <div class="node-title">5. Pareto 前沿与拐点选优</div>
+        <div class="node-body">输出非支配解集并经 TOPSIS 锁定折中拐点</div>
+        <div class="math-chip">$x^{\text{knee}} = \arg\min \|f - f^*\|_2$</div>
+      </div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">交叉变异精英保留</div>
-      <div class="node-body">锦标赛选择与 SBX/多项式变异</div>
-      <div class="math-chip">R_t = P_t U Q_t</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node highlight">
-      <div class="node-title">前沿评估与拐点</div>
-      <div class="node-body">超体积 HV 收敛与理想点推荐折中解</div>
-      <div class="math-chip">x_knee*</div>
-    </div>
-    </div>
-    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+    <div class="feedback-strip">&#8634; 若未达收敛判据，则 $t \leftarrow t+1$ 返回步骤 2 继续进化迭代</div>
+    <div class="footer-note">注：固定多组随机种子重复运行并与 epsilon-约束法精确解交叉校核。</div>
   </div>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$", right: "$", display: false}
+        ],
+        output: "html",
+        throwOnError: false
+      });
+    }
+  </script>
 </body>
 </html>

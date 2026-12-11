@@ -2,41 +2,66 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
+<link rel="stylesheet" href="katex/katex.min.css" />
 <link rel="stylesheet" href="themes.css" />
-<style>@page { size: 160mm 62mm; margin: 0; }</style>
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<style>@page { size: 160mm 78mm; margin: 0; }</style>
 </head>
 <body data-palette="blue">
   <div class="canvas">
     <div class="title-bar">
-      <span>动力学微分方程仓室转移图</span>
-      <span class="subtitle">ode-compartment</span>
+      <span>动力学微分方程仓室状态转移图</span>
+      <span class="subtitle">Compartmental Dynamical System</span>
     </div>
-    <div class="row">
-    <div class="node">
-      <div class="node-title">易感/初始态 S(t)</div>
-      <div class="node-body">外部输入与接触转移流出</div>
-      <div class="math-chip">dS/dt = -beta S I / N</div>
+    <div class="row" style="align-items:center;">
+      <div class="node">
+        <div class="node-title">易感态 $S(t)$</div>
+        <div class="node-body">初始储备或未受扰动群体</div>
+      </div>
+      <div class="arrow" style="flex-direction:column;min-width:14mm;">
+        <span style="font-size:8.6pt;">$\beta S I / N$</span>
+        <span>&#8594;</span>
+      </div>
+      <div class="node">
+        <div class="node-title">潜伏/过渡态 $E(t)$</div>
+        <div class="node-body">时滞缓冲与能量蓄积仓室</div>
+      </div>
+      <div class="arrow" style="flex-direction:column;min-width:11mm;">
+        <span style="font-size:8.6pt;">$\sigma E$</span>
+        <span>&#8594;</span>
+      </div>
+      <div class="node highlight">
+        <div class="node-title">活跃态 $I(t)$</div>
+        <div class="node-body">核心驱动与峰值响应仓室</div>
+      </div>
+      <div class="arrow" style="flex-direction:column;min-width:11mm;">
+        <span style="font-size:8.6pt;">$\gamma I$</span>
+        <span>&#8594;</span>
+      </div>
+      <div class="node">
+        <div class="node-title">恢复/稳态 $R(t)$</div>
+        <div class="node-body">吸收态或稳定退出群体</div>
+      </div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">潜伏/中间态 E(t)</div>
-      <div class="node-body">潜伏期转化速率与监测分流</div>
-      <div class="math-chip">dE/dt = beta S I/N - sigma E</div>
+    <div class="feedback-strip" style="margin-top:2.4mm;">&#8634; 衰减回流项 $\omega R \rightarrow S$（可选免疫/衰减再入机制）</div>
+    <div class="node side" style="margin-top:2.2mm;">
+      <div class="node-title">守恒联立方程组与基本再生数</div>
+      <div class="math-chip">$\dot{S} = -\beta S I / N + \omega R,\quad \dot{E} = \beta S I / N - \sigma E,\quad \dot{I} = \sigma E - \gamma I,\quad R_0 = \beta / \gamma$</div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">活跃/感染态 I(t)</div>
-      <div class="node-body">隔离干预与恢复流出</div>
-      <div class="math-chip">dI/dt = sigma E - gamma I</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node highlight">
-      <div class="node-title">恢复/稳态 R(t)</div>
-      <div class="node-body">守恒校验 S+E+I+R = N</div>
-      <div class="math-chip">R_0 = beta / gamma</div>
-    </div>
-    </div>
-    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+    <div class="footer-note">注：采用 RK45 / Radau 刚性自适应步长求解，满足总质量守恒 S+E+I+R = N。</div>
   </div>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$", right: "$", display: false}
+        ],
+        output: "html",
+        throwOnError: false
+      });
+    }
+  </script>
 </body>
 </html>

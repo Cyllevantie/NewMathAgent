@@ -41,6 +41,8 @@ from core.orchestrator.upstream_guard import UpstreamGuard
 from core.runner.profile_router import ResolvedUnitRoute, resolve_unit_route
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
 from core.workspace.paths import WorkspacePaths
+from lib.delivery import checks as delivery_checks
+from lib.delivery import core as delivery_core
 
 UNIT_ORDER: tuple[UnitId, ...] = ("U1", "U2", "U3", "U4", "U5")
 _SKILL_DIR_BY_UNIT: dict[UnitId, str] = {
@@ -338,6 +340,46 @@ class OrchestratorEngine:
             max_rounds=MAX_ALLOWED_ROUNDS,
         )
 
+    def _package_deliverables_zero_token(self) -> dict[str, Any]:
+        """Deterministically package compiled paper and support files into flat 产物/ at zero LLM cost."""
+        main_pdf = self.ws.paper_dir / "main.pdf"
+        if not main_pdf.is_file():
+            return {"ok": False, "skipped": True, "reason": "work/paper/main.pdf not present"}
+
+        ai_mode = delivery_core.resolve_ai_statement_mode(self.ws.work_dir, workspace_root=self.ws.root)
+        manifest_path = self.ws.work_dir / delivery_core.MANIFEST_REL
+        items = (
+            delivery_core.load_manifest(self.ws.work_dir)
+            if manifest_path.is_file()
+            else delivery_core.provisional_items(
+                self.ws.work_dir,
+                workspace_root=self.ws.root,
+                ai_statement_mode=ai_mode,
+            )
+        )
+        try:
+            delivery_core.package(
+                self.ws.work_dir,
+                self.ws.deliverables_dir,
+                items,
+                workspace_root=self.ws.root,
+                ai_statement_mode=ai_mode,
+                validate_candidate=lambda cand: delivery_checks.require_compliant(
+                    self.ws.work_dir,
+                    cand,
+                    items,
+                    workspace_root=self.ws.root,
+                    ai_statement_mode=ai_mode,
+                ),
+            )
+            payload = {"ok": True, "deliverables_dir": str(self.ws.deliverables_dir), "ai_statement_mode": ai_mode}
+            self._emit("deliverables_packaged", payload)
+            return payload
+        except Exception as exc:
+            payload = {"ok": False, "error": str(exc), "ai_statement_mode": ai_mode}
+            self._emit("deliverables_packaged", payload)
+            return payload
+
     def _finalize_unit(self, unit: UnitId, *, input_hash: str, status: str, gate_state: str, judge_state: str, rounds: int) -> str:
         work_files = sorted(
             p.relative_to(self.ws.work_dir).as_posix()
@@ -488,17 +530,18 @@ class OrchestratorEngine:
                     ticket = verdict_to_repair_ticket(wave2, target_unit="U5")
                     self._run_repair_turn(unit="U5", agent_id=agent_id, ticket=ticket, focus_scope=focus_scope)
 
-            # Tail typesetting at low effort followed by verify gate.
+            # Tail typesetting at low effort followed by deterministic 0-token delivery packaging and verify gate.
             rec = self.sessions.get(agent_id)
             home = self.sessions.get_home_dir(agent_id)
             self._execute_turn(
                 unit="U5",
                 role_key="U5:layout",
-                prompt="Run compile_tex and check_pdf_page for final layout polish, then package deliverables.",
+                prompt="Run compile_tex and check_pdf_page for final layout polish.",
                 agent_id=agent_id,
                 resume_session_id=rec.session_id if rec else "",
                 resume_home_dir=home,
             )
+            self._package_deliverables_zero_token()
             verify_gate = self._gate_runner(self.ws, "U5", app_paths=self.app_paths, phase="verify")
             self._emit("gate_result", {"unit": "U5", "phase": "verify", "verdict_state": verify_gate.verdict_state, "passed": verify_gate.passed})
             gate = verify_gate

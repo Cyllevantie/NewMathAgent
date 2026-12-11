@@ -5,272 +5,533 @@
       "id": "r01_pareto_knee",
       "title": "双目标帕累托前沿与拐点标注图",
       "category": "optimization",
+      "keywords": [
+        "pareto",
+        "多目标",
+        "拐点",
+        "nsga2",
+        "frontier"
+      ],
       "highlights": [
         "highlight_method",
         "auto_extrema",
         "auto_stat_note"
-      ]
+      ],
+      "description": "对比主算法与基线非支配前沿，自动标注折中拐点与超体积统计框。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.62, lang=lang)\n    declutter_axes(ax, grid_axis='both')\n    f1, f2 = np.asarray(data['f1']), np.asarray(data['f2'])\n    order = np.argsort(f1)\n    highlight_method(ax, f1[order], f2[order], label=data.get('main_label', 'NSGA-II'), is_primary=True, marker='o')\n    if 'base_f1' in data:\n        bf1, bf2 = np.asarray(data['base_f1']), np.asarray(data['base_f2'])\n        bo = np.argsort(bf1)\n        highlight_method(ax, bf1[bo], bf2[bo], label=data.get('base_label', 'Weighted Baseline'), is_primary=False, series_index=1)\n    auto_extrema(ax, f1[order], f2[order], mode='min', label_prefix='Knee=')\n    auto_stat_note(ax, data.get('stat_note', 'HV = 0.862\\nKnee gain: +14.2%'), loc='upper right')\n    auto_legend(ax, loc='lower left')\n    ax.set_xlabel(data.get('xlabel', 'Objective 1 (Cost)'))\n    ax.set_ylabel(data.get('ylabel', 'Objective 2 (Risk)'))\n    ax.set_title(data.get('title', 'Pareto Front and Knee Point'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r02_convergence_zoom",
       "title": "多算法迭代收敛曲线与局部放大图",
       "category": "optimization",
+      "keywords": [
+        "convergence",
+        "收敛",
+        "迭代",
+        "inset",
+        "zoom"
+      ],
       "highlights": [
         "highlight_method",
         "auto_zoom",
         "auto_stat_note"
-      ]
+      ],
+      "description": "突出展示主算法快速收敛轨迹，并在后段局部放大展示稳态差距。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.58, lang=lang)\n    declutter_axes(ax)\n    iters = np.asarray(data['iters'])\n    y_main = np.asarray(data['main'])\n    highlight_method(ax, iters, y_main, label=data.get('main_label', 'Proposed'), is_primary=True)\n    for idx, (name, series) in enumerate((data.get('baselines') or {}).items()):\n        highlight_method(ax, iters, np.asarray(series), label=name, is_primary=False, series_index=idx + 1)\n    n = len(iters)\n    auto_zoom(ax, iters, y_main, x_range=(float(iters[int(n * 0.55)]), float(iters[-1])), bounds=(0.52, 0.42, 0.42, 0.36))\n    auto_stat_note(ax, data.get('stat_note', 'Final Gap: 0.18%'), loc='lower left')\n    auto_legend(ax, loc='upper right')\n    ax.set_xlabel(data.get('xlabel', 'Iteration'))\n    ax.set_ylabel(data.get('ylabel', 'Objective Value'))\n    ax.set_title(data.get('title', 'Convergence Trajectory Comparison'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r03_tornado_sensitivity",
       "title": "单因素参数灵敏度龙卷风图",
       "category": "sensitivity",
+      "keywords": [
+        "tornado",
+        "龙卷风",
+        "敏感性",
+        "oat",
+        "灵敏度"
+      ],
       "highlights": [
         "threshold_band",
         "auto_extrema"
-      ]
+      ],
+      "description": "按影响幅度降序排列参数正负扰动偏差，快速定位主导敏感因子。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.64, lang=lang)\n    declutter_axes(ax, grid_axis='x')\n    colors = get_palette('slate_teal')\n    names = list(data['params'])\n    low = np.asarray(data['low_delta'], dtype=float)\n    high = np.asarray(data['high_delta'], dtype=float)\n    order = np.argsort(np.abs(high - low))\n    y = np.arange(len(names))\n    ax.barh(y, low[order], color=colors[1], alpha=0.88, height=0.58, label='-10% Perturbation')\n    ax.barh(y, high[order], color=colors[0], alpha=0.92, height=0.58, label='+10% Perturbation')\n    ax.axvline(0.0, color='#334155', linewidth=1.0)\n    ax.set_yticks(y)\n    ax.set_yticklabels([names[i] for i in order])\n    auto_legend(ax, loc='lower right')\n    ax.set_xlabel(data.get('xlabel', 'Objective Change (%)'))\n    ax.set_title(data.get('title', 'One-At-a-Time Tornado Sensitivity'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r04_sobol_decomposition",
       "title": "Sobol 一阶与总阶方差分解堆叠条形图",
       "category": "sensitivity",
+      "keywords": [
+        "sobol",
+        "全局敏感性",
+        "方差分解",
+        "交互效应"
+      ],
       "highlights": [
         "auto_stat_note"
-      ]
+      ],
+      "description": "并排对比一阶主效应 S1 与总阶效应 ST，清晰区分独立贡献与交互放大。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.58, lang=lang)\n    declutter_axes(ax)\n    colors = get_palette('oxford_blue')\n    params = list(data['params'])\n    s1 = np.asarray(data['s1'], dtype=float)\n    st = np.asarray(data['st'], dtype=float)\n    x = np.arange(len(params))\n    w = 0.36\n    ax.bar(x - w / 2, s1, width=w, color=colors[0], label='First-order $S_i$')\n    ax.bar(x + w / 2, st, width=w, color=colors[2], label='Total-order $S_{Ti}$')\n    ax.set_xticks(x)\n    ax.set_xticklabels(params)\n    auto_stat_note(ax, f'Sum(S1)={s1.sum():.2f}\\nInteraction={(st - s1).sum():.2f}', loc='upper right')\n    auto_legend(ax, loc='upper left')\n    ax.set_ylabel('Sobol Index')\n    ax.set_title(data.get('title', 'Global Sobol Sensitivity Indices'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r05_forecast_fan",
       "title": "时间序列多步预测与 80%/95% 置信扇形图",
       "category": "prediction",
+      "keywords": [
+        "forecast",
+        "扇形图",
+        "预测",
+        "置信区间",
+        "时序"
+      ],
       "highlights": [
         "highlight_method",
         "threshold_band",
         "auto_stat_note"
-      ]
+      ],
+      "description": "历史实测与未来多步点预测衔接，叠加 80% 和 95% 双层不确定性扇形带。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.56, lang=lang)\n    declutter_axes(ax)\n    colors = get_palette('slate_teal')\n    t_hist, y_hist = np.asarray(data['t_hist']), np.asarray(data['y_hist'])\n    t_fc, y_fc = np.asarray(data['t_fc']), np.asarray(data['y_fc'])\n    lo95, hi95 = np.asarray(data['lo95']), np.asarray(data['hi95'])\n    lo80, hi80 = np.asarray(data['lo80']), np.asarray(data['hi80'])\n    highlight_method(ax, t_hist, y_hist, label='Observed', is_primary=False, series_index=4)\n    highlight_method(ax, t_fc, y_fc, label='Forecast Mean', is_primary=True)\n    ax.fill_between(t_fc, lo95, hi95, color=colors[0], alpha=0.14, label='95% PI')\n    ax.fill_between(t_fc, lo80, hi80, color=colors[0], alpha=0.28, label='80% PI')\n    ax.axvline(t_hist[-1], color='#64748b', linestyle=':', linewidth=1.0)\n    auto_stat_note(ax, data.get('stat_note', 'RMSE = 2.14\\nPICP95 = 96.2%'), loc='upper left')\n    auto_legend(ax, loc='lower left')\n    ax.set_xlabel(data.get('xlabel', 'Time Step'))\n    ax.set_ylabel(data.get('ylabel', 'Target Metric'))\n    ax.set_title(data.get('title', 'Multi-Step Forecast Fan Chart'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r06_residual_diagnostics",
       "title": "预测残差时序与 ACF 白噪声双联诊断图",
       "category": "prediction",
+      "keywords": [
+        "residual",
+        "残差",
+        "acf",
+        "白噪声",
+        "诊断"
+      ],
       "highlights": [
         "threshold_band",
         "auto_stat_note"
-      ]
+      ],
+      "description": "左图检验残差均值漂移与 ±2σ 带，右图绘制自相关柱与 95% 显著性阈值。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, (ax1, ax2) = set_paper_placement(contest=contest, aspect=0.46, ncols=2, lang=lang)\n    colors = get_palette('editorial_ink')\n    res = np.asarray(data['residuals'], dtype=float)\n    t = np.arange(len(res))\n    declutter_axes(ax1)\n    ax1.plot(t, res, color=colors[0], linewidth=1.3)\n    ax1.axhline(0.0, color='#334155', linewidth=0.9)\n    sigma = float(np.std(res)) or 1.0\n    threshold_band(ax1, 2.0 * sigma, label='+2 sigma', direction='above')\n    ax1.set_xlabel('Sample Index')\n    ax1.set_ylabel('Residual')\n    ax1.set_title('(a) Residual Sequence')\n    declutter_axes(ax2)\n    max_lag = min(15, max(3, len(res) // 3))\n    lags = np.arange(1, max_lag + 1)\n    centered = res - res.mean()\n    denom = float(np.dot(centered, centered)) or 1.0\n    acf = [float(np.dot(centered[:-k], centered[k:]) / denom) for k in lags]\n    ci = 1.96 / np.sqrt(max(1, len(res)))\n    ax2.bar(lags, acf, width=0.55, color=colors[1], alpha=0.88)\n    ax2.axhline(ci, color=colors[2], linestyle='--', linewidth=1.0)\n    ax2.axhline(-ci, color=colors[2], linestyle='--', linewidth=1.0)\n    auto_stat_note(ax2, f'95% Bound: +/-{ci:.2f}', loc='upper right')\n    ax2.set_xlabel('Lag')\n    ax2.set_ylabel('ACF')\n    ax2.set_title('(b) Residual Autocorrelation')\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r07_rolling_cv_compare",
       "title": "滚动窗口多模型误差对比箱线/误差棒图",
       "category": "prediction",
+      "keywords": [
+        "rolling",
+        "cv",
+        "交叉验证",
+        "箱线图",
+        "误差对比"
+      ],
       "highlights": [
         "highlight_method",
         "auto_extrema"
-      ]
+      ],
+      "description": "展示 Walk-Forward 多折验证下的均值误差与标准差，高亮最优模型。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.58, lang=lang)\n    declutter_axes(ax)\n    colors = get_palette('cobalt_teal')\n    models = list(data['models'])\n    means = np.asarray(data['means'], dtype=float)\n    stds = np.asarray(data['stds'], dtype=float)\n    best_idx = int(np.argmin(means))\n    bar_colors = [colors[0] if i == best_idx else colors[4] for i in range(len(models))]\n    x = np.arange(len(models))\n    ax.bar(x, means, yerr=stds, capsize=4, color=bar_colors, alpha=0.9, width=0.55)\n    ax.set_xticks(x)\n    ax.set_xticklabels(models)\n    auto_extrema(ax, x, means, mode='min', label_prefix='Best=')\n    ax.set_ylabel(data.get('ylabel', 'Rolling RMSE'))\n    ax.set_title(data.get('title', 'Walk-Forward Cross-Validation Error'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r08_km_survival",
       "title": "Kaplan-Meier 生存曲线与置信带及在险人数表",
       "category": "survival",
+      "keywords": [
+        "kaplan",
+        "km",
+        "生存曲线",
+        "survival",
+        "log-rank"
+      ],
       "highlights": [
         "highlight_method",
         "auto_stat_note"
-      ]
+      ],
+      "description": "阶梯生存曲线叠加 95% 置信阴影带，标注 Log-Rank 检验 p 值。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.60, lang=lang)\n    declutter_axes(ax)\n    colors = get_palette('forest_ochre')\n    for idx, grp in enumerate(data['groups']):\n        t = np.asarray(grp['t'])\n        s = np.asarray(grp['s'])\n        c = colors[idx % len(colors)]\n        ax.step(t, s, where='post', color=c, linewidth=2.1 if idx == 0 else 1.5, label=grp['name'])\n        if 'lo' in grp and 'hi' in grp:\n            ax.fill_between(t, grp['lo'], grp['hi'], step='post', color=c, alpha=0.16)\n    auto_stat_note(ax, data.get('stat_note', 'Log-Rank p < 0.001'), loc='upper right')\n    auto_legend(ax, loc='lower left')\n    ax.set_ylim(0.0, 1.04)\n    ax.set_xlabel(data.get('xlabel', 'Follow-up Time'))\n    ax.set_ylabel('Survival Probability S(t)')\n    ax.set_title(data.get('title', 'Kaplan-Meier Survival Curves'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r09_cox_forest",
       "title": "Cox 比例风险比森林图（HR 与 95% CI）",
       "category": "survival",
+      "keywords": [
+        "cox",
+        "森林图",
+        "forest",
+        "风险比",
+        "hr"
+      ],
       "highlights": [
         "threshold_band",
         "auto_stat_note"
-      ]
+      ],
+      "description": "以 HR=1 为垂直无效应基准线，水平误差线展示各协变量 95% 置信区间。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.60, lang=lang)\n    declutter_axes(ax, grid_axis='x')\n    colors = get_palette('crimson_steel')\n    names = list(data['features'])\n    hr = np.asarray(data['hr'], dtype=float)\n    lo = np.asarray(data['ci_low'], dtype=float)\n    hi = np.asarray(data['ci_high'], dtype=float)\n    y = np.arange(len(names))\n    ax.axvline(1.0, color='#475569', linestyle='--', linewidth=1.1)\n    ax.errorbar(hr, y, xerr=[hr - lo, hi - hr], fmt='o', color=colors[0], ecolor=colors[1], elinewidth=1.8, capsize=3.5)\n    ax.set_yticks(y)\n    ax.set_yticklabels(names)\n    ax.set_xscale('log')\n    auto_stat_note(ax, data.get('stat_note', 'C-index = 0.79'), loc='lower right')\n    ax.set_xlabel('Hazard Ratio (95% CI, log scale)')\n    ax.set_title(data.get('title', 'Cox Proportional Hazards Forest Plot'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r10_ode_trajectory",
       "title": "多仓室微分方程状态演化轨迹图",
       "category": "dynamics",
+      "keywords": [
+        "ode",
+        "微分方程",
+        "sir",
+        "seir",
+        "轨迹"
+      ],
       "highlights": [
         "auto_extrema",
         "threshold_band"
-      ]
+      ],
+      "description": "绘制多仓室状态变量时间演化曲线，自动标出峰值时刻与承载阈值线。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.58, lang=lang)\n    declutter_axes(ax)\n    t = np.asarray(data['t'])\n    for idx, (name, vals) in enumerate(data['states'].items()):\n        highlight_method(ax, t, np.asarray(vals), label=name, is_primary=(idx == 0), series_index=idx)\n    peak_key = data.get('peak_state') or next(iter(data['states']))\n    auto_extrema(ax, t, np.asarray(data['states'][peak_key]), mode='max', label_prefix=f'{peak_key} Peak=')\n    if 'capacity' in data:\n        threshold_band(ax, float(data['capacity']), label='Capacity Limit', direction='above')\n    auto_legend(ax, loc='upper right')\n    ax.set_xlabel(data.get('xlabel', 'Time t'))\n    ax.set_ylabel(data.get('ylabel', 'State Population'))\n    ax.set_title(data.get('title', 'Compartmental ODE Dynamics'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r11_phase_portrait",
       "title": "二维动力系统相平面流场与平衡点分岔图",
       "category": "dynamics",
+      "keywords": [
+        "phase",
+        "相平面",
+        "流场",
+        "平衡点",
+        "动力系统"
+      ],
       "highlights": [
         "auto_extrema",
         "auto_stat_note"
-      ]
+      ],
+      "description": "流线图叠加核心轨线与稳定/鞍点平衡点标记。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.72, lang=lang)\n    declutter_axes(ax, grid_axis='both')\n    colors = get_palette('nordic_mist')\n    X, Y = np.asarray(data['X']), np.asarray(data['Y'])\n    U, V = np.asarray(data['U']), np.asarray(data['V'])\n    ax.streamplot(X, Y, U, V, color=colors[4], density=1.1, linewidth=0.9, arrowsize=0.9)\n    for eq in data.get('equilibria', []):\n        ax.scatter([eq['x']], [eq['y']], s=55, color=colors[0] if eq.get('stable') else colors[3], zorder=6)\n    auto_stat_note(ax, data.get('stat_note', 'Stable focus at (x*, y*)'), loc='upper right')\n    ax.set_xlabel(data.get('xlabel', 'State x1'))\n    ax.set_ylabel(data.get('ylabel', 'State x2'))\n    ax.set_title(data.get('title', '2D Phase Portrait & Equilibria'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r12_heatmap_corr",
       "title": "向量化相关性矩阵与聚类热力图",
       "category": "statistics",
+      "keywords": [
+        "heatmap",
+        "相关性",
+        "热力图",
+        "correlation"
+      ],
       "highlights": [
         "vector_heatmap",
         "auto_stat_note"
-      ]
+      ],
+      "description": "使用矢量网格渲染相关性热力图，零锯齿且自动写入相关系数数值。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.80, lang=lang)\n    mat = np.asarray(data['matrix'], dtype=float)\n    labels = list(data['labels'])\n    vector_heatmap(ax, mat, xlabels=labels, ylabels=labels, fmt='{:.2f}', cmap='RdBu_r')\n    ax.set_title(data.get('title', 'Feature Correlation Matrix'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r13_roc_pr_curves",
       "title": "分类器 ROC 与 PR 曲线双联对比图",
       "category": "ml",
+      "keywords": [
+        "roc",
+        "pr",
+        "auc",
+        "分类",
+        "机器学习"
+      ],
       "highlights": [
         "highlight_method",
         "auto_stat_note"
-      ]
+      ],
+      "description": "左右双联呈现 ROC 与 Precision-Recall 曲线，主模型粗实线突出展示。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, (ax1, ax2) = set_paper_placement(contest=contest, aspect=0.48, ncols=2, lang=lang)\n    declutter_axes(ax1, grid_axis='both')\n    declutter_axes(ax2, grid_axis='both')\n    for idx, m in enumerate(data['models']):\n        highlight_method(ax1, m['fpr'], m['tpr'], label=f\"{m['name']} (AUC={m['auc']:.3f})\", is_primary=(idx == 0), series_index=idx)\n        highlight_method(ax2, m['recall'], m['precision'], label=f\"{m['name']} (AP={m['ap']:.3f})\", is_primary=(idx == 0), series_index=idx)\n    ax1.plot([0, 1], [0, 1], linestyle=':', color='#94a3b8', linewidth=1.0)\n    auto_legend(ax1, loc='lower right')\n    auto_legend(ax2, loc='lower left')\n    ax1.set_xlabel('False Positive Rate')\n    ax1.set_ylabel('True Positive Rate')\n    ax1.set_title('(a) ROC Curve')\n    ax2.set_xlabel('Recall')\n    ax2.set_ylabel('Precision')\n    ax2.set_title('(b) Precision-Recall Curve')\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r14_shap_importance",
       "title": "特征 SHAP 贡献度排序条形图",
       "category": "ml",
+      "keywords": [
+        "shap",
+        "特征重要性",
+        "可解释性",
+        "bar"
+      ],
       "highlights": [
         "auto_extrema",
         "auto_stat_note"
-      ]
+      ],
+      "description": "水平条形图降序展示平均绝对 SHAP 值，直出前三位核心驱动特征占比。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.62, lang=lang)\n    declutter_axes(ax, grid_axis='x')\n    colors = get_palette('deep_indigo')\n    names = list(data['features'])\n    vals = np.asarray(data['shap_abs_mean'], dtype=float)\n    order = np.argsort(vals)\n    y = np.arange(len(names))\n    bar_c = [colors[0] if i >= len(names) - 3 else colors[1] for i in range(len(names))]\n    ax.barh(y, vals[order], color=bar_c, height=0.62)\n    ax.set_yticks(y)\n    ax.set_yticklabels([names[i] for i in order])\n    top3_share = float(vals[order][-3:].sum() / max(1e-9, vals.sum()) * 100.0)\n    auto_stat_note(ax, f'Top-3 Share: {top3_share:.1f}%', loc='lower right')\n    ax.set_xlabel('Mean |SHAP Value|')\n    ax.set_title(data.get('title', 'Global Feature Importance (SHAP)'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r15_mc_convergence",
       "title": "蒙特卡洛样本规模收敛轨迹与尾部 VaR 分布",
       "category": "validation",
+      "keywords": [
+        "monte carlo",
+        "蒙特卡洛",
+        "var",
+        "cvar",
+        "收敛"
+      ],
       "highlights": [
         "threshold_band",
         "auto_zoom",
         "auto_stat_note"
-      ]
+      ],
+      "description": "左图检验样本规模增加时均值与 95% CI 收敛，右图刻画分布与 VaR/CVaR 尾部。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, (ax1, ax2) = set_paper_placement(contest=contest, aspect=0.46, ncols=2, lang=lang)\n    colors = get_palette('pine_copper')\n    samples = np.asarray(data['samples'], dtype=float)\n    n = np.arange(1, len(samples) + 1)\n    cmean = np.cumsum(samples) / n\n    cstd = np.array([np.std(samples[:i]) for i in range(1, len(samples) + 1)])\n    se = 1.96 * cstd / np.sqrt(n)\n    declutter_axes(ax1)\n    highlight_method(ax1, n, cmean, label='Running Mean', is_primary=True)\n    ax1.fill_between(n, cmean - se, cmean + se, color=colors[0], alpha=0.18, label='95% CI')\n    auto_legend(ax1, loc='upper right')\n    ax1.set_xlabel('Simulation Count M')\n    ax1.set_ylabel('Estimated Expectation')\n    ax1.set_title('(a) Monte Carlo Convergence')\n    declutter_axes(ax2)\n    ax2.hist(samples, bins=24, density=True, color=colors[0], alpha=0.72, edgecolor='white')\n    var95 = float(np.quantile(samples, 0.95))\n    cvar95 = float(samples[samples >= var95].mean())\n    ax2.axvline(var95, color=colors[1], linestyle='--', linewidth=1.6, label=f'VaR95={var95:.2f}')\n    auto_stat_note(ax2, f'VaR95={var95:.2f}\\nCVaR95={cvar95:.2f}', loc='upper left')\n    auto_legend(ax2, loc='upper right')\n    ax2.set_xlabel('Simulated Outcome')\n    ax2.set_title('(b) Tail Risk Distribution')\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r16_stress_scenarios",
       "title": "多情景极端压力测试分组柱状与跌幅标注图",
       "category": "validation",
+      "keywords": [
+        "stress",
+        "压力测试",
+        "情景",
+        "稳健性"
+      ],
       "highlights": [
         "threshold_band",
         "auto_extrema"
-      ]
+      ],
+      "description": "对比主方案与基线在多组极端冲击情景下的表现及安全下限带。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.58, lang=lang)\n    declutter_axes(ax)\n    colors = get_palette('marine_coral')\n    scenarios = list(data['scenarios'])\n    main_v = np.asarray(data['main'], dtype=float)\n    base_v = np.asarray(data['baseline'], dtype=float)\n    x = np.arange(len(scenarios))\n    w = 0.36\n    ax.bar(x - w / 2, main_v, width=w, color=colors[0], label=data.get('main_label', 'Proposed'))\n    ax.bar(x + w / 2, base_v, width=w, color=colors[3], alpha=0.72, label=data.get('base_label', 'Baseline'))\n    if 'floor' in data:\n        threshold_band(ax, float(data['floor']), label='Minimum SLA', direction='below')\n    ax.set_xticks(x)\n    ax.set_xticklabels(scenarios)\n    auto_legend(ax, loc='upper right')\n    ax.set_ylabel(data.get('ylabel', 'Performance Score'))\n    ax.set_title(data.get('title', 'Extreme Stress Scenario Comparison'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r17_network_resilience",
       "title": "随机故障 vs 蓄意攻击网络连通度衰减曲线",
       "category": "graph",
+      "keywords": [
+        "network",
+        "抗毁性",
+        "攻击",
+        "连通度",
+        "图论"
+      ],
       "highlights": [
         "highlight_method",
         "auto_extrema",
         "threshold_band"
-      ]
+      ],
+      "description": "对比随机失效与按介数蓄意攻击下最大连通子图占比衰减轨迹。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.58, lang=lang)\n    declutter_axes(ax)\n    frac = np.asarray(data['removed_fraction'], dtype=float)\n    highlight_method(ax, frac, np.asarray(data['targeted']), label='Targeted Attack (Betweenness)', is_primary=True)\n    highlight_method(ax, frac, np.asarray(data['random']), label='Random Failure', is_primary=False, series_index=1)\n    threshold_band(ax, 0.5, label='50% Collapse Line', direction='below')\n    auto_legend(ax, loc='upper right')\n    ax.set_xlabel('Fraction of Removed Nodes')\n    ax.set_ylabel('Giant Component Ratio')\n    ax.set_title(data.get('title', 'Network Resilience Under Perturbation'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r18_vrp_routes",
-      "title": "车辆路径规划空间拓扑与时间窗甘特双联图",
+      "title": "车辆路径规划空间拓扑与节点负载图",
       "category": "graph",
+      "keywords": [
+        "vrp",
+        "路径",
+        "物流",
+        "调度",
+        "route"
+      ],
       "highlights": [
         "auto_stat_note"
-      ]
+      ],
+      "description": "二维坐标绘制多车配送闭环路径、仓库中心与关键需求点。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.68, lang=lang)\n    declutter_axes(ax, grid_axis='both')\n    colors = get_palette('cobalt_amber')\n    depot = data['depot']\n    ax.scatter([depot[0]], [depot[1]], s=95, marker='s', color='#0f172a', zorder=7, label='Depot')\n    for idx, route in enumerate(data['routes']):\n        pts = np.asarray(route['coords'], dtype=float)\n        c = colors[idx % len(colors)]\n        ax.plot(pts[:, 0], pts[:, 1], '-o', color=c, linewidth=1.8, markersize=4.5, label=route.get('name', f'Vehicle {idx+1}'))\n    auto_stat_note(ax, data.get('stat_note', 'Total Dist = 142.6 km\\nVehicles = 3'), loc='upper left')\n    auto_legend(ax, loc='lower right')\n    ax.set_xlabel('X Coordinate (km)')\n    ax.set_ylabel('Y Coordinate (km)')\n    ax.set_title(data.get('title', 'Optimized Multi-Vehicle Routing Plan'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r19_topsis_ranking",
       "title": "熵权-TOPSIS 综合得分分布与权重灵敏度对比",
       "category": "evaluation",
+      "keywords": [
+        "topsis",
+        "熵权",
+        "评价",
+        "排序",
+        "mcdm"
+      ],
       "highlights": [
         "highlight_method",
         "auto_extrema"
-      ]
+      ],
+      "description": "按贴近度降序呈现各方案得分并对比主客观权重下的秩次稳定性。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.60, lang=lang)\n    declutter_axes(ax, grid_axis='x')\n    colors = get_palette('cerulean_sand')\n    alts = list(data['alternatives'])\n    scores = np.asarray(data['scores'], dtype=float)\n    order = np.argsort(scores)\n    y = np.arange(len(alts))\n    bar_c = [colors[0] if i == len(alts) - 1 else colors[4] for i in range(len(alts))]\n    ax.barh(y, scores[order], color=bar_c, height=0.58)\n    for idx, val in enumerate(scores[order]):\n        ax.text(val + 0.01, idx, f'{val:.3f}', va='center', fontsize=8.5)\n    ax.set_yticks(y)\n    ax.set_yticklabels([alts[i] for i in order])\n    ax.set_xlim(0.0, min(1.12, float(scores.max()) * 1.18))\n    ax.set_xlabel('TOPSIS Closeness Coefficient $C_i$')\n    ax.set_title(data.get('title', 'Entropy-TOPSIS Comprehensive Ranking'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r20_radar_multidim",
       "title": "多方案五维雷达能力对比图",
       "category": "evaluation",
+      "keywords": [
+        "radar",
+        "雷达图",
+        "多维评价",
+        "对比"
+      ],
       "highlights": [
         "highlight_method"
-      ]
+      ],
+      "description": "极坐标多边形直观对比推荐方案与基线在 5–6 项归一化维度上的短板与优势。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    dims = list(data['dimensions'])\n    angles = np.linspace(0, 2 * np.pi, len(dims), endpoint=False).tolist()\n    angles += angles[:1]\n    fig = set_paper_placement(contest=contest, aspect=0.78, lang=lang)[0]\n    fig.clear()\n    ax = fig.add_subplot(111, polar=True)\n    colors = get_palette('charcoal_jade')\n    for idx, item in enumerate(data['series']):\n        vals = list(item['values']) + [item['values'][0]]\n        c = colors[idx % len(colors)]\n        ax.plot(angles, vals, color=c, linewidth=2.1 if idx == 0 else 1.4, label=item['name'])\n        ax.fill(angles, vals, color=c, alpha=0.18 if idx == 0 else 0.07)\n    ax.set_thetagrids(np.degrees(angles[:-1]), dims)\n    ax.set_ylim(0.0, 1.05)\n    auto_legend(ax, loc='upper right')\n    ax.set_title(data.get('title', 'Multi-Dimensional Plan Comparison'), pad=14)\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r21_ablation_bar",
       "title": "模型消融实验逐项增益瀑布图",
       "category": "validation",
+      "keywords": [
+        "ablation",
+        "消融",
+        "瀑布图",
+        "增益"
+      ],
       "highlights": [
         "highlight_method",
         "auto_stat_note"
-      ]
+      ],
+      "description": "量化展示每增加一个核心建模模块带来的边际性能净提升。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.58, lang=lang)\n    declutter_axes(ax)\n    colors = get_palette('baltic_rust')\n    steps = list(data['steps'])\n    vals = np.asarray(data['values'], dtype=float)\n    x = np.arange(len(steps))\n    bar_c = [colors[0] if i == len(steps) - 1 else colors[2] for i in range(len(steps))]\n    ax.bar(x, vals, width=0.56, color=bar_c, alpha=0.92)\n    for i, v in enumerate(vals):\n        ax.text(i, v + max(vals) * 0.015, f'{v:.2f}', ha='center', va='bottom', fontsize=8.5)\n    gain = float((vals[-1] - vals[0]) / max(1e-9, abs(vals[0])) * 100.0)\n    auto_stat_note(ax, f'Total Gain: {gain:+.1f}%', loc='upper left')\n    ax.set_xticks(x)\n    ax.set_xticklabels(steps)\n    ax.set_ylabel(data.get('ylabel', 'Metric Score'))\n    ax.set_title(data.get('title', 'Ablation Study Progression'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r22_slack_audit",
       "title": "优化活动约束利用率与余量水平条形图",
       "category": "optimization",
+      "keywords": [
+        "slack",
+        "约束",
+        "利用率",
+        "瓶颈",
+        "shadow"
+      ],
       "highlights": [
         "threshold_band",
         "auto_extrema"
-      ]
+      ],
+      "description": "突出显示触达 100% 红线的紧约束与冗余容量分布，辅助管理瓶颈诊断。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.58, lang=lang)\n    declutter_axes(ax, grid_axis='x')\n    colors = get_palette('olive_cobalt')\n    names = list(data['constraints'])\n    util = np.asarray(data['utilization_pct'], dtype=float)\n    y = np.arange(len(names))\n    bar_c = [colors[2] if u >= 98.0 else colors[0] for u in util]\n    ax.barh(y, util, color=bar_c, height=0.56)\n    ax.axvline(100.0, color='#b91c1c', linestyle='--', linewidth=1.2, label='Binding Limit (100%)')\n    ax.set_yticks(y)\n    ax.set_yticklabels(names)\n    ax.set_xlim(0, 112)\n    auto_legend(ax, loc='lower right')\n    ax.set_xlabel('Constraint Utilization (%)')\n    ax.set_title(data.get('title', 'Active Constraint Utilization & Slack Audit'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r23_violin_raincloud",
-      "title": "多组指标小提琴与散点分布雨云图",
+      "title": "多组指标小提琴与散点分布图",
       "category": "statistics",
+      "keywords": [
+        "violin",
+        "小提琴",
+        "分布",
+        "分组对比",
+        "箱线"
+      ],
       "highlights": [
         "auto_stat_note"
-      ]
+      ],
+      "description": "结合核密度分布与中位数标记，完整展示多组数据的偏态与离群结构。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.58, lang=lang)\n    declutter_axes(ax)\n    colors = get_palette('pacific_clay')\n    groups = list(data['groups'])\n    arrays = [np.asarray(g['values'], dtype=float) for g in groups]\n    parts = ax.violinplot(arrays, showmedians=True, showextrema=False)\n    for idx, body in enumerate(parts['bodies']):\n        body.set_facecolor(colors[idx % len(colors)])\n        body.set_alpha(0.52)\n    ax.set_xticks(np.arange(1, len(groups) + 1))\n    ax.set_xticklabels([g['name'] for g in groups])\n    ax.set_ylabel(data.get('ylabel', 'Observed Value'))\n    ax.set_title(data.get('title', 'Distribution Comparison Across Groups'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r24_spatial_contour",
       "title": "二维空间场等高线与热点极值叠加图",
       "category": "spatial",
+      "keywords": [
+        "contour",
+        "等高线",
+        "空间场",
+        "热点"
+      ],
       "highlights": [
         "auto_extrema",
         "vector_heatmap"
-      ]
+      ],
+      "description": "平滑等高面叠加等值线标注与全局极值热点星标。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.68, lang=lang)\n    X, Y, Z = np.asarray(data['X']), np.asarray(data['Y']), np.asarray(data['Z'])\n    cf = ax.contourf(X, Y, Z, levels=14, cmap='YlGnBu')\n    cs = ax.contour(X, Y, Z, levels=7, colors='#1e293b', linewidths=0.65, alpha=0.65)\n    ax.clabel(cs, inline=True, fontsize=8.2, fmt='%.2g')\n    fig.colorbar(cf, ax=ax, shrink=0.88, label=data.get('zlabel', 'Field Intensity'))\n    idx = np.unravel_index(int(np.argmax(Z)), Z.shape)\n    ax.scatter([X[idx]], [Y[idx]], marker='*', s=110, color='#dc2626', edgecolor='white', zorder=6, label='Peak Hotspot')\n    auto_legend(ax, loc='upper right')\n    ax.set_xlabel(data.get('xlabel', 'X (km)'))\n    ax.set_ylabel(data.get('ylabel', 'Y (km)'))\n    ax.set_title(data.get('title', '2D Spatial Field Contour & Hotspot'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r25_gantt_schedule",
       "title": "车间/资源排班甘特图与瓶颈时段标注",
       "category": "optimization",
+      "keywords": [
+        "gantt",
+        "甘特图",
+        "排班",
+        "调度",
+        "makespan"
+      ],
       "highlights": [
         "threshold_band",
         "auto_stat_note"
-      ]
+      ],
+      "description": "按机台/资源分行绘制工序时间条，垂直标出 Makespan 完工总时长。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.58, lang=lang)\n    declutter_axes(ax, grid_axis='x')\n    colors = get_palette('steel_gold')\n    tasks = list(data['tasks'])\n    machines = sorted({t['resource'] for t in tasks})\n    y_map = {m: i for i, m in enumerate(machines)}\n    makespan = 0.0\n    for idx, task in enumerate(tasks):\n        start, dur = float(task['start']), float(task['duration'])\n        makespan = max(makespan, start + dur)\n        y = y_map[task['resource']]\n        ax.barh(y, dur, left=start, height=0.56, color=colors[idx % len(colors)], edgecolor='white', alpha=0.92)\n        if dur > 0:\n            ax.text(start + dur / 2, y, str(task.get('label', '')), ha='center', va='center', color='white', fontsize=8.2)\n    ax.axvline(makespan, color='#b91c1c', linestyle='--', linewidth=1.2)\n    auto_stat_note(ax, f'Makespan = {makespan:.1f}', loc='upper right')\n    ax.set_yticks(range(len(machines)))\n    ax.set_yticklabels(machines)\n    ax.set_xlabel(data.get('xlabel', 'Time (h)'))\n    ax.set_title(data.get('title', 'Resource Scheduling Gantt Chart'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r26_cost_breakdown",
       "title": "总成本多情景构成堆叠柱状图",
       "category": "optimization",
+      "keywords": [
+        "cost",
+        "成本",
+        "堆叠",
+        "stacked",
+        "构成"
+      ],
       "highlights": [
         "auto_stat_note"
-      ]
+      ],
+      "description": "堆叠分解固定、运输、惩罚等子成本项，顶部标注总成本数值。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.58, lang=lang)\n    declutter_axes(ax)\n    colors = get_palette('alpine_violet')\n    scenarios = list(data['scenarios'])\n    components = data['components']\n    x = np.arange(len(scenarios))\n    bottom = np.zeros(len(scenarios), dtype=float)\n    for idx, (comp_name, vals) in enumerate(components.items()):\n        arr = np.asarray(vals, dtype=float)\n        ax.bar(x, arr, bottom=bottom, width=0.54, color=colors[idx % len(colors)], label=comp_name)\n        bottom += arr\n    for i, total in enumerate(bottom):\n        ax.text(i, total + bottom.max() * 0.015, f'{total:.1f}', ha='center', va='bottom', fontsize=8.5)\n    ax.set_xticks(x)\n    ax.set_xticklabels(scenarios)\n    auto_legend(ax, loc='upper right')\n    ax.set_ylabel(data.get('ylabel', 'Total Cost'))\n    ax.set_title(data.get('title', 'Cost Breakdown Across Scenarios'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r27_calibration_plot",
       "title": "概率预测校准曲线与 Brier Score 诊断图",
       "category": "ml",
+      "keywords": [
+        "calibration",
+        "校准",
+        "brier",
+        "概率",
+        "可靠性"
+      ],
       "highlights": [
         "highlight_method",
         "auto_stat_note"
-      ]
+      ],
+      "description": "对照完美对角校准线检验预测概率可靠性，附带 Brier Score 标注。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.66, lang=lang)\n    declutter_axes(ax, grid_axis='both')\n    ax.plot([0, 1], [0, 1], linestyle='--', color='#64748b', linewidth=1.1, label='Perfect Calibration')\n    for idx, m in enumerate(data['models']):\n        highlight_method(ax, m['prob_pred'], m['prob_true'], label=m['name'], is_primary=(idx == 0), series_index=idx, marker='o')\n    auto_stat_note(ax, data.get('stat_note', 'Brier Score = 0.084'), loc='lower right')\n    auto_legend(ax, loc='upper left')\n    ax.set_xlabel('Mean Predicted Probability')\n    ax.set_ylabel('Observed Event Fraction')\n    ax.set_title(data.get('title', 'Probability Calibration Curve'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r28_did_parallel",
       "title": "双重差分（DID）平行趋势与动态处理效应图",
       "category": "statistics",
+      "keywords": [
+        "did",
+        "双重差分",
+        "因果推断",
+        "平行趋势",
+        "政策效应"
+      ],
       "highlights": [
         "threshold_band",
         "auto_stat_note"
-      ]
+      ],
+      "description": "以政策冲击时点 t=0 为分界，检验事前平行趋势并展示事后动态处理效应及 95% CI。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.58, lang=lang)\n    declutter_axes(ax)\n    colors = get_palette('denim_sienna')\n    rel_t = np.asarray(data['rel_time'], dtype=float)\n    coef = np.asarray(data['coef'], dtype=float)\n    se = np.asarray(data['se'], dtype=float)\n    ax.axhline(0.0, color='#334155', linewidth=0.9)\n    ax.axvline(-0.5, color=colors[1], linestyle='--', linewidth=1.2, label='Policy Shock')\n    ax.errorbar(rel_t, coef, yerr=1.96 * se, fmt='o-', color=colors[0], linewidth=1.8, capsize=3.5, label='Dynamic ATT (95% CI)')\n    auto_stat_note(ax, data.get('stat_note', 'Pre-trend p = 0.42'), loc='upper left')\n    auto_legend(ax, loc='lower right')\n    ax.set_xlabel('Relative Period to Policy Intervention')\n    ax.set_ylabel('Estimated Treatment Effect')\n    ax.set_title(data.get('title', 'DID Parallel Trends & Dynamic Effects'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r29_param_surface",
       "title": "双参数联合敏感性响应等高面图",
       "category": "sensitivity",
+      "keywords": [
+        "surface",
+        "双参数",
+        "响应面",
+        "联合敏感性"
+      ],
       "highlights": [
         "auto_extrema",
         "threshold_band"
-      ]
+      ],
+      "description": "二维响应等高面呈现双参数耦合区域，标出基准参数点与安全可行域。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.66, lang=lang)\n    P1, P2, Resp = np.asarray(data['P1']), np.asarray(data['P2']), np.asarray(data['response'])\n    cf = ax.contourf(P1, P2, Resp, levels=12, cmap='cividis')\n    cs = ax.contour(P1, P2, Resp, levels=6, colors='white', linewidths=0.7, alpha=0.8)\n    ax.clabel(cs, inline=True, fontsize=8.2, fmt='%.2g')\n    fig.colorbar(cf, ax=ax, shrink=0.88, label=data.get('zlabel', 'Objective'))\n    if 'nominal' in data:\n        nx, ny = data['nominal']\n        ax.scatter([nx], [ny], s=80, marker='D', color='#ef4444', edgecolor='white', zorder=6, label='Nominal Point')\n        auto_legend(ax, loc='upper right')\n    ax.set_xlabel(data.get('xlabel', 'Parameter 1'))\n    ax.set_ylabel(data.get('ylabel', 'Parameter 2'))\n    ax.set_title(data.get('title', 'Joint Two-Parameter Sensitivity Surface'))\n    return save_academic_figure(fig, out_pdf)\n"
     },
     {
       "id": "r30_baseline_gain",
       "title": "主模型相对传统基线多指标百分比提升图",
       "category": "validation",
+      "keywords": [
+        "gain",
+        "提升",
+        "基线对比",
+        "improvement"
+      ],
       "highlights": [
         "highlight_method",
         "auto_extrema",
         "auto_stat_note"
-      ]
+      ],
+      "description": "直观呈现主模型相比基线在各评估指标上的正负百分比增益。",
+      "code": "import numpy as np\nfrom core.figures.plot_utils import (\n    set_paper_placement, declutter_axes, highlight_method, auto_extrema,\n    threshold_band, auto_stat_note, auto_zoom, auto_legend, get_palette,\n    vector_heatmap, save_academic_figure,\n)\n\ndef plot_figure(data: dict, out_pdf: str, contest: str = 'cumcm', lang: str = 'zh'):\n    fig, ax = set_paper_placement(contest=contest, aspect=0.58, lang=lang)\n    declutter_axes(ax)\n    colors = get_palette('fjord_moss')\n    metrics = list(data['metrics'])\n    gains = np.asarray(data['gain_pct'], dtype=float)\n    x = np.arange(len(metrics))\n    bar_c = [colors[0] if g >= 0 else colors[2] for g in gains]\n    ax.bar(x, gains, width=0.52, color=bar_c, alpha=0.92)\n    ax.axhline(0.0, color='#334155', linewidth=0.9)\n    for i, g in enumerate(gains):\n        offset = 0.6 if g >= 0 else -1.2\n        ax.text(i, g + offset, f'{g:+.1f}%', ha='center', va='bottom' if g >= 0 else 'top', fontsize=8.5)\n    auto_stat_note(ax, f'Avg Gain: {gains.mean():+.1f}%', loc='upper right')\n    ax.set_xticks(x)\n    ax.set_xticklabels(metrics)\n    ax.set_ylabel('Relative Improvement vs Baseline (%)')\n    ax.set_title(data.get('title', 'Multi-Metric Gain Over Baseline'))\n    return save_academic_figure(fig, out_pdf)\n"
     }
   ]
 }

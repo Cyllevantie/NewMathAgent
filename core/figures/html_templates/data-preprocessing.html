@@ -2,41 +2,60 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
+<link rel="stylesheet" href="katex/katex.min.css" />
 <link rel="stylesheet" href="themes.css" />
-<style>@page { size: 160mm 62mm; margin: 0; }</style>
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<style>@page { size: 160mm 76mm; margin: 0; }</style>
 </head>
 <body data-palette="blue">
   <div class="canvas">
     <div class="title-bar">
       <span>原始数据清洗、对齐与特征工程管线</span>
-      <span class="subtitle">data-preprocessing</span>
+      <span class="subtitle">Raw Data Hygiene & Feature Engineering</span>
+    </div>
+    <div class="row" style="margin-bottom:2.2mm;">
+      <div class="node">
+        <div class="node-title">1. 原始只读摄入</div>
+        <div class="node-body">SHA256 锁定原表，记录编码与字段类型</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node">
+        <div class="node-title">2. 缺失与离群处理</div>
+        <div class="node-body">IQR/3$\sigma$ 识别异常，插补并留痕统计量</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node">
+        <div class="node-title">3. 时空与单位对齐</div>
+        <div class="node-body">统一 SI 国际单位与采样时间频率</div>
+      </div>
     </div>
     <div class="row">
-    <div class="node">
-      <div class="node-title">原始数据审计</div>
-      <div class="node-body">类型、量纲、缺失率与分布体检</div>
-      <div class="math-chip">产物/原始数据/ 只读</div>
+      <div class="node side">
+        <div class="node-title">4. 无量纲化与共线性诊断</div>
+        <div class="node-body">Z-Score / Min-Max 缩放，剔除 $\text{VIF} > 10$ 冗余特征</div>
+        <div class="math-chip">$z = (x - \mu) / \sigma$</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node highlight">
+        <div class="node-title">5. 建模特征矩阵冻结输出</div>
+        <div class="node-body">写入清洗后标准数据与 DATA_PROFILE 审计摘要</div>
+        <div class="math-chip">$D_{\text{clean}} \rightarrow \text{U2/U3}$</div>
+      </div>
     </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">异常与缺失修复</div>
-      <div class="node-body">IQR/3-sigma 判别与训练集内插补</div>
-      <div class="math-chip">Zero Leakage</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node">
-      <div class="node-title">时空对齐归一化</div>
-      <div class="node-body">统一时间戳/坐标系与稳健缩放</div>
-      <div class="math-chip">z_ij</div>
-    </div>
-    <div class="arrow">&#8594;</div>
-    <div class="node highlight">
-      <div class="node-title">冻结基线输出</div>
-      <div class="node-body">写 results/clean_data 与 SHA256 锁定</div>
-      <div class="math-chip">DATA_FREEZE</div>
-    </div>
-    </div>
-    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+    <div class="footer-note">注：所有清洗前后样本量变化与缺失率均同步登记至数据质量摘要表。</div>
   </div>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$", right: "$", display: false}
+        ],
+        output: "html",
+        throwOnError: false
+      });
+    }
+  </script>
 </body>
 </html>

@@ -1,59 +1,111 @@
 /* Four low-saturation academic diagram palettes: ink, blue, mist, print */
 :root, body[data-palette="ink"] {
-  --bg: #ffffff; --surface: #f8f9fb; --surface-alt: #eef2f6;
+  --bg: #ffffff; --surface: #f8fafc; --surface-alt: #eef2f6;
   --border: #334155; --border-soft: #cbd5e1;
   --text: #0f172a; --muted: #475569;
   --accent: #1e293b; --accent-soft: #e2e8f0; --highlight: #0f766e;
+  --highlight-soft: #ccfbf1;
 }
 body[data-palette="blue"] {
   --bg: #ffffff; --surface: #f4f8fc; --surface-alt: #e6f0fa;
   --border: #1d4ed8; --border-soft: #bfdbfe;
   --text: #0f172a; --muted: #334155;
   --accent: #1e40af; --accent-soft: #dbeafe; --highlight: #0369a1;
+  --highlight-soft: #e0f2fe;
 }
 body[data-palette="mist"] {
   --bg: #ffffff; --surface: #f5f9f7; --surface-alt: #e7f3ee;
   --border: #2f6f62; --border-soft: #b8dbd0;
   --text: #102a27; --muted: #3d5a56;
   --accent: #1f5c52; --accent-soft: #d7ede5; --highlight: #8a5a2b;
+  --highlight-soft: #f5ebd9;
 }
 body[data-palette="print"] {
-  --bg: #ffffff; --surface: #fafafa; --surface-alt: #f0f0f0;
+  --bg: #ffffff; --surface: #fafafa; --surface-alt: #eeeeee;
   --border: #222222; --border-soft: #a3a3a3;
   --text: #111111; --muted: #444444;
   --accent: #111111; --accent-soft: #e5e5e5; --highlight: #333333;
+  --highlight-soft: #e5e5e5;
 }
+
 * { box-sizing: border-box; }
 html, body {
   margin: 0; padding: 0; background: var(--bg); color: var(--text);
   font-family: "Microsoft YaHei", "Noto Sans SC", "Segoe UI", Arial, sans-serif;
-  font-size: 9.5pt; line-height: 1.38;
+  font-size: 9.2pt; line-height: 1.35;
 }
-.canvas { width: 100%; padding: 4mm; background: var(--bg); }
+.canvas { width: 100%; padding: 3.5mm 4mm; background: var(--bg); }
 .title-bar {
   font-size: 10.5pt; font-weight: 700; color: var(--accent);
-  border-bottom: 1.4pt solid var(--border); padding-bottom: 1.8mm; margin-bottom: 3.2mm;
+  border-bottom: 1.5pt solid var(--border); padding-bottom: 1.5mm; margin-bottom: 2.8mm;
   display: flex; justify-content: space-between; align-items: baseline;
 }
-.subtitle { font-size: 8.5pt; font-weight: 400; color: var(--muted); }
-.row { display: flex; gap: 2.5mm; align-items: stretch; }
+.subtitle { font-size: 8.6pt; font-weight: 500; color: var(--muted); }
+.banner {
+  background: var(--accent); color: #ffffff; border-radius: 1.8mm;
+  padding: 1.6mm 3mm; font-size: 9pt; font-weight: 600; text-align: center;
+  margin-bottom: 2.4mm;
+}
+.row { display: flex; gap: 2.2mm; align-items: stretch; }
+.col { display: flex; flex-direction: column; gap: 2mm; flex: 1; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 2.4mm; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2.2mm; }
+.grid-1-2-1 { display: grid; grid-template-columns: 1fr 1.55fr 1fr; gap: 2.4mm; align-items: stretch; }
 .node {
   flex: 1; background: var(--surface); border: 1.1pt solid var(--border-soft);
-  border-top: 2.2pt solid var(--accent); border-radius: 2mm; padding: 2.4mm 2.6mm;
+  border-top: 2.2pt solid var(--accent); border-radius: 2mm; padding: 2mm 2.4mm;
 }
-.node.highlight { background: var(--surface-alt); border-color: var(--highlight); border-top-color: var(--highlight); }
-.node-title { font-size: 9.2pt; font-weight: 700; color: var(--accent); margin-bottom: 1.2mm; }
-.node-body { font-size: 8.5pt; color: var(--text); }
+.node.side { border-top: 1.1pt solid var(--border-soft); border-left: 2.8pt solid var(--accent); }
+.node.highlight {
+  background: var(--surface-alt); border-color: var(--highlight);
+  border-top-color: var(--highlight);
+}
+.node.dashed { border-style: dashed; background: var(--bg); }
+.node-title { font-size: 9.2pt; font-weight: 700; color: var(--accent); margin-bottom: 1mm; }
+.node-body { font-size: 8.6pt; color: var(--text); }
+.badge-pill {
+  display: inline-block; padding: 0.4mm 1.6mm; border-radius: 3mm;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 8.4pt; font-weight: 600; margin-right: 1mm;
+}
 .math-chip {
-  display: inline-block; margin-top: 1.2mm; padding: 0.6mm 1.5mm;
-  background: var(--accent-soft); border-radius: 1.2mm;
-  font-family: "Cambria Math", "Times New Roman", serif; font-size: 8.5pt; color: var(--text);
+  display: inline-block; margin-top: 1.1mm; padding: 0.7mm 1.8mm;
+  background: var(--accent-soft); border-radius: 1.3mm;
+  font-size: 9.4pt; color: var(--text);
 }
+.node.highlight .math-chip { background: var(--highlight-soft); }
+/* Keep KaTeX script/subscript glyphs printed above 8.2pt and omit invisible screen-reader MathML layer in print PDF. */
+.katex-mathml { display: none !important; }
+.katex { font-size: 11.5pt !important; line-height: 1.22; }
+.katex .sizing.reset-size6.size3,
+.katex .sizing.reset-size6.size2,
+.katex .sizing.reset-size6.size1,
+.katex .msupsub { font-size: 0.78em !important; }
 .arrow {
   display: flex; align-items: center; justify-content: center;
-  color: var(--accent); font-weight: 700; font-size: 11pt; min-width: 4mm;
+  color: var(--accent); font-weight: 700; font-size: 11pt; min-width: 3.6mm;
 }
+.arrow-down {
+  text-align: center; color: var(--accent); font-weight: 700;
+  font-size: 10.5pt; line-height: 1.05; margin: 0.6mm 0;
+}
+.feedback-strip {
+  margin-top: 2mm; padding: 1.2mm 2.4mm; border: 1pt dashed var(--highlight);
+  border-radius: 1.5mm; background: var(--surface); color: var(--highlight);
+  font-size: 8.6pt; font-weight: 600; text-align: center;
+}
+.layer-label {
+  width: 17mm; flex: 0 0 17mm; background: var(--accent-soft); color: var(--accent);
+  border-radius: 1.6mm; font-size: 8.6pt; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; text-align: center; padding: 1.2mm;
+}
+.matrix-cell {
+  background: var(--surface); border: 1pt solid var(--border-soft); border-radius: 1.8mm;
+  padding: 2mm 2.4mm;
+}
+.matrix-cell.priority { background: var(--surface-alt); border-color: var(--highlight); border-width: 1.3pt; }
+.svg-connector { width: 100%; height: 8mm; display: block; }
 .footer-note {
-  margin-top: 2.6mm; font-size: 8.4pt; color: var(--muted);
-  border-top: 0.6pt dashed var(--border-soft); padding-top: 1.4mm;
+  margin-top: 2.2mm; font-size: 8.5pt; color: var(--muted);
+  border-top: 0.6pt dashed var(--border-soft); padding-top: 1.2mm;
 }
