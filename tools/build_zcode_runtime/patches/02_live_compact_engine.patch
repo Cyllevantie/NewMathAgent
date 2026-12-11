@@ -1,0 +1,1465 @@
+﻿diff --git a/apps/zcode-cli/packages/core/src/compact/index.ts b/apps/zcode-cli/packages/core/src/compact/index.ts
+index bbef8efb..012f00cf 100644
+--- a/apps/zcode-cli/packages/core/src/compact/index.ts
++++ b/apps/zcode-cli/packages/core/src/compact/index.ts
+@@ -1,4 +1,5 @@
+ export {
++  appendPinAnchorsInstruction,
+   buildCompactPrompt,
+   buildCompactSummaryMessage,
+   formatCompactSummary,
+@@ -52,3 +53,25 @@ export type {
+   LocalMicrocompactPolicyConfig,
+   LocalMicrocompactResult,
+ } from "./microcompact.js";
++export {
++  DEFAULT_LIVE_CHUNK_MAX_TOKENS,
++  DEFAULT_LIVE_CHUNK_MIN_TOKENS,
++  DEFAULT_LIVE_CUT_MIN_TOKENS,
++  DEFAULT_LIVE_KEEP_ROUNDS,
++  DEFAULT_LIVE_POINTER_TOKENS,
++  DEFAULT_LIVE_STOP_MARGIN_TOKENS,
++  LIVE_COMPACT_MARKER,
++  applyLiveCut,
++  formatPinAnchorsBlock,
++  loadPinAnchors,
++  planLiveCut,
++} from "./live-compact.js";
++export type {
++  LiveCompactApplyResult,
++  LiveCompactMessage,
++  LiveCompactOptions,
++  LiveCutSpan,
++  PinAnchorsDocument,
++} from "./live-compact.js";
++export { writeShadowBackup } from "./live-shadow.js";
++export type { ShadowBackupInput, ShadowBackupResult } from "./live-shadow.js";
+diff --git a/apps/zcode-cli/packages/core/src/compact/live-compact.ts b/apps/zcode-cli/packages/core/src/compact/live-compact.ts
+new file mode 100644
+index 00000000..7e9e2373
+--- /dev/null
++++ b/apps/zcode-cli/packages/core/src/compact/live-compact.ts
+@@ -0,0 +1,689 @@
++/**
++ * Prefix-preserving incremental context compaction planner and executor.
++ *
++ * Guarantees:
++ * 1. Never cuts left of the monotonic prefix floor (protects KV-cached prefix).
++ * 2. Preserves balanced tool_use / tool_result boundaries (zero orphaned tool calls/results).
++ * 3. Keeps the newest `keepRounds` finished tool rounds verbatim.
++ * 4. Pointerizes oversized tool results (> pointerTokens) while retaining failure diagnostics.
++ * 5. Preserves scientific formulas, citations, obligations, and 5-category pin anchors.
++ * 6. Writes an atomic SHA256-verified shadow backup before cutting (fail-closed).
++ */
++import { readFileSync } from "node:fs";
++import { modelMessageContentToText, type ModelMessageContent } from "@zcode/contracts";
++import { estimateMessageTokens } from "./manual.js";
++import { writeShadowBackup, type ShadowBackupResult } from "./live-shadow.js";
++
++export const LIVE_COMPACT_MARKER = "[Live Compact Extract]";
++export const DEFAULT_LIVE_CUT_MIN_TOKENS = 24_000;
++export const DEFAULT_LIVE_KEEP_ROUNDS = 3;
++export const DEFAULT_LIVE_POINTER_TOKENS = 32_000;
++export const DEFAULT_LIVE_CHUNK_MIN_TOKENS = 1_500;
++export const DEFAULT_LIVE_CHUNK_MAX_TOKENS = 32_000;
++export const DEFAULT_LIVE_STOP_MARGIN_TOKENS = 30_000;
++
++const RESEARCH_LINE_RE =
++  /(?:\barxiv:\d{4}\.\d{4,5}\b|\bdoi:\s*10\.\d{4,}\/|\b10\.\d{4,9}\/\S+|^\$\$|\\(?:frac|sum|prod|int|alpha|beta|gamma|lambda|cdot|begin\{equation\})\b|\b(?:Figure|Table|Eq\.?)\s*\d|\bsha256\b|\b[a-f0-9]{64}\b)/i;
++const OBLIGATION_LINE_RE =
++  /(?:\b(?:must|never|do not|required|shall not|forbidden|preserve)\b|必须|不要|禁止|不得|不能|严禁|保留)/i;
++const FAILURE_LINE_RE =
++  /(?:^|\s)(?:FAIL(?:ED)?\b|Error:|Exception:|Traceback\b|panic:|AssertionError|(?:Type|Value|Runtime|Import|Syntax)Error\b)/i;
++const NONZERO_EXIT_RE =
++  /(?:\[exit code:\s*(?!0\b)-?\d+\s*\]|\[Command finished with exit code\s+(?!0\b)-?\d+\]|^exit_code=\s*(?!0\b)-?\d+)/m;
++
++export interface PinAnchorsDocument {
++  task_contract_numbers: string[];
++  user_decisions_rejected: string[];
++  active_repair_ticket: string[];
++  current_scope_allowlist: string[];
++  artifact_manifest_head: string[];
++}
++
++export interface LiveCompactMessage {
++  role: "system" | "user" | "assistant" | "tool";
++  content: ModelMessageContent;
++  toolCalls?: Array<{ id: string; name: string; input: unknown }>;
++  toolCallId?: string;
++  toolName?: string;
++  isError?: boolean;
++}
++
++export interface LiveCompactOptions {
++  liveCutMinTokens?: number;
++  keepRounds?: number;
++  pointerTokens?: number;
++  chunkMinTokens?: number;
++  chunkMaxTokens?: number;
++  hardThresholdTokens?: number;
++  minFloorIndex?: number;
++  shadowDir?: string;
++  pinAnchorsFile?: string;
++  sessionId?: string;
++  sequence?: number;
++  shadowWriter?: (input: {
++    shadowDir: string;
++    sessionId: string;
++    sequence: number;
++    payload: unknown;
++  }) => ShadowBackupResult;
++}
++
++export interface LiveCutSpan {
++  kind: "span" | "pointer";
++  start: number;
++  end: number;
++  tokens: number;
++}
++
++export interface LiveCompactApplyResult<T extends LiveCompactMessage> {
++  applied: boolean;
++  reason:
++    | "below_min_tokens"
++    | "above_stop_line"
++    | "no_eligible_span"
++    | "shadow_backup_failed"
++    | "not_shorter"
++    | "applied";
++  messages: T[];
++  preTokens: number;
++  postTokens: number;
++  tokensSaved: number;
++  floorIndex: number;
++  shadowFile?: string;
++  pointerCount: number;
++  clearedMessageCount: number;
++  clearedToolCallIds: string[];
++  keptToolCallIds: string[];
++  cutSpan?: LiveCutSpan;
++}
++
++function normalizeStringList(raw: unknown): string[] {
++  if (!Array.isArray(raw)) return [];
++  return raw
++    .map((item) => String(item ?? "").trim())
++    .filter((item) => item.length > 0);
++}
++
++/**
++ * Load 5-category pin anchors from disk; returns null if absent or unreadable.
++ */
++export function loadPinAnchors(filePath: string | undefined): PinAnchorsDocument | null {
++  const path = String(filePath || "").trim();
++  if (!path) return null;
++  try {
++    const parsed = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
++    if (!parsed || typeof parsed !== "object") return null;
++    const doc: PinAnchorsDocument = {
++      task_contract_numbers: normalizeStringList(parsed.task_contract_numbers),
++      user_decisions_rejected: normalizeStringList(parsed.user_decisions_rejected),
++      active_repair_ticket: normalizeStringList(parsed.active_repair_ticket),
++      current_scope_allowlist: normalizeStringList(parsed.current_scope_allowlist),
++      artifact_manifest_head: normalizeStringList(parsed.artifact_manifest_head),
++    };
++    const total =
++      doc.task_contract_numbers.length +
++      doc.user_decisions_rejected.length +
++      doc.active_repair_ticket.length +
++      doc.current_scope_allowlist.length +
++      doc.artifact_manifest_head.length;
++    return total > 0 ? doc : null;
++  } catch {
++    return null;
++  }
++}
++
++/**
++ * Format loaded pin anchors into a verbatim instruction block for hard compaction prompts.
++ */
++export function formatPinAnchorsBlock(anchors: PinAnchorsDocument | null): string {
++  if (!anchors) return "";
++  const sections: Array<[string, string[]]> = [
++    ["TASK_CONTRACT_NUMBERS", anchors.task_contract_numbers],
++    ["USER_DECISIONS_REJECTED", anchors.user_decisions_rejected],
++    ["ACTIVE_REPAIR_TICKET", anchors.active_repair_ticket],
++    ["CURRENT_SCOPE_ALLOWLIST", anchors.current_scope_allowlist],
++    ["ARTIFACT_MANIFEST_HEAD", anchors.artifact_manifest_head],
++  ];
++  const lines: string[] = [
++    "MANDATORY PINNED ANCHORS (MUST BE PRESERVED VERBATIM IN SUMMARY):",
++  ];
++  for (const [label, items] of sections) {
++    if (items.length === 0) continue;
++    lines.push(`- ${label}:`);
++    for (const item of items) {
++      lines.push(`  * ${item}`);
++    }
++  }
++  return lines.length > 1 ? lines.join("\n") : "";
++}
++
++function collectAnchorStrings(anchors: PinAnchorsDocument | null): string[] {
++  if (!anchors) return [];
++  return [
++    ...anchors.task_contract_numbers,
++    ...anchors.user_decisions_rejected,
++    ...anchors.active_repair_ticket,
++    ...anchors.current_scope_allowlist,
++    ...anchors.artifact_manifest_head,
++  ];
++}
++
++function visibleTextOf(message: LiveCompactMessage): string {
++  if (typeof message.content === "string") return message.content;
++  if (!Array.isArray(message.content)) return "";
++  const parts: string[] = [];
++  for (const block of message.content) {
++    if (!block || typeof block !== "object") continue;
++    // Strip reasoning/thinking blocks when measuring or extracting compacted text.
++    if (block.type === "reasoning") continue;
++    if (block.type === "text" && typeof block.text === "string") {
++      parts.push(block.text);
++    }
++  }
++  return parts.join("\n");
++}
++
++function messageTokenEstimate(message: LiveCompactMessage): number {
++  return estimateMessageTokens([message]);
++}
++
++function isLiveCheckpointMessage(message: LiveCompactMessage): boolean {
++  const text = visibleTextOf(message);
++  return text.startsWith(LIVE_COMPACT_MARKER);
++}
++
++function isToolFailureMessage(message: LiveCompactMessage, text: string): boolean {
++  if (message.isError) return true;
++  if (text.startsWith("[stderr]")) return true;
++  if (NONZERO_EXIT_RE.test(text)) return true;
++  if (text.startsWith("{") && text.endsWith("}")) {
++    try {
++      const parsed = JSON.parse(text) as { exitCode?: unknown };
++      if (typeof parsed.exitCode === "number" && parsed.exitCode !== 0) return true;
++    } catch {
++      // Not valid JSON.
++    }
++  }
++  return false;
++}
++
++interface ToolRound {
++  start: number;
++  end: number;
++}
++
++/**
++ * Identify all complete balanced assistant(toolCalls) -> tool(toolCallId) rounds
++ * and per-index open-call balance metadata.
++ */
++function analyzeToolBalance(messages: readonly LiveCompactMessage[]): {
++  balancedBefore: boolean[];
++  balancedAfter: boolean[];
++  rounds: ToolRound[];
++} {
++  const n = messages.length;
++  const balancedBefore = new Array<boolean>(n).fill(true);
++  const balancedAfter = new Array<boolean>(n).fill(true);
++  const rounds: ToolRound[] = [];
++
++  const openIds = new Set<string>();
++  let openCount = 0;
++  let roundStart = -1;
++
++  for (let i = 0; i < n; i += 1) {
++    const msg = messages[i]!;
++    balancedBefore[i] = openCount === 0;
++
++    if (msg.role === "assistant" && Array.isArray(msg.toolCalls) && msg.toolCalls.length > 0) {
++      if (openCount === 0) roundStart = i;
++      for (const call of msg.toolCalls) {
++        if (call.id) openIds.add(call.id);
++        openCount += 1;
++      }
++    } else if (msg.role === "tool") {
++      if (msg.toolCallId && openIds.has(msg.toolCallId)) {
++        openIds.delete(msg.toolCallId);
++        openCount = Math.max(0, openCount - 1);
++      } else if (openCount > 0) {
++        openCount -= 1;
++      } else {
++        // Orphaned tool result: mark surrounding boundary unbalanced.
++        balancedBefore[i] = false;
++      }
++      if (openCount === 0 && roundStart >= 0) {
++        rounds.push({ start: roundStart, end: i });
++        roundStart = -1;
++      }
++    }
++
++    balancedAfter[i] = openCount === 0;
++  }
++
++  return { balancedBefore, balancedAfter, rounds };
++}
++
++function findRightmostCheckpointIndex(messages: readonly LiveCompactMessage[]): number {
++  for (let i = messages.length - 1; i >= 0; i -= 1) {
++    if (isLiveCheckpointMessage(messages[i]!)) {
++      return i;
++    }
++  }
++  return -1;
++}
++
++function findLastGenuineUserIndex(messages: readonly LiveCompactMessage[]): number {
++  for (let i = messages.length - 1; i >= 0; i -= 1) {
++    const msg = messages[i]!;
++    if (msg.role === "user" && !isLiveCheckpointMessage(msg)) {
++      return i;
++    }
++  }
++  return -1;
++}
++
++function extractImportantLines(
++  text: string,
++  failed: boolean,
++  anchorStrings: readonly string[],
++  maxLines: number,
++): string[] {
++  const rawLines = text
++    .replace(/\r\n/g, "\n")
++    .split("\n")
++    .map((line) => line.trim())
++    .filter((line) => line.length > 0);
++  const kept: string[] = [];
++  const seen = new Set<string>();
++
++  const push = (line: string) => {
++    const clipped = line.length > 260 ? `${line.slice(0, 260)} ...` : line;
++    if (seen.has(clipped) || kept.length >= maxLines) return;
++    seen.add(clipped);
++    kept.push(clipped);
++  };
++
++  for (const line of rawLines) {
++    if (
++      RESEARCH_LINE_RE.test(line) ||
++      OBLIGATION_LINE_RE.test(line) ||
++      anchorStrings.some((anchor) => anchor.length >= 4 && line.includes(anchor))
++    ) {
++      push(line);
++    }
++  }
++
++  if (failed) {
++    for (const line of rawLines) {
++      if (FAILURE_LINE_RE.test(line) || NONZERO_EXIT_RE.test(line)) {
++        push(line);
++      }
++    }
++    if (rawLines.length > 0) push(rawLines[0]!);
++    for (const tailLine of rawLines.slice(-4)) {
++      push(tailLine);
++    }
++  } else if (kept.length === 0 && rawLines.length > 0) {
++    push(rawLines[0]!);
++    if (rawLines.length > 1) push(rawLines[rawLines.length - 1]!);
++  }
++
++  return kept;
++}
++
++function buildPointerText(
++  message: LiveCompactMessage,
++  shadowFile: string | undefined,
++  anchorStrings: readonly string[],
++): string {
++  const fullText = visibleTextOf(message) || modelMessageContentToText(message.content);
++  const failed = isToolFailureMessage(message, fullText);
++  const toolLabel = message.toolName || "tool";
++  const callId = message.toolCallId || "unknown";
++  const important = extractImportantLines(fullText, failed, anchorStrings, failed ? 20 : 12);
++  const lines = [
++    `${LIVE_COMPACT_MARKER} Pointerized oversized tool result`,
++    `Tool: ${toolLabel} (callId=${callId}, status=${failed ? "ERROR" : "ok"}, chars=${fullText.length})`,
++    ...(shadowFile ? [`Full output archived at: ${shadowFile}`] : []),
++    ...(important.length > 0 ? ["Key retained lines:", ...important.map((l) => `| ${l}`)] : []),
++  ];
++  return lines.join("\n");
++}
++
++function buildSpanExtractText(
++  spanMessages: readonly LiveCompactMessage[],
++  shadowFile: string | undefined,
++  anchors: PinAnchorsDocument | null,
++): string {
++  const anchorStrings = collectAnchorStrings(anchors);
++  const toolSummaries: string[] = [];
++  const retainedFacts: string[] = [];
++  const seenFacts = new Set<string>();
++  const matchedAnchors = new Set<string>();
++
++  for (const msg of spanMessages) {
++    const text = visibleTextOf(msg);
++    for (const anchor of anchorStrings) {
++      if (anchor.length >= 4 && text.includes(anchor)) {
++        matchedAnchors.add(anchor);
++      }
++    }
++    if (msg.role === "tool") {
++      const failed = isToolFailureMessage(msg, text);
++      toolSummaries.push(
++        `- [${msg.toolName || "tool"}:${msg.toolCallId || "?"}] ${failed ? "FAILED" : "ok"} (${text.length} chars)`,
++      );
++      for (const line of extractImportantLines(text, failed, anchorStrings, failed ? 14 : 6)) {
++        if (!seenFacts.has(line) && retainedFacts.length < 36) {
++          seenFacts.add(line);
++          retainedFacts.push(`[tool] ${line}`);
++        }
++      }
++    } else if (msg.role === "user") {
++      for (const line of extractImportantLines(text, false, anchorStrings, 8)) {
++        if (!seenFacts.has(line) && retainedFacts.length < 36) {
++          seenFacts.add(line);
++          retainedFacts.push(`[user] ${line}`);
++        }
++      }
++    } else if (msg.role === "assistant") {
++      for (const line of extractImportantLines(text, false, anchorStrings, 6)) {
++        if (RESEARCH_LINE_RE.test(line) && !seenFacts.has(line) && retainedFacts.length < 36) {
++          seenFacts.add(line);
++          retainedFacts.push(`[assistant] ${line}`);
++        }
++      }
++    }
++  }
++
++  const lines: string[] = [
++    LIVE_COMPACT_MARKER,
++    `Compacted ${spanMessages.length} earlier messages (non-authoritative excerpt; active task stays in latest user message).`,
++    ...(shadowFile ? [`Shadow backup: ${shadowFile}`] : []),
++    ...(matchedAnchors.size > 0
++      ? ["Pinned anchors preserved verbatim:", ...[...matchedAnchors].map((a) => `- ${a}`)]
++      : []),
++    ...(toolSummaries.length > 0 ? ["Tool calls in span:", ...toolSummaries.slice(0, 20)] : []),
++    ...(retainedFacts.length > 0 ? ["Retained facts:", ...retainedFacts] : []),
++  ];
++  return lines.join("\n");
++}
++
++/**
++ * Select the newest legal prefix-safe cut span or oversized tool pointer
++ * strictly at or after `floorIndex` and strictly before the kept recent rounds.
++ */
++export function planLiveCut(
++  messages: readonly LiveCompactMessage[],
++  options: LiveCompactOptions = {},
++): { span: LiveCutSpan | null; floorIndex: number; keptToolCallIds: string[] } {
++  const { balancedBefore, balancedAfter, rounds } = analyzeToolBalance(messages);
++  const keepRounds = Math.max(1, Math.floor(options.keepRounds ?? DEFAULT_LIVE_KEEP_ROUNDS));
++  const chunkMin = Math.max(1, Math.floor(options.chunkMinTokens ?? DEFAULT_LIVE_CHUNK_MIN_TOKENS));
++  const chunkMax = Math.max(chunkMin, Math.floor(options.chunkMaxTokens ?? DEFAULT_LIVE_CHUNK_MAX_TOKENS));
++  const pointerTokens = Math.max(1, Math.floor(options.pointerTokens ?? DEFAULT_LIVE_POINTER_TOKENS));
++
++  const lastCheckpoint = findRightmostCheckpointIndex(messages);
++  const firstUser = messages.findIndex((m) => m.role === "user" && !isLiveCheckpointMessage(m));
++  const floorIndex = Math.max(
++    0,
++    options.minFloorIndex ?? 0,
++    lastCheckpoint >= 0 ? lastCheckpoint + 1 : 0,
++    firstUser >= 0 ? firstUser + 1 : 0,
++  );
++
++  const eligibleRounds = rounds.filter((r) => r.start >= floorIndex);
++  const keptRounds = eligibleRounds.slice(-keepRounds);
++  const keptToolCallIds: string[] = [];
++  for (const r of keptRounds) {
++    for (let i = r.start; i <= r.end; i += 1) {
++      const id = messages[i]?.toolCallId;
++      if (id) keptToolCallIds.push(id);
++    }
++  }
++
++  // Stop cutting strictly before the kept recent rounds and strictly before the latest user message.
++  const keepBoundary = keptRounds.length > 0 ? keptRounds[0]!.start - 1 : messages.length - 1;
++  const lastUser = findLastGenuineUserIndex(messages);
++  const maxEnd = Math.min(
++    keepBoundary,
++    lastUser > floorIndex ? lastUser - 1 : keepBoundary,
++  );
++
++  if (maxEnd < floorIndex || maxEnd >= messages.length) {
++    return { span: null, floorIndex, keptToolCallIds };
++  }
++
++  const tokenSizes = messages.map(messageTokenEstimate);
++
++  // 1. Prefer pointerizing an oversized tool result within [floorIndex, maxEnd] (keeps tool pairing exact).
++  for (let i = maxEnd; i >= floorIndex; i -= 1) {
++    const msg = messages[i]!;
++    if (msg.role === "tool" && (tokenSizes[i] ?? 0) >= pointerTokens) {
++      return {
++        span: { kind: "pointer", start: i, end: i, tokens: tokenSizes[i] ?? 0 },
++        floorIndex,
++        keptToolCallIds,
++      };
++    }
++  }
++
++  // 2. Otherwise select the newest balanced span [start, end] within [floorIndex, maxEnd].
++  let end = maxEnd;
++  while (end >= floorIndex) {
++    while (end >= floorIndex && !balancedAfter[end]) {
++      end -= 1;
++    }
++    if (end < floorIndex) break;
++
++    let start = end;
++    let total = tokenSizes[end] ?? 0;
++    while (start > floorIndex) {
++      const prev = start - 1;
++      if (total + (tokenSizes[prev] ?? 0) > chunkMax) break;
++      start = prev;
++      total += tokenSizes[prev] ?? 0;
++    }
++
++    // Align left edge to a balanced boundary so no tool_use/tool_result pair is split.
++    while (start <= end && !balancedBefore[start]) {
++      total -= tokenSizes[start] ?? 0;
++      start += 1;
++    }
++
++    if (
++      start <= end &&
++      balancedBefore[start] &&
++      balancedAfter[end] &&
++      total >= chunkMin &&
++      total <= chunkMax
++    ) {
++      return {
++        span: { kind: "span", start, end, tokens: total },
++        floorIndex,
++        keptToolCallIds,
++      };
++    }
++
++    // Step left past an indivisible/undersized group to find an older legal balanced span.
++    end = start > floorIndex ? start - 1 : end - 1;
++  }
++
++  return { span: null, floorIndex, keptToolCallIds };
++}
++
++/**
++ * Execute one prefix-preserving live compaction cut on a message array.
++ */
++export function applyLiveCut<T extends LiveCompactMessage>(input: {
++  messages: readonly T[];
++  options?: LiveCompactOptions;
++  makeCheckpointMessage: (text: string) => T;
++  replaceToolContent: (message: T, text: string) => T;
++}): LiveCompactApplyResult<T> {
++  const options = input.options ?? {};
++  const preTokens = estimateMessageTokens(input.messages);
++  const liveCutMinTokens = Math.max(
++    1,
++    Math.floor(options.liveCutMinTokens ?? DEFAULT_LIVE_CUT_MIN_TOKENS),
++  );
++  const hardThreshold = options.hardThresholdTokens;
++  const stopLine =
++    hardThreshold && hardThreshold > DEFAULT_LIVE_STOP_MARGIN_TOKENS
++      ? hardThreshold - DEFAULT_LIVE_STOP_MARGIN_TOKENS
++      : undefined;
++
++  const baseFloor = Math.max(0, options.minFloorIndex ?? 0);
++
++  if (preTokens < liveCutMinTokens) {
++    return {
++      applied: false,
++      reason: "below_min_tokens",
++      messages: [...input.messages],
++      preTokens,
++      postTokens: preTokens,
++      tokensSaved: 0,
++      floorIndex: baseFloor,
++      pointerCount: 0,
++      clearedMessageCount: 0,
++      clearedToolCallIds: [],
++      keptToolCallIds: [],
++    };
++  }
++
++  if (stopLine !== undefined && preTokens >= stopLine) {
++    return {
++      applied: false,
++      reason: "above_stop_line",
++      messages: [...input.messages],
++      preTokens,
++      postTokens: preTokens,
++      tokensSaved: 0,
++      floorIndex: baseFloor,
++      pointerCount: 0,
++      clearedMessageCount: 0,
++      clearedToolCallIds: [],
++      keptToolCallIds: [],
++    };
++  }
++
++  const planned = planLiveCut(input.messages, options);
++  if (!planned.span) {
++    return {
++      applied: false,
++      reason: "no_eligible_span",
++      messages: [...input.messages],
++      preTokens,
++      postTokens: preTokens,
++      tokensSaved: 0,
++      floorIndex: planned.floorIndex,
++      pointerCount: 0,
++      clearedMessageCount: 0,
++      clearedToolCallIds: [],
++      keptToolCallIds: planned.keptToolCallIds,
++    };
++  }
++
++  const { span } = planned;
++  const cutMessages = input.messages.slice(span.start, span.end + 1);
++  const anchors = loadPinAnchors(options.pinAnchorsFile);
++  const anchorStrings = collectAnchorStrings(anchors);
++
++  // Fail-closed atomic shadow backup before mutating any history.
++  let shadowFile: string | undefined;
++  if (options.shadowDir && options.shadowDir.trim().length > 0) {
++    const writer = options.shadowWriter ?? writeShadowBackup;
++    const backup = writer({
++      shadowDir: options.shadowDir,
++      sessionId: options.sessionId || "default",
++      sequence: options.sequence ?? 1,
++      payload: {
++        kind: span.kind,
++        start: span.start,
++        end: span.end,
++        floorIndex: planned.floorIndex,
++        preTokens,
++        messages: cutMessages,
++      },
++    });
++    if (!backup.ok) {
++      return {
++        applied: false,
++        reason: "shadow_backup_failed",
++        messages: [...input.messages],
++        preTokens,
++        postTokens: preTokens,
++        tokensSaved: 0,
++        floorIndex: planned.floorIndex,
++        pointerCount: 0,
++        clearedMessageCount: 0,
++        clearedToolCallIds: [],
++        keptToolCallIds: planned.keptToolCallIds,
++      };
++    }
++    shadowFile = backup.filePath;
++  }
++
++  const clearedToolCallIds: string[] = [];
++  for (const m of cutMessages) {
++    if (m.role === "tool" && m.toolCallId) {
++      clearedToolCallIds.push(m.toolCallId);
++    }
++  }
++
++  let nextMessages: T[];
++  let nextFloorIndex: number;
++  let pointerCount = 0;
++
++  if (span.kind === "pointer") {
++    const original = input.messages[span.start]!;
++    const pointerText = buildPointerText(original, shadowFile, anchorStrings);
++    nextMessages = [...input.messages];
++    nextMessages[span.start] = input.replaceToolContent(original, pointerText);
++    nextFloorIndex = span.start + 1;
++    pointerCount = 1;
++  } else {
++    const extractText = buildSpanExtractText(cutMessages, shadowFile, anchors);
++    const checkpointMessage = input.makeCheckpointMessage(extractText);
++    nextMessages = [
++      ...input.messages.slice(0, span.start),
++      checkpointMessage,
++      ...input.messages.slice(span.end + 1),
++    ];
++    nextFloorIndex = span.start + 1;
++  }
++
++  const postTokens = estimateMessageTokens(nextMessages);
++  const tokensSaved = preTokens - postTokens;
++  if (tokensSaved <= 0) {
++    return {
++      applied: false,
++      reason: "not_shorter",
++      messages: [...input.messages],
++      preTokens,
++      postTokens: preTokens,
++      tokensSaved: 0,
++      floorIndex: planned.floorIndex,
++      shadowFile,
++      pointerCount: 0,
++      clearedMessageCount: 0,
++      clearedToolCallIds: [],
++      keptToolCallIds: planned.keptToolCallIds,
++    };
++  }
++
++  return {
++    applied: true,
++    reason: "applied",
++    messages: nextMessages,
++    preTokens,
++    postTokens,
++    tokensSaved,
++    floorIndex: nextFloorIndex,
++    shadowFile,
++    pointerCount,
++    clearedMessageCount: cutMessages.length,
++    clearedToolCallIds,
++    keptToolCallIds: planned.keptToolCallIds,
++    cutSpan: span,
++  };
++}
+diff --git a/apps/zcode-cli/packages/core/src/compact/live-shadow.ts b/apps/zcode-cli/packages/core/src/compact/live-shadow.ts
+new file mode 100644
+index 00000000..32586c85
+--- /dev/null
++++ b/apps/zcode-cli/packages/core/src/compact/live-shadow.ts
+@@ -0,0 +1,116 @@
++/**
++ * Atomic shadow backup writer with read-back SHA256 verification (fail-closed).
++ */
++import { createHash, randomBytes } from "node:crypto";
++import {
++  closeSync,
++  fsyncSync,
++  mkdirSync,
++  openSync,
++  readFileSync,
++  renameSync,
++  unlinkSync,
++  writeSync,
++} from "node:fs";
++import { join, resolve } from "node:path";
++
++export interface ShadowBackupInput {
++  shadowDir: string;
++  sessionId: string;
++  sequence: number;
++  payload: unknown;
++}
++
++export interface ShadowBackupResult {
++  ok: boolean;
++  filePath?: string;
++  sha256?: string;
++  bytes?: number;
++  error?: string;
++}
++
++function sanitizeSegment(raw: string): string {
++  const cleaned = String(raw || "default")
++    .replace(/[^A-Za-z0-9._-]+/g, "_")
++    .replace(/^\.+/, "")
++    .slice(0, 64);
++  return cleaned || "default";
++}
++
++function sha256Hex(buffer: Buffer): string {
++  return createHash("sha256").update(buffer).digest("hex");
++}
++
++/**
++ * Atomically persist original pre-cut messages to `<shadowDir>/<sessionId>/cut_<seq>.json`
++ * and verify SHA256 by reading the published file back from disk.
++ */
++export function writeShadowBackup(input: ShadowBackupInput): ShadowBackupResult {
++  const baseDir = String(input.shadowDir || "").trim();
++  if (!baseDir) {
++    return { ok: false, error: "shadowDir is empty" };
++  }
++
++  const sessionFolder = join(resolve(baseDir), sanitizeSegment(input.sessionId));
++  const seq = Math.max(1, Math.floor(Number(input.sequence) || 1));
++  const finalName = `cut_${String(seq).padStart(4, "0")}.json`;
++  const finalPath = join(sessionFolder, finalName);
++  const tempPath = join(sessionFolder, `.${finalName}.${randomBytes(6).toString("hex")}.tmp`);
++
++  let fd: number | undefined;
++  try {
++    mkdirSync(sessionFolder, { recursive: true });
++    const serialized = `${JSON.stringify(input.payload, null, 2)}\n`;
++    const expectedBytes = Buffer.from(serialized, "utf8");
++    const expectedSha = sha256Hex(expectedBytes);
++
++    fd = openSync(tempPath, "wx", 0o600);
++    let offset = 0;
++    while (offset < expectedBytes.length) {
++      offset += writeSync(fd, expectedBytes, offset, expectedBytes.length - offset);
++    }
++    fsyncSync(fd);
++    closeSync(fd);
++    fd = undefined;
++
++    renameSync(tempPath, finalPath);
++
++    // Fail-closed verification: read published bytes back and match SHA256.
++    const verifiedBytes = readFileSync(finalPath);
++    const actualSha = sha256Hex(verifiedBytes);
++    if (verifiedBytes.length !== expectedBytes.length || actualSha !== expectedSha) {
++      try {
++        unlinkSync(finalPath);
++      } catch {
++        // Best-effort cleanup of corrupted file.
++      }
++      return {
++        ok: false,
++        error: `shadow SHA256 mismatch (expected ${expectedSha.slice(0, 12)}, got ${actualSha.slice(0, 12)})`,
++      };
++    }
++
++    return {
++      ok: true,
++      filePath: finalPath,
++      sha256: actualSha,
++      bytes: verifiedBytes.length,
++    };
++  } catch (error) {
++    const message = error instanceof Error ? error.message : String(error);
++    return { ok: false, error: message };
++  } finally {
++    if (fd !== undefined) {
++      try {
++        closeSync(fd);
++      } catch {
++        // Ignore close errors on failure path.
++      }
++    }
++    try {
++      unlinkSync(tempPath);
++    } catch {
++      // Temp file already renamed or absent.
++    }
++  }
++}
+diff --git a/apps/zcode-cli/packages/core/src/runtime/deps.ts b/apps/zcode-cli/packages/core/src/runtime/deps.ts
+index 06bf6605..3111ac3a 100644
+--- a/apps/zcode-cli/packages/core/src/runtime/deps.ts
++++ b/apps/zcode-cli/packages/core/src/runtime/deps.ts
+@@ -45,6 +45,8 @@ export {
+   CompactTrigger,
+   CompactTimelineDisplay,
+   CompactTimelineStatus,
++  MicrocompactStrategy,
++  MicrocompactTrigger,
+   CoreErrorType,
+   EventReducer,
+   HookEventName,
+@@ -308,17 +310,21 @@ export {
+   COMPACT_PROMPT_TOO_LONG_USER_MESSAGE,
+   DEFAULT_COMPACT_CONTEXT_WINDOW,
+   MAX_COMPACT_PROMPT_TOO_LONG_RETRIES,
++  appendPinAnchorsInstruction,
++  applyLiveCut,
+   buildCompactPrompt,
+   buildCompactSummaryMessage,
+   buildManualCompactBoundary,
+   createCompactBoundaryId,
+   estimateMessageTokens,
+   formatCompactSummary,
++  formatPinAnchorsBlock,
+   getAutoCompactOutputReserveTokens,
+   getAutoCompactThreshold,
+   getMessagesToSummarize,
+   getUsageTotalTokens,
+   hasCompactSummaryBlock,
++  loadPinAnchors,
+   maybeLocalMicrocompactMessages,
+   selectCompactSummaryText,
+   shouldAutoCompact,
+diff --git a/apps/zcode-cli/packages/core/src/runtime/methods/microcompact.ts b/apps/zcode-cli/packages/core/src/runtime/methods/microcompact.ts
+index ed8799f5..14b3dc89 100644
+--- a/apps/zcode-cli/packages/core/src/runtime/methods/microcompact.ts
++++ b/apps/zcode-cli/packages/core/src/runtime/methods/microcompact.ts
+@@ -1,7 +1,11 @@
+ import {
+   CompactPhase,
++  MicrocompactStrategy,
++  MicrocompactTrigger,
+   SessionEventType,
++  applyLiveCut,
+   buildDefaultMicrocompactThreshold,
++  countContextPrefixMessages,
+   getAutoCompactThreshold,
+   traceContextToLogContext,
+ } from "../deps.js";
+@@ -12,6 +16,12 @@ import type {
+   SessionEvent,
+   TraceContext,
+ } from "../deps.js";
++import type { ToolCallId } from "@zcode/contracts";
++import {
++  isRuntimeAttachmentEntry,
++  type RuntimeMessageEntry,
++  type RuntimeMessageMessageEntry,
++} from "../../agent/message-history.js";
+ import { maybeLocalMicrocompactRuntimeEntries, throwIfTurnAborted } from "../helpers/index.js";
+ import { shouldUseMidConversationSystem } from "../helpers/runtime-provider-request-messages.js";
+ import type { AgentRuntimeInternal } from "../internal.js";
+@@ -19,6 +29,32 @@ import { resolveAutoCompactPolicyConfig } from "./model-token-limits.js";
+ import type { TurnRequestState } from "./turn-loop-state.js";
+ import { preserveCanonicalContextPrefix } from "./turn-output-token-continuation.js";
+ 
++interface LiveCompactSessionState {
++  floorIndex: number;
++  sequence: number;
++}
++
++const liveCompactStateByRuntime = new WeakMap<object, LiveCompactSessionState>();
++
++function getLiveCompactState(runtime: object): LiveCompactSessionState {
++  let state = liveCompactStateByRuntime.get(runtime);
++  if (!state) {
++    state = { floorIndex: 0, sequence: 0 };
++    liveCompactStateByRuntime.set(runtime, state);
++  }
++  return state;
++}
++
++/**
++ * Reset monotonic floor state after a full hard compaction replaces history.
++ */
++export function resetLiveCompactState(runtime: object): void {
++  const state = liveCompactStateByRuntime.get(runtime);
++  if (state) {
++    state.floorIndex = 0;
++  }
++}
++
+ export async function microcompactIfNeeded(
+   this: AgentRuntimeInternal,
+   turnTraceContext: TraceContext,
+@@ -31,10 +67,15 @@ export async function microcompactIfNeeded(
+     turnRequestState: TurnRequestState;
+   },
+ ): Promise<void> {
+-  if (this.config.compact?.enabled === false) return;
++  if (this.config.compact?.enabled === false || this.config.compact?.mode === "off") return;
+   throwIfTurnAborted(abortSignal);
+ 
+   const autoConfig = resolveAutoCompactPolicyConfig(this, context.model);
++  if (autoConfig.mode === "live_plus_hard") {
++    await runLivePlusHardMicrocompact(this, autoConfig, turnTraceContext, events, context);
++    return;
++  }
++
+   const microcompactConfig = resolveLocalMicrocompactConfig(autoConfig);
+   const useMidConversationSystem = shouldUseMidConversationSystem(this.config, context.model);
+   const result = maybeLocalMicrocompactRuntimeEntries({
+@@ -69,6 +110,7 @@ export async function microcompactIfNeeded(
+ 
+   const payload = {
+     ...result.payload,
++    compactKind: "native" as const,
+     traceId: turnTraceContext.traceId,
+     turnId: turnTraceContext.turnId,
+   };
+@@ -90,6 +132,150 @@ export async function microcompactIfNeeded(
+   });
+ }
+ 
++async function runLivePlusHardMicrocompact(
++  runtime: AgentRuntimeInternal,
++  autoConfig: AutoCompactPolicyConfig,
++  turnTraceContext: TraceContext,
++  events: SessionEvent[],
++  context: {
++    model: Model;
++    modelStepIndex: number;
++    phase: CompactPhase;
++    turnRequestState: TurnRequestState;
++  },
++): Promise<void> {
++  const entries = context.turnRequestState.entries;
++  const prefixCount = countContextPrefixMessages(entries);
++  const messageSlots: Array<{ origIndex: number; entry: RuntimeMessageMessageEntry }> = [];
++  for (let i = prefixCount; i < entries.length; i += 1) {
++    const entry = entries[i]!;
++    if (!isRuntimeAttachmentEntry(entry)) {
++      messageSlots.push({ origIndex: i, entry });
++    }
++  }
++  if (messageSlots.length === 0) return;
++
++  const state = getLiveCompactState(runtime);
++  const hardThresholdTokens = getAutoCompactThreshold(autoConfig);
++  const nextSequence = state.sequence + 1;
++  const sessionId = String(turnTraceContext.sessionId ?? "default");
++
++  const result = applyLiveCut({
++    messages: messageSlots.map((slot) => slot.entry.message),
++    options: {
++      liveCutMinTokens: autoConfig.liveCutMinTokens,
++      keepRounds: autoConfig.keepRounds,
++      pointerTokens: autoConfig.pointerTokens,
++      hardThresholdTokens,
++      minFloorIndex: state.floorIndex,
++      shadowDir: autoConfig.shadowDir,
++      pinAnchorsFile: autoConfig.pinAnchorsFile,
++      sessionId,
++      sequence: nextSequence,
++    },
++    makeCheckpointMessage: (text) => ({
++      role: "user",
++      content: text,
++    }),
++    replaceToolContent: (msg, text) => ({
++      ...msg,
++      content: text,
++    }),
++  });
++
++  if (!result.applied || !result.cutSpan) {
++    runtime.logger?.debug("Live microcompact skipped", {
++      ...traceContextToLogContext(turnTraceContext),
++      event: "compact.live.skipped",
++      estimatedTokenCount: result.preTokens,
++      floorIndex: result.floorIndex,
++      modelStepIndex: context.modelStepIndex,
++      module: "core.runtime",
++      phase: context.phase,
++      reason: result.reason,
++    });
++    return;
++  }
++
++  const { cutSpan } = result;
++  let nextEntries: RuntimeMessageEntry[];
++  if (cutSpan.kind === "pointer") {
++    const targetSlot = messageSlots[cutSpan.start]!;
++    const replacedMsg = result.messages[cutSpan.start]!;
++    nextEntries = [...entries];
++    nextEntries[targetSlot.origIndex] = {
++      ...targetSlot.entry,
++      message: replacedMsg,
++      tokens: undefined,
++    };
++  } else {
++    const origStart = messageSlots[cutSpan.start]!.origIndex;
++    const origEnd = messageSlots[cutSpan.end]!.origIndex;
++    const preservedAttachments = entries
++      .slice(origStart, origEnd + 1)
++      .filter((entry) => isRuntimeAttachmentEntry(entry));
++    const checkpointMessage = result.messages[cutSpan.start]!;
++    const checkpointEntry: RuntimeMessageMessageEntry = {
++      kind: "message",
++      message: checkpointMessage,
++      metadata: { source: "shared_context" },
++    };
++    nextEntries = [
++      ...entries.slice(0, origStart),
++      ...preservedAttachments,
++      checkpointEntry,
++      ...entries.slice(origEnd + 1),
++    ];
++  }
++
++  state.floorIndex = result.floorIndex;
++  state.sequence = nextSequence;
++
++  runtime.messageHistory.replaceMessages(
++    preserveCanonicalContextPrefix(
++      runtime.messageHistory.borrowReadOnlyRuntimeEntries(),
++      nextEntries,
++    ),
++  );
++  context.turnRequestState.entries = nextEntries;
++
++  const payload = {
++    trigger: MicrocompactTrigger.TokenPressure,
++    strategy: MicrocompactStrategy.LocalToolResultClear,
++    compactKind: "live_cut" as const,
++    preMicrocompactTokenCount: result.preTokens,
++    postMicrocompactTokenCount: result.postTokens,
++    tokensSaved: result.tokensSaved,
++    clearedToolCallIds: result.clearedToolCallIds as ToolCallId[],
++    keptToolCallIds: result.keptToolCallIds as ToolCallId[],
++    clearedMessageCount: result.clearedMessageCount,
++    floorIndex: result.floorIndex,
++    ...(result.shadowFile ? { shadowFile: result.shadowFile } : {}),
++    pointerCount: result.pointerCount,
++    traceId: turnTraceContext.traceId,
++    turnId: turnTraceContext.turnId,
++  };
++  const event = runtime.createEvent(SessionEventType.MicrocompactBoundary, payload, turnTraceContext);
++  await runtime.appendEvent(event, turnTraceContext);
++  events.push(event);
++
++  runtime.logger?.info("Live microcompact applied", {
++    ...traceContextToLogContext(turnTraceContext),
++    clearedMessageCount: payload.clearedMessageCount,
++    compactKind: payload.compactKind,
++    event: "compact.live.applied",
++    floorIndex: payload.floorIndex,
++    modelStepIndex: context.modelStepIndex,
++    module: "core.runtime",
++    phase: context.phase,
++    pointerCount: payload.pointerCount,
++    postMicrocompactTokenCount: payload.postMicrocompactTokenCount,
++    preMicrocompactTokenCount: payload.preMicrocompactTokenCount,
++    shadowFile: payload.shadowFile,
++    tokensSaved: payload.tokensSaved,
++  });
++}
++
+ function resolveLocalMicrocompactConfig(
+   config: AutoCompactPolicyConfig,
+ ): LocalMicrocompactPolicyConfig {
+diff --git a/apps/zcode-cli/packages/core/tests/live-compact-nma.test.ts b/apps/zcode-cli/packages/core/tests/live-compact-nma.test.ts
+new file mode 100644
+index 00000000..671ed7e3
+--- /dev/null
++++ b/apps/zcode-cli/packages/core/tests/live-compact-nma.test.ts
+@@ -0,0 +1,333 @@
++import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { afterEach, describe, expect, it } from "vitest";
++import {
++  LIVE_COMPACT_MARKER,
++  appendPinAnchorsInstruction,
++  applyLiveCut,
++  buildCompactPrompt,
++  formatPinAnchorsBlock,
++  getAutoCompactThreshold,
++  loadPinAnchors,
++  shouldAutoCompact,
++  writeShadowBackup,
++  type LiveCompactMessage,
++} from "../src/compact/index.js";
++
++const tempDirs: string[] = [];
++
++function makeTempDir(): string {
++  const dir = mkdtempSync(join(tmpdir(), "nma-compact-test-"));
++  tempDirs.push(dir);
++  return dir;
++}
++
++afterEach(() => {
++  while (tempDirs.length > 0) {
++    const dir = tempDirs.pop()!;
++    rmSync(dir, { recursive: true, force: true });
++  }
++});
++
++function makeToolRound(id: string, bodyChars: number, extraLine = ""): LiveCompactMessage[] {
++  const filler = "x ".repeat(Math.max(10, Math.floor(bodyChars / 2)));
++  const content = extraLine ? `${extraLine}\n${filler}` : filler;
++  return [
++    {
++      role: "assistant",
++      content: `Calling tool ${id}`,
++      toolCalls: [{ id, name: "Read", input: { path: `file_${id}.txt` } }],
++    },
++    {
++      role: "tool",
++      toolCallId: id,
++      toolName: "Read",
++      content,
++    },
++  ];
++}
++
++function assertBalancedToolPairs(messages: readonly LiveCompactMessage[]): void {
++  let open = new Set<string>();
++  for (const msg of messages) {
++    if (msg.role === "assistant" && msg.toolCalls?.length) {
++      for (const call of msg.toolCalls) {
++        open.add(call.id);
++      }
++    } else if (msg.role === "tool") {
++      expect(msg.toolCallId).toBeTruthy();
++      expect(open.has(msg.toolCallId!)).toBe(true);
++      open.delete(msg.toolCallId!);
++    }
++  }
++  expect(open.size).toBe(0);
++}
++
++describe("live-compact prefix preservation, tool pairing, shadow backup, and pin anchors", () => {
++  it("preserves monotonic prefix floor and keeps balanced tool pairs across multiple cuts", () => {
++    const dir = makeTempDir();
++    const shadowDir = join(dir, "shadow");
++    const messages: LiveCompactMessage[] = [
++      { role: "user", content: "Initial task contract prompt" },
++      ...makeToolRound("call_1", 10_000, "doi: 10.1000/test.2026"),
++      ...makeToolRound("call_2", 10_000, "$$\\frac{dy}{dt} = -k y$$"),
++      ...makeToolRound("call_3", 4_000),
++      ...makeToolRound("call_4", 4_000),
++      ...makeToolRound("call_5", 4_000),
++    ];
++
++    const first = applyLiveCut({
++      messages,
++      options: {
++        liveCutMinTokens: 500,
++        keepRounds: 3,
++        chunkMinTokens: 200,
++        chunkMaxTokens: 32_000,
++        pointerTokens: 32_000,
++        shadowDir,
++        sessionId: "sess-prefix",
++        sequence: 1,
++      },
++      makeCheckpointMessage: (text) => ({ role: "user", content: text }),
++      replaceToolContent: (msg, text) => ({ ...msg, content: text }),
++    });
++
++    expect(first.applied).toBe(true);
++    expect(first.tokensSaved).toBeGreaterThan(0);
++    expect(first.shadowFile).toBeTruthy();
++    expect(existsSync(first.shadowFile!)).toBe(true);
++    expect(first.messages[0]).toEqual(messages[0]);
++    assertBalancedToolPairs(first.messages);
++
++    // Append new rounds and cut again: earlier checkpoint and prefix stay byte-for-byte untouched.
++    const prefixBeforeSecondCut = first.messages.slice(0, first.floorIndex);
++    const expanded: LiveCompactMessage[] = [
++      ...first.messages,
++      ...makeToolRound("call_6", 12_000),
++      ...makeToolRound("call_7", 4_000),
++      ...makeToolRound("call_8", 4_000),
++    ];
++
++    const second = applyLiveCut({
++      messages: expanded,
++      options: {
++        liveCutMinTokens: 500,
++        keepRounds: 3,
++        chunkMinTokens: 200,
++        chunkMaxTokens: 32_000,
++        pointerTokens: 32_000,
++        minFloorIndex: first.floorIndex,
++        shadowDir,
++        sessionId: "sess-prefix",
++        sequence: 2,
++      },
++      makeCheckpointMessage: (text) => ({ role: "user", content: text }),
++      replaceToolContent: (msg, text) => ({ ...msg, content: text }),
++    });
++
++    expect(second.applied).toBe(true);
++    expect(second.floorIndex).toBeGreaterThanOrEqual(first.floorIndex);
++    expect(second.messages.slice(0, first.floorIndex)).toEqual(prefixBeforeSecondCut);
++    assertBalancedToolPairs(second.messages);
++  });
++
++  it("pointerizes oversized failed tool output while retaining error diagnostics", () => {
++    const dir = makeTempDir();
++    const shadowDir = join(dir, "shadow");
++    const hugeFailure = [
++      "Traceback (most recent call last):",
++      '  File "solve_q2.py", line 42, in <module>',
++      "ValueError: singular matrix in constraint block",
++      "padding ".repeat(8_000),
++      "[exit code: 1]",
++    ].join("\n");
++
++    const messages: LiveCompactMessage[] = [
++      { role: "user", content: "Run solver" },
++      {
++        role: "assistant",
++        content: "Running solve_q2.py",
++        toolCalls: [{ id: "big_fail", name: "Bash", input: { command: "python solve_q2.py" } }],
++      },
++      {
++        role: "tool",
++        toolCallId: "big_fail",
++        toolName: "Bash",
++        isError: true,
++        content: hugeFailure,
++      },
++      ...makeToolRound("keep_1", 500),
++      ...makeToolRound("keep_2", 500),
++      ...makeToolRound("keep_3", 500),
++    ];
++
++    const res = applyLiveCut({
++      messages,
++      options: {
++        liveCutMinTokens: 500,
++        keepRounds: 3,
++        pointerTokens: 2_000,
++        shadowDir,
++        sessionId: "sess-ptr",
++        sequence: 1,
++      },
++      makeCheckpointMessage: (text) => ({ role: "user", content: text }),
++      replaceToolContent: (msg, text) => ({ ...msg, content: text }),
++    });
++
++    expect(res.applied).toBe(true);
++    expect(res.pointerCount).toBe(1);
++    assertBalancedToolPairs(res.messages);
++    const replacedTool = res.messages[2]!;
++    expect(String(replacedTool.content)).toContain(LIVE_COMPACT_MARKER);
++    expect(String(replacedTool.content)).toContain("ValueError: singular matrix");
++    expect(String(replacedTool.content)).toContain("[exit code: 1]");
++  });
++
++  it("fails closed without mutating history when shadow backup fails", () => {
++    const messages: LiveCompactMessage[] = [
++      { role: "user", content: "Task" },
++      ...makeToolRound("c1", 12_000),
++      ...makeToolRound("c2", 1_000),
++      ...makeToolRound("c3", 1_000),
++      ...makeToolRound("c4", 1_000),
++    ];
++
++    const res = applyLiveCut({
++      messages,
++      options: {
++        liveCutMinTokens: 500,
++        keepRounds: 3,
++        chunkMinTokens: 200,
++        shadowDir: "/unused",
++        shadowWriter: () => ({ ok: false, error: "simulated disk write failure" }),
++      },
++      makeCheckpointMessage: (text) => ({ role: "user", content: text }),
++      replaceToolContent: (msg, text) => ({ ...msg, content: text }),
++    });
++
++    expect(res.applied).toBe(false);
++    expect(res.reason).toBe("shadow_backup_failed");
++    expect(res.messages).toEqual(messages);
++  });
++
++  it("writes atomic shadow backup with verified SHA256 digest", () => {
++    const dir = makeTempDir();
++    const res = writeShadowBackup({
++      shadowDir: join(dir, "shadow"),
++      sessionId: "s/1:bad*chars",
++      sequence: 3,
++      payload: { hello: "world", count: 42 },
++    });
++    expect(res.ok).toBe(true);
++    expect(res.filePath).toBeTruthy();
++    expect(res.sha256).toMatch(/^[a-f0-9]{64}$/);
++    const reloaded = JSON.parse(readFileSync(res.filePath!, "utf8")) as { count: number };
++    expect(reloaded.count).toBe(42);
++  });
++
++  it("preserves all 5 pin anchor categories in live extract and hard compact prompt", () => {
++    const dir = makeTempDir();
++    const pinFile = join(dir, "pin_anchors.json");
++    writeFileSync(
++      pinFile,
++      JSON.stringify({
++        task_contract_numbers: ["page_width_mm=160.0"],
++        user_decisions_rejected: ["REJECTED_GENETIC_ALGORITHM_Q2"],
++        active_repair_ticket: ["TICKET-42: fix fig_q2 overlap"],
++        current_scope_allowlist: ["work/code/problem_2.py"],
++        artifact_manifest_head: ["work/reports/DERIVATION_LEDGER.md#sha256:abc123"],
++      }),
++      "utf8",
++    );
++
++    const loaded = loadPinAnchors(pinFile);
++    expect(loaded).not.toBeNull();
++    const block = formatPinAnchorsBlock(loaded);
++    const hardPrompt = buildCompactPrompt(appendPinAnchorsInstruction("Keep formulas", block));
++
++    expect(hardPrompt).toContain("page_width_mm=160.0");
++    expect(hardPrompt).toContain("REJECTED_GENETIC_ALGORITHM_Q2");
++    expect(hardPrompt).toContain("TICKET-42: fix fig_q2 overlap");
++    expect(hardPrompt).toContain("work/code/problem_2.py");
++    expect(hardPrompt).toContain("work/reports/DERIVATION_LEDGER.md#sha256:abc123");
++
++    const messages: LiveCompactMessage[] = [
++      { role: "user", content: "Solve problem" },
++      ...makeToolRound("c1", 10_000, "Note: REJECTED_GENETIC_ALGORITHM_Q2 applies"),
++      ...makeToolRound("c2", 1_000),
++      ...makeToolRound("c3", 1_000),
++      ...makeToolRound("c4", 1_000),
++    ];
++    const res = applyLiveCut({
++      messages,
++      options: {
++        liveCutMinTokens: 500,
++        keepRounds: 3,
++        chunkMinTokens: 200,
++        pinAnchorsFile: pinFile,
++      },
++      makeCheckpointMessage: (text) => ({ role: "user", content: text }),
++      replaceToolContent: (msg, text) => ({ ...msg, content: text }),
++    });
++    expect(res.applied).toBe(true);
++    expect(String(res.messages[1]?.content)).toContain("REJECTED_GENETIC_ALGORITHM_Q2");
++  });
++
++  it("enforces exact hardThresholdTokens clamping for 500K, 1M, 200K, and mode=off", () => {
++    // 500K + 32K out => 450K; 500K + 64K out => safely clamped to 447K
++    expect(
++      getAutoCompactThreshold({
++        contextWindow: 500_000,
++        maxOutputTokens: 32_768,
++        hardThresholdTokens: 450_000,
++      }),
++    ).toBe(450_000);
++    expect(
++      getAutoCompactThreshold({
++        contextWindow: 500_000,
++        maxOutputTokens: 65_536,
++        hardThresholdTokens: 450_000,
++      }),
++    ).toBe(447_000);
++
++    // 1M + 32K or 64K out => 550K
++    expect(
++      getAutoCompactThreshold({
++        contextWindow: 1_000_000,
++        maxOutputTokens: 32_768,
++        hardThresholdTokens: 550_000,
++      }),
++    ).toBe(550_000);
++    expect(
++      getAutoCompactThreshold({
++        contextWindow: 1_000_000,
++        maxOutputTokens: 65_536,
++        hardThresholdTokens: 550_000,
++      }),
++    ).toBe(550_000);
++
++    // 200K + 32K out => 166K even if hardThresholdTokens is 550K
++    expect(
++      getAutoCompactThreshold({
++        contextWindow: 200_000,
++        maxOutputTokens: 32_768,
++        hardThresholdTokens: 550_000,
++      }),
++    ).toBe(166_000);
++
++    // mode="off" completely disables auto compact
++    const offDecision = shouldAutoCompact({
++      messages: [
++        { role: "user", content: "a" },
++        { role: "assistant", content: "b" },
++        { role: "user", content: "c" },
++      ],
++      config: { mode: "off", contextWindow: 500_000 },
++      hasEnoughHistory: true,
++    });
++    expect(offDecision.shouldCompact).toBe(false);
++    expect(offDecision.reason).toBe("disabled");
++  });
++});

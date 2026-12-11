@@ -1,0 +1,251 @@
+﻿diff --git a/apps/zcode-cli/packages/bootstrap/src/zcode-protocol/session-mapper.ts b/apps/zcode-cli/packages/bootstrap/src/zcode-protocol/session-mapper.ts
+index d1e240d4..e0351b4e 100644
+--- a/apps/zcode-cli/packages/bootstrap/src/zcode-protocol/session-mapper.ts
++++ b/apps/zcode-cli/packages/bootstrap/src/zcode-protocol/session-mapper.ts
+@@ -429,6 +429,38 @@ function mapSessionEventPayload(event: SessionEvent): unknown {
+       return mapPermissionRequestedPayload(payload);
+     case SessionEventType.PermissionDenied:
+       return mapPermissionDeniedPayload(payload);
++    case SessionEventType.MicrocompactBoundary: {
++      const record = asRecord(payload);
++      return {
++        ...record,
++        compactKind: record.compactKind ?? "live_cut",
++        preTokens: record.preMicrocompactTokenCount,
++        postTokens: record.postMicrocompactTokenCount,
++        tokensSaved: record.tokensSaved,
++        floorIndex: record.floorIndex,
++        shadowFile: record.shadowFile,
++        pointerCount: record.pointerCount ?? 0,
++      };
++    }
++    case SessionEventType.CompactBoundary: {
++      const record = asRecord(payload);
++      const preTokens =
++        typeof record.preCompactTokenCount === "number" ? record.preCompactTokenCount : 0;
++      const postTokens =
++        typeof record.truePostCompactTokenCount === "number"
++          ? record.truePostCompactTokenCount
++          : typeof record.postCompactTokenCount === "number"
++            ? record.postCompactTokenCount
++            : 0;
++      return {
++        ...record,
++        compactKind: "hard",
++        preTokens,
++        postTokens,
++        tokensSaved: Math.max(0, preTokens - postTokens),
++        threshold: record.autoCompactThreshold,
++      };
++    }
+     default:
+       return payload;
+   }
+diff --git a/apps/zcode-cli/packages/bootstrap/tests/compact-events-nma.test.ts b/apps/zcode-cli/packages/bootstrap/tests/compact-events-nma.test.ts
+new file mode 100644
+index 00000000..9b7c2d2a
+--- /dev/null
++++ b/apps/zcode-cli/packages/bootstrap/tests/compact-events-nma.test.ts
+@@ -0,0 +1,96 @@
++import { describe, expect, it } from "vitest";
++import {
++  ZCodeConfigFileSchema,
++  createPrioritizedConfig,
++  mergeConfigs,
++} from "@zcode/adapters/config";
++import { ConfigScope, SessionEventType } from "@zcode/contracts";
++import { mapSessionEvent } from "../src/zcode-protocol/session-mapper.js";
++
++describe("compact config schema and session-mapper telemetry events", () => {
++  it("parses compact config fields, merges layers, and rejects unknown keys", () => {
++    const parsed = ZCodeConfigFileSchema.parse({
++      features: { compact: true },
++      compact: {
++        enabled: true,
++        mode: "live_plus_hard",
++        hardThresholdTokens: 450_000,
++        liveCutMinTokens: 24_000,
++        keepRounds: 3,
++        pointerTokens: 32_000,
++        shadowDir: "/tmp/shadow",
++        pinAnchorsFile: "/tmp/pin_anchors.json",
++      },
++    });
++    expect(parsed.compact?.mode).toBe("live_plus_hard");
++    expect(parsed.compact?.hardThresholdTokens).toBe(450_000);
++    expect(parsed.compact?.shadowDir).toBe("/tmp/shadow");
++    expect(parsed.compact?.pinAnchorsFile).toBe("/tmp/pin_anchors.json");
++
++    expect(() =>
++      ZCodeConfigFileSchema.parse({
++        compact: { enabled: true, unknownField: 123 },
++      }),
++    ).toThrow();
++
++    const merged = mergeConfigs(
++      createPrioritizedConfig(
++        { compact: { enabled: true, mode: "live_plus_hard", keepRounds: 3 } },
++        ConfigScope.User,
++      ),
++      createPrioritizedConfig(
++        { compact: { hardThresholdTokens: 550_000 } },
++        ConfigScope.Cli,
++      ),
++    );
++    expect(merged.compact?.mode).toBe("live_plus_hard");
++    expect(merged.compact?.keepRounds).toBe(3);
++    expect(merged.compact?.hardThresholdTokens).toBe(550_000);
++  });
++
++  it("maps MicrocompactBoundary and CompactBoundary with normalized telemetry fields", () => {
++    const liveEvent = mapSessionEvent({
++      type: SessionEventType.MicrocompactBoundary,
++      sessionId: "s1" as never,
++      timestamp: new Date(),
++      sequence: 1,
++      payload: {
++        compactKind: "live_cut",
++        preMicrocompactTokenCount: 50_000,
++        postMicrocompactTokenCount: 30_000,
++        tokensSaved: 20_000,
++        floorIndex: 4,
++        shadowFile: "/tmp/cut_0001.json",
++        pointerCount: 1,
++      },
++    } as never);
++    expect(liveEvent.type).toBe("session.updated");
++    const livePayload = liveEvent.payload as Record<string, unknown>;
++    expect(livePayload.compactKind).toBe("live_cut");
++    expect(livePayload.preTokens).toBe(50_000);
++    expect(livePayload.postTokens).toBe(30_000);
++    expect(livePayload.tokensSaved).toBe(20_000);
++    expect(livePayload.floorIndex).toBe(4);
++    expect(livePayload.shadowFile).toBe("/tmp/cut_0001.json");
++    expect(livePayload.pointerCount).toBe(1);
++
++    const hardEvent = mapSessionEvent({
++      type: SessionEventType.CompactBoundary,
++      sessionId: "s1" as never,
++      timestamp: new Date(),
++      sequence: 2,
++      payload: {
++        preCompactTokenCount: 451_000,
++        truePostCompactTokenCount: 98_000,
++        autoCompactThreshold: 450_000,
++      },
++    } as never);
++    expect(hardEvent.type).toBe("session.updated");
++    const hardPayload = hardEvent.payload as Record<string, unknown>;
++    expect(hardPayload.compactKind).toBe("hard");
++    expect(hardPayload.preTokens).toBe(451_000);
++    expect(hardPayload.postTokens).toBe(98_000);
++    expect(hardPayload.tokensSaved).toBe(353_000);
++    expect(hardPayload.threshold).toBe(450_000);
++  });
++});
+diff --git a/apps/zcode-cli/packages/core/src/compact/policy.ts b/apps/zcode-cli/packages/core/src/compact/policy.ts
+index 98a58e7d..0df3c05d 100644
+--- a/apps/zcode-cli/packages/core/src/compact/policy.ts
++++ b/apps/zcode-cli/packages/core/src/compact/policy.ts
+@@ -15,6 +15,13 @@ export const MAX_CONSECUTIVE_AUTOCOMPACT_FAILURES = 3;
+ 
+ export interface AutoCompactPolicyConfig {
+   enabled?: boolean;
++  mode?: "live_plus_hard" | "native" | "off";
++  hardThresholdTokens?: number;
++  liveCutMinTokens?: number;
++  keepRounds?: number;
++  pointerTokens?: number;
++  shadowDir?: string;
++  pinAnchorsFile?: string;
+   contextWindow?: number;
+   maxOutputTokens?: number;
+   modelContextBudgetStrategy?: "legacy" | "preflight-v1";
+@@ -89,7 +96,12 @@ export function getAutoCompactOutputReserveTokens(config: AutoCompactPolicyConfi
+ export function getAutoCompactThreshold(config: AutoCompactPolicyConfig = {}): number {
+   const effectiveContextWindow = getEffectiveContextWindowSize(config);
+   const buffer = positiveInt(config.bufferTokens) ?? AUTOCOMPACT_BUFFER_TOKENS;
+-  return Math.max(0, effectiveContextWindow - buffer);
++  const naturalThreshold = Math.max(0, effectiveContextWindow - buffer);
++  const hardThreshold = positiveInt(config.hardThresholdTokens);
++  if (hardThreshold !== undefined && hardThreshold > 0) {
++    return Math.min(hardThreshold, naturalThreshold);
++  }
++  return naturalThreshold;
+ }
+ 
+ export function shouldAutoCompact(input: {
+@@ -128,7 +140,7 @@ export function shouldAutoCompact(input: {
+     tokenSource,
+   } satisfies Omit<AutoCompactDecision, "reason" | "shouldCompact">;
+ 
+-  if (config.enabled === false) {
++  if (config.enabled === false || config.mode === "off") {
+     return { ...common, shouldCompact: false, reason: "disabled" };
+   }
+ 
+diff --git a/apps/zcode-cli/packages/core/src/compact/prompt.ts b/apps/zcode-cli/packages/core/src/compact/prompt.ts
+index af378263..501c8993 100644
+--- a/apps/zcode-cli/packages/core/src/compact/prompt.ts
++++ b/apps/zcode-cli/packages/core/src/compact/prompt.ts
+@@ -109,6 +109,16 @@ When you are using compact - please focus on test output and code changes. Inclu
+ </example>
+ `;
+ 
++export function appendPinAnchorsInstruction(
++  customInstructions: string | undefined,
++  pinAnchorsBlock: string | undefined,
++): string | undefined {
++  const base = customInstructions?.trim() ?? "";
++  const anchors = pinAnchorsBlock?.trim() ?? "";
++  if (!anchors) return customInstructions;
++  return base ? `${base}\n\n${anchors}` : anchors;
++}
++
+ export function buildCompactPrompt(customInstructions: string | undefined): string {
+   const customInstructionBlock = customInstructions?.trim()
+     ? `\n\nAdditional Instructions:\n${customInstructions}`
+diff --git a/apps/zcode-cli/packages/core/src/runtime/methods/compact-active.ts b/apps/zcode-cli/packages/core/src/runtime/methods/compact-active.ts
+index 68c4f85f..3c494b9f 100644
+--- a/apps/zcode-cli/packages/core/src/runtime/methods/compact-active.ts
++++ b/apps/zcode-cli/packages/core/src/runtime/methods/compact-active.ts
+@@ -24,13 +24,17 @@ import {
+   createMessageId,
+   createPartId,
+   traceContextToLogContext,
++  appendPinAnchorsInstruction,
+   buildCompactPrompt,
+   buildCompactSummaryMessage,
+   buildManualCompactBoundary,
+   createCompactBoundaryId,
++  formatPinAnchorsBlock,
+   getAutoCompactOutputReserveTokens,
+   getUsageTotalTokens,
++  loadPinAnchors,
+ } from "../deps.js";
++import { resetLiveCompactState } from "./microcompact.js";
+ import type { SessionEvent, TraceContext } from "../deps.js";
+ import {
+   defaultCompactPhaseForTrigger,
+@@ -298,7 +302,12 @@ async function compactActiveConversationImpl(
+           querySource: "compact",
+         },
+       });
+-      const compactPrompt = buildCompactPrompt(customInstructions);
++      const pinAnchorsBlock = formatPinAnchorsBlock(
++        loadPinAnchors(this.config.compact?.pinAnchorsFile),
++      );
++      const compactPrompt = buildCompactPrompt(
++        appendPinAnchorsInstruction(customInstructions, pinAnchorsBlock),
++      );
+       let result: RuntimeModelTextResult;
+       let compactPromptTooLongAttempts = 0;
+       let stripMediaForSummary = false;
+@@ -790,6 +799,7 @@ async function compactActiveConversationImpl(
+           })
+         : postCompactEntries;
+       supersedeContextComposition(this, "compact");
++      resetLiveCompactState(this);
+ 
+       return {
+         displayText: "Compacted",
