@@ -1,0 +1,29 @@
+# Environment secrets and local overrides
+.env
+.env.local
+config/model_profile.json
+
+# Runtime workspaces and generated artifacts
+workspaces/*
+!workspaces/.gitkeep
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Frontend dependencies and build artifacts
+web/node_modules/
+web/dist/
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "provider": {
+    "id": "primary",
+    "apiType": "anthropic-messages",
+    "baseUrl": "https://api.example.com",
+    "modelId": "claude-sonnet-4-5",
+    "maxOutputTokens": 32768
+  },
+  "contextWindowPreset": "500k",
+  "effortPreset": "recommended",
+  "effortByUnit": {
+    "U1": "high",
+    "U2": "max",
+    "U3": "high",
+    "U4": "medium",
+    "U5": "medium"
+  },
+  "effortOverridesByRole": {
+    "U1:literature_scout": "low",
+    "U2:judge": "max",
+    "U3:judge": "high",
+    "U5:judge_wave1": "high",
+    "U5:judge_wave2": "medium",
+    "U5:layout": "low"
+  },
+  "unitModelOverrides": {},
+  "compact": {
+    "enabled": true,
+    "mode": "live_plus_hard",
+    "liveCutMinTokens": 24000,
+    "keepRounds": 3,
+    "pointerTokens": 32000
+  },
+  "vision": {
+    "enabled": true,
+    "usePrimaryProvider": true,
+    "apiType": "",
+    "baseUrl": "",
+    "modelId": ""
+  },
+  "proxy": {
+    "mode": "system",
+    "httpProxy": "",
+    "httpsProxy": "",
+    "noProxy": "127.0.0.1,localhost"
+  }
+}

@@ -1,0 +1,291 @@
+"""Capture the ⑭ boundary and describe targeted ⑮ review of source/figure changes."""
+from __future__ import annotations
+
+import difflib
+import hashlib
+import json
+import re
+from pathlib import Path
+
+from lib.visualization.evidence import load as load_figure_manifest, sha, write_json
+
+BASELINE_REL = "_tmp/format_before/LAYOUT_BASELINE.json"
+REPORT_REL = "reports/FORMAT_CONTENT_DIFF.json"
+_PROJECTS = ("paper", "paper_appendix")
+_SOURCE_EXT = {".tex", ".sty", ".cls", ".bib"}
+_ASSET_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".eps", ".svg", ".tif", ".tiff", ".bmp"}
+_MACROS = {
+    "includegraphics": (0,), "paperfigure": (0,), "appfigure": (0,),
+    "paperfigurestack": (0, 3), "paperfigurepair": (0, 3), "paperfigurepairw": (1, 5),
+}
+_REFERENCE = re.compile(r"\\(" + "|".join(sorted(_MACROS, key=len, reverse=True)) + r")\*?(?![A-Za-z])")
+_FLOAT = re.compile(r"\\begin\{(figure\*?|table\*?)\}(?:\s*\[[!htbpH]+\])?.*?\\end\{\1\}", re.S)
+_COMMENT = re.compile(r"(?<!\\)%[^\n]*")
+_UNSAFE = re.compile(r"\\(?:verb\*?\b|begin\{(?:Verbatim|verbatim\*?|lstlisting|minted)\})")
+_DIMENSION = r"(?:[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*)?(?:pt|mm|cm|in|ex|em|\\[A-Za-z]+)"
+_SPACING = re.compile(r"\\(?:vspace|hspace)\*?\s*\{\s*" + _DIMENSION + r"\s*\}")
+_SPACING_LENGTH = re.compile(r"\\setlength\s*\{\\(?:parskip|parindent|abovecaptionskip|belowcaptionskip|"
+                             r"textfloatsep|intextsep|floatsep|tabcolsep|arraycolsep|columnsep)\}\s*\{\s*"
+                             + _DIMENSION + r"\s*\}")
+_PAGE_LAYOUT = re.compile(r"\\(?:FloatBarrier|clearpage|newpage)(?![A-Za-z])")
+_FLOAT_PLACEMENT = re.compile(r"(\\begin\{(?:figure\*?|table\*?)\})\s*\[[!htbpH]+\]")
+_GRAPHIC_WIDTH = re.compile(r"(\\(?:includegraphics|paperfigure|appfigure)\*?)\s*\[([^\[\]\n]+)\]")
+
+
+def _read_json(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def _digest(data):
+    return hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _sources(root):
+    return {path.relative_to(root).as_posix(): path.read_text(encoding="utf-8-sig")
+            for project in _PROJECTS for path in sorted((root / project).rglob("*"))
+            if path.suffix.lower() in _SOURCE_EXT and path.is_file()
+            and path.resolve().is_relative_to(root)}
+
+
+def _group(text, start, opening, closing):
+    """Read one literal TeX group. The caller handles unresolved macro arguments."""
+    if start == len(text) or text[start] != opening:
+        return "", start
+    depth = 1
+    cursor = start + 1
+    while cursor < len(text):
+        ch = text[cursor]
+        if ch == "\\":
+            cursor += 2
+            continue
+        if ch == opening:
+            depth += 1
+        elif ch == closing:
+            depth -= 1
+            if depth == 0:
+                return text[start + 1:cursor], cursor + 1
+        cursor += 1
+    return "", len(text)
+
+
+def _skip_space(text, cursor):
+    while cursor < len(text) and text[cursor].isspace():
+        cursor += 1
+    return cursor
+
+
+def _literal_figures(text):
+    text = _COMMENT.sub("", text)
+    for match in _REFERENCE.finditer(text):
+        slots = _MACROS[match[1]]
+        cursor = _skip_space(text, match.end())
+        _, cursor = _group(text, cursor, "[", "]")
+        for slot in range(max(slots) + 1):
+            cursor = _skip_space(text, cursor)
+            value, end = _group(text, cursor, "{", "}")
+            if end == cursor:
+                break
+            cursor = end
+            if slot in slots and value.strip() and not any(ch in value for ch in "#\\{}"):
+                yield value.strip(), match[1] != "includegraphics"
+
+
+def _safe_image(root, path):
+    resolved = path.resolve()
+    if (resolved.is_relative_to(root) and path.is_file() and path.suffix.lower() in _ASSET_EXT
+            and path.name.lower() not in {"main.pdf", "demo_shot.pdf"}):
+        return path.relative_to(root).as_posix() if path.is_relative_to(root) else resolved.relative_to(root).as_posix()
+    return None
+
+
+def _recorder_figures(root, project):
+    paths = set()
+    for fls in sorted(project.glob("*.fls")):
+        cwd = project
+        for line in fls.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+            if line.startswith("PWD "):
+                cwd = Path(line[4:].strip('"'))
+            elif line.startswith("INPUT "):
+                path = _safe_image(root, cwd / line[6:].strip('"'))
+                if path:
+                    paths.add(path)
+    return paths
+
+
+def _source_figures(root, project, sources):
+    paths = set()
+    for rel, text in sources.items():
+        if not rel.startswith(project.name + "/"):
+            continue
+        for value, macro in _literal_figures(text):
+            name = Path("figures") / (value if Path(value).suffix else value + ".pdf") if macro else Path(value)
+            names = [name] if name.suffix else [name.with_suffix(ext) for ext in sorted(_ASSET_EXT)]
+            for path in names:
+                for base in (project, (root / rel).parent, project / "figures", root):
+                    candidate = _safe_image(root, base / path)
+                    if candidate:
+                        paths.add(candidate)
+    return paths
+
+
+def _manifest_bindings(root, used):
+    bindings = {}
+    used_names = {Path(path).name.casefold() for path in used}
+    used_stems = {Path(path).stem.casefold() for path in used}
+    entries = load_figure_manifest(root)["figures"]
+    for key, row in entries.items():
+        artifacts = [Path(rel).as_posix() for rel in row.get("artifacts", [])]
+        if key.casefold() in used_stems or any(Path(rel).name.casefold() in used_names for rel in artifacts):
+            bindings[key] = {"artifacts": sorted(artifacts), "claim": row.get("claim"),
+                             "caption": row.get("caption"), "included": row.get("included", True)}
+    return bindings
+
+
+def _asset_hash(root, path):
+    actual = (root / path).resolve()
+    return sha(actual) if actual.is_relative_to(root) and actual.is_file() else None
+
+
+def _graphics(root, sources):
+    used = set()
+    methods = {}
+    for name in _PROJECTS:
+        project = root / name
+        if not project.is_dir():
+            continue
+        recorded = _recorder_figures(root, project)
+        declared = _source_figures(root, project, sources)
+        used.update(recorded | declared)
+        methods[name] = "recorder+source" if recorded else "source+possible-copies"
+        if not recorded:
+            # 未产 recorder 时同时保全可能由自定义宏引用的工程图件。
+            fallback = (_safe_image(root, p) for p in (project / "figures").rglob("*"))
+            used.update(path for path in fallback if path)
+    assets = used | {"figures/" + Path(path).name for path in used}
+    bindings = _manifest_bindings(root, assets)
+    assets.update(path for row in bindings.values() for path in row["artifacts"]
+                  if Path(path).suffix.lower() in _ASSET_EXT)
+    return {"assets": {path: _asset_hash(root, path) for path in sorted(assets)},
+            "manifest": bindings, "coverage": methods}
+
+
+def _capture(root):
+    sources = _sources(root)
+    if not sources:
+        return None
+    graphics = _graphics(root, sources)
+    return {"sources": sources, **graphics, "version": _digest({"sources": sources, **graphics})}
+
+
+def begin(root, *, source_digest, author_receipts):
+    """Preserve the original content while retrying ⑭ on the same authoring receipts."""
+    root = Path(root).resolve()
+    path = root / BASELINE_REL
+    scope = _digest({"source": source_digest, "author_receipts": author_receipts})
+    if path.is_file():
+        before = _read_json(path)
+        if before.get("schema_version") == 1 and before.get("scope") == scope:
+            return before
+    before = _capture(root)
+    if before is not None:
+        before = {"schema_version": 1, "scope": scope, **before}
+        write_json(path, before)
+    return before
+
+
+def _tex_normal_form(text):
+    if _UNSAFE.search(text):
+        return text
+    text = _COMMENT.sub("", text)
+    text = _SPACING.sub(" ", text)
+    text = _SPACING_LENGTH.sub(" ", text)
+    text = _PAGE_LAYOUT.sub(" ", text)
+    text = _FLOAT_PLACEMENT.sub(r"\1", text)
+
+    def safe_width(match):
+        if match[1] == r"\includegraphics":
+            return (match[1] if all(re.fullmatch(r"\s*(?:width|height)\s*=\s*" + _DIMENSION + r"\s*", opt)
+                                   or opt.strip() == "keepaspectratio" for opt in match[2].split(","))
+                    else match[0])
+        return match[1] if re.fullmatch(r"\s*" + _DIMENSION + r"\s*", match[2]) else match[0]
+
+    text = _GRAPHIC_WIDTH.sub(safe_width, text)
+    floats = tuple(" ".join(match.group().split()) for match in _FLOAT.finditer(text))
+    return " ".join(_FLOAT.sub(" ", text).split()), floats
+
+
+def _source_changes(before, after):
+    for rel in sorted(set(before) | set(after)):
+        old, new = before.get(rel), after.get(rel)
+        if old == new:
+            continue
+        if (old is not None and new is not None and Path(rel).suffix == ".tex"
+                and _tex_normal_form(old) == _tex_normal_form(new)):
+            yield {"kind": "layout", "file": rel}
+            continue
+        diff = list(difflib.unified_diff((old or "").splitlines(), (new or "").splitlines(), n=1))
+        delta = [line for line in diff[2:] if line[:1] in "+-"]
+        kind = "figure_reference" if any(_REFERENCE.search(line) for line in delta) else "content_or_unclassified"
+        if kind == "content_or_unclassified" and any(re.search(r"\$|\\\[|\\begin\{(?:align|equation)", line) for line in delta):
+            kind = "formula"
+        elif kind == "content_or_unclassified" and any(re.search(r"[0-9]+(?:\.[0-9]+)?", line) for line in delta):
+            kind = "numeric_literal"
+        yield {"kind": kind, "file": rel, "excerpt": [line[:500] for line in diff[2:30]]}
+
+
+def _describe(root, before):
+    after = _capture(root)
+    if after is None:
+        raise ValueError("没有可与⑭改前基线比对的正文或附录源")
+    changes = list(_source_changes(before["sources"], after["sources"]))
+    for key, kind in (("assets", "figure_asset"), ("manifest", "figure_manifest")):
+        old, new = before[key], after[key]
+        for name in sorted(set(old) | set(new)):
+            if name not in old or name not in new or old[name] != new[name]:
+                change = {"kind": kind, "file": name, "before": old.get(name), "after": new.get(name)}
+                if key == "manifest":
+                    change.update(file="figures/manifest.json", figure_id=name)
+                changes.append(change)
+    result = {"schema_version": 1, "status": "REVIEW" if any(row["kind"] != "layout" for row in changes) else "CLEAR",
+              "baseline_version": before["version"], "current_version": after["version"],
+              "coverage": after["coverage"], "asset_paths": sorted(after["assets"]), "changes": changes,
+              "source_version": _digest(after["sources"]),
+              "asset_version": _asset_version(after["assets"], after["manifest"])}
+    return result
+
+
+def finish(root, before):
+    root = Path(root).resolve()
+    result = _describe(root, before)
+    write_json(root / REPORT_REL, result)
+    return result
+
+
+def _asset_version(assets, manifest):
+    return _digest({"assets": assets, "manifest": manifest})
+
+
+def current_asset_version(root):
+    """Bind ⑮ to the actual compiled assets listed by ⑭, including local PDF copies."""
+    root = Path(root).resolve()
+    doc = _read_json(root / REPORT_REL)
+    paths = doc.get("asset_paths", [])
+    if not isinstance(paths, list) or any(not isinstance(path, str) for path in paths):
+        raise ValueError("版式差异的图件路径无效")
+    return _asset_version({path: _asset_hash(root, path) for path in paths}, _manifest_bindings(root, paths))
+
+
+def verify_note(root):
+    """Read the accepted delta or report post-layout asset drift using the same baseline."""
+    root = Path(root).resolve()
+    doc = _read_json(root / REPORT_REL)
+    source_changed = doc.get("source_version") and _digest(_sources(root)) != doc["source_version"]
+    assets_changed = doc.get("asset_version") and current_asset_version(root) != doc["asset_version"]
+    if source_changed or assets_changed:
+        updated = _describe(root, _read_json(root / BASELINE_REL))
+        changes = [(row["kind"], row["file"], row.get("figure_id"))
+                   for row in updated["changes"] if row["kind"] != "layout"]
+        return (f"正文源或图件版本在⑭后改变，按 `{BASELINE_REL}` 定点核对最新事实。"
+                f"定位 {len(changes)} 项，前 20 项：{json.dumps(changes[:20], ensure_ascii=False)}。")
+    return (f"读取 `{REPORT_REL}`，按 Step 1 的版式差异协议处理状态 {doc.get('status', 'UNVERIFIED')}。"
+            "纯版式不触发内容复评；定点核对列出的正文、附录或图件改动。")

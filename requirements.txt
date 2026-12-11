@@ -1,0 +1,18 @@
+# Core runtime dependencies (Python 3.11+, run with PYTHONUTF8=1)
+fastapi>=0.115.0
+uvicorn>=0.31.1
+pydantic>=2.10.0
+httpx>=0.27.0
+mcp>=2.0.0
+sympy>=1.13.0
+PyMuPDF>=1.25.0
+pillow>=11.0.0
+matplotlib>=3.9.0
+numpy>=2.0.0
+pandas>=2.2.0
+scipy>=1.14.0
+python-multipart>=0.0.9
+
+# Test dependencies
+pytest>=8.3.0
+pytest-asyncio>=0.24.0
