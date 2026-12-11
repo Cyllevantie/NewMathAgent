@@ -1,0 +1,118 @@
+"""Out-of-process byte snapshot guard that protects locked upstream artifacts and 产物/原始数据/."""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Iterable
+
+from core.workspace.paths import WorkspacePaths
+
+
+def _sha256_bytes(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
+@dataclass
+class GuardSnapshot:
+    """Captured exact bytes and SHA256 hashes of protected files before a unit turn executes."""
+
+    unit: str
+    protected_files: dict[str, tuple[str, bytes]] = field(default_factory=dict)
+    raw_data_files: dict[str, tuple[str, bytes]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class GuardReport:
+    """Result of verifying protected files after a unit turn, with automatic byte restoration."""
+
+    ok: bool
+    restored: list[str] = field(default_factory=list)
+    removed_extra_raw: list[str] = field(default_factory=list)
+    violations: list[str] = field(default_factory=list)
+
+
+class UpstreamGuard:
+    """Snapshots locked upstream files and 产物/原始数据/ and restores tampered bytes out-of-process."""
+
+    def __init__(self, ws: WorkspacePaths) -> None:
+        self.ws = ws
+
+    def prepare_unit(
+        self,
+        unit: str,
+        *,
+        protected_work_paths: Iterable[str] = (),
+    ) -> GuardSnapshot:
+        """Capture exact bytes for all protected work/ files and everything under 产物/原始数据/."""
+        snap = GuardSnapshot(unit=unit)
+
+        for rel in sorted(set(str(p).strip() for p in protected_work_paths if str(p).strip())):
+            cleaned = rel[len("work/") :] if rel.startswith("work/") else rel
+            target = self.ws.ensure_within_work(cleaned)
+            if target.is_file():
+                raw = target.read_bytes()
+                snap.protected_files[cleaned] = (_sha256_bytes(raw), raw)
+
+        raw_root = self.ws.deliverable_raw_data_dir
+        if raw_root.is_dir():
+            for path in sorted(raw_root.rglob("*")):
+                if path.is_file():
+                    rel = path.relative_to(raw_root).as_posix()
+                    raw = path.read_bytes()
+                    snap.raw_data_files[rel] = (_sha256_bytes(raw), raw)
+
+        return snap
+
+    def verify_and_restore(self, snapshot: GuardSnapshot) -> GuardReport:
+        """Detect any out-of-scope mutation or deletion and immediately restore original bytes."""
+        restored: list[str] = []
+        removed_extra: list[str] = []
+        violations: list[str] = []
+
+        for rel, (expected_sha, original_bytes) in sorted(snapshot.protected_files.items()):
+            target = self.ws.ensure_within_work(rel)
+            if not target.is_file():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(original_bytes)
+                restored.append(f"work/{rel}")
+                violations.append(f"Protected upstream file deleted and restored: work/{rel}")
+            else:
+                curr = target.read_bytes()
+                if _sha256_bytes(curr) != expected_sha:
+                    target.write_bytes(original_bytes)
+                    restored.append(f"work/{rel}")
+                    violations.append(f"Protected upstream file tampered and restored: work/{rel}")
+
+        raw_root = self.ws.deliverable_raw_data_dir
+        for rel, (expected_sha, original_bytes) in sorted(snapshot.raw_data_files.items()):
+            target = self.ws.ensure_within_dir(rel, raw_root)
+            if not target.is_file():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(original_bytes)
+                restored.append(f"产物/原始数据/{rel}")
+                violations.append(f"Immutable raw data deleted and restored: 产物/原始数据/{rel}")
+            else:
+                curr = target.read_bytes()
+                if _sha256_bytes(curr) != expected_sha:
+                    target.write_bytes(original_bytes)
+                    restored.append(f"产物/原始数据/{rel}")
+                    violations.append(f"Immutable raw data tampered and restored: 产物/原始数据/{rel}")
+
+        # Remove unauthorized files dropped inside 产物/原始数据/.
+        if raw_root.is_dir():
+            for path in sorted(raw_root.rglob("*")):
+                if path.is_file():
+                    rel = path.relative_to(raw_root).as_posix()
+                    if rel not in snapshot.raw_data_files:
+                        path.unlink(missing_ok=True)
+                        removed_extra.append(f"产物/原始数据/{rel}")
+                        violations.append(f"Unauthorized file removed from immutable raw data: 产物/原始数据/{rel}")
+
+        return GuardReport(
+            ok=len(violations) == 0,
+            restored=restored,
+            removed_extra_raw=removed_extra,
+            violations=violations,
+        )
