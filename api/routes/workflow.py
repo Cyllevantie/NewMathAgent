@@ -3,17 +3,14 @@
 from __future__ import annotations
 
 import json
-import os
-import uuid
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from api.services.sse_hub import SSEHub
-from core.context.pin_anchors import refresh_pin_anchors
 from core.contracts.app_paths import AppPaths
-from core.contracts.schemas import DecisionEntry, DecisionsLedger, utc_now_iso
+from core.patch.intervention import record_intervention
 from core.workspace.manager import WorkspaceManager
 
 router = APIRouter(tags=["workflow"])
@@ -134,33 +131,18 @@ def get_figure_templates(request: Request) -> dict[str, Any]:
 
 @router.post("/api/workspaces/{project_id}/intervene")
 def post_workspace_intervene(project_id: str, body: InterveneRequest, request: Request) -> dict[str, Any]:
-    """Record a user intervention into .workspace/decisions.json, refresh pin anchors, and push SSE."""
+    """Parse and record a user intervention into decisions.json, refresh pin_anchors.json, and push SSE."""
     manager = _ensure_workspace(request, project_id)
     ws = manager.workspace_paths(project_id)
 
-    ledger = DecisionsLedger()
-    if ws.decisions_json.is_file():
-        try:
-            ledger = DecisionsLedger.model_validate_json(ws.decisions_json.read_text(encoding="utf-8"))
-        except ValueError:
-            ledger = DecisionsLedger()
-
-    entry = DecisionEntry(
-        id=f"dec_{uuid.uuid4().hex[:8]}",
+    entry = record_intervention(
+        ws,
         unit=body.unit,
-        scope=body.scope,
-        type="intervention",
         user_raw_text=body.user_raw_text,
+        scope=body.scope,
         accepted=body.accepted,
         rejected=body.rejected,
-        timestamp=utc_now_iso(),
     )
-    ledger.entries.append(entry)
-    tmp = ws.decisions_json.with_suffix(".json.tmp")
-    tmp.write_bytes((ledger.model_dump_json(indent=2) + "\n").encode("utf-8"))
-    os.replace(tmp, ws.decisions_json)
-
-    refresh_pin_anchors(ws)
     hub: SSEHub = request.app.state.sse_hub
     hub.publish(project_id, "intervention", entry.model_dump(mode="json"))
 

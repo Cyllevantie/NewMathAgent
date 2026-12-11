@@ -348,6 +348,7 @@ def iter_workspace_artifacts(ws: WorkspacePaths) -> Iterable[dict[str, object]]:
             "relative_path": rel,
             "folder": rel.split("/", 1)[0] if "/" in rel else "",
             "name": path.name,
+            "ext": path.suffix.lower(),
             "size_bytes": stat.st_size,
             "mtime": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
         }
