@@ -1,0 +1,144 @@
+"""Background task lifecycle and 240-second prompt-cache keepalive MCP tools."""
+
+from __future__ import annotations
+
+import shlex
+import sys
+from pathlib import Path
+from typing import Any
+
+from core.mcp_bridge.protocol import ToolSpec
+from core.mcp_bridge.server import MCPBridgeContext
+from core.runner.keepalive import MAX_KEEPALIVES, MAX_WAIT_SECONDS, wait_for_task
+from core.runner.task_registry import TaskRegistry
+
+_REGISTRIES: dict[Path, TaskRegistry] = {}
+
+
+def _registry_for(ctx: MCPBridgeContext) -> TaskRegistry:
+    state_dir = ctx.ws.tmp_dir / "bg_tasks"
+    reg = _REGISTRIES.get(state_dir)
+    if reg is None:
+        reg = TaskRegistry(state_dir)
+        _REGISTRIES[state_dir] = reg
+    return reg
+
+
+def _parse_command(raw_cmd: Any) -> list[str]:
+    if isinstance(raw_cmd, list):
+        parts = [str(x) for x in raw_cmd if str(x).strip()]
+    elif isinstance(raw_cmd, str) and raw_cmd.strip():
+        parts = shlex.split(raw_cmd, posix=False)
+        parts = [p.strip('"') for p in parts if p]
+    else:
+        raise ValueError("command must be a non-empty string or argument list.")
+    if not parts:
+        raise ValueError("command must not be empty.")
+    # Route bare 'python' to the current interpreter so background scripts use the active environment.
+    if parts[0].lower() in ("python", "python3", "python.exe"):
+        parts[0] = sys.executable
+    return parts
+
+
+def handle_start_bg_task(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
+    """Launch a managed background solver script inside the workspace."""
+    cmd = _parse_command(args.get("command"))
+    cwd_rel = str(args.get("cwd") or "work").strip()
+    cwd = ctx.ws.ensure_within_workspace(cwd_rel)
+    cwd.mkdir(parents=True, exist_ok=True)
+
+    ckpt_arg = str(args.get("checkpoint_path") or "").strip()
+    ckpt_path = ctx.ws.ensure_within_workspace(ckpt_arg) if ckpt_arg else None
+    label = str(args.get("label") or "")
+
+    rec = _registry_for(ctx).start_task(
+        cmd,
+        cwd=cwd,
+        label=label,
+        checkpoint_path=ckpt_path,
+    )
+    return {
+        "ok": True,
+        "task_id": rec.task_id,
+        "pid": rec.pid,
+        "status": rec.status,
+        "log_path": rec.log_path,
+        "checkpoint_path": rec.checkpoint_path,
+    }
+
+
+def handle_wait_task(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
+    """Wait up to 240 seconds for a background task, returning a compact keepalive heartbeat."""
+    task_id = str(args.get("task_id") or "").strip()
+    if not task_id:
+        return {"ok": False, "error": "task_id is required."}
+    timeout_s = min(float(args.get("timeout_s") or MAX_WAIT_SECONDS), float(MAX_WAIT_SECONDS))
+    max_ka = min(int(args.get("max_keepalives") or MAX_KEEPALIVES), MAX_KEEPALIVES)
+
+    res = wait_for_task(
+        _registry_for(ctx),
+        task_id,
+        timeout_s=timeout_s,
+        max_keepalives=max_ka,
+        mailbox_dir=ctx.ws.mailbox_dir,
+    )
+    return {"ok": True, **res.to_compact_dict()}
+
+
+def handle_kill_task(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
+    """Terminate one managed background task's PID tree."""
+    task_id = str(args.get("task_id") or "").strip()
+    if not task_id:
+        return {"ok": False, "error": "task_id is required."}
+    rec = _registry_for(ctx).kill_task(task_id)
+    return {"ok": True, "task_id": rec.task_id, "status": rec.status, "exit_code": rec.exit_code}
+
+
+def get_tool_specs() -> list[ToolSpec]:
+    """Return MCP ToolSpecs for start_bg_task, wait_task, and kill_task."""
+    return [
+        ToolSpec(
+            name="start_bg_task",
+            description="Launch a long-running solver or probe script in the background inside the workspace.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "command": {"description": "Command string or argv list to execute."},
+                    "cwd": {"type": "string", "default": "work"},
+                    "checkpoint_path": {"type": "string"},
+                    "label": {"type": "string"},
+                },
+                "required": ["command"],
+            },
+            handler=handle_start_bg_task,
+            is_write=True,
+            lock_key_fn=lambda _a: "bg_task_registry",
+        ),
+        ToolSpec(
+            name="wait_task",
+            description="Wait up to 240s for a background task and return a compact heartbeat plus mailbox messages.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "task_id": {"type": "string"},
+                    "timeout_s": {"type": "number", "default": 240, "maximum": 240},
+                    "max_keepalives": {"type": "integer", "default": 10, "maximum": 10},
+                },
+                "required": ["task_id"],
+            },
+            handler=handle_wait_task,
+            is_write=False,
+        ),
+        ToolSpec(
+            name="kill_task",
+            description="Terminate a specific background task and its child PID tree.",
+            input_schema={
+                "type": "object",
+                "properties": {"task_id": {"type": "string"}},
+                "required": ["task_id"],
+            },
+            handler=handle_kill_task,
+            is_write=True,
+            lock_key_fn=lambda a: f"bg_task:{a.get('task_id', '')}",
+        ),
+    ]

@@ -1,0 +1,276 @@
+{
+  "schema_version": 1,
+  "recipes": [
+    {
+      "id": "r01_pareto_knee",
+      "title": "双目标帕累托前沿与拐点标注图",
+      "category": "optimization",
+      "highlights": [
+        "highlight_method",
+        "auto_extrema",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r02_convergence_zoom",
+      "title": "多算法迭代收敛曲线与局部放大图",
+      "category": "optimization",
+      "highlights": [
+        "highlight_method",
+        "auto_zoom",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r03_tornado_sensitivity",
+      "title": "单因素参数灵敏度龙卷风图",
+      "category": "sensitivity",
+      "highlights": [
+        "threshold_band",
+        "auto_extrema"
+      ]
+    },
+    {
+      "id": "r04_sobol_decomposition",
+      "title": "Sobol 一阶与总阶方差分解堆叠条形图",
+      "category": "sensitivity",
+      "highlights": [
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r05_forecast_fan",
+      "title": "时间序列多步预测与 80%/95% 置信扇形图",
+      "category": "prediction",
+      "highlights": [
+        "highlight_method",
+        "threshold_band",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r06_residual_diagnostics",
+      "title": "预测残差时序与 ACF 白噪声双联诊断图",
+      "category": "prediction",
+      "highlights": [
+        "threshold_band",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r07_rolling_cv_compare",
+      "title": "滚动窗口多模型误差对比箱线/误差棒图",
+      "category": "prediction",
+      "highlights": [
+        "highlight_method",
+        "auto_extrema"
+      ]
+    },
+    {
+      "id": "r08_km_survival",
+      "title": "Kaplan-Meier 生存曲线与置信带及在险人数表",
+      "category": "survival",
+      "highlights": [
+        "highlight_method",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r09_cox_forest",
+      "title": "Cox 比例风险比森林图（HR 与 95% CI）",
+      "category": "survival",
+      "highlights": [
+        "threshold_band",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r10_ode_trajectory",
+      "title": "多仓室微分方程状态演化轨迹图",
+      "category": "dynamics",
+      "highlights": [
+        "auto_extrema",
+        "threshold_band"
+      ]
+    },
+    {
+      "id": "r11_phase_portrait",
+      "title": "二维动力系统相平面流场与平衡点分岔图",
+      "category": "dynamics",
+      "highlights": [
+        "auto_extrema",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r12_heatmap_corr",
+      "title": "向量化相关性矩阵与聚类热力图",
+      "category": "statistics",
+      "highlights": [
+        "vector_heatmap",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r13_roc_pr_curves",
+      "title": "分类器 ROC 与 PR 曲线双联对比图",
+      "category": "ml",
+      "highlights": [
+        "highlight_method",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r14_shap_importance",
+      "title": "特征 SHAP 贡献度排序条形图",
+      "category": "ml",
+      "highlights": [
+        "auto_extrema",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r15_mc_convergence",
+      "title": "蒙特卡洛样本规模收敛轨迹与尾部 VaR 分布",
+      "category": "validation",
+      "highlights": [
+        "threshold_band",
+        "auto_zoom",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r16_stress_scenarios",
+      "title": "多情景极端压力测试分组柱状与跌幅标注图",
+      "category": "validation",
+      "highlights": [
+        "threshold_band",
+        "auto_extrema"
+      ]
+    },
+    {
+      "id": "r17_network_resilience",
+      "title": "随机故障 vs 蓄意攻击网络连通度衰减曲线",
+      "category": "graph",
+      "highlights": [
+        "highlight_method",
+        "auto_extrema",
+        "threshold_band"
+      ]
+    },
+    {
+      "id": "r18_vrp_routes",
+      "title": "车辆路径规划空间拓扑与时间窗甘特双联图",
+      "category": "graph",
+      "highlights": [
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r19_topsis_ranking",
+      "title": "熵权-TOPSIS 综合得分分布与权重灵敏度对比",
+      "category": "evaluation",
+      "highlights": [
+        "highlight_method",
+        "auto_extrema"
+      ]
+    },
+    {
+      "id": "r20_radar_multidim",
+      "title": "多方案五维雷达能力对比图",
+      "category": "evaluation",
+      "highlights": [
+        "highlight_method"
+      ]
+    },
+    {
+      "id": "r21_ablation_bar",
+      "title": "模型消融实验逐项增益瀑布图",
+      "category": "validation",
+      "highlights": [
+        "highlight_method",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r22_slack_audit",
+      "title": "优化活动约束利用率与余量水平条形图",
+      "category": "optimization",
+      "highlights": [
+        "threshold_band",
+        "auto_extrema"
+      ]
+    },
+    {
+      "id": "r23_violin_raincloud",
+      "title": "多组指标小提琴与散点分布雨云图",
+      "category": "statistics",
+      "highlights": [
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r24_spatial_contour",
+      "title": "二维空间场等高线与热点极值叠加图",
+      "category": "spatial",
+      "highlights": [
+        "auto_extrema",
+        "vector_heatmap"
+      ]
+    },
+    {
+      "id": "r25_gantt_schedule",
+      "title": "车间/资源排班甘特图与瓶颈时段标注",
+      "category": "optimization",
+      "highlights": [
+        "threshold_band",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r26_cost_breakdown",
+      "title": "总成本多情景构成堆叠柱状图",
+      "category": "optimization",
+      "highlights": [
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r27_calibration_plot",
+      "title": "概率预测校准曲线与 Brier Score 诊断图",
+      "category": "ml",
+      "highlights": [
+        "highlight_method",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r28_did_parallel",
+      "title": "双重差分（DID）平行趋势与动态处理效应图",
+      "category": "statistics",
+      "highlights": [
+        "threshold_band",
+        "auto_stat_note"
+      ]
+    },
+    {
+      "id": "r29_param_surface",
+      "title": "双参数联合敏感性响应等高面图",
+      "category": "sensitivity",
+      "highlights": [
+        "auto_extrema",
+        "threshold_band"
+      ]
+    },
+    {
+      "id": "r30_baseline_gain",
+      "title": "主模型相对传统基线多指标百分比提升图",
+      "category": "validation",
+      "highlights": [
+        "highlight_method",
+        "auto_extrema",
+        "auto_stat_note"
+      ]
+    }
+  ]
+}

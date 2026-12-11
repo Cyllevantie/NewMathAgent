@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="themes.css" />
+<style>@page { size: 160mm 62mm; margin: 0; }</style>
+</head>
+<body data-palette="blue">
+  <div class="canvas">
+    <div class="title-bar">
+      <span>原始数据清洗、对齐与特征工程管线</span>
+      <span class="subtitle">data-preprocessing</span>
+    </div>
+    <div class="row">
+    <div class="node">
+      <div class="node-title">原始数据审计</div>
+      <div class="node-body">类型、量纲、缺失率与分布体检</div>
+      <div class="math-chip">产物/原始数据/ 只读</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">异常与缺失修复</div>
+      <div class="node-body">IQR/3-sigma 判别与训练集内插补</div>
+      <div class="math-chip">Zero Leakage</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">时空对齐归一化</div>
+      <div class="node-body">统一时间戳/坐标系与稳健缩放</div>
+      <div class="math-chip">z_ij</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node highlight">
+      <div class="node-title">冻结基线输出</div>
+      <div class="node-body">写 results/clean_data 与 SHA256 锁定</div>
+      <div class="math-chip">DATA_FREEZE</div>
+    </div>
+    </div>
+    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+  </div>
+</body>
+</html>

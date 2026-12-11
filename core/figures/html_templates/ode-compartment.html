@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="themes.css" />
+<style>@page { size: 160mm 62mm; margin: 0; }</style>
+</head>
+<body data-palette="blue">
+  <div class="canvas">
+    <div class="title-bar">
+      <span>动力学微分方程仓室转移图</span>
+      <span class="subtitle">ode-compartment</span>
+    </div>
+    <div class="row">
+    <div class="node">
+      <div class="node-title">易感/初始态 S(t)</div>
+      <div class="node-body">外部输入与接触转移流出</div>
+      <div class="math-chip">dS/dt = -beta S I / N</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">潜伏/中间态 E(t)</div>
+      <div class="node-body">潜伏期转化速率与监测分流</div>
+      <div class="math-chip">dE/dt = beta S I/N - sigma E</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">活跃/感染态 I(t)</div>
+      <div class="node-body">隔离干预与恢复流出</div>
+      <div class="math-chip">dI/dt = sigma E - gamma I</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node highlight">
+      <div class="node-title">恢复/稳态 R(t)</div>
+      <div class="node-body">守恒校验 S+E+I+R = N</div>
+      <div class="math-chip">R_0 = beta / gamma</div>
+    </div>
+    </div>
+    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+  </div>
+</body>
+</html>

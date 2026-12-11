@@ -100,10 +100,13 @@ def _invoke_hook(request: Request, hook_name: str, project_id: str, payload: dic
 
 @router.get("/api/figures/templates")
 def get_figure_templates(request: Request) -> dict[str, Any]:
-    """Return available figure templates and palettes from core/figures/templates.json when built."""
+    """Return available HTML diagram templates, palettes, and chart recipes."""
     paths: AppPaths = request.app.state.app_paths
-    templates_file = paths.root / "core" / "figures" / "templates.json"
+    fig_dir = paths.root / "core" / "figures"
+    templates_file = fig_dir / "templates.json"
+    recipes_file = fig_dir / "recipes.json"
     templates: list[dict[str, Any]] = []
+    recipes: list[dict[str, Any]] = []
     if templates_file.is_file():
         try:
             raw = json.loads(templates_file.read_text(encoding="utf-8"))
@@ -113,10 +116,19 @@ def get_figure_templates(request: Request) -> dict[str, Any]:
                 templates = raw["templates"]
         except (OSError, ValueError):
             templates = []
+    if recipes_file.is_file():
+        try:
+            raw_r = json.loads(recipes_file.read_text(encoding="utf-8"))
+            if isinstance(raw_r, dict) and isinstance(raw_r.get("recipes"), list):
+                recipes = raw_r["recipes"]
+        except (OSError, ValueError):
+            recipes = []
     return {
         "templates": templates,
+        "recipes": recipes,
         "palettes": ["ink", "blue", "mist", "print"],
         "count": len(templates),
+        "recipe_count": len(recipes),
     }
 
 

@@ -1,0 +1,59 @@
+/* Four low-saturation academic diagram palettes: ink, blue, mist, print */
+:root, body[data-palette="ink"] {
+  --bg: #ffffff; --surface: #f8f9fb; --surface-alt: #eef2f6;
+  --border: #334155; --border-soft: #cbd5e1;
+  --text: #0f172a; --muted: #475569;
+  --accent: #1e293b; --accent-soft: #e2e8f0; --highlight: #0f766e;
+}
+body[data-palette="blue"] {
+  --bg: #ffffff; --surface: #f4f8fc; --surface-alt: #e6f0fa;
+  --border: #1d4ed8; --border-soft: #bfdbfe;
+  --text: #0f172a; --muted: #334155;
+  --accent: #1e40af; --accent-soft: #dbeafe; --highlight: #0369a1;
+}
+body[data-palette="mist"] {
+  --bg: #ffffff; --surface: #f5f9f7; --surface-alt: #e7f3ee;
+  --border: #2f6f62; --border-soft: #b8dbd0;
+  --text: #102a27; --muted: #3d5a56;
+  --accent: #1f5c52; --accent-soft: #d7ede5; --highlight: #8a5a2b;
+}
+body[data-palette="print"] {
+  --bg: #ffffff; --surface: #fafafa; --surface-alt: #f0f0f0;
+  --border: #222222; --border-soft: #a3a3a3;
+  --text: #111111; --muted: #444444;
+  --accent: #111111; --accent-soft: #e5e5e5; --highlight: #333333;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; background: var(--bg); color: var(--text);
+  font-family: "Microsoft YaHei", "Noto Sans SC", "Segoe UI", Arial, sans-serif;
+  font-size: 9.5pt; line-height: 1.38;
+}
+.canvas { width: 100%; padding: 4mm; background: var(--bg); }
+.title-bar {
+  font-size: 10.5pt; font-weight: 700; color: var(--accent);
+  border-bottom: 1.4pt solid var(--border); padding-bottom: 1.8mm; margin-bottom: 3.2mm;
+  display: flex; justify-content: space-between; align-items: baseline;
+}
+.subtitle { font-size: 8.5pt; font-weight: 400; color: var(--muted); }
+.row { display: flex; gap: 2.5mm; align-items: stretch; }
+.node {
+  flex: 1; background: var(--surface); border: 1.1pt solid var(--border-soft);
+  border-top: 2.2pt solid var(--accent); border-radius: 2mm; padding: 2.4mm 2.6mm;
+}
+.node.highlight { background: var(--surface-alt); border-color: var(--highlight); border-top-color: var(--highlight); }
+.node-title { font-size: 9.2pt; font-weight: 700; color: var(--accent); margin-bottom: 1.2mm; }
+.node-body { font-size: 8.5pt; color: var(--text); }
+.math-chip {
+  display: inline-block; margin-top: 1.2mm; padding: 0.6mm 1.5mm;
+  background: var(--accent-soft); border-radius: 1.2mm;
+  font-family: "Cambria Math", "Times New Roman", serif; font-size: 8.5pt; color: var(--text);
+}
+.arrow {
+  display: flex; align-items: center; justify-content: center;
+  color: var(--accent); font-weight: 700; font-size: 11pt; min-width: 4mm;
+}
+.footer-note {
+  margin-top: 2.6mm; font-size: 8.4pt; color: var(--muted);
+  border-top: 0.6pt dashed var(--border-soft); padding-top: 1.4mm;
+}

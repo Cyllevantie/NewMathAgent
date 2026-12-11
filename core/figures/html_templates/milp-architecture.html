@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="themes.css" />
+<style>@page { size: 160mm 62mm; margin: 0; }</style>
+</head>
+<body data-palette="blue">
+  <div class="canvas">
+    <div class="title-bar">
+      <span>混合整数规划分解与割平面求解架构</span>
+      <span class="subtitle">milp-architecture</span>
+    </div>
+    <div class="row">
+    <div class="node">
+      <div class="node-title">主问题 (MP)</div>
+      <div class="node-body">整数选址/排班决策与下界松弛</div>
+      <div class="math-chip">LB_k</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">子问题 (SP)</div>
+      <div class="node-body">连续流/调度可行性与对偶乘子</div>
+      <div class="math-chip">UB_k, pi*</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">最优/可行割</div>
+      <div class="node-body">Benders 割或 DFJ 子回路消除割</div>
+      <div class="math-chip">theta >= f(pi, z)</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node highlight">
+      <div class="node-title">收敛判据</div>
+      <div class="node-body">上下界相对间隙满足预设精度</div>
+      <div class="math-chip">(UB-LB)/UB <= eps</div>
+    </div>
+    </div>
+    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+  </div>
+</body>
+</html>

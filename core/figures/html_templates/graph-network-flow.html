@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="themes.css" />
+<style>@page { size: 160mm 62mm; margin: 0; }</style>
+</head>
+<body data-palette="blue">
+  <div class="canvas">
+    <div class="title-bar">
+      <span>复杂网络拓扑与物流路径调度架构</span>
+      <span class="subtitle">graph-network-flow</span>
+    </div>
+    <div class="row">
+    <div class="node">
+      <div class="node-title">空间图构建</div>
+      <div class="node-body">Haversine 距离矩阵与边容量约束</div>
+      <div class="math-chip">G = (V, E, W)</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">流平衡约束</div>
+      <div class="node-body">源汇点净流量与中转节点守恒</div>
+      <div class="math-chip">sum f_in - sum f_out = b_v</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">路径与时间窗</div>
+      <div class="node-body">载重累计、服务时长与子回路消除</div>
+      <div class="math-chip">a_i <= t_i <= b_i</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node highlight">
+      <div class="node-title">鲁棒抗毁分析</div>
+      <div class="node-body">随机故障 vs 蓄意攻击 LCC 衰减</div>
+      <div class="math-chip">LCC(q), E_glob</div>
+    </div>
+    </div>
+    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+  </div>
+</body>
+</html>

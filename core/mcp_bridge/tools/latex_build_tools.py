@@ -1,0 +1,294 @@
+"""XeLaTeX compilation with precompile snapshots, compact log diagnostics, and PDF page visual checks."""
+
+from __future__ import annotations
+
+import difflib
+import re
+import shutil
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import mcp.types as types
+import pymupdf
+
+from core.mcp_bridge.protocol import ToolSpec, image_and_json_result, json_result
+from core.mcp_bridge.server import MCPBridgeContext
+
+_ERROR_LINE_RE = re.compile(r"^!\s+.*|^l\.\d+\s+.*", re.MULTILINE)
+_OVERFULL_RE = re.compile(r"Overfull \\hbox \(([0-9.]+)pt too wide\)")
+_MISSING_CHAR_RE = re.compile(r"Missing character: There is no .*")
+_INCLUDEGRAPHICS_BACKSLASH_RE = re.compile(r"(\\includegraphics(?:\[[^\]]*\])?\{)([^}]+)(\})")
+
+
+def _snapshot_paper_dir(ctx: MCPBridgeContext) -> Path | None:
+    if not ctx.ws.paper_dir.is_dir():
+        return None
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
+    snap_dir = ctx.ws.versions_dir / f"precompile_{stamp}"
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    for tex in sorted(ctx.ws.paper_dir.rglob("*.tex")):
+        rel = tex.relative_to(ctx.ws.paper_dir)
+        dst = snap_dir / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(tex, dst)
+    return snap_dir
+
+
+def _run_precompile_fixes(paper_dir: Path) -> list[str]:
+    """Apply deterministic, safe precompile hygiene fixes (slash normalization and stray tabular breaks)."""
+    fixed_files: list[str] = []
+    for tex in sorted(paper_dir.rglob("*.tex")):
+        # Do not rewrite shared style shells under _base/ or base/.
+        if "_base" in tex.parts or "base" in tex.parts:
+            continue
+        original = tex.read_text(encoding="utf-8", errors="replace")
+        updated = _INCLUDEGRAPHICS_BACKSLASH_RE.sub(
+            lambda m: m.group(1) + m.group(2).replace("\\", "/") + m.group(3),
+            original,
+        )
+        # Replace accidental trailing `\-` at line ends inside table rows with clean `\\`.
+        updated = re.sub(r"(?m)^([^%\n]*&[^%\n]*)\\-\s*$", r"\1\\\\", updated)
+        if updated != original:
+            tex.write_bytes(updated.replace("\r\n", "\n").encode("utf-8"))
+            fixed_files.append(tex.relative_to(paper_dir).as_posix())
+    return fixed_files
+
+
+def _compute_layout_drift_diff(paper_dir: Path, snapshot_dir: Path | None) -> dict[str, Any]:
+    if snapshot_dir is None or not snapshot_dir.is_dir():
+        return {"changed_files": [], "diff_lines": 0, "preview": ""}
+    changed: list[str] = []
+    diff_chunks: list[str] = []
+    for snap_file in sorted(snapshot_dir.rglob("*.tex")):
+        rel = snap_file.relative_to(snapshot_dir)
+        curr_file = paper_dir / rel
+        if not curr_file.is_file():
+            continue
+        old_lines = snap_file.read_text(encoding="utf-8", errors="replace").splitlines()
+        new_lines = curr_file.read_text(encoding="utf-8", errors="replace").splitlines()
+        if old_lines != new_lines:
+            changed.append(rel.as_posix())
+            diff = list(
+                difflib.unified_diff(
+                    old_lines,
+                    new_lines,
+                    fromfile=f"before/{rel.as_posix()}",
+                    tofile=f"after/{rel.as_posix()}",
+                    n=1,
+                    lineterm="",
+                )
+            )
+            diff_chunks.extend(diff[:30])
+    return {
+        "changed_files": changed,
+        "diff_lines": len(diff_chunks),
+        "preview": "\n".join(diff_chunks[:40]),
+    }
+
+
+def _parse_latex_log(log_text: str) -> dict[str, Any]:
+    errors = [m.group(0).strip() for m in _ERROR_LINE_RE.finditer(log_text)][:15]
+    overfull_pts = [float(m.group(1)) for m in _OVERFULL_RE.finditer(log_text)]
+    missing_chars = [m.group(0).strip() for m in _MISSING_CHAR_RE.finditer(log_text)][:15]
+    return {
+        "errors": errors,
+        "overfull_count": len(overfull_pts),
+        "max_overfull_pt": round(max(overfull_pts), 2) if overfull_pts else 0.0,
+        "missing_char_count": len(missing_chars),
+        "missing_chars": missing_chars,
+    }
+
+
+def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
+    """Snapshot paper/, apply optional deterministic fixes, compile with XeLaTeX, and return compact JSON."""
+    tex_file = str(args.get("tex_file") or "main.tex").strip()
+    precompile_fix = bool(args.get("precompile_fix", True))
+    runs = max(1, min(int(args.get("runs") or 2), 3))
+
+    paper_dir = ctx.ws.paper_dir
+    tex_path = ctx.ws.ensure_within_dir(tex_file, paper_dir)
+    if not tex_path.is_file():
+        return {"ok": False, "error": f"TeX file not found: {tex_file}"}
+
+    xelatex = shutil.which("xelatex")
+    if not xelatex:
+        return {"ok": False, "status": "unavailable", "error": "xelatex executable not found on PATH."}
+
+    snap_dir = _snapshot_paper_dir(ctx)
+    fixed_files = _run_precompile_fixes(paper_dir) if precompile_fix else []
+
+    last_stdout = ""
+    last_rc = 0
+    for _ in range(runs):
+        try:
+            proc = subprocess.run(
+                [xelatex, "-interaction=nonstopmode", "-halt-on-error", tex_path.name],
+                cwd=str(tex_path.parent),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=120,
+            )
+            last_rc = proc.returncode
+            last_stdout = proc.stdout + "\n" + proc.stderr
+        except PermissionError as exc:
+            return {
+                "ok": False,
+                "error": f"PDF file appears locked by another application (WinError 32): {exc}",
+                "hint": "Close open PDF viewers locking main.pdf and retry.",
+            }
+        except subprocess.TimeoutExpired:
+            return {"ok": False, "error": "xelatex timed out after 120s."}
+
+    log_path = tex_path.with_suffix(".log")
+    log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else last_stdout
+    diagnostics = _parse_latex_log(log_text)
+
+    pdf_path = tex_path.with_suffix(".pdf")
+    page_count = 0
+    if pdf_path.is_file():
+        try:
+            with pymupdf.open(str(pdf_path)) as doc:
+                page_count = len(doc)
+        except Exception:
+            page_count = 0
+
+    drift = _compute_layout_drift_diff(paper_dir, snap_dir)
+    return {
+        "ok": last_rc == 0 and pdf_path.is_file(),
+        "returncode": last_rc,
+        "pdf_path": pdf_path.relative_to(ctx.ws.root).as_posix() if pdf_path.is_file() else "",
+        "page_count": page_count,
+        "snapshot_dir": snap_dir.relative_to(ctx.ws.root).as_posix() if snap_dir else "",
+        "precompile_fixed_files": fixed_files,
+        "layout_drift_diff": drift,
+        **diagnostics,
+    }
+
+
+def _parse_page_selection(spec: str, total_pages: int) -> list[int]:
+    if total_pages <= 0:
+        return []
+    raw = str(spec or "1,-1").strip().lower()
+    if raw == "all":
+        return list(range(1, min(total_pages, 6) + 1))
+    selected: list[int] = []
+    for token in raw.split(","):
+        tok = token.strip()
+        if not tok:
+            continue
+        if "-" in tok and not tok.startswith("-"):
+            a, b = tok.split("-", 1)
+            if a.isdigit() and b.isdigit():
+                for p in range(int(a), int(b) + 1):
+                    if 1 <= p <= total_pages and p not in selected:
+                        selected.append(p)
+        else:
+            try:
+                num = int(tok)
+            except ValueError:
+                continue
+            if num < 0:
+                num = total_pages + 1 + num
+            if 1 <= num <= total_pages and num not in selected:
+                selected.append(num)
+    return selected[:6]
+
+
+def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.CallToolResult:
+    """Render selected PDF pages to PNG, run geometric margin/blank checks, and return native ImageContent blocks."""
+    pdf_rel = str(args.get("pdf_path") or "work/paper/main.pdf").strip()
+    if pdf_rel.startswith("paper/"):
+        pdf_rel = f"work/{pdf_rel}"
+    pdf_path = ctx.ws.ensure_within_workspace(pdf_rel)
+    if not pdf_path.is_file():
+        return json_result({"ok": False, "exit_code": 2, "error": f"PDF not found: {pdf_rel}"}, is_error=True)
+
+    pages_spec = str(args.get("pages") or "1,-1")
+    dpi = max(96, min(int(args.get("dpi") or 144), 220))
+    out_dir = ctx.ws.tmp_dir / "pdf_pages"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    rendered_paths: list[Path] = []
+    issues: list[dict[str, Any]] = []
+    checked_pages: list[int] = []
+
+    with pymupdf.open(str(pdf_path)) as doc:
+        total = len(doc)
+        targets = _parse_page_selection(pages_spec, total)
+        for pno in targets:
+            page = doc[pno - 1]
+            checked_pages.append(pno)
+            pix = page.get_pixmap(dpi=dpi)
+            img_path = out_dir / f"{pdf_path.stem}_p{pno:02d}.png"
+            pix.save(str(img_path))
+            rendered_paths.append(img_path)
+
+            text = page.get_text("text").strip()
+            if len(text) < 20 and len(page.get_images()) == 0:
+                issues.append(
+                    {"page": pno, "code": "near_blank_page", "severity": "major", "description": "Page appears nearly blank."}
+                )
+            rect = page.rect
+            for block in page.get_text("blocks"):
+                x0, y0, x1, y1 = block[:4]
+                if x1 > rect.width - 10.0 or x0 < 10.0:
+                    issues.append(
+                        {
+                            "page": pno,
+                            "code": "margin_overflow",
+                            "severity": "major",
+                            "description": f"Text block extends near horizontal page edge (x0={x0:.1f}, x1={x1:.1f}, w={rect.width:.1f}).",
+                        }
+                    )
+                    break
+
+    exit_code = 1 if issues else 0
+    payload = {
+        "ok": True,
+        "exit_code": exit_code,
+        "pdf_path": pdf_path.relative_to(ctx.ws.root).as_posix(),
+        "total_pages": total,
+        "checked_pages": checked_pages,
+        "rendered_images": [p.relative_to(ctx.ws.root).as_posix() for p in rendered_paths],
+        "issues": issues,
+    }
+    return image_and_json_result(payload, rendered_paths)
+
+
+def get_tool_specs() -> list[ToolSpec]:
+    """Return MCP ToolSpecs for compile_tex and check_pdf_page."""
+    return [
+        ToolSpec(
+            name="compile_tex",
+            description="Snapshot work/paper/, apply deterministic precompile fixes, compile via XeLaTeX, and return compact diagnostics.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "tex_file": {"type": "string", "default": "main.tex"},
+                    "precompile_fix": {"type": "boolean", "default": True},
+                    "runs": {"type": "integer", "default": 2, "minimum": 1, "maximum": 3},
+                },
+            },
+            handler=handle_compile_tex,
+            is_write=True,
+            lock_key_fn=lambda _a: "paper_compile",
+        ),
+        ToolSpec(
+            name="check_pdf_page",
+            description="Render selected PDF pages to PNG, check blank/margin defects, and return native PNG ImageContent blocks.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "pages": {"type": "string", "default": "1,-1"},
+                    "pdf_path": {"type": "string", "default": "work/paper/main.pdf"},
+                    "dpi": {"type": "integer", "default": 144},
+                },
+            },
+            handler=handle_check_pdf_page,
+            is_write=False,
+        ),
+    ]

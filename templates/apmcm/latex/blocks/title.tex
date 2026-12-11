@@ -1,0 +1,20 @@
+% APMCM summary sheet header, matching the official apmcmthesis layout.
+\thispagestyle{frontmatterstyle}
+% The Summary table is fixed at the official 10.5 pt / 16.8 pt row pitch even
+% when the body is 11 pt.  11.9 pt × the template's 1.38 stretch ≈ 16.4 pt
+% effective, which gives the official 16.8 pt row pitch after array glue.
+{\fontsize{10.5pt}{11.9pt}\selectfont
+\begin{center}
+\begin{tabularx}{8cm}{|l|X|}
+\hline
+Team Number: & \TeamNumber\\
+\hline
+Problem Chosen: & \ProblemChosen\\
+\hline
+\end{tabularx}
+\end{center}}
+\noindent\rule{\textwidth}{2pt}
+\begin{center}
+  \ContestYear\ \ContestName{} summary sheet
+\end{center}
+\papertitle{<Paper Title>}

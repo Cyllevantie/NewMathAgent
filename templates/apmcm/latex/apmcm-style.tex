@@ -1,0 +1,83 @@
+% APMCM-specific layout overrides; keep en/base shared with MCM.
+\usepackage[fontsize=11pt]{fontsize}
+\usepackage{tabularx}
+\usepackage{titletoc}
+
+% The APMCM written spec says body text is usually 11 or 12 pt; this template
+% uses 11 pt.  The header keeps the official template's 9 pt; the official
+% class itself compiles at 10.5 pt.
+\renewcommand{\baselinestretch}{1.38}
+% Match the official code listings: 9 pt type, 14 pt leading, and the same
+% keyword/comment/string colours as apmcmthesis.cls.
+\definecolor{apmcmcodegreen}{rgb}{0,0.6,0}
+\definecolor{apmcmcodemauve}{rgb}{0.58,0,0.82}
+\lstset{
+  % 10.15 pt × the template's 1.38 stretch ≈ 14 pt effective code leading.
+  basicstyle=\fontsize{9pt}{10.15pt}\selectfont\ttfamily,
+  keywordstyle=\color{blue},
+  commentstyle=\color{apmcmcodegreen},
+  stringstyle=\color{apmcmcodemauve},
+}
+% The official listing caption stays at 10.5 pt even though body text is 11 pt.
+\DeclareCaptionFont{apmcmlisting}{\fontsize{10.5pt}{12.6pt}\selectfont}
+\captionsetup[lstlisting]{font=apmcmlisting}
+\AtBeginDocument{\setlength{\headwidth}{\textwidth}}
+\renewcommand{\headrulewidth}{0.4pt}
+% Template default: keep the visible "#" placeholder so a forgotten problem
+% choice is caught before submission.  The submitted paper replaces it with
+% Team <problem><team>, e.g. "Team Aapmcm26300001 Page 10 of 25".
+\fancyhead[L]{\fontsize{9}{11}\selectfont Team \# \TeamNumber}
+\fancyhead[R]{\fontsize{9}{11}\selectfont Page \thepage\ of \PageTotal}
+\fancypagestyle{frontmatterstyle}{%
+  \fancyhf{}%
+  \fancyhead[L]{\fontsize{9}{11}\selectfont Team \# \TeamNumber}%
+  \fancyhead[R]{}%
+}
+\fancypagestyle{mainmatterstyle}{%
+  \fancyhf{}%
+  \fancyhead[L]{\fontsize{9}{11}\selectfont Team \# \TeamNumber}%
+  \fancyhead[R]{\fontsize{9}{11}\selectfont Page \thepage\ of \PageTotal}%
+}
+\setcounter{secnumdepth}{3}
+\renewcommand{\thesubsection}{\arabic{section}\thinspace.\thinspace\arabic{subsection}}
+\renewcommand{\thesubsubsection}{\thesubsection\thinspace.\thinspace\arabic{subsubsection}}
+
+% \Large and the 12.5 pt subsection keep the official 15/12 pt hierarchy
+% when the body grows from 10.5 pt to 11 pt.
+\titleformat{\section}
+  {\centering\normalfont\Large\bfseries}{\Roman{section}.}{.5em}{}
+\titleformat{\subsection}
+  {\normalfont\fontsize{12.5}{15}\selectfont\bfseries}{\thesubsection}{.5em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\itshape}{\normalfont\bfseries\textrm{\thesubsubsection}}{.5em}{}
+
+% Official-style dotted contents entries.
+\titlecontents{section}[0pt]{\bfseries}
+  {{\thecontentslabel}.\enspace}{}{\titlerule*[0.5pc]{.}\contentspage}
+\titlecontents{subsection}[13pt]{\rmfamily}
+  {\thecontentslabel\hskip.5em}{}{\titlerule*[0.5pc]{.}\contentspage}
+\titlecontents{subsubsection}[35pt]{\itshape}
+  {{\normalfont\textrm{\thecontentslabel}}\hskip.5em}{}{\titlerule*[0.5pc]{.}\normalfont\textrm{\contentspage}}
+
+% Official APMCM numbers References as the next Roman section.
+\makeatletter
+\renewenvironment{thebibliography}[1]
+  {\section{\refname}%
+   \@mkboth{\MakeUppercase\refname}{\MakeUppercase\refname}%
+   \list{\@biblabel{\@arabic\c@enumiv}}%
+        {\settowidth\labelwidth{\@biblabel{#1}}%
+         \leftmargin\labelwidth
+         \advance\leftmargin\labelsep
+         \@openbib@code
+         \usecounter{enumiv}%
+         \let\p@enumiv\@empty
+         \renewcommand\theenumiv{\@arabic\c@enumiv}}%
+   \sloppy
+   \clubpenalty4000
+   \@clubpenalty \clubpenalty
+   \widowpenalty4000%
+   \sfcode`\.\@m}
+  {\def\@noitemerr
+    {\@latex@warning{Empty `thebibliography' environment}}%
+   \endlist}
+\makeatother

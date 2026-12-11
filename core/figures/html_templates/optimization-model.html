@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="themes.css" />
+<style>@page { size: 160mm 62mm; margin: 0; }</style>
+</head>
+<body data-palette="blue">
+  <div class="canvas">
+    <div class="title-bar">
+      <span>优化模型输入-约束-目标架构图</span>
+      <span class="subtitle">optimization-model</span>
+    </div>
+    <div class="row">
+    <div class="node">
+      <div class="node-title">输入参数</div>
+      <div class="node-body">需求矩阵、产能上限、单位成本与时间窗</div>
+      <div class="math-chip">D_ij, C_k, w_t</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">决策变量</div>
+      <div class="node-body">分配量 x_ij、启停指示 z_k 与路径流</div>
+      <div class="math-chip">x >= 0, z in {0,1}</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">约束集合</div>
+      <div class="node-body">守恒平衡、容量紧界与逻辑线性化</div>
+      <div class="math-chip">Ax <= b</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node highlight">
+      <div class="node-title">最优解输出</div>
+      <div class="node-body">最优目标值、影子价格与松弛审计</div>
+      <div class="math-chip">J*, slack_i</div>
+    </div>
+    </div>
+    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+  </div>
+</body>
+</html>

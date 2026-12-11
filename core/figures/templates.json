@@ -1,0 +1,338 @@
+{
+  "schema_version": 1,
+  "palettes": [
+    "ink",
+    "blue",
+    "mist",
+    "print"
+  ],
+  "templates": [
+    {
+      "id": "roadmap-pipeline",
+      "title": "总体建模技术路线图",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "keywords": [
+        "roadmap",
+        "路线图",
+        "总体框架",
+        "流程",
+        "国赛",
+        "美赛",
+        "pipeline"
+      ],
+      "file": "html_templates/roadmap-pipeline.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "optimization-model",
+      "title": "优化模型输入-约束-目标架构图",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "keywords": [
+        "优化",
+        "optimization",
+        "milp",
+        "lp",
+        "调度",
+        "约束",
+        "目标函数"
+      ],
+      "file": "html_templates/optimization-model.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "nsga2-flow",
+      "title": "多目标优化 NSGA-II / ε-约束求解流程",
+      "section": "algorithm",
+      "scene": "diagram",
+      "keywords": [
+        "nsga2",
+        "多目标",
+        "帕累托",
+        "pareto",
+        "调度",
+        "遗传",
+        "epsilon"
+      ],
+      "file": "html_templates/nsga2-flow.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "milp-architecture",
+      "title": "混合整数规划分解与割平面求解架构",
+      "section": "algorithm",
+      "scene": "diagram",
+      "keywords": [
+        "milp",
+        "分支定界",
+        "benders",
+        "列生成",
+        "割平面",
+        "整数规划"
+      ],
+      "file": "html_templates/milp-architecture.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "ode-compartment",
+      "title": "动力学微分方程仓室转移图",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "keywords": [
+        "微分方程",
+        "ode",
+        "sir",
+        "seir",
+        "传染病",
+        "动力学",
+        "仓室",
+        "状态转移"
+      ],
+      "file": "html_templates/ode-compartment.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "control-feedback",
+      "title": "闭环反馈控制与预测控制 (MPC) 框图",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "keywords": [
+        "控制",
+        "mpc",
+        "pid",
+        "反馈",
+        "闭环",
+        "调节",
+        "稳定性"
+      ],
+      "file": "html_templates/control-feedback.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "prediction-ensemble",
+      "title": "时间序列分解与多模型集成预测框架",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "keywords": [
+        "预测",
+        "时间序列",
+        "arima",
+        "lstm",
+        "集成",
+        "ensemble",
+        "forecast"
+      ],
+      "file": "html_templates/prediction-ensemble.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "mcdm-hierarchy",
+      "title": "主客观组合赋权与综合评价层次图",
+      "section": "evaluation",
+      "scene": "diagram",
+      "keywords": [
+        "评价",
+        "ahp",
+        "熵权",
+        "topsis",
+        "指标体系",
+        "层次",
+        "mcdm"
+      ],
+      "file": "html_templates/mcdm-hierarchy.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "graph-network-flow",
+      "title": "复杂网络拓扑与物流路径调度架构",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "keywords": [
+        "图论",
+        "网络",
+        "vrp",
+        "路径",
+        "物流",
+        "最大流",
+        "抗毁性"
+      ],
+      "file": "html_templates/graph-network-flow.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "survival-cohort",
+      "title": "生存分析删失队列与风险评估流程",
+      "section": "model_formulation",
+      "scene": "diagram",
+      "keywords": [
+        "生存分析",
+        "cox",
+        "kaplan",
+        "删失",
+        "队列",
+        "医疗",
+        "寿命"
+      ],
+      "file": "html_templates/survival-cohort.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "monte-carlo-uq",
+      "title": "蒙特卡洛不确定性传播与收敛流程图",
+      "section": "validation",
+      "scene": "diagram",
+      "keywords": [
+        "蒙特卡洛",
+        "monte carlo",
+        "不确定性",
+        "随机仿真",
+        "收敛",
+        "风险"
+      ],
+      "file": "html_templates/monte-carlo-uq.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "sensitivity-workflow",
+      "title": "全局敏感性与极端压力测试验证架构",
+      "section": "validation",
+      "scene": "diagram",
+      "keywords": [
+        "敏感性",
+        "灵敏度",
+        "sobol",
+        "oat",
+        "压力测试",
+        "稳健性",
+        "validation"
+      ],
+      "file": "html_templates/sensitivity-workflow.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "data-preprocessing",
+      "title": "原始数据清洗、对齐与特征工程管线",
+      "section": "data_prep",
+      "scene": "diagram",
+      "keywords": [
+        "数据清洗",
+        "预处理",
+        "缺失值",
+        "异常值",
+        "特征工程",
+        "对齐"
+      ],
+      "file": "html_templates/data-preprocessing.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "system-coupling",
+      "title": "多子问题跨尺度耦合与反馈传递图",
+      "section": "problem_analysis",
+      "scene": "diagram",
+      "keywords": [
+        "耦合",
+        "多问",
+        "联动",
+        "跨尺度",
+        "反馈",
+        "递进"
+      ],
+      "file": "html_templates/system-coupling.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    },
+    {
+      "id": "decision-framework",
+      "title": "决策建议与政策落地实施矩阵图",
+      "section": "conclusion",
+      "scene": "diagram",
+      "keywords": [
+        "政策",
+        "建议",
+        "memo",
+        "决策",
+        "落地",
+        "推广",
+        "conclusion"
+      ],
+      "file": "html_templates/decision-framework.html",
+      "palettes": [
+        "ink",
+        "blue",
+        "mist",
+        "print"
+      ]
+    }
+  ]
+}

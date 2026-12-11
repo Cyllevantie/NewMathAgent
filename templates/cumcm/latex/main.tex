@@ -1,0 +1,54 @@
+% !TEX program = xelatex
+% =============================================================================
+%  全国大学生数学建模竞赛（CUMCM）模板 —— 电子版
+%
+%  排版引擎：XeLaTeX（编译两遍以解决交叉引用）
+%  编译：在 paper/ 目录内  xelatex -interaction=nonstopmode main.tex  （跑两遍）
+%
+%  本文件只管赛事差异（文档类、封面/摘要页约定、章节骨架、附录编号口径）。
+%    所有通用排版规范在 _base/ 里，由下面的 \input 引入：
+%      _base/preamble.tex   页面/字体/行距/标题/caption/表格/浮动体/代码
+%      _base/macros.tex     \papertitle \abstractcn \referencescn \appendixAcn
+%                           \threelinetable \paperfigure \paperfigurepair…
+%      _base/math-style.tex 数学字体与环境
+%    编译目录需包含 _base/ 公共样式文件。
+%
+%  格式规则是机械保证的（写在 _base 里），不是靠写作者自觉。
+%    导言区与 _base/ 统一管理版心与字号；
+%    正文内容写入 sections/、blocks/ 与 paper-structure.tex。
+%    「正文所有东西的间距、距离上下行、大小都一样，标题统一」——这条
+%    由 preamble 保证，不要在每个 section 里手工 \vspace 调间距。
+% =============================================================================
+\documentclass[12pt, a4paper]{ctexart}
+
+\input{_base/preamble.tex}
+\input{_base/macros.tex}
+
+% ---------- 结果登记值（由 `python -m lib.result_contract export` 生成，禁止手工编辑） ----------
+% 正文里的数值一律写 \ResultValue{<指标ID>}，不写裸数字 —— 这样改结果时只需重建登记表，
+% 不会出现「正文数字与 results/*.json 不一致」。文件不存在时给一条可读的提示而不是报错。
+\IfFileExists{result-values.tex}{\input{result-values.tex}}{}
+% 未生成时给一条可读提示而不是致命错误。\providecommand 在文件已定义 \ResultValue 时不覆盖。
+% 必须用 \detokenize：#1 是指标 ID，而本项目所有真实 ID 都带下划线
+%   （q1_surface_moisture_1800s…）。直接排进文本模式会因 `_` 触发
+%   `! Missing $ inserted` + `! Extra }, or forgotten $` —— 也就是这个"可读提示"
+%   恰好在它唯一的用途（result-values.tex 尚未生成的早期写作）下变成硬编译错误。
+\providecommand{\ResultValue}[1]{\textbf{[未生成 result-values.tex：\detokenize{#1}]}}
+
+% ---------- 断行与孤行控制 ----------
+\clubpenalty=10000
+\widowpenalty=10000
+\pretocmd{\section}{\Needspace{8\baselineskip}}{}{}
+% 附录里定义的图号（图 A1、A2…）若正文要提前引用，把 \newlabel 桩放在 labels_appendix.tex，
+% 由本行引入。没有该文件时静默跳过（多数题目不需要）。
+% 两种命名都支持：下划线写法 `labels_appendix.tex` 与连字符写法 `labels-appendix.tex`。
+% 桩文件名写错会被 IfFileExists 静默跳过，
+% 后果是正文里提前引用的附录图号全变成 ??，而且只留一条 LaTeX 警告。
+\IfFileExists{labels_appendix.tex}{\input{labels_appendix.tex}}{%
+  \IfFileExists{labels-appendix.tex}{\input{labels-appendix.tex}}{}}
+
+\begin{document}
+\hypersetup{pdftitle={},pdfauthor={}}
+\input{paper-structure.tex}
+
+\end{document}

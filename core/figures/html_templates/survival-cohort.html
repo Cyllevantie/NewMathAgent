@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="themes.css" />
+<style>@page { size: 160mm 62mm; margin: 0; }</style>
+</head>
+<body data-palette="blue">
+  <div class="canvas">
+    <div class="title-bar">
+      <span>生存分析删失队列与风险评估流程</span>
+      <span class="subtitle">survival-cohort</span>
+    </div>
+    <div class="row">
+    <div class="node">
+      <div class="node-title">队列纳排与删失</div>
+      <div class="node-body">区分事件终点与右删失/区间删失</div>
+      <div class="math-chip">(T_i, delta_i)</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">非参数分层</div>
+      <div class="node-body">Kaplan-Meier 曲线与 Log-Rank 检验</div>
+      <div class="math-chip">S_hat(t), p_logrank</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">风险回归建模</div>
+      <div class="node-body">Cox PH 检验或 Weibull AFT 替代</div>
+      <div class="math-chip">h(t|x) = h_0(t) exp(b^T x)</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node highlight">
+      <div class="node-title">风险分层决策</div>
+      <div class="node-body">C-index 验证与最优干预窗口定位</div>
+      <div class="math-chip">t_opt*, C-index</div>
+    </div>
+    </div>
+    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+  </div>
+</body>
+</html>

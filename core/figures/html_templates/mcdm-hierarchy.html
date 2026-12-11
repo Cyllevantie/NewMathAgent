@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="themes.css" />
+<style>@page { size: 160mm 62mm; margin: 0; }</style>
+</head>
+<body data-palette="blue">
+  <div class="canvas">
+    <div class="title-bar">
+      <span>主客观组合赋权与综合评价层次图</span>
+      <span class="subtitle">mcdm-hierarchy</span>
+    </div>
+    <div class="row">
+    <div class="node">
+      <div class="node-title">目标层</div>
+      <div class="node-body">综合绩效与风险等级总评分</div>
+      <div class="math-chip">Score C_i in [0,1]</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">准则层</div>
+      <div class="node-body">经济性、可靠性、可持续性多维准则</div>
+      <div class="math-chip">AHP CR < 0.10</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">指标层正向化</div>
+      <div class="node-body">极大型/极小型/区间型统一无量纲</div>
+      <div class="math-chip">y_ij in [0,1]</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node highlight">
+      <div class="node-title">组合赋权排序</div>
+      <div class="node-body">博弈论主客观权重 + TOPSIS/VIKOR</div>
+      <div class="math-chip">w* = a w_s + b w_o</div>
+    </div>
+    </div>
+    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+  </div>
+</body>
+</html>

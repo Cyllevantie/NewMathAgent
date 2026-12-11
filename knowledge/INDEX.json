@@ -1,0 +1,431 @@
+{
+  "schema_version": 1,
+  "cards": [
+    {
+      "id": "pt_optimization",
+      "category": "problem_types",
+      "title": "优化类问题建模与防错规范",
+      "summary": "LP/MILP/NLP/多目标/鲁棒优化决策变量、松弛边界、尺度与活动约束审计。",
+      "file": "problem_types/optimization.md",
+      "tags": [
+        "优化",
+        "optimization",
+        "milp",
+        "lp",
+        "nlp",
+        "多目标",
+        "调度",
+        "鲁棒",
+        "可行性"
+      ],
+      "contest": [],
+      "problem_type": [
+        "optimization"
+      ],
+      "size_bytes": 1574
+    },
+    {
+      "id": "pt_prediction",
+      "category": "problem_types",
+      "title": "预测类问题建模与防错规范",
+      "summary": "时间序列外推、基线对比、滚动切分防泄露与区间覆盖率验证。",
+      "file": "problem_types/prediction.md",
+      "tags": [
+        "预测",
+        "prediction",
+        "forecast",
+        "时间序列",
+        "回归",
+        "防泄露",
+        "滚动验证"
+      ],
+      "contest": [],
+      "problem_type": [
+        "prediction"
+      ],
+      "size_bytes": 1467
+    },
+    {
+      "id": "pt_evaluation",
+      "category": "problem_types",
+      "title": "评价与决策类问题建模规范",
+      "summary": "指标正向化、主客观组合赋权、逆序校验、权重敏感性与一致性验证。",
+      "file": "problem_types/evaluation.md",
+      "tags": [
+        "评价",
+        "evaluation",
+        "mcdm",
+        "赋权",
+        "topsis",
+        "ahp",
+        "排序",
+        "权重"
+      ],
+      "contest": [],
+      "problem_type": [
+        "evaluation"
+      ],
+      "size_bytes": 1389
+    },
+    {
+      "id": "pt_differential_equations",
+      "category": "problem_types",
+      "title": "机理与微分方程类问题建模规范",
+      "summary": "守恒律、量纲与无量纲化、刚性ODE求解器选择与参数可识别性。",
+      "file": "problem_types/differential_equations.md",
+      "tags": [
+        "微分方程",
+        "ode",
+        "pde",
+        "sir",
+        "seir",
+        "动力学",
+        "刚性",
+        "守恒",
+        "无量纲"
+      ],
+      "contest": [],
+      "problem_type": [
+        "differential_equations"
+      ],
+      "size_bytes": 1430
+    },
+    {
+      "id": "pt_graph_network",
+      "category": "problem_types",
+      "title": "图论与复杂网络类问题建模规范",
+      "summary": "流守恒、子回路消除、经纬度Haversine距离、VRP时间窗与抗毁性基线。",
+      "file": "problem_types/graph_network.md",
+      "tags": [
+        "图论",
+        "网络",
+        "graph",
+        "network",
+        "vrp",
+        "tsp",
+        "路径",
+        "最大流",
+        "抗毁性"
+      ],
+      "contest": [],
+      "problem_type": [
+        "graph_network"
+      ],
+      "size_bytes": 1438
+    },
+    {
+      "id": "pt_statistical_ml",
+      "category": "problem_types",
+      "title": "统计推断与机器学习建模规范",
+      "summary": "正态/方差前提、多重检验校正、嵌套交叉验证、SHAP可解释与因果识别。",
+      "file": "problem_types/statistical_ml.md",
+      "tags": [
+        "统计",
+        "机器学习",
+        "ml",
+        "假设检验",
+        "因果",
+        "shap",
+        "分类",
+        "聚类",
+        "fdr"
+      ],
+      "contest": [],
+      "problem_type": [
+        "statistical_ml"
+      ],
+      "size_bytes": 1457
+    },
+    {
+      "id": "m_milp",
+      "category": "methods",
+      "title": "混合整数线性规划与Big-M紧界防错卡",
+      "summary": "指示约束Big-M物理紧界、McCormick线性化与MIPGap诚实汇报。",
+      "file": "methods/milp_branch_bound.md",
+      "tags": [
+        "milp",
+        "big-m",
+        "整数规划",
+        "分支定界",
+        "线性化",
+        "mccormick",
+        "mipgap"
+      ],
+      "contest": [],
+      "problem_type": [
+        "optimization"
+      ],
+      "size_bytes": 1238
+    },
+    {
+      "id": "m_nsga2",
+      "category": "methods",
+      "title": "多目标优化：NSGA-II与ε-约束法防错卡",
+      "summary": "ε-约束精确非支配前沿、NSGA-II超体积收敛与理想点拐点选优。",
+      "file": "methods/nsga2_multiobjective.md",
+      "tags": [
+        "nsga2",
+        "nsga-ii",
+        "多目标",
+        "帕累托",
+        "pareto",
+        "epsilon",
+        "拐点",
+        "调度"
+      ],
+      "contest": [],
+      "problem_type": [
+        "optimization"
+      ],
+      "size_bytes": 1341
+    },
+    {
+      "id": "m_entropy_topsis",
+      "category": "methods",
+      "title": "熵权-TOPSIS综合评价防错卡",
+      "summary": "正向化公式、极差零值保护、信息熵零对数处理与加权距离防重复乘权。",
+      "file": "methods/entropy_topsis.md",
+      "tags": [
+        "熵权",
+        "topsis",
+        "entropy",
+        "正向化",
+        "综合评价",
+        "离群值"
+      ],
+      "contest": [],
+      "problem_type": [
+        "evaluation"
+      ],
+      "size_bytes": 1329
+    },
+    {
+      "id": "m_ahp_fuzzy",
+      "category": "methods",
+      "title": "层次分析法与模糊综合评价防错卡",
+      "summary": "AHP判断矩阵、特征值权重、CR<0.10一致性检验与模糊算子选型。",
+      "file": "methods/ahp_fuzzy.md",
+      "tags": [
+        "ahp",
+        "层次分析",
+        "cr",
+        "一致性",
+        "模糊综合评价",
+        "fuzzy",
+        "隶属度"
+      ],
+      "contest": [],
+      "problem_type": [
+        "evaluation"
+      ],
+      "size_bytes": 1430
+    },
+    {
+      "id": "m_survival",
+      "category": "methods",
+      "title": "生存分析与删失数据建模防错卡",
+      "summary": "右删失/区间删失处理、Kaplan-Meier、Cox比例风险假设检验与AFT替代。",
+      "file": "methods/survival_analysis.md",
+      "tags": [
+        "生存分析",
+        "survival",
+        "cox",
+        "kaplan-meier",
+        "删失",
+        "aft",
+        "c-index"
+      ],
+      "contest": [],
+      "problem_type": [
+        "statistical_ml",
+        "prediction"
+      ],
+      "size_bytes": 1421
+    },
+    {
+      "id": "m_timeseries",
+      "category": "methods",
+      "title": "时间序列预测与滚动验证防错卡",
+      "summary": "ARIMA/SARIMA/ETS平稳性检验、Ljung-Box残差白噪声与MASE基线评估。",
+      "file": "methods/time_series_forecast.md",
+      "tags": [
+        "时间序列",
+        "arima",
+        "sarima",
+        "ets",
+        "lstm",
+        "ljung-box",
+        "mase",
+        "rolling"
+      ],
+      "contest": [],
+      "problem_type": [
+        "prediction"
+      ],
+      "size_bytes": 1340
+    },
+    {
+      "id": "m_sensitivity",
+      "category": "methods",
+      "title": "灵敏度分析、Sobol全局分解与蒙特卡洛收敛卡",
+      "summary": "OAT弹性系数、Sobol一阶/总阶方差分解、蒙特卡洛收敛校验与压力测试。",
+      "file": "methods/sensitivity_monte_carlo.md",
+      "tags": [
+        "灵敏度",
+        "敏感性",
+        "sensitivity",
+        "sobol",
+        "蒙特卡洛",
+        "monte carlo",
+        "稳健性",
+        "压力测试"
+      ],
+      "contest": [],
+      "problem_type": [
+        "optimization",
+        "prediction",
+        "differential_equations"
+      ],
+      "size_bytes": 1293
+    },
+    {
+      "id": "c_cumcm",
+      "category": "contests",
+      "title": "CUMCM全国大学生数学建模竞赛评分偏好与写作要点",
+      "summary": "国赛摘要结构、160mm版心、中文代码注释与独立AI使用说明交付要求。",
+      "file": "contests/cumcm.md",
+      "tags": [
+        "cumcm",
+        "国赛",
+        "高教社杯",
+        "摘要",
+        "中文",
+        "160mm"
+      ],
+      "contest": [
+        "cumcm"
+      ],
+      "problem_type": [],
+      "size_bytes": 1590
+    },
+    {
+      "id": "c_mcm_icm",
+      "category": "contests",
+      "title": "MCM/ICM美国大学生数学建模竞赛评分偏好与写作规范",
+      "summary": "Summary Sheet写法、25页限制、159.3mm版心、全英文代码注释与文内AI报告。",
+      "file": "contests/mcm_icm.md",
+      "tags": [
+        "mcm",
+        "icm",
+        "美赛",
+        "summary sheet",
+        "english",
+        "in_paper"
+      ],
+      "contest": [
+        "mcm",
+        "icm"
+      ],
+      "problem_type": [],
+      "size_bytes": 1695
+    },
+    {
+      "id": "c_apmcm",
+      "category": "contests",
+      "title": "APMCM亚太地区大学生数学建模竞赛评分偏好与写作要点",
+      "summary": "亚太赛英文写作、146.3mm窄版心作图字体控制与全英文代码注释规范。",
+      "file": "contests/apmcm.md",
+      "tags": [
+        "apmcm",
+        "亚太赛",
+        "146.3mm",
+        "english",
+        "全英文"
+      ],
+      "contest": [
+        "apmcm"
+      ],
+      "problem_type": [],
+      "size_bytes": 1149
+    },
+    {
+      "id": "p_degeneracy",
+      "category": "pitfalls",
+      "title": "数值退化、刀刃解与约束作弊防范",
+      "summary": "刀刃解1分钟快筛、全零平凡解排查、松弛违约透明披露与独立约束回代。",
+      "file": "pitfalls/numerical_degeneracy.md",
+      "tags": [
+        "退化",
+        "刀刃解",
+        "knife-edge",
+        "松弛",
+        "平凡解",
+        "病态",
+        "回代"
+      ],
+      "contest": [],
+      "problem_type": [
+        "optimization",
+        "differential_equations"
+      ],
+      "size_bytes": 1557
+    },
+    {
+      "id": "p_provenance",
+      "category": "pitfalls",
+      "title": "防硬编码、数据冻结链与可复现纪律",
+      "summary": "原始数据只读、DATA_FREEZE签署、禁止画图脚本硬编码数组与固定随机种子。",
+      "file": "pitfalls/no_hardcoding_provenance.md",
+      "tags": [
+        "硬编码",
+        "data_freeze",
+        "血缘",
+        "可复现",
+        "随机种子",
+        "provenance"
+      ],
+      "contest": [],
+      "problem_type": [],
+      "size_bytes": 1483
+    },
+    {
+      "id": "p_deductions",
+      "category": "pitfalls",
+      "title": "审稿高频扣分点排查清单",
+      "summary": "空话假设、跨问数值矛盾、仿真冒充证明、防御性话术与孤立图表排查。",
+      "file": "pitfalls/review_deductions.md",
+      "tags": [
+        "扣分",
+        "审稿",
+        "防御性",
+        "跨问",
+        "证明",
+        "空话假设",
+        "孤立图表"
+      ],
+      "contest": [],
+      "problem_type": [],
+      "size_bytes": 1618
+    },
+    {
+      "id": "p_latex",
+      "category": "pitfalls",
+      "title": "XeLaTeX编译与排版高频避坑卡",
+      "summary": "英文附录代码缺字、弯引号与转义、矢量图印刷字号>=8pt、长表与WinError 32。",
+      "file": "pitfalls/latex_compile_pitfalls.md",
+      "tags": [
+        "latex",
+        "xelatex",
+        "缺字",
+        "字体",
+        "表格",
+        "overfull",
+        "winerror",
+        "排版"
+      ],
+      "contest": [],
+      "problem_type": [],
+      "size_bytes": 1616
+    }
+  ]
+}

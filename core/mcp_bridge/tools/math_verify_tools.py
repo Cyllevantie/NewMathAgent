@@ -1,0 +1,434 @@
+"""Zero-LLM-cost SymPy equivalence, dimensional algebra, and 500-point property verification tools."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import sympy as sp
+from sympy.parsing.sympy_parser import (
+    convert_xor,
+    implicit_multiplication_application,
+    parse_expr,
+    standard_transformations,
+)
+
+from core.contracts.schemas import utc_now_iso
+from core.mcp_bridge.protocol import ToolSpec
+from core.mcp_bridge.server import MCPBridgeContext
+
+_TRANSFORMS = standard_transformations + (implicit_multiplication_application, convert_xor)
+
+# Base SI + currency exponents: (L, M, T, I, Theta, N, Currency)
+_BASE_UNITS: dict[str, tuple[int, ...]] = {
+    "1": (0, 0, 0, 0, 0, 0, 0),
+    "dimensionless": (0, 0, 0, 0, 0, 0, 0),
+    "rad": (0, 0, 0, 0, 0, 0, 0),
+    "pct": (0, 0, 0, 0, 0, 0, 0),
+    "m": (1, 0, 0, 0, 0, 0, 0),
+    "mm": (1, 0, 0, 0, 0, 0, 0),
+    "cm": (1, 0, 0, 0, 0, 0, 0),
+    "km": (1, 0, 0, 0, 0, 0, 0),
+    "kg": (0, 1, 0, 0, 0, 0, 0),
+    "g": (0, 1, 0, 0, 0, 0, 0),
+    "t": (0, 1, 0, 0, 0, 0, 0),
+    "s": (0, 0, 1, 0, 0, 0, 0),
+    "min": (0, 0, 1, 0, 0, 0, 0),
+    "h": (0, 0, 1, 0, 0, 0, 0),
+    "day": (0, 0, 1, 0, 0, 0, 0),
+    "yr": (0, 0, 1, 0, 0, 0, 0),
+    "a": (0, 0, 0, 1, 0, 0, 0),
+    "k": (0, 0, 0, 0, 1, 0, 0),
+    "mol": (0, 0, 0, 0, 0, 1, 0),
+    "usd": (0, 0, 0, 0, 0, 0, 1),
+    "cny": (0, 0, 0, 0, 0, 0, 1),
+    "rmb": (0, 0, 0, 0, 0, 0, 1),
+    "n": (1, 1, -2, 0, 0, 0, 0),
+    "pa": (-1, 1, -2, 0, 0, 0, 0),
+    "j": (2, 1, -2, 0, 0, 0, 0),
+    "w": (2, 1, -3, 0, 0, 0, 0),
+    "kwh": (2, 1, -2, 0, 0, 0, 0),
+    "hz": (0, 0, -1, 0, 0, 0, 0),
+}
+_ZERO_DIM = (0, 0, 0, 0, 0, 0, 0)
+
+
+def _derivation_index_path(ctx: MCPBridgeContext) -> Path:
+    return ctx.ws.reports_dir / "DERIVATION_INDEX.json"
+
+
+def _stamp_derivation_index(ctx: MCPBridgeContext, eq_id: str, check_name: str, details: dict[str, Any]) -> None:
+    if not eq_id.strip():
+        return
+    idx_path = _derivation_index_path(ctx)
+    data: dict[str, Any] = {"schema_version": 1, "equations": {}}
+    if idx_path.is_file():
+        try:
+            loaded = json.loads(idx_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and isinstance(loaded.get("equations"), dict):
+                data = loaded
+        except (OSError, ValueError):
+            pass
+    entry = data["equations"].setdefault(eq_id, {"eq_id": eq_id, "checks": {}})
+    entry["checks"][check_name] = {**details, "timestamp": utc_now_iso()}
+    entry["sympy_verified"] = bool(
+        all(bool(v.get("verified")) for v in entry["checks"].values())
+    )
+    entry["updated_at"] = utc_now_iso()
+    idx_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = idx_path.with_suffix(".json.tmp")
+    tmp.write_bytes((json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+    os.replace(tmp, idx_path)
+
+
+def _build_local_dict(var_names: list[str], positive: bool = False) -> dict[str, Any]:
+    local: dict[str, Any] = {
+        "pi": sp.pi,
+        "e": sp.E,
+        "E": sp.E,
+        "exp": sp.exp,
+        "log": sp.log,
+        "ln": sp.log,
+        "sqrt": sp.sqrt,
+        "sin": sp.sin,
+        "cos": sp.cos,
+        "tan": sp.tan,
+        "abs": sp.Abs,
+        "Abs": sp.Abs,
+    }
+    for name in var_names:
+        cleaned = str(name).strip()
+        if cleaned:
+            local[cleaned] = sp.Symbol(cleaned, real=True, positive=positive)
+    return local
+
+
+def _parse_math(expr_str: str, var_names: list[str], *, positive: bool = False) -> sp.Expr:
+    local = _build_local_dict(var_names, positive=positive)
+    return parse_expr(str(expr_str), local_dict=local, transformations=_TRANSFORMS)
+
+
+def handle_verify_derivation(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
+    """Verify symbolic algebraic equivalence or differentiation using SymPy + numerical fallback."""
+    eq_id = str(args.get("eq_id") or "").strip()
+    lhs_raw = str(args.get("lhs") or "").strip()
+    rhs_raw = str(args.get("rhs") or "").strip()
+    var_names = [str(v).strip() for v in (args.get("vars") or []) if str(v).strip()]
+    mode = str(args.get("mode") or "equivalence").strip().lower()
+    wrt = str(args.get("wrt") or "").strip()
+    positive = bool(args.get("positive_vars", False))
+
+    if not lhs_raw or not rhs_raw:
+        return {"ok": False, "error": "Both lhs and rhs are required."}
+
+    lhs = _parse_math(lhs_raw, var_names, positive=positive)
+    rhs = _parse_math(rhs_raw, var_names, positive=positive)
+    if mode == "derivative":
+        if not wrt:
+            return {"ok": False, "error": "wrt variable name is required when mode='derivative'."}
+        wrt_sym = _build_local_dict(var_names + [wrt], positive=positive)[wrt]
+        target_lhs = sp.diff(lhs, wrt_sym)
+    else:
+        target_lhs = lhs
+
+    diff_expr = sp.simplify(sp.expand(target_lhs - rhs))
+    verified = diff_expr == 0
+    counterexample: dict[str, Any] | None = None
+
+    free_syms = sorted(diff_expr.free_symbols, key=lambda s: s.name)
+    if not verified and free_syms:
+        rng = np.random.default_rng(42)
+        fn = sp.lambdify(free_syms, diff_expr, modules="numpy")
+        max_abs = 0.0
+        worst_pt: dict[str, float] | None = None
+        for _ in range(32):
+            vals = [float(rng.uniform(0.5, 3.5)) for _ in free_syms]
+            try:
+                out = complex(fn(*vals))
+            except Exception:
+                continue
+            if np.isfinite(out.real) and np.isfinite(out.imag):
+                mag = abs(out)
+                if mag > max_abs:
+                    max_abs = mag
+                    worst_pt = {s.name: round(v, 6) for s, v in zip(free_syms, vals)}
+                    worst_pt["residual"] = round(float(out.real), 8)
+        if max_abs < 1e-9 and worst_pt is not None:
+            verified = True
+        else:
+            counterexample = worst_pt
+    elif not verified:
+        try:
+            num = complex(diff_expr.evalf())
+            if abs(num) < 1e-9:
+                verified = True
+            else:
+                counterexample = {"residual": round(float(num.real), 8)}
+        except Exception:
+            pass
+
+    if verified and eq_id:
+        _stamp_derivation_index(
+            ctx,
+            eq_id,
+            "verify_derivation",
+            {"verified": True, "mode": mode, "lhs": lhs_raw, "rhs": rhs_raw},
+        )
+
+    return {
+        "ok": True,
+        "eq_id": eq_id,
+        "verified": verified,
+        "sympy_verified": verified,
+        "simplified_diff": str(diff_expr),
+        "counterexample": counterexample,
+    }
+
+
+def _add_dim(a: tuple[int, ...], b: tuple[int, ...]) -> tuple[int, ...]:
+    return tuple(x + y for x, y in zip(a, b))
+
+
+def _scale_dim(a: tuple[int, ...], k: int) -> tuple[int, ...]:
+    return tuple(x * k for x in a)
+
+
+def _parse_unit_dim(unit_str: str) -> tuple[int, ...]:
+    raw = str(unit_str or "1").strip().lower()
+    if raw in _BASE_UNITS:
+        return _BASE_UNITS[raw]
+    # Parse compound units such as "kg*m/s^2" via SymPy expression over unit symbols.
+    local = {k: sp.Symbol(f"__u_{k}") for k in _BASE_UNITS if k != "1"}
+    expr = parse_expr(raw.replace("^", "**"), local_dict=local, transformations=standard_transformations)
+    dim_map = {sym: _BASE_UNITS[k] for k, sym in local.items()}
+    return _expr_dim(expr, dim_map)
+
+
+def _expr_dim(expr: sp.Expr, sym_dims: dict[sp.Symbol, tuple[int, ...]]) -> tuple[int, ...]:
+    if expr.is_Number:
+        return _ZERO_DIM
+    if isinstance(expr, sp.Symbol):
+        if expr not in sym_dims:
+            raise ValueError(f"Missing unit for symbol '{expr.name}'")
+        return sym_dims[expr]
+    if isinstance(expr, sp.Add):
+        term_dims = [_expr_dim(arg, sym_dims) for arg in expr.args]
+        first = term_dims[0]
+        for idx, td in enumerate(term_dims[1:], start=1):
+            if td != first:
+                raise ValueError(
+                    f"Dimensional mismatch in sum: term '{expr.args[0]}' has {first}, "
+                    f"but term '{expr.args[idx]}' has {td}"
+                )
+        return first
+    if isinstance(expr, sp.Mul):
+        acc = _ZERO_DIM
+        for arg in expr.args:
+            acc = _add_dim(acc, _expr_dim(arg, sym_dims))
+        return acc
+    if isinstance(expr, sp.Pow):
+        base, exp = expr.args
+        base_dim = _expr_dim(base, sym_dims)
+        exp_dim = _expr_dim(exp, sym_dims)
+        if exp_dim != _ZERO_DIM:
+            raise ValueError(f"Exponent '{exp}' must be dimensionless, got {exp_dim}")
+        if base_dim == _ZERO_DIM:
+            return _ZERO_DIM
+        if exp.is_Integer:
+            return _scale_dim(base_dim, int(exp))
+        if exp.is_Rational:
+            num, den = int(exp.p), int(exp.q)
+            if all((d * num) % den == 0 for d in base_dim):
+                return tuple((d * num) // den for d in base_dim)
+            raise ValueError(f"Fractional power {exp} yields non-integer dimension on {base_dim}")
+        raise ValueError(f"Symbolic exponent '{exp}' applied to dimensional base '{base}'")
+    if expr.func in (sp.exp, sp.log, sp.sin, sp.cos, sp.tan):
+        arg_dim = _expr_dim(expr.args[0], sym_dims)
+        if arg_dim != _ZERO_DIM:
+            raise ValueError(f"Transcendental '{expr.func.__name__}' requires dimensionless input, got {arg_dim}")
+        return _ZERO_DIM
+    if expr.func is sp.Abs:
+        return _expr_dim(expr.args[0], sym_dims)
+    raise ValueError(f"Unsupported expression node for dimensional check: {type(expr).__name__}")
+
+
+def handle_check_dimensions(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
+    """Check dimensional consistency of an expression and optional expected output unit."""
+    eq_id = str(args.get("eq_id") or "").strip()
+    expr_raw = str(args.get("expr") or "").strip()
+    unit_map = args.get("unit_map") or {}
+    expected_unit = str(args.get("expected_unit") or "").strip()
+    if not expr_raw or not isinstance(unit_map, dict):
+        return {"ok": False, "error": "expr and unit_map dict are required."}
+
+    local = _build_local_dict(list(unit_map.keys()))
+    expr = parse_expr(expr_raw, local_dict=local, transformations=_TRANSFORMS)
+    sym_dims = {local[k]: _parse_unit_dim(str(v)) for k, v in unit_map.items()}
+
+    try:
+        actual_dim = _expr_dim(expr, sym_dims)
+    except ValueError as exc:
+        return {"ok": True, "eq_id": eq_id, "verified": False, "error": str(exc)}
+
+    verified = True
+    mismatch = ""
+    if expected_unit:
+        expected_dim = _parse_unit_dim(expected_unit)
+        if actual_dim != expected_dim:
+            verified = False
+            mismatch = f"Expression dimension {actual_dim} does not match expected '{expected_unit}' {expected_dim}"
+
+    if verified and eq_id:
+        _stamp_derivation_index(
+            ctx, eq_id, "check_dimensions", {"verified": True, "dimension": list(actual_dim)}
+        )
+
+    return {
+        "ok": True,
+        "eq_id": eq_id,
+        "verified": verified,
+        "dimension_vector": list(actual_dim),
+        "error": mismatch,
+    }
+
+
+def handle_check_property(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
+    """Sample 500 points inside bounds to verify sign, monotonicity, or convexity and return counterexamples."""
+    eq_id = str(args.get("eq_id") or "").strip()
+    expr_raw = str(args.get("expr") or "").strip()
+    prop = str(args.get("property") or "nonnegative").strip().lower()
+    bounds = args.get("bounds") or {}
+    samples = max(50, min(int(args.get("samples") or 500), 5000))
+
+    if not expr_raw or not isinstance(bounds, dict) or not bounds:
+        return {"ok": False, "error": "expr and non-empty bounds dict {var: [low, high]} are required."}
+
+    var_names = sorted(bounds.keys())
+    expr = _parse_math(expr_raw, var_names)
+    syms = [sp.Symbol(v, real=True) for v in var_names]
+
+    target_expr = expr
+    if prop in ("monotone_increasing", "monotone_decreasing"):
+        wrt_name = str(args.get("wrt") or var_names[0])
+        target_expr = sp.diff(expr, sp.Symbol(wrt_name, real=True))
+    elif prop == "convex":
+        if len(syms) == 1:
+            target_expr = sp.diff(expr, syms[0], 2)
+
+    rng = np.random.default_rng(2026)
+    grid = np.column_stack(
+        [rng.uniform(float(bounds[v][0]), float(bounds[v][1]), size=samples) for v in var_names]
+    )
+
+    counterexample: dict[str, Any] | None = None
+    if prop == "convex" and len(syms) > 1:
+        hess = sp.hessian(expr, syms)
+        hess_fn = sp.lambdify(syms, hess, modules="numpy")
+        for row in grid:
+            mat = np.asarray(hess_fn(*row), dtype=float)
+            min_eig = float(np.min(np.linalg.eigvalsh(0.5 * (mat + mat.T))))
+            if min_eig < -1e-7:
+                counterexample = {v: round(float(val), 6) for v, val in zip(var_names, row)}
+                counterexample["min_hessian_eigenvalue"] = round(min_eig, 8)
+                break
+    else:
+        fn = sp.lambdify(syms, target_expr, modules="numpy")
+        vals = np.asarray(fn(*[grid[:, i] for i in range(len(var_names))]), dtype=float)
+        if vals.ndim == 0:
+            vals = np.full(samples, float(vals))
+        tol = 1e-8
+        if prop in ("nonnegative", "monotone_increasing", "convex"):
+            bad = np.where(vals < -tol)[0]
+        elif prop == "positive":
+            bad = np.where(vals <= tol)[0]
+        elif prop in ("nonpositive", "monotone_decreasing"):
+            bad = np.where(vals > tol)[0]
+        else:
+            return {"ok": False, "error": f"Unsupported property: {prop!r}"}
+        if bad.size > 0:
+            idx = int(bad[0])
+            counterexample = {v: round(float(grid[idx, i]), 6) for i, v in enumerate(var_names)}
+            counterexample["evaluated"] = round(float(vals[idx]), 8)
+
+    verified = counterexample is None
+    if verified and eq_id:
+        _stamp_derivation_index(
+            ctx, eq_id, f"check_property:{prop}", {"verified": True, "samples": samples}
+        )
+
+    return {
+        "ok": True,
+        "eq_id": eq_id,
+        "property": prop,
+        "samples": samples,
+        "verified": verified,
+        "counterexample": counterexample,
+    }
+
+
+def get_tool_specs() -> list[ToolSpec]:
+    """Return MCP ToolSpecs for verify_derivation, check_dimensions, and check_property."""
+    return [
+        ToolSpec(
+            name="verify_derivation",
+            description="Verify symbolic equation equivalence or differentiation via SymPy and stamp DERIVATION_INDEX.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "eq_id": {"type": "string"},
+                    "lhs": {"type": "string"},
+                    "rhs": {"type": "string"},
+                    "vars": {"type": "array", "items": {"type": "string"}},
+                    "mode": {"type": "string", "enum": ["equivalence", "derivative"], "default": "equivalence"},
+                    "wrt": {"type": "string"},
+                    "positive_vars": {"type": "boolean", "default": False},
+                },
+                "required": ["lhs", "rhs"],
+            },
+            handler=handle_verify_derivation,
+            is_write=True,
+            lock_key_fn=lambda _a: "derivation_index",
+        ),
+        ToolSpec(
+            name="check_dimensions",
+            description="Check dimensional consistency of a formula given a variable unit map.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "eq_id": {"type": "string"},
+                    "expr": {"type": "string"},
+                    "unit_map": {"type": "object"},
+                    "expected_unit": {"type": "string"},
+                },
+                "required": ["expr", "unit_map"],
+            },
+            handler=handle_check_dimensions,
+            is_write=True,
+            lock_key_fn=lambda _a: "derivation_index",
+        ),
+        ToolSpec(
+            name="check_property",
+            description="Sample 500 points inside variable bounds to verify sign, monotonicity, or convexity.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "eq_id": {"type": "string"},
+                    "expr": {"type": "string"},
+                    "property": {
+                        "type": "string",
+                        "enum": ["nonnegative", "positive", "nonpositive", "monotone_increasing", "monotone_decreasing", "convex"],
+                    },
+                    "bounds": {"type": "object"},
+                    "wrt": {"type": "string"},
+                    "samples": {"type": "integer", "default": 500},
+                },
+                "required": ["expr", "property", "bounds"],
+            },
+            handler=handle_check_property,
+            is_write=True,
+            lock_key_fn=lambda _a: "derivation_index",
+        ),
+    ]

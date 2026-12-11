@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="themes.css" />
+<style>@page { size: 160mm 62mm; margin: 0; }</style>
+</head>
+<body data-palette="blue">
+  <div class="canvas">
+    <div class="title-bar">
+      <span>总体建模技术路线图</span>
+      <span class="subtitle">roadmap-pipeline</span>
+    </div>
+    <div class="row">
+    <div class="node">
+      <div class="node-title">阶段一：数据与机理</div>
+      <div class="node-body">数据清洗、特征对齐与约束提炼</div>
+      <div class="math-chip">X_clean, C_hard</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">阶段二：核心建模</div>
+      <div class="node-body">主机理模型与多目标耦合推导</div>
+      <div class="math-chip">min J(x) s.t. g(x)<=0</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">阶段三：精确求解</div>
+      <div class="node-body">混合整数与启发式分层求解验证</div>
+      <div class="math-chip">MIPGap < 0.5%</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node highlight">
+      <div class="node-title">阶段四：稳健决策</div>
+      <div class="node-body">敏感性扰动、压力测试与政策落地</div>
+      <div class="math-chip">Delta_Y / Delta_p</div>
+    </div>
+    </div>
+    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+  </div>
+</body>
+</html>

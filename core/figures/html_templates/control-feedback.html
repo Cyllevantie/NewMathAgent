@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="themes.css" />
+<style>@page { size: 160mm 62mm; margin: 0; }</style>
+</head>
+<body data-palette="blue">
+  <div class="canvas">
+    <div class="title-bar">
+      <span>闭环反馈控制与预测控制 (MPC) 框图</span>
+      <span class="subtitle">control-feedback</span>
+    </div>
+    <div class="row">
+    <div class="node">
+      <div class="node-title">参考轨迹 r(t)</div>
+      <div class="node-body">目标设定值与安全边界约束</div>
+      <div class="math-chip">y_min <= y <= y_max</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">滚动优化控制器</div>
+      <div class="node-body">预测时域 N_p 内极小化跟踪误差</div>
+      <div class="math-chip">min sum ||y-r||^2 + ||du||^2</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">受控对象机理</div>
+      <div class="node-body">状态空间演化与外部扰动输入</div>
+      <div class="math-chip">x_{t+1} = Ax_t + Bu_t + w_t</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node highlight">
+      <div class="node-title">观测与状态估计</div>
+      <div class="node-body">Kalman 滤波反馈修正状态误差</div>
+      <div class="math-chip">x_hat_{t|t}</div>
+    </div>
+    </div>
+    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+  </div>
+</body>
+</html>

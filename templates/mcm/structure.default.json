@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "profile": "template_default_mcm",
+  "template": "mcm",
+  "team_number": "0000000",
+  "problem_chosen": "auto",
+  "contest_year": "2026",
+  "language": "en",
+  "report_language": "zh",
+  "numbering": "arabic",
+  "figure_width_mm": 150.0,
+  "figure_half_width_mm": 74.0,
+  "publication": "config/publication.mcm-icm-2026.json",
+  "submission": {
+    "paper_name": "{team}.pdf",
+    "single_pdf": true
+  },
+  "page_markers": {
+    "summary": [
+      "Summary"
+    ],
+    "contents": [
+      "Contents"
+    ],
+    "body": [
+      "1 Introduction",
+      "1. Introduction"
+    ],
+    "references": [
+      "References"
+    ],
+    "appendix": [
+      "Appendix"
+    ],
+    "ai_statement": [
+      "Report on Use of AI"
+    ]
+  },
+  "structure": {
+    "order": [
+      "title",
+      "summary",
+      "contents",
+      "introduction",
+      "assumptions",
+      "notations",
+      "model",
+      "letter",
+      "evaluation",
+      "references",
+      "appendix",
+      "ai_statement"
+    ],
+    "disabled": [
+      "letter",
+      "appendix"
+    ],
+    "supplement": [],
+    "problem_count_source": "auto"
+  }
+}

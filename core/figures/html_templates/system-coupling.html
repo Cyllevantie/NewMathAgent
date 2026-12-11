@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="themes.css" />
+<style>@page { size: 160mm 62mm; margin: 0; }</style>
+</head>
+<body data-palette="blue">
+  <div class="canvas">
+    <div class="title-bar">
+      <span>多子问题跨尺度耦合与反馈传递图</span>
+      <span class="subtitle">system-coupling</span>
+    </div>
+    <div class="row">
+    <div class="node">
+      <div class="node-title">子问题一输出</div>
+      <div class="node-body">机理参数标定与基准状态量</div>
+      <div class="math-chip">results/q1.json</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">子问题二耦合</div>
+      <div class="node-body">嵌入 Q1 参数求解最优调度策略</div>
+      <div class="math-chip">results/q2.json</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">子问题三扩展</div>
+      <div class="node-body">引入不确定性与多场景动态鲁棒</div>
+      <div class="math-chip">results/q3.json</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node highlight">
+      <div class="node-title">全局一致性校核</div>
+      <div class="node-body">跨问单位、守恒与摘要真值对齐</div>
+      <div class="math-chip">registry.json</div>
+    </div>
+    </div>
+    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,224 @@
+"""Unit-filtered stdio MCP server with 8-worker read pool and per-resource write locks."""
+
+from __future__ import annotations
+
+import asyncio
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any, Iterable
+
+import mcp.types as types
+from mcp.server.lowlevel import Server
+from mcp.server.stdio import stdio_server
+
+from core.contracts.app_paths import AppPaths
+from core.mcp_bridge.protocol import MAX_TOOLS_PER_UNIT, UNIT_TOOL_ALLOWLIST, ToolSpec, json_result
+from core.workspace.paths import WorkspacePaths
+
+READ_POOL_WORKERS = 8
+
+
+class MCPBridgeContext:
+    """Shared execution context injected into every MCP tool handler."""
+
+    def __init__(
+        self,
+        *,
+        unit: str,
+        workspace_root: Path | str,
+        app_paths: AppPaths | None = None,
+    ) -> None:
+        self.unit = unit
+        self.ws = WorkspacePaths(workspace_root)
+        self.app_paths = app_paths or AppPaths.default()
+        self._meta_lock = threading.Lock()
+        self._write_locks: dict[str, threading.Lock] = {}
+
+    def lock_for(self, key: str) -> threading.Lock:
+        """Return a stable mutex for one logical write target path or ledger key."""
+        with self._meta_lock:
+            lock = self._write_locks.get(key)
+            if lock is None:
+                lock = threading.Lock()
+                self._write_locks[key] = lock
+            return lock
+
+
+class MCPBridgeServer:
+    """Single-process stdio MCP bridge exposing strictly the active unit's allowlisted tools."""
+
+    def __init__(
+        self,
+        *,
+        unit: str,
+        workspace_root: Path | str,
+        tools: Iterable[ToolSpec],
+        app_paths: AppPaths | None = None,
+    ) -> None:
+        normalized_unit = unit if unit == "assistant" else unit.upper()
+        if normalized_unit not in UNIT_TOOL_ALLOWLIST:
+            raise ValueError(
+                f"Unknown MCP unit {unit!r}; expected one of {sorted(UNIT_TOOL_ALLOWLIST.keys())}"
+            )
+        self.unit = normalized_unit
+        self.allowlist = UNIT_TOOL_ALLOWLIST[self.unit]
+        self.ctx = MCPBridgeContext(unit=self.unit, workspace_root=workspace_root, app_paths=app_paths)
+        self._read_pool = ThreadPoolExecutor(max_workers=READ_POOL_WORKERS, thread_name_prefix="mcp-ro")
+
+        catalog = {spec.name: spec for spec in tools}
+        self._active_tools: dict[str, ToolSpec] = {}
+        for name in self.allowlist:
+            if name in catalog:
+                self._active_tools[name] = catalog[name]
+
+        assert len(self._active_tools) <= MAX_TOOLS_PER_UNIT, (
+            f"Active tool count {len(self._active_tools)} exceeds hard limit {MAX_TOOLS_PER_UNIT}"
+        )
+
+        self.server = Server(
+            f"nma-{self.unit.lower()}",
+            on_list_tools=self._handle_list_tools,
+            on_call_tool=self._handle_call_tool,
+        )
+
+    @property
+    def active_tool_names(self) -> list[str]:
+        """Return the ordered list of exposed tool names for this unit."""
+        return list(self._active_tools.keys())
+
+    async def _handle_list_tools(
+        self, _ctx: Any, _params: Any
+    ) -> types.ListToolsResult:
+        return types.ListToolsResult(
+            tools=[spec.to_mcp_tool() for spec in self._active_tools.values()]
+        )
+
+    async def _handle_call_tool(
+        self, _ctx: Any, params: types.CallToolRequestParams
+    ) -> types.CallToolResult:
+        name = params.name
+        arguments = dict(params.arguments or {})
+        return await self.dispatch_tool(name, arguments)
+
+    async def dispatch_tool(self, name: str, arguments: dict[str, Any]) -> types.CallToolResult:
+        """Execute an allowlisted tool on the read pool or serialized write lock."""
+        spec = self._active_tools.get(name)
+        if spec is None:
+            return json_result(
+                {"ok": False, "error": f"Tool '{name}' is not allowlisted for unit '{self.unit}'."},
+                is_error=True,
+            )
+
+        def _invoke() -> types.CallToolResult:
+            try:
+                if spec.is_write:
+                    key = spec.lock_key_fn(arguments) if spec.lock_key_fn else f"tool:{spec.name}"
+                    with self.ctx.lock_for(key):
+                        raw = spec.handler(self.ctx, arguments)
+                else:
+                    raw = spec.handler(self.ctx, arguments)
+            except Exception as exc:
+                return json_result(
+                    {"ok": False, "tool": spec.name, "error": f"{exc.__class__.__name__}: {exc}"},
+                    is_error=True,
+                )
+            if isinstance(raw, types.CallToolResult):
+                return raw
+            if isinstance(raw, dict):
+                return json_result(raw, is_error=not bool(raw.get("ok", True)))
+            return json_result({"ok": True, "result": raw})
+
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(self._read_pool, _invoke)
+
+    async def run_stdio(self) -> None:
+        """Run the MCP server over standard input/output until EOF."""
+        try:
+            async with stdio_server() as (read_stream, write_stream):
+                await self.server.run(
+                    read_stream,
+                    write_stream,
+                    self.server.create_initialization_options(),
+                )
+        finally:
+            self.close()
+
+    def close(self) -> None:
+        """Release the internal read thread pool."""
+        self._read_pool.shutdown(wait=False)
+
+
+def _discover_registered_tools() -> list[ToolSpec]:
+    """Collect tool descriptors from all available tool modules."""
+    collected: list[ToolSpec] = []
+    module_names = (
+        "core.mcp_bridge.tools.bg_task_tools",
+        "core.mcp_bridge.tools.math_verify_tools",
+        "core.mcp_bridge.tools.literature_tools",
+        "core.mcp_bridge.tools.data_fact_tools",
+        "core.mcp_bridge.tools.latex_build_tools",
+        "core.mcp_bridge.tools.figure_studio_tools",
+        "core.mcp_bridge.tools.hotpatch_tools",
+    )
+    for mod_name in module_names:
+        try:
+            mod = __import__(mod_name, fromlist=["get_tool_specs"])
+        except ModuleNotFoundError:
+            continue
+        getter = getattr(mod, "get_tool_specs", None)
+        if callable(getter):
+            collected.extend(getter())
+    return collected
+
+
+def create_bridge_server(
+    *,
+    unit: str,
+    workspace_root: Path | str,
+    app_paths: AppPaths | None = None,
+    extra_tools: Iterable[ToolSpec] | None = None,
+) -> MCPBridgeServer:
+    """Instantiate an MCPBridgeServer wired with all registered domain tools filtered for `unit`."""
+    specs = _discover_registered_tools()
+    if extra_tools:
+        specs.extend(extra_tools)
+    return MCPBridgeServer(
+        unit=unit,
+        workspace_root=workspace_root,
+        tools=specs,
+        app_paths=app_paths,
+    )
+
+
+def build_zcode_mcp_entry(
+    *,
+    unit: str,
+    workspace_root: Path | str,
+    python_exe: str | None = None,
+    app_paths: AppPaths | None = None,
+) -> dict[str, Any]:
+    """Build the single stdio MCP server entry injected into ZCode's isolated cli/config.json."""
+    paths = app_paths or AppPaths.default()
+    normalized_unit = unit if unit == "assistant" else unit.upper()
+    if normalized_unit not in UNIT_TOOL_ALLOWLIST:
+        raise ValueError(f"Invalid unit for MCP entry: {unit!r}")
+    return {
+        f"nma_{normalized_unit.lower()}": {
+            "type": "stdio",
+            "command": python_exe or sys.executable,
+            "args": [
+                "-m",
+                "core.mcp_bridge",
+                "--unit",
+                normalized_unit,
+                "--workspace",
+                str(Path(workspace_root).resolve()),
+            ],
+            "cwd": str(paths.root.resolve()),
+            "env": {"PYTHONUTF8": "1"},
+            "enabled": True,
+            "alwaysLoad": True,
+        }
+    }

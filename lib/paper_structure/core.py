@@ -16,10 +16,30 @@ import json
 import re
 from pathlib import Path
 
-TEMPLATES_REL = Path("skills/9Paper-writing/templates")
+TEMPLATES_REL = Path("templates")
+APP_TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "templates"
 PROFILE_REL = Path("runtime/effective_profile.json")
 INTAKE_REL = Path("reports/INTAKE.json")
 ANALYSIS_REL = Path("reports/ANALYSIS_MODELING_REPORT.md")
+
+
+def _templates_base(root: Path) -> Path:
+    local = Path(root) / TEMPLATES_REL
+    if local.is_dir():
+        return local
+    if APP_TEMPLATES_DIR.is_dir():
+        return APP_TEMPLATES_DIR
+    return local
+
+
+def _template_pkg_dir(root: Path, template: str) -> Path:
+    return _templates_base(root) / template
+
+
+def _template_latex_dir(root: Path, template: str) -> Path:
+    pkg = _template_pkg_dir(root, template)
+    latex_sub = pkg / "latex"
+    return latex_sub if latex_sub.is_dir() else pkg
 
 PAGE_KINDS = {"cover", "summary", "abstract", "contents", "body", "references",
               "ai_statement", "appendix"}
@@ -80,16 +100,17 @@ def resolve_template(root: Path, template: str | None, profile_path: Path | None
         data = _load_json(Path(profile_path), "profile")
         if isinstance(data.get("template"), str) and data["template"]:
             return data["template"]
-    found = sorted((Path(root) / TEMPLATES_REL).glob("*/*/roles.json"))
+    base = _templates_base(root)
+    found = sorted(list(base.glob("*/roles.json")) + list(base.glob("*/*/roles.json")))
     if len(found) == 1:
-        return found[0].parent.relative_to(Path(root) / TEMPLATES_REL).as_posix()
+        return found[0].parent.relative_to(base).as_posix()
     if not found:
-        raise StructureError(f"{TEMPLATES_REL} 下没有任何 roles.json", 2)
+        raise StructureError(f"{base} 下没有任何 roles.json", 2)
     raise StructureError("有多个模板族，必须显式指定 --template", 2)
 
 
 def load_roles(root: Path, template: str):
-    path = Path(root) / TEMPLATES_REL / template / "roles.json"
+    path = _template_pkg_dir(root, template) / "roles.json"
     data = _load_json(path, "模板 roles.json", 2)
     if data.get("schema_version") != 1:
         raise StructureError("roles.json 的 schema_version 必须是 1", 2)
@@ -129,7 +150,7 @@ def load_profile(root: Path, template: str, profile_path: Path | None):
             # 显式给了 profile 却不存在：不静默回退（否则调用方以为读到了）
             raise StructureError(f"profile 不存在：{path}", 2)
     else:
-        path = Path(root) / TEMPLATES_REL / template / "structure.default.json"
+        path = _template_pkg_dir(root, template) / "structure.default.json"
         data = _load_json(path, "模板 structure.default.json", 2)
         source = "template-default"
     if data.get("schema_version") != 1:
@@ -373,7 +394,7 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
     order = list(structure["order"])
     disabled = list(structure.get("disabled") or [])
     supplement = list(structure.get("supplement") or [])
-    template_dir = Path(root) / TEMPLATES_REL / template
+    template_dir = _template_latex_dir(root, template)
 
     resolved = resolve_problem_count(root, profile, roles)
     problem_count = resolved["problem_count"]
@@ -480,7 +501,7 @@ def build_plan(root: Path, template: str, roles_doc: dict, profile: dict, profil
         "team_number": profile.get("team_number"),
         "problem_chosen": chosen["problem_chosen"],
         "problem_chosen_source": chosen["problem_chosen_source"],
-        "template_roles_sha256": sha256_file(template_dir / "roles.json"),
+        "template_roles_sha256": sha256_file(_template_pkg_dir(root, template) / "roles.json"),
         "title": None,
         "title_source": "unset",
         "keywords": None,

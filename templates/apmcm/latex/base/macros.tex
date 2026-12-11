@@ -1,0 +1,105 @@
+% English paper macros shared by APMCM and MCM/ICM templates.
+
+\newcommand{\papertitle}[1]{\gdef\ThePaperTitle{#1}}
+\newcommand{\ThePaperTitle}{}
+
+\newenvironment{tableblock}%
+  {\begin{center}\begin{minipage}{\textwidth}\centering}%
+  {\end{minipage}\end{center}}
+
+% #1 optional width, #2 figure file without .pdf, #3 caption, #4 label
+\newcommand{\paperfigure}[4][\textwidth]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=#1]{figures/#2.pdf}
+    \caption{#3}
+    \label{fig:#4}
+  \end{figure}
+}
+
+% Like \paperfigure, but placed exactly where it is written.  Used for the
+% appendix figures so each figure stays with its own subsection heading.
+\newcommand{\paperfigurehere}[4][\textwidth]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=#1]{figures/#2.pdf}
+    \caption{#3}
+    \label{fig:#4}
+  \end{figure}
+}
+
+% #1 optional width, #2 figure file, #3 caption (not numbered)
+\newcommand{\appfigure}[3][0.92\textwidth]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=#1]{figures/#2.pdf}
+    \caption*{#3}
+  \end{figure}
+}
+
+% #1 left file, #2 left caption, #3 left label
+% #4 right file, #5 right caption, #6 right label
+\newcommand{\paperfigurepair}[6]{%
+  \begin{figure}[htbp]
+    \centering
+    \begin{minipage}[t]{0.49\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{figures/#1.pdf}
+      \caption{#2}\label{fig:#3}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.49\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{figures/#4.pdf}
+      \caption{#5}\label{fig:#6}
+    \end{minipage}
+  \end{figure}
+}
+
+% #1 table title, #2 column spec, #3 header row, #4 body rows
+% ``\threelinelinetable`` is kept as a compatibility alias for early
+% English drafts; both names must produce the same three-line table.
+\newcommand{\threelinetable}[4]{%
+  \begin{tableblock}
+    {\normalsize\bfseries #1}\par
+    \vspace{0.5em}
+    \begin{tabular}{#2}
+      \toprule
+      #3 \\
+      \midrule
+      #4 \\
+      \bottomrule
+    \end{tabular}
+  \end{tableblock}
+}
+\let\threelinelinetable\threelinetable
+
+% Half-width table for two isomorphic tables in one float; pair with \hfill.
+% #1 table title (include the "Table N" prefix).
+\newenvironment{papertablehalf}[1]{%
+  \begin{minipage}[t]{0.49\textwidth}%
+    \centering
+    {\normalsize\bfseries #1}\par\vspace{0.5em}%
+    \small\setlength{\tabcolsep}{2pt}%
+}{%
+  \end{minipage}%
+}
+
+\newcommand{\referencesen}{%
+  \input{references}%
+}
+
+\newif\ifCountedLastPageMarked
+\newcommand{\markcountedlastpage}{%
+  \ifCountedLastPageMarked\else
+    \global\CountedLastPageMarkedtrue
+    \label{CountedLastPage}%
+  \fi
+}
+\AtEndDocument{\markcountedlastpage}
+
+\newcommand{\aireport}{%
+  \markcountedlastpage
+  \clearpage
+  \pagestyle{empty}%
+  \section*{Report on Use of AI}%
+}

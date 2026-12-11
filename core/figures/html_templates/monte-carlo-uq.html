@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="themes.css" />
+<style>@page { size: 160mm 62mm; margin: 0; }</style>
+</head>
+<body data-palette="blue">
+  <div class="canvas">
+    <div class="title-bar">
+      <span>蒙特卡洛不确定性传播与收敛流程图</span>
+      <span class="subtitle">monte-carlo-uq</span>
+    </div>
+    <div class="row">
+    <div class="node">
+      <div class="node-title">输入分布拟合</div>
+      <div class="node-body">历史数据 KS 检验标定边缘分布与相关</div>
+      <div class="math-chip">theta ~ F_hat</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">拉丁超立方采样</div>
+      <div class="node-body">固定随机种子生成 N 组独立情景</div>
+      <div class="math-chip">N = 100 -> 5000</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node">
+      <div class="node-title">批量机理传播</div>
+      <div class="node-body">向量化并行求解输出目标分布</div>
+      <div class="math-chip">Y^(k) = M(theta^(k))</div>
+    </div>
+    <div class="arrow">&#8594;</div>
+    <div class="node highlight">
+      <div class="node-title">收敛与尾部分析</div>
+      <div class="node-body">均值/95%分位漂移 < 1% 与 VaR/CVaR</div>
+      <div class="math-chip">CVaR_0.95</div>
+    </div>
+    </div>
+    <div class="footer-note">注：图中符号与数值口径与正文推导账本及冻结结果保持一致。</div>
+  </div>
+</body>
+</html>
