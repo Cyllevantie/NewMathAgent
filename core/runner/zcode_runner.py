@@ -1,0 +1,479 @@
+"""Pure ZCode CLI executor with isolated home materialization and stream-json parsing."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import threading
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Mapping
+
+from core.contracts.app_paths import AppPaths
+from core.contracts.schemas import ProxyConfig
+from core.runner.awake_clock import AwakeClock
+from core.runner.profile_router import EngineMode, ResolvedUnitRoute, apply_proxy_env
+from core.runner.stream_parser import ParsedStreamEvent, parse_stream_event
+from core.runner.task_registry import terminate_pid_tree
+
+DEFAULT_DISALLOWED_TOOLS: tuple[str, ...] = ("AskUserQuestion", "EnterPlanMode", "ExitPlanMode")
+
+
+@dataclass(frozen=True)
+class RuntimeDetection:
+    """Resolved ZCode runtime command, mode, and companion builtin provider config path."""
+
+    command: list[str]
+    engine_mode: EngineMode
+    builtin_provider_config: Path | None
+    source: str
+
+
+@dataclass(frozen=True)
+class IsolatedHomeFiles:
+    """Paths and environment variables materialized for one isolated ZCode execution home."""
+
+    home_dir: Path
+    provider_config_path: Path
+    cli_config_path: Path
+    env_overrides: dict[str, str]
+
+
+@dataclass
+class TurnResult:
+    """Aggregated outcome of one ZCode turn or resumed turn."""
+
+    exit_code: int
+    session_id: str
+    home_dir: Path
+    engine_mode: EngineMode
+    response_text: str
+    elapsed_s: float
+    timed_out: bool = False
+    failed: bool = False
+    error_message: str = ""
+    context_used: int = 0
+    context_window: int = 0
+    events: list[ParsedStreamEvent] = field(default_factory=list)
+    stderr_tail: str = ""
+
+
+def _find_node_executable() -> str:
+    return shutil.which("node.exe") or shutil.which("node") or "node"
+
+
+def detect_zcode_runtime(
+    app_paths: AppPaths | None = None,
+    env: Mapping[str, str] | None = None,
+) -> RuntimeDetection:
+    """Resolve ZCode CLI in order: WEBDRIVER_ZCODE -> embedded custom bundle -> system stock CLI."""
+    paths = app_paths or AppPaths.default()
+    environ = env if env is not None else os.environ
+
+    override = str(environ.get("WEBDRIVER_ZCODE") or "").strip()
+    if override:
+        override_path = Path(override)
+        mode_override = str(environ.get("NMA_ZCODE_ENGINE_MODE") or "").strip().lower()
+        is_custom = mode_override == "custom" or "zcode-nma" in override_path.name.lower()
+        mode: EngineMode = "custom" if is_custom else "stock_fallback"
+        cmd = [_find_node_executable(), str(override_path)] if override_path.suffix.lower() in (".cjs", ".mjs", ".js") else [str(override_path)]
+        builtin = paths.builtin_provider_config if paths.builtin_provider_config.is_file() else None
+        return RuntimeDetection(command=cmd, engine_mode=mode, builtin_provider_config=builtin, source="env:WEBDRIVER_ZCODE")
+
+    if paths.custom_zcode_entry.is_file():
+        builtin = paths.builtin_provider_config if paths.builtin_provider_config.is_file() else None
+        return RuntimeDetection(
+            command=[_find_node_executable(), str(paths.custom_zcode_entry)],
+            engine_mode="custom",
+            builtin_provider_config=builtin,
+            source="embedded:zcode-nma.cjs",
+        )
+
+    stock = shutil.which("zcode.cmd") or shutil.which("zcode.exe") or shutil.which("zcode")
+    if stock:
+        builtin = paths.builtin_provider_config if paths.builtin_provider_config.is_file() else None
+        return RuntimeDetection(
+            command=[stock],
+            engine_mode="stock_fallback",
+            builtin_provider_config=builtin,
+            source="system:stock-zcode",
+        )
+
+    raise FileNotFoundError(
+        "No ZCode runtime found: expected runtime/zcode-custom/zcode-nma.cjs, WEBDRIVER_ZCODE, or system zcode CLI."
+    )
+
+
+def _atomic_write_json(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def materialize_isolated_home(
+    home_dir: Path,
+    route: ResolvedUnitRoute,
+    api_key: str,
+    *,
+    builtin_provider_config: Path | None = None,
+    mcp_servers: dict[str, Any] | None = None,
+    disallowed_tools: tuple[str, ...] | list[str] | None = None,
+    proxy: ProxyConfig | None = None,
+) -> IsolatedHomeFiles:
+    """Write isolated provider_config.json and cli/config.json under one run-scoped home directory."""
+    resolved_home = home_dir.resolve()
+    provider_path = resolved_home / ".zcode" / "v2" / "provider_config.json"
+    cli_path = resolved_home / ".zcode" / "cli" / "config.json"
+
+    provider_id = route.provider.id or "primary"
+    model_id = route.provider.model_id
+    if not model_id:
+        raise ValueError("ProviderConfig.model_id must be non-empty before running ZCode.")
+
+    provider_config = {
+        "schemaVersion": 1,
+        "config": {
+            "providerConfigRules": {
+                "providerRules": [
+                    {
+                        "providerId": provider_id,
+                        "providerName": provider_id,
+                        "config": {
+                            "group": "standard-personal",
+                            "access": {"type": "api-key", "apiKey": api_key},
+                            "api": {
+                                "type": route.provider.api_type,
+                                "baseUrl": route.provider.base_url.rstrip("/"),
+                            },
+                            "personalModelIds": [model_id],
+                        },
+                    }
+                ]
+            },
+            "modelConfigRules": {
+                # Use sparse providerModelRules bucket; manualProviderModelRules requires full strict fields.
+                "providerModelRules": [
+                    {
+                        "providerId": provider_id,
+                        "modelId": model_id,
+                        "config": {
+                            "properties": {
+                                "contextWindow": route.effective_context_window,
+                                "inputFormat": {
+                                    "supportsText": True,
+                                    "supportsImage": True,
+                                    "supportsPdf": True,
+                                },
+                            }
+                        },
+                    }
+                ],
+                "manualProviderModelRules": [],
+            },
+            "defaultModelSelection": {
+                "providerId": provider_id,
+                "modelId": model_id,
+                "options": {"reasoningLevel": route.effort.effective},
+            },
+        },
+    }
+    _atomic_write_json(provider_path, provider_config)
+
+    tools_denied = list(disallowed_tools if disallowed_tools is not None else DEFAULT_DISALLOWED_TOOLS)
+    compact_dict = route.compact.model_dump(by_alias=True, mode="json")
+    cli_config: dict[str, Any] = {
+        "features": {
+            "compact": bool(route.compact.enabled),
+            "mcp": bool(mcp_servers),
+            "subagent": False,
+            "memory": False,
+            "skill": False,
+        },
+        "compact": compact_dict,
+        "memory": {"use": False},
+        "plugins": {"enabled": False},
+        "skills": {"enabled": False},
+        "hooks": {"enabled": False},
+        "modelStream": {"idleTimeoutMs": 600_000},
+        "permission": {"disallowedTools": tools_denied},
+    }
+    if mcp_servers:
+        normalized_mcp: dict[str, Any] = {}
+        for name, spec in mcp_servers.items():
+            entry = dict(spec)
+            entry.setdefault("enabled", True)
+            entry.setdefault("alwaysLoad", True)
+            normalized_mcp[name] = entry
+        cli_config["mcp"] = {"servers": normalized_mcp}
+    _atomic_write_json(cli_path, cli_config)
+
+    # ZCODE_DATA_BASE_DIR must point to the isolated home root itself because ZCode appends .zcode/.
+    env_overrides: dict[str, str] = {
+        "HOME": str(resolved_home),
+        "USERPROFILE": str(resolved_home),
+        "ZCODE_DATA_BASE_DIR": str(resolved_home),
+        "ZCODE_PERSONAL_PROVIDER_CONFIG_FILE": str(provider_path),
+        "PYTHONUTF8": "1",
+    }
+    if builtin_provider_config and builtin_provider_config.is_file():
+        env_overrides["ZCODE_BUILTIN_PROVIDER_CONFIG_FILE"] = str(builtin_provider_config.resolve())
+    if proxy is not None:
+        env_overrides = apply_proxy_env(env_overrides, proxy)
+
+    return IsolatedHomeFiles(
+        home_dir=resolved_home,
+        provider_config_path=provider_path,
+        cli_config_path=cli_path,
+        env_overrides=env_overrides,
+    )
+
+
+class ZCodeRunner:
+    """Run fresh or resumed turns against the ZCode CLI with isolated state and live event streaming."""
+
+    def __init__(self, app_paths: AppPaths | None = None, env: Mapping[str, str] | None = None) -> None:
+        self.app_paths = app_paths or AppPaths.default()
+        self.detection = detect_zcode_runtime(self.app_paths, env=env)
+
+    @property
+    def engine_mode(self) -> EngineMode:
+        return self.detection.engine_mode
+
+    def run_turn(
+        self,
+        *,
+        prompt: str,
+        work_dir: Path,
+        route: ResolvedUnitRoute,
+        api_key: str,
+        home_dir: Path | None = None,
+        mcp_servers: dict[str, Any] | None = None,
+        disallowed_tools: tuple[str, ...] | list[str] | None = None,
+        proxy: ProxyConfig | None = None,
+        timeout_s: float = 1_800.0,
+        on_event: Callable[[ParsedStreamEvent], None] | None = None,
+        extra_env: Mapping[str, str] | None = None,
+    ) -> TurnResult:
+        """Start a fresh ZCode session turn in an isolated home directory."""
+        target_home = home_dir or (work_dir.parent / ".workspace" / "_tmp" / "zcode_home" / f"run_{uuid.uuid4().hex[:10]}")
+        return self._execute(
+            prompt=prompt,
+            work_dir=work_dir,
+            route=route,
+            api_key=api_key,
+            home_dir=target_home,
+            session_id=None,
+            mcp_servers=mcp_servers,
+            disallowed_tools=disallowed_tools,
+            proxy=proxy,
+            timeout_s=timeout_s,
+            on_event=on_event,
+            extra_env=extra_env,
+        )
+
+    def resume_turn(
+        self,
+        *,
+        session_id: str,
+        delta_prompt: str,
+        work_dir: Path,
+        route: ResolvedUnitRoute,
+        api_key: str,
+        home_dir: Path,
+        mcp_servers: dict[str, Any] | None = None,
+        disallowed_tools: tuple[str, ...] | list[str] | None = None,
+        proxy: ProxyConfig | None = None,
+        timeout_s: float = 1_800.0,
+        on_event: Callable[[ParsedStreamEvent], None] | None = None,
+        extra_env: Mapping[str, str] | None = None,
+    ) -> TurnResult:
+        """Resume an existing ZCode session by ID within its materialized isolated home."""
+        if not session_id.strip():
+            raise ValueError("session_id must be non-empty for resume_turn.")
+        return self._execute(
+            prompt=delta_prompt,
+            work_dir=work_dir,
+            route=route,
+            api_key=api_key,
+            home_dir=home_dir,
+            session_id=session_id.strip(),
+            mcp_servers=mcp_servers,
+            disallowed_tools=disallowed_tools,
+            proxy=proxy,
+            timeout_s=timeout_s,
+            on_event=on_event,
+            extra_env=extra_env,
+        )
+
+    def _execute(
+        self,
+        *,
+        prompt: str,
+        work_dir: Path,
+        route: ResolvedUnitRoute,
+        api_key: str,
+        home_dir: Path,
+        session_id: str | None,
+        mcp_servers: dict[str, Any] | None,
+        disallowed_tools: tuple[str, ...] | list[str] | None,
+        proxy: ProxyConfig | None,
+        timeout_s: float,
+        on_event: Callable[[ParsedStreamEvent], None] | None,
+        extra_env: Mapping[str, str] | None,
+    ) -> TurnResult:
+        work_dir.mkdir(parents=True, exist_ok=True)
+        isolated = materialize_isolated_home(
+            home_dir,
+            route,
+            api_key,
+            builtin_provider_config=self.detection.builtin_provider_config,
+            mcp_servers=mcp_servers,
+            disallowed_tools=disallowed_tools,
+            proxy=proxy,
+        )
+        tools_denied = " ".join(disallowed_tools if disallowed_tools is not None else DEFAULT_DISALLOWED_TOOLS)
+        cmd = [
+            *self.detection.command,
+            "--prompt",
+            prompt,
+            "--cwd",
+            str(work_dir.resolve()),
+            "--mode",
+            "yolo",
+            "--output-format",
+            "stream-json",
+            "--no-color",
+        ]
+        if tools_denied:
+            cmd += ["--disallowed-tools", tools_denied]
+        if session_id:
+            cmd += ["--resume", session_id]
+
+        child_env = os.environ.copy()
+        child_env.update(isolated.env_overrides)
+        if extra_env:
+            child_env.update({str(k): str(v) for k, v in extra_env.items()})
+
+        popen_kwargs: dict[str, Any] = {
+            "cwd": str(work_dir.resolve()),
+            "env": child_env,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "stdin": subprocess.DEVNULL,
+            "text": True,
+            "encoding": "utf-8",
+            "errors": "replace",
+            "bufsize": 1,
+        }
+        if os.name == "nt":
+            popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            popen_kwargs["start_new_session"] = True
+
+        clock = AwakeClock()
+        proc = subprocess.Popen(cmd, **popen_kwargs)
+        stderr_chunks: list[str] = []
+        events: list[ParsedStreamEvent] = []
+        observed_session_id = session_id or ""
+        response_parts: list[str] = []
+        final_response = ""
+        context_used = 0
+        context_window = route.effective_context_window
+        failed = False
+        error_message = ""
+        timed_out = False
+        done_event = threading.Event()
+
+        def _read_stderr() -> None:
+            if proc.stderr is None:
+                return
+            for line in proc.stderr:
+                stderr_chunks.append(line)
+
+        def _watchdog() -> None:
+            while not done_event.wait(0.25):
+                if clock.elapsed() >= timeout_s:
+                    nonlocal timed_out
+                    timed_out = True
+                    terminate_pid_tree(proc.pid)
+                    return
+
+        stderr_thread = threading.Thread(target=_read_stderr, daemon=True)
+        watchdog_thread = threading.Thread(target=_watchdog, daemon=True)
+        stderr_thread.start()
+        watchdog_thread.start()
+
+        try:
+            assert proc.stdout is not None
+            for raw_line in proc.stdout:
+                stripped = raw_line.strip()
+                if not stripped.startswith("{"):
+                    continue
+                try:
+                    obj = json.loads(stripped)
+                except ValueError:
+                    continue
+                parsed = parse_stream_event(obj)
+                if parsed is None:
+                    continue
+                events.append(parsed)
+                if parsed.session_id:
+                    observed_session_id = parsed.session_id
+                if parsed.kind == "text_delta" and parsed.text:
+                    response_parts.append(parsed.text)
+                elif parsed.kind == "text" and parsed.text:
+                    final_response = parsed.text
+                elif parsed.kind == "result":
+                    if parsed.text:
+                        final_response = parsed.text
+                    if parsed.context_used is not None:
+                        context_used = parsed.context_used
+                    if parsed.context_window is not None:
+                        context_window = parsed.context_window
+                elif parsed.kind == "model_step":
+                    if parsed.context_used is not None:
+                        context_used = parsed.context_used
+                    if parsed.context_window is not None:
+                        context_window = parsed.context_window
+                elif parsed.kind == "turn_failed":
+                    failed = True
+                    error_message = parsed.error_message
+                if on_event is not None:
+                    on_event(parsed)
+        finally:
+            done_event.set()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                terminate_pid_tree(proc.pid)
+                proc.wait(timeout=5)
+            stderr_thread.join(timeout=3)
+            watchdog_thread.join(timeout=2)
+
+        exit_code = int(proc.returncode if proc.returncode is not None else -1)
+        if timed_out and not error_message:
+            failed = True
+            error_message = f"ZCode turn timed out after {timeout_s:.1f}s awake time."
+        elif exit_code != 0 and not error_message:
+            failed = True
+            error_message = "".join(stderr_chunks)[-600:].strip() or f"ZCode exited with code {exit_code}"
+
+        return TurnResult(
+            exit_code=exit_code,
+            session_id=observed_session_id,
+            home_dir=isolated.home_dir,
+            engine_mode=self.detection.engine_mode,
+            response_text=final_response or "".join(response_parts),
+            elapsed_s=clock.elapsed(),
+            timed_out=timed_out,
+            failed=failed,
+            error_message=error_message,
+            context_used=context_used,
+            context_window=context_window,
+            events=events,
+            stderr_tail="".join(stderr_chunks)[-1200:],
+        )

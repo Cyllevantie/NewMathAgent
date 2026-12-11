@@ -1,0 +1,162 @@
+"""Bounded 240-second wait helper and file mailbox for prompt-cache keepalive."""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from core.contracts.schemas import utc_now_iso
+from core.runner.awake_clock import AwakeClock
+from core.runner.task_registry import TaskRegistry
+
+MAX_WAIT_SECONDS = 240
+MAX_KEEPALIVES = 10
+
+
+@dataclass(frozen=True)
+class WaitTaskResult:
+    """Compact heartbeat or completion payload returned to the model session."""
+
+    task_id: str
+    status: str
+    exit_code: int | None
+    elapsed_s: float
+    keepalive_seq: int
+    max_keepalives: int
+    checkpoint: dict[str, Any] | None
+    tail: str
+    mailbox: list[dict[str, Any]] = field(default_factory=list)
+
+    def to_compact_dict(self) -> dict[str, Any]:
+        """Serialize into a compact payload suitable for low-token keepalive replies."""
+        return {
+            "task_id": self.task_id,
+            "status": self.status,
+            "exit_code": self.exit_code,
+            "elapsed_s": round(self.elapsed_s, 2),
+            "keepalive_seq": self.keepalive_seq,
+            "max_keepalives": self.max_keepalives,
+            "checkpoint": self.checkpoint,
+            "tail": self.tail[-1200:] if self.tail else "",
+            "mailbox": self.mailbox,
+        }
+
+
+def _mailbox_file(mailbox_dir: Path, task_id: str) -> Path:
+    safe_id = "".join(ch for ch in task_id if ch.isalnum() or ch in ("_", "-"))
+    if not safe_id:
+        raise ValueError(f"Invalid task_id for mailbox: {task_id!r}")
+    return mailbox_dir.resolve() / f"{safe_id}.jsonl"
+
+
+def post_mailbox_message(mailbox_dir: Path, task_id: str, message: dict[str, Any]) -> Path:
+    """Append one JSON message to a running task's mailbox without interrupting the process."""
+    mailbox_dir.mkdir(parents=True, exist_ok=True)
+    target = _mailbox_file(mailbox_dir, task_id)
+    envelope = {"timestamp": utc_now_iso(), **message}
+    with target.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(envelope, ensure_ascii=False) + "\n")
+    return target
+
+
+def consume_mailbox(mailbox_dir: Path, task_id: str) -> list[dict[str, Any]]:
+    """Atomically drain and return all pending mailbox messages for a task."""
+    target = _mailbox_file(mailbox_dir, task_id)
+    if not target.is_file():
+        return []
+    drain_path = target.with_suffix(".draining.jsonl")
+    try:
+        os.replace(target, drain_path)
+    except FileNotFoundError:
+        return []
+    messages: list[dict[str, Any]] = []
+    try:
+        for line in drain_path.read_text(encoding="utf-8", errors="replace").splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+            try:
+                obj = json.loads(stripped)
+            except ValueError:
+                continue
+            if isinstance(obj, dict):
+                messages.append(obj)
+    finally:
+        try:
+            drain_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return messages
+
+
+def wait_for_task(
+    registry: TaskRegistry,
+    task_id: str,
+    *,
+    timeout_s: float = MAX_WAIT_SECONDS,
+    max_keepalives: int = MAX_KEEPALIVES,
+    poll_interval_s: float = 0.25,
+    mailbox_dir: Path | None = None,
+    wake_on_mailbox: bool = True,
+) -> WaitTaskResult:
+    """Wait up to 240 awake seconds for a background task, returning a compact heartbeat on timeout."""
+    bounded_timeout = min(max(0.05, float(timeout_s)), float(MAX_WAIT_SECONDS))
+    bounded_max_ka = max(1, min(int(max_keepalives), MAX_KEEPALIVES))
+    clock = AwakeClock()
+
+    while True:
+        rec = registry.poll_task(task_id)
+        if rec.status != "running":
+            inbox = consume_mailbox(mailbox_dir, task_id) if mailbox_dir else []
+            return WaitTaskResult(
+                task_id=task_id,
+                status=rec.status,
+                exit_code=rec.exit_code,
+                elapsed_s=clock.elapsed(),
+                keepalive_seq=rec.keepalive_seq,
+                max_keepalives=bounded_max_ka,
+                checkpoint=registry.read_checkpoint(task_id),
+                tail=registry.read_tail(task_id, lines=20),
+                mailbox=inbox,
+            )
+
+        if mailbox_dir and wake_on_mailbox:
+            inbox = consume_mailbox(mailbox_dir, task_id)
+            if inbox:
+                next_seq = rec.keepalive_seq + 1
+                registry.update_task(task_id, keepalive_seq=next_seq)
+                return WaitTaskResult(
+                    task_id=task_id,
+                    status="running",
+                    exit_code=None,
+                    elapsed_s=clock.elapsed(),
+                    keepalive_seq=next_seq,
+                    max_keepalives=bounded_max_ka,
+                    checkpoint=registry.read_checkpoint(task_id),
+                    tail=registry.read_tail(task_id, lines=20),
+                    mailbox=inbox,
+                )
+
+        if clock.elapsed() >= bounded_timeout:
+            next_seq = rec.keepalive_seq + 1
+            new_status = "stalled" if next_seq >= bounded_max_ka else "running"
+            registry.update_task(task_id, status=new_status, keepalive_seq=next_seq)
+            inbox = consume_mailbox(mailbox_dir, task_id) if mailbox_dir else []
+            return WaitTaskResult(
+                task_id=task_id,
+                status=new_status,
+                exit_code=None,
+                elapsed_s=clock.elapsed(),
+                keepalive_seq=next_seq,
+                max_keepalives=bounded_max_ka,
+                checkpoint=registry.read_checkpoint(task_id),
+                tail=registry.read_tail(task_id, lines=20),
+                mailbox=inbox,
+            )
+
+        remaining = bounded_timeout - clock.elapsed()
+        time.sleep(min(max(0.02, poll_interval_s), max(0.02, remaining)))

@@ -1,0 +1,189 @@
+"""ZCode stream-json NDJSON event parser with explicit cache-reporting detection."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+
+@dataclass
+class ParsedStreamEvent:
+    """Normalized stream-json record emitted by the ZCode CLI process."""
+
+    kind: str
+    raw_type: str
+    session_id: str = ""
+    text: str = ""
+    usage: dict[str, Any] = field(default_factory=dict)
+    cache_reported: bool = False
+    context_used: int | None = None
+    context_window: int | None = None
+    compact_kind: str | None = None
+    compact_payload: dict[str, Any] = field(default_factory=dict)
+    tool_name: str = ""
+    error_message: str = ""
+    raw: dict[str, Any] = field(default_factory=dict)
+
+
+def extract_usage_and_cache_flag(usage: Any, cache_hit: Any = None) -> tuple[dict[str, int], bool]:
+    """Extract normalized token counts and whether the upstream provider explicitly reported cache fields."""
+    out: dict[str, int] = {}
+    reported = False
+
+    if isinstance(usage, dict):
+        inp = usage.get("inputTokens", usage.get("input_tokens", usage.get("prompt_tokens")))
+        if isinstance(inp, (int, float)):
+            out["input_tokens"] = max(0, int(inp))
+        out_tok = usage.get("outputTokens", usage.get("output_tokens", usage.get("completion_tokens")))
+        if isinstance(out_tok, (int, float)):
+            out["output_tokens"] = max(0, int(out_tok))
+
+        read_keys = ("cacheReadTokens", "cache_read_input_tokens", "cache_read_tokens", "cached_tokens")
+        write_keys = ("cacheWriteTokens", "cache_creation_input_tokens", "cache_write_tokens", "cacheCreationTokens")
+        for key in read_keys:
+            if key in usage and isinstance(usage[key], (int, float)):
+                out["cache_read_tokens"] = max(0, int(usage[key]))
+                reported = True
+                break
+        for key in write_keys:
+            if key in usage and isinstance(usage[key], (int, float)):
+                out["cache_write_tokens"] = max(0, int(usage[key]))
+                reported = True
+                break
+        cache_obj = usage.get("cache")
+        if isinstance(cache_obj, dict):
+            if isinstance(cache_obj.get("read"), (int, float)):
+                out["cache_read_tokens"] = max(0, int(cache_obj["read"]))
+                reported = True
+            if isinstance(cache_obj.get("write"), (int, float)):
+                out["cache_write_tokens"] = max(0, int(cache_obj["write"]))
+                reported = True
+        details = usage.get("prompt_tokens_details")
+        if isinstance(details, dict) and isinstance(details.get("cached_tokens"), (int, float)):
+            out["cache_read_tokens"] = max(0, int(details["cached_tokens"]))
+            reported = True
+
+    if isinstance(cache_hit, dict):
+        if "input_tokens" not in out and isinstance(cache_hit.get("inputTokens"), (int, float)):
+            out["input_tokens"] = max(0, int(cache_hit["inputTokens"]))
+        cr = cache_hit.get("cacheReadTokens")
+        cw = cache_hit.get("cacheWriteTokens")
+        if isinstance(cr, (int, float)) and int(cr) > 0:
+            out["cache_read_tokens"] = max(0, int(cr))
+            reported = True
+        if isinstance(cw, (int, float)) and int(cw) > 0:
+            out["cache_write_tokens"] = max(0, int(cw))
+            reported = True
+
+    return out, reported
+
+
+def parse_stream_event(obj: dict[str, Any]) -> ParsedStreamEvent | None:
+    """Normalize one ZCode stream-json line into a typed ParsedStreamEvent."""
+    if not isinstance(obj, dict):
+        return None
+    raw_type = str(obj.get("type") or "")
+    payload = obj.get("payload") if isinstance(obj.get("payload"), dict) else {}
+    session_id = str(obj.get("sessionId") or payload.get("sessionId") or "")
+
+    if raw_type == "session.updated":
+        compact_kind = payload.get("compactKind")
+        if compact_kind in ("live_cut", "hard"):
+            return ParsedStreamEvent(
+                kind="compact",
+                raw_type=raw_type,
+                session_id=session_id,
+                compact_kind=str(compact_kind),
+                compact_payload=dict(payload),
+                raw=obj,
+            )
+        # Match authoritative model_complete payloads only; skip low-level HTTP attempt telemetry records.
+        if (
+            "cacheHit" in payload
+            or "contextWindow" in payload
+            or ("stopReason" in payload and "usage" in payload)
+        ):
+            usage_norm, cache_reported = extract_usage_and_cache_flag(
+                payload.get("usage"), payload.get("cacheHit")
+            )
+            cw = payload.get("contextWindow")
+            ctx_window = int(cw) if isinstance(cw, (int, float)) and int(cw) > 0 else None
+            ctx_used = usage_norm.get("input_tokens")
+            return ParsedStreamEvent(
+                kind="model_step",
+                raw_type=raw_type,
+                session_id=session_id,
+                usage=usage_norm,
+                cache_reported=cache_reported,
+                context_used=ctx_used,
+                context_window=ctx_window,
+                raw=obj,
+            )
+        return None
+
+    if raw_type == "turn.completed":
+        usage_norm, cache_reported = extract_usage_and_cache_flag(payload.get("usage"))
+        return ParsedStreamEvent(
+            kind="turn_completed",
+            raw_type=raw_type,
+            session_id=session_id,
+            text=str(payload.get("response") or ""),
+            usage=usage_norm,
+            cache_reported=cache_reported,
+            raw=obj,
+        )
+
+    if raw_type == "turn.failed":
+        err = payload.get("error") if isinstance(payload.get("error"), dict) else {}
+        msg = str(err.get("message") or payload.get("turnPhase") or "turn.failed")[:400]
+        return ParsedStreamEvent(
+            kind="turn_failed",
+            raw_type=raw_type,
+            session_id=session_id,
+            error_message=msg,
+            raw=obj,
+        )
+
+    if raw_type == "result":
+        proj = obj.get("projection") if isinstance(obj.get("projection"), dict) else (payload.get("projection") or {})
+        usage_norm, cache_reported = extract_usage_and_cache_flag(obj.get("usage"))
+        ctx_used = proj.get("contextUsed") if isinstance(proj, dict) else None
+        ctx_window = proj.get("contextWindow") if isinstance(proj, dict) else None
+        return ParsedStreamEvent(
+            kind="result",
+            raw_type=raw_type,
+            session_id=session_id,
+            text=str(obj.get("response") or ""),
+            usage=usage_norm,
+            cache_reported=cache_reported,
+            context_used=int(ctx_used) if isinstance(ctx_used, (int, float)) else None,
+            context_window=int(ctx_window) if isinstance(ctx_window, (int, float)) else None,
+            raw=obj,
+        )
+
+    if raw_type == "message.upserted":
+        content = payload.get("content")
+        if isinstance(content, str) and content:
+            return ParsedStreamEvent(kind="text", raw_type=raw_type, session_id=session_id, text=content, raw=obj)
+        return None
+
+    if raw_type == "model.streaming":
+        if payload.get("kind") in (None, "text", "text_delta") and isinstance(payload.get("delta"), str):
+            return ParsedStreamEvent(
+                kind="text_delta", raw_type=raw_type, session_id=session_id, text=payload["delta"], raw=obj
+            )
+        return None
+
+    if raw_type == "tool.updated":
+        tool_name = str(payload.get("toolName") or "")
+        err = payload.get("error") if isinstance(payload.get("error"), dict) else {}
+        return ParsedStreamEvent(
+            kind="tool",
+            raw_type=raw_type,
+            session_id=session_id,
+            tool_name=tool_name,
+            error_message=str(err.get("message") or "")[:400],
+            raw=obj,
+        )
+
+    return None

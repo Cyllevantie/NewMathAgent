@@ -1,0 +1,458 @@
+"""Model profile persistence, capability lookup, effort mapping, and compaction routing."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal
+from urllib.parse import urlparse
+
+from core.contracts.app_paths import AppPaths
+from core.contracts.schemas import (
+    RECOMMENDED_EFFORT_BY_ROLE,
+    RECOMMENDED_EFFORT_BY_UNIT,
+    CompactRuntimeConfig,
+    EffortLevel,
+    EffortResolution,
+    ModelProfile,
+    ProviderConfig,
+    ProxyConfig,
+    UnitId,
+    compute_hard_threshold,
+    compute_stock_virtual_window,
+)
+
+EngineMode = Literal["custom", "stock_fallback"]
+
+_BUILTIN_CACHE: dict[Path, tuple[float, dict[str, Any]]] = {}
+
+_FALLBACK_REASONING_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (r".*deepseek-v4[.-]1-flash.*", ("disabled", "low", "high", "max")),
+    (r".*deepseek-v4-(?:flash|pro).*", ("disabled", "low", "high", "max")),
+    (r".*claude-(?:fable|opus|sonnet|mythos)-5.*", ("low", "medium", "high", "xhigh", "max")),
+    (r".*gpt-5\.6.*", ("none", "low", "medium", "high", "xhigh", "max")),
+    (r".*gpt-5\.4.*", ("none", "low", "medium", "high", "xhigh")),
+    (r".*glm-5\.3.*", ("low", "high", "max")),
+    (r".*kimi-k3.*", ("low", "high", "max")),
+    (r".*", ("disabled", "enabled")),
+)
+
+_EFFORT_PREFERENCE_MAP: dict[str, tuple[str, ...]] = {
+    "": ("medium", "high", "enabled", "max", "low"),
+    "disabled": ("disabled", "none", "low"),
+    "none": ("disabled", "none", "low"),
+    "enabled": ("enabled", "medium", "high", "max", "low"),
+    "low": ("low", "medium", "enabled", "high", "max"),
+    "medium": ("high", "enabled", "low", "max"),
+    "high": ("high", "max", "enabled", "medium", "low"),
+    "xhigh": ("xhigh", "max", "high", "enabled", "medium"),
+    "max": ("max", "xhigh", "high", "enabled", "medium", "low"),
+}
+
+_UNIT_IDS: tuple[UnitId, ...] = ("U1", "U2", "U3", "U4", "U5")
+
+
+@dataclass(frozen=True)
+class ModelCapabilities:
+    """Resolved runtime capabilities for one model under a given API protocol."""
+
+    model_id: str
+    supported_levels: list[str]
+    context_window: int
+    max_output_tokens: int
+    supports_image: bool
+    supports_pdf: bool
+
+
+@dataclass(frozen=True)
+class ResolvedUnitRoute:
+    """Concrete provider, effort, context window, and compaction settings for one execution."""
+
+    unit: UnitId
+    role: str
+    engine_mode: EngineMode
+    provider: ProviderConfig
+    effort: EffortResolution
+    capabilities: ModelCapabilities
+    physical_window: int
+    effective_context_window: int
+    hard_threshold: int
+    compact: CompactRuntimeConfig
+
+
+def _normalize_url_for_rule_match(value: str) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    try:
+        parsed = urlparse(raw)
+        if not parsed.scheme or not parsed.netloc:
+            return raw.rstrip("/")
+        path = (parsed.path or "").rstrip("/")
+        return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}{path}"
+    except ValueError:
+        return raw.rstrip("/")
+
+
+def _matches_pattern(pattern: str, value: str, *, ignore_case: bool = False) -> bool:
+    if not pattern:
+        return False
+    try:
+        flags = re.IGNORECASE if ignore_case else 0
+        return bool(re.match(f"^(?:{pattern})$", value, flags))
+    except re.error:
+        return False
+
+
+def _load_builtin_config(builtin_path: Path | None) -> dict[str, Any]:
+    path = builtin_path or AppPaths.default().builtin_provider_config
+    if not path.is_file():
+        return {}
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        return {}
+    cached = _BUILTIN_CACHE.get(path)
+    if cached and cached[0] == mtime:
+        return cached[1]
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    _BUILTIN_CACHE[path] = (mtime, data)
+    return data
+
+
+def _iter_matching_rules(
+    model_rules_cfg: dict[str, Any],
+    *,
+    model_id: str,
+    api_type: str,
+    base_url: str,
+) -> list[dict[str, Any]]:
+    matched: list[dict[str, Any]] = []
+    norm_url = _normalize_url_for_rule_match(base_url)
+
+    for rule in model_rules_cfg.get("modelRules") or []:
+        if isinstance(rule, dict) and _matches_pattern(
+            str(rule.get("modelMatch") or ""), model_id, ignore_case=True
+        ):
+            matched.append(rule)
+
+    for rule in model_rules_cfg.get("modelApiRules") or []:
+        if not isinstance(rule, dict):
+            continue
+        if not _matches_pattern(str(rule.get("modelMatch") or ""), model_id, ignore_case=True):
+            continue
+        api_pat = str(rule.get("apiTypeMatch") or "")
+        if api_pat and (not api_type or not _matches_pattern(api_pat, api_type)):
+            continue
+        matched.append(rule)
+
+    for rule in model_rules_cfg.get("providerSiteRules") or []:
+        if not isinstance(rule, dict):
+            continue
+        if not _matches_pattern(str(rule.get("modelMatch") or ""), model_id, ignore_case=True):
+            continue
+        if not norm_url or not _matches_pattern(str(rule.get("baseUrlMatch") or ""), norm_url):
+            continue
+        api_pat = str(rule.get("apiTypeMatch") or "")
+        if api_pat and (not api_type or not _matches_pattern(api_pat, api_type)):
+            continue
+        matched.append(rule)
+
+    return matched
+
+
+def resolve_model_capabilities(
+    model_id: str,
+    *,
+    api_type: str = "",
+    base_url: str = "",
+    builtin_path: Path | None = None,
+) -> ModelCapabilities:
+    """Resolve supported reasoning levels and token limits from the builtin provider catalog."""
+    cleaned_id = str(model_id or "").strip()
+    data = _load_builtin_config(builtin_path)
+    mcr = ((data.get("config") or {}).get("modelConfigRules") or {}) if isinstance(data, dict) else {}
+
+    levels: list[str] = []
+    context_window = 500_000
+    max_output = 32_768
+    supports_image = True
+    supports_pdf = True
+
+    if isinstance(mcr, dict) and cleaned_id:
+        for rule in _iter_matching_rules(mcr, model_id=cleaned_id, api_type=api_type, base_url=base_url):
+            cfg = rule.get("config")
+            if not isinstance(cfg, dict):
+                continue
+            props = cfg.get("properties")
+            if isinstance(props, dict):
+                cw = props.get("contextWindow")
+                if isinstance(cw, (int, float)) and int(cw) > 0:
+                    context_window = int(cw)
+                inp = props.get("inputFormat")
+                if isinstance(inp, dict):
+                    if isinstance(inp.get("supportsImage"), bool):
+                        supports_image = inp["supportsImage"]
+                    if isinstance(inp.get("supportsPdf"), bool):
+                        supports_pdf = inp["supportsPdf"]
+            opt_specs = cfg.get("optionSpecs")
+            if isinstance(opt_specs, dict):
+                rl = opt_specs.get("reasoningLevel")
+                if isinstance(rl, dict):
+                    vals = [str(v).strip() for v in (rl.get("values") or []) if str(v).strip()]
+                    if vals:
+                        levels = vals
+                mo = opt_specs.get("maxOutputTokens")
+                if isinstance(mo, dict):
+                    max_val = mo.get("max")
+                    if isinstance(max_val, (int, float)) and int(max_val) > 0:
+                        max_output = int(max_val)
+
+    if not levels:
+        for pat, fallback in _FALLBACK_REASONING_RULES:
+            if _matches_pattern(pat, cleaned_id or "default", ignore_case=True):
+                levels = list(fallback)
+                break
+
+    return ModelCapabilities(
+        model_id=cleaned_id,
+        supported_levels=levels,
+        context_window=context_window,
+        max_output_tokens=max_output,
+        supports_image=supports_image,
+        supports_pdf=supports_pdf,
+    )
+
+
+def supported_reasoning_levels(
+    model_id: str,
+    *,
+    api_type: str = "",
+    base_url: str = "",
+    builtin_path: Path | None = None,
+) -> list[str]:
+    """Return the exact list of valid reasoningLevel values for a model."""
+    return resolve_model_capabilities(
+        model_id,
+        api_type=api_type,
+        base_url=base_url,
+        builtin_path=builtin_path,
+    ).supported_levels
+
+
+def pick_reasoning_level(supported: list[str], wanted: str) -> tuple[str, bool, str]:
+    """Map a requested effort level onto the closest valid level supported by the model."""
+    wanted_norm = str(wanted or "").strip()
+    if not supported:
+        effective = wanted_norm or "high"
+        return effective, False, ""
+    if wanted_norm and wanted_norm in supported:
+        return wanted_norm, False, ""
+
+    key = wanted_norm.lower()
+    prefs = _EFFORT_PREFERENCE_MAP.get(key, ("high", "enabled", "medium", "max", "low"))
+    chosen = ""
+    for candidate in prefs:
+        if candidate in supported:
+            chosen = candidate
+            break
+    if not chosen:
+        non_off = [v for v in supported if v.lower() not in ("disabled", "none", "off")]
+        chosen = non_off[0] if non_off else supported[0]
+
+    note = f"模型不支持 {wanted_norm or 'default'}，自动映射为 {chosen}"
+    return chosen, True, note
+
+
+def _normalize_effort_literal(level: str) -> EffortLevel:
+    valid = {"disabled", "enabled", "low", "medium", "high", "xhigh", "max"}
+    if level in valid:
+        return level  # type: ignore[return-value]
+    if level in ("none", "off"):
+        return "disabled"
+    return "high"
+
+
+def resolve_effort_table(
+    profile: ModelProfile,
+    *,
+    builtin_path: Path | None = None,
+) -> dict[str, EffortResolution]:
+    """Resolve effective reasoning levels for U1..U5 and all configured sub-roles."""
+    result: dict[str, EffortResolution] = {}
+    for unit in _UNIT_IDS:
+        provider = profile.unit_model_overrides.get(unit, profile.provider)
+        caps = resolve_model_capabilities(
+            provider.model_id,
+            api_type=provider.api_type,
+            base_url=provider.base_url,
+            builtin_path=builtin_path,
+        )
+        recommended = RECOMMENDED_EFFORT_BY_UNIT[unit]
+        configured = profile.effort_by_unit.get(unit, recommended)
+        eff_raw, mapped, note = pick_reasoning_level(caps.supported_levels, configured)
+        if unit == "U5" and configured == "max" and not note:
+            note = "写作不建议开启 max，推荐保持 medium 以防重推公式"
+        elif unit == "U2" and configured in ("disabled", "low") and not note:
+            note = "建模与推导建议保持 high 或 max"
+        result[unit] = EffortResolution(
+            target=unit,
+            recommended=recommended,
+            configured=configured,
+            effective=_normalize_effort_literal(eff_raw),
+            supported_levels=list(caps.supported_levels),
+            mapped=mapped,
+            note=note,
+        )
+
+    role_keys = set(RECOMMENDED_EFFORT_BY_ROLE.keys()) | set(profile.effort_overrides_by_role.keys())
+    for role_key in sorted(role_keys):
+        unit_prefix = role_key.split(":", 1)[0]
+        provider = (
+            profile.unit_model_overrides.get(unit_prefix, profile.provider)  # type: ignore[arg-type]
+            if unit_prefix in _UNIT_IDS
+            else profile.provider
+        )
+        caps = resolve_model_capabilities(
+            provider.model_id,
+            api_type=provider.api_type,
+            base_url=provider.base_url,
+            builtin_path=builtin_path,
+        )
+        recommended = RECOMMENDED_EFFORT_BY_ROLE.get(role_key, "medium")
+        configured = profile.effort_overrides_by_role.get(role_key, recommended)
+        eff_raw, mapped, note = pick_reasoning_level(caps.supported_levels, configured)
+        result[role_key] = EffortResolution(
+            target=role_key,
+            recommended=recommended,
+            configured=configured,
+            effective=_normalize_effort_literal(eff_raw),
+            supported_levels=list(caps.supported_levels),
+            mapped=mapped,
+            note=note,
+        )
+    return result
+
+
+def resolve_unit_route(
+    profile: ModelProfile,
+    unit: UnitId,
+    *,
+    role: str = "primary",
+    engine_mode: EngineMode = "custom",
+    shadow_dir: str = "",
+    pin_anchors_file: str = "",
+    builtin_path: Path | None = None,
+) -> ResolvedUnitRoute:
+    """Build the complete runtime provider, effort, window, and compaction route for a unit."""
+    provider = profile.unit_model_overrides.get(unit, profile.provider)
+    caps = resolve_model_capabilities(
+        provider.model_id,
+        api_type=provider.api_type,
+        base_url=provider.base_url,
+        builtin_path=builtin_path,
+    )
+    effort_table = resolve_effort_table(profile, builtin_path=builtin_path)
+    role_key = f"{unit}:{role}"
+    effort = effort_table.get(role_key, effort_table[unit])
+
+    if profile.context_window_preset == "500k":
+        physical_window = 500_000
+    elif profile.context_window_preset == "1m":
+        physical_window = 1_000_000
+    else:
+        physical_window = caps.context_window
+
+    max_output = min(provider.max_output_tokens, caps.max_output_tokens)
+    hard_threshold = compute_hard_threshold(
+        profile.context_window_preset,
+        physical_window,
+        max_output_tokens=max_output,
+    )
+
+    if engine_mode == "stock_fallback":
+        effective_window = compute_stock_virtual_window(
+            profile.context_window_preset,
+            physical_window,
+            max_output_tokens=max_output,
+        )
+    else:
+        effective_window = physical_window
+
+    compact_runtime = CompactRuntimeConfig(
+        enabled=profile.compact.enabled,
+        mode=profile.compact.mode if engine_mode == "custom" else "native",
+        hard_threshold_tokens=hard_threshold,
+        live_cut_min_tokens=profile.compact.live_cut_min_tokens,
+        keep_rounds=profile.compact.keep_rounds,
+        pointer_tokens=profile.compact.pointer_tokens,
+        shadow_dir=shadow_dir,
+        pin_anchors_file=pin_anchors_file,
+    )
+
+    return ResolvedUnitRoute(
+        unit=unit,
+        role=role,
+        engine_mode=engine_mode,
+        provider=provider,
+        effort=effort,
+        capabilities=caps,
+        physical_window=physical_window,
+        effective_context_window=effective_window,
+        hard_threshold=hard_threshold,
+        compact=compact_runtime,
+    )
+
+
+def apply_proxy_env(env: dict[str, str], proxy: ProxyConfig) -> dict[str, str]:
+    """Apply outbound proxy settings onto a subprocess environment dictionary."""
+    updated = dict(env)
+    if proxy.mode == "direct":
+        for key in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+            updated[key] = ""
+        updated["NO_PROXY"] = "*"
+        return updated
+    if proxy.mode == "custom":
+        if proxy.http_proxy:
+            updated["HTTP_PROXY"] = proxy.http_proxy
+            updated["http_proxy"] = proxy.http_proxy
+        if proxy.https_proxy:
+            updated["HTTPS_PROXY"] = proxy.https_proxy
+            updated["https_proxy"] = proxy.https_proxy
+        if proxy.no_proxy:
+            updated["NO_PROXY"] = proxy.no_proxy
+            updated["no_proxy"] = proxy.no_proxy
+        return updated
+    if proxy.no_proxy and not updated.get("NO_PROXY"):
+        updated["NO_PROXY"] = proxy.no_proxy
+    return updated
+
+
+def load_model_profile(app_paths: AppPaths | None = None) -> ModelProfile:
+    """Load config/model_profile.json, falling back to example template or schema defaults."""
+    paths = app_paths or AppPaths.default()
+    for candidate in (paths.model_profile_file, paths.model_profile_example_file):
+        if candidate.is_file():
+            data = json.loads(candidate.read_text(encoding="utf-8"))
+            return ModelProfile.model_validate(data)
+    return ModelProfile()
+
+
+def save_model_profile(profile: ModelProfile, app_paths: AppPaths | None = None) -> Path:
+    """Persist ModelProfile atomically to config/model_profile.json."""
+    paths = app_paths or AppPaths.default()
+    target = paths.model_profile_file
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = profile.model_dump(by_alias=True, mode="json")
+    tmp = target.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, target)
+    return target

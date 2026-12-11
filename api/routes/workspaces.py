@@ -1,0 +1,336 @@
+"""Workspace lobby, upload/zip import, flat deliverables browser, export, and SSE stream routes."""
+
+from __future__ import annotations
+
+import io
+import json
+import mimetypes
+import tempfile
+import zipfile
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, StreamingResponse
+
+from api.services.sse_hub import SSEHub
+from core.context.digest import load_unit_digest
+from core.context.telemetry import TelemetryStore, build_cache_panel_payload
+from core.contracts.schemas import ConfirmMode, WorkspaceCategory
+from core.workspace.manager import UploadedFile, WorkspaceManager, iter_workspace_artifacts
+from core.workspace.paths import WorkspacePathViolationError, requires_standalone_ai_statement_dir
+from lib.utils.upload_guard import UploadRejected
+
+router = APIRouter(tags=["workspaces"])
+
+
+def _manager(request: Request) -> WorkspaceManager:
+    return request.app.state.workspace_manager
+
+
+def _hub(request: Request) -> SSEHub:
+    return request.app.state.sse_hub
+
+
+def _telemetry_badge(manager: WorkspaceManager, project_id: str) -> dict[str, Any]:
+    ws = manager.workspace_paths(project_id)
+    store = TelemetryStore(ws.telemetry_steps_jsonl, project_id=project_id)
+    panel = build_cache_panel_payload(store.read_all(), project_id=project_id)
+    t1 = panel["tier1_global"]
+    return {
+        "cache_status": t1["cache_status"],
+        "weighted_hit_rate": t1["weighted_hit_rate"],
+        "health_lamp": t1["health_lamp"],
+        "cache_saved_usd": t1["cache_saved_usd"],
+        "live_cut_count": t1["live_cut_count"],
+        "alert_count": len(panel["alerts"]),
+    }
+
+
+@router.get("/api/workspaces")
+def list_workspaces(
+    request: Request,
+    q: str = Query(default=""),
+    category: WorkspaceCategory | None = Query(default=None),
+    contest: str | None = Query(default=None),
+    sort: str = Query(default="recent"),
+) -> dict[str, Any]:
+    """List workspaces with keyword search, category/contest filter, sorting, and cache summary."""
+    manager = _manager(request)
+    metas = manager.list_workspaces(q=q, category=category, sort=sort)
+    if contest:
+        wanted = contest.strip().lower()
+        metas = [m for m in metas if m.contest.lower() == wanted]
+
+    items: list[dict[str, Any]] = []
+    for meta in metas:
+        entry = meta.model_dump(mode="json")
+        entry["telemetry_summary"] = _telemetry_badge(manager, meta.project_id)
+        items.append(entry)
+
+    counts = {
+        "all": len(manager.list_workspaces()),
+        "competition": len(manager.list_workspaces(category="competition")),
+        "academic": len(manager.list_workspaces(category="academic")),
+        "research": len(manager.list_workspaces(category="research")),
+    }
+    return {"items": items, "counts": counts}
+
+
+@router.post("/api/workspaces")
+async def create_workspace(request: Request) -> dict[str, Any]:
+    """Create a new workspace from either JSON or multipart form data with uploaded problem files."""
+    manager = _manager(request)
+    content_type = (request.headers.get("content-type") or "").lower()
+
+    uploads: list[UploadedFile] = []
+    if "multipart/form-data" in content_type:
+        form = await request.form()
+        name = str(form.get("name") or "").strip()
+        contest = str(form.get("contest") or "cumcm").strip() or "cumcm"
+        u1_mode_raw = str(form.get("u1_confirm_mode") or "manual").strip()
+        cat_raw = str(form.get("category") or "").strip() or None
+        for file_item in form.getlist("files"):
+            if hasattr(file_item, "read") and getattr(file_item, "filename", None):
+                data = await file_item.read()  # type: ignore[union-attr]
+                uploads.append(UploadedFile(relative_path=str(file_item.filename), content=data))
+    else:
+        try:
+            body = await request.json()
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid JSON request body.") from exc
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=400, detail="Request body must be a JSON object.")
+        name = str(body.get("name") or "").strip()
+        contest = str(body.get("contest") or "cumcm").strip() or "cumcm"
+        u1_mode_raw = str(body.get("u1_confirm_mode") or "manual").strip()
+        cat_raw = str(body.get("category") or "").strip() or None
+
+    if u1_mode_raw not in ("manual", "auto"):
+        raise HTTPException(status_code=400, detail=f"Invalid u1_confirm_mode: {u1_mode_raw!r}")
+    u1_mode: ConfirmMode = u1_mode_raw  # type: ignore[assignment]
+    category: WorkspaceCategory | None = None
+    if cat_raw is not None:
+        if cat_raw not in ("competition", "academic", "research"):
+            raise HTTPException(status_code=400, detail=f"Invalid category: {cat_raw!r}")
+        category = cat_raw  # type: ignore[assignment]
+
+    try:
+        meta = manager.create_workspace(
+            name=name,
+            contest=contest,
+            u1_confirm_mode=u1_mode,
+            uploaded_files=uploads,
+            category=category,
+        )
+    except UploadRejected as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": str(exc), "hint": getattr(exc, "hint", "")},
+        ) from exc
+    except (ValueError, FileExistsError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return {"workspace": meta.model_dump(mode="json")}
+
+
+@router.post("/api/workspaces/import")
+async def import_workspace_zip(
+    request: Request,
+    archive: UploadFile = File(...),
+    name: str = Form(default=""),
+    contest: str = Form(default="cumcm"),
+    u1_confirm_mode: ConfirmMode = Form(default="manual"),
+    category: WorkspaceCategory | None = Form(default=None),
+) -> dict[str, Any]:
+    """Import a .zip problem package into a new workspace with zip-slip and size validation."""
+    manager = _manager(request)
+    filename = str(archive.filename or "imported.zip")
+    ws_name = name.strip() or Path(filename).stem or "Imported Project"
+    raw_bytes = await archive.read()
+
+    with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
+        tmp.write(raw_bytes)
+        tmp_path = Path(tmp.name)
+
+    try:
+        meta = manager.import_workspace_zip(
+            tmp_path,
+            name=ws_name,
+            contest=contest,
+            u1_confirm_mode=u1_confirm_mode,
+            category=category,
+        )
+    except UploadRejected as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": str(exc), "hint": getattr(exc, "hint", "")},
+        ) from exc
+    except (zipfile.BadZipFile, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=f"无效的 zip 文件: {exc}") from exc
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    return {"workspace": meta.model_dump(mode="json")}
+
+
+@router.get("/api/workspaces/{project_id}")
+def get_workspace_detail(project_id: str, request: Request) -> dict[str, Any]:
+    """Return workspace metadata, raw-data lock verification, unit digests, and telemetry summary."""
+    manager = _manager(request)
+    try:
+        meta = manager.get_workspace(project_id)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
+
+    ws = manager.workspace_paths(project_id)
+    integrity = manager.verify_raw_data_integrity(project_id)
+    digests = {u: load_unit_digest(ws, u) for u in ("U1", "U2", "U3", "U4", "U5")}
+    decisions: dict[str, Any] = {"entries": []}
+    if ws.decisions_json.is_file():
+        try:
+            decisions = json.loads(ws.decisions_json.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+
+    return {
+        "workspace": meta.model_dump(mode="json"),
+        "raw_data_integrity": {
+            "ok": integrity.ok,
+            "missing": integrity.missing,
+            "tampered": integrity.tampered,
+            "extra": integrity.extra,
+        },
+        "digests": digests,
+        "decisions": decisions,
+        "telemetry_summary": _telemetry_badge(manager, project_id),
+    }
+
+
+@router.delete("/api/workspaces/{project_id}")
+def delete_workspace(project_id: str, request: Request) -> dict[str, Any]:
+    """Delete one project workspace folder."""
+    manager = _manager(request)
+    try:
+        manager.delete_workspace(project_id)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
+    return {"deleted": True, "project_id": project_id}
+
+
+@router.get("/api/workspaces/{project_id}/artifacts")
+def list_workspace_artifacts(project_id: str, request: Request) -> dict[str, Any]:
+    """List flat deliverables under 产物/ grouped by top-level folder."""
+    manager = _manager(request)
+    try:
+        meta = manager.get_workspace(project_id)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
+
+    ws = manager.workspace_paths(project_id)
+    mode = meta.contest_profile.ai_statement_mode if meta.contest_profile else "in_paper"
+    has_ai_dir = requires_standalone_ai_statement_dir(mode)
+    folders = ["论文", "原始数据", "支持材料", "其他"]
+    if has_ai_dir:
+        folders.insert(1, "AI使用说明")
+
+    grouped: dict[str, list[dict[str, Any]]] = {f: [] for f in folders}
+    items = list(iter_workspace_artifacts(ws))
+    for item in items:
+        folder = str(item.get("folder") or "其他")
+        grouped.setdefault(folder, []).append(item)
+
+    return {
+        "project_id": project_id,
+        "requires_standalone_ai_statement": has_ai_dir,
+        "folders": folders,
+        "grouped": grouped,
+        "items": items,
+    }
+
+
+@router.get("/api/workspaces/{project_id}/artifacts/download")
+def download_workspace_artifact(
+    project_id: str,
+    request: Request,
+    path: str = Query(..., min_length=1),
+    inline: bool = Query(default=False),
+) -> FileResponse:
+    """Download or preview one file strictly within the workspace's 产物/ directory."""
+    manager = _manager(request)
+    try:
+        manager.get_workspace(project_id)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
+
+    ws = manager.workspace_paths(project_id)
+    try:
+        target = ws.ensure_within_dir(path, ws.deliverables_dir)
+    except WorkspacePathViolationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail=f"Artifact not found: {path}")
+
+    media_type, _ = mimetypes.guess_type(target.name)
+    disposition = "inline" if inline else "attachment"
+    return FileResponse(
+        path=target,
+        media_type=media_type or "application/octet-stream",
+        filename=target.name,
+        content_disposition_type=disposition,
+    )
+
+
+@router.get("/api/workspaces/{project_id}/export")
+def export_workspace_artifacts_zip(project_id: str, request: Request) -> StreamingResponse:
+    """Bundle the flat 产物/ directory into a downloadable zip archive."""
+    manager = _manager(request)
+    try:
+        manager.get_workspace(project_id)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
+
+    ws = manager.workspace_paths(project_id)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        if ws.deliverables_dir.is_dir():
+            for file_path in sorted(ws.deliverables_dir.rglob("*")):
+                if file_path.is_file():
+                    arcname = file_path.relative_to(ws.deliverables_dir).as_posix()
+                    zf.write(file_path, arcname=arcname)
+    buf.seek(0)
+    headers = {"Content-Disposition": f'attachment; filename="{project_id}_artifacts.zip"'}
+    return StreamingResponse(buf, media_type="application/zip", headers=headers)
+
+
+@router.get("/api/workspaces/{project_id}/events")
+async def stream_workspace_events(
+    project_id: str,
+    request: Request,
+    once: bool = Query(default=False),
+) -> StreamingResponse:
+    """Open an SSE stream emitting workspace status, telemetry, and confirmation events."""
+    manager = _manager(request)
+    try:
+        meta = manager.get_workspace(project_id)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
+
+    initial = [
+        (
+            "snapshot",
+            {
+                "project_id": project_id,
+                "status": meta.status,
+                "current_unit": meta.current_unit,
+                "telemetry_summary": _telemetry_badge(manager, project_id),
+            },
+        )
+    ]
+    hub = _hub(request)
+    generator = hub.subscribe(project_id, initial_events=initial, max_events=1 if once else None)
+    return StreamingResponse(
+        generator,
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

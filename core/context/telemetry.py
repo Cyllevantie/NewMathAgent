@@ -1,0 +1,442 @@
+"""Prompt-cache telemetry ledger, AI SDK v6 billing invariants, 3-tier aggregation, and anomaly alerts."""
+
+from __future__ import annotations
+
+import json
+import threading
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Callable, Iterable
+
+from core.contracts.schemas import CacheAlert, CacheStatus, TelemetryStep, utc_now_iso
+from core.runner.zcode_runner import ParsedStreamEvent
+
+
+@dataclass(frozen=True)
+class ModelPricing:
+    """Per-million-token USD pricing rates for uncached input, cache read, cache write, and output."""
+
+    input_per_m: float
+    cache_read_per_m: float
+    cache_write_per_m: float
+    output_per_m: float
+
+
+_PRICING_TABLE: tuple[tuple[tuple[str, ...], ModelPricing], ...] = (
+    (("claude-opus", "claude-mythos"), ModelPricing(15.0, 1.50, 18.75, 75.0)),
+    (("claude-sonnet", "claude-fable"), ModelPricing(3.0, 0.30, 3.75, 15.0)),
+    (("claude-haiku",), ModelPricing(0.8, 0.08, 1.00, 4.0)),
+    (("deepseek",), ModelPricing(0.55, 0.07, 0.55, 2.19)),
+    (("gpt-5", "gpt-6"), ModelPricing(2.50, 0.25, 2.50, 10.0)),
+    (("gemini",), ModelPricing(1.25, 0.125, 1.25, 10.0)),
+    (("glm-", "kimi", "qwen"), ModelPricing(0.60, 0.10, 0.60, 2.40)),
+)
+_DEFAULT_PRICING = ModelPricing(3.0, 0.30, 3.75, 15.0)
+
+
+def resolve_model_pricing(model_id: str) -> ModelPricing:
+    """Resolve approximate USD-per-million pricing rates for cost and cache-savings estimation."""
+    low = str(model_id or "").strip().lower()
+    for prefixes, pricing in _PRICING_TABLE:
+        if any(p in low for p in prefixes):
+            return pricing
+    return _DEFAULT_PRICING
+
+
+def compute_step_cost(
+    *,
+    input_tokens: int,
+    output_tokens: int,
+    cache_read_tokens: int,
+    cache_write_tokens: int,
+    model_id: str = "",
+) -> tuple[float, float]:
+    """Compute (cost_usd, cache_saved_usd) using non-overlapping uncached input tokens."""
+    pricing = resolve_model_pricing(model_id)
+    uncached = max(0, input_tokens - cache_read_tokens - cache_write_tokens)
+    cost = (
+        uncached * pricing.input_per_m
+        + cache_read_tokens * pricing.cache_read_per_m
+        + cache_write_tokens * pricing.cache_write_per_m
+        + output_tokens * pricing.output_per_m
+    ) / 1_000_000.0
+    saved = cache_read_tokens * max(0.0, pricing.input_per_m - pricing.cache_read_per_m) / 1_000_000.0
+    return round(cost, 6), round(saved, 6)
+
+
+def _parse_iso_seconds(ts: str) -> float | None:
+    try:
+        return datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
+    """Run the 3 automated red/yellow cache health detectors across ordered telemetry steps."""
+    ordered = list(steps)
+    alerts: list[CacheAlert] = []
+
+    zero_streak_by_session: dict[str, int] = {}
+    last_reported_step_by_session: dict[str, TelemetryStep] = {}
+    pending_live_cut_baseline: dict[str, tuple[float, int]] = {}
+
+    for step in ordered:
+        sid = step.session_id or "__default__"
+
+        if step.event_kind == "compact_live_cut":
+            prev_step = last_reported_step_by_session.get(sid)
+            if prev_step is not None and prev_step.cache_hit_rate is not None:
+                pending_live_cut_baseline[sid] = (prev_step.cache_hit_rate, step.step_index)
+            continue
+
+        if step.event_kind != "model_step":
+            continue
+
+        # Alert 1 (red): >= 2 consecutive reported steps with cache_read==0 and input>4096 in same session.
+        if step.cache_status == "reported" and step.cache_read_tokens == 0 and step.input_tokens > 4096:
+            streak = zero_streak_by_session.get(sid, 0) + 1
+            zero_streak_by_session[sid] = streak
+            if streak == 2:
+                alerts.append(
+                    CacheAlert(
+                        code="cache_not_effective",
+                        severity="red",
+                        message="同会话连续两步以上缓存命中为 0，请检查中转站是否透传 cache_control 或提示词前缀是否漂移。",
+                        step_index=step.step_index,
+                        session_id=step.session_id,
+                        unit=step.unit,
+                        timestamp=step.timestamp,
+                        details={"consecutive_zero_steps": streak, "input_tokens": step.input_tokens},
+                    )
+                )
+        elif step.cache_status == "reported":
+            zero_streak_by_session[sid] = 0
+
+        # Alert 2 (yellow): >300s gap between adjacent steps followed by >40% hit-rate drop.
+        prev_step = last_reported_step_by_session.get(sid)
+        if (
+            prev_step is not None
+            and prev_step.cache_hit_rate is not None
+            and step.cache_status == "reported"
+            and step.cache_hit_rate is not None
+        ):
+            t_prev = _parse_iso_seconds(prev_step.timestamp)
+            t_curr = _parse_iso_seconds(step.timestamp)
+            gap_s = (t_curr - t_prev) if (t_prev is not None and t_curr is not None) else step.elapsed_s
+            drop = prev_step.cache_hit_rate - step.cache_hit_rate
+            if gap_s > 300.0 and drop > 0.40:
+                alerts.append(
+                    CacheAlert(
+                        code="ttl_expired_drop",
+                        severity="yellow",
+                        message="相邻两步间隔超过 300 秒且缓存命中率骤降超过 40%，疑似 5 分钟 TTL 过期。",
+                        step_index=step.step_index,
+                        session_id=step.session_id,
+                        unit=step.unit,
+                        timestamp=step.timestamp,
+                        details={
+                            "gap_seconds": round(gap_s, 1),
+                            "previous_hit_rate": round(prev_step.cache_hit_rate, 4),
+                            "current_hit_rate": round(step.cache_hit_rate, 4),
+                        },
+                    )
+                )
+
+        # Alert 3 (red): live_cut followed immediately by >25% hit-rate drop in same session.
+        if sid in pending_live_cut_baseline and step.cache_status == "reported" and step.cache_hit_rate is not None:
+            pre_cut_rate, cut_step_idx = pending_live_cut_baseline.pop(sid)
+            drop = pre_cut_rate - step.cache_hit_rate
+            if drop > 0.25:
+                alerts.append(
+                    CacheAlert(
+                        code="live_cut_prefix_regression",
+                        severity="red",
+                        message="动态小切后紧邻下一步缓存命中率骤降超过 25%，疑似切点越过前缀地板。",
+                        step_index=step.step_index,
+                        session_id=step.session_id,
+                        unit=step.unit,
+                        timestamp=step.timestamp,
+                        details={
+                            "live_cut_step_index": cut_step_idx,
+                            "pre_cut_hit_rate": round(pre_cut_rate, 4),
+                            "post_cut_hit_rate": round(step.cache_hit_rate, 4),
+                        },
+                    )
+                )
+
+        if step.cache_status == "reported" and step.cache_hit_rate is not None:
+            last_reported_step_by_session[sid] = step
+
+    return alerts
+
+
+def _health_lamp(cache_status: CacheStatus, hit_rate: float | None) -> str:
+    if cache_status != "reported" or hit_rate is None:
+        return "gray"
+    if hit_rate >= 0.85:
+        return "green"
+    if hit_rate >= 0.60:
+        return "yellow"
+    return "red"
+
+
+def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
+    reported_input = 0
+    reported_cache_read = 0
+    reported_count = 0
+    total_input = 0
+    total_uncached = 0
+    total_cache_read = 0
+    total_cache_write = 0
+    total_output = 0
+    total_cost = 0.0
+    total_saved = 0.0
+    live_cut_count = 0
+    live_cut_saved = 0
+    hard_compact_count = 0
+    latest_context_used = 0
+    latest_hard_threshold = 450_000
+    latest_physical_window = 500_000
+    model_steps = 0
+
+    for step in steps:
+        if step.event_kind == "compact_live_cut":
+            live_cut_count += 1
+            live_cut_saved += step.tokens_saved
+            if step.post_tokens > 0:
+                latest_context_used = step.post_tokens
+            continue
+        if step.event_kind == "compact_hard":
+            hard_compact_count += 1
+            if step.post_tokens > 0:
+                latest_context_used = step.post_tokens
+            continue
+        if step.event_kind != "model_step":
+            continue
+
+        model_steps += 1
+        total_input += step.input_tokens
+        total_uncached += step.uncached_input_tokens
+        total_cache_read += step.cache_read_tokens
+        total_cache_write += step.cache_write_tokens
+        total_output += step.output_tokens
+        total_cost += step.cost_usd
+        total_saved += step.cache_saved_usd
+        if step.context_used > 0:
+            latest_context_used = step.context_used
+        elif step.input_tokens > 0:
+            latest_context_used = step.input_tokens
+        if step.hard_threshold > 0:
+            latest_hard_threshold = step.hard_threshold
+        if step.physical_window > 0:
+            latest_physical_window = step.physical_window
+        if step.cache_status == "reported":
+            reported_count += 1
+            reported_input += step.input_tokens
+            reported_cache_read += step.cache_read_tokens
+
+    cache_status: CacheStatus = "reported" if reported_count > 0 else "unknown"
+    weighted_rate: float | None = (
+        round(reported_cache_read / reported_input, 4)
+        if cache_status == "reported" and reported_input > 0
+        else None
+    )
+    return {
+        "cache_status": cache_status,
+        "weighted_hit_rate": weighted_rate,
+        "health_lamp": _health_lamp(cache_status, weighted_rate),
+        "step_count": model_steps,
+        "input_tokens": total_input,
+        "uncached_input_tokens": total_uncached,
+        "cache_read_tokens": total_cache_read,
+        "cache_write_tokens": total_cache_write,
+        "output_tokens": total_output,
+        "cost_usd": round(total_cost, 4),
+        "cache_saved_usd": round(total_saved, 4),
+        "context_used": latest_context_used,
+        "hard_threshold": latest_hard_threshold,
+        "physical_window": latest_physical_window,
+        "live_cut_count": live_cut_count,
+        "live_cut_tokens_saved": live_cut_saved,
+        "hard_compact_count": hard_compact_count,
+    }
+
+
+def build_cache_panel_payload(
+    steps: Iterable[TelemetryStep],
+    *,
+    project_id: str,
+    unit_filter: str | None = None,
+) -> dict[str, Any]:
+    """Assemble the 3-tier cache telemetry payload consumed by GET /api/telemetry/cache."""
+    all_steps = list(steps)
+    filtered = [s for s in all_steps if not unit_filter or s.unit == unit_filter]
+
+    tier1 = _aggregate_bucket(filtered)
+    units_order = ["U1", "U2", "U3", "U4", "U5"]
+    extra_units = sorted({s.unit for s in all_steps if s.unit not in units_order})
+    tier2: dict[str, dict[str, Any]] = {}
+    for u in units_order + extra_units:
+        tier2[u] = _aggregate_bucket([s for s in all_steps if s.unit == u])
+
+    alerts = evaluate_cache_alerts(filtered)
+    return {
+        "project_id": project_id,
+        "unit_filter": unit_filter or "",
+        "tier1_global": tier1,
+        "tier2_by_unit": tier2,
+        "tier3_steps": [s.model_dump(mode="json") for s in filtered],
+        "alerts": [a.model_dump(mode="json") for a in alerts],
+    }
+
+
+class TelemetryStore:
+    """Thread-safe JSONL store for workspace telemetry steps and live stream-json capture."""
+
+    def __init__(self, steps_file: Path, project_id: str) -> None:
+        self.steps_file = steps_file.resolve()
+        self.project_id = project_id
+        self._lock = threading.Lock()
+        self._step_counter = self._count_existing()
+
+    def _count_existing(self) -> int:
+        if not self.steps_file.is_file():
+            return 0
+        try:
+            return sum(1 for line in self.steps_file.read_text(encoding="utf-8").splitlines() if line.strip())
+        except OSError:
+            return 0
+
+    def append(self, step: TelemetryStep) -> TelemetryStep:
+        """Append one validated TelemetryStep line to .workspace/telemetry/steps.jsonl."""
+        with self._lock:
+            self.steps_file.parent.mkdir(parents=True, exist_ok=True)
+            if step.step_index == 0 and self._step_counter > 0:
+                step = step.model_copy(update={"step_index": self._step_counter})
+            self._step_counter = max(self._step_counter + 1, step.step_index + 1)
+            with self.steps_file.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(step.model_dump(mode="json"), ensure_ascii=False) + "\n")
+            return step
+
+    def read_all(self) -> list[TelemetryStep]:
+        """Load all persisted telemetry steps in chronological order."""
+        if not self.steps_file.is_file():
+            return []
+        steps: list[TelemetryStep] = []
+        for line in self.steps_file.read_text(encoding="utf-8", errors="replace").splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+            try:
+                steps.append(TelemetryStep.model_validate_json(stripped))
+            except ValueError:
+                continue
+        return steps
+
+    def make_stream_callback(
+        self,
+        *,
+        unit: str,
+        role: str = "primary",
+        model_id: str = "",
+        hard_threshold: int = 450_000,
+        physical_window: int = 500_000,
+        on_recorded: Callable[[TelemetryStep], None] | None = None,
+    ) -> Callable[[ParsedStreamEvent], None]:
+        """Build an on_event callback compatible with ZCodeRunner that records steps without double counting."""
+        state = {"saw_model_step": False}
+
+        def _handle(event: ParsedStreamEvent) -> None:
+            recorded: TelemetryStep | None = None
+            if event.kind == "compact" and event.compact_kind in ("live_cut", "hard"):
+                p = event.compact_payload
+                recorded = self.append(
+                    TelemetryStep(
+                        timestamp=utc_now_iso(),
+                        project_id=self.project_id,
+                        unit=unit,
+                        role=role,
+                        session_id=event.session_id,
+                        step_index=self._step_counter,
+                        event_kind="compact_live_cut" if event.compact_kind == "live_cut" else "compact_hard",
+                        compact_kind=event.compact_kind,  # type: ignore[arg-type]
+                        pre_tokens=int(p.get("preTokens") or 0),
+                        post_tokens=int(p.get("postTokens") or 0),
+                        tokens_saved=int(p.get("tokensSaved") or 0),
+                        floor_index=p.get("floorIndex") if isinstance(p.get("floorIndex"), int) else None,
+                        shadow_file=str(p.get("shadowFile") or ""),
+                        context_used=int(p.get("postTokens") or 0),
+                        hard_threshold=int(p.get("threshold") or hard_threshold),
+                        physical_window=physical_window,
+                    )
+                )
+            elif event.kind == "model_step" and event.usage:
+                state["saw_model_step"] = True
+                recorded = self._record_usage_step(
+                    event=event,
+                    unit=unit,
+                    role=role,
+                    model_id=model_id,
+                    hard_threshold=hard_threshold,
+                    physical_window=physical_window,
+                )
+            elif event.kind == "result" and event.usage and not state["saw_model_step"]:
+                recorded = self._record_usage_step(
+                    event=event,
+                    unit=unit,
+                    role=role,
+                    model_id=model_id,
+                    hard_threshold=hard_threshold,
+                    physical_window=physical_window,
+                )
+
+            if recorded is not None and on_recorded is not None:
+                on_recorded(recorded)
+
+        return _handle
+
+    def _record_usage_step(
+        self,
+        *,
+        event: ParsedStreamEvent,
+        unit: str,
+        role: str,
+        model_id: str,
+        hard_threshold: int,
+        physical_window: int,
+    ) -> TelemetryStep:
+        u = event.usage
+        inp = int(u.get("input_tokens") or 0)
+        out = int(u.get("output_tokens") or 0)
+        cr = int(u.get("cache_read_tokens") or 0)
+        cw = int(u.get("cache_write_tokens") or 0)
+        status: CacheStatus = "reported" if event.cache_reported else "unknown"
+        cost, saved = compute_step_cost(
+            input_tokens=inp,
+            output_tokens=out,
+            cache_read_tokens=cr,
+            cache_write_tokens=cw,
+            model_id=model_id,
+        )
+        return self.append(
+            TelemetryStep(
+                timestamp=utc_now_iso(),
+                project_id=self.project_id,
+                unit=unit,
+                role=role,
+                session_id=event.session_id,
+                step_index=self._step_counter,
+                event_kind="model_step",
+                input_tokens=inp,
+                output_tokens=out,
+                cache_read_tokens=cr,
+                cache_write_tokens=cw,
+                cache_status=status,
+                context_used=int(event.context_used or inp),
+                hard_threshold=hard_threshold,
+                physical_window=int(event.context_window or physical_window),
+                cost_usd=cost,
+                cache_saved_usd=saved,
+            )
+        )

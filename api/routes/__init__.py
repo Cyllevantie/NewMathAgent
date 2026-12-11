@@ -1,1 +1,1 @@
-﻿
+﻿"""API route blueprints."""
