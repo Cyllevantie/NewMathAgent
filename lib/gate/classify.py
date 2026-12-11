@@ -10,9 +10,10 @@ from __future__ import annotations
 import json
 import re
 
-STATUSES = ("pass", "fail", "skipped", "unavailable", "error")
+STATUSES = ("pass", "advisory", "fail", "skipped", "needs_input", "unavailable", "error")
+FIVE_STATES = ("pass", "advisory", "fail", "unavailable", "needs_input")
 SKIP_KINDS = ("not-applicable", "needs-input")
-BLOCKING = ("fail", "unavailable", "error")
+BLOCKING = ("fail", "unavailable", "error", "needs_input")
 UNAVAILABLE_MARKER = "[CHECK_UNAVAILABLE]"
 
 #: 检查器自己在输出里说「没有可查对象」。只对显式 opt-in 的 spec 生效 ——
@@ -33,11 +34,29 @@ def _pairs(value):
         return {}
 
 
+def five_state_of(row: dict) -> str:
+    """Project a normalized checker row onto the unified five-state taxonomy."""
+    status = str(row.get("status") or "error")
+    blocking = bool(row.get("blocking", True))
+    if status in ("unavailable", "error"):
+        return "unavailable"
+    if status == "needs_input":
+        return "needs_input"
+    if status == "skipped":
+        return "needs_input" if row.get("skip_kind") == "needs-input" else "pass"
+    if status == "advisory":
+        return "advisory"
+    if status == "fail":
+        return "fail" if blocking else "advisory"
+    return "pass"
+
+
 def _row(status, reason, skip_kind=None):
     """Build one normalized result row; skip_kind is only meaningful for skipped."""
     row = {"status": status, "reason": str(reason)}
     if status == "skipped":
         row["skip_kind"] = skip_kind if skip_kind in SKIP_KINDS else "not-applicable"
+    row["five_state"] = five_state_of(row)
     return row
 
 

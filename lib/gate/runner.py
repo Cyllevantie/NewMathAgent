@@ -14,7 +14,7 @@ import sys
 import time
 from pathlib import Path
 
-from .classify import classify as _classify_fn
+from .classify import classify as _classify_fn, five_state_of as _five_state_of
 from .specs import CHECKER_SPECS, TOOL, steps as all_steps
 
 OUTPUT_LIMIT = 64 * 1024
@@ -84,8 +84,9 @@ def run_one(spec, ctx):
            "mutates": bool(spec.mutates), "blocking": bool(spec.blocking)}
     absent = absent_objects(spec, ctx["root"])
     if absent:
-        row.update({"status": "skipped", "skip_kind": getattr(spec, "requires_kind", "needs-input"),
-                    "reason": absent})
+        requires_kind = getattr(spec, "requires_kind", "needs-input")
+        row.update({"status": "skipped", "skip_kind": requires_kind, "reason": absent})
+        row["five_state"] = _five_state_of(row)
         row.update(code=None, stdout="", stderr="", truncated=False, duration_ms=0)
         return row
     if not spec.enabled or not spec.invocable:
@@ -115,6 +116,7 @@ def run_one(spec, ctx):
     text_out, cut_out = _clip(_dec(out))
     text_err, cut_err = _clip(_dec(err))
     row.update(_classify_fn(spec, code, _dec(out), _dec(err)))
+    row["five_state"] = _five_state_of(row)
     row.update(code=code, stdout=text_out, stderr=text_err,
                truncated=bool(cut_out or cut_err),
                duration_ms=int((time.time() - started) * 1000))
@@ -130,10 +132,16 @@ def _dec(raw):
     return raw.decode("utf-8", errors="replace")
 
 
-def run_step(step, ctx=None, *, include_mutating=False, specs=None):
-    """Run every spec of one step in registration order; return (rows, mutating_skipped)."""
+def run_step(step, ctx=None, *, include_mutating=False, specs=None, phase=None):
+    """Run every enabled spec of one step in order; return (rows, mutating_skipped)."""
     ctx = ctx or context()
-    picked = [s for s in (specs if specs is not None else CHECKER_SPECS) if s.step == step]
+    if specs is not None:
+        picked = [s for s in specs if s.step == step]
+    else:
+        picked = [
+            s for s in CHECKER_SPECS
+            if s.step == step and s.enabled and (phase is None or s.phase == phase)
+        ]
     rows, skipped_mutating = [], []
     for spec in picked:
         if spec.mutates and not include_mutating:
@@ -141,6 +149,11 @@ def run_step(step, ctx=None, *, include_mutating=False, specs=None):
             continue
         rows.append(run_one(spec, ctx))
     return rows, skipped_mutating
+
+
+def candidate_deprecated_for_step(step: str) -> list[str]:
+    """Return names of disabled candidate-deprecated specs registered under a step."""
+    return [s.name for s in CHECKER_SPECS if s.step == step and not s.enabled]
 
 
 def run_all(ctx=None, *, include_mutating=False, steps=None):

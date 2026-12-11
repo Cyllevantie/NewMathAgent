@@ -1,11 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Stage 4 unified mechanical preflight checker.
-
-Aggregates bytecode_guard, implementation_contract, innovation,
-mechanism_decisions, problem_contract, result_contract, spec_claims,
-claim_data_sufficiency, claim_quality, and comment_style checks.
-"""
+"""Code preflight checker aggregating bytecode guard and comment style validation."""
 from __future__ import annotations
 
 import argparse
@@ -16,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-PROJECT = Path(__file__).resolve().parents[3]
+PROJECT = Path(__file__).resolve().parents[2]
 ENTRY_FILES = ("run_all.py", "innovation.py", "figures_data.py", "validate_results.py")
 
 try:
@@ -156,27 +151,9 @@ def _run_subprocess(name: str, cmd: list[str], *, cwd: Path, skip_reason: str | 
 
 
 def run_preflight(root: Path, files: list[str] | None = None) -> dict:
-    """Run all applicable Stage 4 mechanical checks on ``root``."""
+    """Run deduplicated U3 code preflight checks on ``root``."""
     root = Path(root).resolve()
     py = sys.executable
-
-    has_impl = any((root / rel).is_file() for rel in (
-        "config/implementation_contract.json",
-        "reports/IMPLEMENTATION_CONTRACT.json",
-        "reports/IMPLEMENTATION_EVIDENCE.json",
-    ))
-    has_inno = any((root / rel).is_file() for rel in (
-        "config/innovation.json",
-        "reports/INNOVATION_LEDGER.json",
-    ))
-    has_mech = any((root / rel).is_file() for rel in (
-        "reports/METHODS.json",
-        "reports/IMPLEMENTATION_NOTES.json",
-    ))
-    has_prob = (root / "reports/PROBLEM_CONTRACT.json").is_file()
-    has_result_registry = (root / "results/registry.json").is_file()
-    has_manifest = (root / "figures/DATA_MANIFEST.json").is_file()
-    has_claims = (root / "reports/CLAIMS.json").is_file()
     has_code = (root / "code").is_dir()
 
     comment_cmd = [
@@ -188,39 +165,6 @@ def run_preflight(root: Path, files: list[str] | None = None) -> dict:
 
     checks = [
         check_bytecode_guard(root),
-        _run_subprocess(
-            "implementation_contract",
-            [py, str(PROJECT / "lib/validators/check_implementation_contract.py"),
-             "--root", str(root), "--stage", "code"],
-            cwd=PROJECT,
-            skip_reason=None if has_impl else "未启用实现保真契约",
-        ),
-        _run_subprocess(
-            "innovation",
-            [py, str(PROJECT / "lib/validators/check_innovation.py"),
-             "--root", str(root), "--stage", "code"],
-            cwd=PROJECT,
-            skip_reason=None if has_inno else "未启用创新台账",
-        ),
-        _run_subprocess(
-            "mechanism_decisions",
-            [py, str(PROJECT / "skills/7Route-diagram/scripts/check_mechanism_decisions.py"),
-             "--root", str(root), "--stage", "code"],
-            cwd=PROJECT,
-            skip_reason=None if has_mech else "无 METHODS.json / IMPLEMENTATION_NOTES.json",
-        ),
-        _run_subprocess(
-            "problem_contract",
-            [py, "-m", "lib.problem_contract", "--root", str(root), "--stage", "code"],
-            cwd=PROJECT,
-            skip_reason=None if has_prob else "无 PROBLEM_CONTRACT.json",
-        ),
-        _run_subprocess(
-            "result_contract",
-            [py, "-m", "lib.result_contract", "--root", str(root), "audit"],
-            cwd=PROJECT,
-            skip_reason=None if has_result_registry else "无 results/registry.json",
-        ),
         _run_subprocess(
             "comment_style",
             comment_cmd,

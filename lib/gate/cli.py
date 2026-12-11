@@ -26,13 +26,25 @@ def _json(payload: dict) -> None:
 
 def _cmd_list(args: argparse.Namespace) -> int:
     if args.json:
-        _json({"units": [{"unit": unit, "specs": [s.name for s in specs_for_step(unit)]}
-                         for unit in steps()]})
+        _json({
+            "units": [
+                {
+                    "unit": unit,
+                    "specs": [s.name for s in specs_for_step(unit)],
+                    "candidate_deprecated": _runner.candidate_deprecated_for_step(unit),
+                }
+                for unit in steps()
+            ]
+        })
         return 0
-    print(f"登记 {len(CHECKER_SPECS)} 条，覆盖 {len(steps())} 个单元：")
+    enabled_total = sum(len(specs_for_step(u)) for u in steps())
+    disabled_total = len(CHECKER_SPECS) - enabled_total
+    print(f"登记 {len(CHECKER_SPECS)} 条（启用 {enabled_total} / 候删打标 {disabled_total}），覆盖 {len(steps())} 个单元：")
     for unit in steps():
         names = [s.name for s in specs_for_step(unit)]
-        print(f"  {unit:<12} {'、'.join(names)}")
+        dep = _runner.candidate_deprecated_for_step(unit)
+        suffix = f"  [候删:{'、'.join(dep)}]" if dep else ""
+        print(f"  {unit:<12} {'、'.join(names)}{suffix}")
     print("\n单条查：python -m lib.gate one <name>；整单元跑：python -m lib.gate run --unit <U1..U5>")
     return 0
 
@@ -73,8 +85,12 @@ def _run_unit(unit: str, args: argparse.Namespace) -> int:
             unit, ctx, include_mutating=args.include_mutating, specs=picked
         )
     else:
-        rows, mutating = _runner.run_step(unit, ctx, include_mutating=args.include_mutating)
-    summary = _report.summarize(rows, mutating)
+        rows, mutating = _runner.run_step(
+            unit, ctx, include_mutating=args.include_mutating, phase=args.phase
+        )
+    summary = _report.summarize(
+        rows, mutating, candidate_deprecated=_runner.candidate_deprecated_for_step(unit)
+    )
     payload = {
         "unit": unit,
         "step": unit,
@@ -139,6 +155,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     run.add_argument("--unit", default=None, help="单元标识：U1 / U2 / U3 / U4 / U5")
     run.add_argument("--step", default=None, help="--unit 的兼容别名")
+    run.add_argument("--phase", default=None, help="按单元子阶段过滤（如 U5 的 write / verify）")
     run.add_argument("--include-mutating", action="store_true", help="包含会改写工作区的检查器")
     run.add_argument("--specs", nargs="*", default=None, help="只运行指定名称的检查器")
 

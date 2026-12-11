@@ -15,6 +15,7 @@ from api.routes.telemetry import router as telemetry_router
 from api.routes.workflow import router as workflow_router
 from api.routes.workspaces import router as workspaces_router
 from api.services.sse_hub import SSEHub
+from api.services.workflow_hooks import build_default_workflow_hooks
 from core.contracts.app_paths import AppPaths
 from core.runner.zcode_runner import detect_zcode_runtime
 from core.workspace.manager import WorkspaceManager
@@ -40,7 +41,10 @@ def create_app(
     app.state.app_paths = paths
     app.state.workspace_manager = WorkspaceManager(paths)
     app.state.sse_hub = SSEHub()
-    app.state.workflow_hooks = dict(workflow_hooks or {})
+    default_hooks = build_default_workflow_hooks(paths, app.state.workspace_manager, app.state.sse_hub)
+    if workflow_hooks:
+        default_hooks.update(workflow_hooks)
+    app.state.workflow_hooks = default_hooks
 
     app.include_router(model_config_router)
     app.include_router(telemetry_router)

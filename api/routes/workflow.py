@@ -170,6 +170,13 @@ def post_workspace_intervene(project_id: str, body: InterveneRequest, request: R
     return {"recorded": True, "entry": entry.model_dump(mode="json")}
 
 
+@router.get("/api/workspaces/{project_id}/status")
+def get_workspace_workflow_status(project_id: str, request: Request) -> dict[str, Any]:
+    """Return unit execution states, judge verdicts, and recent patch undo snapshots."""
+    _ensure_workspace(request, project_id)
+    return _invoke_hook(request, "status", project_id, {})
+
+
 @router.post("/api/workspaces/{project_id}/run")
 def post_workspace_run(project_id: str, body: RunWorkflowRequest, request: Request) -> dict[str, Any]:
     """Start or resume workflow execution for one workspace."""

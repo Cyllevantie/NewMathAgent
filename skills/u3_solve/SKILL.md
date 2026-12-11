@@ -1,0 +1,47 @@
+# U3 数值求解、实现保真审计与稳健性冻结
+
+本单元将 U2 认证公式准确实现为可复现计算代码，先经刀刃解快筛与独立代码保真裁判，再完成稳健性检验并签署冻结真值。
+
+> 聚焦覆盖声明：注入 `FOCUS_PATCH_SCOPE` 时，只修改白名单代码与结果文件并仅重算受影响子问题。
+> 严禁改动未标脏子问题的脚本与结果文件，否则会触发字节守卫还原。
+> 局部重算完成后同步刷新 `results/registry.json` 与 `DATA_FREEZE.json` 对应条目。
+
+## 阶段边界
+
+- 负责范围：预处理、分问求解脚本、实现契约与约束残差校验、1 分钟刀刃解快筛、稳健性与敏感性实验、签署 `DATA_FREEZE.json`。
+- 禁止越界：不篡改 U2 公式推导账本与 `产物/原始数据/`，不绘制正式论文插图，不撰写论文正文。
+
+## 输入与产出
+
+- 输入：`work/reports/DERIVATION_LEDGER.md`、`work/reports/DERIVATION_INDEX.json`、`work/reports/MODEL_DESIGN.md`、`work/reports/U2_DIGEST.json`。
+- 产出：
+  - `work/code/preprocess.py` 与 `work/code/problem_{k}.py`（入口首行设置 `sys.dont_write_bytecode = True`）
+  - `work/results/registry.json` 与 `work/results/q{k}.json`
+  - `work/reports/CONSTRAINT_AUDIT.json`、`work/reports/KNIFE_EDGE_SCREEN.json`、`work/reports/COMPUTE_RECEIPTS.json`
+  - `work/reports/ROBUSTNESS_REPORT.md` 与 `work/reports/DATA_FREEZE.json`
+  - `work/reports/U3_DIGEST.json`（≤6 KB 交接摘要）
+
+## 工作流程
+
+1. 检查 `contest_profile.code_comment_lang`，严格按模板语言编写代码注释，避免英文赛附录出现中文缺字。
+2. 逐条对照 `DERIVATION_INDEX.json` 的 `eq_id` 编写求解脚本，必要时调用 `verify_derivation` 复核离散化或梯度公式。
+3. 预计耗时超过 5 分钟的求解脚本必须实现断点保存机制，并经 `start_bg_task` 与 `wait_task`（240 秒保活心跳）托管运行，否则中断后会丢失已算进度。
+4. 调用 `register_result` 将所有核心数值指标、单位与脚本路径登记到 `results/registry.json`，并输出 `CONSTRAINT_AUDIT.json`。
+5. 先执行 1 分钟 ±5% 扰动刀刃解快筛并落盘 `KNIFE_EDGE_SCREEN.json`，排除边界退化或目标骤降 >50% 的纸面极端解。
+6. 等待独立只读 AI 裁判核验代码与 `eq_id` 保真及跨问数值传递无误后，再运行完整稳健性/敏感性批实验并一次性签署 `DATA_FREEZE.json`。
+
+## 判据与自检
+
+- `preflight_code` 通过：入口脚本关闭字节码写入，代码注释无横幅分隔线且语言符合赛事模板。
+- `claim_code_check`、`constraint_audit`、`checkpoint_enforcer`、`knife_edge_screen` 与 `result_contract` 全部通过。
+- `DATA_FREEZE.json` 哈希与 `results/registry.json` 一致，所有跨问传递数值量级自洽。
+
+## 交回与失败处理
+
+- 若代码保真裁判检出公式实现偏差，仅修正 `work/code/` 并重跑受影响脚本与校验，严禁修改 U2 报告迎合错误代码。
+- 若发现原模型无可行解或反例击穿核心结论，停止盲调参数并向编排器回报需回退 U2 局部重建模。
+
+## 参考
+
+- 公共纪律：`skills/_references/stage_discipline.md`
+- 公式真源：`work/reports/DERIVATION_INDEX.json`

@@ -7,40 +7,66 @@
 """
 from __future__ import annotations
 
-from .classify import BLOCKING, STATUSES
+from .classify import BLOCKING, FIVE_STATES, STATUSES, five_state_of
 
-MARKS = {"pass": "✓", "fail": "✗", "skipped": "○", "unavailable": "⚠", "error": "！"}
+MARKS = {
+    "pass": "✓",
+    "advisory": "△",
+    "fail": "✗",
+    "skipped": "○",
+    "needs_input": "?",
+    "unavailable": "⚠",
+    "error": "！",
+}
 
 
 def _blocks(row):
-    """A row blocks the gate: a bad status, or a skip that means ‘should have run’."""
-    if row["status"] in BLOCKING:
-        return True
-    return row["status"] == "skipped" and row.get("skip_kind") == "needs-input"
+    """A row blocks the gate when its five-state outcome is fail, unavailable, or needs_input."""
+    state = five_state_of(row)
+    return state in ("fail", "unavailable", "needs_input")
 
 
-def summarize(rows, mutating_skipped=()):
-    """Reduce rows to counts, a pass verdict, and the list that needs action.
-
-    not-applicable 是唯一不阻断的跳过：它表示「本来就没有可查对象」，是工作区事实。
-    needs-input（「应该有但还没交」）必须阻断 —— 把它当通过，正是这一层要防的假绿。
-    """
+def summarize(rows, mutating_skipped=(), candidate_deprecated=()):
+    """Reduce rows to counts, five-state rollup, pass verdict, and required actions."""
     counts = {status: 0 for status in STATUSES}
+    five_counts = {state: 0 for state in FIVE_STATES}
     for row in rows:
         counts[row["status"]] = counts.get(row["status"], 0) + 1
+        fs = five_state_of(row)
+        row["five_state"] = fs
+        five_counts[fs] = five_counts.get(fs, 0) + 1
     total = len(rows)
-    # 只有 blocking=True 的条目才拦链；非阻断条目的 fail 仍计入 counts 供人看。
     enforced = [row for row in rows if row.get("blocking", True)]
     blocked = [row["name"] for row in enforced if _blocks(row)]
-    # 被跳过的改写型检查器也算「这一项没跑」：不给绿点。
     pass_ = total > 0 and not blocked and not mutating_skipped
-    # counts 里的 "pass" 是条数，判定布尔值必须另起一个键：同名会把条数覆盖成 bool。
-    summary = {"total": total, **counts, "passed": counts["pass"], "pass": pass_,
-               "requires_action": blocked + list(mutating_skipped),
-               "blocking_skips": [row["name"] for row in enforced
-                                  if row["status"] == "skipped"
-                                  and row.get("skip_kind") == "needs-input"],
-               "mutating_skipped": list(mutating_skipped)}
+    if five_counts["unavailable"] > 0:
+        verdict_state = "unavailable"
+    elif five_counts["needs_input"] > 0:
+        verdict_state = "needs_input"
+    elif five_counts["fail"] > 0 or bool(mutating_skipped) or total == 0:
+        verdict_state = "fail"
+    elif five_counts["advisory"] > 0:
+        verdict_state = "advisory"
+    else:
+        verdict_state = "pass"
+    summary = {
+        "total": total,
+        **counts,
+        "passed": counts["pass"],
+        "five_state_counts": five_counts,
+        "verdict_state": verdict_state,
+        "halt_repair": verdict_state == "unavailable",
+        "pass": pass_,
+        "requires_action": blocked + list(mutating_skipped),
+        "blocking_skips": [
+            row["name"]
+            for row in enforced
+            if row["status"] == "needs_input"
+            or (row["status"] == "skipped" and row.get("skip_kind") == "needs-input")
+        ],
+        "mutating_skipped": list(mutating_skipped),
+        "candidate_deprecated": list(candidate_deprecated),
+    }
     if total == 0:
         summary["reason"] = "本步没有登记任何检查器 —— 没查过，不算通过"
     return summary
@@ -59,9 +85,11 @@ def unavailable_rows(rows):
 
 def render_text(step, rows, summary):
     """Render one step as a console block: one line per checker, then the verdict."""
-    lines = [f"闸 {step}：{summary['total']} 条（pass {summary['passed']} / fail {summary['fail']}"
-             f" / skipped {summary['skipped']} / unavailable {summary['unavailable']}"
-             f" / error {summary['error']}）"]
+    lines = [
+        f"闸 {step}：{summary['total']} 条（pass {summary['passed']} / advisory {summary.get('advisory', 0)}"
+        f" / fail {summary['fail']} / needs_input {summary.get('five_state_counts', {}).get('needs_input', 0)}"
+        f" / unavailable {summary['unavailable']} / error {summary['error']}）"
+    ]
     for row in rows:
         mark = MARKS.get(row["status"], "?")
         detail = row.get("skip_kind") or row["status"]

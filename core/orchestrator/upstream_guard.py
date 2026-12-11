@@ -49,7 +49,10 @@ class UpstreamGuard:
         snap = GuardSnapshot(unit=unit)
 
         for rel in sorted(set(str(p).strip() for p in protected_work_paths if str(p).strip())):
-            cleaned = rel[len("work/") :] if rel.startswith("work/") else rel
+            no_frag = rel.split("#", 1)[0].strip()
+            cleaned = no_frag[len("work/") :] if no_frag.startswith("work/") else no_frag
+            if not cleaned:
+                continue
             target = self.ws.ensure_within_work(cleaned)
             if target.is_file():
                 raw = target.read_bytes()
