@@ -70,7 +70,7 @@ class MessageBus:
         count = 0
         for msg in self.history(recipient_agent=recipient_agent):
             if msg.kind in ("repair_ticket", "figure_feedback"):
-                msg_art = str(msg.payload.get("artifact_path") or "")
+                msg_art = str(msg.payload.get("repair_run_id") or msg.payload.get("artifact_path") or "")
                 if not artifact_key or msg_art == artifact_key:
                     count += 1
         return count
@@ -88,10 +88,11 @@ class MessageBus:
         same_session: bool = False,
         running_task_id: str = "",
         engine_mode: str = "custom",
+        rapid_refill: bool = False,
     ) -> DeliveryRoute:
         """Validate circuit breaker, log the message, and select one of the 3 controlled delivery channels."""
         bounded_max = min(max(1, int(max_rounds)), MAX_ALLOWED_ROUNDS)
-        artifact_key = str(payload.get("artifact_path") or "")
+        artifact_key = str(payload.get("repair_run_id") or payload.get("artifact_path") or "")
         prior_rounds = self.count_rounds(recipient_agent, artifact_key)
         next_round = prior_rounds + 1
         if kind in ("repair_ticket", "figure_feedback") and next_round > bounded_max:
@@ -138,7 +139,7 @@ class MessageBus:
             return DeliveryRoute(channel="running_mailbox", message=msg, mailbox_path=str(mb_path))
 
         # Path 3: Idle/completed session -> route through 3-tier recovery for targeted --resume or HANDOFF.
-        decision = choose_recovery_level(rec, engine_mode=engine_mode)
+        decision = choose_recovery_level(rec, engine_mode=engine_mode, rapid_refill=rapid_refill)
         delta_prompt = format_repair_delta_prompt(msg)
         return DeliveryRoute(
             channel="resume_session",

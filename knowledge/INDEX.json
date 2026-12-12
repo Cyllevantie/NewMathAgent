@@ -22,7 +22,7 @@
       "problem_type": [
         "optimization"
       ],
-      "size_bytes": 1574
+      "size_bytes": 4279
     },
     {
       "id": "pt_prediction",
@@ -43,7 +43,7 @@
       "problem_type": [
         "prediction"
       ],
-      "size_bytes": 1467
+      "size_bytes": 4309
     },
     {
       "id": "pt_evaluation",
@@ -65,7 +65,7 @@
       "problem_type": [
         "evaluation"
       ],
-      "size_bytes": 1389
+      "size_bytes": 3997
     },
     {
       "id": "pt_differential_equations",
@@ -88,7 +88,7 @@
       "problem_type": [
         "differential_equations"
       ],
-      "size_bytes": 1430
+      "size_bytes": 3587
     },
     {
       "id": "pt_graph_network",
@@ -111,7 +111,7 @@
       "problem_type": [
         "graph_network"
       ],
-      "size_bytes": 1438
+      "size_bytes": 3634
     },
     {
       "id": "pt_statistical_ml",
@@ -134,7 +134,7 @@
       "problem_type": [
         "statistical_ml"
       ],
-      "size_bytes": 1457
+      "size_bytes": 3919
     },
     {
       "id": "m_milp",
@@ -155,7 +155,7 @@
       "problem_type": [
         "optimization"
       ],
-      "size_bytes": 1238
+      "size_bytes": 3182
     },
     {
       "id": "m_nsga2",
@@ -177,7 +177,7 @@
       "problem_type": [
         "optimization"
       ],
-      "size_bytes": 1341
+      "size_bytes": 3115
     },
     {
       "id": "m_entropy_topsis",
@@ -197,7 +197,7 @@
       "problem_type": [
         "evaluation"
       ],
-      "size_bytes": 1329
+      "size_bytes": 3558
     },
     {
       "id": "m_ahp_fuzzy",
@@ -218,7 +218,7 @@
       "problem_type": [
         "evaluation"
       ],
-      "size_bytes": 1430
+      "size_bytes": 3532
     },
     {
       "id": "m_survival",
@@ -240,7 +240,7 @@
         "statistical_ml",
         "prediction"
       ],
-      "size_bytes": 1421
+      "size_bytes": 3551
     },
     {
       "id": "m_timeseries",
@@ -262,7 +262,7 @@
       "problem_type": [
         "prediction"
       ],
-      "size_bytes": 1340
+      "size_bytes": 3551
     },
     {
       "id": "m_sensitivity",
@@ -286,7 +286,7 @@
         "prediction",
         "differential_equations"
       ],
-      "size_bytes": 1293
+      "size_bytes": 3346
     },
     {
       "id": "c_cumcm",
@@ -306,7 +306,7 @@
         "cumcm"
       ],
       "problem_type": [],
-      "size_bytes": 1590
+      "size_bytes": 3851
     },
     {
       "id": "c_mcm_icm",
@@ -327,7 +327,7 @@
         "icm"
       ],
       "problem_type": [],
-      "size_bytes": 1695
+      "size_bytes": 3675
     },
     {
       "id": "c_apmcm",
@@ -346,7 +346,7 @@
         "apmcm"
       ],
       "problem_type": [],
-      "size_bytes": 1149
+      "size_bytes": 3618
     },
     {
       "id": "p_degeneracy",
@@ -368,7 +368,7 @@
         "optimization",
         "differential_equations"
       ],
-      "size_bytes": 1557
+      "size_bytes": 3498
     },
     {
       "id": "p_provenance",
@@ -386,7 +386,7 @@
       ],
       "contest": [],
       "problem_type": [],
-      "size_bytes": 1483
+      "size_bytes": 3456
     },
     {
       "id": "p_deductions",
@@ -405,7 +405,7 @@
       ],
       "contest": [],
       "problem_type": [],
-      "size_bytes": 1618
+      "size_bytes": 3614
     },
     {
       "id": "p_latex",
@@ -425,7 +425,7 @@
       ],
       "contest": [],
       "problem_type": [],
-      "size_bytes": 1616
+      "size_bytes": 3675
     },
     {
       "id": "m_metaheuristic_mealpy",
@@ -451,7 +451,7 @@
       "problem_type": [
         "optimization"
       ],
-      "size_bytes": 1350
+      "size_bytes": 3697
     },
     {
       "id": "p_error_prevention",
@@ -471,7 +471,7 @@
       ],
       "contest": [],
       "problem_type": [],
-      "size_bytes": 1320
+      "size_bytes": 3633
     }
   ]
 }

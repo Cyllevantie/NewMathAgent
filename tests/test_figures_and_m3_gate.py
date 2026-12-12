@@ -5,13 +5,15 @@ from __future__ import annotations
 import base64
 import json
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any, Callable
 
 import mcp.types as types
 import numpy as np
 import pytest
+
+from loopback import local_http_server
 
 from core.contracts.schemas import ModelProfile, ProviderConfig, ProxyConfig
 from core.figures.checker import inspect_figure
@@ -109,12 +111,12 @@ def test_plot_utils_highlights_overlap_detection_ast_and_vision_cache(tmp_path: 
     ax.set_title("Convergence and Stability Comparison")
     clean_pdf, _ = save_academic_figure(fig, ws.figures_dir / "fig_clean.pdf")
 
-    clean_res = inspect_figure(ws, fig_id="fig_clean", pdf_path=clean_pdf, expected_width_mm=160.0)
+    clean_res = inspect_figure(ws, fig_id="fig_clean", pdf_path=clean_pdf, expected_width_mm=160.0, vision_fn=lambda *_: (0, []))
     assert clean_res.exit_code == 0, clean_res.issues
     assert clean_res.min_font_pt >= 8.0
 
     # Second inspection of identical PDF hits SHA256 vision_ledger cache.
-    cached_res = inspect_figure(ws, fig_id="fig_clean", pdf_path=clean_pdf, expected_width_mm=160.0)
+    cached_res = inspect_figure(ws, fig_id="fig_clean", pdf_path=clean_pdf, expected_width_mm=160.0, vision_fn=lambda *_: (0, []))
     assert cached_res.cached is True and cached_res.exit_code == 0
 
     # 2. Deliberately create overlapping text + hardcoded data script -> exit_code 1 + PNG ImageContent.
@@ -252,7 +254,7 @@ class _MockAnthropic:
             def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
                 return
 
-        self._srv = ThreadingHTTPServer(("127.0.0.1", 0), _H)
+        self._srv = local_http_server(_H)
         self.base_url = f"http://127.0.0.1:{self._srv.server_address[1]}/v1"
         self._t = threading.Thread(target=self._srv.serve_forever, daemon=True)
 

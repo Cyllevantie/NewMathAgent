@@ -204,6 +204,13 @@ def _analysis_subquestion_count(text: str) -> int | None:
 
 def resolve_problem_count(root: Path, profile: dict, roles: dict | None = None) -> dict:
     structure = profile.get("structure") or {}
+    contract_path = Path(root) / "reports/TASK_CONTRACT.json"
+    if contract_path.is_file():
+        contract = _load_json(contract_path, "TASK_CONTRACT.json")
+        problems = contract.get("problems") or contract.get("sub_problems") or contract.get("questions")
+        if isinstance(problems, list) and problems:
+            return {"problem_count": len(problems), "problem_count_source": "task_contract",
+                    "intake_subquestion_count": len(problems), "warnings": []}
     explicit = structure.get("problem_count")
     if isinstance(explicit, int) and not isinstance(explicit, bool) and explicit > 0:
         return {"problem_count": explicit, "problem_count_source": "effective_profile",
@@ -576,6 +583,9 @@ def assemble(root, profile_path=None, template=None, out_dir=None) -> dict:
     template = resolve_template(root, template, profile_path)
     roles_doc, roles_path = load_roles(root, template)
     profile, profile_source = load_profile(root, template, profile_path)
+    settings = _template_pkg_dir(root, template) / "profile.json"
+    if settings.is_file():
+        profile.setdefault("language", _load_json(settings, "contest profile").get("lang"))
     plan = build_plan(root, template, roles_doc, profile, profile_source)
     tex = render_tex(plan)
     plan["inputs"] = re.findall(r"\\input\{([^{}]+)\}", tex)

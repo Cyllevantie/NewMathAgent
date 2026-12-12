@@ -77,14 +77,6 @@ def resolve_vision_config(app_paths: AppPaths | None = None) -> VisionEndpointCo
     env_model = os.environ.get("VISION_MODEL", "").strip()
     env_type = os.environ.get("VISION_API_TYPE", "").strip()
 
-    if env_key and env_base and env_model:
-        return VisionEndpointConfig(
-            api_type=env_type or "openai-chat-completions",
-            base_url=env_base.rstrip("/"),
-            model_id=env_model,
-            api_key=env_key,
-        )
-
     # Fall back to configured model profile + ZCODE_API_KEY (or VISION_API_KEY in .env).
     profile: ModelProfile | None = None
     if paths.model_profile_file.is_file():
@@ -93,16 +85,25 @@ def resolve_vision_config(app_paths: AppPaths | None = None) -> VisionEndpointCo
         except (OSError, ValueError):
             profile = None
 
+    if profile and not profile.vision.enabled:
+        return None
+    if env_key and env_base and env_model:
+        return VisionEndpointConfig(api_type=env_type or "openai-chat-completions",
+                                    base_url=env_base.rstrip("/"), model_id=env_model, api_key=env_key)
+    if profile is None:
+        return None
+
+    dedicated = not profile.vision.use_primary_provider
     api_key = (
         env_key
         or _read_dotenv_secret(paths.env_file, "VISION_API_KEY")
-        or os.environ.get("ZCODE_API_KEY", "").strip()
-        or _read_dotenv_secret(paths.env_file, "ZCODE_API_KEY")
+        or ("" if dedicated else (os.environ.get("ZCODE_API_KEY", "").strip()
+                                  or _read_dotenv_secret(paths.env_file, "ZCODE_API_KEY")))
     )
-    if not api_key or profile is None:
+    if not api_key:
         return None
 
-    prov = profile.provider
+    prov = profile.vision if dedicated else profile.provider
     base_url = (env_base or prov.base_url or "").strip().rstrip("/")
     model_id = (env_model or prov.model_id or "").strip()
     api_type = (env_type or prov.api_type or "openai-chat-completions").strip()
@@ -131,14 +132,16 @@ def _extract_json_verdict(raw_text: str) -> tuple[int, list[dict[str, Any]]]:
     if not isinstance(data, dict):
         return 2, [{"code": "vision_invalid_schema", "severity": "info", "description": "Vision reviewer output must be a JSON object."}]
 
-    raw_issues = data.get("issues") if isinstance(data.get("issues"), list) else []
+    raw_issues = data.get("issues")
+    if (str(data.get("verdict", "")).strip().lower() not in ("pass", "fail")
+            or not isinstance(raw_issues, list)
+            or any(not isinstance(item, dict) or not str(item.get("description") or "").strip()
+                   for item in raw_issues)):
+        return 2, [{"code": "vision_invalid_schema", "severity": "info",
+                    "description": "Expected pass or fail and a structured list of findings."}]
     issues: list[dict[str, Any]] = []
     for item in raw_issues:
-        if not isinstance(item, dict):
-            continue
-        desc = str(item.get("description") or "").strip()
-        if not desc:
-            continue
+        desc = str(item["description"]).strip()
         issues.append(
             {
                 "code": str(item.get("code") or "vision_defect").strip(),
@@ -278,7 +281,7 @@ def review_image_with_vision(
             return _call_anthropic_vision(cfg, image_b64, prompt, client=http_client)
         return _call_openai_vision(cfg, image_b64, prompt, client=http_client)
     except Exception as exc:
-        return 2, [{"code": "vision_request_error", "severity": "info", "description": f"Vision review unavailable: {exc}"}]
+        return 2, [{"code": "vision_request_error", "severity": "info", "description": f"Vision review unavailable: {type(exc).__name__}"}]
 
 
 def make_vision_callback(

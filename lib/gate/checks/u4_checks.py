@@ -56,10 +56,17 @@ def _registry_entries(root: Path) -> list[dict[str, Any]]:
         return []
     figs = reg.get("figures")
     if isinstance(figs, list):
-        return [x for x in figs if isinstance(x, dict)]
-    if isinstance(figs, dict):
-        return [v for v in figs.values() if isinstance(v, dict)]
-    return []
+        entries = [x for x in figs if isinstance(x, dict)]
+    elif isinstance(figs, dict):
+        entries = [v for v in figs.values() if isinstance(v, dict)]
+    else:
+        return []
+    # Registry URLs are relative to the workspace. Gates receive its work/ subdirectory.
+    for entry in entries:
+        for key in ("src_path", "pdf_path", "png_path"):
+            if isinstance(entry.get(key), str):
+                entry[key] = entry[key].replace("\\", "/").removeprefix("work/")
+    return entries
 
 
 def _scan_hardcoded_arrays(src_path: Path) -> list[str]:
@@ -167,7 +174,7 @@ def _inspect_pdf_geometry(pdf_path: Path, placed_width_mm: float, check_overlap:
                         issues.append(f"{pdf_path.name} 文字 `{txt[:20]}` 越出画布边界")
                     boxes.append((x0, y0, x1, y1, txt))
 
-        if min_pt is not None and min_pt < 7.8:
+        if min_pt is not None and min_pt < 8.0:
             issues.append(
                 f"{pdf_path.name} 最小印刷字号 {min_pt:.2f}pt < 8.0pt (按版心宽 {placed_width_mm:.1f}mm 折算)"
             )

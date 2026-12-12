@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from functools import wraps
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from sympy.parsing.sympy_parser import (
 from core.contracts.schemas import utc_now_iso
 from core.mcp_bridge.protocol import ToolSpec
 from core.mcp_bridge.server import MCPBridgeContext
+from lib.validators.derivation_evidence import derivation_hashes
 
 _TRANSFORMS = standard_transformations + (implicit_multiplication_application, convert_xor)
 
@@ -72,16 +74,39 @@ def _stamp_derivation_index(ctx: MCPBridgeContext, eq_id: str, check_name: str, 
                 data = loaded
         except (OSError, ValueError):
             pass
-    entry = data["equations"].setdefault(eq_id, {"eq_id": eq_id, "checks": {}})
-    entry["checks"][check_name] = {**details, "timestamp": utc_now_iso()}
-    entry["sympy_verified"] = bool(
-        all(bool(v.get("verified")) for v in entry["checks"].values())
-    )
+    digest = derivation_hashes(idx_path.with_name("DERIVATION_LEDGER.md")).get(eq_id)
+    entry = data["equations"].get(eq_id, {})
+    if not isinstance(entry, dict) or entry.get("ledger_sha256") != digest or not isinstance(entry.get("checks"), dict):
+        entry = {"eq_id": eq_id, "checks": {}, "ledger_sha256": digest}
+    data["equations"][eq_id] = entry
+    checks = entry["checks"]
+    checks[check_name] = {**details, "timestamp": utc_now_iso()}
+    passed = all(v.get("verified") is True for v in checks.values())
+    entry["sympy_verified"] = passed and "verify_derivation" in checks
+    entry["dimensions_verified"] = passed and "check_dimensions" in checks
     entry["updated_at"] = utc_now_iso()
     idx_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = idx_path.with_suffix(".json.tmp")
     tmp.write_bytes((json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     os.replace(tmp, idx_path)
+
+
+def _record_check(handler):
+    """Replace the previous result on every attempt, including invalid input."""
+    @wraps(handler)
+    def run(ctx, args):
+        eq_id = str(args.get("eq_id") or "").strip()
+        name = handler.__name__.removeprefix("handle_")
+        if name == "check_property":
+            name += ":" + str(args.get("property") or "nonnegative").strip().lower()
+        try:
+            result = handler(ctx, args)
+        except Exception as exc:
+            result = {"ok": False, "error": str(exc), "verified": False}
+        if eq_id:
+            _stamp_derivation_index(ctx, eq_id, name, {"inputs": args, "verified": False, **result})
+        return result
+    return run
 
 
 def _build_local_dict(var_names: list[str], positive: bool = False) -> dict[str, Any]:
@@ -102,7 +127,7 @@ def _build_local_dict(var_names: list[str], positive: bool = False) -> dict[str,
     for name in var_names:
         cleaned = str(name).strip()
         if cleaned:
-            local[cleaned] = sp.Symbol(cleaned, real=True, positive=positive)
+            local[cleaned] = sp.Symbol(cleaned, positive=True) if positive else sp.Symbol(cleaned, real=True)
     return local
 
 
@@ -111,8 +136,9 @@ def _parse_math(expr_str: str, var_names: list[str], *, positive: bool = False) 
     return parse_expr(str(expr_str), local_dict=local, transformations=_TRANSFORMS)
 
 
+@_record_check
 def handle_verify_derivation(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
-    """Verify symbolic algebraic equivalence or differentiation using SymPy + numerical fallback."""
+    """Prove identities by simplification and use numerical substitution to locate counterexamples."""
     eq_id = str(args.get("eq_id") or "").strip()
     lhs_raw = str(args.get("lhs") or "").strip()
     rhs_raw = str(args.get("rhs") or "").strip()
@@ -127,12 +153,14 @@ def handle_verify_derivation(ctx: MCPBridgeContext, args: dict[str, Any]) -> dic
     lhs = _parse_math(lhs_raw, var_names, positive=positive)
     rhs = _parse_math(rhs_raw, var_names, positive=positive)
     if mode == "derivative":
-        if not wrt:
-            return {"ok": False, "error": "wrt variable name is required when mode='derivative'."}
+        if wrt not in var_names:
+            return {"ok": False, "error": "wrt must be declared in vars when mode='derivative'."}
         wrt_sym = _build_local_dict(var_names + [wrt], positive=positive)[wrt]
         target_lhs = sp.diff(lhs, wrt_sym)
-    else:
+    elif mode == "equivalence":
         target_lhs = lhs
+    else:
+        return {"ok": False, "error": "Unsupported verification mode."}
 
     diff_expr = sp.simplify(sp.expand(target_lhs - rhs))
     verified = diff_expr == 0
@@ -145,7 +173,7 @@ def handle_verify_derivation(ctx: MCPBridgeContext, args: dict[str, Any]) -> dic
         max_abs = 0.0
         worst_pt: dict[str, float] | None = None
         for _ in range(32):
-            vals = [float(rng.uniform(0.5, 3.5)) for _ in free_syms]
+            vals = [float(rng.uniform(0.5 if positive else -3.5, 3.5)) for _ in free_syms]
             try:
                 out = complex(fn(*vals))
             except Exception:
@@ -155,28 +183,15 @@ def handle_verify_derivation(ctx: MCPBridgeContext, args: dict[str, Any]) -> dic
                 if mag > max_abs:
                     max_abs = mag
                     worst_pt = {s.name: round(v, 6) for s, v in zip(free_syms, vals)}
-                    worst_pt["residual"] = round(float(out.real), 8)
-        if max_abs < 1e-9 and worst_pt is not None:
-            verified = True
-        else:
-            counterexample = worst_pt
+                    worst_pt["residual"] = float(out.real) if not out.imag else float(mag)
+        counterexample = worst_pt
     elif not verified:
         try:
             num = complex(diff_expr.evalf())
-            if abs(num) < 1e-9:
-                verified = True
-            else:
-                counterexample = {"residual": round(float(num.real), 8)}
+            if np.isfinite(num) and abs(num) > 0:
+                counterexample = {"residual": float(num.real) if not num.imag else float(abs(num))}
         except Exception:
             pass
-
-    if verified and eq_id:
-        _stamp_derivation_index(
-            ctx,
-            eq_id,
-            "verify_derivation",
-            {"verified": True, "mode": mode, "lhs": lhs_raw, "rhs": rhs_raw},
-        )
 
     return {
         "ok": True,
@@ -255,6 +270,7 @@ def _expr_dim(expr: sp.Expr, sym_dims: dict[sp.Symbol, tuple[int, ...]]) -> tupl
     raise ValueError(f"Unsupported expression node for dimensional check: {type(expr).__name__}")
 
 
+@_record_check
 def handle_check_dimensions(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
     """Check dimensional consistency of an expression and optional expected output unit."""
     eq_id = str(args.get("eq_id") or "").strip()
@@ -281,11 +297,6 @@ def handle_check_dimensions(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict
             verified = False
             mismatch = f"Expression dimension {actual_dim} does not match expected '{expected_unit}' {expected_dim}"
 
-    if verified and eq_id:
-        _stamp_derivation_index(
-            ctx, eq_id, "check_dimensions", {"verified": True, "dimension": list(actual_dim)}
-        )
-
     return {
         "ok": True,
         "eq_id": eq_id,
@@ -295,6 +306,7 @@ def handle_check_dimensions(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict
     }
 
 
+@_record_check
 def handle_check_property(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
     """Sample 500 points inside bounds to verify sign, monotonicity, or convexity and return counterexamples."""
     eq_id = str(args.get("eq_id") or "").strip()
@@ -308,37 +320,57 @@ def handle_check_property(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[s
 
     var_names = sorted(bounds.keys())
     expr = _parse_math(expr_raw, var_names)
-    syms = [sp.Symbol(v, real=True) for v in var_names]
+    local = _build_local_dict(var_names)
+    syms = [local[v] for v in var_names]
+    if expr.free_symbols.difference(syms):
+        return {"ok": False, "error": "All variables need bounds."}
 
     target_expr = expr
     if prop in ("monotone_increasing", "monotone_decreasing"):
         wrt_name = str(args.get("wrt") or var_names[0])
-        target_expr = sp.diff(expr, sp.Symbol(wrt_name, real=True))
+        if wrt_name not in bounds:
+            return {"ok": False, "error": "wrt must refer to a bounded variable."}
+        target_expr = sp.diff(expr, local[wrt_name])
     elif prop == "convex":
         if len(syms) == 1:
             target_expr = sp.diff(expr, syms[0], 2)
 
     rng = np.random.default_rng(2026)
-    grid = np.column_stack(
-        [rng.uniform(float(bounds[v][0]), float(bounds[v][1]), size=samples) for v in var_names]
-    )
+    limits = np.asarray([bounds[v] for v in var_names], dtype=float)
+    if limits.shape != (len(syms), 2) or not np.isfinite(limits).all() or np.any(limits[:, 0] > limits[:, 1]):
+        return {"ok": False, "error": "Bounds must be finite, ordered pairs."}
+    grid = rng.uniform(*limits.T, size=(samples, len(syms)))
+    grid[:2] = limits.T
+    grid[2] = limits.mean(axis=1)
 
-    counterexample: dict[str, Any] | None = None
-    if prop == "convex" and len(syms) > 1:
-        hess = sp.hessian(expr, syms)
-        hess_fn = sp.lambdify(syms, hess, modules="numpy")
-        for row in grid:
-            mat = np.asarray(hess_fn(*row), dtype=float)
-            min_eig = float(np.min(np.linalg.eigvalsh(0.5 * (mat + mat.T))))
+    def evaluate(formula):
+        fn = sp.lambdify(syms, formula, modules="numpy")
+        with np.errstate(all="ignore"):
+            values = np.asarray(fn(*grid.T), dtype=complex)
+        values = np.broadcast_to(values, (samples,))
+        return np.where(values.imag == 0, values.real, np.nan)
+
+    def point(index):
+        return {v: round(float(grid[index, i]), 6) for i, v in enumerate(var_names)}
+
+    counterexample = None
+    invalid = np.flatnonzero(~np.isfinite(evaluate(expr)))
+    if invalid.size:
+        counterexample = {**point(invalid[0]), "error": "Outside real domain"}
+    elif prop == "convex" and len(syms) > 1:
+        hess_fn = sp.lambdify(syms, sp.hessian(expr, syms), modules="numpy")
+        for i, row in enumerate(grid):
+            with np.errstate(all="ignore"):
+                mat = np.asarray(hess_fn(*row), dtype=complex)
+            if not np.isfinite(mat).all() or np.any(mat.imag):
+                counterexample = {**point(i), "error": "Undefined Hessian"}
+                break
+            min_eig = float(np.min(np.linalg.eigvalsh(mat.real)))
             if min_eig < -1e-7:
-                counterexample = {v: round(float(val), 6) for v, val in zip(var_names, row)}
-                counterexample["min_hessian_eigenvalue"] = round(min_eig, 8)
+                counterexample = {**point(i), "min_hessian_eigenvalue": round(min_eig, 8)}
                 break
     else:
-        fn = sp.lambdify(syms, target_expr, modules="numpy")
-        vals = np.asarray(fn(*[grid[:, i] for i in range(len(var_names))]), dtype=float)
-        if vals.ndim == 0:
-            vals = np.full(samples, float(vals))
+        vals = evaluate(target_expr)
         tol = 1e-8
         if prop in ("nonnegative", "monotone_increasing", "convex"):
             bad = np.where(vals < -tol)[0]
@@ -348,17 +380,15 @@ def handle_check_property(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[s
             bad = np.where(vals > tol)[0]
         else:
             return {"ok": False, "error": f"Unsupported property: {prop!r}"}
-        if bad.size > 0:
+        invalid = np.flatnonzero(~np.isfinite(vals))
+        if invalid.size:
+            counterexample = {**point(invalid[0]), "error": "Undefined derivative"}
+        elif bad.size > 0:
             idx = int(bad[0])
-            counterexample = {v: round(float(grid[idx, i]), 6) for i, v in enumerate(var_names)}
+            counterexample = point(idx)
             counterexample["evaluated"] = round(float(vals[idx]), 8)
 
     verified = counterexample is None
-    if verified and eq_id:
-        _stamp_derivation_index(
-            ctx, eq_id, f"check_property:{prop}", {"verified": True, "samples": samples}
-        )
-
     return {
         "ok": True,
         "eq_id": eq_id,

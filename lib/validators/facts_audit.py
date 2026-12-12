@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 _NUM_RE = re.compile(r"(?<![A-Za-z0-9_.])(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![A-Za-z0-9_])")
+HIGH_PARAMETER_COUNT = 20
 
 
 def _read_json(path: Path) -> Any:
@@ -24,9 +25,13 @@ def _read_json(path: Path) -> Any:
 def _flatten_numeric_leaves(obj: Any, prefix: str = "") -> dict[str, float]:
     out: dict[str, float] = {}
     if isinstance(obj, dict):
-        if "value" in obj and isinstance(obj["value"], (int, float)) and not isinstance(obj["value"], bool):
+        if "value" in obj:
             key = prefix or "value"
-            out[key] = float(obj["value"])
+            value = obj["value"]
+            try:
+                out[key] = float(value) if not isinstance(value, bool) else math.nan
+            except (TypeError, ValueError, OverflowError):
+                out[key] = math.nan
             return out
         for k, v in obj.items():
             if k in ("schema_version", "updated_at", "meta", "sha256", "timestamp"):
@@ -45,13 +50,17 @@ def _numbers_match(a: float, b: float, rel_tol: float = 0.01, abs_tol: float = 1
     return abs(a - b) <= max(abs_tol, rel_tol * max(abs(a), abs(b)))
 
 
-def _extract_paper_numbers(paper_dir: Path) -> list[float]:
+def _extract_paper_numbers(paper_dir: Path) -> tuple[list[float], set[str]]:
     if not paper_dir.is_dir():
-        return []
+        return [], set()
     nums: list[float] = []
+    keys = set()
     for tex in sorted(paper_dir.rglob("*.tex")):
+        if tex.name == "result-values.tex" or {"base", "_base"}.intersection(tex.parts):
+            continue
         text = tex.read_text(encoding="utf-8-sig", errors="replace")
         cleaned = "\n".join(re.sub(r"(?<!\\)%.*$", "", ln) for ln in text.splitlines())
+        keys.update(re.findall(r"\\ResultValue\s*\{([a-z][a-z0-9_.-]*)\}", cleaned))
         for m in _NUM_RE.finditer(cleaned):
             try:
                 val = float(m.group(1))
@@ -59,7 +68,7 @@ def _extract_paper_numbers(paper_dir: Path) -> list[float]:
                     nums.append(val)
             except ValueError:
                 continue
-    return nums
+    return nums, keys
 
 
 def audit_facts(work_root: Path, *, rel_tol: float = 0.015) -> dict[str, Any]:
@@ -67,22 +76,39 @@ def audit_facts(work_root: Path, *, rel_tol: float = 0.015) -> dict[str, Any]:
     root = work_root.resolve()
     reg_raw = _read_json(root / "results" / "registry.json")
     freeze_raw = _read_json(root / "reports" / "DATA_FREEZE.json")
-    paper_nums = _extract_paper_numbers(root / "paper")
+    paper_nums, references = _extract_paper_numbers(root / "paper")
 
     reg_map: dict[str, float] = {}
     if isinstance(reg_raw, dict):
-        bucket = reg_raw.get("results") if isinstance(reg_raw.get("results"), dict) else reg_raw.get("metrics") or reg_raw
+        bucket = reg_raw.get("results") if isinstance(reg_raw.get("results"), dict) else reg_raw.get("metrics")
         reg_map = _flatten_numeric_leaves(bucket)
 
     freeze_map: dict[str, float] = {}
     if isinstance(freeze_raw, dict):
-        bucket = freeze_raw.get("metrics") or freeze_raw.get("results") or freeze_raw.get("facts") or freeze_raw
+        bucket = freeze_raw.get("metrics") or freeze_raw.get("results") or freeze_raw.get("facts")
         freeze_map = _flatten_numeric_leaves(bucket)
 
     issues: list[str] = []
     advisories: list[str] = []
+    count = max(len(reg_map), len(freeze_map))
+    for filename in ("TASK_CONTRACT.json", "MODEL_SKELETON.json"):
+        declaration = _read_json(root / "reports" / filename)
+        if isinstance(declaration, dict):
+            parameters = declaration.get("parameters")
+            if isinstance(parameters, (list, dict)):
+                count = max(count, len(parameters))
+            declared_count = declaration.get("parameter_count")
+            if type(declared_count) is int:
+                count = max(count, declared_count)
+    strict = count >= HIGH_PARAMETER_COUNT
 
     shared_keys = sorted(set(reg_map) & set(freeze_map))
+    if not shared_keys:
+        issues.append("登记表与冻结表缺少可对账的公共指标")
+    for key in sorted(set(reg_map) ^ set(freeze_map)):
+        issues.append(f"指标 {key} 未在登记表与冻结表同时出现")
+    for key in sorted(references - set(shared_keys)):
+        issues.append(f"论文引用未登记的冻结指标 {key}")
     for key in shared_keys:
         if not _numbers_match(reg_map[key], freeze_map[key], rel_tol=rel_tol):
             issues.append(f"三方对账冲突 `{key}`: registry={reg_map[key]} vs DATA_FREEZE={freeze_map[key]}")
@@ -90,22 +116,28 @@ def audit_facts(work_root: Path, *, rel_tol: float = 0.015) -> dict[str, Any]:
     # Check whether key frozen metrics appear (within rounding tolerance) in paper prose/tables.
     target_metrics = freeze_map or reg_map
     matched_in_paper = 0
-    if paper_nums and target_metrics:
+    if target_metrics:
         for key, val in sorted(target_metrics.items()):
-            found = any(
-                _numbers_match(val, pn, rel_tol=max(rel_tol, 0.02), abs_tol=0.05)
-                or _numbers_match(val * 100.0, pn, rel_tol=0.02, abs_tol=0.05)
+            found = key in references or (not strict and any(
+                _numbers_match(val, pn, rel_tol=rel_tol, abs_tol=0.05)
+                or _numbers_match(val * 100.0, pn, rel_tol=rel_tol, abs_tol=0.05)
                 for pn in paper_nums
-            )
+            ))
             if found:
                 matched_in_paper += 1
+            elif strict:
+                issues.append(f"高参数题缺少冻结指标的显式引用：{key}")
             else:
                 advisories.append(f"关键指标 `{key}={val}` 未在论文正文/表格中检索到对应数值")
 
+    if target_metrics and not matched_in_paper:
+        issues.append("论文没有引用任何冻结指标")
     status = "FAIL" if issues else ("ADVISORY" if advisories else "PASS")
     return {
         "check": "facts_audit",
         "status": status,
+        "parameter_count": count,
+        "strict": strict,
         "registry_count": len(reg_map),
         "freeze_count": len(freeze_map),
         "shared_checked": len(shared_keys),

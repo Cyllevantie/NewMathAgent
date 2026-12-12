@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from core.context.digest import build_unit_digest, load_unit_digest, save_unit_digest
-from core.context.handoff import save_handoff_packet
+from core.context.handoff import build_handoff_packet, save_handoff_packet
 from core.context.pin_anchors import refresh_pin_anchors
 from core.context.prompt_builder import assemble_unit_prompt
 from core.context.telemetry import TelemetryStore
@@ -25,17 +23,18 @@ from core.contracts.schemas import (
     utc_now_iso,
 )
 from core.mcp_bridge.server import build_zcode_mcp_entry
+from core.orchestrator import checkpoints
 from core.orchestrator.dep_graph import DepGraphManager
 from core.orchestrator.gates import (
     IndependentJudgeRunner,
     MechanicalGateResult,
     TurnExecutor,
     run_mechanical_gate,
-    verdict_to_repair_ticket,
 )
-from core.orchestrator.ledger import JudgeVerdict, UnitLedger
-from core.orchestrator.message_bus import MAX_ALLOWED_ROUNDS, MessageBus, RoundLimitExceededError
-from core.orchestrator.recovery import choose_recovery_level
+from core.orchestrator.ledger import UnitLedger
+from core.orchestrator.lifecycle import UnitExecution, UnitExecutionResult
+from core.orchestrator.message_bus import MAX_ALLOWED_ROUNDS, MessageBus
+from core.orchestrator.recovery import choose_recovery_level, detect_rapid_refill
 from core.orchestrator.session_registry import SessionRegistry
 from core.orchestrator.upstream_guard import UpstreamGuard
 from core.runner.profile_router import ResolvedUnitRoute, resolve_unit_route
@@ -52,27 +51,7 @@ _SKILL_DIR_BY_UNIT: dict[UnitId, str] = {
     "U4": "u4_figure",
     "U5": "u5_write",
 }
-_UPSTREAM_PREFIXES: dict[UnitId, tuple[str, ...]] = {
-    "U1": (),
-    "U2": ("reports/TASK_CONTRACT.json", "reports/LITERATURE_LEDGER.json", "reports/DATA_PROFILE.json"),
-    "U3": ("reports/TASK_CONTRACT.json", "reports/MODEL_DESIGN.md", "reports/DERIVATION_LEDGER.md", "reports/DERIVATION_INDEX.json"),
-    "U4": ("reports/TASK_CONTRACT.json", "reports/DATA_FREEZE.json", "results/registry.json"),
-    "U5": ("reports/TASK_CONTRACT.json", "reports/DERIVATION_LEDGER.md", "reports/DERIVATION_INDEX.json", "reports/DATA_FREEZE.json"),
-}
 EventPublisher = Callable[[str, str, dict[str, Any]], None]
-
-
-@dataclass
-class UnitExecutionResult:
-    """Outcome of running one workflow unit through production, mechanical gate, and AI judge."""
-
-    unit: UnitId
-    status: str  # passed | paused_confirm | failed | unavailable | skipped
-    repair_rounds: int = 0
-    gate_result: MechanicalGateResult | None = None
-    judge_verdicts: list[JudgeVerdict] = field(default_factory=list)
-    digest_path: str = ""
-    message: str = ""
 
 
 class OrchestratorEngine:
@@ -92,6 +71,7 @@ class OrchestratorEngine:
         event_publisher: EventPublisher | None = None,
     ) -> None:
         self.ws = ws
+        self._run_id = ""
         self.project_id = project_id or ws.root.name
         self.profile = profile
         self.api_key = api_key
@@ -114,6 +94,7 @@ class OrchestratorEngine:
             app_paths=self.app_paths,
             runner=runner,
             turn_executor=turn_executor,
+            telemetry=self.telemetry,
         )
 
     def _emit(self, event_type: str, payload: dict[str, Any]) -> None:
@@ -135,43 +116,26 @@ class OrchestratorEngine:
         return f"# {unit} Unit Skill\nExecute {unit} deliverables inside work/ strictly following contract rules."
 
     def _load_contest_guide(self, unit: UnitId) -> str:
-        if unit != "U5":
+        if unit not in ("U1", "U5"):
             return ""
-        contract_path = self.ws.task_contract_json
-        template_id = "cumcm"
-        if contract_path.is_file():
-            try:
-                data = json.loads(contract_path.read_text(encoding="utf-8-sig"))
-                prof = data.get("contest_profile") if isinstance(data, dict) else None
-                if isinstance(prof, dict) and prof.get("template"):
-                    template_id = str(prof["template"]).lower()
-            except (OSError, ValueError):
-                pass
-        guide = self.app_paths.templates_dir / template_id / "writing_guide.md"
+        profile = {}
+        for path in (self.ws.project_json, self.ws.task_contract_json if unit == "U5" else None):
+            if path and path.is_file():
+                profile.update(json.loads(path.read_text(encoding="utf-8-sig")).get("contest_profile") or {})
+        if unit == "U1":
+            return "Selected contest profile\n" + json.dumps(profile, ensure_ascii=False, sort_keys=True)
+        template_id = str(profile.get("template") or profile.get("contest_id") or "cumcm")
+        guide = self.app_paths.contest_template_dir(template_id) / "writing_guide.md"
         return guide.read_text(encoding="utf-8") if guide.is_file() else ""
 
-    def _compute_input_hash(self, unit: UnitId, focus_scope: list[str] | None) -> str:
-        hasher = hashlib.sha256()
-        hasher.update(unit.encode("utf-8"))
-        hasher.update(self._load_skill_text(unit).encode("utf-8"))
-        if self.ws.decisions_json.is_file():
-            hasher.update(self.ws.decisions_json.read_bytes())
-        for rel in _UPSTREAM_PREFIXES.get(unit, ()):
-            p = self.ws.work_dir / rel
-            if p.is_file():
-                hasher.update(rel.encode("utf-8"))
-                hasher.update(p.read_bytes())
-        if focus_scope:
-            hasher.update(",".join(sorted(focus_scope)).encode("utf-8"))
-        return hasher.hexdigest()
+    def _compute_input_hash(self, unit: UnitId, focus_scope: list[str] | None, instruction: str = "") -> str:
+        return checkpoints.input_hash(
+            self.ws, unit, self._load_decisions(), skill=self._load_skill_text(unit),
+            guide=self._load_contest_guide(unit), instruction=instruction, scope=sorted(focus_scope or []),
+        )
 
-    def _protected_paths(self, unit: UnitId, locked_paths: Iterable[str] = ()) -> list[str]:
-        protected = [p for p in _UPSTREAM_PREFIXES.get(unit, ()) if (self.ws.work_dir / p).is_file()]
-        for p in locked_paths:
-            cleaned = str(p).strip()
-            if cleaned:
-                protected.append(cleaned)
-        return sorted(set(protected))
+    def _protected_paths(self, unit: UnitId, locked_paths: Iterable[str]) -> list[str]:
+        return sorted(set(checkpoints.upstream_paths(self.ws, unit)) | set(locked_paths))
 
     def _execute_turn(
         self,
@@ -188,10 +152,13 @@ class OrchestratorEngine:
             if role_key and ":" in role_key
             else (role_key or "primary")
         )
+        if self.runner is None and self._turn_executor is None:
+            self.runner = ZCodeRunner(app_paths=self.app_paths)
         route: ResolvedUnitRoute = resolve_unit_route(
             self.profile,
             unit,
             role=short_role,
+            engine_mode=self.runner.engine_mode if self.runner else "custom",
             shadow_dir=str(self.ws.compact_shadow_dir),
             pin_anchors_file=str(self.ws.pin_anchors_json),
             builtin_path=self.app_paths.builtin_provider_config,
@@ -207,7 +174,8 @@ class OrchestratorEngine:
                 read_only=False,
             )
         else:
-            runner = self.runner or ZCodeRunner(app_paths=self.app_paths)
+            runner = self.runner
+            assert runner is not None
             mcp_servers = build_zcode_mcp_entry(
                 unit=unit,
                 workspace_root=self.ws.root,
@@ -224,8 +192,8 @@ class OrchestratorEngine:
                 turn = runner.resume_turn(
                     session_id=resume_session_id,
                     home_dir=resume_home_dir,
-                    prompt=prompt,
-                    cwd=self.ws.work_dir,
+                    delta_prompt=prompt,
+                    work_dir=self.ws.work_dir,
                     route=route,
                     api_key=self.api_key,
                     mcp_servers=mcp_servers,
@@ -235,13 +203,12 @@ class OrchestratorEngine:
             else:
                 turn = runner.run_turn(
                     prompt=prompt,
-                    cwd=self.ws.work_dir,
+                    work_dir=self.ws.work_dir,
                     route=route,
                     api_key=self.api_key,
                     mcp_servers=mcp_servers,
                     proxy=self.profile.proxy,
                     on_event=on_event,
-                    workspace_tmp_dir=self.ws.tmp_dir / "zcode_homes",
                 )
 
         if turn.session_id:
@@ -265,13 +232,19 @@ class OrchestratorEngine:
         ticket: RepairTicket,
         focus_scope: list[str] | None,
     ) -> TurnResult:
+        refresh_pin_anchors(self.ws, scope_allowlist=focus_scope, active_ticket=ticket)
+        rec = self.sessions.get(agent_id)
+        refill = bool(rec and detect_rapid_refill(self.telemetry.read_all(), rec.session_id))
         route_msg = self.bus.dispatch(
+            rapid_refill=refill,
+            engine_mode=self.runner.engine_mode if self.runner else "custom",
             sender_agent=ticket.source_unit,
             recipient_agent=agent_id,
             unit=unit,
             kind="repair_ticket",
             payload={
                 "ticket_id": ticket.ticket_id,
+                "repair_run_id": self._run_id,
                 "summary": ticket.summary,
                 "issues": [i.model_dump(mode="json") for i in ticket.issues],
                 "target_files": ticket.target_files,
@@ -279,8 +252,7 @@ class OrchestratorEngine:
             attachments=ticket.image_paths,
             max_rounds=MAX_ALLOWED_ROUNDS,
         )
-        rec = self.sessions.get(agent_id)
-        decision = route_msg.recovery or choose_recovery_level(rec)
+        decision = route_msg.recovery or choose_recovery_level(rec, rapid_refill=refill)
 
         if decision.level in (1, 2) and decision.session_id:
             home = self.sessions.get_home_dir(agent_id)
@@ -294,14 +266,16 @@ class OrchestratorEngine:
             )
 
         # Level 3: rollover cleanly via <=4 KB HANDOFF_PACKET.md.
-        handoff_path = save_handoff_packet(
+        packet = build_handoff_packet(
             self.ws,
             unit=unit,
             reason=decision.reason,
+            completed_artifacts=self._protected_paths(unit, ()),
             scope_allowlist=focus_scope or ticket.target_files,
             diagnostics=[f"[{i.severity}] {i.code}: {i.description}" for i in ticket.issues],
             repair_ticket=ticket,
         )
+        handoff_path = save_handoff_packet(self.ws, unit, packet)
         assembled = assemble_unit_prompt(
             self.ws,
             unit=unit,
@@ -327,7 +301,9 @@ class OrchestratorEngine:
                     RepairIssue(
                         code=str(row.get("name") or "gate_fail"),
                         severity="blocker",
-                        description=str(row.get("reason") or row.get("stdout", "")[:240]),
+                        description=" ".join(filter(None, [
+                            str(row.get("reason") or ""), str(row.get("stdout") or "")[:640],
+                        ])),
                     )
                 )
         return RepairTicket(
@@ -387,22 +363,32 @@ class OrchestratorEngine:
             if p.is_file()
         )
         decisions = self._load_decisions()
+        source = load_unit_digest(self.ws, unit) or {}
         digest = build_unit_digest(
+            methods_by_question=source.get("methods_by_question"),
+            key_metrics=source.get("key_metrics"),
+            open_risks=source.get("open_risks"),
+            notes=source.get("notes", ""),
             unit=unit,
             status=status,
-            artifact_paths=work_files[:20],
+            artifact_paths=list(dict.fromkeys((source.get("artifact_paths") or []) + work_files))[:20],
             decisions_summary={
                 "accepted": [a for e in decisions.entries for a in e.accepted][:10],
                 "rejected": [r for e in decisions.entries for r in e.rejected][:10],
             },
         )
         digest_path = save_unit_digest(self.ws, unit, digest)
-        if self.ws.dep_graph_json.is_file():
-            self.dep_graph.refresh_hashes()
+        if unit == "U1" and self.ws.task_contract_json.is_file():
+            contract = json.loads(self.ws.task_contract_json.read_text(encoding="utf-8-sig"))
+            count = len(contract.get("problems") or contract.get("questions") or []) or int(contract.get("problem_count") or 0)
+            if count:
+                self.dep_graph.ensure_questions(count)
+        self.dep_graph.refresh_hashes()
         self.ledger.update(
             unit,
             status=status,  # type: ignore[arg-type]
             input_hash=input_hash,
+            output_hash=checkpoints.output_hash(self.ws, unit),
             gate_verdict=gate_state,
             judge_verdict=judge_state,
             repair_rounds=rounds,
@@ -421,166 +407,27 @@ class OrchestratorEngine:
         skip_ai_judges: bool = False,
     ) -> UnitExecutionResult:
         """Execute one unit through its full guarded, gated, and judged lifecycle."""
-        input_hash = self._compute_input_hash(unit, focus_scope)
-        if not force and not focus_scope and self.ledger.should_skip_unit(unit, input_hash):
-            return UnitExecutionResult(unit=unit, status="skipped", message="Checkpoint input hash unchanged.")
-
-        self.ledger.update(unit, status="running", input_hash=input_hash)
-        self._emit("unit_status", {"unit": unit, "status": "running"})
-
-        protected = self._protected_paths(unit, locked_paths)
-        snap = self.guard.prepare_unit(unit, protected_work_paths=protected)
-        refresh_pin_anchors(self.ws, scope_allowlist=focus_scope)
-
-        prev_idx = UNIT_ORDER.index(unit) - 1
-        prev_digest = load_unit_digest(self.ws, UNIT_ORDER[prev_idx]) if prev_idx >= 0 else None
-        assembled = assemble_unit_prompt(
-            self.ws,
-            unit=unit,
-            unit_skill_text=self._load_skill_text(unit),
-            contest_guide_text=self._load_contest_guide(unit),
-            task_instruction=task_instruction or f"Complete {unit} unit deliverables inside work/.",
-            digest_summary=prev_digest,
-            focus_patch_scope=focus_scope,
-            decisions=self._load_decisions(),
-            runtime_metadata={"driver_pid": os.getpid(), "confirm_mode": confirm_mode},
-        )
-        agent_id = f"{unit.lower()}_primary"
-        turn = self._execute_turn(unit=unit, role_key=None, prompt=assembled.full_prompt, agent_id=agent_id)
-        if turn.failed:
-            self.ledger.update(unit, status="failed", notes=turn.error_message)
-            self._emit("unit_status", {"unit": unit, "status": "failed", "error": turn.error_message})
-            return UnitExecutionResult(unit=unit, status="failed", message=turn.error_message)
-
-        verdicts: list[JudgeVerdict] = []
-        repair_rounds = 0
-        gate_phase = "write" if unit == "U5" else None
-
-        # Main mechanical + AI judge verification and warm repair loop (max 3 rounds).
-        while True:
-            guard_rep = self.guard.verify_and_restore(snap)
-            gate = self._gate_runner(self.ws, unit, app_paths=self.app_paths, phase=gate_phase)
-            self._emit("gate_result", {"unit": unit, "phase": gate_phase or "default", "verdict_state": gate.verdict_state, "passed": gate.passed})
-
-            if gate.halt_repair:
-                self.ledger.update(unit, status="unavailable", gate_verdict=gate.verdict_state)
-                return UnitExecutionResult(
-                    unit=unit,
-                    status="unavailable",
-                    repair_rounds=repair_rounds,
-                    gate_result=gate,
-                    message="Mechanical gate unavailable; halted to preserve scene.",
-                )
-
-            if not guard_rep.ok or not gate.passed:
-                repair_rounds += 1
-                ticket = self._mechanical_to_ticket(unit, gate, guard_rep.violations, repair_rounds)
-                try:
-                    self._run_repair_turn(unit=unit, agent_id=agent_id, ticket=ticket, focus_scope=focus_scope)
-                except RoundLimitExceededError as exc:
-                    self.ledger.update(unit, status="failed", gate_verdict="fail", repair_rounds=repair_rounds, notes=str(exc))
-                    return UnitExecutionResult(unit=unit, status="failed", repair_rounds=repair_rounds, gate_result=gate, message=str(exc))
-                continue
-
-            if not skip_ai_judges and unit in ("U2", "U3", "U5"):
-                judge = (
-                    self.judges.run_u2_judge(round_index=repair_rounds + 1)
-                    if unit == "U2"
-                    else self.judges.run_u3_judge(round_index=repair_rounds + 1)
-                    if unit == "U3"
-                    else self.judges.run_u5_judge_wave1(round_index=repair_rounds + 1)
-                )
-                verdicts.append(judge)
-                self._emit("judge_verdict", {"unit": unit, "gate": judge.gate_name, "status": judge.status})
-                if judge.status == "unavailable":
-                    self.ledger.update(unit, status="unavailable", judge_verdict="unavailable")
-                    return UnitExecutionResult(unit=unit, status="unavailable", repair_rounds=repair_rounds, gate_result=gate, judge_verdicts=verdicts)
-                if judge.status == "verified_failure":
-                    repair_rounds += 1
-                    ticket = verdict_to_repair_ticket(judge, target_unit=unit)
-                    try:
-                        self._run_repair_turn(unit=unit, agent_id=agent_id, ticket=ticket, focus_scope=focus_scope)
-                    except RoundLimitExceededError as exc:
-                        self.ledger.update(unit, status="failed", judge_verdict="verified_failure", repair_rounds=repair_rounds, notes=str(exc))
-                        return UnitExecutionResult(unit=unit, status="failed", repair_rounds=repair_rounds, gate_result=gate, judge_verdicts=verdicts, message=str(exc))
-                    continue
-
-            break
-
-        # Unit-specific post-gate phases.
-        if unit == "U3" and not focus_scope:
-            # Robustness batch & DATA_FREEZE.json signing occur AFTER AI Gate 2 passes.
-            rec = self.sessions.get(agent_id)
-            home = self.sessions.get_home_dir(agent_id)
-            self._execute_turn(
-                unit="U3",
-                role_key="U3:robustness",
-                prompt="AI Gate 2 passed. Run robustness/sensitivity checks and sign work/reports/DATA_FREEZE.json.",
-                agent_id=agent_id,
-                resume_session_id=rec.session_id if rec else "",
-                resume_home_dir=home,
-            )
-
-        if unit == "U5" and not focus_scope:
-            if not skip_ai_judges:
-                wave2 = self.judges.run_u5_judge_wave2(round_index=1)
-                verdicts.append(wave2)
-                self._emit("judge_verdict", {"unit": "U5", "gate": wave2.gate_name, "status": wave2.status})
-                if wave2.status == "verified_failure":
-                    ticket = verdict_to_repair_ticket(wave2, target_unit="U5")
-                    self._run_repair_turn(unit="U5", agent_id=agent_id, ticket=ticket, focus_scope=focus_scope)
-
-            # Tail typesetting at low effort followed by deterministic 0-token delivery packaging and verify gate.
-            rec = self.sessions.get(agent_id)
-            home = self.sessions.get_home_dir(agent_id)
-            self._execute_turn(
-                unit="U5",
-                role_key="U5:layout",
-                prompt="Run compile_tex and check_pdf_page for final layout polish.",
-                agent_id=agent_id,
-                resume_session_id=rec.session_id if rec else "",
-                resume_home_dir=home,
-            )
-            self._package_deliverables_zero_token()
-            verify_gate = self._gate_runner(self.ws, "U5", app_paths=self.app_paths, phase="verify")
-            self._emit("gate_result", {"unit": "U5", "phase": "verify", "verdict_state": verify_gate.verdict_state, "passed": verify_gate.passed})
-            gate = verify_gate
-            if not verify_gate.passed:
-                state = "unavailable" if verify_gate.halt_repair else "failed"
-                self.ledger.update("U5", status=state, gate_verdict=verify_gate.verdict_state)
-                return UnitExecutionResult(unit="U5", status=state, repair_rounds=repair_rounds, gate_result=verify_gate, judge_verdicts=verdicts)
-
-        # Confirmation pause logic: U1/U2 pause in manual mode unless already confirmed; auto mode proceeds.
-        cp = self.ledger.get(unit)
-        judge_state = verdicts[-1].status if verdicts else "skipped"
-        if unit in ("U1", "U2") and confirm_mode == "manual" and not focus_scope and not cp.confirm_approved:
-            digest_rel = self._finalize_unit(
-                unit, input_hash=input_hash, status="paused_confirm",
-                gate_state=gate.verdict_state, judge_state=judge_state, rounds=repair_rounds,
-            )
-            self._emit("confirm_required", {"unit": unit, "digest_path": digest_rel})
-            return UnitExecutionResult(
-                unit=unit, status="paused_confirm", repair_rounds=repair_rounds,
-                gate_result=gate, judge_verdicts=verdicts, digest_path=digest_rel,
-            )
-
-        digest_rel = self._finalize_unit(
-            unit, input_hash=input_hash, status="passed",
-            gate_state=gate.verdict_state, judge_state=judge_state, rounds=repair_rounds,
-        )
-        self._emit("unit_status", {"unit": unit, "status": "passed", "digest_path": digest_rel})
-        return UnitExecutionResult(
-            unit=unit, status="passed", repair_rounds=repair_rounds,
-            gate_result=gate, judge_verdicts=verdicts, digest_path=digest_rel,
-        )
+        attempt = UnitExecution(self, unit, confirm_mode, focus_scope, task_instruction, skip_ai_judges)
+        return attempt.run(force, locked_paths)
 
     def confirm_unit(self, unit: UnitId, *, approved: bool = True, notes: str = "") -> dict[str, Any]:
         """Approve or reject a paused U1/U2 confirmation card."""
+        if unit not in ("U1", "U2") or self.ledger.get(unit).status != "paused_confirm":
+            raise ValueError("仅可确认处于待确认状态的 U1 或 U2。")
         if not approved:
             cp = self.ledger.update(unit, status="pending", confirm_approved=False, notes=notes)
             self._emit("unit_status", {"unit": unit, "status": "pending", "notes": notes})
             return {"unit": unit, "approved": False, "status": cp.status}
-        cp = self.ledger.update(unit, status="passed", confirm_approved=True, notes=notes)
+        cp = self.ledger.get(unit)
+        if ((cp.confirmation_input_hash or cp.input_hash) != self._compute_input_hash(unit, None)
+                or cp.output_hash != checkpoints.output_hash(self.ws, unit)):
+            raise ValueError("输入或产物已变化，请重新运行当前单元后确认。")
+        digest = load_unit_digest(self.ws, unit)
+        if digest:
+            digest["status"] = "passed"
+            save_unit_digest(self.ws, unit, digest)
+        cp = self.ledger.update(unit, status="passed", confirm_approved=True, notes=notes,
+                                output_hash=checkpoints.output_hash(self.ws, unit))
         self._emit("unit_status", {"unit": unit, "status": "passed", "confirmed": True})
         return {"unit": unit, "approved": True, "status": cp.status}
 

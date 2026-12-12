@@ -14,6 +14,7 @@ from core.contracts.schemas import utc_now_iso
 from core.knowledge.search import search_knowledge
 from core.mcp_bridge.protocol import ToolSpec
 from core.mcp_bridge.server import MCPBridgeContext
+from lib.result_contract.registration import register
 
 
 def _sanitize_latex_macro_value(val: Any, unit: str) -> str:
@@ -135,14 +136,22 @@ def handle_register_result(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[
         return {"ok": False, "error": "value is required."}
 
     reg_path = ctx.ws.results_registry_json
+    if "artifact" in args:
+        try:
+            registry = register(ctx.ws.work_dir, dict(args, key=key))
+        except (OSError, ValueError, KeyError, IndexError, TypeError, ArithmeticError) as exc:
+            return {"ok": False, "audited": False, "error": str(exc)}
+        record = registry["metrics"][key]
+        return {"ok": True, "audited": True, "entry": record, "total_results": len(registry["metrics"])}
     registry: dict[str, Any] = {"schema_version": 1, "results": {}}
     if reg_path.is_file():
         try:
             loaded = json.loads(reg_path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict) and isinstance(loaded.get("results"), dict):
-                registry = loaded
+            if not isinstance(loaded, dict) or not isinstance(loaded.get("results"), dict) or "spec" in loaded:
+                return {"ok": False, "error": "A source-bound registry requires artifact and pointer"}
+            registry = loaded
         except (OSError, ValueError):
-            pass
+            return {"ok": False, "error": "Unreadable results/registry.json"}
 
     entry = {
         "key": key,
@@ -159,7 +168,8 @@ def handle_register_result(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[
     tmp.write_bytes((json.dumps(registry, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     os.replace(tmp, reg_path)
     _export_result_values_tex(ctx, registry)
-    return {"ok": True, "entry": entry, "total_results": len(registry["results"])}
+    return {"ok": True, "audited": False, "entry": entry, "total_results": len(registry["results"]),
+            "requires_action": "Bind artifact, pointer, inputs and an independent validation spec before U3 review."}
 
 
 def handle_lookup_fact(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -171,7 +181,7 @@ def handle_lookup_fact(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
     matches: list[dict[str, Any]] = []
     if ctx.ws.results_registry_json.is_file():
         reg = json.loads(ctx.ws.results_registry_json.read_text(encoding="utf-8"))
-        for key, rec in (reg.get("results") or {}).items():
+        for key, rec in (reg.get("metrics") or reg.get("results") or {}).items():
             blob = f"{key} {json.dumps(rec, ensure_ascii=False)}".lower()
             if query in blob:
                 matches.append({"source": "results_registry", "id": key, "data": rec})
@@ -227,17 +237,24 @@ def get_tool_specs() -> list[ToolSpec]:
         ),
         ToolSpec(
             name="register_result",
-            description="Record a verified numerical result in work/results/registry.json and export LaTeX macro.",
+            description="Bind a numerical result to its solver JSON output and independent validation. Check audited before review.",
             input_schema={
                 "type": "object",
                 "properties": {
                     "key": {"type": "string"},
-                    "value": {},
+                    "value": {"type": "number"},
                     "unit": {"type": "string"},
                     "source": {"type": "string"},
+                    "artifact": {"type": "string", "description": "Solver JSON output under results/"},
+                    "pointer": {"type": "string", "description": "JSON pointer into the solver output"},
+                    "inputs": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+                    "problem_id": {"type": "string"},
+                    "run_id": {"type": "string"},
+                    "scenario": {"type": "string"},
+                    "precision": {"type": "integer", "minimum": 0, "maximum": 12},
                     "description": {"type": "string"},
                 },
-                "required": ["key", "value"],
+                "required": ["key", "value", "source", "unit", "artifact", "pointer", "inputs", "problem_id", "run_id"],
             },
             handler=handle_register_result,
             is_write=True,

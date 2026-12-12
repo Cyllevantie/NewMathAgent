@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import ipaddress
 import os
 import re
 from dataclasses import dataclass
@@ -342,6 +343,20 @@ def resolve_effort_table(
     return result
 
 
+def _live_cut_start(profile: ModelProfile, provider: ProviderConfig) -> int:
+    """Choose a preset minimum for local endpoints or hosted providers."""
+    if profile.compact.live_cut_min_tokens is not None:
+        return profile.compact.live_cut_min_tokens
+    host = (urlparse(provider.base_url).hostname or "").rstrip(".")
+    try:
+        local = ipaddress.ip_address(host).is_private
+    except ValueError:
+        local = host in ("", "localhost") or host.endswith((".localhost", ".local"))
+    if profile.context_window_preset == "model_default":
+        return 24_000 if local else 32_000
+    return 32_000 if local else 48_000
+
+
 def resolve_unit_route(
     profile: ModelProfile,
     unit: UnitId,
@@ -391,7 +406,7 @@ def resolve_unit_route(
         enabled=profile.compact.enabled,
         mode=profile.compact.mode if engine_mode == "custom" else "native",
         hard_threshold_tokens=hard_threshold,
-        live_cut_min_tokens=profile.compact.live_cut_min_tokens,
+        live_cut_min_tokens=_live_cut_start(profile, provider),
         keep_rounds=profile.compact.keep_rounds,
         pointer_tokens=profile.compact.pointer_tokens,
         shadow_dir=shadow_dir,

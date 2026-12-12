@@ -76,6 +76,8 @@ class FigureRedoRequest(BaseModel):
     palette: str = ""
     sandbox_dir: str = ""
     adopt: bool = False
+    manual_reviewed: bool = False
+    caption: str = ""
 
 
 def _ensure_workspace(request: Request, project_id: str) -> WorkspaceManager:

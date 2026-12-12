@@ -28,7 +28,7 @@
   "compact": {
     "enabled": true,
     "mode": "live_plus_hard",
-    "liveCutMinTokens": 24000,
+    "liveCutMinTokens": null,
     "keepRounds": 3,
     "pointerTokens": 32000
   },

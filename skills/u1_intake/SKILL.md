@@ -27,6 +27,9 @@
 
 1. 扫描 `产物/原始数据/`，对大表格调用 `profile_data` 获取紧凑结构，避免一次性读入全表撑爆上下文。
 2. 逐问提取目标、已知条件、隐含约束与原文数字，写入 `TASK_CONTRACT.json` 并附原文锚点，否则下游无法复核题意一致性。
+   - 填写 `schema_version=1`、`problems`（按顺序登记 Q1、Q2 等）和非空 `requirements`。每项含唯一 `id`、`status=mapped`、`source` 和 `model_anchor`。
+   - 两类锚点都填写 `file` 与逐字 `quote`。`source.file` 形如 `产物/原始数据/problem.txt`，`model_anchor.file` 用 `reports/INTAKE_REPORT.md`。
+   - `source_semantics`、`model_semantics` 逐一核对 `quantifier`、`scope`、`unit`、`time_reference`。无对应概念写 `not_applicable`。
 3. 读取选定赛事包的 `profile.json`，将 `template`、`lang`、`page_width_mm`、`ai_statement_mode`、`code_comment_lang` 写入 `contest_profile`。
 4. 调用 `search_knowledge` 检索匹配题型与赛事评审要点卡片，记录关键建模风险。
 5. 调用 `search_papers` 与 `register_citation` 检索并验真文献，目标 8–12 篇（中文赛中英文约 5:5，英文赛以英文为主 8–10 篇），全部写入 `LITERATURE_LEDGER.json`。

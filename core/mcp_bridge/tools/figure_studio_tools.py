@@ -7,7 +7,7 @@ from typing import Any
 
 import mcp.types as types
 
-from core.figures.checker import inspect_figure
+from core.figures.checker import contest_page_width, inspect_figure
 from core.figures.figure_match import rank_recipes, rank_templates
 from core.figures.html_export import export_html_to_pdf
 from core.figures.vision_client import make_vision_callback
@@ -65,7 +65,7 @@ def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> di
     if not html_path.is_file():
         return {"ok": False, "error": f"HTML source not found: {html_path}"}
 
-    width_mm = float(args.get("width_mm") or 160.0)
+    width_mm = float(args.get("width_mm") or contest_page_width(ctx.ws))
     height_mm = float(args.get("height_mm") or 62.0)
     palette = str(args.get("palette") or "blue")
     res = export_html_to_pdf(
@@ -92,7 +92,7 @@ def handle_check_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.Ca
     fig_id = str(args.get("fig_id") or "").strip()
     pdf_rel = str(args.get("pdf") or args.get("pdf_path") or "").strip()
     src_rel = str(args.get("src") or args.get("src_path") or "").strip()
-    track = str(args.get("track") or "matplotlib").strip()
+    track = str(args.get("track") or "").strip()
     expected_width = args.get("width_mm")
 
     if not fig_id or not pdf_rel:
@@ -118,6 +118,8 @@ def handle_check_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.Ca
         track=track,
         expected_width_mm=float(expected_width) if isinstance(expected_width, (int, float)) else None,
         vision_fn=vision_fn,
+        require_vision=use_vision,
+        caption=str(args.get("caption") or "").strip(),
     )
     images = [Path(result.png_path)] if result.png_path and Path(result.png_path).is_file() else []
     return image_and_json_result(result.to_dict(), images, is_error=(result.exit_code == 2))
@@ -183,7 +185,7 @@ def get_tool_specs() -> list[ToolSpec]:
                     "html_path": {"type": "string"},
                     "template_id": {"type": "string"},
                     "out_pdf": {"type": "string"},
-                    "width_mm": {"type": "number", "default": 160.0},
+                    "width_mm": {"type": "number"},
                     "height_mm": {"type": "number", "default": 62.0},
                     "palette": {"type": "string", "enum": ["ink", "blue", "mist", "print"], "default": "blue"},
                 },
@@ -202,6 +204,7 @@ def get_tool_specs() -> list[ToolSpec]:
                     "fig_id": {"type": "string"},
                     "pdf": {"type": "string"},
                     "src": {"type": "string"},
+                    "caption": {"type": "string"},
                     "track": {"type": "string", "enum": ["html_katex", "matplotlib", "physical3d", "spec_ai"], "default": "matplotlib"},
                     "width_mm": {"type": "number"},
                 },
@@ -209,7 +212,7 @@ def get_tool_specs() -> list[ToolSpec]:
             },
             handler=handle_check_figure,
             is_write=True,
-            lock_key_fn=lambda a: f"fig_check:{a.get('fig_id', '')}",
+            lock_key_fn=lambda _a: "figure_registry",
         ),
         ToolSpec(
             name="view_figure",

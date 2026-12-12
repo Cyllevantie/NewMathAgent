@@ -8,6 +8,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from core.contracts.schemas import utc_now_iso
 from core.workspace.paths import WorkspacePaths
@@ -117,6 +118,78 @@ class VersionStore:
             label=label,
         )
 
+    def _patch_files(self) -> dict[str, Path]:
+        """Track editable outputs, delivery files and checkpoints, excluding runtime logs."""
+        ws = self.ws
+        files = {}
+        for root in (ws.work_dir, ws.deliverables_dir, ws.meta_dir / "verdicts"):
+            for path in root.rglob("*"):
+                if path.is_relative_to(ws.deliverable_raw_data_dir) or not path.is_file():
+                    continue
+                files[path.relative_to(ws.root).as_posix()] = ws.ensure_within_dir(path, root)
+        for path in (ws.dep_graph_json, ws.pin_anchors_json, ws.meta_dir / "unit_ledger.json"):
+            if path.is_file():
+                files[path.relative_to(ws.root).as_posix()] = path
+        return files
+
+    def begin_patch(self, patch_id: str, *, label: str, metadata: dict[str, Any]) -> None:
+        """Capture aggregate artifacts that cannot be predicted from graph paths."""
+        snapshot = self.create_snapshot(patch_id, [], label=label, metadata=metadata)
+        with ZipFile(snapshot.snapshot_dir / "before.zip", "w", compression=ZIP_DEFLATED) as archive:
+            for name, path in self._patch_files().items():
+                archive.write(path, name)
+
+    def finish_patch(self, patch_id: str) -> None:
+        """Record only changed entries so undo leaves independent later edits alone."""
+        directory = self.snapshot_dir(patch_id)
+        manifest_file = directory / "manifest.json"
+        manifest = json.loads(manifest_file.read_text(encoding="utf8"))
+        current = self._patch_files()
+        entries = []
+        with ZipFile(directory / "before.zip") as archive:
+            previous = set(archive.namelist())
+            for name in sorted(previous.union(current)):
+                before = _sha256_bytes(archive.read(name)) if name in previous else ""
+                after = _sha256_bytes(current[name].read_bytes()) if name in current else ""
+                if before != after:
+                    entries.append({"rel_path": name, "sha256": before, "after": after})
+        manifest.update(schema_version=2, files=entries)
+        tmp = manifest_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf8")
+        os.replace(tmp, manifest_file)
+
+    def _restore_patch(self, snapshot: Path, manifest: dict) -> UndoResult:
+        patch_id = manifest["patch_id"]
+        if manifest["undone_at"]:
+            return UndoResult(False, patch_id, message="本次修改已撤销")
+        restored, removed = [], []
+        targets = {}
+        with ZipFile(snapshot / "before.zip") as archive:
+            for item in manifest["files"]:
+                name = item["rel_path"]
+                target = self.ws.ensure_within_workspace(name)
+                actual = _sha256_bytes(target.read_bytes()) if target.is_file() else ""
+                if actual != item["after"]:
+                    return UndoResult(False, patch_id, message=f"文件在修改后发生变化，无法撤销 {name}")
+                if item["sha256"] and _sha256_bytes(archive.read(name)) != item["sha256"]:
+                    return UndoResult(False, patch_id, message=f"快照校验失败 {name}")
+                targets[name] = (target, bool(item["sha256"]))
+            for name, (target, existed) in targets.items():
+                if existed:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    tmp = target.with_name(target.name + ".undo.tmp")
+                    tmp.write_bytes(archive.read(name))
+                    os.replace(tmp, target)
+                    restored.append(name)
+                else:
+                    target.unlink()
+                    removed.append(name)
+        manifest["undone_at"] = utc_now_iso()
+        tmp = snapshot / "manifest.tmp"
+        tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf8")
+        os.replace(tmp, snapshot / "manifest.json")
+        return UndoResult(True, patch_id, restored_files=restored, removed_new_files=removed)
+
     def undo_patch(self, patch_id: str) -> UndoResult:
         """Atomically restore all files captured in a patch snapshot and delete newly added targets."""
         snap_dir = self.snapshot_dir(patch_id)
@@ -125,6 +198,8 @@ class VersionStore:
             return UndoResult(ok=False, patch_id=patch_id, message=f"Snapshot not found: {patch_id}")
 
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest["schema_version"] == 2:
+            return self._restore_patch(snap_dir, manifest)
         files_dir = snap_dir / "files"
         restored: list[str] = []
         removed: list[str] = []

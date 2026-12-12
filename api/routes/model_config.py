@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -22,6 +24,7 @@ from core.runner.profile_router import (
     EngineMode,
     load_model_profile,
     resolve_effort_table,
+    resolve_unit_route,
     resolve_model_capabilities,
     save_model_profile,
 )
@@ -39,6 +42,7 @@ class DiscoverModelsRequest(BaseModel):
     api_type: ApiType = Field(default="anthropic-messages", alias="apiType")
     api_key: str = Field(default="", alias="apiKey")
     proxy: ProxyConfig | None = None
+    model_id: str = Field(default="", alias="modelId")
 
 
 class SaveModelProfileRequest(BaseModel):
@@ -127,15 +131,35 @@ def post_discover_models(body: DiscoverModelsRequest, request: Request) -> dict[
 
 @router.post("/api/model_config/test")
 def post_test_model_connection(body: DiscoverModelsRequest, request: Request) -> dict[str, Any]:
-    """Verify upstream endpoint connectivity and auth without mutating persisted settings."""
-    res = post_discover_models(body, request)
-    return {
-        "ok": bool(res.get("ok")),
-        "endpoint": res.get("endpoint", ""),
-        "auth_mode": res.get("auth_mode", ""),
-        "model_count": res.get("count", 0),
-        "error": res.get("error", ""),
-    }
+    """Probe the selected model in a temporary, tool-free session."""
+    from core.runner.zcode_runner import TEXT_ONLY_DISALLOWED_TOOLS, ZCodeRunner
+
+    paths = _app_paths(request)
+    key = body.api_key.strip() or read_secret("ZCODE_API_KEY", paths)
+    if not key or not body.model_id.strip():
+        raise HTTPException(status_code=400, detail="请填写模型和 API Key 后再测试。")
+    profile = load_model_profile(paths).model_copy(deep=True)
+    profile.provider.base_url = body.provider_base_url
+    profile.provider.api_type = body.api_type
+    profile.provider.model_id = body.model_id.strip()
+    profile.unit_model_overrides.clear()
+    profile.effort_by_unit["U1"] = "low"
+    try:
+        runner = ZCodeRunner(app_paths=paths)
+        route = resolve_unit_route(profile, "U1", engine_mode=runner.engine_mode,
+                                   builtin_path=paths.builtin_provider_config)
+        with TemporaryDirectory(prefix="nma_check_") as tmp:
+            turn = runner.run_turn(
+                prompt="Return only the word OK. No tools.", work_dir=Path(tmp) / "work",
+                home_dir=Path(tmp) / "session", api_key=key, route=route, timeout_s=45,
+                proxy=body.proxy or profile.proxy,
+                disallowed_tools=TEXT_ONLY_DISALLOWED_TOOLS,
+            )
+    except (OSError, RuntimeError, ValueError) as exc:
+        return {"ok": False, "error": f"无法启动模型测试，请检查运行环境与连接设置。{type(exc).__name__}"}
+    ok = not turn.failed and turn.exit_code == 0 and bool(turn.response_text.strip())
+    return {"ok": ok, "model_id": profile.provider.model_id,
+            "error": "" if ok else "所选模型未返回有效回复，请检查模型名、协议、权限或网络。"}
 
 
 @router.get("/api/model_profile")
@@ -144,6 +168,12 @@ def get_model_profile(request: Request) -> dict[str, Any]:
     paths = _app_paths(request)
     profile = load_model_profile(paths)
     return _build_profile_response(profile, paths)
+
+
+@router.post("/api/model_profile/preview")
+def preview_model_profile(profile: ModelProfile, request: Request) -> dict[str, Any]:
+    """Resolve an unsaved provider and per-role settings locally without persisting any fields."""
+    return _build_profile_response(profile, _app_paths(request))
 
 
 @router.post("/api/model_profile")

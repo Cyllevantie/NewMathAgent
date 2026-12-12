@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from core.context.telemetry import TelemetryStore
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, RepairIssue, RepairTicket, UnitId
 from core.orchestrator.ledger import JudgeIssue, JudgeVerdict, UnitLedger, compute_subject_digest
@@ -28,6 +29,9 @@ READ_ONLY_DISALLOWED_TOOLS: tuple[str, ...] = (
     "MultiEdit",
     "NotebookEdit",
     "Bash",
+    "CreateSession",
+    "ForkSession",
+    "SendToSession",
 )
 
 TurnExecutor = Callable[..., TurnResult]
@@ -141,7 +145,7 @@ def _extract_json_block(text: str) -> dict[str, Any] | None:
 
 
 def _parse_track_verdict(track_name: str, turn: TurnResult) -> tuple[str, list[JudgeIssue], str]:
-    if turn.failed or turn.timed_out:
+    if turn.failed or turn.timed_out or turn.exit_code != 0:
         return (
             "unavailable",
             [
@@ -229,6 +233,7 @@ class IndependentJudgeRunner:
         app_paths: AppPaths | None = None,
         runner: ZCodeRunner | None = None,
         turn_executor: TurnExecutor | None = None,
+        telemetry: TelemetryStore | None = None,
     ) -> None:
         self.ws = ws
         self.profile = profile
@@ -236,6 +241,7 @@ class IndependentJudgeRunner:
         self.app_paths = app_paths or AppPaths.default()
         self.runner = runner
         self._turn_executor = turn_executor
+        self.telemetry = telemetry or TelemetryStore(ws.telemetry_steps_jsonl, project_id=ws.root.name)
         self.ledger = UnitLedger(ws)
         self.guard = UpstreamGuard(ws)
 
@@ -248,11 +254,16 @@ class IndependentJudgeRunner:
         prompt: str,
         timeout_s: int = 240,
     ) -> tuple[str, list[JudgeIssue], str]:
+        prompt = "Current directory is work/. Resolve work/ paths from here without repeating the prefix.\n" + prompt
         short_role = role_key.split(":", 1)[1] if ":" in role_key else role_key
+        runner = self.runner
+        if runner is None and self._turn_executor is None:
+            runner = ZCodeRunner(app_paths=self.app_paths)
         route = resolve_unit_route(
             self.profile,
             unit,
             role=short_role,
+            engine_mode=runner.engine_mode if runner is not None else "custom",
             shadow_dir=str(self.ws.compact_shadow_dir),
             pin_anchors_file=str(self.ws.pin_anchors_json),
             builtin_path=self.app_paths.builtin_provider_config,
@@ -268,16 +279,22 @@ class IndependentJudgeRunner:
                 disallowed_tools=READ_ONLY_DISALLOWED_TOOLS,
             )
         else:
-            runner = self.runner or ZCodeRunner(app_paths=self.app_paths)
+            assert runner is not None
             turn = runner.run_turn(
                 prompt=prompt,
-                cwd=self.ws.work_dir,
+                work_dir=self.ws.work_dir,
                 route=route,
                 api_key=self.api_key,
                 disallowed_tools=READ_ONLY_DISALLOWED_TOOLS,
                 proxy=self.profile.proxy,
                 timeout_s=timeout_s,
-                workspace_tmp_dir=self.ws.tmp_dir / "judges",
+                on_event=self.telemetry.make_stream_callback(
+                    unit=unit,
+                    role=role_key,
+                    model_id=route.provider.model_id,
+                    hard_threshold=route.hard_threshold,
+                    physical_window=route.physical_window,
+                ),
             )
         return _parse_track_verdict(track_name, turn)
 
@@ -290,33 +307,46 @@ class IndependentJudgeRunner:
         tracks: list[tuple[str, str]],
         subject_files: list[str],
         round_index: int = 1,
-        prior_rebuttals: list[dict[str, Any]] | None = None,
+        allow_rebuttals: bool = False,
     ) -> JudgeVerdict:
         # Guard every file in work/ and 产物/原始数据/ so read-only judges cannot mutate production files.
         protected = _all_work_files(self.ws)
         snap = self.guard.prepare_unit(f"{unit}:{gate_name}", protected_work_paths=protected)
         subject_digest = compute_subject_digest(self.ws, subject_files or protected)
+        prior = self.ledger.read_verdict(gate_name) if allow_rebuttals else None
+        prior_rebuttals = []
+        if prior is not None and prior.subject_digest == subject_digest:
+            prior_rebuttals = [
+                row for row in prior.rebuttals
+                if row.get("status") == "not_reproduced"
+                and str(row.get("evidence") or "").strip()
+                and row.get("issue_code") != "readonly_judge_write_violation"
+            ]
+        if prior_rebuttals:
+            note = "\nPrior findings rebutted for these exact files:\n" + json.dumps(prior_rebuttals, ensure_ascii=False)
+            tracks = [(name, prompt + note) for name, prompt in tracks]
 
         results: list[tuple[str, list[JudgeIssue], str]] = []
-        if len(tracks) == 1:
-            tname, tprompt = tracks[0]
-            results.append(self._run_readonly_track(unit=unit, role_key=role_key, track_name=tname, prompt=tprompt))
-        else:
-            with ThreadPoolExecutor(max_workers=len(tracks)) as pool:
-                futs = [
-                    pool.submit(
-                        self._run_readonly_track,
-                        unit=unit,
-                        role_key=role_key,
-                        track_name=tname,
-                        prompt=tprompt,
-                    )
-                    for tname, tprompt in tracks
-                ]
-                for fut in futs:
-                    results.append(fut.result())
-
-        guard_report = self.guard.verify_and_restore(snap)
+        try:
+            if len(tracks) == 1:
+                tname, tprompt = tracks[0]
+                results.append(self._run_readonly_track(unit=unit, role_key=role_key, track_name=tname, prompt=tprompt))
+            else:
+                with ThreadPoolExecutor(max_workers=len(tracks)) as pool:
+                    futs = [
+                        pool.submit(
+                            self._run_readonly_track,
+                            unit=unit,
+                            role_key=role_key,
+                            track_name=tname,
+                            prompt=tprompt,
+                        )
+                        for tname, tprompt in tracks
+                    ]
+                    for fut in futs:
+                        results.append(fut.result())
+        finally:
+            guard_report = self.guard.verify_and_restore(snap, read_only=True)
         statuses = [r[0] for r in results]
         issues: list[JudgeIssue] = [iss for _, iss_list, _ in results for iss in iss_list]
         summaries = [s for _, _, s in results if s]
@@ -334,12 +364,8 @@ class IndependentJudgeRunner:
                 )
 
         # Filter out issues that were formally rebutted as not_reproduced on the same subject_digest.
-        rebutted_codes = {
-            str(r.get("issue_code") or "")
-            for r in (prior_rebuttals or [])
-            if r.get("status") == "not_reproduced"
-        }
-        if rebutted_codes:
+        rebutted_codes = {str(r.get("issue_code")) for r in prior_rebuttals if r.get("issue_code")}
+        if rebutted_codes and issues and guard_report.ok:
             filtered = [i for i in issues if i.code not in rebutted_codes]
             if not filtered and _merge_track_statuses(statuses) == "verified_failure":
                 statuses = ["pass"]
@@ -352,7 +378,7 @@ class IndependentJudgeRunner:
             subject_digest=subject_digest,
             summary=" | ".join(summaries)[:600],
             issues=issues,
-            rebuttals=list(prior_rebuttals or []),
+            rebuttals=prior_rebuttals,
             round_index=round_index,
         )
         self.ledger.write_verdict(verdict)
@@ -430,7 +456,8 @@ class IndependentJudgeRunner:
         """Gate 3 Wave 1 (U5, 2 parallel read-only tracks): equation transcription and paper cross-consistency."""
         subject_files = [
             p for p in _all_work_files(self.ws)
-            if p.startswith(("paper/", "reports/DERIVATION_INDEX.json", "reports/DATA_FREEZE.json"))
+            if p.startswith(("paper/", "reports/DERIVATION_INDEX.json", "reports/DERIVATION_LEDGER.md",
+                             "reports/DATA_FREEZE.json", "figures/registry.json", "results/registry.json"))
         ]
         schema_hint = (
             "Return strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", "
@@ -464,19 +491,10 @@ class IndependentJudgeRunner:
     def run_u5_judge_wave2(self, *, round_index: int = 1) -> JudgeVerdict:
         """Gate 3 Wave 2 (U5, fresh read-only): style, compliance, and presentation bound to subject_digest."""
         subject_files = [p for p in _all_work_files(self.ws) if p.startswith("paper/")]
-        prior = self.ledger.read_verdict("u5_gate3_wave2")
-        rebuttals = prior.rebuttals if prior is not None else []
-        rebuttal_note = ""
-        if rebuttals:
-            rebuttal_note = (
-                "\nPrior verified not_reproduced rebuttals (do not re-raise without new counter-evidence):\n"
-                + json.dumps(rebuttals, ensure_ascii=False)
-            )
         prompt = (
             "Read-only Wave 2 audit: evaluate academic tone, compliance, structural clarity, and presentation "
             "of work/paper/**/*.tex. Do not request changes to verified frozen numbers."
-            + rebuttal_note
-            + "\nReturn strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", \"summary\": \"...\", "
+            "\nReturn strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", \"summary\": \"...\", "
             "\"issues\": [{\"code\": \"...\", \"location\": \"...\", \"severity\": \"blocker|major|minor|advisory\", "
             "\"description\": \"...\", \"suggestion\": \"...\"}]}"
         )
@@ -487,7 +505,7 @@ class IndependentJudgeRunner:
             tracks=[("style_compliance", prompt)],
             subject_files=subject_files,
             round_index=round_index,
-            prior_rebuttals=rebuttals,
+            allow_rebuttals=True,
         )
 
 

@@ -1,415 +1,289 @@
-"""M5.1 dual-contest E2E verification for CUMCM (zh) and MCM (en) full delivery pipelines."""
-
+"""Offline contest pipelines exercising all mechanical gates, real compilers and delivery."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import shutil
 import subprocess
-from pathlib import Path
-from typing import Any
+import sys
 
+import httpx
 import pymupdf
 import pytest
 
-from core.context.telemetry import TelemetryStore, build_cache_panel_payload
 from core.contracts.app_paths import AppPaths
-from core.contracts.schemas import ModelProfile, ProviderConfig, TelemetryStep
+from core.contracts.schemas import ModelProfile
+from core.figures.checker import inspect_figure
 from core.figures.custody import adopt_sandbox_figure, start_figure_sandbox
-from core.orchestrator.dep_graph import DepGraphManager, default_problem_dep_graph
+from core.mcp_bridge.server import MCPBridgeContext
+from core.mcp_bridge.tools.latex_build_tools import handle_compile_tex
+from core.mcp_bridge.tools.literature_tools import handle_register_citation
+from core.mcp_bridge.tools.math_verify_tools import handle_verify_derivation
 from core.orchestrator.engine import OrchestratorEngine
-from core.orchestrator.gates import MechanicalGateResult, run_mechanical_gate
+from core.orchestrator.gates import run_mechanical_gate
 from core.patch.focus_patch import FocusPatchEngine
 from core.runner.zcode_runner import TurnResult
 from core.workspace.manager import UploadedFile, WorkspaceManager
-from lib.delivery import AI_STATEMENT_DIR, OTHER_DIR, PAPER_DIR, RAW_DATA_DIR, SUPPORT_DIR, package
+from lib.delivery import AI_STATEMENT_DIR, OTHER_DIR, PAPER_DIR, RAW_DATA_DIR, SUPPORT_DIR
+from lib.gate.checks.cjk_quotes import normalize_document
+from lib.gate.specs import specs_for_step
 from lib.paper_structure import assemble
-
-REAL_PATHS = AppPaths.default()
-
-
-def _profile() -> ModelProfile:
-    return ModelProfile(
-        provider=ProviderConfig(
-            id="primary",
-            api_type="anthropic-messages",
-            base_url="https://api.example.com",
-            model_id="claude-sonnet-5",
-            context_window=500_000,
-        )
-    )
+from lib.result_contract.core import audit
+from lib.validators.facts_audit import audit_facts
+from lib.visualization.evidence import write_json
+from test_contract_flow import seed_freeze, seed_intake, seed_results
 
 
-def _compile_starter_pdf(contest_id: str, paper_dir: Path) -> None:
-    xelatex = shutil.which("xelatex")
-    if not xelatex:
-        (paper_dir / "main.pdf").write_bytes(b"%PDF-1.4\n% fallback\n")
-        return
-    proc = subprocess.run(
-        [xelatex, "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
-        cwd=str(paper_dir),
-        capture_output=True,
-        text=True,
+def _literature(ws, contest):
+    """Run citation registration against a fixed off-network metadata service."""
+    ctx = MCPBridgeContext(unit="U1", workspace_root=ws.root)
+
+    def respond(request):
+        title = request.url.params["query.bibliographic"]
+        item = {"title": [title], "author": [{"family": "Research"}],
+                "issued": {"date-parts": [[2024]]}, "URL": "https://example.invalid"}
+        return httpx.Response(200, json={"message": {"items": [item]}})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        for i in range(1, 11):
+            title = "调度敏感性研究" if contest == "cumcm" and i <= 5 else "Dispatch Sensitivity"
+            item = handle_register_citation(ctx, {"cite_key": f"ref{i}", "query": f"{title} {i}"}, http_client=client)
+            assert item["ok"] and item["verified"]
+
+
+def _model(ws):
+    ctx = MCPBridgeContext(unit="U2", workspace_root=ws.root)
+    ws.derivation_ledger_md.write_text(
+        "# Derivation ledger\n\neq:q1:cost\n$$c x = x c$$\n\neq:q2:delta\n$$c(x+h)-cx=ch$$\n", encoding="utf-8")
+    expressions = [("eq:q1:cost", "c*x", "x*c"), ("eq:q2:delta", "c*(x+h)-c*x", "c*h")]
+    for n, (eq, lhs, rhs) in enumerate(expressions, 1):
+        (ws.models_dir / f"q{n}.md").write_text(f"# {eq}\n{lhs} = {rhs}\n", encoding="utf-8")
+        result = handle_verify_derivation(ctx, {"eq_id": eq, "lhs": lhs, "rhs": rhs, "vars": ["x", "c", "h"]})
+        assert result["verified"], result
+    (ws.reports_dir / "MODEL_DESIGN.md").write_text(
+        "# Minimum daily cost\n| Symbol | Meaning | Unit |\n|---|---|---|\n"
+        "| c | unit cost | CNY |\n| x | dispatch | unit |\n| h | demand shock | unit |\n",
         encoding="utf-8",
-        errors="replace",
-        timeout=90,
     )
-    assert proc.returncode == 0, f"xelatex failed for {contest_id}:\n{proc.stdout[-800:]}"
-    assert (paper_dir / "main.pdf").is_file()
+    write_json(ws.reports_dir / "MODEL_PROBES.json", {
+        "degenerate_solution_detected": 10 * 12 <= 0, "dimension_errors": [],
+    })
 
 
-def _record_healthy_telemetry(store: TelemetryStore, project_id: str) -> None:
-    # Step 1 warms cache; steps 2-5 achieve >=90% hit rate; live_cut preserves prefix >=88%.
-    steps = [
-        TelemetryStep(project_id=project_id, unit="U1", session_id="s1", step_index=0, input_tokens=40_000, cache_write_tokens=36_000, cache_read_tokens=0, output_tokens=1_200, cache_status="reported", context_used=40_000),
-        TelemetryStep(project_id=project_id, unit="U2", session_id="s1", step_index=1, input_tokens=55_000, cache_read_tokens=50_000, output_tokens=2_000, cache_status="reported", context_used=55_000),
-        TelemetryStep(project_id=project_id, unit="U3", session_id="s1", step_index=2, event_kind="compact_live_cut", compact_kind="live_cut", pre_tokens=180_000, post_tokens=130_000, tokens_saved=50_000, floor_index=4),
-        TelemetryStep(project_id=project_id, unit="U3", session_id="s1", step_index=3, input_tokens=135_000, cache_read_tokens=124_000, output_tokens=1_800, cache_status="reported", context_used=135_000),
-        TelemetryStep(project_id=project_id, unit="U5", session_id="s1", step_index=4, input_tokens=90_000, cache_read_tokens=85_000, output_tokens=2_400, cache_status="reported", context_used=90_000),
-        TelemetryStep(project_id=project_id, unit="U5", session_id="s1", step_index=5, input_tokens=140_000, cache_read_tokens=134_000, output_tokens=2_000, cache_status="reported", context_used=140_000),
-    ]
-    for st in steps:
-        store.append(st)
+def _figures(ws):
+    refs = []
+    for key, delta in (("q1", 0), ("q2", 1)):
+        fig_id = f"fig_{key}_main"
+        script = ws.figures_dir / f"gen_{fig_id}.py"
+        script.write_text(
+            "import json, pymupdf\nfrom pathlib import Path\n"
+            "base = json.loads(Path('results/solution.json').read_text())\n"
+            "problem = json.loads(Path('results/problem.json').read_text())\n"
+            f"cost = base['objective'] + {delta} * problem['c'][0]\n"
+            "with pymupdf.open() as doc:\n"
+            "    p = doc.new_page(width=451.5, height=220)\n"
+            "    p.draw_rect((35, 90, 35 + cost, 108), fill=(0, 0.3, 0.5))\n"
+            "    p.insert_text((36, 80), f'Dispatch cost {cost} CNY', fontsize=11)\n"
+            f"    doc.save('figures/{fig_id}.pdf')\n", encoding="utf-8",
+        )
+        subprocess.run([sys.executable, "-B", str(script)], cwd=ws.work_dir, check=True)
+        outcome = inspect_figure(ws, fig_id=fig_id, pdf_path=ws.figures_dir / f"{fig_id}.pdf",
+                                 src_path=script, track="matplotlib", caption=f"{key} dispatch cost",
+                                 require_vision=False)
+        assert outcome.mechanical_passed, outcome.issues
+        refs.append(r"\includegraphics{figures/" + fig_id + ".pdf}")
+    (ws.figures_dir / "latex_includes.tex").write_text("\n".join(refs), encoding="utf-8")
 
 
-def test_cumcm_zh_dual_contest_e2e(tmp_path: Path) -> None:
-    """CUMCM (zh): flat 产物/ includes AI使用说明/, zh code comments, 10 (5:5) citations, >=85% cache hit."""
-    app_paths = AppPaths(root=tmp_path / "app_cumcm")
-    mgr = WorkspaceManager(app_paths)
-    meta = mgr.create_workspace(
-        name="CUMCM 2026 Dispatch",
-        contest="cumcm",
-        u1_confirm_mode="auto",
-        uploaded_files=[
-            UploadedFile(relative_path="problem.txt", content="问题1：调度优化。问题2：多目标权衡。\n".encode("utf-8")),
-            UploadedFile(relative_path="orders.csv", content=b"id,qty\n1,120\n2,95\n"),
-        ],
-    )
+def _paper(ws, contest):
+    paper = ws.paper_dir
+    template = AppPaths.default().contest_template_dir(contest) / "latex"
+    shutil.copytree(template, paper, dirs_exist_ok=True, ignore=shutil.ignore_patterns("5_problem3.tex"))
+    plan = assemble(ws.work_dir, template=contest)
+    assert plan["problem_count"] == 2
+    entries = json.loads(ws.literature_ledger_json.read_text(encoding="utf-8"))["entries"]
+    citations = r"\cite{" + ",".join(e["cite_key"] for e in entries) + "}"
+    references = [r"\begin{thebibliography}{99}"]
+    for entry in entries:
+        references.append(r"\bibitem{" + entry["cite_key"] + "} " + entry["title"] + ". accessed 2024.")
+    items = [{"source": "paper/main.pdf", "path": "Dispatch.pdf", "desc": "Paper"},
+             {"source": "code/problem_1.py", "path": "problem_1.py", "desc": "Solver"}]
+    if contest == "cumcm":
+        figures = paper / "figures"
+        figures.mkdir(exist_ok=True)
+        with pymupdf.open() as chart:
+            page = chart.new_page(width=360, height=70)
+            for i in range(3):
+                page.draw_rect((8 + 120 * i, 16, 110 + 120 * i, 56))
+            page.insert_font(fontname="Embedded", fontbuffer=pymupdf.Font("cour").buffer)
+            for x, text in ((21, "Demand"), (141, "Dispatch"), (261, "Cost")):
+                page.insert_text((x, 40), text, fontname="Embedded", fontsize=11)
+            chart.save(figures / "fig_roadmap.pdf")
+        (ws.paper_sections_dir / "1_restatement.tex").write_text(
+            "\\section{问题重述}\n\\subsection{问题背景}\n供需平衡是调度的基本要求。\n"
+            "\\subsection{问题提出}\n确定最低费用并研究需求变动带来的影响。\n"
+            r"\paperfigure[0.85\textwidth]{fig_roadmap}{分析流程图}{fig_roadmap}", encoding="utf-8")
+        (ws.paper_sections_dir / "2_analysis.tex").write_text(
+            "\\section{问题分析}\n\\subsection{问题一的分析}\n根据需求下界和单位成本确定最优分配。\n"
+            "\\subsection{问题二的分析}\n附加需求改变了最低供给量，从而改变最优成本。\n"
+            "\\subsection{本文主要创新点}\n\\textbf{创新点一：}"
+            "将供给边界附近的需求扰动单独列为检验场景，采用差分法测量新增供给带来的成本。"
+            "当供给能力不足时，运量和成本的线性关系不再适用，此时转入可行性检验并报告缺口。"
+            "这种分段处理同时给出成本预测的适用范围和供给不足的预警条件，可避免对不可行方案直接套用基准费用公式。",
+            encoding="utf-8")
+        symbols = ws.paper_sections_dir / "4_symbols.tex"
+        symbols.write_text(symbols.read_text(encoding="utf-8").replace(
+            "$<S_1>$ & <含义：只写「是什么」，不写单位> & <单位>", "$x$ & 调度量 & 件"), encoding="utf-8")
+        section = ws.paper_sections_dir / "5_problem1.tex"
+        section.write_text(
+            "调度问题的目标是在满足需求的条件下最小化总费用。" + citations + "\n"
+            "每个调度单元的费用为十元，且在所考察的区间内保持不变。"
+            "因此只要增加一个调度单元，总费用就会相应增加十元。需求约束给出可行调度量的下界，"
+            "供应约束则规定调度量的上界。最优调度量恰好等于需求量。"
+            r"基准情形的费用为 \textbf{\ResultValue{q1_cost} 元}。"
+            "\n\n当需求在基准值附近波动时，若变动后的需求量仍未超过供应上限，调度量就应随需求同步调整。"
+            "把调整前后的两次费用相减，可以消去基准调度量对应的费用，得到变化量与需求增量的线性关系。"
+            "该结论只对当前供应能力所允许的区间有效。若供应上限低于需求，原问题将没有可行解，"
+            "需要引入额外的供应渠道或在目标函数中考虑未满足需求产生的损失。", encoding="utf-8")
+        for tex in paper.rglob("*.tex"):
+            if "_base" not in tex.parts:
+                text, count = normalize_document(tex.read_text(encoding="utf-8"))
+                if count:
+                    tex.write_text(text, encoding="utf-8")
+        ai = paper / "ai_tools"
+        ai.mkdir(exist_ok=True)
+        (ai / "usage.tex").write_text(
+            "\\documentclass{article}\n\\begin{document}\nSynthetic test with no model service.\n\\end{document}\n",
+            encoding="utf-8")
+        subprocess.run(["xelatex", "-halt-on-error", "-interaction=nonstopmode", "usage.tex"],
+                       cwd=ai, check=True, capture_output=True, timeout=90)
+        items.append({"source": "paper/ai_tools/usage.pdf", "path": "AI使用说明.pdf", "desc": "AI usage"})
+    else:
+        write_json(ws.reports_dir / "AI_TOOL_USAGE.json", {"tools": []})
+        (paper / "blocks/ai_report.tex").write_text(
+            "\\aireport\nNo AI was used in this synthetic offline fixture.\n", encoding="utf-8")
+        with (ws.paper_sections_dir / "4_model.tex").open("a", encoding="utf-8") as f:
+            f.write("\n\\input{result-values.tex}\n"
+                    r"The minimum daily cost is \ResultValue{q1_cost} CNY. "
+                    "A one-unit demand increase raises the cost by ten CNY. " + citations + "\n\n"
+                    "The marginal cost is constant while demand remains below the supply limit. "
+                    "Consequently, the change in the objective can be computed by subtracting the two "
+                    "feasible dispatch costs. Once the demand exceeds the bound, a new calculation "
+                    "must account for unmet orders or obtain additional units elsewhere. The linear "
+                    "sensitivity formula therefore applies only to feasible changes in demand.\n")
+    (paper / "references.tex").write_text("\n".join(references + [r"\end{thebibliography}"]), encoding="utf-8")
+    write_json(ws.reports_dir / "SUBMISSION_MANIFEST.json", {"schema_version": 1, "items": items})
+
+
+def _judge(ws, unit):
+    """Exercise review routing with deterministic decisions based on produced artifacts."""
+    if unit == "U2":
+        equations = json.loads((ws.reports_dir / "DERIVATION_INDEX.json").read_text(encoding="utf-8"))["equations"]
+        ok = len(equations) == 2 and all(e["sympy_verified"] for e in equations.values())
+    elif unit == "U3":
+        ok = not ws.data_freeze_json.exists() and not audit(ws.work_dir)
+    else:
+        facts = audit_facts(ws.work_dir)
+        ok = facts["status"] == "PASS" and facts["paper_matched"] == 1 and not audit(ws.work_dir, rendered=True)
+    return json.dumps({"status": "PASS" if ok else "FAIL", "issues": [] if ok else [{"code": "bad_contract"}]})
+
+
+@pytest.mark.parametrize("contest", ["cumcm", "mcm"])
+def test_dual_contest_e2e(tmp_path: Path, contest):
+    if not shutil.which("xelatex"):
+        pytest.skip("XeLaTeX is needed for real template compilation")
+    mgr = WorkspaceManager(AppPaths(root=tmp_path))
+    quote = "Q1: Minimize daily dispatch cost. Q2: Measure the cost of a one-unit increase."
+    meta = mgr.create_workspace(name="Dispatch", contest=contest, u1_confirm_mode="auto", uploaded_files=[
+        UploadedFile(relative_path="problem.txt", content=quote.encode()),
+        UploadedFile(relative_path="orders.csv", content=b"demand,price\n12,10\n"),
+    ])
     ws = mgr.workspace_paths(meta.project_id)
+    observed = []
+    tracks = []
 
-    def cumcm_exec(**kw: Any) -> TurnResult:
-        unit = kw["unit"]
+    def inspect_gate(workspace, unit, **kwargs):
+        gate = run_mechanical_gate(workspace, unit, **kwargs)
+        observed.extend(row["name"] for row in gate.rows)
+        if not gate.passed:
+            for row in gate.rows:
+                if row["five_state"] in {"needs_input", "fail", "unavailable"}:
+                    print(row["name"], row["reason"], row["stdout"], row["stderr"])
+            pytest.fail(f"{unit} {kwargs.get('phase')}: {gate.requires_action}")
+        return gate
+
+    def execute(**kw):
+        unit, role = kw["unit"], kw["role_key"]
+        text = unit
         if kw.get("read_only"):
-            return TurnResult(0, f"j_{unit}", ws.tmp_dir / "hj", "custom", '{"status":"PASS","issues":[]}', 0.05)
-
-        if unit == "U1":
-            ws.task_contract_json.write_text(
-                json.dumps(
-                    {
-                        "contest_profile": {
-                            "template": "cumcm",
-                            "lang": "zh",
-                            "page_width_mm": 160.0,
-                            "ai_statement_mode": "standalone_pdf",
-                            "code_comment_lang": "zh",
-                        },
-                        "problems": [{"id": "Q1"}, {"id": "Q2"}],
-                    },
-                    ensure_ascii=False,
-                ),
-                encoding="utf-8",
-            )
-            (ws.reports_dir / "INTAKE.json").write_text(
-                json.dumps({"problem": {"subquestions": ["Q1", "Q2"], "file": "Problem A"}}),
-                encoding="utf-8",
-            )
-            (ws.reports_dir / "DATA_PROFILE.json").write_text(
-                json.dumps({"datasets": [{"file": "orders.csv", "rows": 2}]}),
-                encoding="utf-8",
-            )
-            # 10 verified citations with exact 5 zh : 5 en balance.
-            entries = [
-                {
-                    "cite_key": f"ref{i}",
-                    "title": f"整数规划调度方法研究 {i}" if i <= 5 else f"Integer Scheduling Optimization {i}",
-                    "verified": True,
-                    "lang": "zh" if i <= 5 else "en",
-                }
-                for i in range(1, 11)
-            ]
-            ws.literature_ledger_json.write_text(json.dumps({"entries": entries}, ensure_ascii=False), encoding="utf-8")
+            tracks.append(kw["track_name"])
+            text = _judge(ws, unit)
+        elif unit == "U1":
+            profile = meta.contest_profile.model_dump(mode="json")
+            seed_intake(ws, dict(profile, template=contest), "problem.txt", quote)
+            write_json(ws.reports_dir / "DATA_PROFILE.json", {"datasets": [{"file": "orders.csv", "rows": 1}]})
+            _literature(ws, contest)
         elif unit == "U2":
-            (ws.models_dir / "q1.md").write_text("# 问题1模型\n", encoding="utf-8")
-            (ws.models_dir / "q2.md").write_text("# 问题2模型\n", encoding="utf-8")
-            ws.derivation_ledger_md.write_text("# 推导账本\n\n$$\\min Z = \\sum c_i x_i$$\n" + ("推导说明 " * 8), encoding="utf-8")
-            (ws.reports_dir / "DERIVATION_INDEX.json").write_text(
-                json.dumps({"equations": {"eq:q1:obj": {"sympy_verified": True}}}),
-                encoding="utf-8",
-            )
+            _model(ws)
+        elif role == "U3:robustness":
+            assert "code_fidelity_and_handoff" in tracks
+            seed_freeze(ws)
         elif unit == "U3":
-            (ws.code_dir / "problem_1.py").write_text(
-                "import sys\nsys.dont_write_bytecode = True\n# 问题一整数规划求解\nprint(120)\n",
-                encoding="utf-8",
-            )
-            (ws.results_dir / "registry.json").write_text(
-                json.dumps({"metrics": {"q1_cost": {"value": 120.0, "source": "code/problem_1.py"}}}),
-                encoding="utf-8",
-            )
-            (ws.reports_dir / "KNIFE_EDGE_SCREEN.json").write_text(
-                json.dumps({"cases": [{"id": "q1_opt", "cliff_drop_pct": 3.5}]}),
-                encoding="utf-8",
-            )
-            ws.data_freeze_json.write_text(json.dumps({"frozen": True}), encoding="utf-8")
+            seed_results(ws)
         elif unit == "U4":
-            doc = pymupdf.open()
-            p = doc.new_page(width=453.5, height=220)
-            p.insert_text((36, 80), "CUMCM Schedule Metric (10pt)", fontsize=10.5)
-            doc.save(ws.figures_dir / "fig_q1_main.pdf")
-            doc.close()
-            (ws.figures_dir / "latex_includes.tex").write_text("\\includegraphics{figures/fig_q1_main.pdf}\n", encoding="utf-8")
-        elif unit == "U5" and kw.get("role_key") != "U5:layout":
-            shutil.copytree(REAL_PATHS.contest_template_dir("cumcm") / "latex", ws.paper_dir, dirs_exist_ok=True)
-            assemble(ws.work_dir, template="cumcm", out_dir=ws.paper_dir)
-            cite_block = " ".join(f"\\cite{{ref{i}}}" for i in range(1, 11))
-            (ws.paper_sections_dir / "5_problem1.tex").write_text(f"模型依据文献 {cite_block} 构建。\n", encoding="utf-8")
-            _compile_starter_pdf("cumcm", ws.paper_dir)
+            _figures(ws)
+        elif role == "U5:layout":
+            outcome = handle_compile_tex(MCPBridgeContext(unit=unit, workspace_root=ws.root),
+                                         {"precompile_fix": False, "runs": 2})
+            assert outcome["ok"], outcome
+        else:
+            _paper(ws, contest)
+        return TurnResult(0, "fixture_" + unit, ws.tmp_dir / unit, "custom", text, 0.05)
 
-            ai_dir = ws.paper_dir / "ai_tools"
-            ai_dir.mkdir(parents=True, exist_ok=True)
-            (ai_dir / "AI工具使用详情.pdf").write_bytes((ws.paper_dir / "main.pdf").read_bytes())
-            (ws.reports_dir / "SUBMISSION_MANIFEST.json").write_text(
-                json.dumps(
-                    {
-                        "schema_version": 1,
-                        "items": [
-                            {"path": "CUMCM调度优化论文.pdf", "desc": "Paper", "source": "paper/main.pdf"},
-                            {"path": "AI工具使用详情.pdf", "desc": "AI usage", "source": "paper/ai_tools/AI工具使用详情.pdf"},
-                            {"path": "problem_1.py", "desc": "Solver", "source": "code/problem_1.py"},
-                        ],
-                    },
-                    ensure_ascii=False,
-                ),
-                encoding="utf-8",
-            )
-            package(ws.work_dir, workspace_root=ws.root)
-
-        return TurnResult(0, f"s_{unit}", ws.tmp_dir / f"h_{unit}", "custom", f"{unit} ok", 0.05)
-
-    specs_map: dict[tuple[str, str | None], list[str]] = {
-        ("U1", None): ["intake_probes", "data_profile"],
-        ("U2", None): ["derivation_ledger_schema"],
-        ("U3", None): ["preflight_code", "claim_code_check", "knife_edge_screen"],
-        ("U4", None): ["figure_pdf_quality_check", "latex_includes"],
-        ("U5", "write"): ["citation_ledger_check", "defensive_writing_scan"],
-        ("U5", "verify"): ["layout_drift_diff"],
-    }
-    engine = OrchestratorEngine(
-        ws,
-        _profile(),
-        "k",
-        project_id=meta.project_id,
-        app_paths=REAL_PATHS,
-        turn_executor=cumcm_exec,
-        gate_runner=lambda w, u, **kw: run_mechanical_gate(w, u, app_paths=REAL_PATHS, specs=specs_map[(u, kw.get("phase"))]),
-    )
+    engine = OrchestratorEngine(ws, ModelProfile(), "", turn_executor=execute, gate_runner=inspect_gate)
     outcomes = engine.run_pipeline(confirm_mode="auto")
-    assert all(o.status == "passed" for o in outcomes)
-
-    # Verify flat 产物/ includes AI使用说明/ for CUMCM standalone_pdf mode.
-    deliver_root = ws.deliverables_dir
-    for folder in (PAPER_DIR, AI_STATEMENT_DIR, RAW_DATA_DIR, SUPPORT_DIR, OTHER_DIR):
-        assert (deliver_root / folder).is_dir(), f"Missing deliverable dir: {folder}"
-    assert any((deliver_root / PAPER_DIR).glob("*.pdf"))
-    assert any((deliver_root / AI_STATEMENT_DIR).glob("*.pdf"))
-    assert (deliver_root / RAW_DATA_DIR / "orders.csv").is_file()
-
-    # Verify telemetry weighted hit rate >=85% and zero live_cut_prefix_regression red alerts.
-    _record_healthy_telemetry(engine.telemetry, meta.project_id)
-    panel = build_cache_panel_payload(engine.telemetry.read_all(), project_id=meta.project_id)
-    assert panel["tier1_global"]["weighted_hit_rate"] >= 0.85
-    assert not any(a["code"] == "live_cut_prefix_regression" for a in panel["alerts"])
-
-
-def test_mcm_en_dual_contest_e2e_and_isolated_patch_custody(tmp_path: Path) -> None:
-    """MCM (en): omits standalone AI使用说明/, English-only code/figures, isolated Q2 focus_patch & custody."""
-    app_paths = AppPaths(root=tmp_path / "app_mcm")
-    mgr = WorkspaceManager(app_paths)
-    meta = mgr.create_workspace(
-        name="MCM 2026 Resilient Grid",
-        contest="mcm",
-        u1_confirm_mode="auto",
-        uploaded_files=[
-            UploadedFile(relative_path="problem.txt", content=b"Q1: baseline flow. Q2: stress test.\n"),
-            UploadedFile(relative_path="grid.csv", content=b"bus,load\n1,50\n2,75\n"),
-        ],
-    )
-    ws = mgr.workspace_paths(meta.project_id)
-
-    def mcm_exec(**kw: Any) -> TurnResult:
-        unit = kw["unit"]
-        if kw.get("read_only"):
-            return TurnResult(0, f"j_{unit}", ws.tmp_dir / "hj", "custom", '{"status":"PASS","issues":[]}', 0.05)
-
-        if unit == "U1":
-            ws.task_contract_json.write_text(
-                json.dumps(
-                    {
-                        "contest_profile": {
-                            "template": "mcm",
-                            "lang": "en",
-                            "page_width_mm": 159.3,
-                            "ai_statement_mode": "in_paper",
-                            "code_comment_lang": "en",
-                        },
-                        "problems": [{"id": "Q1"}, {"id": "Q2"}],
-                    }
-                ),
-                encoding="utf-8",
-            )
-            (ws.reports_dir / "INTAKE.json").write_text(
-                json.dumps({"problem": {"subquestions": ["Q1", "Q2"], "file": "Problem C"}}),
-                encoding="utf-8",
-            )
-            (ws.reports_dir / "DATA_PROFILE.json").write_text(
-                json.dumps({"datasets": [{"file": "grid.csv", "rows": 2}]}),
-                encoding="utf-8",
-            )
-            entries = [
-                {"cite_key": f"enref{i}", "title": f"Power Grid Resilience {i}", "verified": True, "lang": "en"}
-                for i in range(1, 9)
-            ]
-            ws.literature_ledger_json.write_text(json.dumps({"entries": entries}), encoding="utf-8")
-        elif unit == "U2":
-            (ws.models_dir / "q1.md").write_text("# Q1 DC Power Flow\n", encoding="utf-8")
-            (ws.models_dir / "q2.md").write_text("# Q2 Cascading Failure\n", encoding="utf-8")
-            ws.derivation_ledger_md.write_text("# Derivation Ledger\n\n$$P = B \\theta$$\n" + ("details " * 8), encoding="utf-8")
-            (ws.reports_dir / "DERIVATION_INDEX.json").write_text(
-                json.dumps({"equations": {"eq:q1:flow": {"sympy_verified": True}}}),
-                encoding="utf-8",
-            )
-        elif unit == "U3":
-            (ws.code_dir / "problem_1.py").write_text(
-                "import sys\nsys.dont_write_bytecode = True\n# Solve baseline DC power flow\nprint(50)\n",
-                encoding="utf-8",
-            )
-            (ws.code_dir / "problem_2.py").write_text(
-                "import sys\nsys.dont_write_bytecode = True\n# Solve cascading load shedding\nprint(75)\n",
-                encoding="utf-8",
-            )
-            (ws.results_dir / "q1.json").write_text(json.dumps({"shed": 5.0}), encoding="utf-8")
-            (ws.results_dir / "q2.json").write_text(json.dumps({"shed": 12.0}), encoding="utf-8")
-            (ws.results_dir / "registry.json").write_text(
-                json.dumps({"metrics": {"q1_shed": {"value": 5.0, "source": "code/problem_1.py"}}}),
-                encoding="utf-8",
-            )
-            (ws.reports_dir / "KNIFE_EDGE_SCREEN.json").write_text(
-                json.dumps({"cases": [{"id": "q1", "cliff_drop_pct": 2.1}]}),
-                encoding="utf-8",
-            )
-            ws.data_freeze_json.write_text(json.dumps({"frozen": True}), encoding="utf-8")
-        elif unit == "U4":
-            for q in ("q1", "q2"):
-                (ws.figures_dir / f"gen_fig_{q}_main.py").write_text(
-                    f"import json\nfrom pathlib import Path\nimport pymupdf\n"
-                    f"d = json.loads(Path('results/{q}.json').read_text(encoding='utf-8'))\n"
-                    f"doc = pymupdf.open()\np = doc.new_page(width=451.5, height=220)\n"
-                    f"p.insert_text((36, 80), f'{q.upper()} Shed={{d[\"shed\"]}} MW', fontsize=10.5)\n"
-                    f"doc.save('figures/fig_{q}_main.pdf')\ndoc.close()\n",
-                    encoding="utf-8",
-                )
-                doc = pymupdf.open()
-                p = doc.new_page(width=451.5, height=220)
-                p.insert_text((36, 80), f"{q.upper()} Baseline Flow", fontsize=10.5)
-                doc.save(ws.figures_dir / f"fig_{q}_main.pdf")
-                doc.close()
-            (ws.figures_dir / "latex_includes.tex").write_text(
-                "\\includegraphics{figures/fig_q1_main.pdf}\n\\includegraphics{figures/fig_q2_main.pdf}\n",
-                encoding="utf-8",
-            )
-        elif unit == "U5" and kw.get("role_key") != "U5:layout":
-            shutil.copytree(REAL_PATHS.contest_template_dir("mcm") / "latex", ws.paper_dir, dirs_exist_ok=True)
-            assemble(ws.work_dir, template="mcm", out_dir=ws.paper_dir)
-            (ws.reports_dir / "AI_TOOL_USAGE.json").write_text(
-                json.dumps({"tools": [{"name": "Claude", "purpose": "Code review and LaTeX formatting"}]}),
-                encoding="utf-8",
-            )
-            (ws.paper_dir / "blocks").mkdir(parents=True, exist_ok=True)
-            (ws.paper_dir / "blocks" / "ai_report.tex").write_text(
-                "\\aireport\n"
-                "We used Claude for code verification. Query: verify linear constraints. "
-                "Output: confirmed matrix rank; all equations were human verified.\n",
-                encoding="utf-8",
-            )
-            (ws.paper_dir / "references.tex").write_text(
-                "\\begin{thebibliography}{9}\n"
-                "\\bibitem{enref1} Smith et al., Power Grid Resilience 1, 2024.\n"
-                "\\bibitem{enref2} Lee et al., Power Grid Resilience 2, 2024.\n"
-                "\\bibitem{ai1} Anthropic Claude documentation, 2025.\n"
-                "\\end{thebibliography}\n",
-                encoding="utf-8",
-            )
-            (ws.paper_sections_dir / "5_problem1.tex").write_text(
-                "Baseline grid dispatch follows \\cite{enref1}.\n",
-                encoding="utf-8",
-            )
-            (ws.paper_sections_dir / "5_problem2.tex").write_text(
-                "Cascading failure analysis follows \\cite{enref2}.\n",
-                encoding="utf-8",
-            )
-            _compile_starter_pdf("mcm", ws.paper_dir)
-            (ws.reports_dir / "SUBMISSION_MANIFEST.json").write_text(
-                json.dumps(
-                    {
-                        "schema_version": 1,
-                        "items": [
-                            {"path": "Resilient_Grid_Paper.pdf", "desc": "Paper", "source": "paper/main.pdf"},
-                            {"path": "problem_1.py", "desc": "Q1 solver", "source": "code/problem_1.py"},
-                        ],
-                    }
-                ),
-                encoding="utf-8",
-            )
-            package(ws.work_dir, workspace_root=ws.root)
-
-        return TurnResult(0, f"s_{unit}", ws.tmp_dir / f"h_{unit}", "custom", f"{unit} ok", 0.05)
-
-    specs_map: dict[tuple[str, str | None], list[str]] = {
-        ("U1", None): ["intake_probes", "data_profile"],
-        ("U2", None): ["derivation_ledger_schema"],
-        ("U3", None): ["preflight_code", "claim_code_check", "knife_edge_screen"],
-        ("U4", None): ["figure_pdf_quality_check", "latex_includes"],
-        ("U5", "write"): ["en_coverage_ai_report", "citation_ledger_check", "defensive_writing_scan"],
-        ("U5", "verify"): ["layout_drift_diff"],
-    }
-    engine = OrchestratorEngine(
-        ws,
-        _profile(),
-        "k",
-        project_id=meta.project_id,
-        app_paths=REAL_PATHS,
-        turn_executor=mcm_exec,
-        gate_runner=lambda w, u, **kw: run_mechanical_gate(w, u, app_paths=REAL_PATHS, specs=specs_map[(u, kw.get("phase"))]),
-    )
-    outcomes = engine.run_pipeline(confirm_mode="auto")
-    assert all(o.status == "passed" for o in outcomes)
-
-    # MCM (in_paper) MUST omit standalone 产物/AI使用说明/.
-    assert not (ws.deliverables_dir / AI_STATEMENT_DIR).exists()
+    assert [outcome.status for outcome in outcomes] == ["passed"] * 5, [x.message for x in outcomes]
+    assert len(tracks) == 7
+    expected = [s.name for u in ("U1", "U2", "U3", "U4", "U5") for s in specs_for_step(u)]
+    assert sorted(observed) == sorted(expected)
+    for folder in (PAPER_DIR, RAW_DATA_DIR, SUPPORT_DIR, OTHER_DIR):
+        assert (ws.deliverables_dir / folder).is_dir()
+    assert (ws.deliverables_dir / RAW_DATA_DIR / "orders.csv").is_file()
     assert any((ws.deliverables_dir / PAPER_DIR).glob("*.pdf"))
+    with pymupdf.open(ws.paper_dir / "main.pdf") as doc:
+        text = "\n".join(page.get_text() for page in doc)
+        assert "120" in text
+    if contest == "cumcm":
+        assert any((ws.deliverables_dir / AI_STATEMENT_DIR).glob("*.pdf"))
+    else:
+        assert not (ws.deliverables_dir / AI_STATEMENT_DIR).exists()
+        _check_scoped_update(ws)
 
-    # Mid-run Q2 focus_patch leaves Q1 untouched + 0-token fig_q2_main rerun.
-    dep = DepGraphManager(ws)
-    dep.save(default_problem_dep_graph(2))
-    dep.refresh_hashes()
+
+def _check_scoped_update(ws):
     fpe = FocusPatchEngine(ws)
-    prop = fpe.propose(["model:q2"], instruction="Refine Q2 stress threshold")
+    prop = fpe.propose(["model:q2"], instruction="Clarify the effect of changing demand")
     q1_bytes = (ws.models_dir / "q1.md").read_bytes()
-    fp_res = fpe.execute(
-        target_nodes=["model:q2"],
-        instruction="Refine Q2 stress threshold",
-        expected_revision=prop.proposal_revision,
-        unit_executor=lambda u, sc, lk, ins: True,
-    )
-    assert fp_res.ok is True
-    assert "fig:q2_main" in fp_res.zero_token_figures_passed
-    assert (ws.models_dir / "q1.md").read_bytes() == q1_bytes
 
-    # Single-figure sandbox custody redraws fig_q2_main without touching fig_q1_main.
+    def patch(unit, scope, locked, instruction):
+        if unit == "U2":
+            path = ws.models_dir / "q2.md"
+            assert "reports/models/q2.md" in scope
+            with path.open("a", encoding="utf-8") as file:
+                file.write("\nDemand shocks stay within the capacity bound.\n")
+        return run_mechanical_gate(ws, unit).passed
+
+    result = fpe.execute(target_nodes=["model:q2"], instruction="Clarify the effect of changing demand",
+                         expected_revision=prop.proposal_revision, unit_executor=patch)
+    assert result.ok, result
+    assert "fig:q2_main" in result.zero_token_figures_passed
+    assert (ws.models_dir / "q1.md").read_bytes() == q1_bytes
+    assert "capacity bound" in (ws.models_dir / "q2.md").read_text(encoding="utf-8")
     fig1_bytes = (ws.figures_dir / "fig_q1_main.pdf").read_bytes()
     handle = start_figure_sandbox(ws, fig_id="fig_q2_main", pdf_path=ws.figures_dir / "fig_q2_main.pdf")
-    doc = pymupdf.open()
-    p = doc.new_page(width=451.5, height=220)
-    p.insert_text((36, 80), "Q2 Redrawn Stress Curve", fontsize=11.0)
-    doc.save(handle.sandbox_pdf)
-    doc.close()
+    with pymupdf.open() as doc:
+        page = doc.new_page(width=451.5, height=220)
+        page.insert_text((36, 80), "Q2 Redrawn Stress Curve", fontsize=11)
+        doc.save(handle.sandbox_pdf)
     adopt_sandbox_figure(ws, handle)
     assert (ws.figures_dir / "fig_q1_main.pdf").read_bytes() == fig1_bytes

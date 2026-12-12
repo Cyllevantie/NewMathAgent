@@ -136,13 +136,17 @@ def test_u1_and_u2_gates_detect_defects_and_pass_clean_workspace(tmp_path: Path)
 
     # U2 derivation ledger verification.
     (work / "reports" / "DERIVATION_LEDGER.md").write_text(
-        "# Derivation Ledger\n\n$$E = mc^2$$\n" + ("details " * 8),
+        "# Derivation Ledger\n\neq:q1:energy $$E = mc^2$$\n" + ("details " * 8),
         encoding="utf-8",
     )
-    (work / "reports" / "DERIVATION_INDEX.json").write_text(
-        json.dumps({"equations": {"eq:q1:energy": {"sympy_verified": True}}}),
-        encoding="utf-8",
+    from core.mcp_bridge.server import MCPBridgeContext
+    from core.mcp_bridge.tools.math_verify_tools import handle_verify_derivation
+
+    result = handle_verify_derivation(
+        MCPBridgeContext(unit="U2", workspace_root=work.parent),
+        {"eq_id": "eq:q1:energy", "lhs": "m*c*c", "rhs": "m*c**2", "vars": ["m", "c"]},
     )
+    assert result["verified"]
     rc_dl, p_dl = _run_gate_cli(work, "one", "derivation_ledger_schema")
     assert rc_dl == 0 and p_dl["summary"]["verdict_state"] == "pass"
 
@@ -268,10 +272,16 @@ def test_u5_citation_proof_defensive_and_layout_drift(tmp_path: Path) -> None:
         ),
         encoding="utf-8",
     )
-    (work / "reports" / "DERIVATION_INDEX.json").write_text(
-        json.dumps({"equations": {"eq:q1:thm1": {"sympy_verified": True}}}),
-        encoding="utf-8",
+    from core.mcp_bridge.server import MCPBridgeContext
+    from core.mcp_bridge.tools.math_verify_tools import handle_verify_derivation
+
+    proof = work / "reports" / "DERIVATION_LEDGER.md"
+    proof.write_text("eq:q1:thm1\n$$c(x+h)-cx=ch$$\n", encoding="utf-8")
+    result = handle_verify_derivation(
+        MCPBridgeContext(unit="U2", workspace_root=ws),
+        {"eq_id": "eq:q1:thm1", "lhs": "c*(x+h)-c*x", "rhs": "c*h", "vars": ["x", "c", "h"]},
     )
+    assert result["verified"]
 
     rc_cite, p_cite = _run_gate_cli(work, "one", "citation_ledger_check")
     assert rc_cite == 0
@@ -279,6 +289,9 @@ def test_u5_citation_proof_defensive_and_layout_drift(tmp_path: Path) -> None:
 
     rc_pf, _ = _run_gate_cli(work, "one", "unregistered_proof_claim_scan")
     assert rc_pf == 0
+    proof.write_text("eq:q1:thm1\n$$c(x+h)-cx=2ch$$\n", encoding="utf-8")
+    rc_stale, _ = _run_gate_cli(work, "one", "unregistered_proof_claim_scan")
+    assert rc_stale == 1
     rc_def, _ = _run_gate_cli(work, "one", "defensive_writing_scan")
     assert rc_def == 0
     rc_drift, _ = _run_gate_cli(work, "one", "layout_drift_diff")

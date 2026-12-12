@@ -9,10 +9,11 @@ import subprocess
 import sys
 import threading
 import time
-import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+
+from lib.utils.atomic_write import atomic_write_bytes
 
 # `figures/manifest.json` 是**整份读—改—写**的，而写者不止一个 —— 见 `_mutate`。
 # 与 `workflow_quality._RECEIPT_LOCK` 同构。RLock 因为 `_mutate` 内部
@@ -33,11 +34,8 @@ def sha(path):
 
 
 def write_json(path, data):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
-    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    temp.replace(path)
+    """Replace one JSON report atomically, tolerating transient Windows file locks."""
+    atomic_write_bytes(Path(path), json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8"))
 
 
 def load(root):

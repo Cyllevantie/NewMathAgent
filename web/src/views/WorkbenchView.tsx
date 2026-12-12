@@ -1,6 +1,6 @@
 /** Single-project 5-unit workbench with live SSE, gate lamps, interventions, focus_patch, and deliverables. */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -58,7 +58,11 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const [interveneScope, setInterveneScope] = useState("");
+  const [connectionLost, setConnectionLost] = useState(false);
+  const requestIndex = useRef(0);
   const loadAll = async () => {
+    const index = ++requestIndex.current;
     try {
       const [d, s, t, a] = await Promise.all([
         api.getWorkspaceDetail(projectId),
@@ -66,6 +70,7 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
         api.getCacheTelemetry(projectId),
         api.getArtifacts(projectId),
       ]);
+      if (index !== requestIndex.current) return;
       setDetail(d);
       setStatus(s);
       setTelemetry(t);
@@ -78,23 +83,38 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
   useEffect(() => {
     loadAll();
     const es = new EventSource(`/api/workspaces/${encodeURIComponent(projectId)}/events`);
-    const refresh = () => {
-      loadAll();
+    const refresh = () => { void loadAll(); };
+    for (const event of ["gate_result", "confirm_required", "intervention", "focus_patch_result", "patch_undone",
+                         "workflow_done", "deliverables_packaged", "figure_adopted", "judge_verdict"]) {
+      es.addEventListener(event, refresh);
+    }
+    es.addEventListener("open", () => { setConnectionLost(false); refresh(); });
+    const report = (event: Event) => {
+      if (event instanceof MessageEvent) {
+        const { payload } = JSON.parse(event.data);
+        if (payload?.error || payload?.message) setFeedback(payload.error || payload.message);
+      } else {
+        setConnectionLost(true);
+      }
+      refresh();
     };
-    es.addEventListener("unit_status", refresh);
-    es.addEventListener("gate_result", refresh);
-    es.addEventListener("confirm_required", refresh);
-    es.addEventListener("intervention", refresh);
-    es.addEventListener("focus_patch_result", refresh);
-    es.addEventListener("patch_undone", refresh);
-    return () => es.close();
+    es.addEventListener("error", report);
+    es.addEventListener("unit_status", report);
+    return () => { requestIndex.current++; es.close(); };
   }, [projectId]);
+
+  useEffect(() => {
+    if (!status?.running && !connectionLost) return;
+    const timer = window.setInterval(() => void loadAll(), 3500);
+    return () => window.clearInterval(timer);
+  }, [projectId, status?.running, connectionLost]);
 
   const handleRun = async (startUnit: UnitId = "U1") => {
     setBusy(true);
     setFeedback("");
     try {
-      await api.runWorkflow(projectId, startUnit, detail?.workspace.u1_confirm_mode);
+      const run = await api.runWorkflow(projectId, startUnit, detail?.workspace.u1_confirm_mode);
+      if (!run.accepted) throw new Error(String(run.message || run.error || "运行请求未受理。"));
       setFeedback(`已触发从 ${startUnit} 启动执行，状态将通过 SSE 实时更新。`);
       await loadAll();
     } catch (err) {
@@ -107,8 +127,10 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
   const handleConfirm = async (unit: string, approved: boolean) => {
     setBusy(true);
     try {
-      await api.confirmUnit(projectId, unit, approved);
-      setFeedback(approved ? `已确认 ${unit}，可继续推进下游单元。` : `已驳回 ${unit}，状态重置为待执行。`);
+      const res = await api.confirmUnit(projectId, unit, approved);
+      if (!res.accepted) throw new Error(String(res.error || "确认请求未受理。"));
+      setFeedback(approved && res.continued_from ? "已通过确认，正在继续执行 " + res.continued_from :
+        approved ? "已通过确认。" : "已驳回，可从当前单元重新运行。");
       await loadAll();
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : String(err));
@@ -121,13 +143,13 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
     if (!interveneText.trim()) return;
     setBusy(true);
     try {
-      await api.intervene(projectId, {
+      const result = await api.intervene(projectId, {
         unit: interveneUnit,
-        scope: [interveneUnit],
+        scope: interveneScope.trim() ? interveneScope.split(/[,，]/).map((id) => id.trim()).filter(Boolean) : [interveneUnit],
         user_raw_text: interveneText.trim(),
       });
       setInterveneText("");
-      setFeedback("干预已写入 decisions.json 并同步刷新 pin_anchors.json。");
+      setFeedback(result.scheduled ? "干预已记录，正在重新执行 " + interveneUnit : "意见已记录，后续执行将读取这些约束。");
       await loadAll();
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : String(err));
@@ -180,6 +202,7 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
   };
 
   const pausedUnit = Object.values(status?.units || {}).find((u) => u.status === "paused_confirm");
+  const locked = busy || !!status?.running;
   const decisions = detail?.decisions?.entries || [];
 
   return (
@@ -206,7 +229,7 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
           </div>
         </div>
 
-        <button className="btn btn-primary" disabled={busy} onClick={() => handleRun("U1")} data-testid="btn-run-pipeline">
+        <button className="btn btn-primary" disabled={locked} onClick={() => handleRun("U1")} data-testid="btn-run-pipeline">
           <Play size={14} /> 启动 / 续跑全流程
         </button>
       </div>
@@ -214,6 +237,7 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
       {/* Top 3-tier live cache & context health panel */}
       <CacheTelemetryBar data={telemetry} />
 
+      {connectionLost && <p role="status">实时连接暂时断开，正在轮询状态并尝试重连。</p>}
       {feedback && (
         <div className="card" style={{ marginBottom: 14, padding: "9px 14px", borderColor: "var(--brand)", fontSize: 13 }}>
           {feedback}
@@ -235,12 +259,14 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
               </div>
               <div style={{ fontSize: 12.5, fontWeight: 600 }}>{u.title}</div>
               <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>
-                门禁：{cp?.gate_verdict || "待检"} · {u.judge}
+                门禁 {cp?.gate_verdict || "待检"} · {u.judge}
+                {["U2", "U3", "U5"].includes(u.id) && <div>裁判结论 {cp?.judge_verdict || "待审"}</div>}
+                {cp?.notes && <div style={{ overflowWrap: "anywhere" }}>{cp.notes}</div>}
               </div>
               <button
                 className="btn btn-sm"
                 style={{ marginTop: 8, width: "100%", justifyContent: "center" }}
-                disabled={busy}
+                disabled={locked}
                 onClick={() => handleRun(u.id)}
               >
                 从 {u.id} 运行
@@ -264,14 +290,17 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
               </div>
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-              <button className="btn btn-sm" onClick={() => handleConfirm(pausedUnit.unit, false)}>
-                驳回重跑
+              <button className="btn btn-sm" disabled={locked} onClick={() => handleConfirm(pausedUnit.unit, false)}>
+                驳回并重置
               </button>
-              <button className="btn btn-primary btn-sm" onClick={() => handleConfirm(pausedUnit.unit, true)}>
+              <button className="btn btn-primary btn-sm" disabled={locked} onClick={() => handleConfirm(pausedUnit.unit, true)}>
                 <CheckCircle2 size={14} /> 通过并继续
               </button>
             </div>
           </div>
+          <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 260, overflowY: "auto" }}>
+            {status?.confirmation_summary || JSON.stringify(detail?.digests?.[pausedUnit.unit] || detail?.workspace.contest_profile, null, 2)}
+          </pre>
         </div>
       )}
 
@@ -293,6 +322,13 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
             <input
               className="input"
               style={{ flex: "1 1 160px", minWidth: 0 }}
+              placeholder="范围可留空，如 model:q2"
+              value={interveneScope}
+              onChange={(e) => setInterveneScope(e.target.value)}
+            />
+            <input
+              className="input"
+              style={{ flex: "1 1 200px", minWidth: 0 }}
               placeholder="例如：不要用遗传算法，改用 MILP 整数规划"
               value={interveneText}
               onChange={(e) => setInterveneText(e.target.value)}
@@ -337,7 +373,7 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
               style={{ width: 120, minWidth: 0 }}
               placeholder="model:q2"
               value={patchNodes}
-              onChange={(e) => setPatchNodes(e.target.value)}
+              onChange={(e) => { setProposal(null); setPatchNodes(e.target.value); }}
               data-testid="focus-patch-nodes"
             />
             <input
@@ -345,10 +381,10 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
               style={{ flex: "1 1 150px", minWidth: 0 }}
               placeholder="修订说明（仅重跑标脏子图，锁定干净节点）"
               value={patchInstr}
-              onChange={(e) => setPatchInstr(e.target.value)}
+              onChange={(e) => { setProposal(null); setPatchInstr(e.target.value); }}
               data-testid="focus-patch-instr"
             />
-            <button className="btn btn-sm" style={{ whiteSpace: "nowrap" }} disabled={busy} onClick={() => handleFocusPatch(false)} data-testid="btn-propose-patch">
+            <button className="btn btn-sm" style={{ whiteSpace: "nowrap" }} disabled={locked} onClick={() => handleFocusPatch(false)} data-testid="btn-propose-patch">
               预览影响面
             </button>
           </div>
@@ -364,7 +400,11 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
               </div>
               <div style={{ marginTop: 3 }}>
                 <strong>锁定节点 ({proposal.locked_nodes.length})：</strong>
-                <span className="mono muted">{proposal.locked_nodes.slice(0, 6).join(", ")}</span>
+                <span className="mono muted">{proposal.locked_nodes.join(", ")}</span>
+              </div>
+              <div style={{ marginTop: 3, overflowWrap: "anywhere" }}>
+                <strong>将运行 {proposal.units_to_run.join(" → ")}</strong>
+                {proposal.affected_paths.map((item) => <div className="mono" key={item}>{item}</div>)}
               </div>
               {proposal.zero_token_fig_candidates.length > 0 && (
                 <div style={{ marginTop: 3, color: "var(--green)" }}>
@@ -372,7 +412,7 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
                 </div>
               )}
               <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                <button className="btn btn-primary btn-sm" onClick={() => handleFocusPatch(true)}>
+                <button className="btn btn-primary btn-sm" disabled={locked || !proposal.dirty_nodes.length} onClick={() => handleFocusPatch(true)}>
                   确认执行热修
                 </button>
                 <button className="btn btn-sm" onClick={() => setProposal(null)}>
@@ -388,6 +428,7 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
                 <button
                   key={snap.patch_id}
                   className="btn btn-sm"
+                  disabled={locked || !!snap.undone_at}
                   onClick={() => handleUndo(snap.patch_id)}
                   title={`撤销 ${snap.label}`}
                 >
@@ -416,7 +457,7 @@ export function WorkbenchView({ projectId, onBack }: WorkbenchViewProps) {
       {tab === "figures" && (
         <FigureGalleryPanel
           projectId={projectId}
-          figurePaths={[]}
+          revision={status?.units.U4?.updated_at}
           onRefresh={loadAll}
         />
       )}

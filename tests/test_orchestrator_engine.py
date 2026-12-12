@@ -6,12 +6,51 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pymupdf
+from test_contract_flow import seed_freeze, seed_intake, seed_results
+
 from core.contracts.schemas import ModelProfile, ProviderConfig
+from core.mcp_bridge.server import MCPBridgeContext
+from core.mcp_bridge.tools.math_verify_tools import handle_verify_derivation
 from core.orchestrator.engine import OrchestratorEngine
 from core.orchestrator.gates import MechanicalGateResult, READ_ONLY_DISALLOWED_TOOLS
 from core.orchestrator.ledger import UnitLedger
 from core.runner.zcode_runner import TurnResult
 from core.workspace.paths import WorkspacePaths
+from lib.delivery.core import ai_pdf_name
+
+
+def seed_derivations(ws: WorkspacePaths) -> None:
+    """Verify every ledger id against an expression attached to the same document."""
+    ws.derivation_ledger_md.write_text(
+        "## eq:q1:cost\nThe cost 10*x has derivative 10.\n"
+        "## eq:q2:sched\nThe penalty (x-1)**2 has derivative 2*x-2.\n",
+        encoding="utf-8",
+    )
+    ctx = MCPBridgeContext(unit="U2", workspace_root=ws.root)
+    for eq_id, lhs, rhs in (("eq:q1:cost", "10*x", "10"), ("eq:q2:sched", "(x-1)**2", "2*x-2")):
+        result = handle_verify_derivation(ctx, {
+            "eq_id": eq_id, "mode": "derivative", "wrt": "x", "vars": ["x"], "lhs": lhs, "rhs": rhs,
+        })
+        assert result["verified"], result
+
+
+def seed_layout(ws: WorkspacePaths) -> None:
+    """Provide actual A4 pages for the body and the separate disclosure."""
+    structure = {
+        "template": "cumcm", "language": "zh", "enabled": ["body"],
+        "page_kinds": {"body": ["body"]}, "page_markers": {"body": ["Dispatch cost"]},
+    }
+    (ws.paper_dir / "structure.json").write_text(json.dumps(structure), encoding="utf-8")
+    for path, title in (
+        (ws.paper_dir / "main.pdf", "Dispatch cost"),
+        (ws.paper_dir / "ai_tools" / ai_pdf_name(ws.work_dir), "AI usage disclosure"),
+    ):
+        path.parent.mkdir(exist_ok=True)
+        with pymupdf.open() as pdf:
+            page = pdf.new_page(width=595.28, height=841.89)
+            page.insert_text((72, 100), title, fontsize=12)
+            pdf.save(path)
 
 
 def _profile() -> ModelProfile:
@@ -33,6 +72,9 @@ def _pass_gate(ws: WorkspacePaths, unit: str, **kw: Any) -> MechanicalGateResult
 def test_full_pipeline_auto_mode_runs_all_units_and_3_readonly_judges(tmp_path: Path) -> None:
     ws = WorkspacePaths(tmp_path / "ws_auto")
     ws.ensure_dirs()
+    profile = dict(template="cumcm", lang="zh", page_width_mm=160.0,
+                   ai_statement_mode="standalone_pdf", code_comment_lang="zh")
+    ws.project_json.write_text(json.dumps({"contest_profile": profile}), encoding="utf-8")
     (ws.deliverable_raw_data_dir / "problem.txt").write_text("Q1: minimize cost.\n", encoding="utf-8")
 
     calls: list[dict[str, Any]] = []
@@ -54,18 +96,16 @@ def test_full_pipeline_auto_mode_runs_all_units_and_3_readonly_judges(tmp_path: 
 
         # Simulate production unit artifacts.
         if unit == "U1":
-            ws.task_contract_json.write_text(
-                json.dumps({"contest_profile": {"template": "cumcm", "lang": "zh", "page_width_mm": 160.0}}),
-                encoding="utf-8",
-            )
+            seed_intake(ws, profile, "problem.txt", "Q1: minimize cost.")
         elif unit == "U2":
             (ws.reports_dir / "MODEL_DESIGN.md").write_text("# Model\n", encoding="utf-8")
-            (ws.reports_dir / "DERIVATION_INDEX.json").write_text(
-                json.dumps({"equations": {"eq:q1:obj": {"sympy_verified": True}}}),
-                encoding="utf-8",
-            )
+            seed_derivations(ws)
         elif unit == "U3" and kw.get("role_key") == "U3:robustness":
-            (ws.reports_dir / "DATA_FREEZE.json").write_text(json.dumps({"frozen": True}), encoding="utf-8")
+            seed_freeze(ws)
+        elif unit == "U3":
+            seed_results(ws)
+        elif unit == "U5" and kw.get("role_key") == "U5:layout":
+            seed_layout(ws)
         return TurnResult(
             exit_code=0,
             session_id=f"sess_{unit}",
@@ -87,7 +127,10 @@ def test_full_pipeline_auto_mode_runs_all_units_and_3_readonly_judges(tmp_path: 
     )
     outcomes = engine.run_pipeline(confirm_mode="auto")
     assert [o.unit for o in outcomes] == ["U1", "U2", "U3", "U4", "U5"]
-    assert all(o.status == "passed" for o in outcomes)
+    assert all(o.status == "passed" for o in outcomes), [(o.unit, o.message) for o in outcomes]
+    assert (ws.paper_dir / "page-map.json").is_file()
+    assert list((ws.deliverables_dir / "论文").glob("*.pdf"))
+    assert list((ws.deliverables_dir / "AI使用说明").glob("*.pdf"))
 
     # Verify U2 Gate 1 ran 3 parallel read-only tracks.
     u2_tracks = {c["track_name"] for c in calls if c["unit"] == "U2" and c.get("read_only")}
@@ -164,13 +207,16 @@ def test_upstream_tamper_restored_and_triggers_warm_resume_repair(tmp_path: Path
         if kw.get("resume_session_id"):
             resumed_ids.append(kw["resume_session_id"])
         if attempt["n"] == 1:
+            seed_results(ws)
             model_file.write_text("TAMPERED", encoding="utf-8")
             raw_file.write_text("CORRUPTED", encoding="utf-8")
+        elif kw.get("role_key") == "U3:robustness":
+            seed_freeze(ws)
         return TurnResult(0, "u3_warm_sess", ws.tmp_dir / "h3", "custom", "ok", 0.1, context_used=50_000)
 
     engine = OrchestratorEngine(ws, _profile(), "k", turn_executor=tampering_exec, gate_runner=_pass_gate)
     res = engine.run_unit("U3", confirm_mode="auto")
-    assert res.status == "passed"
+    assert res.status == "passed", res.message
     assert res.repair_rounds == 1
     # Both the repair turn and the post-Gate-2 robustness freeze turn reuse the warm session.
     assert resumed_ids == ["u3_warm_sess", "u3_warm_sess"]

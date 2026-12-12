@@ -294,8 +294,8 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
     use_vision = bool(args.get("use_vision", True))
     vision_fn = make_vision_callback(mode="pdf_page", app_paths=ctx.app_paths) if use_vision else None
     vision_ledger = VisionLedger(out_dir / "pdf_vision_ledger.json")
-    vision_unavailable = False
-    vision_status = "skipped_unconfigured"
+    vision_codes: list[int] = []
+    visual_findings: list[dict[str, Any]] = []
 
     with pymupdf.open(str(pdf_path)) as doc:
         total = len(doc)
@@ -330,33 +330,32 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
             if vision_fn is not None:
                 digest = sha256_file(img_path)
                 cached = vision_ledger.lookup(digest)
-                if cached is not None and bool(cached.get("vision_checked")) and int(cached.get("exit_code", 2)) in (0, 1):
-                    vision_status = "cached"
-                    for item in cached.get("issues") or []:
-                        issues.append({"page": pno, **item})
+                if cached and cached.get("vision_checked") and cached.get("exit_code") in (0, 1):
+                    code, findings = cached["exit_code"], cached["issues"]
                 else:
-                    v_code, v_issues = vision_fn(img_path, {"page": pno, "total_pages": total})
-                    if v_code in (0, 1):
-                        vision_status = "passed" if (v_code == 0 and vision_status != "failed") else "failed"
-                        tagged = [{"page": pno, **it} for it in v_issues]
-                        issues.extend(tagged)
-                        vision_ledger.record(
-                            digest=digest,
-                            fig_id=f"{pdf_path.stem}_p{pno:02d}",
-                            exit_code=v_code,
-                            issues=v_issues,
-                            reviewer="pdf_vision",
-                            vision_checked=True,
-                        )
-                    else:
-                        vision_unavailable = True
-                        vision_status = "unavailable"
-                        issues.extend({"page": pno, **it} for it in v_issues)
-
-    blocking = [i for i in issues if str(i.get("severity") or "major") != "info"]
-    exit_code = 1 if blocking else (2 if vision_unavailable else 0)
+                    code, findings = vision_fn(img_path, {"page": pno, "total_pages": total})
+                    if code in (0, 1):
+                        vision_ledger.record(digest=digest, fig_id=f"{pdf_path.stem}_p{pno:02d}",
+                                             exit_code=code, issues=findings, reviewer="pdf_vision", vision_checked=True)
+                vision_codes.append(code)
+                visual_findings.extend({**it, "page": pno} for it in findings)
+    mechanical_passed = bool(checked_pages) and not any(i.get("severity", "major") != "info" for i in issues)
+    issues.extend(visual_findings)
+    if not checked_pages:
+        issues.append({"code": "no_pages_selected", "severity": "major", "description": "Select an existing page."})
+    if not use_vision:
+        vision_status = "not_requested"
+    elif 1 in vision_codes:
+        vision_status = "failed"
+    elif not vision_codes or 2 in vision_codes:
+        vision_status = "unavailable"
+    else:
+        vision_status = "passed"
+    exit_code = 1 if not mechanical_passed or vision_status == "failed" else (2 if vision_status == "unavailable" else 0)
     payload = {
         "ok": exit_code in (0, 1),
+        "passed": exit_code == 0,
+        "mechanical_passed": mechanical_passed,
         "exit_code": exit_code,
         "vision_status": vision_status,
         "pdf_path": pdf_path.relative_to(ctx.ws.root).as_posix(),

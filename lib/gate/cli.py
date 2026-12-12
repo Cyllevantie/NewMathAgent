@@ -75,11 +75,17 @@ def _run_unit(unit: str, args: argparse.Namespace) -> int:
         print(f"未知单元：{unit}（用 python -m lib.gate list 查）")
         return 2
     ctx = _runner.context(args.root, args.python)
+    if args.phase and not specs_for_step(unit, args.phase):
+        print(f"单元 {unit} 不含阶段 {args.phase}")
+        return 2
     if args.specs:
         try:
             picked = tuple(spec_by_name(name, unit) for name in args.specs)
         except KeyError as exc:
             print(f"未知检查器：{exc.args[0]}（用 python -m lib.gate list 查名字）")
+            return 2
+        if args.phase and any(spec.phase != args.phase for spec in picked):
+            print(f"所选检查不属于阶段 {args.phase}")
             return 2
         rows, mutating = _runner.run_step(
             unit, ctx, include_mutating=args.include_mutating, specs=picked
@@ -155,7 +161,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
     run.add_argument("--unit", default=None, help="单元标识：U1 / U2 / U3 / U4 / U5")
     run.add_argument("--step", default=None, help="--unit 的兼容别名")
-    run.add_argument("--phase", default=None, help="按单元子阶段过滤（如 U5 的 write / verify）")
+    run.add_argument("--phase", default=None, help="按单元子阶段过滤（U3 solve / freeze，U5 write / verify）")
     run.add_argument("--include-mutating", action="store_true", help="包含会改写工作区的检查器")
     run.add_argument("--specs", nargs="*", default=None, help="只运行指定名称的检查器")
 

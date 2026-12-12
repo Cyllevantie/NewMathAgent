@@ -402,8 +402,7 @@ def _paper_language_problems(root, stage="format"):
             problems.append(
                 f"{p.relative_to(root).as_posix()}: 英文模板的论文正文/图表文字仍含中文 "
                 f"（{len(hits)} 处；例：{shown}）—— 中文只保留在 reports/ 与注释里")
-    problems.extend(content_issues(root, structure, stage=stage,
-                                   figure_language=False, coverage=True))
+    problems.extend(content_issues(root, structure, stage=stage))
     return problems
 
 
@@ -444,8 +443,10 @@ def _template_roles(root: Path, data: dict) -> dict:
     if not tpl:
         return {}
     try:
-        return json.loads((root / TEMPLATES_REL / tpl / "roles.json")
-                          .read_text(encoding="utf-8-sig"))
+        from lib.paper_structure.core import _templates_base
+        from lib.visualization.evidence import path_in
+        path = path_in(_templates_base(root), Path(tpl) / "roles.json")
+        return json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError, UnicodeDecodeError):
         return {}
 

@@ -1,10 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Verify ``figures/DATA_FREEZE.json`` before ⑦ renders.
-
-The freeze is the zero-backward boundary: after ⑥ signs it, source bundles,
-transform code and the registered claim ids may not change.  A mismatch means
-the workspace must go back to ⑤ before any figure is rendered.
-"""
+"""Verify frozen data dependencies before rendering figures."""
 from __future__ import annotations
 
 import argparse
@@ -17,8 +12,7 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parents[2]
 if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
-from lib.visualization.robustness_source import source_references
-FREEZE_REL = "figures/DATA_FREEZE.json"
+from lib.visualization.robustness_source import FREEZE as FREEZE_REL, source_references
 SECTIONS = ("source_hash", "derived_contract", "transform_code",
             "robustness_outputs", "robustness_evidence")
 
@@ -39,7 +33,9 @@ def _sha(path: Path) -> str:
 
 
 def _hash_matches(root: Path, rel: str, expected: str) -> list[str]:
-    path = root / str(rel)
+    path = (root / str(rel)).resolve()
+    if not path.is_relative_to(root.resolve()):
+        return [f"冻结清单路径超出工作目录：{rel}"]
     if not path.is_file():
         return [f"{rel} 不存在（冻结清单登记了它）"]
     expected = str(expected or "").strip()
@@ -56,7 +52,7 @@ def check(root: str | Path = PROJECT) -> dict:
     path = root / FREEZE_REL
     if not path.is_file():
         return {"checker": "data_freeze",
-                "issues": [f"{FREEZE_REL} 缺失：⑥ 之后、⑦ 之前必须签数据冻结"],
+                "issues": [f"{FREEZE_REL} 缺失：U3 稳健性实验后必须签署数据冻结"],
                 "counts": {}, "ok": False}
     data = _load(path, {})
     if not isinstance(data, dict):
@@ -78,6 +74,15 @@ def check(root: str | Path = PROJECT) -> dict:
     source = data.get("source_hash") or {}
     if not isinstance(source, dict) or not source:
         issues.append("source_hash 必须是非空对象（源 bundle/results 的 sha256）")
+    else:
+        for required in ("results/registry.json", "results/validation.json",
+                         "reports/CLAIMS.json", "reports/ROBUSTNESS_REPORT.md"):
+            if required not in source:
+                issues.append(f"source_hash 必须绑定 {required}")
+    registry = _load(root / "results/registry.json")
+    if (not isinstance(registry, dict) or not data.get("metrics")
+            or data["metrics"] != registry.get("metrics")):
+        issues.append("冻结指标与登记表不一致")
     for section in ("derived_contract", "transform_code",
                     "robustness_outputs", "robustness_evidence"):
         value = data.get(section)

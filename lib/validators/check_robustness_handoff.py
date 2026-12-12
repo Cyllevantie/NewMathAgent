@@ -98,7 +98,15 @@ def _derived_entries(root, freeze=None):
 
 def _inventory(root, claims, derived, legacy_derived=False):
     """Enumerate actual handoff dependencies without trusting the freeze's own list."""
-    required = {CLAIMS}
+    required = {CLAIMS, "results/registry.json", "results/validation.json", "reports/ROBUSTNESS_REPORT.md"}
+    report = path_in(root, "reports/ROBUSTNESS_REPORT.md")
+    if not report.is_file() or not report.read_text(encoding="utf-8-sig").strip():
+        raise ValueError("缺少非空稳健性报告 reports/ROBUSTNESS_REPORT.md")
+    for path in ("results/registry.json", "results/validation.json"):
+        required.update(_read(root, path)["snapshot"])
+    for relative in ("reports/KNIFE_EDGE_SCREEN.json", "reports/CONSTRAINT_AUDIT.json"):
+        if (root / relative).is_file():
+            required.add(relative)
     if (root / MANIFEST).is_file():
         required.add(MANIFEST)
         figures = _read(root, MANIFEST).get("figures")
@@ -151,8 +159,8 @@ def _inventory(root, claims, derived, legacy_derived=False):
 def _freeze_closure(root):
     freeze = _read(root, FREEZE_REL)
     if (type(freeze.get("schema_version")) is not int or freeze["schema_version"] != 1
-            or freeze.get("owner") != "6Robustness"):
-        raise ValueError("DATA_FREEZE 必须由 6Robustness 以 schema_version=1 收口")
+            or freeze.get("owner") != "U3:robustness"):
+        raise ValueError("DATA_FREEZE 必须由 U3:robustness 以 schema_version=1 收口")
     claims = _read(root, CLAIMS).get("claims")
     if not isinstance(claims, list) or not claims or any(not isinstance(row, dict) for row in claims):
         raise ValueError("CLAIMS.claims 必须是非空对象数组")
@@ -165,6 +173,13 @@ def _freeze_closure(root):
             or len(registered) != len(set(registered)) or set(registered) != set(identifiers)):
         raise ValueError("DATA_FREEZE.claims 必须与当前 CLAIMS 的 claim_id 完全一致")
     for claim in claims:
+        keys = claim.get("metric_ids")
+        if (not isinstance(keys, list) or not keys
+                or any(not isinstance(key, str) or not key.strip() for key in keys)):
+            raise ValueError(f"{claim['claim_id']} 缺少有效的 metric_ids")
+        unknown = set(keys) - set(freeze["metrics"])
+        if unknown:
+            raise ValueError(f"{claim['claim_id']} 引用未登记指标：" + ", ".join(sorted(unknown)))
         messages = declaration_issues(claim)
         if messages:
             raise ValueError("; ".join(messages))
@@ -232,7 +247,8 @@ def check(root=PROJECT, *, full=True):
 
     def check_closure():
         closure["claims"], closure["required"], closure["derived"] = _freeze_closure(root)
-        return {"issues": []}
+        from lib.result_contract.core import audit
+        return {"issues": audit(root)}
 
     # Missing or stale input bytes stop before a derived view or executor is inspected.
     if (run("data_freeze", lambda: check_freeze(root)) and run("freeze_inventory", check_closure)
@@ -259,8 +275,8 @@ def check(root=PROJECT, *, full=True):
 def write_freeze(root=PROJECT):
     """Sign current validated dependencies; restore the previous freeze if final checks fail."""
     root = Path(root).resolve()
-    if os.environ.get("FMA_STAGE", "") not in {"", "robustness", "6Robustness"}:
-        raise ValueError("数据冻结只能由⑥或显式维护命令签署")
+    if os.environ.get("FMA_STAGE", "") not in {"", "U3:robustness", "robustness", "6Robustness"}:
+        raise ValueError("数据冻结只能由 U3:robustness 或显式维护命令签署")
     previous_path = root / FREEZE_REL
     previous = previous_path.read_bytes() if previous_path.is_file() else None
     published = False
@@ -299,7 +315,8 @@ def write_freeze(root=PROJECT):
                 for relative in (output.get("source"), output.get("registry")):
                     if relative:
                         sections["robustness_outputs"][relative] = sha(path_in(root, relative))
-        candidate = {"schema_version": 1, "owner": "6Robustness",
+        candidate = {"schema_version": 1, "owner": "U3:robustness",
+                     "metrics": _read(root, "results/registry.json")["metrics"],
                      "claims": [claim.get("claim_id") for claim in claims],
                      "derived_entries": {name: _derived_hash(entry) for name, entry in derived.items()},
                      **sections}

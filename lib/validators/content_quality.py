@@ -214,9 +214,15 @@ def _evidence(root, anchors):
         path = (root / name).resolve()
         if not path.is_relative_to(root) or not path.is_file():
             raise ValueError("Evidence file missing/outside project")
-        if path.suffix.lower() not in {".md", ".txt", ".tex", ".py", ".json", ".csv"}:
+        if path.suffix.lower() == ".pdf":
+            import pymupdf
+            with pymupdf.open(path) as document:
+                text = "\n".join(page.get_text() for page in document)
+        elif path.suffix.lower() in {".md", ".txt", ".tex", ".py", ".json", ".csv"}:
+            text = _read_text(path)
+        else:
             raise ValueError("Use a text source anchor, not binary evidence")
-        if _norm(quote) not in _norm(_read_text(path)):
+        if _norm(quote) not in _norm(text):
             raise ValueError(f"Evidence quote does not match source: {name}"
                              "（已按 NFC/空白折叠/全角标点比对，仍不匹配；多为改写而非原文）")
 
@@ -255,16 +261,20 @@ def task_contract_issues(root):
             if not isinstance(source, dict) or not isinstance(source.get("file"), str):
                 issues.append(f"{key}: source.file 缺失")
                 continue
+            raw_dir = root.parent / "产物" / "原始数据"
             try:
-                source_path = (root / source["file"]).resolve()
+                name = Path(source["file"])
+                base = root.parent if name.parts[:2] == ("产物", "原始数据") else root
+                source_path = (base / name).resolve()
             except (OSError, ValueError):
                 issues.append(f"{key}: source.file 路径非法")
                 continue
-            if not source_path.is_relative_to(root / "request"):
-                issues.append(f"{key}: 题面锚点必须位于 request/（不能引用 agent 报告）")
+            if not source_path.is_relative_to(raw_dir) or name.is_absolute():
+                issues.append(f"{key}: 题面锚点必须使用产物/原始数据/下的相对路径")
                 continue
             try:
-                _evidence(root, [source, requirement.get("model_anchor") or {}])
+                _evidence(raw_dir, [dict(source, file=source_path.relative_to(raw_dir).as_posix())])
+                _evidence(root, [requirement.get("model_anchor") or {}])
             except (ValueError, KeyError, TypeError, OSError) as exc:
                 issues.append(f"{key}: {exc}")
                 continue

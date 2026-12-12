@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -100,7 +101,8 @@ def check_claim_code_check(root: Path) -> int:
         src_clean = src.split("#", 1)[0].split(":", 1)[0].strip()
         if src_clean.startswith("work/"):
             src_clean = src_clean[len("work/") :]
-        if src_clean and not (root / src_clean).exists():
+        path = (root / src_clean).resolve()
+        if not src_clean or not path.is_relative_to(root.resolve()) or not path.is_file():
             issues.append(f"结果 `{key}` 指向的溯源文件不存在: {src_clean}")
 
     if checked == 0:
@@ -112,7 +114,7 @@ def check_constraint_audit(root: Path) -> int:
     """Verify solver constraint residuals stay within declared tolerances."""
     audit_path = root / "reports" / "CONSTRAINT_AUDIT.json"
     if not audit_path.is_file():
-        return _emit("constraint_audit", "NOT_APPLICABLE", [])
+        return _emit("constraint_audit", "NEEDS_INPUT", ["缺 reports/CONSTRAINT_AUDIT.json"])
     data = _read_json(audit_path)
     if not isinstance(data, dict):
         return _emit("constraint_audit", "FAIL", ["reports/CONSTRAINT_AUDIT.json 不是合法 JSON 对象"])
@@ -132,7 +134,9 @@ def check_constraint_audit(root: Path) -> int:
             continue
         res = row.get("residual")
         tol = row.get("tolerance")
-        if isinstance(res, (int, float)) and isinstance(tol, (int, float)) and abs(float(res)) > float(tol):
+        if not all(type(x) in (int, float) and math.isfinite(x) for x in (res, tol)) or tol < 0:
+            issues.append(f"约束 `{name}` 必须提供有限 residual 与非负 tolerance")
+        elif abs(res) > tol:
             issues.append(f"约束 `{name}` 残差越界: |{res}| > {tol}")
 
     return _emit("constraint_audit", "PASS" if not issues else "FAIL", issues)
@@ -181,15 +185,7 @@ def check_knife_edge_screen(root: Path) -> int:
     """Screen primary solutions for knife-edge cliff drops or degenerate boundary saturation."""
     screen_path = root / "reports" / "KNIFE_EDGE_SCREEN.json"
     if not screen_path.is_file():
-        freeze = _read_json(root / "reports" / "DATA_FREEZE.json")
-        if isinstance(freeze, dict):
-            return _emit(
-                "knife_edge_screen",
-                "ADVISORY",
-                [],
-                ["尚未生成 reports/KNIFE_EDGE_SCREEN.json，建议补充 ±5% 参数刀刃解快筛"],
-            )
-        return _emit("knife_edge_screen", "NOT_APPLICABLE", [])
+        return _emit("knife_edge_screen", "NEEDS_INPUT", ["缺 reports/KNIFE_EDGE_SCREEN.json"])
 
     data = _read_json(screen_path)
     if not isinstance(data, dict):
@@ -202,12 +198,15 @@ def check_knife_edge_screen(root: Path) -> int:
         issues.append("KNIFE_EDGE_SCREEN.json 缺少非空 cases 列表")
     for idx, case in enumerate(cases, 1):
         if not isinstance(case, dict):
+            issues.append(f"cases[{idx}] 必须是对象")
             continue
         cid = str(case.get("id") or f"case_{idx}")
         if case.get("degenerate_boundary") is True:
             issues.append(f"刀刃解快筛 `{cid}` 检出边界退化极端解")
         drop_pct = case.get("cliff_drop_pct")
-        if isinstance(drop_pct, (int, float)):
+        if type(drop_pct) not in (int, float) or not math.isfinite(drop_pct) or drop_pct < 0:
+            issues.append(f"刀刃解快筛 `{cid}` 必须提供有限非负 cliff_drop_pct")
+        else:
             if float(drop_pct) > 50.0:
                 issues.append(f"刀刃解快筛 `{cid}` 小扰动目标骤降 {drop_pct:.1f}% (>50%)")
             elif float(drop_pct) > 25.0:

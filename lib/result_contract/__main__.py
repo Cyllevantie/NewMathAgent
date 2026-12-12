@@ -30,7 +30,7 @@ def main():
     else:
         result = report(args.root, rendered=args.rendered)
         print(json.dumps(result, ensure_ascii=False, indent=2))
-        return result["status"] != "PASS"
+        return result["status"] not in {"PASS", "ADVISORY"}
     return 0
 
 

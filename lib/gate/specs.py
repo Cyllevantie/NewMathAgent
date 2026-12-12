@@ -57,6 +57,8 @@ _JSON_EXIT = ((0, "pass"), (1, "fail"), (2, "needs_input"))
 
 
 def _s(name: str, unit: str, argv: tuple[str, ...] = (), **kw) -> Spec:
+    if unit == "U3":
+        kw.setdefault("phase", "solve")
     return Spec(name=name, step=unit, argv=tuple(argv), **kw)
 
 
@@ -178,6 +180,7 @@ CHECKER_SPECS: tuple[Spec, ...] = (
         "robustness_handoff",
         "U3",
         ("-m", "lib.validators.check_robustness_handoff", "--root", "."),
+        phase="freeze",
         requires=("reports/DATA_FREEZE.json",),
         exit_meaning=_STD,
         status_field="status",
@@ -187,6 +190,7 @@ CHECKER_SPECS: tuple[Spec, ...] = (
         "check_data_freeze",
         "U3",
         ("-m", "lib.validators.check_data_freeze", "--root", "."),
+        phase="freeze",
         requires=("reports/DATA_FREEZE.json",),
         exit_meaning=_STD,
         status_field="status",
@@ -253,7 +257,7 @@ CHECKER_SPECS: tuple[Spec, ...] = (
         "U5",
         ("-m", "lib.result_contract", "--root", ".", "audit", "--rendered"),
         phase="write",
-        requires=("results/registry.json", "paper"),
+        requires=("results/registry.json", "reports/DATA_FREEZE.json", "paper"),
         exit_meaning=((0, "pass"), (1, "fail")),
         status_field="status",
         status_meaning=_JSON_STATUS,
@@ -351,7 +355,7 @@ CHECKER_SPECS: tuple[Spec, ...] = (
         "U5",
         ("-m", "lib.result_contract", "--root", ".", "validate"),
         phase="verify",
-        requires=("results/registry.json",),
+        requires=("results/registry.json", "results/validation-spec.json"),
         exit_meaning=((0, "pass"), (1, "fail")),
         status_field="status",
         status_meaning=_JSON_STATUS,

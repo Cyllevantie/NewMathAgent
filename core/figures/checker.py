@@ -34,7 +34,9 @@ class FigureCheckResult:
     min_font_pt: float
     sha256: str
     cached: bool
-    vision_status: str = "skipped_unconfigured"
+    mechanical_passed: bool = False
+    vision_exit_code: int = 2
+    vision_status: str = "unavailable"
     issues: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -49,6 +51,8 @@ class FigureCheckResult:
             "min_font_pt": self.min_font_pt,
             "sha256": self.sha256,
             "cached": self.cached,
+            "mechanical_passed": self.mechanical_passed,
+            "vision_exit_code": self.vision_exit_code,
             "vision_status": self.vision_status,
             "issues": self.issues,
         }
@@ -96,47 +100,66 @@ def scan_script_for_hardcoded_arrays(src_path: Path) -> list[dict[str, Any]]:
     return issues
 
 
-def _resolve_contest_page_width(ws: WorkspacePaths) -> float:
-    if ws.project_json.is_file():
+def contest_page_width(ws: WorkspacePaths) -> float:
+    """Read print width from the locked contract, then the project profile."""
+    for path in (ws.task_contract_json, ws.project_json):
+        if not path.is_file():
+            continue
         try:
-            proj = json.loads(ws.project_json.read_text(encoding="utf-8"))
-            cp = proj.get("contest_profile") or {}
-            w = cp.get("page_width_mm")
-            if isinstance(w, (int, float)) and w > 50.0:
-                return float(w)
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+            profile = data.get("contest_profile") or {}
+            width = profile.get("page_width_mm") or data.get("page_width_mm")
+            if isinstance(width, (float, int)) and width > 50:
+                return float(width)
         except (OSError, ValueError):
-            pass
-    if ws.task_contract_json.is_file():
-        try:
-            tc = json.loads(ws.task_contract_json.read_text(encoding="utf-8"))
-            w = tc.get("page_width_mm")
-            if isinstance(w, (int, float)) and w > 50.0:
-                return float(w)
-        except (OSError, ValueError):
-            pass
+            continue
     return 160.0
 
 
 def _ensure_png_preview(pdf_path: Path, png_path: Path, dpi: int = 180) -> Path:
-    if png_path.is_file() and png_path.stat().st_mtime >= pdf_path.stat().st_mtime:
-        return png_path
     png_path.parent.mkdir(parents=True, exist_ok=True)
     with pymupdf.open(str(pdf_path)) as doc:
         doc[0].get_pixmap(dpi=dpi).save(str(png_path))
     return png_path
 
 
-def _upsert_figure_registry(ws: WorkspacePaths, rec: FigureRecord) -> None:
+def update_figure_registry(
+    ws: WorkspacePaths,
+    result: FigureCheckResult,
+    *,
+    pdf_path: Path,
+    src_path: Path | None,
+    track: str,
+    caption: str = "",
+    template_id: str = "",
+    palette: str = "",
+    manual_reviewed: bool = False,
+) -> None:
+    """Merge measured fields with existing author metadata, keeping workspace-relative paths."""
     reg_path = ws.figures_registry_json
-    data: dict[str, Any] = {"schema_version": 1, "figures": {}}
-    if reg_path.is_file():
-        try:
-            loaded = json.loads(reg_path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict) and isinstance(loaded.get("figures"), dict):
-                data = loaded
-        except (OSError, ValueError):
-            pass
-    data["figures"][rec.fig_id] = rec.model_dump(mode="json")
+    data = json.loads(reg_path.read_text(encoding="utf-8-sig")) if reg_path.exists() else {"schema_version": 1}
+    figures = data.setdefault("figures", {})
+    if isinstance(figures, list):
+        figures = data["figures"] = {item["fig_id"]: item for item in figures}
+    old = figures.get(result.fig_id, {})
+
+    def relative(path: Path) -> str:
+        return path.resolve().relative_to(ws.root.resolve()).as_posix()
+
+    valid_track = track or old.get("track") or "matplotlib"
+    rec = FigureRecord(
+        fig_id=result.fig_id, track=valid_track, title=old.get("title") or result.fig_id,
+        caption=caption or old.get("caption", ""), section=old.get("section", ""),
+        template_id=template_id or old.get("template_id", ""), palette=palette or old.get("palette", ""),
+        src_path=relative(src_path) if src_path else old.get("src_path", ""),
+        pdf_path=relative(pdf_path), png_path=relative(pdf_path.with_suffix(".png")),
+        width_mm=result.width_mm, min_font_pt=result.min_font_pt,
+        vision_exit_code=result.vision_exit_code, vision_sha256=result.sha256,
+        status="failed" if result.exit_code == 1 else "approved" if result.vision_exit_code == 0 else "checked",
+        updated_at=utc_now_iso(),
+    )
+    figures[result.fig_id] = {**old, **rec.model_dump(mode="json"), "vision_status": result.vision_status,
+                              "manual_reviewed": manual_reviewed, "mechanical_passed": result.mechanical_passed}
     reg_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = reg_path.with_suffix(".json.tmp")
     tmp.write_bytes((json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
@@ -149,10 +172,12 @@ def inspect_figure(
     fig_id: str,
     pdf_path: Path,
     src_path: Path | None = None,
-    track: str = "matplotlib",
+    track: str = "",
     expected_width_mm: float | None = None,
     vision_fn: Callable[[Path, dict[str, Any]], tuple[int, list[dict[str, Any]]]] | None = None,
     update_registry: bool = True,
+    require_vision: bool = True,
+    caption: str = "",
 ) -> FigureCheckResult:
     """Run mechanical geometry/font/AST checks and optional vision review with SHA256 ledger caching."""
     pdf_resolved = pdf_path.resolve()
@@ -169,7 +194,7 @@ def inspect_figure(
             issues=[{"code": "missing_pdf", "severity": "blocker", "description": f"PDF not found: {pdf_path}"}],
         )
 
-    width_mm = expected_width_mm or _resolve_contest_page_width(ws)
+    width_mm = expected_width_mm or contest_page_width(ws)
     png_path = _ensure_png_preview(pdf_resolved, pdf_resolved.with_suffix(".png"))
     digest = sha256_file(pdf_resolved)
 
@@ -183,96 +208,39 @@ def inspect_figure(
     if track == "physical3d":
         issues.extend(run_physical3d_qa(pdf_resolved, png_path=png_path, placed_width_mm=width_mm))
 
-    cached_entry = ledger.lookup(digest)
+    mechanical_passed = not any(i.get("severity", "major") != "info" for i in issues)
     cached = False
-    vision_code = 0
-    vision_checked = False
-    vision_status = "skipped_unconfigured"
-
-    can_use_cache = (
-        cached_entry is not None
-        and int(cached_entry.get("exit_code", 2)) in (0, 1)
-        and (vision_fn is None or bool(cached_entry.get("vision_checked")))
-    )
-    if can_use_cache and cached_entry is not None:
-        cached = True
-        vision_checked = bool(cached_entry.get("vision_checked"))
-        vision_code = int(cached_entry.get("exit_code") or 0)
-        vision_status = "cached_pass" if vision_code == 0 else "cached_fail"
-        for item in cached_entry.get("issues") or []:
-            if item not in issues:
-                issues.append(item)
-    elif vision_fn is not None:
-        v_code, v_issues = vision_fn(png_path, {"fig_id": fig_id, "width_mm": width_mm, "geom": geom})
-        vision_code = int(v_code)
-        issues.extend(v_issues)
+    vision_code = 2
+    vision_status = "unavailable" if require_vision else "not_requested"
+    if vision_fn is not None:
+        # Cache visual findings only. Source bindings and print geometry can change independently.
+        entry = ledger.lookup(digest)
+        if entry and entry.get("reviewer") == "vision" and entry.get("vision_checked"):
+            cached = True
+            vision_code, findings = entry["exit_code"], entry["issues"]
+        else:
+            vision_code, findings = vision_fn(png_path, {"fig_id": fig_id, "width_mm": width_mm, "geom": geom})
+            if vision_code in (0, 1):
+                ledger.record(digest=digest, fig_id=fig_id, exit_code=vision_code, issues=findings,
+                              reviewer="vision", vision_checked=True)
+        issues.extend(findings)
         if vision_code in (0, 1):
-            vision_checked = True
-            vision_status = "passed" if vision_code == 0 else "failed"
+            labels = ("cached_pass", "cached_fail") if cached else ("passed", "failed")
+            vision_status = labels[vision_code]
         else:
             vision_status = "unavailable"
-
-    blocking_issues = [i for i in issues if str(i.get("severity") or "major") != "info"]
-    if blocking_issues or vision_code == 1:
+    if not mechanical_passed or vision_code == 1:
         exit_code = 1
-    elif vision_code == 2:
+    elif vision_code == 2 and (require_vision or vision_fn is not None):
         exit_code = 2
     else:
         exit_code = 0
-
-    if exit_code in (0, 1):
-        ledger.record(
-            digest=digest,
-            fig_id=fig_id,
-            exit_code=exit_code,
-            issues=issues,
-            reviewer="mechanical+vision" if vision_checked else "mechanical",
-            vision_checked=vision_checked,
-        )
-
-    if update_registry:
-        rel_pdf = (
-            pdf_resolved.relative_to(ws.root).as_posix()
-            if ws.root in pdf_resolved.parents
-            else str(pdf_resolved)
-        )
-        rel_png = (
-            png_path.relative_to(ws.root).as_posix()
-            if ws.root in png_path.parents
-            else str(png_path)
-        )
-        rel_src = ""
-        if src_path and src_path.is_file():
-            sr = src_path.resolve()
-            rel_src = sr.relative_to(ws.root).as_posix() if ws.root in sr.parents else str(sr)
-        valid_track = track if track in ("html_katex", "matplotlib", "physical3d", "spec_ai") else "matplotlib"
-        _upsert_figure_registry(
-            ws,
-            FigureRecord(
-                fig_id=fig_id,
-                track=valid_track,  # type: ignore[arg-type]
-                title=fig_id,
-                src_path=rel_src,
-                pdf_path=rel_pdf,
-                png_path=rel_png,
-                width_mm=float(geom.get("width_mm") or width_mm),
-                min_font_pt=float(geom.get("min_font_pt") or 0.0),
-                vision_exit_code=exit_code,
-                vision_sha256=digest,
-                status="approved" if exit_code == 0 else "failed",
-                updated_at=utc_now_iso(),
-            ),
-        )
-
-    return FigureCheckResult(
-        fig_id=fig_id,
-        exit_code=exit_code,
-        pdf_path=str(pdf_resolved),
-        png_path=str(png_path),
-        width_mm=float(geom.get("width_mm") or width_mm),
-        min_font_pt=float(geom.get("min_font_pt") or 0.0),
-        sha256=digest,
-        cached=cached,
-        vision_status=vision_status,
-        issues=issues,
+    result = FigureCheckResult(
+        fig_id=fig_id, exit_code=exit_code, pdf_path=str(pdf_resolved), png_path=str(png_path),
+        width_mm=width_mm, min_font_pt=float(geom.get("min_font_pt") or 0.0), sha256=digest,
+        cached=cached, mechanical_passed=mechanical_passed, vision_exit_code=vision_code,
+        vision_status=vision_status, issues=issues,
     )
+    if update_registry:
+        update_figure_registry(ws, result, pdf_path=pdf_resolved, src_path=src_path, track=track, caption=caption)
+    return result

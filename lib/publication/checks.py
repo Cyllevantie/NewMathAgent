@@ -1226,7 +1226,7 @@ def bind_map(root, spec):
     root = Path(root).resolve()
     import pymupdf as fitz
     pdf = root / "paper/main.pdf"
-    data = json.loads(Path(spec).read_text(encoding="utf-8-sig"))
+    data = dict(spec) if isinstance(spec, dict) else json.loads(Path(spec).read_text(encoding="utf-8-sig"))
     policy = effective_policy(root, load_policy(root))
     with fitz.open(pdf) as document:
         classify(len(document), data, policy)

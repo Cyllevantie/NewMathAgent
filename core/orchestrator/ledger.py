@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 from typing import Any, Iterable, Literal
 
@@ -12,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from core.contracts.schemas import utc_now_iso
 from core.workspace.paths import WorkspacePaths
+from lib.utils.atomic_write import atomic_write_bytes
 
 UnitRunState = Literal["pending", "running", "paused_confirm", "passed", "failed", "unavailable"]
 JudgeVerdictStatus = Literal["pass", "verified_failure", "advisory", "unavailable"]
@@ -27,6 +27,7 @@ class UnitCheckpoint(BaseModel):
     gate_verdict: str = ""
     judge_verdict: str = ""
     confirm_approved: bool = False
+    confirmation_input_hash: str = ""
     repair_rounds: int = 0
     notes: str = ""
     updated_at: str = Field(default_factory=utc_now_iso)
@@ -65,13 +66,6 @@ class JudgeVerdict(BaseModel):
     created_at: str = Field(default_factory=utc_now_iso)
 
 
-def _atomic_write_bytes(path: Path, raw: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_bytes(raw)
-    os.replace(tmp, path)
-
-
 def compute_subject_digest(ws: WorkspacePaths, work_rel_paths: Iterable[str]) -> str:
     """Compute a deterministic SHA256 digest binding a judge verdict to exact file bytes."""
     hasher = hashlib.sha256()
@@ -107,7 +101,7 @@ class UnitLedger:
 
     def save(self, data: UnitLedgerData) -> Path:
         """Atomically persist the unit ledger."""
-        _atomic_write_bytes(self._ledger_path, (data.model_dump_json(indent=2) + "\n").encode("utf-8"))
+        atomic_write_bytes(self._ledger_path, (data.model_dump_json(indent=2) + "\n").encode("utf-8"))
         return self._ledger_path
 
     def get(self, unit: str) -> UnitCheckpoint:
@@ -126,6 +120,7 @@ class UnitLedger:
         gate_verdict: str | None = None,
         judge_verdict: str | None = None,
         confirm_approved: bool | None = None,
+        confirmation_input_hash: str | None = None,
         repair_rounds: int | None = None,
         notes: str | None = None,
     ) -> UnitCheckpoint:
@@ -143,6 +138,8 @@ class UnitLedger:
             cp.gate_verdict = gate_verdict
         if judge_verdict is not None:
             cp.judge_verdict = judge_verdict
+        if confirmation_input_hash is not None:
+            cp.confirmation_input_hash = confirmation_input_hash
         if confirm_approved is not None:
             cp.confirm_approved = confirm_approved
         if repair_rounds is not None:
@@ -178,7 +175,7 @@ class UnitLedger:
     def write_verdict(self, verdict: JudgeVerdict) -> Path:
         """Persist a subject-bound AI judge verdict atomically."""
         path = self.verdict_path(verdict.gate_name)
-        _atomic_write_bytes(path, (verdict.model_dump_json(indent=2) + "\n").encode("utf-8"))
+        atomic_write_bytes(path, (verdict.model_dump_json(indent=2) + "\n").encode("utf-8"))
         return path
 
     def read_verdict(self, gate_name: str) -> JudgeVerdict | None:

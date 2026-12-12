@@ -256,6 +256,7 @@ def profile_for(template=None, language=None) -> dict:
     Unknown English families fall back to the shared base (1in margins);
     everything else falls back to the CUMCM profile.
     """
+    template = {"apmcm": "en/apmcm-latex", "mcm": "en/mcm-latex", "cumcm": "zh/cumcm-latex"}.get(template, template)
     if template in LAYOUT_PROFILES:
         return LAYOUT_PROFILES[template]
     if language == "en" or str(template or "").startswith("en/"):

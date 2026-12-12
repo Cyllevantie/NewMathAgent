@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Any
 
 import pymupdf
+from test_contract_flow import seed_freeze, seed_intake, seed_results
+from test_orchestrator_engine import seed_derivations, seed_layout
 
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, ProviderConfig
@@ -97,22 +99,10 @@ def test_synthetic_two_question_e2e_u1_to_u5_and_q2_focus_patch(tmp_path: Path) 
             return TurnResult(0, f"j_{unit}", ws.tmp_dir / "hj", "custom", '{"status":"PASS","issues":[]}', 0.05)
 
         if unit == "U1":
-            ws.task_contract_json.write_text(
-                json.dumps(
-                    {
-                        "contest_profile": {
-                            "template": "cumcm",
-                            "lang": "zh",
-                            "page_width_mm": 160.0,
-                            "ai_statement_mode": "standalone_pdf",
-                            "code_comment_lang": "zh",
-                        },
-                        "problems": [{"id": "Q1"}, {"id": "Q2"}],
-                    },
-                    ensure_ascii=False,
-                ),
-                encoding="utf-8",
-            )
+            seed_intake(ws, {
+                "template": "cumcm", "lang": "zh", "page_width_mm": 160.0,
+                "ai_statement_mode": "standalone_pdf", "code_comment_lang": "zh",
+            }, "problem.txt", "问题1：求最小运输成本。问题2：多目标调度。")
             (ws.reports_dir / "DATA_PROFILE.json").write_text(
                 json.dumps({"datasets": [{"file": "demand.csv", "rows": 2}]}),
                 encoding="utf-8",
@@ -136,37 +126,19 @@ def test_synthetic_two_question_e2e_u1_to_u5_and_q2_focus_patch(tmp_path: Path) 
                 "| Symbol | Meaning | Unit |\n|---|---|---|\n| `c_i` | unit cost | CNY |\n",
                 encoding="utf-8",
             )
-            ws.derivation_ledger_md.write_text("# Derivation Ledger\n\n$$Z = \\sum c_i x_i$$\n" + ("proof " * 8), encoding="utf-8")
-            (ws.reports_dir / "DERIVATION_INDEX.json").write_text(
-                json.dumps({"equations": {"eq:q1:cost": {"sympy_verified": True}, "eq:q2:sched": {"sympy_verified": True}}}),
-                encoding="utf-8",
-            )
+            seed_derivations(ws)
+        elif unit == "U3" and kw.get("role_key") == "U3:robustness":
+            seed_freeze(ws)
         elif unit == "U3":
             u3_attempt["n"] += 1
             if u3_attempt["n"] == 1:
                 # Deliberate tamper on 产物/原始数据/ to verify UpstreamGuard restores it automatically!
                 raw_csv.write_bytes(b"TAMPERED")
-            (ws.code_dir / "problem_1.py").write_text("import sys\nsys.dont_write_bytecode = True\n# 问题1求解\nprint(120)\n", encoding="utf-8")
-            (ws.code_dir / "problem_2.py").write_text("import sys\nsys.dont_write_bytecode = True\n# 问题2求解\nprint(85)\n", encoding="utf-8")
+            seed_results(ws)
+            (ws.code_dir / "problem_2.py").write_text(
+                "import sys\nsys.dont_write_bytecode = True\n# 问题2求解\nprint(85)\n", encoding="utf-8")
             (ws.results_dir / "q1.json").write_text(json.dumps({"cost": 120.0}), encoding="utf-8")
             (ws.results_dir / "q2.json").write_text(json.dumps({"cost": 85.0}), encoding="utf-8")
-            (ws.results_dir / "registry.json").write_text(
-                json.dumps(
-                    {
-                        "metrics": {
-                            "q1_cost": {"value": 120.0, "source": "code/problem_1.py"},
-                            "q2_cost": {"value": 85.0, "source": "code/problem_2.py"},
-                        }
-                    }
-                ),
-                encoding="utf-8",
-            )
-            (ws.reports_dir / "KNIFE_EDGE_SCREEN.json").write_text(
-                json.dumps({"cases": [{"id": "q1_opt", "cliff_drop_pct": 4.2}]}),
-                encoding="utf-8",
-            )
-            if kw.get("role_key") == "U3:robustness":
-                ws.data_freeze_json.write_text(json.dumps({"frozen": True, "metrics": {"q1_cost": 120.0, "q2_cost": 85.0}}), encoding="utf-8")
         elif unit == "U4":
             for q in ("q1", "q2"):
                 (ws.figures_dir / f"gen_fig_{q}_main.py").write_text(
@@ -197,6 +169,8 @@ def test_synthetic_two_question_e2e_u1_to_u5_and_q2_focus_patch(tmp_path: Path) 
                 "\\includegraphics{figures/fig_q1_main.pdf}\n\\includegraphics{figures/fig_q2_main.pdf}\n",
                 encoding="utf-8",
             )
+        elif unit == "U5" and kw.get("role_key") == "U5:layout":
+            seed_layout(ws)
         elif unit == "U5":
             (ws.paper_sections_dir / "5_problem1.tex").write_text("Q1 model cites \\cite{ref1} with cost 120.\n", encoding="utf-8")
             (ws.paper_sections_dir / "5_problem2.tex").write_text("Q2 model cites \\cite{ref2} with cost 85.\n", encoding="utf-8")
@@ -209,7 +183,6 @@ def test_synthetic_two_question_e2e_u1_to_u5_and_q2_focus_patch(tmp_path: Path) 
     unit_specs: dict[tuple[str, str | None], list[str]] = {
         ("U1", None): ["intake_probes", "data_profile"],
         ("U2", None): ["derivation_ledger_schema"],
-        ("U3", None): ["preflight_code", "claim_code_check", "knife_edge_screen"],
         ("U4", None): ["figure_sources_check", "figure_pdf_quality_check", "latex_includes"],
         ("U5", "write"): ["citation_ledger_check", "unregistered_proof_claim_scan", "defensive_writing_scan"],
         ("U5", "verify"): ["layout_drift_diff"],
@@ -218,7 +191,7 @@ def test_synthetic_two_question_e2e_u1_to_u5_and_q2_focus_patch(tmp_path: Path) 
     def real_subset_gate(ws_arg: Any, unit: str, **kw: Any) -> MechanicalGateResult:
         phase = kw.get("phase")
         chosen = unit_specs.get((unit, phase))
-        return run_mechanical_gate(ws_arg, unit, app_paths=real_paths, specs=chosen)
+        return run_mechanical_gate(ws_arg, unit, app_paths=real_paths, phase=phase, specs=chosen)
 
     engine = OrchestratorEngine(
         ws,
@@ -237,8 +210,12 @@ def test_synthetic_two_question_e2e_u1_to_u5_and_q2_focus_patch(tmp_path: Path) 
     # 2. Confirm U1, then run U2->U5 in auto mode (proving both modes work end-to-end).
     engine.confirm_unit("U1", approved=True)
     res_rest = engine.run_pipeline(start_unit="U2", confirm_mode="auto")
-    assert [r.unit for r in res_rest] == ["U2", "U3", "U4", "U5"]
-    assert all(r.status == "passed" for r in res_rest)
+    details = [(r.unit, r.message, r.gate_result.requires_action if r.gate_result else []) for r in res_rest]
+    assert [r.unit for r in res_rest] == ["U2", "U3", "U4", "U5"], details
+    assert all(r.status == "passed" for r in res_rest), details
+    assert ws.data_freeze_json.is_file() and (ws.paper_dir / "page-map.json").is_file()
+    assert list((ws.deliverables_dir / "论文").glob("*.pdf"))
+    assert list((ws.deliverables_dir / "AI使用说明").glob("*.pdf"))
 
     # Verify UpstreamGuard restored the tampered raw data file during U3.
     assert raw_csv.read_bytes() == original_csv

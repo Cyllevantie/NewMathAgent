@@ -26,7 +26,7 @@ export function AssistantView({ workspaces, activeProjectId, onSelectProject }: 
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       role: "assistant",
-      text: "你好！我已绑定当前工作区，拥有 5 个专属热修与干预工具（propose_focus_patch / remember_decision / rerun_script / undo_patch / tell_task），所有修改均会先预览影响面再执行。",
+      text: "你好！我已绑定当前工作区，拥有 5 个专属热修与干预工具（propose_focus_patch / remember_decision / rerun_script / undo_patch / tell_task），局部热修可先预览影响范围。",
     },
   ]);
   const [input, setInput] = useState("");
@@ -44,7 +44,7 @@ export function AssistantView({ workspaces, activeProjectId, onSelectProject }: 
       const res = await api.chatAssistant(selectedId, content);
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", text: res.reply || res.error || "已完成处理。" },
+        { role: "assistant", text: res.accepted ? res.reply || "模型未返回文本。" : res.error || "请求未受理。" },
       ]);
     } catch (err) {
       setMessages((prev) => [

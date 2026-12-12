@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import subprocess
 import sys
 import uuid
 from dataclasses import dataclass, field
-from pathlib import Path
+from itertools import groupby
 from typing import Any, Callable, Iterable
 
 from core.contracts.schemas import UnitId, utc_now_iso
 from core.figures.checker import inspect_figure
+from core.orchestrator.checkpoints import files_under, hash_files
 from core.orchestrator.dep_graph import DepGraphManager
 from core.orchestrator.upstream_guard import UpstreamGuard
 from core.patch.versions import VersionStore
@@ -84,11 +84,13 @@ class FocusPatchEngine:
     def _compute_revision(self, target_nodes: list[str], instruction: str) -> str:
         graph = self.dep_graph.refresh_hashes()
         payload = {
-            "hashes": {nid: node.hash for nid, node in sorted(graph.nodes.items())},
+            "graph": graph.model_dump(mode="json"),
             "targets": sorted(target_nodes),
             "instruction": instruction.strip(),
         }
-        return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+        inputs = files_under([self.ws.deliverable_raw_data_dir, self.ws.project_json, self.ws.decisions_json,
+                              self.ws.results_registry_json, self.ws.data_freeze_json, self.ws.figures_registry_json])
+        return hash_files(self.ws, inputs, payload)[:16]
 
     def propose(self, target_nodes: Iterable[str], instruction: str = "") -> PatchProposal:
         """Derive the topological dirty subgraph and save a revision-guarded proposal card."""
@@ -98,6 +100,9 @@ class FocusPatchEngine:
 
         revision = self._compute_revision(targets, instruction)
         graph = self.dep_graph.load()
+        unknown = sorted(set(targets) - graph.nodes.keys())
+        if unknown:
+            raise ValueError("未找到依赖节点 " + ", ".join(unknown))
         dirty, locked = self.dep_graph.dirty_subgraph(targets)
 
         affected_paths: list[str] = []
@@ -110,6 +115,7 @@ class FocusPatchEngine:
             if u not in units_ordered:
                 units_ordered.append(u)
             if nid.startswith("fig:") and node.src:
+                affected_paths.append(node.src)
                 fig_candidates.append(nid)
 
         proposal = PatchProposal(
@@ -137,6 +143,10 @@ class FocusPatchEngine:
         if not src_path.is_file():
             return False
 
+        if not pdf_rel:
+            return False
+        pdf_path = self.ws.ensure_within_work(pdf_rel.removeprefix("work/"))
+        before = pdf_path.stat().st_mtime_ns if pdf_path.is_file() else None
         env = dict(os.environ)
         env["PYTHONUTF8"] = "1"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -153,11 +163,7 @@ class FocusPatchEngine:
         if proc.returncode != 0:
             return False
 
-        if not pdf_rel:
-            return True
-        cleaned_pdf = pdf_rel[len("work/") :] if pdf_rel.startswith("work/") else pdf_rel
-        pdf_path = self.ws.ensure_within_work(cleaned_pdf)
-        if not pdf_path.is_file():
+        if not pdf_path.is_file() or pdf_path.stat().st_mtime_ns == before:
             return False
 
         fig_id = node_id.split(":", 1)[1] if ":" in node_id else node_id
@@ -166,6 +172,7 @@ class FocusPatchEngine:
             fig_id=fig_id,
             pdf_path=pdf_path,
             src_path=src_path,
+            require_vision=False,
         )
         return check.exit_code == 0
 
@@ -186,12 +193,14 @@ class FocusPatchEngine:
         """Execute a revision-checked localized patch with snapshot rollback and 0-token figure fast path."""
         targets = [str(n).strip() for n in target_nodes if str(n).strip()]
         current_rev = self._compute_revision(targets, instruction)
-        if expected_revision and expected_revision != current_rev:
+        pending = json.loads(self._pending_file.read_text(encoding="utf8")) if self._pending_file.is_file() else {}
+        if expected_revision != current_rev or pending.get("proposal_revision") != expected_revision:
             raise RevisionMismatchError(
                 f"Stale proposal_revision={expected_revision}; current workspace revision is {current_rev}."
             )
 
-        proposal = self.propose(targets, instruction)
+        proposal = PatchProposal(**pending)
+        self._pending_file.unlink()
         patch_id = f"patch_{uuid.uuid4().hex[:8]}"
         graph = self.dep_graph.load()
 
@@ -199,11 +208,10 @@ class FocusPatchEngine:
         locked_paths = [
             p
             for nid in proposal.locked_nodes
-            for p in graph.nodes[nid].paths
+            for p in [*graph.nodes[nid].paths, graph.nodes[nid].src] if p
         ]
-        self.versions.create_snapshot(
+        self.versions.begin_patch(
             patch_id,
-            proposal.affected_paths,
             label=f"focus_patch:{','.join(targets)}",
             metadata={"dirty_nodes": proposal.dirty_nodes, "instruction": instruction},
         )
@@ -214,22 +222,19 @@ class FocusPatchEngine:
         llm_units_run: list[str] = []
 
         try:
-            # Group dirty nodes sequentially by unit stage while preserving topological order.
-            pending_by_unit: list[tuple[UnitId, list[str]]] = []
-            for nid in proposal.dirty_nodes:
-                node = graph.nodes[nid]
-                if nid.startswith("fig:") and node.src:
-                    pdf_rel = next((p for p in node.paths if p.lower().endswith(".pdf")), "")
-                    if self._try_zero_token_figure_rerun(nid, node.src, pdf_rel):
-                        zero_token_passed.append(nid)
-                        continue
-                u = _node_to_unit(nid)
-                if pending_by_unit and pending_by_unit[-1][0] == u:
-                    pending_by_unit[-1][1].extend(node.paths)
-                else:
-                    pending_by_unit.append((u, list(node.paths)))
-
-            for unit_id, unit_paths in pending_by_unit:
+            for unit_id, nodes in groupby(proposal.dirty_nodes, key=_node_to_unit):
+                unit_paths: list[str] = []
+                for nid in nodes:
+                    node = graph.nodes[nid]
+                    if unit_id == "U4" and node.src:
+                        pdf_rel = next((p for p in node.paths if p.lower().endswith(".pdf")), "")
+                        if self._try_zero_token_figure_rerun(nid, node.src, pdf_rel):
+                            zero_token_passed.append(nid)
+                            continue
+                        unit_paths.append(node.src)
+                    unit_paths.extend(node.paths)
+                if not unit_paths:
+                    continue
                 if unit_executor is None:
                     raise RuntimeError(f"No unit_executor provided to run dirty unit {unit_id}.")
                 scope = sorted(set(unit_paths))
@@ -244,6 +249,7 @@ class FocusPatchEngine:
 
             self._set_node_locks(set())
             self.dep_graph.refresh_hashes()
+            self.versions.finish_patch(patch_id)
             return PatchExecutionResult(
                 ok=True,
                 patch_id=patch_id,
@@ -257,7 +263,8 @@ class FocusPatchEngine:
         except Exception as exc:
             self._set_node_locks(set())
             self.guard.verify_and_restore(snap)
-            self.versions.undo_patch(patch_id)
+            self.versions.finish_patch(patch_id)
+            rollback = self.versions.undo_patch(patch_id)
             return PatchExecutionResult(
                 ok=False,
                 patch_id=patch_id,
@@ -266,6 +273,6 @@ class FocusPatchEngine:
                 locked_nodes=proposal.locked_nodes,
                 zero_token_figures_passed=zero_token_passed,
                 llm_units_executed=llm_units_run,
-                rolled_back=True,
-                message=str(exc),
+                rolled_back=rollback.ok,
+                message=str(exc) if rollback.ok else rollback.message,
             )

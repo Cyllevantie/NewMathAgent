@@ -28,7 +28,7 @@
 2. 调用 `search_knowledge` 读取对应题型、方法防错与数值避坑卡片。
 3. 建立全题统一的 `shared_symbols.md`，确保跨问同一符号只表达唯一物理量与量纲，否则会触发跨问符号冲突。
 4. 逐问构建主模型、约束、边界条件与对比基线，把完整推导步骤与所有核心公式写入 `DERIVATION_LEDGER.md`，每条分配唯一编号 `eq:<scope>:<name>`。
-5. 对每条核心公式调用 `verify_derivation`、`check_dimensions` 与 `check_property`（500 点数值反例采样），通过后在 `DERIVATION_INDEX.json` 写入 `sympy_verified: true`。
+5. 对每条核心公式调用 `verify_derivation`、`check_dimensions` 与 `check_property`（500 点数值反例采样），由工具自动登记核验结果。先写好各编号对应的推导块，再核验。修改推导后重新调用工具，禁止手填核验章。
 6. 对复杂优化或微分模型，经 `start_bg_task` / `wait_task` 在 `.workspace/_tmp/probes/` 运行小规模松弛与退化探针，写入 `MODEL_PROBES.json`。
 
 ## 判据与自检

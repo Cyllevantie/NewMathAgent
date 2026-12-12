@@ -26,9 +26,13 @@
 1. 检查 `contest_profile.code_comment_lang`，严格按模板语言编写代码注释，避免英文赛附录出现中文缺字。
 2. 逐条对照 `DERIVATION_INDEX.json` 的 `eq_id` 编写求解脚本，必要时调用 `verify_derivation` 复核离散化或梯度公式。
 3. 预计耗时超过 5 分钟的求解脚本必须实现断点保存机制，并经 `start_bg_task` 与 `wait_task`（240 秒保活心跳）托管运行，否则中断后会丢失已算进度。
-4. 调用 `register_result` 将所有核心数值指标、单位与脚本路径登记到 `results/registry.json`，并输出 `CONSTRAINT_AUDIT.json`。
+4. 在 `work/results/validation-spec.json` 声明独立校验。填写 `schema_version=1`、`kind`、`inputs`、`checks_required`。线性模型写 `kind=linear`、`problem` 和 `solution`，其他模型写 `kind=custom`、独立校验脚本 `script` 并先运行 `python -m lib.result_contract --root . validate`。
+   - 每个指标调用 `register_result`，填写 `key`、`value`、`unit`、`source`（求解脚本）、`artifact`（求解器输出 JSON）、`pointer`（如 `/objective`）、`inputs`、`problem_id` 和 `run_id`。路径相对 `work/`，同批运行标识保持一致。只有 `audited=true` 才能交审。
+   - 在 `CONSTRAINT_AUDIT.json` 的 `constraints` 逐项写 `id`、有限 `residual` 和非负 `tolerance`。在 `KNIFE_EDGE_SCREEN.json` 的 `cases` 逐项写 `id` 与小扰动目标降幅百分数 `cliff_drop_pct`。
 5. 先执行 1 分钟 ±5% 扰动刀刃解快筛并落盘 `KNIFE_EDGE_SCREEN.json`，排除边界退化或目标骤降 >50% 的纸面极端解。
 6. 等待独立只读 AI 裁判核验代码与 `eq_id` 保真及跨问数值传递无误后，再运行完整稳健性/敏感性批实验并一次性签署 `DATA_FREEZE.json`。
+   - 在求解阶段只运行 `--phase solve`。裁判通过后写 `work/reports/ROBUSTNESS_REPORT.md` 和 `work/reports/CLAIMS.json`，后者的 `claims` 数组逐项给出唯一 `claim_id` 和相应的 `metric_ids`。
+   - 运行 `python -m lib.validators.check_robustness_handoff --root . --write` 签署 `work/reports/DATA_FREEZE.json`。冻结阶段用 `--phase freeze` 校验依赖哈希和实验结果。
 
 ## 判据与自检
 

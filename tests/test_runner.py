@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 import sys
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any, Callable
+
+from loopback import local_http_server
 
 from core.contracts.schemas import ModelProfile, ProviderConfig, ProxyConfig
 from core.runner.awake_clock import AwakeClock
@@ -164,7 +166,7 @@ class _LocalMockRelay:
             def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
                 return
 
-        self._srv = ThreadingHTTPServer(("127.0.0.1", 0), _H)
+        self._srv = local_http_server(_H)
         self.base_url = f"http://127.0.0.1:{self._srv.server_address[1]}/v1"
         self._thread = threading.Thread(target=self._srv.serve_forever, daemon=True)
 

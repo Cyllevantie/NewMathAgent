@@ -101,6 +101,8 @@ export interface UnitCheckpoint {
 export interface WorkflowStatusResponse {
   project_id: string;
   units: Record<string, UnitCheckpoint>;
+  running?: boolean;
+  confirmation_summary?: string;
   snapshots: Array<{
     patch_id: string;
     label: string;
@@ -218,7 +220,7 @@ export interface ModelProfileResponse {
 
 export interface DiscoveredModel {
   id: string;
-  reasoning_levels?: string[];
+  supported_levels?: string[];
   context_window?: number;
 }
 
@@ -271,6 +273,9 @@ export interface WorkspaceFigureItem {
   width_mm?: number;
   status?: string;
   vision_exit_code?: number;
+  manual_reviewed?: boolean;
+  caption?: string;
+  palette?: string;
 }
 
 export interface WorkspaceFiguresResponse {

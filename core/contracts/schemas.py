@@ -183,7 +183,7 @@ class CompactUserSettings(BaseModel):
 
     enabled: bool = True
     mode: CompactMode = "live_plus_hard"
-    live_cut_min_tokens: int = Field(default=24_000, ge=1_000, alias="liveCutMinTokens")
+    live_cut_min_tokens: int | None = Field(default=None, ge=1_000, alias="liveCutMinTokens")
     keep_rounds: int = Field(default=3, ge=1, le=20, alias="keepRounds")
     pointer_tokens: int = Field(default=32_000, ge=2_000, alias="pointerTokens")
 
@@ -196,7 +196,7 @@ class CompactRuntimeConfig(BaseModel):
     enabled: bool = True
     mode: CompactMode = "live_plus_hard"
     hard_threshold_tokens: int = Field(default=HARD_THRESHOLD_500K, ge=16_000, alias="hardThresholdTokens")
-    live_cut_min_tokens: int = Field(default=24_000, ge=1_000, alias="liveCutMinTokens")
+    live_cut_min_tokens: int = Field(default=32_000, ge=1_000, alias="liveCutMinTokens")
     keep_rounds: int = Field(default=3, ge=1, le=20, alias="keepRounds")
     pointer_tokens: int = Field(default=32_000, ge=2_000, alias="pointerTokens")
     shadow_dir: str = Field(default="", alias="shadowDir")

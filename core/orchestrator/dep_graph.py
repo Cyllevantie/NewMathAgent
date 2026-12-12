@@ -93,6 +93,23 @@ class DepGraphManager:
         self.save(graph)
         return graph
 
+    def ensure_questions(self, count: int) -> None:
+        """Populate the baseline after intake, preserving declared custom dependencies."""
+        graph = self.load()
+        base = default_problem_dep_graph(count)
+        prior_count = sum(k.startswith("model:q") and k[7:].isdigit() for k in graph.nodes)
+        if prior_count and prior_count != count:
+            previous = default_problem_dep_graph(prior_count)
+            for key in previous.nodes.keys() - base.nodes.keys():
+                graph.nodes.pop(key, None)
+            for key, node in graph.nodes.items():
+                node.deps = [dep for dep in node.deps if dep in graph.nodes]
+                if key == "tex:abstract":
+                    node.deps = sorted(set(node.deps + base.nodes[key].deps))
+        for key, node in base.nodes.items():
+            graph.nodes.setdefault(key, node)
+        self.save(graph)
+
     def refresh_hashes(self, node_ids: Iterable[str] | None = None) -> DepGraph:
         """Recompute SHA256 content hashes for selected (or all) nodes and save."""
         graph = self.load()
@@ -100,7 +117,7 @@ class DepGraphManager:
         for nid in targets:
             node = graph.nodes.get(nid)
             if node is not None:
-                node.hash = _hash_paths(self.ws, node.paths)
+                node.hash = _hash_paths(self.ws, [*node.paths, node.src or ""])
         self.save(graph)
         return graph
 

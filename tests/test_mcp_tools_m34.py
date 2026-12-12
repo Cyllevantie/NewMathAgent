@@ -213,7 +213,7 @@ def test_compile_tex_and_check_pdf_page_returns_native_png_image_block(tmp_path:
     assert comp["page_count"] >= 1
     assert comp["snapshot_dir"]
 
-    page_res = handle_check_pdf_page(ctx, {"pages": "1", "pdf_path": "work/paper/main.pdf"})
+    page_res = handle_check_pdf_page(ctx, {"use_vision": False, "pages": "1", "pdf_path": "work/paper/main.pdf"})
     assert isinstance(page_res, types.CallToolResult)
     assert len(page_res.content) == 2
     meta = json.loads(page_res.content[0].text)

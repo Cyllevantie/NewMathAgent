@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+import weakref
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -91,6 +92,12 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
             continue
 
         if step.event_kind != "model_step":
+            continue
+
+        if step.cache_status != "reported" or step.cache_hit_rate is None:
+            zero_streak_by_session.pop(sid, None)
+            last_reported_step_by_session.pop(sid, None)
+            pending_live_cut_baseline.pop(sid, None)
             continue
 
         # Alert 1 (red): >= 2 consecutive reported steps with cache_read==0 and input>4096 in same session.
@@ -291,32 +298,38 @@ def build_cache_panel_payload(
     }
 
 
+class _WorkspaceWriter:
+    """Share ordering and append synchronization between roles using the same ledger."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.next_index: int | None = None
+
+
+_writers: weakref.WeakValueDictionary[Path, _WorkspaceWriter] = weakref.WeakValueDictionary()
+_writers_lock = threading.Lock()
+
+
 class TelemetryStore:
     """Thread-safe JSONL store for workspace telemetry steps and live stream-json capture."""
 
     def __init__(self, steps_file: Path, project_id: str) -> None:
         self.steps_file = steps_file.resolve()
         self.project_id = project_id
-        self._lock = threading.Lock()
-        self._step_counter = self._count_existing()
-
-    def _count_existing(self) -> int:
-        if not self.steps_file.is_file():
-            return 0
-        try:
-            return sum(1 for line in self.steps_file.read_text(encoding="utf-8").splitlines() if line.strip())
-        except OSError:
-            return 0
+        with _writers_lock:
+            self._writer = _writers.setdefault(self.steps_file, _WorkspaceWriter())
 
     def append(self, step: TelemetryStep) -> TelemetryStep:
         """Append one validated TelemetryStep line to .workspace/telemetry/steps.jsonl."""
-        with self._lock:
+        with self._writer.lock:
             self.steps_file.parent.mkdir(parents=True, exist_ok=True)
-            if step.step_index == 0 and self._step_counter > 0:
-                step = step.model_copy(update={"step_index": self._step_counter})
-            self._step_counter = max(self._step_counter + 1, step.step_index + 1)
+            if self._writer.next_index is None:
+                self._writer.next_index = max((s.step_index for s in self.read_all()), default=-1) + 1
+            if step.step_index < self._writer.next_index:
+                step = step.model_copy(update={"step_index": self._writer.next_index})
             with self.steps_file.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(step.model_dump(mode="json"), ensure_ascii=False) + "\n")
+            self._writer.next_index = step.step_index + 1
             return step
 
     def read_all(self) -> list[TelemetryStep]:
@@ -358,7 +371,6 @@ class TelemetryStore:
                         unit=unit,
                         role=role,
                         session_id=event.session_id,
-                        step_index=self._step_counter,
                         event_kind="compact_live_cut" if event.compact_kind == "live_cut" else "compact_hard",
                         compact_kind=event.compact_kind,  # type: ignore[arg-type]
                         pre_tokens=int(p.get("preTokens") or 0),
@@ -426,7 +438,6 @@ class TelemetryStore:
                 unit=unit,
                 role=role,
                 session_id=event.session_id,
-                step_index=self._step_counter,
                 event_kind="model_step",
                 input_tokens=inp,
                 output_tokens=out,
@@ -435,7 +446,7 @@ class TelemetryStore:
                 cache_status=status,
                 context_used=int(event.context_used or inp),
                 hard_threshold=hard_threshold,
-                physical_window=int(event.context_window or physical_window),
+                physical_window=physical_window,
                 cost_usd=cost,
                 cache_saved_usd=saved,
             )

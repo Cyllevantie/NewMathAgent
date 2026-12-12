@@ -139,7 +139,24 @@ class WorkspaceManager:
         profile_path = self.app_paths.contest_template_dir(key) / "profile.json"
         if profile_path.is_file():
             data = json.loads(profile_path.read_text(encoding="utf-8-sig"))
-            return ContestProfile.model_validate(data)
+            profile = ContestProfile.model_validate(data)
+            if profile.contest_id != key:
+                raise ValueError(f"Contest profile does not match the requested package: {key}")
+            if key not in DEFAULT_CONTEST_PROFILES:
+                from lib.paper_structure import StructureError, build_plan, load_profile, load_roles
+
+                root = self.app_paths.root
+                package = profile_path.parent
+                for rel in ("latex/main.tex", "writing_guide.md"):
+                    if not (package / rel).is_file():
+                        raise ValueError(f"Contest package {key} is missing {rel}.")
+                try:
+                    roles, _ = load_roles(root, key)
+                    structure, source = load_profile(root, key, None)
+                    build_plan(root, key, roles, structure, source)
+                except StructureError as exc:
+                    raise ValueError(f"Invalid contest package {key}: {exc}") from exc
+            return profile
         if key in DEFAULT_CONTEST_PROFILES:
             return DEFAULT_CONTEST_PROFILES[key]
         raise ValueError(f"Unknown contest package: {contest!r}")

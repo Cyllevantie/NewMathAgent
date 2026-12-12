@@ -22,6 +22,7 @@ class ParsedStreamEvent:
     compact_payload: dict[str, Any] = field(default_factory=dict)
     tool_name: str = ""
     error_message: str = ""
+    rapid_refill: bool = False
     raw: dict[str, Any] = field(default_factory=dict)
 
 
@@ -38,7 +39,7 @@ def extract_usage_and_cache_flag(usage: Any, cache_hit: Any = None) -> tuple[dic
         if isinstance(out_tok, (int, float)):
             out["output_tokens"] = max(0, int(out_tok))
 
-        read_keys = ("cacheReadTokens", "cache_read_input_tokens", "cache_read_tokens", "cached_tokens")
+        read_keys = ("cacheReadTokens", "cache_read_input_tokens", "cache_read_tokens", "cached_tokens", "prompt_cache_hit_tokens")
         write_keys = ("cacheWriteTokens", "cache_creation_input_tokens", "cache_write_tokens", "cacheCreationTokens")
         for key in read_keys:
             if key in usage and isinstance(usage[key], (int, float)):
@@ -136,11 +137,17 @@ def parse_stream_event(obj: dict[str, Any]) -> ParsedStreamEvent | None:
     if raw_type == "turn.failed":
         err = payload.get("error") if isinstance(payload.get("error"), dict) else {}
         msg = str(err.get("message") or payload.get("turnPhase") or "turn.failed")[:400]
+        context = err.get("context") if isinstance(err.get("context"), dict) else {}
+        rapid_refill = (
+            "compact_rapid_refill_breaker" in (context.get("reason"), err.get("reason"), payload.get("reason"))
+            or msg.startswith("Autocompact stopped because the context refilled")
+        )
         return ParsedStreamEvent(
             kind="turn_failed",
             raw_type=raw_type,
             session_id=session_id,
             error_message=msg,
+            rapid_refill=rapid_refill,
             raw=obj,
         )
 

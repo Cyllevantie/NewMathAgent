@@ -10,11 +10,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from lib.paper_checks.ai_report import ai_report_issues
-from lib.paper_checks.coverage import coverage_issues
+from lib.paper_checks import content_issues
 from lib.publication import layout_review
 from lib.utils.receipt_ledger import receipt_ledger_issues
 from lib.validators import implementation_contract
+from lib.validators.derivation_evidence import derivation_hashes, derivation_issues
 
 _CITE_RE = re.compile(r"\\cite[a-zA-Z]*(?:\[[^\]]*\])?\{([^}]+)\}")
 _PROOF_CLAIM_RE = re.compile(
@@ -69,9 +69,10 @@ def check_en_coverage_ai_report(root: Path) -> int:
     """Run English figure/table coverage and in-paper AI report contract checks."""
     if not (root / "paper").is_dir():
         return _emit("en_coverage_ai_report", "NEEDS_INPUT", ["缺少 paper/ 目录"])
-    issues: list[str] = []
-    issues.extend(coverage_issues(root))
-    issues.extend(ai_report_issues(root))
+    structure = _read_json(root / "paper/structure.json")
+    if not isinstance(structure, dict):
+        return _emit("en_coverage_ai_report", "NEEDS_INPUT", ["缺少有效的 paper/structure.json"])
+    issues = content_issues(root, structure)
     return _emit("en_coverage_ai_report", "PASS" if not issues else "FAIL", issues)
 
 
@@ -106,12 +107,25 @@ def check_citation_ledger(root: Path) -> int:
 
     raw_entries = ledger.get("entries") or ledger.get("items") or []
     by_key: dict[str, dict[str, Any]] = {}
+    issues: list[str] = []
     if isinstance(raw_entries, list):
         for item in raw_entries:
-            if isinstance(item, dict) and item.get("cite_key"):
-                by_key[str(item["cite_key"])] = item
+            key = str(item.get("cite_key") or "").strip() if isinstance(item, dict) else ""
+            if not key or key in by_key:
+                issues.append("文献条目必须具有非空且唯一的 cite_key")
+                continue
+            by_key[key] = item
     elif isinstance(raw_entries, dict):
         by_key = {str(k): v for k, v in raw_entries.items() if isinstance(v, dict)}
+        if len(by_key) != len(raw_entries):
+            issues.append("文献台账条目必须为对象")
+    for key, entry in by_key.items():
+        if not key.strip() or not str(entry.get("title") or "").strip():
+            issues.append(f"文献条目 {key} 缺少键或标题")
+        if entry.get("verified") is not True or entry.get("retracted", False) is not False:
+            issues.append(f"文献 {key} 未通过真实性验真或已撤稿")
+    if not by_key:
+        issues.append("文献台账没有有效条目")
 
     cited_keys: set[str] = set()
     for path in tex_files:
@@ -122,15 +136,12 @@ def check_citation_ledger(root: Path) -> int:
                 if k:
                     cited_keys.add(k)
 
-    issues: list[str] = []
     advisories: list[str] = []
     for key in sorted(cited_keys):
         entry = by_key.get(key)
         if entry is None:
             issues.append(f"论文引用 `\\cite{{{key}}}` 未在 LITERATURE_LEDGER.json 登记")
             continue
-        if entry.get("verified") is False or entry.get("retracted") is True:
-            issues.append(f"论文引用 `{key}` 未通过真实性验真或已撤稿")
 
     total = len(by_key)
     if total < 6:
@@ -158,37 +169,46 @@ def check_citation_ledger(root: Path) -> int:
     return _emit("citation_ledger_check", "PASS", [], cited=len(cited_keys), total=total)
 
 
+def _proof_anchors(fragment: str, verified: set[str]) -> bool:
+    """Require a local equation reference or an unambiguous numbered proof anchor."""
+    refs = set(re.findall(r"\\(?:eqref|ref|label)\{(eq:[^}\s]+)\}", fragment))
+    if refs:
+        return refs <= verified
+    numbered = re.match(r"(Theorem|Lemma|定理|引理|命题)\s*(\d+)", fragment)
+    if not numbered:
+        return False
+    kind = {"定理": "thm", "Theorem": "thm", "引理": "lemma", "Lemma": "lemma", "命题": "prop"}
+    suffix = ":" + kind[numbered[1]] + numbered[2]
+    return sum(key.endswith(suffix) for key in verified) == 1
+
+
 def check_unregistered_proof_claims(root: Path) -> int:
     """Detect theorem/proof claims in paper text that lack backing anchors in DERIVATION_INDEX.json."""
     tex_files = _tex_files(root)
     if not tex_files:
         return _emit("unregistered_proof_claim_scan", "NEEDS_INPUT", ["缺少 paper/**/*.tex"])
 
+    index = _read_json(root / "reports/DERIVATION_INDEX.json")
+    eqs = index.get("equations") if isinstance(index, dict) else None
+    hashes = derivation_hashes(root / "reports/DERIVATION_LEDGER.md")
+    verified = {
+        key for key, value in (eqs.items() if isinstance(eqs, dict) else [])
+        if not derivation_issues(key, value, hashes)
+    }
     hits: list[str] = []
+    count = 0
     for path in tex_files:
         cleaned = _strip_tex_comments(path.read_text(encoding="utf-8-sig", errors="replace"))
         for idx, line in enumerate(cleaned.splitlines(), 1):
-            if _PROOF_CLAIM_RE.search(line):
-                hits.append(f"{path.relative_to(root).as_posix()}:{idx}: {line.strip()[:80]}")
-
-    if not hits:
-        return _emit("unregistered_proof_claim_scan", "PASS", [])
-
-    derivation_idx = _read_json(root / "reports" / "DERIVATION_INDEX.json")
-    eqs = derivation_idx.get("equations") if isinstance(derivation_idx, dict) else None
-    verified_count = 0
-    if isinstance(eqs, dict):
-        verified_count = sum(
-            1 for v in eqs.values()
-            if isinstance(v, dict) and (v.get("sympy_verified") or v.get("dimensions_verified"))
-        )
-    if verified_count == 0:
-        return _emit(
-            "unregistered_proof_claim_scan",
-            "FAIL",
-            [f"论文含 {len(hits)} 处定理/证明陈述，但 DERIVATION_INDEX.json 无已验真公式锚点"] + hits[:5],
-        )
-    return _emit("unregistered_proof_claim_scan", "PASS", [], proof_claims=len(hits), verified_equations=verified_count)
+            matches = list(_PROOF_CLAIM_RE.finditer(line))
+            count += len(matches)
+            for i, match in enumerate(matches):
+                end = matches[i + 1].start() if i + 1 < len(matches) else len(line)
+                fragment = line[match.start():end]
+                if not _proof_anchors(fragment, verified):
+                    hits.append(f"{path.relative_to(root).as_posix()}:{idx} 缺少已验证公式锚点: {fragment[:80]}")
+    return _emit("unregistered_proof_claim_scan", "FAIL" if hits else "PASS", hits,
+                 proof_claims=count, verified_equations=len(verified))
 
 
 def check_defensive_writing(root: Path) -> int:
@@ -219,6 +239,12 @@ def check_measure_layout(root: Path) -> int:
     proc = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True, encoding="utf-8", errors="replace")
     if proc.returncode == 0:
         return _emit("measure_layout", "PASS", [])
+    try:
+        details = json.loads(proc.stdout)
+        if details.get("issues"):
+            return _emit("measure_layout", "FAIL", details["issues"])
+    except (ValueError, AttributeError):
+        pass
     lines = [ln for ln in (proc.stdout + "\n" + proc.stderr).splitlines() if ln.strip()]
     return _emit("measure_layout", "FAIL", lines[:12] or [f"measure_layout 退出码 {proc.returncode}"])
 
@@ -251,7 +277,7 @@ def check_layout_drift_diff(root: Path) -> int:
             cand = flat_snaps[-1] / "paper"
             latest_paper = cand if cand.is_dir() else flat_snaps[-1]
     if latest_paper is None or not latest_paper.is_dir():
-        return _emit("layout_drift_diff", "NOT_APPLICABLE", [])
+        return _emit("layout_drift_diff", "NEEDS_INPUT", ["缺少排版前正文基线或编译快照"])
 
     before_sources = {
         f"paper/{p.relative_to(latest_paper).as_posix()}": p.read_text(encoding="utf-8-sig", errors="replace")
@@ -261,6 +287,8 @@ def check_layout_drift_diff(root: Path) -> int:
         f"paper/{p.relative_to(root / 'paper').as_posix()}": p.read_text(encoding="utf-8-sig", errors="replace")
         for p in _tex_files(root)
     }
+    if not before_sources or not after_sources:
+        return _emit("layout_drift_diff", "NEEDS_INPUT", ["正文或快照中无可比对的 TeX 源码"])
     non_layout = [
         c for c in layout_review._source_changes(before_sources, after_sources)
         if c.get("kind") != "layout"

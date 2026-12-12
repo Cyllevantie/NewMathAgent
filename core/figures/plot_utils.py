@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -71,6 +72,13 @@ def set_paper_placement(
     lang: str = "zh",
 ) -> tuple[Figure, Any]:
     """Create a Matplotlib figure sized to real printed millimeters so printed fonts remain >= 8.5pt."""
+    cwd = Path.cwd()
+    work = cwd.parent if cwd.name == "figures" else cwd
+    contract = work / "reports" / "TASK_CONTRACT.json"
+    if contract.is_file():
+        profile = json.loads(contract.read_text(encoding="utf-8-sig")).get("contest_profile", {})
+        width_mm = width_mm or profile.get("page_width_mm")
+        lang = profile.get("lang") or lang
     base_mm = float(width_mm) if width_mm else CONTEST_PAGE_WIDTH_MM.get(contest.lower(), 160.0)
     fig_w_in = max(2.6, (base_mm * fraction) / 25.4)
     fig_h_in = max(1.8, fig_w_in * aspect)
@@ -139,10 +147,25 @@ def auto_extrema(
     label_prefix: str = "",
     color: str = "#0f766e",
 ) -> tuple[float, float]:
-    """Automatically annotate the global maximum or minimum point with a clean offset leader arrow."""
+    """Annotate an extremum or the knee farthest from the normalized front endpoint chord."""
     xa = np.asarray(x, dtype=float)
     ya = np.asarray(y, dtype=float)
-    idx = int(np.argmax(ya) if mode == "max" else np.argmin(ya))
+    if mode == "knee":
+        if len(xa) < 3 or len(xa) != len(ya):
+            raise ValueError("A knee requires at least three paired observations.")
+        coords = np.column_stack((xa, ya))
+        span = np.ptp(coords, axis=0)
+        if not np.isfinite(coords).all() or np.any(span == 0):
+            return float("nan"), float("nan")
+        offset = (coords - coords[0]) / span
+        distance = np.abs(offset[:, 0] * offset[-1, 1] - offset[:, 1] * offset[-1, 0])
+        idx = int(np.argmax(distance))
+        if distance[idx] < 1e-10:
+            return float("nan"), float("nan")
+    elif mode in ("max", "min"):
+        idx = int(np.argmax(ya) if mode == "max" else np.argmin(ya))
+    else:
+        raise ValueError(f"Unknown extrema mode: {mode}")
     px, py = float(xa[idx]), float(ya[idx])
     ax.scatter([px], [py], color=color, s=36, zorder=6, edgecolor="white", linewidth=0.8)
     dx = -34 if idx > len(xa) * 0.65 else 18

@@ -123,7 +123,7 @@ export const api = {
     projectId: string,
     payload: { unit: string; scope: string[]; user_raw_text: string; accepted?: string[]; rejected?: string[] },
   ) =>
-    reqJson<{ recorded: boolean }>(`/api/workspaces/${encodeURIComponent(projectId)}/intervene`, {
+    reqJson<{ recorded: boolean; scheduled?: boolean }>(`/api/workspaces/${encodeURIComponent(projectId)}/intervene`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -171,7 +171,7 @@ export const api = {
   figureRedo: (
     projectId: string,
     figId: string,
-    payload: { instruction?: string; template_id?: string; palette?: string; sandbox_dir?: string; adopt?: boolean },
+    payload: { instruction?: string; template_id?: string; palette?: string; sandbox_dir?: string; adopt?: boolean; manual_reviewed?: boolean; caption?: string },
   ) =>
     reqJson<Record<string, unknown>>(
       `/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/redo`,
@@ -183,6 +183,14 @@ export const api = {
     ),
 
   getModelProfile: () => reqJson<ModelProfileResponse>("/api/model_profile"),
+
+  previewModelProfile: (profile: ModelProfileData, signal?: AbortSignal) =>
+    reqJson<ModelProfileResponse>("/api/model_profile/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(profile),
+      signal,
+    }),
 
   saveModelProfile: (profile: ModelProfileData, apiKey?: string) =>
     reqJson<ModelProfileResponse>("/api/model_profile", {
@@ -201,13 +209,13 @@ export const api = {
       },
     ),
 
-  testConnection: (baseUrl: string, apiType: ApiType, apiKey: string) =>
-    reqJson<{ ok: boolean; model_count: number; endpoint?: string; auth_mode?: string; error?: string }>(
+  testConnection: (baseUrl: string, apiType: ApiType, apiKey: string, modelId: string) =>
+    reqJson<{ ok: boolean; model_id?: string; error?: string }>(
       "/api/model_config/test",
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ baseUrl, apiType, apiKey }),
+        body: JSON.stringify({ baseUrl, apiType, apiKey, modelId }),
       },
     ),
 

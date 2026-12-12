@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Code2, Copy, Palette, Search, Sparkles } from "lucide-react";
+import { FigureGalleryPanel } from "../components/FigureGalleryPanel";
 import { api } from "../api/client";
 import type { FigureTemplatesResponse } from "../api/types";
 
@@ -22,10 +23,11 @@ export function FigureLibraryView({ activeProjectId }: FigureLibraryViewProps) {
   const [palette, setPalette] = useState("blue");
   const [query, setQuery] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
+  const [draft, setDraft] = useState<{ figId: string; templateId: string; palette: string } | null>(null);
   const [expandedRecipe, setExpandedRecipe] = useState<string | null>(null);
 
   useEffect(() => {
-    api.getFigureTemplates().then(setData).catch(() => {});
+    api.getFigureTemplates().then(setData).catch((err) => setStatusMsg(String(err)));
   }, []);
 
   const templates = (data?.templates || []).filter((t) => {
@@ -46,21 +48,8 @@ export function FigureLibraryView({ activeProjectId }: FigureLibraryViewProps) {
       setStatusMsg("请先在「全自动工作流」打开一个项目工作区，再一键套用模板。");
       return;
     }
-    try {
-      const res = await api.figureRedo(activeProjectId, `fig_${templateId.replace(/[^a-zA-Z0-9_]/g, "_")}`, {
-        template_id: templateId,
-        palette,
-        instruction: `使用模板 ${templateId} 与 ${palette} 配色在沙盒生成图表`,
-        adopt: false,
-      });
-      if (res.accepted === false && res.error) {
-        setStatusMsg(`沙盒渲染失败：${String(res.error)}`);
-      } else {
-        setStatusMsg(`已在工作区 ${activeProjectId} 沙盒完成模板「${templateId}」(${palette}) 矢量渲染与质检。`);
-      }
-    } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : String(err));
-    }
+    setStatusMsg("");
+    setDraft({ templateId, palette, figId: "fig_" + templateId.replace(/[^a-zA-Z0-9_]/g, "_") });
   };
 
   const copyCode = async (recipeId: string, code: string) => {
@@ -133,6 +122,10 @@ export function FigureLibraryView({ activeProjectId }: FigureLibraryViewProps) {
         )}
       </div>
 
+      {draft && activeProjectId && (
+        <FigureGalleryPanel projectId={activeProjectId} draft={draft} onClose={() => setDraft(null)}
+          onRefresh={() => { setDraft(null); setStatusMsg("新图已保存至当前工作区，可在 U4 图廊查看。"); }} />
+      )}
       {statusMsg && (
         <div className="card" style={{ marginBottom: 14, padding: "9px 14px", borderColor: "var(--brand)", fontSize: 13 }}>
           {statusMsg}

@@ -3,7 +3,7 @@
 本单元基于冻结数据与赛事版心宽度产出高可读性矢量图表，遵循「单图画完即审」流式闭环，确保每张图均具备清晰叙事强调与合格印刷字号。
 
 > 聚焦覆盖声明：注入 `FOCUS_PATCH_SCOPE` 时，只重绘白名单中的目标图件。
-> 数据图先零模型成本重跑绘图脚本并调 `check_figure`，退出码 0 直接放行。
+> 先更新计算结果再重绘目标图。区分机检、视觉审核与人工复核。
 > 单图返修在 `.workspace/_sandbox/` 沙盒完成并排确认后原子替换，严禁触碰无关图件。
 
 ## 阶段边界
@@ -26,8 +26,8 @@
 2. 机制流程与技术路线图走轨 A：调用 `pick_figure_template` 匹配最佳 HTML+KaTeX 模板与配色（`ink/blue/mist/print`），填充真实节点与公式后调用 `render_html_figure` 导出矢量 PDF。
 3. 数据分析与优化对比图走轨 B：导入 `core.figures.plot_utils`，调用 `set_paper_placement()` 按版心反算 ≥8pt 印刷字号，从 `results/` 或 `DATA_FREEZE.json` 动态加载数据（严禁在绘图脚本中硬编码数值数组），并启用 `highlight_method`、`auto_extrema`、`threshold_band`、`auto_stat_note` 或 `auto_zoom` 叙事强调。
 4. 立体结构或空间场图走轨 C：调用物理 3D 绘图工具并通过 3D 几何质量校验。
-5. **流式单图验收**：每完成 1 张图立即调用 `check_figure(fig_id, src, pdf)`；若退出码为 1，直接根据返回的 PNG 图像与 `issues` 列表在当前暖会话原地修正，直至退码 0 再画下一张，否则缺陷会累积到出口成倍返工。
-6. 全部图件通过后生成 `figures/latex_includes.tex` 与完整 `figures/registry.json`。
+5. 每完成一张图，立即调用 check_figure(fig_id, src, pdf, track, caption)。退出码 0 表示通过，1 表示根据 PNG 和问题列表修图，2 表示未完成审核。视觉服务不可用时保留现场并明确提示人工核对，不得声称已通过视觉审核。
+6. 所有统计标注必须来自冻结结果或可核验的计算。缺少检验结果时省略角标。全部图件通过后生成 `figures/latex_includes.tex` 与完整 `figures/registry.json`。
 
 ## 判据与自检
 

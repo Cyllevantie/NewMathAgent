@@ -55,6 +55,8 @@ export function SettingsView({ onBack }: SettingsViewProps) {
   const [msg, setMsg] = useState("");
   const [msgKind, setMsgKind] = useState<"info" | "ok" | "err">("info");
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<ModelProfileResponse | null>(null);
+  const [previewError, setPreviewError] = useState("");
 
   const load = async () => {
     try {
@@ -71,9 +73,23 @@ export function SettingsView({ onBack }: SettingsViewProps) {
     load();
   }, []);
 
+  useEffect(() => {
+    setPreview(null);
+    setPreviewError("");
+    if (!profile || profile === resp?.profile) return;
+    const controller = new AbortController();
+    const delay = window.setTimeout(() => {
+      api.previewModelProfile(profile, controller.signal)
+        .then((resolved) => { if (!controller.signal.aborted) setPreview(resolved); })
+        .catch(() => { if (!controller.signal.aborted) setPreviewError("请补全配置后查看档位"); });
+    }, 200);
+    return () => { controller.abort(); window.clearTimeout(delay); };
+  }, [profile, resp]);
+
   if (!profile || !resp) {
-    return <div className="muted">配置加载中...</div>;
+    return <div className="muted">{msg || "配置加载中..."}</div>;
   }
+  const effective = profile === resp.profile ? resp : preview;
 
   const updateProvider = (patch: Partial<ModelProfileData["provider"]>) => {
     setProfile((prev) => (prev ? { ...prev, provider: { ...prev.provider, ...patch } } : prev));
@@ -138,10 +154,10 @@ export function SettingsView({ onBack }: SettingsViewProps) {
     setBusy(true);
     setMsg("");
     try {
-      const res = await api.testConnection(profile.provider.baseUrl, profile.provider.apiType, apiKeyInput);
+      const res = await api.testConnection(profile.provider.baseUrl, profile.provider.apiType, apiKeyInput, profile.provider.modelId);
       if (res.ok) {
         setMsgKind("ok");
-        setMsg(`连通性正常（${res.auth_mode || "verified"}，发现 ${res.model_count} 个模型）。`);
+        setMsg((res.model_id || "所选模型") + " 已返回有效回复。");
       } else {
         setMsgKind("err");
         setMsg(res.error || "连接测试失败");
@@ -176,10 +192,9 @@ export function SettingsView({ onBack }: SettingsViewProps) {
     }
   };
 
-  const fixedThresholdLabel =
-    profile.contextWindowPreset === "1m"
-      ? "550K（固定策略，1M 上下文安全红线）"
-      : "450K（固定策略，500K 上下文推荐档）";
+  const fixedThresholdLabel = effective
+    ? (effective.hard_threshold_tokens / 1000).toLocaleString() + "K"
+    : previewError || "计算中…";
 
   const filteredDiscovered = discovered.filter((m) =>
     modelSearch.trim() ? m.id.toLowerCase().includes(modelSearch.trim().toLowerCase()) : true,
@@ -305,9 +320,9 @@ export function SettingsView({ onBack }: SettingsViewProps) {
                     }}
                   >
                     <span className="mono">{m.id}</span>
-                    {m.reasoning_levels && (
+                    {m.supported_levels && (
                       <span className="muted mono" style={{ fontSize: 11 }}>
-                        [{m.reasoning_levels.join(",")}]
+                        [{m.supported_levels.join(",")}]
                       </span>
                     )}
                   </button>
@@ -342,7 +357,7 @@ export function SettingsView({ onBack }: SettingsViewProps) {
               <span className="mono">{fixedThresholdLabel}</span>
             </div>
             <div className="muted" style={{ marginTop: 2 }}>
-              当前模型合法思考档位：<span className="mono">[{resp.supported_levels.join(", ")}]</span>
+              当前模型合法思考档位：<span className="mono">{effective ? effective.supported_levels.join(", ") : previewError || "计算中…"}</span>
             </div>
           </div>
         </div>
@@ -360,7 +375,7 @@ export function SettingsView({ onBack }: SettingsViewProps) {
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {UNITS.map((u) => {
             const configured = profile.effortByUnit[u.id] || resp.recommended_effort_by_unit[u.id];
-            const resolution = resp.effort_resolutions[u.id];
+            const resolution = effective?.effort_resolutions[u.id];
             const u5MaxHint = u.id === "U5" && configured === "max";
             const u2LowHint = u.id === "U2" && (configured === "disabled" || configured === "low");
 
@@ -400,7 +415,7 @@ export function SettingsView({ onBack }: SettingsViewProps) {
                 <div style={{ fontSize: 12 }}>
                   {resolution && (
                     <span className="muted mono">
-                      实际映射：<strong>{resolution.effective}</strong>
+                      可选 {resolution.supported_levels.join(" / ")} · 实际映射 <strong>{resolution.effective}</strong>
                       {resolution.mapped ? `（当前模型无 ${configured}，已自动映射）` : ""}
                     </span>
                   )}
@@ -499,7 +514,7 @@ export function SettingsView({ onBack }: SettingsViewProps) {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         <div style={{ display: "flex", gap: 8 }}>
           <button id="cf_test" type="button" className="btn" disabled={busy} onClick={handleTest}>
-            <Wifi size={14} /> 测试连通性
+            <Wifi size={14} /> 测试模型（发送一次简短请求）
           </button>
           <button id="cf_save" type="button" className="btn btn-primary" disabled={busy} onClick={handleSave}>
             {busy ? <RefreshCw size={14} /> : <Save size={14} />} 保存设置

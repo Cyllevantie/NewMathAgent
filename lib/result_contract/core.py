@@ -94,7 +94,8 @@ def build(root, spec_path="results/metric-spec.json", *, registry_path="results/
 def render_text(registry):
     # Values alone are generated; semantic unit/scenario definitions stay in the registry.
     lines = [r"% Generated from results/registry.json; edit the source results, then regenerate.",
-             r"\newcommand{\ResultValue}[1]{\ifcsname resultvalue@#1\endcsname\csname resultvalue@#1\endcsname\else\PackageError{results}{Unknown metric #1}{Rebuild the result registry}\fi}"]
+             r"\providecommand{\ResultValue}[1]{}",
+             r"\renewcommand{\ResultValue}[1]{\ifcsname resultvalue@#1\endcsname\csname resultvalue@#1\endcsname\else\PackageError{results}{Unknown metric #1}{Rebuild the result registry}\fi}"]
     for key, item in sorted(registry["metrics"].items()):
         lines.append(r"\expandafter\def\csname resultvalue@"+key+r"\endcsname{"+item["display"]+"}")
     tex = "\n".join(lines)+"\n"
@@ -172,6 +173,8 @@ def audit(root, *, rendered=False, validation=True, _execution=True):
     problems = []
     try:
         registry = read(root, "results/registry.json")
+        if "results" in registry:
+            raise ValueError("Pending metrics require a source artifact and independent validation")
         spec = read(root, registry["spec"])
         current = metrics(root, spec)
         paths = spec["inputs"] + spec["scripts"] + [registry["spec"]] + [v["source"] for v in current.values()]
@@ -199,6 +202,8 @@ def audit(root, *, rendered=False, validation=True, _execution=True):
             if receipt["status"] != "PASS" or not all(r["passed"] for r in receipt["checks"]):
                 problems.append("独立校验未通过")
         if rendered:
+            from lib.validators.check_data_freeze import check as check_freeze
+            problems.extend(check_freeze(root)["issues"])
             for name, content in render_text(registry).items():
                 if path_in(root, name).read_text(encoding="utf-8") != content:
                     problems.append("论文数值引用文件过期: "+name)
@@ -223,4 +228,12 @@ def report(root, *, rendered=False, validation=True):
     if (execution["status"] == "UNVERIFIED" and not (Path(root) / "results/registry.json").is_file()
             and execution_enabled(root)):
         status = "UNVERIFIED"
-    return dict(status=status, issues=problems + execution["issues"], coverage=execution["coverage"])
+    result = dict(status=status, issues=problems + execution["issues"], coverage=execution["coverage"])
+    if rendered:
+        from lib.validators.facts_audit import audit_facts
+        facts = audit_facts(Path(root))
+        result["facts_audit"] = facts
+        result["issues"].extend(facts["issues"])
+        if facts["issues"] or status == "PASS":
+            result["status"] = facts["status"]
+    return result

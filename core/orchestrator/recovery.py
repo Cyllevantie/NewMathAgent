@@ -3,14 +3,34 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Iterable, Literal
 
-from core.contracts.schemas import SessionRecord
+from core.contracts.schemas import SessionRecord, TelemetryStep
 
 RecoveryLevel = Literal[1, 2, 3]
 RecoveryAction = Literal["resume_direct", "kernel_compact_keepalive", "handoff_fresh_session"]
 
 LEVEL1_RATIO_CAP = 0.85
+RAPID_REFILL_STEPS = 5
+
+
+def detect_rapid_refill(steps: Iterable[TelemetryStep], session_id: str) -> bool:
+    """Detect a second hard limit within five model steps of a hard compaction."""
+    if not session_id:
+        return False
+    since_hard: int | None = None
+    for step in steps:
+        if step.session_id != session_id:
+            continue
+        if step.event_kind == "compact_hard":
+            if since_hard is not None and since_hard <= RAPID_REFILL_STEPS:
+                return True
+            since_hard = 0
+        elif step.event_kind == "model_step" and since_hard is not None:
+            since_hard += 1
+            if since_hard <= RAPID_REFILL_STEPS and 0 < step.hard_threshold <= step.context_used:
+                return True
+    return False
 
 
 @dataclass(frozen=True)

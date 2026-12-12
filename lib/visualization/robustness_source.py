@@ -12,7 +12,7 @@ from .evidence import path_in, sha
 OUTPUTS = "reports/ROBUSTNESS_OUTPUTS.json"
 EVIDENCE = "reports/ROBUSTNESS_EVIDENCE.json"
 CLAIMS = "reports/CLAIMS.json"
-FREEZE = "figures/DATA_FREEZE.json"
+FREEZE = "reports/DATA_FREEZE.json"
 _ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
 
 
@@ -129,7 +129,7 @@ def _authorization(root, output_id):
 def _frozen(root, claim_id, output):
     freeze = _read(root, FREEZE)
     if (type(freeze.get("schema_version")) is not int or freeze["schema_version"] != 1
-            or freeze.get("owner") != "6Robustness" or not isinstance(freeze.get("claims"), list)
+            or freeze.get("owner") != "U3:robustness" or not isinstance(freeze.get("claims"), list)
             or claim_id not in freeze["claims"]):
         raise ValueError("⑥来源缺受支持的数据冻结与claim登记")
     required = {"source_hash": [CLAIMS],

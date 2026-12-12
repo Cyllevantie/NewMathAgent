@@ -13,7 +13,7 @@ MAX_SNAPSHOT_FILES = 160
 MAX_SNAPSHOT_CHARS = 12_000
 
 DEFAULT_STATIC_CONSTITUTION = (
-    "You are operating inside a bounded mathematical modeling project workspace.\n"
+    "Your current directory is work/. Resolve work/ paths from here without repeating the prefix.\nRead original uploads from ../产物/原始数据/. Never edit them.\n"
     "Hard invariants:\n"
     "1. Never write files outside the workspace directory or modify 产物/原始数据/.\n"
     "2. Never fabricate measurements, citations, equations, or test results.\n"

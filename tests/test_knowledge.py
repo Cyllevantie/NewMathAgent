@@ -18,7 +18,8 @@ def test_knowledge_index_completeness_and_card_size_budget() -> None:
     for card in cards:
         p = paths.knowledge_dir / card.file
         assert p.is_file(), f"Missing card file: {card.file}"
-        assert 200 <= p.stat().st_size <= 6 * 1024
+        assert 3 * 1024 <= card.size_bytes <= 6 * 1024
+        assert card.size_bytes == len(p.read_bytes().replace(b"\r\n", b"\n"))
 
 
 def test_bilingual_bm25_and_metadata_search_ranking() -> None:

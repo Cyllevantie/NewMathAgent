@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -20,6 +21,12 @@ from core.runner.stream_parser import ParsedStreamEvent, parse_stream_event
 from core.runner.task_registry import terminate_pid_tree
 
 DEFAULT_DISALLOWED_TOOLS: tuple[str, ...] = ("AskUserQuestion", "EnterPlanMode", "ExitPlanMode")
+TEXT_ONLY_DISALLOWED_TOOLS = (
+    *DEFAULT_DISALLOWED_TOOLS, "Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "Read", "Glob",
+    "Grep", "Task", "Agent", "WebFetch", "WebSearch", "Skill", "TaskStop", "TodoRead", "TodoWrite",
+    "ListSessions", "ReadSession", "CreateSession", "ForkSession", "SendToSession", "WaitSessions",
+    "InterruptSession", "RenameSession", "ListModels",
+)
 
 
 @dataclass(frozen=True)
@@ -59,6 +66,7 @@ class TurnResult:
     context_window: int = 0
     events: list[ParsedStreamEvent] = field(default_factory=list)
     stderr_tail: str = ""
+    rapid_refill: bool = False
 
 
 def _find_node_executable() -> str:
@@ -355,6 +363,13 @@ class ZCodeRunner:
 
         child_env = os.environ.copy()
         child_env.update(isolated.env_overrides)
+        # Shell tools start in work/, outside the application package and its Python environment.
+        search = (str(Path(sys.executable).parent), child_env.get("PATH"))
+        child_env["PATH"] = os.pathsep.join(filter(None, search))
+        imports = (str(self.app_paths.root.resolve()), child_env.get("PYTHONPATH"))
+        child_env["PYTHONPATH"] = os.pathsep.join(filter(None, imports))
+        child_env["NMA_TEMPLATES"] = str(self.app_paths.templates_dir.resolve())
+        child_env["PYTHONDONTWRITEBYTECODE"] = "1"
         if extra_env:
             child_env.update({str(k): str(v) for k, v in extra_env.items()})
 
@@ -386,6 +401,8 @@ class ZCodeRunner:
         failed = False
         error_message = ""
         timed_out = False
+        rapid_refill = False
+        cache_reported: bool | None = None
         done_event = threading.Event()
 
         def _read_stderr() -> None:
@@ -420,6 +437,15 @@ class ZCodeRunner:
                 parsed = parse_stream_event(obj)
                 if parsed is None:
                     continue
+                if parsed.kind == "model_step" and parsed.usage:
+                    if self.engine_mode == "stock_fallback" and not any(
+                        parsed.usage.get(key) for key in ("cache_read_tokens", "cache_write_tokens")
+                    ):
+                        # Aggregated zero counts cannot establish whether a field was present.
+                        parsed.cache_reported = False
+                    cache_reported = bool(cache_reported) or parsed.cache_reported
+                elif parsed.kind in ("turn_completed", "result") and cache_reported is not None:
+                    parsed.cache_reported = cache_reported
                 events.append(parsed)
                 if parsed.session_id:
                     observed_session_id = parsed.session_id
@@ -441,6 +467,7 @@ class ZCodeRunner:
                         context_window = parsed.context_window
                 elif parsed.kind == "turn_failed":
                     failed = True
+                    rapid_refill = rapid_refill or parsed.rapid_refill
                     error_message = parsed.error_message
                 if on_event is not None:
                     on_event(parsed)
@@ -470,6 +497,7 @@ class ZCodeRunner:
             response_text=final_response or "".join(response_parts),
             elapsed_s=clock.elapsed(),
             timed_out=timed_out,
+            rapid_refill=rapid_refill,
             failed=failed,
             error_message=error_message,
             context_used=context_used,

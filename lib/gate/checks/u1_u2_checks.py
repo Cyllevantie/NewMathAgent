@@ -7,6 +7,8 @@ import json
 import re
 import sys
 from pathlib import Path
+
+from lib.validators.derivation_evidence import derivation_hashes, derivation_issues
 from typing import Any
 
 from lib.validators.content_quality import task_contract_issues
@@ -254,16 +256,13 @@ def check_derivation_ledger_schema(root: Path) -> int:
     if not isinstance(equations, dict) or not equations:
         issues.append("DERIVATION_INDEX.json 缺少非空 equations 映射")
     else:
+        hashes = derivation_hashes(ledger_md)
+        for eq_id in sorted(hashes.keys() - equations.keys()):
+            issues.append(f"{eq_id} 未登记核验结果")
         for eq_id, entry in equations.items():
             if not _EQ_ID_RE.match(str(eq_id)):
                 issues.append(f"公式编号不符合 eq:<scope>:<name> 规范: {eq_id}")
-            if not isinstance(entry, dict):
-                issues.append(f"{eq_id} 条目必须是对象")
-                continue
-            verified = bool(entry.get("sympy_verified")) or bool(entry.get("dimensions_verified"))
-            numerical_only = bool(entry.get("numerical_only"))
-            if not verified and not numerical_only:
-                issues.append(f"{eq_id} 缺少 sympy_verified / dimensions_verified 核验章")
+            issues.extend(derivation_issues(eq_id, entry, hashes))
 
     return _emit("derivation_ledger_schema", "PASS" if not issues else "FAIL", issues)
 

@@ -7,7 +7,7 @@ import shutil
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from core.workspace.paths import WorkspacePaths
 
@@ -63,10 +63,6 @@ def start_figure_sandbox(
 
     sb_pdf = sdir / orig_pdf.name
     sb_png = sdir / orig_png.name
-    if orig_pdf.is_file():
-        shutil.copy2(orig_pdf, sb_pdf)
-    if orig_png.is_file():
-        shutil.copy2(orig_png, sb_png)
 
     return SandboxRedrawHandle(
         fig_id=safe_id,
@@ -80,7 +76,9 @@ def start_figure_sandbox(
     )
 
 
-def adopt_sandbox_figure(ws: WorkspacePaths, handle: SandboxRedrawHandle) -> dict[str, Any]:
+def adopt_sandbox_figure(
+    ws: WorkspacePaths, handle: SandboxRedrawHandle, *, register: Callable[[], None] | None = None,
+) -> dict[str, Any]:
     """Archive existing figure files into .workspace/versions/ and atomically promote sandbox outputs."""
     if not handle.sandbox_pdf.is_file():
         raise FileNotFoundError(f"Sandbox output PDF not found: {handle.sandbox_pdf}")
@@ -102,13 +100,29 @@ def adopt_sandbox_figure(ws: WorkspacePaths, handle: SandboxRedrawHandle) -> dic
         (handle.sandbox_png, handle.original_png),
         (handle.sandbox_src, handle.original_src),
     ]
-    for src, dst in pairs:
-        if src and dst and src.is_file():
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            tmp = dst.with_name(f".{dst.name}.adopt.tmp")
-            shutil.copy2(src, tmp)
-            os.replace(tmp, dst)
-            promoted.append(dst.relative_to(ws.root).as_posix())
+    replaced: list[Path] = []
+    try:
+        for src, dst in pairs:
+            if src and dst and src.is_file():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                tmp = dst.with_name(f".{dst.name}.adopt.tmp")
+                try:
+                    shutil.copy2(src, tmp)
+                    os.replace(tmp, dst)
+                finally:
+                    tmp.unlink(missing_ok=True)
+                replaced.append(dst)
+                promoted.append(dst.relative_to(ws.root).as_posix())
+        if register:
+            register()
+    except Exception:
+        for dst in reversed(replaced):
+            saved = backup_dir / dst.name
+            if saved.is_file():
+                shutil.copy2(saved, dst)
+            else:
+                dst.unlink(missing_ok=True)
+        raise
 
     return {
         "ok": True,

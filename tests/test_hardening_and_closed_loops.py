@@ -142,11 +142,12 @@ def test_independent_vision_client_protocols_and_ledger_cache(tmp_path: Path) ->
     assert r2.exit_code == 0 and r2.cached is True and calls == 1
 
 
-def test_sandbox_redraw_preview_and_adopt_closed_loop(tmp_path: Path) -> None:
+def test_sandbox_redraw_preview_and_adopt_closed_loop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify HTML template sandbox redraw renders real PDF+PNG, serves preview image, and adopts atomically."""
     if not find_headless_browser():
         pytest.skip("Chrome/Edge unavailable for sandbox HTML redraw test")
 
+    monkeypatch.setenv("VISION_DISABLE", "1")
     app_paths = AppPaths(root=tmp_path / "app_sandbox")
     app = create_app(app_paths)
     client = TestClient(app)
@@ -158,14 +159,18 @@ def test_sandbox_redraw_preview_and_adopt_closed_loop(tmp_path: Path) -> None:
     # Generate sandbox redraw from real HTML+KaTeX template.
     redo = client.post(
         f"/api/workspaces/{pid}/figures/fig_roadmap/redo",
-        json={"template_id": "roadmap-pipeline", "palette": "mist", "instruction": "切换到青雾配色", "adopt": False},
+        json={"template_id": "roadmap-pipeline", "palette": "mist", "adopt": False},
     )
     assert redo.status_code == 200
     data = redo.json()
     assert data["accepted"] is True, data
     assert data["mode"] == "html_template"
     assert data["after_preview_url"]
-    assert data["check_result"]["exit_code"] == 0
+    assert data["check_result"]["exit_code"] == 2
+    assert data["check_result"]["mechanical_passed"]
+    refused = client.post(f"/api/workspaces/{pid}/figures/fig_roadmap/redo",
+                          json={"adopt": True, "sandbox_dir": data["sandbox_dir"]})
+    assert not refused.json()["accepted"]
 
     # Preview endpoint serves real PNG and rejects traversal outside figures/sandbox.
     img_resp = client.get(data["after_preview_url"])
@@ -177,7 +182,7 @@ def test_sandbox_redraw_preview_and_adopt_closed_loop(tmp_path: Path) -> None:
     # Adopt atomically into work/figures/ and verify /figures list reflects it.
     adopted = client.post(
         f"/api/workspaces/{pid}/figures/fig_roadmap/redo",
-        json={"adopt": True, "sandbox_dir": data["sandbox_dir"]},
+        json={"adopt": True, "sandbox_dir": data["sandbox_dir"], "manual_reviewed": True},
     )
     assert adopted.status_code == 200 and adopted.json()["accepted"] is True
     listed = client.get(f"/api/workspaces/{pid}/figures").json()

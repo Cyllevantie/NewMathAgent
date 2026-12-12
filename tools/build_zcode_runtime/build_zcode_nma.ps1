@@ -1,13 +1,6 @@
-<#
-.SYNOPSIS
-    Reproducible builder for the customized single-file ZCode CLI runtime (zcode-nma.cjs).
-.DESCRIPTION
-    Clones upstream ZCode at pinned commit 82a618d4 into an external build folder, applies the
-    3 surgical patches under tools/build_zcode_runtime/patches/, runs vitest verification, builds
-    the desktop-agent single-file bundle, and copies the artifacts into runtime/zcode-custom/.
-#>
+# Build the pinned command-line runtime and verify its usage reporting.
 param(
-    [string]$BuildRoot = "C:\Users\Cyl\Downloads\NewMathAgent-build",
+    [string]$BuildRoot = (Join-Path $HOME "Downloads\NewMathAgent-build"),
     [string]$CommitSha = "82a618d43999f50b22115cfba5d602ec2c6b9e8b",
     [string]$Registry = "https://registry.npmmirror.com"
 )
@@ -55,6 +48,8 @@ if ($LASTEXITCODE -ne 0) { throw "bootstrap vitest failed" }
 if ($LASTEXITCODE -ne 0) { throw "desktop-agent bundle failed" }
 
 $DistDir = Join-Path $ZCodeDir "apps\zcode-cli\packages\cli\dist"
+& node.exe (Join-Path $PSScriptRoot "preserve_cache_reporting.mjs") (Join-Path $DistDir "zcode.cjs")
+if ($LASTEXITCODE -ne 0) { throw "Cache field presence check failed" }
 New-Item -ItemType Directory -Force -Path (Join-Path $RuntimeOut "provider") | Out-Null
 Copy-Item -Force (Join-Path $DistDir "zcode.cjs") (Join-Path $RuntimeOut "zcode-nma.cjs")
 Copy-Item -Force (Join-Path $DistDir "provider\zcode-builtin.json") (Join-Path $RuntimeOut "provider\zcode-builtin.json")
