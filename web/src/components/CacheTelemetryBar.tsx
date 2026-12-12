@@ -24,10 +24,38 @@ function fmtRate(bucket: CacheBucket): string {
 function markerGlyph(kind: TelemetryStepRow["event_kind"]): string {
   if (kind === "compact_live_cut") return "✂";
   if (kind === "compact_hard") return "🗜";
+  if (kind === "compact_hard_failed") return "⚠";
   if (kind === "keepalive") return "💓";
   if (kind === "resume") return "🔄";
   return "";
 }
+
+const skipLabels: Record<string, string> = {
+  below_min_tokens: "未达起切阈值",
+  above_stop_line: "已到停切线",
+  no_eligible_span: "暂无可切内容",
+  not_shorter: "压缩后未缩短",
+  not_worthwhile: "预计节省不足",
+  shadow_capacity: "备份容量不足",
+  shadow_backup_failed: "原文备份失败",
+  checkpoint_failed: "压缩记录保存失败",
+};
+
+function eventLabel(step: TelemetryStepRow): string {
+  switch (step.event_kind) {
+    case "compact_live_cut": return "小切";
+    case "compact_hard": return "硬压";
+    case "compact_hard_failed": return "硬压失败";
+    case "keepalive": return "保活";
+    case "resume": return "续接";
+    case "model_step": {
+      const reason = skipLabels[step.live_cut_skip_reason || ""];
+      return reason ? `未小切 · ${reason}` : "模型请求";
+    }
+  }
+}
+
+const estimateNote = "按模型类别的参考单价和已回报的缓存读取量估算，实际费用以服务商账单为准";
 
 export function CacheTelemetryBar({ data }: CacheTelemetryBarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -42,7 +70,7 @@ export function CacheTelemetryBar({ data }: CacheTelemetryBarProps) {
 
   const t1 = data.tier1_global;
   const alerts = data.alerts || [];
-  const hardThreshold = t1.hard_threshold || 450_000;
+  const hardThreshold = t1.hard_threshold;
   const physicalWindow = t1.physical_window || 500_000;
   const watermarkPct = Math.min(100, (t1.context_used / Math.max(1, physicalWindow)) * 100);
   const thresholdPct = Math.min(100, (hardThreshold / Math.max(1, physicalWindow)) * 100);
@@ -50,20 +78,25 @@ export function CacheTelemetryBar({ data }: CacheTelemetryBarProps) {
   const badgeClass = `badge badge-${t1.health_lamp}`;
   const units = ["U1", "U2", "U3", "U4", "U5"];
 
-  const modelSteps = data.tier3_steps.filter((s) => s.event_kind === "model_step");
   const svgW = 680;
   const svgH = 120;
   const maxX = Math.max(1, data.tier3_steps.length - 1);
 
-  const hitPoints = modelSteps
-    .map((s) => {
-      const idx = data.tier3_steps.indexOf(s);
-      const x = (idx / maxX) * (svgW - 24) + 12;
-      const pct = s.cache_hit_rate !== null ? s.cache_hit_rate : 0;
-      const y = svgH - 14 - pct * (svgH - 28);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
+  const hitCurve: string[] = [];
+  let connected = false;
+  data.tier3_steps.forEach((s, idx) => {
+    if (s.event_kind !== "model_step") return;
+    if (s.cache_status !== "reported" || s.cache_hit_rate === null) {
+      connected = false;
+      return;
+    }
+    const x = (idx / maxX) * (svgW - 24) + 12;
+    const y = svgH - 14 - s.cache_hit_rate * (svgH - 28);
+    const point = `${x.toFixed(1)},${y.toFixed(1)}`;
+    // A round cap keeps isolated samples visible on either side of missing data.
+    hitCurve.push(connected ? `L${point}` : `M${point}h0`);
+    connected = true;
+  });
 
   const ctxPoints = data.tier3_steps
     .map((s, idx) => {
@@ -90,9 +123,11 @@ export function CacheTelemetryBar({ data }: CacheTelemetryBarProps) {
             <strong>{fmtK(t1.uncached_input_tokens)}</strong> · Out{" "}
             <strong>{fmtK(t1.output_tokens)}</strong>
           </span>
-          <span className="badge badge-green">
-            <Zap size={12} /> 省费 ${t1.cache_saved_usd.toFixed(3)}
-          </span>
+          {t1.cache_status === "reported" && (
+            <span className="badge badge-green" title={estimateNote}>
+              <Zap size={12} /> 估算节省 ${t1.cache_saved_usd.toFixed(3)}
+            </span>
+          )}
           <span className="badge badge-blue">
             <Scissors size={12} /> 已小切 {t1.live_cut_count} 刀
           </span>
@@ -113,7 +148,7 @@ export function CacheTelemetryBar({ data }: CacheTelemetryBarProps) {
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, marginBottom: 4 }}>
           <span className="muted">
             上下文水位：<strong className="mono">{fmtK(t1.context_used)}</strong> / 硬压阈值{" "}
-            <strong className="mono">{fmtK(hardThreshold)}</strong> / 窗口{" "}
+            <strong className="mono">{hardThreshold > 0 ? fmtK(hardThreshold) : "未启用"}</strong> / 窗口{" "}
             <strong className="mono">{fmtK(physicalWindow)}</strong>
           </span>
           <span className="muted">硬压 {t1.hard_compact_count} 次 · 小切释放 {fmtK(t1.live_cut_tokens_saved)}</span>
@@ -123,10 +158,10 @@ export function CacheTelemetryBar({ data }: CacheTelemetryBarProps) {
             className="progress-fill"
             style={{
               width: `${watermarkPct}%`,
-              background: watermarkPct >= thresholdPct ? "var(--red)" : "var(--brand)",
+              background: hardThreshold > 0 && watermarkPct >= thresholdPct ? "var(--red)" : "var(--brand)",
             }}
           />
-          <div
+          {hardThreshold > 0 && <div
             title={`硬压阈值 ${fmtK(hardThreshold)}`}
             style={{
               position: "absolute",
@@ -136,7 +171,7 @@ export function CacheTelemetryBar({ data }: CacheTelemetryBarProps) {
               width: 2,
               background: "var(--yellow)",
             }}
-          />
+          />}
         </div>
       </div>
 
@@ -162,7 +197,9 @@ export function CacheTelemetryBar({ data }: CacheTelemetryBarProps) {
               <strong>{u}</strong>
               <span className="mono">{fmtRate(b)}</span>
               <span className="muted">✂{b.live_cut_count}</span>
-              <span className="muted">${b.cache_saved_usd.toFixed(2)}</span>
+              {b.cache_status === "reported" && (
+                <span className="muted" title={estimateNote}>估算节省 ${b.cache_saved_usd.toFixed(2)}</span>
+              )}
             </div>
           );
         })}
@@ -204,7 +241,9 @@ export function CacheTelemetryBar({ data }: CacheTelemetryBarProps) {
             <>
               <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: "100%", height: 130, background: "var(--bg-subtle)", borderRadius: 8 }}>
                 {ctxPoints && <polyline fill="none" stroke="var(--brand)" strokeWidth="2" points={ctxPoints} />}
-                {hitPoints && <polyline fill="none" stroke="var(--green)" strokeWidth="2" points={hitPoints} />}
+                {hitCurve.length > 0 && (
+                  <path fill="none" stroke="var(--green)" strokeWidth="2" strokeLinecap="round" d={hitCurve.join(" ")} />
+                )}
                 {data.tier3_steps.map((s, idx) => {
                   const glyph = markerGlyph(s.event_kind);
                   if (!glyph) return null;
@@ -236,13 +275,13 @@ export function CacheTelemetryBar({ data }: CacheTelemetryBarProps) {
                       <tr key={`${s.step_index}-${s.timestamp}`} style={{ borderBottom: "1px solid var(--border)" }}>
                         <td className="mono" style={{ padding: "4px 6px" }}>{s.step_index}</td>
                         <td>{s.unit}</td>
-                        <td>{markerGlyph(s.event_kind)} {s.event_kind}</td>
+                        <td>{markerGlyph(s.event_kind)} {eventLabel(s)}</td>
                         <td className="mono">
                           {s.event_kind !== "model_step"
                             ? "-"
                             : s.cache_status === "reported" && s.cache_hit_rate !== null
                               ? `${(s.cache_hit_rate * 100).toFixed(1)}%`
-                              : "unknown"}
+                              : "上游未回报"}
                         </td>
                         <td className="mono">
                           {fmtK(s.cache_read_tokens)} / {fmtK(s.cache_write_tokens)} / {fmtK(s.uncached_input_tokens)}

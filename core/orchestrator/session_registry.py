@@ -64,7 +64,7 @@ class SessionRegistry:
             target_artifact=target_artifact or (existing.target_artifact if existing else ""),
             status=valid_status,  # type: ignore[arg-type]
             context_used=max(0, int(context_used)),
-            hard_threshold=max(16_000, int(hard_threshold)),
+            hard_threshold=max(0, int(hard_threshold)),
             created_at=existing.created_at if existing else now,
             updated_at=now,
         )

@@ -27,6 +27,21 @@ def _isolated_app_paths(tmp_path: Path) -> AppPaths:
     return paths
 
 
+def test_profile_preview_reports_effective_window_for_primary_model(tmp_path: Path) -> None:
+    """Preview the primary window independently of per-unit overrides."""
+    client = TestClient(create_app(_isolated_app_paths(tmp_path)))
+    for model, window, threshold in (("glm-4.5", 131_072, 97_072), ("moonshot-v1-32k", 32_768, 0)):
+        response = client.post("/api/model_profile/preview", json={
+            "provider": {"modelId": model},
+            "contextWindowPreset": "1m",
+            "unitModelOverrides": {"U1": {"modelId": "primary"}},
+        })
+        assert response.status_code == 200
+        data = response.json()
+        assert data["physical_window_tokens"] == window
+        assert data["hard_threshold_tokens"] == threshold
+
+
 def test_model_profile_defaults_500k_save_effort_mapping_and_reject_custom_threshold(tmp_path: Path) -> None:
     """Verify GET/POST /api/model_profile default 500K, effort echo, secret isolation, and 422 on custom threshold."""
     paths = _isolated_app_paths(tmp_path)

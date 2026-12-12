@@ -18,11 +18,11 @@ from core.contracts.schemas import (
     ApiType,
     ModelProfile,
     ProxyConfig,
-    compute_hard_threshold,
 )
 from core.runner.profile_router import (
     EngineMode,
     load_model_profile,
+    resolve_context_limits,
     resolve_effort_table,
     resolve_unit_route,
     resolve_model_capabilities,
@@ -75,19 +75,7 @@ def _build_profile_response(profile: ModelProfile, paths: AppPaths) -> dict[str,
         builtin_path=paths.builtin_provider_config,
     )
     effort_table = resolve_effort_table(profile, builtin_path=paths.builtin_provider_config)
-    physical_window = (
-        500_000
-        if profile.context_window_preset == "500k"
-        else 1_000_000
-        if profile.context_window_preset == "1m"
-        else caps.context_window
-    )
-    max_output = min(primary.max_output_tokens, caps.max_output_tokens)
-    hard_threshold = compute_hard_threshold(
-        profile.context_window_preset,
-        physical_window,
-        max_output_tokens=max_output,
-    )
+    physical_window, hard_threshold = resolve_context_limits(profile.context_window_preset, primary, caps)
     stored_key = read_secret("ZCODE_API_KEY", paths)
 
     return {

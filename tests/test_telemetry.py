@@ -18,7 +18,69 @@ from core.context.telemetry import (
 )
 from core.contracts.schemas import ModelProfile, ProviderConfig, ProxyConfig, TelemetryStep
 from core.runner.profile_router import resolve_unit_route
+from core.runner.stream_parser import parse_stream_event
 from core.runner.zcode_runner import ZCodeRunner
+
+
+def test_live_cut_decisions_are_visible_without_inflating_usage(tmp_path: Path) -> None:
+    """Keep skip reasons on their model steps and omit free-form diagnostic text."""
+    store = TelemetryStore(tmp_path / "steps.jsonl", "p1")
+    record = store.make_stream_callback(unit="U3")
+    for reason in ("below_min_tokens", "no_eligible_span", "shadow_capacity", "sensitive details"):
+        event = parse_stream_event({
+            "type": "session.updated",
+            "sessionId": "s1",
+            "payload": {
+                "stopReason": "tool_use", "usage": {"inputTokens": 10}, "liveCutSkipReason": reason,
+            },
+        })
+        assert event is not None
+        record(event)
+    panel = build_cache_panel_payload(store.read_all(), project_id="p1")
+    assert [s.get("live_cut_skip_reason") for s in panel["tier3_steps"]] == [
+        "below_min_tokens", "no_eligible_span", "shadow_capacity", "",
+    ]
+    assert panel["tier1_global"]["step_count"] == 4
+    assert panel["tier1_global"]["input_tokens"] == 40
+    assert panel["tier1_global"]["live_cut_count"] == 0
+    assert "sensitive details" not in store.steps_file.read_text(encoding="utf-8")
+
+
+def test_failed_hard_compaction_is_visible_without_counting_a_success(tmp_path: Path) -> None:
+    """Show the final failed timeline event once, keeping the pre-compaction context."""
+    store = TelemetryStore(tmp_path / "steps.jsonl", "p1")
+    record = store.make_stream_callback(unit="U3")
+    model = parse_stream_event({
+        "type": "session.updated", "sessionId": "s1",
+        "payload": {"stopReason": "tool_use", "usage": {"inputTokens": 460000}},
+    })
+    assert model is not None
+    record(model)
+    for status in ("started", "retrying", "failed"):
+        event = parse_stream_event({
+            "type": "session.updated",
+            "sessionId": "s1",
+            "payload": {
+                "status": status, "display": "separator", "compactReason": "context_limit",
+                "preCompactTokenCount": 2331, "reason": "sensitive details",
+            },
+        })
+        if event is not None:
+            record(event)
+    panel = build_cache_panel_payload(store.read_all(), project_id="p1")
+    assert [s["event_kind"] for s in panel["tier3_steps"]] == ["model_step", "compact_hard_failed"]
+    assert panel["tier1_global"]["context_used"] == 460000
+    assert panel["tier1_global"]["step_count"] == 1
+    assert panel["tier1_global"]["hard_compact_count"] == 0
+    assert "sensitive details" not in store.steps_file.read_text(encoding="utf-8")
+
+
+def test_disabled_hard_threshold_remains_disabled() -> None:
+    """Preserve an explicit zero when the model has no room for automatic compaction."""
+    step = TelemetryStep(project_id="p1", unit="U2", hard_threshold=0, physical_window=32_768)
+    panel = build_cache_panel_payload([step], project_id="p1")
+    assert panel["tier1_global"]["hard_threshold"] == 0
+    assert panel["tier2_by_unit"]["U2"]["hard_threshold"] == 0
 
 
 def test_ai_sdk_v6_non_overlapping_billing_and_unknown_vs_zero() -> None:
@@ -295,7 +357,7 @@ def test_real_two_turn_resume_records_steps_jsonl_without_double_counting(tmp_pa
             ),
             proxy=ProxyConfig(mode="direct"),
         )
-        runner = ZCodeRunner()
+        runner = ZCodeRunner(env={})
         route = resolve_unit_route(profile, "U1", engine_mode=runner.engine_mode)
 
         t1 = runner.run_turn(
@@ -335,6 +397,7 @@ def test_real_two_turn_resume_records_steps_jsonl_without_double_counting(tmp_pa
     steps = store.read_all()
     model_steps = [s for s in steps if s.event_kind == "model_step"]
     assert len(model_steps) == 2
+    assert [s.live_cut_skip_reason for s in model_steps] == ["below_min_tokens", "below_min_tokens"]
     # Turn 1: input_tokens=5000, cache_write=4500, cache_read=0 -> uncached=500
     assert model_steps[0].uncached_input_tokens == max(
         0, model_steps[0].input_tokens - model_steps[0].cache_read_tokens - model_steps[0].cache_write_tokens

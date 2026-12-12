@@ -13,6 +13,18 @@ from core.runner.keepalive import consume_mailbox
 from core.workspace.paths import WorkspacePaths
 
 
+@pytest.mark.parametrize(("threshold", "used", "level"), [(2_360, 2_100, 2), (2_360, 2_360, 3), (0, 17_000, 1)])
+def test_recovery_uses_the_persisted_compaction_limit(
+    tmp_path: Path, threshold: int, used: int, level: int,
+) -> None:
+    """Use the effective route budget for resumed sessions, including disabled compaction."""
+    registry = SessionRegistry(WorkspacePaths(tmp_path))
+    registry.upsert(agent_id="unit", session_id="session", unit="U2", context_used=used, hard_threshold=threshold)
+    record = registry.get("unit")
+    assert record is not None and record.hard_threshold == threshold
+    assert choose_recovery_level(record).level == level
+
+
 def test_three_tier_recovery_and_multimodal_message_bus_circuit_breaker(tmp_path: Path) -> None:
     """Verify Level 1/2/3 recovery selection, all 3 message delivery paths, and max_rounds<=3 enforcement."""
     ws = WorkspacePaths(tmp_path / "ws_bus")

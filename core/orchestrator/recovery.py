@@ -76,7 +76,14 @@ def choose_recovery_level(
             reason="Rapid context refill detected within 5 turns; rolling over via HANDOFF_PACKET.",
         )
 
-    threshold = max(16_000, record.hard_threshold)
+    threshold = record.hard_threshold
+    if threshold == 0:
+        return RecoveryDecision(
+            level=1,
+            action="resume_direct",
+            reason="The session has no automatic compaction budget.",
+            session_id=record.session_id,
+        )
     ratio = record.context_used / float(threshold)
 
     if ratio < LEVEL1_RATIO_CAP:

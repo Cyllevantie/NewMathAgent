@@ -6,6 +6,12 @@ from dataclasses import dataclass, field
 from typing import Any
 
 
+_LIVE_CUT_SKIP_REASONS = (
+    "below_min_tokens", "above_stop_line", "no_eligible_span", "not_shorter",
+    "not_worthwhile", "shadow_capacity", "shadow_backup_failed", "checkpoint_failed",
+)
+
+
 @dataclass
 class ParsedStreamEvent:
     """Normalized stream-json record emitted by the ZCode CLI process."""
@@ -20,6 +26,7 @@ class ParsedStreamEvent:
     context_window: int | None = None
     compact_kind: str | None = None
     compact_payload: dict[str, Any] = field(default_factory=dict)
+    live_cut_skip_reason: str = ""
     tool_name: str = ""
     error_message: str = ""
     rapid_refill: bool = False
@@ -88,6 +95,17 @@ def parse_stream_event(obj: dict[str, Any]) -> ParsedStreamEvent | None:
     session_id = str(obj.get("sessionId") or payload.get("sessionId") or "")
 
     if raw_type == "session.updated":
+        if (
+            payload.get("status") == "failed" and payload.get("display") == "separator"
+            and "compactReason" in payload and isinstance(payload.get("preCompactTokenCount"), int)
+        ):
+            return ParsedStreamEvent(
+                kind="compact_failed",
+                raw_type=raw_type,
+                session_id=session_id,
+                context_used=max(0, payload["preCompactTokenCount"]),
+                raw=obj,
+            )
         compact_kind = payload.get("compactKind")
         if compact_kind in ("live_cut", "hard"):
             return ParsedStreamEvent(
@@ -110,6 +128,7 @@ def parse_stream_event(obj: dict[str, Any]) -> ParsedStreamEvent | None:
             cw = payload.get("contextWindow")
             ctx_window = int(cw) if isinstance(cw, (int, float)) and int(cw) > 0 else None
             ctx_used = usage_norm.get("input_tokens")
+            skip_reason = payload.get("liveCutSkipReason")
             return ParsedStreamEvent(
                 kind="model_step",
                 raw_type=raw_type,
@@ -118,6 +137,7 @@ def parse_stream_event(obj: dict[str, Any]) -> ParsedStreamEvent | None:
                 cache_reported=cache_reported,
                 context_used=ctx_used,
                 context_window=ctx_window,
+                live_cut_skip_reason=skip_reason if skip_reason in _LIVE_CUT_SKIP_REASONS else "",
                 raw=obj,
             )
         return None

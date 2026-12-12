@@ -208,6 +208,14 @@ def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
     model_steps = 0
 
     for step in steps:
+        if step.event_kind in ("keepalive", "resume"):
+            continue
+        latest_hard_threshold = step.hard_threshold
+        if step.physical_window > 0:
+            latest_physical_window = step.physical_window
+        if step.event_kind == "compact_hard_failed":
+            latest_context_used = step.context_used
+            continue
         if step.event_kind == "compact_live_cut":
             live_cut_count += 1
             live_cut_saved += step.tokens_saved
@@ -234,10 +242,6 @@ def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
             latest_context_used = step.context_used
         elif step.input_tokens > 0:
             latest_context_used = step.input_tokens
-        if step.hard_threshold > 0:
-            latest_hard_threshold = step.hard_threshold
-        if step.physical_window > 0:
-            latest_physical_window = step.physical_window
         if step.cache_status == "reported":
             reported_count += 1
             reported_input += step.input_tokens
@@ -359,6 +363,7 @@ class TelemetryStore:
     ) -> Callable[[ParsedStreamEvent], None]:
         """Build an on_event callback compatible with ZCodeRunner that records steps without double counting."""
         state = {"saw_model_step": False}
+        context_by_session: dict[str, int] = {}
 
         def _handle(event: ParsedStreamEvent) -> None:
             recorded: TelemetryStep | None = None
@@ -383,6 +388,21 @@ class TelemetryStore:
                         physical_window=physical_window,
                     )
                 )
+            elif event.kind == "compact_failed":
+                recorded = self.append(
+                    TelemetryStep(
+                        project_id=self.project_id,
+                        unit=unit,
+                        role=role,
+                        session_id=event.session_id,
+                        event_kind="compact_hard_failed",
+                        pre_tokens=event.context_used or 0,
+                        # The pre-compaction estimate can differ from the last reported usage.
+                        context_used=context_by_session.get(event.session_id, event.context_used or 0),
+                        hard_threshold=hard_threshold,
+                        physical_window=physical_window,
+                    )
+                )
             elif event.kind == "model_step" and event.usage:
                 state["saw_model_step"] = True
                 recorded = self._record_usage_step(
@@ -403,8 +423,11 @@ class TelemetryStore:
                     physical_window=physical_window,
                 )
 
-            if recorded is not None and on_recorded is not None:
-                on_recorded(recorded)
+            if recorded is not None:
+                if recorded.context_used:
+                    context_by_session[recorded.session_id] = recorded.context_used
+                if on_recorded is not None:
+                    on_recorded(recorded)
 
         return _handle
 
@@ -439,6 +462,7 @@ class TelemetryStore:
                 role=role,
                 session_id=event.session_id,
                 event_kind="model_step",
+                live_cut_skip_reason=event.live_cut_skip_reason,
                 input_tokens=inp,
                 output_tokens=out,
                 cache_read_tokens=cr,

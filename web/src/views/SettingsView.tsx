@@ -43,6 +43,15 @@ const ROLE_LABELS: Record<string, string> = {
   "U5:layout": "U5 尾段排版微调",
 };
 
+function contextBudgetLabel(data: ModelProfileResponse) {
+  const window = data.physical_window_tokens.toLocaleString();
+  const threshold = data.hard_threshold_tokens;
+  const policy = threshold > 0
+    ? `硬压阈值 ${threshold.toLocaleString()} tokens`
+    : "窗口不足以预留摘要空间，自动压缩已停用";
+  return `主模型窗口 ${window} tokens · ${policy}`;
+}
+
 export function SettingsView({ onBack }: SettingsViewProps) {
   const [resp, setResp] = useState<ModelProfileResponse | null>(null);
   const [profile, setProfile] = useState<ModelProfileData | null>(null);
@@ -180,9 +189,7 @@ export function SettingsView({ onBack }: SettingsViewProps) {
       setApiKeyInput("");
       setMsgKind("ok");
       setMsg(
-        `配置已保存（窗口 ${saved.profile.contextWindowPreset.toUpperCase()} · 固定硬压阈值 ${(
-          saved.hard_threshold_tokens / 1000
-        ).toFixed(0)}K · 合法档位 [${saved.supported_levels.join(", ")}]）。`,
+        `配置已保存（${contextBudgetLabel(saved)} · 合法档位 [${saved.supported_levels.join(", ")}]）。`,
       );
     } catch (err) {
       setMsgKind("err");
@@ -191,10 +198,6 @@ export function SettingsView({ onBack }: SettingsViewProps) {
       setBusy(false);
     }
   };
-
-  const fixedThresholdLabel = effective
-    ? (effective.hard_threshold_tokens / 1000).toLocaleString() + "K"
-    : previewError || "计算中…";
 
   const filteredDiscovered = discovered.filter((m) =>
     modelSearch.trim() ? m.id.toLowerCase().includes(modelSearch.trim().toLowerCase()) : true,
@@ -346,15 +349,14 @@ export function SettingsView({ onBack }: SettingsViewProps) {
                 )
               }
             >
-              <option value="500k">500K（推荐 · 450K 硬压）</option>
-              <option value="1m">1M（长任务 · 550K 硬压）</option>
+              <option value="500k">500K（推荐）</option>
+              <option value="1m">1M（长任务）</option>
             </select>
           </label>
 
           <div style={{ padding: "10px 12px", borderRadius: 8, background: "var(--bg-subtle)", fontSize: 12.5 }}>
             <div>
-              <strong>固定硬压缩阈值：</strong>
-              <span className="mono">{fixedThresholdLabel}</span>
+              <span className="mono">{effective ? contextBudgetLabel(effective) : previewError || "计算中…"}</span>
             </div>
             <div className="muted" style={{ marginTop: 2 }}>
               当前模型合法思考档位：<span className="mono">{effective ? effective.supported_levels.join(", ") : previewError || "计算中…"}</span>

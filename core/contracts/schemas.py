@@ -43,6 +43,7 @@ RECOMMENDED_EFFORT_BY_ROLE: dict[str, EffortLevel] = {
 
 HARD_THRESHOLD_500K = 450_000
 HARD_THRESHOLD_1M = 550_000
+PRESET_WINDOWS: dict[ContextWindowPreset, int] = {"500k": 500_000, "1m": 1_000_000}
 COMPACT_BUFFER_TOKENS = 13_000
 MIN_OUTPUT_RESERVE_TOKENS = 21_000
 OUTPUT_RESERVE_RATIO = 0.08
@@ -64,18 +65,11 @@ def compute_hard_threshold(
     physical_window_tokens: int,
     max_output_tokens: int = 32_768,
 ) -> int:
-    """Compute the fixed hard-compaction threshold for the configured context preset."""
-    if preset == "500k":
-        effective_window = 500_000
-        reserve = compute_output_reserve(effective_window, max_output_tokens)
-        return min(HARD_THRESHOLD_500K, effective_window - reserve - COMPACT_BUFFER_TOKENS)
-    if preset == "1m":
-        effective_window = 1_000_000
-        reserve = compute_output_reserve(effective_window, max_output_tokens)
-        return min(HARD_THRESHOLD_1M, effective_window - reserve - COMPACT_BUFFER_TOKENS)
-    reserve = compute_output_reserve(physical_window_tokens, max_output_tokens)
-    safe_cap = max(32_000, physical_window_tokens - reserve - COMPACT_BUFFER_TOKENS)
-    return min(HARD_THRESHOLD_1M, safe_cap)
+    """Return the preset ceiling within the input budget, or zero if no budget remains."""
+    window = min(physical_window_tokens, PRESET_WINDOWS.get(preset, physical_window_tokens))
+    reserve = compute_output_reserve(window, max_output_tokens)
+    ceiling = HARD_THRESHOLD_500K if preset == "500k" else HARD_THRESHOLD_1M
+    return max(0, min(ceiling, window - reserve - COMPACT_BUFFER_TOKENS))
 
 
 def compute_stock_virtual_window(
@@ -85,7 +79,7 @@ def compute_stock_virtual_window(
 ) -> int:
     """Compute the virtual contextWindow passed to stock ZCode so compaction hits 450K/550K."""
     if preset == "500k":
-        return 500_000
+        return min(physical_window_tokens, PRESET_WINDOWS[preset])
     target_550k = preset == "1m" or physical_window_tokens > 600_000
     if not target_550k:
         return physical_window_tokens
@@ -93,8 +87,8 @@ def compute_stock_virtual_window(
     # Threshold where maxOutput equals 8% of virtual window: floor(W * 0.08) == maxOutput
     ratio_crossover = math.floor(target_plus_buffer / (1.0 - OUTPUT_RESERVE_RATIO) * OUTPUT_RESERVE_RATIO)
     if max_output_tokens <= ratio_crossover:
-        return target_plus_buffer + max_output_tokens
-    return math.ceil(target_plus_buffer / (1.0 - OUTPUT_RESERVE_RATIO))
+        return min(physical_window_tokens, target_plus_buffer + max_output_tokens)
+    return min(physical_window_tokens, math.ceil(target_plus_buffer / (1.0 - OUTPUT_RESERVE_RATIO)))
 
 
 class ContestProfile(BaseModel):
@@ -195,7 +189,7 @@ class CompactRuntimeConfig(BaseModel):
 
     enabled: bool = True
     mode: CompactMode = "live_plus_hard"
-    hard_threshold_tokens: int = Field(default=HARD_THRESHOLD_500K, ge=16_000, alias="hardThresholdTokens")
+    hard_threshold_tokens: int | None = Field(default=HARD_THRESHOLD_500K, gt=0, alias="hardThresholdTokens")
     live_cut_min_tokens: int = Field(default=32_000, ge=1_000, alias="liveCutMinTokens")
     keep_rounds: int = Field(default=3, ge=1, le=20, alias="keepRounds")
     pointer_tokens: int = Field(default=32_000, ge=2_000, alias="pointerTokens")
@@ -274,7 +268,9 @@ class TelemetryStep(BaseModel):
     role: str = "primary"
     session_id: str = ""
     step_index: int = Field(default=0, ge=0)
-    event_kind: Literal["model_step", "compact_live_cut", "compact_hard", "keepalive", "resume"] = "model_step"
+    event_kind: Literal[
+        "model_step", "compact_live_cut", "compact_hard", "compact_hard_failed", "keepalive", "resume",
+    ] = "model_step"
     input_tokens: int = Field(default=0, ge=0)
     output_tokens: int = Field(default=0, ge=0)
     cache_read_tokens: int = Field(default=0, ge=0)
@@ -288,6 +284,7 @@ class TelemetryStep(BaseModel):
     cost_usd: float = Field(default=0.0, ge=0.0)
     cache_saved_usd: float = Field(default=0.0, ge=0.0)
     compact_kind: Literal["live_cut", "hard"] | None = None
+    live_cut_skip_reason: str = ""
     tokens_saved: int = Field(default=0, ge=0)
     pre_tokens: int = Field(default=0, ge=0)
     post_tokens: int = Field(default=0, ge=0)

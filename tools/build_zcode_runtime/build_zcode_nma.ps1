@@ -38,7 +38,7 @@ if ($LASTEXITCODE -ne 0) { throw "pnpm install failed" }
 & pnpm.cmd --filter '@zcode/cli^...' build
 if ($LASTEXITCODE -ne 0) { throw "workspace build failed" }
 
-& pnpm.cmd --filter '@zcode/core' exec vitest run tests/live-compact-nma.test.ts
+& pnpm.cmd --filter '@zcode/core' exec vitest run tests/live-compact-nma.test.ts tests/live-replay.test.ts
 if ($LASTEXITCODE -ne 0) { throw "core vitest failed" }
 
 & pnpm.cmd --filter '@zcode/bootstrap' exec vitest run tests/compact-events-nma.test.ts

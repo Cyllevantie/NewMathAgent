@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -194,7 +196,10 @@ class WorkspacePaths:
 
     def compact_shadow_for_session(self, session_id: str) -> Path:
         """Return the shadow backup folder for one runtime session."""
-        return self.ensure_within_dir(self.compact_shadow_dir / session_id, self.compact_shadow_dir)
+        segment = session_id
+        if not re.fullmatch(r"sess_[a-z0-9_-]{1,59}", session_id):
+            segment = "id_" + hashlib.sha256(session_id.encode("utf-8")).hexdigest()
+        return self.ensure_within_dir(self.compact_shadow_dir / segment, self.compact_shadow_dir)
 
     def ensure_within_dir(self, path: Path | str, parent: Path) -> Path:
         """Resolve a candidate path and assert it stays inside the given parent folder."""

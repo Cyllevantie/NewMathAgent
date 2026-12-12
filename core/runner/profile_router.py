@@ -13,9 +13,11 @@ from urllib.parse import urlparse
 
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import (
+    PRESET_WINDOWS,
     RECOMMENDED_EFFORT_BY_ROLE,
     RECOMMENDED_EFFORT_BY_UNIT,
     CompactRuntimeConfig,
+    ContextWindowPreset,
     EffortLevel,
     EffortResolution,
     ModelProfile,
@@ -66,6 +68,11 @@ class ModelCapabilities:
     max_output_tokens: int
     supports_image: bool
     supports_pdf: bool
+    context_window_known: bool
+
+    def output_limit(self, provider: ProviderConfig) -> int:
+        """Use one output cap for request generation and compaction reserves."""
+        return min(provider.max_output_tokens, self.max_output_tokens)
 
 
 @dataclass(frozen=True)
@@ -183,7 +190,7 @@ def resolve_model_capabilities(
     mcr = ((data.get("config") or {}).get("modelConfigRules") or {}) if isinstance(data, dict) else {}
 
     levels: list[str] = []
-    context_window = 500_000
+    context_window: int | None = None
     max_output = 32_768
     supports_image = True
     supports_pdf = True
@@ -226,7 +233,8 @@ def resolve_model_capabilities(
     return ModelCapabilities(
         model_id=cleaned_id,
         supported_levels=levels,
-        context_window=context_window,
+        context_window=context_window or PRESET_WINDOWS["500k"],
+        context_window_known=context_window is not None,
         max_output_tokens=max_output,
         supports_image=supports_image,
         supports_pdf=supports_pdf,
@@ -343,7 +351,19 @@ def resolve_effort_table(
     return result
 
 
-def _live_cut_start(profile: ModelProfile, provider: ProviderConfig) -> int:
+def resolve_context_limits(
+    preset: ContextWindowPreset, provider: ProviderConfig, caps: ModelCapabilities,
+) -> tuple[int, int]:
+    """Resolve the physical window and hard threshold in tokens for an endpoint."""
+    window = PRESET_WINDOWS.get(preset, caps.context_window)
+    if caps.context_window_known:
+        window = min(window, caps.context_window)
+    if preset == "1m" and window == PRESET_WINDOWS["500k"]:
+        preset = "500k"
+    return window, compute_hard_threshold(preset, window, caps.output_limit(provider))
+
+
+def _live_cut_start(profile: ModelProfile, provider: ProviderConfig, window: int) -> int:
     """Choose a preset minimum for local endpoints or hosted providers."""
     if profile.compact.live_cut_min_tokens is not None:
         return profile.compact.live_cut_min_tokens
@@ -352,7 +372,7 @@ def _live_cut_start(profile: ModelProfile, provider: ProviderConfig) -> int:
         local = ipaddress.ip_address(host).is_private
     except ValueError:
         local = host in ("", "localhost") or host.endswith((".localhost", ".local"))
-    if profile.context_window_preset == "model_default":
+    if profile.context_window_preset == "model_default" or window < PRESET_WINDOWS["500k"]:
         return 24_000 if local else 32_000
     return 32_000 if local else 48_000
 
@@ -379,34 +399,23 @@ def resolve_unit_route(
     role_key = f"{unit}:{role}"
     effort = effort_table.get(role_key, effort_table[unit])
 
-    if profile.context_window_preset == "500k":
-        physical_window = 500_000
-    elif profile.context_window_preset == "1m":
-        physical_window = 1_000_000
-    else:
-        physical_window = caps.context_window
-
-    max_output = min(provider.max_output_tokens, caps.max_output_tokens)
-    hard_threshold = compute_hard_threshold(
-        profile.context_window_preset,
-        physical_window,
-        max_output_tokens=max_output,
-    )
+    physical_window, hard_threshold = resolve_context_limits(profile.context_window_preset, provider, caps)
 
     if engine_mode == "stock_fallback":
         effective_window = compute_stock_virtual_window(
             profile.context_window_preset,
             physical_window,
-            max_output_tokens=max_output,
+            max_output_tokens=caps.output_limit(provider),
         )
     else:
         effective_window = physical_window
 
+    mode = profile.compact.mode if engine_mode == "custom" else "native"
     compact_runtime = CompactRuntimeConfig(
-        enabled=profile.compact.enabled,
-        mode=profile.compact.mode if engine_mode == "custom" else "native",
-        hard_threshold_tokens=hard_threshold,
-        live_cut_min_tokens=_live_cut_start(profile, provider),
+        enabled=profile.compact.enabled and hard_threshold > 0,
+        mode=mode if hard_threshold else "off",
+        hard_threshold_tokens=hard_threshold or None,
+        live_cut_min_tokens=_live_cut_start(profile, provider, physical_window),
         keep_rounds=profile.compact.keep_rounds,
         pointer_tokens=profile.compact.pointer_tokens,
         shadow_dir=shadow_dir,

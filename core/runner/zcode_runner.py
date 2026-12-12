@@ -169,6 +169,9 @@ def materialize_isolated_home(
                         "providerId": provider_id,
                         "modelId": model_id,
                         "config": {
+                            "optionSpecs": {
+                                "maxOutputTokens": {"max": route.capabilities.output_limit(route.provider)},
+                            },
                             "properties": {
                                 "contextWindow": route.effective_context_window,
                                 "inputFormat": {
@@ -192,7 +195,7 @@ def materialize_isolated_home(
     _atomic_write_json(provider_path, provider_config)
 
     tools_denied = list(disallowed_tools if disallowed_tools is not None else DEFAULT_DISALLOWED_TOOLS)
-    compact_dict = route.compact.model_dump(by_alias=True, mode="json")
+    compact_dict = route.compact.model_dump(by_alias=True, mode="json", exclude_none=True)
     cli_config: dict[str, Any] = {
         "features": {
             "compact": bool(route.compact.enabled),

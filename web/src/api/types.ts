@@ -138,7 +138,8 @@ export interface TelemetryStepRow {
   role: string;
   session_id: string;
   step_index: number;
-  event_kind: "model_step" | "compact_live_cut" | "compact_hard" | "keepalive" | "resume";
+  event_kind: "model_step" | "compact_live_cut" | "compact_hard" | "compact_hard_failed" | "keepalive" | "resume";
+  live_cut_skip_reason?: string;
   input_tokens: number;
   output_tokens: number;
   cache_read_tokens: number;

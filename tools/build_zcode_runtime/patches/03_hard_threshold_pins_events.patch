@@ -1,4 +1,4 @@
-﻿diff --git a/apps/zcode-cli/packages/bootstrap/src/zcode-protocol/session-mapper.ts b/apps/zcode-cli/packages/bootstrap/src/zcode-protocol/session-mapper.ts
+diff --git a/apps/zcode-cli/packages/bootstrap/src/zcode-protocol/session-mapper.ts b/apps/zcode-cli/packages/bootstrap/src/zcode-protocol/session-mapper.ts
 index d1e240d4..e0351b4e 100644
 --- a/apps/zcode-cli/packages/bootstrap/src/zcode-protocol/session-mapper.ts
 +++ b/apps/zcode-cli/packages/bootstrap/src/zcode-protocol/session-mapper.ts
@@ -206,10 +206,10 @@ index af378263..501c8993 100644
    const customInstructionBlock = customInstructions?.trim()
      ? `\n\nAdditional Instructions:\n${customInstructions}`
 diff --git a/apps/zcode-cli/packages/core/src/runtime/methods/compact-active.ts b/apps/zcode-cli/packages/core/src/runtime/methods/compact-active.ts
-index 68c4f85f..3c494b9f 100644
+index 68c4f85f..2918f15e 100644
 --- a/apps/zcode-cli/packages/core/src/runtime/methods/compact-active.ts
 +++ b/apps/zcode-cli/packages/core/src/runtime/methods/compact-active.ts
-@@ -24,13 +24,17 @@ import {
+@@ -24,12 +24,15 @@ import {
    createMessageId,
    createPartId,
    traceContextToLogContext,
@@ -223,11 +223,9 @@ index 68c4f85f..3c494b9f 100644
    getUsageTotalTokens,
 +  loadPinAnchors,
  } from "../deps.js";
-+import { resetLiveCompactState } from "./microcompact.js";
  import type { SessionEvent, TraceContext } from "../deps.js";
  import {
-   defaultCompactPhaseForTrigger,
-@@ -298,7 +302,12 @@ async function compactActiveConversationImpl(
+@@ -298,7 +301,12 @@ async function compactActiveConversationImpl(
            querySource: "compact",
          },
        });
@@ -241,11 +239,3 @@ index 68c4f85f..3c494b9f 100644
        let result: RuntimeModelTextResult;
        let compactPromptTooLongAttempts = 0;
        let stripMediaForSummary = false;
-@@ -790,6 +799,7 @@ async function compactActiveConversationImpl(
-           })
-         : postCompactEntries;
-       supersedeContextComposition(this, "compact");
-+      resetLiveCompactState(this);
- 
-       return {
-         displayText: "Compacted",
