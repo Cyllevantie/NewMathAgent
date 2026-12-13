@@ -2,16 +2,52 @@
 
 from __future__ import annotations
 
+import ctypes
 import json
+import logging
 import os
+
+logger = logging.getLogger(__name__)
 import signal
 import subprocess
+import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 
 from core.contracts.schemas import utc_now_iso
+
+_WIN_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+_WIN_STILL_ACTIVE = 259
+_WIN_ERROR_ACCESS_DENIED = 5
+
+
+def is_pid_alive(pid: int) -> bool:
+    """Return True if the given OS process ID is currently alive."""
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        handle = kernel32.OpenProcess(_WIN_PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+        if not handle:
+            return kernel32.GetLastError() == _WIN_ERROR_ACCESS_DENIED
+        try:
+            exit_code = ctypes.c_ulong(0)
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                return False
+            return exit_code.value == _WIN_STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
 
 
 def terminate_pid_tree(pid: int) -> None:
@@ -28,12 +64,25 @@ def terminate_pid_tree(pid: int) -> None:
         )
         return
     try:
-        os.killpg(os.getpgid(pid), signal.SIGTERM)
+        pgid = os.getpgid(pid)
+        os.killpg(pgid, signal.SIGTERM)
     except ProcessLookupError:
         return
     except OSError:
+        pgid = None
         try:
             os.kill(pid, signal.SIGTERM)
+        except OSError:
+            return
+    deadline = time.monotonic() + 1.0
+    while time.monotonic() < deadline and is_pid_alive(pid):
+        time.sleep(0.05)
+    if is_pid_alive(pid):
+        try:
+            if pgid is not None:
+                os.killpg(pgid, signal.SIGKILL)
+            else:
+                os.kill(pid, signal.SIGKILL)
         except OSError:
             return
 
@@ -153,6 +202,7 @@ class TaskRegistry:
         try:
             proc = subprocess.Popen(command, **popen_kwargs)
         except Exception:
+            logger.exception("Failed to launch background task %s", task_id)
             log_handle.close()
             raise
 
@@ -264,6 +314,16 @@ class TaskRegistry:
         """List all tracked background tasks after refreshing active processes."""
         records = self._load_all()
         return [self.poll_task(tid) for tid in sorted(records.keys())]
+
+    def kill_all_running(self) -> list[str]:
+        """Terminate every persisted background task still marked running and return killed task IDs."""
+        killed: list[str] = []
+        records = self._load_all()
+        for tid, rec in sorted(records.items()):
+            if rec.status == "running":
+                self.kill_task(tid)
+                killed.append(tid)
+        return killed
 
     def _close_handle(self, task_id: str) -> None:
         handle = self._handles.pop(task_id, None)

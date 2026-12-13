@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Any
 
 import httpx
+
+logger = logging.getLogger(__name__)
 
 from core.contracts.schemas import ApiType, ProxyConfig
 from core.runner.profile_router import resolve_model_capabilities
@@ -177,8 +180,9 @@ def discover_models(
             used_auth = auth_mode
             try:
                 resp = client.get(endpoint, headers=headers)
-            except httpx.HTTPError as exc:
-                last_error = f"请求失败: {exc.__class__.__name__}: {exc}"
+            except httpx.HTTPError:
+                logger.warning("Model discovery request failed for %s (%s)", endpoint, api_type, exc_info=True)
+                last_error = "上游网络请求失败，请检查接口地址、网络连接或代理配置。"
                 continue
 
             if resp.status_code == 200:

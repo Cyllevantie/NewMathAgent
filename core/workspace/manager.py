@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
+
+logger = logging.getLogger(__name__)
 import shutil
 import uuid
 import zipfile
@@ -301,6 +304,7 @@ class WorkspaceManager:
             try:
                 meta = ProjectMeta.model_validate_json(meta_file.read_text(encoding="utf-8-sig"))
             except Exception:
+                logger.warning("Skipping unreadable workspace metadata at %s", meta_file, exc_info=True)
                 continue
             if category and meta.category != category:
                 continue

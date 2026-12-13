@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any
 
 from lib.validators.physical3d import qa_physical3d
+
+logger = logging.getLogger(__name__)
 
 
 def run_physical3d_qa(
@@ -41,6 +44,7 @@ def run_physical3d_qa(
         for err in pdf_rep.get("errors") or []:
             issues.append({"code": "physical3d_pdf_error", "severity": "major", "description": str(err)})
     except Exception as exc:
+        logger.exception("3D PDF QA failed for %s", pdf_path)
         issues.append({"code": "physical3d_pdf_unreadable", "severity": "major", "description": f"3D PDF QA failed: {exc}"})
 
     png_target = png_path or pdf_path.with_suffix(".png")
@@ -50,6 +54,7 @@ def run_physical3d_qa(
             for err in png_rep.get("errors") or []:
                 issues.append({"code": "physical3d_png_error", "severity": "major", "description": str(err)})
         except Exception as exc:
+            logger.exception("3D PNG QA failed for %s", png_target)
             issues.append({"code": "physical3d_png_unreadable", "severity": "minor", "description": f"3D PNG QA failed: {exc}"})
 
     scene_target = scene_path or pdf_path.with_suffix(".scene.json")
@@ -59,6 +64,7 @@ def run_physical3d_qa(
             for err in scene_rep.get("errors") or []:
                 issues.append({"code": "physical3d_scene_error", "severity": "major", "description": str(err)})
         except Exception as exc:
+            logger.exception("3D scene QA failed for %s", scene_target)
             issues.append({"code": "physical3d_scene_unreadable", "severity": "minor", "description": f"3D scene QA failed: {exc}"})
 
     return issues

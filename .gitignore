@@ -6,6 +6,7 @@ config/model_profile.json
 # Runtime workspaces and generated artifacts
 workspaces/*
 !workspaces/.gitkeep
+logs/
 
 # Python artifacts
 __pycache__/

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import shutil
+
+logger = logging.getLogger(__name__)
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -116,6 +119,7 @@ def adopt_sandbox_figure(
         if register:
             register()
     except Exception:
+        logger.exception("Sandbox figure adoption failed for fig_id=%s; rolling back", handle.fig_id)
         for dst in reversed(replaced):
             saved = backup_dir / dst.name
             if saved.is_file():

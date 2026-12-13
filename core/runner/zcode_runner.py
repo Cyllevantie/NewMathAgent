@@ -60,6 +60,7 @@ class TurnResult:
     response_text: str
     elapsed_s: float
     timed_out: bool = False
+    cancelled: bool = False
     failed: bool = False
     error_message: str = ""
     context_used: int = 0
@@ -268,6 +269,9 @@ class ZCodeRunner:
         timeout_s: float = 1_800.0,
         on_event: Callable[[ParsedStreamEvent], None] | None = None,
         extra_env: Mapping[str, str] | None = None,
+        cancel_event: threading.Event | None = None,
+        on_process_start: Callable[[int], None] | None = None,
+        on_process_exit: Callable[[int], None] | None = None,
     ) -> TurnResult:
         """Start a fresh ZCode session turn in an isolated home directory."""
         target_home = home_dir or (work_dir.parent / ".workspace" / "_tmp" / "zcode_home" / f"run_{uuid.uuid4().hex[:10]}")
@@ -284,6 +288,9 @@ class ZCodeRunner:
             timeout_s=timeout_s,
             on_event=on_event,
             extra_env=extra_env,
+            cancel_event=cancel_event,
+            on_process_start=on_process_start,
+            on_process_exit=on_process_exit,
         )
 
     def resume_turn(
@@ -301,6 +308,9 @@ class ZCodeRunner:
         timeout_s: float = 1_800.0,
         on_event: Callable[[ParsedStreamEvent], None] | None = None,
         extra_env: Mapping[str, str] | None = None,
+        cancel_event: threading.Event | None = None,
+        on_process_start: Callable[[int], None] | None = None,
+        on_process_exit: Callable[[int], None] | None = None,
     ) -> TurnResult:
         """Resume an existing ZCode session by ID within its materialized isolated home."""
         if not session_id.strip():
@@ -318,6 +328,9 @@ class ZCodeRunner:
             timeout_s=timeout_s,
             on_event=on_event,
             extra_env=extra_env,
+            cancel_event=cancel_event,
+            on_process_start=on_process_start,
+            on_process_exit=on_process_exit,
         )
 
     def _execute(
@@ -335,7 +348,23 @@ class ZCodeRunner:
         timeout_s: float,
         on_event: Callable[[ParsedStreamEvent], None] | None,
         extra_env: Mapping[str, str] | None,
+        cancel_event: threading.Event | None = None,
+        on_process_start: Callable[[int], None] | None = None,
+        on_process_exit: Callable[[int], None] | None = None,
     ) -> TurnResult:
+        if cancel_event is not None and cancel_event.is_set():
+            return TurnResult(
+                exit_code=-1,
+                session_id=session_id or "",
+                home_dir=home_dir.resolve(),
+                engine_mode=self.detection.engine_mode,
+                response_text="",
+                elapsed_s=0.0,
+                cancelled=True,
+                failed=True,
+                error_message="ZCode turn cancelled.",
+                context_window=route.effective_context_window,
+            )
         work_dir.mkdir(parents=True, exist_ok=True)
         isolated = materialize_isolated_home(
             home_dir,
@@ -394,6 +423,8 @@ class ZCodeRunner:
 
         clock = AwakeClock()
         proc = subprocess.Popen(cmd, **popen_kwargs)
+        if on_process_start is not None:
+            on_process_start(int(proc.pid))
         stderr_chunks: list[str] = []
         events: list[ParsedStreamEvent] = []
         observed_session_id = session_id or ""
@@ -404,6 +435,7 @@ class ZCodeRunner:
         failed = False
         error_message = ""
         timed_out = False
+        cancelled = False
         rapid_refill = False
         cache_reported: bool | None = None
         done_event = threading.Event()
@@ -415,9 +447,13 @@ class ZCodeRunner:
                 stderr_chunks.append(line)
 
         def _watchdog() -> None:
-            while not done_event.wait(0.25):
+            nonlocal timed_out, cancelled
+            while not done_event.wait(0.1):
+                if cancel_event is not None and cancel_event.is_set():
+                    cancelled = True
+                    terminate_pid_tree(proc.pid)
+                    return
                 if clock.elapsed() >= timeout_s:
-                    nonlocal timed_out
                     timed_out = True
                     terminate_pid_tree(proc.pid)
                     return
@@ -430,6 +466,10 @@ class ZCodeRunner:
         try:
             assert proc.stdout is not None
             for raw_line in proc.stdout:
+                if cancel_event is not None and cancel_event.is_set():
+                    cancelled = True
+                    terminate_pid_tree(proc.pid)
+                    break
                 stripped = raw_line.strip()
                 if not stripped.startswith("{"):
                     continue
@@ -483,9 +523,16 @@ class ZCodeRunner:
                 proc.wait(timeout=5)
             stderr_thread.join(timeout=3)
             watchdog_thread.join(timeout=2)
+            if on_process_exit is not None:
+                on_process_exit(int(proc.pid))
 
+        if cancel_event is not None and cancel_event.is_set():
+            cancelled = True
         exit_code = int(proc.returncode if proc.returncode is not None else -1)
-        if timed_out and not error_message:
+        if cancelled:
+            failed = True
+            error_message = "ZCode turn cancelled."
+        elif timed_out and not error_message:
             failed = True
             error_message = f"ZCode turn timed out after {timeout_s:.1f}s awake time."
         elif exit_code != 0 and not error_message:
@@ -500,6 +547,7 @@ class ZCodeRunner:
             response_text=final_response or "".join(response_parts),
             elapsed_s=clock.elapsed(),
             timed_out=timed_out,
+            cancelled=cancelled,
             rapid_refill=rapid_refill,
             failed=failed,
             error_message=error_message,

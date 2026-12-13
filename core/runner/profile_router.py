@@ -12,6 +12,7 @@ from typing import Any, Literal
 from urllib.parse import urlparse
 
 from core.contracts.app_paths import AppPaths
+from core.contracts.state_io import load_validated_json
 from core.contracts.schemas import (
     PRESET_WINDOWS,
     RECOMMENDED_EFFORT_BY_ROLE,
@@ -461,12 +462,12 @@ def apply_proxy_env(env: dict[str, str], proxy: ProxyConfig) -> dict[str, str]:
 
 
 def load_model_profile(app_paths: AppPaths | None = None) -> ModelProfile:
-    """Load config/model_profile.json, falling back to example template or schema defaults."""
+    """Load config/model_profile.json (fail-closed if corrupt), falling back only when absent."""
     paths = app_paths or AppPaths.default()
-    for candidate in (paths.model_profile_file, paths.model_profile_example_file):
-        if candidate.is_file():
-            data = json.loads(candidate.read_text(encoding="utf-8"))
-            return ModelProfile.model_validate(data)
+    if paths.model_profile_file.is_file():
+        return load_validated_json(paths.model_profile_file, ModelProfile, default_factory=ModelProfile)
+    if paths.model_profile_example_file.is_file():
+        return load_validated_json(paths.model_profile_example_file, ModelProfile, default_factory=ModelProfile)
     return ModelProfile()
 
 

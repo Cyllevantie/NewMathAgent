@@ -2,10 +2,43 @@
 
 from __future__ import annotations
 
+import logging
 import os
+import subprocess
 from pathlib import Path
 
 from core.contracts.app_paths import AppPaths
+
+logger = logging.getLogger(__name__)
+
+
+def restrict_secret_file_permissions(path: Path) -> None:
+    """Restrict .env file permissions to the current user on POSIX (0600) and Windows (ACL)."""
+    if not path.is_file():
+        return
+    if os.name != "nt":
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            logger.warning("Failed to chmod 0600 on secret file %s", path, exc_info=True)
+        return
+    user = os.environ.get("USERNAME") or ""
+    domain = os.environ.get("USERDOMAIN") or ""
+    principal = f"{domain}\\{user}" if domain and user else user
+    if not principal:
+        return
+    try:
+        res = subprocess.run(
+            ["icacls", str(path), "/inheritance:r", "/grant:r", f"{principal}:(R,W)"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=10,
+        )
+        if res.returncode != 0:
+            logger.warning("icacls failed for %s (rc=%s): %s", path, res.returncode, (res.stderr or res.stdout).strip())
+    except (OSError, subprocess.TimeoutExpired):
+        logger.warning("Unable to tighten Windows ACL for %s", path, exc_info=True)
 
 
 def _parse_env_file(path: Path) -> dict[str, str]:
@@ -59,6 +92,7 @@ def write_secrets(values: dict[str, str], app_paths: AppPaths | None = None) -> 
     tmp = env_path.with_suffix(".env.tmp")
     tmp.write_bytes(("\n".join(lines).rstrip() + "\n").encode("utf-8"))
     os.replace(tmp, env_path)
+    restrict_secret_file_permissions(env_path)
     return env_path
 
 

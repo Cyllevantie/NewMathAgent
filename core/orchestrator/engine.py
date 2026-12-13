@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
+import threading
 from pathlib import Path
 from typing import Any, Callable, Iterable
+
+logger = logging.getLogger(__name__)
 
 from core.context.digest import build_unit_digest, load_unit_digest, save_unit_digest
 from core.context.handoff import build_handoff_packet, save_handoff_packet
@@ -14,6 +18,7 @@ from core.context.pin_anchors import refresh_pin_anchors
 from core.context.prompt_builder import assemble_unit_prompt
 from core.context.telemetry import TelemetryStore
 from core.contracts.app_paths import AppPaths
+from core.contracts.state_io import load_validated_json
 from core.contracts.schemas import (
     ConfirmMode,
     DecisionsLedger,
@@ -33,9 +38,10 @@ from core.orchestrator.gates import (
     run_mechanical_gate,
 )
 from core.orchestrator.ledger import UnitLedger
-from core.orchestrator.lifecycle import UnitExecution, UnitExecutionResult
+from core.orchestrator.lifecycle import UnitCancelledError, UnitExecution, UnitExecutionResult
 from core.orchestrator.message_bus import MAX_ALLOWED_ROUNDS, MessageBus
 from core.orchestrator.recovery import choose_recovery_level, detect_rapid_refill
+from core.orchestrator.run_lock import WorkspaceBusyError, WorkspaceRunLock
 from core.orchestrator.session_registry import SessionRegistry
 from core.orchestrator.upstream_guard import UpstreamGuard
 from core.runner.profile_router import ResolvedUnitRoute, resolve_unit_route
@@ -43,6 +49,7 @@ from core.runner.provider_credentials import (
     CredentialScopeError as StoredCredentialScopeError,
     resolve_route_credential,
 )
+from core.runner.task_registry import TaskRegistry, terminate_pid_tree
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
 from core.workspace.paths import WorkspacePaths
 from lib.delivery import checks as delivery_checks
@@ -74,6 +81,10 @@ class OrchestratorEngine:
         turn_executor: TurnExecutor | None = None,
         gate_runner: Callable[..., MechanicalGateResult] | None = None,
         event_publisher: EventPublisher | None = None,
+        cancel_event: threading.Event | None = None,
+        on_process_start: Callable[[int], None] | None = None,
+        on_process_exit: Callable[[int], None] | None = None,
+        run_lock: WorkspaceRunLock | None = None,
     ) -> None:
         self.ws = ws
         self._run_id = ""
@@ -85,6 +96,12 @@ class OrchestratorEngine:
         self._turn_executor = turn_executor
         self._gate_runner = gate_runner or run_mechanical_gate
         self._publish = event_publisher
+        self.cancel_event = cancel_event or threading.Event()
+        self._external_on_process_start = on_process_start
+        self._external_on_process_exit = on_process_exit
+        self._run_lock = run_lock
+        self._pid_lock = threading.Lock()
+        self._active_pids: set[int] = set()
 
         self.dep_graph = DepGraphManager(ws)
         self.guard = UpstreamGuard(ws)
@@ -100,19 +117,76 @@ class OrchestratorEngine:
             runner=runner,
             turn_executor=turn_executor,
             telemetry=self.telemetry,
+            cancel_event=self.cancel_event,
+            on_process_start=self._register_child_pid,
+            on_process_exit=self._unregister_child_pid,
         )
+
+    def _register_child_pid(self, pid: int) -> None:
+        if pid <= 0:
+            return
+        with self._pid_lock:
+            self._active_pids.add(pid)
+        if self._run_lock is not None:
+            self._run_lock.add_child_pid(pid)
+        if self._external_on_process_start is not None:
+            self._external_on_process_start(pid)
+
+    def _unregister_child_pid(self, pid: int) -> None:
+        with self._pid_lock:
+            self._active_pids.discard(pid)
+        if self._run_lock is not None:
+            self._run_lock.remove_child_pid(pid)
+        if self._external_on_process_exit is not None:
+            self._external_on_process_exit(pid)
+
+    def _ensure_not_running_in_ledger(self) -> None:
+        running = [u for u, cp in self.ledger.load().units.items() if cp.status == "running"]
+        if running:
+            raise WorkspaceBusyError(
+                f"检测到上次任务未正常收尾（运行中单元：{', '.join(sorted(running))}），请先执行取消/清理后再启动。",
+                stale=True,
+            )
+
+    def is_cancelled(self) -> bool:
+        """Return True when cancellation has been requested for this engine instance."""
+        return self.cancel_event.is_set()
+
+    def _check_cancelled(self) -> None:
+        if self.cancel_event.is_set():
+            raise UnitCancelledError("任务已取消")
+
+    def cancel(self) -> list[int]:
+        """Signal cancellation, terminate all tracked child process trees and workspace bg tasks."""
+        self.cancel_event.set()
+        with self._pid_lock:
+            pids = sorted(self._active_pids)
+        for pid in pids:
+            terminate_pid_tree(pid)
+        bg_dir = self.ws.tmp_dir / "bg_tasks"
+        if (bg_dir / "registry.json").is_file():
+            TaskRegistry(bg_dir).kill_all_running()
+        return pids
+
+    def _invoke_gate(self, unit: UnitId, *, phase: str | None) -> MechanicalGateResult:
+        if self._gate_runner is run_mechanical_gate:
+            return run_mechanical_gate(
+                self.ws,
+                unit,
+                app_paths=self.app_paths,
+                phase=phase,
+                cancel_event=self.cancel_event,
+                on_process_start=self._register_child_pid,
+                on_process_exit=self._unregister_child_pid,
+            )
+        return self._gate_runner(self.ws, unit, app_paths=self.app_paths, phase=phase)
 
     def _emit(self, event_type: str, payload: dict[str, Any]) -> None:
         if self._publish is not None:
             self._publish(self.project_id, event_type, {"timestamp": utc_now_iso(), **payload})
 
     def _load_decisions(self) -> DecisionsLedger:
-        if not self.ws.decisions_json.is_file():
-            return DecisionsLedger()
-        try:
-            return DecisionsLedger.model_validate_json(self.ws.decisions_json.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return DecisionsLedger()
+        return load_validated_json(self.ws.decisions_json, DecisionsLedger, default_factory=DecisionsLedger)
 
     def _load_skill_text(self, unit: UnitId) -> str:
         skill_path = self.app_paths.skills_dir / _SKILL_DIR_BY_UNIT[unit] / "SKILL.md"
@@ -235,6 +309,9 @@ class OrchestratorEngine:
                     mcp_servers=mcp_servers,
                     proxy=self.profile.proxy,
                     on_event=on_event,
+                    cancel_event=self.cancel_event,
+                    on_process_start=self._register_child_pid,
+                    on_process_exit=self._unregister_child_pid,
                 )
             else:
                 turn = runner.run_turn(
@@ -245,6 +322,9 @@ class OrchestratorEngine:
                     mcp_servers=mcp_servers,
                     proxy=self.profile.proxy,
                     on_event=on_event,
+                    cancel_event=self.cancel_event,
+                    on_process_start=self._register_child_pid,
+                    on_process_exit=self._unregister_child_pid,
                 )
 
         if turn.session_id:
@@ -388,6 +468,7 @@ class OrchestratorEngine:
             self._emit("deliverables_packaged", payload)
             return payload
         except Exception as exc:
+            logger.exception("Deliverable packaging failed for project %s", self.project_id)
             payload = {"ok": False, "error": str(exc), "ai_statement_mode": ai_mode}
             self._emit("deliverables_packaged", payload)
             return payload
@@ -443,8 +524,21 @@ class OrchestratorEngine:
         skip_ai_judges: bool = False,
     ) -> UnitExecutionResult:
         """Execute one unit through its full guarded, gated, and judged lifecycle."""
-        attempt = UnitExecution(self, unit, confirm_mode, focus_scope, task_instruction, skip_ai_judges)
-        return attempt.run(force, locked_paths)
+        owns_lock = self._run_lock is None
+        lock = self._run_lock or WorkspaceRunLock(self.ws, unit=unit)
+        if owns_lock:
+            lock.acquire()
+            self._run_lock = lock
+        else:
+            lock.set_unit(unit)
+        try:
+            self._ensure_not_running_in_ledger()
+            attempt = UnitExecution(self, unit, confirm_mode, focus_scope, task_instruction, skip_ai_judges)
+            return attempt.run(force, locked_paths)
+        finally:
+            if owns_lock:
+                self._run_lock = None
+                lock.release()
 
     def confirm_unit(self, unit: UnitId, *, approved: bool = True, notes: str = "") -> dict[str, Any]:
         """Approve or reject a paused U1/U2 confirmation card."""
@@ -475,11 +569,25 @@ class OrchestratorEngine:
         skip_ai_judges: bool = False,
     ) -> list[UnitExecutionResult]:
         """Run U1..U5 sequentially starting at start_unit, pausing on confirmation or failure."""
-        start_idx = UNIT_ORDER.index(start_unit)
-        outcomes: list[UnitExecutionResult] = []
-        for unit in UNIT_ORDER[start_idx:]:
-            res = self.run_unit(unit, confirm_mode=confirm_mode, skip_ai_judges=skip_ai_judges)
-            outcomes.append(res)
-            if res.status not in ("passed", "skipped"):
-                break
-        return outcomes
+        owns_lock = self._run_lock is None
+        lock = self._run_lock or WorkspaceRunLock(self.ws, unit=start_unit)
+        if owns_lock:
+            lock.acquire()
+            self._run_lock = lock
+        try:
+            self._ensure_not_running_in_ledger()
+            start_idx = UNIT_ORDER.index(start_unit)
+            outcomes: list[UnitExecutionResult] = []
+            for unit in UNIT_ORDER[start_idx:]:
+                if self.is_cancelled():
+                    break
+                lock.set_unit(unit)
+                res = self.run_unit(unit, confirm_mode=confirm_mode, skip_ai_judges=skip_ai_judges)
+                outcomes.append(res)
+                if res.status not in ("passed", "skipped"):
+                    break
+            return outcomes
+        finally:
+            if owns_lock:
+                self._run_lock = None
+                lock.release()

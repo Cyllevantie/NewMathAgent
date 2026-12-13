@@ -89,7 +89,7 @@ export interface WorkspaceDetailResponse {
 
 export interface UnitCheckpoint {
   unit: string;
-  status: "pending" | "running" | "paused_confirm" | "passed" | "failed" | "unavailable";
+  status: "pending" | "running" | "paused_confirm" | "passed" | "failed" | "unavailable" | "cancelled";
   gate_verdict: string;
   judge_verdict: string;
   confirm_approved: boolean;

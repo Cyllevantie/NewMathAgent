@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import os
 import re
 from dataclasses import dataclass
@@ -16,6 +17,8 @@ from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, ProxyConfig
 from core.runner.provider_scope import provider_credential_scope
 from core.runner.provider_credentials import read_provider_credential
+
+logger = logging.getLogger(__name__)
 
 _DEFAULT_TIMEOUT_S = 35.0
 _JSON_BLOCK_RE = re.compile(r"\{[\s\S]*\}")
@@ -334,6 +337,7 @@ def review_image_with_vision(
             return _call_anthropic_vision(cfg, image_b64, prompt, client=http_client)
         return _call_openai_vision(cfg, image_b64, prompt, client=http_client)
     except Exception as exc:
+        logger.exception("Vision review request failed for %s", png_path.name)
         return 2, [{"code": "vision_request_error", "severity": "info", "description": f"Vision review unavailable: {type(exc).__name__}"}]
 
 

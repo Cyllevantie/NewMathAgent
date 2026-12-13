@@ -19,7 +19,7 @@ APP_ROOT = Path(__file__).resolve().parents[1]
 if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
 
-from api.local_access import require_loopback_bind
+from api.local_access import require_loopback_bind, require_single_worker
 
 
 def _has_runtime_deps() -> bool:
@@ -76,11 +76,11 @@ def _port_is_open(host: str, port: int) -> bool:
 
 def _health_ok(url: str) -> bool:
     try:
-        with urllib.request.urlopen(f"{url}/api/health", timeout=1.5) as resp:
+        with urllib.request.urlopen(f"{url}/api/health/ready", timeout=1.5) as resp:
             if resp.status != 200:
                 return False
             data = json.loads(resp.read().decode("utf-8", errors="replace"))
-            return isinstance(data, dict) and data.get("status") == "ok"
+            return isinstance(data, dict) and data.get("status") == "ok" and data.get("ready") is True
     except Exception:
         return False
 
@@ -116,6 +116,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="NewMathAgent 一键启动器")
     ap.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1）")
     ap.add_argument("--port", type=int, default=8000, help="首选端口（默认 8000，占用时自动顺延）")
+    ap.add_argument("--workers", type=int, default=1, help="工作进程数（仅支持单进程 1）")
     ap.add_argument("--no-browser", action="store_true", help="仅启动服务，不自动打开浏览器")
     ap.add_argument("--doctor", action="store_true", help="仅运行环境诊断后退出")
     ap.add_argument("--check-only", action="store_true", help="检查依赖与端口可用性后退出")
@@ -131,6 +132,7 @@ def main(argv: list[str] | None = None) -> int:
         return doctor_main([])
     try:
         args.host = require_loopback_bind(args.host)
+        require_single_worker(args.workers)
     except ValueError as exc:
         print(str(exc))
         return 2
@@ -172,8 +174,11 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         import uvicorn
+        from api.app import create_app
 
-        uvicorn.run("api.app:app", host=args.host, port=port, log_level="info")
+        os.environ["NMA_PORT"] = str(port)
+        application = create_app(service_port=port)
+        uvicorn.run(application, host=args.host, port=port, log_level="info")
     except KeyboardInterrupt:
         print("\n服务已停止。")
     finally:

@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import sys
 import threading
+
+logger = logging.getLogger(__name__)
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Iterable
@@ -123,6 +126,7 @@ class MCPBridgeServer:
                 else:
                     raw = spec.handler(self.ctx, arguments)
             except Exception as exc:
+                logger.exception("MCP tool %s failed for unit %s", spec.name, self.unit)
                 return json_result(
                     {"ok": False, "tool": spec.name, "error": f"{exc.__class__.__name__}: {exc}"},
                     is_error=True,

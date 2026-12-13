@@ -61,17 +61,67 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from lib import check_coverage
 from lib.paper_checks import content_issues
+from lib.validators.skeleton_tex import (
+    BLOCKS_REL,
+    HEADING_RE,
+    LEVELS,
+    PAPER_SECTIONS_REL,
+    SECTION_SPLIT_RE,
+    TABLE_NUM_RE,
+    TEMPLATES_REL,
+    THREELINE_RE,
+    _TABLE_BEGIN_RE,
+    _TABLE_END_RE,
+    _balanced,
+    _cell_text,
+    _column_count,
+    _norm_spec,
+    _prose_chars,
+    _prose_len,
+    _strip_comment,
+    _table_blocks,
+    _table_num,
+    _table_rows,
+    _table_units,
+    _three_line_units,
+    headings_of,
+    items_of,
+)
+from lib.validators.skeleton_wording import (
+    ABSTRACT_LIMIT_RE,
+    ATTACHMENT_RESTATEMENT_WORDS,
+    ATTACHMENT_WORDS,
+    IMPLEMENTATION_WORDS,
+    JARGON_PHRASES,
+    META_WORDS,
+    QUOTE_RE,
+    SCOPE_META_PATTERNS,
+    _ABSTRACT_ABSENCE_RE,
+    _ABSTRACT_UNCERTAIN_RE,
+    _ALLOWED_PAREN_UNITS,
+    _BANNED_AUDIT_PARENS,
+    _CROSS_REF_PAREN_RE,
+    _EXPLANATORY_PREFIX_RE,
+    _META_DOMAIN_ALLOW,
+    _NUMERIC_UNIT_RE,
+    _PAREN_CONTENT_RE,
+    _abstract_context,
+    _abstract_limit_problems,
+    _abstract_result_context,
+    _attachment_word_problems,
+    _implementation_word_problems,
+    _jargon_phrase_problems,
+    _meta_word_problems,
+    _nested_cell_problems,
+    _paren_is_explanatory,
+    _topic_label_problems,
+    _wording_problems,
+)
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
     pass
 
-TEMPLATES_REL = "templates"
-PAPER_SECTIONS_REL = "paper/sections"
-BLOCKS_REL = "paper/blocks"
-# 六种标准标题：section / subsection / subsubsection（含带星号的不编号变体）
-HEADING_RE = re.compile(r"\\(section|subsection|subsubsection)\*?\{")
-LEVELS = {"section": 1, "subsection": 2, "subsubsection": 3}
 # `3_assumptions.tex` 的每一条：模板说「篇幅上限：一页；条数 3--5 条（最多 5 条），每条不长」。
 ASSUMPTIONS_FILE = "3_assumptions.tex"
 ASSUMPTION_MIN, ASSUMPTION_MAX = 3, 6      # 模型假设 3–6 条（通常 3–5 条）
@@ -92,74 +142,6 @@ ANALYSIS_INNO_MAX_LINES = 6
 ANALYSIS_INNO_CHARS_FAIL = ANALYSIS_PER_LINE * ANALYSIS_INNO_MAX_LINES
 ANALYSIS_INNO_MIN_LINES = 3
 ANALYSIS_INNO_CHARS_MIN = ANALYSIS_PER_LINE * ANALYSIS_INNO_MIN_LINES
-
-
-def _strip_comment(line):
-    """去掉 LaTeX 行内注释 —— 骨架的约束全写在注释里，但它们不是标题。"""
-    out, i = [], 0
-    while i < len(line):
-        if line[i] == "%" and (i == 0 or line[i - 1] != "\\"):
-            break
-        out.append(line[i])
-        i += 1
-    return "".join(out)
-
-
-def _prose_len(text):
-    """一把尺子：去掉注释与 LaTeX 命令后数**字**（汉字、数字、拉丁词各算一个字符）。
-
-    假设节（每条 ≤200 字）与问题分析节（全节 ≤1480 字）共用它 —— 阈值之所以能写成
-    "页"，靠的是一份**页↔字**换算（见 `ANALYSIS_CHARS_PER_PAGE`：989 字/页）。
-    """
-    text = "\n".join(_strip_comment(l) for l in text.splitlines())
-    text = re.sub(r"\\[a-zA-Z]+\*?(\[[^\]]*\])?(\{[^{}]*\})*", "", text)
-    return len(re.sub(r"[\s${}\\]", "", text))
-
-
-def _balanced(text, start):
-    """从 `{` 后取到配对的 `}`（标题里会有 `\\textbf{}` 这类嵌套）。"""
-    depth, i, out = 1, start, []
-    while i < len(text):
-        ch = text[i]
-        if ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                return "".join(out)
-        out.append(ch)
-        i += 1
-    return "".join(out)
-
-
-def headings_of(path):
-    """一个 .tex 文件里的标题序列：[(层级, 标题原文)]，按出现顺序。"""
-    try:
-        text = path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return []
-    text = "\n".join(_strip_comment(l) for l in text.splitlines())
-    out, pos = [], 0
-    while True:
-        m = HEADING_RE.search(text, pos)
-        if not m:
-            break
-        title = _balanced(text, m.end()).strip()
-        out.append((LEVELS[m.group(1)], re.sub(r"\s+", " ", title)))
-        pos = m.end()
-    return out
-
-
-def items_of(path):
-    """`\\item` 的正文（已去注释、去空白），用于「条数 3–5（最多 5 条）、每条不长」。"""
-    try:
-        text = path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return []
-    text = "\n".join(_strip_comment(l) for l in text.splitlines())
-    heads = [m.start() for m in re.finditer(r"\\item\b", text)]
-    return [re.sub(r"\s+", " ", text[a:b]).strip()
-            for a, b in zip(heads, heads[1:] + [len(text)])]
 
 
 def _skeletons(root):
@@ -629,91 +611,7 @@ SYMBOLS_FILE_RE = re.compile(r"^\d+_symbols?\.tex$")
 # 允许「无量纲」这个中文特例。含义列里整段括号只有这种内容 = 单位本该另立一列。
 _UNIT_ONLY_RE = re.compile(r"^(?:无量纲|[A-Za-z0-9/^.\-\\{}$\u00b7,; ]+)$")
 _PAREN_RE = re.compile(r"（([^（）]*)）")
-_TABLE_BEGIN_RE = re.compile(r"\\begin\{(longtable|tabular)\}")
-_TABLE_END_RE = re.compile(r"\\end\{(longtable|tabular)\}")
-
-
-def _table_blocks(text):
-    """取出所有 `longtable`/`tabular` 环境的**列格式**、**表体文本**与**在原文中的位置**。"""
-    out, pos = [], 0
-    while True:
-        m = _TABLE_BEGIN_RE.search(text, pos)
-        if not m:
-            return out
-        # m.end() 指向列格式的 `{`，其内容由 _balanced 取出（列型如 L{0.19\textwidth} 会嵌套）
-        spec = _balanced(text, m.end() + 1)
-        body_start = m.end() + len(spec) + 2          # 跳过 `{colspec}`
-        end = _TABLE_END_RE.search(text, body_start)
-        if not end:
-            return out
-        body = text[body_start:end.start()]
-        # 表体里的子环境（如 aligned）会带 `&`，先整体拿掉避免污染列计数
-        body = re.sub(r"\\begin\{[^}]*\}.*?\\end\{[^}]*\}", "", body, flags=re.S)
-        body = body.replace(r"\&", "\x00")
-        for rule in (r"\endfirsthead", r"\endhead", r"\endfoot", r"\endlastfoot",
-                     r"\toprule", r"\midrule", r"\bottomrule", r"\addlinespace"):
-            body = body.replace(rule, "")
-        out.append((spec, body, m.start(), end.end()))
-        pos = end.end()
-
-
-def _cell_text(cell):
-    """一格里的可见文字：去掉 `\\textbf{}` 这类命令，只留内容（`\\textbf{符号}` → `符号`）。"""
-    out = re.sub(r"\\[a-zA-Z]+\*?", "", cell)
-    return re.sub(r"\s+", "", out).strip("{}").strip()
-
-
-def _table_rows(body):
-    """按 `\\\\` 切行，保留含 `&` 的那些；单元格原文已还原 `\\&`。"""
-    rows = []
-    for seg in body.split(r"\\"):
-        seg = seg.strip()
-        if "&" not in seg:
-            continue
-        rows.append([c.replace("\x00", r"\&").strip() for c in seg.split("&")])
-    return rows
-
-
-def _column_count(spec):
-    """列格式里数出列数：`@{}`/`|`/`>{\\raggedright}` 不是列；`L{0.19\\textwidth}`/`p{2cm}` 各算一列。"""
-    n, i = 0, 0
-    while i < len(spec):
-        ch = spec[i]
-        if ch in "lcrXpmbLCR":
-            n += 1
-            i += 1
-            if i < len(spec) and spec[i] == "{":      # 带参列型：`{...}` 是列宽，不是列
-                i += len(_balanced(spec, i + 1)) + 2
-        elif ch in ">|@!":                            # 前置修饰 `@{}`、`>{\raggedright...}`
-            if i + 1 < len(spec) and spec[i + 1] == "{":
-                i += len(_balanced(spec, i + 2)) + 3  # 跳过 `X{内容}`
-            else:
-                i += 1
-        else:
-            i += 1
-    return n
-
-
-# 标题下、第一个环境之前，允许 1–2 句符号/量纲约定导语（≤65 字散文），
-# 仍拦截大段背景/元话语总述。
 PROSE_HEAD_MAX = 65
-
-
-def _prose_chars(text):
-    """只数**散文**字数：去掉 LaTeX 命令/花括号骨架/可选参数后剩下的中日韩文字。
-
-    为什么必须这么数：`4_symbols.tex` 的表**必须**把
-      `\\setlength{\\LTleft}{\\fill}`、居中表题行 `{\\centering…}`、`\\nopagebreak`、`\\vspace`
-      放在 `\\begin{longtable}` **之前**（表题放进表内会被压成 5.5pt，见模板注释），删不掉。
-      按"非注释行**总字数** > 40"判 ⇒ **按模板写的任何一份都判不过**（模板自己就 297 字，
-      逐字都是排版代码），既误报，又会让人去删表题/间距补丁
-      （那会把符号表压坏）。改成只数散文之后：真有一段总述 ⇒ 照样报；只有排版代码 ⇒ 不报。
-    """
-    t = re.sub(r"\\[A-Za-z@]+\*?", " ", text)        # \command / \command*
-    t = re.sub(r"\[[^\]]*\]", " ", t)                # [可选参数]
-    t = re.sub(r"[{}$&_^~]", " ", t)                 # 骨架与数学上下标
-    t = re.sub(r"\d+(?:\.\d+)?", " ", t)             # 数字（表号、字号）不算散文
-    return "".join(re.findall(r"[\u4e00-\u9fff][\u4e00-\u9fff，。；：、（）《》…—·]*", t))
 
 
 def _symbols_problems(root):
@@ -781,88 +679,6 @@ def _symbols_problems(root):
     return problems
 
 
-THREELINE_RE = re.compile(r"\\threelinetable")
-TABLE_NUM_RE = re.compile(r"表\s*\d+")
-SECTION_SPLIT_RE = re.compile(r"\\(?:sub)*section\*?\{")
-
-
-def _three_line_units(text):
-    """`\\threelinetable{表题}{列格式}{表头}{表体}` 调用 → 表单元。
-
-    这是本项目**最常用的建表方式**，它产出 `center` + `tabular`、**没有浮动体**，
-    所以只扫 `\\begin{table}` 会整片漏掉（正文里 `table` 浮动体可能一个都没有，
-    全靠这个宏）。
-    """
-    out = []
-    for m in THREELINE_RE.finditer(text):
-        i = m.end()
-        groups = []
-        for _ in range(4):
-            while i < len(text) and text[i] in " \t\r\n":
-                i += 1
-            if i >= len(text) or text[i] != "{":
-                break
-            g = _balanced(text, i + 1)
-            groups.append(g)
-            i += len(g) + 2
-        if len(groups) == 4:
-            # 行数要按「表头 + 表体」算：宏把表头单独当第 3 个参数，而手写的 tabular
-            # 把表头写在体内 —— 只数表体的话，宏建的表永远比手写的少一行，两者比不到一起。
-            nrows = len([r for r in _table_rows(groups[2]) + _table_rows(groups[3])
-                         if len(r) > 1])
-            out.append({"start": m.start(), "end": i, "specs": [groups[1].strip()],
-                        "rows": [nrows]})
-    return out
-
-
-def _table_units(text):
-    """按文档顺序列出所有**表单元**：`table` 浮动体 / `\\threelinetable` / 裸 tabular。
-
-    每单元给出内含的 tabular 列格式与数据行数。含 **两张** tabular 的浮动体
-    （即已经用 minipage 并排过的）也算一个单元，但 `len(specs) > 1` 会让并排判断跳过它。
-    """
-    masked, units = list(text), []
-    for m in re.finditer(r"\\begin\{table\}[\s\S]*?\\end\{table\}", text):
-        specs, rows = [], []
-        for spec, body, _, _ in _table_blocks(m.group(0)):
-            specs.append(spec)
-            rows.append(len([r for r in _table_rows(body) if len(r) > 1]))
-        units.append({"start": m.start(), "end": m.end(), "specs": specs, "rows": rows})
-        for i in range(m.start(), m.end()):
-            masked[i] = " "                   # 挖掉，免得下面的裸 tabular 重复计数
-    for u in _three_line_units(text):
-        units.append(u)
-        for i in range(u["start"], min(u["end"], len(masked))):
-            masked[i] = " "
-    holey = "".join(masked)
-    for spec, body, a, b in _table_blocks(holey):
-        units.append({"start": a, "end": b, "specs": [spec],
-                      "rows": [len([r for r in _table_rows(body) if len(r) > 1])]})
-    return sorted(units, key=lambda u: u["start"])
-
-
-def _norm_spec(spec):
-    """列格式归一，只为了让**写法不同、含义相同**的两种列格式能比到一起。
-
-    - `@{}` 只影响边缘留白，去掉；
-    - `*{5}{c}` 与 `ccccc` 是同一件事，展开；
-    - `\\threelinetable` 惯写 `@{}c*{5}{c}@{}`，而手写的 `tabular` 常写 `cccccc` ——
-      不归一的话，「宏建的表」与「手写的表」永远比不到一起。
-    """
-    s = re.sub(r"\s+", "", spec)
-    s = s.replace("@{}", "")
-    while True:
-        m = re.search(r"\*\{(\d+)\}\{([^{}]*)\}", s)
-        if not m:
-            return s
-        s = s[:m.start()] + m.group(2) * int(m.group(1)) + s[m.end():]
-
-
-def _table_num(blk):
-    m = TABLE_NUM_RE.search(blk)
-    return m.group(0).replace(" ", "") if m else "（无表号）"
-
-
 def _table_pairing_problems(root):
     """两张**同构**的表各自独占一处 → 该并排（两个 `papertablehalf` 装进一个 `table`）。
 
@@ -898,473 +714,6 @@ def _table_pairing_problems(root):
                 f"{_table_num(text[b['start']:b['end']])} **列结构与行数完全相同**，"
                 f"却各占一处 —— 这是同一张网格的两种量，应**并排**放进同一个 `table`"
                 f"（两个 `papertablehalf` 环境、中间 `\\hfill`），可省约一页高度")
-    return problems
-
-
-# 禁止直角引号「」『』；放行标准中文弯引号“...”及 LaTeX 重音 \"a。
-QUOTE_RE = re.compile(r'[「」『』]')
-# 解释型括号：仅拦截审计/台账标签与长解释分句括号；放行子图 (a)/(b)、短范围 (0～1)、
-# 短交叉引用 (见图 3) 及 ≤10 字的简洁学术括号。
-_PAREN_CONTENT_RE = re.compile(r"（([^（）]*)）")
-_ALLOWED_PAREN_UNITS = {"无量纲", "细胞级", "列级", "行级", "记录级", "个体级", "样本级"}
-_NUMERIC_UNIT_RE = re.compile(r"\d+\s*(?:维|个|块|次|组|折|类|种|档|%|％)")
-_BANNED_AUDIT_PARENS = {"主", "主方案", "主答案", "对照", "对照档", "主档", "交付档"}
-_EXPLANATORY_PREFIX_RE = re.compile(
-    r"^(?:平均|按|若|即|仅|含|不含|其中|而非|一律|只在|问题[一二三四1-4]|单位[：:])"
-)
-_CROSS_REF_PAREN_RE = re.compile(
-    r"^(?:见|详见|参见|如)?(?:图|表|式|公式|第\s*\d+(?:\.\d+)*\s*节|附录|附表|附图)\s*[A-Za-z0-9.()\-]+$|^下同$"
-)
-
-
-def _paren_is_explanatory(body: str) -> bool:
-    """True = 这个全角括号属于审计标签或冗长解释分句，应删除/改写。"""
-    body = body.strip()
-    if not body:
-        return False
-    if re.fullmatch(r"(?:附录|附表|附图)\s*[A-Za-z0-9.]+", body):
-        return False
-    if body in _ALLOWED_PAREN_UNITS:
-        return False
-    if re.fullmatch(r"[A-Za-z]", body):       # 允许 （a）/（b）/（h） 子图与单位符号
-        return False
-    if _CROSS_REF_PAREN_RE.fullmatch(body):   # 允许 （见图 3）/（详见 5.2 节）/（下同）
-        return False
-    if not re.search(r"[\u4e00-\u9fff]", body):
-        # 允许纯数字、公式、单位、缩写与数值范围（0～1）、（10%–20%）
-        return False
-    if _NUMERIC_UNIT_RE.fullmatch(body):
-        return False
-    if body in _BANNED_AUDIT_PARENS or _EXPLANATORY_PREFIX_RE.search(body):
-        return True
-    if any(ch in body for ch in "，；。") or re.search(r"而非|一律|只在|档$", body):
-        return True
-    return len(body) > 10
-
-
-def _topic_label_problems(root):
-    """段首加粗标签**不许以句号收尾**。
-
-    反例：「6.1 这里 守恒校核。网格与步长收敛。离散化误差的量化。——」这类每段开头的
-    没用的总结句。
-
-    规则出处：`skills/9Paper-writing/SKILL.md` 的「段落不要用『（一）……。』这种概括句开头」——
-    括号编号换掉之后，终止符只给了**举例**（正例 `\\textbf{时间方向的离散误差：}`、
-    反例 `\\textbf{（一）不是刀刃解。}`）；只抓"段首加粗"这个形态、**不把句号当违规信号**
-    就会漏掉。
-    判据（零误报）：段落（空行分隔）去掉前导空白后以 `\\textbf{...}` / `\\emph{...}` 开头，
-    且大括号内**最后一个字符是全角句号 `。`** ⇒ 报。冒号收尾放行、无标签放行。
-    """
-    d = Path(root) / PAPER_SECTIONS_REL
-    if not d.is_dir():
-        return []
-    lead = re.compile(r"^\s*\\(?:textbf|emph)\{([^{}]{1,40})\}")
-    para_lead = re.compile(r"\\(?:paragraph|subparagraph)\s*\{")
-    hits = []
-    for p in sorted(d.glob("*.tex")):
-        raw_lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
-        text = "\n".join(_strip_comment(l) for l in raw_lines)
-        for n, raw in enumerate(raw_lines, 1):
-            if para_lead.search(_strip_comment(raw)):
-                hits.append(
-                    f"{p.name}:{n}: 正文用了 `\\paragraph{{...}}`/`\\subparagraph{{...}}` "
-                    f"段首标签 —— 直接进入内容，不写总结标签；"
-                    f"要分段用空行，要层级用模板给定的 `\\subsubsection`")
-        for para in text.split("\n\n"):
-            m = lead.match(para)
-            if m and m.group(1).rstrip().endswith("。"):
-                hits.append(f"{p.name}: 段首标签以句号收尾 —— 「{m.group(1)}」"
-                            f"（段首标签用名词短语 + 全角冒号，"
-                            f"句号收尾的就是被禁的「总结的一句话」）")
-    return hits
-
-
-def _nested_cell_problems(root):
-    """表格源码里 `\\begin{tabular}` 的嵌套深度必须 = 1（**格内不许再套 tabular**）。
-
-    格内嵌套 tabular 不带位置参数时，会在行的基线上**竖直居中** ⇒
-    同行数据落在两行中间（表 6 偏 8.58pt、表 7 偏 8.58pt，正常行距 18.x pt），
-    看上去就是「合并表头下面那一排数字不对齐」。唯一正确写法是带 `[t]`（或模板宏 `\\twolinecell`）。
-    """
-    d = Path(root) / PAPER_SECTIONS_REL
-    if not d.is_dir():
-        return []
-    problems = []
-    for p in sorted(d.glob("*.tex")):
-        depth = 0
-        for n, raw in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            line = _strip_comment(raw)
-            for m in re.finditer(
-                    r"\\(begin|end)\{(?:tabular|longtable|tabularx)\}(\[[^\]]*\])?",
-                    line):
-                if m.group(1) == "end":
-                    depth = max(0, depth - 1)
-                    continue
-                if depth >= 1 and (m.group(2) or "").replace(" ", "") != "[t]":
-                    problems.append(
-                        f"{p.name}:{n}: 表格里嵌套了第二层 tabular —— "
-                        f"改用模板宏 `\\twolinecell{{第一行}}{{第二行}}`（或带 `[t]` 的嵌套）"
-                        f"；不带位置参数的嵌套会在基线上竖直居中，把同行数据挤到两行中间 ✗")
-                depth += 1
-    return problems
-
-
-def _wording_problems(root):
-    """措辞两条硬规矩：**全文不出现引号**、**括号里不许写解释**。
-
-    两条都是**全文**口径。只报**非注释行**（注释里的例子不算），
-    每条给行号与原文，便于逐处改。
-
-    摘要也要扫：摘要住在 `paper/main.tex`、**不在**
-      `paper/sections/` 下。只扫 `paper/sections/` 的话，写在摘要里的
-      `（对照档）`/`（主档）` 这类解释型括号根本扫不到，判据等于没生效。
-      这里把 `main.tex` 一并纳入。
-    """
-    d = Path(root) / PAPER_SECTIONS_REL
-    files = list(sorted(d.glob("*.tex"))) if d.is_dir() else []
-    main_tex = Path(root) / "paper" / "main.tex"
-    if main_tex.is_file():
-        files.append(main_tex)
-    blocks = Path(root) / BLOCKS_REL
-    if blocks.is_dir():
-        files.extend(sorted(blocks.glob("*.tex")))
-    if not files:
-        return []
-    problems = []
-    for p in files:
-        quotes, parens = [], []
-        for n, raw in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            line = _strip_comment(raw)
-            if not line.strip():
-                continue
-            if QUOTE_RE.search(line):
-                quotes.append((n, line.strip()))
-            for m in _PAREN_CONTENT_RE.finditer(line):
-                if _paren_is_explanatory(m.group(1)):
-                    parens.append((n, m.group(0)))
-        if quotes:
-            shown = "；".join(f"L{n} {t[:34]}" for n, t in quotes[:3])
-            problems.append(
-                f"{p.name}: {len(quotes)} 处**直角引号**（禁止使用「」『』）—— "
-                f"要强调用粗体或标准弯引号，书名/文件题名用书名号。例：{shown}")
-        if parens:
-            shown = "；".join(f"L{n} {t}" for n, t in parens[:3])
-            problems.append(
-                f"{p.name}: {len(parens)} 处**解释型括号**（括号只放数字/误差、附录引用、"
-                f"单位/缩写；解释/限定/对比/点名一律不要）—— 例：{shown}")
-    return problems
-
-
-# 必要条件与帕累托权衡（代价是/代价为）不按负面词判定；明确的不足叙述仍需核对摘要职责。
-ABSTRACT_LIMIT_RE = re.compile(
-    r"主要局限|局限是|局限在于|局限性|缺点|不足之处|不足是|不足在于|"
-    r"样本量不足|数据量不足|数据不足|证据不足|未能完成|"
-    r"负面结果|负结果|失败"
-)
-_ABSTRACT_ABSENCE_RE = re.compile(
-    r"(?:无|没有|未(?:曾|发生|出现|观察到|发现)?|不(?:存在|曾))"
-    r"(?:任何|一例|一次)?$")
-_ABSTRACT_UNCERTAIN_RE = re.compile(
-    r"(?:尚未|未(?:能|曾)?|没有|不能|无法|难以|不)"
-    r"(?:充分|完全|明确)?(?:证明|证实|确认|验证|保证|说明|排除)|"
-    r"并非|并不|不是|不代表|不意味着")
-
-
-def _abstract_context(body: str, hit) -> tuple[str, str]:
-    """提取命中所在分句的前后文，去掉不改变语义的格式宏。"""
-    start = max(body.rfind(mark, 0, hit.start()) for mark in "。！？；;，,") + 1
-    ends = [body.find(mark, hit.end()) for mark in "。！？；;，,"]
-    end = min((pos for pos in ends if pos >= 0), default=len(body))
-    parts = [re.sub(r"\\ResultValue\s*\{[^{}]*\}", "[RESULT]", part)
-             for part in (body[start:hit.start()], body[hit.end():end])]
-    return tuple(re.sub(r"\\[A-Za-z]+\*?|[{}\s]", "", part) for part in parts)
-
-
-def _abstract_result_context(body: str, hit) -> bool:
-    """识别已陈述的不存在断言或数值指标；外层不确定不能作为成功证据。"""
-    prefix, suffix = _abstract_context(body, hit)
-    if hit.group(0) == "失败" and re.match(
-            r"(?:率|概率|次数|数量)(?:由|从|为|降至|降低至|低于|小于|不超过|达到|约为|控制在)"
-            r"(?:[+-]?\d+(?:\.\d+)?|\[RESULT\])", suffix):
-        return not _ABSTRACT_UNCERTAIN_RE.search(prefix + suffix)
-    absence = _ABSTRACT_ABSENCE_RE.search(prefix)
-    if absence is None:
-        return False
-    if _ABSTRACT_UNCERTAIN_RE.search(prefix[:absence.start()]):
-        return False
-    if (_ABSTRACT_UNCERTAIN_RE.search(suffix)
-            or re.search(r"不(?:成立|属实|正确)", suffix)):
-        return False
-    return True
-
-
-def _abstract_limit_problems(root):
-    """定位摘要中的明确不足叙述，保留必要条件与真实的无失败结果。"""
-    root = Path(root)
-    # 先找 blocks/abstract.tex；它若只是模板占位（没有 \abstractcn），再回落 main.tex。
-    # 只看"文件存在"会把旧稿里写在 main.tex 的摘要整段漏掉。
-    path = text = m = None
-    for cand in (root / "paper" / "blocks" / "abstract.tex",
-                 root / "paper" / "main.tex"):
-        if not cand.is_file():
-            continue
-        try:
-            raw = cand.read_text(encoding="utf-8-sig", errors="replace")
-        except OSError:
-            continue
-        found = re.search(r"\\abstractcn\s*\{", raw)
-        if found:
-            path, text, m = cand, raw, found
-            break
-    if path is None:
-        return []
-    raw_body = _balanced(text, m.end())
-    body = "\n".join(_strip_comment(line).ljust(len(line))
-                     for line in raw_body.splitlines())
-    found = []
-    seen = set()
-    for hit in ABSTRACT_LIMIT_RE.finditer(body):
-        phrase = hit.group(0)
-        if _abstract_result_context(body, hit):
-            continue
-        if phrase in seen:
-            continue
-        seen.add(phrase)
-        line = (text[:m.end()].count("\n")
-                + raw_body[:hit.start()].count("\n") + 1)
-        found.append(f"「{phrase}」L{line}")
-    if not found:
-        return []
-    return [f"{path.relative_to(root).as_posix()}: 摘要里出现局限/负面表述 "
-            f"{'；'.join(found[:6])} —— 摘要只写方法、结果、结论；"
-            f"笼统不足与内部流程问题移至第七节；影响主结果含义的条件须保留并核实，"
-            f"不能将未证明的无失败写成已验证成功"]
-
-
-# 正文不出现的内部流程/台账实现层话语（放行正常的 CSV/字段/代码溯源与求解器名）。
-IMPLEMENTATION_WORDS = (
-    "登记表", "只读", "存储底数", "transform_base",
-    "变量名", "工作流", "pipeline", "台账", "结果契约", "自检证据", "脚本分工",
-)
-
-
-def _implementation_word_problems(root):
-    """正文不写代码/实现层话语 —— 读者要的是列定义、存储形式、数据处理约定。"""
-    root = Path(root)
-    files = []
-    d = root / PAPER_SECTIONS_REL
-    if d.is_dir():
-        files.extend(sorted(d.glob("*.tex")))
-    blocks = root / BLOCKS_REL
-    if blocks.is_dir():
-        files.extend(sorted(blocks.glob("*.tex")))
-    main_tex = root / "paper" / "main.tex"
-    if main_tex.is_file():
-        files.append(main_tex)
-    problems = []
-    for p in files:
-        # A1 是支撑材料清单表；AI 说明按赛事要求写“代码调试”；参考文献条目
-        # 可以原样保留题名里的“代码/脚本”。这些都不是正文行文。
-        if p.name in {"A1_materials.tex", "materials_list.tex", "ai_statement.tex", "references.tex"}:
-            continue
-        hits, seen = [], set()
-        for n, raw in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            line = _strip_comment(raw)
-            for word in IMPLEMENTATION_WORDS:
-                if word in line and (n, word) not in seen:
-                    seen.add((n, word))
-                    hits.append((n, word, line.strip()))
-        if hits:
-            shown = "；".join(f"L{n} [{w}] {s[:42]}" for n, w, s in hits[:3])
-            problems.append(
-                f"{p.name}: 出现代码/实现层话语（{shown}）——正文改用"
-                f"「列定义表/列定义、共用、存储形式、数据准备、支撑材料表」等读者语言；"
-                f"不要把登记表/只读/存储底数/CSV/T0/字段/脚本/代码写进论文")
-    return problems
-
-
-# 建模阶段的内部流程/台账漏出词（放行正常的数学术语如“判据”“门槛”“有效位”“未舍入”）。
-META_WORDS = (
-    "软判据", "硬判据", "预注册", "预先声明", "同源", "主口径",
-    "审计", "门禁", "回执", "关卡", "降级放行", "披露项",
-    "复核记录", "脚本分工", "格式位",
-    "创新台账", "未跑项", "不宣称创新", "结果契约", "负控制",
-    "L0约定", "L0 约定", "由后续演示阶段产出", "未达要求",
-)
-# 项目交付/门禁/披露与题面元话术（放行正常的“数据缺失”“覆盖区间”“由问题X承载”“无需单独求解”）。
-SCOPE_META_PATTERNS = (
-    r"交付(?:窗口|范围|口径|件|要求|结果|物|包)",
-    r"提交(?:件|包|清单)|验收(?:报告|清单)?|门禁|回执|审计|复核记录|登记表|manifest|spec|结果文件|随附程序|结果追溯|逐项复核|项目(?:侧|层|流程)|工作流|管线|pipeline|脚本分工",
-    r"披露(?:性|项|对照|要求|说明)|接受并披露|豁免|waivers?",
-    r"(?:题面|附件)(?:提供|给出|只给|仅给|未给|没有给出|未给出)",
-)
-# 题目本身的实体“门槛”（门框高度/入口门槛）不是项目话术，按题目语言保留。
-_META_DOMAIN_ALLOW = {
-    "门槛": ("门框", "门槛高度", "入口门槛"),
-}
-
-
-def _meta_word_problems(root):
-    """正文不写建模阶段的软/硬判据、预注册等内部流程话语。"""
-    root = Path(root)
-    files = []
-    d = root / PAPER_SECTIONS_REL
-    if d.is_dir():
-        files.extend(sorted(d.glob("*.tex")))
-    blocks = root / BLOCKS_REL
-    if blocks.is_dir():
-        files.extend(sorted(blocks.glob("*.tex")))
-    main_tex = root / "paper" / "main.tex"
-    if main_tex.is_file():
-        files.append(main_tex)
-    problems = []
-    for p in files:
-        if p.name in {"A1_materials.tex", "materials_list.tex", "ai_statement.tex", "references.tex"}:
-            continue
-        hits = []
-        for n, raw in enumerate(
-                p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            line = _strip_comment(raw)
-            matched = [w for w in META_WORDS if w in line]
-            # 题目本身的实体门槛（门框高度/入口门槛）除外。
-            matched = [w for w in matched
-                       if not (w in _META_DOMAIN_ALLOW
-                               and any(x in line for x in _META_DOMAIN_ALLOW[w]))]
-            # `软判据` 命中时不要再报一遍子串 `判据`。
-            matched = [w for w in matched
-                       if not any(w != other and w in other for other in matched)]
-            for pattern in SCOPE_META_PATTERNS:
-                m = re.search(pattern, line)
-                if m:
-                    matched.append(m.group(0))
-            matched = list(dict.fromkeys(matched))
-            for word in matched:
-                hits.append((n, word, line.strip()))
-        if hits:
-            # 每个不同的词至少露一条：只截前 3 条时，`软判据` 可能被同页的
-            # 两个普通 `判据` 挤掉，写手就会漏改用户指的那一句。
-            shown_hits, seen_words = [], set()
-            for hit in hits:
-                if hit[1] not in seen_words:
-                    shown_hits.append(hit)
-                    seen_words.add(hit[1])
-            for hit in hits:
-                if hit not in shown_hits and len(shown_hits) < 6:
-                    shown_hits.append(hit)
-            shown = "；".join(f"L{n} [{w}] {s[:42]}" for n, w, s in shown_hits[:6])
-            problems.append(
-                f"{p.name}: 出现内部流程/判据/交付/披露/题面覆盖话语（{shown}）——"
-                f"项目/交付/披露话术直接删；数据只写建模输入与值，不写“题目给没给、覆盖到哪”；"
-                f"判据/门槛改“参考线/判定条件”，或直接报结果")
-    return problems
-
-
-# 模型判据的“合规/套阈值”口语：来自建模报告内部话术（例如
-# “作为描述性参照，不套绝对阈值判合规”）。正文应写“是否合格/是否达标/
-# 是否满足约束/缺陷不恶化”，不要用“判合规/缺陷合规/不合规”。
-# 只收窄到这些固定搭配，不误伤法律、监管语境里合法的“合规”单独用法。
-JARGON_PHRASES = (
-    (re.compile(r"判合规"), "判定是否合格"),
-    (re.compile(r"缺陷合规"), "缺陷约束满足情况 / 缺陷不恶化"),
-    (re.compile(r"不合规"), "不满足绝对阈值 / 已超阈"),
-    (re.compile(r"检出限合规"), "检出限达标"),
-    (re.compile(r"套[^。；，\n]{0,8}绝对阈值"), "按绝对阈值 / 以绝对阈值为标准"),
-)
-
-
-def _jargon_phrase_problems(root):
-    """正文不写“判合规/缺陷合规/不合规/套绝对阈值”这类模型判据口语。"""
-    root = Path(root)
-    files = []
-    d = root / PAPER_SECTIONS_REL
-    if d.is_dir():
-        files.extend(sorted(d.glob("*.tex")))
-    blocks = root / BLOCKS_REL
-    if blocks.is_dir():
-        files.extend(sorted(blocks.glob("*.tex")))
-    main_tex = root / "paper" / "main.tex"
-    if main_tex.is_file():
-        files.append(main_tex)
-    # 附录 A 也是提交文本；它单独编译，但同样不该出现“判合规/缺陷合规”口语。
-    app = root / "paper_appendix" / "sections"
-    if app.is_dir():
-        files.extend(sorted(app.glob("*.tex")))
-    problems = []
-    for p in files:
-        if p.name in {"A1_materials.tex", "materials_list.tex", "ai_statement.tex", "references.tex"}:
-            continue
-        hits = []
-        for n, raw in enumerate(
-                p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            line = _strip_comment(raw)
-            seen = set()
-            for rx, repl in JARGON_PHRASES:
-                m = rx.search(line)
-                if m and m.group(0) not in seen:
-                    seen.add(m.group(0))
-                    hits.append((n, m.group(0), repl, line.strip()))
-        if hits:
-            shown = "；".join(
-                f"L{n} [{phrase}]→{repl}（{s[:34]}）" for n, phrase, repl, s in hits[:6])
-            problems.append(
-                f"{p.name}: 出现模型判据口语（{shown}）——论文正文/附录不要写"
-                f"“判合规/缺陷合规/不合规/套绝对阈值”；改成"
-                f"“判定是否合格/是否达标/是否满足约束/缺陷不恶化/按绝对阈值”。")
-    return problems
-
-
-# 模板/内部表清单话术（允许正文正常溯源“附件 1（1.csv）”）。
-ATTACHMENT_WORDS = (
-    "空白模板", "已填写", "标准化评分表",
-    "主表", "阈值表",
-)
-# 问题重述里另禁“哪份表有什么”的目录式写法。
-ATTACHMENT_RESTATEMENT_WORDS = ("描述符表", "校准参考表")
-
-
-def _attachment_word_problems(root):
-    """正文不写附件/文件清单；问题重述里也不列“主表/描述符表/参考表”。"""
-    root = Path(root)
-    files = []
-    d = root / PAPER_SECTIONS_REL
-    if d.is_dir():
-        files.extend(sorted(d.glob("*.tex")))
-    blocks = root / BLOCKS_REL
-    if blocks.is_dir():
-        files.extend(sorted(blocks.glob("*.tex")))
-    main_tex = root / "paper" / "main.tex"
-    if main_tex.is_file():
-        files.append(main_tex)
-    problems = []
-    for p in files:
-        if p.name in {"A1_materials.tex", "materials_list.tex", "ai_statement.tex", "references.tex"}:
-            continue
-        words = list(ATTACHMENT_WORDS)
-        if p.name == "1_restatement.tex":
-            words += list(ATTACHMENT_RESTATEMENT_WORDS)
-        hits = []
-        for n, raw in enumerate(
-                p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            line = _strip_comment(raw)
-            for word in words:
-                if word in line:
-                    hits.append((n, word, line.strip()))
-        if hits:
-            # 每个不同的词至少露一条：1_restatement 里 `附件/主表` 在前面时，
-            # `描述符表/校准参考表` 不能被截掉。
-            shown_hits, seen_words = [], set()
-            for hit in hits:
-                if hit[1] not in seen_words:
-                    shown_hits.append(hit)
-                    seen_words.add(hit[1])
-            for hit in hits:
-                if hit not in shown_hits and len(shown_hits) < 8:
-                    shown_hits.append(hit)
-            shown = "；".join(f"L{n} [{w}] {s[:42]}" for n, w, s in shown_hits[:8])
-            problems.append(
-                f"{p.name}: 出现附件/文件清单话术（{shown}）——附件是给定的，"
-                f"正文只写建模输入与它对模型的影响，不要写“哪个文件里有什么/"
-                f"空白模板/已填写/标准化评分表”；问题重述里也不要列主表/描述符表/参考表")
     return problems
 
 

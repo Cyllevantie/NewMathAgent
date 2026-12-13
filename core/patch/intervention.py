@@ -9,6 +9,7 @@ from typing import Iterable, Literal
 
 from core.context.pin_anchors import refresh_pin_anchors
 from core.contracts.schemas import DecisionEntry, DecisionsLedger, utc_now_iso
+from core.contracts.state_io import load_validated_json
 from core.workspace.paths import WorkspacePaths
 
 _CLAUSE_SPLIT_RE = re.compile(r"[；;。\n]+")
@@ -53,13 +54,8 @@ def parse_intervention_clauses(raw_text: str) -> tuple[list[str], list[str]]:
 
 
 def load_decisions(ws: WorkspacePaths) -> DecisionsLedger:
-    """Load .workspace/decisions.json or return an empty DecisionsLedger."""
-    if not ws.decisions_json.is_file():
-        return DecisionsLedger()
-    try:
-        return DecisionsLedger.model_validate_json(ws.decisions_json.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return DecisionsLedger()
+    """Load .workspace/decisions.json, failing closed if the existing file is corrupt."""
+    return load_validated_json(ws.decisions_json, DecisionsLedger, default_factory=DecisionsLedger)
 
 
 def record_intervention(

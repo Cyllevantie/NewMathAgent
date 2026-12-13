@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
+
+logger = logging.getLogger(__name__)
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from api.local_access import validate_provider_url
@@ -24,6 +27,7 @@ from api.services.provider_credentials import (
 from api.services.model_discovery import discover_models
 from api.services.profile_transaction import save_profile_transaction
 from core.contracts.app_paths import AppPaths
+from core.contracts.state_io import CorruptStateFileError
 from core.contracts.schemas import (
     RECOMMENDED_EFFORT_BY_ROLE,
     RECOMMENDED_EFFORT_BY_UNIT,
@@ -122,10 +126,26 @@ def _request_key(body: DiscoverModelsRequest, profile: ModelProfile, paths: AppP
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+def _load_profile_or_500(paths: AppPaths) -> ModelProfile:
+    try:
+        return load_model_profile(paths)
+    except CorruptStateFileError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "code": "corrupt_state_file",
+                "degraded": True,
+                "message": str(exc),
+                "file": exc.path.name,
+                "backup": exc.backup_path.name if exc.backup_path else "",
+            },
+        ) from exc
+
+
 @router.post("/api/model_config/models")
 def post_discover_models(body: DiscoverModelsRequest, request: Request) -> dict[str, Any]:
     paths = _app_paths(request)
-    profile = load_model_profile(paths)
+    profile = _load_profile_or_500(paths)
     key = _request_key(body, profile, paths)
     proxy = body.proxy or profile.proxy
     try:
@@ -143,7 +163,7 @@ def post_test_model_connection(body: DiscoverModelsRequest, request: Request) ->
     paths = _app_paths(request)
     if not body.model_id.strip():
         raise HTTPException(status_code=400, detail="请填写模型 ID 后再测试。")
-    profile = load_model_profile(paths).model_copy(deep=True)
+    profile = _load_profile_or_500(paths).model_copy(deep=True)
     key = _request_key(body, profile, paths)
     profile.provider.base_url = body.provider_base_url
     profile.provider.api_type = body.api_type
@@ -160,8 +180,13 @@ def post_test_model_connection(body: DiscoverModelsRequest, request: Request) ->
                 home_dir=Path(temp_dir) / "session", api_key=key, route=route, timeout_s=45,
                 proxy=body.proxy or profile.proxy, disallowed_tools=TEXT_ONLY_DISALLOWED_TOOLS,
             )
-    except (OSError, RuntimeError, ValueError) as exc:
-        return {"ok": False, "error": f"无法启动模型测试，请检查运行环境与连接设置。{type(exc).__name__}"}
+    except (OSError, RuntimeError, ValueError):
+        logger.exception("Model connection test failed for model=%s", body.model_id)
+        return {
+            "ok": False,
+            "error_code": "model_test_start_failed",
+            "error": "无法启动模型测试，请检查运行环境与连接设置。",
+        }
     ok = not turn.failed and turn.exit_code == 0 and bool(turn.response_text.strip())
     return {
         "ok": ok, "model_id": profile.provider.model_id,
@@ -172,7 +197,7 @@ def post_test_model_connection(body: DiscoverModelsRequest, request: Request) ->
 @router.get("/api/model_profile")
 def get_model_profile(request: Request) -> dict[str, Any]:
     paths = _app_paths(request)
-    return _build_profile_response(load_model_profile(paths), paths)
+    return _build_profile_response(_load_profile_or_500(paths), paths)
 
 
 @router.post("/api/model_profile/preview")

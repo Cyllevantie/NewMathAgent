@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import subprocess
+
+logger = logging.getLogger(__name__)
 import sys
 import uuid
 from dataclasses import dataclass, field
@@ -261,6 +264,7 @@ class FocusPatchEngine:
                 message="Localized focus_patch committed cleanly.",
             )
         except Exception as exc:
+            logger.exception("Focus patch execution failed (patch_id=%s)", patch_id)
             self._set_node_locks(set())
             self.guard.verify_and_restore(snap)
             self.versions.finish_patch(patch_id)

@@ -67,6 +67,14 @@ class AppPaths:
         return self.root / "workspaces"
 
     @property
+    def logs_dir(self) -> Path:
+        return self.root / "logs"
+
+    @property
+    def app_log_file(self) -> Path:
+        return self.logs_dir / "app.log"
+
+    @property
     def web_dist_dir(self) -> Path:
         return self.root / "web" / "dist"
 

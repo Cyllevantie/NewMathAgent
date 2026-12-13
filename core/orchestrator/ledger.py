@@ -10,10 +10,11 @@ from typing import Any, Iterable, Literal
 from pydantic import BaseModel, Field
 
 from core.contracts.schemas import utc_now_iso
+from core.contracts.state_io import load_validated_json
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_bytes
 
-UnitRunState = Literal["pending", "running", "paused_confirm", "passed", "failed", "unavailable"]
+UnitRunState = Literal["pending", "running", "paused_confirm", "passed", "failed", "unavailable", "cancelled"]
 JudgeVerdictStatus = Literal["pass", "verified_failure", "advisory", "unavailable"]
 
 
@@ -91,13 +92,8 @@ class UnitLedger:
         self._verdicts_dir = ws.meta_dir / "verdicts"
 
     def load(self) -> UnitLedgerData:
-        """Load the current unit ledger or return an empty default."""
-        if not self._ledger_path.is_file():
-            return UnitLedgerData()
-        try:
-            return UnitLedgerData.model_validate_json(self._ledger_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return UnitLedgerData()
+        """Load the current unit ledger, returning default if absent and failing closed if corrupt."""
+        return load_validated_json(self._ledger_path, UnitLedgerData, default_factory=UnitLedgerData)
 
     def save(self, data: UnitLedgerData) -> Path:
         """Atomically persist the unit ledger."""

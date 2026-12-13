@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import stat
 import tempfile
 import threading
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 from api.services.env_store import read_secret_with_origin
 from api.services.provider_credentials import (
@@ -77,6 +80,7 @@ def save_profile_transaction(paths: AppPaths, profile: ModelProfile, api_key: st
                 save_provider_credential(paths, profile.provider.api_type, profile.provider.base_url, api_key)
             save_model_profile(profile, paths)
         except Exception:
+            logger.exception("Profile transaction failed; restoring previous profile and .env snapshots")
             if api_key:
                 _restore(paths.env_file, env_snapshot)
             _restore(paths.model_profile_file, profile_snapshot)

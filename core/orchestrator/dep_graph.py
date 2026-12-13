@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Iterable
 
 from core.contracts.schemas import DepGraph, DepNode
+from core.contracts.state_io import load_validated_json
 from core.workspace.paths import WorkspacePaths
 
 
@@ -72,10 +73,8 @@ class DepGraphManager:
         self.ws = ws
 
     def load(self) -> DepGraph:
-        """Load .workspace/dep_graph.json or return an empty DepGraph if missing."""
-        if not self.ws.dep_graph_json.is_file():
-            return DepGraph()
-        return DepGraph.model_validate_json(self.ws.dep_graph_json.read_text(encoding="utf-8"))
+        """Load .workspace/dep_graph.json, failing closed if the existing file is corrupt."""
+        return load_validated_json(self.ws.dep_graph_json, DepGraph, default_factory=DepGraph)
 
     def save(self, graph: DepGraph) -> Path:
         """Atomically persist .workspace/dep_graph.json."""

@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from api.services.sse_hub import SSEHub
 from core.contracts.app_paths import AppPaths
+from core.contracts.state_io import CorruptStateFileError
 from core.patch.intervention import record_intervention
 from core.workspace.manager import WorkspaceManager
 from core.workspace.paths import WorkspacePathViolationError
@@ -184,14 +185,26 @@ def post_workspace_intervene(project_id: str, body: InterveneRequest, request: R
     manager = _ensure_workspace(request, project_id)
     ws = manager.workspace_paths(project_id)
 
-    entry = record_intervention(
-        ws,
-        unit=body.unit,
-        user_raw_text=body.user_raw_text,
-        scope=body.scope,
-        accepted=body.accepted,
-        rejected=body.rejected,
-    )
+    try:
+        entry = record_intervention(
+            ws,
+            unit=body.unit,
+            user_raw_text=body.user_raw_text,
+            scope=body.scope,
+            accepted=body.accepted,
+            rejected=body.rejected,
+        )
+    except CorruptStateFileError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "code": "corrupt_state_file",
+                "degraded": True,
+                "message": str(exc),
+                "file": exc.path.name,
+                "backup": exc.backup_path.name if exc.backup_path else "",
+            },
+        ) from exc
     hub: SSEHub = request.app.state.sse_hub
     hub.publish(project_id, "intervention", entry.model_dump(mode="json"))
 
@@ -213,6 +226,13 @@ def post_workspace_run(project_id: str, body: RunWorkflowRequest, request: Reque
     """Start or resume workflow execution for one workspace."""
     _ensure_workspace(request, project_id)
     return _invoke_hook(request, "run", project_id, body.model_dump(mode="json"))
+
+
+@router.post("/api/workspaces/{project_id}/cancel")
+def post_workspace_cancel(project_id: str, request: Request) -> dict[str, Any]:
+    """Cancel an active or unreconciled workflow execution for one workspace."""
+    _ensure_workspace(request, project_id)
+    return _invoke_hook(request, "cancel", project_id, {})
 
 
 @router.post("/api/workspaces/{project_id}/confirm")
