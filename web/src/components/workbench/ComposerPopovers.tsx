@@ -1,0 +1,279 @@
+/* Floating popovers anchored to the composer footer: chat sub-agent config, cache telemetry, and token usage. */
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { EFFORT_LEVELS, STAGES } from "../../data/constants";
+import { fmtTokens } from "../../lib/format";
+import { useStudio } from "../../state/StudioContext";
+import type { EffortLevel } from "../../types/studio";
+import { ModelComboBox } from "../common/ModelComboBox";
+
+interface PopoverProps {
+  anchorEl: HTMLElement | null;
+  onClose: () => void;
+}
+
+function useAnchoredPopover(
+  anchorEl: HTMLElement | null,
+  align: "left" | "right",
+  defaultWidth: number,
+  defaultHeight: number,
+  onClose: () => void,
+) {
+  const popRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number }>({ left: 14, top: 14 });
+
+  useLayoutEffect(() => {
+    if (!anchorEl) return;
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = popRef.current?.offsetWidth || defaultWidth;
+    const popH = popRef.current?.offsetHeight || defaultHeight;
+    const rawLeft = align === "left" ? rect.left : rect.right - popW;
+    setPos({
+      left: Math.min(window.innerWidth - popW - 14, Math.max(14, rawLeft)),
+      top: Math.max(14, Math.min(window.innerHeight - popH - 14, rect.top - popH - 10)),
+    });
+  }, [anchorEl, align, defaultWidth, defaultHeight]);
+
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (popRef.current?.contains(target) || anchorEl?.contains(target) || target.closest(".model-combo-menu")) {
+        return;
+      }
+      onClose();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [anchorEl, onClose]);
+
+  return { popRef, pos };
+}
+
+export function ChatModelPopover({ anchorEl, onClose }: PopoverProps) {
+  const { activeWork, modelSettings, getChatSubagentConfig, setWorkChatOverride, openSettings } = useStudio();
+  const { popRef, pos } = useAnchoredPopover(anchorEl, "left", 410, 110, onClose);
+  const cfg = getChatSubagentConfig(activeWork);
+
+  return (
+    <div
+      ref={popRef}
+      className="popover"
+      role="dialog"
+      aria-label="对话子代理配置"
+      style={{ width: 410, maxWidth: "92vw", left: pos.left, top: pos.top }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
+        <strong style={{ fontSize: 13.5 }}>✦ 对话子代理配置</strong>
+        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ padding: "3px 8px", fontSize: 11.5 }}
+            onClick={() => {
+              onClose();
+              openSettings();
+            }}
+          >
+            ⚙ 修改系统配置
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <div className="chat-model-row" style={{ fontSize: 12.5 }}>
+        <ModelComboBox
+          value={activeWork.chatModelOverride || ""}
+          onChange={(nextVal) => setWorkChatOverride(nextVal.trim() || null, undefined)}
+          fetchedModels={modelSettings.fetchedModels}
+          placeholder={`沿用默认（${cfg.defaultModel}）`}
+          allowInherit
+          inheritLabel={`（沿用默认 · ${cfg.defaultModel}）`}
+        />
+        <select
+          className="select"
+          value={cfg.effort}
+          onChange={(e) => {
+            const val = e.target.value as EffortLevel;
+            setWorkChatOverride(undefined, val === cfg.defaultEffort ? null : val);
+          }}
+        >
+          {EFFORT_LEVELS.map((lv) => (
+            <option key={lv.id} value={lv.id}>
+              {lv.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+}
+
+export function CachePopover({ anchorEl, onClose }: PopoverProps) {
+  const { activeWork } = useStudio();
+  const { popRef, pos } = useAnchoredPopover(anchorEl, "right", 330, 260, onClose);
+
+  return (
+    <div
+      ref={popRef}
+      className="popover"
+      role="dialog"
+      aria-label="缓存复用详情"
+      style={{ left: pos.left, top: pos.top }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+        <strong style={{ fontSize: 13.5 }}>⚡ 上下文缓存复用</strong>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+          ✕
+        </button>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 12.5 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <div style={{ padding: 9, borderRadius: "var(--radius-sm)", background: "var(--green-soft)", border: "1px solid var(--green-border)" }}>
+            <div className="muted" style={{ fontSize: 11 }}>上下文复用率</div>
+            <div style={{ fontSize: 19, fontWeight: 700, color: "var(--green)" }}>{activeWork.cache.hitRate}%</div>
+          </div>
+          <div style={{ padding: 9, borderRadius: "var(--radius-sm)", background: "var(--brand-soft)", border: "1px solid var(--brand-border)" }}>
+            <div className="muted" style={{ fontSize: 11 }}>节省重复开销</div>
+            <div style={{ fontSize: 19, fontWeight: 700, color: "var(--brand)" }}>约 {activeWork.cache.savedPct}%</div>
+          </div>
+        </div>
+        <div>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
+            <span>上下文占用</span>
+            <span className="mono">{activeWork.cache.contextPct}%</span>
+          </div>
+          <div className="bar-track">
+            <div className="bar-fill" style={{ width: `${activeWork.cache.contextPct}%`, background: "var(--brand)" }} />
+          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 5, borderTop: "1px solid var(--border)", paddingTop: 8 }}>
+          <div style={{ fontWeight: 600, fontSize: 12 }}>各阶段缓存复用</div>
+          {STAGES.map((s, idx) => {
+            const pct = activeWork.cache.stages[idx] || 0;
+            return (
+              <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5 }}>
+                <span style={{ width: 74 }} className="muted">
+                  {s.num} {s.title}
+                </span>
+                <div className="bar-track" style={{ flex: 1 }}>
+                  <div className="bar-fill" style={{ width: `${pct}%` }} />
+                </div>
+                <span className="mono" style={{ width: 34, textAlign: "right" }}>
+                  {pct ? `${pct}%` : "—"}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function TokenPopover({ anchorEl, onClose }: PopoverProps) {
+  const { activeWork, modelSettings } = useStudio();
+  const { popRef, pos } = useAnchoredPopover(anchorEl, "right", 348, 270, onClose);
+  const tk = activeWork.tokens || { input: 0, cached: 0, output: 0, stages: [0, 0, 0, 0, 0] };
+  const tot = Math.max(1, (tk.input || 0) + (tk.cached || 0) + (tk.output || 0));
+  const cachedPct = Math.round(((tk.cached || 0) / tot) * 100);
+  const inputPct = Math.round(((tk.input || 0) / tot) * 100);
+  const outputPct = Math.max(0, 100 - cachedPct - inputPct);
+  const maxStage = Math.max(1, ...(tk.stages || [0]));
+
+  return (
+    <div
+      ref={popRef}
+      className="popover"
+      role="dialog"
+      aria-label="Token 消耗详情"
+      style={{ width: 348, left: pos.left, top: pos.top }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+        <strong style={{ fontSize: 13.5 }}>Token 消耗</strong>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+          ✕
+        </button>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 12.5 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 7 }}>
+          <div style={{ padding: 8, borderRadius: "var(--radius-sm)", background: "var(--brand-soft)", border: "1px solid var(--brand-border)" }}>
+            <div className="muted" style={{ fontSize: 10.5 }}>总消耗</div>
+            <div className="mono" style={{ fontSize: 16, fontWeight: 700, color: "var(--brand)" }}>
+              {fmtTokens((tk.input || 0) + (tk.cached || 0) + (tk.output || 0))}
+            </div>
+          </div>
+          <div style={{ padding: 8, borderRadius: "var(--radius-sm)", background: "var(--green-soft)", border: "1px solid var(--green-border)" }}>
+            <div className="muted" style={{ fontSize: 10.5 }}>输入 / 缓存</div>
+            <div className="mono" style={{ fontSize: 16, fontWeight: 700, color: "var(--green)" }}>
+              {fmtTokens((tk.input || 0) + (tk.cached || 0))}
+            </div>
+          </div>
+          <div style={{ padding: 8, borderRadius: "var(--radius-sm)", background: "var(--yellow-soft)", border: "1px solid var(--yellow-border)" }}>
+            <div className="muted" style={{ fontSize: 10.5 }}>输出 / 推理</div>
+            <div className="mono" style={{ fontSize: 16, fontWeight: 700, color: "var(--yellow)" }}>
+              {fmtTokens(tk.output)}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div className="token-stack-bar">
+            <div className="token-seg-cached" style={{ width: `${cachedPct}%` }} />
+            <div className="token-seg-input" style={{ width: `${inputPct}%` }} />
+            <div className="token-seg-output" style={{ width: `${outputPct}%` }} />
+          </div>
+          <div className="token-legend">
+            <span className="token-legend-item">
+              <span className="token-legend-swatch" style={{ background: "var(--green)" }} />
+              缓存命中 <strong className="mono">{fmtTokens(tk.cached)}</strong>
+            </span>
+            <span className="token-legend-item">
+              <span className="token-legend-swatch" style={{ background: "var(--brand)" }} />
+              新输入 <strong className="mono">{fmtTokens(tk.input)}</strong>
+            </span>
+            <span className="token-legend-item">
+              <span className="token-legend-swatch" style={{ background: "var(--yellow)" }} />
+              输出 <strong className="mono">{fmtTokens(tk.output)}</strong>
+            </span>
+          </div>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 5, borderTop: "1px solid var(--border)", paddingTop: 8 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
+            <span style={{ fontWeight: 600 }}>各阶段消耗分布</span>
+            <span className="muted mono" style={{ fontSize: 10.5 }}>
+              窗口 {modelSettings.contextWindow}
+            </span>
+          </div>
+          {STAGES.map((s, idx) => {
+            const val = tk.stages?.[idx] || 0;
+            const pct = val ? Math.max(6, Math.round((val / maxStage) * 100)) : 0;
+            const mdl = modelSettings.stageModels[s.id] || modelSettings.primaryModel;
+            return (
+              <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5 }}>
+                <span style={{ width: 74 }} className="muted truncate" title={mdl}>
+                  {s.num} {s.title}
+                </span>
+                <div className="bar-track" style={{ flex: 1 }}>
+                  <div className="bar-fill" style={{ width: `${pct}%`, background: "var(--brand)" }} />
+                </div>
+                <span className="mono" style={{ width: 44, textAlign: "right" }}>
+                  {val ? fmtTokens(val) : "—"}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

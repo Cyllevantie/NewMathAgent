@@ -1,0 +1,103 @@
+/* Deliverables and report files list shared between the inline Files tab and its detached floating window. */
+
+import { fullPathOf } from "../../lib/format";
+import { useStudio } from "../../state/StudioContext";
+
+export function FilesPanel() {
+  const { activeWork, openFileViewer, openFileLocation } = useStudio();
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 860, margin: "0 auto" }}>
+      <div
+        className="card"
+        style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}
+      >
+        <div style={{ minWidth: 0 }}>
+          <strong style={{ fontSize: 13.5 }}>本地作品文件夹</strong>
+          <div className="muted mono truncate" style={{ fontSize: 12, marginTop: 2 }}>
+            {activeWork.outputDir}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={() => openFileLocation(activeWork.outputDir)}
+        >
+          📂 打开文件位置
+        </button>
+      </div>
+
+      <div className="card">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+          <strong style={{ fontSize: 13.5 }}>报告与文件产出 ({activeWork.files.length})</strong>
+        </div>
+        {activeWork.files.length === 0 ? (
+          <div className="muted" style={{ fontSize: 12.5, padding: "12px 0" }}>
+            暂无文件产出
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {activeWork.files.map((f) => {
+              const fp = fullPathOf(activeWork, f.name);
+              return (
+                <div
+                  key={f.id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: "8px 11px",
+                    border: "1px solid var(--border)",
+                    borderRadius: "var(--radius-sm)",
+                    background: "var(--bg-log)",
+                    cursor: "pointer",
+                  }}
+                  onClick={() => openFileViewer(f)}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                    <span className="badge badge-brand" style={{ fontSize: 10.5 }}>
+                      {f.kind}
+                    </span>
+                    <span className="mono truncate" style={{ fontSize: 12.5, fontWeight: 500 }}>
+                      {f.name}
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                    <span className="badge badge-gray" style={{ fontSize: 10.5 }}>
+                      {f.stage}
+                    </span>
+                    <span className="muted mono" style={{ fontSize: 11.5 }}>
+                      {f.size}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn icon-btn-xs"
+                      title="打开文件位置"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openFileLocation(fp);
+                      }}
+                    >
+                      📂
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openFileViewer(f);
+                      }}
+                    >
+                      查看
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

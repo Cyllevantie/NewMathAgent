@@ -1,0 +1,531 @@
+/* Signature visual overrides for dark, sketch, blueprint, pixel, and editorial themes. */
+
+/* Dark Terminal */
+html[data-theme="dark"] .ws-topbar,
+html[data-theme="dark"] .sidebar-head {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent), var(--bg-surface);
+}
+html[data-theme="dark"] .brand-mark,
+html[data-theme="dark"] .btn-primary,
+html[data-theme="dark"] .composer-send-btn.is-ready {
+  box-shadow: 0 0 16px rgba(77, 163, 255, 0.25);
+}
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .composer-box {
+  border-color: var(--border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), var(--shadow-sm);
+}
+html[data-theme="dark"] .ps-win,
+html[data-theme="dark"] .modal-card,
+html[data-theme="dark"] .popover {
+  border-color: var(--border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), var(--shadow-lg);
+}
+html[data-theme="dark"] .msg-user {
+  background: linear-gradient(135deg, #163654, #102840);
+  color: #e6eff8;
+  border: 1px solid rgba(77, 163, 255, 0.48);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+html[data-theme="dark"] .msg-quote-tag {
+  background: rgba(77, 163, 255, 0.14);
+  border-left-color: #4da3ff;
+}
+html[data-theme="dark"] .confirm-card {
+  background: #241d0e;
+  border: 2px solid #ff9f1a;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 22px rgba(255, 159, 26, 0.12);
+}
+html[data-theme="dark"] .stage-detail-log-box,
+html[data-theme="dark"] .step-log-scroll {
+  background: #0d1117;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+html[data-theme="dark"] .step-log-ts { color: #4da3ff; }
+html[data-theme="dark"] .modal-backdrop { background: rgba(2, 6, 12, 0.7); }
+html[data-theme="dark"] .drag-fig-card svg,
+html[data-theme="dark"] .fig-stage svg,
+html[data-theme="dark"] .attach-thumb svg {
+  border-radius: 6px;
+}
+
+/* Hand-Drawn Sketch */
+html[data-theme="sketch"] .brand-name,
+html[data-theme="sketch"] .ws-title,
+html[data-theme="sketch"] .nav-item,
+html[data-theme="sketch"] .tab-btn,
+html[data-theme="sketch"] .btn,
+html[data-theme="sketch"] .foot-btn,
+html[data-theme="sketch"] .stage-pill,
+html[data-theme="sketch"] .confirm-card-title,
+html[data-theme="sketch"] .select {
+  font-family: var(--font-hand);
+}
+html[data-theme="sketch"] .brand-name {
+  display: inline-block;
+  transform: rotate(-0.6deg);
+  background: linear-gradient(180deg, transparent 56%, rgba(255, 226, 89, 0.82) 56% 95%, transparent 95%);
+}
+html[data-theme="sketch"] .brand-mark {
+  border: 1.8px solid var(--border-strong);
+  background: #ffe259;
+  color: #33302a;
+  border-radius: 50% 44% 55% 47%;
+  transform: rotate(-3deg);
+  box-shadow: 2px 2px 0 rgba(51, 48, 42, 0.2);
+}
+html[data-theme="sketch"] .ws-topbar,
+html[data-theme="sketch"] .stage-ribbon,
+html[data-theme="sketch"] .aside-tabs,
+html[data-theme="sketch"] .sidebar-head,
+html[data-theme="sketch"] .sidebar-foot {
+  border-color: var(--border-strong);
+}
+html[data-theme="sketch"] .btn,
+html[data-theme="sketch"] .foot-btn,
+html[data-theme="sketch"] .min-tab,
+html[data-theme="sketch"] .stage-pill {
+  border-width: 1.5px;
+  border-color: var(--border-strong);
+  box-shadow: 2px 2.5px 0 rgba(51, 48, 42, 0.15);
+}
+html[data-theme="sketch"] .btn:hover:not(:disabled),
+html[data-theme="sketch"] .foot-btn:hover {
+  background: #fff6cf;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 rgba(51, 48, 42, 0.2);
+}
+html[data-theme="sketch"] .btn-primary,
+html[data-theme="sketch"] .composer-send-btn.is-ready {
+  background: #ffe259;
+  color: #33302a;
+  border: 1.5px solid var(--border-strong);
+  font-weight: 700;
+  box-shadow: 3px 3px 0 rgba(51, 48, 42, 0.24);
+}
+html[data-theme="sketch"] .btn-primary:hover:not(:disabled),
+html[data-theme="sketch"] .composer-send-btn.is-ready:hover {
+  background: #ffeb8a;
+}
+html[data-theme="sketch"] .select {
+  border: 1.2px dashed #9b9481;
+  background: #fffdf4;
+}
+html[data-theme="sketch"] .card,
+html[data-theme="sketch"] .step-card,
+html[data-theme="sketch"] .stage-detail-log-box,
+html[data-theme="sketch"] .composer-box,
+html[data-theme="sketch"] .rev-card,
+html[data-theme="sketch"] .popover {
+  border: 1.6px solid var(--border-strong);
+  box-shadow: 3px 3px 0 rgba(51, 48, 42, 0.16);
+}
+html[data-theme="sketch"] .ps-win,
+html[data-theme="sketch"] .modal-card {
+  border: 2px solid var(--border-strong);
+  box-shadow: 5px 5px 0 rgba(51, 48, 42, 0.22);
+}
+html[data-theme="sketch"] .confirm-card {
+  position: relative;
+  border: 2px solid var(--border-strong);
+  background: #fdf6dd;
+  box-shadow: 4px 4px 0 rgba(51, 48, 42, 0.2);
+  transform: rotate(-0.3deg);
+  margin-top: 6px;
+}
+html[data-theme="sketch"] .confirm-card::before,
+html[data-theme="sketch"] .modal-card::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  transform: translateX(-50%) rotate(-2deg);
+  width: 58px;
+  height: 14px;
+  background: rgba(255, 238, 176, 0.88);
+  border: 1px solid rgba(51, 48, 42, 0.2);
+  pointer-events: none;
+  z-index: 2;
+}
+html[data-theme="sketch"] .modal-card {
+  position: relative;
+  overflow: visible;
+}
+html[data-theme="sketch"] .stage-pill.active,
+html[data-theme="sketch"] .nav-item.active,
+html[data-theme="sketch"] .tab-btn.active {
+  color: #33302a;
+  font-weight: 700;
+}
+html[data-theme="sketch"] .stage-pill.active {
+  background: linear-gradient(180deg, transparent 36%, rgba(255, 226, 89, 0.78) 36% 96%, transparent 96%), var(--bg-surface);
+}
+html[data-theme="sketch"] .stage-stepper-fill,
+html[data-theme="sketch"] .bar-fill {
+  background: repeating-linear-gradient(105deg, #cfe0ff 0 8px, #e2ecff 8px 13px);
+}
+html[data-theme="sketch"] .step-log-ts {
+  color: #3d5cc9;
+  background: linear-gradient(180deg, transparent 58%, rgba(255, 226, 89, 0.65) 58%);
+  padding: 0 2px;
+  align-self: flex-start;
+  line-height: 1.35;
+}
+html[data-theme="sketch"] .total-dur-pill strong { color: #3d5cc9; }
+html[data-theme="sketch"] .badge { border-style: dashed; }
+html[data-theme="sketch"] .msg-user {
+  background: #3d5cc9;
+  color: #fffdf4;
+  border: 1.6px solid #263a84;
+  box-shadow: 2.5px 2.5px 0 rgba(51, 48, 42, 0.2);
+}
+html[data-theme="sketch"] .stage-detail-log-box::before {
+  content: "运行日志 · 手绘便签";
+  display: block;
+  font-family: var(--font-hand);
+  font-size: 11px;
+  color: var(--text-muted);
+  border-bottom: 1px dashed var(--border-strong);
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+}
+
+/* Engineering Blueprint */
+html[data-theme="blueprint"] .brand-name,
+html[data-theme="blueprint"] .ws-title {
+  font-family: var(--font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+html[data-theme="blueprint"] .brand-name {
+  background-image: linear-gradient(90deg, var(--brand), transparent 88%);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 100% 2px;
+  padding-bottom: 2px;
+}
+html[data-theme="blueprint"] .select,
+html[data-theme="blueprint"] .stage-dur,
+html[data-theme="blueprint"] .total-dur-pill {
+  font-family: var(--font-mono);
+}
+html[data-theme="blueprint"] .total-dur-pill strong { color: var(--green); }
+html[data-theme="blueprint"] .brand-mark {
+  background: transparent;
+  color: var(--brand);
+  border: 1.5px solid var(--brand);
+  box-shadow: inset 0 0 0 3px rgba(111, 211, 255, 0.12);
+}
+html[data-theme="blueprint"] .btn,
+html[data-theme="blueprint"] .foot-btn {
+  border-color: var(--border-strong);
+  background: linear-gradient(180deg, rgba(111, 211, 255, 0.07), rgba(111, 211, 255, 0.015));
+  letter-spacing: 0.02em;
+}
+html[data-theme="blueprint"] .btn:hover:not(:disabled),
+html[data-theme="blueprint"] .foot-btn:hover {
+  border-color: rgba(216, 233, 255, 0.65);
+  color: #ffffff;
+  background: rgba(111, 211, 255, 0.12);
+}
+html[data-theme="blueprint"] .btn-primary,
+html[data-theme="blueprint"] .composer-send-btn.is-ready {
+  color: #04263f;
+  font-weight: 700;
+  border-color: #8fd6ff;
+  background: linear-gradient(180deg, #a5e4ff, #58c0ef);
+  box-shadow: 0 0 16px rgba(111, 211, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+html[data-theme="blueprint"] .btn-primary:hover:not(:disabled),
+html[data-theme="blueprint"] .composer-send-btn.is-ready:hover {
+  background: linear-gradient(180deg, #bdeaff, #6fcbf5);
+  color: #021c2e;
+}
+html[data-theme="blueprint"] .card,
+html[data-theme="blueprint"] .modal-card,
+html[data-theme="blueprint"] .confirm-card,
+html[data-theme="blueprint"] .composer-box,
+html[data-theme="blueprint"] .stage-detail-log-box {
+  position: relative;
+  border-color: var(--border-strong);
+}
+html[data-theme="blueprint"] .ps-win { border-color: var(--border-strong); }
+html[data-theme="blueprint"] .card::before,
+html[data-theme="blueprint"] .card::after,
+html[data-theme="blueprint"] .ps-win::before,
+html[data-theme="blueprint"] .ps-win::after,
+html[data-theme="blueprint"] .modal-card::before,
+html[data-theme="blueprint"] .modal-card::after,
+html[data-theme="blueprint"] .confirm-card::before,
+html[data-theme="blueprint"] .confirm-card::after {
+  content: "";
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-color: var(--brand);
+  border-style: solid;
+  opacity: 0.72;
+  pointer-events: none;
+  z-index: 2;
+}
+html[data-theme="blueprint"] .card::before,
+html[data-theme="blueprint"] .ps-win::before,
+html[data-theme="blueprint"] .modal-card::before,
+html[data-theme="blueprint"] .confirm-card::before {
+  left: 5px;
+  top: 5px;
+  border-width: 1.5px 0 0 1.5px;
+}
+html[data-theme="blueprint"] .card::after,
+html[data-theme="blueprint"] .ps-win::after,
+html[data-theme="blueprint"] .modal-card::after,
+html[data-theme="blueprint"] .confirm-card::after {
+  right: 5px;
+  bottom: 5px;
+  border-width: 0 1.5px 1.5px 0;
+}
+html[data-theme="blueprint"] .stage-stepper-fill,
+html[data-theme="blueprint"] .confirm-timer-fill,
+html[data-theme="blueprint"] .bar-fill {
+  background: repeating-linear-gradient(45deg, rgba(111, 211, 255, 0.8) 0 4px, rgba(111, 211, 255, 0.35) 4px 8px);
+}
+html[data-theme="blueprint"] .stage-detail-log-box::before {
+  content: "RUN LOG / SHEET 05 — STUDIO";
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--brand);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 5px;
+  margin-bottom: 5px;
+}
+html[data-theme="blueprint"] .step-log-ts { color: var(--brand); }
+html[data-theme="blueprint"] .msg-user {
+  background: #103358;
+  color: #e8f2ff;
+  border: 1px solid var(--brand);
+}
+html[data-theme="blueprint"] .msg-quote-tag {
+  background: rgba(111, 211, 255, 0.14);
+  border-left-color: #6fd3ff;
+}
+html[data-theme="blueprint"] .modal-backdrop { background: rgba(3, 12, 24, 0.72); }
+
+/* 8-bit Pixel Retro */
+html[data-theme="pixel"] * { border-radius: 0 !important; }
+html[data-theme="pixel"] body { background-position: 0 0, 2px 2px; letter-spacing: 0.01em; }
+html[data-theme="pixel"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.028) 0 1px, transparent 1px 3px);
+  opacity: 0.48;
+}
+html[data-theme="pixel"] .brand-name {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-shadow: 2px 2px 0 #2b3a7a, 4px 4px 0 #05070f;
+}
+html[data-theme="pixel"] .brand-mark {
+  background: var(--brand);
+  color: #241a05;
+  border: 2px solid #a97c14;
+  box-shadow: inset 2px 2px 0 #ffeb96, inset -2px -2px 0 #b8860b, 3px 3px 0 #05070f;
+}
+html[data-theme="pixel"] .ws-topbar,
+html[data-theme="pixel"] .stage-ribbon,
+html[data-theme="pixel"] .aside-tabs {
+  border-bottom: 3px solid #070a1c;
+  box-shadow: inset 0 -2px 0 #1f2c5c;
+}
+html[data-theme="pixel"] .btn,
+html[data-theme="pixel"] .foot-btn,
+html[data-theme="pixel"] .min-tab,
+html[data-theme="pixel"] .stage-pill,
+html[data-theme="pixel"] .select,
+html[data-theme="pixel"] .composer-send-btn {
+  border: 2px solid var(--border-strong);
+  background: #182352;
+  color: var(--text-primary);
+  box-shadow: inset 2px 2px 0 0 #3d55a3, inset -2px -2px 0 0 #0b1231, 3px 3px 0 0 #05070f;
+}
+html[data-theme="pixel"] .btn:hover:not(:disabled),
+html[data-theme="pixel"] .foot-btn:hover { background: #243170; color: #ffffff; }
+html[data-theme="pixel"] .btn:active:not(:disabled),
+html[data-theme="pixel"] .foot-btn:active,
+html[data-theme="pixel"] .composer-send-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: inset 2px 2px 0 0 #0b1231, inset -2px -2px 0 0 #3d55a3, 1px 1px 0 0 #05070f;
+}
+html[data-theme="pixel"] .btn-primary,
+html[data-theme="pixel"] .composer-send-btn.is-ready {
+  background: #ffd23f;
+  color: #241a05;
+  border: 2px solid #a97c14;
+  font-weight: 700;
+  box-shadow: inset 2px 2px 0 0 #ffeb96, inset -2px -2px 0 0 #b8860b, 3px 3px 0 0 #05070f;
+}
+html[data-theme="pixel"] .btn-primary:hover:not(:disabled),
+html[data-theme="pixel"] .composer-send-btn.is-ready:hover {
+  background: #ffe066;
+  color: #241a05;
+}
+html[data-theme="pixel"] .card,
+html[data-theme="pixel"] .step-card,
+html[data-theme="pixel"] .composer-box,
+html[data-theme="pixel"] .rev-card,
+html[data-theme="pixel"] .stage-detail-log-box {
+  border: 2px solid var(--border-strong);
+  box-shadow: 4px 4px 0 #05070f;
+}
+html[data-theme="pixel"] .ps-win,
+html[data-theme="pixel"] .modal-card,
+html[data-theme="pixel"] .popover {
+  border: 3px solid var(--border-strong);
+  box-shadow: 8px 8px 0 #05070f;
+}
+html[data-theme="pixel"] .confirm-card { border: 3px solid #ffb02e; box-shadow: 6px 6px 0 #05070f; }
+html[data-theme="pixel"] .tab-btn.active,
+html[data-theme="pixel"] .nav-item.active { color: #3fe0ff; }
+html[data-theme="pixel"] .stage-stepper-fill,
+html[data-theme="pixel"] .confirm-timer-fill,
+html[data-theme="pixel"] .bar-fill {
+  background: repeating-linear-gradient(90deg, #ffd23f 0 6px, #0a0e26 6px 8px);
+}
+html[data-theme="pixel"] .total-dur-pill strong { color: #ffd23f; }
+html[data-theme="pixel"] .stage-detail-log-box::before {
+  content: "▶ RUN LOG · 8-BIT CONSOLE";
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #ffd23f;
+  border-bottom: 2px solid var(--border-strong);
+  padding-bottom: 5px;
+  margin-bottom: 5px;
+}
+html[data-theme="pixel"] .step-log-ts { color: #3fe0ff; }
+html[data-theme="pixel"] .msg-user {
+  background: #182352;
+  color: #e9f0ff;
+  border: 2px solid #3fe0ff;
+  box-shadow: 3px 3px 0 #05070f;
+}
+html[data-theme="pixel"] .msg-quote-tag {
+  background: rgba(63, 224, 255, 0.14);
+  border-left-color: #ffd23f;
+}
+html[data-theme="pixel"] .modal-backdrop { background: rgba(5, 7, 15, 0.78); }
+
+/* Print Editorial */
+html[data-theme="editorial"] .ws-topbar,
+html[data-theme="editorial"] .sidebar-head {
+  border-top: 5px solid var(--brand);
+  border-bottom: 3px double var(--border-strong);
+  background: var(--bg-topbar);
+}
+html[data-theme="editorial"] .brand-name {
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  letter-spacing: 0.01em;
+  border-bottom: 2px solid var(--brand);
+  padding-bottom: 1px;
+  display: inline-block;
+}
+html[data-theme="editorial"] .brand-sub { font-style: italic; }
+html[data-theme="editorial"] .brand-mark {
+  background: transparent;
+  color: var(--brand);
+  border: 1.5px solid var(--border-strong);
+  font-family: var(--font-display);
+}
+html[data-theme="editorial"] .btn,
+html[data-theme="editorial"] .foot-btn,
+html[data-theme="editorial"] .select,
+html[data-theme="editorial"] .min-tab {
+  border: 1.2px solid var(--border-strong);
+  box-shadow: 2.5px 2.5px 0 rgba(29, 24, 19, 0.14);
+}
+html[data-theme="editorial"] .btn:hover:not(:disabled),
+html[data-theme="editorial"] .foot-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0 rgba(29, 24, 19, 0.18);
+}
+html[data-theme="editorial"] .btn:active:not(:disabled),
+html[data-theme="editorial"] .foot-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 rgba(29, 24, 19, 0.2);
+}
+html[data-theme="editorial"] .input,
+html[data-theme="editorial"] .composer-box { border-color: var(--border-strong); }
+html[data-theme="editorial"] .btn-primary,
+html[data-theme="editorial"] .composer-send-btn.is-ready {
+  background: var(--brand);
+  border-color: var(--brand-hover);
+  color: var(--brand-contrast);
+}
+html[data-theme="editorial"] .aside-tabs { border-bottom: 1.5px solid var(--border-strong); }
+html[data-theme="editorial"] .tab-btn { font-family: var(--font-display); font-size: 13.5px; }
+html[data-theme="editorial"] .total-dur-pill strong {
+  background: linear-gradient(transparent 55%, rgba(192, 138, 30, 0.35) 55%);
+  padding: 0 2px;
+}
+html[data-theme="editorial"] .stage-stepper-fill,
+html[data-theme="editorial"] .bar-fill {
+  background: repeating-linear-gradient(135deg, #1d1813 0 4px, #3d352b 4px 8px);
+}
+html[data-theme="editorial"] .card,
+html[data-theme="editorial"] .step-card {
+  border: 1.2px solid var(--border-strong);
+  box-shadow: 2.5px 2.5px 0 rgba(29, 24, 19, 0.1);
+}
+html[data-theme="editorial"] .stage-detail-log-box,
+html[data-theme="editorial"] .step-log-scroll {
+  background-color: #241f19;
+  background-image: radial-gradient(rgba(239, 230, 210, 0.075) 1px, transparent 1.25px);
+  background-size: 4px 4px;
+  color: #efe6d2;
+  border: 1.2px solid #1d1813;
+  font-family: var(--font-mono);
+}
+html[data-theme="editorial"] .step-log-ts { color: #d9a745; }
+html[data-theme="editorial"] .stage-detail-log-box::before {
+  content: "RUN LOG · PRINTING PLATE";
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: #e88b76;
+  border-bottom: 1px solid rgba(239, 230, 210, 0.22);
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+}
+html[data-theme="editorial"] .ps-win,
+html[data-theme="editorial"] .modal-card,
+html[data-theme="editorial"] .confirm-card {
+  border: 1.5px solid var(--border-strong);
+  border-top: 5px solid var(--brand);
+  box-shadow: 6px 6px 0 rgba(29, 24, 19, 0.16);
+}
+html[data-theme="editorial"] .rev-card {
+  border: 1.2px solid var(--border-strong);
+  border-top: 3px solid var(--brand);
+  background: var(--bg-surface);
+}
+html[data-theme="editorial"] .msg-user {
+  background: var(--brand);
+  color: #fdf5e8;
+  border: 1.2px solid var(--border-strong);
+  box-shadow: 2.5px 2.5px 0 rgba(29, 24, 19, 0.14);
+}
+html[data-theme="editorial"] .badge,
+html[data-theme="editorial"] .total-dur-pill,
+html[data-theme="editorial"] .composer-model-btn,
+html[data-theme="editorial"] .composer-cache-btn,
+html[data-theme="editorial"] .composer-token-btn {
+  border-radius: 2px;
+}

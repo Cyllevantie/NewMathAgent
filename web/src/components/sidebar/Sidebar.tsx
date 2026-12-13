@@ -1,0 +1,191 @@
+/* Left navigation rail with spring-animated active pill, reorderable/detachable nav items, and recent works. */
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { THEMES } from "../../data/constants";
+import { statusInfo } from "../../lib/format";
+import { makeSpring, runSpringJob, stopSpringJob, type SpringJob } from "../../lib/spring";
+import { useStudio } from "../../state/StudioContext";
+import type { NavItemId } from "../../types/studio";
+import { ThemePopover } from "./ThemePopover";
+
+export function Sidebar() {
+  const {
+    view,
+    setView,
+    navOrder,
+    sidebarWidth,
+    works,
+    activeWorkId,
+    selectWork,
+    atlasTemplates,
+    detachedPanels,
+    settingsOpen,
+    openSettings,
+    closeSettings,
+    theme,
+    suppressNextClickRef,
+  } = useStudio();
+
+  const [themePopOpen, setThemePopOpen] = useState(false);
+  const themeBtnRef = useRef<HTMLButtonElement>(null);
+  const navGroupRef = useRef<HTMLElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
+  const prevRectRef = useRef<{ y: number; h: number } | null>(null);
+  const jobRef = useRef<SpringJob | null>(null);
+
+  const activeTheme = THEMES.find((t) => t.id === theme) || THEMES[0];
+
+  const navMeta: Record<NavItemId, { id: NavItemId; icon: string; label: string; tear: boolean; badge?: string }> = {
+    "new-chat": { id: "new-chat", icon: "＋", label: "新对话", tear: false },
+    portfolio: { id: "portfolio", icon: "◫", label: "作品集", tear: true, badge: String(works.length) },
+    atlas: { id: "atlas", icon: "❖", label: "图集", tear: true, badge: String(atlasTemplates.length) },
+    about: { id: "about", icon: "ⓘ", label: "关于", tear: false },
+  };
+
+  useLayoutEffect(() => {
+    const group = navGroupRef.current;
+    const pill = pillRef.current;
+    if (!group || !pill) return;
+    const act = group.querySelector(".nav-item.active") as HTMLElement | null;
+    if (!act) {
+      pill.style.opacity = "0";
+      prevRectRef.current = null;
+      return;
+    }
+    const targetY = act.offsetTop;
+    const targetH = act.offsetHeight;
+    const prev = prevRectRef.current;
+    prevRectRef.current = { y: targetY, h: targetH };
+    stopSpringJob(jobRef.current);
+    pill.style.opacity = "1";
+    if (!prev || Math.abs(prev.y - targetY) < 1) {
+      pill.style.transform = `translateY(${targetY}px)`;
+      pill.style.height = `${targetH}px`;
+      return;
+    }
+    const yS = makeSpring(prev.y, 380, 28);
+    const hS = makeSpring(prev.h, 380, 28);
+    yS.t = targetY;
+    hS.t = targetH;
+    jobRef.current = runSpringJob({
+      springs: [yS, hS],
+      onUpdate() {
+        pill.style.transform = `translateY(${yS.x.toFixed(2)}px)`;
+        pill.style.height = `${Math.max(20, hS.x).toFixed(2)}px`;
+      },
+    });
+  }, [view, navOrder, theme]);
+
+  useEffect(() => {
+    const onResize = () => {
+      prevRectRef.current = null;
+      const act = navGroupRef.current?.querySelector(".nav-item.active") as HTMLElement | null;
+      const pill = pillRef.current;
+      if (act && pill) {
+        pill.style.transform = `translateY(${act.offsetTop}px)`;
+        pill.style.height = `${act.offsetHeight}px`;
+      }
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      stopSpringJob(jobRef.current);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  return (
+    <aside className="sidebar" id="app-sidebar" aria-label="主导航" style={{ width: sidebarWidth }}>
+      <div className="sidebar-head">
+        <div className="brand-mark">MA</div>
+        <div style={{ minWidth: 0 }}>
+          <div className="brand-name">MathAgent Studio</div>
+          <div className="brand-sub">数模研究协作台</div>
+        </div>
+      </div>
+
+      <nav className="nav-group" ref={navGroupRef}>
+        <span className="motion-nav-pill" ref={pillRef} aria-hidden="true" />
+        {navOrder.map((id) => {
+          const item = navMeta[id];
+          if (!item) return null;
+          const isDetached = Boolean(item.tear && (id === "portfolio" || id === "atlas") && detachedPanels[id]);
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`nav-item${view === item.id ? " active" : ""}${isDetached ? " is-detached" : ""}`}
+              data-nav-drag={item.id}
+              data-tear-panel={item.tear ? item.id : undefined}
+              onClick={() => {
+                if (suppressNextClickRef.current) return;
+                setView(item.id);
+              }}
+            >
+              <span>{item.icon}</span>
+              <span>{item.label}</span>
+              {item.badge && <span className="nav-badge">{item.badge}</span>}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="sidebar-section-title">
+        <span>最近作品</span>
+        <span className="mono">{works.length}</span>
+      </div>
+
+      <div className="recent-list" id="recent-works-list">
+        {works.map((w) => {
+          const isCur = view === "workbench" && w.id === activeWorkId;
+          return (
+            <button
+              key={w.id}
+              type="button"
+              className={`recent-item${isCur ? " active" : ""}`}
+              data-open-work={w.id}
+              onClick={() => {
+                if (suppressNextClickRef.current) return;
+                selectWork(w.id);
+              }}
+            >
+              <span className={`lamp ${statusInfo(w.status).lamp}`} />
+              <span className="truncate">{w.name}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="sidebar-foot">
+        <div className="foot-actions">
+          <button
+            type="button"
+            className={`foot-btn${settingsOpen ? " active" : ""}`}
+            style={{ flex: 1 }}
+            onClick={() => {
+              setThemePopOpen(false);
+              if (settingsOpen) closeSettings();
+              else openSettings();
+            }}
+          >
+            <span>⚙</span>
+            <span>设置</span>
+          </button>
+          <button
+            ref={themeBtnRef}
+            type="button"
+            className="foot-btn theme-toggle-btn"
+            title="切换主题"
+            onClick={() => setThemePopOpen((v) => !v)}
+          >
+            <span className="theme-dot" style={{ background: activeTheme.dot }} />
+            <span>{activeTheme.short}</span>
+          </button>
+        </div>
+      </div>
+
+      {themePopOpen && (
+        <ThemePopover anchorEl={themeBtnRef.current} onClose={() => setThemePopOpen(false)} />
+      )}
+    </aside>
+  );
+}

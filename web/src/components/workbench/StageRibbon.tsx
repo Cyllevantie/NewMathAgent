@@ -1,0 +1,113 @@
+/* Compact 5-stage ribbon with spring progress track, stage focus pop bounce, and live duration timers. */
+
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { STAGES } from "../../data/constants";
+import { fmtDur, totalDur } from "../../lib/format";
+import { makeSpring, runSpringJob, stopSpringJob, type SpringJob } from "../../lib/spring";
+import { useStudio } from "../../state/StudioContext";
+
+export function StageRibbon() {
+  const { activeWork, focusStage, popStageId, clearPopStage } = useStudio();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const fillRef = useRef<HTMLDivElement>(null);
+  const prevPctRef = useRef<number | null>(null);
+  const barJobRef = useRef<SpringJob | null>(null);
+  const popJobRef = useRef<SpringJob | null>(null);
+
+  const doneIdx = Math.max(
+    0,
+    STAGES.reduce(
+      (acc, s, idx) => (activeWork.stagesDone.includes(s.id) || activeWork.currentStage === s.id ? idx : acc),
+      0,
+    ),
+  );
+  const targetPct = STAGES.length > 1 ? Math.round((doneIdx / (STAGES.length - 1)) * 100) : 0;
+
+  useLayoutEffect(() => {
+    const fill = fillRef.current;
+    if (!fill) return;
+    const prev = prevPctRef.current;
+    prevPctRef.current = targetPct;
+    stopSpringJob(barJobRef.current);
+    if (prev === null || Math.abs(prev - targetPct) < 0.5) {
+      fill.style.width = `${targetPct}%`;
+    } else {
+      const pS = makeSpring(prev, 180, 22);
+      pS.t = targetPct;
+      barJobRef.current = runSpringJob({
+        springs: [pS],
+        onUpdate() {
+          fill.style.width = `${Math.max(0, Math.min(100, pS.x)).toFixed(2)}%`;
+        },
+      });
+    }
+  }, [targetPct, activeWork.id]);
+
+  useEffect(() => {
+    if (!popStageId || !wrapRef.current) return;
+    const popped = wrapRef.current.querySelector(`[data-focus-stage="${popStageId}"]`) as HTMLElement | null;
+    clearPopStage();
+    if (!popped) return;
+    stopSpringJob(popJobRef.current);
+    const sc = makeSpring(0.9, 520, 18);
+    sc.v = 3.2;
+    sc.t = 1;
+    popJobRef.current = runSpringJob({
+      springs: [sc],
+      onUpdate() {
+        popped.style.transform = `scale(${sc.x.toFixed(3)})`;
+      },
+      onDone() {
+        popped.style.transform = "";
+      },
+    });
+  }, [popStageId, clearPopStage]);
+
+  useEffect(() => {
+    return () => {
+      stopSpringJob(barJobRef.current);
+      stopSpringJob(popJobRef.current);
+    };
+  }, []);
+
+  return (
+    <div className="stage-ribbon" aria-label="五个建模阶段">
+      <div className="stage-stepper-wrap" ref={wrapRef}>
+        <div className="stage-stepper-track">
+          <div className="stage-stepper-fill" ref={fillRef} style={{ width: `${targetPct}%` }} />
+        </div>
+        {STAGES.map((s) => {
+          const done = activeWork.stagesDone.includes(s.id);
+          const active = activeWork.currentStage === s.id && !done;
+          const focused = activeWork.focusedStage === s.id;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              className={`stage-pill${done ? " done" : active ? " active" : ""}${focused ? " focused" : ""}`}
+              data-focus-stage={s.id}
+              onClick={() => focusStage(s.id)}
+            >
+              {done ? (
+                <svg className="stage-check-svg" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M3.2 8.4L6.6 11.8L13 4.8" />
+                </svg>
+              ) : active ? (
+                <span className="lamp lamp-blue" style={{ width: 6, height: 6 }} />
+              ) : (
+                <span style={{ opacity: 0.55 }}>○</span>
+              )}
+              <span>
+                {s.num} {s.title}
+              </span>
+              <span className="stage-dur">{fmtDur(activeWork.stageDurations[s.id])}</span>
+            </button>
+          );
+        })}
+      </div>
+      <span className="total-dur-pill">
+        ⏱ 总时长 <strong className="mono">{fmtDur(totalDur(activeWork))}</strong>
+      </span>
+    </div>
+  );
+}

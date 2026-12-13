@@ -1,122 +1,98 @@
-/** Root application shell coordinating Lobby, 5-Unit Workbench, Assistant, Figure Library, and Settings. */
+/* Root Studio application shell integrating sidebar, main view router, floating windows, modals, and drag/selection hooks. */
 
-import { useEffect, useState } from "react";
-import { api } from "./api/client";
-import type { HealthInfo, WorkspaceListResponse } from "./api/types";
-import { CreateProjectModal } from "./components/CreateProjectModal";
-import { EngineBanner } from "./components/EngineBanner";
-import { Sidebar, type NavView } from "./components/Sidebar";
-import { AssistantView } from "./views/AssistantView";
-import { FigureLibraryView } from "./views/FigureLibraryView";
-import { LobbyView } from "./views/LobbyView";
-import { SettingsView } from "./views/SettingsView";
+import { ConfirmModal } from "./components/common/ConfirmModal";
+import { DirPickerModal } from "./components/common/DirPickerModal";
+import { DragGhost } from "./components/common/DragGhost";
+import { TextRevisePopover } from "./components/common/TextRevisePopover";
+import { Toast } from "./components/common/Toast";
+import { SettingsModal } from "./components/settings/SettingsModal";
+import { Sidebar } from "./components/sidebar/Sidebar";
+import { FloatingWindowsLayer } from "./components/windows/FloatingWindowsLayer";
+import { useDragController } from "./hooks/useDragController";
+import { useSplitterResize } from "./hooks/useSplitterResize";
+import { useTextSelection } from "./hooks/useTextSelection";
+import { StudioProvider, useStudio } from "./state/StudioContext";
+import { AboutView } from "./views/AboutView";
+import { AtlasView } from "./views/AtlasView";
+import { NewSessionView } from "./views/NewSessionView";
+import { PortfolioView } from "./views/PortfolioView";
 import { WorkbenchView } from "./views/WorkbenchView";
 
-export function App() {
-  const [view, setView] = useState<NavView>("lobby");
-  const [theme, setTheme] = useState<"light" | "dark">(() =>
-    window.localStorage.getItem("nma_theme") === "dark" ? "dark" : "light",
-  );
-  const [health, setHealth] = useState<HealthInfo | null>(null);
-  const [workspaces, setWorkspaces] = useState<WorkspaceListResponse | null>(null);
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("all");
-  const [contest, setContest] = useState("all");
-  const [createOpen, setCreateOpen] = useState(false);
+function StudioShell() {
+  const { view, sidebarWidth, setSidebarWidth, openTextRevise } = useStudio();
+  const dragGhost = useDragController();
+  const { selectionPill, clearSelectionPill } = useTextSelection();
 
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    window.localStorage.setItem("nma_theme", theme);
-  }, [theme]);
+  const sidebarSplitter = useSplitterResize({
+    currentWidth: sidebarWidth,
+    minWidth: 190,
+    maxWidth: () => 420,
+    defaultWidth: 262,
+    onChange: setSidebarWidth,
+  });
 
-  const loadWorkspaces = async () => {
-    try {
-      const res = await api.listWorkspaces({ q: search, category, contest });
-      setWorkspaces(res);
-    } catch {
-      // Backend might still be starting in dev mode.
-    }
-  };
-
-  useEffect(() => {
-    api.health().then(setHealth).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    loadWorkspaces();
-  }, [search, category, contest]);
-
-  const openWorkspace = (projectId: string) => {
-    setActiveProjectId(projectId);
-    setView("workbench");
-  };
-
-  const activeWs = workspaces?.items.find((w) => w.project_id === activeProjectId);
+  let activeView: React.ReactNode;
+  if (view === "new-chat") activeView = <NewSessionView />;
+  else if (view === "portfolio") activeView = <PortfolioView />;
+  else if (view === "atlas") activeView = <AtlasView />;
+  else if (view === "about") activeView = <AboutView />;
+  else activeView = <WorkbenchView />;
 
   return (
-    <div className="app-shell">
-      <Sidebar
-        activeView={view}
-        onSelectView={(v) => setView(v)}
-        workspaces={workspaces?.items || []}
-        activeProjectId={activeProjectId}
-        onOpenWorkspace={openWorkspace}
-        theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
-      />
-
-      <div className="main-area">
-        <EngineBanner health={health} activeProjectName={activeWs?.name} />
-
-        <main className="page-scroll">
-          {view === "lobby" && (
-            <LobbyView
-              data={workspaces}
-              search={search}
-              onSearchChange={setSearch}
-              category={category}
-              onCategoryChange={setCategory}
-              contest={contest}
-              onContestChange={setContest}
-              onOpenWorkspace={openWorkspace}
-              onOpenCreateModal={() => setCreateOpen(true)}
-              onRefresh={loadWorkspaces}
-            />
-          )}
-
-          {view === "workbench" && activeProjectId && (
-            <WorkbenchView
-              projectId={activeProjectId}
-              onBack={() => {
-                setView("lobby");
-                loadWorkspaces();
-              }}
-            />
-          )}
-
-          {view === "assistant" && (
-            <AssistantView
-              workspaces={workspaces?.items || []}
-              activeProjectId={activeProjectId}
-              onSelectProject={setActiveProjectId}
-            />
-          )}
-
-          {view === "figures" && <FigureLibraryView activeProjectId={activeProjectId} />}
-
-          {view === "settings" && <SettingsView onBack={() => setView(activeProjectId ? "workbench" : "lobby")} />}
-        </main>
+    <>
+      <div className="app-shell">
+        <Sidebar />
+        <div
+          className={`pane-splitter${sidebarSplitter.dragging ? " dragging" : ""}`}
+          title="拖动调整侧栏宽度，双击重置"
+          onPointerDown={sidebarSplitter.onPointerDown}
+          onDoubleClick={sidebarSplitter.onDoubleClick}
+        />
+        <main className="main-area">{activeView}</main>
       </div>
 
-      <CreateProjectModal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        onCreated={(pid) => {
-          loadWorkspaces();
-          openWorkspace(pid);
-        }}
-      />
-    </div>
+      <FloatingWindowsLayer />
+      <DragGhost ghost={dragGhost} />
+
+      {selectionPill && (
+        <button
+          type="button"
+          className="select-revise-pill"
+          id="select-revise-pill"
+          style={{ left: selectionPill.left, top: selectionPill.top }}
+          onClick={(e) => {
+            e.stopPropagation();
+            const r = e.currentTarget.getBoundingClientRect();
+            const sel = selectionPill;
+            clearSelectionPill();
+            openTextRevise({
+              sourceFile: sel.sourceFile,
+              fileId: sel.fileId,
+              stage: sel.stage,
+              sectionId: sel.sectionId,
+              loc: sel.loc,
+              snippet: sel.text,
+              anchorRect: { left: r.left, top: r.top, bottom: r.bottom, width: r.width },
+            });
+          }}
+        >
+          ✎ 让 Agent 修改这段
+        </button>
+      )}
+
+      <TextRevisePopover />
+      <SettingsModal />
+      <ConfirmModal />
+      <DirPickerModal />
+      <Toast />
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StudioProvider>
+      <StudioShell />
+    </StudioProvider>
   );
 }
