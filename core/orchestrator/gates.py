@@ -17,6 +17,7 @@ from core.contracts.schemas import ModelProfile, RepairIssue, RepairTicket, Unit
 from core.orchestrator.ledger import JudgeIssue, JudgeVerdict, UnitLedger, compute_subject_digest
 from core.orchestrator.upstream_guard import UpstreamGuard
 from core.runner.profile_router import resolve_unit_route
+from core.runner.provider_credentials import resolve_route_credential
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
 from core.workspace.paths import WorkspacePaths
 
@@ -268,6 +269,10 @@ class IndependentJudgeRunner:
             pin_anchors_file=str(self.ws.pin_anchors_json),
             builtin_path=self.app_paths.builtin_provider_config,
         )
+        route_key = resolve_route_credential(
+            self.app_paths, self.profile, route.provider.api_type, route.provider.base_url,
+            explicit_key=self.api_key,
+        )
         if self._turn_executor is not None:
             turn = self._turn_executor(
                 prompt=prompt,
@@ -277,6 +282,7 @@ class IndependentJudgeRunner:
                 track_name=track_name,
                 read_only=True,
                 disallowed_tools=READ_ONLY_DISALLOWED_TOOLS,
+                api_key=route_key,
             )
         else:
             assert runner is not None
@@ -284,7 +290,7 @@ class IndependentJudgeRunner:
                 prompt=prompt,
                 work_dir=self.ws.work_dir,
                 route=route,
-                api_key=self.api_key,
+                api_key=route_key,
                 disallowed_tools=READ_ONLY_DISALLOWED_TOOLS,
                 proxy=self.profile.proxy,
                 timeout_s=timeout_s,

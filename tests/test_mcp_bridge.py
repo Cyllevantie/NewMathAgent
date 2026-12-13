@@ -107,6 +107,10 @@ def test_read_concurrency_write_serialization_and_image_block(tmp_path: Path) ->
         ),
         ToolSpec("check_figure", "img", {"type": "object"}, img_handler, is_write=False),
     ]
+    registered = {spec.name for spec in specs}
+    for name in UNIT_TOOL_ALLOWLIST["U4"]:
+        if name not in registered:
+            specs.append(ToolSpec(name, name, {"type": "object"}, lambda _ctx, _args: {"ok": True}))
     bridge = MCPBridgeServer(unit="U4", workspace_root=tmp_path, tools=specs)
     try:
         async def _run() -> None:
@@ -132,3 +136,8 @@ def test_read_concurrency_write_serialization_and_image_block(tmp_path: Path) ->
     assert "nma_u4" in cfg
     assert cfg["nma_u4"]["type"] == "stdio"
     assert cfg["nma_u4"]["alwaysLoad"] is True
+
+
+def test_server_rejects_incomplete_required_tool_registry(tmp_path: Path) -> None:
+    with pytest.raises(RuntimeError, match="allowlisted MCP tools are not registered"):
+        MCPBridgeServer(unit="U2", workspace_root=tmp_path, tools=[])

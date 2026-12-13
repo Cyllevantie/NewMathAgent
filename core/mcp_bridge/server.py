@@ -64,14 +64,17 @@ class MCPBridgeServer:
             )
         self.unit = normalized_unit
         self.allowlist = UNIT_TOOL_ALLOWLIST[self.unit]
+        catalog: dict[str, ToolSpec] = {}
+        for spec in tools:
+            if spec.name in catalog:
+                raise RuntimeError(f"Duplicate MCP tool registration: {spec.name}")
+            catalog[spec.name] = spec
+        missing = [name for name in self.allowlist if name not in catalog]
+        if missing:
+            raise RuntimeError(f"The following allowlisted MCP tools are not registered: {missing}")
+        self._active_tools = {name: catalog[name] for name in self.allowlist}
         self.ctx = MCPBridgeContext(unit=self.unit, workspace_root=workspace_root, app_paths=app_paths)
         self._read_pool = ThreadPoolExecutor(max_workers=READ_POOL_WORKERS, thread_name_prefix="mcp-ro")
-
-        catalog = {spec.name: spec for spec in tools}
-        self._active_tools: dict[str, ToolSpec] = {}
-        for name in self.allowlist:
-            if name in catalog:
-                self._active_tools[name] = catalog[name]
 
         assert len(self._active_tools) <= MAX_TOOLS_PER_UNIT, (
             f"Active tool count {len(self._active_tools)} exceeds hard limit {MAX_TOOLS_PER_UNIT}"
@@ -165,8 +168,10 @@ def _discover_registered_tools() -> list[ToolSpec]:
     for mod_name in module_names:
         try:
             mod = __import__(mod_name, fromlist=["get_tool_specs"])
-        except ModuleNotFoundError:
-            continue
+        except ModuleNotFoundError as exc:
+            raise RuntimeError(
+                f"Required MCP tool module {mod_name} could not be imported; missing {exc.name}."
+            ) from exc
         getter = getattr(mod, "get_tool_specs", None)
         if callable(getter):
             collected.extend(getter())

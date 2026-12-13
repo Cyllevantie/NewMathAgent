@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from api.local_access import LocalOnlyMiddleware
 from api.routes.model_config import router as model_config_router
 from api.routes.telemetry import router as telemetry_router
 from api.routes.workflow import router as workflow_router
@@ -38,6 +39,7 @@ def create_app(
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(LocalOnlyMiddleware)
 
     app.state.app_paths = paths
     app.state.workspace_manager = WorkspaceManager(paths)

@@ -1,0 +1,12 @@
+diff --git a/apps/zcode-cli/docs/design/v2/compact/plan.md b/apps/zcode-cli/docs/design/v2/compact/plan.md
+index e3442852..8ecd5936 100644
+--- a/apps/zcode-cli/docs/design/v2/compact/plan.md
++++ b/apps/zcode-cli/docs/design/v2/compact/plan.md
+@@ -263,6 +263,7 @@ active context 的裁剪、summary 生成、boundary 持久化和 resume/replay
+ - `token_pressure`：active context 超过 local microcompact 阈值时，清理旧 compactable tool result；阈值应低于 full auto compact 阈值，避免 summary 过早触发。
+ - `microcompact_boundary` 事件记录 trigger、strategy、pre/post token estimate、tokensSaved、clearedToolCallIds、keptToolCallIds、traceId 和 turnId。
+ - local microcompact 成功后替换内存 `messageHistory` 的 provider-visible messages，但保留最近 assistant 的 provider usage baseline（按反向扫描找最近 usage），属于有意接受的近似计算。session store 保留原始 tool part，resume 后再次按 policy 投影。
++- live cut 配置了 `pinAnchorsFile` 时，文件必须可读并符合 JSON 对象及五类 string-array schema。文件缺失、损坏或字段类型非法时跳过本轮 live cut，保留消息和备份目录不变；未配置锚点路径或合法空对象表示无锚点。
+ 
+ 再后置做 provider cache edit/reference：
+ 

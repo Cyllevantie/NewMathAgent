@@ -19,6 +19,8 @@ APP_ROOT = Path(__file__).resolve().parents[1]
 if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
 
+from api.local_access import require_loopback_bind
+
 
 def _has_runtime_deps() -> bool:
     return all(importlib.util.find_spec(mod) is not None for mod in ("fastapi", "uvicorn", "pydantic"))
@@ -127,6 +129,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.doctor:
         return doctor_main([])
+    try:
+        args.host = require_loopback_bind(args.host)
+    except ValueError as exc:
+        print(str(exc))
+        return 2
 
     report = run_doctor()
     if not report["ok"]:

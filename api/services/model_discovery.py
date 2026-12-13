@@ -85,7 +85,7 @@ def _build_models_endpoint(base_url: str, api_type: ApiType) -> str:
 
 
 def _build_httpx_kwargs(proxy: ProxyConfig | None) -> dict[str, Any]:
-    kwargs: dict[str, Any] = {"timeout": DISCOVERY_TIMEOUT_S, "follow_redirects": True}
+    kwargs: dict[str, Any] = {"timeout": DISCOVERY_TIMEOUT_S, "follow_redirects": False}
     if proxy is None or proxy.mode == "system":
         kwargs["trust_env"] = True
         return kwargs

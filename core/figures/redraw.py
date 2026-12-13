@@ -26,6 +26,7 @@ from core.figures.html_export import export_html_to_pdf
 from core.figures.vision_client import make_vision_callback
 from core.figures.vision_ledger import sha256_file
 from core.runner.profile_router import resolve_unit_route
+from core.runner.provider_credentials import resolve_route_credential
 from core.runner.zcode_runner import TEXT_ONLY_DISALLOWED_TOOLS, ZCodeRunner
 from core.workspace.paths import WorkspacePaths
 
@@ -69,6 +70,11 @@ def _edit_source(src: Path, instruction: str, profile: ModelProfile, app_paths: 
     runner = ZCodeRunner(app_paths=app_paths)
     route = resolve_unit_route(profile, "U4", engine_mode=runner.engine_mode,
                                builtin_path=app_paths.builtin_provider_config)
+    api_key = resolve_route_credential(
+        app_paths, profile, route.provider.api_type, route.provider.base_url, explicit_key=api_key,
+    )
+    if not api_key:
+        raise ValueError("U4 的 API Key 未绑定到当前 provider endpoint。")
     with TemporaryDirectory(dir=src.parent, prefix="edit_") as tmp:
         turn = runner.run_turn(
             prompt=prompt, work_dir=Path(tmp) / "work", home_dir=Path(tmp) / "session",

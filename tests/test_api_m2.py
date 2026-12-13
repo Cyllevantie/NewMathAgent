@@ -75,6 +75,7 @@ def test_model_profile_defaults_500k_save_effort_mapping_and_reject_custom_thres
     saved = r_save.json()
     assert saved["hard_threshold_tokens"] == 550_000
     assert saved["has_api_key"] is True
+    assert saved["api_key_bound"] is True
     assert saved["api_key_masked"] == "sk-s...7788"
     assert saved["supported_levels"] == ["disabled", "low", "high", "max"]
     assert saved["effort_resolutions"]["U5"]["mapped"] is True

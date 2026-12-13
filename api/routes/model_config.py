@@ -1,7 +1,8 @@
-"""Model discovery, connectivity check, and model_profile endpoints."""
+"""Model discovery, connection verification, and provider profile endpoints."""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -9,8 +10,19 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from api.services.env_store import mask_secret, read_secret, write_secret
+from api.local_access import validate_provider_url
+from api.services.env_store import mask_secret, read_secret_with_origin
+from api.services.provider_credentials import (
+    API_KEY_NAME,
+    API_SCOPE_NAME,
+    CredentialScopeError,
+    profile_provider_scope,
+    read_profile_credential,
+    resolve_request_credential,
+    validate_profile_routes,
+)
 from api.services.model_discovery import discover_models
+from api.services.profile_transaction import save_profile_transaction
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import (
     RECOMMENDED_EFFORT_BY_ROLE,
@@ -24,9 +36,8 @@ from core.runner.profile_router import (
     load_model_profile,
     resolve_context_limits,
     resolve_effort_table,
-    resolve_unit_route,
     resolve_model_capabilities,
-    save_model_profile,
+    resolve_unit_route,
 )
 from core.runner.zcode_runner import detect_zcode_runtime
 
@@ -34,7 +45,7 @@ router = APIRouter(tags=["model_config"])
 
 
 class DiscoverModelsRequest(BaseModel):
-    """Request body for POST /api/model_config/models without persisting secrets."""
+    """Request body for endpoint probes without persisting a supplied API Key."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -45,88 +56,95 @@ class DiscoverModelsRequest(BaseModel):
     model_id: str = Field(default="", alias="modelId")
 
 
-class SaveModelProfileRequest(BaseModel):
-    """Request body for POST /api/model_profile allowing optional .env apiKey upsert."""
-
-    model_config = ConfigDict(populate_by_name=True, extra="allow")
-
-    api_key: str | None = Field(default=None, alias="apiKey")
-
-
 def _app_paths(request: Request) -> AppPaths:
     return request.app.state.app_paths
 
 
 def _engine_info(paths: AppPaths) -> tuple[EngineMode, str]:
     try:
-        det = detect_zcode_runtime(paths)
-        return det.engine_mode, det.source
+        resolved = detect_zcode_runtime(paths)
+        return resolved.engine_mode, resolved.source
     except FileNotFoundError:
         return "stock_fallback", "unavailable"
 
 
+def _scoped_profile_key(profile: ModelProfile, paths: AppPaths, *, required: bool = True) -> str:
+    try:
+        return read_profile_credential(paths, profile, required=required)
+    except CredentialScopeError as exc:
+        if required:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return ""
+
+
 def _build_profile_response(profile: ModelProfile, paths: AppPaths) -> dict[str, Any]:
-    engine_mode, engine_source = _engine_info(paths)
-    primary = profile.provider
+    provider = profile.provider
     caps = resolve_model_capabilities(
-        primary.model_id,
-        api_type=primary.api_type,
-        base_url=primary.base_url,
+        provider.model_id, api_type=provider.api_type, base_url=provider.base_url,
         builtin_path=paths.builtin_provider_config,
     )
-    effort_table = resolve_effort_table(profile, builtin_path=paths.builtin_provider_config)
-    physical_window, hard_threshold = resolve_context_limits(profile.context_window_preset, primary, caps)
-    stored_key = read_secret("ZCODE_API_KEY", paths)
-
+    efforts = resolve_effort_table(profile, builtin_path=paths.builtin_provider_config)
+    physical_window, hard_threshold = resolve_context_limits(profile.context_window_preset, provider, caps)
+    saved_key, saved_scope = read_secret_with_origin(API_KEY_NAME, API_SCOPE_NAME, paths)
+    try:
+        validate_provider_url(profile.provider.base_url)
+        validate_profile_routes(profile)
+        key_bound = bool(saved_key and saved_scope == profile_provider_scope(profile))
+    except ValueError:
+        key_bound = False
     return {
         "profile": profile.model_dump(by_alias=True, mode="json"),
-        "engine_mode": engine_mode,
-        "engine_source": engine_source,
-        "has_api_key": bool(stored_key),
-        "api_key_masked": mask_secret(stored_key),
+        "engine_mode": _engine_info(paths)[0],
+        "engine_source": _engine_info(paths)[1],
+        "has_api_key": bool(saved_key),
+        "api_key_masked": mask_secret(saved_key) if key_bound else "",
+        "api_key_bound": key_bound,
         "physical_window_tokens": physical_window,
         "hard_threshold_tokens": hard_threshold,
         "supported_levels": caps.supported_levels,
-        "effort_resolutions": {k: v.model_dump(mode="json") for k, v in effort_table.items()},
+        "effort_resolutions": {key: value.model_dump(mode="json") for key, value in efforts.items()},
         "recommended_effort_by_unit": dict(RECOMMENDED_EFFORT_BY_UNIT),
         "recommended_effort_by_role": dict(RECOMMENDED_EFFORT_BY_ROLE),
     }
 
 
-@router.post("/api/model_config/models")
-def post_discover_models(body: DiscoverModelsRequest, request: Request) -> dict[str, Any]:
-    """Probe available models from an upstream endpoint across 5 API protocols without writing disk."""
-    paths = _app_paths(request)
-    effective_key = body.api_key.strip() or read_secret("ZCODE_API_KEY", paths)
-    if not effective_key:
-        raise HTTPException(status_code=400, detail="未提供 API Key 且本地未保存 ZCODE_API_KEY。")
-
-    proxy = body.proxy
-    if proxy is None:
-        proxy = load_model_profile(paths).proxy
-
+def _request_key(body: DiscoverModelsRequest, profile: ModelProfile, paths: AppPaths) -> str:
     try:
-        result = discover_models(
-            base_url=body.provider_base_url,
-            api_type=body.api_type,
-            api_key=effective_key,
-            proxy=proxy,
-        )
+        validate_provider_url(body.provider_base_url)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return result.to_dict()
+    try:
+        key, _ = resolve_request_credential(
+            paths, profile, body.api_type, body.provider_base_url, body.api_key,
+        )
+        return key
+    except CredentialScopeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/api/model_config/models")
+def post_discover_models(body: DiscoverModelsRequest, request: Request) -> dict[str, Any]:
+    paths = _app_paths(request)
+    profile = load_model_profile(paths)
+    key = _request_key(body, profile, paths)
+    proxy = body.proxy or profile.proxy
+    try:
+        return discover_models(
+            base_url=body.provider_base_url, api_type=body.api_type, api_key=key, proxy=proxy,
+        ).to_dict()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/api/model_config/test")
 def post_test_model_connection(body: DiscoverModelsRequest, request: Request) -> dict[str, Any]:
-    """Probe the selected model in a temporary, tool-free session."""
     from core.runner.zcode_runner import TEXT_ONLY_DISALLOWED_TOOLS, ZCodeRunner
 
     paths = _app_paths(request)
-    key = body.api_key.strip() or read_secret("ZCODE_API_KEY", paths)
-    if not key or not body.model_id.strip():
-        raise HTTPException(status_code=400, detail="请填写模型和 API Key 后再测试。")
+    if not body.model_id.strip():
+        raise HTTPException(status_code=400, detail="请填写模型 ID 后再测试。")
     profile = load_model_profile(paths).model_copy(deep=True)
+    key = _request_key(body, profile, paths)
     profile.provider.base_url = body.provider_base_url
     profile.provider.api_type = body.api_type
     profile.provider.model_id = body.model_id.strip()
@@ -136,51 +154,51 @@ def post_test_model_connection(body: DiscoverModelsRequest, request: Request) ->
         runner = ZCodeRunner(app_paths=paths)
         route = resolve_unit_route(profile, "U1", engine_mode=runner.engine_mode,
                                    builtin_path=paths.builtin_provider_config)
-        with TemporaryDirectory(prefix="nma_check_") as tmp:
+        with TemporaryDirectory(prefix="nma_check_") as temp_dir:
             turn = runner.run_turn(
-                prompt="Return only the word OK. No tools.", work_dir=Path(tmp) / "work",
-                home_dir=Path(tmp) / "session", api_key=key, route=route, timeout_s=45,
-                proxy=body.proxy or profile.proxy,
-                disallowed_tools=TEXT_ONLY_DISALLOWED_TOOLS,
+                prompt="Return only the word OK. No tools.", work_dir=Path(temp_dir) / "work",
+                home_dir=Path(temp_dir) / "session", api_key=key, route=route, timeout_s=45,
+                proxy=body.proxy or profile.proxy, disallowed_tools=TEXT_ONLY_DISALLOWED_TOOLS,
             )
     except (OSError, RuntimeError, ValueError) as exc:
         return {"ok": False, "error": f"无法启动模型测试，请检查运行环境与连接设置。{type(exc).__name__}"}
     ok = not turn.failed and turn.exit_code == 0 and bool(turn.response_text.strip())
-    return {"ok": ok, "model_id": profile.provider.model_id,
-            "error": "" if ok else "所选模型未返回有效回复，请检查模型名、协议、权限或网络。"}
+    return {
+        "ok": ok, "model_id": profile.provider.model_id,
+        "error": "" if ok else "所选模型未返回有效回复，请检查模型名、协议、权限或网络。",
+    }
 
 
 @router.get("/api/model_profile")
 def get_model_profile(request: Request) -> dict[str, Any]:
-    """Return active ModelProfile, runtime mode, fixed compaction thresholds, and effort resolutions."""
     paths = _app_paths(request)
-    profile = load_model_profile(paths)
-    return _build_profile_response(profile, paths)
+    return _build_profile_response(load_model_profile(paths), paths)
 
 
 @router.post("/api/model_profile/preview")
 def preview_model_profile(profile: ModelProfile, request: Request) -> dict[str, Any]:
-    """Resolve an unsaved provider and per-role settings locally without persisting any fields."""
     return _build_profile_response(profile, _app_paths(request))
 
 
 @router.post("/api/model_profile")
 def post_model_profile(payload: dict[str, Any], request: Request) -> dict[str, Any]:
-    """Validate and save ModelProfile, rejecting custom hard compaction thresholds."""
     paths = _app_paths(request)
     raw = dict(payload)
-    api_key = raw.pop("apiKey", None)
-    if api_key is None:
-        api_key = raw.pop("api_key", None)
-
+    api_key = raw.pop("apiKey", raw.pop("api_key", None))
     profile_data = raw.get("profile") if isinstance(raw.get("profile"), dict) else raw
     try:
         profile = ModelProfile.model_validate(profile_data)
-    except ValidationError as exc:
-        raise HTTPException(status_code=422, detail=exc.errors()) from exc
+        validate_provider_url(profile.provider.base_url)
+        profile_provider_scope(profile)
+        validate_profile_routes(profile)
+    except (ValidationError, CredentialScopeError, ValueError) as exc:
+        raise HTTPException(status_code=422 if isinstance(exc, ValidationError) else 409, detail=str(exc)) from exc
 
-    save_model_profile(profile, paths)
-    if isinstance(api_key, str) and api_key.strip():
-        write_secret("ZCODE_API_KEY", api_key.strip(), paths)
-
+    supplied = api_key.strip() if isinstance(api_key, str) else ""
+    try:
+        save_profile_transaction(paths, profile, supplied)
+    except CredentialScopeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail="Profile and credential settings were rolled back after a write failure.") from exc
     return _build_profile_response(profile, paths)

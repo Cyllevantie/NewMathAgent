@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
@@ -38,6 +39,10 @@ from core.orchestrator.recovery import choose_recovery_level, detect_rapid_refil
 from core.orchestrator.session_registry import SessionRegistry
 from core.orchestrator.upstream_guard import UpstreamGuard
 from core.runner.profile_router import ResolvedUnitRoute, resolve_unit_route
+from core.runner.provider_credentials import (
+    CredentialScopeError as StoredCredentialScopeError,
+    resolve_route_credential,
+)
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
 from core.workspace.paths import WorkspacePaths
 from lib.delivery import checks as delivery_checks
@@ -111,9 +116,32 @@ class OrchestratorEngine:
 
     def _load_skill_text(self, unit: UnitId) -> str:
         skill_path = self.app_paths.skills_dir / _SKILL_DIR_BY_UNIT[unit] / "SKILL.md"
-        if skill_path.is_file():
-            return skill_path.read_text(encoding="utf-8")
-        return f"# {unit} Unit Skill\nExecute {unit} deliverables inside work/ strictly following contract rules."
+        if not skill_path.is_file():
+            return f"# {unit} Unit Skill\nExecute {unit} deliverables inside work/ strictly following contract rules."
+        skills_root = self.app_paths.skills_dir.resolve()
+        loaded: set[Path] = set()
+
+        def load(path: Path) -> str:
+            resolved = path.resolve()
+            if resolved in loaded:
+                return ""
+            if skills_root != resolved and skills_root not in resolved.parents:
+                raise ValueError(f"Skill reference escapes the skills directory: {path}")
+            loaded.add(resolved)
+            text = resolved.read_text(encoding="utf-8")
+            blocks = [text]
+            for relative in re.findall(r"`(skills/[^`]+\.md)`", text):
+                target = (self.app_paths.root / relative).resolve()
+                if skills_root != target and skills_root not in target.parents:
+                    raise ValueError(f"Skill reference escapes the skills directory: {relative}")
+                if not target.is_file():
+                    raise FileNotFoundError(f"Skill reference was not found: {relative}")
+                referenced = load(target)
+                if referenced:
+                    blocks.append(referenced)
+            return "\n\n".join(blocks)
+
+        return load(skill_path)
 
     def _load_contest_guide(self, unit: UnitId) -> str:
         if unit not in ("U1", "U5"):
@@ -163,6 +191,13 @@ class OrchestratorEngine:
             pin_anchors_file=str(self.ws.pin_anchors_json),
             builtin_path=self.app_paths.builtin_provider_config,
         )
+        try:
+            route_key = resolve_route_credential(
+                self.app_paths, self.profile, route.provider.api_type, route.provider.base_url,
+                explicit_key=self.api_key,
+            )
+        except StoredCredentialScopeError as exc:
+            raise ValueError(str(exc)) from exc
         if self._turn_executor is not None:
             turn = self._turn_executor(
                 prompt=prompt,
@@ -172,6 +207,7 @@ class OrchestratorEngine:
                 agent_id=agent_id,
                 resume_session_id=resume_session_id,
                 read_only=False,
+                api_key=route_key,
             )
         else:
             runner = self.runner
@@ -195,7 +231,7 @@ class OrchestratorEngine:
                     delta_prompt=prompt,
                     work_dir=self.ws.work_dir,
                     route=route,
-                    api_key=self.api_key,
+                    api_key=route_key,
                     mcp_servers=mcp_servers,
                     proxy=self.profile.proxy,
                     on_event=on_event,
@@ -205,7 +241,7 @@ class OrchestratorEngine:
                     prompt=prompt,
                     work_dir=self.ws.work_dir,
                     route=route,
-                    api_key=self.api_key,
+                    api_key=route_key,
                     mcp_servers=mcp_servers,
                     proxy=self.profile.proxy,
                     on_event=on_event,

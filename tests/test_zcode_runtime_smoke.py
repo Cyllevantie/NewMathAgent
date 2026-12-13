@@ -27,7 +27,16 @@ from loopback import local_http_server
 
 from core.contracts.app_paths import AppPaths
 
-APP = AppPaths.default()
+APP_ROOT_OVERRIDE = os.environ.get("NMA_SMOKE_APP_ROOT")
+APP = AppPaths(root=Path(APP_ROOT_OVERRIDE).resolve()) if APP_ROOT_OVERRIDE else AppPaths.default()
+
+
+def _runtime_entry() -> Path:
+    return Path(os.environ.get("NMA_SMOKE_RUNTIME_ENTRY") or APP.custom_zcode_entry)
+
+
+def _builtin_config() -> Path:
+    return Path(os.environ.get("NMA_SMOKE_BUILTIN_CONFIG") or APP.builtin_provider_config)
 NODE_EXE = shutil.which("node.exe") or shutil.which("node") or "node"
 
 
@@ -283,7 +292,7 @@ def _run_zcode(
     env["HOME"] = str(home_dir)
     env["USERPROFILE"] = str(home_dir)
     env["ZCODE_DATA_BASE_DIR"] = str(home_dir)
-    env["ZCODE_BUILTIN_PROVIDER_CONFIG_FILE"] = str(APP.builtin_provider_config)
+    env["ZCODE_BUILTIN_PROVIDER_CONFIG_FILE"] = str(_builtin_config())
     env["NO_PROXY"] = "127.0.0.1,localhost"
     env["HTTP_PROXY"] = ""
     env["HTTPS_PROXY"] = ""
@@ -291,7 +300,7 @@ def _run_zcode(
 
     cmd = [
         NODE_EXE,
-        str(APP.custom_zcode_entry),
+        str(_runtime_entry()),
         "-p",
         prompt,
         "--cwd",
@@ -327,14 +336,14 @@ def _run_zcode(
 
 def test_smoke_1_standalone_version_without_node_modules() -> None:
     """Verify zcode-nma.cjs runs standalone without any repo node_modules."""
-    assert APP.custom_zcode_entry.is_file()
-    assert APP.builtin_provider_config.is_file()
+    assert _runtime_entry().is_file()
+    assert _builtin_config().is_file()
     assert not (APP.root / "node_modules").exists()
 
     env = os.environ.copy()
-    env["ZCODE_BUILTIN_PROVIDER_CONFIG_FILE"] = str(APP.builtin_provider_config)
+    env["ZCODE_BUILTIN_PROVIDER_CONFIG_FILE"] = str(_builtin_config())
     proc = subprocess.run(
-        [NODE_EXE, str(APP.custom_zcode_entry), "--version"],
+        [NODE_EXE, str(_runtime_entry()), "--version"],
         cwd=str(APP.root),
         env=env,
         capture_output=True,

@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from api.services.env_store import read_secret
+from api.services.provider_credentials import read_profile_credential
 from api.services.sse_hub import SSEHub
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile
@@ -68,7 +68,7 @@ def build_default_workflow_hooks(
     def _make_engine(project_id: str) -> OrchestratorEngine:
         ws = workspace_manager.workspace_paths(project_id)
         profile = _load_profile(app_paths)
-        api_key = read_secret("ZCODE_API_KEY", app_paths)
+        api_key = read_profile_credential(app_paths, profile)
         return OrchestratorEngine(
             ws,
             profile,
@@ -195,7 +195,7 @@ def build_default_workflow_hooks(
     def hook_assistant(project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         ws = workspace_manager.workspace_paths(project_id)
         profile = _load_profile(app_paths)
-        api_key = read_secret("ZCODE_API_KEY", app_paths)
+        api_key = read_profile_credential(app_paths, profile)
         assistant = WorkspaceAssistant(ws, profile, api_key, project_id=project_id, app_paths=app_paths)
         reply = assistant.chat(str(payload.get("message") or ""))
         return {"accepted": reply.ok, "reply": reply.reply, "session_id": reply.session_id, "error": reply.error}
@@ -204,9 +204,10 @@ def build_default_workflow_hooks(
         from core.figures.redraw import redraw_figure
 
         ws = workspace_manager.workspace_paths(project_id)
+        profile = _load_profile(app_paths)
         try:
-            result = redraw_figure(ws, app_paths, project_id, payload, _load_profile(app_paths),
-                                   read_secret("ZCODE_API_KEY", app_paths) if payload.get("instruction") else "")
+            api_key = read_profile_credential(app_paths, profile) if payload.get("instruction") else ""
+            result = redraw_figure(ws, app_paths, project_id, payload, profile, api_key)
         except (ValueError, OSError, RuntimeError, SyntaxError, subprocess.TimeoutExpired) as exc:
             return {"accepted": False, "error": str(exc)}
         if result["accepted"]:

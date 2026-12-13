@@ -211,6 +211,7 @@ export interface ModelProfileResponse {
   engine_source: string;
   has_api_key: boolean;
   api_key_masked: string;
+  api_key_bound: boolean;
   physical_window_tokens: number;
   hard_threshold_tokens: number;
   supported_levels: string[];
