@@ -1,0 +1,124 @@
+"""Canonical .env parser, atomic upserter, and user-only permission helper."""
+
+from __future__ import annotations
+
+import logging
+import os
+import subprocess
+from pathlib import Path
+from typing import Mapping
+
+from lib.utils.atomic_write import atomic_write_bytes
+
+logger = logging.getLogger(__name__)
+
+
+def parse_env_file(path: Path) -> dict[str, str]:
+    """Parse key=value pairs from a .env file, skipping comments and blank lines."""
+    values: dict[str, str] = {}
+    if not path.is_file():
+        return values
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return values
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        val = val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1]
+        if key:
+            values[key] = val
+    return values
+
+
+def read_env_value(key: str, env_path: Path, *, fallback_environ: bool = True) -> str:
+    """Resolve one value from .env first, optionally falling back to process environment."""
+    file_vals = parse_env_file(env_path)
+    if file_vals.get(key):
+        return file_vals[key]
+    if fallback_environ:
+        return str(os.environ.get(key) or "").strip()
+    return ""
+
+
+def read_env_pair(
+    primary_key: str,
+    companion_key: str,
+    env_path: Path,
+    *,
+    fallback_environ: bool = True,
+) -> tuple[str, str]:
+    """Resolve a value and its companion metadata key from the same source (.env or os.environ)."""
+    file_vals = parse_env_file(env_path)
+    if file_vals.get(primary_key):
+        return file_vals[primary_key], file_vals.get(companion_key, "")
+    if fallback_environ:
+        return (
+            str(os.environ.get(primary_key) or "").strip(),
+            str(os.environ.get(companion_key) or "").strip(),
+        )
+    return "", ""
+
+
+def restrict_secret_file_permissions(path: Path) -> None:
+    """Restrict secret file permissions to the current user on POSIX (0600) and Windows (ACL)."""
+    if not path.is_file():
+        return
+    if os.name != "nt":
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            logger.warning("Failed to chmod 0600 on secret file %s", path, exc_info=True)
+        return
+    user = os.environ.get("USERNAME") or ""
+    domain = os.environ.get("USERDOMAIN") or ""
+    principal = f"{domain}\\{user}" if domain and user else user
+    if not principal:
+        return
+    try:
+        res = subprocess.run(
+            ["icacls", str(path), "/inheritance:r", "/grant:r", f"{principal}:(R,W)"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=10,
+        )
+        if res.returncode != 0:
+            logger.warning("icacls failed for %s (rc=%s): %s", path, res.returncode, (res.stderr or res.stdout).strip())
+    except (OSError, subprocess.TimeoutExpired):
+        logger.warning("Unable to tighten Windows ACL for %s", path, exc_info=True)
+
+
+def upsert_env_file(
+    env_path: Path,
+    values: Mapping[str, str],
+    *,
+    restrict_permissions: bool = True,
+) -> Path:
+    """Atomically upsert key=value entries in a .env file while preserving comments and other keys."""
+    clean_values = {key: value.replace("\r", "").replace("\n", "").strip() for key, value in values.items()}
+    lines: list[str] = []
+    replaced: set[str] = set()
+    if env_path.is_file():
+        for raw_line in env_path.read_text(encoding="utf-8", errors="replace").splitlines():
+            stripped = raw_line.strip()
+            if stripped and not stripped.startswith("#") and "=" in stripped:
+                current_key = stripped.split("=", 1)[0].strip()
+                if current_key in clean_values:
+                    lines.append(f"{current_key}={clean_values[current_key]}")
+                    replaced.add(current_key)
+                    continue
+            lines.append(raw_line)
+    for key, value in clean_values.items():
+        if key not in replaced:
+            lines.append(f"{key}={value}")
+    raw = ("\n".join(lines).rstrip() + "\n").encode("utf-8")
+    atomic_write_bytes(env_path, raw, mode=0o600 if restrict_permissions and os.name != "nt" else None)
+    if restrict_permissions:
+        restrict_secret_file_permissions(env_path)
+    return env_path

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from core.workspace.paths import WorkspacePaths
+from lib.utils.atomic_write import atomic_copy_file
 
 logger = logging.getLogger(__name__)
 
@@ -107,13 +108,7 @@ def adopt_sandbox_figure(
     try:
         for src, dst in pairs:
             if src and dst and src.is_file():
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                tmp = dst.with_name(f".{dst.name}.adopt.tmp")
-                try:
-                    shutil.copy2(src, tmp)
-                    os.replace(tmp, dst)
-                finally:
-                    tmp.unlink(missing_ok=True)
+                atomic_copy_file(src, dst)
                 replaced.append(dst)
                 promoted.append(dst.relative_to(ws.root).as_posix())
         if register:

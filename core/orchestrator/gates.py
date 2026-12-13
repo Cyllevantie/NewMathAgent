@@ -17,6 +17,7 @@ from typing import Any, Callable
 from core.context.telemetry import TelemetryStore
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, RepairIssue, RepairTicket, UnitId
+from core.orchestrator.errors import UnitCancelledError
 from core.orchestrator.judge_parsing import (
     _extract_json_block,
     _merge_track_statuses,
@@ -344,8 +345,6 @@ class IndependentJudgeRunner:
         finally:
             guard_report = self.guard.verify_and_restore(snap, read_only=True)
         if self.cancel_event is not None and self.cancel_event.is_set():
-            from core.orchestrator.lifecycle import UnitCancelledError
-
             raise UnitCancelledError("任务已取消")
         statuses = [r[0] for r in results]
         issues: list[JudgeIssue] = [iss for _, iss_list, _ in results for iss in iss_list]

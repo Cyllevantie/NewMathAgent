@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core.workspace.paths import AIStatementMode
+from lib.utils.ai_statement import AIStatementMode
 
 from .core import (
     AI_STATEMENT_DIR,

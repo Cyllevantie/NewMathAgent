@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 
 from core.contracts.schemas import utc_now_iso
 from core.workspace.paths import WorkspacePaths
+from lib.utils.atomic_write import atomic_write_bytes
 
 MAX_DIGEST_BYTES = 6 * 1024
 
@@ -86,11 +86,7 @@ def save_unit_digest(ws: WorkspacePaths, unit: str, digest: dict[str, Any]) -> P
     if len(raw) > MAX_DIGEST_BYTES:
         raise ValueError(f"Digest for {unit} exceeds {MAX_DIGEST_BYTES} bytes.")
     target = ws.unit_digest_json(unit)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix(".json.tmp")
-    tmp.write_bytes(raw)
-    os.replace(tmp, target)
-    return target
+    return atomic_write_bytes(target, raw)
 
 
 def load_unit_digest(ws: WorkspacePaths, unit: str) -> dict[str, Any] | None:

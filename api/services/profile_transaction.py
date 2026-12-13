@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import logging
-import os
 import stat
-import tempfile
 import threading
 from pathlib import Path
 
@@ -21,6 +19,7 @@ from api.services.provider_credentials import (
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile
 from core.runner.profile_router import load_model_profile, save_model_profile
+from lib.utils.atomic_write import atomic_write_bytes
 
 logger = logging.getLogger(__name__)
 _PROFILE_LOCK = threading.Lock()
@@ -38,19 +37,7 @@ def _restore(path: Path, snapshot: tuple[bytes, int] | None) -> None:
         path.unlink(missing_ok=True)
         return
     content, mode = snapshot
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", delete=False) as stream:
-            temporary = Path(stream.name)
-            stream.write(content)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.chmod(temporary, mode)
-        os.replace(temporary, path)
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
+    atomic_write_bytes(path, content, mode=mode)
 
 
 def save_profile_transaction(paths: AppPaths, profile: ModelProfile, api_key: str = "") -> None:

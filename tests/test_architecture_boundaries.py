@@ -1,0 +1,92 @@
+"""Static AST architectural boundary checks enforcing one-way layering and import purity."""
+
+from __future__ import annotations
+
+import ast
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LAYER_RANK = {"lib": 0, "core": 1, "api": 2, "runtime": 3}
+
+
+def _absolute_imports(path: Path) -> list[tuple[int, str]]:
+    tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+    found: list[tuple[int, str]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                found.append((node.lineno, alias.name))
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            found.append((node.lineno, node.module))
+    return found
+
+
+def test_one_way_layer_dependencies() -> None:
+    """Enforce strictly one-way imports: lib <- core <- api <- runtime."""
+    violations: list[str] = []
+    for layer, rank in LAYER_RANK.items():
+        layer_dir = ROOT / layer
+        for py_file in sorted(layer_dir.rglob("*.py")):
+            rel = py_file.relative_to(ROOT).as_posix()
+            for lineno, module in _absolute_imports(py_file):
+                top = module.split(".", 1)[0]
+                if top in LAYER_RANK and LAYER_RANK[top] > rank:
+                    violations.append(f"{rel}:{lineno} -> {module}")
+    assert violations == [], "Cross-layer dependency violations:\n" + "\n".join(violations)
+
+
+def test_orchestrator_gates_has_no_lifecycle_or_engine_cycle() -> None:
+    """Keep gates.py free of reverse imports back into lifecycle.py or engine.py."""
+    gates_path = ROOT / "core" / "orchestrator" / "gates.py"
+    forbidden = {"core.orchestrator.lifecycle", "core.orchestrator.engine"}
+    hits = [
+        f"gates.py:{lineno} -> {mod}"
+        for lineno, mod in _absolute_imports(gates_path)
+        if mod in forbidden
+    ]
+    assert hits == [], "Orchestrator cycle detected:\n" + "\n".join(hits)
+
+
+def test_importing_api_app_has_no_module_side_effects(tmp_path: Path) -> None:
+    """Importing api.app must not instantiate FastAPI or create logs/ as an import side-effect."""
+    probe = tmp_path / "isolated_root"
+    probe.mkdir()
+    script = (
+        "import api.app as m; "
+        "assert not hasattr(m, 'app'), 'api.app must not bind module-level app instance'; "
+        "assert callable(m.create_app)"
+    )
+    env = {**os.environ, "NMA_APP_ROOT": str(probe), "PYTHONPATH": str(ROOT), "PYTHONUTF8": "1"}
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=str(probe),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+    assert not (probe / "logs").exists(), "Importing api.app unexpectedly created logs/"
+
+
+def test_no_handrolled_json_tmp_os_replace_in_core_or_api() -> None:
+    """Ensure JSON/state writers delegate to lib.utils.atomic_write instead of fixed .tmp os.replace."""
+    allowed = {
+        "lib/utils/atomic_write.py",
+        "core/figures/html_export.py",
+        "core/runner/keepalive.py",
+    }
+    offenders: list[str] = []
+    for layer in ("lib", "core", "api", "runtime"):
+        for py_file in sorted((ROOT / layer).rglob("*.py")):
+            rel = py_file.relative_to(ROOT).as_posix()
+            if rel in allowed:
+                continue
+            text = py_file.read_text(encoding="utf-8-sig")
+            if "os.replace(" in text:
+                offenders.append(rel)
+    assert offenders == [], "Unexpected direct os.replace() outside canonical atomic_write:\n" + "\n".join(offenders)
+

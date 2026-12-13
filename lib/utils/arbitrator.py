@@ -7,6 +7,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from lib.utils.atomic_write import atomic_write_json
 from lib.validators.content_quality import (
     ZONE_NAMES,
     ZONE_OF,
@@ -73,11 +74,8 @@ def load_arbitration_log(root: Path | str) -> list[dict]:
 
 def _save_arbitration_log(root: Path | str, entries: list[dict]) -> None:
     path = Path(root) / LOG_REL
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(f".json.tmp.{os.getpid()}")
     payload = {"schema_version": 1, "entries": entries[-50:]}
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    atomic_write_json(path, payload)
 
 
 def append_arbitration_note(root: Path | str, stage_id: str, action: str, note: str = "") -> None:

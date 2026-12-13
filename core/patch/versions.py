@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
@@ -12,6 +11,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from core.contracts.schemas import utc_now_iso
 from core.workspace.paths import WorkspacePaths
+from lib.utils.atomic_write import atomic_write_bytes, atomic_write_json
 
 
 def _sha256_bytes(raw: bytes) -> str:
@@ -106,9 +106,7 @@ class VersionStore:
             "files": entries,
         }
         manifest_path = snap_dir / "manifest.json"
-        tmp = manifest_path.with_suffix(".json.tmp")
-        tmp.write_bytes((json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-        os.replace(tmp, manifest_path)
+        atomic_write_json(manifest_path, manifest)
 
         return SnapshotRecord(
             patch_id=manifest["patch_id"],
@@ -154,9 +152,7 @@ class VersionStore:
                 if before != after:
                     entries.append({"rel_path": name, "sha256": before, "after": after})
         manifest.update(schema_version=2, files=entries)
-        tmp = manifest_file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf8")
-        os.replace(tmp, manifest_file)
+        atomic_write_json(manifest_file, manifest)
 
     def _restore_patch(self, snapshot: Path, manifest: dict) -> UndoResult:
         patch_id = manifest["patch_id"]
@@ -176,18 +172,13 @@ class VersionStore:
                 targets[name] = (target, bool(item["sha256"]))
             for name, (target, existed) in targets.items():
                 if existed:
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    tmp = target.with_name(target.name + ".undo.tmp")
-                    tmp.write_bytes(archive.read(name))
-                    os.replace(tmp, target)
+                    atomic_write_bytes(target, archive.read(name))
                     restored.append(name)
                 else:
                     target.unlink()
                     removed.append(name)
         manifest["undone_at"] = utc_now_iso()
-        tmp = snapshot / "manifest.tmp"
-        tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf8")
-        os.replace(tmp, snapshot / "manifest.json")
+        atomic_write_json(snapshot / "manifest.json", manifest)
         return UndoResult(True, patch_id, restored_files=restored, removed_new_files=removed)
 
     def undo_patch(self, patch_id: str) -> UndoResult:
@@ -213,10 +204,7 @@ class VersionStore:
                 backup = self.ws.ensure_within_dir(files_dir / rel, files_dir)
                 if not backup.is_file():
                     return UndoResult(ok=False, patch_id=patch_id, message=f"Backup blob missing: {rel}")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                tmp = target.with_name(target.name + ".undo.tmp")
-                tmp.write_bytes(backup.read_bytes())
-                os.replace(tmp, target)
+                atomic_write_bytes(target, backup.read_bytes())
                 restored.append(f"work/{rel}")
             else:
                 if target.is_file():
@@ -224,9 +212,7 @@ class VersionStore:
                     removed.append(f"work/{rel}")
 
         manifest["undone_at"] = utc_now_iso()
-        tmp_m = manifest_path.with_suffix(".json.tmp")
-        tmp_m.write_bytes((json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-        os.replace(tmp_m, manifest_path)
+        atomic_write_json(manifest_path, manifest)
 
         return UndoResult(
             ok=True,

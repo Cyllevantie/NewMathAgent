@@ -14,6 +14,7 @@ import httpx
 from core.contracts.schemas import LiteratureEntry
 from core.mcp_bridge.protocol import ToolSpec
 from core.mcp_bridge.server import MCPBridgeContext
+from lib.utils.atomic_write import atomic_write_json
 
 CROSSREF_WORKS_URL = "https://api.crossref.org/works"
 SEMANTIC_SCHOLAR_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
@@ -397,10 +398,7 @@ def handle_register_citation(
     entries = [e for e in ledger["entries"] if isinstance(e, dict) and e.get("cite_key") != cite_key]
     entries.append(entry.model_dump(mode="json"))
     ledger["entries"] = entries
-    ledger_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ledger_path.with_suffix(".json.tmp")
-    tmp.write_bytes((json.dumps(ledger, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-    os.replace(tmp, ledger_path)
+    atomic_write_json(ledger_path, ledger)
 
     zh_count = sum(1 for e in entries if e.get("lang") == "zh")
     en_count = sum(1 for e in entries if e.get("lang") == "en")

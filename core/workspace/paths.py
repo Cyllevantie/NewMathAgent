@@ -6,18 +6,12 @@ import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
 
-AIStatementMode = Literal["in_paper", "standalone_pdf", "both"]
+from lib.utils.ai_statement import AIStatementMode, requires_standalone_ai_statement_dir
 
 
 class WorkspacePathViolationError(ValueError):
     """Raised when a path escapes the allowed workspace or subdirectory boundary."""
-
-
-def requires_standalone_ai_statement_dir(mode: AIStatementMode) -> bool:
-    """Return True only when the contest requires a standalone AI statement deliverable."""
-    return mode in ("standalone_pdf", "both")
 
 
 @dataclass(frozen=True)
@@ -65,6 +59,26 @@ class WorkspacePaths:
         return self.meta_dir / "pin_anchors.json"
 
     @property
+    def unit_ledger_json(self) -> Path:
+        return self.meta_dir / "unit_ledger.json"
+
+    @property
+    def verdicts_dir(self) -> Path:
+        return self.meta_dir / "verdicts"
+
+    @property
+    def chat_history_jsonl(self) -> Path:
+        return self.meta_dir / "chat_history.jsonl"
+
+    @property
+    def chat_memory_md(self) -> Path:
+        return self.meta_dir / "chat_memory.md"
+
+    @property
+    def chat_epoch_json(self) -> Path:
+        return self.meta_dir / "chat_epoch.json"
+
+    @property
     def telemetry_dir(self) -> Path:
         return self.meta_dir / "telemetry"
 
@@ -91,6 +105,14 @@ class WorkspacePaths:
     @property
     def zcode_home_dir(self) -> Path:
         return self.tmp_dir / "zcode_home"
+
+    @property
+    def turn_checkpoints_dir(self) -> Path:
+        return self.tmp_dir / "turn_checkpoints"
+
+    @property
+    def discussion_homes_dir(self) -> Path:
+        return self.tmp_dir / "discussion_homes"
 
     @property
     def mailbox_dir(self) -> Path:

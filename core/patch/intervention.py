@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import os
 import re
 import uuid
 from typing import Iterable, Literal
 
 from core.context.pin_anchors import refresh_pin_anchors
 from core.contracts.schemas import DecisionEntry, DecisionsLedger, utc_now_iso
-from core.contracts.state_io import load_validated_json
+from core.contracts.state_io import load_validated_json, save_validated_json
 from core.workspace.paths import WorkspacePaths
 
 _CLAUSE_SPLIT_RE = re.compile(r"[；;。\n]+")
@@ -87,10 +86,7 @@ def record_intervention(
     )
     ledger.entries.append(entry)
 
-    ws.decisions_json.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ws.decisions_json.with_suffix(".json.tmp")
-    tmp.write_bytes((ledger.model_dump_json(indent=2) + "\n").encode("utf-8"))
-    os.replace(tmp, ws.decisions_json)
+    save_validated_json(ws.decisions_json, ledger)
 
     refresh_pin_anchors(ws)
     return entry

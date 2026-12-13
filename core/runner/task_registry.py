@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from core.contracts.schemas import utc_now_iso
+from lib.utils.atomic_write import atomic_write_json
 
 logger = logging.getLogger(__name__)
 
@@ -175,9 +176,7 @@ class TaskRegistry:
 
     def _save_all(self, records: Mapping[str, BgTaskRecord]) -> None:
         payload = {k: v.to_dict() for k, v in records.items()}
-        tmp = self._registry_file.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        os.replace(tmp, self._registry_file)
+        atomic_write_json(self._registry_file, payload)
 
     def start_task(
         self,
@@ -306,11 +305,7 @@ class TaskRegistry:
         """Atomically persist a progress checkpoint JSON file for a background task."""
         rec = self.poll_task(task_id)
         ckpt_path = Path(rec.checkpoint_path)
-        ckpt_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = ckpt_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        os.replace(tmp, ckpt_path)
-        return ckpt_path
+        return atomic_write_json(ckpt_path, payload)
 
     def read_checkpoint(self, task_id: str) -> dict[str, Any] | None:
         """Read the latest checkpoint JSON for a background task if present."""

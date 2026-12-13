@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import hashlib
-import os
 from collections import deque
 from pathlib import Path
 from typing import Iterable
 
 from core.contracts.schemas import DepGraph, DepNode
-from core.contracts.state_io import load_validated_json
+from core.contracts.state_io import load_validated_json, save_validated_json
 from core.workspace.paths import WorkspacePaths
 
 
@@ -78,12 +77,7 @@ class DepGraphManager:
 
     def save(self, graph: DepGraph) -> Path:
         """Atomically persist .workspace/dep_graph.json."""
-        target = self.ws.dep_graph_json
-        target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_suffix(".json.tmp")
-        tmp.write_bytes((graph.model_dump_json(indent=2) + "\n").encode("utf-8"))
-        os.replace(tmp, target)
-        return target
+        return save_validated_json(self.ws.dep_graph_json, graph)
 
     def upsert_node(self, node_id: str, node: DepNode) -> DepGraph:
         """Insert or replace one dependency node and persist."""

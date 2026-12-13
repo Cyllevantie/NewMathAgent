@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 from typing import Any
 
 from core.contracts.schemas import utc_now_iso
+from lib.utils.atomic_write import atomic_write_json
 
 
 def sha256_file(path: Path) -> str:
@@ -38,10 +38,7 @@ class VisionLedger:
         return {"schema_version": 1, "entries": {}}
 
     def _save(self, data: dict[str, Any]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".json.tmp")
-        tmp.write_bytes((json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-        os.replace(tmp, self.path)
+        atomic_write_json(self.path, data)
 
     def lookup(self, digest: str) -> dict[str, Any] | None:
         """Return cached inspection result for an exact PNG/PDF SHA256 digest if present."""

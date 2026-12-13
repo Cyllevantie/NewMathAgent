@@ -88,8 +88,8 @@ class UnitLedger:
 
     def __init__(self, ws: WorkspacePaths) -> None:
         self.ws = ws
-        self._ledger_path = ws.meta_dir / "unit_ledger.json"
-        self._verdicts_dir = ws.meta_dir / "verdicts"
+        self._ledger_path = ws.unit_ledger_json
+        self._verdicts_dir = ws.verdicts_dir
 
     def load(self) -> UnitLedgerData:
         """Load the current unit ledger, returning default if absent and failing closed if corrupt."""

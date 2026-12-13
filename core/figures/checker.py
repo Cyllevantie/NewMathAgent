@@ -16,6 +16,7 @@ from core.figures.html_export import check_pdf_geometry
 from core.figures.spec_figures import run_physical3d_qa
 from core.figures.vision_ledger import VisionLedger, sha256_file
 from core.workspace.paths import WorkspacePaths
+from lib.utils.atomic_write import atomic_write_json
 
 _ALLOWED_LITERAL_VAR_HINTS = (
     "color", "palette", "tick", "grid", "bound", "xlim", "ylim", "figsize", "angle", "seed", "level"
@@ -160,10 +161,7 @@ def update_figure_registry(
     )
     figures[result.fig_id] = {**old, **rec.model_dump(mode="json"), "vision_status": result.vision_status,
                               "manual_reviewed": manual_reviewed, "mechanical_passed": result.mechanical_passed}
-    reg_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = reg_path.with_suffix(".json.tmp")
-    tmp.write_bytes((json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-    os.replace(tmp, reg_path)
+    atomic_write_json(reg_path, data)
 
 
 def inspect_figure(

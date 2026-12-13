@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +30,7 @@ from core.mcp_bridge.tools.latex_build_tools import _run_precompile_fixes, _snap
 from core.mcp_bridge.tools.literature_tools import handle_search_papers
 from core.orchestrator.engine import OrchestratorEngine
 from core.runner.keepalive import consume_mailbox
-from core.templates.template_ingest import ingest_custom_template
+from core.templates.template_ingest import ingest_custom_template, inspect_latex_template
 from core.workspace.paths import WorkspacePaths
 from lib.gate.checks import u1_u2_checks, u3_checks, u5_checks
 from lib.validators.facts_audit import audit_facts
@@ -300,11 +301,18 @@ def test_precompile_hygiene_aminer_doctor_knowledge_facts_and_template_ingest(tm
         "\\documentclass[a4paper]{article}\n\\usepackage[left=25mm,right=25mm,top=25mm,bottom=25mm]{geometry}\n\\begin{document}Hi\\end{document}\n",
         encoding="utf-8",
     )
-    ing = ingest_custom_template(custom_src, tmp_path / "tpl_dest", template_id="custom_math", name="Custom Math")
-    assert ing["ok"] is True
-    assert ing["manifest"]["lang"] == "en"
-    assert ing["manifest"]["page_width_mm"] == 160.0
-    assert (Path(ing["template_dir"]) / "writing_guide.md").is_file()
+    if shutil.which("xelatex"):
+        ing = ingest_custom_template(custom_src, tmp_path / "tpl_dest", template_id="custom_math", name="Custom Math")
+        assert ing["ok"] is True
+        assert ing["manifest"]["lang"] == "en"
+        assert ing["manifest"]["page_width_mm"] == 160.0
+        assert (Path(ing["template_dir"]) / "writing_guide.md").is_file()
+    else:
+        inspected = inspect_latex_template(custom_src)
+        assert inspected["lang"] == "en"
+        assert inspected["page_width_mm"] == 160.0
+        with pytest.raises(ValueError, match="XeLaTeX"):
+            ingest_custom_template(custom_src, tmp_path / "tpl_dest", template_id="custom_math", name="Custom Math")
 
     # 8. U5 zero-token delivery packaging populates flat 产物/ without AI使用说明/ when in_paper.
     ws_del = WorkspacePaths(tmp_path / "ws_del")

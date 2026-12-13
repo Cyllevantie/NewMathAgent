@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 from typing import Iterable
 
 from core.contracts.schemas import DecisionsLedger, RepairTicket, utc_now_iso
 from core.workspace.paths import WorkspacePaths
+from lib.utils.atomic_write import atomic_write_bytes
 
 MAX_HANDOFF_BYTES = 4 * 1024
 
@@ -112,9 +112,5 @@ def save_handoff_packet(ws: WorkspacePaths, unit: str, markdown: str) -> Path:
     if len(raw) > MAX_HANDOFF_BYTES:
         raise ValueError(f"HANDOFF_PACKET exceeds {MAX_HANDOFF_BYTES} bytes ({len(raw)} bytes).")
     target = ws.tmp_dir / f"HANDOFF_PACKET_{unit.upper()}.md"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix(".md.tmp")
     # Write raw UTF-8 LF bytes so Windows CRLF translation cannot push files past the 4 KB ceiling.
-    tmp.write_bytes(raw)
-    os.replace(tmp, target)
-    return target
+    return atomic_write_bytes(target, raw)

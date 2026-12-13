@@ -12,6 +12,8 @@ from typing import Callable, TypeVar
 
 from pydantic import BaseModel
 
+from lib.utils.atomic_write import atomic_write_bytes, atomic_write_json, atomic_write_text
+
 logger = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
 
@@ -82,3 +84,25 @@ def load_validated_json(
         backup = backup_corrupt_file(path)
         logger.exception("Corrupt state file %s (backup=%s)", path, backup)
         raise CorruptStateFileError(path, backup_path=backup, cause=exc) from exc
+
+
+def save_validated_json(
+    path: Path,
+    model: BaseModel,
+    *,
+    by_alias: bool = False,
+    indent: int = 2,
+) -> Path:
+    """Atomically persist a Pydantic model as UTF-8 JSON with fsync."""
+    return atomic_write_text(path, model.model_dump_json(by_alias=by_alias, indent=indent) + "\n")
+
+
+__all__ = [
+    "CorruptStateFileError",
+    "atomic_write_bytes",
+    "atomic_write_json",
+    "atomic_write_text",
+    "backup_corrupt_file",
+    "load_validated_json",
+    "save_validated_json",
+]

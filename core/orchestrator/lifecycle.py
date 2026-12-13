@@ -15,6 +15,7 @@ from core.context.pin_anchors import refresh_pin_anchors
 from core.context.prompt_builder import assemble_unit_prompt
 from core.contracts.schemas import ConfirmMode, RepairTicket, UnitId
 from core.orchestrator import checkpoints
+from core.orchestrator.errors import UnitCancelledError
 from core.orchestrator.gates import MechanicalGateResult, verdict_to_repair_ticket
 from core.orchestrator.ledger import JudgeVerdict
 from core.orchestrator.message_bus import MAX_ALLOWED_ROUNDS
@@ -26,10 +27,6 @@ if TYPE_CHECKING:
     from core.orchestrator.engine import OrchestratorEngine
 
 logger = logging.getLogger(__name__)
-
-
-class UnitCancelledError(RuntimeError):
-    """Raised when an active unit execution is stopped by a cancellation request."""
 
 
 @dataclass

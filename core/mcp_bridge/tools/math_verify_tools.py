@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from functools import wraps
 from pathlib import Path
 from typing import Any
@@ -20,6 +19,7 @@ from sympy.parsing.sympy_parser import (
 from core.contracts.schemas import utc_now_iso
 from core.mcp_bridge.protocol import ToolSpec
 from core.mcp_bridge.server import MCPBridgeContext
+from lib.utils.atomic_write import atomic_write_json
 from lib.validators.derivation_evidence import derivation_hashes
 
 _TRANSFORMS = standard_transformations + (implicit_multiplication_application, convert_xor)
@@ -85,10 +85,7 @@ def _stamp_derivation_index(ctx: MCPBridgeContext, eq_id: str, check_name: str, 
     entry["sympy_verified"] = passed and "verify_derivation" in checks
     entry["dimensions_verified"] = passed and "check_dimensions" in checks
     entry["updated_at"] = utc_now_iso()
-    idx_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = idx_path.with_suffix(".json.tmp")
-    tmp.write_bytes((json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-    os.replace(tmp, idx_path)
+    atomic_write_json(idx_path, data)
 
 
 def _record_check(handler):

@@ -15,6 +15,7 @@ from core.knowledge.search import search_knowledge
 from core.mcp_bridge.protocol import ToolSpec
 from core.mcp_bridge.server import MCPBridgeContext
 from lib.result_contract.registration import register
+from lib.utils.atomic_write import atomic_write_json, atomic_write_text
 
 
 def _sanitize_latex_macro_value(val: Any, unit: str) -> str:
@@ -39,9 +40,7 @@ def _export_result_values_tex(ctx: MCPBridgeContext, registry: dict[str, Any]) -
         lines.append(f"\\NMA@DefVal{{{key}}}{{{rendered}}}")
     lines.append("\\makeatother")
     target = ctx.ws.paper_dir / "result-values.tex"
-    tmp = target.with_suffix(".tex.tmp")
-    tmp.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
-    os.replace(tmp, target)
+    atomic_write_text(target, "\n".join(lines) + "\n")
 
 
 def _profile_dataframe(df: pd.DataFrame, max_rows: int) -> dict[str, Any]:
@@ -181,10 +180,7 @@ def handle_register_result(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[
         "updated_at": utc_now_iso(),
     }
     registry["results"][key] = entry
-    reg_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = reg_path.with_suffix(".json.tmp")
-    tmp.write_bytes((json.dumps(registry, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-    os.replace(tmp, reg_path)
+    atomic_write_json(reg_path, registry)
     _export_result_values_tex(ctx, registry)
     return {"ok": True, "audited": False, "entry": entry, "total_results": len(registry["results"]),
             "requires_action": "Bind artifact, pointer, inputs and an independent validation spec before U3 review."}

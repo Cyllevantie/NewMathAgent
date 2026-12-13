@@ -28,6 +28,7 @@ from core.contracts.schemas import (
     utc_now_iso,
 )
 from core.workspace.paths import WorkspacePaths
+from lib.utils.atomic_write import atomic_write_text
 from lib.utils.upload_guard import MAX_TOTAL_BYTES, UploadRejected, plan_inbox
 
 logger = logging.getLogger(__name__)
@@ -100,13 +101,7 @@ class RawDataIntegrityResult:
 
 
 def _atomic_write_text(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex[:8]}.tmp")
-    try:
-        tmp.write_text(text, encoding="utf-8")
-        tmp.replace(path)
-    finally:
-        tmp.unlink(missing_ok=True)
+    atomic_write_text(path, text)
 
 
 def _sha256_bytes(data: bytes) -> str:

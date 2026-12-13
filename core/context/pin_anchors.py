@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 from typing import Any
 
 from core.contracts.schemas import DecisionsLedger, DepGraph, PinAnchors, RepairTicket, utc_now_iso
 from core.contracts.state_io import load_validated_json
 from core.workspace.paths import WorkspacePaths
+from lib.utils.atomic_write import atomic_write_json
 
 MAX_ITEMS_PER_GROUP = 12
 MAX_ITEM_CHARS = 180
@@ -176,14 +176,7 @@ def refresh_pin_anchors(
     """Atomically write .workspace/pin_anchors.json and return its path."""
     anchors = build_pin_anchors(ws, active_ticket=active_ticket, scope_allowlist=scope_allowlist)
     target = ws.pin_anchors_json
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix(".json.tmp")
-    tmp.write_text(
-        json.dumps(anchors.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    os.replace(tmp, target)
-    return target
+    return atomic_write_json(target, anchors.model_dump(mode="json"))
 
 
 def load_pin_anchors(ws: WorkspacePaths) -> PinAnchors:

@@ -19,7 +19,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable
 
-from core.workspace.paths import AIStatementMode, requires_standalone_ai_statement_dir
+from lib.utils.ai_statement import AIStatementMode, requires_standalone_ai_statement_dir
 
 from .safe_walk import walk_files
 
