@@ -254,14 +254,14 @@ export function SettingsView({ onBack }: SettingsViewProps) {
             <span style={{ fontWeight: 600 }}>
               API Key{" "}
               <span className="muted" style={{ fontWeight: 400 }}>
-                {resp.has_api_key ? `（已存 ${resp.api_key_masked}，留空保持不变）` : "（未配置）"}
+                {resp.api_key_bound ? `（已存 ${resp.api_key_masked}，与当前 endpoint 匹配）` : resp.has_api_key ? "（已存密钥不匹配当前 endpoint，请重新输入）" : "（未配置）"}
               </span>
             </span>
             <input
               id="cf_zcode_key"
               type="password"
               className="input mono"
-              placeholder={resp.has_api_key ? "留空则复用已存密钥" : "输入 API Key"}
+              placeholder={resp.has_api_key ? "留空仅复用已保存地址的密钥；更换地址请重新输入" : "输入 API Key"}
               value={apiKeyInput}
               onChange={(e) => setApiKeyInput(e.target.value)}
             />

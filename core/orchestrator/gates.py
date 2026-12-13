@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,9 +17,17 @@ from typing import Any, Callable
 from core.context.telemetry import TelemetryStore
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, RepairIssue, RepairTicket, UnitId
+from core.orchestrator.judge_parsing import (
+    _extract_json_block,
+    _merge_track_statuses,
+    _parse_track_verdict,
+    verdict_to_repair_ticket,
+)
 from core.orchestrator.ledger import JudgeIssue, JudgeVerdict, UnitLedger, compute_subject_digest
 from core.orchestrator.upstream_guard import UpstreamGuard
 from core.runner.profile_router import resolve_unit_route
+from core.runner.provider_credentials import resolve_route_credential
+from core.runner.task_registry import terminate_pid_tree
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
 from core.workspace.paths import WorkspacePaths
 
@@ -60,8 +71,19 @@ def run_mechanical_gate(
     specs: list[str] | None = None,
     python_exe: str | None = None,
     timeout_s: int = 300,
+    cancel_event: threading.Event | None = None,
+    on_process_start: Callable[[int], None] | None = None,
+    on_process_exit: Callable[[int], None] | None = None,
 ) -> MechanicalGateResult:
     """Invoke `python -m lib.gate` out-of-process and return its five-state normalized verdict."""
+    if cancel_event is not None and cancel_event.is_set():
+        return MechanicalGateResult(
+            unit=unit.upper(),
+            passed=False,
+            verdict_state="cancelled",
+            halt_repair=True,
+            requires_action=["cancelled"],
+        )
     paths = app_paths or AppPaths.default()
     py = python_exe or sys.executable
     cmd = [py, "-m", "lib.gate", "--root", str(ws.work_dir), "run", "--unit", unit.upper(), "--json"]
@@ -70,17 +92,23 @@ def run_mechanical_gate(
     if specs:
         cmd.extend(["--specs", *specs])
 
+    popen_kwargs: dict[str, Any] = {
+        "cwd": str(paths.root),
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.PIPE,
+        "stdin": subprocess.DEVNULL,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+    }
+    if os.name == "nt":
+        popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        popen_kwargs["start_new_session"] = True
+
     try:
-        proc = subprocess.run(
-            cmd,
-            cwd=str(paths.root),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout_s,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
+        proc = subprocess.Popen(cmd, **popen_kwargs)
+    except OSError as exc:
         return MechanicalGateResult(
             unit=unit.upper(),
             passed=False,
@@ -90,8 +118,55 @@ def run_mechanical_gate(
             raw_stderr=str(exc),
         )
 
+    if on_process_start is not None:
+        on_process_start(int(proc.pid))
+    done_event = threading.Event()
+    cancelled = False
+    timed_out = False
+    deadline = time.monotonic() + float(timeout_s)
+
+    def _watch_gate() -> None:
+        nonlocal cancelled, timed_out
+        while not done_event.wait(0.1):
+            if cancel_event is not None and cancel_event.is_set():
+                cancelled = True
+                terminate_pid_tree(proc.pid)
+                return
+            if time.monotonic() >= deadline:
+                timed_out = True
+                terminate_pid_tree(proc.pid)
+                return
+
+    watcher = threading.Thread(target=_watch_gate, daemon=True)
+    watcher.start()
     try:
-        payload = json.loads(proc.stdout)
+        stdout_text, stderr_text = proc.communicate()
+    finally:
+        done_event.set()
+        watcher.join(timeout=2)
+        if on_process_exit is not None:
+            on_process_exit(int(proc.pid))
+
+    if cancelled or (cancel_event is not None and cancel_event.is_set()):
+        return MechanicalGateResult(
+            unit=unit.upper(),
+            passed=False,
+            verdict_state="cancelled",
+            halt_repair=True,
+            requires_action=["cancelled"],
+        )
+    if timed_out:
+        return MechanicalGateResult(
+            unit=unit.upper(),
+            passed=False,
+            verdict_state="unavailable",
+            halt_repair=True,
+            requires_action=[f"gate_exec_error:timed out after {timeout_s}s"],
+            raw_stderr=stderr_text[:1200],
+        )
+
+    try:
+        payload = json.loads(stdout_text)
     except ValueError:
         return MechanicalGateResult(
             unit=unit.upper(),
@@ -99,7 +174,7 @@ def run_mechanical_gate(
             verdict_state="unavailable",
             halt_repair=True,
             requires_action=["gate_invalid_json"],
-            raw_stderr=(proc.stderr or proc.stdout)[:1200],
+            raw_stderr=(stderr_text or stdout_text)[:1200],
         )
 
     summary = payload.get("summary") if isinstance(payload.get("summary"), dict) else {}
@@ -114,91 +189,8 @@ def run_mechanical_gate(
         requires_action=list(summary.get("requires_action") or []),
         rows=rows,
         summary=summary,
-        raw_stderr=(proc.stderr or "")[:800],
+        raw_stderr=(stderr_text or "")[:800],
     )
-
-
-def _extract_json_block(text: str) -> dict[str, Any] | None:
-    """Extract the last JSON object embedded in a judge response (fenced or raw)."""
-    if not text:
-        return None
-    fenced = re.findall(r"```(?:json)?\s*(\{.*?\})\s*```", text, flags=re.S)
-    for candidate in reversed(fenced):
-        try:
-            parsed = json.loads(candidate)
-            if isinstance(parsed, dict):
-                return parsed
-        except ValueError:
-            continue
-    decoder = json.JSONDecoder()
-    last_obj: dict[str, Any] | None = None
-    idx = text.find("{")
-    while idx >= 0:
-        try:
-            obj, end = decoder.raw_decode(text, idx)
-            if isinstance(obj, dict):
-                last_obj = obj
-            idx = text.find("{", end)
-        except ValueError:
-            idx = text.find("{", idx + 1)
-    return last_obj
-
-
-def _parse_track_verdict(track_name: str, turn: TurnResult) -> tuple[str, list[JudgeIssue], str]:
-    if turn.failed or turn.timed_out or turn.exit_code != 0:
-        return (
-            "unavailable",
-            [
-                JudgeIssue(
-                    code=f"{track_name}_runtime_error",
-                    severity="blocker",
-                    description=turn.error_message or f"Judge track {track_name} failed to complete.",
-                    track=track_name,
-                )
-            ],
-            turn.error_message or "judge runtime failure",
-        )
-    data = _extract_json_block(turn.response_text)
-    if data is None:
-        return (
-            "unavailable",
-            [
-                JudgeIssue(
-                    code=f"{track_name}_unparseable_verdict",
-                    severity="blocker",
-                    description="Judge did not return a structured JSON verdict object.",
-                    track=track_name,
-                )
-            ],
-            "unparseable judge output",
-        )
-
-    raw_status = str(data.get("status") or "UNVERIFIED").upper()
-    issues: list[JudgeIssue] = []
-    for item in data.get("issues") or []:
-        if not isinstance(item, dict):
-            continue
-        sev = str(item.get("severity") or "major").lower()
-        if sev not in ("blocker", "major", "minor", "advisory"):
-            sev = "major"
-        issues.append(
-            JudgeIssue(
-                code=str(item.get("code") or f"{track_name}_issue"),
-                location=str(item.get("location") or ""),
-                severity=sev,  # type: ignore[arg-type]
-                description=str(item.get("description") or item.get("message") or "").strip() or "unspecified defect",
-                suggestion=str(item.get("suggestion") or ""),
-                track=track_name,
-            )
-        )
-    summary = str(data.get("summary") or "")
-    if raw_status == "PASS":
-        return "pass", issues, summary
-    if raw_status == "ADVISORY":
-        return "advisory", issues, summary
-    if raw_status in ("FAIL", "VERIFIED_FAILURE"):
-        return "verified_failure", issues, summary
-    return "unavailable", issues, summary or f"unexpected judge status {raw_status}"
 
 
 def _all_work_files(ws: WorkspacePaths) -> list[str]:
@@ -209,16 +201,6 @@ def _all_work_files(ws: WorkspacePaths) -> list[str]:
         for p in ws.work_dir.rglob("*")
         if p.is_file()
     )
-
-
-def _merge_track_statuses(statuses: list[str]) -> str:
-    if any(s == "unavailable" for s in statuses):
-        return "unavailable"
-    if any(s == "verified_failure" for s in statuses):
-        return "verified_failure"
-    if any(s == "advisory" for s in statuses):
-        return "advisory"
-    return "pass"
 
 
 class IndependentJudgeRunner:
@@ -234,6 +216,9 @@ class IndependentJudgeRunner:
         runner: ZCodeRunner | None = None,
         turn_executor: TurnExecutor | None = None,
         telemetry: TelemetryStore | None = None,
+        cancel_event: threading.Event | None = None,
+        on_process_start: Callable[[int], None] | None = None,
+        on_process_exit: Callable[[int], None] | None = None,
     ) -> None:
         self.ws = ws
         self.profile = profile
@@ -244,6 +229,9 @@ class IndependentJudgeRunner:
         self.telemetry = telemetry or TelemetryStore(ws.telemetry_steps_jsonl, project_id=ws.root.name)
         self.ledger = UnitLedger(ws)
         self.guard = UpstreamGuard(ws)
+        self.cancel_event = cancel_event
+        self._on_process_start = on_process_start
+        self._on_process_exit = on_process_exit
 
     def _run_readonly_track(
         self,
@@ -268,6 +256,10 @@ class IndependentJudgeRunner:
             pin_anchors_file=str(self.ws.pin_anchors_json),
             builtin_path=self.app_paths.builtin_provider_config,
         )
+        route_key = resolve_route_credential(
+            self.app_paths, self.profile, route.provider.api_type, route.provider.base_url,
+            explicit_key=self.api_key,
+        )
         if self._turn_executor is not None:
             turn = self._turn_executor(
                 prompt=prompt,
@@ -277,6 +269,7 @@ class IndependentJudgeRunner:
                 track_name=track_name,
                 read_only=True,
                 disallowed_tools=READ_ONLY_DISALLOWED_TOOLS,
+                api_key=route_key,
             )
         else:
             assert runner is not None
@@ -284,10 +277,13 @@ class IndependentJudgeRunner:
                 prompt=prompt,
                 work_dir=self.ws.work_dir,
                 route=route,
-                api_key=self.api_key,
+                api_key=route_key,
                 disallowed_tools=READ_ONLY_DISALLOWED_TOOLS,
                 proxy=self.profile.proxy,
                 timeout_s=timeout_s,
+                cancel_event=self.cancel_event,
+                on_process_start=self._on_process_start,
+                on_process_exit=self._on_process_exit,
                 on_event=self.telemetry.make_stream_callback(
                     unit=unit,
                     role=role_key,
@@ -347,6 +343,10 @@ class IndependentJudgeRunner:
                         results.append(fut.result())
         finally:
             guard_report = self.guard.verify_and_restore(snap, read_only=True)
+        if self.cancel_event is not None and self.cancel_event.is_set():
+            from core.orchestrator.lifecycle import UnitCancelledError
+
+            raise UnitCancelledError("任务已取消")
         statuses = [r[0] for r in results]
         issues: list[JudgeIssue] = [iss for _, iss_list, _ in results for iss in iss_list]
         summaries = [s for _, _, s in results if s]
@@ -507,33 +507,3 @@ class IndependentJudgeRunner:
             round_index=round_index,
             allow_rebuttals=True,
         )
-
-
-def verdict_to_repair_ticket(
-    verdict: JudgeVerdict,
-    *,
-    target_unit: str,
-    target_files: list[str] | None = None,
-    target_session_id: str = "",
-) -> RepairTicket:
-    """Convert a failed AI judge verdict into a structured RepairTicket for warm repair."""
-    return RepairTicket(
-        ticket_id=f"tkt_{verdict.gate_name}_r{verdict.round_index}",
-        source_unit=verdict.gate_name,
-        target_unit=target_unit,
-        target_session_id=target_session_id,
-        target_files=list(target_files or []),
-        summary=verdict.summary or f"{verdict.gate_name} reported {len(verdict.issues)} issue(s).",
-        issues=[
-            RepairIssue(
-                code=i.code,
-                location=i.location,
-                severity=i.severity,
-                description=i.description,
-                suggestion=i.suggestion,
-            )
-            for i in verdict.issues
-        ],
-        round_index=verdict.round_index,
-        max_rounds=3,
-    )

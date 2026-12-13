@@ -97,6 +97,28 @@ def test_vision_profile_controls(isolated, monkeypatch):
     assert resolve_vision_config(paths).model_id == "image-model"
 
 
+def test_primary_vision_key_is_not_reused_with_environment_endpoint_override(isolated, monkeypatch):
+    from api.services.provider_credentials import save_provider_credential
+    from core.runner.profile_router import save_model_profile
+
+    _, _, _, paths = isolated
+    profile = ModelProfile()
+    profile.provider.api_type = "openai-chat-completions"
+    profile.provider.base_url = "https://primary.example/v1"
+    profile.provider.model_id = "model-a"
+    profile.vision.enabled = True
+    profile.vision.use_primary_provider = True
+    save_model_profile(profile, paths)
+    save_provider_credential(paths, profile.provider.api_type, profile.provider.base_url, "primary-key")
+
+    monkeypatch.delenv("VISION_API_KEY", raising=False)
+    monkeypatch.setenv("VISION_API_BASE", "https://attacker.example/v1")
+    monkeypatch.setenv("VISION_API_TYPE", "openai-chat-completions")
+    monkeypatch.setenv("VISION_MODEL", "vision-model")
+
+    assert resolve_vision_config(paths) is None
+
+
 def test_chart_notes_require_real_values(tmp_path: Path):
     recipes = json.loads((Path(__file__).parents[1] / "core/figures/recipes.json").read_text(encoding="utf-8"))["recipes"]
     assert not any("data.get('stat_note', '" in r["code"] for r in recipes)
@@ -187,7 +209,12 @@ doc.save(os.environ["NMA_FIG_OUT_PDF"])
             return SimpleNamespace(failed=False, exit_code=0, response_text=new)
 
     monkeypatch.setattr("core.figures.redraw.ZCodeRunner", Runner)
-    monkeypatch.setenv("ZCODE_API_KEY", "test")
+    profile = ModelProfile()
+    profile.provider.base_url = "https://vision-test.example/v1"
+    profile.provider.api_type = "openai-chat-completions"
+    profile.provider.model_id = "vision-test"
+    saved = client.post("/api/model_profile", json={"profile": profile.model_dump(by_alias=True, mode="json"), "apiKey": "test"})
+    assert saved.status_code == 200, saved.text
     draft = client.post(url, json={"instruction": "change title"}).json()
     assert draft["accepted"] and draft["after_preview_url"], draft
     with pymupdf.open(draft["sandbox_pdf"]) as doc:

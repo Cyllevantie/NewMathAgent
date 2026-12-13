@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 from dataclasses import dataclass
@@ -10,6 +11,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 from core.workspace.paths import WorkspacePaths
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -116,6 +119,7 @@ def adopt_sandbox_figure(
         if register:
             register()
     except Exception:
+        logger.exception("Sandbox figure adoption failed for fig_id=%s; rolling back", handle.fig_id)
         for dst in reversed(replaced):
             saved = backup_dir / dst.name
             if saved.is_file():

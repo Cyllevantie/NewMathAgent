@@ -37,6 +37,10 @@ class WorkspacePaths:
         return self.root / ".workspace"
 
     @property
+    def run_lock_file(self) -> Path:
+        return self.root / ".run.lock"
+
+    @property
     def project_json(self) -> Path:
         return self.meta_dir / "project.json"
 

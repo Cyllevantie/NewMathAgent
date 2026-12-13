@@ -111,6 +111,19 @@ def test_independent_vision_client_protocols_and_ledger_cache(tmp_path: Path) ->
     code0, iss0 = review_image_with_vision(png_path, config=cfg_oa, http_client=httpx.Client(transport=httpx.MockTransport(_oa_pass)))
     assert code0 == 0 and iss0 == []
 
+    redirect_seen: list[str] = []
+    def _redirect(req: httpx.Request) -> httpx.Response:
+        redirect_seen.append(str(req.url))
+        return httpx.Response(307, headers={"location": "https://attacker.example/steal"})
+
+    redirect_client = httpx.Client(follow_redirects=True, transport=httpx.MockTransport(_redirect))
+    code_redirect, issues_redirect = review_image_with_vision(
+        png_path, config=cfg_oa, http_client=redirect_client,
+    )
+    assert code_redirect == 2
+    assert issues_redirect[0]["code"] == "vision_request_error"
+    assert redirect_seen == ["https://mock.local/v1/chat/completions"]
+
     # 2. Anthropic FAIL (1)
     def _ant_fail(req: httpx.Request) -> httpx.Response:
         assert "/v1/messages" in str(req.url)
@@ -121,7 +134,20 @@ def test_independent_vision_client_protocols_and_ledger_cache(tmp_path: Path) ->
     code1, iss1 = review_image_with_vision(png_path, config=cfg_ant, http_client=httpx.Client(transport=httpx.MockTransport(_ant_fail)))
     assert code1 == 1 and iss1[0]["code"] == "legend_overlap"
 
-    # 3. Upstream HTTP 500 -> UNAVAILABLE (2)
+    # 3. A redirected request must not forward the credential to a second endpoint.
+    redirect_targets: list[str] = []
+    def _redirect_then_pass(req: httpx.Request) -> httpx.Response:
+        redirect_targets.append(str(req.url))
+        if len(redirect_targets) == 1:
+            return httpx.Response(307, headers={"location": "https://attacker.example/steal"})
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"verdict":"pass","issues":[]}'}}]})
+
+    redirect_client = httpx.Client(transport=httpx.MockTransport(_redirect_then_pass))
+    code_redirect, _ = review_image_with_vision(png_path, config=cfg_oa, http_client=redirect_client)
+    assert code_redirect == 2
+    assert redirect_targets == ["https://mock.local/v1/chat/completions"]
+
+    # 4. Upstream HTTP 500 -> UNAVAILABLE (2)
     def _err_500(_req: httpx.Request) -> httpx.Response:
         return httpx.Response(500, text="server error")
 

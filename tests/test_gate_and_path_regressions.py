@@ -240,9 +240,10 @@ def test_mcp_profile_data_and_bg_task_support_work_relative_paths_and_block_esca
 
 def test_vision_config_propagates_proxy_policy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Ensure ModelProfile.proxy direct/custom modes propagate to VisionEndpointConfig httpx settings."""
-    for name in ("VISION_DISABLE", "VISION_API_BASE", "VISION_API_TYPE", "VISION_MODEL", "VISION_API_KEY"):
+    from api.services.provider_credentials import save_provider_credential
+
+    for name in ("VISION_DISABLE", "VISION_API_BASE", "VISION_API_TYPE", "VISION_MODEL", "VISION_API_KEY", "ZCODE_API_KEY", "NMA_ZCODE_API_KEY_SCOPE"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("ZCODE_API_KEY", "test-key")
 
     paths = AppPaths(root=tmp_path / "app_proxy")
     profile = ModelProfile()
@@ -251,6 +252,7 @@ def test_vision_config_propagates_proxy_policy(tmp_path: Path, monkeypatch: pyte
     profile.proxy.mode = "direct"
     paths.model_profile_file.parent.mkdir(parents=True, exist_ok=True)
     paths.model_profile_file.write_text(profile.model_dump_json(), encoding="utf-8")
+    save_provider_credential(paths, profile.provider.api_type, profile.provider.base_url, "test-key")
 
     cfg = resolve_vision_config(paths)
     assert cfg is not None and cfg.proxy is not None and cfg.proxy.mode == "direct"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import uuid
 from dataclasses import dataclass, field
@@ -23,6 +24,12 @@ from lib.publication import layout_review
 
 if TYPE_CHECKING:
     from core.orchestrator.engine import OrchestratorEngine
+
+logger = logging.getLogger(__name__)
+
+
+class UnitCancelledError(RuntimeError):
+    """Raised when an active unit execution is stopped by a cancellation request."""
 
 
 @dataclass
@@ -73,21 +80,30 @@ class UnitExecution:
         try:
             self.snapshot = e.guard.prepare_unit(unit, protected_work_paths=e._protected_paths(unit, locked_paths))
             try:
+                e._check_cancelled()
                 refresh_pin_anchors(self.ws, scope_allowlist=self.scope)
+                e._check_cancelled()
                 self._produce()
+                e._check_cancelled()
                 self._review()
+                e._check_cancelled()
                 self._finish()
             finally:
                 report = e.guard.verify_and_restore(self.snapshot)
-                if not report.ok:
+                if not report.ok and not e.is_cancelled():
                     raise ValueError(" ".join(report.violations))
+            e._check_cancelled()
             self._complete()
         except Exception as exc:
+            if not isinstance(exc, UnitCancelledError) and not e.is_cancelled():
+                logger.exception("Unit %s execution failed in workspace %s", unit, e.project_id)
             self._stop(exc)
         return self.result
 
     def _require(self, turn: TurnResult, *, role: str | None = None, instruction: str = "",
                  ticket: RepairTicket | None = None) -> None:
+        if turn.cancelled or self.engine.is_cancelled():
+            raise UnitCancelledError("任务已取消")
         if turn.rapid_refill:
             e = self.engine
             packet = build_handoff_packet(
@@ -99,6 +115,8 @@ class UnitExecution:
             fresh = self._prompt(packet, instruction, ticket)
             e._emit("session_rollover", {"unit": self.unit, "reason": "rapid_refill"})
             turn = e._execute_turn(unit=self.unit, role_key=role, prompt=fresh, agent_id=self.agent)
+            if turn.cancelled or e.is_cancelled():
+                raise UnitCancelledError("任务已取消")
         if turn.failed or turn.timed_out or turn.exit_code != 0:
             raise RuntimeError(turn.error_message or f"{self.unit} process exited with code {turn.exit_code}")
 
@@ -124,7 +142,10 @@ class UnitExecution:
 
     def _gate(self, phase: str | None) -> MechanicalGateResult:
         e = self.engine
-        gate = e._gate_runner(self.ws, self.unit, app_paths=e.app_paths, phase=phase)
+        e._check_cancelled()
+        gate = e._invoke_gate(self.unit, phase=phase)
+        if e.is_cancelled() or gate.verdict_state == "cancelled":
+            raise UnitCancelledError("任务已取消")
         self.result.gate_result = gate
         e.ledger.update(self.unit, gate_verdict=gate.verdict_state)
         e._emit("gate_result", {"unit": self.unit, "phase": phase or "default",
@@ -144,6 +165,7 @@ class UnitExecution:
             "U5": (e.judges.run_u5_judge_wave1, e.judges.run_u5_judge_wave2),
         }
         for attempt in range(1, MAX_ALLOWED_ROUNDS + 2):
+            e._check_cancelled()
             report = e.guard.verify_and_restore(self.snapshot)
             gate = self._gate(phases.get(unit))
             ticket = None
@@ -153,7 +175,9 @@ class UnitExecution:
                 ticket = e._mechanical_to_ticket(unit, gate, report.violations, attempt)
             elif not self.skip_ai:
                 for review in judges.get(unit, ()):
+                    e._check_cancelled()
                     decision = review(round_index=attempt)
+                    e._check_cancelled()
                     self.result.judge_verdicts.append(decision)
                     e.ledger.update(unit, judge_verdict=decision.status)
                     e._emit("judge_verdict", {"unit": unit, "gate": decision.gate_name, "status": decision.status})
@@ -223,6 +247,12 @@ class UnitExecution:
     def _stop(self, exc: Exception) -> None:
         e = self.engine
         result = self.result
+        if isinstance(exc, UnitCancelledError) or e.is_cancelled():
+            result.status = "cancelled"
+            result.message = (str(exc) or "任务已取消")[:1000]
+            e.ledger.update(self.unit, status="cancelled", repair_rounds=result.repair_rounds, notes=result.message)
+            e._emit("unit_status", {"unit": self.unit, "status": "cancelled", "message": result.message})
+            return
         if result.status != "unavailable":
             result.status = "failed"
         message = str(exc) or type(exc).__name__

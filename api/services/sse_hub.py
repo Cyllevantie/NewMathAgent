@@ -1,35 +1,140 @@
-"""Per-workspace Server-Sent Events pub/sub hub for live workflow and telemetry updates."""
+"""Per-workspace Server-Sent Events pub/sub hub with backpressure accounting and subscriber caps."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 import threading
+import time
 from collections import defaultdict
+from dataclasses import dataclass
 from typing import Any, AsyncIterator
 
 from core.contracts.schemas import utc_now_iso
+
+DEFAULT_COALESCABLE_EVENTS: frozenset[str] = frozenset({"telemetry", "progress", "cache_update"})
+
+
+@dataclass
+class _Subscriber:
+    """Active subscriber handle registered under one project_id."""
+
+    loop: asyncio.AbstractEventLoop
+    queue: asyncio.Queue[str | None]
 
 
 class SSEHub:
     """Thread-safe async pub/sub broker delivering SSE frames scoped by project_id."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        max_queue_size: int = 256,
+        max_subscribers_per_project: int = 32,
+        coalesce_interval_s: float = 0.05,
+        coalescable_events: frozenset[str] = DEFAULT_COALESCABLE_EVENTS,
+    ) -> None:
+        self.max_queue_size = max(1, int(max_queue_size))
+        self.max_subscribers_per_project = max(1, int(max_subscribers_per_project))
+        self.coalesce_interval_s = max(0.0, float(coalesce_interval_s))
+        self.coalescable_events = frozenset(coalescable_events)
+
         self._lock = threading.Lock()
-        self._subscribers: dict[str, list[tuple[asyncio.AbstractEventLoop, asyncio.Queue[str]]]] = defaultdict(list)
+        self._subscribers: dict[str, list[_Subscriber]] = defaultdict(list)
+        self._dropped_by_project: dict[str, int] = defaultdict(int)
+        self._dropped_total = 0
+        self._coalesced_total = 0
+        self._evicted_total = 0
+        self._last_coalesce_ts: dict[tuple[str, str], float] = {}
+
+    @property
+    def dropped_count(self) -> int:
+        """Total frames dropped across all projects due to full subscriber queues."""
+        with self._lock:
+            return self._dropped_total
+
+    @property
+    def coalesced_count(self) -> int:
+        """Total high-frequency repeatable events coalesced within the throttle window."""
+        with self._lock:
+            return self._coalesced_total
+
+    @property
+    def evicted_count(self) -> int:
+        """Total oldest subscribers evicted after hitting max_subscribers_per_project."""
+        with self._lock:
+            return self._evicted_total
+
+    def dropped_count_for(self, project_id: str) -> int:
+        """Return total dropped frames recorded for one project_id."""
+        with self._lock:
+            return self._dropped_by_project.get(project_id, 0)
+
+    def subscriber_count(self, project_id: str) -> int:
+        """Return active subscriber count for one project_id."""
+        with self._lock:
+            return len(self._subscribers.get(project_id, ()))
+
+    def stats(self) -> dict[str, Any]:
+        """Return a snapshot of hub counters and active subscriber counts."""
+        with self._lock:
+            return {
+                "dropped_total": self._dropped_total,
+                "coalesced_total": self._coalesced_total,
+                "evicted_total": self._evicted_total,
+                "active_projects": len(self._subscribers),
+                "active_subscribers": sum(len(v) for v in self._subscribers.values()),
+            }
+
+    def _record_drop(self, project_id: str) -> None:
+        with self._lock:
+            self._dropped_total += 1
+            self._dropped_by_project[project_id] += 1
+
+    def _safe_put(self, project_id: str, queue: asyncio.Queue[str | None], frame: str) -> None:
+        """Enqueue inside the subscriber event loop so QueueFull is accounted without loop exceptions."""
+        try:
+            queue.put_nowait(frame)
+        except asyncio.QueueFull:
+            self._record_drop(project_id)
+
+    @staticmethod
+    def _signal_close(queue: asyncio.Queue[str | None]) -> None:
+        """Deliver a close sentinel to an evicted subscriber queue even when currently full."""
+        while True:
+            try:
+                queue.put_nowait(None)
+                return
+            except asyncio.QueueFull:
+                try:
+                    queue.get_nowait()
+                except asyncio.QueueEmpty:
+                    return
 
     def publish(self, project_id: str, event_type: str, payload: dict[str, Any]) -> None:
         """Broadcast one SSE event to all active subscribers of a workspace."""
+        now = time.monotonic()
+        with self._lock:
+            if self.coalesce_interval_s > 0.0 and event_type in self.coalescable_events:
+                key = (project_id, event_type)
+                last = self._last_coalesce_ts.get(key)
+                if last is not None and (now - last) < self.coalesce_interval_s:
+                    self._coalesced_total += 1
+                    return
+                self._last_coalesce_ts[key] = now
+            targets = list(self._subscribers.get(project_id, ()))
+
+        if not targets:
+            return
+
         envelope = {"type": event_type, "timestamp": utc_now_iso(), "payload": payload}
         frame = f"event: {event_type}\ndata: {json.dumps(envelope, ensure_ascii=False)}\n\n"
-        with self._lock:
-            targets = list(self._subscribers.get(project_id, ()))
-        for loop, queue in targets:
-            if loop.is_closed():
+        for sub in targets:
+            if sub.loop.is_closed():
                 continue
             try:
-                loop.call_soon_threadsafe(queue.put_nowait, frame)
-            except (RuntimeError, asyncio.QueueFull):
+                sub.loop.call_soon_threadsafe(self._safe_put, project_id, sub.queue, frame)
+            except RuntimeError:
                 continue
 
     async def subscribe(
@@ -39,13 +144,29 @@ class SSEHub:
         initial_events: list[tuple[str, dict[str, Any]]] | None = None,
         heartbeat_s: float = 20.0,
         max_events: int | None = None,
+        maxsize: int | None = None,
     ) -> AsyncIterator[str]:
-        """Yield SSE frames for a workspace until client disconnect or optional max_events cap."""
+        """Yield SSE frames for a workspace until client disconnect, eviction, or max_events cap."""
         loop = asyncio.get_running_loop()
-        queue: asyncio.Queue[str] = asyncio.Queue(maxsize=256)
-        entry = (loop, queue)
+        qsize = self.max_queue_size if maxsize is None else max(1, int(maxsize))
+        queue: asyncio.Queue[str | None] = asyncio.Queue(maxsize=qsize)
+        entry = _Subscriber(loop=loop, queue=queue)
+
+        evicted: list[_Subscriber] = []
         with self._lock:
-            self._subscribers[project_id].append(entry)
+            subs = self._subscribers[project_id]
+            while len(subs) >= self.max_subscribers_per_project:
+                oldest = subs.pop(0)
+                evicted.append(oldest)
+                self._evicted_total += 1
+            subs.append(entry)
+
+        for old in evicted:
+            if not old.loop.is_closed():
+                try:
+                    old.loop.call_soon_threadsafe(self._signal_close, old.queue)
+                except RuntimeError:
+                    pass
 
         emitted = 0
         try:
@@ -59,6 +180,8 @@ class SSEHub:
             while True:
                 try:
                     frame = await asyncio.wait_for(queue.get(), timeout=heartbeat_s)
+                    if frame is None:
+                        return
                     yield frame
                     emitted += 1
                     if max_events is not None and emitted >= max_events:

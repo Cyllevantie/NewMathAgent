@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -18,6 +19,8 @@ from core.orchestrator.dep_graph import DepGraphManager
 from core.orchestrator.upstream_guard import UpstreamGuard
 from core.patch.versions import VersionStore
 from core.workspace.paths import WorkspacePaths
+
+logger = logging.getLogger(__name__)
 
 
 class RevisionMismatchError(RuntimeError):
@@ -261,6 +264,7 @@ class FocusPatchEngine:
                 message="Localized focus_patch committed cleanly.",
             )
         except Exception as exc:
+            logger.exception("Focus patch execution failed (patch_id=%s)", patch_id)
             self._set_node_locks(set())
             self.guard.verify_and_restore(snap)
             self.versions.finish_patch(patch_id)

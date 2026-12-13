@@ -64,6 +64,15 @@ def test_all_unit_skills_obey_budget_skeleton_and_focus_header() -> None:
         assert "skills/_references/stage_discipline.md" in text
 
 
+def test_loaded_unit_skill_includes_shared_discipline_content() -> None:
+    engine = object.__new__(OrchestratorEngine)
+    engine.app_paths = AppPaths.default()
+
+    prompt_text = engine._load_skill_text("U5")
+
+    assert "严禁编造计算结果" in prompt_text
+
+
 def test_synthetic_two_question_e2e_u1_to_u5_and_q2_focus_patch(tmp_path: Path) -> None:
     app_paths = AppPaths(root=tmp_path / "app")
     # Point skills/templates to real repo assets while isolating workspaces inside tmp_path.

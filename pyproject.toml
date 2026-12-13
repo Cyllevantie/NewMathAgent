@@ -39,3 +39,23 @@ pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-q"
+markers = [
+    "slow: end-to-end tests that launch real servers or multi-unit pipelines",
+]
+
+[tool.pyright]
+pythonVersion = "3.11"
+typeCheckingMode = "basic"
+include = ["api", "core", "runtime"]
+exclude = ["vendor", "vendorzcode", ".venv", "web", "**/__pycache__"]
+reportMissingImports = "warning"
+reportMissingModuleSource = "none"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = ["vendor", "vendorzcode", ".venv", "web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from core.contracts.schemas import SessionRecord, SessionRegistryData, utc_now_iso
+from core.contracts.state_io import load_validated_json
 from core.workspace.paths import WorkspacePaths
 
 
@@ -19,15 +20,12 @@ class SessionRegistry:
         self._home_map_path = ws.tmp_dir / "session_homes.json"
 
     def load(self) -> SessionRegistryData:
-        """Load session registry from disk or return an empty registry."""
-        if not self.ws.session_registry_json.is_file():
-            return SessionRegistryData()
-        try:
-            return SessionRegistryData.model_validate_json(
-                self.ws.session_registry_json.read_text(encoding="utf-8")
-            )
-        except ValueError:
-            return SessionRegistryData()
+        """Load session registry from disk, failing closed when the file is corrupt."""
+        return load_validated_json(
+            self.ws.session_registry_json,
+            SessionRegistryData,
+            default_factory=SessionRegistryData,
+        )
 
     def save(self, data: SessionRegistryData) -> Path:
         """Atomically persist .workspace/session_registry.json."""

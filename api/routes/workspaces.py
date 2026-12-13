@@ -16,7 +16,8 @@ from fastapi.responses import FileResponse, StreamingResponse
 from api.services.sse_hub import SSEHub
 from core.context.digest import load_unit_digest
 from core.context.telemetry import TelemetryStore, build_cache_panel_payload
-from core.contracts.schemas import ConfirmMode, WorkspaceCategory
+from core.contracts.schemas import ConfirmMode, DecisionsLedger, WorkspaceCategory
+from core.contracts.state_io import CorruptStateFileError, load_validated_json
 from core.workspace.manager import UploadedFile, WorkspaceManager, iter_workspace_artifacts
 from core.workspace.paths import WorkspacePathViolationError, requires_standalone_ai_statement_dir
 from lib.utils.upload_guard import UploadRejected
@@ -187,14 +188,16 @@ def get_workspace_detail(project_id: str, request: Request) -> dict[str, Any]:
     integrity = manager.verify_raw_data_integrity(project_id)
     digests = {u: load_unit_digest(ws, u) for u in ("U1", "U2", "U3", "U4", "U5")}
     decisions: dict[str, Any] = {"entries": []}
-    if ws.decisions_json.is_file():
-        try:
-            decisions = json.loads(ws.decisions_json.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            pass
+    corrupt_files: list[dict[str, str]] = []
+    try:
+        decisions = load_validated_json(ws.decisions_json, DecisionsLedger, default_factory=DecisionsLedger).model_dump(mode="json")
+    except CorruptStateFileError as exc:
+        corrupt_files.append({"file": exc.path.name, "backup": exc.backup_path.name if exc.backup_path else "", "message": str(exc)})
 
     return {
         "workspace": meta.model_dump(mode="json"),
+        "degraded": bool(corrupt_files),
+        "corrupt_files": corrupt_files,
         "raw_data_integrity": {
             "ok": integrity.ok,
             "missing": integrity.missing,

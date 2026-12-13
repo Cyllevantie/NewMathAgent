@@ -1,0 +1,55 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main, V3.0-zcode, "fix/**"]
+  pull_request:
+    branches: [main, V3.0-zcode]
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest-windows:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      VISION_DISABLE: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements.lock
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install locked dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          if (Test-Path requirements.lock) {
+            python -m pip install --require-hashes -r requirements.lock
+          } else {
+            python -m pip install -r requirements.txt
+          }
+
+      - name: Verify mechanical gate registry
+        shell: pwsh
+        run: python -m lib.gate verify
+
+      - name: Verify runtime launcher check
+        shell: pwsh
+        run: python -m runtime.launch --check-only
+
+      - name: Run unit and integration test suite
+        shell: pwsh
+        run: python -m pytest -q -m "not slow"

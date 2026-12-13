@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import os
 import re
 from dataclasses import dataclass
@@ -14,9 +15,32 @@ import httpx
 
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, ProxyConfig
+from core.runner.provider_scope import provider_credential_scope
+from core.runner.provider_credentials import read_provider_credential
+
+logger = logging.getLogger(__name__)
 
 _DEFAULT_TIMEOUT_S = 35.0
 _JSON_BLOCK_RE = re.compile(r"\{[\s\S]*\}")
+_REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
+
+
+def _post_without_redirects(
+    url: str, *, headers: dict[str, str], payload: dict[str, Any], timeout_s: float,
+    client: httpx.Client | None,
+) -> httpx.Response:
+    """Disable redirects even for injected clients, because their default is caller-owned."""
+    own = client is None
+    session = client or httpx.Client(timeout=timeout_s, follow_redirects=False)
+    request = session.build_request("POST", url, headers=headers, json=payload)
+    try:
+        response = session.send(request, follow_redirects=False)
+    finally:
+        if own:
+            session.close()
+    if response.status_code in _REDIRECT_STATUSES:
+        raise httpx.TooManyRedirects("Vision provider redirected; credentials were not sent to another endpoint.")
+    return response
 
 _FIGURE_REVIEW_PROMPT = (
     "You are a strict academic publication visual reviewer. Inspect this single figure image.\n"
@@ -120,20 +144,29 @@ def resolve_vision_config(app_paths: AppPaths | None = None) -> VisionEndpointCo
         return None
 
     dedicated = not profile.vision.use_primary_provider
-    api_key = (
-        env_key
-        or _read_dotenv_secret(paths.env_file, "VISION_API_KEY")
-        or ("" if dedicated else (os.environ.get("ZCODE_API_KEY", "").strip()
-                                  or _read_dotenv_secret(paths.env_file, "ZCODE_API_KEY")))
-    )
-    if not api_key:
+    provider = profile.vision if dedicated else profile.provider
+    base_url = (env_base or provider.base_url or "").strip().rstrip("/")
+    model_id = (env_model or provider.model_id or "").strip()
+    api_type = (env_type or provider.api_type or "openai-chat-completions").strip()
+    if not base_url or not model_id:
         return None
 
-    prov = profile.vision if dedicated else profile.provider
-    base_url = (env_base or prov.base_url or "").strip().rstrip("/")
-    model_id = (env_model or prov.model_id or "").strip()
-    api_type = (env_type or prov.api_type or "openai-chat-completions").strip()
-    if not base_url or not model_id:
+    dedicated_key = env_key or _read_dotenv_secret(paths.env_file, "VISION_API_KEY")
+    if dedicated_key:
+        api_key = dedicated_key
+    elif not dedicated and not (env_base or env_type):
+        try:
+            api_key = read_provider_credential(
+                paths,
+                provider.api_type,
+                provider.base_url,
+                required=False,
+            )
+        except ValueError:
+            api_key = ""
+    else:
+        api_key = ""
+    if not api_key:
         return None
     return VisionEndpointConfig(
         api_type=api_type,
@@ -215,11 +248,9 @@ def _call_anthropic_vision(
             }
         ],
     }
-    if client is not None:
-        resp = client.post(url, headers=headers, json=payload)
-    else:
-        with httpx.Client(**_build_httpx_kwargs(cfg)) as own:
-            resp = own.post(url, headers=headers, json=payload)
+    resp = _post_without_redirects(
+        url, headers=headers, payload=payload, timeout_s=cfg.timeout_s, client=client,
+    )
     if resp.status_code != 200:
         return 2, [{"code": "vision_http_error", "severity": "info", "description": f"Vision endpoint HTTP {resp.status_code}."}]
     data = resp.json()
@@ -255,11 +286,9 @@ def _call_openai_vision(
             }
         ],
     }
-    if client is not None:
-        resp = client.post(url, headers=headers, json=payload)
-    else:
-        with httpx.Client(**_build_httpx_kwargs(cfg)) as own:
-            resp = own.post(url, headers=headers, json=payload)
+    resp = _post_without_redirects(
+        url, headers=headers, payload=payload, timeout_s=cfg.timeout_s, client=client,
+    )
     if resp.status_code != 200:
         return 2, [{"code": "vision_http_error", "severity": "info", "description": f"Vision endpoint HTTP {resp.status_code}."}]
     data = resp.json()
@@ -308,6 +337,7 @@ def review_image_with_vision(
             return _call_anthropic_vision(cfg, image_b64, prompt, client=http_client)
         return _call_openai_vision(cfg, image_b64, prompt, client=http_client)
     except Exception as exc:
+        logger.exception("Vision review request failed for %s", png_path.name)
         return 2, [{"code": "vision_request_error", "severity": "info", "description": f"Vision review unavailable: {type(exc).__name__}"}]
 
 

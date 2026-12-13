@@ -15,6 +15,7 @@ from core.mcp_bridge.server import build_zcode_mcp_entry
 from core.orchestrator.recovery import choose_recovery_level, detect_rapid_refill
 from core.orchestrator.session_registry import SessionRegistry
 from core.runner.profile_router import resolve_unit_route
+from core.runner.provider_credentials import resolve_route_credential
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
 from core.workspace.paths import WorkspacePaths
 
@@ -89,6 +90,10 @@ class WorkspaceAssistant:
             pin_anchors_file=str(self.ws.pin_anchors_json),
             builtin_path=self.app_paths.builtin_provider_config,
         )
+        route_key = resolve_route_credential(
+            self.app_paths, self.profile, route.provider.api_type, route.provider.base_url,
+            explicit_key=self.api_key,
+        )
         existing = self.sessions.get(ASSISTANT_AGENT_ID)
         home_dir = self.sessions.get_home_dir(ASSISTANT_AGENT_ID)
         mcp_servers = build_zcode_mcp_entry(
@@ -115,6 +120,7 @@ class WorkspaceAssistant:
                 unit="assistant",
                 mcp_servers=mcp_servers,
                 resume_session_id=session_id,
+                api_key=route_key,
             )
         else:
             assert runner is not None
@@ -132,7 +138,7 @@ class WorkspaceAssistant:
                     delta_prompt=prompt,
                     work_dir=self.ws.work_dir,
                     route=route,
-                    api_key=self.api_key,
+                    api_key=route_key,
                     mcp_servers=mcp_servers,
                     proxy=self.profile.proxy,
                     on_event=on_event,
@@ -142,7 +148,7 @@ class WorkspaceAssistant:
                     prompt=prompt,
                     work_dir=self.ws.work_dir,
                     route=route,
-                    api_key=self.api_key,
+                    api_key=route_key,
                     mcp_servers=mcp_servers,
                     proxy=self.profile.proxy,
                     on_event=on_event,

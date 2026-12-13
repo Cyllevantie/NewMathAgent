@@ -89,7 +89,7 @@ export interface WorkspaceDetailResponse {
 
 export interface UnitCheckpoint {
   unit: string;
-  status: "pending" | "running" | "paused_confirm" | "passed" | "failed" | "unavailable";
+  status: "pending" | "running" | "paused_confirm" | "passed" | "failed" | "unavailable" | "cancelled";
   gate_verdict: string;
   judge_verdict: string;
   confirm_approved: boolean;
@@ -211,6 +211,7 @@ export interface ModelProfileResponse {
   engine_source: string;
   has_api_key: boolean;
   api_key_masked: string;
+  api_key_bound: boolean;
   physical_window_tokens: number;
   hard_threshold_tokens: number;
   supported_levels: string[];

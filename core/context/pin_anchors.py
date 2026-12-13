@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from core.contracts.schemas import DecisionsLedger, DepGraph, PinAnchors, RepairTicket, utc_now_iso
+from core.contracts.state_io import load_validated_json
 from core.workspace.paths import WorkspacePaths
 
 MAX_ITEMS_PER_GROUP = 12
@@ -70,12 +71,8 @@ def _collect_task_contract_numbers(ws: WorkspacePaths) -> list[str]:
 
 
 def _collect_user_decisions(ws: WorkspacePaths) -> list[str]:
-    raw = _read_json(ws.decisions_json)
-    if not raw:
-        return []
-    try:
-        ledger = DecisionsLedger.model_validate(raw)
-    except ValueError:
+    ledger = load_validated_json(ws.decisions_json, DecisionsLedger, default_factory=DecisionsLedger)
+    if not ledger.entries:
         return []
 
     items: list[str] = []

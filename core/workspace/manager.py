@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import shutil
 import uuid
@@ -28,6 +29,8 @@ from core.contracts.schemas import (
 )
 from core.workspace.paths import WorkspacePaths
 from lib.utils.upload_guard import MAX_TOTAL_BYTES, UploadRejected, plan_inbox
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_CONTEST_PROFILES: dict[str, ContestProfile] = {
     "cumcm": ContestProfile(
@@ -301,6 +304,7 @@ class WorkspaceManager:
             try:
                 meta = ProjectMeta.model_validate_json(meta_file.read_text(encoding="utf-8-sig"))
             except Exception:
+                logger.warning("Skipping unreadable workspace metadata at %s", meta_file, exc_info=True)
                 continue
             if category and meta.category != category:
                 continue
