@@ -6,8 +6,6 @@ import ctypes
 import json
 import logging
 import os
-
-logger = logging.getLogger(__name__)
 import signal
 import subprocess
 import time
@@ -18,9 +16,24 @@ from typing import Any, Mapping
 
 from core.contracts.schemas import utc_now_iso
 
+logger = logging.getLogger(__name__)
+
 _WIN_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 _WIN_STILL_ACTIVE = 259
 _WIN_ERROR_ACCESS_DENIED = 5
+
+if os.name == "nt":
+    from ctypes import wintypes
+
+    _KERNEL32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _KERNEL32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    _KERNEL32.OpenProcess.restype = wintypes.HANDLE
+    _KERNEL32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    _KERNEL32.GetExitCodeProcess.restype = wintypes.BOOL
+    _KERNEL32.CloseHandle.argtypes = [wintypes.HANDLE]
+    _KERNEL32.CloseHandle.restype = wintypes.BOOL
+else:
+    _KERNEL32 = None
 
 
 def is_pid_alive(pid: int) -> bool:
@@ -28,17 +41,18 @@ def is_pid_alive(pid: int) -> bool:
     if pid <= 0:
         return False
     if os.name == "nt":
-        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
-        handle = kernel32.OpenProcess(_WIN_PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+        assert _KERNEL32 is not None
+        ctypes.set_last_error(0)
+        handle = _KERNEL32.OpenProcess(_WIN_PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
         if not handle:
-            return kernel32.GetLastError() == _WIN_ERROR_ACCESS_DENIED
+            return ctypes.get_last_error() == _WIN_ERROR_ACCESS_DENIED
         try:
             exit_code = ctypes.c_ulong(0)
-            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+            if not _KERNEL32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
                 return False
             return exit_code.value == _WIN_STILL_ACTIVE
         finally:
-            kernel32.CloseHandle(handle)
+            _KERNEL32.CloseHandle(handle)
     try:
         os.kill(pid, 0)
         return True

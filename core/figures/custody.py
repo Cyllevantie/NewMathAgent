@@ -5,14 +5,14 @@ from __future__ import annotations
 import logging
 import os
 import shutil
-
-logger = logging.getLogger(__name__)
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
 from core.workspace.paths import WorkspacePaths
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)

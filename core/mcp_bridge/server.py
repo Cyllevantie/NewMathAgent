@@ -6,8 +6,6 @@ import asyncio
 import logging
 import sys
 import threading
-
-logger = logging.getLogger(__name__)
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Iterable
@@ -20,6 +18,7 @@ from core.contracts.app_paths import AppPaths
 from core.mcp_bridge.protocol import MAX_TOOLS_PER_UNIT, UNIT_TOOL_ALLOWLIST, ToolSpec, json_result
 from core.workspace.paths import WorkspacePaths
 
+logger = logging.getLogger(__name__)
 READ_POOL_WORKERS = 8
 
 

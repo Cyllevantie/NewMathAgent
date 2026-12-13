@@ -10,8 +10,6 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-logger = logging.getLogger(__name__)
-
 from core.context.digest import build_unit_digest, load_unit_digest, save_unit_digest
 from core.context.handoff import build_handoff_packet, save_handoff_packet
 from core.context.pin_anchors import refresh_pin_anchors
@@ -54,6 +52,8 @@ from core.runner.zcode_runner import TurnResult, ZCodeRunner
 from core.workspace.paths import WorkspacePaths
 from lib.delivery import checks as delivery_checks
 from lib.delivery import core as delivery_core
+
+logger = logging.getLogger(__name__)
 
 UNIT_ORDER: tuple[UnitId, ...] = ("U1", "U2", "U3", "U4", "U5")
 _SKILL_DIR_BY_UNIT: dict[UnitId, str] = {

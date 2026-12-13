@@ -6,8 +6,6 @@ import hashlib
 import json
 import logging
 import re
-
-logger = logging.getLogger(__name__)
 import shutil
 import uuid
 import zipfile
@@ -31,6 +29,8 @@ from core.contracts.schemas import (
 )
 from core.workspace.paths import WorkspacePaths
 from lib.utils.upload_guard import MAX_TOTAL_BYTES, UploadRejected, plan_inbox
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_CONTEST_PROFILES: dict[str, ContestProfile] = {
     "cumcm": ContestProfile(

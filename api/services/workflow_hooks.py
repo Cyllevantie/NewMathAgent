@@ -12,8 +12,6 @@ from typing import Any
 
 from fastapi import HTTPException
 
-logger = logging.getLogger(__name__)
-
 from api.services.provider_credentials import read_profile_credential
 from api.services.sse_hub import SSEHub
 from core.contracts.app_paths import AppPaths
@@ -35,6 +33,8 @@ from core.patch.versions import VersionStore
 from core.runner.profile_router import load_model_profile
 from core.runner.task_registry import TaskRegistry, terminate_pid_tree
 from core.workspace.manager import WorkspaceManager
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -167,6 +167,19 @@ def build_default_workflow_hooks(
             TaskRegistry(bg_dir).kill_all_running()
         return sorted(killed)
 
+    def _corrupt_entry(exc: CorruptStateFileError) -> dict[str, str]:
+        return {
+            "file": exc.path.name,
+            "backup": exc.backup_path.name if exc.backup_path else "",
+            "message": str(exc),
+        }
+
+    def _try_running_ledger_units(pid: str) -> tuple[list[str], dict[str, str] | None]:
+        try:
+            return _running_ledger_units(pid), None
+        except CorruptStateFileError as exc:
+            return [], _corrupt_entry(exc)
+
     def _mark_running_units_cancelled(project_id: str, note: str) -> list[str]:
         ws = workspace_manager.workspace_paths(project_id)
         ledger = UnitLedger(ws)
@@ -175,6 +188,12 @@ def build_default_workflow_hooks(
             ledger.update(unit, status="cancelled", notes=note)
             sse_hub.publish(project_id, "unit_status", {"unit": unit, "status": "cancelled", "message": note})
         return running_units
+
+    def _try_mark_running_units_cancelled(project_id: str, note: str) -> tuple[list[str], dict[str, str] | None]:
+        try:
+            return _mark_running_units_cancelled(project_id, note), None
+        except CorruptStateFileError as exc:
+            return [], _corrupt_entry(exc)
 
     def hook_run(project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         meta = workspace_manager.get_workspace(project_id)
@@ -241,10 +260,10 @@ def build_default_workflow_hooks(
                         return
                     engine.run_pipeline(start_unit=start_unit, confirm_mode=confirm_mode)  # type: ignore[arg-type]
                 except UnitCancelledError:
-                    _mark_running_units_cancelled(project_id, "任务已取消")
+                    _try_mark_running_units_cancelled(project_id, "任务已取消")
                 except Exception as exc:
                     if cancel_event.is_set():
-                        _mark_running_units_cancelled(project_id, "任务已取消")
+                        _try_mark_running_units_cancelled(project_id, "任务已取消")
                     else:
                         logger.exception("Workflow pipeline execution failed for project %s (unit=%s)", project_id, start_unit)
                         error_code = (
@@ -254,8 +273,12 @@ def build_default_workflow_hooks(
                         )
                         message = str(exc) if isinstance(exc, CorruptStateFileError) else "工作流启动或执行失败，请检查模型与工作区配置并查看后台日志。"
                         ledger = UnitLedger(ws)
-                        failed = next((u for u, cp in ledger.load().units.items() if cp.status == "running"), start_unit)
-                        ledger.update(failed, status="failed", notes=message)
+                        failed = start_unit
+                        try:
+                            failed = next((u for u, cp in ledger.load().units.items() if cp.status == "running"), start_unit)
+                            ledger.update(failed, status="failed", notes=message)
+                        except CorruptStateFileError:
+                            logger.warning("Skipping ledger failure update because unit_ledger.json is corrupt for %s", project_id)
                         sse_hub.publish(
                             project_id,
                             "unit_status",
@@ -290,63 +313,111 @@ def build_default_workflow_hooks(
         }
 
     def hook_cancel(project_id: str, _payload: dict[str, Any]) -> dict[str, Any]:
+        reconciling_stale = False
         with run_lock:
             active = _in_process_active(project_id)
+            if active is None:
+                if project_id in active_edits:
+                    raise HTTPException(409, "当前有局部修订或助手操作正在执行，请等待其结束后再试。")
+                active_edits.add(project_id)
+                reconciling_stale = True
 
         if active is not None:
+            pre_running, corrupt_info = _try_running_ledger_units(project_id)
             killed_pids = _terminate_active_run(active)
             if active.thread is not None:
                 active.thread.join(timeout=5.0)
-            updated_units = _mark_running_units_cancelled(project_id, "任务已取消")
-            if active.thread is None or not active.thread.is_alive():
-                active.lock.release()
+            still_alive = active.thread is not None and active.thread.is_alive()
+            if still_alive:
+                return {
+                    "accepted": True,
+                    "cancelled": True,
+                    "still_stopping": True,
+                    "project_id": project_id,
+                    "run_id": active.run_id,
+                    "killed_pids": killed_pids,
+                    "cancelled_units": [],
+                }
+            updated_units, post_corrupt = _try_mark_running_units_cancelled(project_id, "任务已取消")
+            corrupt_info = post_corrupt or corrupt_info
+            cancelled_set = set(updated_units)
+            if pre_running and corrupt_info is None:
+                ws = workspace_manager.workspace_paths(project_id)
+                try:
+                    ledger_units = UnitLedger(ws).load().units
+                    for u in pre_running:
+                        if u in ledger_units and ledger_units[u].status == "cancelled":
+                            cancelled_set.add(u)
+                except CorruptStateFileError as exc:
+                    corrupt_info = _corrupt_entry(exc)
+            active.lock.release()
             should_emit = False
             with run_lock:
-                if active.thread is None or not active.thread.is_alive():
-                    if active_runs.get(project_id) is active:
-                        active_runs.pop(project_id, None)
+                if active_runs.get(project_id) is active:
+                    active_runs.pop(project_id, None)
                 if not active.done_emitted:
                     active.done_emitted = True
                     should_emit = True
             if should_emit:
                 sse_hub.publish(project_id, "workflow_done", {"running": False, "cancelled": True})
-            return {
+            res_active: dict[str, Any] = {
                 "accepted": True,
                 "cancelled": True,
                 "project_id": project_id,
                 "run_id": active.run_id,
                 "killed_pids": killed_pids,
-                "cancelled_units": updated_units,
+                "cancelled_units": sorted(cancelled_set),
             }
+            if corrupt_info is not None:
+                res_active["degraded"] = True
+                res_active["corrupt_files"] = [corrupt_info]
+            return res_active
 
-        ws = workspace_manager.workspace_paths(project_id)
-        status = inspect_run_lock(ws)
-        running_units = _running_ledger_units(project_id)
-        if status.locked or running_units:
-            try:
-                rec = reconcile_stale_run_lock(ws)
-            except WorkspaceBusyError as exc:
-                raise HTTPException(409, str(exc)) from exc
-            cancelled_units = _mark_running_units_cancelled(project_id, "上次任务未正常收尾，已取消清理")
-            sse_hub.publish(project_id, "workflow_done", {"running": False, "cancelled": True})
-            return {
+        try:
+            ws = workspace_manager.workspace_paths(project_id)
+            status = inspect_run_lock(ws)
+            running_units, corrupt_info = _try_running_ledger_units(project_id)
+            if status.locked or running_units:
+                try:
+                    rec = reconcile_stale_run_lock(ws)
+                except WorkspaceBusyError as exc:
+                    raise HTTPException(409, str(exc)) from exc
+                cancelled_units: list[str] = []
+                if corrupt_info is None:
+                    cancelled_units, corrupt_info = _try_mark_running_units_cancelled(
+                        project_id, "上次任务未正常收尾，已取消清理"
+                    )
+                sse_hub.publish(project_id, "workflow_done", {"running": False, "cancelled": True})
+                res_stale: dict[str, Any] = {
+                    "accepted": True,
+                    "cancelled": True,
+                    "recovered_stale": True,
+                    "project_id": project_id,
+                    "run_id": rec["previous_run_id"],
+                    "killed_pids": rec["killed_pids"],
+                    "cancelled_units": cancelled_units,
+                }
+                if corrupt_info is not None:
+                    res_stale["degraded"] = True
+                    res_stale["corrupt_files"] = [corrupt_info]
+                return res_stale
+
+            res_idle: dict[str, Any] = {
                 "accepted": True,
-                "cancelled": True,
-                "recovered_stale": True,
+                "cancelled": False,
+                "already_stopped": True,
                 "project_id": project_id,
-                "run_id": rec["previous_run_id"],
-                "killed_pids": rec["killed_pids"],
-                "cancelled_units": cancelled_units,
+                "killed_pids": [],
+                "cancelled_units": [],
             }
-
-        return {
-            "accepted": True,
-            "cancelled": False,
-            "already_stopped": True,
-            "project_id": project_id,
-            "killed_pids": [],
-            "cancelled_units": [],
-        }
+            if corrupt_info is not None:
+                res_idle["degraded"] = True
+                res_idle["corrupt_files"] = [corrupt_info]
+            return res_idle
+        finally:
+            if reconciling_stale:
+                with run_lock:
+                    active_edits.discard(project_id)
 
     def shutdown_all(timeout_s: float = 8.0) -> None:
         """Cancel and join all active in-process runs during application shutdown."""
@@ -361,7 +432,13 @@ def build_default_workflow_hooks(
             remaining = max(0.0, deadline - time.monotonic())
             if entry.thread is not None and entry.thread.is_alive():
                 entry.thread.join(timeout=remaining)
-            _mark_running_units_cancelled(entry.project_id, "服务关闭，任务已中止")
+            if entry.thread is not None and entry.thread.is_alive():
+                logger.warning(
+                    "Worker thread for project %s did not finish before shutdown timeout; keeping .run.lock",
+                    entry.project_id,
+                )
+                continue
+            _try_mark_running_units_cancelled(entry.project_id, "服务关闭，任务已中止")
             entry.lock.release()
             with run_lock:
                 if active_runs.get(entry.project_id) is entry:
@@ -374,10 +451,12 @@ def build_default_workflow_hooks(
         with run_lock:
             if _running(project_id):
                 raise HTTPException(409, "请等待当前任务结束。")
-            if _has_unreconciled(project_id):
-                raise HTTPException(409, "检测到上次任务未正常收尾，请先执行取消/清理后再确认。")
             try:
+                if _has_unreconciled(project_id):
+                    raise HTTPException(409, "检测到上次任务未正常收尾，请先执行取消/清理后再确认。")
                 res = _make_engine(project_id).confirm_unit(unit, approved=approved, notes=notes)
+            except CorruptStateFileError as exc:
+                raise _corrupt_http_error(exc) from exc
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc
             if approved:
@@ -392,20 +471,27 @@ def build_default_workflow_hooks(
             unit = payload.get("unit")
             scheduled = False
             with run_lock:
-                if unit in ("U1", "U2") and UnitLedger(ws).get(unit).status == "paused_confirm":
+                try:
+                    paused = unit in ("U1", "U2") and UnitLedger(ws).get(unit).status == "paused_confirm"
+                except CorruptStateFileError as exc:
+                    raise _corrupt_http_error(exc) from exc
+                if paused:
                     try:
                         scheduled = bool(hook_run(project_id, {"start_unit": unit, "u1_confirm_mode": "manual"})["accepted"])
                     except HTTPException:
                         scheduled = False
             return {"recorded": True, "entry": payload, "scheduled": scheduled}
-        entry = record_intervention(
-            ws,
-            unit=str(payload.get("unit") or "U2"),
-            user_raw_text=str(payload.get("user_raw_text") or ""),
-            scope=payload.get("scope") or [],
-            accepted=payload.get("accepted") or [],
-            rejected=payload.get("rejected") or [],
-        )
+        try:
+            entry = record_intervention(
+                ws,
+                unit=str(payload.get("unit") or "U2"),
+                user_raw_text=str(payload.get("user_raw_text") or ""),
+                scope=payload.get("scope") or [],
+                accepted=payload.get("accepted") or [],
+                rejected=payload.get("rejected") or [],
+            )
+        except CorruptStateFileError as exc:
+            raise _corrupt_http_error(exc) from exc
         return {"recorded": True, "entry": entry.model_dump(mode="json")}
 
     def hook_focus_patch(project_id: str, payload: dict[str, Any]) -> dict[str, Any]:

@@ -9,7 +9,7 @@ import shutil
 from typing import Any, AsyncIterator
 import uuid
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -49,10 +49,12 @@ def _evaluate_readiness(paths: AppPaths) -> dict[str, Any]:
     mode = "stock_fallback"
     source = "unavailable"
     uses_node = False
+    det_command: list[str] = []
     try:
         det = detect_zcode_runtime(paths)
         mode, source = det.engine_mode, det.source
         if det.command:
+            det_command = list(det.command)
             first_bin = Path(det.command[0]).name.lower()
             uses_node = first_bin in ("node", "node.exe")
             if uses_node and len(det.command) >= 2:
@@ -62,7 +64,11 @@ def _evaluate_readiness(paths: AppPaths) -> dict[str, Any]:
     except FileNotFoundError:
         zcode_ok = False
 
-    node_bin = shutil.which("node.exe") or shutil.which("node")
+    node_bin = ""
+    if uses_node and det_command and Path(det_command[0]).is_file():
+        node_bin = str(det_command[0])
+    if not node_bin:
+        node_bin = shutil.which("node.exe") or shutil.which("node") or ""
     node_ok = bool(node_bin) if (uses_node or not zcode_ok) else True
     missing_pkgs = [pkg for pkg in _READINESS_PY_PACKAGES if importlib.util.find_spec(pkg) is None]
     deps_ok = len(missing_pkgs) == 0
@@ -107,16 +113,37 @@ def create_app(
     app = FastAPI(title="NewMathAgent", version="2.0.0", lifespan=_lifespan)
     app.state.log_file = log_file
 
-    @app.middleware("http")
-    async def _request_id_middleware(request: Request, call_next):
-        req_id = (request.headers.get("x-request-id") or "").strip()[:32] or uuid.uuid4().hex[:12]
-        token = request_id_var.set(req_id)
-        try:
-            response = await call_next(request)
-            response.headers["X-Request-ID"] = req_id
-            return response
-        finally:
-            request_id_var.reset(token)
+    class _RequestIdMiddleware:
+        """Pure ASGI middleware attaching X-Request-ID without buffering SSE streams."""
+
+        def __init__(self, asgi_app: Any) -> None:
+            self.asgi_app = asgi_app
+
+        async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+            if scope.get("type") != "http":
+                await self.asgi_app(scope, receive, send)
+                return
+            req_id = ""
+            for raw_k, raw_v in scope.get("headers") or ():
+                if raw_k.lower() == b"x-request-id":
+                    req_id = raw_v.decode("latin-1", errors="ignore").strip()[:32]
+                    break
+            if not req_id:
+                req_id = uuid.uuid4().hex[:12]
+            token = request_id_var.set(req_id)
+
+            async def _send_with_request_id(message: dict[str, Any]) -> None:
+                if message.get("type") == "http.response.start":
+                    headers = list(message.get("headers") or [])
+                    headers = [(k, v) for k, v in headers if k.lower() != b"x-request-id"]
+                    headers.append((b"x-request-id", req_id.encode("latin-1")))
+                    message = {**message, "headers": headers}
+                await send(message)
+
+            try:
+                await self.asgi_app(scope, receive, _send_with_request_id)
+            finally:
+                request_id_var.reset(token)
 
     app.add_middleware(
         CORSMiddleware,
@@ -126,6 +153,7 @@ def create_app(
         allow_headers=["*"],
     )
     app.add_middleware(LocalOnlyMiddleware, allowed_ports=allowed_ports)
+    app.add_middleware(_RequestIdMiddleware)
 
     app.state.app_paths = paths
     app.state.allowed_ports = allowed_ports

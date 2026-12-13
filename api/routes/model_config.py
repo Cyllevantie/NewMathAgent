@@ -9,8 +9,6 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-
-logger = logging.getLogger(__name__)
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from api.local_access import validate_provider_url
@@ -45,6 +43,7 @@ from core.runner.profile_router import (
 )
 from core.runner.zcode_runner import detect_zcode_runtime
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["model_config"])
 
 

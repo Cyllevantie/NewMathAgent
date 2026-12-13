@@ -112,3 +112,28 @@ def test_corrupt_ledger_fails_closed_while_missing_files_stay_valid(tmp_path: Pa
     with pytest.raises(CorruptStateFileError) as exc_info:
         UnitLedger(ws).load()
     assert exc_info.value.backup_path is not None and exc_info.value.backup_path.is_file()
+
+
+def test_cancel_recovers_stale_lock_and_confirm_returns_structured_error_on_corrupt_ledger(tmp_path: Path) -> None:
+    paths = _paths(tmp_path)
+    app = create_app(paths)
+    with TestClient(app) as client:
+        pid = client.post("/api/workspaces", json={"name": "Corrupt Cancel", "contest": "mcm"}).json()["workspace"]["project_id"]
+        ws = app.state.workspace_manager.workspace_paths(pid)
+        ws.run_lock_file.write_text("{corrupt_lock", encoding="utf-8")
+        (ws.meta_dir / "unit_ledger.json").write_text("{broken_ledger", encoding="utf-8")
+
+        r_cancel = client.post(f"/api/workspaces/{pid}/cancel")
+        assert r_cancel.status_code == 200
+        body = r_cancel.json()
+        assert body["recovered_stale"] is True
+        assert body["degraded"] is True
+        assert any(item["file"] == "unit_ledger.json" for item in body["corrupt_files"])
+        assert not ws.run_lock_file.exists()
+
+        r_confirm = client.post(f"/api/workspaces/{pid}/confirm", json={"unit": "U1", "approved": True})
+        assert r_confirm.status_code == 500
+        detail = r_confirm.json()["detail"]
+        assert detail["code"] == "corrupt_state_file"
+        assert detail["degraded"] is True
+        assert detail["file"] == "unit_ledger.json"

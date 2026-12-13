@@ -9,8 +9,6 @@ import tempfile
 import threading
 from pathlib import Path
 
-logger = logging.getLogger(__name__)
-
 from api.services.env_store import read_secret_with_origin
 from api.services.provider_credentials import (
     API_KEY_NAME,
@@ -24,6 +22,7 @@ from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile
 from core.runner.profile_router import load_model_profile, save_model_profile
 
+logger = logging.getLogger(__name__)
 _PROFILE_LOCK = threading.Lock()
 
 

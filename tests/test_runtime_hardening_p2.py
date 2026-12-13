@@ -27,6 +27,7 @@ def test_dynamic_service_port_unifies_cors_and_local_origin_middleware(tmp_path:
     assert resolve_allowed_ports(8005) == frozenset({5173, 8005})
     assert "http://127.0.0.1:8005" in build_cors_origins(8005)
     assert "http://localhost:8005" in build_cors_origins(8005)
+    assert "http://[::1]:8005" in build_cors_origins(8005)
     assert "http://127.0.0.1:8000" not in app.state.cors_origins
 
     with TestClient(app) as client:
@@ -34,8 +35,12 @@ def test_dynamic_service_port_unifies_cors_and_local_origin_middleware(tmp_path:
         assert ok.status_code == 200
         assert ok.headers.get("access-control-allow-origin") == "http://127.0.0.1:8005"
 
-        denied = client.get("/api/health/live", headers={"origin": "http://127.0.0.1:8000"})
+        denied = client.get(
+            "/api/health/live",
+            headers={"origin": "http://127.0.0.1:8000", "x-request-id": "req-deny-check"},
+        )
         assert denied.status_code == 403
+        assert denied.headers.get("x-request-id") == "req-deny-check"
 
 
 def test_single_worker_guard_rejects_multi_worker_in_cli_and_env() -> None:
@@ -112,3 +117,31 @@ def test_env_secret_permissions_are_restricted_and_not_downloadable(tmp_path: Pa
         r_dl = client.get(f"/api/workspaces/{pid}/artifacts/download", params={"path": "../../../.env"})
         assert r_dl.status_code == 400
         assert "sk-secret-acl-check" not in r_dl.text
+
+
+def test_launcher_module_imports_before_reexec_without_starlette() -> None:
+    """runtime.launch must import cleanly without starlette so _reexec_if_needed can locate project Python."""
+    import sys
+
+    repo_root = AppPaths.default().root
+    probe = (
+        "import sys\n"
+        "class _Block:\n"
+        "    def find_spec(self, name, path, target=None):\n"
+        "        if name == 'starlette' or name.startswith('starlette.'):\n"
+        "            raise ModuleNotFoundError('No module named starlette')\n"
+        "        return None\n"
+        "sys.meta_path.insert(0, _Block())\n"
+        "import runtime.launch\n"
+        "print('IMPORT_OK')\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=15,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "IMPORT_OK" in proc.stdout

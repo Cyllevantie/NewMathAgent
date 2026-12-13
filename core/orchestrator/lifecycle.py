@@ -9,8 +9,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable
 
-logger = logging.getLogger(__name__)
-
 from core.context.digest import load_unit_digest
 from core.context.handoff import build_handoff_packet, save_handoff_packet
 from core.context.pin_anchors import refresh_pin_anchors
@@ -26,6 +24,8 @@ from lib.publication import layout_review
 
 if TYPE_CHECKING:
     from core.orchestrator.engine import OrchestratorEngine
+
+logger = logging.getLogger(__name__)
 
 
 class UnitCancelledError(RuntimeError):

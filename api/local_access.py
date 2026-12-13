@@ -78,6 +78,7 @@ def build_cors_origins(
     for port in sorted(resolve_allowed_ports(service_port, env=env)):
         origins.append(f"http://localhost:{port}")
         origins.append(f"http://127.0.0.1:{port}")
+        origins.append(f"http://[::1]:{port}")
     return origins
 
 

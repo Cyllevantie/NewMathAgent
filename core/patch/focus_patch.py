@@ -6,8 +6,6 @@ import json
 import logging
 import os
 import subprocess
-
-logger = logging.getLogger(__name__)
 import sys
 import uuid
 from dataclasses import dataclass, field
@@ -21,6 +19,8 @@ from core.orchestrator.dep_graph import DepGraphManager
 from core.orchestrator.upstream_guard import UpstreamGuard
 from core.patch.versions import VersionStore
 from core.workspace.paths import WorkspacePaths
+
+logger = logging.getLogger(__name__)
 
 
 class RevisionMismatchError(RuntimeError):

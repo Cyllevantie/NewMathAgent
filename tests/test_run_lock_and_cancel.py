@@ -165,6 +165,7 @@ def test_cancel_terminates_live_subprocess_marks_ledger_and_is_idempotent(tmp_pa
         assert r_cancel.status_code == 200
         body = r_cancel.json()
         assert body["accepted"] is True and body["cancelled"] is True
+        assert "U1" in body["cancelled_units"]
         assert _wait_until(lambda: not is_pid_alive(child_proc.pid), timeout_s=5.0)
         assert (time.monotonic() - t0) < 5.0
         child_proc.wait(timeout=5)
@@ -327,4 +328,79 @@ def test_zcode_runner_cancel_event_kills_node_subprocess(tmp_path: Path) -> None
     assert elapsed < 5.0
     assert started_pids and exited_pids == started_pids
     assert _wait_until(lambda: not is_pid_alive(started_pids[0]), timeout_s=3.0)
+
+
+def test_judge_cancellation_does_not_persist_unavailable_verdict(tmp_path: Path) -> None:
+    import os
+
+    from core.orchestrator.gates import IndependentJudgeRunner
+    from core.orchestrator.lifecycle import UnitCancelledError
+
+    assert is_pid_alive(os.getpid()) is True
+    assert is_pid_alive(0) is False
+
+    ws = WorkspacePaths(tmp_path / "ws_judge_cancel")
+    ws.ensure_dirs()
+    cancel_evt = threading.Event()
+
+    def _cancelled_turn(**kw):
+        cancel_evt.set()
+        return TurnResult(-1, "", ws.tmp_dir, "custom", "", 0.01, cancelled=True, failed=True, error_message="cancelled")
+
+    runner = IndependentJudgeRunner(
+        ws,
+        ModelProfile(),
+        "",
+        turn_executor=_cancelled_turn,
+        cancel_event=cancel_evt,
+    )
+    with pytest.raises(UnitCancelledError):
+        runner.run_u2_judge(round_index=1)
+    assert UnitLedger(ws).read_verdict("u2_gate1") is None
+
+
+def test_cancel_does_not_unlink_live_lock_during_exclusive_edit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    paths = _app_paths(tmp_path)
+    app = create_app(paths)
+    entered = threading.Event()
+    release = threading.Event()
+
+    import api.services.workflow_hooks as wh
+
+    orig_fpe = wh.FocusPatchEngine
+
+    class _BlockingFocusPatch(orig_fpe):
+        def execute(self, **kwargs):
+            lock = WorkspaceRunLock(self.ws, unit="U2")
+            lock.acquire()
+            entered.set()
+            try:
+                release.wait(timeout=5.0)
+                return super().execute(**kwargs)
+            finally:
+                lock.release()
+
+    monkeypatch.setattr(wh, "FocusPatchEngine", _BlockingFocusPatch)
+
+    with TestClient(app) as client:
+        pid = client.post("/api/workspaces", json={"name": "Edit Guard", "contest": "mcm"}).json()["workspace"]["project_id"]
+        ws = app.state.workspace_manager.workspace_paths(pid)
+        t = threading.Thread(
+            target=lambda: client.post(
+                f"/api/workspaces/{pid}/focus-patch",
+                json={"target_nodes": [], "instruction": "noop", "confirmed": True},
+            ),
+            daemon=True,
+        )
+        t.start()
+        assert entered.wait(timeout=5.0)
+        assert ws.run_lock_file.is_file()
+
+        r_cancel = client.post(f"/api/workspaces/{pid}/cancel")
+        assert r_cancel.status_code == 409
+        assert ws.run_lock_file.is_file()
+
+        release.set()
+        t.join(timeout=5.0)
+        assert not ws.run_lock_file.exists()
 

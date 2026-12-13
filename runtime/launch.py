@@ -19,8 +19,6 @@ APP_ROOT = Path(__file__).resolve().parents[1]
 if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
 
-from api.local_access import require_loopback_bind, require_single_worker
-
 
 def _has_runtime_deps() -> bool:
     return all(importlib.util.find_spec(mod) is not None for mod in ("fastapi", "uvicorn", "pydantic"))
@@ -125,6 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     os.environ["PYTHONUTF8"] = "1"
     os.chdir(str(APP_ROOT))
 
+    from api.local_access import require_loopback_bind, require_single_worker
     from runtime.doctor import main as doctor_main
     from runtime.doctor import run_doctor
 

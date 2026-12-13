@@ -343,6 +343,10 @@ class IndependentJudgeRunner:
                         results.append(fut.result())
         finally:
             guard_report = self.guard.verify_and_restore(snap, read_only=True)
+        if self.cancel_event is not None and self.cancel_event.is_set():
+            from core.orchestrator.lifecycle import UnitCancelledError
+
+            raise UnitCancelledError("任务已取消")
         statuses = [r[0] for r in results]
         issues: list[JudgeIssue] = [iss for _, iss_list, _ in results for iss in iss_list]
         summaries = [s for _, _, s in results if s]

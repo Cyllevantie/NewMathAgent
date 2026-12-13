@@ -8,10 +8,10 @@ from typing import Any
 
 import httpx
 
-logger = logging.getLogger(__name__)
-
 from core.contracts.schemas import ApiType, ProxyConfig
 from core.runner.profile_router import resolve_model_capabilities
+
+logger = logging.getLogger(__name__)
 
 DISCOVERY_TIMEOUT_S = 10.0
 
