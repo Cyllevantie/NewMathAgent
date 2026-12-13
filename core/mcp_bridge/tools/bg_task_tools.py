@@ -40,15 +40,29 @@ def _parse_command(raw_cmd: Any) -> list[str]:
     return parts
 
 
+def _resolve_task_path(ctx: MCPBridgeContext, raw: str) -> Path:
+    """Resolve work-relative or workspace-relative paths strictly inside the workspace boundary."""
+    cleaned = raw.strip().replace("\\", "/")
+    if not cleaned or cleaned in (".", "./", "work", "work/"):
+        return ctx.ws.work_dir
+    if Path(raw).is_absolute() or raw.startswith(("\\\\", "//")):
+        return ctx.ws.ensure_within_workspace(raw)
+    if cleaned == ".." or cleaned.startswith("../"):
+        return ctx.ws.ensure_within_workspace(ctx.ws.work_dir / cleaned)
+    if cleaned in (".workspace", "产物") or cleaned.startswith(("work/", ".workspace/", "产物/")):
+        return ctx.ws.ensure_within_workspace(cleaned)
+    return ctx.ws.ensure_within_work(cleaned)
+
+
 def handle_start_bg_task(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
     """Launch a managed background solver script inside the workspace."""
     cmd = _parse_command(args.get("command"))
     cwd_rel = str(args.get("cwd") or "work").strip()
-    cwd = ctx.ws.ensure_within_workspace(cwd_rel)
+    cwd = _resolve_task_path(ctx, cwd_rel)
     cwd.mkdir(parents=True, exist_ok=True)
 
     ckpt_arg = str(args.get("checkpoint_path") or "").strip()
-    ckpt_path = ctx.ws.ensure_within_workspace(ckpt_arg) if ckpt_arg else None
+    ckpt_path = _resolve_task_path(ctx, ckpt_arg) if ckpt_arg else None
     label = str(args.get("label") or "")
 
     rec = _registry_for(ctx).start_task(

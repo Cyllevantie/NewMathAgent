@@ -69,12 +69,30 @@ def _profile_dataframe(df: pd.DataFrame, max_rows: int) -> dict[str, Any]:
     }
 
 
+def _resolve_profile_target(ctx: MCPBridgeContext, rel: str) -> Path:
+    """Resolve workspace-relative or work-relative paths (including ../产物/...) within workspace bounds."""
+    cleaned = rel.strip().replace("\\", "/")
+    if Path(rel).is_absolute() or rel.startswith(("\\\\", "//")):
+        return ctx.ws.ensure_within_workspace(rel)
+    if cleaned == ".." or cleaned.startswith("../"):
+        return ctx.ws.ensure_within_workspace(ctx.ws.work_dir / cleaned)
+    if cleaned in ("work", ".workspace", "产物") or cleaned.startswith(("work/", ".workspace/", "产物/")):
+        return ctx.ws.ensure_within_workspace(cleaned)
+    ws_candidate = ctx.ws.ensure_within_workspace(cleaned)
+    if ws_candidate.exists():
+        return ws_candidate
+    work_candidate = ctx.ws.ensure_within_work(cleaned)
+    if work_candidate.exists():
+        return work_candidate
+    return ws_candidate
+
+
 def handle_profile_data(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
     """Return a compact schema summary for CSV, Excel, JSON, or image directory data inside the workspace."""
     rel = str(args.get("path") or "").strip()
     if not rel:
         return {"ok": False, "error": "path is required."}
-    target = ctx.ws.ensure_within_workspace(rel)
+    target = _resolve_profile_target(ctx, rel)
     if not target.exists():
         return {"ok": False, "error": f"Path not found inside workspace: {rel}"}
 

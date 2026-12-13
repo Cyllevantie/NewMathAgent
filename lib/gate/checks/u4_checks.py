@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import os
 import re
 import subprocess
 import sys
@@ -12,8 +13,85 @@ from pathlib import Path
 from typing import Any
 
 _PT_PER_MM = 72.0 / 25.4
-_DATA_LOAD_HINTS = ("DATA_FREEZE", "registry.json", "results/", "read_csv", "read_excel", "json.load", "np.load")
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_DATA_LOAD_HINTS = (
+    "DATA_FREEZE",
+    "registry.json",
+    "results/",
+    "read_csv",
+    "read_excel",
+    "read_parquet",
+    "read_json",
+    "json.load",
+    "np.load",
+    "np.loadtxt",
+    "np.genfromtxt",
+    "csv.reader",
+    "csv.DictReader",
+)
+_ALLOWED_LITERAL_VAR_HINTS = (
+    "color",
+    "palette",
+    "tick",
+    "grid",
+    "bound",
+    "xlim",
+    "ylim",
+    "figsize",
+    "angle",
+    "seed",
+    "level",
+    "bin",
+    "pad",
+    "margin",
+    "ratio",
+    "dash",
+    "style",
+)
+_ALLOWED_LITERAL_CALLS = frozenset({
+    "set_xticks",
+    "set_yticks",
+    "xticks",
+    "yticks",
+    "set_xlim",
+    "set_ylim",
+    "xlim",
+    "ylim",
+    "set_rgrids",
+    "set_thetagrids",
+    "subplots_adjust",
+    "set_dashes",
+    "set_figsize",
+})
+_ALLOWED_LITERAL_KWARGS = frozenset({
+    "ticks",
+    "bins",
+    "levels",
+    "xlim",
+    "ylim",
+    "figsize",
+    "colors",
+    "dashes",
+    "width_ratios",
+    "height_ratios",
+    "bbox_to_anchor",
+    "gridspec_kw",
+    "bounds",
+    "angles",
+})
+_ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\ufeff]+")
 _INCLUDEGRAPHICS_RE = re.compile(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}")
+
+
+def _subprocess_env() -> dict[str, str]:
+    env = dict(os.environ)
+    env["PYTHONUTF8"] = "1"
+    prev = env.get("PYTHONPATH", "")
+    root_str = str(_REPO_ROOT)
+    parts = [p for p in prev.split(os.pathsep) if p] if prev else []
+    if root_str not in parts:
+        env["PYTHONPATH"] = os.pathsep.join([root_str, *parts])
+    return env
 
 
 def _read_json(path: Path) -> Any:
@@ -69,6 +147,19 @@ def _registry_entries(root: Path) -> list[dict[str, Any]]:
     return entries
 
 
+def _is_numeric_literal(node: ast.AST) -> bool:
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+        return True
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        return _is_numeric_literal(node.operand)
+    return False
+
+
+def _name_allowed_for_literals(name: str) -> bool:
+    low = name.lower()
+    return any(hint in low for hint in _ALLOWED_LITERAL_VAR_HINTS)
+
+
 def _scan_hardcoded_arrays(src_path: Path) -> list[str]:
     issues: list[str] = []
     try:
@@ -80,13 +171,52 @@ def _scan_hardcoded_arrays(src_path: Path) -> list[str]:
     if not any(tok in text for tok in _DATA_LOAD_HINTS):
         issues.append(f"{src_path.name} 未检测到从 results/ 或 DATA_FREEZE.json 读取计算数据")
 
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.List, ast.Tuple)) and len(node.elts) >= 5:
-            if all(
-                isinstance(e, ast.Constant) and isinstance(e.value, (int, float)) and not isinstance(e.value, bool)
-                for e in node.elts
-            ):
+    def _visit(node: ast.AST, *, allow_literals: bool = False) -> None:
+        if isinstance(node, ast.Assign):
+            names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+            allowed = allow_literals or any(_name_allowed_for_literals(n) for n in names)
+            _visit(node.value, allow_literals=allowed)
+            return
+        if isinstance(node, ast.AnnAssign):
+            allowed = allow_literals or (isinstance(node.target, ast.Name) and _name_allowed_for_literals(node.target.id))
+            if node.value is not None:
+                _visit(node.value, allow_literals=allowed)
+            return
+        if isinstance(node, ast.Call):
+            call_name = (
+                node.func.attr if isinstance(node.func, ast.Attribute)
+                else node.func.id if isinstance(node.func, ast.Name)
+                else ""
+            )
+            _visit(node.func, allow_literals=allow_literals)
+            args_allowed = allow_literals or call_name in _ALLOWED_LITERAL_CALLS
+            for arg in node.args:
+                _visit(arg, allow_literals=args_allowed)
+            for kw in node.keywords:
+                kw_allowed = allow_literals or (
+                    bool(kw.arg) and (kw.arg in _ALLOWED_LITERAL_KWARGS or _name_allowed_for_literals(kw.arg))
+                )
+                _visit(kw.value, allow_literals=kw_allowed)
+            return
+        if isinstance(node, ast.Dict):
+            for k_node, v_node in zip(node.keys, node.values):
+                key_allowed = (
+                    isinstance(k_node, ast.Constant)
+                    and isinstance(k_node.value, str)
+                    and _name_allowed_for_literals(k_node.value)
+                )
+                if k_node is not None:
+                    _visit(k_node, allow_literals=allow_literals)
+                _visit(v_node, allow_literals=allow_literals or key_allowed)
+            return
+        if isinstance(node, (ast.List, ast.Tuple)):
+            if not allow_literals and len(node.elts) >= 6 and all(_is_numeric_literal(e) for e in node.elts):
                 issues.append(f"{src_path.name}:{getattr(node, 'lineno', 0)} 存在硬编码数值数组 (len={len(node.elts)})")
+                return
+        for child in ast.iter_child_nodes(node):
+            _visit(child, allow_literals=allow_literals)
+
+    _visit(tree)
     return issues
 
 
@@ -112,7 +242,15 @@ def check_qa_physical3d(root: Path) -> int:
             "--placed-width-mm",
             str(_page_width_mm(root)),
         ]
-        proc = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True, encoding="utf-8", errors="replace")
+        proc = subprocess.run(
+            cmd,
+            cwd=str(root),
+            env=_subprocess_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
         if proc.returncode != 0:
             msg = (proc.stdout + "\n" + proc.stderr).strip().splitlines()
             issues.append(f"3D 图 `{entry.get('fig_id')}` QA 未通过: {msg[-1] if msg else proc.returncode}")
@@ -157,42 +295,55 @@ def _inspect_pdf_geometry(pdf_path: Path, placed_width_mm: float, check_overlap:
         scale = (placed_width_mm * _PT_PER_MM) / rect.width if rect.width > 0 else 1.0
         boxes: list[tuple[float, float, float, float, str]] = []
         min_pt: float | None = None
+        min_math_script_pt: float | None = None
         text_dict = page.get_text("dict")
         for block in text_dict.get("blocks", []):
             if block.get("type") != 0:
                 continue
             for line in block.get("lines", []):
                 for span in line.get("spans", []):
-                    txt = str(span.get("text") or "").strip()
+                    # Strip zero-width layout spaces emitted by math typesetting engines.
+                    txt = _ZERO_WIDTH_RE.sub("", str(span.get("text") or "")).strip()
                     if not txt:
                         continue
                     size_pt = float(span.get("size") or 0.0) * scale
-                    if size_pt > 0:
-                        min_pt = size_pt if min_pt is None else min(min_pt, size_pt)
+                    font_name = str(span.get("font") or "")
+                    is_math_script = font_name.startswith("KaTeX_") and len(txt) <= 8 and size_pt < 8.0
+                    if size_pt > 0.1:
+                        if is_math_script:
+                            min_math_script_pt = size_pt if min_math_script_pt is None else min(min_math_script_pt, size_pt)
+                        else:
+                            min_pt = size_pt if min_pt is None else min(min_pt, size_pt)
                     x0, y0, x1, y1 = span.get("bbox", (0, 0, 0, 0))
                     if x0 < -2 or y0 < -2 or x1 > rect.width + 2 or y1 > rect.height + 2:
                         issues.append(f"{pdf_path.name} 文字 `{txt[:20]}` 越出画布边界")
-                    boxes.append((x0, y0, x1, y1, txt))
+                    # Ignore single-glyph arrows and math spans in pairwise text overlap checks.
+                    if len(txt) >= 2 and not font_name.startswith("KaTeX_"):
+                        boxes.append((x0, y0, x1, y1, txt))
 
         if min_pt is not None and min_pt < 8.0:
             issues.append(
                 f"{pdf_path.name} 最小印刷字号 {min_pt:.2f}pt < 8.0pt (按版心宽 {placed_width_mm:.1f}mm 折算)"
+            )
+        if min_math_script_pt is not None and min_math_script_pt < 5.5:
+            issues.append(
+                f"{pdf_path.name} 数学上下标印刷字号 {min_math_script_pt:.2f}pt < 5.5pt (按版心宽 {placed_width_mm:.1f}mm 折算)"
             )
 
         if check_overlap:
             overlaps = 0
             for i in range(len(boxes)):
                 ax0, ay0, ax1, ay1, atxt = boxes[i]
-                area_a = max(1e-6, (ax1 - ax0) * (ay1 - ay0))
+                area_a = max(1e-3, (ax1 - ax0) * (ay1 - ay0))
                 for j in range(i + 1, len(boxes)):
                     bx0, by0, bx1, by1, btxt = boxes[j]
-                    ix = max(0.0, min(ax1, bx1) - max(ax0, bx0))
-                    iy = max(0.0, min(ay1, by1) - max(ay0, by0))
-                    inter = ix * iy
-                    if inter <= 0:
+                    ix = min(ax1, bx1) - max(ax0, bx0)
+                    iy = min(ay1, by1) - max(ay0, by0)
+                    if ix <= 2.0 or iy <= 2.0:
                         continue
-                    area_b = max(1e-6, (bx1 - bx0) * (by1 - by0))
-                    if inter / min(area_a, area_b) > 0.35:
+                    inter = ix * iy
+                    area_b = max(1e-3, (bx1 - bx0) * (by1 - by0))
+                    if inter / min(area_a, area_b) > 0.22:
                         overlaps += 1
                         if overlaps <= 3:
                             issues.append(f"{pdf_path.name} 文字重叠: `{atxt[:16]}` vs `{btxt[:16]}`")

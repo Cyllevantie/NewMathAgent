@@ -7,6 +7,7 @@ import json
 import re
 from pathlib import Path
 
+from lib.gate.checks.cjk_quotes import normalize_document as _normalize_cjk_quotes
 from lib.visualization.evidence import load as load_figure_manifest, sha, write_json
 
 BASELINE_REL = "_tmp/format_before/LAYOUT_BASELINE.json"
@@ -30,6 +31,41 @@ _SPACING_LENGTH = re.compile(r"\\setlength\s*\{\\(?:parskip|parindent|abovecapti
 _PAGE_LAYOUT = re.compile(r"\\(?:FloatBarrier|clearpage|newpage)(?![A-Za-z])")
 _FLOAT_PLACEMENT = re.compile(r"(\\begin\{(?:figure\*?|table\*?)\})\s*\[[!htbpH]+\]")
 _GRAPHIC_WIDTH = re.compile(r"(\\(?:includegraphics|paperfigure|appfigure)\*?)\s*\[([^\[\]\n]+)\]")
+_INCLUDEGRAPHICS_PATH = re.compile(r"(\\includegraphics(?:\[[^\]]*\])?\{)([^}]+)(\})")
+_TABULAR_ROW_DASH = re.compile(r"(?m)^([^%\n]*&[^%\n]*)\\-\s*$")
+_TABULAR_BEGIN = re.compile(r"\\begin\{tabular\*?\}|\\begin\{longtable\}")
+_TABULAR_END = re.compile(r"\\end\{tabular\*?\}|\\end\{longtable\}")
+_TABULAR_RULE = re.compile(r"^\\(?:hline|midrule|bottomrule|cline\b|cmidrule\b)")
+_TABULAR_SKIP_PREV = re.compile(r"\\(?:toprule|midrule|bottomrule|hline|begin\{tabular)")
+
+
+def _normalize_tabular_breaks(text: str) -> str:
+    """Normalize deterministic precompile table-row break fixes so layout drift ignores them."""
+    lines = _TABULAR_ROW_DASH.sub(r"\1\\\\", text).splitlines()
+    in_tabular = False
+    for idx, line in enumerate(lines):
+        stripped = line.strip()
+        if _TABULAR_BEGIN.search(stripped):
+            in_tabular = True
+            continue
+        if _TABULAR_END.search(stripped):
+            in_tabular = False
+            continue
+        if not in_tabular or not _TABULAR_RULE.match(stripped):
+            continue
+        prev = idx - 1
+        while prev >= 0 and (not lines[prev].strip() or lines[prev].lstrip().startswith("%")):
+            prev -= 1
+        if prev >= 0:
+            prev_code = re.sub(r"(?<!\\)%.*$", "", lines[prev]).rstrip()
+            if (
+                "&" in prev_code
+                and not prev_code.endswith("\\\\")
+                and not re.search(r"\\\\\s*\[[^\]]*\]$", prev_code)
+                and not _TABULAR_SKIP_PREV.search(prev_code)
+            ):
+                lines[prev] = prev_code + " \\\\"
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
 
 
 def _read_json(path):
@@ -194,8 +230,11 @@ def begin(root, *, source_digest, author_receipts):
 
 
 def _tex_normal_form(text):
+    text, _ = _normalize_cjk_quotes(text)
     if _UNSAFE.search(text):
         return text
+    text = _INCLUDEGRAPHICS_PATH.sub(lambda m: m.group(1) + m.group(2).replace("\\", "/") + m.group(3), text)
+    text = _normalize_tabular_breaks(text)
     text = _COMMENT.sub("", text)
     text = _SPACING.sub(" ", text)
     text = _SPACING_LENGTH.sub(" ", text)

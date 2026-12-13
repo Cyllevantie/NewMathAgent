@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -16,7 +17,10 @@ from lib.utils.receipt_ledger import receipt_ledger_issues
 from lib.validators import implementation_contract
 from lib.validators.derivation_evidence import derivation_hashes, derivation_issues
 
+_REPO_ROOT = Path(__file__).resolve().parents[3]
 _CITE_RE = re.compile(r"\\cite[a-zA-Z]*(?:\[[^\]]*\])?\{([^}]+)\}")
+_PROOF_ENV_RE = re.compile(r"^\\begin\{(theorem|lemma|proposition|corollary|proof)\}")
+_PARAGRAPH_STOP_RE = re.compile(r"\n\s*\n|\\(?:(?:sub)*section|chapter)\b|\\end\{")
 _PROOF_CLAIM_RE = re.compile(
     r"\\begin\{(?:theorem|lemma|proposition|corollary|proof)\}|"
     r"(?:定理\s*\d+|引理\s*\d+|命题\s*\d+|证明如下|Theorem\s+\d+|Lemma\s+\d+)"
@@ -182,6 +186,25 @@ def _proof_anchors(fragment: str, verified: set[str]) -> bool:
     return sum(key.endswith(suffix) for key in verified) == 1
 
 
+def _claim_fragment(cleaned: str, matches: list[re.Match[str]], idx: int) -> str:
+    """Slice the enclosing theorem/proof environment or local paragraph span for one proof claim."""
+    match = matches[idx]
+    start = match.start()
+    env_m = _PROOF_ENV_RE.match(match.group(0))
+    if env_m:
+        end_tag = f"\\end{{{env_m.group(1)}}}"
+        end_pos = cleaned.find(end_tag, match.end())
+        if end_pos != -1:
+            return cleaned[start : end_pos + len(end_tag)]
+    limit = min(len(cleaned), start + 600)
+    if idx + 1 < len(matches):
+        limit = min(limit, matches[idx + 1].start())
+    stop_m = _PARAGRAPH_STOP_RE.search(cleaned, match.end(), limit)
+    if stop_m:
+        limit = stop_m.start()
+    return cleaned[start:limit]
+
+
 def check_unregistered_proof_claims(root: Path) -> int:
     """Detect theorem/proof claims in paper text that lack backing anchors in DERIVATION_INDEX.json."""
     tex_files = _tex_files(root)
@@ -199,14 +222,21 @@ def check_unregistered_proof_claims(root: Path) -> int:
     count = 0
     for path in tex_files:
         cleaned = _strip_tex_comments(path.read_text(encoding="utf-8-sig", errors="replace"))
-        for idx, line in enumerate(cleaned.splitlines(), 1):
-            matches = list(_PROOF_CLAIM_RE.finditer(line))
-            count += len(matches)
-            for i, match in enumerate(matches):
-                end = matches[i + 1].start() if i + 1 < len(matches) else len(line)
-                fragment = line[match.start():end]
-                if not _proof_anchors(fragment, verified):
-                    hits.append(f"{path.relative_to(root).as_posix()}:{idx} 缺少已验证公式锚点: {fragment[:80]}")
+        matches = list(_PROOF_CLAIM_RE.finditer(cleaned))
+        count += len(matches)
+        verified_env_spans: list[tuple[int, int]] = []
+        for i, match in enumerate(matches):
+            env_m = _PROOF_ENV_RE.match(match.group(0))
+            if not env_m and any(s < match.start() < e for s, e in verified_env_spans):
+                continue
+            fragment = _claim_fragment(cleaned, matches, i)
+            if _proof_anchors(fragment, verified):
+                if env_m:
+                    verified_env_spans.append((match.start(), match.start() + len(fragment)))
+            else:
+                lineno = cleaned.count("\n", 0, match.start()) + 1
+                preview = " ".join(fragment.split())[:80]
+                hits.append(f"{path.relative_to(root).as_posix()}:{lineno} 缺少已验证公式锚点: {preview}")
     return _emit("unregistered_proof_claim_scan", "FAIL" if hits else "PASS", hits,
                  proof_claims=count, verified_equations=len(verified))
 
@@ -236,7 +266,14 @@ def check_measure_layout(root: Path) -> int:
     if not pdf_path.is_file():
         return _emit("measure_layout", "NEEDS_INPUT", ["缺少 paper/main.pdf"])
     cmd = [sys.executable, "-m", "lib.validators.measure_layout", str(pdf_path), "--root", str(root)]
-    proc = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True, encoding="utf-8", errors="replace")
+    env = dict(os.environ)
+    env["PYTHONUTF8"] = "1"
+    prev = env.get("PYTHONPATH", "")
+    root_str = str(_REPO_ROOT)
+    parts = [p for p in prev.split(os.pathsep) if p] if prev else []
+    if root_str not in parts:
+        env["PYTHONPATH"] = os.pathsep.join([root_str, *parts])
+    proc = subprocess.run(cmd, cwd=str(root), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if proc.returncode == 0:
         return _emit("measure_layout", "PASS", [])
     try:

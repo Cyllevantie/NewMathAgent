@@ -13,7 +13,7 @@ from typing import Any
 import httpx
 
 from core.contracts.app_paths import AppPaths
-from core.contracts.schemas import ModelProfile
+from core.contracts.schemas import ModelProfile, ProxyConfig
 
 _DEFAULT_TIMEOUT_S = 35.0
 _JSON_BLOCK_RE = re.compile(r"\{[\s\S]*\}")
@@ -48,6 +48,27 @@ class VisionEndpointConfig:
     model_id: str
     api_key: str
     timeout_s: float = _DEFAULT_TIMEOUT_S
+    proxy: ProxyConfig | None = None
+
+
+def _build_httpx_kwargs(cfg: VisionEndpointConfig) -> dict[str, Any]:
+    kwargs: dict[str, Any] = {"timeout": cfg.timeout_s, "follow_redirects": True}
+    proxy = cfg.proxy
+    if proxy is None or proxy.mode == "system":
+        kwargs["trust_env"] = True
+        return kwargs
+    if proxy.mode == "direct":
+        kwargs["trust_env"] = False
+        return kwargs
+    kwargs["trust_env"] = False
+    mounts: dict[str, httpx.HTTPTransport] = {}
+    if proxy.http_proxy:
+        mounts["http://"] = httpx.HTTPTransport(proxy=proxy.http_proxy)
+    if proxy.https_proxy:
+        mounts["https://"] = httpx.HTTPTransport(proxy=proxy.https_proxy)
+    if mounts:
+        kwargs["mounts"] = mounts
+    return kwargs
 
 
 def _read_dotenv_secret(env_path: Path, key: str) -> str:
@@ -88,8 +109,13 @@ def resolve_vision_config(app_paths: AppPaths | None = None) -> VisionEndpointCo
     if profile and not profile.vision.enabled:
         return None
     if env_key and env_base and env_model:
-        return VisionEndpointConfig(api_type=env_type or "openai-chat-completions",
-                                    base_url=env_base.rstrip("/"), model_id=env_model, api_key=env_key)
+        return VisionEndpointConfig(
+            api_type=env_type or "openai-chat-completions",
+            base_url=env_base.rstrip("/"),
+            model_id=env_model,
+            api_key=env_key,
+            proxy=profile.proxy if profile else None,
+        )
     if profile is None:
         return None
 
@@ -114,6 +140,7 @@ def resolve_vision_config(app_paths: AppPaths | None = None) -> VisionEndpointCo
         base_url=base_url,
         model_id=model_id,
         api_key=api_key,
+        proxy=profile.proxy,
     )
 
 
@@ -191,7 +218,7 @@ def _call_anthropic_vision(
     if client is not None:
         resp = client.post(url, headers=headers, json=payload)
     else:
-        with httpx.Client(timeout=cfg.timeout_s, follow_redirects=True) as own:
+        with httpx.Client(**_build_httpx_kwargs(cfg)) as own:
             resp = own.post(url, headers=headers, json=payload)
     if resp.status_code != 200:
         return 2, [{"code": "vision_http_error", "severity": "info", "description": f"Vision endpoint HTTP {resp.status_code}."}]
@@ -231,7 +258,7 @@ def _call_openai_vision(
     if client is not None:
         resp = client.post(url, headers=headers, json=payload)
     else:
-        with httpx.Client(timeout=cfg.timeout_s, follow_redirects=True) as own:
+        with httpx.Client(**_build_httpx_kwargs(cfg)) as own:
             resp = own.post(url, headers=headers, json=payload)
     if resp.status_code != 200:
         return 2, [{"code": "vision_http_error", "severity": "info", "description": f"Vision endpoint HTTP {resp.status_code}."}]
