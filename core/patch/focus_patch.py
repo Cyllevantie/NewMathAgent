@@ -7,6 +7,8 @@ import logging
 import os
 import subprocess
 import sys
+import threading
+import time
 import uuid
 from dataclasses import dataclass, field
 from itertools import groupby
@@ -16,9 +18,12 @@ from core.contracts.schemas import UnitId, utc_now_iso
 from core.figures.checker import inspect_figure
 from core.orchestrator.checkpoints import files_under, hash_files
 from core.orchestrator.dep_graph import DepGraphManager
+from core.orchestrator.errors import UnitCancelledError
 from core.orchestrator.upstream_guard import UpstreamGuard
 from core.patch.versions import VersionStore
+from core.runner.task_registry import terminate_pid_tree
 from core.workspace.paths import WorkspacePaths
+from lib.utils.atomic_write import atomic_write_json
 
 logger = logging.getLogger(__name__)
 
@@ -133,14 +138,22 @@ class FocusPatchEngine:
             instruction=instruction.strip(),
             created_at=utc_now_iso(),
         )
-        self._pending_file.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self._pending_file.with_suffix(".json.tmp")
-        tmp.write_bytes((json.dumps(proposal.__dict__, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-        os.replace(tmp, self._pending_file)
+        atomic_write_json(self._pending_file, proposal.__dict__)
         return proposal
 
-    def _try_zero_token_figure_rerun(self, node_id: str, src_rel: str, pdf_rel: str) -> bool:
+    def _try_zero_token_figure_rerun(
+        self,
+        node_id: str,
+        src_rel: str,
+        pdf_rel: str,
+        *,
+        cancel_event: threading.Event | None = None,
+        on_process_start: Callable[[int], None] | None = None,
+        on_process_exit: Callable[[int], None] | None = None,
+    ) -> bool:
         """Re-run a matplotlib figure script and mechanical check_figure at 0 LLM token cost."""
+        if cancel_event is not None and cancel_event.is_set():
+            raise UnitCancelledError("局部热修已取消")
         cleaned_src = src_rel[len("work/") :] if src_rel.startswith("work/") else src_rel
         src_path = self.ws.ensure_within_work(cleaned_src)
         if not src_path.is_file():
@@ -153,16 +166,38 @@ class FocusPatchEngine:
         env = dict(os.environ)
         env["PYTHONUTF8"] = "1"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
-        proc = subprocess.run(
-            [sys.executable, str(src_path)],
-            cwd=str(self.ws.work_dir),
-            env=env,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=120,
-        )
+        popen_kwargs: dict[str, Any] = {
+            "cwd": str(self.ws.work_dir),
+            "env": env,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "text": True,
+            "encoding": "utf-8",
+            "errors": "replace",
+        }
+        if os.name == "nt":
+            popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            popen_kwargs["start_new_session"] = True
+        proc = subprocess.Popen([sys.executable, str(src_path)], **popen_kwargs)
+        if on_process_start is not None:
+            on_process_start(int(proc.pid))
+        deadline = time.monotonic() + 120.0
+        try:
+            while proc.poll() is None:
+                if cancel_event is not None and cancel_event.is_set():
+                    terminate_pid_tree(proc.pid)
+                    proc.wait(timeout=5)
+                    raise UnitCancelledError("局部热修已取消")
+                if time.monotonic() >= deadline:
+                    terminate_pid_tree(proc.pid)
+                    proc.wait(timeout=5)
+                    return False
+                time.sleep(0.05)
+            proc.communicate(timeout=5)
+        finally:
+            if on_process_exit is not None:
+                on_process_exit(int(proc.pid))
         if proc.returncode != 0:
             return False
 
@@ -192,6 +227,10 @@ class FocusPatchEngine:
         instruction: str = "",
         expected_revision: str = "",
         unit_executor: UnitPatchCallback | None = None,
+        cancel_event: threading.Event | None = None,
+        on_process_start: Callable[[int], None] | None = None,
+        on_process_exit: Callable[[int], None] | None = None,
+        on_progress: Callable[[dict[str, Any]], None] | None = None,
     ) -> PatchExecutionResult:
         """Execute a revision-checked localized patch with snapshot rollback and 0-token figure fast path."""
         targets = [str(n).strip() for n in target_nodes if str(n).strip()]
@@ -226,13 +265,24 @@ class FocusPatchEngine:
 
         try:
             for unit_id, nodes in groupby(proposal.dirty_nodes, key=_node_to_unit):
+                if cancel_event is not None and cancel_event.is_set():
+                    raise UnitCancelledError("局部热修已取消")
                 unit_paths: list[str] = []
                 for nid in nodes:
                     node = graph.nodes[nid]
                     if unit_id == "U4" and node.src:
                         pdf_rel = next((p for p in node.paths if p.lower().endswith(".pdf")), "")
-                        if self._try_zero_token_figure_rerun(nid, node.src, pdf_rel):
+                        if self._try_zero_token_figure_rerun(
+                            nid,
+                            node.src,
+                            pdf_rel,
+                            cancel_event=cancel_event,
+                            on_process_start=on_process_start,
+                            on_process_exit=on_process_exit,
+                        ):
                             zero_token_passed.append(nid)
+                            if on_progress is not None:
+                                on_progress({"phase": "zero_token_figure", "node": nid})
                             continue
                         unit_paths.append(node.src)
                     unit_paths.extend(node.paths)
@@ -241,6 +291,8 @@ class FocusPatchEngine:
                 if unit_executor is None:
                     raise RuntimeError(f"No unit_executor provided to run dirty unit {unit_id}.")
                 scope = sorted(set(unit_paths))
+                if on_progress is not None:
+                    on_progress({"phase": "scoped_unit", "unit": unit_id, "scope_count": len(scope)})
                 ok = unit_executor(unit_id, scope, locked_paths, instruction)
                 llm_units_run.append(unit_id)
                 if not ok:

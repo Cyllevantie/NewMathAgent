@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import json
-import os
+import shutil
+import uuid
 from pathlib import Path
 from typing import Any
 
 from core.contracts.schemas import SessionRecord, SessionRegistryData, utc_now_iso
-from core.contracts.state_io import load_validated_json
+from core.contracts.state_io import load_validated_json, save_validated_json
+from core.runner.zcode_runner import clone_session_home
 from core.workspace.paths import WorkspacePaths
+from lib.utils.atomic_write import atomic_write_json
 
 
 class SessionRegistry:
@@ -18,6 +21,7 @@ class SessionRegistry:
     def __init__(self, ws: WorkspacePaths) -> None:
         self.ws = ws
         self._home_map_path = ws.tmp_dir / "session_homes.json"
+        self._checkpoints_index_path = ws.tmp_dir / "turn_checkpoints.json"
 
     def load(self) -> SessionRegistryData:
         """Load session registry from disk, failing closed when the file is corrupt."""
@@ -29,12 +33,7 @@ class SessionRegistry:
 
     def save(self, data: SessionRegistryData) -> Path:
         """Atomically persist .workspace/session_registry.json."""
-        target = self.ws.session_registry_json
-        target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_suffix(".json.tmp")
-        tmp.write_bytes((data.model_dump_json(indent=2) + "\n").encode("utf-8"))
-        os.replace(tmp, target)
-        return target
+        return save_validated_json(self.ws.session_registry_json, data)
 
     def upsert(
         self,
@@ -108,7 +107,98 @@ class SessionRegistry:
     def _save_home_dir(self, agent_id: str, home_dir: Path) -> None:
         mapping = self._load_home_map()
         mapping[agent_id] = str(home_dir.resolve())
-        self._home_map_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self._home_map_path.with_suffix(".json.tmp")
-        tmp.write_bytes((json.dumps(mapping, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-        os.replace(tmp, self._home_map_path)
+        atomic_write_json(self._home_map_path, mapping)
+
+    def find_latest_idle_unit_session(self, unit: str) -> tuple[SessionRecord, Path] | None:
+        """Return the most recent quiescent (idle/completed) primary session and existing home_dir for a unit."""
+        target_unit = unit.upper()
+        data = self.load()
+        candidates = [
+            rec
+            for rec in data.sessions.values()
+            if rec.unit.upper() == target_unit
+            and rec.role in ("primary", f"{target_unit}:primary")
+            and rec.status in ("idle", "completed")
+            and rec.session_id
+        ]
+        if not candidates:
+            candidates = [
+                rec
+                for rec in data.sessions.values()
+                if rec.unit.upper() == target_unit
+                and rec.status in ("idle", "completed")
+                and rec.session_id
+            ]
+        candidates.sort(key=lambda r: r.updated_at, reverse=True)
+        for rec in candidates:
+            home = self.get_home_dir(rec.agent_id)
+            if home is not None and home.is_dir():
+                return rec, home
+        return None
+
+    def _load_turn_checkpoints(self) -> dict[str, list[dict[str, Any]]]:
+        if not self._checkpoints_index_path.is_file():
+            return {}
+        try:
+            raw: Any = json.loads(self._checkpoints_index_path.read_text(encoding="utf-8-sig"))
+            if isinstance(raw, dict):
+                return {
+                    str(k).upper(): [item for item in v if isinstance(item, dict)]
+                    for k, v in raw.items()
+                    if isinstance(v, list)
+                }
+        except (OSError, ValueError):
+            pass
+        return {}
+
+    def _save_turn_checkpoints(self, index: dict[str, list[dict[str, Any]]]) -> None:
+        atomic_write_json(self._checkpoints_index_path, index)
+
+    def record_turn_checkpoint(
+        self,
+        *,
+        unit: str,
+        agent_id: str,
+        session_id: str,
+        source_home_dir: Path,
+        max_keep: int = 2,
+    ) -> dict[str, Any] | None:
+        """Clone a quiescent unit home_dir as a safe turn checkpoint for lock-free mid-run forking."""
+        src = Path(source_home_dir).resolve()
+        if not session_id or not src.is_dir():
+            return None
+        ckpt_root = self.ws.turn_checkpoints_dir.resolve()
+        if src == ckpt_root or src in ckpt_root.parents or ckpt_root in src.parents:
+            return None
+        unit_key = unit.upper()
+        index = self._load_turn_checkpoints()
+        existing = index.get(unit_key, [])
+        next_turn = (max((int(item.get("turn_index") or 0) for item in existing), default=0)) + 1
+        ckpt_dir = self.ws.turn_checkpoints_dir / unit_key / f"turn_{next_turn:03d}_{uuid.uuid4().hex[:6]}"
+        cloned = clone_session_home(src, ckpt_dir)
+        record = {
+            "unit": unit_key,
+            "agent_id": agent_id,
+            "session_id": session_id,
+            "home_dir": str(cloned),
+            "turn_index": next_turn,
+            "created_at": utc_now_iso(),
+        }
+        existing.append(record)
+        while len(existing) > max(1, max_keep):
+            dropped = existing.pop(0)
+            old_dir = Path(str(dropped.get("home_dir") or ""))
+            if old_dir.is_dir() and self.ws.turn_checkpoints_dir.resolve() in old_dir.resolve().parents:
+                shutil.rmtree(old_dir, ignore_errors=True)
+        index[unit_key] = existing
+        self._save_turn_checkpoints(index)
+        return record
+
+    def latest_turn_checkpoint(self, unit: str) -> dict[str, Any] | None:
+        """Return the newest intact turn checkpoint metadata for a unit, or None if absent."""
+        entries = self._load_turn_checkpoints().get(unit.upper(), [])
+        for entry in reversed(entries):
+            home = Path(str(entry.get("home_dir") or ""))
+            if entry.get("session_id") and home.is_dir():
+                return entry
+        return None

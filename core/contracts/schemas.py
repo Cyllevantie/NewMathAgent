@@ -241,6 +241,8 @@ class ModelProfile(BaseModel):
         default_factory=dict,
         alias="unitModelOverrides",
     )
+    chat_subagent_model: str = Field(default="", alias="chatSubagentModel")
+    chat_subagent_effort: EffortLevel = Field(default="medium", alias="chatSubagentEffort")
     compact: CompactUserSettings = Field(default_factory=CompactUserSettings)
     vision: VisionConfig = Field(default_factory=VisionConfig)
     proxy: ProxyConfig = Field(default_factory=ProxyConfig)

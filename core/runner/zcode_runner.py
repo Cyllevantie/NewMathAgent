@@ -19,8 +19,26 @@ from core.runner.awake_clock import AwakeClock
 from core.runner.profile_router import EngineMode, ResolvedUnitRoute, apply_proxy_env
 from core.runner.stream_parser import ParsedStreamEvent, parse_stream_event
 from core.runner.task_registry import terminate_pid_tree
+from lib.utils.atomic_write import atomic_write_json
 
 DEFAULT_DISALLOWED_TOOLS: tuple[str, ...] = ("AskUserQuestion", "EnterPlanMode", "ExitPlanMode")
+READ_ONLY_DISCUSSION_DISALLOWED_TOOLS: tuple[str, ...] = (
+    *DEFAULT_DISALLOWED_TOOLS,
+    "Bash",
+    "Write",
+    "Edit",
+    "MultiEdit",
+    "NotebookEdit",
+    "Task",
+    "Agent",
+    "Skill",
+    "TaskStop",
+    "CreateSession",
+    "ForkSession",
+    "SendToSession",
+    "InterruptSession",
+    "RenameSession",
+)
 TEXT_ONLY_DISALLOWED_TOOLS = (
     *DEFAULT_DISALLOWED_TOOLS, "Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "Read", "Glob",
     "Grep", "Task", "Agent", "WebFetch", "WebSearch", "Skill", "TaskStop", "TodoRead", "TodoWrite",
@@ -117,10 +135,36 @@ def detect_zcode_runtime(
 
 
 def _atomic_write_json(path: Path, data: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    atomic_write_json(path, data)
+
+
+def clone_session_home(source_home_dir: Path, target_home_dir: Path) -> Path:
+    """Atomically clone a quiescent ZCode isolated home directory into a new target folder."""
+    src = Path(source_home_dir).resolve()
+    if not src.is_dir():
+        raise FileNotFoundError(f"Source ZCode session home not found: {src}")
+    dst = Path(target_home_dir).resolve()
+    if dst == src or src in dst.parents:
+        raise ValueError("Target cloned session home must not overlap source home.")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    staging = dst.parent / f".clone_{dst.name}_{uuid.uuid4().hex[:8]}"
+
+    def _ignore_transient(_directory: str, names: list[str]) -> set[str]:
+        return {
+            name
+            for name in names
+            if name.endswith((".tmp", ".lock")) or name in ("__pycache__",)
+        }
+
+    try:
+        shutil.copytree(src, staging, ignore=_ignore_transient)
+        if dst.exists():
+            shutil.rmtree(dst, ignore_errors=True)
+        staging.replace(dst)
+        return dst
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
 
 
 def materialize_isolated_home(

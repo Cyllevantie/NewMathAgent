@@ -25,7 +25,7 @@ from core.contracts.app_paths import AppPaths
 from core.logging_setup import close_logging_handlers, configure_logging, request_id_var
 from core.runner.zcode_runner import detect_zcode_runtime
 from core.workspace.manager import WorkspaceManager
-from runtime.doctor import run_doctor
+from core.runner.doctor import run_doctor
 
 _READINESS_PY_PACKAGES: tuple[str, ...] = (
     "fastapi",
@@ -161,9 +161,12 @@ def create_app(
     app.state.workspace_manager = WorkspaceManager(paths)
     app.state.sse_hub = SSEHub()
     default_hooks = build_default_workflow_hooks(paths, app.state.workspace_manager, app.state.sse_hub)
+    workflow_service = default_hooks.pop("_service", None)
     shutdown_fn = default_hooks.pop("_shutdown", None)
     if workflow_hooks:
         default_hooks.update(workflow_hooks)
+    app.state.workflow_service = workflow_service
+    app.state.run_coordinator = workflow_service.coordinator if workflow_service is not None else None
     app.state.workflow_hooks = default_hooks
     app.state.shutdown_workflows = shutdown_fn
 
@@ -216,5 +219,3 @@ def create_app(
 
     return app
 
-
-app = create_app()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -75,7 +76,14 @@ class WorkspaceAssistant:
             + "\n```"
         )
 
-    def chat(self, user_message: str) -> AssistantReply:
+    def chat(
+        self,
+        user_message: str,
+        *,
+        cancel_event: threading.Event | None = None,
+        on_process_start: Callable[[int], None] | None = None,
+        on_process_exit: Callable[[int], None] | None = None,
+    ) -> AssistantReply:
         """Send one message to the assistant, reusing its warm session when available."""
         refresh_pin_anchors(self.ws)
         runner = self.runner
@@ -142,6 +150,9 @@ class WorkspaceAssistant:
                     mcp_servers=mcp_servers,
                     proxy=self.profile.proxy,
                     on_event=on_event,
+                    cancel_event=cancel_event,
+                    on_process_start=on_process_start,
+                    on_process_exit=on_process_exit,
                 )
             else:
                 turn = runner.run_turn(
@@ -152,6 +163,9 @@ class WorkspaceAssistant:
                     mcp_servers=mcp_servers,
                     proxy=self.profile.proxy,
                     on_event=on_event,
+                    cancel_event=cancel_event,
+                    on_process_start=on_process_start,
+                    on_process_exit=on_process_exit,
                 )
 
         failed = turn.failed or turn.timed_out or turn.exit_code != 0

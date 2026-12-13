@@ -12,7 +12,7 @@ from typing import Any, Literal
 from urllib.parse import urlparse
 
 from core.contracts.app_paths import AppPaths
-from core.contracts.state_io import load_validated_json
+from core.contracts.state_io import load_validated_json, save_validated_json
 from core.contracts.schemas import (
     PRESET_WINDOWS,
     RECOMMENDED_EFFORT_BY_ROLE,
@@ -437,6 +437,76 @@ def resolve_unit_route(
     )
 
 
+def resolve_discussion_route(
+    profile: ModelProfile,
+    *,
+    unit: UnitId = "U1",
+    model_override: str = "",
+    effort_override: str = "",
+    engine_mode: EngineMode = "custom",
+    shadow_dir: str = "",
+    pin_anchors_file: str = "",
+    builtin_path: Path | None = None,
+) -> ResolvedUnitRoute:
+    """Resolve provider, effort, and compaction settings for the front-desk discussion sub-agent."""
+    provider = profile.provider.model_copy(deep=True)
+    chosen_model = str(model_override or profile.chat_subagent_model or "").strip()
+    if chosen_model:
+        provider.model_id = chosen_model
+
+    caps = resolve_model_capabilities(
+        provider.model_id,
+        api_type=provider.api_type,
+        base_url=provider.base_url,
+        builtin_path=builtin_path,
+    )
+    wanted_effort = str(effort_override or profile.chat_subagent_effort or "medium").strip()
+    eff_raw, mapped, note = pick_reasoning_level(caps.supported_levels, wanted_effort)
+    effort = EffortResolution(
+        target="chat_subagent",
+        recommended="medium",
+        configured=_normalize_effort_literal(wanted_effort),
+        effective=_normalize_effort_literal(eff_raw),
+        supported_levels=list(caps.supported_levels),
+        mapped=mapped,
+        note=note,
+    )
+
+    physical_window, hard_threshold = resolve_context_limits(profile.context_window_preset, provider, caps)
+    effective_window = (
+        compute_stock_virtual_window(
+            profile.context_window_preset,
+            physical_window,
+            max_output_tokens=caps.output_limit(provider),
+        )
+        if engine_mode == "stock_fallback"
+        else physical_window
+    )
+    mode = profile.compact.mode if engine_mode == "custom" else "native"
+    compact_runtime = CompactRuntimeConfig(
+        enabled=profile.compact.enabled and hard_threshold > 0,
+        mode=mode if hard_threshold else "off",
+        hard_threshold_tokens=hard_threshold or None,
+        live_cut_min_tokens=_live_cut_start(profile, provider, physical_window),
+        keep_rounds=profile.compact.keep_rounds,
+        pointer_tokens=profile.compact.pointer_tokens,
+        shadow_dir=shadow_dir,
+        pin_anchors_file=pin_anchors_file,
+    )
+    return ResolvedUnitRoute(
+        unit=unit,
+        role="discussion",
+        engine_mode=engine_mode,
+        provider=provider,
+        effort=effort,
+        capabilities=caps,
+        physical_window=physical_window,
+        effective_context_window=effective_window,
+        hard_threshold=hard_threshold,
+        compact=compact_runtime,
+    )
+
+
 def apply_proxy_env(env: dict[str, str], proxy: ProxyConfig) -> dict[str, str]:
     """Apply outbound proxy settings onto a subprocess environment dictionary."""
     updated = dict(env)
@@ -474,10 +544,4 @@ def load_model_profile(app_paths: AppPaths | None = None) -> ModelProfile:
 def save_model_profile(profile: ModelProfile, app_paths: AppPaths | None = None) -> Path:
     """Persist ModelProfile atomically to config/model_profile.json."""
     paths = app_paths or AppPaths.default()
-    target = paths.model_profile_file
-    target.parent.mkdir(parents=True, exist_ok=True)
-    payload = profile.model_dump(by_alias=True, mode="json")
-    tmp = target.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, target)
-    return target
+    return save_validated_json(paths.model_profile_file, profile, by_alias=True)

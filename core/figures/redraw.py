@@ -9,10 +9,12 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import urlencode
 
 import pymupdf
@@ -25,8 +27,10 @@ from core.figures.figure_match import load_templates
 from core.figures.html_export import export_html_to_pdf
 from core.figures.vision_client import make_vision_callback
 from core.figures.vision_ledger import sha256_file
+from core.orchestrator.errors import UnitCancelledError
 from core.runner.profile_router import resolve_unit_route
 from core.runner.provider_credentials import resolve_route_credential
+from core.runner.task_registry import terminate_pid_tree
 from core.runner.zcode_runner import TEXT_ONLY_DISALLOWED_TOOLS, ZCodeRunner
 from core.workspace.paths import WorkspacePaths
 
@@ -54,8 +58,20 @@ def _plot_structure(code: str) -> str:
     return ast.dump(tree)
 
 
-def _edit_source(src: Path, instruction: str, profile: ModelProfile, app_paths: AppPaths, api_key: str) -> None:
+def _edit_source(
+    src: Path,
+    instruction: str,
+    profile: ModelProfile,
+    app_paths: AppPaths,
+    api_key: str,
+    *,
+    cancel_event: threading.Event | None = None,
+    on_process_start: Callable[[int], None] | None = None,
+    on_process_exit: Callable[[int], None] | None = None,
+) -> None:
     """Request a single source revision without giving the model any file or execution tools."""
+    if cancel_event is not None and cancel_event.is_set():
+        raise UnitCancelledError("图件重绘已取消")
     if not api_key:
         raise ValueError("未配置 U4 模型，文字修改尚未应用。可清空文字要求，仅换模板或重绘脚本。")
     before = src.read_text(encoding="utf-8-sig")
@@ -80,7 +96,12 @@ def _edit_source(src: Path, instruction: str, profile: ModelProfile, app_paths: 
             prompt=prompt, work_dir=Path(tmp) / "work", home_dir=Path(tmp) / "session",
             route=route, api_key=api_key, proxy=profile.proxy, timeout_s=120,
             disallowed_tools=TEXT_ONLY_DISALLOWED_TOOLS,
+            cancel_event=cancel_event,
+            on_process_start=on_process_start,
+            on_process_exit=on_process_exit,
         )
+    if getattr(turn, "cancelled", False) or (cancel_event is not None and cancel_event.is_set()):
+        raise UnitCancelledError("图件重绘已取消")
     if turn.failed or turn.exit_code != 0:
         raise ValueError("U4 未能完成文字修改，请检查模型配置后重试。")
     text = turn.response_text.strip()
@@ -96,8 +117,19 @@ def _edit_source(src: Path, instruction: str, profile: ModelProfile, app_paths: 
     src.write_text(text + "\n", encoding="utf-8")
 
 
-def _render_python(ws: WorkspacePaths, handle: SandboxRedrawHandle, palette: str, instruction: str) -> None:
+def _render_python(
+    ws: WorkspacePaths,
+    handle: SandboxRedrawHandle,
+    palette: str,
+    instruction: str,
+    *,
+    cancel_event: threading.Event | None = None,
+    on_process_start: Callable[[int], None] | None = None,
+    on_process_exit: Callable[[int], None] | None = None,
+) -> None:
     """Run with scratch outputs and local copies of the solver data and contract."""
+    if cancel_event is not None and cancel_event.is_set():
+        raise UnitCancelledError("图件重绘已取消")
     sdir = handle.sandbox_dir
     for name in ("results", "reports"):
         data = ws.work_dir / name
@@ -110,10 +142,42 @@ def _render_python(ws: WorkspacePaths, handle: SandboxRedrawHandle, palette: str
                PYTHONPATH=os.pathsep.join([str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH", "")]))
     for key in ("ZCODE_API_KEY", "VISION_API_KEY"):
         env.pop(key, None)
-    proc = subprocess.run([sys.executable, str(handle.sandbox_src)], cwd=sdir, env=env, capture_output=True,
-                          text=True, encoding="utf-8", errors="replace", timeout=90)
+    popen_kwargs: dict[str, Any] = {
+        "cwd": sdir,
+        "env": env,
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.PIPE,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+    }
+    if os.name == "nt":
+        popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        popen_kwargs["start_new_session"] = True
+    proc = subprocess.Popen([sys.executable, str(handle.sandbox_src)], **popen_kwargs)
+    if on_process_start is not None:
+        on_process_start(int(proc.pid))
+    deadline = time.monotonic() + 90.0
+    stdout_text = ""
+    stderr_text = ""
+    try:
+        while proc.poll() is None:
+            if cancel_event is not None and cancel_event.is_set():
+                terminate_pid_tree(proc.pid)
+                proc.wait(timeout=5)
+                raise UnitCancelledError("图件重绘已取消")
+            if time.monotonic() >= deadline:
+                terminate_pid_tree(proc.pid)
+                proc.wait(timeout=5)
+                raise subprocess.TimeoutExpired([sys.executable, str(handle.sandbox_src)], 90)
+            time.sleep(0.05)
+        stdout_text, stderr_text = proc.communicate(timeout=5)
+    finally:
+        if on_process_exit is not None:
+            on_process_exit(int(proc.pid))
     if proc.returncode:
-        raise ValueError((proc.stderr or proc.stdout or "绘图脚本执行失败")[-600:])
+        raise ValueError((stderr_text or stdout_text or "绘图脚本执行失败")[-600:])
     nested_pdf = sdir / "figures" / handle.sandbox_pdf.name
     if not handle.sandbox_pdf.exists() and nested_pdf.is_file():
         shutil.copy2(nested_pdf, handle.sandbox_pdf)
@@ -124,8 +188,18 @@ def _pixels(pdf: Path) -> bytes:
         return doc[0].get_pixmap(dpi=130).digest
 
 
-def redraw_figure(ws: WorkspacePaths, app_paths: AppPaths, project_id: str, payload: dict[str, Any],
-                  profile: ModelProfile, api_key: str) -> dict[str, Any]:
+def redraw_figure(
+    ws: WorkspacePaths,
+    app_paths: AppPaths,
+    project_id: str,
+    payload: dict[str, Any],
+    profile: ModelProfile,
+    api_key: str,
+    *,
+    cancel_event: threading.Event | None = None,
+    on_process_start: Callable[[int], None] | None = None,
+    on_process_exit: Callable[[int], None] | None = None,
+) -> dict[str, Any]:
     """Render a new sandbox preview or adopt an unchanged preview with verified provenance."""
     fid = str(payload["fig_id"]).strip()
     if not re.fullmatch(r"[\w-]+", fid):
@@ -197,7 +271,16 @@ def redraw_figure(ws: WorkspacePaths, app_paths: AppPaths, project_id: str, payl
         src = handle.sandbox_src
     assert src is not None
     if instruction:
-        _edit_source(src, instruction, profile, app_paths, api_key)
+        _edit_source(
+            src,
+            instruction,
+            profile,
+            app_paths,
+            api_key,
+            cancel_event=cancel_event,
+            on_process_start=on_process_start,
+            on_process_exit=on_process_exit,
+        )
     html = src.suffix == ".html"
     track = "html_katex" if html else (rec.get("track") or "matplotlib")
     mode = ("html_template" if template else "html_source") if html else "python_script"
@@ -207,7 +290,15 @@ def redraw_figure(ws: WorkspacePaths, app_paths: AppPaths, project_id: str, payl
         if not result.ok:
             raise ValueError(result.error or "HTML 渲染失败。")
     else:
-        _render_python(ws, handle, palette, instruction)
+        _render_python(
+            ws,
+            handle,
+            palette,
+            instruction,
+            cancel_event=cancel_event,
+            on_process_start=on_process_start,
+            on_process_exit=on_process_exit,
+        )
     if not pdf.is_file():
         raise ValueError("脚本未生成指定的新 PDF，请检查输出路径。")
     if orig_pdf.is_file() and _pixels(orig_pdf) == _pixels(pdf):

@@ -19,6 +19,7 @@ from core.contracts.app_paths import AppPaths
 from core.contracts.state_io import load_validated_json
 from core.contracts.schemas import (
     ConfirmMode,
+    DecisionEntry,
     DecisionsLedger,
     ModelProfile,
     RepairIssue,
@@ -338,6 +339,16 @@ class OrchestratorEngine:
                 hard_threshold=route.hard_threshold,
                 home_dir=turn.home_dir,
             )
+            if not turn.failed and not turn.cancelled and turn.home_dir.is_dir():
+                try:
+                    self.sessions.record_turn_checkpoint(
+                        unit=unit,
+                        agent_id=agent_id,
+                        session_id=turn.session_id,
+                        source_home_dir=turn.home_dir,
+                    )
+                except (OSError, ValueError):
+                    logger.warning("Failed to snapshot turn checkpoint for %s/%s", unit, agent_id, exc_info=True)
         return turn
 
     def _run_repair_turn(
@@ -560,6 +571,50 @@ class OrchestratorEngine:
                                 output_hash=checkpoints.output_hash(self.ws, unit))
         self._emit("unit_status", {"unit": unit, "status": "passed", "confirmed": True})
         return {"unit": unit, "approved": True, "status": cp.status}
+
+    def abort_and_restart_unit(
+        self,
+        unit: UnitId,
+        decision_entry: DecisionEntry | None = None,
+        *,
+        confirm_mode: ConfirmMode = "manual",
+        skip_ai_judges: bool = False,
+        task_instruction: str = "",
+    ) -> UnitExecutionResult:
+        """Stop any running turn, persist a redirect decision, reset unit state, and restart cleanly."""
+        self.cancel()
+        self.cancel_event.clear()
+        if decision_entry is not None:
+            decisions = self._load_decisions()
+            if not any(existing.id == decision_entry.id for existing in decisions.entries):
+                decisions.entries.append(decision_entry)
+                from core.contracts.state_io import save_validated_json
+
+                save_validated_json(self.ws.decisions_json, decisions)
+            refresh_pin_anchors(self.ws)
+        self.ledger.update(
+            unit,
+            status="pending",
+            output_hash="",
+            confirm_approved=False,
+            confirmation_input_hash="",
+            notes=decision_entry.user_raw_text[:200] if decision_entry else "已止损重跑当前阶段",
+        )
+        self._emit(
+            "unit_restarted",
+            {
+                "unit": unit,
+                "decision_id": decision_entry.id if decision_entry else "",
+                "reason": decision_entry.user_raw_text if decision_entry else task_instruction,
+            },
+        )
+        return self.run_unit(
+            unit,
+            confirm_mode=confirm_mode,
+            task_instruction=task_instruction or (decision_entry.user_raw_text if decision_entry else ""),
+            force=True,
+            skip_ai_judges=skip_ai_judges,
+        )
 
     def run_pipeline(
         self,

@@ -169,6 +169,12 @@ def post_test_model_connection(body: DiscoverModelsRequest, request: Request) ->
     profile.provider.model_id = body.model_id.strip()
     profile.unit_model_overrides.clear()
     profile.effort_by_unit["U1"] = "low"
+    coordinator = getattr(request.app.state, "run_coordinator", None)
+    op = (
+        coordinator.begin_operation("__global__", "model_test", exclusive=False, emit_sse=False)
+        if coordinator is not None
+        else None
+    )
     try:
         runner = ZCodeRunner(app_paths=paths)
         route = resolve_unit_route(profile, "U1", engine_mode=runner.engine_mode,
@@ -178,8 +184,13 @@ def post_test_model_connection(body: DiscoverModelsRequest, request: Request) ->
                 prompt="Return only the word OK. No tools.", work_dir=Path(temp_dir) / "work",
                 home_dir=Path(temp_dir) / "session", api_key=key, route=route, timeout_s=45,
                 proxy=body.proxy or profile.proxy, disallowed_tools=TEXT_ONLY_DISALLOWED_TOOLS,
+                cancel_event=op.cancel_event if op is not None else None,
+                on_process_start=op.register_pid if op is not None else None,
+                on_process_exit=op.unregister_pid if op is not None else None,
             )
     except (OSError, RuntimeError, ValueError):
+        if coordinator is not None and op is not None:
+            coordinator.end_operation(op, ok=False, emit_sse=False)
         logger.exception("Model connection test failed for model=%s", body.model_id)
         return {
             "ok": False,
@@ -187,6 +198,8 @@ def post_test_model_connection(body: DiscoverModelsRequest, request: Request) ->
             "error": "无法启动模型测试，请检查运行环境与连接设置。",
         }
     ok = not turn.failed and turn.exit_code == 0 and bool(turn.response_text.strip())
+    if coordinator is not None and op is not None:
+        coordinator.end_operation(op, ok=ok, cancelled=bool(getattr(turn, "cancelled", False)), emit_sse=False)
     return {
         "ok": ok, "model_id": profile.provider.model_id,
         "error": "" if ok else "所选模型未返回有效回复，请检查模型名、协议、权限或网络。",
