@@ -39,6 +39,10 @@ class AppPaths:
         return self.config_dir / "model_profile.json.example"
 
     @property
+    def app_settings_file(self) -> Path:
+        return self.config_dir / "app_settings.json"
+
+    @property
     def runtime_dir(self) -> Path:
         return self.root / "runtime" / "zcode-custom"
 

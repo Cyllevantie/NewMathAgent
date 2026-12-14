@@ -189,8 +189,10 @@ class VersionStore:
             return UndoResult(ok=False, patch_id=patch_id, message=f"Snapshot not found: {patch_id}")
 
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if manifest["schema_version"] == 2:
+        if manifest.get("schema_version") == 2:
             return self._restore_patch(snap_dir, manifest)
+        if manifest.get("undone_at"):
+            return UndoResult(ok=False, patch_id=patch_id, message="本次修改已撤销")
         files_dir = snap_dir / "files"
         restored: list[str] = []
         removed: list[str] = []
@@ -238,3 +240,80 @@ class VersionStore:
                     continue
         records.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
         return records
+
+    def list_revisions_with_diffs(self, *, max_preview_chars: int = 4000) -> list[dict[str, Any]]:
+        """List patch snapshots enriched with before/after text previews and figure template metadata."""
+        text_exts = {".md", ".markdown", ".txt", ".tex", ".py", ".json", ".csv", ".yaml", ".yml", ".html"}
+        revisions: list[dict[str, Any]] = []
+
+        for manifest in self.list_snapshots():
+            patch_id = str(manifest.get("patch_id") or "")
+            if not patch_id:
+                continue
+            snap_dir = self.snapshot_dir(patch_id)
+            meta = manifest.get("metadata") if isinstance(manifest.get("metadata"), dict) else {}
+            files = manifest.get("files") if isinstance(manifest.get("files"), list) else []
+            schema_v = int(manifest.get("schema_version") or 1)
+
+            primary_rel = ""
+            before_text: str | None = None
+            after_text: str | None = None
+
+            def _decode_preview(raw: bytes) -> str:
+                txt = raw.decode("utf-8", errors="replace").replace("\r\n", "\n")
+                if len(txt) > max_preview_chars:
+                    return txt[:max_preview_chars] + "\n…（内容已截断）"
+                return txt
+
+            for item in files:
+                if not isinstance(item, dict):
+                    continue
+                rel = str(item.get("rel_path") or "").strip()
+                if not rel:
+                    continue
+                if not primary_rel:
+                    primary_rel = rel
+                if Path(rel).suffix.lower() not in text_exts or before_text is not None:
+                    continue
+                primary_rel = rel
+                try:
+                    if schema_v == 2 and (snap_dir / "before.zip").is_file():
+                        with ZipFile(snap_dir / "before.zip") as archive:
+                            before_text = _decode_preview(archive.read(rel)) if rel in archive.namelist() else ""
+                        cur_target = self.ws.ensure_within_workspace(rel)
+                        after_text = _decode_preview(cur_target.read_bytes()) if cur_target.is_file() else ""
+                    else:
+                        files_dir = snap_dir / "files"
+                        backup = self.ws.ensure_within_dir(files_dir / rel, files_dir)
+                        before_text = _decode_preview(backup.read_bytes()) if backup.is_file() else ""
+                        cur_target = self.ws.ensure_within_work(rel)
+                        after_text = _decode_preview(cur_target.read_bytes()) if cur_target.is_file() else ""
+                except (OSError, ValueError, KeyError):
+                    continue
+
+            stage = str(meta.get("stage") or meta.get("unit") or "局部修订")
+            if meta.get("kind") == "figure_redraw":
+                stage = "论文配图"
+
+            revisions.append(
+                {
+                    "id": patch_id,
+                    "patch_id": patch_id,
+                    "created_at": str(manifest.get("created_at") or ""),
+                    "stage": stage,
+                    "source_file": str(meta.get("source_file") or primary_rel),
+                    "summary": str(manifest.get("label") or meta.get("instruction") or f"修订 {primary_rel or patch_id}"),
+                    "undone": bool(manifest.get("undone_at")),
+                    "files": [str(f.get("rel_path") or "") for f in files if isinstance(f, dict) and f.get("rel_path")],
+                    "before_content": before_text,
+                    "after_content": after_text,
+                    "fig_id": str(meta.get("fig_id") or "") or None,
+                    "before_tpl_id": str(meta.get("before_tpl_id") or "") or None,
+                    "before_palette": str(meta.get("before_palette") or "") or None,
+                    "after_tpl_id": str(meta.get("after_tpl_id") or "") or None,
+                    "after_palette": str(meta.get("after_palette") or "") or None,
+                    "before_caption": meta.get("before_caption") if isinstance(meta.get("before_caption"), str) else None,
+                    "after_caption": meta.get("after_caption") if isinstance(meta.get("after_caption"), str) else None,
+                }
+            )
+        return revisions

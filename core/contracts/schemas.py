@@ -113,6 +113,15 @@ class RawDataFileEntry(BaseModel):
     sha256: str
 
 
+class AppSettings(BaseModel):
+    """Application-level workspace defaults stored in config/app_settings.json."""
+
+    schema_version: int = 1
+    default_output_dir: str = ""
+    default_contest: str = "mcm"
+    default_confirm_mode: ConfirmMode = "manual"
+
+
 class ProjectMeta(BaseModel):
     """Top-level workspace metadata stored in .workspace/project.json."""
 
@@ -122,6 +131,7 @@ class ProjectMeta(BaseModel):
     contest: str
     category: WorkspaceCategory = "competition"
     u1_confirm_mode: ConfirmMode = "manual"
+    output_dir: str = ""
     status: Literal["created", "running", "paused", "completed", "failed"] = "created"
     current_unit: UnitId | None = None
     created_at: str = Field(default_factory=utc_now_iso)

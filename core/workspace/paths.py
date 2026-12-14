@@ -87,6 +87,10 @@ class WorkspacePaths:
         return self.telemetry_dir / "steps.jsonl"
 
     @property
+    def run_log_jsonl(self) -> Path:
+        return self.telemetry_dir / "run.log.jsonl"
+
+    @property
     def compact_shadow_dir(self) -> Path:
         return self.meta_dir / "compact_shadow"
 

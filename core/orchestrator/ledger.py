@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -31,6 +32,8 @@ class UnitCheckpoint(BaseModel):
     confirmation_input_hash: str = ""
     repair_rounds: int = 0
     notes: str = ""
+    started_at: str = ""
+    elapsed_seconds: float = 0.0
     updated_at: str = Field(default_factory=utc_now_iso)
 
 
@@ -124,7 +127,21 @@ class UnitLedger:
         data = self.load()
         key = unit.upper()
         cp = data.units.get(key, UnitCheckpoint(unit=key))
+        now_iso = utc_now_iso()
         if status is not None:
+            prev_status = cp.status
+            if status == "running" and prev_status != "running":
+                cp.started_at = now_iso
+            elif prev_status == "running" and status != "running" and cp.started_at:
+                try:
+                    start_dt = datetime.fromisoformat(cp.started_at)
+                    if start_dt.tzinfo is None:
+                        start_dt = start_dt.replace(tzinfo=timezone.utc)
+                    delta = max(0.0, (datetime.now(timezone.utc) - start_dt).total_seconds())
+                    cp.elapsed_seconds = round(float(cp.elapsed_seconds or 0.0) + delta, 2)
+                except ValueError:
+                    pass
+                cp.started_at = ""
             cp.status = status
         if input_hash is not None:
             cp.input_hash = input_hash
@@ -142,10 +159,32 @@ class UnitLedger:
             cp.repair_rounds = repair_rounds
         if notes is not None:
             cp.notes = notes
-        cp.updated_at = utc_now_iso()
+        cp.updated_at = now_iso
         data.units[key] = cp
         self.save(data)
         return cp
+
+    def stage_durations(self) -> dict[str, int]:
+        """Compute total elapsed seconds per unit (U1..U5), including live running time."""
+        data = self.load()
+        now_dt = datetime.now(timezone.utc)
+        out: dict[str, int] = {}
+        for unit in ("U1", "U2", "U3", "U4", "U5"):
+            cp = data.units.get(unit)
+            if cp is None:
+                out[unit] = 0
+                continue
+            total = float(cp.elapsed_seconds or 0.0)
+            if cp.status == "running" and cp.started_at:
+                try:
+                    start_dt = datetime.fromisoformat(cp.started_at)
+                    if start_dt.tzinfo is None:
+                        start_dt = start_dt.replace(tzinfo=timezone.utc)
+                    total += max(0.0, (now_dt - start_dt).total_seconds())
+                except ValueError:
+                    pass
+            out[unit] = max(0, int(round(total)))
+        return out
 
     def should_skip_unit(
         self,

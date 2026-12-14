@@ -50,6 +50,7 @@ export interface BackendWorkspaceMeta {
   contest: string;
   category?: string;
   u1_confirm_mode: ConfirmMode;
+  output_dir?: string;
   status: "created" | "running" | "paused" | "completed" | "failed";
   current_unit: StageId | null;
   created_at?: string;
@@ -62,6 +63,8 @@ export interface BackendWorkspaceMeta {
 
 export interface BackendWorkspaceDetail {
   workspace: BackendWorkspaceMeta;
+  workspace_root?: string;
+  deliverables_dir?: string;
   digests?: Record<string, Record<string, unknown> | null>;
   decisions?: { entries?: Array<Record<string, unknown>> };
   telemetry_summary?: {
@@ -71,11 +74,90 @@ export interface BackendWorkspaceDetail {
 }
 
 export interface BackendArtifactItem {
-  path: string;
+  relative_path?: string;
+  path?: string;
   name: string;
   folder: string;
   size_bytes: number;
+  mtime?: string;
   modified_at?: string;
+}
+
+export interface BackendAppSettings {
+  schema_version?: number;
+  default_output_dir: string;
+  default_contest: string;
+  default_confirm_mode: ConfirmMode;
+}
+
+export interface BackendStudioSettingsResponse {
+  settings: BackendAppSettings;
+  app_root: string;
+  workspaces_dir: string;
+  resolved_default_output_dir: string;
+}
+
+export interface BackendDirBrowseResponse {
+  current: string;
+  parent: string;
+  app_root: string;
+  workspaces_dir: string;
+  drives: string[];
+  dirs: Array<{ name: string; path: string }>;
+}
+
+export interface BackendWorkspaceLogsResponse {
+  project_id: string;
+  entries: Array<{ seq: number; timestamp: string; unit: string; level: string; tag: string; message: string }>;
+  by_unit: Record<string, Array<{ ts: string; text: string }>>;
+  next_seq: number;
+}
+
+export interface BackendDocumentItem {
+  rel_path: string;
+  name: string;
+  title: string;
+  unit: StageId;
+  stage: string;
+  kind: string;
+  source: string;
+  ext: string;
+  readable_text: boolean;
+  size_bytes: number;
+  mtime?: string;
+}
+
+export interface BackendWorkspaceDocumentsResponse {
+  project_id: string;
+  documents: BackendDocumentItem[];
+  stage_docs: Record<string, { sourceFile: string; title: string; sections: Array<{ id: string; heading: string; body: string }> }>;
+  count: number;
+}
+
+export interface BackendRevisionItem {
+  id: string;
+  patch_id: string;
+  created_at: string;
+  stage: string;
+  source_file: string;
+  summary: string;
+  undone: boolean;
+  files: string[];
+  before_content?: string | null;
+  after_content?: string | null;
+  fig_id?: string | null;
+  before_tpl_id?: string | null;
+  before_palette?: string | null;
+  after_tpl_id?: string | null;
+  after_palette?: string | null;
+  before_caption?: string | null;
+  after_caption?: string | null;
+}
+
+export interface BackendWorkspaceRevisionsResponse {
+  project_id: string;
+  count: number;
+  revisions: BackendRevisionItem[];
 }
 
 export interface BackendFigureRecord {
@@ -137,6 +219,7 @@ export async function createWorkspace(params: {
   name: string;
   contest: string;
   confirmMode: ConfirmMode;
+  outputDir?: string;
   files: File[];
 }): Promise<BackendWorkspaceMeta> {
   if (params.files.length > 0) {
@@ -144,6 +227,7 @@ export async function createWorkspace(params: {
     form.set("name", params.name);
     form.set("contest", params.contest);
     form.set("u1_confirm_mode", params.confirmMode);
+    if (params.outputDir) form.set("output_dir", params.outputDir);
     for (const f of params.files) {
       form.append("files", f, (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name);
     }
@@ -160,6 +244,7 @@ export async function createWorkspace(params: {
       name: params.name,
       contest: params.contest,
       u1_confirm_mode: params.confirmMode,
+      output_dir: params.outputDir || "",
     }),
   });
   return res.workspace;
@@ -234,6 +319,7 @@ export interface BackendWorkflowStatus {
   confirmation_summary?: string;
   project_id: string;
   units?: Record<string, BackendUnitCheckpoint>;
+  stage_durations?: Record<string, number>;
   snapshots?: Array<Record<string, unknown>>;
 }
 
@@ -345,6 +431,122 @@ export interface BackendDiscussionCommitResponse {
   };
   epoch_recycled?: boolean;
   countdown?: ConfirmCountdownState | null;
+}
+
+export async function fetchStudioSettings(): Promise<BackendStudioSettingsResponse> {
+  return requestJson<BackendStudioSettingsResponse>("/api/studio/settings");
+}
+
+export async function saveStudioSettings(
+  settings: BackendAppSettings,
+): Promise<BackendStudioSettingsResponse> {
+  return requestJson<BackendStudioSettingsResponse>("/api/studio/settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(settings),
+  });
+}
+
+export async function browseLocalDirs(path = ""): Promise<BackendDirBrowseResponse> {
+  const qs = path ? `?path=${encodeURIComponent(path)}` : "";
+  return requestJson<BackendDirBrowseResponse>(`/api/studio/dirs${qs}`);
+}
+
+export async function revealFileLocation(params: {
+  projectId?: string;
+  path?: string;
+}): Promise<{ opened: boolean; resolved_path: string; is_file: boolean; fallback_dir: boolean }> {
+  return requestJson<{ opened: boolean; resolved_path: string; is_file: boolean; fallback_dir: boolean }>(
+    "/api/studio/open-location",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        project_id: params.projectId || "",
+        path: params.path || "",
+      }),
+    },
+  );
+}
+
+export async function fetchWorkspaceLogs(projectId: string, limit = 400): Promise<BackendWorkspaceLogsResponse> {
+  return requestJson<BackendWorkspaceLogsResponse>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/logs?limit=${limit}`,
+  );
+}
+
+export async function fetchWorkspaceDocuments(projectId: string): Promise<BackendWorkspaceDocumentsResponse> {
+  return requestJson<BackendWorkspaceDocumentsResponse>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/documents`,
+  );
+}
+
+export async function fetchWorkspaceDocumentContent(
+  projectId: string,
+  relPath: string,
+): Promise<{ rel_path: string; name: string; content: string }> {
+  return requestJson<{ rel_path: string; name: string; content: string }>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/documents/content?path=${encodeURIComponent(relPath)}`,
+  );
+}
+
+export async function fetchWorkspaceRevisions(projectId: string): Promise<BackendWorkspaceRevisionsResponse> {
+  return requestJson<BackendWorkspaceRevisionsResponse>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/revisions`,
+  );
+}
+
+export async function undoWorkspacePatch(
+  projectId: string,
+  patchId: string,
+): Promise<{ accepted: boolean; result?: { ok?: boolean; message?: string } }> {
+  return requestJson<{ accepted: boolean; result?: { ok?: boolean; message?: string } }>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/undo`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ patch_id: patchId }),
+    },
+  );
+}
+
+export async function redoWorkspaceFigure(
+  projectId: string,
+  figId: string,
+  payload: {
+    template_id?: string;
+    palette?: string;
+    instruction?: string;
+    sandbox_dir?: string;
+    adopt?: boolean;
+    manual_reviewed?: boolean;
+    caption?: string;
+  },
+): Promise<{
+  accepted: boolean;
+  sandbox_dir?: string;
+  caption?: string;
+  error?: string;
+  adopted?: Record<string, unknown>;
+  patch_id?: string;
+}> {
+  return requestJson(`/api/workspaces/${encodeURIComponent(projectId)}/figures/${encodeURIComponent(figId)}/redo`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateWorkspaceOutputDir(
+  projectId: string,
+  outputDir: string,
+  syncNow = false,
+): Promise<{ workspace: BackendWorkspaceMeta; synced_to: string; deliverables_dir: string }> {
+  return requestJson(`/api/workspaces/${encodeURIComponent(projectId)}/output-dir`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ output_dir: outputDir, sync_now: syncNow }),
+  });
 }
 
 export async function fetchWorkspaceStatus(projectId: string): Promise<BackendWorkflowStatus> {

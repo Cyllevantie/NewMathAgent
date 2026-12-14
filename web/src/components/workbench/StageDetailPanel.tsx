@@ -156,7 +156,7 @@ export function StageDetailPanel() {
                 type="button"
                 className="btn icon-btn-xs"
                 title="打开文件位置"
-                onClick={() => openFileLocation(fullPathOf(activeWork, sourceFile))}
+                onClick={() => openFileLocation(activeWork.isDemo ? fullPathOf(activeWork, sourceFile) : sourceFile)}
               >
                 📂
               </button>

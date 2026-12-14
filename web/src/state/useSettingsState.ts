@@ -5,7 +5,9 @@ import { profileResponseToSettings, settingsToBackendProfile } from "../api/adap
 import {
   discoverProviderModels,
   fetchModelProfile,
+  fetchStudioSettings,
   saveModelProfile,
+  saveStudioSettings,
   testModelConnection,
   type BackendModelProfile,
 } from "../api/client";
@@ -33,6 +35,17 @@ export function useSettingsState(showToast: (msg: string) => void) {
       })
       .catch(() => {
         /* retain default local settings when backend profile is unreachable */
+      });
+    fetchStudioSettings()
+      .then((resp) => {
+        if (cancelled || !resp?.settings) return;
+        const resolved = resp.settings.default_output_dir || resp.resolved_default_output_dir;
+        if (resolved) setDefaultOutputDir(resolved);
+        if (resp.settings.default_contest) setDefaultContest(resp.settings.default_contest);
+        if (resp.settings.default_confirm_mode) setDefaultConfirmMode(resp.settings.default_confirm_mode);
+      })
+      .catch(() => {
+        /* keep local defaults when studio settings endpoint is offline */
       });
     return () => {
       cancelled = true;
@@ -130,16 +143,21 @@ export function useSettingsState(showToast: (msg: string) => void) {
       setDefaultContest(payload.defaultContest);
       setDefaultConfirmMode(payload.defaultConfirmMode);
       setModelSettings(payload.modelSettings);
-      try {
-        const backendPayload = settingsToBackendProfile(payload.modelSettings, backendProfileRef.current);
-        const resp = await saveModelProfile(backendPayload, payload.apiKey);
-        if (resp?.profile) {
-          backendProfileRef.current = resp.profile;
-          setModelSettings((prev) => profileResponseToSettings(resp, prev));
-        }
-      } catch {
-        /* keep local settings when backend rejects incomplete provider URL */
-      }
+      await Promise.allSettled([
+        saveStudioSettings({
+          default_output_dir: payload.defaultOutputDir || defaultOutputDir,
+          default_contest: payload.defaultContest,
+          default_confirm_mode: payload.defaultConfirmMode,
+        }),
+        (async () => {
+          const backendPayload = settingsToBackendProfile(payload.modelSettings, backendProfileRef.current);
+          const resp = await saveModelProfile(backendPayload, payload.apiKey);
+          if (resp?.profile) {
+            backendProfileRef.current = resp.profile;
+            setModelSettings((prev) => profileResponseToSettings(resp, prev));
+          }
+        })(),
+      ]);
       setSettingsOpen(false);
       showToast("设置已保存");
     },

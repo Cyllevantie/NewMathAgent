@@ -1,7 +1,7 @@
 /* Floating windows, detached panels, minimized dock, and figure pin annotation state synchronized with composer chips. */
 
 import { useCallback, useRef, useState } from "react";
-import { fetchArtifactText } from "../api/client";
+import { fetchArtifactText, fetchWorkspaceDocumentContent } from "../api/client";
 import { fullPathOf } from "../lib/format";
 import type {
   AtlasTemplate,
@@ -108,11 +108,14 @@ export function useWindowsState({
         artifactPath: file.artifactPath,
         title: file.name,
         sourceFile: file.name,
-        sourcePath: w ? fullPathOf(w, file.name) : file.name,
+        sourcePath: w && !w.isDemo ? file.artifactPath || file.name : w ? fullPathOf(w, file.name) : file.name,
         content: file.content || (file.artifactPath ? "正在加载文件内容…" : ""),
       });
       if (!file.content && file.artifactPath && w && !w.isDemo) {
-        fetchArtifactText(w.id, file.artifactPath)
+        const rel = file.artifactPath;
+        fetchWorkspaceDocumentContent(w.id, rel)
+          .then((res) => res.content)
+          .catch(() => fetchArtifactText(w.id, rel.replace(/^产物\//, "")))
           .then((txt) => {
             setWorks((prev) =>
               prev.map((wk) =>
@@ -149,7 +152,7 @@ export function useWindowsState({
         previewUrl: fig.previewUrl,
         caption: fig.caption,
         sourceFile: sf,
-        sourcePath: w ? fullPathOf(w, sf) : sf,
+        sourcePath: w && !w.isDemo ? sf : w ? fullPathOf(w, sf) : sf,
         stage: fig.stage || "论文配图",
         section: fig.section || "",
         format: fig.format || "SVG / PDF · 300 DPI",

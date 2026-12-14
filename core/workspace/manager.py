@@ -172,6 +172,7 @@ class WorkspaceManager:
         *,
         category: WorkspaceCategory | None = None,
         project_id: str | None = None,
+        output_dir: str = "",
     ) -> ProjectMeta:
         """Create one isolated workspace folder, validate and lock raw uploads, and seed state files."""
         clean_name = name.strip()
@@ -216,12 +217,16 @@ class WorkspaceManager:
             )
 
         now = utc_now_iso()
+        cleaned_out = output_dir.strip()
+        if cleaned_out.startswith("\\\\") or cleaned_out.startswith("//"):
+            raise ValueError("UNC network paths are not permitted as output_dir.")
         meta = ProjectMeta(
             project_id=pid,
             name=clean_name,
             contest=contest_profile.contest_id,
             category=category or contest_profile.category,
             u1_confirm_mode=u1_confirm_mode,
+            output_dir=cleaned_out,
             status="created",
             current_unit=None,
             created_at=now,
@@ -279,6 +284,31 @@ class WorkspaceManager:
         if not ws.project_json.is_file():
             raise FileNotFoundError(f"Workspace not found: {project_id}")
         return ProjectMeta.model_validate_json(ws.project_json.read_text(encoding="utf-8-sig"))
+
+    def update_workspace_meta(
+        self,
+        project_id: str,
+        *,
+        output_dir: str | None = None,
+        status: str | None = None,
+        current_unit: str | None = None,
+    ) -> ProjectMeta:
+        """Atomically update mutable metadata fields in `.workspace/project.json`."""
+        meta = self.get_workspace(project_id)
+        ws = self.workspace_paths(project_id)
+        updates: dict[str, object] = {"updated_at": utc_now_iso()}
+        if output_dir is not None:
+            cleaned = output_dir.strip()
+            if cleaned.startswith("\\\\") or cleaned.startswith("//"):
+                raise ValueError("UNC network paths are not permitted as output_dir.")
+            updates["output_dir"] = cleaned
+        if status is not None:
+            updates["status"] = status
+        if current_unit is not None:
+            updates["current_unit"] = current_unit
+        updated = meta.model_copy(update=updates)
+        _atomic_write_text(ws.project_json, updated.model_dump_json(indent=2))
+        return updated
 
     def list_workspaces(
         self,
@@ -348,6 +378,29 @@ class WorkspaceManager:
 
         ok = not missing and not tampered and not extra
         return RawDataIntegrityResult(ok=ok, missing=missing, tampered=tampered, extra=extra)
+
+
+def mirror_deliverables_to_output_dir(ws: WorkspacePaths, output_dir: str) -> Path:
+    """Copy `产物/` into `<output_dir>/<project_id>/` without modifying unrelated files."""
+    raw = output_dir.strip()
+    if not raw:
+        raise ValueError("output_dir must not be empty.")
+    if raw.startswith("\\\\") or raw.startswith("//"):
+        raise ValueError("UNC network paths are not permitted.")
+    base = Path(raw).expanduser().resolve()
+    target = (base / ws.root.name).resolve()
+    if target != base and base not in target.parents:
+        raise ValueError("Resolved mirror path escaped output_dir.")
+    target.mkdir(parents=True, exist_ok=True)
+    if ws.deliverables_dir.is_dir():
+        for src in sorted(ws.deliverables_dir.rglob("*")):
+            if not src.is_file():
+                continue
+            rel = src.relative_to(ws.deliverables_dir)
+            dst = target / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+    return target
 
 
 def iter_workspace_artifacts(ws: WorkspacePaths) -> Iterable[dict[str, object]]:

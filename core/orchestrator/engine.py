@@ -14,6 +14,7 @@ from core.context.digest import build_unit_digest, load_unit_digest, save_unit_d
 from core.context.handoff import build_handoff_packet, save_handoff_packet
 from core.context.pin_anchors import refresh_pin_anchors
 from core.context.prompt_builder import assemble_unit_prompt
+from core.context.run_log import RunLogStore, format_stream_event_for_log
 from core.context.telemetry import TelemetryStore
 from core.contracts.app_paths import AppPaths
 from core.contracts.state_io import load_validated_json
@@ -22,6 +23,7 @@ from core.contracts.schemas import (
     DecisionEntry,
     DecisionsLedger,
     ModelProfile,
+    ProjectMeta,
     RepairIssue,
     RepairTicket,
     UnitId,
@@ -50,6 +52,7 @@ from core.runner.provider_credentials import (
 )
 from core.runner.task_registry import TaskRegistry, terminate_pid_tree
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
+from core.workspace.manager import mirror_deliverables_to_output_dir
 from core.workspace.paths import WorkspacePaths
 from lib.delivery import checks as delivery_checks
 from lib.delivery import core as delivery_core
@@ -110,6 +113,7 @@ class OrchestratorEngine:
         self.bus = MessageBus(ws, registry=self.sessions)
         self.ledger = UnitLedger(ws)
         self.telemetry = TelemetryStore(ws.telemetry_steps_jsonl, project_id=self.project_id)
+        self.run_log = RunLogStore(ws.run_log_jsonl)
         self.judges = IndependentJudgeRunner(
             ws,
             profile,
@@ -183,6 +187,32 @@ class OrchestratorEngine:
         return self._gate_runner(self.ws, unit, app_paths=self.app_paths, phase=phase)
 
     def _emit(self, event_type: str, payload: dict[str, Any]) -> None:
+        if event_type in ("unit_status", "confirm_required", "unit_restarted", "deliverables_packaged"):
+            unit = str(payload.get("unit") or ("U5" if event_type == "deliverables_packaged" else "U1")).upper()
+            msg = str(
+                payload.get("message")
+                or payload.get("notes")
+                or payload.get("reason")
+                or payload.get("error")
+                or ""
+            )
+            if not msg:
+                if event_type == "unit_status":
+                    msg = f"阶段状态变更为 {payload.get('status', '')}"
+                elif event_type == "confirm_required":
+                    msg = f"{unit} 已就绪，等待确认进入下一阶段"
+                elif event_type == "unit_restarted":
+                    msg = f"已保存新决策并重新启动 {unit}"
+                elif event_type == "deliverables_packaged":
+                    msg = "已完成最终产物打包" if payload.get("ok") else "最终产物打包失败"
+            entry = self.run_log.append(
+                unit=unit,
+                level="error" if payload.get("error") or payload.get("status") == "failed" else "info",
+                tag=event_type,
+                message=msg,
+            )
+            if self._publish is not None and entry:
+                self._publish(self.project_id, "log", entry)
         if self._publish is not None:
             self._publish(self.project_id, event_type, {"timestamp": utc_now_iso(), **payload})
 
@@ -292,13 +322,22 @@ class OrchestratorEngine:
                 workspace_root=self.ws.root,
                 app_paths=self.app_paths,
             )
-            on_event = self.telemetry.make_stream_callback(
+            telemetry_cb = self.telemetry.make_stream_callback(
                 unit=unit,
                 role=role_key or "primary",
                 model_id=route.provider.model_id,
                 hard_threshold=route.hard_threshold,
                 physical_window=route.physical_window,
             )
+
+            def on_event(ev: Any) -> None:
+                telemetry_cb(ev)
+                formatted = format_stream_event_for_log(role_key or "primary", ev)
+                if formatted is not None:
+                    lvl, tag, msg = formatted
+                    entry = self.run_log.append(unit=unit, level=lvl, tag=tag, message=msg)
+                    if self._publish is not None and entry:
+                        self._publish(self.project_id, "log", entry)
             if resume_session_id and resume_home_dir is not None:
                 turn = runner.resume_turn(
                     session_id=resume_session_id,
@@ -475,7 +514,20 @@ class OrchestratorEngine:
                     ai_statement_mode=ai_mode,
                 ),
             )
-            payload = {"ok": True, "deliverables_dir": str(self.ws.deliverables_dir), "ai_statement_mode": ai_mode}
+            mirrored_to = ""
+            if self.ws.project_json.is_file():
+                try:
+                    proj_meta = ProjectMeta.model_validate_json(self.ws.project_json.read_text(encoding="utf-8-sig"))
+                    if proj_meta.output_dir:
+                        mirrored_to = str(mirror_deliverables_to_output_dir(self.ws, proj_meta.output_dir))
+                except (ValueError, OSError):
+                    logger.warning("Failed to mirror deliverables for project %s", self.project_id, exc_info=True)
+            payload = {
+                "ok": True,
+                "deliverables_dir": str(self.ws.deliverables_dir),
+                "mirrored_to": mirrored_to,
+                "ai_statement_mode": ai_mode,
+            }
             self._emit("deliverables_packaged", payload)
             return payload
         except Exception as exc:

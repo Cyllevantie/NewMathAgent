@@ -21,7 +21,7 @@ export function FiguresPanel() {
     <div className="grid-2">
       {activeWork.figures.map((f) => {
         const rel = f.file || `figures/${f.id}.svg`;
-        const fp = fullPathOf(activeWork, rel);
+        const fp = activeWork.isDemo ? fullPathOf(activeWork, rel) : rel;
         return (
           <div
             key={f.id}

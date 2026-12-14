@@ -91,6 +91,7 @@ async def create_workspace(request: Request) -> dict[str, Any]:
         contest = str(form.get("contest") or "cumcm").strip() or "cumcm"
         u1_mode_raw = str(form.get("u1_confirm_mode") or "manual").strip()
         cat_raw = str(form.get("category") or "").strip() or None
+        output_dir = str(form.get("output_dir") or "").strip()
         for file_item in form.getlist("files"):
             if hasattr(file_item, "read") and getattr(file_item, "filename", None):
                 data = await file_item.read()  # type: ignore[union-attr]
@@ -106,6 +107,7 @@ async def create_workspace(request: Request) -> dict[str, Any]:
         contest = str(body.get("contest") or "cumcm").strip() or "cumcm"
         u1_mode_raw = str(body.get("u1_confirm_mode") or "manual").strip()
         cat_raw = str(body.get("category") or "").strip() or None
+        output_dir = str(body.get("output_dir") or "").strip()
 
     if u1_mode_raw not in ("manual", "auto"):
         raise HTTPException(status_code=400, detail=f"Invalid u1_confirm_mode: {u1_mode_raw!r}")
@@ -123,6 +125,7 @@ async def create_workspace(request: Request) -> dict[str, Any]:
             u1_confirm_mode=u1_mode,
             uploaded_files=uploads,
             category=category,
+            output_dir=output_dir,
         )
     except UploadRejected as exc:
         raise HTTPException(
@@ -196,6 +199,8 @@ def get_workspace_detail(project_id: str, request: Request) -> dict[str, Any]:
 
     return {
         "workspace": meta.model_dump(mode="json"),
+        "workspace_root": str(ws.root.resolve()),
+        "deliverables_dir": str(ws.deliverables_dir.resolve()),
         "degraded": bool(corrupt_files),
         "corrupt_files": corrupt_files,
         "raw_data_integrity": {

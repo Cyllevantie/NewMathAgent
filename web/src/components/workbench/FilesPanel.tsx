@@ -38,7 +38,7 @@ export function FilesPanel() {
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {activeWork.files.map((f) => {
-              const fp = fullPathOf(activeWork, f.name);
+              const fp = activeWork.isDemo ? fullPathOf(activeWork, f.name) : f.artifactPath || f.name;
               return (
                 <div
                   key={f.id}

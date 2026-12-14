@@ -15,6 +15,7 @@ import type {
   ModelSettings,
   PaletteId,
   ProposalChatMessage,
+  RevisionItem,
   StageDoc,
   StageId,
   StageLogEntry,
@@ -32,7 +33,10 @@ import type {
   BackendModelProfileResponse,
   BackendWorkflowStatus,
   BackendWorkspaceDetail,
+  BackendWorkspaceDocumentsResponse,
+  BackendWorkspaceLogsResponse,
   BackendWorkspaceMeta,
+  BackendWorkspaceRevisionsResponse,
 } from "./client";
 
 const STAGE_ORDER: StageId[] = ["U1", "U2", "U3", "U4", "U5"];
@@ -444,6 +448,9 @@ export function workspaceMetaToWorkItem(
   telemetry?: BackendCacheTelemetry | null,
   statusResp?: BackendWorkflowStatus | null,
   chatHist?: BackendDiscussionHistoryResponse | null,
+  logsResp?: BackendWorkspaceLogsResponse | null,
+  docsResp?: BackendWorkspaceDocumentsResponse | null,
+  revsResp?: BackendWorkspaceRevisionsResponse | null,
 ): WorkItem {
   const contest = DEFAULT_CONTESTS.find((c) => c.id === meta.contest.toLowerCase());
   const units = statusResp?.units || {};
@@ -476,24 +483,42 @@ export function workspaceMetaToWorkItem(
 
   const stageDocs = {} as Record<StageId, StageDoc>;
   const stageLogs = {} as Record<StageId, StageLogEntry[]>;
-  const stageDurations = { U1: 0, U2: 0, U3: 0, U4: 0, U5: 0 } as Record<StageId, number>;
+  const rawDurations = statusResp?.stage_durations || {};
+  const stageDurations: Record<StageId, number> = {
+    U1: Number(rawDurations.U1 || 0),
+    U2: Number(rawDurations.U2 || 0),
+    U3: Number(rawDurations.U3 || 0),
+    U4: Number(rawDurations.U4 || 0),
+    U5: Number(rawDurations.U5 || 0),
+  };
 
   for (const s of STAGES) {
-    const digest = detail?.digests?.[s.id];
-    const summaryText =
-      digest && typeof digest.summary === "string"
-        ? digest.summary
-        : stagesDone.includes(s.id)
-          ? `阶段 ${s.num}（${s.title}）已完成。`
-          : s.id === currentStage
-            ? `当前处于阶段 ${s.num}（${s.title}）。`
-            : `等待上游阶段完成后执行。`;
-    stageDocs[s.id] = {
-      sourceFile: `${s.id}_${s.title}.md`,
-      title: `${s.id} ${s.title}`,
-      sections: [{ id: `${meta.project_id}-${s.id}-1`, heading: "阶段摘要", body: summaryText }],
-    };
-    stageLogs[s.id] = [];
+    const backendStageDoc = docsResp?.stage_docs?.[s.id];
+    if (backendStageDoc && backendStageDoc.sections?.length > 0) {
+      stageDocs[s.id] = {
+        sourceFile: backendStageDoc.sourceFile,
+        title: backendStageDoc.title,
+        sections: backendStageDoc.sections,
+      };
+    } else {
+      const digest = detail?.digests?.[s.id];
+      const summaryText =
+        digest && typeof digest.summary === "string"
+          ? digest.summary
+          : digest && typeof digest.notes === "string" && digest.notes.trim()
+            ? digest.notes.trim()
+            : stagesDone.includes(s.id)
+              ? `阶段 ${s.num}（${s.title}）已完成。`
+              : s.id === currentStage
+                ? `当前处于阶段 ${s.num}（${s.title}）。`
+                : `等待上游阶段完成后执行。`;
+      stageDocs[s.id] = {
+        sourceFile: `${s.id}_${s.title}.md`,
+        title: `${s.id} ${s.title}`,
+        sections: [{ id: `${meta.project_id}-${s.id}-1`, heading: "阶段摘要", body: summaryText }],
+      };
+    }
+    stageLogs[s.id] = logsResp?.by_unit?.[s.id] ? [...logsResp.by_unit[s.id]] : [];
   }
 
   const t1 = telemetry?.tier1_global;
@@ -519,7 +544,7 @@ export function workspaceMetaToWorkItem(
 
   const mappedFigures: FigureItem[] = figures.map((f, idx) => ({
     id: f.fig_id || `fig-${idx + 1}`,
-    file: f.png_path || f.pdf_path || `figures/${f.fig_id}.png`,
+    file: f.png_path || f.pdf_path || `work/figures/${f.fig_id}.png`,
     stage: f.stage || "阶段 4",
     section: f.section || "论文配图",
     format: f.pdf_path ? "PDF / PNG · 300 DPI" : "PNG · 300 DPI",
@@ -531,15 +556,58 @@ export function workspaceMetaToWorkItem(
     previewUrl: f.preview_url,
   }));
 
-  const mappedFiles: FileItem[] = artifacts.map((a, idx) => ({
-    id: `art-${idx}-${a.path}`,
-    name: a.path || a.name,
-    kind: classifyArtifactKind(a.name, a.folder),
-    size: fmtBytes(a.size_bytes),
-    stage: inferArtifactStage(a.name, a.folder),
-    content: "",
-    artifactPath: a.path,
+  const mappedFiles: FileItem[] =
+    docsResp && docsResp.documents.length > 0
+      ? docsResp.documents.map((d, idx) => ({
+          id: `doc-${idx}-${d.rel_path}`,
+          name: d.rel_path,
+          kind: d.kind || classifyArtifactKind(d.name, d.source),
+          size: fmtBytes(d.size_bytes),
+          stage: d.stage || inferArtifactStage(d.name, d.source),
+          content: "",
+          artifactPath: d.rel_path,
+        }))
+      : artifacts.map((a, idx) => {
+          const rel = a.relative_path || a.path || a.name;
+          return {
+            id: `art-${idx}-${rel}`,
+            name: rel,
+            kind: classifyArtifactKind(a.name, a.folder),
+            size: fmtBytes(a.size_bytes),
+            stage: inferArtifactStage(a.name, a.folder),
+            content: "",
+            artifactPath: rel.startsWith("产物/") ? rel : `产物/${rel}`,
+          };
+        });
+
+  const mappedRevisions: RevisionItem[] = (revsResp?.revisions || []).map((r) => ({
+    id: r.id || r.patch_id,
+    time: r.created_at ? r.created_at.slice(11, 19) || r.created_at.slice(0, 16) : "—",
+    stage: r.stage || "局部修订",
+    sourceFile: r.source_file || undefined,
+    figId: r.fig_id || undefined,
+    summary: r.summary,
+    beforeContent: r.before_content ?? undefined,
+    afterContent: r.after_content ?? undefined,
+    beforeCaption: r.before_caption ?? undefined,
+    afterCaption: r.after_caption ?? undefined,
+    beforeTplId: r.before_tpl_id || undefined,
+    beforePalette: r.before_palette ? sanitizePalette(r.before_palette) : undefined,
+    afterTplId: r.after_tpl_id || undefined,
+    afterPalette: r.after_palette ? sanitizePalette(r.after_palette) : undefined,
+    undone: Boolean(r.undone),
   }));
+
+  const currentLogs = stageLogs[currentStage] || [];
+  const stepLogs: StageLogEntry[] =
+    currentLogs.length > 0
+      ? currentLogs.slice(-30)
+      : [
+          {
+            ts: (meta.updated_at || "").slice(11, 19) || "就绪",
+            text: `已载入工作区 ${meta.project_id}（产出文件 ${mappedFiles.length} 份，配图 ${mappedFigures.length} 张）`,
+          },
+        ];
 
   const headerMessages: ChatMessage[] = [
     {
@@ -553,12 +621,7 @@ export function workspaceMetaToWorkItem(
             : `当前阶段 ${curIdx + 1}（${STAGES[curIdx].title}）`,
       open: workStatus === "running" || !(chatHist?.history?.length),
       live: workStatus === "running",
-      logs: [
-        {
-          ts: (meta.updated_at || "").slice(11, 19) || "就绪",
-          text: `已载入工作区 ${meta.project_id}（产出文件 ${mappedFiles.length} 份，配图 ${mappedFigures.length} 张）`,
-        },
-      ],
+      logs: stepLogs,
     },
   ];
 
@@ -601,7 +664,7 @@ export function workspaceMetaToWorkItem(
     focusedStage: currentStage,
     asideTab: "stage-detail",
     confirmMode: meta.u1_confirm_mode || "manual",
-    outputDir: `workspaces\\${meta.project_id}\\产物`,
+    outputDir: meta.output_dir || detail?.deliverables_dir || `workspaces\\${meta.project_id}\\产物`,
     isDemo: false,
     discussionEpoch: chatHist?.epoch || null,
     discussionMemory: chatHist?.memory || "",
@@ -627,6 +690,6 @@ export function workspaceMetaToWorkItem(
     messages,
     figures: mappedFigures,
     files: mappedFiles,
-    revisions: [],
+    revisions: mappedRevisions,
   };
 }

@@ -1,0 +1,148 @@
+"""Per-workspace structured execution log store persisted in .workspace/telemetry/run.log.jsonl."""
+
+from __future__ import annotations
+
+import json
+import threading
+from pathlib import Path
+from typing import Any
+
+from core.contracts.schemas import utc_now_iso
+from core.runner.stream_parser import ParsedStreamEvent
+
+_LOG_LOCKS: dict[Path, threading.Lock] = {}
+_LOG_LOCKS_GUARD = threading.Lock()
+
+
+def _lock_for(path: Path) -> threading.Lock:
+    key = path.resolve()
+    with _LOG_LOCKS_GUARD:
+        lock = _LOG_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _LOG_LOCKS[key] = lock
+        return lock
+
+
+class RunLogStore:
+    """Thread-safe JSONL append/read store for per-stage workspace execution logs."""
+
+    def __init__(self, log_file: Path) -> None:
+        self.log_file = log_file.resolve()
+        self._lock = _lock_for(self.log_file)
+
+    def append(
+        self,
+        *,
+        unit: str,
+        message: str,
+        level: str = "info",
+        tag: str = "engine",
+        timestamp: str | None = None,
+    ) -> dict[str, Any]:
+        """Append one structured log record with a monotonic sequence number."""
+        clean_msg = str(message or "").strip()
+        if not clean_msg:
+            return {}
+        with self._lock:
+            self.log_file.parent.mkdir(parents=True, exist_ok=True)
+            seq = self._next_seq_unlocked()
+            entry = {
+                "seq": seq,
+                "timestamp": timestamp or utc_now_iso(),
+                "unit": str(unit or "U1").upper(),
+                "level": level,
+                "tag": tag,
+                "message": clean_msg[:2000],
+            }
+            with self.log_file.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            return entry
+
+    def read(self, *, after_seq: int = 0, limit: int = 500) -> tuple[list[dict[str, Any]], int]:
+        """Read entries with seq > after_seq up to limit, returning (entries, next_seq)."""
+        if not self.log_file.is_file():
+            return [], max(0, after_seq)
+        entries: list[dict[str, Any]] = []
+        last_seq = max(0, after_seq)
+        with self._lock:
+            try:
+                lines = self.log_file.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                return [], last_seq
+        for raw in lines:
+            stripped = raw.strip()
+            if not stripped:
+                continue
+            try:
+                obj = json.loads(stripped)
+            except ValueError:
+                continue
+            if not isinstance(obj, dict):
+                continue
+            seq = int(obj.get("seq") or 0)
+            if seq > last_seq:
+                last_seq = seq
+            if seq > after_seq:
+                entries.append(obj)
+        if limit > 0 and len(entries) > limit:
+            entries = entries[-limit:]
+        return entries, last_seq
+
+    def _next_seq_unlocked(self) -> int:
+        if not self.log_file.is_file():
+            return 1
+        try:
+            data = self.log_file.read_bytes()
+        except OSError:
+            return 1
+        if not data:
+            return 1
+        lines = [ln for ln in data.splitlines() if ln.strip()]
+        for raw in reversed(lines[-5:]):
+            try:
+                obj = json.loads(raw.decode("utf-8", errors="replace"))
+                if isinstance(obj, dict) and isinstance(obj.get("seq"), int):
+                    return obj["seq"] + 1
+            except ValueError:
+                continue
+        return len(lines) + 1
+
+
+def format_stream_event_for_log(role: str, ev: ParsedStreamEvent) -> tuple[str, str, str] | None:
+    """Translate a stream event into (level, tag, message) for live stage logs."""
+    if ev.kind == "tool":
+        if ev.error_message:
+            return ("warn", f"tool:{ev.tool_name or 'unknown'}", f"[{role}] 工具异常: {ev.error_message}")
+        if ev.tool_name:
+            return ("info", f"tool:{ev.tool_name}", f"[{role}] 调用工具 {ev.tool_name}")
+        return None
+
+    if ev.kind == "model_step":
+        inp = int(ev.usage.get("input_tokens") or 0)
+        out = int(ev.usage.get("output_tokens") or 0)
+        cr = int(ev.usage.get("cache_read_tokens") or 0)
+        cw = int(ev.usage.get("cache_write_tokens") or 0)
+        rate = f"{(cr / inp) * 100:.1f}%" if (ev.cache_reported and inp > 0) else "未回报"
+        skip = f" · skip={ev.live_cut_skip_reason}" if ev.live_cut_skip_reason else ""
+        msg = f"[{role}] 模型步骤完成 · 缓存命中 {rate} · in={inp:,} (read={cr:,}, write={cw:,}) out={out:,}{skip}"
+        return ("info", "model_step", msg)
+
+    if ev.kind == "compact":
+        pre = int(ev.compact_payload.get("preCompactTokenCount") or 0)
+        post = int(ev.compact_payload.get("postCompactTokenCount") or 0)
+        saved = max(0, pre - post) if pre and post else int(ev.compact_payload.get("tokensSaved") or 0)
+        label = "动态小切" if ev.compact_kind == "live_cut" else "锚点硬压"
+        return ("ok", f"compact:{ev.compact_kind}", f"[{role}] {label}完成 · {pre:,} -> {post:,} (释放 {saved:,} tokens)")
+
+    if ev.kind == "compact_failed":
+        return ("warn", "compact_failed", f"[{role}] 自动压缩失败 · 当前上下文 {ev.context_used or 0:,} tokens")
+
+    if ev.kind == "turn_failed":
+        return ("error", "turn_failed", f"[{role}] 回合失败: {ev.error_message or 'unknown error'}")
+
+    if ev.kind == "text":
+        snippet = " ".join(ev.text.strip().split())
+        if snippet:
+            return ("info", "assistant", f"[{role}] {snippet[:260]}")
+    return None

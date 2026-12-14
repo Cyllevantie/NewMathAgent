@@ -16,11 +16,17 @@ import {
   fetchFigureTemplates,
   fetchWorkspaceArtifacts,
   fetchWorkspaceDetail,
+  fetchWorkspaceDocuments,
   fetchWorkspaceFigures,
+  fetchWorkspaceLogs,
+  fetchWorkspaceRevisions,
   fetchWorkspaces,
   fetchWorkspaceStatus,
+  redoWorkspaceFigure,
+  revealFileLocation,
   runWorkflow,
   subscribeWorkspaceEvents,
+  undoWorkspacePatch,
 } from "../api/client";
 import { BUILTIN_ATLAS_TEMPLATES, mergeAtlasTemplates } from "../data/atlasCatalog";
 import { LIVE_LOG_POOL, STAGES, THEMES } from "../data/constants";
@@ -321,6 +327,15 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const settings = useSettingsState(showToast);
+  useEffect(() => {
+    setNewOutputDir(settings.defaultOutputDir);
+  }, [settings.defaultOutputDir]);
+  useEffect(() => {
+    setNewContest(settings.defaultContest);
+  }, [settings.defaultContest]);
+  useEffect(() => {
+    setNewConfirmMode(settings.defaultConfirmMode);
+  }, [settings.defaultConfirmMode]);
   const winState = useWindowsState({
     activeWorkRef,
     atlasPalette,
@@ -377,13 +392,16 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshBackendWorkspace = useCallback(async (projectId: string) => {
-    const [detRes, artRes, figRes, telRes, statusRes, histRes] = await Promise.allSettled([
+    const [detRes, artRes, figRes, telRes, statusRes, histRes, logRes, docRes, revRes] = await Promise.allSettled([
       fetchWorkspaceDetail(projectId),
       fetchWorkspaceArtifacts(projectId),
       fetchWorkspaceFigures(projectId),
       fetchCacheTelemetry(projectId),
       fetchWorkspaceStatus(projectId),
       fetchDiscussionHistory(projectId, 200),
+      fetchWorkspaceLogs(projectId, 400),
+      fetchWorkspaceDocuments(projectId),
+      fetchWorkspaceRevisions(projectId),
     ]);
     const detail = detRes.status === "fulfilled" ? detRes.value : null;
     if (!detail) return;
@@ -395,6 +413,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       telRes.status === "fulfilled" ? telRes.value : null,
       statusRes.status === "fulfilled" ? statusRes.value : null,
       histRes.status === "fulfilled" ? histRes.value : null,
+      logRes.status === "fulfilled" ? logRes.value : null,
+      docRes.status === "fulfilled" ? docRes.value : null,
+      revRes.status === "fulfilled" ? revRes.value : null,
     );
     setWorks((prev) =>
       prev.map((item) =>
@@ -405,7 +426,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
               asideTab: item.asideTab,
               chatModelOverride: item.chatModelOverride,
               chatEffortOverride: item.chatEffortOverride,
-              revisions: item.revisions,
             }
           : item,
       ),
@@ -638,16 +658,23 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           }
 
           if (evName === "log" && typeof data.message === "string") {
-            const cur = item.currentStage;
-            const entry = { ts: nowHms(), text: data.message };
+            const rawUnit = typeof data.unit === "string" ? data.unit.toUpperCase() : "";
+            const targetUnit: StageId = STAGES.some((s) => s.id === rawUnit)
+              ? (rawUnit as StageId)
+              : item.currentStage;
+            const tsRaw = typeof data.timestamp === "string" ? data.timestamp : "";
+            const ts = tsRaw.length >= 19 ? tsRaw.slice(11, 19) : nowHms();
+            const entry = { ts, text: data.message };
             return {
               ...item,
               stageLogs: {
                 ...item.stageLogs,
-                [cur]: [...(item.stageLogs[cur] || []), entry].slice(-60),
+                [targetUnit]: [...(item.stageLogs[targetUnit] || []), entry].slice(-80),
               },
               messages: item.messages.map((m) =>
-                m.type === "steps" && m.live ? { ...m, logs: [...m.logs, entry].slice(-40) } : m,
+                m.type === "steps" && m.live && m.stage === targetUnit
+                  ? { ...m, logs: [...m.logs, entry].slice(-40) }
+                  : m,
               ),
             };
           }
@@ -932,6 +959,19 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         highlight: `[${rev.stage}${rev.sourceFile ? ` · ${rev.sourceFile}` : ""}] ${rev.summary}`,
         okText: "确认撤销",
         onConfirm: () => {
+          if (!w.isDemo) {
+            undoWorkspacePatch(w.id, rev.id)
+              .then((res) => {
+                if (!res.accepted) {
+                  showToast(res.result?.message || "撤销失败：文件在修改后发生变化");
+                  return;
+                }
+                refreshBackendWorkspace(w.id).catch(() => {});
+                showToast("已撤销修改并恢复文件");
+              })
+              .catch((err) => showToast(err instanceof Error ? `撤销失败：${err.message}` : "撤销失败"));
+            return;
+          }
           setWorks((prev) => prev.map((wk) => (wk.id === w.id ? applyRevisionUndo(wk, rev) : wk)));
           winState.applyViewerPatches([
             ...(rev.fileId && rev.beforeContent !== undefined ? [{ fileId: rev.fileId, content: rev.beforeContent }] : []),
@@ -943,7 +983,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         },
       });
     },
-    [showToast, winState],
+    [refreshBackendWorkspace, showToast, winState],
   );
 
   const askRedrawFigureWithAtlas = useCallback(
@@ -956,23 +996,53 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         body: `使用模板「${atlasItem.title}」重绘「${fig.file || fig.title}」。`,
         okText: "确认重绘",
         onConfirm: () => {
+          if (!w.isDemo) {
+            showToast(`正在使用模板「${atlasItem.title}」重绘「${fig.title}」…`);
+            redoWorkspaceFigure(w.id, fig.id, {
+              template_id: atlasItem.tplId,
+              palette: atlasItem.palette,
+            })
+              .then(async (sandboxRes) => {
+                if (!sandboxRes.accepted || !sandboxRes.sandbox_dir) {
+                  throw new Error(sandboxRes.error || "模板渲染或质检未通过");
+                }
+                const adoptRes = await redoWorkspaceFigure(w.id, fig.id, {
+                  adopt: true,
+                  sandbox_dir: sandboxRes.sandbox_dir,
+                  manual_reviewed: true,
+                  caption: fig.caption || sandboxRes.caption || atlasItem.title,
+                });
+                if (!adoptRes.accepted) {
+                  throw new Error(adoptRes.error || "采纳重绘图件失败");
+                }
+                await refreshBackendWorkspace(w.id);
+                winState.applyViewerPatches([
+                  { figId: fig.id, tplId: atlasItem.tplId, palette: atlasItem.palette },
+                ]);
+                showToast(`已重绘并保存快照：${fig.title}`);
+              })
+              .catch((err) => showToast(err instanceof Error ? `重绘失败：${err.message}` : "图件重绘失败"));
+            return;
+          }
           setWorks((prev) => prev.map((wk) => (wk.id === w.id ? applyAtlasRedraw(wk, fig.id, atlasItem) : wk)));
           winState.applyViewerPatches([{ figId: fig.id, tplId: atlasItem.tplId, palette: atlasItem.palette }]);
           showToast(`已重绘：${fig.title}`);
         },
       });
     },
-    [showToast, winState],
+    [refreshBackendWorkspace, showToast, winState],
   );
 
   const startNewModeling = useCallback(async () => {
     const workName = newWorkName.trim() || "2026 新建建模任务";
     const realFiles = draftUploads.map((d) => d.file).filter((f): f is File => Boolean(f));
+    const chosenOutDir = newOutputDir.trim() || settings.defaultOutputDir;
     try {
       const meta = await createWorkspace({
         name: workName,
         contest: newContest,
         confirmMode: newConfirmMode,
+        outputDir: chosenOutDir,
         files: realFiles,
       });
       const created = workspaceMetaToWorkItem(meta);
@@ -988,7 +1058,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       workName,
       contestId: newContest,
       confirmMode: newConfirmMode,
-      outputDir: newOutputDir.trim() || settings.defaultOutputDir,
+      outputDir: chosenOutDir,
       draftUploads,
       palette: atlasPalette,
     });
@@ -999,6 +1069,18 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
   const openFileLocation = useCallback(
     (path: string) => {
+      const cur = activeWorkRef.current;
+      if (cur && !cur.isDemo) {
+        revealFileLocation({ projectId: cur.id, path })
+          .then((res) => {
+            showToast(res.fallback_dir ? `已打开所在目录：${res.resolved_path}` : `已打开文件位置：${res.resolved_path}`);
+          })
+          .catch(() => {
+            if (navigator.clipboard?.writeText) navigator.clipboard.writeText(path).catch(() => {});
+            showToast(`已复制路径：${path}`);
+          });
+        return;
+      }
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText(path).catch(() => {});
       showToast(`已定位文件位置（路径已复制）：${path}`);
     },

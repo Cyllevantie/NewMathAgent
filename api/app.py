@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from api.local_access import LocalOnlyMiddleware, build_cors_origins, resolve_allowed_ports
 from api.routes.model_config import router as model_config_router
+from api.routes.studio import router as studio_router
 from api.routes.telemetry import router as telemetry_router
 from api.routes.workflow import router as workflow_router
 from api.routes.workspaces import router as workspaces_router
@@ -171,6 +172,7 @@ def create_app(
     app.state.shutdown_workflows = shutdown_fn
 
     app.include_router(model_config_router)
+    app.include_router(studio_router)
     app.include_router(telemetry_router)
     app.include_router(workspaces_router)
     app.include_router(workflow_router)

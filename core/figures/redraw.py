@@ -28,6 +28,7 @@ from core.figures.html_export import export_html_to_pdf
 from core.figures.vision_client import make_vision_callback
 from core.figures.vision_ledger import sha256_file
 from core.orchestrator.errors import UnitCancelledError
+from core.patch.versions import VersionStore
 from core.runner.profile_router import resolve_unit_route
 from core.runner.provider_credentials import resolve_route_credential
 from core.runner.task_registry import terminate_pid_tree
@@ -247,8 +248,31 @@ def redraw_figure(
                                    caption=caption, template_id=receipt["template_id"],
                                    palette=receipt["palette"], manual_reviewed=manual)
 
+        snap_paths = [
+            p.relative_to(ws.work_dir).as_posix()
+            for p in (orig_pdf, orig_pdf.with_suffix(".png"), target_src, ws.figures_registry_json)
+            if p is not None and ws.work_dir.resolve() in p.resolve().parents
+        ]
+        patch_id = f"fig_{fid}_{int(time.time() * 1000)}"
+        VersionStore(ws).create_snapshot(
+            patch_id,
+            snap_paths,
+            label=f"使用模板「{receipt['template_id']}」重绘「{fid}」" if receipt.get("template_id") else f"重绘「{fid}」",
+            metadata={
+                "kind": "figure_redraw",
+                "unit": "U4",
+                "fig_id": fid,
+                "source_file": orig_pdf.with_suffix(".png").relative_to(ws.work_dir).as_posix(),
+                "before_tpl_id": str(rec.get("template_id") or ""),
+                "before_palette": str(rec.get("palette") or ""),
+                "after_tpl_id": str(receipt.get("template_id") or ""),
+                "after_palette": str(receipt.get("palette") or ""),
+                "before_caption": str(rec.get("caption") or ""),
+                "after_caption": caption,
+            },
+        )
         adopted = adopt_sandbox_figure(ws, handle, register=register)
-        return {"accepted": True, "adopted": adopted}
+        return {"accepted": True, "adopted": adopted, "patch_id": patch_id}
 
     template = str(payload.get("template_id") or "").strip()
     palette = str(payload.get("palette") or rec.get("palette") or "blue").strip()
