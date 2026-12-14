@@ -464,11 +464,12 @@ export function SettingsModal() {
                 </select>
                 <button
                   type="button"
-                  className={`btn btn-sm${chatCustom ? " btn-soft" : ""}`}
+                  className={`btn route-toggle-btn${chatCustom ? " btn-soft" : ""}`}
                   title="为对话子代理单独配置 API 协议、请求地址与 API Key"
                   onClick={() => toggleSlotDrawer("chat")}
                 >
-                  {chatCustom ? "独立接口 ✓" : "自定义接口"} {expandedSlots.chat ? "▴" : "▾"}
+                  <span>{chatCustom ? "独立接口 ✓" : "自定义接口"}</span>
+                  <span>{expandedSlots.chat ? "▴" : "▾"}</span>
                 </button>
               </div>
               {expandedSlots.chat && (
@@ -555,11 +556,12 @@ export function SettingsModal() {
                       </select>
                       <button
                         type="button"
-                        className={`btn btn-sm${customized ? " btn-soft" : ""}`}
+                        className={`btn route-toggle-btn${customized ? " btn-soft" : ""}`}
                         title={`为阶段 ${s.id} 单独配置 API 协议、请求地址与 API Key`}
                         onClick={() => toggleSlotDrawer(s.id)}
                       >
-                        {customized ? "独立接口 ✓" : "自定义接口"} {expandedSlots[s.id] ? "▴" : "▾"}
+                        <span>{customized ? "独立接口 ✓" : "自定义接口"}</span>
+                        <span>{expandedSlots[s.id] ? "▴" : "▾"}</span>
                       </button>
                     </div>
                     {expandedSlots[s.id] && (

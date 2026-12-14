@@ -484,10 +484,16 @@
 }
 .stage-cfg-row {
   display: grid;
-  grid-template-columns: 162px 1fr 138px auto;
+  grid-template-columns: 162px 1fr 138px 138px;
   gap: 10px;
   align-items: center;
   padding: 9px 11px;
+}
+.route-toggle-btn {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 13px;
+  justify-content: space-between;
 }
 .route-endpoint-drawer {
   display: flex;
