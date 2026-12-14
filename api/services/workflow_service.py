@@ -27,7 +27,6 @@ from core.orchestrator.run_lock import (
     inspect_run_lock,
     reconcile_stale_run_lock,
 )
-from core.patch.assistant import WorkspaceAssistant
 from core.patch.discussion_agent import DiscussionSubAgent
 from core.patch.focus_patch import FocusPatchEngine, RevisionMismatchError
 from core.patch.intervention import load_decisions
@@ -51,7 +50,6 @@ class WorkflowService:
         *,
         engine_factory: Callable[[], type[OrchestratorEngine]] | None = None,
         focus_patch_factory: Callable[[], type[FocusPatchEngine]] | None = None,
-        assistant_factory: Callable[[], type[WorkspaceAssistant]] | None = None,
         discussion_factory: Callable[[], type[DiscussionSubAgent]] | None = None,
     ) -> None:
         self.app_paths = app_paths
@@ -60,7 +58,6 @@ class WorkflowService:
         self.coordinator = coordinator or RunCoordinator(workspace_manager, sse_hub)
         self._engine_factory = engine_factory or (lambda: OrchestratorEngine)
         self._focus_patch_factory = focus_patch_factory or (lambda: FocusPatchEngine)
-        self._assistant_factory = assistant_factory or (lambda: WorkspaceAssistant)
         self._discussion_factory = discussion_factory or (lambda: DiscussionSubAgent)
         self.discussion_service = DiscussionService(
             app_paths=self.app_paths,
@@ -540,28 +537,6 @@ class WorkflowService:
 
         return self._run_exclusive_op(project_id, "undo", _exec)
 
-    def assistant_chat(self, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
-        def _exec(op: ActiveOperation) -> dict[str, Any]:
-            ws = self.workspace_manager.workspace_paths(project_id)
-            profile = self._load_profile()
-            api_key = read_profile_credential(self.app_paths, profile)
-            assistant = self._assistant_factory()(ws, profile, api_key, project_id=project_id, app_paths=self.app_paths)
-            reply = assistant.chat(
-                str(payload.get("message") or ""),
-                cancel_event=op.cancel_event,
-                on_process_start=op.register_pid,
-                on_process_exit=op.unregister_pid,
-            )
-            return {
-                "accepted": reply.ok,
-                "op_id": op.op_id,
-                "reply": reply.reply,
-                "session_id": reply.session_id,
-                "error": reply.error,
-            }
-
-        return self._run_exclusive_op(project_id, "assistant", _exec)
-
     def figure_redo(self, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         def _exec(op: ActiveOperation) -> dict[str, Any]:
             from core.figures.redraw import redraw_figure
@@ -678,7 +653,6 @@ class WorkflowService:
             "intervene": self.intervene,
             "focus_patch": self.focus_patch,
             "undo": self.undo_patch,
-            "assistant": self.assistant_chat,
             "figure_redo": self.figure_redo,
             "chat": self.discussion_chat,
             "chat_commit": self.commit_discussion_proposal,

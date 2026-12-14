@@ -26,7 +26,8 @@ from core.mcp_bridge.server import MCPBridgeServer, build_zcode_mcp_entry
 
 def test_unit_allowlist_counts_and_strict_filtering(tmp_path: Path) -> None:
     """Verify exact 5-6 tool caps per unit and rejection of unlisted tool calls."""
-    expected_counts = {"U1": 5, "U2": 6, "U3": 6, "U4": 5, "U5": 6, "assistant": 5}
+    expected_counts = {"U1": 5, "U2": 6, "U3": 6, "U4": 5, "U5": 6}
+    assert set(UNIT_TOOL_ALLOWLIST.keys()) == set(expected_counts.keys())
     for unit, count in expected_counts.items():
         assert len(UNIT_TOOL_ALLOWLIST[unit]) == count
         assert count <= MAX_TOOLS_PER_UNIT
@@ -50,16 +51,18 @@ def test_unit_allowlist_counts_and_strict_filtering(tmp_path: Path) -> None:
         finally:
             bridge.close()
 
-    # Calling an assistant tool on a U1 bridge must be rejected.
+    # Calling a U5 tool on a U1 bridge must be rejected.
     u1 = MCPBridgeServer(unit="U1", workspace_root=tmp_path, tools=dummy_specs)
     try:
-        res = asyncio.run(u1.dispatch_tool("propose_focus_patch", {}))
+        res = asyncio.run(u1.dispatch_tool("compile_tex", {}))
         assert res.is_error is True
     finally:
         u1.close()
 
     with pytest.raises(ValueError):
         MCPBridgeServer(unit="U9", workspace_root=tmp_path, tools=dummy_specs)
+    with pytest.raises(ValueError):
+        MCPBridgeServer(unit="assistant", workspace_root=tmp_path, tools=dummy_specs)
 
 
 def test_read_concurrency_write_serialization_and_image_block(tmp_path: Path) -> None:

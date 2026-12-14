@@ -9,7 +9,6 @@ from api.services.sse_hub import SSEHub
 from api.services.workflow_service import WorkflowService
 from core.contracts.app_paths import AppPaths
 from core.orchestrator.engine import OrchestratorEngine
-from core.patch.assistant import WorkspaceAssistant
 from core.patch.discussion_agent import DiscussionSubAgent
 from core.patch.focus_patch import FocusPatchEngine
 from core.workspace.manager import WorkspaceManager
@@ -31,7 +30,6 @@ def build_workflow_service(
         coordinator=coordinator,
         engine_factory=lambda: OrchestratorEngine,
         focus_patch_factory=lambda: FocusPatchEngine,
-        assistant_factory=lambda: WorkspaceAssistant,
         discussion_factory=lambda: DiscussionSubAgent,
     )
 
@@ -53,7 +51,6 @@ __all__ = [
     "FocusPatchEngine",
     "OrchestratorEngine",
     "RunCoordinator",
-    "WorkspaceAssistant",
     "WorkflowService",
     "build_default_workflow_hooks",
     "build_workflow_service",

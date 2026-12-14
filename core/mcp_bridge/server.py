@@ -59,7 +59,7 @@ class MCPBridgeServer:
         tools: Iterable[ToolSpec],
         app_paths: AppPaths | None = None,
     ) -> None:
-        normalized_unit = unit if unit == "assistant" else unit.upper()
+        normalized_unit = unit.upper()
         if normalized_unit not in UNIT_TOOL_ALLOWLIST:
             raise ValueError(
                 f"Unknown MCP unit {unit!r}; expected one of {sorted(UNIT_TOOL_ALLOWLIST.keys())}"
@@ -166,7 +166,6 @@ def _discover_registered_tools() -> list[ToolSpec]:
         "core.mcp_bridge.tools.data_fact_tools",
         "core.mcp_bridge.tools.latex_build_tools",
         "core.mcp_bridge.tools.figure_studio_tools",
-        "core.mcp_bridge.tools.hotpatch_tools",
     )
     for mod_name in module_names:
         try:
@@ -209,7 +208,7 @@ def build_zcode_mcp_entry(
 ) -> dict[str, Any]:
     """Build the single stdio MCP server entry injected into ZCode's isolated cli/config.json."""
     paths = app_paths or AppPaths.default()
-    normalized_unit = unit if unit == "assistant" else unit.upper()
+    normalized_unit = unit.upper()
     if normalized_unit not in UNIT_TOOL_ALLOWLIST:
         raise ValueError(f"Invalid unit for MCP entry: {unit!r}")
     return {

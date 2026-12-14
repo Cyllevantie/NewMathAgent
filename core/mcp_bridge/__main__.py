@@ -1,4 +1,4 @@
-"""CLI entrypoint: `python -m core.mcp_bridge --unit <U1..U5|assistant> --workspace <ws>`."""
+"""CLI entrypoint: `python -m core.mcp_bridge --unit <U1..U5> --workspace <ws>`."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from core.mcp_bridge.server import create_bridge_server
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run unit-scoped stdio MCP bridge.")
-    parser.add_argument("--unit", required=True, help="Target unit: U1, U2, U3, U4, U5, or assistant")
+    parser.add_argument("--unit", required=True, help="Target unit: U1, U2, U3, U4, or U5")
     parser.add_argument("--workspace", required=True, help="Absolute path to the project workspace root")
     args = parser.parse_args(argv)
 

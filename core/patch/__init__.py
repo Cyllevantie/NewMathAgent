@@ -1,1 +1,1 @@
-﻿"""Controlled localized hotfix, versioned undo snapshots, interventions, and workspace assistant."""
+﻿"""Controlled localized hotfix, versioned undo snapshots, interventions, and discussion sub-agent."""

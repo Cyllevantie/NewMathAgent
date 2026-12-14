@@ -51,13 +51,6 @@ UNIT_TOOL_ALLOWLIST: dict[str, tuple[str, ...]] = {
         "check_pdf_page",
         "view_figure",
     ),
-    "assistant": (
-        "propose_focus_patch",
-        "remember_decision",
-        "rerun_script",
-        "undo_patch",
-        "tell_task",
-    ),
 }
 
 for _unit_name, _tools in UNIT_TOOL_ALLOWLIST.items():

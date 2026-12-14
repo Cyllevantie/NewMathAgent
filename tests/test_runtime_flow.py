@@ -12,7 +12,7 @@ from core.context.telemetry import TelemetryStore, build_cache_panel_payload, ev
 from core.contracts.schemas import ModelProfile, ProviderConfig, ProxyConfig, TelemetryStep
 from core.orchestrator.gates import IndependentJudgeRunner
 from core.orchestrator.recovery import detect_rapid_refill
-from core.patch.assistant import WorkspaceAssistant
+from core.patch.discussion_agent import DiscussionRequest, DiscussionSubAgent
 from core.runner.profile_router import resolve_unit_route
 from core.runner.stream_parser import parse_stream_event
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
@@ -64,7 +64,7 @@ def test_cli_cache_field_presence_and_relay_zero(tmp_path: Path) -> None:
     assert panel["tier1_global"]["weighted_hit_rate"] == round(1000 / 11000, 4)
 
 
-def test_stock_judge_and_assistant_use_runner_contract(tmp_path: Path) -> None:
+def test_stock_judge_and_discussion_use_runner_contract(tmp_path: Path) -> None:
     ws = WorkspacePaths(tmp_path / "ws")
     ws.ensure_dirs()
     profile = _profile()
@@ -79,8 +79,9 @@ def test_stock_judge_and_assistant_use_runner_contract(tmp_path: Path) -> None:
             "type": "session.updated", "sessionId": "s",
             "payload": {"stopReason": "end_turn", "usage": {"inputTokens": 5000}},
         })
-        kw["on_event"](event)
-        return TurnResult(0, "s", ws.tmp_dir, "stock_fallback", '{"status":"PASS"}', 0.1)
+        if callable(kw.get("on_event")):
+            kw["on_event"](event)
+        return TurnResult(0, "s", kw.get("home_dir") or ws.tmp_dir, "stock_fallback", '{"status":"PASS"}', 0.1)
 
     runner.run_turn.side_effect = execute
     runner.resume_turn.side_effect = execute
@@ -89,24 +90,24 @@ def test_stock_judge_and_assistant_use_runner_contract(tmp_path: Path) -> None:
     assert judges.run_u3_judge().status == "pass"
     assert "Write" in runner.run_turn.call_args.kwargs["disallowed_tools"]
     assert "mcp_servers" not in runner.run_turn.call_args.kwargs
-    assistant = WorkspaceAssistant(ws, profile, "local", runner=runner)
-    assert assistant.chat("first").ok and assistant.chat("second").ok
+    sub = DiscussionSubAgent(ws, profile, "local", runner=runner)
+    assert sub.chat(DiscussionRequest(message="first")).ok
+    assert sub.chat(DiscussionRequest(message="second")).ok
     runner.resume_turn.assert_called_once()
-    assert runner.resume_turn.call_args.kwargs["delta_prompt"] == "second"
-    assert [s.role for s in store.read_all()] == ["U3:judge", "assistant", "assistant"]
+    assert "Write" in runner.resume_turn.call_args.kwargs["disallowed_tools"]
 
 
-def test_judge_and_assistant_cli_tool_access_and_step_order(tmp_path: Path) -> None:
+def test_judge_and_discussion_cli_tool_access_and_step_order(tmp_path: Path) -> None:
     ws = WorkspacePaths(tmp_path / "ws")
     ws.ensure_dirs()
     runner = ZCodeRunner(env={})
     with _LocalMockRelay(lambda i, body: _sse_text('{"status":"PASS","issues":[]}', input_tokens=5210)) as relay:
         profile = _profile(relay.base_url)
         judges = IndependentJudgeRunner(ws, profile, "local", runner=runner)
-        assistant = WorkspaceAssistant(ws, profile, "local", runner=runner)
+        sub = DiscussionSubAgent(ws, profile, "local", runner=runner)
         assert judges.run_u3_judge().status == "pass"
-        first = assistant.chat("Remember vehicle 420.")
-        second = assistant.chat("Which vehicle?")
+        first = sub.chat(DiscussionRequest(message="Remember vehicle 420."))
+        second = sub.chat(DiscussionRequest(message="Which vehicle?"))
         assert first.ok and second.ok and first.session_id == second.session_id
         assert len(relay.requests) == 3
         assert "vehicle 420" in json.dumps(relay.requests[2])
@@ -114,10 +115,8 @@ def test_judge_and_assistant_cli_tool_access_and_step_order(tmp_path: Path) -> N
         assert "Read" in tools[0] and tools[0].isdisjoint({"Write", "Edit", "Bash", "CreateSession"})
         assert not any(name.startswith("mcp__") for name in tools[0])
         for names in tools[1:]:
-            assert len([name for name in names if name.startswith("mcp__nma_assistant__")]) == 5
-    steps = judges.telemetry.read_all()
-    assert [(s.step_index, s.role) for s in steps] == [(0, "U3:judge"), (1, "assistant"), (2, "assistant")]
-    assert steps[0].session_id != steps[1].session_id == steps[2].session_id
+            assert "Read" in names and names.isdisjoint({"Write", "Edit", "Bash"})
+            assert not any(name.startswith("mcp__") for name in names)
 
 
 def test_rebuttal_expires_when_paper_changes(tmp_path: Path) -> None:

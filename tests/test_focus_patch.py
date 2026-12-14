@@ -1,8 +1,7 @@
-"""Tests for VersionStore, intervention ledger, FocusPatchEngine, assistant MCP (5 tools), and API hooks."""
+"""Tests for VersionStore, intervention ledger, FocusPatchEngine, and API focus-patch hooks."""
 
 from __future__ import annotations
 
-import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -13,9 +12,7 @@ from fastapi.testclient import TestClient
 from api.app import create_app
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, ProviderConfig
-from core.mcp_bridge.server import create_bridge_server
 from core.orchestrator.dep_graph import DepGraphManager, default_problem_dep_graph
-from core.patch.assistant import WorkspaceAssistant
 from core.patch.focus_patch import FocusPatchEngine, RevisionMismatchError
 from core.patch.intervention import load_decisions, record_intervention
 from core.patch.versions import VersionStore
@@ -156,36 +153,7 @@ def test_focus_patch_revision_guard_zero_token_fig_and_q1_isolation(tmp_path: Pa
     assert (ws.models_dir / "q2.md").read_text(encoding="utf-8") == "# Concurrent edit\n"
 
 
-def test_assistant_mcp_allowlist_and_isolation_from_production_units(tmp_path: Path) -> None:
-    ws = WorkspacePaths(tmp_path / "ws_mcp")
-    _seed_two_question_workspace(ws)
-
-    assistant_srv = create_bridge_server(unit="assistant", workspace_root=ws.root)
-    assert assistant_srv.active_tool_names == [
-        "propose_focus_patch",
-        "remember_decision",
-        "rerun_script",
-        "undo_patch",
-        "tell_task",
-    ]
-    for prod_unit in ("U1", "U2", "U3", "U4", "U5"):
-        prod_srv = create_bridge_server(unit=prod_unit, workspace_root=ws.root)
-        assert set(prod_srv.active_tool_names).isdisjoint(set(assistant_srv.active_tool_names))
-        prod_srv.close()
-
-    # Exercise propose_focus_patch and rerun_script through MCP dispatch.
-    async def _call_all() -> tuple[dict[str, Any], dict[str, Any]]:
-        r1 = await assistant_srv.dispatch_tool("propose_focus_patch", {"target_nodes": ["model:q2"], "instruction": "tune"})
-        r2 = await assistant_srv.dispatch_tool("rerun_script", {"script_path": "code/problem_2.py"})
-        return json.loads(r1.content[0].text), json.loads(r2.content[0].text)
-
-    p1, p2 = asyncio.run(_call_all())
-    assistant_srv.close()
-    assert p1["ok"] is True and p1["requires_user_confirmation"] is True
-    assert p2["ok"] is True and "Q2_OK" in p2["stdout_tail"]
-
-
-def test_assistant_chat_and_fastapi_workflow_hooks(tmp_path: Path) -> None:
+def test_fastapi_focus_patch_and_status_hooks(tmp_path: Path) -> None:
     app_paths = AppPaths(root=tmp_path / "app")
     app = create_app(app_paths)
     client = TestClient(app)
@@ -214,22 +182,6 @@ def test_assistant_chat_and_fastapi_workflow_hooks(tmp_path: Path) -> None:
     assert st_resp.status_code == 200
     assert st_resp.json()["project_id"] == pid
 
-    # WorkspaceAssistant mounts assistant-only MCP config and tracks warm session.
-    profile = ModelProfile(
-        provider=ProviderConfig(
-            id="primary",
-            api_type="anthropic-messages",
-            base_url="https://api.example.com",
-            model_id="claude-sonnet-5",
-        )
-    )
-    seen_mcp: list[dict[str, Any]] = []
-
-    def fake_exec(**kw: Any) -> TurnResult:
-        seen_mcp.append(kw["mcp_servers"])
-        return TurnResult(0, "asst_s1", ws.tmp_dir / "ha", "custom", "Proposed focus_patch for Q2.", 0.1)
-
-    asst = WorkspaceAssistant(ws, profile, "k", turn_executor=fake_exec)
-    reply = asst.chat("把第二问改用 MILP")
-    assert reply.ok is True
-    assert "nma_assistant" in seen_mcp[0]
+    # Removed /assistant route returns 404 (front-desk chat uses /chat).
+    removed_resp = client.post(f"/api/workspaces/{pid}/assistant", json={"message": "hello"})
+    assert removed_resp.status_code == 404

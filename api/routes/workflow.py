@@ -1,4 +1,4 @@
-"""Frozen workflow, intervention, focus-patch, figure-template, and assistant route mounts."""
+"""Frozen workflow, intervention, focus-patch, figure-template, and discussion route mounts."""
 
 from __future__ import annotations
 
@@ -59,12 +59,6 @@ class UndoRequest(BaseModel):
     """Rollback a previous localized patch snapshot."""
 
     patch_id: str
-
-
-class AssistantRequest(BaseModel):
-    """Chat turn directed at the workspace-bound assistant."""
-
-    message: str
 
 
 class DiscussionChatRequest(BaseModel):
@@ -252,13 +246,6 @@ def post_workspace_undo(project_id: str, body: UndoRequest, request: Request) ->
     """Undo a localized patch snapshot."""
     require_workspace(request, project_id)
     return _invoke_hook(request, "undo", project_id, body.model_dump(mode="json"))
-
-
-@router.post("/api/workspaces/{project_id}/assistant")
-def post_workspace_assistant(project_id: str, body: AssistantRequest, request: Request) -> dict[str, Any]:
-    """Send a chat message to the workspace-bound assistant."""
-    require_workspace(request, project_id)
-    return _invoke_hook(request, "assistant", project_id, body.model_dump(mode="json"))
 
 
 @router.post("/api/workspaces/{project_id}/chat")

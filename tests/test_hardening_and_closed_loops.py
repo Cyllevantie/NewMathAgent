@@ -25,11 +25,10 @@ from core.figures.vision_client import VisionEndpointConfig, review_image_with_v
 from core.knowledge.search import search_knowledge
 from core.mcp_bridge.server import MCPBridgeContext
 from core.mcp_bridge.tools.data_fact_tools import handle_register_result
-from core.mcp_bridge.tools.hotpatch_tools import _tell_task
 from core.mcp_bridge.tools.latex_build_tools import _run_precompile_fixes, _snapshot_paper_dir, handle_check_pdf_page
 from core.mcp_bridge.tools.literature_tools import handle_search_papers
 from core.orchestrator.engine import OrchestratorEngine
-from core.runner.keepalive import consume_mailbox
+from core.runner.keepalive import consume_mailbox, post_mailbox_message
 from core.templates.template_ingest import ingest_custom_template, inspect_latex_template
 from core.workspace.paths import WorkspacePaths
 from lib.gate.checks import u1_u2_checks, u3_checks, u5_checks
@@ -76,11 +75,10 @@ def test_five_wiring_bug_fixes(tmp_path: Path) -> None:
     sec.write_text("Altered conclusion value is 99.9.\n", encoding="utf-8")
     assert u5_checks.check_layout_drift_diff(ws.work_dir) == 1
 
-    # Bug 4: hotpatch _tell_task passes dict to post_mailbox_message without TypeError.
-    told = _tell_task(ctx, {"task_id": "t_01", "message": "focus on Q2", "sender": "assistant"})
-    assert told["ok"] is True
+    # Bug 4: mailbox dispatch persists structured dict messages for running tasks cleanly.
+    post_mailbox_message(ws.mailbox_dir, "t_01", {"sender": "discussion_subagent", "message": "focus on Q2"})
     inbox = consume_mailbox(ws.mailbox_dir, "t_01")
-    assert len(inbox) == 1 and inbox[0]["sender"] == "assistant" and inbox[0]["message"] == "focus on Q2"
+    assert len(inbox) == 1 and inbox[0]["sender"] == "discussion_subagent" and inbox[0]["message"] == "focus on Q2"
 
     # Bug 5: /api/figures/templates exposes aligned title/name/section/category/code fields.
     app = create_app(AppPaths(root=tmp_path / "app_bugs"))
