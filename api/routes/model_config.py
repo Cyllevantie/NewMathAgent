@@ -20,6 +20,7 @@ from api.services.provider_credentials import (
     CredentialScopeError,
     profile_provider_scope,
     read_profile_credential,
+    read_route_credentials_status,
     resolve_request_credential,
     validate_profile_routes,
 )
@@ -58,6 +59,7 @@ class DiscoverModelsRequest(BaseModel):
     api_key: str = Field(default="", alias="apiKey")
     proxy: ProxyConfig | None = None
     model_id: str = Field(default="", alias="modelId")
+    route_slot: str = Field(default="", alias="routeSlot")
 
 
 def _engine_info(paths: AppPaths) -> tuple[EngineMode, str]:
@@ -100,6 +102,7 @@ def _build_profile_response(profile: ModelProfile, paths: AppPaths) -> dict[str,
         "has_api_key": bool(saved_key),
         "api_key_masked": mask_secret(saved_key) if key_bound else "",
         "api_key_bound": key_bound,
+        "route_credentials": read_route_credentials_status(paths, profile),
         "physical_window_tokens": physical_window,
         "hard_threshold_tokens": hard_threshold,
         "supported_levels": caps.supported_levels,
@@ -116,10 +119,10 @@ def _request_key(body: DiscoverModelsRequest, profile: ModelProfile, paths: AppP
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     try:
         key, _ = resolve_request_credential(
-            paths, profile, body.api_type, body.provider_base_url, body.api_key,
+            paths, profile, body.api_type, body.provider_base_url, body.api_key, route_slot=body.route_slot,
         )
         return key
-    except CredentialScopeError as exc:
+    except (CredentialScopeError, ValueError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
@@ -211,6 +214,12 @@ def post_model_profile(payload: dict[str, Any], request: Request) -> dict[str, A
     paths = _app_paths(request)
     raw = dict(payload)
     api_key = raw.pop("apiKey", raw.pop("api_key", None))
+    raw_route_keys = raw.pop("routeApiKeys", raw.pop("route_api_keys", None))
+    route_api_keys: dict[str, str] = {}
+    if isinstance(raw_route_keys, dict):
+        for k, v in raw_route_keys.items():
+            if isinstance(k, str) and isinstance(v, str) and v.strip():
+                route_api_keys[k.strip()] = v.strip()
     profile_data = raw.get("profile") if isinstance(raw.get("profile"), dict) else raw
     try:
         profile = ModelProfile.model_validate(profile_data)
@@ -222,8 +231,8 @@ def post_model_profile(payload: dict[str, Any], request: Request) -> dict[str, A
 
     supplied = api_key.strip() if isinstance(api_key, str) else ""
     try:
-        save_profile_transaction(paths, profile, supplied)
-    except CredentialScopeError as exc:
+        save_profile_transaction(paths, profile, supplied, route_api_keys=route_api_keys)
+    except (CredentialScopeError, ValueError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except OSError as exc:
         raise HTTPException(status_code=500, detail="Profile and credential settings were rolled back after a write failure.") from exc

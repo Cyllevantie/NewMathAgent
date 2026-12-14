@@ -4,6 +4,8 @@ export type ThemeId = "ivory" | "dark" | "sketch" | "blueprint" | "pixel" | "edi
 
 export type StageId = "U1" | "U2" | "U3" | "U4" | "U5";
 
+export type RouteSlot = "chat" | StageId;
+
 export type EffortLevel = "disabled" | "enabled" | "low" | "medium" | "high" | "xhigh" | "max";
 
 export type ApiType =
@@ -405,6 +407,16 @@ export interface ConnStatusBadge {
   text: string;
 }
 
+export interface RouteProviderOverride {
+  apiType: ApiType | "";
+  baseUrl: string;
+  apiKeyMasked: string;
+  apiKeyBound: boolean;
+  usesCustomEndpoint: boolean;
+  fetchedModels: string[];
+  connStatus: ConnStatusBadge | null;
+}
+
 export interface ModelSettings {
   apiType: ApiType;
   baseUrl: string;
@@ -420,6 +432,7 @@ export interface ModelSettings {
   stageModels: Record<StageId, string>;
   stageEfforts: Record<StageId, EffortLevel>;
   gateEfforts: Record<string, EffortLevel>;
+  routeOverrides: Record<RouteSlot, RouteProviderOverride>;
 }
 
 export interface DraftUploadItem {

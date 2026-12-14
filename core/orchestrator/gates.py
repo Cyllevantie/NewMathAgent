@@ -259,7 +259,7 @@ class IndependentJudgeRunner:
         )
         route_key = resolve_route_credential(
             self.app_paths, self.profile, route.provider.api_type, route.provider.base_url,
-            explicit_key=self.api_key,
+            explicit_key=self.api_key, route_slot=unit,
         )
         if self._turn_executor is not None:
             turn = self._turn_executor(

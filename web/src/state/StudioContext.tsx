@@ -40,6 +40,7 @@ import type {
   NavItemId,
   OpenViewerSpec,
   PaletteId,
+  RouteSlot,
   StageId,
   TextReviseDraft,
   ThemeId,
@@ -95,10 +96,22 @@ export interface StudioContextValue {
     defaultConfirmMode: ConfirmMode;
     modelSettings: ModelSettings;
     apiKey?: string;
+    routeApiKeys?: Partial<Record<RouteSlot, string>>;
   }) => Promise<void>;
   resetRecommendedEfforts: () => void;
-  runConnectionTest: (params: { baseUrl: string; apiType: ApiType; modelId: string; apiKey?: string }) => Promise<void>;
-  runFetchModels: (params: { baseUrl: string; apiType: ApiType; apiKey?: string }) => Promise<void>;
+  runConnectionTest: (params: {
+    baseUrl: string;
+    apiType: ApiType;
+    modelId: string;
+    apiKey?: string;
+    routeSlot?: RouteSlot;
+  }) => Promise<void>;
+  runFetchModels: (params: {
+    baseUrl: string;
+    apiType: ApiType;
+    apiKey?: string;
+    routeSlot?: RouteSlot;
+  }) => Promise<void>;
   toggleFetchedListOpen: () => void;
   navOrder: NavItemId[];
   reorderNav: (fromId: NavItemId, toId: NavItemId) => void;

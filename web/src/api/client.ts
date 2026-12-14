@@ -30,9 +30,18 @@ export interface BackendModelProfile {
   unitModelOverrides: Record<string, BackendProviderConfig>;
   chatSubagentModel?: string;
   chatSubagentEffort?: EffortLevel;
+  chatSubagentProvider?: BackendProviderConfig | null;
   compact?: Record<string, unknown>;
   vision?: Record<string, unknown>;
   proxy?: Record<string, unknown>;
+}
+
+export interface BackendRouteCredentialStatus {
+  has_api_key?: boolean;
+  api_key_bound?: boolean;
+  api_key_masked?: string;
+  uses_custom_endpoint?: boolean;
+  effective_bound?: boolean;
 }
 
 export interface BackendModelProfileResponse {
@@ -42,6 +51,7 @@ export interface BackendModelProfileResponse {
   has_api_key?: boolean;
   api_key_masked?: string;
   api_key_bound?: boolean;
+  route_credentials?: Record<string, BackendRouteCredentialStatus>;
   supported_levels?: EffortLevel[];
   recommended_effort_by_unit?: Record<string, EffortLevel>;
   recommended_effort_by_role?: Record<string, EffortLevel>;
@@ -715,9 +725,17 @@ export async function fetchModelProfile(): Promise<BackendModelProfileResponse> 
 export async function saveModelProfile(
   profile: BackendModelProfile,
   apiKey?: string,
+  routeApiKeys?: Record<string, string>,
 ): Promise<BackendModelProfileResponse> {
   const payload: Record<string, unknown> = { profile };
   if (apiKey && apiKey.trim()) payload.apiKey = apiKey.trim();
+  if (routeApiKeys) {
+    const cleaned: Record<string, string> = {};
+    for (const [slot, val] of Object.entries(routeApiKeys)) {
+      if (val && val.trim()) cleaned[slot] = val.trim();
+    }
+    if (Object.keys(cleaned).length > 0) payload.routeApiKeys = cleaned;
+  }
   return requestJson<BackendModelProfileResponse>("/api/model_profile", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -729,6 +747,7 @@ export async function discoverProviderModels(params: {
   baseUrl: string;
   apiType: ApiType;
   apiKey?: string;
+  routeSlot?: string;
 }): Promise<{ ok: boolean; models: string[]; endpoint?: string; error?: string }> {
   const raw = await requestJson<{
     ok?: boolean;
@@ -742,6 +761,7 @@ export async function discoverProviderModels(params: {
       baseUrl: params.baseUrl,
       apiType: params.apiType,
       apiKey: params.apiKey || "",
+      routeSlot: params.routeSlot || "",
     }),
   });
   const ids = (raw.models || [])
@@ -760,6 +780,7 @@ export async function testModelConnection(params: {
   apiType: ApiType;
   modelId: string;
   apiKey?: string;
+  routeSlot?: string;
 }): Promise<{ ok: boolean; error?: string }> {
   return requestJson<{ ok: boolean; error?: string }>("/api/model_config/test", {
     method: "POST",
@@ -769,6 +790,7 @@ export async function testModelConnection(params: {
       apiType: params.apiType,
       modelId: params.modelId,
       apiKey: params.apiKey || "",
+      routeSlot: params.routeSlot || "",
     }),
   });
 }

@@ -9,7 +9,7 @@ from typing import Any, Callable
 from fastapi import HTTPException
 
 from api.deps import corrupt_http_error
-from api.services.provider_credentials import CredentialScopeError, read_profile_credential
+from api.services.provider_credentials import CredentialScopeError, read_profile_slot_credential
 from api.services.run_coordinator import RunCoordinator
 from api.services.sse_hub import SSEHub
 from core.contracts.app_paths import AppPaths
@@ -94,7 +94,7 @@ class DiscussionService:
             ws = self.workspace_manager.workspace_paths(project_id)
             profile = self._load_profile()
             try:
-                api_key = read_profile_credential(self.app_paths, profile)
+                api_key = read_profile_slot_credential(self.app_paths, profile, "chat")
             except CredentialScopeError as exc:
                 raise HTTPException(409, str(exc)) from exc
             req = DiscussionRequest.model_validate(payload)

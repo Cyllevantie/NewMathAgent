@@ -1,6 +1,12 @@
 /* Pure mappers converting backend workspace, figure, telemetry, and profile DTOs into Studio UI models. */
 
-import { DEFAULT_CONTESTS, DEFAULT_MODEL_SETTINGS, STAGES } from "../data/constants";
+import {
+  createDefaultRouteOverrides,
+  createEmptyRouteOverride,
+  DEFAULT_CONTESTS,
+  DEFAULT_MODEL_SETTINGS,
+  STAGES,
+} from "../data/constants";
 import { fmtBytes } from "../lib/format";
 import type {
   ChangeProposal,
@@ -16,6 +22,7 @@ import type {
   PaletteId,
   ProposalChatMessage,
   RevisionItem,
+  RouteProviderOverride,
   StageDoc,
   StageId,
   StageLogEntry,
@@ -53,19 +60,69 @@ function sanitizePalette(val: string | undefined): PaletteId {
   return "blue";
 }
 
+function normalizeBaseUrl(url?: string): string {
+  return (url || "").trim().replace(/\/+$/, "");
+}
+
+function hydrateSlotOverride(
+  providerCfg: { apiType?: ModelSettings["apiType"]; baseUrl?: string } | null | undefined,
+  primary: { apiType: ModelSettings["apiType"]; baseUrl: string },
+  cred: { api_key_bound?: boolean; api_key_masked?: string; uses_custom_endpoint?: boolean } | undefined,
+  prevOverride?: RouteProviderOverride,
+): RouteProviderOverride {
+  const base = prevOverride ? { ...prevOverride } : createEmptyRouteOverride();
+  const primaryUrlNorm = normalizeBaseUrl(primary.baseUrl);
+  const slotUrlRaw = (providerCfg?.baseUrl || "").trim();
+  const slotUrlNorm = normalizeBaseUrl(slotUrlRaw);
+  const slotApiType = providerCfg?.apiType || "";
+  const urlDiffers = Boolean(slotUrlNorm && slotUrlNorm !== primaryUrlNorm);
+  const apiDiffers = Boolean(slotApiType && slotApiType !== primary.apiType);
+  const usesCustom = Boolean(cred?.uses_custom_endpoint || urlDiffers || apiDiffers);
+
+  return {
+    ...base,
+    apiType: usesCustom ? (slotApiType || primary.apiType) : "",
+    baseUrl: urlDiffers ? slotUrlRaw : usesCustom && slotUrlRaw ? slotUrlRaw : "",
+    apiKeyMasked: cred?.api_key_masked || "",
+    apiKeyBound: Boolean(cred?.api_key_bound),
+    usesCustomEndpoint: usesCustom,
+    fetchedModels: base.fetchedModels || [],
+    connStatus: base.connStatus || null,
+  };
+}
+
 export function profileResponseToSettings(
   resp: BackendModelProfileResponse,
   prev: ModelSettings = DEFAULT_MODEL_SETTINGS,
 ): ModelSettings {
   const p = resp.profile;
+  const primaryApiType = p.provider.apiType || prev.apiType;
+  const primaryBaseUrl = p.provider.baseUrl || prev.baseUrl;
+  const primaryModel = p.provider.modelId || prev.primaryModel;
   const stageModels = { ...prev.stageModels };
   const stageEfforts = { ...prev.stageEfforts };
   const gateEfforts = { ...prev.gateEfforts };
+  const prevRoutes = prev.routeOverrides || createDefaultRouteOverrides();
+  const routeOverrides = createDefaultRouteOverrides();
+
+  routeOverrides.chat = hydrateSlotOverride(
+    p.chatSubagentProvider,
+    { apiType: primaryApiType, baseUrl: primaryBaseUrl },
+    resp.route_credentials?.chat,
+    prevRoutes.chat,
+  );
 
   for (const stg of STAGE_ORDER) {
     const ov = p.unitModelOverrides?.[stg];
-    stageModels[stg] = ov?.modelId || "";
     stageEfforts[stg] = sanitizeEffort(p.effortByUnit?.[stg], stageEfforts[stg]);
+    routeOverrides[stg] = hydrateSlotOverride(
+      ov,
+      { apiType: primaryApiType, baseUrl: primaryBaseUrl },
+      resp.route_credentials?.[stg],
+      prevRoutes[stg],
+    );
+    const rawModel = ov?.modelId || "";
+    stageModels[stg] = rawModel === primaryModel && routeOverrides[stg].usesCustomEndpoint ? "" : rawModel;
   }
   if (p.effortOverridesByRole) {
     for (const [k, v] of Object.entries(p.effortOverridesByRole)) {
@@ -73,19 +130,25 @@ export function profileResponseToSettings(
     }
   }
 
+  const chatModelFromProvider = p.chatSubagentProvider?.modelId || "";
+  const chatSubagentModel =
+    p.chatSubagentModel ||
+    (chatModelFromProvider && chatModelFromProvider !== primaryModel ? chatModelFromProvider : "");
+
   return {
     ...prev,
-    apiType: p.provider.apiType || prev.apiType,
-    baseUrl: p.provider.baseUrl || prev.baseUrl,
-    primaryModel: p.provider.modelId || prev.primaryModel,
+    apiType: primaryApiType,
+    baseUrl: primaryBaseUrl,
+    primaryModel,
     contextWindow: p.contextWindowPreset || prev.contextWindow,
     apiKeyMasked: resp.api_key_masked || "",
     apiKeyBound: Boolean(resp.api_key_bound),
-    chatSubagentModel: p.chatSubagentModel || "",
+    chatSubagentModel,
     chatSubagentEffort: sanitizeEffort(p.chatSubagentEffort, prev.chatSubagentEffort),
     stageModels,
     stageEfforts,
     gateEfforts,
+    routeOverrides,
   };
 }
 
@@ -93,18 +156,37 @@ export function settingsToBackendProfile(
   settings: ModelSettings,
   baseProfile?: BackendModelProfile | null,
 ): BackendModelProfile {
+  const routes = settings.routeOverrides || createDefaultRouteOverrides();
   const unitModelOverrides: Record<string, { id: string; apiType: ModelSettings["apiType"]; baseUrl: string; modelId: string }> = {};
   for (const stg of STAGE_ORDER) {
+    const ov = routes[stg];
     const modelId = (settings.stageModels[stg] || "").trim();
-    if (modelId) {
+    const customUrl = (ov?.baseUrl || "").trim();
+    const customApi = ov?.apiType || "";
+    if (modelId || customUrl || customApi) {
       unitModelOverrides[stg] = {
         id: stg.toLowerCase(),
-        apiType: settings.apiType,
-        baseUrl: settings.baseUrl,
-        modelId,
+        apiType: customApi || settings.apiType,
+        baseUrl: customUrl || settings.baseUrl,
+        modelId: modelId || settings.primaryModel,
       };
     }
   }
+
+  const chatOv = routes.chat;
+  const chatCustomUrl = (chatOv?.baseUrl || "").trim();
+  const chatCustomApi = chatOv?.apiType || "";
+  const chatModel = settings.chatSubagentModel.trim();
+  const chatSubagentProvider =
+    chatCustomUrl || chatCustomApi
+      ? {
+          id: "chat",
+          apiType: chatCustomApi || settings.apiType,
+          baseUrl: chatCustomUrl || settings.baseUrl,
+          modelId: chatModel || settings.primaryModel,
+          maxOutputTokens: baseProfile?.chatSubagentProvider?.maxOutputTokens ?? 32768,
+        }
+      : null;
 
   return {
     ...(baseProfile || {}),
@@ -122,8 +204,9 @@ export function settingsToBackendProfile(
     effortByUnit: { ...settings.stageEfforts },
     effortOverridesByRole: { ...settings.gateEfforts },
     unitModelOverrides,
-    chatSubagentModel: settings.chatSubagentModel.trim(),
+    chatSubagentModel: chatModel,
     chatSubagentEffort: settings.chatSubagentEffort,
+    chatSubagentProvider,
   };
 }
 

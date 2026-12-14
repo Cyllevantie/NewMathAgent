@@ -30,6 +30,8 @@ from core.contracts.schemas import (
     compute_stock_virtual_window,
 )
 
+from core.runner.provider_credentials import effective_slot_provider
+
 EngineMode = Literal["custom", "stock_fallback"]
 
 _BUILTIN_CACHE: dict[Path, tuple[float, dict[str, Any]]] = {}
@@ -393,7 +395,7 @@ def resolve_unit_route(
     builtin_path: Path | None = None,
 ) -> ResolvedUnitRoute:
     """Build the complete runtime provider, effort, window, and compaction route for a unit."""
-    provider = profile.unit_model_overrides.get(unit, profile.provider)
+    provider = effective_slot_provider(profile, unit)
     caps = resolve_model_capabilities(
         provider.model_id,
         api_type=provider.api_type,
@@ -453,8 +455,8 @@ def resolve_discussion_route(
     builtin_path: Path | None = None,
 ) -> ResolvedUnitRoute:
     """Resolve provider, effort, and compaction settings for the front-desk discussion sub-agent."""
-    provider = profile.provider.model_copy(deep=True)
-    chosen_model = str(model_override or profile.chat_subagent_model or "").strip()
+    provider = effective_slot_provider(profile, "chat")
+    chosen_model = str(model_override or "").strip()
     if chosen_model:
         provider.model_id = chosen_model
 

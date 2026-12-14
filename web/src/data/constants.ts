@@ -1,6 +1,7 @@
 /* Static configuration tables for stages, efforts, gate roles, model presets, themes, and contests. */
 
 import type {
+  ApiType,
   ContestMeta,
   DetachablePanelId,
   EffortOption,
@@ -8,9 +9,44 @@ import type {
   ModelSettings,
   PaletteId,
   PaletteMeta,
+  RouteProviderOverride,
+  RouteSlot,
   StageMeta,
   ThemeMeta,
 } from "../types/studio";
+
+export const API_TYPE_OPTIONS: Array<{ id: ApiType; label: string }> = [
+  { id: "anthropic-messages", label: "Anthropic Messages" },
+  { id: "openai-chat-completions", label: "OpenAI Chat Completions" },
+  { id: "openai-responses", label: "OpenAI Responses" },
+  { id: "google-generative-ai", label: "Google Generative AI" },
+  { id: "google-interactions", label: "Google Interactions" },
+];
+
+export const ROUTE_SLOTS: RouteSlot[] = ["chat", "U1", "U2", "U3", "U4", "U5"];
+
+export function createEmptyRouteOverride(): RouteProviderOverride {
+  return {
+    apiType: "",
+    baseUrl: "",
+    apiKeyMasked: "",
+    apiKeyBound: false,
+    usesCustomEndpoint: false,
+    fetchedModels: [],
+    connStatus: null,
+  };
+}
+
+export function createDefaultRouteOverrides(): Record<RouteSlot, RouteProviderOverride> {
+  return {
+    chat: createEmptyRouteOverride(),
+    U1: createEmptyRouteOverride(),
+    U2: createEmptyRouteOverride(),
+    U3: createEmptyRouteOverride(),
+    U4: createEmptyRouteOverride(),
+    U5: createEmptyRouteOverride(),
+  };
+}
 
 export const STAGES: StageMeta[] = [
   { id: "U1", num: "1", title: "审题定纲", recEffort: "medium" },
@@ -119,4 +155,5 @@ export const DEFAULT_MODEL_SETTINGS: ModelSettings = {
     "U5:judge_wave2": "high",
     "U5:layout": "low",
   },
+  routeOverrides: createDefaultRouteOverrides(),
 };

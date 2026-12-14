@@ -95,6 +95,73 @@ describe("profileResponseToSettings & settingsToBackendProfile", () => {
     assert.equal(back.unitModelOverrides.U2.modelId, "claude-opus-5.5");
     assert.equal(back.unitModelOverrides.U1, undefined);
   });
+
+  test("round-trips per-stage and chat-subagent custom Base URL, API protocol, and masked keys", () => {
+    const settings = adapters.profileResponseToSettings({
+      api_key_masked: "sk-p...11",
+      api_key_bound: true,
+      route_credentials: {
+        U1: { has_api_key: true, api_key_bound: true, api_key_masked: "sk-o...22", uses_custom_endpoint: true },
+        U2: { has_api_key: false, api_key_bound: false, api_key_masked: "", uses_custom_endpoint: false },
+        chat: { has_api_key: true, api_key_bound: true, api_key_masked: "sk-g...33", uses_custom_endpoint: true },
+      },
+      profile: {
+        schemaVersion: 1,
+        provider: {
+          id: "primary",
+          apiType: "anthropic-messages",
+          baseUrl: "https://anthropic.example",
+          modelId: "claude-sonnet-5",
+        },
+        contextWindowPreset: "500k",
+        effortPreset: "custom",
+        effortByUnit: { U1: "medium", U2: "high", U3: "high", U4: "medium", U5: "high" },
+        effortOverridesByRole: {},
+        unitModelOverrides: {
+          U1: {
+            id: "u1",
+            apiType: "openai-chat-completions",
+            baseUrl: "https://openai.example/v1",
+            modelId: "gpt-6.2-sol",
+          },
+          U2: {
+            id: "u2",
+            apiType: "anthropic-messages",
+            baseUrl: "https://anthropic.example",
+            modelId: "claude-opus-5.5",
+          },
+        },
+        chatSubagentModel: "gemini-4-neon",
+        chatSubagentEffort: "medium",
+        chatSubagentProvider: {
+          id: "chat",
+          apiType: "google-generative-ai",
+          baseUrl: "https://gemini.example/v1beta",
+          modelId: "gemini-4-neon",
+        },
+      },
+    });
+
+    assert.equal(settings.stageModels.U1, "gpt-6.2-sol");
+    assert.equal(settings.routeOverrides.U1.apiType, "openai-chat-completions");
+    assert.equal(settings.routeOverrides.U1.baseUrl, "https://openai.example/v1");
+    assert.equal(settings.routeOverrides.U1.apiKeyMasked, "sk-o...22");
+    assert.equal(settings.stageModels.U2, "claude-opus-5.5");
+    assert.equal(settings.routeOverrides.U2.baseUrl, "");
+    assert.equal(settings.routeOverrides.U2.apiType, "");
+    assert.equal(settings.routeOverrides.chat.baseUrl, "https://gemini.example/v1beta");
+    assert.equal(settings.routeOverrides.chat.apiType, "google-generative-ai");
+
+    const back = adapters.settingsToBackendProfile(settings);
+    assert.equal(back.unitModelOverrides.U1.baseUrl, "https://openai.example/v1");
+    assert.equal(back.unitModelOverrides.U1.apiType, "openai-chat-completions");
+    assert.equal(back.unitModelOverrides.U1.modelId, "gpt-6.2-sol");
+    assert.equal(back.unitModelOverrides.U2.baseUrl, "https://anthropic.example");
+    assert.equal(back.unitModelOverrides.U2.modelId, "claude-opus-5.5");
+    assert.equal(back.chatSubagentProvider?.baseUrl, "https://gemini.example/v1beta");
+    assert.equal(back.chatSubagentProvider?.apiType, "google-generative-ai");
+    assert.equal(back.chatSubagentProvider?.modelId, "gemini-4-neon");
+  });
 });
 
 describe("chatHistoryToMessages & workspaceMetaToWorkItem", () => {

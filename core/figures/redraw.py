@@ -88,7 +88,7 @@ def _edit_source(
     route = resolve_unit_route(profile, "U4", engine_mode=runner.engine_mode,
                                builtin_path=app_paths.builtin_provider_config)
     api_key = resolve_route_credential(
-        app_paths, profile, route.provider.api_type, route.provider.base_url, explicit_key=api_key,
+        app_paths, profile, route.provider.api_type, route.provider.base_url, explicit_key=api_key, route_slot="U4",
     )
     if not api_key:
         raise ValueError("U4 的 API Key 未绑定到当前 provider endpoint。")

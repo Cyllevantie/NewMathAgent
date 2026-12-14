@@ -12,7 +12,7 @@ import {
   type BackendModelProfile,
 } from "../api/client";
 import { DEFAULT_MODEL_SETTINGS, GATE_ROLES, STAGES } from "../data/constants";
-import type { ApiType, ConfirmMode, EffortLevel, ModelSettings, StageId } from "../types/studio";
+import type { ApiType, ConfirmMode, ConnStatusBadge, EffortLevel, ModelSettings, RouteSlot, StageId } from "../types/studio";
 
 function formatProviderError(raw: string, fallback = "请求接口失败"): string {
   const text = String(raw || "").trim();
@@ -113,11 +113,40 @@ export function useSettingsState(showToast: (msg: string) => void) {
     };
   }, []);
 
+  const patchSlotState = useCallback(
+    (
+      routeSlot: RouteSlot | undefined,
+      patch: { connStatus?: ConnStatusBadge | null; fetchedModels?: string[]; fetchedListOpen?: boolean },
+    ) => {
+      if (!routeSlot) {
+        setModelSettings((prev) => ({
+          ...prev,
+          ...(patch.connStatus !== undefined ? { connStatus: patch.connStatus } : {}),
+          ...(patch.fetchedModels !== undefined ? { fetchedModels: patch.fetchedModels } : {}),
+          ...(patch.fetchedListOpen !== undefined ? { fetchedListOpen: patch.fetchedListOpen } : {}),
+        }));
+        return;
+      }
+      setModelSettings((prev) => ({
+        ...prev,
+        routeOverrides: {
+          ...prev.routeOverrides,
+          [routeSlot]: {
+            ...prev.routeOverrides[routeSlot],
+            ...(patch.connStatus !== undefined ? { connStatus: patch.connStatus } : {}),
+            ...(patch.fetchedModels !== undefined ? { fetchedModels: patch.fetchedModels } : {}),
+          },
+        },
+      }));
+    },
+    [],
+  );
+
   const runConnectionTest = useCallback(
-    async (params: { baseUrl: string; apiType: ApiType; modelId: string; apiKey?: string }) => {
+    async (params: { baseUrl: string; apiType: ApiType; modelId: string; apiKey?: string; routeSlot?: RouteSlot }) => {
       const url = params.baseUrl.trim();
       if (!url) {
-        setModelSettings((prev) => ({ ...prev, connStatus: { cls: "badge-yellow", text: "请先填写请求地址" } }));
+        patchSlotState(params.routeSlot, { connStatus: { cls: "badge-yellow", text: "请先填写请求地址" } });
         showToast("请先填写请求地址 (Base URL)");
         return;
       }
@@ -128,38 +157,35 @@ export function useSettingsState(showToast: (msg: string) => void) {
           apiType: params.apiType,
           modelId: params.modelId.trim() || modelSettingsRef.current.primaryModel,
           apiKey: params.apiKey,
+          routeSlot: params.routeSlot,
         });
         const ms = Math.max(12, Math.round(performance.now() - started));
         if (res.ok) {
-          setModelSettings((prev) => ({ ...prev, connStatus: { cls: "badge-green", text: `✓ 连通正常 · ${ms}ms` } }));
+          patchSlotState(params.routeSlot, { connStatus: { cls: "badge-green", text: `✓ 连通正常 · ${ms}ms` } });
           showToast(`接口连通正常（${ms}ms）`);
         } else {
           const msg = formatProviderError(res.error || "", "连接校验未通过，请检查地址、密钥与模型 ID");
-          setModelSettings((prev) => ({
-            ...prev,
-            connStatus: { cls: "badge-yellow", text: msg },
-          }));
+          patchSlotState(params.routeSlot, { connStatus: { cls: "badge-yellow", text: msg } });
           showToast(msg);
         }
       } catch (err) {
         const msg = formatProviderError(err instanceof Error ? err.message : "", "无法连接到本地服务");
-        setModelSettings((prev) => ({ ...prev, connStatus: { cls: "badge-yellow", text: msg } }));
+        patchSlotState(params.routeSlot, { connStatus: { cls: "badge-yellow", text: msg } });
         showToast(msg);
       }
     },
-    [showToast],
+    [patchSlotState, showToast],
   );
 
   const runFetchModels = useCallback(
-    async (params: { baseUrl: string; apiType: ApiType; apiKey?: string }) => {
+    async (params: { baseUrl: string; apiType: ApiType; apiKey?: string; routeSlot?: RouteSlot }) => {
       const url = params.baseUrl.trim();
       if (!url) {
-        setModelSettings((prev) => ({
-          ...prev,
+        patchSlotState(params.routeSlot, {
           fetchedModels: [],
           fetchedListOpen: false,
           connStatus: { cls: "badge-yellow", text: "请先填写请求地址" },
-        }));
+        });
         showToast("请先填写请求地址 (Base URL)");
         return;
       }
@@ -168,48 +194,48 @@ export function useSettingsState(showToast: (msg: string) => void) {
           baseUrl: url,
           apiType: params.apiType,
           apiKey: params.apiKey,
+          routeSlot: params.routeSlot,
         });
         if (res.ok && res.models.length > 0) {
           const uniq = Array.from(new Set(res.models));
-          setModelSettings((prev) => ({
-            ...prev,
+          const curStatus = params.routeSlot
+            ? modelSettingsRef.current.routeOverrides[params.routeSlot]?.connStatus
+            : modelSettingsRef.current.connStatus;
+          patchSlotState(params.routeSlot, {
             fetchedModels: uniq,
             fetchedListOpen: true,
-            connStatus: prev.connStatus?.cls === "badge-green" ? prev.connStatus : null,
-          }));
+            connStatus: curStatus?.cls === "badge-green" ? curStatus : null,
+          });
           showToast(`已从接口获取 ${uniq.length} 个模型`);
           return;
         }
         if (res.ok) {
-          setModelSettings((prev) => ({
-            ...prev,
+          patchSlotState(params.routeSlot, {
             fetchedModels: [],
             fetchedListOpen: false,
             connStatus: { cls: "badge-yellow", text: "接口未返回可用模型" },
-          }));
+          });
           showToast("接口已响应但未返回可用模型，可手动输入模型 ID");
           return;
         }
         const msg = formatProviderError(res.error || "", "获取模型列表失败，请检查地址、协议与 API Key");
-        setModelSettings((prev) => ({
-          ...prev,
+        patchSlotState(params.routeSlot, {
           fetchedModels: [],
           fetchedListOpen: false,
           connStatus: { cls: "badge-yellow", text: msg },
-        }));
+        });
         showToast(`获取模型列表失败：${msg}`);
       } catch (err) {
         const msg = formatProviderError(err instanceof Error ? err.message : "", "获取模型列表失败");
-        setModelSettings((prev) => ({
-          ...prev,
+        patchSlotState(params.routeSlot, {
           fetchedModels: [],
           fetchedListOpen: false,
           connStatus: { cls: "badge-yellow", text: msg },
-        }));
+        });
         showToast(`获取模型列表失败：${msg}`);
       }
     },
-    [showToast],
+    [patchSlotState, showToast],
   );
 
   const toggleFetchedListOpen = useCallback(() => {
@@ -233,6 +259,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
       defaultConfirmMode: ConfirmMode;
       modelSettings: ModelSettings;
       apiKey?: string;
+      routeApiKeys?: Partial<Record<RouteSlot, string>>;
     }) => {
       const [studioResult, profileResult] = await Promise.allSettled([
         saveStudioSettings({
@@ -242,7 +269,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
         }),
         (async () => {
           const backendPayload = settingsToBackendProfile(payload.modelSettings, backendProfileRef.current);
-          return saveModelProfile(backendPayload, payload.apiKey);
+          return saveModelProfile(backendPayload, payload.apiKey, payload.routeApiKeys as Record<string, string> | undefined);
         })(),
       ]);
       if (studioResult.status === "rejected") {

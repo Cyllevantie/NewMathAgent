@@ -16,7 +16,10 @@ export function StageDetailPanel() {
   const active = activeWork.currentStage === stg && !done;
 
   const customModel = modelSettings.stageModels[stg];
+  const stageRoute = modelSettings.routeOverrides?.[stg];
   const effModel = customModel || modelSettings.primaryModel;
+  const effApiType = stageRoute?.apiType || modelSettings.apiType;
+  const hasCustomEndpoint = Boolean(stageRoute?.baseUrl || stageRoute?.usesCustomEndpoint);
   const effortId = modelSettings.stageEfforts[stg] || stgObj.recEffort;
   const effortObj = EFFORT_LEVELS.find((e) => e.id === effortId);
   const stageGates = GATE_ROLES.filter((g) => g.key.startsWith(`${stg}:`));
@@ -85,8 +88,13 @@ export function StageDetailPanel() {
           </div>
           <div className="stage-cfg-cell">
             <div className="stage-cfg-k">上下文 / 协议</div>
-            <div className="stage-cfg-v mono" style={{ fontSize: 12 }}>
-              {modelSettings.contextWindow.toUpperCase()} · {modelSettings.apiType}
+            <div className="stage-cfg-v mono" style={{ fontSize: 12 }} title={stageRoute?.baseUrl || modelSettings.baseUrl}>
+              {modelSettings.contextWindow.toUpperCase()} · {effApiType}
+              {hasCustomEndpoint && (
+                <span className="badge badge-brand" style={{ marginLeft: 6, fontSize: 10, padding: "1px 5px" }}>
+                  独立接口
+                </span>
+              )}
             </div>
           </div>
           <div className="stage-cfg-cell">

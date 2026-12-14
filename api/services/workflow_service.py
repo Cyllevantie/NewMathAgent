@@ -12,7 +12,11 @@ from fastapi import HTTPException
 
 from api.deps import corrupt_http_error as _corrupt_http_error
 from api.services.discussion_service import DiscussionService
-from api.services.provider_credentials import CredentialScopeError, read_profile_credential
+from api.services.provider_credentials import (
+    CredentialScopeError,
+    read_profile_credential,
+    read_profile_slot_credential,
+)
 from api.services.run_coordinator import ActiveOperation, ActiveRun, RunCoordinator
 from api.services.sse_hub import SSEHub
 from core.contracts.app_paths import AppPaths
@@ -135,6 +139,7 @@ class WorkflowService:
         self,
         project_id: str,
         *,
+        start_unit: str = "U1",
         cancel_event: threading.Event | None = None,
         ws_lock: WorkspaceRunLock | None = None,
         on_process_start: Callable[[int], None] | None = None,
@@ -142,7 +147,8 @@ class WorkflowService:
     ) -> OrchestratorEngine:
         ws = self.workspace_manager.workspace_paths(project_id)
         profile = self._load_profile()
-        api_key = read_profile_credential(self.app_paths, profile)
+        read_profile_slot_credential(self.app_paths, profile, start_unit, required=True)
+        api_key = read_profile_credential(self.app_paths, profile, required=False)
         engine_cls = self._engine_factory()
         return engine_cls(
             ws,
@@ -239,6 +245,7 @@ class WorkflowService:
                         return
                     engine = self._make_engine(
                         project_id,
+                        start_unit=start_unit,
                         cancel_event=cancel_event,
                         ws_lock=ws_lock,
                         on_process_start=lambda pid: self.coordinator.add_run_child_pid(active, pid),
@@ -544,7 +551,7 @@ class WorkflowService:
             ws = self.workspace_manager.workspace_paths(project_id)
             profile = self._load_profile()
             try:
-                api_key = read_profile_credential(self.app_paths, profile) if payload.get("instruction") else ""
+                api_key = read_profile_slot_credential(self.app_paths, profile, "U4") if payload.get("instruction") else ""
                 result = redraw_figure(
                     ws,
                     self.app_paths,

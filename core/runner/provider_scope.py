@@ -81,10 +81,13 @@ def require_provider_scope_match(
 
 
 def validate_profile_provider_routes(profile: object) -> None:
-    """Require every per-unit provider to use the primary credential endpoint."""
+    """Validate URL safety for primary, chat subagent, and all per-unit provider routes."""
     primary = getattr(profile, "provider")
-    overrides = getattr(profile, "unit_model_overrides")
+    validate_provider_url(primary.base_url)
+    chat_provider = getattr(profile, "chat_subagent_provider", None)
+    if chat_provider is not None and str(getattr(chat_provider, "base_url", "") or "").strip():
+        validate_provider_url(chat_provider.base_url)
+    overrides = getattr(profile, "unit_model_overrides") or {}
     for provider in overrides.values():
-        require_provider_scope_match(
-            primary.api_type, primary.base_url, provider.api_type, provider.base_url,
-        )
+        if str(getattr(provider, "base_url", "") or "").strip():
+            validate_provider_url(provider.base_url)

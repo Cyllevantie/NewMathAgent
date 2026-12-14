@@ -253,6 +253,7 @@ class ModelProfile(BaseModel):
     )
     chat_subagent_model: str = Field(default="", alias="chatSubagentModel")
     chat_subagent_effort: EffortLevel = Field(default="medium", alias="chatSubagentEffort")
+    chat_subagent_provider: ProviderConfig | None = Field(default=None, alias="chatSubagentProvider")
     compact: CompactUserSettings = Field(default_factory=CompactUserSettings)
     vision: VisionConfig = Field(default_factory=VisionConfig)
     proxy: ProxyConfig = Field(default_factory=ProxyConfig)

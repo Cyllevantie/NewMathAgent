@@ -1,4 +1,4 @@
-"""Persist profile and provider credentials with rollback on partial failure."""
+"""Persist profile and primary/per-route provider credentials with atomic rollback on partial failure."""
 
 from __future__ import annotations
 
@@ -6,15 +6,20 @@ import logging
 import stat
 import threading
 from pathlib import Path
+from typing import Mapping
 
 from api.services.env_store import read_secret_with_origin
 from api.services.provider_credentials import (
     API_KEY_NAME,
     API_SCOPE_NAME,
+    ROUTE_SLOTS,
     CredentialScopeError,
     credential_scope,
+    effective_slot_provider,
+    normalize_route_slot,
     profile_provider_scope,
-    save_provider_credential,
+    route_env_var_names,
+    save_route_credentials_batch,
 )
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile
@@ -40,8 +45,18 @@ def _restore(path: Path, snapshot: tuple[bytes, int] | None) -> None:
     atomic_write_bytes(path, content, mode=mode)
 
 
-def save_profile_transaction(paths: AppPaths, profile: ModelProfile, api_key: str = "") -> None:
-    """Save one profile/key update while preserving both previous files on failure."""
+def _slot_label(slot: str) -> str:
+    return "对话子代理" if slot == "chat" else f"阶段 {slot}"
+
+
+def save_profile_transaction(
+    paths: AppPaths,
+    profile: ModelProfile,
+    api_key: str = "",
+    *,
+    route_api_keys: Mapping[str, str] | None = None,
+) -> None:
+    """Save profile plus primary and per-route API keys while preserving previous files on failure."""
     with _PROFILE_LOCK:
         previous_profile = load_model_profile(paths)
         previous_key, saved_scope = read_secret_with_origin(API_KEY_NAME, API_SCOPE_NAME, paths)
@@ -59,15 +74,50 @@ def save_profile_transaction(paths: AppPaths, profile: ModelProfile, api_key: st
             raise CredentialScopeError("Stored API Key is not bound to the current profile. Enter and save it again.")
         if not api_key and prior_key_matches_profile and profile_provider_scope(profile) != profile_provider_scope(previous_profile):
             raise CredentialScopeError("Provider URL changed. Enter the API Key again before saving.")
+
+        normalized_route_keys: dict[str, str] = {}
+        for raw_slot, raw_val in (route_api_keys or {}).items():
+            cleaned = str(raw_val or "").strip()
+            if not cleaned:
+                continue
+            slot = normalize_route_slot(raw_slot)
+            if slot == "primary":
+                if not api_key:
+                    api_key = cleaned
+                continue
+            normalized_route_keys[slot] = cleaned
+
+        primary_scope = profile_provider_scope(profile)
+        cred_batch: dict[str, tuple[str, str, str]] = {}
+        if api_key:
+            cred_batch["primary"] = (profile.provider.api_type, profile.provider.base_url, api_key)
+
+        for slot in ROUTE_SLOTS:
+            if slot == "primary":
+                continue
+            prov = effective_slot_provider(profile, slot)
+            eff_scope = credential_scope(prov.api_type, prov.base_url)
+            supplied_slot_key = normalized_route_keys.get(slot, "")
+            if supplied_slot_key:
+                cred_batch[slot] = (prov.api_type, prov.base_url, supplied_slot_key)
+                continue
+            if eff_scope != primary_scope:
+                key_name, scope_name = route_env_var_names(slot)
+                existing_slot_key, existing_slot_scope = read_secret_with_origin(key_name, scope_name, paths)
+                if not (existing_slot_key and existing_slot_scope == eff_scope):
+                    raise CredentialScopeError(
+                        f"{_slot_label(slot)}配置了独立的请求地址或协议，请填写并保存对应的 API Key。"
+                    )
+
         profile_snapshot = _snapshot(paths.model_profile_file)
-        env_snapshot = _snapshot(paths.env_file) if api_key else None
+        env_snapshot = _snapshot(paths.env_file) if cred_batch else None
         try:
-            if api_key:
-                save_provider_credential(paths, profile.provider.api_type, profile.provider.base_url, api_key)
+            if cred_batch:
+                save_route_credentials_batch(paths, cred_batch)
             save_model_profile(profile, paths)
         except Exception:
             logger.exception("Profile transaction failed; restoring previous profile and .env snapshots")
-            if api_key:
+            if cred_batch:
                 _restore(paths.env_file, env_snapshot)
             _restore(paths.model_profile_file, profile_snapshot)
             raise

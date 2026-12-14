@@ -299,7 +299,7 @@ class OrchestratorEngine:
         try:
             route_key = resolve_route_credential(
                 self.app_paths, self.profile, route.provider.api_type, route.provider.base_url,
-                explicit_key=self.api_key,
+                explicit_key=self.api_key, route_slot=unit,
             )
         except StoredCredentialScopeError as exc:
             raise ValueError(str(exc)) from exc

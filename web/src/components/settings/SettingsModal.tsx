@@ -1,10 +1,44 @@
-/* Centered Settings modal covering output defaults, provider connection, model discovery, and stage/gate efforts. */
+/* Centered Settings modal covering output defaults, primary & per-route endpoints/keys, model discovery, and efforts. */
 
 import { useEffect, useState } from "react";
-import { DEFAULT_CONTESTS, EFFORT_LEVELS, GATE_ROLES, STAGES } from "../../data/constants";
+import {
+  API_TYPE_OPTIONS,
+  createEmptyRouteOverride,
+  DEFAULT_CONTESTS,
+  EFFORT_LEVELS,
+  GATE_ROLES,
+  ROUTE_SLOTS,
+  STAGES,
+} from "../../data/constants";
 import { useStudio } from "../../state/StudioContext";
-import type { ApiType, ConfirmMode, ContextWindowPreset, EffortLevel, ModelSettings } from "../../types/studio";
+import type {
+  ApiType,
+  ConfirmMode,
+  ContextWindowPreset,
+  EffortLevel,
+  ModelSettings,
+  RouteProviderOverride,
+  RouteSlot,
+} from "../../types/studio";
 import { ModelComboBox } from "../common/ModelComboBox";
+import { RouteEndpointDrawer } from "./RouteEndpointDrawer";
+
+function isSlotCustomized(
+  ov: RouteProviderOverride | undefined,
+  apiKeyDraft: string | undefined,
+  primaryApiType: ApiType,
+  primaryBaseUrl: string,
+): boolean {
+  if (!ov) return Boolean(apiKeyDraft?.trim());
+  const pNorm = primaryBaseUrl.trim().replace(/\/+$/, "");
+  const cNorm = ov.baseUrl.trim().replace(/\/+$/, "");
+  return Boolean(
+    (cNorm && cNorm !== pNorm) ||
+      (ov.apiType && ov.apiType !== primaryApiType) ||
+      ov.apiKeyBound ||
+      Boolean(apiKeyDraft?.trim()),
+  );
+}
 
 export function SettingsModal() {
   const {
@@ -28,8 +62,10 @@ export function SettingsModal() {
   const [mode, setMode] = useState<ConfirmMode>(defaultConfirmMode);
   const [draft, setDraft] = useState<ModelSettings>(modelSettings);
   const [apiKey, setApiKey] = useState("");
-  const [testing, setTesting] = useState(false);
-  const [fetching, setFetching] = useState(false);
+  const [routeApiKeys, setRouteApiKeys] = useState<Partial<Record<RouteSlot, string>>>({});
+  const [expandedSlots, setExpandedSlots] = useState<Partial<Record<RouteSlot, boolean>>>({});
+  const [testingSlot, setTestingSlot] = useState<"primary" | RouteSlot | null>(null);
+  const [fetchingSlot, setFetchingSlot] = useState<"primary" | RouteSlot | null>(null);
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -38,6 +74,8 @@ export function SettingsModal() {
     setMode(defaultConfirmMode);
     setDraft(modelSettings);
     setApiKey("");
+    setRouteApiKeys({});
+    setExpandedSlots({});
   }, [settingsOpen]);
 
   /* Keep directory field and async connection/fetched-model results in sync while modal stays open. */
@@ -47,14 +85,30 @@ export function SettingsModal() {
 
   useEffect(() => {
     if (!settingsOpen) return;
-    setDraft((prev) => ({
-      ...prev,
-      connStatus: modelSettings.connStatus,
-      fetchedModels: modelSettings.fetchedModels,
-      fetchedListOpen: modelSettings.fetchedListOpen,
-      apiKeyMasked: modelSettings.apiKeyMasked,
-      apiKeyBound: modelSettings.apiKeyBound,
-    }));
+    setDraft((prev) => {
+      const nextRoutes = { ...prev.routeOverrides };
+      for (const slot of ROUTE_SLOTS) {
+        const cur = prev.routeOverrides?.[slot] || createEmptyRouteOverride();
+        const incoming = modelSettings.routeOverrides?.[slot];
+        if (!incoming) continue;
+        nextRoutes[slot] = {
+          ...cur,
+          connStatus: incoming.connStatus,
+          fetchedModels: incoming.fetchedModels,
+          apiKeyMasked: incoming.apiKeyMasked,
+          apiKeyBound: incoming.apiKeyBound,
+        };
+      }
+      return {
+        ...prev,
+        connStatus: modelSettings.connStatus,
+        fetchedModels: modelSettings.fetchedModels,
+        fetchedListOpen: modelSettings.fetchedListOpen,
+        apiKeyMasked: modelSettings.apiKeyMasked,
+        apiKeyBound: modelSettings.apiKeyBound,
+        routeOverrides: nextRoutes,
+      };
+    });
   }, [
     settingsOpen,
     modelSettings.connStatus,
@@ -62,14 +116,32 @@ export function SettingsModal() {
     modelSettings.fetchedListOpen,
     modelSettings.apiKeyMasked,
     modelSettings.apiKeyBound,
+    modelSettings.routeOverrides,
   ]);
 
   if (!settingsOpen) return null;
 
   const inheritPh = `沿用主模型（${draft.primaryModel || modelSettings.primaryModel}）`;
 
-  const handleTest = async () => {
-    setTesting(true);
+  const updateRouteDraft = (slot: RouteSlot, patch: Partial<RouteProviderOverride>) => {
+    setDraft((prev) => ({
+      ...prev,
+      routeOverrides: {
+        ...prev.routeOverrides,
+        [slot]: {
+          ...(prev.routeOverrides?.[slot] || createEmptyRouteOverride()),
+          ...patch,
+        },
+      },
+    }));
+  };
+
+  const toggleSlotDrawer = (slot: RouteSlot) => {
+    setExpandedSlots((prev) => ({ ...prev, [slot]: !prev[slot] }));
+  };
+
+  const handleTestPrimary = async () => {
+    setTestingSlot("primary");
     try {
       await runConnectionTest({
         baseUrl: draft.baseUrl,
@@ -78,12 +150,12 @@ export function SettingsModal() {
         apiKey,
       });
     } finally {
-      setTesting(false);
+      setTestingSlot(null);
     }
   };
 
-  const handleFetch = async () => {
-    setFetching(true);
+  const handleFetchPrimary = async () => {
+    setFetchingSlot("primary");
     try {
       await runFetchModels({
         baseUrl: draft.baseUrl,
@@ -91,8 +163,56 @@ export function SettingsModal() {
         apiKey,
       });
     } finally {
-      setFetching(false);
+      setFetchingSlot(null);
     }
+  };
+
+  const handleTestSlot = async (slot: RouteSlot, slotModelId: string) => {
+    const ov = draft.routeOverrides?.[slot] || createEmptyRouteOverride();
+    const effBaseUrl = ov.baseUrl.trim() || draft.baseUrl;
+    const effApiType = ov.apiType || draft.apiType;
+    const effKey = (routeApiKeys[slot] || "").trim() || (effBaseUrl === draft.baseUrl && effApiType === draft.apiType ? apiKey : "");
+    setTestingSlot(slot);
+    try {
+      await runConnectionTest({
+        baseUrl: effBaseUrl,
+        apiType: effApiType,
+        modelId: slotModelId.trim() || draft.primaryModel,
+        apiKey: effKey,
+        routeSlot: slot,
+      });
+    } finally {
+      setTestingSlot(null);
+    }
+  };
+
+  const handleFetchSlot = async (slot: RouteSlot) => {
+    const ov = draft.routeOverrides?.[slot] || createEmptyRouteOverride();
+    const effBaseUrl = ov.baseUrl.trim() || draft.baseUrl;
+    const effApiType = ov.apiType || draft.apiType;
+    const effKey = (routeApiKeys[slot] || "").trim() || (effBaseUrl === draft.baseUrl && effApiType === draft.apiType ? apiKey : "");
+    setFetchingSlot(slot);
+    try {
+      await runFetchModels({
+        baseUrl: effBaseUrl,
+        apiType: effApiType,
+        apiKey: effKey,
+        routeSlot: slot,
+      });
+    } finally {
+      setFetchingSlot(null);
+    }
+  };
+
+  const handleResetSlotInherit = (slot: RouteSlot) => {
+    updateRouteDraft(slot, {
+      apiType: "",
+      baseUrl: "",
+      usesCustomEndpoint: false,
+      fetchedModels: [],
+      connStatus: null,
+    });
+    setRouteApiKeys((prev) => ({ ...prev, [slot]: "" }));
   };
 
   const handleSave = async () => {
@@ -106,8 +226,13 @@ export function SettingsModal() {
         baseUrl: draft.baseUrl.trim() || modelSettings.baseUrl,
       },
       apiKey,
+      routeApiKeys,
     });
   };
+
+  const chatOv = draft.routeOverrides?.chat || createEmptyRouteOverride();
+  const chatCustom = isSlotCustomized(chatOv, routeApiKeys.chat, draft.apiType, draft.baseUrl);
+  const chatComboModels = chatOv.fetchedModels.length > 0 ? chatOv.fetchedModels : draft.fetchedModels;
 
   return (
     <div
@@ -189,11 +314,21 @@ export function SettingsModal() {
                 )}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <button type="button" className="btn btn-sm" disabled={testing} onClick={() => void handleTest()}>
-                  {testing ? "检测中…" : "检测连通"}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={testingSlot === "primary"}
+                  onClick={() => void handleTestPrimary()}
+                >
+                  {testingSlot === "primary" ? "检测中…" : "检测连通"}
                 </button>
-                <button type="button" className="btn btn-sm" disabled={fetching} onClick={() => void handleFetch()}>
-                  {fetching ? "获取中…" : "获取模型列表"}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={fetchingSlot === "primary"}
+                  onClick={() => void handleFetchPrimary()}
+                >
+                  {fetchingSlot === "primary" ? "获取中…" : "获取模型列表"}
                 </button>
               </div>
             </div>
@@ -230,11 +365,11 @@ export function SettingsModal() {
                     }))
                   }
                 >
-                  <option value="anthropic-messages">Anthropic Messages</option>
-                  <option value="openai-chat-completions">OpenAI Chat Completions</option>
-                  <option value="openai-responses">OpenAI Responses</option>
-                  <option value="google-generative-ai">Google Generative AI</option>
-                  <option value="google-interactions">Google Interactions</option>
+                  {API_TYPE_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
@@ -301,37 +436,67 @@ export function SettingsModal() {
 
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 11 }}>
             <strong style={{ fontSize: 15 }}>3. 对话子代理默认配置（前置讨论）</strong>
-            <div className="stage-cfg-row">
-              <div>
-                <strong style={{ fontSize: 13 }}>对话子代理（按需 Fork）</strong>
-                <div className="muted" style={{ fontSize: 11 }}>
-                  推荐：沿用主模型 · medium
+            <div className="stage-cfg-card">
+              <div className="stage-cfg-row">
+                <div>
+                  <strong style={{ fontSize: 13 }}>对话子代理（按需 Fork）</strong>
+                  <div className="muted" style={{ fontSize: 11 }}>
+                    推荐：沿用主模型 · medium
+                  </div>
                 </div>
+                <ModelComboBox
+                  value={draft.chatSubagentModel}
+                  onChange={(v) => setDraft((p) => ({ ...p, chatSubagentModel: v }))}
+                  fetchedModels={chatComboModels}
+                  placeholder={inheritPh}
+                  allowInherit
+                />
+                <select
+                  className="select"
+                  value={draft.chatSubagentEffort}
+                  onChange={(e) => setDraft((p) => ({ ...p, chatSubagentEffort: e.target.value as EffortLevel }))}
+                >
+                  {EFFORT_LEVELS.map((lv) => (
+                    <option key={lv.id} value={lv.id}>
+                      {lv.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className={`btn btn-sm${chatCustom ? " btn-soft" : ""}`}
+                  title="为对话子代理单独配置 API 协议、请求地址与 API Key"
+                  onClick={() => toggleSlotDrawer("chat")}
+                >
+                  {chatCustom ? "独立接口 ✓" : "自定义接口"} {expandedSlots.chat ? "▴" : "▾"}
+                </button>
               </div>
-              <ModelComboBox
-                value={draft.chatSubagentModel}
-                onChange={(v) => setDraft((p) => ({ ...p, chatSubagentModel: v }))}
-                fetchedModels={draft.fetchedModels}
-                placeholder={inheritPh}
-                allowInherit
-              />
-              <select
-                className="select"
-                value={draft.chatSubagentEffort}
-                onChange={(e) => setDraft((p) => ({ ...p, chatSubagentEffort: e.target.value as EffortLevel }))}
-              >
-                {EFFORT_LEVELS.map((lv) => (
-                  <option key={lv.id} value={lv.id}>
-                    {lv.label}
-                  </option>
-                ))}
-              </select>
+              {expandedSlots.chat && (
+                <RouteEndpointDrawer
+                  slot="chat"
+                  primaryApiType={draft.apiType}
+                  primaryBaseUrl={draft.baseUrl}
+                  primaryModel={draft.primaryModel}
+                  slotModelId={draft.chatSubagentModel}
+                  override={chatOv}
+                  apiKeyDraft={routeApiKeys.chat || ""}
+                  testing={testingSlot === "chat"}
+                  fetching={fetchingSlot === "chat"}
+                  onChangeApiType={(apiType) => updateRouteDraft("chat", { apiType, fetchedModels: [], connStatus: null })}
+                  onChangeBaseUrl={(baseUrl) => updateRouteDraft("chat", { baseUrl, fetchedModels: [], connStatus: null })}
+                  onChangeApiKey={(val) => setRouteApiKeys((prev) => ({ ...prev, chat: val }))}
+                  onSelectModel={(m) => setDraft((p) => ({ ...p, chatSubagentModel: m }))}
+                  onResetInherit={() => handleResetSlotInherit("chat")}
+                  onTest={() => void handleTestSlot("chat", draft.chatSubagentModel)}
+                  onFetchModels={() => void handleFetchSlot("chat")}
+                />
+              )}
             </div>
           </div>
 
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 11 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-              <strong style={{ fontSize: 15 }}>4. 分阶段默认模型与推理复杂度（U1–U5）</strong>
+              <strong style={{ fontSize: 15 }}>4. 分阶段默认模型、独立接口与推理复杂度（U1–U5）</strong>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -347,44 +512,81 @@ export function SettingsModal() {
                 恢复推荐值
               </button>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-              {STAGES.map((s) => (
-                <div key={s.id} className="stage-cfg-row">
-                  <div>
-                    <strong style={{ fontSize: 13 }}>
-                      {s.num} {s.title} ({s.id})
-                    </strong>
-                    <div className="muted" style={{ fontSize: 11 }}>
-                      推荐强度：{recommendedUnitEfforts[s.id] || s.recEffort}
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {STAGES.map((s) => {
+                const ov = draft.routeOverrides?.[s.id] || createEmptyRouteOverride();
+                const customized = isSlotCustomized(ov, routeApiKeys[s.id], draft.apiType, draft.baseUrl);
+                const comboModels = ov.fetchedModels.length > 0 ? ov.fetchedModels : draft.fetchedModels;
+                return (
+                  <div key={s.id} className="stage-cfg-card">
+                    <div className="stage-cfg-row">
+                      <div>
+                        <strong style={{ fontSize: 13 }}>
+                          {s.num} {s.title} ({s.id})
+                        </strong>
+                        <div className="muted" style={{ fontSize: 11 }}>
+                          推荐强度：{recommendedUnitEfforts[s.id] || s.recEffort}
+                        </div>
+                      </div>
+                      <ModelComboBox
+                        value={draft.stageModels[s.id] || ""}
+                        onChange={(v) =>
+                          setDraft((p) => ({ ...p, stageModels: { ...p.stageModels, [s.id]: v } }))
+                        }
+                        fetchedModels={comboModels}
+                        placeholder={inheritPh}
+                        allowInherit
+                      />
+                      <select
+                        className="select"
+                        value={draft.stageEfforts[s.id] || s.recEffort}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            stageEfforts: { ...p.stageEfforts, [s.id]: e.target.value as EffortLevel },
+                          }))
+                        }
+                      >
+                        {EFFORT_LEVELS.map((lv) => (
+                          <option key={lv.id} value={lv.id}>
+                            {lv.label}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className={`btn btn-sm${customized ? " btn-soft" : ""}`}
+                        title={`为阶段 ${s.id} 单独配置 API 协议、请求地址与 API Key`}
+                        onClick={() => toggleSlotDrawer(s.id)}
+                      >
+                        {customized ? "独立接口 ✓" : "自定义接口"} {expandedSlots[s.id] ? "▴" : "▾"}
+                      </button>
                     </div>
+                    {expandedSlots[s.id] && (
+                      <RouteEndpointDrawer
+                        slot={s.id}
+                        primaryApiType={draft.apiType}
+                        primaryBaseUrl={draft.baseUrl}
+                        primaryModel={draft.primaryModel}
+                        slotModelId={draft.stageModels[s.id] || ""}
+                        override={ov}
+                        apiKeyDraft={routeApiKeys[s.id] || ""}
+                        testing={testingSlot === s.id}
+                        fetching={fetchingSlot === s.id}
+                        onChangeApiType={(apiType) => updateRouteDraft(s.id, { apiType, fetchedModels: [], connStatus: null })}
+                        onChangeBaseUrl={(baseUrl) => updateRouteDraft(s.id, { baseUrl, fetchedModels: [], connStatus: null })}
+                        onChangeApiKey={(val) => setRouteApiKeys((prev) => ({ ...prev, [s.id]: val }))}
+                        onSelectModel={(m) =>
+                          setDraft((p) => ({ ...p, stageModels: { ...p.stageModels, [s.id]: m } }))
+                        }
+                        onResetInherit={() => handleResetSlotInherit(s.id)}
+                        onTest={() => void handleTestSlot(s.id, draft.stageModels[s.id] || "")}
+                        onFetchModels={() => void handleFetchSlot(s.id)}
+                      />
+                    )}
                   </div>
-                  <ModelComboBox
-                    value={draft.stageModels[s.id] || ""}
-                    onChange={(v) =>
-                      setDraft((p) => ({ ...p, stageModels: { ...p.stageModels, [s.id]: v } }))
-                    }
-                    fetchedModels={draft.fetchedModels}
-                    placeholder={inheritPh}
-                    allowInherit
-                  />
-                  <select
-                    className="select"
-                    value={draft.stageEfforts[s.id] || s.recEffort}
-                    onChange={(e) =>
-                      setDraft((p) => ({
-                        ...p,
-                        stageEfforts: { ...p.stageEfforts, [s.id]: e.target.value as EffortLevel },
-                      }))
-                    }
-                  >
-                    {EFFORT_LEVELS.map((lv) => (
-                      <option key={lv.id} value={lv.id}>
-                        {lv.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
