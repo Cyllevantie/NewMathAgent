@@ -48,7 +48,7 @@ def capture():
 def _expected(root, stage):
     root, sid = Path(root), stage.get("id")
     gate = bool(stage.get("gate")) or sid == "analysis"
-    from lib.problem_contract.core import CHECK_STAGES
+    from lib.problem_contract.common import CHECK_STAGES
 
     declarations = {
         # ⑮ 的机械地板已不再跑这三项（内容判据前移）；期望表必须跟地板一起搬，

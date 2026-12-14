@@ -20,6 +20,23 @@ from lib.utils.atomic_write import atomic_write_bytes
 # 不再嵌套调用（但留着它，将来谁在锁内再调一次不会自己死锁）。
 _MANIFEST_LOCK = threading.RLock()
 
+ROBUSTNESS_OUTPUTS = "reports/ROBUSTNESS_OUTPUTS.json"
+ROBUSTNESS_EVIDENCE = "reports/ROBUSTNESS_EVIDENCE.json"
+ROBUSTNESS_CLAIMS = "reports/CLAIMS.json"
+DATA_FREEZE_REL = "reports/DATA_FREEZE.json"
+
+
+def source_references(document):
+    """Find explicit robustness source references in a figure declaration."""
+    if isinstance(document, dict):
+        if document.get("source_type") == "robustness":
+            yield document
+        for value in document.values():
+            yield from source_references(value)
+    elif isinstance(document, list):
+        for value in document:
+            yield from source_references(value)
+
 
 def path_in(root, rel):
     root = Path(root).resolve()

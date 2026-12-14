@@ -1,8 +1,7 @@
-/* Interactive local directory picker modal backed by /api/studio/dirs with offline fallback. */
+/* Interactive local directory picker modal backed by /api/studio/dirs without fake path fallbacks. */
 
 import { useCallback, useEffect, useState } from "react";
-import { browseLocalDirs, type BackendDirBrowseResponse } from "../../api/client";
-import { SAMPLE_DIRS } from "../../data/constants";
+import { ApiHttpError, browseLocalDirs, type BackendDirBrowseResponse } from "../../api/client";
 import { useStudio } from "../../state/StudioContext";
 
 export function DirPickerModal() {
@@ -20,8 +19,13 @@ export function DirPickerModal() {
       setData(res);
       setOffline(false);
     } catch (err) {
-      setOffline(true);
-      setError(err instanceof Error ? err.message : null);
+      if (err instanceof ApiHttpError) {
+        setOffline(false);
+        setError(err.message || `无法访问该目录（HTTP ${err.status}）`);
+      } else {
+        setOffline(true);
+        setError(err instanceof Error ? err.message : "无法连接到本地目录浏览服务");
+      }
     } finally {
       setLoading(false);
     }
@@ -30,15 +34,14 @@ export function DirPickerModal() {
   useEffect(() => {
     if (!dirPickerTarget) return;
     const seedPath = dirPickerTarget === "new" ? newOutputDir : defaultOutputDir;
-    loadDir(seedPath || "");
+    void loadDir(seedPath || "");
   }, [dirPickerTarget, defaultOutputDir, newOutputDir, loadDir]);
 
   if (!dirPickerTarget) return null;
 
   return (
     <div
-      className="modal-backdrop"
-      style={{ zIndex: 170 }}
+      className="modal-backdrop dir-picker-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label="选择本地产物目录"
@@ -54,31 +57,54 @@ export function DirPickerModal() {
           </button>
         </div>
 
-        {offline || !data ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {error && (
-              <div className="muted" style={{ fontSize: 11.5, marginBottom: 4 }}>
-                当前未连接本地目录服务，已展示常用示例路径：
-              </div>
-            )}
-            {SAMPLE_DIRS.map((dir) => (
-              <button
-                key={dir}
-                type="button"
-                className="btn"
-                style={{ justifyContent: "flex-start" }}
-                onClick={() => pickDirectory(dir)}
-              >
-                <span>📁</span>
-                <span className="mono">{dir}</span>
+        {error && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              padding: "8px 10px",
+              marginBottom: 8,
+              borderRadius: "var(--radius-sm)",
+              border: "1px solid var(--yellow-border)",
+              background: "var(--yellow-soft)",
+              color: "var(--yellow)",
+              fontSize: 12,
+            }}
+          >
+            <span>{error}</span>
+            {!offline && (
+              <button type="button" className="btn btn-sm" disabled={loading} onClick={() => void loadDir("")}>
+                回到默认目录
               </button>
-            ))}
+            )}
+          </div>
+        )}
+
+        {offline || !data ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "10px 0" }}>
+            <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+              {offline
+                ? "当前无法连接到本地目录浏览服务，请确认后端服务已启动，或直接在输入框中手动填写目标目录路径。"
+                : loading
+                  ? "正在加载本地目录列表…"
+                  : "未能读取目录，可点击重试或回到默认目录。"}
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <button type="button" className="btn btn-sm" disabled={loading} onClick={() => void loadDir("")}>
+                重试
+              </button>
+              <button type="button" className="btn btn-sm" onClick={closeDirPicker}>
+                关闭
+              </button>
+            </div>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
               {data.parent && (
-                <button type="button" className="btn btn-sm" disabled={loading} onClick={() => loadDir(data.parent)}>
+                <button type="button" className="btn btn-sm" disabled={loading} onClick={() => void loadDir(data.parent)}>
                   ⬆ 上一级
                 </button>
               )}
@@ -86,7 +112,7 @@ export function DirPickerModal() {
                 type="button"
                 className="btn btn-sm"
                 disabled={loading}
-                onClick={() => loadDir(data.workspaces_dir)}
+                onClick={() => void loadDir(data.workspaces_dir)}
               >
                 工作区目录
               </button>
@@ -97,7 +123,7 @@ export function DirPickerModal() {
                   className="btn btn-sm mono"
                   style={{ padding: "3px 7px", fontSize: 11 }}
                   disabled={loading}
-                  onClick={() => loadDir(drv)}
+                  onClick={() => void loadDir(drv)}
                 >
                   {drv}
                 </button>
@@ -143,7 +169,7 @@ export function DirPickerModal() {
                     type="button"
                     className="btn"
                     style={{ justifyContent: "flex-start", padding: "6px 10px" }}
-                    onClick={() => loadDir(d.path)}
+                    onClick={() => void loadDir(d.path)}
                   >
                     <span>📁</span>
                     <span className="truncate">{d.name}</span>

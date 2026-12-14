@@ -14,6 +14,11 @@ from pathlib import Path
 
 _ID = re.compile(r"^[a-z][a-z0-9_.-]{1,63}$")
 BOUND_KINDS = ("mathematical", "feasible", "numerical", "empirical")
+STAGES = ("code", "audit", "robustness", "drawio", "figreview", "write",
+          "format", "cross", "verify", "all")
+PAPER_STAGES = {"write", "format", "cross", "verify", "all"}
+CHECK_STAGES = {"code", "audit", "robustness", "drawio", "figreview", "write",
+                "format", "cross", "verify", "all"}
 
 
 def read_json(root: Path, rel: str):

@@ -11,7 +11,6 @@ from starlette.responses import JSONResponse
 from core.runner.provider_scope import (
     is_loopback_host,
     provider_endpoint_scope,
-    provider_origin,
     validate_provider_url,
 )
 
@@ -86,23 +85,6 @@ def require_loopback_bind(host: str) -> str:
     if not is_loopback_host(value):
         raise ValueError("The local application server may bind to loopback addresses only.")
     return value[1:-1] if value.startswith("[") and value.endswith("]") else value
-
-
-def provider_origins_match(first: str, second: str) -> bool:
-    """Compare providers by normalized scheme, host, and port."""
-    return provider_origin(first) == provider_origin(second)
-
-
-def provider_endpoint_matches(first: str, second: str) -> bool:
-    """Compare full provider scopes, including protocol and base path."""
-    return provider_endpoint_scope(first) == provider_endpoint_scope(second)
-
-
-def validate_provider_key_scope(base_url: str, marker: str, api_type: str) -> None:
-    """Reject an unbound key or an endpoint that differs from its saved scope."""
-    expected = f"{api_type}|{provider_endpoint_scope(base_url)}"
-    if not marker or marker != expected:
-        raise ValueError("Saved API key is not bound to this provider endpoint. Enter it again and save the settings.")
 
 
 def is_local_host_header(value: str, service_port: int | None = None) -> bool:

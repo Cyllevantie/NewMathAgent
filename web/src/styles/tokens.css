@@ -55,6 +55,18 @@ html[data-theme="ivory"] {
   --motion-pill-bg: var(--brand-soft);
   --motion-pill-border: var(--brand-border);
   --motion-pill-shadow: 0 2px 8px rgba(29, 78, 216, 0.12);
+
+  --z-floating: 80;
+  --z-select-pill: 110;
+  --z-popover: 130;
+  --z-revise-popover: 150;
+  --z-settings-modal: 155;
+  --z-modal: 160;
+  --z-dir-picker: 170;
+  --z-confirm-modal: 175;
+  --z-combo-menu: 190;
+  --z-drag-ghost: 200;
+  --z-toast: 210;
 }
 
 html[data-theme="dark"] {

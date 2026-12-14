@@ -12,7 +12,7 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parents[2]
 if str(PROJECT) not in sys.path:
     sys.path.insert(0, str(PROJECT))
-from lib.visualization.robustness_source import FREEZE as FREEZE_REL, source_references
+from lib.visualization.evidence import DATA_FREEZE_REL as FREEZE_REL, source_references
 SECTIONS = ("source_hash", "derived_contract", "transform_code",
             "robustness_outputs", "robustness_evidence")
 

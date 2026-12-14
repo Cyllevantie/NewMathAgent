@@ -18,16 +18,21 @@ from pathlib import Path
 from lib.check_coverage import record_many, row
 
 from .checks import run
-from .common import BOUND_KINDS, issue, norm, read_json, read_text, valid_id
+from .common import (
+    BOUND_KINDS,
+    CHECK_STAGES,
+    PAPER_STAGES,
+    STAGES,
+    issue,
+    norm,
+    read_json,
+    read_text,
+    valid_id,
+)
 from .semantics import declared_features, run_v2
 
 CONTRACT_REL = "reports/PROBLEM_CONTRACT.json"
 ENABLED_REL = "config/problem_contract.json"
-STAGES = ("code", "audit", "robustness", "drawio", "figreview", "write",
-          "format", "cross", "verify", "all")
-PAPER_STAGES = {"write", "format", "cross", "verify", "all"}
-CHECK_STAGES = {"code", "audit", "robustness", "drawio", "figreview", "write",
-                "format", "cross", "verify", "all"}
 FAMILIES = ("coordinates", "events", "delivery", "claims", "physical",
             "figures", "benchmarks", "red_team")
 SYSTEMS = {"physical", "material", "index", "normalized", "other"}

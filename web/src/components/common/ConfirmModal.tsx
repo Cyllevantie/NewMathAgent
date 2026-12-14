@@ -8,8 +8,7 @@ export function ConfirmModal() {
 
   return (
     <div
-      className="modal-backdrop"
-      style={{ zIndex: 175 }}
+      className="modal-backdrop confirm-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={confirmDialog.title}

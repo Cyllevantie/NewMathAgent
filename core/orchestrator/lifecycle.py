@@ -7,7 +7,7 @@ import os
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterable
+from typing import Any, Iterable, Protocol
 
 from core.context.digest import load_unit_digest
 from core.context.handoff import build_handoff_packet, save_handoff_packet
@@ -23,10 +23,37 @@ from core.runner.zcode_runner import TurnResult
 from lib import publication
 from lib.publication import layout_review
 
-if TYPE_CHECKING:
-    from core.orchestrator.engine import OrchestratorEngine
-
 logger = logging.getLogger(__name__)
+
+
+class UnitExecutionHost(Protocol):
+    """Minimal orchestrator host contract consumed by UnitExecution."""
+
+    ws: Any
+    project_id: str
+    api_key: str
+    ledger: Any
+    guard: Any
+    judges: Any
+    sessions: Any
+    _run_id: str
+
+    def is_cancelled(self) -> bool: ...
+    def _check_cancelled(self) -> None: ...
+    def _emit(self, event_type: str, payload: dict[str, Any]) -> None: ...
+    def _compute_input_hash(self, unit: UnitId, scope: list[str] | None, instruction: str = "") -> str: ...
+    def _protected_paths(self, unit: UnitId, locked_paths: Iterable[str]) -> list[str]: ...
+    def _load_skill_text(self, unit: UnitId) -> str: ...
+    def _load_contest_guide(self, unit: UnitId) -> str: ...
+    def _load_decisions(self) -> list[Any]: ...
+    def _execute_turn(self, **kwargs: Any) -> TurnResult: ...
+    def _invoke_gate(self, unit: UnitId, *, phase: str | None = None) -> MechanicalGateResult: ...
+    def _mechanical_to_ticket(
+        self, unit: UnitId, gate: MechanicalGateResult, violations: list[str], attempt: int
+    ) -> RepairTicket: ...
+    def _run_repair_turn(self, **kwargs: Any) -> TurnResult: ...
+    def _package_deliverables_zero_token(self) -> dict[str, Any]: ...
+    def _finalize_unit(self, unit: UnitId, **kwargs: Any) -> str: ...
 
 
 @dataclass
@@ -45,7 +72,7 @@ class UnitExecutionResult:
 class UnitExecution:
     """Keep transient state local to one attempt and publish its final ledger entry."""
 
-    def __init__(self, engine: OrchestratorEngine, unit: UnitId, confirm_mode: ConfirmMode,
+    def __init__(self, engine: UnitExecutionHost, unit: UnitId, confirm_mode: ConfirmMode,
                  scope: list[str] | None, instruction: str, skip_ai: bool) -> None:
         self.engine = engine
         self.ws = engine.ws

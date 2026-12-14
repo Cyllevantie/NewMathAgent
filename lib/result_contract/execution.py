@@ -112,7 +112,7 @@ def _rows(root, declaration, time_mode):
 
 
 def _definition(root, spec):
-    from .core import read
+    from .primitives import read
 
     design = spec.get("experiment")
     if (not isinstance(design, dict) or type(design.get("schema_version")) is not int
@@ -209,7 +209,7 @@ def _expand(root, arguments, materialized, parameters, spec):
 
 def execute(root, spec_path="results/metric-spec.json", *, registry_path="results/registry.json"):
     """Provide measured partitions/parameters to producer and evaluator, then publish one receipt."""
-    from .core import build, metrics, read, snapshot, validate
+    from .primitives import build, metrics, read, snapshot, validate
     from lib.visualization.evidence import write_json
 
     root = Path(root).resolve()
@@ -303,7 +303,7 @@ def execute(root, spec_path="results/metric-spec.json", *, registry_path="result
 
 
 def _verify(root, spec, registry):
-    from .core import check_rows, metrics, snapshot
+    from .primitives import check_rows, metrics, snapshot
 
     receipt = registry.get("execution")
     if (not isinstance(receipt, dict) or type(receipt.get("schema_version")) is not int
@@ -380,7 +380,7 @@ def _verify(root, spec, registry):
 
 
 def _compare(root, spec, registry):
-    from .core import read
+    from .primitives import read
 
     comparison = spec["experiment"].get("comparison")
     if not comparison:
@@ -448,7 +448,7 @@ def _compare(root, spec, registry):
 
 def execution_report(root, *, spec=None, registry=None):
     """Report execution coverage; source authenticity remains a domain review obligation."""
-    from .core import read
+    from .primitives import read
 
     root = Path(root).resolve()
     try:
@@ -495,7 +495,7 @@ def execution_report(root, *, spec=None, registry=None):
 
 def execution_enabled(root):
     """Let an explicit experiment require coverage even without the optional legacy switch."""
-    from .core import read
+    from .primitives import read
 
     root = Path(root)
     candidates = ["results/metric-spec.json"]

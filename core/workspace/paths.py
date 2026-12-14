@@ -51,10 +51,6 @@ class WorkspacePaths:
         return self.meta_dir / "decisions.json"
 
     @property
-    def decision_ledger_jsonl(self) -> Path:
-        return self.meta_dir / "decision_ledger.jsonl"
-
-    @property
     def pin_anchors_json(self) -> Path:
         return self.meta_dir / "pin_anchors.json"
 

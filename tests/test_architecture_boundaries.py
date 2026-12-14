@@ -90,3 +90,80 @@ def test_no_handrolled_json_tmp_os_replace_in_core_or_api() -> None:
                 offenders.append(rel)
     assert offenders == [], "Unexpected direct os.replace() outside canonical atomic_write:\n" + "\n".join(offenders)
 
+
+def test_no_python_import_cycles() -> None:
+    """Ensure the static Python module import graph across lib/core/api/runtime is acyclic."""
+    mod_files: dict[str, Path] = {}
+    for layer in ("lib", "core", "api", "runtime"):
+        for py_file in sorted((ROOT / layer).rglob("*.py")):
+            rel = py_file.relative_to(ROOT).with_suffix("")
+            parts = list(rel.parts)
+            if parts[-1] == "__init__":
+                parts = parts[:-1]
+            mod_files[".".join(parts)] = py_file
+
+    graph: dict[str, set[str]] = {m: set() for m in mod_files}
+    for mod, path in mod_files.items():
+        pkg_parts = mod.split(".") if path.name == "__init__.py" else mod.split(".")[:-1]
+        tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+        for node in ast.walk(tree):
+            targets: list[str] = []
+            if isinstance(node, ast.Import):
+                targets = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                if node.level > 0:
+                    up = node.level - 1
+                    base = pkg_parts[: len(pkg_parts) - up] if up <= len(pkg_parts) else []
+                    prefix = ".".join(base)
+                    if node.module:
+                        targets.append(f"{prefix}.{node.module}" if prefix else node.module)
+                    else:
+                        for alias in node.names:
+                            targets.append(f"{prefix}.{alias.name}" if prefix else alias.name)
+                elif node.module:
+                    targets.append(node.module)
+            for target in targets:
+                cur = target
+                while cur:
+                    if cur in mod_files and cur != mod:
+                        graph[mod].add(cur)
+                        break
+                    cur = cur.rsplit(".", 1)[0] if "." in cur else ""
+
+    index = 0
+    indices: dict[str, int] = {}
+    lowlink: dict[str, int] = {}
+    stack: list[str] = []
+    on_stack: set[str] = set()
+    cycles: list[list[str]] = []
+
+    def strongconnect(v: str) -> None:
+        nonlocal index
+        indices[v] = lowlink[v] = index
+        index += 1
+        stack.append(v)
+        on_stack.add(v)
+        for w in sorted(graph[v]):
+            if w not in indices:
+                strongconnect(w)
+                lowlink[v] = min(lowlink[v], lowlink[w])
+            elif w in on_stack:
+                lowlink[v] = min(lowlink[v], indices[w])
+        if lowlink[v] == indices[v]:
+            comp: list[str] = []
+            while True:
+                w = stack.pop()
+                on_stack.remove(w)
+                comp.append(w)
+                if w == v:
+                    break
+            if len(comp) > 1:
+                cycles.append(sorted(comp))
+
+    for mod in sorted(graph):
+        if mod not in indices:
+            strongconnect(mod)
+
+    assert cycles == [], "Python import cycles detected:\n" + "\n".join(" <-> ".join(c) for c in cycles)
+
+

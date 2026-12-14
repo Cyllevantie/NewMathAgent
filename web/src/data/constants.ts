@@ -76,12 +76,6 @@ export const PANEL_LABELS: Record<DetachablePanelId, string> = {
   atlas: "❖ 图集",
 };
 
-export const SAMPLE_DIRS: string[] = [
-  "D:\\MathModeling\\Outputs",
-  "C:\\Users\\Documents\\MathAgent_Works",
-  "E:\\Competitions\\2026_Submissions",
-];
-
 export const LIVE_LOG_POOL: string[] = [
   "校验节点功率平衡约束，最大残差 1.2e-7，满足精度要求",
   "采样极端台风风速场景 #42 / 100，计算储能备用裕度",
