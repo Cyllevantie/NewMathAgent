@@ -14,7 +14,7 @@ import anyio
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 
-from api.services.sse_hub import SSEHub
+from api.deps import require_workspace, sse_hub as _hub, workspace_manager as _manager
 from core.context.digest import load_unit_digest
 from core.context.telemetry import TelemetryStore, build_cache_panel_payload
 from core.contracts.schemas import ConfirmMode, DecisionsLedger, WorkspaceCategory
@@ -25,14 +25,6 @@ from lib.utils.safe_walk import walk_files
 from lib.utils.upload_guard import MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, UploadRejected
 
 router = APIRouter(tags=["workspaces"])
-
-
-def _manager(request: Request) -> WorkspaceManager:
-    return request.app.state.workspace_manager
-
-
-def _hub(request: Request) -> SSEHub:
-    return request.app.state.sse_hub
 
 
 def _telemetry_badge(manager: WorkspaceManager, project_id: str) -> dict[str, Any]:
@@ -231,13 +223,7 @@ async def import_workspace_zip(
 @router.get("/api/workspaces/{project_id}")
 def get_workspace_detail(project_id: str, request: Request) -> dict[str, Any]:
     """Return workspace metadata, raw-data lock verification, unit digests, and telemetry summary."""
-    manager = _manager(request)
-    try:
-        meta = manager.get_workspace(project_id)
-    except (FileNotFoundError, ValueError) as exc:
-        raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
-
-    ws = manager.workspace_paths(project_id)
+    manager, ws, meta = require_workspace(request, project_id)
     integrity = manager.verify_raw_data_integrity(project_id)
     digests = {u: load_unit_digest(ws, u) for u in ("U1", "U2", "U3", "U4", "U5")}
     decisions: dict[str, Any] = {"entries": []}
@@ -291,13 +277,7 @@ def delete_workspace(project_id: str, request: Request) -> dict[str, Any]:
 @router.get("/api/workspaces/{project_id}/artifacts")
 def list_workspace_artifacts(project_id: str, request: Request) -> dict[str, Any]:
     """List flat deliverables under 产物/ grouped by top-level folder."""
-    manager = _manager(request)
-    try:
-        meta = manager.get_workspace(project_id)
-    except (FileNotFoundError, ValueError) as exc:
-        raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
-
-    ws = manager.workspace_paths(project_id)
+    _, ws, meta = require_workspace(request, project_id)
     mode = meta.contest_profile.ai_statement_mode if meta.contest_profile else "in_paper"
     has_ai_dir = requires_standalone_ai_statement_dir(mode)
     folders = ["论文", "原始数据", "支持材料", "其他"]
@@ -327,13 +307,7 @@ def download_workspace_artifact(
     inline: bool = Query(default=False),
 ) -> FileResponse:
     """Download or preview one file strictly within the workspace's 产物/ directory."""
-    manager = _manager(request)
-    try:
-        manager.get_workspace(project_id)
-    except (FileNotFoundError, ValueError) as exc:
-        raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
-
-    ws = manager.workspace_paths(project_id)
+    _, ws, _ = require_workspace(request, project_id)
     try:
         target = ws.ensure_within_dir(path, ws.deliverables_dir)
     except WorkspacePathViolationError as exc:
@@ -354,13 +328,7 @@ def download_workspace_artifact(
 @router.get("/api/workspaces/{project_id}/export")
 def export_workspace_artifacts_zip(project_id: str, request: Request) -> StreamingResponse:
     """Bundle the flat 产物/ directory into a downloadable zip archive."""
-    manager = _manager(request)
-    try:
-        manager.get_workspace(project_id)
-    except (FileNotFoundError, ValueError) as exc:
-        raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
-
-    ws = manager.workspace_paths(project_id)
+    _, ws, _ = require_workspace(request, project_id)
     spool = tempfile.SpooledTemporaryFile(max_size=16 * 1024 * 1024)
     with zipfile.ZipFile(spool, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         if ws.deliverables_dir.is_dir():

@@ -42,6 +42,9 @@ export interface BackendModelProfileResponse {
   has_api_key?: boolean;
   api_key_masked?: string;
   api_key_bound?: boolean;
+  supported_levels?: EffortLevel[];
+  recommended_effort_by_unit?: Record<string, EffortLevel>;
+  recommended_effort_by_role?: Record<string, EffortLevel>;
 }
 
 export interface BackendWorkspaceMeta {
@@ -277,6 +280,43 @@ export async function createWorkspace(params: {
 
 export async function fetchWorkspaceDetail(projectId: string): Promise<BackendWorkspaceDetail> {
   return requestJson<BackendWorkspaceDetail>(`/api/workspaces/${encodeURIComponent(projectId)}`);
+}
+
+export async function deleteWorkspace(
+  projectId: string,
+): Promise<{ deleted: boolean; project_id: string }> {
+  return requestJson<{ deleted: boolean; project_id: string }>(
+    `/api/workspaces/${encodeURIComponent(projectId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function importWorkspaceZip(params: {
+  archive: File;
+  name: string;
+  contest: string;
+  confirmMode: ConfirmMode;
+}): Promise<BackendWorkspaceMeta> {
+  const form = new FormData();
+  form.set("archive", params.archive, params.archive.name);
+  form.set("name", params.name);
+  form.set("contest", params.contest);
+  form.set("u1_confirm_mode", params.confirmMode);
+  const res = await requestJson<{ workspace: BackendWorkspaceMeta }>("/api/workspaces/import", {
+    method: "POST",
+    body: form,
+  });
+  return res.workspace;
+}
+
+export function workspaceExportUrl(projectId: string): string {
+  return `/api/workspaces/${encodeURIComponent(projectId)}/export`;
+}
+
+export function artifactDownloadUrl(projectId: string, relPath: string, inline = false): string {
+  const stripped = relPath.replace(/^产物\//, "");
+  const qs = inline ? "&inline=true" : "";
+  return `/api/workspaces/${encodeURIComponent(projectId)}/artifacts/download?path=${encodeURIComponent(stripped)}${qs}`;
 }
 
 export async function fetchWorkspaceArtifacts(projectId: string): Promise<BackendArtifactItem[]> {

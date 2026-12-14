@@ -14,6 +14,8 @@ export function SettingsModal() {
     defaultContest,
     defaultConfirmMode,
     modelSettings,
+    recommendedUnitEfforts,
+    recommendedRoleEfforts,
     saveAllSettings,
     runConnectionTest,
     runFetchModels,
@@ -272,6 +274,7 @@ export function SettingsModal() {
                 >
                   <option value="500k">500K（推荐）</option>
                   <option value="1m">1M（超长任务）</option>
+                  <option value="model_default">模型默认</option>
                 </select>
               </div>
             </div>
@@ -333,19 +336,11 @@ export function SettingsModal() {
                 type="button"
                 className="btn btn-sm"
                 onClick={() => {
-                  const stageEfforts = { ...draft.stageEfforts };
-                  STAGES.forEach((s) => {
-                    stageEfforts[s.id] = s.recEffort;
-                  });
-                  const gateEfforts = { ...draft.gateEfforts };
-                  GATE_ROLES.forEach((r) => {
-                    gateEfforts[r.key] = r.rec;
-                  });
                   setDraft((p) => ({
                     ...p,
                     chatSubagentEffort: "medium",
-                    stageEfforts,
-                    gateEfforts,
+                    stageEfforts: { ...p.stageEfforts, ...recommendedUnitEfforts },
+                    gateEfforts: { ...p.gateEfforts, ...recommendedRoleEfforts },
                   }));
                 }}
               >
@@ -360,7 +355,7 @@ export function SettingsModal() {
                       {s.num} {s.title} ({s.id})
                     </strong>
                     <div className="muted" style={{ fontSize: 11 }}>
-                      推荐强度：{s.recEffort}
+                      推荐强度：{recommendedUnitEfforts[s.id] || s.recEffort}
                     </div>
                   </div>
                   <ModelComboBox
@@ -401,7 +396,7 @@ export function SettingsModal() {
                   <div>
                     <div style={{ fontWeight: 600 }}>{r.label}</div>
                     <div className="muted" style={{ fontSize: 11 }}>
-                      推荐：{r.rec}
+                      推荐：{recommendedRoleEfforts[r.key] || r.rec}
                     </div>
                   </div>
                   <select

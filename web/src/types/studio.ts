@@ -4,7 +4,7 @@ export type ThemeId = "ivory" | "dark" | "sketch" | "blueprint" | "pixel" | "edi
 
 export type StageId = "U1" | "U2" | "U3" | "U4" | "U5";
 
-export type EffortLevel = "disabled" | "low" | "medium" | "high" | "xhigh" | "max";
+export type EffortLevel = "disabled" | "enabled" | "low" | "medium" | "high" | "xhigh" | "max";
 
 export type ApiType =
   | "anthropic-messages"
@@ -339,6 +339,27 @@ export interface WorkItem {
   figures: FigureItem[];
   files: FileItem[];
   revisions: RevisionItem[];
+}
+
+export interface OpenViewerSpec {
+  id: string;
+  kind: "figure" | "file";
+  projectId?: string;
+  title: string;
+  sourceFile: string;
+  sourcePath: string;
+  fileId?: string;
+  artifactPath?: string;
+  content?: string;
+  figId?: string;
+  tplId?: string;
+  palette?: PaletteId;
+  previewUrl?: string;
+  caption?: string;
+  stage?: string;
+  section?: string;
+  format?: string;
+  size?: string;
 }
 
 export interface ViewerWindow {

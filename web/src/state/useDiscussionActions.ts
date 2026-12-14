@@ -1,6 +1,6 @@
 /* Discussion sub-agent controller handling front-desk chat, proposals, cancellation, epoch resets, and countdown sync. */
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   applyCountdownToMessages,
   buildDiscussionPayload,
@@ -576,14 +576,26 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
     [activeWorkRef, setWorks, showToast],
   );
 
-  return {
-    composerBusy,
-    composerStatus,
-    sendComposerMessage,
-    stopComposerGeneration,
-    commitProposal,
-    resetDiscussion,
-    toggleConfirmCountdownPause,
-    handleOperationEvent,
-  };
+  return useMemo(
+    () => ({
+      composerBusy,
+      composerStatus,
+      sendComposerMessage,
+      stopComposerGeneration,
+      commitProposal,
+      resetDiscussion,
+      toggleConfirmCountdownPause,
+      handleOperationEvent,
+    }),
+    [
+      commitProposal,
+      composerBusy,
+      composerStatus,
+      handleOperationEvent,
+      resetDiscussion,
+      sendComposerMessage,
+      stopComposerGeneration,
+      toggleConfirmCountdownPause,
+    ],
+  );
 }

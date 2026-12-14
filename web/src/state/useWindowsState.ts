@@ -1,6 +1,6 @@
 /* Floating windows, detached panels, minimized dock, and figure pin annotation state synchronized with composer chips. */
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { fetchArtifactText, fetchWorkspaceDocumentContent } from "../api/client";
 import { fullPathOf } from "../lib/format";
 import type {
@@ -11,12 +11,12 @@ import type {
   FigureItem,
   FigurePin,
   FileItem,
+  OpenViewerSpec,
   PaletteId,
   ViewerWindow,
   ViewId,
   WorkItem,
 } from "../types/studio";
-import type { OpenViewerSpec } from "./StudioContext";
 import type { ViewerPatch } from "./workActions";
 
 interface UseWindowsStateArgs {
@@ -449,31 +449,65 @@ export function useWindowsState({
     [activeWorkRef, composerRegionsRef, openFigureViewer],
   );
 
-  return {
-    viewerWindows,
-    viewerWindowsRef,
-    detachedPanels,
-    openViewer,
-    openFileViewer,
-    openFigureViewer,
-    openAtlasViewer,
-    minimizeViewer,
-    restoreViewer,
-    closeViewer,
-    reorderMinimizedViewer,
-    detachPanel,
-    focusDetachedPanel,
-    closeDetachedPanel,
-    bringWindowToFront,
-    updateWindowRect,
-    setViewerDraftPin,
-    selectViewerPin,
-    confirmFigPin,
-    updateFigPinNote,
-    updateFigPinGeometry,
-    deleteFigPin,
-    clearSentPins,
-    applyViewerPatches,
-    focusComposerRegion,
-  };
+  const closeProjectViewers = useCallback((projectId: string) => {
+    setViewerWindows((prev) => prev.filter((v) => v.projectId !== projectId));
+  }, []);
+
+  return useMemo(
+    () => ({
+      viewerWindows,
+      viewerWindowsRef,
+      detachedPanels,
+      openViewer,
+      openFileViewer,
+      openFigureViewer,
+      openAtlasViewer,
+      minimizeViewer,
+      restoreViewer,
+      closeViewer,
+      closeProjectViewers,
+      reorderMinimizedViewer,
+      detachPanel,
+      focusDetachedPanel,
+      closeDetachedPanel,
+      bringWindowToFront,
+      updateWindowRect,
+      setViewerDraftPin,
+      selectViewerPin,
+      confirmFigPin,
+      updateFigPinNote,
+      updateFigPinGeometry,
+      deleteFigPin,
+      clearSentPins,
+      applyViewerPatches,
+      focusComposerRegion,
+    }),
+    [
+      applyViewerPatches,
+      bringWindowToFront,
+      clearSentPins,
+      closeDetachedPanel,
+      closeProjectViewers,
+      closeViewer,
+      confirmFigPin,
+      deleteFigPin,
+      detachPanel,
+      detachedPanels,
+      focusComposerRegion,
+      focusDetachedPanel,
+      minimizeViewer,
+      openAtlasViewer,
+      openFigureViewer,
+      openFileViewer,
+      openViewer,
+      reorderMinimizedViewer,
+      restoreViewer,
+      selectViewerPin,
+      setViewerDraftPin,
+      updateFigPinGeometry,
+      updateFigPinNote,
+      updateWindowRect,
+      viewerWindows,
+    ],
+  );
 }

@@ -17,6 +17,7 @@ from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, ProxyConfig
 from core.runner.provider_scope import provider_credential_scope
 from core.runner.provider_credentials import read_provider_credential
+from lib.utils.env_file import read_env_value
 
 logger = logging.getLogger(__name__)
 
@@ -108,19 +109,7 @@ def _build_httpx_kwargs(cfg: VisionEndpointConfig) -> dict[str, Any]:
 
 
 def _read_dotenv_secret(env_path: Path, key: str) -> str:
-    if not env_path.is_file():
-        return ""
-    try:
-        for line in env_path.read_text(encoding="utf-8", errors="replace").splitlines():
-            stripped = line.strip()
-            if not stripped or stripped.startswith("#") or "=" not in stripped:
-                continue
-            k, v = stripped.split("=", 1)
-            if k.strip() == key:
-                return v.strip().strip('"').strip("'")
-    except OSError:
-        return ""
-    return ""
+    return read_env_value(key, env_path, fallback_environ=False)
 
 
 def resolve_vision_config(app_paths: AppPaths | None = None) -> VisionEndpointConfig | None:

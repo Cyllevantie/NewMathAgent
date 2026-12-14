@@ -12,11 +12,9 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from api.services.sse_hub import SSEHub
-from core.contracts.app_paths import AppPaths
+from api.deps import app_paths, corrupt_http_error, require_workspace, sse_hub
 from core.contracts.state_io import CorruptStateFileError
 from core.patch.intervention import record_intervention
-from core.workspace.manager import WorkspaceManager
 from core.workspace.paths import WorkspacePathViolationError
 
 router = APIRouter(tags=["workflow"])
@@ -100,15 +98,6 @@ class FigureRedoRequest(BaseModel):
     caption: str = ""
 
 
-def _ensure_workspace(request: Request, project_id: str) -> WorkspaceManager:
-    manager: WorkspaceManager = request.app.state.workspace_manager
-    try:
-        manager.get_workspace(project_id)
-    except (FileNotFoundError, ValueError) as exc:
-        raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
-    return manager
-
-
 def _invoke_hook(request: Request, hook_name: str, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     hooks: dict[str, Any] = getattr(request.app.state, "workflow_hooks", {})
     fn = hooks.get(hook_name)
@@ -126,7 +115,7 @@ def _invoke_hook(request: Request, hook_name: str, project_id: str, payload: dic
 @router.get("/api/figures/templates")
 def get_figure_templates(request: Request) -> dict[str, Any]:
     """Return available HTML diagram templates, palettes, and chart recipes."""
-    paths: AppPaths = request.app.state.app_paths
+    paths = app_paths(request)
     fig_dir = paths.root / "core" / "figures"
     if not (fig_dir / "templates.json").is_file():
         fig_dir = Path(__file__).resolve().parents[2] / "core" / "figures"
@@ -201,8 +190,7 @@ def get_figure_templates(request: Request) -> dict[str, Any]:
 @router.post("/api/workspaces/{project_id}/intervene")
 def post_workspace_intervene(project_id: str, body: InterveneRequest, request: Request) -> dict[str, Any]:
     """Parse and record a user intervention into decisions.json, refresh pin_anchors.json, and push SSE."""
-    manager = _ensure_workspace(request, project_id)
-    ws = manager.workspace_paths(project_id)
+    _, ws, _ = require_workspace(request, project_id)
 
     try:
         entry = record_intervention(
@@ -214,17 +202,8 @@ def post_workspace_intervene(project_id: str, body: InterveneRequest, request: R
             rejected=body.rejected,
         )
     except CorruptStateFileError as exc:
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "code": "corrupt_state_file",
-                "degraded": True,
-                "message": str(exc),
-                "file": exc.path.name,
-                "backup": exc.backup_path.name if exc.backup_path else "",
-            },
-        ) from exc
-    hub: SSEHub = request.app.state.sse_hub
+        raise corrupt_http_error(exc) from exc
+    hub = sse_hub(request)
     hub.publish(project_id, "intervention", entry.model_dump(mode="json"))
 
     hooks: dict[str, Any] = getattr(request.app.state, "workflow_hooks", {})
@@ -236,56 +215,56 @@ def post_workspace_intervene(project_id: str, body: InterveneRequest, request: R
 @router.get("/api/workspaces/{project_id}/status")
 def get_workspace_workflow_status(project_id: str, request: Request) -> dict[str, Any]:
     """Return unit execution states, judge verdicts, and recent patch undo snapshots."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     return _invoke_hook(request, "status", project_id, {})
 
 
 @router.post("/api/workspaces/{project_id}/run")
 def post_workspace_run(project_id: str, body: RunWorkflowRequest, request: Request) -> dict[str, Any]:
     """Start or resume workflow execution for one workspace."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     return _invoke_hook(request, "run", project_id, body.model_dump(mode="json"))
 
 
 @router.post("/api/workspaces/{project_id}/cancel")
 def post_workspace_cancel(project_id: str, request: Request) -> dict[str, Any]:
     """Cancel an active or unreconciled workflow execution for one workspace."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     return _invoke_hook(request, "cancel", project_id, {})
 
 
 @router.post("/api/workspaces/{project_id}/confirm")
 def post_workspace_confirm(project_id: str, body: ConfirmRequest, request: Request) -> dict[str, Any]:
     """Submit user confirmation for a paused confirmation card."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     return _invoke_hook(request, "confirm", project_id, body.model_dump(mode="json"))
 
 
 @router.post("/api/workspaces/{project_id}/focus-patch")
 def post_workspace_focus_patch(project_id: str, body: FocusPatchRequest, request: Request) -> dict[str, Any]:
     """Propose or execute a dependency-graph scoped hotfix."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     return _invoke_hook(request, "focus_patch", project_id, body.model_dump(mode="json"))
 
 
 @router.post("/api/workspaces/{project_id}/undo")
 def post_workspace_undo(project_id: str, body: UndoRequest, request: Request) -> dict[str, Any]:
     """Undo a localized patch snapshot."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     return _invoke_hook(request, "undo", project_id, body.model_dump(mode="json"))
 
 
 @router.post("/api/workspaces/{project_id}/assistant")
 def post_workspace_assistant(project_id: str, body: AssistantRequest, request: Request) -> dict[str, Any]:
     """Send a chat message to the workspace-bound assistant."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     return _invoke_hook(request, "assistant", project_id, body.model_dump(mode="json"))
 
 
 @router.post("/api/workspaces/{project_id}/chat")
 def post_workspace_chat(project_id: str, body: DiscussionChatRequest, request: Request) -> dict[str, Any]:
     """Send a message to the front-desk ephemeral fork discussion sub-agent."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     return _invoke_hook(request, "chat", project_id, body.model_dump(mode="json"))
 
 
@@ -296,7 +275,7 @@ def get_workspace_chat_history(
     limit: int = Query(default=200, ge=1, le=1000),
 ) -> dict[str, Any]:
     """Return permanent UI chat history, rolling memory, active epoch, and pending proposal."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     service = getattr(request.app.state, "workflow_service", None)
     if service is None:
         raise HTTPException(status_code=503, detail="WorkflowService is not initialized.")
@@ -306,14 +285,14 @@ def get_workspace_chat_history(
 @router.post("/api/workspaces/{project_id}/chat/commit")
 def post_workspace_chat_commit(project_id: str, body: DiscussionCommitRequest, request: Request) -> dict[str, Any]:
     """Commit or dismiss a pending discussion proposal via automatic 3-tier routing."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     return _invoke_hook(request, "chat_commit", project_id, body.model_dump(mode="json"))
 
 
 @router.post("/api/workspaces/{project_id}/chat/reset")
 def post_workspace_chat_reset(project_id: str, request: Request) -> dict[str, Any]:
     """Manually recycle the active discussion sub-agent epoch while preserving chat history."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     service = getattr(request.app.state, "workflow_service", None)
     if service is None:
         raise HTTPException(status_code=503, detail="WorkflowService is not initialized.")
@@ -323,7 +302,7 @@ def post_workspace_chat_reset(project_id: str, request: Request) -> dict[str, An
 @router.post("/api/workspaces/{project_id}/operations/{op_id}/cancel")
 def post_cancel_operation(project_id: str, op_id: str, request: Request) -> dict[str, Any]:
     """Cancel one active long-running operation cleanly without corrupting workspace locks."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     coordinator = getattr(request.app.state, "run_coordinator", None)
     if coordinator is None:
         raise HTTPException(status_code=503, detail="RunCoordinator is not initialized.")
@@ -333,7 +312,7 @@ def post_cancel_operation(project_id: str, op_id: str, request: Request) -> dict
 @router.post("/api/workspaces/{project_id}/confirm-countdown/pause")
 def post_pause_confirm_countdown(project_id: str, request: Request) -> dict[str, Any]:
     """Pause an active confirmation auto-advance countdown."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     coordinator = getattr(request.app.state, "run_coordinator", None)
     if coordinator is None:
         raise HTTPException(status_code=503, detail="RunCoordinator is not initialized.")
@@ -343,7 +322,7 @@ def post_pause_confirm_countdown(project_id: str, request: Request) -> dict[str,
 @router.post("/api/workspaces/{project_id}/confirm-countdown/resume")
 def post_resume_confirm_countdown(project_id: str, request: Request) -> dict[str, Any]:
     """Resume a paused confirmation auto-advance countdown."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     coordinator = getattr(request.app.state, "run_coordinator", None)
     if coordinator is None:
         raise HTTPException(status_code=503, detail="RunCoordinator is not initialized.")
@@ -353,7 +332,7 @@ def post_resume_confirm_countdown(project_id: str, request: Request) -> dict[str
 @router.post("/api/workspaces/{project_id}/figures/{fig_id}/redo")
 def post_figure_redo(project_id: str, fig_id: str, body: FigureRedoRequest, request: Request) -> dict[str, Any]:
     """Trigger single-figure sandbox redraw or adopt a sandboxed redraw."""
-    _ensure_workspace(request, project_id)
+    require_workspace(request, project_id)
     payload = body.model_dump(mode="json")
     payload["fig_id"] = fig_id
     return _invoke_hook(request, "figure_redo", project_id, payload)
@@ -362,8 +341,7 @@ def post_figure_redo(project_id: str, fig_id: str, body: FigureRedoRequest, requ
 @router.get("/api/workspaces/{project_id}/figures")
 def list_workspace_figures(project_id: str, request: Request) -> dict[str, Any]:
     """List workspace figures from registry and work/figures/ with preview URLs."""
-    manager = _ensure_workspace(request, project_id)
-    ws = manager.workspace_paths(project_id)
+    _, ws, _ = require_workspace(request, project_id)
 
     registry_map: dict[str, dict[str, Any]] = {}
     if ws.figures_registry_json.is_file():
@@ -407,8 +385,7 @@ def preview_workspace_figure(
     path: str = Query(..., min_length=1),
 ) -> FileResponse:
     """Serve a PNG preview strictly from work/figures/ or .workspace/_sandbox/."""
-    manager = _ensure_workspace(request, project_id)
-    ws = manager.workspace_paths(project_id)
+    _, ws, _ = require_workspace(request, project_id)
     try:
         target = ws.ensure_within_workspace(path)
     except WorkspacePathViolationError as exc:

@@ -15,6 +15,7 @@ from core.contracts.schemas import LiteratureEntry
 from core.mcp_bridge.protocol import ToolSpec
 from core.mcp_bridge.server import MCPBridgeContext
 from lib.utils.atomic_write import atomic_write_json
+from lib.utils.env_file import read_env_value
 
 CROSSREF_WORKS_URL = "https://api.crossref.org/works"
 SEMANTIC_SCHOLAR_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
@@ -96,19 +97,7 @@ def _resolve_aminer_key(ctx: MCPBridgeContext) -> str:
     env_key = os.environ.get("AMINER_API_KEY", "").strip()
     if env_key:
         return env_key
-    env_file = ctx.app_paths.env_file
-    if env_file.is_file():
-        try:
-            for line in env_file.read_text(encoding="utf-8", errors="replace").splitlines():
-                stripped = line.strip()
-                if not stripped or stripped.startswith("#") or "=" not in stripped:
-                    continue
-                k, v = stripped.split("=", 1)
-                if k.strip() == "AMINER_API_KEY":
-                    return v.strip().strip('"').strip("'")
-        except OSError:
-            pass
-    return ""
+    return read_env_value("AMINER_API_KEY", ctx.app_paths.env_file, fallback_environ=False)
 
 
 def _http_get_json(

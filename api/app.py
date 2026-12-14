@@ -10,11 +10,12 @@ from typing import Any, AsyncIterator
 import uuid
 
 import anyio
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from api.deps import corrupt_state_detail
 from api.local_access import LocalOnlyMiddleware, build_cors_origins, resolve_allowed_ports
 from api.routes.model_config import router as model_config_router
 from api.routes.studio import router as studio_router
@@ -24,6 +25,7 @@ from api.routes.workspaces import router as workspaces_router
 from api.services.sse_hub import SSEHub
 from api.services.workflow_hooks import build_default_workflow_hooks
 from core.contracts.app_paths import AppPaths
+from core.contracts.state_io import CorruptStateFileError
 from core.logging_setup import close_logging_handlers, configure_logging, request_id_var
 from core.runner.zcode_runner import detect_zcode_runtime
 from core.workspace.manager import WorkspaceManager
@@ -104,6 +106,10 @@ def create_app(
 
     app = FastAPI(title="NewMathAgent", version="2.0.0", lifespan=_lifespan)
     app.state.log_file = log_file
+
+    @app.exception_handler(CorruptStateFileError)
+    async def _handle_corrupt_state_file(_request: Request, exc: CorruptStateFileError) -> JSONResponse:
+        return JSONResponse(status_code=500, content={"detail": corrupt_state_detail(exc)})
 
     class _RequestIdMiddleware:
         """Pure ASGI middleware attaching X-Request-ID without buffering SSE streams."""

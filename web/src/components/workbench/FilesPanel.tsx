@@ -1,5 +1,6 @@
 /* Deliverables and report files list shared between the inline Files tab and its detached floating window. */
 
+import { artifactDownloadUrl, workspaceExportUrl } from "../../api/client";
 import { fullPathOf } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
 
@@ -18,13 +19,25 @@ export function FilesPanel() {
             {activeWork.outputDir}
           </div>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={() => openFileLocation(activeWork.outputDir)}
-        >
-          📂 打开文件位置
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          {!activeWork.isDemo && (
+            <a
+              className="btn btn-sm"
+              href={workspaceExportUrl(activeWork.id)}
+              download
+              style={{ textDecoration: "none" }}
+            >
+              ⬇ 打包导出
+            </a>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => openFileLocation(activeWork.outputDir)}
+          >
+            📂 打开文件位置
+          </button>
+        </div>
       </div>
 
       <div className="card">
@@ -39,6 +52,7 @@ export function FilesPanel() {
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {activeWork.files.map((f) => {
               const fp = activeWork.isDemo ? fullPathOf(activeWork, f.name) : f.artifactPath || f.name;
+              const isDeliverable = !activeWork.isDemo && Boolean(f.artifactPath?.startsWith("产物/"));
               return (
                 <div
                   key={f.id}
@@ -70,6 +84,18 @@ export function FilesPanel() {
                     <span className="muted mono" style={{ fontSize: 11.5 }}>
                       {f.size}
                     </span>
+                    {isDeliverable && f.artifactPath && (
+                      <a
+                        className="btn icon-btn-xs"
+                        title="下载此文件"
+                        href={artifactDownloadUrl(activeWork.id, f.artifactPath)}
+                        download
+                        style={{ textDecoration: "none" }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        ⬇
+                      </a>
+                    )}
                     <button
                       type="button"
                       className="btn icon-btn-xs"

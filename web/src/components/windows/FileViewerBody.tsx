@@ -1,10 +1,12 @@
 /* Report and code file viewer supporting open-location, whole-file revision, and text-selection revision. */
 
+import { artifactDownloadUrl } from "../../api/client";
 import { useStudio } from "../../state/StudioContext";
 import type { ViewerWindow } from "../../types/studio";
 
 export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
   const { openFileLocation, openTextRevise } = useStudio();
+  const deliverablePath = vw.projectId && vw.sourcePath?.startsWith("产物/") ? vw.sourcePath : null;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -13,6 +15,16 @@ export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
           📁 {vw.sourcePath || vw.title}
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+          {deliverablePath && vw.projectId && (
+            <a
+              className="btn btn-sm"
+              href={artifactDownloadUrl(vw.projectId, deliverablePath)}
+              download
+              style={{ textDecoration: "none" }}
+            >
+              ⬇ 下载
+            </a>
+          )}
           <button
             type="button"
             className="btn btn-sm"

@@ -1,6 +1,6 @@
 /* Settings state hook managing model profile persistence, connection testing, and model discovery. */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { profileResponseToSettings, settingsToBackendProfile } from "../api/adapters";
 import {
   discoverProviderModels,
@@ -12,7 +12,7 @@ import {
   type BackendModelProfile,
 } from "../api/client";
 import { DEFAULT_MODEL_SETTINGS, GATE_ROLES, STAGES } from "../data/constants";
-import type { ApiType, ConfirmMode, ModelSettings } from "../types/studio";
+import type { ApiType, ConfirmMode, EffortLevel, ModelSettings, StageId } from "../types/studio";
 
 function formatProviderError(raw: string, fallback = "请求接口失败"): string {
   const text = String(raw || "").trim();
@@ -37,15 +37,44 @@ function formatProviderError(raw: string, fallback = "请求接口失败"): stri
   return text;
 }
 
+function defaultRecUnitEfforts(): Record<StageId, EffortLevel> {
+  return STAGES.reduce(
+    (acc, s) => {
+      acc[s.id] = s.recEffort;
+      return acc;
+    },
+    {} as Record<StageId, EffortLevel>,
+  );
+}
+
+function defaultRecRoleEfforts(): Record<string, EffortLevel> {
+  return GATE_ROLES.reduce(
+    (acc, r) => {
+      acc[r.key] = r.rec;
+      return acc;
+    },
+    {} as Record<string, EffortLevel>,
+  );
+}
+
 export function useSettingsState(showToast: (msg: string) => void) {
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [defaultOutputDir, setDefaultOutputDir] = useState("D:\\MathModeling\\Outputs");
+  const [defaultOutputDir, setDefaultOutputDir] = useState("");
   const [defaultContest, setDefaultContest] = useState("mcm");
   const [defaultConfirmMode, setDefaultConfirmMode] = useState<ConfirmMode>("manual");
   const [modelSettings, setModelSettings] = useState<ModelSettings>(DEFAULT_MODEL_SETTINGS);
+  const [recommendedUnitEfforts, setRecommendedUnitEfforts] = useState<Record<StageId, EffortLevel>>(
+    defaultRecUnitEfforts,
+  );
+  const [recommendedRoleEfforts, setRecommendedRoleEfforts] = useState<Record<string, EffortLevel>>(
+    defaultRecRoleEfforts,
+  );
   const backendProfileRef = useRef<BackendModelProfile | null>(null);
   const modelSettingsRef = useRef(modelSettings);
   modelSettingsRef.current = modelSettings;
+
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,6 +83,15 @@ export function useSettingsState(showToast: (msg: string) => void) {
         if (!cancelled && resp?.profile) {
           backendProfileRef.current = resp.profile;
           setModelSettings((prev) => profileResponseToSettings(resp, prev));
+          if (resp.recommended_effort_by_unit) {
+            setRecommendedUnitEfforts((prev) => ({
+              ...prev,
+              ...(resp.recommended_effort_by_unit as Partial<Record<StageId, EffortLevel>>),
+            }));
+          }
+          if (resp.recommended_effort_by_role) {
+            setRecommendedRoleEfforts((prev) => ({ ...prev, ...resp.recommended_effort_by_role }));
+          }
         }
       })
       .catch(() => {
@@ -179,19 +217,14 @@ export function useSettingsState(showToast: (msg: string) => void) {
   }, []);
 
   const resetRecommendedEfforts = useCallback(() => {
-    setModelSettings((prev) => {
-      const stageEfforts = { ...prev.stageEfforts };
-      STAGES.forEach((s) => {
-        stageEfforts[s.id] = s.recEffort;
-      });
-      const gateEfforts = { ...prev.gateEfforts };
-      GATE_ROLES.forEach((r) => {
-        gateEfforts[r.key] = r.rec;
-      });
-      return { ...prev, chatSubagentEffort: "medium", stageEfforts, gateEfforts };
-    });
+    setModelSettings((prev) => ({
+      ...prev,
+      chatSubagentEffort: "medium",
+      stageEfforts: { ...prev.stageEfforts, ...recommendedUnitEfforts },
+      gateEfforts: { ...prev.gateEfforts, ...recommendedRoleEfforts },
+    }));
     showToast("已恢复推荐推理复杂度");
-  }, [showToast]);
+  }, [recommendedRoleEfforts, recommendedUnitEfforts, showToast]);
 
   const saveAllSettings = useCallback(
     async (payload: {
@@ -240,21 +273,40 @@ export function useSettingsState(showToast: (msg: string) => void) {
     [defaultOutputDir, showToast],
   );
 
-  return {
-    settingsOpen,
-    openSettings: () => setSettingsOpen(true),
-    closeSettings: () => setSettingsOpen(false),
-    defaultOutputDir,
-    setDefaultOutputDir,
-    defaultContest,
-    defaultConfirmMode,
-    modelSettings,
-    modelSettingsRef,
-    updateModelSettings: setModelSettings,
-    saveAllSettings,
-    resetRecommendedEfforts,
-    runConnectionTest,
-    runFetchModels,
-    toggleFetchedListOpen,
-  };
+  return useMemo(
+    () => ({
+      settingsOpen,
+      openSettings,
+      closeSettings,
+      defaultOutputDir,
+      setDefaultOutputDir,
+      defaultContest,
+      defaultConfirmMode,
+      modelSettings,
+      modelSettingsRef,
+      recommendedUnitEfforts,
+      recommendedRoleEfforts,
+      saveAllSettings,
+      resetRecommendedEfforts,
+      runConnectionTest,
+      runFetchModels,
+      toggleFetchedListOpen,
+    }),
+    [
+      closeSettings,
+      defaultConfirmMode,
+      defaultContest,
+      defaultOutputDir,
+      modelSettings,
+      openSettings,
+      recommendedRoleEfforts,
+      recommendedUnitEfforts,
+      resetRecommendedEfforts,
+      runConnectionTest,
+      runFetchModels,
+      saveAllSettings,
+      settingsOpen,
+      toggleFetchedListOpen,
+    ],
+  );
 }

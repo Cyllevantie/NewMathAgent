@@ -40,7 +40,7 @@ import type {
 } from "./client";
 
 const STAGE_ORDER: StageId[] = ["U1", "U2", "U3", "U4", "U5"];
-const VALID_EFFORTS = new Set<EffortLevel>(["disabled", "low", "medium", "high", "xhigh", "max"]);
+const VALID_EFFORTS = new Set<EffortLevel>(["disabled", "enabled", "low", "medium", "high", "xhigh", "max"]);
 const VALID_PALETTES = new Set<PaletteId>(["ink", "blue", "mist", "print"]);
 
 function sanitizeEffort(val: string | undefined, fallback: EffortLevel): EffortLevel {

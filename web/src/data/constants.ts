@@ -22,6 +22,7 @@ export const STAGES: StageMeta[] = [
 
 export const EFFORT_LEVELS: EffortOption[] = [
   { id: "disabled", label: "关闭思考 (disabled)", short: "关闭" },
+  { id: "enabled", label: "开启思考 (enabled)", short: "开启" },
   { id: "low", label: "轻度 (low)", short: "轻度" },
   { id: "medium", label: "标准 (medium)", short: "标准" },
   { id: "high", label: "深度 (high)", short: "深度" },

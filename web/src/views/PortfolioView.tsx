@@ -18,6 +18,7 @@ export function PortfolioContent() {
     portfolioSearch,
     setPortfolioSearch,
     selectWork,
+    askDeleteWork,
     openFileLocation,
   } = useStudio();
 
@@ -86,16 +87,29 @@ export function PortfolioContent() {
                   borderTop: "1px solid var(--border)",
                 }}
               >
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openFileLocation(w.outputDir, w.id);
-                  }}
-                >
-                  📂 打开文件位置
-                </button>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openFileLocation(w.outputDir, w.id);
+                    }}
+                  >
+                    📂 打开文件位置
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    title="删除该工作区"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      askDeleteWork(w.id);
+                    }}
+                  >
+                    🗑
+                  </button>
+                </div>
                 <span className="btn btn-soft btn-sm">进入工作区 →</span>
               </div>
             </div>

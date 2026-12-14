@@ -11,6 +11,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from api.deps import app_paths as _app_paths, corrupt_http_error
 from api.local_access import validate_provider_url
 from api.services.env_store import mask_secret, read_secret_with_origin
 from api.services.provider_credentials import (
@@ -59,10 +60,6 @@ class DiscoverModelsRequest(BaseModel):
     model_id: str = Field(default="", alias="modelId")
 
 
-def _app_paths(request: Request) -> AppPaths:
-    return request.app.state.app_paths
-
-
 def _engine_info(paths: AppPaths) -> tuple[EngineMode, str]:
     try:
         resolved = detect_zcode_runtime(paths)
@@ -95,10 +92,11 @@ def _build_profile_response(profile: ModelProfile, paths: AppPaths) -> dict[str,
         key_bound = bool(saved_key and saved_scope == profile_provider_scope(profile))
     except ValueError:
         key_bound = False
+    engine_mode, engine_source = _engine_info(paths)
     return {
         "profile": profile.model_dump(by_alias=True, mode="json"),
-        "engine_mode": _engine_info(paths)[0],
-        "engine_source": _engine_info(paths)[1],
+        "engine_mode": engine_mode,
+        "engine_source": engine_source,
         "has_api_key": bool(saved_key),
         "api_key_masked": mask_secret(saved_key) if key_bound else "",
         "api_key_bound": key_bound,
@@ -129,16 +127,7 @@ def _load_profile_or_500(paths: AppPaths) -> ModelProfile:
     try:
         return load_model_profile(paths)
     except CorruptStateFileError as exc:
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "code": "corrupt_state_file",
-                "degraded": True,
-                "message": str(exc),
-                "file": exc.path.name,
-                "backup": exc.backup_path.name if exc.backup_path else "",
-            },
-        ) from exc
+        raise corrupt_http_error(exc) from exc
 
 
 @router.post("/api/model_config/models")

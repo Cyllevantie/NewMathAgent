@@ -107,7 +107,7 @@ export function NewSessionView() {
             >
               <div style={{ fontWeight: 600, marginBottom: 4 }}>拖拽赛题文件到此处，或点击下方按钮选择文件 / 文件夹</div>
               <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>
-                支持 PDF 题干、CSV / Excel 附件、代码与图片
+                支持 PDF 题干、CSV / Excel 附件、代码、图片，以及单个 .zip 赛题压缩包自动解包导入
               </div>
               <input
                 ref={fileInputRef}
@@ -169,7 +169,14 @@ export function NewSessionView() {
                     fontSize: 12.5,
                   }}
                 >
-                  <span className="mono">📄 {f.name}</span>
+                  <span className="mono">
+                    📄 {f.name}
+                    {draftUploads.length === 1 && f.name.toLowerCase().endsWith(".zip") && (
+                      <span className="badge badge-brand" style={{ marginLeft: 8, fontSize: 10.5 }}>
+                        ZIP 自动导入
+                      </span>
+                    )}
+                  </span>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     <span className="muted mono">{f.size}</span>
                     <button

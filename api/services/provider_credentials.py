@@ -4,17 +4,15 @@ from __future__ import annotations
 
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile
-from core.runner.provider_credentials import read_provider_credential as read_scoped_provider_credential
+from core.runner.provider_credentials import (
+    API_KEY_NAME,
+    API_SCOPE_NAME,
+    CredentialScopeError,
+    read_provider_credential as read_scoped_provider_credential,
+)
 from core.runner.provider_scope import provider_credential_scope, validate_profile_provider_routes
 
 from api.services.env_store import write_secrets
-
-API_KEY_NAME = "ZCODE_API_KEY"
-API_SCOPE_NAME = "NMA_ZCODE_API_KEY_SCOPE"
-
-
-class CredentialScopeError(ValueError):
-    """The saved credential does not belong to the requested provider endpoint."""
 
 
 def credential_scope(api_type: str, base_url: str) -> str:

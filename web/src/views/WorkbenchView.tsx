@@ -36,7 +36,7 @@ export function WorkbenchView() {
             📂 打开文件位置
           </button>
           <button type="button" className="btn btn-sm" onClick={toggleWorkRun}>
-            {activeWork.status === "running" ? "暂停" : "继续推进"}
+            {activeWork.status === "running" ? "停止运行" : "继续推进"}
           </button>
         </div>
       </header>

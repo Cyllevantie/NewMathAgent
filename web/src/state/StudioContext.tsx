@@ -1,37 +1,22 @@
 /* Central Studio context combining workspace sync, timers, layout, composer, settings, and floating windows. */
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import {
-  applyCountdownToMessages,
-  formatExecutionOutcome,
-  stageLabel,
-  telemetryToWorkMetrics,
-  workspaceMetaToWorkItem,
-} from "../api/adapters";
+import { workspaceMetaToWorkItem } from "../api/adapters";
 import {
   ApiHttpError,
   cancelWorkflow,
   confirmWorkflowStage,
   createWorkspace,
-  fetchCacheTelemetry,
-  fetchDiscussionHistory,
-  fetchFigureTemplates,
-  fetchWorkspaceArtifacts,
-  fetchWorkspaceDetail,
-  fetchWorkspaceDocuments,
-  fetchWorkspaceFigures,
-  fetchWorkspaceLogs,
-  fetchWorkspaceRevisions,
-  fetchWorkspaces,
-  fetchWorkspaceStatus,
+  deleteWorkspace,
+  importWorkspaceZip,
   redoWorkspaceFigure,
   revealFileLocation,
   runWorkflow,
-  subscribeWorkspaceEvents,
   undoWorkspacePatch,
+  updateWorkspaceOutputDir,
 } from "../api/client";
-import { BUILTIN_ATLAS_TEMPLATES, mergeAtlasTemplates } from "../data/atlasCatalog";
-import { LIVE_LOG_POOL, STAGES, THEMES } from "../data/constants";
+import { BUILTIN_ATLAS_TEMPLATES } from "../data/atlasCatalog";
+import { LIVE_LOG_POOL, THEMES } from "../data/constants";
 import { createSeedWorks } from "../data/seedWorks";
 import { nowHms } from "../lib/format";
 import type {
@@ -41,7 +26,6 @@ import type {
   ComposerQuote,
   ComposerRegion,
   ComposerSlot,
-  ConfirmCountdownState,
   ConfirmDialogSpec,
   ConfirmMode,
   DetachablePanelId,
@@ -54,6 +38,7 @@ import type {
   FileItem,
   ModelSettings,
   NavItemId,
+  OpenViewerSpec,
   PaletteId,
   StageId,
   TextReviseDraft,
@@ -65,35 +50,16 @@ import type {
 import { useDiscussionActions } from "./useDiscussionActions";
 import { useSettingsState } from "./useSettingsState";
 import { useWindowsState } from "./useWindowsState";
+import { useWorkspaceSync } from "./useWorkspaceSync";
 import {
   addTokensToWork,
   advanceWorkStage,
   applyAtlasRedraw,
   applyRevisionUndo,
   createLocalFallbackWork,
-  repopConfirmOnWork,
 } from "./workActions";
 
-export interface OpenViewerSpec {
-  id: string;
-  kind: "figure" | "file";
-  projectId?: string;
-  title: string;
-  sourceFile: string;
-  sourcePath: string;
-  fileId?: string;
-  artifactPath?: string;
-  content?: string;
-  figId?: string;
-  tplId?: string;
-  palette?: PaletteId;
-  previewUrl?: string;
-  caption?: string;
-  stage?: string;
-  section?: string;
-  format?: string;
-  size?: string;
-}
+export type { OpenViewerSpec } from "../types/studio";
 
 export interface StudioContextValue {
   view: ViewId;
@@ -107,6 +73,7 @@ export interface StudioContextValue {
   activeWork: WorkItem;
   activeWorkId: string;
   selectWork: (id: string) => void;
+  askDeleteWork: (id: string) => void;
   atlasTemplates: AtlasTemplate[];
   portfolioFilter: string;
   setPortfolioFilter: (f: string) => void;
@@ -120,7 +87,8 @@ export interface StudioContextValue {
   defaultContest: string;
   defaultConfirmMode: ConfirmMode;
   modelSettings: ModelSettings;
-  updateModelSettings: (updater: (prev: ModelSettings) => ModelSettings) => void;
+  recommendedUnitEfforts: Record<StageId, EffortLevel>;
+  recommendedRoleEfforts: Record<string, EffortLevel>;
   saveAllSettings: (payload: {
     defaultOutputDir: string;
     defaultContest: string;
@@ -148,6 +116,7 @@ export interface StudioContextValue {
   popStageId: StageId | null;
   clearPopStage: () => void;
   toggleWorkRun: () => void;
+  rerunStage: (stageId: StageId) => void;
   advanceToNextStage: (reason: "manual" | "timeout") => void;
   toggleStepCard: (msgIdx: number) => void;
   setWorkChatOverride: (model: string | null | undefined, effort: EffortLevel | null | undefined) => void;
@@ -301,9 +270,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const toastTimerRef = useRef<number | null>(null);
   const suppressNextClickRef = useRef(false);
   const suppressTimerRef = useRef<number | null>(null);
-  const refreshSeqRef = useRef<Map<string, number>>(new Map());
-  const telemetryRefreshTimerRef = useRef<number | null>(null);
-  const backendOnlineRef = useRef<boolean>(false);
 
   const activeWork = useMemo(() => works.find((w) => w.id === activeWorkId) || works[0], [works, activeWorkId]);
   const activeWorkRef = useRef(activeWork);
@@ -367,6 +333,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setNewConfirmMode(settings.defaultConfirmMode);
   }, [settings.defaultConfirmMode]);
+
   const winState = useWindowsState({
     activeWorkRef,
     atlasPalette,
@@ -399,94 +366,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
-  /* Load backend figure templates and workspaces on mount. */
-  useEffect(() => {
-    let cancelled = false;
-    fetchFigureTemplates()
-      .then((tpls) => {
-        if (!cancelled && tpls.length > 0) setAtlasTemplates(mergeAtlasTemplates(tpls));
-      })
-      .catch(() => {});
-
-    fetchWorkspaces()
-      .then((metas) => {
-        if (cancelled) return;
-        backendOnlineRef.current = true;
-        if (metas.length > 0) {
-          const mapped = metas.map((m) => workspaceMetaToWorkItem(m));
-          setWorks((prev) => {
-            const realIds = new Set(mapped.map((m) => m.id));
-            const createdDuringFetch = prev.filter((w) => !w.isDemo && !realIds.has(w.id));
-            return [...createdDuringFetch, ...mapped];
-          });
-          setActiveWorkId((prevId) => {
-            const existing = worksRef.current.find((w) => w.id === prevId && !w.isDemo);
-            return existing ? existing.id : mapped[0].id;
-          });
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const refreshBackendWorkspace = useCallback(async (projectId: string) => {
-    const nextSeq = (refreshSeqRef.current.get(projectId) || 0) + 1;
-    refreshSeqRef.current.set(projectId, nextSeq);
-    const [detRes, artRes, figRes, telRes, statusRes, histRes, logRes, docRes, revRes] = await Promise.allSettled([
-      fetchWorkspaceDetail(projectId),
-      fetchWorkspaceArtifacts(projectId),
-      fetchWorkspaceFigures(projectId),
-      fetchCacheTelemetry(projectId),
-      fetchWorkspaceStatus(projectId),
-      fetchDiscussionHistory(projectId, 200),
-      fetchWorkspaceLogs(projectId, 400),
-      fetchWorkspaceDocuments(projectId),
-      fetchWorkspaceRevisions(projectId),
-    ]);
-    if (refreshSeqRef.current.get(projectId) !== nextSeq) return;
-    const detail = detRes.status === "fulfilled" ? detRes.value : null;
-    if (!detail) return;
-    const hydrated = workspaceMetaToWorkItem(
-      detail.workspace,
-      detail,
-      artRes.status === "fulfilled" ? artRes.value : [],
-      figRes.status === "fulfilled" ? figRes.value : [],
-      telRes.status === "fulfilled" ? telRes.value : null,
-      statusRes.status === "fulfilled" ? statusRes.value : null,
-      histRes.status === "fulfilled" ? histRes.value : null,
-      logRes.status === "fulfilled" ? logRes.value : null,
-      docRes.status === "fulfilled" ? docRes.value : null,
-      revRes.status === "fulfilled" ? revRes.value : null,
-    );
-    setWorks((prev) =>
-      prev.map((item) => {
-        if (item.id !== projectId) return item;
-        const cachedContentByPath = new Map(
-          item.files
-            .filter((f) => Boolean(f.content))
-            .map((f) => [f.artifactPath || f.name, f.content] as const),
-        );
-        const mergedFiles = hydrated.files.map((f) => {
-          const prevContent = cachedContentByPath.get(f.artifactPath || f.name);
-          return !f.content && prevContent ? { ...f, content: prevContent } : f;
-        });
-        return {
-          ...hydrated,
-          files: mergedFiles,
-          messages: histRes.status === "rejected" ? item.messages : hydrated.messages,
-          cache: telRes.status === "rejected" ? item.cache : hydrated.cache,
-          tokens: telRes.status === "rejected" ? item.tokens : hydrated.tokens,
-          focusedStage: item.focusedStage,
-          asideTab: item.asideTab,
-          chatModelOverride: item.chatModelOverride,
-          chatEffortOverride: item.chatEffortOverride,
-        };
-      }),
-    );
-  }, []);
-
   const getChatSubagentConfig = useCallback(
     (w?: WorkItem | null) => {
       const ms = settings.modelSettingsRef.current;
@@ -501,6 +380,18 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     },
     [settings.modelSettingsRef],
   );
+
+  const handleOpEventRef = useRef<(workId: string, eventName: string, data: Record<string, unknown>) => void>(() => {});
+
+  const { refreshBackendWorkspace, backendOnlineRef } = useWorkspaceSync({
+    activeWorkId,
+    activeWorkRef,
+    worksRef,
+    setWorks,
+    setActiveWorkId,
+    setAtlasTemplates,
+    onOperationEventRef: handleOpEventRef,
+  });
 
   const discussion = useDiscussionActions({
     activeWorkRef,
@@ -517,276 +408,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     refreshBackendWorkspace,
     showToast,
   });
-
-  const handleOpEventRef = useRef(discussion.handleOperationEvent);
   handleOpEventRef.current = discussion.handleOperationEvent;
-
-  /* Always hydrate active backend workspace on switch/reconnect and subscribe to SSE stream. */
-  useEffect(() => {
-    const w = activeWorkRef.current;
-    if (!w || w.isDemo) return;
-    let cancelled = false;
-
-    refreshBackendWorkspace(w.id).catch(() => {});
-
-    const scheduleTelemetryRefresh = () => {
-      if (telemetryRefreshTimerRef.current !== null) return;
-      telemetryRefreshTimerRef.current = window.setTimeout(() => {
-        telemetryRefreshTimerRef.current = null;
-        if (cancelled) return;
-        fetchCacheTelemetry(w.id)
-          .then((tel) => {
-            if (cancelled) return;
-            const metrics = telemetryToWorkMetrics(tel);
-            setWorks((prev) =>
-              prev.map((item) => (item.id === w.id ? { ...item, cache: metrics.cache, tokens: metrics.tokens } : item)),
-            );
-          })
-          .catch(() => {});
-      }, 600);
-    };
-
-    const unsub = subscribeWorkspaceEvents(
-      w.id,
-      (evName, data) => {
-        if (cancelled) return;
-
-        if (
-          evName === "operation_started" ||
-          evName === "operation_progress" ||
-          evName === "operation_completed" ||
-          evName === "operation_cancelled" ||
-          evName === "operation_failed"
-        ) {
-          handleOpEventRef.current(w.id, evName, data);
-          return;
-        }
-
-        if (evName === "telemetry") {
-          scheduleTelemetryRefresh();
-          return;
-        }
-
-        if (
-          evName === "workflow_done" ||
-          evName === "focus_patch_result" ||
-          evName === "patch_undone" ||
-          evName === "figure_adopted" ||
-          evName === "deliverables_packaged"
-        ) {
-          refreshBackendWorkspace(w.id).catch(() => {});
-        }
-
-      setWorks((prev) =>
-        prev.map((item) => {
-          if (item.id !== w.id) return item;
-
-          if (evName === "confirm_countdown" && typeof data.state === "string") {
-            const cd: ConfirmCountdownState = {
-              unit: (typeof data.unit === "string" ? data.unit : item.currentStage) as StageId,
-              state: data.state as ConfirmCountdownState["state"],
-              total_seconds: typeof data.total_seconds === "number" ? data.total_seconds : 300,
-              remaining_seconds:
-                typeof data.remaining_seconds === "number"
-                  ? data.remaining_seconds
-                  : typeof data.remaining_s === "number"
-                    ? data.remaining_s
-                    : 0,
-              reason: typeof data.reason === "string" ? data.reason : undefined,
-            };
-            return { ...item, messages: applyCountdownToMessages(item.messages, cd) };
-          }
-
-          if (evName === "confirm_required") {
-            const unit = (typeof data.unit === "string" ? data.unit : item.currentStage) as StageId;
-            if (data.reset_after_commit) {
-              return repopConfirmOnWork({ ...item, currentStage: unit, status: "paused" });
-            }
-            const nextMsgs = applyCountdownToMessages(item.messages, {
-              unit,
-              state: "running",
-              total_seconds: 300,
-              remaining_seconds: 300,
-            });
-            return { ...item, currentStage: unit, status: "paused", messages: nextMsgs };
-          }
-
-          if (evName === "unit_status" && typeof data.unit === "string" && typeof data.status === "string") {
-            const unit = data.unit as StageId;
-            const uStatus = data.status;
-            const stgObj = STAGES.find((s) => s.id === unit);
-            const noteText =
-              (typeof data.message === "string" && data.message) ||
-              (typeof data.error === "string" && data.error) ||
-              (typeof data.notes === "string" && data.notes) ||
-              "";
-
-            if (uStatus === "running") {
-              const initLog = { ts: nowHms(), text: noteText || `已进入${stageLabel(unit)}，正在执行…` };
-              const collapsed = item.messages
-                .filter((m) => m.type !== "confirm")
-                .map((m) =>
-                  m.type === "steps"
-                    ? {
-                        ...m,
-                        live: false,
-                        open: false,
-                        title: m.live ? m.title.replace(/^正在运行/, "已完成").replace(/^已启动/, "已完成") : m.title,
-                      }
-                    : m,
-                );
-              return {
-                ...item,
-                status: "running",
-                currentStage: unit,
-                stageLogs: {
-                  ...item.stageLogs,
-                  [unit]: [...(item.stageLogs[unit] || []), initLog].slice(-60),
-                },
-                messages: [
-                  ...collapsed,
-                  {
-                    type: "steps",
-                    stage: unit,
-                    title: stgObj ? `正在运行阶段 ${stgObj.num}（${stgObj.title}）` : `正在运行 ${unit}`,
-                    open: true,
-                    live: true,
-                    logs: [initLog],
-                  },
-                ],
-              };
-            }
-
-            if (uStatus === "passed") {
-              const doneSet = item.stagesDone.includes(unit) ? item.stagesDone : [...item.stagesDone, unit];
-              return {
-                ...item,
-                stagesDone: doneSet,
-                messages: item.messages.map((m) =>
-                  m.type === "steps" && m.stage === unit
-                    ? { ...m, live: false, open: false, title: m.title.replace(/^正在运行/, "已完成") }
-                    : m,
-                ),
-              };
-            }
-
-            if (uStatus === "paused_confirm") {
-              return {
-                ...item,
-                currentStage: unit,
-                status: "paused",
-                messages: item.messages.map((m) => (m.type === "steps" ? { ...m, live: false } : m)),
-              };
-            }
-
-            if (uStatus === "cancelled" || uStatus === "failed") {
-              const logEntry = noteText ? { ts: nowHms(), text: noteText } : null;
-              return {
-                ...item,
-                status: uStatus === "failed" ? "failed" : "paused",
-                stageLogs: logEntry
-                  ? { ...item.stageLogs, [unit]: [...(item.stageLogs[unit] || []), logEntry].slice(-60) }
-                  : item.stageLogs,
-                messages: item.messages.map((m) =>
-                  m.type === "steps" && m.live
-                    ? { ...m, live: false, logs: logEntry ? [...m.logs, logEntry].slice(-40) : m.logs }
-                    : m,
-                ),
-              };
-            }
-          }
-
-          if (evName === "unit_restarted" && typeof data.unit === "string") {
-            const unit = data.unit as StageId;
-            return {
-              ...item,
-              currentStage: unit,
-              status: "running",
-              stagesDone: item.stagesDone.filter((u) => u !== unit),
-            };
-          }
-
-          if (evName === "discussion_epoch_reset") {
-            return { ...item, discussionEpoch: null };
-          }
-
-          if (evName === "discussion_proposal_resolved" && typeof data.proposal_id === "string") {
-            const pid = data.proposal_id;
-            const nextStatus = data.status === "committed" ? ("committed" as const) : ("dismissed" as const);
-            const execMode = typeof data.execution_mode === "string" ? data.execution_mode : undefined;
-            return {
-              ...item,
-              discussionEpoch: nextStatus === "committed" ? null : item.discussionEpoch,
-              messages: item.messages.map((m) =>
-                m.type === "proposal" && m.proposal.proposal_id === pid
-                  ? {
-                      ...m,
-                      committing: false,
-                      proposal: { ...m.proposal, status: nextStatus },
-                      executionNote:
-                        nextStatus === "committed"
-                          ? formatExecutionOutcome(execMode, m.proposal.target_unit)
-                          : m.executionNote,
-                    }
-                  : m,
-              ),
-            };
-          }
-
-          if (evName === "log" && typeof data.message === "string") {
-            const rawUnit = typeof data.unit === "string" ? data.unit.toUpperCase() : "";
-            const targetUnit: StageId = STAGES.some((s) => s.id === rawUnit)
-              ? (rawUnit as StageId)
-              : item.currentStage;
-            const tsRaw = typeof data.timestamp === "string" ? data.timestamp : "";
-            const ts = tsRaw.length >= 19 ? tsRaw.slice(11, 19) : nowHms();
-            const entry = { ts, text: data.message };
-            return {
-              ...item,
-              stageLogs: {
-                ...item.stageLogs,
-                [targetUnit]: [...(item.stageLogs[targetUnit] || []), entry].slice(-80),
-              },
-              messages: item.messages.map((m) =>
-                m.type === "steps" && m.live && m.stage === targetUnit
-                  ? { ...m, logs: [...m.logs, entry].slice(-40) }
-                  : m,
-              ),
-            };
-          }
-
-          if (evName === "status" && typeof data.status === "string") {
-            return { ...item, status: data.status as WorkItem["status"] };
-          }
-
-          if (evName === "workflow_done") {
-            return {
-              ...item,
-              status: data.cancelled ? "paused" : item.status === "running" ? "paused" : item.status,
-              messages: item.messages.map((m) => (m.type === "steps" ? { ...m, live: false } : m)),
-            };
-          }
-
-          return item;
-        }),
-      );
-      },
-      {
-        onReconnect: () => {
-          if (!cancelled) refreshBackendWorkspace(w.id).catch(() => {});
-        },
-      },
-    );
-
-    return () => {
-      cancelled = true;
-      if (telemetryRefreshTimerRef.current !== null) {
-        window.clearTimeout(telemetryRefreshTimerRef.current);
-        telemetryRefreshTimerRef.current = null;
-      }
-      unsub();
-    };
-  }, [activeWorkId, refreshBackendWorkspace]);
 
   const mutateActiveWork = useCallback((fn: (w: WorkItem) => WorkItem) => {
     setWorks((prev) => prev.map((w) => (w.id === activeWorkRef.current?.id ? fn(w) : w)));
@@ -888,6 +510,45 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     setView("workbench");
   }, []);
 
+  const askDeleteWork = useCallback(
+    (workId: string) => {
+      const target = worksRef.current.find((w) => w.id === workId);
+      if (!target) return;
+      setConfirmDialog({
+        title: "确认删除该作品工作区？",
+        body: target.isDemo
+          ? "将从当前演示列表中移除此作品。"
+          : "将永久删除该工作区目录及其内部产物与记录，且不可撤销：",
+        highlight: target.name,
+        okText: "确认删除",
+        onConfirm: () => {
+          const finalizeRemoval = () => {
+            composerDraftsByWorkRef.current.delete(workId);
+            winState.closeProjectViewers(workId);
+            setWorks((prev) => {
+              const remaining = prev.filter((w) => w.id !== workId);
+              const nextWorks = remaining.length > 0 ? remaining : createSeedWorks();
+              if (activeWorkRef.current?.id === workId) {
+                setActiveWorkId(nextWorks[0].id);
+              }
+              return nextWorks;
+            });
+            showToast(`已删除工作区：${target.name}`);
+          };
+
+          if (target.isDemo) {
+            finalizeRemoval();
+            return;
+          }
+          deleteWorkspace(workId)
+            .then(finalizeRemoval)
+            .catch((err) => showToast(err instanceof Error ? `删除失败：${err.message}` : "删除工作区失败"));
+        },
+      });
+    },
+    [showToast, winState],
+  );
+
   const setSidebarWidth = useCallback((w: number, persist = false) => {
     const clamped = Math.max(190, Math.min(420, Math.round(w)));
     setSidebarWidthState(clamped);
@@ -961,6 +622,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     [mutateActiveWork],
   );
 
+  const clearPopStage = useCallback(() => setPopStageId(null), []);
+
   const toggleWorkRun = useCallback(() => {
     const cur = activeWorkRef.current;
     if (!cur) return;
@@ -977,6 +640,41 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     }
     mutateActiveWork((w) => ({ ...w, status: nextStatus }));
   }, [mutateActiveWork, showToast]);
+
+  const rerunStage = useCallback(
+    (stageId: StageId) => {
+      const cur = activeWorkRef.current;
+      if (!cur) return;
+      if (cur.status === "running") {
+        showToast("当前工作区正在运行，请先停止后再从指定阶段重跑");
+        return;
+      }
+      if (!cur.isDemo) {
+        runWorkflow(cur.id, stageId, cur.confirmMode)
+          .then(() => {
+            mutateActiveWork((w) => ({
+              ...w,
+              status: "running",
+              currentStage: stageId,
+              focusedStage: stageId,
+            }));
+            showToast(`已启动从 ${stageId} 开始执行`);
+          })
+          .catch((err) => showToast(err instanceof Error ? err.message : `从 ${stageId} 重跑失败`));
+        return;
+      }
+      mutateActiveWork((w) => ({ ...w, status: "running", currentStage: stageId, focusedStage: stageId }));
+      showToast(`已启动从 ${stageId} 开始执行`);
+    },
+    [mutateActiveWork, showToast],
+  );
+
+  const advanceToNextStage = useCallback(
+    (reason: "manual" | "timeout") => {
+      if (activeWorkRef.current) void advanceWorkById(activeWorkRef.current.id, reason);
+    },
+    [advanceWorkById],
+  );
 
   const toggleStepCard = useCallback(
     (msgIdx: number) => {
@@ -1025,6 +723,15 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const addComposerQuote = useCallback((q: ComposerQuote) => {
+    setComposerQuotes((prev) => [...prev, q]);
+    setView("workbench");
+  }, []);
+
+  const removeComposerQuote = useCallback((idx: number) => {
+    setComposerQuotes((prev) => prev.filter((_, i) => i !== idx));
+  }, []);
+
   const removeComposerRegion = useCallback(
     (idx: number) => {
       const target = composerRegionsRef.current[idx];
@@ -1033,6 +740,48 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     },
     [winState],
   );
+
+  const addComposerSlotItem = useCallback((item: DragItem) => {
+    setComposerSlots((prev) => [
+      ...prev,
+      { id: `slot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, items: [item], expanded: false },
+    ]);
+  }, []);
+
+  const stackItemIntoSlot = useCallback((slotIdx: number, item: DragItem) => {
+    setComposerSlots((prev) => prev.map((sl, idx) => (idx === slotIdx ? { ...sl, items: [...sl.items, item] } : sl)));
+  }, []);
+
+  const toggleSlotExpanded = useCallback((slotIdx: number) => {
+    setComposerSlots((prev) =>
+      prev.map((sl, idx) => (idx === slotIdx && sl.items.length > 1 ? { ...sl, expanded: !sl.expanded } : sl)),
+    );
+  }, []);
+
+  const removeSlot = useCallback((slotIdx: number) => {
+    setComposerSlots((prev) => prev.filter((_, idx) => idx !== slotIdx));
+  }, []);
+
+  const removeSlotItem = useCallback((slotIdx: number, itemIdx: number) => {
+    setComposerSlots((prev) => {
+      const next: ComposerSlot[] = [];
+      prev.forEach((sl, idx) => {
+        if (idx !== slotIdx) {
+          next.push(sl);
+          return;
+        }
+        const remaining = sl.items.filter((_, i) => i !== itemIdx);
+        if (remaining.length > 0) {
+          next.push({ ...sl, items: remaining, expanded: remaining.length > 1 ? sl.expanded : false });
+        }
+      });
+      return next;
+    });
+  }, []);
+
+  const toggleRevExpanded = useCallback((revId: string) => {
+    setExpandedRevIds((prev) => ({ ...prev, [revId]: !prev[revId] }));
+  }, []);
 
   const askUndoRevision = useCallback(
     (revId: string) => {
@@ -1142,14 +891,26 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     const workName = newWorkName.trim() || "2026 新建建模任务";
     const realFiles = draftUploads.map((d) => d.file).filter((f): f is File => Boolean(f));
     const chosenOutDir = newOutputDir.trim() || settings.defaultOutputDir;
+    const isSingleZip = realFiles.length === 1 && realFiles[0].name.toLowerCase().endsWith(".zip");
     try {
-      const meta = await createWorkspace({
-        name: workName,
-        contest: newContest,
-        confirmMode: newConfirmMode,
-        outputDir: chosenOutDir,
-        files: realFiles,
-      });
+      let meta = isSingleZip
+        ? await importWorkspaceZip({
+            archive: realFiles[0],
+            name: workName,
+            contest: newContest,
+            confirmMode: newConfirmMode,
+          })
+        : await createWorkspace({
+            name: workName,
+            contest: newContest,
+            confirmMode: newConfirmMode,
+            outputDir: chosenOutDir,
+            files: realFiles,
+          });
+      if (isSingleZip && chosenOutDir) {
+        const updated = await updateWorkspaceOutputDir(meta.project_id, chosenOutDir, false).catch(() => null);
+        if (updated?.workspace) meta = updated.workspace;
+      }
       backendOnlineRef.current = true;
       const created = workspaceMetaToWorkItem(meta);
       setWorks((prev) => [created, ...prev.filter((w) => !w.isDemo)]);
@@ -1157,7 +918,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setDraftUploads([]);
       setNewWorkName("");
       setView("workbench");
-      showToast(`已创建工作区：${created.name}`);
+      showToast(isSingleZip ? `已导入 ZIP 赛题包：${created.name}` : `已创建工作区：${created.name}`);
       return;
     } catch (err) {
       if (err instanceof ApiHttpError || backendOnlineRef.current) {
@@ -1178,7 +939,17 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     setWorks((prev) => [localWork, ...prev]);
     setActiveWorkId(localWork.id);
     setView("workbench");
-  }, [atlasPalette, draftUploads, newConfirmMode, newContest, newOutputDir, newWorkName, settings.defaultOutputDir, showToast]);
+  }, [
+    atlasPalette,
+    backendOnlineRef,
+    draftUploads,
+    newConfirmMode,
+    newContest,
+    newOutputDir,
+    newWorkName,
+    settings.defaultOutputDir,
+    showToast,
+  ]);
 
   const openFileLocation = useCallback(
     (path: string, projectId?: string) => {
@@ -1204,11 +975,17 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     [dirPickerTarget, settings],
   );
 
+  const closeConfirm = useCallback(() => setConfirmDialog(null), []);
+  const closeDirPicker = useCallback(() => setDirPickerTarget(null), []);
+  const closeTextRevise = useCallback(() => setTextReviseDraft(null), []);
+
   /* Global Escape & Delete/Backspace shortcuts for modals and active figure annotations. */
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const inEditable = Boolean(target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+      const inEditable = Boolean(
+        target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable),
+      );
 
       if (e.key === "Escape") {
         if (confirmDialog) {
@@ -1246,155 +1023,203 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [confirmDialog, dirPickerTarget, settings, textReviseDraft, winState]);
 
-  const value: StudioContextValue = {
-    view,
-    setView,
-    settingsOpen: settings.settingsOpen,
-    openSettings: settings.openSettings,
-    closeSettings: settings.closeSettings,
-    theme,
-    setTheme,
-    works,
-    activeWork,
-    activeWorkId: activeWork?.id || "",
-    selectWork,
-    atlasTemplates,
-    portfolioFilter,
-    setPortfolioFilter,
-    portfolioSearch,
-    setPortfolioSearch,
-    atlasPalette,
-    setAtlasPalette,
-    atlasSearch,
-    setAtlasSearch,
-    defaultOutputDir: settings.defaultOutputDir,
-    defaultContest: settings.defaultContest,
-    defaultConfirmMode: settings.defaultConfirmMode,
-    modelSettings: settings.modelSettings,
-    updateModelSettings: settings.updateModelSettings,
-    saveAllSettings: settings.saveAllSettings,
-    resetRecommendedEfforts: settings.resetRecommendedEfforts,
-    runConnectionTest: settings.runConnectionTest,
-    runFetchModels: settings.runFetchModels,
-    toggleFetchedListOpen: settings.toggleFetchedListOpen,
-    navOrder,
-    reorderNav,
-    sidebarWidth,
-    setSidebarWidth,
-    asideTabOrder,
-    reorderAsideTab,
-    asideCollapsed,
-    toggleAsideCollapsed,
-    expandAsideTab,
-    setAsideTab,
-    chatPaneWidth,
-    setChatPaneWidth,
-    focusStage,
-    popStageId,
-    clearPopStage: () => setPopStageId(null),
-    toggleWorkRun,
-    advanceToNextStage: (reason) => {
-      if (activeWorkRef.current) advanceWorkById(activeWorkRef.current.id, reason);
-    },
-    toggleStepCard,
-    setWorkChatOverride,
-    getChatSubagentConfig,
-    composerQuotes,
-    addComposerQuote: (q) => {
-      setComposerQuotes((prev) => [...prev, q]);
-      setView("workbench");
-    },
-    removeComposerQuote: (idx) => setComposerQuotes((prev) => prev.filter((_, i) => i !== idx)),
-    composerRegions,
-    removeComposerRegion,
-    focusComposerRegion: winState.focusComposerRegion,
-    composerSlots,
-    addComposerSlotItem: (item) =>
-      setComposerSlots((prev) => [
-        ...prev,
-        { id: `slot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, items: [item], expanded: false },
-      ]),
-    stackItemIntoSlot: (slotIdx, item) =>
-      setComposerSlots((prev) => prev.map((sl, idx) => (idx === slotIdx ? { ...sl, items: [...sl.items, item] } : sl))),
-    toggleSlotExpanded: (slotIdx) =>
-      setComposerSlots((prev) =>
-        prev.map((sl, idx) => (idx === slotIdx && sl.items.length > 1 ? { ...sl, expanded: !sl.expanded } : sl)),
-      ),
-    removeSlot: (slotIdx) => setComposerSlots((prev) => prev.filter((_, idx) => idx !== slotIdx)),
-    removeSlotItem: (slotIdx, itemIdx) =>
-      setComposerSlots((prev) => {
-        const next: ComposerSlot[] = [];
-        prev.forEach((sl, idx) => {
-          if (idx !== slotIdx) {
-            next.push(sl);
-            return;
-          }
-          const remaining = sl.items.filter((_, i) => i !== itemIdx);
-          if (remaining.length > 0) {
-            next.push({ ...sl, items: remaining, expanded: remaining.length > 1 ? sl.expanded : false });
-          }
-        });
-        return next;
-      }),
-    composerBusy: discussion.composerBusy,
-    composerStatus: discussion.composerStatus,
-    sendComposerMessage: discussion.sendComposerMessage,
-    stopComposerGeneration: discussion.stopComposerGeneration,
-    commitProposal: discussion.commitProposal,
-    resetDiscussion: discussion.resetDiscussion,
-    toggleConfirmCountdownPause: discussion.toggleConfirmCountdownPause,
-    expandedRevIds,
-    toggleRevExpanded: (revId) => setExpandedRevIds((prev) => ({ ...prev, [revId]: !prev[revId] })),
-    askUndoRevision,
-    askRedrawFigureWithAtlas,
-    viewerWindows: winState.viewerWindows,
-    detachedPanels: winState.detachedPanels,
-    openViewer: winState.openViewer,
-    openFileViewer: winState.openFileViewer,
-    openFigureViewer: winState.openFigureViewer,
-    openAtlasViewer: winState.openAtlasViewer,
-    minimizeViewer: winState.minimizeViewer,
-    restoreViewer: winState.restoreViewer,
-    closeViewer: winState.closeViewer,
-    reorderMinimizedViewer: winState.reorderMinimizedViewer,
-    detachPanel: winState.detachPanel,
-    focusDetachedPanel: winState.focusDetachedPanel,
-    closeDetachedPanel: winState.closeDetachedPanel,
-    bringWindowToFront: winState.bringWindowToFront,
-    updateWindowRect: winState.updateWindowRect,
-    setViewerDraftPin: winState.setViewerDraftPin,
-    selectViewerPin: winState.selectViewerPin,
-    confirmFigPin: winState.confirmFigPin,
-    updateFigPinNote: winState.updateFigPinNote,
-    updateFigPinGeometry: winState.updateFigPinGeometry,
-    deleteFigPin: winState.deleteFigPin,
-    draftUploads,
-    setDraftUploads,
-    newWorkName,
-    setNewWorkName,
-    newContest,
-    setNewContest,
-    newOutputDir,
-    setNewOutputDir,
-    newConfirmMode,
-    setNewConfirmMode,
-    startNewModeling,
-    confirmDialog,
-    askConfirm: setConfirmDialog,
-    closeConfirm: () => setConfirmDialog(null),
-    dirPickerTarget,
-    openDirPicker: setDirPickerTarget,
-    closeDirPicker: () => setDirPickerTarget(null),
-    pickDirectory,
-    textReviseDraft,
-    openTextRevise: setTextReviseDraft,
-    closeTextRevise: () => setTextReviseDraft(null),
-    toastMessage,
-    showToast,
-    openFileLocation,
-    suppressNextClickRef,
-    armSuppressClick,
-  };
+  const value = useMemo<StudioContextValue>(
+    () => ({
+      view,
+      setView,
+      settingsOpen: settings.settingsOpen,
+      openSettings: settings.openSettings,
+      closeSettings: settings.closeSettings,
+      theme,
+      setTheme,
+      works,
+      activeWork,
+      activeWorkId: activeWork?.id || "",
+      selectWork,
+      askDeleteWork,
+      atlasTemplates,
+      portfolioFilter,
+      setPortfolioFilter,
+      portfolioSearch,
+      setPortfolioSearch,
+      atlasPalette,
+      setAtlasPalette,
+      atlasSearch,
+      setAtlasSearch,
+      defaultOutputDir: settings.defaultOutputDir,
+      defaultContest: settings.defaultContest,
+      defaultConfirmMode: settings.defaultConfirmMode,
+      modelSettings: settings.modelSettings,
+      recommendedUnitEfforts: settings.recommendedUnitEfforts,
+      recommendedRoleEfforts: settings.recommendedRoleEfforts,
+      saveAllSettings: settings.saveAllSettings,
+      resetRecommendedEfforts: settings.resetRecommendedEfforts,
+      runConnectionTest: settings.runConnectionTest,
+      runFetchModels: settings.runFetchModels,
+      toggleFetchedListOpen: settings.toggleFetchedListOpen,
+      navOrder,
+      reorderNav,
+      sidebarWidth,
+      setSidebarWidth,
+      asideTabOrder,
+      reorderAsideTab,
+      asideCollapsed,
+      toggleAsideCollapsed,
+      expandAsideTab,
+      setAsideTab,
+      chatPaneWidth,
+      setChatPaneWidth,
+      focusStage,
+      popStageId,
+      clearPopStage,
+      toggleWorkRun,
+      rerunStage,
+      advanceToNextStage,
+      toggleStepCard,
+      setWorkChatOverride,
+      getChatSubagentConfig,
+      composerQuotes,
+      addComposerQuote,
+      removeComposerQuote,
+      composerRegions,
+      removeComposerRegion,
+      focusComposerRegion: winState.focusComposerRegion,
+      composerSlots,
+      addComposerSlotItem,
+      stackItemIntoSlot,
+      toggleSlotExpanded,
+      removeSlot,
+      removeSlotItem,
+      composerBusy: discussion.composerBusy,
+      composerStatus: discussion.composerStatus,
+      sendComposerMessage: discussion.sendComposerMessage,
+      stopComposerGeneration: discussion.stopComposerGeneration,
+      commitProposal: discussion.commitProposal,
+      resetDiscussion: discussion.resetDiscussion,
+      toggleConfirmCountdownPause: discussion.toggleConfirmCountdownPause,
+      expandedRevIds,
+      toggleRevExpanded,
+      askUndoRevision,
+      askRedrawFigureWithAtlas,
+      viewerWindows: winState.viewerWindows,
+      detachedPanels: winState.detachedPanels,
+      openViewer: winState.openViewer,
+      openFileViewer: winState.openFileViewer,
+      openFigureViewer: winState.openFigureViewer,
+      openAtlasViewer: winState.openAtlasViewer,
+      minimizeViewer: winState.minimizeViewer,
+      restoreViewer: winState.restoreViewer,
+      closeViewer: winState.closeViewer,
+      reorderMinimizedViewer: winState.reorderMinimizedViewer,
+      detachPanel: winState.detachPanel,
+      focusDetachedPanel: winState.focusDetachedPanel,
+      closeDetachedPanel: winState.closeDetachedPanel,
+      bringWindowToFront: winState.bringWindowToFront,
+      updateWindowRect: winState.updateWindowRect,
+      setViewerDraftPin: winState.setViewerDraftPin,
+      selectViewerPin: winState.selectViewerPin,
+      confirmFigPin: winState.confirmFigPin,
+      updateFigPinNote: winState.updateFigPinNote,
+      updateFigPinGeometry: winState.updateFigPinGeometry,
+      deleteFigPin: winState.deleteFigPin,
+      draftUploads,
+      setDraftUploads,
+      newWorkName,
+      setNewWorkName,
+      newContest,
+      setNewContest,
+      newOutputDir,
+      setNewOutputDir,
+      newConfirmMode,
+      setNewConfirmMode,
+      startNewModeling,
+      confirmDialog,
+      askConfirm: setConfirmDialog,
+      closeConfirm,
+      dirPickerTarget,
+      openDirPicker: setDirPickerTarget,
+      closeDirPicker,
+      pickDirectory,
+      textReviseDraft,
+      openTextRevise: setTextReviseDraft,
+      closeTextRevise,
+      toastMessage,
+      showToast,
+      openFileLocation,
+      suppressNextClickRef,
+      armSuppressClick,
+    }),
+    [
+      activeWork,
+      addComposerQuote,
+      addComposerSlotItem,
+      advanceToNextStage,
+      armSuppressClick,
+      asideCollapsed,
+      asideTabOrder,
+      askDeleteWork,
+      askRedrawFigureWithAtlas,
+      askUndoRevision,
+      atlasPalette,
+      atlasSearch,
+      atlasTemplates,
+      chatPaneWidth,
+      clearPopStage,
+      closeConfirm,
+      closeDirPicker,
+      closeTextRevise,
+      composerQuotes,
+      composerRegions,
+      composerSlots,
+      confirmDialog,
+      dirPickerTarget,
+      discussion,
+      draftUploads,
+      expandAsideTab,
+      expandedRevIds,
+      focusStage,
+      getChatSubagentConfig,
+      navOrder,
+      newConfirmMode,
+      newContest,
+      newOutputDir,
+      newWorkName,
+      openFileLocation,
+      pickDirectory,
+      popStageId,
+      portfolioFilter,
+      portfolioSearch,
+      removeComposerQuote,
+      removeComposerRegion,
+      removeSlot,
+      removeSlotItem,
+      reorderAsideTab,
+      reorderNav,
+      rerunStage,
+      selectWork,
+      setAsideTab,
+      setChatPaneWidth,
+      setSidebarWidth,
+      setTheme,
+      setWorkChatOverride,
+      settings,
+      showToast,
+      sidebarWidth,
+      stackItemIntoSlot,
+      startNewModeling,
+      textReviseDraft,
+      theme,
+      toastMessage,
+      toggleAsideCollapsed,
+      toggleRevExpanded,
+      toggleSlotExpanded,
+      toggleStepCard,
+      toggleWorkRun,
+      view,
+      winState,
+      works,
+    ],
+  );
 
   return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;
 }

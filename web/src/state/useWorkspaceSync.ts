@@ -1,0 +1,423 @@
+/* Backend workspace bootstrap, monotonic snapshot hydration, and live SSE event synchronization. */
+
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  applyCountdownToMessages,
+  formatExecutionOutcome,
+  stageLabel,
+  telemetryToWorkMetrics,
+  workspaceMetaToWorkItem,
+} from "../api/adapters";
+import {
+  fetchCacheTelemetry,
+  fetchDiscussionHistory,
+  fetchFigureTemplates,
+  fetchWorkspaceArtifacts,
+  fetchWorkspaceDetail,
+  fetchWorkspaceDocuments,
+  fetchWorkspaceFigures,
+  fetchWorkspaceLogs,
+  fetchWorkspaceRevisions,
+  fetchWorkspaces,
+  fetchWorkspaceStatus,
+  subscribeWorkspaceEvents,
+} from "../api/client";
+import { mergeAtlasTemplates } from "../data/atlasCatalog";
+import { STAGES } from "../data/constants";
+import { nowHms } from "../lib/format";
+import type { AtlasTemplate, ConfirmCountdownState, StageId, WorkItem } from "../types/studio";
+import { repopConfirmOnWork } from "./workActions";
+
+interface UseWorkspaceSyncArgs {
+  activeWorkId: string;
+  activeWorkRef: React.MutableRefObject<WorkItem>;
+  worksRef: React.MutableRefObject<WorkItem[]>;
+  setWorks: React.Dispatch<React.SetStateAction<WorkItem[]>>;
+  setActiveWorkId: React.Dispatch<React.SetStateAction<string>>;
+  setAtlasTemplates: React.Dispatch<React.SetStateAction<AtlasTemplate[]>>;
+  onOperationEventRef: React.MutableRefObject<(workId: string, eventName: string, data: Record<string, unknown>) => void>;
+}
+
+export function applyWorkspaceSseEvent(
+  item: WorkItem,
+  evName: string,
+  data: Record<string, unknown>,
+): WorkItem {
+  if (evName === "confirm_countdown" && typeof data.state === "string") {
+    const cd: ConfirmCountdownState = {
+      unit: (typeof data.unit === "string" ? data.unit : item.currentStage) as StageId,
+      state: data.state as ConfirmCountdownState["state"],
+      total_seconds: typeof data.total_seconds === "number" ? data.total_seconds : 300,
+      remaining_seconds:
+        typeof data.remaining_seconds === "number"
+          ? data.remaining_seconds
+          : typeof data.remaining_s === "number"
+            ? data.remaining_s
+            : 0,
+      reason: typeof data.reason === "string" ? data.reason : undefined,
+    };
+    return { ...item, messages: applyCountdownToMessages(item.messages, cd) };
+  }
+
+  if (evName === "confirm_required") {
+    const unit = (typeof data.unit === "string" ? data.unit : item.currentStage) as StageId;
+    if (data.reset_after_commit) {
+      return repopConfirmOnWork({ ...item, currentStage: unit, status: "paused" });
+    }
+    const nextMsgs = applyCountdownToMessages(item.messages, {
+      unit,
+      state: "running",
+      total_seconds: 300,
+      remaining_seconds: 300,
+    });
+    return { ...item, currentStage: unit, status: "paused", messages: nextMsgs };
+  }
+
+  if (evName === "unit_status" && typeof data.unit === "string" && typeof data.status === "string") {
+    const unit = data.unit as StageId;
+    const uStatus = data.status;
+    const stgObj = STAGES.find((s) => s.id === unit);
+    const noteText =
+      (typeof data.message === "string" && data.message) ||
+      (typeof data.error === "string" && data.error) ||
+      (typeof data.notes === "string" && data.notes) ||
+      "";
+
+    if (uStatus === "running") {
+      const initLog = { ts: nowHms(), text: noteText || `已进入${stageLabel(unit)}，正在执行…` };
+      const collapsed = item.messages
+        .filter((m) => m.type !== "confirm")
+        .map((m) =>
+          m.type === "steps"
+            ? {
+                ...m,
+                live: false,
+                open: false,
+                title: m.live ? m.title.replace(/^正在运行/, "已完成").replace(/^已启动/, "已完成") : m.title,
+              }
+            : m,
+        );
+      return {
+        ...item,
+        status: "running",
+        currentStage: unit,
+        stageLogs: {
+          ...item.stageLogs,
+          [unit]: [...(item.stageLogs[unit] || []), initLog].slice(-60),
+        },
+        messages: [
+          ...collapsed,
+          {
+            type: "steps",
+            stage: unit,
+            title: stgObj ? `正在运行阶段 ${stgObj.num}（${stgObj.title}）` : `正在运行 ${unit}`,
+            open: true,
+            live: true,
+            logs: [initLog],
+          },
+        ],
+      };
+    }
+
+    if (uStatus === "passed") {
+      const doneSet = item.stagesDone.includes(unit) ? item.stagesDone : [...item.stagesDone, unit];
+      return {
+        ...item,
+        stagesDone: doneSet,
+        messages: item.messages.map((m) =>
+          m.type === "steps" && m.stage === unit
+            ? { ...m, live: false, open: false, title: m.title.replace(/^正在运行/, "已完成") }
+            : m,
+        ),
+      };
+    }
+
+    if (uStatus === "paused_confirm") {
+      return {
+        ...item,
+        currentStage: unit,
+        status: "paused",
+        messages: item.messages.map((m) => (m.type === "steps" ? { ...m, live: false } : m)),
+      };
+    }
+
+    if (uStatus === "cancelled" || uStatus === "failed") {
+      const logEntry = noteText ? { ts: nowHms(), text: noteText } : null;
+      return {
+        ...item,
+        status: uStatus === "failed" ? "failed" : "paused",
+        stageLogs: logEntry
+          ? { ...item.stageLogs, [unit]: [...(item.stageLogs[unit] || []), logEntry].slice(-60) }
+          : item.stageLogs,
+        messages: item.messages.map((m) =>
+          m.type === "steps" && m.live
+            ? { ...m, live: false, logs: logEntry ? [...m.logs, logEntry].slice(-40) : m.logs }
+            : m,
+        ),
+      };
+    }
+  }
+
+  if (evName === "unit_restarted" && typeof data.unit === "string") {
+    const unit = data.unit as StageId;
+    return {
+      ...item,
+      currentStage: unit,
+      status: "running",
+      stagesDone: item.stagesDone.filter((u) => u !== unit),
+    };
+  }
+
+  if (evName === "discussion_epoch_reset") {
+    return { ...item, discussionEpoch: null };
+  }
+
+  if (evName === "discussion_proposal_resolved" && typeof data.proposal_id === "string") {
+    const pid = data.proposal_id;
+    const nextStatus = data.status === "committed" ? ("committed" as const) : ("dismissed" as const);
+    const execMode = typeof data.execution_mode === "string" ? data.execution_mode : undefined;
+    return {
+      ...item,
+      discussionEpoch: nextStatus === "committed" ? null : item.discussionEpoch,
+      messages: item.messages.map((m) =>
+        m.type === "proposal" && m.proposal.proposal_id === pid
+          ? {
+              ...m,
+              committing: false,
+              proposal: { ...m.proposal, status: nextStatus },
+              executionNote:
+                nextStatus === "committed"
+                  ? formatExecutionOutcome(execMode, m.proposal.target_unit)
+                  : m.executionNote,
+            }
+          : m,
+      ),
+    };
+  }
+
+  if (evName === "log" && typeof data.message === "string") {
+    const rawUnit = typeof data.unit === "string" ? data.unit.toUpperCase() : "";
+    const targetUnit: StageId = STAGES.some((s) => s.id === rawUnit)
+      ? (rawUnit as StageId)
+      : item.currentStage;
+    const tsRaw = typeof data.timestamp === "string" ? data.timestamp : "";
+    const ts = tsRaw.length >= 19 ? tsRaw.slice(11, 19) : nowHms();
+    const entry = { ts, text: data.message };
+    return {
+      ...item,
+      stageLogs: {
+        ...item.stageLogs,
+        [targetUnit]: [...(item.stageLogs[targetUnit] || []), entry].slice(-80),
+      },
+      messages: item.messages.map((m) =>
+        m.type === "steps" && m.live && m.stage === targetUnit
+          ? { ...m, logs: [...m.logs, entry].slice(-40) }
+          : m,
+      ),
+    };
+  }
+
+  if (evName === "status" && typeof data.status === "string") {
+    return { ...item, status: data.status as WorkItem["status"] };
+  }
+
+  if (evName === "workflow_done") {
+    return {
+      ...item,
+      status: data.cancelled ? "paused" : item.status === "running" ? "paused" : item.status,
+      messages: item.messages.map((m) => (m.type === "steps" ? { ...m, live: false } : m)),
+    };
+  }
+
+  return item;
+}
+
+export function useWorkspaceSync({
+  activeWorkId,
+  activeWorkRef,
+  worksRef,
+  setWorks,
+  setActiveWorkId,
+  setAtlasTemplates,
+  onOperationEventRef,
+}: UseWorkspaceSyncArgs) {
+  const refreshSeqRef = useRef<Map<string, number>>(new Map());
+  const telemetryRefreshTimerRef = useRef<number | null>(null);
+  const backendOnlineRef = useRef<boolean>(false);
+
+  /* Load backend figure templates and workspaces on mount. */
+  useEffect(() => {
+    let cancelled = false;
+    fetchFigureTemplates()
+      .then((tpls) => {
+        if (!cancelled && tpls.length > 0) setAtlasTemplates(mergeAtlasTemplates(tpls));
+      })
+      .catch(() => {});
+
+    fetchWorkspaces()
+      .then((metas) => {
+        if (cancelled) return;
+        backendOnlineRef.current = true;
+        if (metas.length > 0) {
+          const mapped = metas.map((m) => workspaceMetaToWorkItem(m));
+          setWorks((prev) => {
+            const realIds = new Set(mapped.map((m) => m.id));
+            const createdDuringFetch = prev.filter((w) => !w.isDemo && !realIds.has(w.id));
+            return [...createdDuringFetch, ...mapped];
+          });
+          setActiveWorkId((prevId) => {
+            const existing = worksRef.current.find((w) => w.id === prevId && !w.isDemo);
+            return existing ? existing.id : mapped[0].id;
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [setActiveWorkId, setAtlasTemplates, setWorks, worksRef]);
+
+  const refreshBackendWorkspace = useCallback(
+    async (projectId: string) => {
+      const nextSeq = (refreshSeqRef.current.get(projectId) || 0) + 1;
+      refreshSeqRef.current.set(projectId, nextSeq);
+      const [detRes, artRes, figRes, telRes, statusRes, histRes, logRes, docRes, revRes] = await Promise.allSettled([
+        fetchWorkspaceDetail(projectId),
+        fetchWorkspaceArtifacts(projectId),
+        fetchWorkspaceFigures(projectId),
+        fetchCacheTelemetry(projectId),
+        fetchWorkspaceStatus(projectId),
+        fetchDiscussionHistory(projectId, 200),
+        fetchWorkspaceLogs(projectId, 400),
+        fetchWorkspaceDocuments(projectId),
+        fetchWorkspaceRevisions(projectId),
+      ]);
+      if (refreshSeqRef.current.get(projectId) !== nextSeq) return;
+      const detail = detRes.status === "fulfilled" ? detRes.value : null;
+      if (!detail) return;
+      const hydrated = workspaceMetaToWorkItem(
+        detail.workspace,
+        detail,
+        artRes.status === "fulfilled" ? artRes.value : [],
+        figRes.status === "fulfilled" ? figRes.value : [],
+        telRes.status === "fulfilled" ? telRes.value : null,
+        statusRes.status === "fulfilled" ? statusRes.value : null,
+        histRes.status === "fulfilled" ? histRes.value : null,
+        logRes.status === "fulfilled" ? logRes.value : null,
+        docRes.status === "fulfilled" ? docRes.value : null,
+        revRes.status === "fulfilled" ? revRes.value : null,
+      );
+      setWorks((prev) =>
+        prev.map((item) => {
+          if (item.id !== projectId) return item;
+          const cachedContentByPath = new Map(
+            item.files
+              .filter((f) => Boolean(f.content))
+              .map((f) => [f.artifactPath || f.name, f.content] as const),
+          );
+          const mergedFiles = hydrated.files.map((f) => {
+            const prevContent = cachedContentByPath.get(f.artifactPath || f.name);
+            return !f.content && prevContent ? { ...f, content: prevContent } : f;
+          });
+          return {
+            ...hydrated,
+            files: mergedFiles,
+            messages: histRes.status === "rejected" ? item.messages : hydrated.messages,
+            cache: telRes.status === "rejected" ? item.cache : hydrated.cache,
+            tokens: telRes.status === "rejected" ? item.tokens : hydrated.tokens,
+            focusedStage: item.focusedStage,
+            asideTab: item.asideTab,
+            chatModelOverride: item.chatModelOverride,
+            chatEffortOverride: item.chatEffortOverride,
+          };
+        }),
+      );
+    },
+    [setWorks],
+  );
+
+  /* Always hydrate active backend workspace on switch/reconnect and subscribe to SSE stream. */
+  useEffect(() => {
+    const w = activeWorkRef.current;
+    if (!w || w.isDemo) return;
+    let cancelled = false;
+
+    refreshBackendWorkspace(w.id).catch(() => {});
+
+    const scheduleTelemetryRefresh = () => {
+      if (telemetryRefreshTimerRef.current !== null) return;
+      telemetryRefreshTimerRef.current = window.setTimeout(() => {
+        telemetryRefreshTimerRef.current = null;
+        if (cancelled) return;
+        fetchCacheTelemetry(w.id)
+          .then((tel) => {
+            if (cancelled) return;
+            const metrics = telemetryToWorkMetrics(tel);
+            setWorks((prev) =>
+              prev.map((item) => (item.id === w.id ? { ...item, cache: metrics.cache, tokens: metrics.tokens } : item)),
+            );
+          })
+          .catch(() => {});
+      }, 600);
+    };
+
+    const unsub = subscribeWorkspaceEvents(
+      w.id,
+      (evName, data) => {
+        if (cancelled) return;
+
+        if (
+          evName === "operation_started" ||
+          evName === "operation_progress" ||
+          evName === "operation_completed" ||
+          evName === "operation_cancelled" ||
+          evName === "operation_failed"
+        ) {
+          onOperationEventRef.current(w.id, evName, data);
+          return;
+        }
+
+        if (evName === "telemetry") {
+          scheduleTelemetryRefresh();
+          return;
+        }
+
+        if (
+          evName === "workflow_done" ||
+          evName === "focus_patch_result" ||
+          evName === "patch_undone" ||
+          evName === "figure_adopted" ||
+          evName === "deliverables_packaged"
+        ) {
+          refreshBackendWorkspace(w.id).catch(() => {});
+        }
+
+        setWorks((prev) =>
+          prev.map((item) => (item.id === w.id ? applyWorkspaceSseEvent(item, evName, data) : item)),
+        );
+      },
+      {
+        onReconnect: () => {
+          if (!cancelled) refreshBackendWorkspace(w.id).catch(() => {});
+        },
+      },
+    );
+
+    return () => {
+      cancelled = true;
+      if (telemetryRefreshTimerRef.current !== null) {
+        window.clearTimeout(telemetryRefreshTimerRef.current);
+        telemetryRefreshTimerRef.current = null;
+      }
+      unsub();
+    };
+  }, [activeWorkId, activeWorkRef, onOperationEventRef, refreshBackendWorkspace, setWorks]);
+
+  return useMemo(
+    () => ({
+      refreshBackendWorkspace,
+      backendOnlineRef,
+    }),
+    [refreshBackendWorkspace],
+  );
+}

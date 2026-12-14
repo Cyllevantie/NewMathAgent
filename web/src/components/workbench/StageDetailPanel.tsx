@@ -6,7 +6,7 @@ import { fmtDur, fullPathOf } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
 
 export function StageDetailPanel() {
-  const { activeWork, modelSettings, openSettings, openFileViewer, openFileLocation } = useStudio();
+  const { activeWork, modelSettings, openSettings, openFileViewer, openFileLocation, rerunStage } = useStudio();
   const logBoxRef = useRef<HTMLDivElement>(null);
 
   const stg = activeWork.focusedStage || activeWork.currentStage;
@@ -50,9 +50,20 @@ export function StageDetailPanel() {
             </span>
             <span className="badge badge-gray mono">⏱ {fmtDur(activeWork.stageDurations[stg])}</span>
           </div>
-          <button type="button" className="btn btn-sm" onClick={openSettings}>
-            ⚙ 调整模型与复杂度
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={activeWork.status === "running"}
+              title={activeWork.status === "running" ? "运行中无法重跑，请先停止" : `从阶段 ${stgObj.num}（${stg}）开始执行`}
+              onClick={() => rerunStage(stg)}
+            >
+              ↻ 从本阶段重跑
+            </button>
+            <button type="button" className="btn btn-sm" onClick={openSettings}>
+              ⚙ 调整模型与复杂度
+            </button>
+          </div>
         </div>
 
         <div className="stage-cfg-grid">
