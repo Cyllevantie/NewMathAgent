@@ -91,7 +91,7 @@ export function PortfolioContent() {
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
-                  style={{ minWidth: 36 }}
+                  style={{ minWidth: 34 }}
                   title="删除该工作区"
                   onClick={(e) => {
                     e.stopPropagation();
