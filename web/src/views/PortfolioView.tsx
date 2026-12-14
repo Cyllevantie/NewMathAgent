@@ -77,31 +77,29 @@ export function PortfolioContent() {
                 📁 {w.outputDir}
               </div>
               <div className="portfolio-card-actions">
-                <div className="portfolio-card-actions-left">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    title={w.isDemo ? "示例作品无本地目录，点击将打开默认工作区目录" : "在系统文件管理器中打开"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openFileLocation(w.outputDir, w.id);
-                    }}
-                  >
-                    📂 打开文件位置
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    style={{ minWidth: 34 }}
-                    title="删除该工作区"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      askDeleteWork(w.id);
-                    }}
-                  >
-                    🗑
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  title={w.isDemo ? "示例作品无本地目录，点击将打开默认工作区目录" : "在系统文件管理器中打开"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openFileLocation(w.outputDir, w.id);
+                  }}
+                >
+                  📂 打开文件位置
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ minWidth: 36 }}
+                  title="删除该工作区"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    askDeleteWork(w.id);
+                  }}
+                >
+                  🗑
+                </button>
                 <span className="btn btn-soft btn-sm">进入工作区 →</span>
               </div>
             </div>

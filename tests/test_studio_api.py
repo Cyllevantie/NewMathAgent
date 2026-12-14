@@ -20,6 +20,17 @@ def _make_app(tmp_path: Path):
     return create_app(paths), paths
 
 
+def test_explorer_title_matching_handles_win11_tabbed_and_fullpath_titles(tmp_path: Path) -> None:
+    from api.services.studio_service import _explorer_title_matches
+
+    folder = tmp_path / "cumcm_demo" / "产物"
+    assert _explorer_title_matches("产物 - 文件资源管理器", folder) is True
+    assert _explorer_title_matches("产物 - File Explorer", folder) is True
+    assert _explorer_title_matches("产物", folder) is True
+    assert _explorer_title_matches(f"{folder} - 文件资源管理器", folder) is True
+    assert _explorer_title_matches("NewMathAgent - 文件资源管理器", folder) is False
+
+
 def test_studio_settings_and_dir_browser_and_open_location_guard(tmp_path: Path) -> None:
     app, paths = _make_app(tmp_path)
     out_dir = tmp_path / "custom_outputs"

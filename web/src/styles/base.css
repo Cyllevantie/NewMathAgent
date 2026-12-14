@@ -181,14 +181,14 @@ html.theme-switching *::after {
 }
 .portfolio-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 345px));
+  gap: 16px;
 }
 .portfolio-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px;
+  gap: 11px;
+  padding: 16px;
   cursor: pointer;
 }
 .portfolio-card-actions {
@@ -196,16 +196,10 @@ html.theme-switching *::after {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   margin-top: auto;
   padding-top: 10px;
   border-top: 1px solid var(--border);
-}
-.portfolio-card-actions-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 .grid-2 {
   display: grid;

@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -236,18 +237,50 @@ def export_html_to_pdf(
         created_themes = True
 
     try:
-        cmd = [
-            browser,
-            "--headless=new",
-            "--disable-gpu",
-            "--no-sandbox",
-            "--no-pdf-header-footer",
-            "--virtual-time-budget=2000",
-            f"--print-to-pdf={out_pdf}",
-            staged_html.as_uri(),
-        ]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=45, check=False)
-        if proc.returncode != 0 or not out_pdf.is_file():
+        last_err = ""
+        exported = False
+        for attempt in range(2):
+            profile_dir = Path(tempfile.mkdtemp(prefix="nma_chrome_"))
+            stderr_path = profile_dir / "chrome_stderr.log"
+            cmd = [
+                browser,
+                "--headless=new",
+                "--disable-gpu",
+                "--no-sandbox",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-extensions",
+                "--disable-background-networking",
+                "--disable-sync",
+                "--disable-crash-reporter",
+                "--disable-breakpad",
+                f"--user-data-dir={profile_dir}",
+                "--no-pdf-header-footer",
+                "--virtual-time-budget=2000",
+                f"--print-to-pdf={out_pdf}",
+                staged_html.as_uri(),
+            ]
+            try:
+                # Redirect stderr to a file instead of a pipe so Windows Chrome helper children
+                # cannot hold pipe handles open and trigger a false subprocess.TimeoutExpired.
+                with stderr_path.open("wb") as stderr_fp:
+                    proc = subprocess.run(
+                        cmd,
+                        stdout=subprocess.DEVNULL,
+                        stderr=stderr_fp,
+                        timeout=45,
+                        check=False,
+                    )
+                if proc.returncode == 0 and out_pdf.is_file() and out_pdf.stat().st_size > 0:
+                    exported = True
+                    break
+                stderr_tail = stderr_path.read_text(encoding="utf-8", errors="replace")[-300:] if stderr_path.is_file() else ""
+                last_err = f"Headless browser export failed (rc={proc.returncode}): {stderr_tail}"
+            except subprocess.TimeoutExpired:
+                last_err = f"Headless browser export timed out on attempt {attempt + 1}"
+            finally:
+                shutil.rmtree(profile_dir, ignore_errors=True)
+        if not exported:
             return HtmlExportResult(
                 ok=False,
                 pdf_path="",
@@ -255,7 +288,7 @@ def export_html_to_pdf(
                 width_mm=0.0,
                 height_mm=0.0,
                 min_font_pt=0.0,
-                error=f"Headless browser export failed (rc={proc.returncode}): {proc.stderr[-300:]}",
+                error=last_err or "Headless browser export failed.",
             )
     finally:
         staged_html.unlink(missing_ok=True)

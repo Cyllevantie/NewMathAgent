@@ -7,6 +7,8 @@ import re
 import string
 import subprocess
 import sys
+import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -252,6 +254,126 @@ def browse_dirs_payload(paths: AppPaths, path: str = "") -> dict[str, Any]:
     }
 
 
+def _explorer_title_matches(title: str, folder: Path) -> bool:
+    """Match a Windows Explorer window title (classic or Win11 tabbed) against a target directory."""
+    cleaned = title.strip()
+    if not cleaned:
+        return False
+    folder_name = (folder.name or str(folder)).strip()
+    low_title = cleaned.lower()
+    low_name = folder_name.lower()
+    norm_folder = os.path.normpath(str(folder)).lower()
+    if low_name and (
+        low_title == low_name
+        or low_title.startswith(f"{low_name} - ")
+        or low_title.startswith(f"{low_name} — ")
+    ):
+        return True
+    return bool(norm_folder and norm_folder in low_title)
+
+
+def _list_explorer_windows_win32() -> list[tuple[int, str]]:
+    """Return visible top-level File Explorer (CabinetWClass) windows in Z-order on Windows."""
+    if os.name != "nt":
+        return []
+    try:
+        import ctypes
+        import ctypes.wintypes as wt
+
+        user32 = ctypes.windll.user32
+        wins: list[tuple[int, str]] = []
+
+        @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+        def _enum_cb(hwnd: int, _lparam: int) -> bool:
+            if user32.IsWindowVisible(hwnd):
+                cls_buf = ctypes.create_unicode_buffer(128)
+                user32.GetClassNameW(hwnd, cls_buf, 128)
+                if cls_buf.value == "CabinetWClass":
+                    length = user32.GetWindowTextLengthW(hwnd)
+                    title_buf = ctypes.create_unicode_buffer(length + 1)
+                    user32.GetWindowTextW(hwnd, title_buf, length + 1)
+                    wins.append((int(hwnd), title_buf.value))
+            return True
+
+        user32.EnumWindows(_enum_cb, 0)
+        return wins
+    except Exception:
+        return []
+
+
+def _bring_window_to_front_win32(hwnd: int) -> None:
+    """Restore and lift a Windows Explorer window above the active browser reliably."""
+    if os.name != "nt" or not hwnd:
+        return
+    try:
+        import ctypes
+        import ctypes.wintypes as wt
+
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+
+        user32.IsWindow.argtypes = [wt.HWND]
+        user32.IsIconic.argtypes = [wt.HWND]
+        user32.ShowWindow.argtypes = [wt.HWND, ctypes.c_int]
+        user32.SetWindowPos.argtypes = [
+            wt.HWND,
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            wt.UINT,
+        ]
+        user32.GetForegroundWindow.restype = wt.HWND
+        user32.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
+        user32.GetWindowThreadProcessId.restype = wt.DWORD
+        user32.AttachThreadInput.argtypes = [wt.DWORD, wt.DWORD, wt.BOOL]
+        user32.BringWindowToTop.argtypes = [wt.HWND]
+        user32.SetForegroundWindow.argtypes = [wt.HWND]
+        kernel32.GetCurrentThreadId.restype = wt.DWORD
+
+        if not user32.IsWindow(hwnd):
+            return
+        user32.ShowWindow(hwnd, 9 if user32.IsIconic(hwnd) else 5)
+
+        swp_flags = 0x0001 | 0x0002 | 0x0040  # SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW
+        user32.SetWindowPos(hwnd, ctypes.c_void_p(-1), 0, 0, 0, 0, swp_flags)
+        user32.SetWindowPos(hwnd, ctypes.c_void_p(-2), 0, 0, 0, 0, swp_flags)
+
+        fg = user32.GetForegroundWindow()
+        cur_tid = kernel32.GetCurrentThreadId()
+        fg_tid = user32.GetWindowThreadProcessId(fg, None) if fg else 0
+        tgt_tid = user32.GetWindowThreadProcessId(hwnd, None)
+        attached_fg = bool(fg_tid and fg_tid != cur_tid and user32.AttachThreadInput(fg_tid, cur_tid, True))
+        attached_tgt = bool(tgt_tid and tgt_tid != cur_tid and user32.AttachThreadInput(tgt_tid, cur_tid, True))
+        try:
+            user32.BringWindowToTop(hwnd)
+            user32.SetForegroundWindow(hwnd)
+        finally:
+            if attached_tgt:
+                user32.AttachThreadInput(tgt_tid, cur_tid, False)
+            if attached_fg:
+                user32.AttachThreadInput(fg_tid, cur_tid, False)
+    except Exception:
+        pass
+
+
+def _focus_explorer_window_win32(folder: Path, before_hwnds: set[int]) -> None:
+    """Wait briefly for the newly opened or reused Explorer window and bring it to foreground."""
+    for idx, delay_s in enumerate((0.08, 0.12, 0.16, 0.22, 0.30, 0.42)):
+        time.sleep(delay_s)
+        current = _list_explorer_windows_win32()
+        for hwnd, _title in current:
+            if hwnd not in before_hwnds:
+                _bring_window_to_front_win32(hwnd)
+                return
+        if idx >= 1:
+            for hwnd, title in current:
+                if _explorer_title_matches(title, folder):
+                    _bring_window_to_front_win32(hwnd)
+                    return
+
+
 def reveal_location(
     paths: AppPaths,
     manager: WorkspaceManager,
@@ -341,6 +463,8 @@ def reveal_location(
         try:
             if os.name == "nt":
                 norm_path = os.path.normpath(str(resolved))
+                folder_for_focus = resolved.parent if resolved.is_file() else resolved
+                before_hwnds = {hwnd for hwnd, _ in _list_explorer_windows_win32()}
                 if resolved.is_file():
                     subprocess.Popen(["explorer.exe", "/select,", norm_path], shell=False)
                 else:
@@ -348,6 +472,11 @@ def reveal_location(
                         os.startfile(norm_path)  # type: ignore[attr-defined]
                     except OSError:
                         subprocess.Popen(["explorer.exe", norm_path], shell=False)
+                threading.Thread(
+                    target=_focus_explorer_window_win32,
+                    args=(folder_for_focus, before_hwnds),
+                    daemon=True,
+                ).start()
             elif sys.platform == "darwin":
                 cmd = ["open", "-R", str(resolved)] if resolved.is_file() else ["open", str(resolved)]
                 subprocess.Popen(cmd, shell=False)
