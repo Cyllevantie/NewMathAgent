@@ -221,7 +221,7 @@ export interface StudioContextValue {
   closeTextRevise: () => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
-  openFileLocation: (path: string) => void;
+  openFileLocation: (path: string, projectId?: string) => void;
   suppressNextClickRef: React.MutableRefObject<boolean>;
   armSuppressClick: () => void;
 }
@@ -1068,21 +1068,16 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   }, [atlasPalette, draftUploads, newConfirmMode, newContest, newOutputDir, newWorkName, settings.defaultOutputDir, showToast]);
 
   const openFileLocation = useCallback(
-    (path: string) => {
-      const cur = activeWorkRef.current;
-      if (cur && !cur.isDemo) {
-        revealFileLocation({ projectId: cur.id, path })
-          .then((res) => {
-            showToast(res.fallback_dir ? `已打开所在目录：${res.resolved_path}` : `已打开文件位置：${res.resolved_path}`);
-          })
-          .catch(() => {
-            if (navigator.clipboard?.writeText) navigator.clipboard.writeText(path).catch(() => {});
-            showToast(`已复制路径：${path}`);
-          });
+    (path: string, projectId?: string) => {
+      const targetWork = projectId ? worksRef.current.find((w) => w.id === projectId) : activeWorkRef.current;
+      if (targetWork && !targetWork.isDemo) {
+        revealFileLocation({ projectId: targetWork.id, path }).catch(() => {
+          if (navigator.clipboard?.writeText) navigator.clipboard.writeText(path).catch(() => {});
+          showToast("无法打开文件位置，已复制路径");
+        });
         return;
       }
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText(path).catch(() => {});
-      showToast(`已定位文件位置（路径已复制）：${path}`);
     },
     [showToast],
   );

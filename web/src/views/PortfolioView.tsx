@@ -91,7 +91,7 @@ export function PortfolioContent() {
                   className="btn btn-sm"
                   onClick={(e) => {
                     e.stopPropagation();
-                    openFileLocation(w.outputDir);
+                    openFileLocation(w.outputDir, w.id);
                   }}
                 >
                   📂 打开文件位置
