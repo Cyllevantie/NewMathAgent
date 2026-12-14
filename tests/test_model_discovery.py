@@ -174,3 +174,22 @@ def test_discover_models_endpoint_never_writes_env_or_profile(tmp_path: Path) ->
 
     assert not paths.env_file.exists()
     assert not paths.model_profile_file.exists()
+
+
+def test_discover_models_anthropic_subpath_404_falls_back_to_same_origin_v1_models() -> None:
+    """When /anthropic/v1/models returns 404 (e.g. DeepSeek Anthropic adapter), fall back to same-origin /v1/models."""
+    direct = ProxyConfig(mode="direct")
+    with _MultiProtocolMockServer(anthropic_require_bearer=False) as srv:
+        # _MultiProtocolMockServer returns 404 for /anthropic/v1/models and 200 for /v1/models with Bearer auth.
+        result = discover_models(
+            base_url=f"{srv.base_url}/anthropic",
+            api_type="anthropic-messages",
+            api_key="sk-test-key",
+            proxy=direct,
+        )
+        assert result.ok is True
+        assert result.endpoint == f"{srv.base_url}/v1/models"
+        assert result.auth_mode == "bearer_sibling_fallback"
+        assert [m.id for m in result.models] == ["deepseek-v4.1-flash", "gpt-5.6"]
+        assert [c["path"] for c in srv.calls] == ["/anthropic/v1/models", "/v1/models"]
+

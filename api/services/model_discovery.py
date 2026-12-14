@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -91,6 +92,76 @@ def _build_models_endpoint(base_url: str, api_type: ApiType) -> str:
     ):
         return f"{clean}/models"
     return f"{clean}/v1/models"
+
+
+def _build_fallback_models_endpoints(base_url: str, api_type: ApiType, primary: str) -> list[str]:
+    """Return same-origin fallback model-listing endpoints when a protocol subpath lacks /models."""
+    clean = base_url.strip().rstrip("/")
+    parsed = urlsplit(clean)
+    if not parsed.scheme or not parsed.netloc:
+        return []
+    origin = f"{parsed.scheme}://{parsed.netloc}"
+    path = parsed.path.rstrip("/")
+    low_path = path.lower()
+
+    candidates: list[str] = []
+    if api_type == "anthropic-messages":
+        # Providers mounting an Anthropic adapter (e.g. /anthropic) often expose /v1/models on the parent path.
+        for suffix in ("/anthropic/v1", "/anthropic", "/claude/v1", "/claude"):
+            if low_path.endswith(suffix):
+                parent_path = path[: len(path) - len(suffix)].rstrip("/")
+                parent = f"{origin}{parent_path}"
+                candidates.append(f"{parent}/v1/models")
+                candidates.append(f"{parent}/models")
+                break
+        if primary.lower().endswith("/v1/models") and not low_path.endswith("/v1"):
+            candidates.append(f"{clean}/models")
+    elif api_type in ("openai-chat-completions", "openai-responses"):
+        for suffix in ("/openai/v1", "/openai"):
+            if low_path.endswith(suffix):
+                parent_path = path[: len(path) - len(suffix)].rstrip("/")
+                parent = f"{origin}{parent_path}"
+                candidates.append(f"{parent}/v1/models")
+                candidates.append(f"{parent}/models")
+                break
+        if primary.lower().endswith("/v1/models") and not low_path.endswith("/v1"):
+            candidates.append(f"{clean}/models")
+
+    seen = {primary}
+    out: list[str] = []
+    for cand in candidates:
+        c_parsed = urlsplit(cand)
+        if c_parsed.scheme != parsed.scheme or c_parsed.netloc != parsed.netloc:
+            continue
+        if cand not in seen:
+            seen.add(cand)
+            out.append(cand)
+    return out
+
+
+def _build_discovered_models(
+    data: Any,
+    *,
+    api_type: ApiType,
+    base_url: str,
+) -> list[DiscoveredModel]:
+    raw_pairs = _parse_model_ids(data, api_type)
+    dedup: dict[str, str] = {}
+    for mid, display in raw_pairs:
+        dedup.setdefault(mid, display)
+    models: list[DiscoveredModel] = []
+    for mid in sorted(dedup.keys(), key=str.lower):
+        caps = resolve_model_capabilities(mid, api_type=api_type, base_url=base_url)
+        models.append(
+            DiscoveredModel(
+                id=mid,
+                display_name=dedup[mid],
+                supported_levels=caps.supported_levels,
+                context_window=caps.context_window,
+                max_output_tokens=caps.max_output_tokens,
+            )
+        )
+    return models
 
 
 def _build_httpx_kwargs(proxy: ProxyConfig | None) -> dict[str, Any]:
@@ -181,6 +252,7 @@ def discover_models(
 
     last_error = ""
     used_auth = attempts[0][0]
+    primary_not_found = False
     with httpx.Client(**client_kwargs) as client:
         for auth_mode, headers in attempts:
             used_auth = auth_mode
@@ -197,32 +269,52 @@ def discover_models(
                 except ValueError:
                     last_error = "上游返回的模型列表不是合法 JSON。"
                     continue
-                raw_pairs = _parse_model_ids(data, api_type)
-                dedup: dict[str, str] = {}
-                for mid, display in raw_pairs:
-                    dedup.setdefault(mid, display)
-                models: list[DiscoveredModel] = []
-                for mid in sorted(dedup.keys(), key=str.lower):
-                    caps = resolve_model_capabilities(mid, api_type=api_type, base_url=base_url)
-                    models.append(
-                        DiscoveredModel(
-                            id=mid,
-                            display_name=dedup[mid],
-                            supported_levels=caps.supported_levels,
-                            context_window=caps.context_window,
-                            max_output_tokens=caps.max_output_tokens,
-                        )
-                    )
                 return DiscoveryResult(
                     ok=True,
                     api_type=api_type,
                     endpoint=endpoint,
                     auth_mode=auth_mode,
-                    models=models,
+                    models=_build_discovered_models(data, api_type=api_type, base_url=base_url),
                 )
 
             snippet = resp.text[:200].strip().replace("\n", " ")
             last_error = f"HTTP {resp.status_code}: {snippet}"
+            if resp.status_code in (404, 405):
+                primary_not_found = True
+                break
+
+        if primary_not_found:
+            fallback_endpoints = _build_fallback_models_endpoints(base_url, api_type, endpoint)
+            fallback_auths: list[tuple[str, dict[str, str]]] = [
+                ("bearer_sibling_fallback", {"Authorization": f"Bearer {api_key}", "Accept": "application/json"}),
+            ]
+            if api_type == "anthropic-messages":
+                fallback_auths.append(
+                    (
+                        "x-api-key_sibling_fallback",
+                        {"x-api-key": api_key, "anthropic-version": "2023-06-01", "Accept": "application/json"},
+                    )
+                )
+            for fb_endpoint in fallback_endpoints:
+                for fb_auth_mode, fb_headers in fallback_auths:
+                    try:
+                        fb_resp = client.get(fb_endpoint, headers=fb_headers)
+                    except httpx.HTTPError:
+                        continue
+                    if fb_resp.status_code == 200:
+                        try:
+                            fb_data = fb_resp.json()
+                        except ValueError:
+                            continue
+                        return DiscoveryResult(
+                            ok=True,
+                            api_type=api_type,
+                            endpoint=fb_endpoint,
+                            auth_mode=fb_auth_mode,
+                            models=_build_discovered_models(fb_data, api_type=api_type, base_url=base_url),
+                        )
+                    if fb_resp.status_code in (404, 405):
+                        break
 
     return DiscoveryResult(
         ok=False,
