@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from core.contracts.schemas import utc_now_iso
 from core.contracts.state_io import load_validated_json
+from core.workspace.locks import workspace_lock_for
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_bytes
 
@@ -123,46 +124,47 @@ class UnitLedger:
         repair_rounds: int | None = None,
         notes: str | None = None,
     ) -> UnitCheckpoint:
-        """Update fields of one unit checkpoint and save atomically."""
-        data = self.load()
-        key = unit.upper()
-        cp = data.units.get(key, UnitCheckpoint(unit=key))
-        now_iso = utc_now_iso()
-        if status is not None:
-            prev_status = cp.status
-            if status == "running" and prev_status != "running":
-                cp.started_at = now_iso
-            elif prev_status == "running" and status != "running" and cp.started_at:
-                try:
-                    start_dt = datetime.fromisoformat(cp.started_at)
-                    if start_dt.tzinfo is None:
-                        start_dt = start_dt.replace(tzinfo=timezone.utc)
-                    delta = max(0.0, (datetime.now(timezone.utc) - start_dt).total_seconds())
-                    cp.elapsed_seconds = round(float(cp.elapsed_seconds or 0.0) + delta, 2)
-                except ValueError:
-                    pass
-                cp.started_at = ""
-            cp.status = status
-        if input_hash is not None:
-            cp.input_hash = input_hash
-        if output_hash is not None:
-            cp.output_hash = output_hash
-        if gate_verdict is not None:
-            cp.gate_verdict = gate_verdict
-        if judge_verdict is not None:
-            cp.judge_verdict = judge_verdict
-        if confirmation_input_hash is not None:
-            cp.confirmation_input_hash = confirmation_input_hash
-        if confirm_approved is not None:
-            cp.confirm_approved = confirm_approved
-        if repair_rounds is not None:
-            cp.repair_rounds = repair_rounds
-        if notes is not None:
-            cp.notes = notes
-        cp.updated_at = now_iso
-        data.units[key] = cp
-        self.save(data)
-        return cp
+        """Update fields of one unit checkpoint and save atomically under workspace lock."""
+        with workspace_lock_for(self.ws.root):
+            data = self.load()
+            key = unit.upper()
+            cp = data.units.get(key, UnitCheckpoint(unit=key))
+            now_iso = utc_now_iso()
+            if status is not None:
+                prev_status = cp.status
+                if status == "running" and prev_status != "running":
+                    cp.started_at = now_iso
+                elif prev_status == "running" and status != "running" and cp.started_at:
+                    try:
+                        start_dt = datetime.fromisoformat(cp.started_at)
+                        if start_dt.tzinfo is None:
+                            start_dt = start_dt.replace(tzinfo=timezone.utc)
+                        delta = max(0.0, (datetime.now(timezone.utc) - start_dt).total_seconds())
+                        cp.elapsed_seconds = round(float(cp.elapsed_seconds or 0.0) + delta, 2)
+                    except ValueError:
+                        pass
+                    cp.started_at = ""
+                cp.status = status
+            if input_hash is not None:
+                cp.input_hash = input_hash
+            if output_hash is not None:
+                cp.output_hash = output_hash
+            if gate_verdict is not None:
+                cp.gate_verdict = gate_verdict
+            if judge_verdict is not None:
+                cp.judge_verdict = judge_verdict
+            if confirmation_input_hash is not None:
+                cp.confirmation_input_hash = confirmation_input_hash
+            if confirm_approved is not None:
+                cp.confirm_approved = confirm_approved
+            if repair_rounds is not None:
+                cp.repair_rounds = repair_rounds
+            if notes is not None:
+                cp.notes = notes
+            cp.updated_at = now_iso
+            data.units[key] = cp
+            self.save(data)
+            return cp
 
     def stage_durations(self) -> dict[str, int]:
         """Compute total elapsed seconds per unit (U1..U5), including live running time."""

@@ -16,7 +16,7 @@ export function FileViewerBody({ vw }: { vw: ViewerWindow }) {
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => openFileLocation(vw.sourcePath || vw.title)}
+            onClick={() => openFileLocation(vw.sourcePath || vw.title, vw.projectId)}
           >
             📂 打开文件位置
           </button>

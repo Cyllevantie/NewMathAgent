@@ -6,9 +6,7 @@ import os
 from typing import Iterable, Mapping
 from urllib.parse import urlsplit
 
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse
 
 from core.runner.provider_scope import (
     is_loopback_host,
@@ -153,25 +151,41 @@ def is_local_origin(
     )
 
 
-class LocalOnlyMiddleware(BaseHTTPMiddleware):
-    """Reject non-loopback peers, hosts, and browser origins before application routes."""
+class LocalOnlyMiddleware:
+    """Pure ASGI middleware rejecting non-loopback peers, hosts, and origins without buffering SSE."""
 
     def __init__(self, app, *, allowed_ports: Iterable[int] | None = None) -> None:
-        super().__init__(app)
+        self.app = app
         self._allowed_ports: frozenset[int] | None = (
             frozenset(int(p) for p in allowed_ports if int(p) > 0) if allowed_ports is not None else None
         )
 
-    async def dispatch(self, request: Request, call_next) -> Response:
-        peer = request.client.host if request.client else ""
+    async def __call__(self, scope: dict, receive, send) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        client = scope.get("client")
+        peer = str(client[0]) if client and len(client) >= 1 and client[0] else ""
         if peer.lower() not in {"testclient", "testserver"} and not is_loopback_host(peer):
-            return JSONResponse(status_code=403, content={"detail": "Local access only."})
-        host_header = request.headers.get("host", "")
-        server = request.scope.get("server") or (None, None)
+            resp = JSONResponse(status_code=403, content={"detail": "Local access only."})
+            await resp(scope, receive, send)
+            return
+        host_header = ""
+        origin = ""
+        for raw_k, raw_v in scope.get("headers") or ():
+            k = raw_k.lower()
+            if k == b"host":
+                host_header = raw_v.decode("latin-1", errors="ignore")
+            elif k == b"origin":
+                origin = raw_v.decode("latin-1", errors="ignore")
+        server = scope.get("server") or (None, None)
         service_port = server[1] if len(server) > 1 else None
         if not is_local_host_header(host_header, service_port):
-            return JSONResponse(status_code=400, content={"detail": "Invalid local host."})
-        origin = request.headers.get("origin")
+            resp = JSONResponse(status_code=400, content={"detail": "Invalid local host."})
+            await resp(scope, receive, send)
+            return
         if origin and not is_local_origin(origin, host_header, service_port, allowed_ports=self._allowed_ports):
-            return JSONResponse(status_code=403, content={"detail": "Local browser origin required."})
-        return await call_next(request)
+            resp = JSONResponse(status_code=403, content={"detail": "Local browser origin required."})
+            await resp(scope, receive, send)
+            return
+        await self.app(scope, receive, send)

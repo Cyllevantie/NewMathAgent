@@ -6,6 +6,7 @@ import json
 import ipaddress
 import os
 import re
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -32,6 +33,7 @@ from core.contracts.schemas import (
 EngineMode = Literal["custom", "stock_fallback"]
 
 _BUILTIN_CACHE: dict[Path, tuple[float, dict[str, Any]]] = {}
+_BUILTIN_CACHE_LOCK = threading.Lock()
 
 _FALLBACK_REASONING_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     (r".*deepseek-v4[.-]1-flash.*", ("disabled", "low", "high", "max")),
@@ -124,16 +126,18 @@ def _load_builtin_config(builtin_path: Path | None) -> dict[str, Any]:
         mtime = path.stat().st_mtime
     except OSError:
         return {}
-    cached = _BUILTIN_CACHE.get(path)
-    if cached and cached[0] == mtime:
-        return cached[1]
+    with _BUILTIN_CACHE_LOCK:
+        cached = _BUILTIN_CACHE.get(path)
+        if cached and cached[0] == mtime:
+            return cached[1]
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     if not isinstance(data, dict):
         return {}
-    _BUILTIN_CACHE[path] = (mtime, data)
+    with _BUILTIN_CACHE_LOCK:
+        _BUILTIN_CACHE[path] = (mtime, data)
     return data
 
 

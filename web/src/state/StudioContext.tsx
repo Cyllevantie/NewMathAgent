@@ -77,6 +77,7 @@ import {
 export interface OpenViewerSpec {
   id: string;
   kind: "figure" | "file";
+  projectId?: string;
   title: string;
   sourceFile: string;
   sourcePath: string;
@@ -309,8 +310,38 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   activeWorkRef.current = activeWork;
   const worksRef = useRef(works);
   worksRef.current = works;
+  const composerQuotesRef = useRef(composerQuotes);
+  composerQuotesRef.current = composerQuotes;
   const composerRegionsRef = useRef(composerRegions);
   composerRegionsRef.current = composerRegions;
+  const composerSlotsRef = useRef(composerSlots);
+  composerSlotsRef.current = composerSlots;
+  const composerDraftsByWorkRef = useRef<
+    Map<string, { quotes: ComposerQuote[]; regions: ComposerRegion[]; slots: ComposerSlot[] }>
+  >(new Map());
+  const prevWorkIdRef = useRef<string>(activeWorkId);
+
+  useEffect(() => {
+    const prevId = prevWorkIdRef.current;
+    if (prevId === activeWorkId) return;
+    composerDraftsByWorkRef.current.set(prevId, {
+      quotes: composerQuotesRef.current,
+      regions: composerRegionsRef.current,
+      slots: composerSlotsRef.current,
+    });
+    const nextDraft = composerDraftsByWorkRef.current.get(activeWorkId);
+    setComposerQuotes(nextDraft ? nextDraft.quotes : []);
+    setComposerRegions(nextDraft ? nextDraft.regions : []);
+    setComposerSlots(nextDraft ? nextDraft.slots : []);
+    prevWorkIdRef.current = activeWorkId;
+  }, [activeWorkId]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+    };
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -367,12 +398,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
-
-  useEffect(() => {
-    if (!newOutputDir && settings.defaultOutputDir) {
-      setNewOutputDir(settings.defaultOutputDir);
-    }
-  }, [newOutputDir, settings.defaultOutputDir]);
 
   /* Load backend figure templates and workspaces on mount. */
   useEffect(() => {

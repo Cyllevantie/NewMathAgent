@@ -15,7 +15,7 @@ from core.figures.html_export import find_headless_browser, has_local_katex
 from core.runner.zcode_runner import detect_zcode_runtime
 from lib.utils.env_file import read_env_value
 
-_REQUIRED_PACKAGES = (
+REQUIRED_PY_PACKAGES: tuple[str, ...] = (
     "fastapi",
     "uvicorn",
     "httpx",
@@ -23,10 +23,13 @@ _REQUIRED_PACKAGES = (
     "pymupdf",
     "matplotlib",
     "numpy",
+    "pandas",
+    "scipy",
     "sympy",
     "PIL",
     "mcp",
 )
+_REQUIRED_PACKAGES = REQUIRED_PY_PACKAGES
 
 
 def _check_command_version(cmd: list[str], timeout_s: float = 6.0) -> str:

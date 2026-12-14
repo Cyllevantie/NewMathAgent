@@ -104,6 +104,7 @@ export function useWindowsState({
       openViewer({
         id: winId,
         kind: "file",
+        projectId: w?.id,
         fileId: file.id,
         artifactPath: file.artifactPath,
         title: file.name,
@@ -145,6 +146,7 @@ export function useWindowsState({
       openViewer({
         id: `fig-${fig.id}`,
         kind: "figure",
+        projectId: w?.id,
         figId: fig.id,
         title: fig.title,
         tplId: fig.tplId,
@@ -256,14 +258,20 @@ export function useWindowsState({
   }, []);
 
   const bringWindowToFront = useCallback((type: "viewer" | "panel", id: string) => {
-    const z = ++nextWinZRef.current;
     if (type === "viewer") {
-      setViewerWindows((prev) => prev.map((v) => (v.id === id ? { ...v, z } : v)));
+      setViewerWindows((prev) => {
+        const target = prev.find((v) => v.id === id);
+        if (!target || target.z >= nextWinZRef.current) return prev;
+        const z = ++nextWinZRef.current;
+        return prev.map((v) => (v.id === id ? { ...v, z } : v));
+      });
     } else {
       setDetachedPanels((prev) => {
         const key = id as DetachablePanelId;
         const p = prev[key];
-        return p ? { ...prev, [key]: { ...p, z } } : prev;
+        if (!p || p.z >= nextWinZRef.current) return prev;
+        const z = ++nextWinZRef.current;
+        return { ...prev, [key]: { ...p, z } };
       });
     }
   }, []);

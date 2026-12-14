@@ -9,6 +9,7 @@ from typing import Iterable
 
 from core.contracts.schemas import DepGraph, DepNode
 from core.contracts.state_io import load_validated_json, save_validated_json
+from core.workspace.locks import workspace_lock_for
 from core.workspace.paths import WorkspacePaths
 
 
@@ -80,39 +81,42 @@ class DepGraphManager:
         return save_validated_json(self.ws.dep_graph_json, graph)
 
     def upsert_node(self, node_id: str, node: DepNode) -> DepGraph:
-        """Insert or replace one dependency node and persist."""
-        graph = self.load()
-        graph.nodes[node_id] = node
-        self.save(graph)
-        return graph
+        """Insert or replace one dependency node and persist under workspace lock."""
+        with workspace_lock_for(self.ws.root):
+            graph = self.load()
+            graph.nodes[node_id] = node
+            self.save(graph)
+            return graph
 
     def ensure_questions(self, count: int) -> None:
         """Populate the baseline after intake, preserving declared custom dependencies."""
-        graph = self.load()
-        base = default_problem_dep_graph(count)
-        prior_count = sum(k.startswith("model:q") and k[7:].isdigit() for k in graph.nodes)
-        if prior_count and prior_count != count:
-            previous = default_problem_dep_graph(prior_count)
-            for key in previous.nodes.keys() - base.nodes.keys():
-                graph.nodes.pop(key, None)
-            for key, node in graph.nodes.items():
-                node.deps = [dep for dep in node.deps if dep in graph.nodes]
-                if key == "tex:abstract":
-                    node.deps = sorted(set(node.deps + base.nodes[key].deps))
-        for key, node in base.nodes.items():
-            graph.nodes.setdefault(key, node)
-        self.save(graph)
+        with workspace_lock_for(self.ws.root):
+            graph = self.load()
+            base = default_problem_dep_graph(count)
+            prior_count = sum(k.startswith("model:q") and k[7:].isdigit() for k in graph.nodes)
+            if prior_count and prior_count != count:
+                previous = default_problem_dep_graph(prior_count)
+                for key in previous.nodes.keys() - base.nodes.keys():
+                    graph.nodes.pop(key, None)
+                for key, node in graph.nodes.items():
+                    node.deps = [dep for dep in node.deps if dep in graph.nodes]
+                    if key == "tex:abstract":
+                        node.deps = sorted(set(node.deps + base.nodes[key].deps))
+            for key, node in base.nodes.items():
+                graph.nodes.setdefault(key, node)
+            self.save(graph)
 
     def refresh_hashes(self, node_ids: Iterable[str] | None = None) -> DepGraph:
         """Recompute SHA256 content hashes for selected (or all) nodes and save."""
-        graph = self.load()
-        targets = list(node_ids) if node_ids is not None else list(graph.nodes.keys())
-        for nid in targets:
-            node = graph.nodes.get(nid)
-            if node is not None:
-                node.hash = _hash_paths(self.ws, [*node.paths, node.src or ""])
-        self.save(graph)
-        return graph
+        with workspace_lock_for(self.ws.root):
+            graph = self.load()
+            targets = list(node_ids) if node_ids is not None else list(graph.nodes.keys())
+            for nid in targets:
+                node = graph.nodes.get(nid)
+                if node is not None:
+                    node.hash = _hash_paths(self.ws, [*node.paths, node.src or ""])
+            self.save(graph)
+            return graph
 
     def dirty_subgraph(self, start_nodes: Iterable[str]) -> tuple[list[str], list[str]]:
         """Derive topologically ordered dirty nodes via BFS and return (dirty_nodes, locked_nodes)."""

@@ -471,15 +471,32 @@ export function useDragController(): DragGhostState {
       }
     };
 
+    const abortAllDrags = () => {
+      if (minTabDrag?.timer) window.clearTimeout(minTabDrag.timer);
+      if (tabDrag?.timer) window.clearTimeout(tabDrag.timer);
+      if (navDrag?.timer) window.clearTimeout(navDrag.timer);
+      if (imgDrag?.timer) window.clearTimeout(imgDrag.timer);
+      minTabDrag = null;
+      tabDrag = null;
+      navDrag = null;
+      imgDrag = null;
+      stopAsyncDragHelpers();
+      clearHighlights();
+      setGhost((g) => (g.visible ? { ...g, visible: false, item: null } : g));
+    };
+
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("pointermove", onPointerMove);
     document.addEventListener("pointerup", onPointerUp);
+    document.addEventListener("pointercancel", abortAllDrags);
+    window.addEventListener("blur", abortAllDrags);
     return () => {
-      stopAsyncDragHelpers();
-      clearHighlights();
+      abortAllDrags();
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("pointerup", onPointerUp);
+      document.removeEventListener("pointercancel", abortAllDrags);
+      window.removeEventListener("blur", abortAllDrags);
     };
   }, []);
 

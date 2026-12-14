@@ -345,7 +345,14 @@ class WorkflowService:
                     "killed_pids": killed_pids,
                     "cancelled_units": [],
                 }
-            updated_units, post_corrupt = self._try_mark_running_units_cancelled(project_id, "任务已取消")
+            # Guard post-join ledger update so a newly started run cannot be marked cancelled.
+            with self.coordinator.lock:
+                current_run = self.coordinator.in_process_active_run(project_id)
+                same_run_or_idle = current_run is None or current_run is active
+            if same_run_or_idle:
+                updated_units, post_corrupt = self._try_mark_running_units_cancelled(project_id, "任务已取消")
+            else:
+                updated_units, post_corrupt = [], None
             corrupt_info = post_corrupt or corrupt_info
             cancelled_set = set(updated_units)
             if pre_running and corrupt_info is None:
@@ -428,16 +435,24 @@ class WorkflowService:
             try:
                 if self.coordinator.has_unreconciled_run(project_id):
                     raise HTTPException(409, "检测到上次任务未正常收尾，请先执行取消/清理后再确认。")
+            except CorruptStateFileError as exc:
+                raise _corrupt_http_error(exc) from exc
+            confirm_op = self.coordinator.begin_operation(project_id, "confirm_unit", exclusive=True, emit_sse=False)
+        try:
+            try:
                 res = self._make_engine(project_id).confirm_unit(unit, approved=approved, notes=notes)  # type: ignore[arg-type]
             except CorruptStateFileError as exc:
                 raise _corrupt_http_error(exc) from exc
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc
             self.coordinator.cancel_confirm_countdown(project_id, reason="approved" if approved else "rejected")
-            if approved:
-                following = "U2" if unit == "U1" else "U3"
-                self.start_run(project_id, {"start_unit": following, "u1_confirm_mode": "manual"})
-                res["continued_from"] = following
+        finally:
+            self.coordinator.end_operation(confirm_op, ok=True, emit_sse=False)
+
+        if approved:
+            following = "U2" if unit == "U1" else "U3"
+            self.start_run(project_id, {"start_unit": following, "u1_confirm_mode": "manual"})
+            res["continued_from"] = following
         return {"accepted": True, "project_id": project_id, **res}
 
     def intervene(self, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:

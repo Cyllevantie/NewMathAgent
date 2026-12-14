@@ -157,7 +157,7 @@ html[data-theme="sketch"] .modal-card::before {
   pointer-events: none;
   z-index: 2;
 }
-html[data-theme="sketch"] .modal-card {
+html[data-theme="sketch"] .modal-card:not(.settings-modal-card) {
   position: relative;
   overflow: visible;
 }

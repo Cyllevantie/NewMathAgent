@@ -15,7 +15,6 @@ export function SettingsModal() {
     defaultConfirmMode,
     modelSettings,
     saveAllSettings,
-    resetRecommendedEfforts,
     runConnectionTest,
     runFetchModels,
     toggleFetchedListOpen,
@@ -53,9 +52,6 @@ export function SettingsModal() {
       fetchedListOpen: modelSettings.fetchedListOpen,
       apiKeyMasked: modelSettings.apiKeyMasked,
       apiKeyBound: modelSettings.apiKeyBound,
-      chatSubagentEffort: modelSettings.chatSubagentEffort,
-      stageEfforts: modelSettings.stageEfforts,
-      gateEfforts: modelSettings.gateEfforts,
     }));
   }, [
     settingsOpen,
@@ -64,9 +60,6 @@ export function SettingsModal() {
     modelSettings.fetchedListOpen,
     modelSettings.apiKeyMasked,
     modelSettings.apiKeyBound,
-    modelSettings.chatSubagentEffort,
-    modelSettings.stageEfforts,
-    modelSettings.gateEfforts,
   ]);
 
   if (!settingsOpen) return null;
@@ -336,7 +329,26 @@ export function SettingsModal() {
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 11 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
               <strong style={{ fontSize: 15 }}>4. 分阶段默认模型与推理复杂度（U1–U5）</strong>
-              <button type="button" className="btn btn-sm" onClick={resetRecommendedEfforts}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  const stageEfforts = { ...draft.stageEfforts };
+                  STAGES.forEach((s) => {
+                    stageEfforts[s.id] = s.recEffort;
+                  });
+                  const gateEfforts = { ...draft.gateEfforts };
+                  GATE_ROLES.forEach((r) => {
+                    gateEfforts[r.key] = r.rec;
+                  });
+                  setDraft((p) => ({
+                    ...p,
+                    chatSubagentEffort: "medium",
+                    stageEfforts,
+                    gateEfforts,
+                  }));
+                }}
+              >
                 恢复推荐值
               </button>
             </div>

@@ -212,11 +212,14 @@ export function useSettingsState(showToast: (msg: string) => void) {
           return saveModelProfile(backendPayload, payload.apiKey);
         })(),
       ]);
-      if (studioResult.status === "fulfilled") {
-        setDefaultOutputDir(payload.defaultOutputDir || defaultOutputDir);
-        setDefaultContest(payload.defaultContest);
-        setDefaultConfirmMode(payload.defaultConfirmMode);
+      if (studioResult.status === "rejected") {
+        const errText = studioResult.reason instanceof Error ? studioResult.reason.message : "";
+        showToast(`保存目录/赛事默认配置失败：${errText || "请检查输出目录路径"}`);
+        return;
       }
+      setDefaultOutputDir(payload.defaultOutputDir || defaultOutputDir);
+      setDefaultContest(payload.defaultContest);
+      setDefaultConfirmMode(payload.defaultConfirmMode);
       if (profileResult.status === "rejected") {
         const errText = profileResult.reason instanceof Error ? profileResult.reason.message : "";
         const msg = formatProviderError(errText, "保存模型配置失败");

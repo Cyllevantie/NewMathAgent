@@ -319,6 +319,7 @@ class TelemetryStore:
 
     def __init__(self, steps_file: Path, project_id: str) -> None:
         self.steps_file = steps_file.resolve()
+        self.summary_file = self.steps_file.with_name("summary.json")
         self.project_id = project_id
         with _writers_lock:
             self._writer = _writers.setdefault(self.steps_file, _WorkspaceWriter())
@@ -335,6 +336,54 @@ class TelemetryStore:
                 fh.write(json.dumps(step.model_dump(mode="json"), ensure_ascii=False) + "\n")
             self._writer.next_index = step.step_index + 1
             return step
+
+    def _write_badge_summary_unlocked(self) -> dict[str, Any]:
+        from lib.utils.atomic_write import atomic_write_json
+
+        panel = build_cache_panel_payload(self.read_all(), project_id=self.project_id)
+        t1 = panel["tier1_global"]
+        badge = {
+            "cache_status": t1["cache_status"],
+            "weighted_hit_rate": t1["weighted_hit_rate"],
+            "health_lamp": t1["health_lamp"],
+            "cache_saved_usd": t1["cache_saved_usd"],
+            "live_cut_count": t1["live_cut_count"],
+            "alert_count": len(panel["alerts"]),
+        }
+        try:
+            st = self.steps_file.stat()
+            payload = {"steps_size": st.st_size, "steps_mtime_ns": st.st_mtime_ns, "badge": badge}
+            atomic_write_json(self.summary_file, payload)
+        except OSError:
+            pass
+        return badge
+
+    def read_badge_summary(self) -> dict[str, Any]:
+        """Return cached lobby cache-badge metrics in O(1), recomputing only when steps.jsonl changed."""
+        if not self.steps_file.is_file():
+            return {
+                "cache_status": "unknown",
+                "weighted_hit_rate": None,
+                "health_lamp": "gray",
+                "cache_saved_usd": 0.0,
+                "live_cut_count": 0,
+                "alert_count": 0,
+            }
+        try:
+            st = self.steps_file.stat()
+            if self.summary_file.is_file():
+                cached = json.loads(self.summary_file.read_text(encoding="utf-8"))
+                if (
+                    isinstance(cached, dict)
+                    and cached.get("steps_size") == st.st_size
+                    and cached.get("steps_mtime_ns") == st.st_mtime_ns
+                    and isinstance(cached.get("badge"), dict)
+                ):
+                    return cached["badge"]
+        except (OSError, ValueError):
+            pass
+        with self._writer.lock:
+            return self._write_badge_summary_unlocked()
 
     def read_all(self) -> list[TelemetryStep]:
         """Load all persisted telemetry steps in chronological order."""

@@ -9,6 +9,7 @@ import shutil
 from typing import Any, AsyncIterator
 import uuid
 
+import anyio
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -26,22 +27,9 @@ from core.contracts.app_paths import AppPaths
 from core.logging_setup import close_logging_handlers, configure_logging, request_id_var
 from core.runner.zcode_runner import detect_zcode_runtime
 from core.workspace.manager import WorkspaceManager
-from core.runner.doctor import run_doctor
+from core.runner.doctor import REQUIRED_PY_PACKAGES, run_doctor
 
-_READINESS_PY_PACKAGES: tuple[str, ...] = (
-    "fastapi",
-    "uvicorn",
-    "pydantic",
-    "httpx",
-    "mcp",
-    "sympy",
-    "pymupdf",
-    "PIL",
-    "matplotlib",
-    "numpy",
-    "pandas",
-    "scipy",
-)
+_READINESS_PY_PACKAGES: tuple[str, ...] = REQUIRED_PY_PACKAGES
 
 
 def _evaluate_readiness(paths: AppPaths) -> dict[str, Any]:
@@ -106,9 +94,12 @@ def create_app(
         try:
             yield
         finally:
+            hub = getattr(application.state, "sse_hub", None)
+            if hub is not None and hasattr(hub, "close_all"):
+                hub.close_all()
             shutdown_fn = getattr(application.state, "shutdown_workflows", None)
             if callable(shutdown_fn):
-                shutdown_fn()
+                await anyio.to_thread.run_sync(shutdown_fn)
             close_logging_handlers()
 
     app = FastAPI(title="NewMathAgent", version="2.0.0", lifespan=_lifespan)

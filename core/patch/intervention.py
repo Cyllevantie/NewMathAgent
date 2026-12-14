@@ -9,6 +9,7 @@ from typing import Iterable, Literal
 from core.context.pin_anchors import refresh_pin_anchors
 from core.contracts.schemas import DecisionEntry, DecisionsLedger, utc_now_iso
 from core.contracts.state_io import load_validated_json, save_validated_json
+from core.workspace.locks import workspace_lock_for
 from core.workspace.paths import WorkspacePaths
 
 _CLAUSE_SPLIT_RE = re.compile(r"[；;。\n]+")
@@ -73,20 +74,19 @@ def record_intervention(
     if not acc_list and not rej_list and user_raw_text.strip():
         acc_list, rej_list = parse_intervention_clauses(user_raw_text)
 
-    ledger = load_decisions(ws)
-    entry = DecisionEntry(
-        id=f"dec_{uuid.uuid4().hex[:8]}",
-        unit=unit.upper() if unit.upper().startswith("U") else unit,
-        scope=[str(s).strip() for s in scope if str(s).strip()],
-        type=entry_type,
-        user_raw_text=user_raw_text.strip(),
-        accepted=acc_list,
-        rejected=rej_list,
-        timestamp=utc_now_iso(),
-    )
-    ledger.entries.append(entry)
-
-    save_validated_json(ws.decisions_json, ledger)
-
-    refresh_pin_anchors(ws)
-    return entry
+    with workspace_lock_for(ws.root):
+        ledger = load_decisions(ws)
+        entry = DecisionEntry(
+            id=f"dec_{uuid.uuid4().hex[:8]}",
+            unit=unit.upper() if unit.upper().startswith("U") else unit,
+            scope=[str(s).strip() for s in scope if str(s).strip()],
+            type=entry_type,
+            user_raw_text=user_raw_text.strip(),
+            accepted=acc_list,
+            rejected=rej_list,
+            timestamp=utc_now_iso(),
+        )
+        ledger.entries.append(entry)
+        save_validated_json(ws.decisions_json, ledger)
+        refresh_pin_anchors(ws)
+        return entry

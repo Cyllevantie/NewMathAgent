@@ -11,6 +11,7 @@ from typing import Any
 from core.contracts.schemas import SessionRecord, SessionRegistryData, utc_now_iso
 from core.contracts.state_io import load_validated_json, save_validated_json
 from core.runner.zcode_runner import clone_session_home
+from core.workspace.locks import workspace_lock_for
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json
 
@@ -49,28 +50,29 @@ class SessionRegistry:
         home_dir: Path | None = None,
     ) -> SessionRecord:
         """Register or update one agent session record and its isolated ZCode home directory."""
-        data = self.load()
-        existing = data.sessions.get(agent_id)
-        now = utc_now_iso()
-        valid_status = status if status in ("running", "idle", "completed", "failed", "handed_off") else "idle"
-        rec = SessionRecord(
-            agent_id=agent_id,
-            session_id=session_id,
-            unit=unit,
-            role=role,
-            target_artifact=target_artifact or (existing.target_artifact if existing else ""),
-            status=valid_status,  # type: ignore[arg-type]
-            context_used=max(0, int(context_used)),
-            hard_threshold=max(0, int(hard_threshold)),
-            created_at=existing.created_at if existing else now,
-            updated_at=now,
-        )
-        data.sessions[agent_id] = rec
-        self.save(data)
+        with workspace_lock_for(self.ws.root):
+            data = self.load()
+            existing = data.sessions.get(agent_id)
+            now = utc_now_iso()
+            valid_status = status if status in ("running", "idle", "completed", "failed", "handed_off") else "idle"
+            rec = SessionRecord(
+                agent_id=agent_id,
+                session_id=session_id,
+                unit=unit,
+                role=role,
+                target_artifact=target_artifact or (existing.target_artifact if existing else ""),
+                status=valid_status,  # type: ignore[arg-type]
+                context_used=max(0, int(context_used)),
+                hard_threshold=max(0, int(hard_threshold)),
+                created_at=existing.created_at if existing else now,
+                updated_at=now,
+            )
+            data.sessions[agent_id] = rec
+            self.save(data)
 
-        if home_dir is not None:
-            self._save_home_dir(agent_id, home_dir)
-        return rec
+            if home_dir is not None:
+                self._save_home_dir(agent_id, home_dir)
+            return rec
 
     def get(self, agent_id: str) -> SessionRecord | None:
         """Look up a SessionRecord by agent_id."""

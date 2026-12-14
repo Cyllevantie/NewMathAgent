@@ -37,13 +37,18 @@ def _discover_project_python() -> Path | None:
         except (OSError, ValueError):
             pass
 
+    conda_prefix = os.environ.get("CONDA_PREFIX", "").strip()
+    if conda_prefix:
+        candidates.extend([Path(conda_prefix) / "python.exe", Path(conda_prefix) / "bin" / "python"])
+
     candidates.extend(
         [
             APP_ROOT / ".venv" / "Scripts" / "python.exe",
             APP_ROOT / ".venv" / "bin" / "python",
-            Path(r"E:\miniconda3\envs\NewMathAgent\python.exe"),
             Path.home() / "miniconda3" / "envs" / "NewMathAgent" / "python.exe",
+            Path.home() / "miniconda3" / "envs" / "NewMathAgent" / "bin" / "python",
             Path.home() / "anaconda3" / "envs" / "NewMathAgent" / "python.exe",
+            Path.home() / "anaconda3" / "envs" / "NewMathAgent" / "bin" / "python",
         ]
     )
     current = Path(sys.executable).resolve()
@@ -66,10 +71,28 @@ def _reexec_if_needed() -> None:
             raise SystemExit(rc)
 
 
+def _format_http_url(host: str, port: int) -> str:
+    display_host = f"[{host}]" if ":" in host and not host.startswith("[") else host
+    return f"http://{display_host}:{port}"
+
+
 def _port_is_open(host: str, port: int) -> bool:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.settimeout(0.35)
-        return sock.connect_ex((host, port)) == 0
+    try:
+        with socket.create_connection((host, port), timeout=0.35):
+            return True
+    except OSError:
+        return False
+
+
+def _live_ok(url: str) -> bool:
+    try:
+        with urllib.request.urlopen(f"{url}/api/health/live", timeout=1.5) as resp:
+            if resp.status != 200:
+                return False
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            return isinstance(data, dict) and data.get("status") == "alive"
+    except Exception:
+        return False
 
 
 def _health_ok(url: str) -> bool:
@@ -88,7 +111,8 @@ def _choose_port(host: str, preferred: int) -> tuple[int, bool]:
     for port in range(preferred, preferred + 15):
         if not _port_is_open(host, port):
             return port, False
-        if _health_ok(f"http://{host}:{port}"):
+        base = _format_http_url(host, port)
+        if _health_ok(base) or _live_ok(base):
             return port, True
     raise RuntimeError(f"No available port found in range {preferred}..{preferred + 14}.")
 
@@ -96,7 +120,7 @@ def _choose_port(host: str, preferred: int) -> tuple[int, bool]:
 def _open_browser_when_ready(url: str, stop_event: threading.Event) -> None:
     deadline = time.monotonic() + 20.0
     while not stop_event.is_set() and time.monotonic() < deadline:
-        if _health_ok(url):
+        if _live_ok(url):
             webbrowser.open(url)
             return
         time.sleep(0.35)
@@ -151,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"       {row['hint']}")
 
     port, already_running = _choose_port(args.host, args.port)
-    url = f"http://{args.host}:{port}"
+    url = _format_http_url(args.host, port)
 
     if args.check_only:
         state = "already_running" if already_running else "ready"

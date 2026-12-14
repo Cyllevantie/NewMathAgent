@@ -40,10 +40,18 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
 
   const stageRef = useRef<HTMLDivElement>(null);
   const draftInputRef = useRef<HTMLInputElement>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
   const [draftNote, setDraftNote] = useState("");
   const [liveDragBox, setLiveDragBox] = useState<LiveDragBox | null>(null);
   const [pinOverride, setPinOverride] = useState<PinOverride | null>(null);
   const prevNoteMapRef = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+    };
+  }, []);
 
   const tpl = findAtlasTemplate(atlasTemplates, vw.tplId);
   const pal = PALETTES[vw.palette || atlasPalette] || PALETTES.blue;
@@ -95,9 +103,20 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
       }
     };
 
-    const onUp = () => {
+    const cleanup = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      dragCleanupRef.current = null;
+    };
+
+    const onCancel = () => {
+      cleanup();
+      setLiveDragBox(null);
+    };
+
+    const onUp = () => {
+      cleanup();
       setLiveDragBox(null);
 
       if (!moved && hadSelected) {
@@ -135,8 +154,11 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
       }
     };
 
+    dragCleanupRef.current?.();
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    dragCleanupRef.current = cleanup;
   };
 
   const startPinMove = (e: React.PointerEvent, pin: FigurePin, isPointMarker: boolean) => {
@@ -187,9 +209,20 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
       }
     };
 
-    const onUp = () => {
+    const cleanup = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      dragCleanupRef.current = null;
+    };
+
+    const onCancel = () => {
+      cleanup();
+      setPinOverride(null);
+    };
+
+    const onUp = () => {
+      cleanup();
       setPinOverride(null);
       selectViewerPin(vw.id, pin.id);
       if (moved) {
@@ -215,8 +248,11 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
       }
     };
 
+    dragCleanupRef.current?.();
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    dragCleanupRef.current = cleanup;
   };
 
   const startPinResize = (e: React.PointerEvent, pin: FigurePin, handle: string) => {
@@ -251,9 +287,20 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
       setPinOverride({ pinId: pin.id, mode: "box", box: cur });
     };
 
-    const onUp = () => {
+    const cleanup = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      dragCleanupRef.current = null;
+    };
+
+    const onCancel = () => {
+      cleanup();
+      setPinOverride(null);
+    };
+
+    const onUp = () => {
+      cleanup();
       setPinOverride(null);
       if (moved) {
         armSuppressClick();
@@ -272,8 +319,11 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
       }
     };
 
+    dragCleanupRef.current?.();
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    dragCleanupRef.current = cleanup;
   };
 
   const handleConfirmDraft = () => {
@@ -295,7 +345,7 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => openFileLocation(vw.sourcePath || vw.sourceFile)}
+            onClick={() => openFileLocation(vw.sourcePath || vw.sourceFile, vw.projectId)}
           >
             📂 打开文件位置
           </button>

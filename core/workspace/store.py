@@ -26,21 +26,8 @@ from core.contracts.state_io import (
 )
 from core.orchestrator.ledger import UnitLedger, UnitLedgerData
 from core.orchestrator.run_lock import RunLockStatus, inspect_run_lock
+from core.workspace.locks import workspace_lock_for
 from core.workspace.paths import WorkspacePaths
-
-_LOCKS_GUARD = threading.Lock()
-_WORKSPACE_LOCKS: dict[Path, threading.RLock] = {}
-
-
-def workspace_lock_for(root: Path) -> threading.RLock:
-    """Return a process-wide re-entrant lock keyed by canonical workspace root path."""
-    key = root.resolve()
-    with _LOCKS_GUARD:
-        lock = _WORKSPACE_LOCKS.get(key)
-        if lock is None:
-            lock = threading.RLock()
-            _WORKSPACE_LOCKS[key] = lock
-        return lock
 
 
 @dataclass(frozen=True)

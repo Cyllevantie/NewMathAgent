@@ -4,24 +4,36 @@ from __future__ import annotations
 
 import json
 import threading
+import weakref
 from pathlib import Path
 from typing import Any
 
 from core.contracts.schemas import utc_now_iso
 from core.runner.stream_parser import ParsedStreamEvent
 
-_LOG_LOCKS: dict[Path, threading.Lock] = {}
-_LOG_LOCKS_GUARD = threading.Lock()
+
+class _LogWriterState:
+    """Weak-referenceable lock and sequence cache for one run.log.jsonl file."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.next_seq: int | None = None
+        self.last_size: int = -1
+        self.last_mtime_ns: int = -1
 
 
-def _lock_for(path: Path) -> threading.Lock:
+_LOG_STATES: weakref.WeakValueDictionary[Path, _LogWriterState] = weakref.WeakValueDictionary()
+_LOG_STATES_GUARD = threading.Lock()
+
+
+def _state_for(path: Path) -> _LogWriterState:
     key = path.resolve()
-    with _LOG_LOCKS_GUARD:
-        lock = _LOG_LOCKS.get(key)
-        if lock is None:
-            lock = threading.Lock()
-            _LOG_LOCKS[key] = lock
-        return lock
+    with _LOG_STATES_GUARD:
+        st = _LOG_STATES.get(key)
+        if st is None:
+            st = _LogWriterState()
+            _LOG_STATES[key] = st
+        return st
 
 
 class RunLogStore:
@@ -29,7 +41,8 @@ class RunLogStore:
 
     def __init__(self, log_file: Path) -> None:
         self.log_file = log_file.resolve()
-        self._lock = _lock_for(self.log_file)
+        self._state = _state_for(self.log_file)
+        self._lock = self._state.lock
 
     def append(
         self,
@@ -40,7 +53,7 @@ class RunLogStore:
         tag: str = "engine",
         timestamp: str | None = None,
     ) -> dict[str, Any]:
-        """Append one structured log record with a monotonic sequence number."""
+        """Append one structured log record with an O(1) cached monotonic sequence number."""
         clean_msg = str(message or "").strip()
         if not clean_msg:
             return {}
@@ -57,6 +70,14 @@ class RunLogStore:
             }
             with self.log_file.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            try:
+                st = self.log_file.stat()
+                self._state.last_size = st.st_size
+                self._state.last_mtime_ns = st.st_mtime_ns
+            except OSError:
+                self._state.last_size = -1
+                self._state.last_mtime_ns = -1
+            self._state.next_seq = seq + 1
             return entry
 
     def read(self, *, after_seq: int = 0, limit: int = 500) -> tuple[list[dict[str, Any]], int]:
@@ -91,22 +112,51 @@ class RunLogStore:
 
     def _next_seq_unlocked(self) -> int:
         if not self.log_file.is_file():
+            self._state.next_seq = 1
+            self._state.last_size = -1
+            self._state.last_mtime_ns = -1
             return 1
         try:
-            data = self.log_file.read_bytes()
+            st = self.log_file.stat()
         except OSError:
             return 1
-        if not data:
+        if (
+            self._state.next_seq is not None
+            and st.st_size == self._state.last_size
+            and st.st_mtime_ns == self._state.last_mtime_ns
+        ):
+            return self._state.next_seq
+        if st.st_size == 0:
+            self._state.next_seq = 1
+            self._state.last_size = 0
+            self._state.last_mtime_ns = st.st_mtime_ns
+            return 1
+        # Only read the tail of the log file (up to 16 KiB) to find the last valid sequence number in O(1).
+        tail_bytes = min(st.st_size, 16_384)
+        try:
+            with self.log_file.open("rb") as fh:
+                if st.st_size > tail_bytes:
+                    fh.seek(st.st_size - tail_bytes)
+                data = fh.read(tail_bytes)
+        except OSError:
             return 1
         lines = [ln for ln in data.splitlines() if ln.strip()]
         for raw in reversed(lines[-5:]):
             try:
                 obj = json.loads(raw.decode("utf-8", errors="replace"))
                 if isinstance(obj, dict) and isinstance(obj.get("seq"), int):
-                    return obj["seq"] + 1
+                    next_seq = obj["seq"] + 1
+                    self._state.next_seq = next_seq
+                    self._state.last_size = st.st_size
+                    self._state.last_mtime_ns = st.st_mtime_ns
+                    return next_seq
             except ValueError:
                 continue
-        return len(lines) + 1
+        next_seq = len(lines) + 1
+        self._state.next_seq = next_seq
+        self._state.last_size = st.st_size
+        self._state.last_mtime_ns = st.st_mtime_ns
+        return next_seq
 
 
 def format_stream_event_for_log(role: str, ev: ParsedStreamEvent) -> tuple[str, str, str] | None:

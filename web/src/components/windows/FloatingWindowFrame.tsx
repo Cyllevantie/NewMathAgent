@@ -41,47 +41,80 @@ export function FloatingWindowFrame({
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number; curX: number; curY: number } | null>(null);
   const onRectCommitRef = useRef(onRectCommit);
   onRectCommitRef.current = onRectCommit;
+  const sizeRef = useRef({ w, h });
+  sizeRef.current = { w, h };
 
+  /* Observe native CSS resize without polling layout on every global click. */
   useEffect(() => {
-    const onMove = (e: PointerEvent) => {
+    const el = winRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let timer: number | null = null;
+    const ro = new ResizeObserver(() => {
+      if (dragRef.current) return;
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = null;
+        const curW = el.offsetWidth;
+        const curH = el.offsetHeight;
+        if (Math.abs(curW - sizeRef.current.w) > 2 || Math.abs(curH - sizeRef.current.h) > 2) {
+          onRectCommitRef.current({ w: curW, h: curH });
+        }
+      }, 120);
+    });
+    ro.observe(el);
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      ro.disconnect();
+    };
+  }, []);
+
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+    };
+  }, []);
+
+  const startWindowDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+    e.preventDefault();
+    dragCleanupRef.current?.();
+    dragRef.current = { startX: e.clientX, startY: e.clientY, origX: x, origY: y, curX: x, curY: y };
+
+    const onMove = (ev: PointerEvent) => {
       const d = dragRef.current;
       const el = winRef.current;
       if (!d || !el) return;
-      const nx = Math.max(8, Math.min(window.innerWidth - 120, d.origX + (e.clientX - d.startX)));
-      const ny = Math.max(8, Math.min(window.innerHeight - 60, d.origY + (e.clientY - d.startY)));
+      const nx = Math.max(8, Math.min(window.innerWidth - 120, d.origX + (ev.clientX - d.startX)));
+      const ny = Math.max(8, Math.min(window.innerHeight - 60, d.origY + (ev.clientY - d.startY)));
       d.curX = nx;
       d.curY = ny;
       el.style.left = `${nx}px`;
       el.style.top = `${ny}px`;
     };
 
-    const onUp = () => {
-      const el = winRef.current;
-      if (dragRef.current) {
-        const d = dragRef.current;
-        dragRef.current = null;
-        onRectCommitRef.current({
-          x: d.curX,
-          y: d.curY,
-          w: el ? el.offsetWidth : undefined,
-          h: el ? el.offsetHeight : undefined,
-        });
-      } else if (el) {
-        const curW = el.offsetWidth;
-        const curH = el.offsetHeight;
-        if (Math.abs(curW - w) > 2 || Math.abs(curH - h) > 2) {
-          onRectCommitRef.current({ w: curW, h: curH });
-        }
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      dragCleanupRef.current = null;
+    };
+
+    const finish = () => {
+      cleanup();
+      const d = dragRef.current;
+      dragRef.current = null;
+      if (d) {
+        onRectCommitRef.current({ x: d.curX, y: d.curY });
       }
     };
 
     window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-  }, [w, h]);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+    dragCleanupRef.current = cleanup;
+  };
 
   return (
     <div
@@ -92,14 +125,7 @@ export function FloatingWindowFrame({
       style={{ left: x, top: y, width: w, height: h, zIndex: z }}
       onPointerDown={() => onFocus()}
     >
-      <div
-        className="ps-win-head"
-        onPointerDown={(e) => {
-          if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
-          e.preventDefault();
-          dragRef.current = { startX: e.clientX, startY: e.clientY, origX: x, origY: y, curX: x, curY: y };
-        }}
-      >
+      <div className="ps-win-head" onPointerDown={startWindowDrag}>
         <div className="ps-win-title">
           {icon && <span>{icon}</span>}
           <span className="truncate">{title}</span>

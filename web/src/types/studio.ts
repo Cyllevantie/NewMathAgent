@@ -344,6 +344,7 @@ export interface WorkItem {
 export interface ViewerWindow {
   id: string;
   kind: "figure" | "file";
+  projectId?: string;
   title: string;
   sourceFile: string;
   sourcePath: string;

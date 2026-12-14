@@ -3,6 +3,7 @@
 import { ConfirmModal } from "./components/common/ConfirmModal";
 import { DirPickerModal } from "./components/common/DirPickerModal";
 import { DragGhost } from "./components/common/DragGhost";
+import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { TextRevisePopover } from "./components/common/TextRevisePopover";
 import { Toast } from "./components/common/Toast";
 import { SettingsModal } from "./components/settings/SettingsModal";
@@ -48,10 +49,14 @@ function StudioShell() {
           onPointerDown={sidebarSplitter.onPointerDown}
           onDoubleClick={sidebarSplitter.onDoubleClick}
         />
-        <main className="main-area">{activeView}</main>
+        <main className="main-area">
+          <ErrorBoundary label="主视图">{activeView}</ErrorBoundary>
+        </main>
       </div>
 
-      <FloatingWindowsLayer />
+      <ErrorBoundary label="浮动窗口">
+        <FloatingWindowsLayer />
+      </ErrorBoundary>
       <DragGhost ghost={dragGhost} />
 
       {selectionPill && (
@@ -81,7 +86,9 @@ function StudioShell() {
       )}
 
       <TextRevisePopover />
-      <SettingsModal />
+      <ErrorBoundary label="设置">
+        <SettingsModal />
+      </ErrorBoundary>
       <ConfirmModal />
       <DirPickerModal />
       <Toast />
@@ -91,8 +98,10 @@ function StudioShell() {
 
 export default function App() {
   return (
-    <StudioProvider>
-      <StudioShell />
-    </StudioProvider>
+    <ErrorBoundary label="工作台">
+      <StudioProvider>
+        <StudioShell />
+      </StudioProvider>
+    </ErrorBoundary>
   );
 }

@@ -38,16 +38,7 @@ def _hub(request: Request) -> SSEHub:
 def _telemetry_badge(manager: WorkspaceManager, project_id: str) -> dict[str, Any]:
     ws = manager.workspace_paths(project_id)
     store = TelemetryStore(ws.telemetry_steps_jsonl, project_id=project_id)
-    panel = build_cache_panel_payload(store.read_all(), project_id=project_id)
-    t1 = panel["tier1_global"]
-    return {
-        "cache_status": t1["cache_status"],
-        "weighted_hit_rate": t1["weighted_hit_rate"],
-        "health_lamp": t1["health_lamp"],
-        "cache_saved_usd": t1["cache_saved_usd"],
-        "live_cut_count": t1["live_cut_count"],
-        "alert_count": len(panel["alerts"]),
-    }
+    return store.read_badge_summary()
 
 
 @router.get("/api/workspaces")
@@ -58,9 +49,26 @@ def list_workspaces(
     contest: str | None = Query(default=None),
     sort: str = Query(default="recent"),
 ) -> dict[str, Any]:
-    """List workspaces with keyword search, category/contest filter, sorting, and cache summary."""
+    """List workspaces with single-pass disk scan, category counts, and cached telemetry summary."""
     manager = _manager(request)
-    metas = manager.list_workspaces(q=q, category=category, sort=sort)
+    all_metas = manager.list_workspaces(sort=sort)
+    counts = {
+        "all": len(all_metas),
+        "competition": sum(1 for m in all_metas if m.category == "competition"),
+        "academic": sum(1 for m in all_metas if m.category == "academic"),
+        "research": sum(1 for m in all_metas if m.category == "research"),
+    }
+
+    metas = all_metas
+    if category:
+        metas = [m for m in metas if m.category == category]
+    query = q.strip().lower()
+    if query:
+        metas = [
+            m
+            for m in metas
+            if query in m.name.lower() or query in m.project_id.lower() or query in m.contest.lower()
+        ]
     if contest:
         wanted = contest.strip().lower()
         metas = [m for m in metas if m.contest.lower() == wanted]
@@ -71,12 +79,6 @@ def list_workspaces(
         entry["telemetry_summary"] = _telemetry_badge(manager, meta.project_id)
         items.append(entry)
 
-    counts = {
-        "all": len(manager.list_workspaces()),
-        "competition": len(manager.list_workspaces(category="competition")),
-        "academic": len(manager.list_workspaces(category="academic")),
-        "research": len(manager.list_workspaces(category="research")),
-    }
     return {"items": items, "counts": counts}
 
 
