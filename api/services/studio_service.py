@@ -287,23 +287,34 @@ def reveal_location(
         raise HTTPException(status_code=400, detail="不支持打开 UNC 网络路径。")
 
     if not cleaned_path:
-        target = ws.deliverables_dir.resolve() if ws is not None else paths.workspaces_dir.resolve()
+        if ws is not None:
+            target = ws.deliverables_dir.resolve()
+        elif settings.default_output_dir.strip():
+            cand_default = Path(settings.default_output_dir).expanduser().resolve()
+            target = cand_default if cand_default.exists() else paths.workspaces_dir.resolve()
+        else:
+            target = paths.workspaces_dir.resolve()
     else:
         cand = Path(cleaned_path).expanduser()
         if not cand.is_absolute():
             if ws is not None:
-                try:
-                    target = ws.ensure_within_workspace(cleaned_path)
-                    if not target.exists():
-                        work_cand = ws.ensure_within_work(cleaned_path)
-                        if work_cand.exists():
-                            target = work_cand
-                        else:
-                            deliv_cand = ws.ensure_within_dir(cleaned_path, ws.deliverables_dir)
-                            if deliv_cand.exists():
-                                target = deliv_cand
-                except WorkspacePathViolationError as exc:
-                    raise HTTPException(status_code=403, detail=str(exc)) from exc
+                root_cand = (paths.root / cand).resolve()
+                ws_root = ws.root.resolve()
+                if root_cand == ws_root or ws_root in root_cand.parents:
+                    target = root_cand
+                else:
+                    try:
+                        target = ws.ensure_within_workspace(cleaned_path)
+                        if not target.exists():
+                            work_cand = ws.ensure_within_work(cleaned_path)
+                            if work_cand.exists():
+                                target = work_cand
+                            else:
+                                deliv_cand = ws.ensure_within_dir(cleaned_path, ws.deliverables_dir)
+                                if deliv_cand.exists():
+                                    target = deliv_cand
+                    except WorkspacePathViolationError as exc:
+                        raise HTTPException(status_code=403, detail=str(exc)) from exc
             else:
                 target = (paths.root / cand).resolve()
         else:
@@ -323,13 +334,20 @@ def reveal_location(
         resolved = parent
         used_fallback = True
 
+    if not resolved.exists() and resolved == paths.workspaces_dir.resolve():
+        resolved.mkdir(parents=True, exist_ok=True)
+
     if not dry_run:
         try:
             if os.name == "nt":
+                norm_path = os.path.normpath(str(resolved))
                 if resolved.is_file():
-                    subprocess.Popen(["explorer.exe", f"/select,{resolved}"], shell=False)
+                    subprocess.Popen(["explorer.exe", "/select,", norm_path], shell=False)
                 else:
-                    subprocess.Popen(["explorer.exe", str(resolved)], shell=False)
+                    try:
+                        os.startfile(norm_path)  # type: ignore[attr-defined]
+                    except OSError:
+                        subprocess.Popen(["explorer.exe", norm_path], shell=False)
             elif sys.platform == "darwin":
                 cmd = ["open", "-R", str(resolved)] if resolved.is_file() else ["open", str(resolved)]
                 subprocess.Popen(cmd, shell=False)

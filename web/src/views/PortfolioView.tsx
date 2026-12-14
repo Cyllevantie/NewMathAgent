@@ -53,44 +53,35 @@ export function PortfolioContent() {
         />
       </div>
 
-      <div className="grid-3">
+      <div className="portfolio-grid">
         {filtered.map((w) => {
           const st = statusInfo(w.status);
           return (
             <div
               key={w.id}
-              className="card"
-              style={{ display: "flex", flexDirection: "column", gap: 10, cursor: "pointer" }}
+              className="card portfolio-card"
               onClick={() => selectWork(w.id)}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: 14.5 }} className="truncate">
                     {w.name}
                   </div>
-                  <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
+                  <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>
                     {w.contestLabel} · 总耗时 {fmtDur(totalDur(w))}
                   </div>
                 </div>
-                <span className={`badge ${st.cls}`}>{st.text}</span>
+                <span className={`badge ${st.cls}`}>{w.isDemo ? `示例 · ${st.text}` : st.text}</span>
               </div>
               <div className="muted mono truncate" style={{ fontSize: 11 }}>
                 📁 {w.outputDir}
               </div>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginTop: "auto",
-                  paddingTop: 6,
-                  borderTop: "1px solid var(--border)",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <div className="portfolio-card-actions">
+                <div className="portfolio-card-actions-left">
                   <button
                     type="button"
                     className="btn btn-sm"
+                    title={w.isDemo ? "示例作品无本地目录，点击将打开默认工作区目录" : "在系统文件管理器中打开"}
                     onClick={(e) => {
                       e.stopPropagation();
                       openFileLocation(w.outputDir, w.id);
@@ -101,6 +92,7 @@ export function PortfolioContent() {
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
+                    style={{ minWidth: 34 }}
                     title="删除该工作区"
                     onClick={(e) => {
                       e.stopPropagation();

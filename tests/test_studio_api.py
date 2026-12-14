@@ -86,6 +86,23 @@ def test_studio_settings_and_dir_browser_and_open_location_guard(tmp_path: Path)
         assert r_open_missing.json()["fallback_dir"] is True
         assert r_open_missing.json()["resolved_path"] == str(ws.reports_dir.resolve())
 
+        # App-root relative workspace path (e.g. from portfolio list fallback) resolves cleanly without double-nesting.
+        r_open_rel_ws = client.post(
+            "/api/studio/open-location",
+            json={"project_id": pid, "path": f"workspaces\\{pid}\\产物", "dry_run": True},
+        )
+        assert r_open_rel_ws.status_code == 200
+        assert r_open_rel_ws.json()["resolved_path"] == str(ws.deliverables_dir.resolve())
+        assert r_open_rel_ws.json()["fallback_dir"] is False
+
+        # Empty project_id + empty path opens configured default_output_dir cleanly (e.g. demo fallback).
+        r_open_default = client.post(
+            "/api/studio/open-location",
+            json={"project_id": "", "path": "", "dry_run": True},
+        )
+        assert r_open_default.status_code == 200
+        assert r_open_default.json()["resolved_path"] == str(out_dir.resolve())
+
         # Outside path blocked with 403.
         outside = tmp_path / "outside_secret"
         outside.mkdir()

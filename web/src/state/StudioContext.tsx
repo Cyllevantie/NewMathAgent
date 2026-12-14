@@ -974,7 +974,14 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         });
         return;
       }
-      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(path).catch(() => {});
+      revealFileLocation({ path: "" })
+        .then(() => {
+          showToast("示例作品暂无本地文件，已打开默认工作区目录");
+        })
+        .catch(() => {
+          if (navigator.clipboard?.writeText) navigator.clipboard.writeText(path).catch(() => {});
+          showToast("示例作品暂无本地文件，已复制演示路径");
+        });
     },
     [showToast],
   );
