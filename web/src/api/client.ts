@@ -664,10 +664,11 @@ export async function discoverProviderModels(params: {
   baseUrl: string;
   apiType: ApiType;
   apiKey?: string;
-}): Promise<{ ok: boolean; models: string[]; error?: string }> {
+}): Promise<{ ok: boolean; models: string[]; endpoint?: string; error?: string }> {
   const raw = await requestJson<{
     ok?: boolean;
     models?: Array<string | { id?: string }>;
+    endpoint?: string;
     error?: string;
   }>("/api/model_config/models", {
     method: "POST",
@@ -681,7 +682,12 @@ export async function discoverProviderModels(params: {
   const ids = (raw.models || [])
     .map((m) => (typeof m === "string" ? m : String(m.id || "")))
     .filter(Boolean);
-  return { ok: Boolean(raw.ok ?? ids.length > 0), models: ids, error: raw.error };
+  return {
+    ok: Boolean(raw.ok ?? ids.length > 0),
+    models: ids,
+    endpoint: raw.endpoint,
+    error: raw.error,
+  };
 }
 
 export async function testModelConnection(params: {

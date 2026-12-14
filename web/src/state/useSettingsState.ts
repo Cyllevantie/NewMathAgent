@@ -11,8 +11,31 @@ import {
   testModelConnection,
   type BackendModelProfile,
 } from "../api/client";
-import { BASE_MODEL_LIST, DEFAULT_MODEL_SETTINGS, FETCHED_MODEL_EXTRAS, GATE_ROLES, STAGES } from "../data/constants";
+import { DEFAULT_MODEL_SETTINGS, GATE_ROLES, STAGES } from "../data/constants";
 import type { ApiType, ConfirmMode, ModelSettings } from "../types/studio";
+
+function formatProviderError(raw: string, fallback = "请求接口失败"): string {
+  const text = String(raw || "").trim();
+  if (!text) return fallback;
+  const low = text.toLowerCase();
+  if (low.includes("no api key is configured") || low.includes("api key is required")) {
+    return "请先填写 API Key";
+  }
+  if (
+    low.includes("saved api key can only be reused") ||
+    low.includes("not bound to the active provider endpoint") ||
+    low.includes("not bound to this provider endpoint")
+  ) {
+    return "请求地址或协议已变更，请重新填写该接口的 API Key";
+  }
+  if (low.includes("non-loopback provider endpoints must use https")) {
+    return "非本机请求地址必须使用 https://";
+  }
+  if (low.includes("provider url is invalid") || low.includes("use an http(s) provider url")) {
+    return "请求地址格式无效，请填写完整 http(s):// 地址";
+  }
+  return text;
+}
 
 export function useSettingsState(showToast: (msg: string) => void) {
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -73,14 +96,15 @@ export function useSettingsState(showToast: (msg: string) => void) {
           setModelSettings((prev) => ({ ...prev, connStatus: { cls: "badge-green", text: `✓ 连通正常 · ${ms}ms` } }));
           showToast(`接口连通正常（${ms}ms）`);
         } else {
+          const msg = formatProviderError(res.error || "", "连接校验未通过，请检查地址、密钥与模型 ID");
           setModelSettings((prev) => ({
             ...prev,
-            connStatus: { cls: "badge-yellow", text: res.error || "连接校验未通过" },
+            connStatus: { cls: "badge-yellow", text: msg },
           }));
-          showToast(res.error || "连接校验未通过，请检查地址、密钥与模型 ID");
+          showToast(msg);
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "无法连接到本地服务";
+        const msg = formatProviderError(err instanceof Error ? err.message : "", "无法连接到本地服务");
         setModelSettings((prev) => ({ ...prev, connStatus: { cls: "badge-yellow", text: msg } }));
         showToast(msg);
       }
@@ -90,24 +114,62 @@ export function useSettingsState(showToast: (msg: string) => void) {
 
   const runFetchModels = useCallback(
     async (params: { baseUrl: string; apiType: ApiType; apiKey?: string }) => {
+      const url = params.baseUrl.trim();
+      if (!url) {
+        setModelSettings((prev) => ({
+          ...prev,
+          fetchedModels: [],
+          fetchedListOpen: false,
+          connStatus: { cls: "badge-yellow", text: "请先填写请求地址" },
+        }));
+        showToast("请先填写请求地址 (Base URL)");
+        return;
+      }
       try {
         const res = await discoverProviderModels({
-          baseUrl: params.baseUrl.trim(),
+          baseUrl: url,
           apiType: params.apiType,
           apiKey: params.apiKey,
         });
         if (res.ok && res.models.length > 0) {
           const uniq = Array.from(new Set(res.models));
-          setModelSettings((prev) => ({ ...prev, fetchedModels: uniq }));
-          showToast(`已获取 ${uniq.length} 个模型，展开下拉框即可直接选用`);
+          setModelSettings((prev) => ({
+            ...prev,
+            fetchedModels: uniq,
+            fetchedListOpen: true,
+            connStatus: prev.connStatus?.cls === "badge-green" ? prev.connStatus : null,
+          }));
+          showToast(`已从接口获取 ${uniq.length} 个模型`);
           return;
         }
-      } catch {
-        /* fallback to preset catalog when provider key is not configured yet */
+        if (res.ok) {
+          setModelSettings((prev) => ({
+            ...prev,
+            fetchedModels: [],
+            fetchedListOpen: false,
+            connStatus: { cls: "badge-yellow", text: "接口未返回可用模型" },
+          }));
+          showToast("接口已响应但未返回可用模型，可手动输入模型 ID");
+          return;
+        }
+        const msg = formatProviderError(res.error || "", "获取模型列表失败，请检查地址、协议与 API Key");
+        setModelSettings((prev) => ({
+          ...prev,
+          fetchedModels: [],
+          fetchedListOpen: false,
+          connStatus: { cls: "badge-yellow", text: msg },
+        }));
+        showToast(`获取模型列表失败：${msg}`);
+      } catch (err) {
+        const msg = formatProviderError(err instanceof Error ? err.message : "", "获取模型列表失败");
+        setModelSettings((prev) => ({
+          ...prev,
+          fetchedModels: [],
+          fetchedListOpen: false,
+          connStatus: { cls: "badge-yellow", text: msg },
+        }));
+        showToast(`获取模型列表失败：${msg}`);
       }
-      const fallback = Array.from(new Set([...BASE_MODEL_LIST, ...FETCHED_MODEL_EXTRAS]));
-      setModelSettings((prev) => ({ ...prev, fetchedModels: fallback }));
-      showToast(`已载入 ${fallback.length} 个可选模型，展开下拉框即可直接选用`);
     },
     [showToast],
   );
@@ -139,11 +201,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
       modelSettings: ModelSettings;
       apiKey?: string;
     }) => {
-      setDefaultOutputDir(payload.defaultOutputDir || defaultOutputDir);
-      setDefaultContest(payload.defaultContest);
-      setDefaultConfirmMode(payload.defaultConfirmMode);
-      setModelSettings(payload.modelSettings);
-      await Promise.allSettled([
+      const [studioResult, profileResult] = await Promise.allSettled([
         saveStudioSettings({
           default_output_dir: payload.defaultOutputDir || defaultOutputDir,
           default_contest: payload.defaultContest,
@@ -151,13 +209,28 @@ export function useSettingsState(showToast: (msg: string) => void) {
         }),
         (async () => {
           const backendPayload = settingsToBackendProfile(payload.modelSettings, backendProfileRef.current);
-          const resp = await saveModelProfile(backendPayload, payload.apiKey);
-          if (resp?.profile) {
-            backendProfileRef.current = resp.profile;
-            setModelSettings((prev) => profileResponseToSettings(resp, prev));
-          }
+          return saveModelProfile(backendPayload, payload.apiKey);
         })(),
       ]);
+      if (studioResult.status === "fulfilled") {
+        setDefaultOutputDir(payload.defaultOutputDir || defaultOutputDir);
+        setDefaultContest(payload.defaultContest);
+        setDefaultConfirmMode(payload.defaultConfirmMode);
+      }
+      if (profileResult.status === "rejected") {
+        const errText = profileResult.reason instanceof Error ? profileResult.reason.message : "";
+        const msg = formatProviderError(errText, "保存模型配置失败");
+        setModelSettings((prev) => ({ ...prev, connStatus: { cls: "badge-yellow", text: msg } }));
+        showToast(`保存失败：${msg}`);
+        return;
+      }
+      const resp = profileResult.value;
+      if (resp?.profile) {
+        backendProfileRef.current = resp.profile;
+        setModelSettings(profileResponseToSettings(resp, { ...payload.modelSettings, connStatus: null }));
+      } else {
+        setModelSettings(payload.modelSettings);
+      }
       setSettingsOpen(false);
       showToast("设置已保存");
     },

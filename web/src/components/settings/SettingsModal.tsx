@@ -225,12 +225,21 @@ export function SettingsModal() {
                 <select
                   className="select"
                   value={draft.apiType}
-                  onChange={(e) => setDraft((p) => ({ ...p, apiType: e.target.value as ApiType }))}
+                  onChange={(e) =>
+                    setDraft((p) => ({
+                      ...p,
+                      apiType: e.target.value as ApiType,
+                      fetchedModels: [],
+                      fetchedListOpen: false,
+                      connStatus: null,
+                    }))
+                  }
                 >
                   <option value="anthropic-messages">Anthropic Messages</option>
                   <option value="openai-chat-completions">OpenAI Chat Completions</option>
                   <option value="openai-responses">OpenAI Responses</option>
                   <option value="google-generative-ai">Google Generative AI</option>
+                  <option value="google-interactions">Google Interactions</option>
                 </select>
               </div>
               <div>
@@ -250,7 +259,15 @@ export function SettingsModal() {
                 <input
                   className="input mono"
                   value={draft.baseUrl}
-                  onChange={(e) => setDraft((p) => ({ ...p, baseUrl: e.target.value }))}
+                  onChange={(e) =>
+                    setDraft((p) => ({
+                      ...p,
+                      baseUrl: e.target.value,
+                      fetchedModels: [],
+                      fetchedListOpen: false,
+                      connStatus: null,
+                    }))
+                  }
                 />
               </div>
               <div>

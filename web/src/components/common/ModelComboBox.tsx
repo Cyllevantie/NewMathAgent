@@ -56,15 +56,19 @@ export function ModelComboBox({
       }
     };
     const onClose = () => setOpen(false);
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && menuRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
     document.addEventListener("mousedown", onPointerDown);
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("resize", onClose);
-    window.addEventListener("scroll", onClose, true);
+    window.addEventListener("scroll", onScroll, true);
     return () => {
       document.removeEventListener("mousedown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("resize", onClose);
-      window.removeEventListener("scroll", onClose, true);
+      window.removeEventListener("scroll", onScroll, true);
     };
   }, [open]);
 
@@ -108,7 +112,7 @@ export function ModelComboBox({
             onMouseDown={(e) => e.stopPropagation()}
           >
             <div className="model-combo-head">
-              {hasFetched ? `已获取模型列表 (${models.length})` : "预设模型（点设置「获取模型列表」拉取）"}
+              {hasFetched ? `接口可用模型 (${models.length})` : "常用预设（点击「获取模型列表」从接口检测）"}
             </div>
             {allowInherit && (
               <button

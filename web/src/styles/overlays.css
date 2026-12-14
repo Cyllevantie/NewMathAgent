@@ -436,6 +436,8 @@
   flex-wrap: wrap;
   gap: 6px;
   padding: 9px 10px;
+  max-height: 176px;
+  overflow-y: auto;
   border-radius: var(--radius-sm);
   border: 1px solid var(--brand-border);
   background: var(--brand-soft);

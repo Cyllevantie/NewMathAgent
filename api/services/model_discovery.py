@@ -79,10 +79,16 @@ def _build_models_endpoint(base_url: str, api_type: ApiType) -> str:
             return f"{clean}/models"
         return f"{clean}/v1/models"
 
-    # OpenAI chat completions / responses: avoid duplicating /v1/v1 or /v4/v1.
+    # OpenAI chat completions / responses: avoid duplicating /v1/v1 or /v3/v1 or /v4/v1.
     if low.endswith("/models"):
         return clean
-    if low.endswith("/v1") or low.endswith("/v4") or low.endswith("/openai"):
+    if (
+        low.endswith("/v1")
+        or low.endswith("/v2")
+        or low.endswith("/v3")
+        or low.endswith("/v4")
+        or low.endswith("/openai")
+    ):
         return f"{clean}/models"
     return f"{clean}/v1/models"
 

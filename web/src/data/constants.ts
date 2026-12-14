@@ -45,11 +45,6 @@ export const BASE_MODEL_LIST: string[] = [
   "deepseek-flash",
 ];
 
-export const FETCHED_MODEL_EXTRAS: string[] = [
-  "deepseek-reasoner",
-  "claude-sonnet-5-thinking",
-];
-
 export const THEMES: ThemeMeta[] = [
   { id: "ivory", label: "象牙白", short: "象牙白", tag: "极简白", bg: "#f8f8f5", surface: "#ffffff", dot: "#1d4ed8" },
   { id: "dark", label: "深色终端", short: "深色", tag: "终端蓝", bg: "#0f1419", surface: "#1a2027", dot: "#4da3ff" },
