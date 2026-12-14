@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import subprocess
 import threading
@@ -617,10 +618,14 @@ class WorkflowService:
                 },
             )
             self.coordinator.end_operation(op, ok=reply.ok, cancelled=op.cancel_event.is_set(), error=reply.error)
+            direct_exec: dict[str, Any] | None = None
+            if reply.ok and reply.action == "direct_local_patch" and reply.direct_patch:
+                direct_exec = self._try_dispatch_direct_patch(project_id, reply.direct_patch)
             return {
                 "accepted": reply.ok,
                 "op_id": op.op_id,
                 "countdown": self.coordinator.countdown_snapshot(project_id),
+                "direct_patch_execution": direct_exec,
                 **data,
             }
         except CorruptStateFileError as exc:
@@ -669,6 +674,11 @@ class WorkflowService:
         if not approved:
             agent.dismiss_proposal(proposal.proposal_id)
             countdown = self.coordinator.resume_confirm_countdown(project_id, reason="proposal_dismissed")
+            self.sse_hub.publish(
+                project_id,
+                "discussion_proposal_resolved",
+                {"proposal_id": proposal.proposal_id, "status": "dismissed"},
+            )
             return {
                 "accepted": True,
                 "committed": False,
@@ -769,6 +779,16 @@ class WorkflowService:
             reason="commit",
             extra_bullets=[f"已提交修改({outcome['mode']}): {proposal.summary[:120]}"],
         )
+        self.sse_hub.publish(
+            project_id,
+            "discussion_proposal_resolved",
+            {
+                "proposal_id": proposal.proposal_id,
+                "status": "committed",
+                "execution_mode": outcome["mode"],
+                "decision_id": decision.id,
+            },
+        )
 
         # If paused on a confirmation card, re-emit confirm_required and reset the 5-minute countdown.
         countdown: dict[str, Any] | None = None
@@ -795,10 +815,77 @@ class WorkflowService:
             "countdown": countdown,
         }
 
+    def _try_dispatch_direct_patch(self, project_id: str, direct_patch: dict[str, Any]) -> dict[str, Any]:
+        """Dispatch a low-risk local edit when the workspace is idle and targets resolve cleanly."""
+        if self.coordinator.is_workspace_running(project_id):
+            return {"dispatched": False, "reason": "workspace_running"}
+        ws = self.workspace_manager.workspace_paths(project_id)
+        store = WorkspaceStore(ws)
+        fig_id = str(direct_patch.get("fig_id") or "").strip()
+        target_nodes = [str(n).strip() for n in (direct_patch.get("target_nodes") or []) if str(n).strip()]
+        instruction = str(direct_patch.get("instruction") or "").strip()
+
+        try:
+            if fig_id:
+                has_fig = (ws.figures_dir / f"{fig_id}.pdf").is_file() or (ws.figures_dir / f"{fig_id}.png").is_file()
+                if not has_fig and ws.figures_registry_json.is_file():
+                    reg = json.loads(ws.figures_registry_json.read_text(encoding="utf-8"))
+                    has_fig = isinstance(reg, dict) and fig_id in (reg.get("figures") or {})
+                if not has_fig:
+                    return {"dispatched": False, "reason": "figure_not_found", "fig_id": fig_id}
+                res = self.figure_redo(
+                    project_id,
+                    {
+                        "fig_id": fig_id,
+                        "instruction": instruction,
+                        "template_id": str(direct_patch.get("template_id") or ""),
+                        "palette": str(direct_patch.get("palette") or ""),
+                    },
+                )
+                dispatched = bool(res.get("accepted"))
+                outcome: dict[str, Any] = {"dispatched": dispatched, "mode": "figure_redo", "result": res}
+            elif target_nodes:
+                graph = store.load_dep_graph()
+                valid = [n for n in target_nodes if n in graph.nodes]
+                if not valid:
+                    return {"dispatched": False, "reason": "nodes_not_found", "target_nodes": target_nodes}
+                prop_res = self.focus_patch(
+                    project_id,
+                    {"target_nodes": valid, "instruction": instruction, "confirmed": False},
+                )
+                rev = str((prop_res.get("proposal") or {}).get("proposal_revision") or "")
+                exec_res = self.focus_patch(
+                    project_id,
+                    {"target_nodes": valid, "instruction": instruction, "proposal_revision": rev, "confirmed": True},
+                )
+                dispatched = bool(exec_res.get("accepted"))
+                outcome = {"dispatched": dispatched, "mode": "focus_patch", "result": exec_res}
+            else:
+                return {"dispatched": False, "reason": "no_target"}
+        except (HTTPException, ValueError, OSError, RuntimeError) as exc:
+            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+            return {"dispatched": False, "error": str(detail)}
+
+        if outcome.get("dispatched"):
+            paused_unit = store.paused_confirm_unit()
+            if paused_unit in ("U1", "U2"):
+                self.coordinator.start_confirm_countdown(
+                    project_id,
+                    paused_unit,
+                    on_expire=self._auto_confirm_after_timeout,
+                )
+                self.sse_hub.publish(
+                    project_id,
+                    "confirm_required",
+                    {"unit": paused_unit, "status": "paused_confirm", "reset_after_commit": True},
+                )
+        return outcome
+
     def reset_discussion_epoch(self, project_id: str, *, reason: str = "manual_reset") -> dict[str, Any]:
         ws = self.workspace_manager.workspace_paths(project_id)
         agent = self._discussion_factory()(ws, ModelProfile(), "", project_id=project_id, app_paths=self.app_paths)
         recycled = agent.recycle_epoch(reason=reason)
+        self.sse_hub.publish(project_id, "discussion_epoch_reset", {"recycled": recycled, "reason": reason})
         return {"accepted": True, "project_id": project_id, "recycled": recycled}
 
     # ---- Status & lifecycle ----

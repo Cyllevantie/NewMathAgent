@@ -325,3 +325,99 @@ def test_engine_abort_and_restart_unit(tmp_path: Path) -> None:
     assert run_count["n"] == 1
     assert any(ev == "unit_restarted" and data.get("decision_id") == "dec_redirect_u2" for ev, data in events)
     assert any(e.id == "dec_redirect_u2" for e in WorkspaceStore(ws).load_decisions().entries)
+
+
+def test_discussion_provenance_reset_countdown_endpoints_and_direct_patch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = _setup_app_paths(tmp_path)
+    app = create_app(paths)
+    app.state.run_coordinator.confirm_timeout_s = 30.0
+
+    import api.services.workflow_hooks as wh
+
+    orig_sub_cls = wh.DiscussionSubAgent
+
+    class _DirectPatchSubAgent(orig_sub_cls):
+        def __init__(self, ws, profile, api_key, **kwargs):
+            def _exec(**kw):
+                payload = {
+                    "action": "direct_local_patch",
+                    "reply": "已定位 STEP 02 区域并准备局部重绘配色。",
+                    "target_unit": "U4",
+                    "fig_id": "missing_fig",
+                    "palette": "blue",
+                    "instruction": "将 STEP 02 配色改为深蓝",
+                }
+                return TurnResult(0, "sess_dp_1", kw["home_dir"], "custom", json.dumps(payload, ensure_ascii=False), 0.04)
+
+            super().__init__(ws, profile, api_key, turn_executor=_exec, **kwargs)
+
+    monkeypatch.setattr(wh, "DiscussionSubAgent", _DirectPatchSubAgent)
+
+    with TestClient(app) as client:
+        pid = client.post("/api/workspaces", json={"name": "Prov Demo", "contest": "mcm"}).json()["workspace"]["project_id"]
+        app.state.run_coordinator.start_confirm_countdown(
+            pid, "U1", on_expire=lambda _p, _u: None
+        )
+
+        # Manual pause and resume countdown endpoints.
+        r_pause = client.post(f"/api/workspaces/{pid}/confirm-countdown/pause")
+        assert r_pause.status_code == 200
+        assert r_pause.json()["countdown"]["state"] == "paused"
+
+        r_resume = client.post(f"/api/workspaces/{pid}/confirm-countdown/resume")
+        assert r_resume.status_code == 200
+        assert r_resume.json()["countdown"]["state"] == "running"
+
+        # Structured provenance (quote loc/note + region_label) round-trips through /chat and /chat/history.
+        r_chat = client.post(
+            f"/api/workspaces/{pid}/chat",
+            json={
+                "message": "调整该区域配色",
+                "quotes": [
+                    {
+                        "file_path": "02_model.md",
+                        "start_line": 10,
+                        "end_line": 14,
+                        "excerpt": "min f(x)",
+                        "loc": "第 10–14 行",
+                        "note": "核对符号",
+                    }
+                ],
+                "regions": [
+                    {
+                        "fig_id": "fig2",
+                        "file_path": "figures/fig2.png",
+                        "x": 12.5,
+                        "y": 22.0,
+                        "width": 30.0,
+                        "height": 18.0,
+                        "note": "改深蓝",
+                        "region_label": "STEP 02",
+                    }
+                ],
+            },
+        )
+        assert r_chat.status_code == 200
+        cbody = r_chat.json()
+        assert cbody["accepted"] is True
+        assert cbody["action"] == "direct_local_patch"
+        assert cbody["direct_patch_execution"]["dispatched"] is False
+        assert cbody["direct_patch_execution"]["reason"] == "figure_not_found"
+
+        hist = client.get(f"/api/workspaces/{pid}/chat/history").json()
+        user_entry = hist["history"][0]
+        assert user_entry["quotes"][0]["loc"] == "第 10–14 行"
+        assert user_entry["quotes"][0]["note"] == "核对符号"
+        assert user_entry["regions"][0]["region_label"] == "STEP 02"
+
+        # Reset epoch archives summary and clears active epoch without deleting history.
+        r_reset = client.post(f"/api/workspaces/{pid}/chat/reset")
+        assert r_reset.status_code == 200
+        assert r_reset.json()["recycled"] is True
+
+        hist_after = client.get(f"/api/workspaces/{pid}/chat/history").json()
+        assert hist_after["epoch"] is None
+        assert len(hist_after["history"]) == 2
+        assert "Epoch `" in hist_after["memory"]

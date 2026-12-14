@@ -1,7 +1,8 @@
-/* Left chat stream displaying user provenance instructions, collapsible step cards, and confirmation countdown cards. */
+/* Left chat stream displaying user provenance instructions, collapsible step cards, proposal confirmations, and countdowns. */
 
 import { useEffect, useRef } from "react";
-import { fmtCountdown } from "../../lib/format";
+import { formatExecutionModeHint, formatForkBaseLabel, stageLabel } from "../../api/adapters";
+import { effortShort, fmtCountdown } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
 
 function AutoScrollLogBox({ logs }: { logs: Array<{ ts: string; text: string }> }) {
@@ -27,7 +28,14 @@ function AutoScrollLogBox({ logs }: { logs: Array<{ ts: string; text: string }> 
 }
 
 export function ChatStream() {
-  const { activeWork, toggleStepCard, advanceToNextStage, focusStage } = useStudio();
+  const {
+    activeWork,
+    toggleStepCard,
+    advanceToNextStage,
+    focusStage,
+    commitProposal,
+    toggleConfirmCountdownPause,
+  } = useStudio();
   const streamRef = useRef<HTMLDivElement>(null);
   const lastMetaRef = useRef<{ workId: string; count: number }>({ workId: "", count: 0 });
 
@@ -136,21 +144,93 @@ export function ChatStream() {
           );
         }
 
+        if (m.type === "proposal") {
+          const p = m.proposal;
+          const isPending = p.status === "pending";
+          const isCommitted = p.status === "committed";
+          return (
+            <div
+              key={`p-${p.proposal_id || idx}`}
+              className={`proposal-card${isCommitted ? " is-committed" : ""}${p.status === "dismissed" ? " is-dismissed" : ""}`}
+              data-proposal-id={p.proposal_id}
+            >
+              <div className="proposal-card-head">
+                <div className="proposal-card-title">
+                  <span>✦ 修改确认单</span>
+                  <span className="badge badge-gray">{stageLabel(p.target_unit)}</span>
+                </div>
+                <span className={`badge ${isCommitted ? "badge-green" : isPending ? "badge-brand" : "badge-gray"}`}>
+                  {isCommitted ? "✓ 已确认修改" : isPending ? "待确认" : "已暂缓"}
+                </span>
+              </div>
+
+              <div className="proposal-summary">{p.summary}</div>
+
+              {p.affected_paths && p.affected_paths.length > 0 && (
+                <div className="proposal-files">
+                  {p.affected_paths.slice(0, 6).map((fp) => (
+                    <span key={fp} className="proposal-file-chip mono" title={fp}>
+                      📄 {fp}
+                    </span>
+                  ))}
+                  {p.affected_paths.length > 6 && (
+                    <span className="muted" style={{ fontSize: 11 }}>
+                      等 {p.affected_paths.length} 处文件
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className="proposal-hint">
+                {isCommitted && m.executionNote
+                  ? m.executionNote
+                  : isPending
+                    ? formatExecutionModeHint(p.execution_mode)
+                    : "已保留当前讨论，未改动主流程产物。"}
+              </div>
+
+              {isPending && (
+                <div className="proposal-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={Boolean(m.committing)}
+                    onClick={() => commitProposal(p.proposal_id, true)}
+                  >
+                    {m.committing ? "执行中…" : "确认修改"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={Boolean(m.committing)}
+                    onClick={() => commitProposal(p.proposal_id, false)}
+                  >
+                    先不修改
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        }
+
         if (m.type === "confirm") {
           const rem = typeof m.remainingSec === "number" ? m.remainingSec : 300;
           const tot = m.totalSec || 300;
           const pct = Math.max(0, Math.min(100, Math.round((rem / tot) * 100)));
+          const isPaused = Boolean(m.paused);
           return (
-            <div key={`c-${idx}`} className="confirm-card">
+            <div key={`c-${idx}`} className={`confirm-card${isPaused ? " is-paused" : ""}`}>
               <div className="confirm-card-head">
                 <div className="confirm-card-title">⏸ 等待你的确认</div>
-                <span className="badge badge-yellow mono">⏱ {fmtCountdown(rem)} 后自动进入</span>
+                <span className={`badge ${isPaused ? "badge-brand" : "badge-yellow"} mono`}>
+                  {isPaused ? `⏸ 讨论中已暂停 · 剩 ${fmtCountdown(rem)}` : `⏱ ${fmtCountdown(rem)} 后自动进入`}
+                </span>
               </div>
               <div style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>{m.summary}</div>
               <div className="confirm-timer-track">
                 <div className="confirm-timer-fill" style={{ width: `${pct}%` }} />
               </div>
-              <div style={{ display: "flex", gap: 8 }}>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
@@ -161,14 +241,31 @@ export function ChatStream() {
                 <button type="button" className="btn btn-sm" onClick={() => focusStage(m.stage)}>
                   查看详情
                 </button>
+                {isPaused && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => toggleConfirmCountdownPause(false)}
+                  >
+                    恢复倒计时
+                  </button>
+                )}
               </div>
             </div>
           );
         }
 
         return (
-          <div key={`a-${idx}`} className="msg-agent">
-            <div style={{ lineHeight: 1.6 }}>{m.text}</div>
+          <div key={`a-${idx}`} className={`msg-agent${m.isError ? " msg-agent-error" : ""}`}>
+            <div style={{ lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{m.text}</div>
+            {m.directPatchStatus && <div className="msg-direct-patch-badge">{m.directPatchStatus}</div>}
+            {m.modelId && (
+              <div className="msg-agent-meta">
+                <span className="mono">{m.modelId}</span>
+                {m.effort && <span>· {effortShort(m.effort)}</span>}
+                {m.baseSource && <span>· {formatForkBaseLabel(m.baseSource, m.baseUnit)}</span>}
+              </div>
+            )}
           </div>
         );
       })}

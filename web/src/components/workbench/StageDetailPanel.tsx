@@ -41,8 +41,12 @@ export function StageDetailPanel() {
             <strong style={{ fontSize: 15 }}>
               阶段 {stgObj.num} · {stgObj.title} ({stg})
             </strong>
-            <span className={`badge ${done ? "badge-green" : active ? "badge-brand" : "badge-gray"}`}>
-              {done ? "已完成" : active ? "运行中" : "待执行"}
+            <span
+              className={`badge ${
+                done ? "badge-green" : active ? (activeWork.status === "paused" ? "badge-yellow" : "badge-brand") : "badge-gray"
+              }`}
+            >
+              {done ? "已完成" : active ? (activeWork.status === "paused" ? "等待确认" : "运行中") : "待执行"}
             </span>
             <span className="badge badge-gray mono">⏱ {fmtDur(activeWork.stageDurations[stg])}</span>
           </div>

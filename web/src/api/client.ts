@@ -1,6 +1,15 @@
 /* Typed HTTP and SSE client for existing workspace, workflow, figure, telemetry, and model APIs. */
 
-import type { ApiType, ConfirmMode, ContextWindowPreset, EffortLevel, StageId } from "../types/studio";
+import type {
+  ApiType,
+  ChangeProposal,
+  ConfirmCountdownState,
+  ConfirmMode,
+  ContextWindowPreset,
+  DiscussionEpochInfo,
+  EffortLevel,
+  StageId,
+} from "../types/studio";
 import type { BackendFigureTemplate } from "../data/atlasCatalog";
 
 export interface BackendProviderConfig {
@@ -192,6 +201,224 @@ export async function fetchCacheTelemetry(projectId: string): Promise<BackendCac
   );
 }
 
+export interface BackendUnitCheckpoint {
+  status: string;
+  notes?: string;
+  rounds?: number;
+  confirm_approved?: boolean;
+  updated_at?: string;
+}
+
+export interface BackendActiveOperation {
+  op_id: string;
+  project_id: string;
+  kind: string;
+  exclusive: boolean;
+  cancelled: boolean;
+  started_at?: string;
+}
+
+export interface BackendWorkflowStatus {
+  running: boolean;
+  unreconciled_run?: boolean;
+  degraded?: boolean;
+  active_run_id?: string;
+  active_operations?: BackendActiveOperation[];
+  confirm_countdown?: ConfirmCountdownState | null;
+  discussion_epoch?: {
+    epoch_id: string;
+    base_unit: StageId;
+    base_source: DiscussionEpochInfo["base_source"];
+    has_pending_proposal: boolean;
+  } | null;
+  confirmation_summary?: string;
+  project_id: string;
+  units?: Record<string, BackendUnitCheckpoint>;
+  snapshots?: Array<Record<string, unknown>>;
+}
+
+export interface BackendProvenanceQuote {
+  file_path: string;
+  start_line?: number | null;
+  end_line?: number | null;
+  excerpt?: string;
+  loc?: string;
+  note?: string;
+}
+
+export interface BackendProvenanceRegion {
+  fig_id?: string;
+  file_path?: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  note?: string;
+  region_label?: string;
+}
+
+export interface BackendProvenanceStack {
+  stack_id?: string;
+  label?: string;
+  items: Array<Record<string, unknown>>;
+}
+
+export interface BackendDiscussionChatRequest {
+  message: string;
+  quotes?: BackendProvenanceQuote[];
+  regions?: BackendProvenanceRegion[];
+  stacks?: BackendProvenanceStack[];
+  model_override?: string;
+  effort_override?: string;
+}
+
+export interface BackendDiscussionTurnReply {
+  accepted: boolean;
+  ok: boolean;
+  op_id?: string;
+  epoch_id: string;
+  session_id?: string;
+  action: "discuss" | "direct_local_patch" | "confirm_proposal";
+  reply: string;
+  base_source: DiscussionEpochInfo["base_source"];
+  base_unit: StageId;
+  reused_epoch: boolean;
+  model_id: string;
+  effort: string;
+  proposal?: ChangeProposal | null;
+  direct_patch?: Record<string, unknown> | null;
+  direct_patch_execution?: {
+    dispatched: boolean;
+    mode?: string;
+    reason?: string;
+    error?: string;
+  } | null;
+  countdown?: ConfirmCountdownState | null;
+  error?: string;
+}
+
+export interface BackendChatHistoryEntry {
+  timestamp?: string;
+  role: "user" | "assistant" | "system";
+  epoch_id?: string;
+  message?: string;
+  quotes?: BackendProvenanceQuote[];
+  regions?: BackendProvenanceRegion[];
+  stacks?: BackendProvenanceStack[];
+  action?: "discuss" | "direct_local_patch" | "confirm_proposal";
+  reply?: string;
+  ok?: boolean;
+  error?: string;
+  base_source?: string;
+  base_unit?: string;
+  model_id?: string;
+  effort?: string;
+  proposal?: ChangeProposal | null;
+  direct_patch?: Record<string, unknown> | null;
+  event?: string;
+  proposal_id?: string;
+  execution_mode?: string;
+  decision_id?: string;
+}
+
+export interface BackendDiscussionHistoryResponse {
+  project_id: string;
+  history: BackendChatHistoryEntry[];
+  memory: string;
+  epoch: (DiscussionEpochInfo & { pending_proposal?: ChangeProposal | null }) | null;
+  pending_proposal: ChangeProposal | null;
+  countdown: ConfirmCountdownState | null;
+}
+
+export interface BackendDiscussionCommitResponse {
+  accepted: boolean;
+  committed: boolean;
+  dismissed?: boolean;
+  proposal_id: string;
+  decision_id?: string;
+  execution?: {
+    mode: string;
+    mailbox_path?: string;
+    dispatched?: boolean;
+    restarted_unit?: string;
+    result?: Record<string, unknown>;
+  };
+  epoch_recycled?: boolean;
+  countdown?: ConfirmCountdownState | null;
+}
+
+export async function fetchWorkspaceStatus(projectId: string): Promise<BackendWorkflowStatus> {
+  return requestJson<BackendWorkflowStatus>(`/api/workspaces/${encodeURIComponent(projectId)}/status`);
+}
+
+export async function fetchDiscussionHistory(
+  projectId: string,
+  limit = 200,
+): Promise<BackendDiscussionHistoryResponse> {
+  return requestJson<BackendDiscussionHistoryResponse>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/chat/history?limit=${limit}`,
+  );
+}
+
+export async function sendDiscussionChat(
+  projectId: string,
+  payload: BackendDiscussionChatRequest,
+): Promise<BackendDiscussionTurnReply> {
+  return requestJson<BackendDiscussionTurnReply>(`/api/workspaces/${encodeURIComponent(projectId)}/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function commitDiscussionProposal(
+  projectId: string,
+  payload: { proposal_id: string; approved: boolean; execution_mode?: string },
+): Promise<BackendDiscussionCommitResponse> {
+  return requestJson<BackendDiscussionCommitResponse>(`/api/workspaces/${encodeURIComponent(projectId)}/chat/commit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function resetDiscussionEpoch(
+  projectId: string,
+): Promise<{ accepted: boolean; project_id: string; recycled: boolean }> {
+  return requestJson<{ accepted: boolean; project_id: string; recycled: boolean }>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/chat/reset`,
+    { method: "POST" },
+  );
+}
+
+export async function cancelOperation(
+  projectId: string,
+  opId: string,
+): Promise<{ accepted: boolean; cancelled: boolean; operation_ids: string[]; killed_pids: number[] }> {
+  return requestJson<{ accepted: boolean; cancelled: boolean; operation_ids: string[]; killed_pids: number[] }>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/operations/${encodeURIComponent(opId)}/cancel`,
+    { method: "POST" },
+  );
+}
+
+export async function pauseConfirmCountdown(
+  projectId: string,
+): Promise<{ accepted: boolean; countdown: ConfirmCountdownState | null }> {
+  return requestJson<{ accepted: boolean; countdown: ConfirmCountdownState | null }>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/confirm-countdown/pause`,
+    { method: "POST" },
+  );
+}
+
+export async function resumeConfirmCountdown(
+  projectId: string,
+): Promise<{ accepted: boolean; countdown: ConfirmCountdownState | null }> {
+  return requestJson<{ accepted: boolean; countdown: ConfirmCountdownState | null }>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/confirm-countdown/resume`,
+    { method: "POST" },
+  );
+}
+
 export async function runWorkflow(projectId: string, startUnit: StageId, confirmMode: ConfirmMode): Promise<void> {
   await requestJson(`/api/workspaces/${encodeURIComponent(projectId)}/run`, {
     method: "POST",
@@ -279,11 +506,28 @@ export function subscribeWorkspaceEvents(
 ): () => void {
   const es = new EventSource(`/api/workspaces/${encodeURIComponent(projectId)}/events`);
   const names = [
+    "snapshot",
     "status",
-    "unit_started",
-    "unit_completed",
+    "unit_status",
+    "unit_restarted",
+    "workflow_done",
     "confirm_required",
     "confirm_countdown",
+    "operation_started",
+    "operation_progress",
+    "operation_completed",
+    "operation_cancelled",
+    "operation_failed",
+    "discussion_reply",
+    "discussion_epoch_reset",
+    "discussion_proposal_resolved",
+    "focus_patch_proposal",
+    "focus_patch_result",
+    "patch_undone",
+    "figure_sandbox_created",
+    "figure_adopted",
+    "deliverables_packaged",
+    "intervention",
     "telemetry",
     "log",
   ];

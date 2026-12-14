@@ -48,6 +48,8 @@ class ProvenanceQuote(BaseModel):
     start_line: int | None = None
     end_line: int | None = None
     excerpt: str = ""
+    loc: str = ""
+    note: str = ""
 
 
 class ProvenanceRegion(BaseModel):
@@ -60,6 +62,7 @@ class ProvenanceRegion(BaseModel):
     width: float = 0.0
     height: float = 0.0
     note: str = ""
+    region_label: str = ""
 
 
 class ProvenanceStack(BaseModel):

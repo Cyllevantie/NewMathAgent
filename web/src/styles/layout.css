@@ -470,6 +470,124 @@
   background: var(--yellow);
   transition: width 0.4s linear;
 }
+.confirm-card.is-paused {
+  border-color: var(--brand-border);
+  background: var(--brand-soft);
+}
+.confirm-card.is-paused .confirm-timer-fill {
+  background: var(--brand);
+}
+
+.proposal-card {
+  border: 1px solid var(--brand-border);
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow-sm);
+}
+.proposal-card.is-committed {
+  border-color: var(--green-border);
+  background: var(--green-soft);
+}
+.proposal-card.is-dismissed {
+  border-color: var(--border);
+  background: var(--bg-subtle);
+  opacity: 0.85;
+}
+.proposal-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.proposal-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--brand);
+}
+.proposal-card.is-committed .proposal-card-title {
+  color: var(--green);
+}
+.proposal-card.is-dismissed .proposal-card-title {
+  color: var(--text-secondary);
+}
+.proposal-summary {
+  font-size: 12.8px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+.proposal-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.proposal-file-chip {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.proposal-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.proposal-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.msg-agent-error {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--red-border, rgba(220, 38, 38, 0.35));
+  background: var(--red-soft, rgba(220, 38, 38, 0.08));
+  color: var(--text-primary);
+}
+.msg-direct-patch-badge {
+  align-self: flex-start;
+  font-size: 11.5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--green-soft);
+  border: 1px solid var(--green-border);
+  color: var(--green);
+  font-weight: 500;
+}
+.msg-agent-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.epoch-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
 
 .chat-composer {
   padding: 11px 13px;

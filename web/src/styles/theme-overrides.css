@@ -36,6 +36,15 @@ html[data-theme="dark"] .confirm-card {
   border: 2px solid #ff9f1a;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 22px rgba(255, 159, 26, 0.12);
 }
+html[data-theme="dark"] .confirm-card.is-paused {
+  background: #102438;
+  border-color: #4da3ff;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 0 20px rgba(77, 163, 255, 0.14);
+}
+html[data-theme="dark"] .proposal-card {
+  border-color: rgba(77, 163, 255, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--shadow-sm);
+}
 html[data-theme="dark"] .stage-detail-log-box,
 html[data-theme="dark"] .step-log-scroll {
   background: #0d1117;
@@ -113,6 +122,7 @@ html[data-theme="sketch"] .select {
 }
 html[data-theme="sketch"] .card,
 html[data-theme="sketch"] .step-card,
+html[data-theme="sketch"] .proposal-card,
 html[data-theme="sketch"] .stage-detail-log-box,
 html[data-theme="sketch"] .composer-box,
 html[data-theme="sketch"] .rev-card,
@@ -244,6 +254,7 @@ html[data-theme="blueprint"] .composer-send-btn.is-ready:hover {
 html[data-theme="blueprint"] .card,
 html[data-theme="blueprint"] .modal-card,
 html[data-theme="blueprint"] .confirm-card,
+html[data-theme="blueprint"] .proposal-card,
 html[data-theme="blueprint"] .composer-box,
 html[data-theme="blueprint"] .stage-detail-log-box {
   position: relative;
@@ -376,6 +387,7 @@ html[data-theme="pixel"] .composer-send-btn.is-ready:hover {
 }
 html[data-theme="pixel"] .card,
 html[data-theme="pixel"] .step-card,
+html[data-theme="pixel"] .proposal-card,
 html[data-theme="pixel"] .composer-box,
 html[data-theme="pixel"] .rev-card,
 html[data-theme="pixel"] .stage-detail-log-box {
@@ -506,7 +518,8 @@ html[data-theme="editorial"] .stage-detail-log-box::before {
 }
 html[data-theme="editorial"] .ps-win,
 html[data-theme="editorial"] .modal-card,
-html[data-theme="editorial"] .confirm-card {
+html[data-theme="editorial"] .confirm-card,
+html[data-theme="editorial"] .proposal-card {
   border: 1.5px solid var(--border-strong);
   border-top: 5px solid var(--brand);
   box-shadow: 6px 6px 0 rgba(29, 24, 19, 0.16);

@@ -1,24 +1,31 @@
 /* Central Studio context combining workspace sync, timers, layout, composer, settings, and floating windows. */
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { workspaceMetaToWorkItem } from "../api/adapters";
+import {
+  applyCountdownToMessages,
+  formatExecutionOutcome,
+  stageLabel,
+  workspaceMetaToWorkItem,
+} from "../api/adapters";
 import {
   cancelWorkflow,
   confirmWorkflowStage,
   createWorkspace,
   fetchCacheTelemetry,
+  fetchDiscussionHistory,
   fetchFigureTemplates,
   fetchWorkspaceArtifacts,
   fetchWorkspaceDetail,
   fetchWorkspaceFigures,
   fetchWorkspaces,
+  fetchWorkspaceStatus,
   runWorkflow,
   subscribeWorkspaceEvents,
 } from "../api/client";
 import { BUILTIN_ATLAS_TEMPLATES, mergeAtlasTemplates } from "../data/atlasCatalog";
-import { LIVE_LOG_POOL, THEMES } from "../data/constants";
+import { LIVE_LOG_POOL, STAGES, THEMES } from "../data/constants";
 import { createSeedWorks } from "../data/seedWorks";
-import { effortShort, nowHms } from "../lib/format";
+import { nowHms } from "../lib/format";
 import type {
   ApiType,
   AsideTabId,
@@ -26,6 +33,7 @@ import type {
   ComposerQuote,
   ComposerRegion,
   ComposerSlot,
+  ConfirmCountdownState,
   ConfirmDialogSpec,
   ConfirmMode,
   DetachablePanelId,
@@ -46,15 +54,16 @@ import type {
   ViewId,
   WorkItem,
 } from "../types/studio";
+import { useDiscussionActions } from "./useDiscussionActions";
 import { useSettingsState } from "./useSettingsState";
 import { useWindowsState } from "./useWindowsState";
 import {
   addTokensToWork,
   advanceWorkStage,
   applyAtlasRedraw,
-  applyComposerSubmission,
   applyRevisionUndo,
   createLocalFallbackWork,
+  repopConfirmOnWork,
 } from "./workActions";
 
 export interface OpenViewerSpec {
@@ -155,6 +164,9 @@ export interface StudioContextValue {
   composerStatus: { tone: "" | "thinking" | "done"; text: string };
   sendComposerMessage: (text: string) => void;
   stopComposerGeneration: () => void;
+  commitProposal: (proposalId: string, approved: boolean) => Promise<void>;
+  resetDiscussion: () => Promise<void>;
+  toggleConfirmCountdownPause: (pause: boolean) => Promise<void>;
   expandedRevIds: Record<string, boolean>;
   toggleRevExpanded: (revId: string) => void;
   askUndoRevision: (revId: string) => void;
@@ -264,11 +276,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [composerQuotes, setComposerQuotes] = useState<ComposerQuote[]>([]);
   const [composerRegions, setComposerRegions] = useState<ComposerRegion[]>([]);
   const [composerSlots, setComposerSlots] = useState<ComposerSlot[]>([]);
-  const [composerBusy, setComposerBusy] = useState(false);
-  const [composerStatus, setComposerStatus] = useState<{ tone: "" | "thinking" | "done"; text: string }>({
-    tone: "",
-    text: "",
-  });
 
   const [expandedRevIds, setExpandedRevIds] = useState<Record<string, boolean>>({});
   const [draftUploads, setDraftUploads] = useState<DraftUploadItem[]>([
@@ -287,8 +294,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
-  const pendingSendTimerRef = useRef<number | null>(null);
-  const statusCollapseTimerRef = useRef<number | null>(null);
   const suppressNextClickRef = useRef(false);
   const suppressTimerRef = useRef<number | null>(null);
   const hydratedIdsRef = useRef<Set<string>>(new Set());
@@ -371,6 +376,76 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const refreshBackendWorkspace = useCallback(async (projectId: string) => {
+    const [detRes, artRes, figRes, telRes, statusRes, histRes] = await Promise.allSettled([
+      fetchWorkspaceDetail(projectId),
+      fetchWorkspaceArtifacts(projectId),
+      fetchWorkspaceFigures(projectId),
+      fetchCacheTelemetry(projectId),
+      fetchWorkspaceStatus(projectId),
+      fetchDiscussionHistory(projectId, 200),
+    ]);
+    const detail = detRes.status === "fulfilled" ? detRes.value : null;
+    if (!detail) return;
+    const hydrated = workspaceMetaToWorkItem(
+      detail.workspace,
+      detail,
+      artRes.status === "fulfilled" ? artRes.value : [],
+      figRes.status === "fulfilled" ? figRes.value : [],
+      telRes.status === "fulfilled" ? telRes.value : null,
+      statusRes.status === "fulfilled" ? statusRes.value : null,
+      histRes.status === "fulfilled" ? histRes.value : null,
+    );
+    setWorks((prev) =>
+      prev.map((item) =>
+        item.id === projectId
+          ? {
+              ...hydrated,
+              focusedStage: item.focusedStage,
+              asideTab: item.asideTab,
+              chatModelOverride: item.chatModelOverride,
+              chatEffortOverride: item.chatEffortOverride,
+              revisions: item.revisions,
+            }
+          : item,
+      ),
+    );
+  }, []);
+
+  const getChatSubagentConfig = useCallback(
+    (w?: WorkItem | null) => {
+      const ms = settings.modelSettingsRef.current;
+      const defaultModel = ms.chatSubagentModel || ms.primaryModel;
+      const defaultEffort = ms.chatSubagentEffort || "medium";
+      return {
+        defaultModel,
+        defaultEffort,
+        model: (w && w.chatModelOverride) || defaultModel,
+        effort: (w && w.chatEffortOverride) || defaultEffort,
+      };
+    },
+    [settings.modelSettingsRef],
+  );
+
+  const discussion = useDiscussionActions({
+    activeWorkRef,
+    setWorks,
+    composerQuotes,
+    setComposerQuotes,
+    composerRegions,
+    setComposerRegions,
+    composerSlots,
+    setComposerSlots,
+    getChatSubagentConfig,
+    clearSentPins: winState.clearSentPins,
+    applyViewerPatches: winState.applyViewerPatches,
+    refreshBackendWorkspace,
+    showToast,
+  });
+
+  const handleOpEventRef = useRef(discussion.handleOperationEvent);
+  handleOpEventRef.current = discussion.handleOperationEvent;
+
   /* Lazy-hydrate active backend workspace and subscribe to SSE stream. */
   useEffect(() => {
     const w = activeWorkRef.current;
@@ -379,58 +454,216 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
     if (!hydratedIdsRef.current.has(w.id)) {
       hydratedIdsRef.current.add(w.id);
-      Promise.allSettled([
-        fetchWorkspaceDetail(w.id),
-        fetchWorkspaceArtifacts(w.id),
-        fetchWorkspaceFigures(w.id),
-        fetchCacheTelemetry(w.id),
-      ]).then(([detRes, artRes, figRes, telRes]) => {
-        if (cancelled) return;
-        const detail = detRes.status === "fulfilled" ? detRes.value : null;
-        if (!detail) return;
-        const hydrated = workspaceMetaToWorkItem(
-          detail.workspace,
-          detail,
-          artRes.status === "fulfilled" ? artRes.value : [],
-          figRes.status === "fulfilled" ? figRes.value : [],
-          telRes.status === "fulfilled" ? telRes.value : null,
-        );
-        setWorks((prev) =>
-          prev.map((item) =>
-            item.id === w.id
-              ? { ...hydrated, focusedStage: item.focusedStage, asideTab: item.asideTab, revisions: item.revisions }
-              : item,
-          ),
-        );
-      });
+      refreshBackendWorkspace(w.id).catch(() => {});
     }
 
     const unsub = subscribeWorkspaceEvents(w.id, (evName, data) => {
       if (cancelled) return;
+
+      if (
+        evName === "operation_started" ||
+        evName === "operation_progress" ||
+        evName === "operation_completed" ||
+        evName === "operation_cancelled" ||
+        evName === "operation_failed"
+      ) {
+        handleOpEventRef.current(w.id, evName, data);
+        return;
+      }
+
+      if (
+        evName === "workflow_done" ||
+        evName === "focus_patch_result" ||
+        evName === "patch_undone" ||
+        evName === "figure_adopted" ||
+        evName === "deliverables_packaged"
+      ) {
+        refreshBackendWorkspace(w.id).catch(() => {});
+      }
+
       setWorks((prev) =>
         prev.map((item) => {
           if (item.id !== w.id) return item;
-          if (evName === "confirm_countdown" && typeof data.remaining_s === "number") {
+
+          if (evName === "confirm_countdown" && typeof data.state === "string") {
+            const cd: ConfirmCountdownState = {
+              unit: (typeof data.unit === "string" ? data.unit : item.currentStage) as StageId,
+              state: data.state as ConfirmCountdownState["state"],
+              total_seconds: typeof data.total_seconds === "number" ? data.total_seconds : 300,
+              remaining_seconds:
+                typeof data.remaining_seconds === "number"
+                  ? data.remaining_seconds
+                  : typeof data.remaining_s === "number"
+                    ? data.remaining_s
+                    : 0,
+              reason: typeof data.reason === "string" ? data.reason : undefined,
+            };
+            return { ...item, messages: applyCountdownToMessages(item.messages, cd) };
+          }
+
+          if (evName === "confirm_required") {
+            const unit = (typeof data.unit === "string" ? data.unit : item.currentStage) as StageId;
+            if (data.reset_after_commit) {
+              return repopConfirmOnWork({ ...item, currentStage: unit, status: "paused" });
+            }
+            const nextMsgs = applyCountdownToMessages(item.messages, {
+              unit,
+              state: "running",
+              total_seconds: 300,
+              remaining_seconds: 300,
+            });
+            return { ...item, currentStage: unit, status: "paused", messages: nextMsgs };
+          }
+
+          if (evName === "unit_status" && typeof data.unit === "string" && typeof data.status === "string") {
+            const unit = data.unit as StageId;
+            const uStatus = data.status;
+            const stgObj = STAGES.find((s) => s.id === unit);
+            const noteText =
+              (typeof data.message === "string" && data.message) ||
+              (typeof data.error === "string" && data.error) ||
+              (typeof data.notes === "string" && data.notes) ||
+              "";
+
+            if (uStatus === "running") {
+              const initLog = { ts: nowHms(), text: noteText || `已进入${stageLabel(unit)}，正在执行…` };
+              const collapsed = item.messages
+                .filter((m) => m.type !== "confirm")
+                .map((m) =>
+                  m.type === "steps"
+                    ? {
+                        ...m,
+                        live: false,
+                        open: false,
+                        title: m.live ? m.title.replace(/^正在运行/, "已完成").replace(/^已启动/, "已完成") : m.title,
+                      }
+                    : m,
+                );
+              return {
+                ...item,
+                status: "running",
+                currentStage: unit,
+                stageLogs: {
+                  ...item.stageLogs,
+                  [unit]: [...(item.stageLogs[unit] || []), initLog].slice(-60),
+                },
+                messages: [
+                  ...collapsed,
+                  {
+                    type: "steps",
+                    stage: unit,
+                    title: stgObj ? `正在运行阶段 ${stgObj.num}（${stgObj.title}）` : `正在运行 ${unit}`,
+                    open: true,
+                    live: true,
+                    logs: [initLog],
+                  },
+                ],
+              };
+            }
+
+            if (uStatus === "passed") {
+              const doneSet = item.stagesDone.includes(unit) ? item.stagesDone : [...item.stagesDone, unit];
+              return {
+                ...item,
+                stagesDone: doneSet,
+                messages: item.messages.map((m) =>
+                  m.type === "steps" && m.stage === unit
+                    ? { ...m, live: false, open: false, title: m.title.replace(/^正在运行/, "已完成") }
+                    : m,
+                ),
+              };
+            }
+
+            if (uStatus === "paused_confirm") {
+              return {
+                ...item,
+                currentStage: unit,
+                status: "paused",
+                messages: item.messages.map((m) => (m.type === "steps" ? { ...m, live: false } : m)),
+              };
+            }
+
+            if (uStatus === "cancelled" || uStatus === "failed") {
+              const logEntry = noteText ? { ts: nowHms(), text: noteText } : null;
+              return {
+                ...item,
+                status: uStatus === "failed" ? "failed" : "paused",
+                stageLogs: logEntry
+                  ? { ...item.stageLogs, [unit]: [...(item.stageLogs[unit] || []), logEntry].slice(-60) }
+                  : item.stageLogs,
+                messages: item.messages.map((m) =>
+                  m.type === "steps" && m.live
+                    ? { ...m, live: false, logs: logEntry ? [...m.logs, logEntry].slice(-40) : m.logs }
+                    : m,
+                ),
+              };
+            }
+          }
+
+          if (evName === "unit_restarted" && typeof data.unit === "string") {
+            const unit = data.unit as StageId;
             return {
               ...item,
+              currentStage: unit,
+              status: "running",
+              stagesDone: item.stagesDone.filter((u) => u !== unit),
+            };
+          }
+
+          if (evName === "discussion_epoch_reset") {
+            return { ...item, discussionEpoch: null };
+          }
+
+          if (evName === "discussion_proposal_resolved" && typeof data.proposal_id === "string") {
+            const pid = data.proposal_id;
+            const nextStatus = data.status === "committed" ? ("committed" as const) : ("dismissed" as const);
+            const execMode = typeof data.execution_mode === "string" ? data.execution_mode : undefined;
+            return {
+              ...item,
+              discussionEpoch: nextStatus === "committed" ? null : item.discussionEpoch,
               messages: item.messages.map((m) =>
-                m.type === "confirm" ? { ...m, remainingSec: Math.max(0, Math.round(Number(data.remaining_s))) } : m,
+                m.type === "proposal" && m.proposal.proposal_id === pid
+                  ? {
+                      ...m,
+                      committing: false,
+                      proposal: { ...m.proposal, status: nextStatus },
+                      executionNote:
+                        nextStatus === "committed"
+                          ? formatExecutionOutcome(execMode, m.proposal.target_unit)
+                          : m.executionNote,
+                    }
+                  : m,
               ),
             };
           }
+
           if (evName === "log" && typeof data.message === "string") {
             const cur = item.currentStage;
+            const entry = { ts: nowHms(), text: data.message };
             return {
               ...item,
               stageLogs: {
                 ...item.stageLogs,
-                [cur]: [...(item.stageLogs[cur] || []), { ts: nowHms(), text: data.message }].slice(-60),
+                [cur]: [...(item.stageLogs[cur] || []), entry].slice(-60),
               },
+              messages: item.messages.map((m) =>
+                m.type === "steps" && m.live ? { ...m, logs: [...m.logs, entry].slice(-40) } : m,
+              ),
             };
           }
+
           if (evName === "status" && typeof data.status === "string") {
             return { ...item, status: data.status as WorkItem["status"] };
           }
+
+          if (evName === "workflow_done") {
+            return {
+              ...item,
+              status: data.cancelled ? "paused" : item.status === "running" ? "paused" : item.status,
+              messages: item.messages.map((m) => (m.type === "steps" ? { ...m, live: false } : m)),
+            };
+          }
+
           return item;
         }),
       );
@@ -440,19 +673,30 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
       unsub();
     };
-  }, [activeWorkId]);
+  }, [activeWorkId, refreshBackendWorkspace]);
 
   const mutateActiveWork = useCallback((fn: (w: WorkItem) => WorkItem) => {
     setWorks((prev) => prev.map((w) => (w.id === activeWorkRef.current?.id ? fn(w) : w)));
   }, []);
 
-  const advanceWorkById = useCallback((workId: string, reason: "manual" | "timeout") => {
-    const target = worksRef.current.find((w) => w.id === workId);
-    if (target && !target.isDemo) {
-      confirmWorkflowStage(target.id, target.currentStage).catch(() => {});
-    }
-    setWorks((prev) => prev.map((w) => (w.id === workId ? advanceWorkStage(w, reason) : w)));
-  }, []);
+  const advanceWorkById = useCallback(
+    async (workId: string, reason: "manual" | "timeout") => {
+      const target = worksRef.current.find((w) => w.id === workId);
+      if (target && !target.isDemo) {
+        const confirmMsg = target.messages.find((m) => m.type === "confirm");
+        const stageToConfirm = confirmMsg && confirmMsg.type === "confirm" ? confirmMsg.stage : target.currentStage;
+        try {
+          await confirmWorkflowStage(target.id, stageToConfirm);
+          setWorks((prev) => prev.map((w) => (w.id === workId ? advanceWorkStage(w, reason) : w)));
+        } catch (err) {
+          showToast(err instanceof Error ? err.message : "确认推进失败");
+        }
+        return;
+      }
+      setWorks((prev) => prev.map((w) => (w.id === workId ? advanceWorkStage(w, reason) : w)));
+    },
+    [showToast],
+  );
 
   /* 1s stage duration and confirmation auto-advance timer. */
   useEffect(() => {
@@ -460,8 +704,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       const cur = activeWorkRef.current;
       if (!cur) return;
       const shouldTickDur = cur.status === "running";
-      const hasConfirm = cur.messages.some((m) => m.type === "confirm");
-      if (!shouldTickDur && !hasConfirm) return;
+      const activeConfirm = cur.messages.find((m) => m.type === "confirm" && !m.paused);
+      if (!shouldTickDur && !activeConfirm) return;
       let timedOut = false;
 
       setWorks((prev) =>
@@ -477,10 +721,11 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           const cIdx = next.messages.findIndex((m) => m.type === "confirm");
           if (cIdx >= 0) {
             const cm = next.messages[cIdx];
-            if (cm.type === "confirm") {
+            if (cm.type === "confirm" && !cm.paused) {
               const rem = Math.max(0, cm.remainingSec - 1);
-              if (rem <= 0) timedOut = true;
-              else {
+              if (rem <= 0 && w.isDemo) {
+                timedOut = true;
+              } else {
                 const msgs = [...next.messages];
                 msgs[cIdx] = { ...cm, remainingSec: rem };
                 next = { ...next, messages: msgs };
@@ -608,11 +853,17 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     if (!cur) return;
     const nextStatus = cur.status === "running" ? "paused" : "running";
     if (!cur.isDemo) {
-      if (nextStatus === "paused") cancelWorkflow(cur.id).catch(() => {});
-      else runWorkflow(cur.id, cur.currentStage, cur.confirmMode).catch(() => {});
+      const req =
+        nextStatus === "paused"
+          ? cancelWorkflow(cur.id)
+          : runWorkflow(cur.id, cur.currentStage, cur.confirmMode);
+      req
+        .then(() => mutateActiveWork((w) => ({ ...w, status: nextStatus })))
+        .catch((err) => showToast(err instanceof Error ? err.message : "切换运行状态失败"));
+      return;
     }
     mutateActiveWork((w) => ({ ...w, status: nextStatus }));
-  }, [mutateActiveWork]);
+  }, [mutateActiveWork, showToast]);
 
   const toggleStepCard = useCallback(
     (msgIdx: number) => {
@@ -622,21 +873,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       }));
     },
     [mutateActiveWork],
-  );
-
-  const getChatSubagentConfig = useCallback(
-    (w?: WorkItem | null) => {
-      const ms = settings.modelSettingsRef.current;
-      const defaultModel = ms.chatSubagentModel || ms.primaryModel;
-      const defaultEffort = ms.chatSubagentEffort || "medium";
-      return {
-        defaultModel,
-        defaultEffort,
-        model: (w && w.chatModelOverride) || defaultModel,
-        effort: (w && w.chatEffortOverride) || defaultEffort,
-      };
-    },
-    [settings.modelSettingsRef],
   );
 
   const setWorkChatOverride = useCallback(
@@ -683,98 +919,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       else setComposerRegions((prev) => prev.filter((_, i) => i !== idx));
     },
     [winState],
-  );
-
-  const stopComposerGeneration = useCallback(() => {
-    if (pendingSendTimerRef.current) {
-      window.clearTimeout(pendingSendTimerRef.current);
-      pendingSendTimerRef.current = null;
-    }
-    setComposerBusy(false);
-    setComposerStatus({ tone: "done", text: "已停止生成" });
-    if (statusCollapseTimerRef.current) window.clearTimeout(statusCollapseTimerRef.current);
-    statusCollapseTimerRef.current = window.setTimeout(() => setComposerStatus({ tone: "", text: "" }), 1300);
-  }, []);
-
-  const sendComposerMessage = useCallback(
-    (rawText: string) => {
-      if (composerBusy) {
-        stopComposerGeneration();
-        return;
-      }
-      const text = rawText.trim();
-      const quotes = composerQuotes.map((q) => ({ ...q }));
-      const regions = composerRegions.map((rg) => ({ ...rg }));
-      let stackSeq = 0;
-      const slots = composerSlots.map((sl) =>
-        sl.items.length > 1 ? { items: [...sl.items], stackNo: ++stackSeq } : { items: [...sl.items] },
-      );
-      if (!text && !quotes.length && !regions.length && !slots.length) return;
-
-      const curWork = activeWorkRef.current;
-      if (!curWork) return;
-      const workId = curWork.id;
-      winState.clearSentPins(new Set(regions.map((rg) => rg.pinId).filter(Boolean)));
-
-      setWorks((prev) =>
-        prev.map((w) =>
-          w.id === workId
-            ? {
-                ...w,
-                messages: [
-                  ...w.messages,
-                  {
-                    type: "user",
-                    quotes: quotes.map((q) => ({
-                      source: [q.sourceFile, q.loc].filter(Boolean).join(" · "),
-                      snippet: q.loc === "全文" ? "" : q.snippet,
-                      note: q.note,
-                    })),
-                    regions,
-                    slots,
-                    text:
-                      text ||
-                      (quotes.length
-                        ? "请按以上文件定位与修改说明执行修改。"
-                        : regions.length
-                          ? "请按以上图片定点标注执行修改。"
-                          : "请按拖入的图片关系执行修改。"),
-                  },
-                ],
-              }
-            : w,
-        ),
-      );
-
-      setComposerQuotes([]);
-      setComposerRegions([]);
-      setComposerSlots([]);
-      setComposerBusy(true);
-      if (statusCollapseTimerRef.current) window.clearTimeout(statusCollapseTimerRef.current);
-      const chatCfg = getChatSubagentConfig(curWork);
-      setComposerStatus({
-        tone: "thinking",
-        text: `子代理（${chatCfg.model} · ${effortShort(chatCfg.effort)}）正在解析指令…`,
-      });
-
-      pendingSendTimerRef.current = window.setTimeout(() => {
-        pendingSendTimerRef.current = null;
-        let collectedPatches: ReturnType<typeof applyComposerSubmission>["viewerPatches"] = [];
-        setWorks((prev) =>
-          prev.map((w) => {
-            if (w.id !== workId) return w;
-            const res = applyComposerSubmission(w, { text, quotes, regions, slots });
-            collectedPatches = res.viewerPatches;
-            return res.work;
-          }),
-        );
-        winState.applyViewerPatches(collectedPatches);
-        setComposerBusy(false);
-        setComposerStatus({ tone: "done", text: "✓ 修改已同步" });
-        statusCollapseTimerRef.current = window.setTimeout(() => setComposerStatus({ tone: "", text: "" }), 1500);
-      }, 460);
-    },
-    [composerBusy, composerQuotes, composerRegions, composerSlots, getChatSubagentConfig, stopComposerGeneration, winState],
   );
 
   const askUndoRevision = useCallback(
@@ -1002,10 +1146,13 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         });
         return next;
       }),
-    composerBusy,
-    composerStatus,
-    sendComposerMessage,
-    stopComposerGeneration,
+    composerBusy: discussion.composerBusy,
+    composerStatus: discussion.composerStatus,
+    sendComposerMessage: discussion.sendComposerMessage,
+    stopComposerGeneration: discussion.stopComposerGeneration,
+    commitProposal: discussion.commitProposal,
+    resetDiscussion: discussion.resetDiscussion,
+    toggleConfirmCountdownPause: discussion.toggleConfirmCountdownPause,
     expandedRevIds,
     toggleRevExpanded: (revId) => setExpandedRevIds((prev) => ({ ...prev, [revId]: !prev[revId] })),
     askUndoRevision,

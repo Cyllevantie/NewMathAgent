@@ -1,6 +1,7 @@
 /* Floating popovers anchored to the composer footer: chat sub-agent config, cache telemetry, and token usage. */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { formatForkBaseLabel } from "../../api/adapters";
 import { EFFORT_LEVELS, STAGES } from "../../data/constants";
 import { fmtTokens } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
@@ -57,8 +58,11 @@ function useAnchoredPopover(
 }
 
 export function ChatModelPopover({ anchorEl, onClose }: PopoverProps) {
-  const { activeWork, modelSettings, getChatSubagentConfig, setWorkChatOverride, openSettings } = useStudio();
-  const { popRef, pos } = useAnchoredPopover(anchorEl, "left", 410, 110, onClose);
+  const { activeWork, modelSettings, getChatSubagentConfig, setWorkChatOverride, openSettings, resetDiscussion } =
+    useStudio();
+  const epoch = activeWork.discussionEpoch;
+  const showEpochRow = Boolean(epoch || !activeWork.isDemo);
+  const { popRef, pos } = useAnchoredPopover(anchorEl, "left", 410, showEpochRow ? 148 : 110, onClose);
   const cfg = getChatSubagentConfig(activeWork);
 
   return (
@@ -113,6 +117,30 @@ export function ChatModelPopover({ anchorEl, onClose }: PopoverProps) {
           ))}
         </select>
       </div>
+
+      {showEpochRow && (
+        <div className="epoch-footer">
+          <span className="muted truncate" style={{ fontSize: 11.5 }}>
+            {epoch
+              ? `${formatForkBaseLabel(epoch.base_source, epoch.base_unit)} · 已聊 ${epoch.turn_count} 轮`
+              : "只读讨论子代理将在发送消息时按需 Fork"}
+          </span>
+          {epoch && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ padding: "2px 8px", fontSize: 11 }}
+              title="归档当前讨论纪要并重置子代理，聊天记录会永久保留"
+              onClick={() => {
+                resetDiscussion();
+                onClose();
+              }}
+            >
+              ↻ 新话题
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

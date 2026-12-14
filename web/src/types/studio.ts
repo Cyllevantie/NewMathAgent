@@ -235,24 +235,80 @@ export interface StepsChatMessage {
   logs: StageLogEntry[];
 }
 
+export type ProposalExecutionMode = "focus_patch" | "running_mailbox" | "abort_and_restart";
+
+export type ProposalStatus = "pending" | "committed" | "dismissed";
+
+export interface ChangeProposal {
+  proposal_id: string;
+  epoch_id: string;
+  summary: string;
+  target_unit: StageId;
+  target_nodes: string[];
+  affected_paths: string[];
+  execution_mode: ProposalExecutionMode;
+  instruction: string;
+  accepted: string[];
+  rejected: string[];
+  status: ProposalStatus;
+  created_at?: string;
+}
+
+export interface DiscussionEpochInfo {
+  epoch_id: string;
+  base_unit: StageId;
+  base_source: "idle_current" | "turn_checkpoint" | "previous_unit" | "fresh";
+  model_id: string;
+  effort: string;
+  turn_count: number;
+  context_used: number;
+  hard_threshold: number;
+  last_active_at?: string;
+}
+
+export interface ConfirmCountdownState {
+  unit: StageId;
+  state: "running" | "paused" | "expired" | "cancelled";
+  total_seconds: number;
+  remaining_seconds: number;
+  reason?: string;
+}
+
 export interface ConfirmChatMessage {
   type: "confirm";
   stage: StageId;
   remainingSec: number;
   totalSec: number;
   summary: string;
+  paused?: boolean;
+  pauseReason?: string;
 }
 
 export interface AgentChatMessage {
   type: "agent";
   text: string;
+  modelId?: string;
+  effort?: string;
+  baseUnit?: string;
+  baseSource?: string;
+  action?: "discuss" | "direct_local_patch" | "confirm_proposal";
+  isError?: boolean;
+  directPatchStatus?: string;
+}
+
+export interface ProposalChatMessage {
+  type: "proposal";
+  proposal: ChangeProposal;
+  committing?: boolean;
+  executionNote?: string;
 }
 
 export type ChatMessage =
   | UserChatMessage
   | StepsChatMessage
   | ConfirmChatMessage
-  | AgentChatMessage;
+  | AgentChatMessage
+  | ProposalChatMessage;
 
 export interface WorkItem {
   id: string;
@@ -268,6 +324,10 @@ export interface WorkItem {
   isDemo?: boolean;
   chatModelOverride?: string | null;
   chatEffortOverride?: EffortLevel | null;
+  discussionEpoch?: DiscussionEpochInfo | null;
+  discussionMemory?: string;
+  activeOpId?: string | null;
+  activeOpKind?: string | null;
   cache: WorkCacheMetrics;
   tokens: WorkTokenMetrics;
   stagesDone: StageId[];

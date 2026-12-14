@@ -3,22 +3,34 @@
 import { DEFAULT_CONTESTS, DEFAULT_MODEL_SETTINGS, STAGES } from "../data/constants";
 import { fmtBytes } from "../lib/format";
 import type {
+  ChangeProposal,
+  ChatMessage,
+  ComposerQuote,
+  ComposerRegion,
+  ConfirmCountdownState,
+  DragItem,
   EffortLevel,
   FigureItem,
   FileItem,
   ModelSettings,
   PaletteId,
+  ProposalChatMessage,
   StageDoc,
   StageId,
   StageLogEntry,
   WorkItem,
+  WorkStatus,
 } from "../types/studio";
 import type {
   BackendArtifactItem,
   BackendCacheTelemetry,
+  BackendChatHistoryEntry,
+  BackendDiscussionChatRequest,
+  BackendDiscussionHistoryResponse,
   BackendFigureRecord,
   BackendModelProfile,
   BackendModelProfileResponse,
+  BackendWorkflowStatus,
   BackendWorkspaceDetail,
   BackendWorkspaceMeta,
 } from "./client";
@@ -129,18 +141,338 @@ function inferArtifactStage(name: string, folder: string): string {
   return "阶段 5";
 }
 
+export function stageLabel(stageId: string): string {
+  const s = STAGES.find((x) => x.id === stageId);
+  return s ? `阶段 ${s.num}（${s.title}）` : stageId;
+}
+
+export function formatForkBaseLabel(baseSource?: string, baseUnit?: string): string {
+  const unitTxt = baseUnit ? stageLabel(baseUnit) : "当前工作区";
+  if (baseSource === "idle_current") return `基于${unitTxt}快照`;
+  if (baseSource === "turn_checkpoint") return `基于${unitTxt}检查点`;
+  if (baseSource === "previous_unit") return `基于上游${unitTxt}快照`;
+  return "独立只读会话";
+}
+
+export function formatExecutionModeHint(mode?: string): string {
+  if (mode === "running_mailbox") return "将在当前阶段运行中平滑注入调整，不中断正在执行的任务";
+  if (mode === "abort_and_restart") return "将保存新决策并重新执行该阶段，确保上下文与上游产物一致";
+  return "将按依赖范围局部热修受影响内容，并生成可撤销快照";
+}
+
+export function formatExecutionOutcome(mode?: string, unit?: string): string {
+  const unitTxt = unit ? stageLabel(unit) : "目标阶段";
+  if (mode === "running_mailbox") return `已向运行中的${unitTxt}平滑注入调整`;
+  if (mode === "abort_and_restart") return `已保存决策并重新启动${unitTxt}`;
+  if (mode === "focus_patch") return "已通过局部热修生效并保留可撤销快照";
+  if (mode === "decision_recorded") return "已记录决策并同步至锚点约束";
+  return "修改已提交并生效";
+}
+
+function parseLineRange(loc?: string): { start_line?: number; end_line?: number } {
+  if (!loc) return {};
+  const rangeMatch = loc.match(/(\d+)\s*[–—\-~]\s*(\d+)/);
+  if (rangeMatch) {
+    return { start_line: Number(rangeMatch[1]), end_line: Number(rangeMatch[2]) };
+  }
+  const singleMatch = loc.match(/(\d+)/);
+  if (singleMatch) {
+    const n = Number(singleMatch[1]);
+    return { start_line: n, end_line: n };
+  }
+  return {};
+}
+
+export function buildDiscussionPayload(params: {
+  text: string;
+  quotes: ComposerQuote[];
+  regions: ComposerRegion[];
+  slots: Array<{ items: DragItem[]; stackNo?: number }>;
+  modelOverride?: string | null;
+  effortOverride?: EffortLevel | null;
+}): BackendDiscussionChatRequest {
+  const fallbackMessage = params.quotes.length
+    ? "请按以上文件定位与修改说明分析并处理。"
+    : params.regions.length
+      ? "请按以上图片定点标注分析并处理。"
+      : "请按拖入的图片关系分析并处理。";
+  const message = params.text.trim() || fallbackMessage;
+
+  const quotes = params.quotes.map((q) => {
+    const lines = parseLineRange(q.loc);
+    return {
+      file_path: q.sourceFile,
+      ...lines,
+      excerpt: q.loc === "全文" ? "" : q.snippet || "",
+      loc: q.loc || "",
+      note: q.note || "",
+    };
+  });
+
+  const regions = params.regions.map((rg) => {
+    const pin = rg.pin;
+    const isBox = pin.mode === "box" && pin.x1 !== undefined && pin.x2 !== undefined && pin.y1 !== undefined && pin.y2 !== undefined;
+    const x = isBox ? Math.min(pin.x1!, pin.x2!) : pin.cx;
+    const y = isBox ? Math.min(pin.y1!, pin.y2!) : pin.cy;
+    const width = isBox ? Math.abs(pin.x2! - pin.x1!) : 0;
+    const height = isBox ? Math.abs(pin.y2! - pin.y1!) : 0;
+    return {
+      fig_id: rg.figId || "",
+      file_path: rg.sourceFile,
+      x: Number(x.toFixed(2)),
+      y: Number(y.toFixed(2)),
+      width: Number(width.toFixed(2)),
+      height: Number(height.toFixed(2)),
+      note: rg.note,
+      region_label: rg.regionLabel,
+    };
+  });
+
+  let stackSeq = 0;
+  const stacks = params.slots.map((sl, idx) => {
+    const isStack = sl.items.length > 1;
+    const sno = isStack ? sl.stackNo || ++stackSeq : undefined;
+    return {
+      stack_id: `slot_${idx + 1}`,
+      label: isStack ? `叠放 ${sno}` : sl.items[0]?.title || "附图",
+      items: sl.items.map((it) => ({
+        kind: it.kind,
+        id: it.id,
+        fig_id: it.kind === "figure" ? it.id : "",
+        tpl_id: it.tplId,
+        palette: it.palette,
+        title: it.title,
+        file_path: it.file,
+      })),
+    };
+  });
+
+  return {
+    message,
+    quotes,
+    regions,
+    stacks,
+    model_override: (params.modelOverride || "").trim(),
+    effort_override: params.effortOverride || "",
+  };
+}
+
+export function chatHistoryToMessages(
+  history: BackendChatHistoryEntry[],
+  pendingProposal?: ChangeProposal | null,
+): ChatMessage[] {
+  const messages: ChatMessage[] = [];
+  const proposalIdxById = new Map<string, number>();
+
+  for (const entry of history) {
+    if (entry.role === "user") {
+      const quotes = (entry.quotes || []).map((q) => {
+        const lineLoc =
+          q.loc ||
+          (q.start_line
+            ? q.end_line && q.end_line !== q.start_line
+              ? `第 ${q.start_line}–${q.end_line} 行`
+              : `第 ${q.start_line} 行`
+            : "");
+        return {
+          source: [q.file_path, lineLoc].filter(Boolean).join(" · "),
+          snippet: q.excerpt || "",
+          note: q.note || "",
+        };
+      });
+      const regions: ComposerRegion[] = (entry.regions || []).map((rg, idx) => ({
+        pinId: `hist-pin-${idx}`,
+        winId: "",
+        figId: rg.fig_id || null,
+        sourceFile: rg.file_path || rg.fig_id || "配图",
+        regionLabel: rg.region_label || (rg.width ? `框选 (${Math.round(rg.x || 0)}%, ${Math.round(rg.y || 0)}%)` : "定点标注"),
+        note: rg.note || "",
+        pin: {
+          id: `hist-pin-${idx}`,
+          mode: rg.width ? "box" : "point",
+          cx: rg.x || 0,
+          cy: rg.y || 0,
+          regionLabel: rg.region_label || "标注区域",
+          note: rg.note || "",
+        },
+      }));
+      let stackSeq = 0;
+      const slots = (entry.stacks || []).map((st) => {
+        const items: DragItem[] = (st.items || []).map((it, idx) => ({
+          kind: it.kind === "atlas" ? "atlas" : "figure",
+          id: String(it.id || it.fig_id || `item-${idx}`),
+          tplId: String(it.tpl_id || "roadmap-pipeline"),
+          palette: sanitizePalette(typeof it.palette === "string" ? it.palette : undefined),
+          title: String(it.title || it.file_path || "配图"),
+          file: String(it.file_path || ""),
+        }));
+        const matchNo = st.label?.match(/叠放\s*(\d+)/);
+        const stackNo = items.length > 1 ? (matchNo ? Number(matchNo[1]) : ++stackSeq) : undefined;
+        return { items, stackNo };
+      });
+      messages.push({
+        type: "user",
+        text: entry.message || "",
+        quotes: quotes.length ? quotes : undefined,
+        regions: regions.length ? regions : undefined,
+        slots: slots.length ? slots : undefined,
+      });
+      continue;
+    }
+
+    if (entry.role === "assistant") {
+      const ok = entry.ok !== false;
+      const text = ok ? entry.reply || "" : entry.error || entry.reply || "讨论子代理处理失败。";
+      if (text) {
+        messages.push({
+          type: "agent",
+          text,
+          modelId: entry.model_id,
+          effort: entry.effort,
+          baseUnit: entry.base_unit,
+          baseSource: entry.base_source,
+          action: entry.action,
+          isError: !ok,
+        });
+      }
+      if (entry.proposal && entry.proposal.proposal_id) {
+        const isCurrentPending =
+          pendingProposal && pendingProposal.proposal_id === entry.proposal.proposal_id && pendingProposal.status === "pending";
+        const prop: ChangeProposal = {
+          ...entry.proposal,
+          status: isCurrentPending ? "pending" : entry.proposal.status || "pending",
+        };
+        proposalIdxById.set(prop.proposal_id, messages.length);
+        messages.push({ type: "proposal", proposal: prop });
+      }
+      continue;
+    }
+
+    if (entry.role === "system" && entry.proposal_id) {
+      const targetIdx = proposalIdxById.get(entry.proposal_id);
+      if (targetIdx !== undefined) {
+        const cur = messages[targetIdx];
+        if (cur && cur.type === "proposal") {
+          if (entry.event === "proposal_committed") {
+            messages[targetIdx] = {
+              ...cur,
+              proposal: { ...cur.proposal, status: "committed" },
+              executionNote: formatExecutionOutcome(entry.execution_mode, cur.proposal.target_unit),
+            };
+          } else if (entry.event === "proposal_dismissed") {
+            messages[targetIdx] = {
+              ...cur,
+              proposal: { ...cur.proposal, status: "dismissed" },
+            };
+          }
+        }
+      }
+    }
+  }
+
+  if (pendingProposal && pendingProposal.status === "pending" && !proposalIdxById.has(pendingProposal.proposal_id)) {
+    messages.push({ type: "proposal", proposal: pendingProposal });
+  }
+
+  // Mark any stale older pending proposal that is no longer the active epoch's pendingProposal as dismissed.
+  const activePendingId = pendingProposal?.status === "pending" ? pendingProposal.proposal_id : null;
+  return messages.map((m) => {
+    if (m.type !== "proposal") return m;
+    if (m.proposal.status === "pending" && activePendingId && m.proposal.proposal_id !== activePendingId) {
+      return { ...m, proposal: { ...m.proposal, status: "dismissed" } } satisfies ProposalChatMessage;
+    }
+    if (m.proposal.status === "pending" && !activePendingId) {
+      return { ...m, proposal: { ...m.proposal, status: "dismissed" } } satisfies ProposalChatMessage;
+    }
+    return m;
+  });
+}
+
+export function applyCountdownToMessages(
+  messages: ChatMessage[],
+  countdown: ConfirmCountdownState | null | undefined,
+  fallbackSummary?: string,
+): ChatMessage[] {
+  if (!countdown) return messages;
+  if (countdown.state === "cancelled" || countdown.state === "expired") {
+    return messages.filter((m) => m.type !== "confirm");
+  }
+  const rem = Math.max(0, Math.round(countdown.remaining_seconds));
+  const tot = Math.max(1, Math.round(countdown.total_seconds || 300));
+  const paused = countdown.state === "paused";
+  const existingIdx = messages.findIndex((m) => m.type === "confirm");
+  if (existingIdx >= 0) {
+    return messages.map((m, idx) =>
+      idx === existingIdx && m.type === "confirm"
+        ? {
+            ...m,
+            stage: countdown.unit || m.stage,
+            remainingSec: rem,
+            totalSec: tot,
+            paused,
+            pauseReason: countdown.reason,
+          }
+        : m,
+    );
+  }
+  const stg = countdown.unit || "U1";
+  const curIdx = STAGE_ORDER.indexOf(stg);
+  const nextStg = curIdx >= 0 && curIdx < STAGES.length - 1 ? STAGES[curIdx + 1] : null;
+  return [
+    ...messages,
+    {
+      type: "confirm",
+      stage: stg,
+      remainingSec: rem,
+      totalSec: tot,
+      paused,
+      pauseReason: countdown.reason,
+      summary:
+        fallbackSummary ||
+        (nextStg
+          ? `${stageLabel(stg)}结果已就绪。确认无误后将进入「${nextStg.num} ${nextStg.title}」。`
+          : `${stageLabel(stg)}等待确认。`),
+    },
+  ];
+}
+
 export function workspaceMetaToWorkItem(
   meta: BackendWorkspaceMeta,
   detail?: BackendWorkspaceDetail | null,
   artifacts: BackendArtifactItem[] = [],
   figures: BackendFigureRecord[] = [],
   telemetry?: BackendCacheTelemetry | null,
+  statusResp?: BackendWorkflowStatus | null,
+  chatHist?: BackendDiscussionHistoryResponse | null,
 ): WorkItem {
   const contest = DEFAULT_CONTESTS.find((c) => c.id === meta.contest.toLowerCase());
-  const currentStage: StageId = meta.current_unit && STAGE_ORDER.includes(meta.current_unit) ? meta.current_unit : "U1";
+  const units = statusResp?.units || {};
+  const pausedUnit = STAGE_ORDER.find((u) => units[u]?.status === "paused_confirm") || null;
+  const runningUnit = STAGE_ORDER.find((u) => units[u]?.status === "running") || null;
+  const passedUnits = STAGE_ORDER.filter((u) => units[u]?.status === "passed");
+  const failedUnit = STAGE_ORDER.find((u) => units[u]?.status === "failed") || null;
+
+  let currentStage: StageId =
+    runningUnit ||
+    pausedUnit ||
+    (meta.current_unit && STAGE_ORDER.includes(meta.current_unit) ? meta.current_unit : null) ||
+    (passedUnits.length > 0 ? STAGE_ORDER[Math.min(STAGE_ORDER.length - 1, passedUnits.length)] : "U1");
+
+  let workStatus: WorkStatus = meta.status;
+  if (statusResp) {
+    if (statusResp.running || runningUnit) workStatus = "running";
+    else if (pausedUnit) workStatus = "paused";
+    else if (passedUnits.length === STAGE_ORDER.length) workStatus = "completed";
+    else if (failedUnit) workStatus = "failed";
+  }
+
   const curIdx = STAGE_ORDER.indexOf(currentStage);
   const stagesDone: StageId[] =
-    meta.status === "completed" ? [...STAGE_ORDER] : STAGE_ORDER.slice(0, Math.max(0, curIdx));
+    passedUnits.length > 0
+      ? passedUnits
+      : workStatus === "completed"
+        ? [...STAGE_ORDER]
+        : STAGE_ORDER.slice(0, Math.max(0, curIdx));
 
   const stageDocs = {} as Record<StageId, StageDoc>;
   const stageLogs = {} as Record<StageId, StageLogEntry[]>;
@@ -209,22 +541,18 @@ export function workspaceMetaToWorkItem(
     artifactPath: a.path,
   }));
 
-  const messages: WorkItem["messages"] = [
-    {
-      type: "user",
-      text: `工作区：${meta.name}（${contest?.short || meta.contest.toUpperCase()}）`,
-    },
+  const headerMessages: ChatMessage[] = [
     {
       type: "steps",
       stage: currentStage,
       title:
-        meta.status === "completed"
+        workStatus === "completed"
           ? "全部 5 个阶段已完成交付"
-          : meta.status === "running"
+          : workStatus === "running"
             ? `正在运行阶段 ${curIdx + 1}（${STAGES[curIdx].title}）`
             : `当前阶段 ${curIdx + 1}（${STAGES[curIdx].title}）`,
-      open: true,
-      live: meta.status === "running",
+      open: workStatus === "running" || !(chatHist?.history?.length),
+      live: workStatus === "running",
       logs: [
         {
           ts: (meta.updated_at || "").slice(11, 19) || "就绪",
@@ -234,28 +562,51 @@ export function workspaceMetaToWorkItem(
     },
   ];
 
-  if (meta.status === "paused") {
+  const histMessages = chatHist ? chatHistoryToMessages(chatHist.history || [], chatHist.pending_proposal) : [];
+  let messages: ChatMessage[] = [...headerMessages, ...histMessages];
+
+  const countdown = statusResp?.confirm_countdown || chatHist?.countdown || null;
+  const confirmSummary = statusResp?.confirmation_summary?.trim()
+    ? statusResp.confirmation_summary
+        .replace(/^#+\s*/gm, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 260)
+    : undefined;
+  if (countdown && (countdown.state === "running" || countdown.state === "paused")) {
+    messages = applyCountdownToMessages(messages, countdown, confirmSummary);
+  } else if (workStatus === "paused" && pausedUnit) {
+    const pIdx = STAGE_ORDER.indexOf(pausedUnit);
     messages.push({
       type: "confirm",
-      stage: currentStage,
+      stage: pausedUnit,
       remainingSec: 300,
       totalSec: 300,
-      summary: `阶段 ${curIdx + 1}（${STAGES[curIdx].title}）等待确认，确认无误后将进入下一阶段。`,
+      summary:
+        confirmSummary ||
+        `阶段 ${pIdx + 1}（${STAGES[pIdx].title}）等待确认，确认无误后将进入下一阶段。`,
     });
   }
+
+  const activeOps = statusResp?.active_operations || [];
+  const chatOp = activeOps.find((o) => !o.cancelled && o.kind === "discussion_chat") || activeOps.find((o) => !o.cancelled);
 
   return {
     id: meta.project_id,
     name: meta.name,
     contestId: meta.contest,
     contestLabel: contest?.short || meta.contest.toUpperCase(),
-    status: meta.status,
+    status: workStatus,
     currentStage,
     focusedStage: currentStage,
     asideTab: "stage-detail",
     confirmMode: meta.u1_confirm_mode || "manual",
     outputDir: `workspaces\\${meta.project_id}\\产物`,
     isDemo: false,
+    discussionEpoch: chatHist?.epoch || null,
+    discussionMemory: chatHist?.memory || "",
+    activeOpId: chatOp?.op_id || null,
+    activeOpKind: chatOp?.kind || null,
     cache: {
       hitRate: hitRatePct,
       savedPct: Math.round(hitRatePct * 0.78),
