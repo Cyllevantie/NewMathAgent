@@ -175,23 +175,48 @@ export interface BackendFigureRecord {
 
 export interface BackendCacheTelemetry {
   tier1_global?: {
+    cache_status?: string;
     weighted_hit_rate?: number | null;
+    health_lamp?: string;
+    input_tokens?: number;
+    uncached_input_tokens?: number;
+    cache_read_tokens?: number;
+    cache_write_tokens?: number;
+    output_tokens?: number;
+    cost_usd?: number;
+    cache_saved_usd?: number;
+    context_used?: number;
+    hard_threshold?: number;
+    physical_window?: number;
+    live_cut_count?: number;
+    hard_compact_count?: number;
+    /* Legacy aliases kept optional for backwards compatibility */
     total_input_tokens?: number;
     total_cache_read_tokens?: number;
     total_output_tokens?: number;
     latest_context_used?: number;
-    hard_threshold?: number;
-    physical_window?: number;
   };
   tier2_by_unit?: Record<
     string,
     {
       weighted_hit_rate?: number | null;
       input_tokens?: number;
+      uncached_input_tokens?: number;
       cache_read_tokens?: number;
+      cache_write_tokens?: number;
       output_tokens?: number;
     }
   >;
+  alerts?: Array<Record<string, unknown>>;
+}
+
+export class ApiHttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiHttpError";
+    this.status = status;
+  }
 }
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -205,7 +230,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     } catch {
       /* keep status fallback */
     }
-    throw new Error(detail);
+    throw new ApiHttpError(res.status, detail);
   }
   return (await res.json()) as T;
 }
@@ -711,8 +736,22 @@ export async function testModelConnection(params: {
 export function subscribeWorkspaceEvents(
   projectId: string,
   onEvent: (eventName: string, data: Record<string, unknown>) => void,
+  options?: { onReconnect?: () => void },
 ): () => void {
   const es = new EventSource(`/api/workspaces/${encodeURIComponent(projectId)}/events`);
+  let openedOnce = false;
+  let hadError = false;
+  es.onopen = () => {
+    if (openedOnce && hadError) {
+      hadError = false;
+      options?.onReconnect?.();
+    }
+    openedOnce = true;
+  };
+  es.onerror = () => {
+    hadError = true;
+  };
+
   const names = [
     "snapshot",
     "status",
@@ -743,7 +782,15 @@ export function subscribeWorkspaceEvents(
     const fn: EventListener = (ev) => {
       try {
         const parsed = JSON.parse((ev as MessageEvent<string>).data || "{}") as Record<string, unknown>;
-        onEvent(name, parsed);
+        const inner =
+          parsed && typeof parsed.payload === "object" && parsed.payload !== null && !Array.isArray(parsed.payload)
+            ? (parsed.payload as Record<string, unknown>)
+            : parsed;
+        const data =
+          typeof parsed.timestamp === "string" && typeof inner.timestamp !== "string"
+            ? { ...inner, timestamp: parsed.timestamp }
+            : inner;
+        onEvent(name, data);
       } catch {
         /* ignore malformed event frames */
       }

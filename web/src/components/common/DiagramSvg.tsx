@@ -1,6 +1,6 @@
 /* Pure React renderer for academic modeling vector diagrams with optional raster preview support. */
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { findAtlasTemplate } from "../../data/atlasCatalog";
 import { PALETTES } from "../../data/constants";
 import { useStudio } from "../../state/StudioContext";
@@ -18,6 +18,10 @@ export function DiagramSvg({ tplId, paletteId = "blue", compact = false, preview
   const { atlasTemplates } = useStudio();
   const [imgFailed, setImgFailed] = useState(false);
   const rawUid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [previewUrl]);
 
   if (previewUrl && !imgFailed) {
     return (

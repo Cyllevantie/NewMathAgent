@@ -115,6 +115,9 @@ class SSEHub:
         """Broadcast one SSE event to all active subscribers of a workspace."""
         now = time.monotonic()
         with self._lock:
+            targets = list(self._subscribers.get(project_id, ()))
+            if not targets:
+                return
             if self.coalesce_interval_s > 0.0 and event_type in self.coalescable_events:
                 key = (project_id, event_type)
                 last = self._last_coalesce_ts.get(key)
@@ -122,10 +125,6 @@ class SSEHub:
                     self._coalesced_total += 1
                     return
                 self._last_coalesce_ts[key] = now
-            targets = list(self._subscribers.get(project_id, ()))
-
-        if not targets:
-            return
 
         envelope = {"type": event_type, "timestamp": utc_now_iso(), "payload": payload}
         frame = f"event: {event_type}\ndata: {json.dumps(envelope, ensure_ascii=False)}\n\n"
@@ -195,3 +194,36 @@ class SSEHub:
                     subs.remove(entry)
                 if subs is not None and not subs:
                     self._subscribers.pop(project_id, None)
+
+    def close_project(self, project_id: str) -> int:
+        """Close all SSE streams for one workspace and evict its tracking counters."""
+        with self._lock:
+            targets = self._subscribers.pop(project_id, [])
+            self._dropped_by_project.pop(project_id, None)
+            stale_keys = [k for k in self._last_coalesce_ts if k[0] == project_id]
+            for k in stale_keys:
+                self._last_coalesce_ts.pop(k, None)
+        for sub in targets:
+            if not sub.loop.is_closed():
+                try:
+                    sub.loop.call_soon_threadsafe(self._signal_close, sub.queue)
+                except RuntimeError:
+                    pass
+        return len(targets)
+
+    def close_all(self) -> int:
+        """Close every open SSE stream cleanly during server shutdown."""
+        with self._lock:
+            all_subs: list[_Subscriber] = []
+            for subs in self._subscribers.values():
+                all_subs.extend(subs)
+            self._subscribers.clear()
+            self._dropped_by_project.clear()
+            self._last_coalesce_ts.clear()
+        for sub in all_subs:
+            if not sub.loop.is_closed():
+                try:
+                    sub.loop.call_soon_threadsafe(self._signal_close, sub.queue)
+                except RuntimeError:
+                    pass
+        return len(all_subs)

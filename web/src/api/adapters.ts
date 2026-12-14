@@ -521,26 +521,7 @@ export function workspaceMetaToWorkItem(
     stageLogs[s.id] = logsResp?.by_unit?.[s.id] ? [...logsResp.by_unit[s.id]] : [];
   }
 
-  const t1 = telemetry?.tier1_global;
-  const hitRatePct =
-    typeof t1?.weighted_hit_rate === "number"
-      ? Math.round(t1.weighted_hit_rate * 100)
-      : typeof meta.telemetry_summary?.weighted_hit_rate === "number"
-        ? Math.round(meta.telemetry_summary.weighted_hit_rate * 100)
-        : 0;
-  const contextPct =
-    t1?.latest_context_used && t1?.hard_threshold
-      ? Math.min(100, Math.round((t1.latest_context_used / t1.hard_threshold) * 100))
-      : 0;
-
-  const cacheStages = STAGE_ORDER.map((u) => {
-    const r = telemetry?.tier2_by_unit?.[u]?.weighted_hit_rate;
-    return typeof r === "number" ? Math.round(r * 100) : 0;
-  });
-  const tokenStages = STAGE_ORDER.map((u) => {
-    const m = telemetry?.tier2_by_unit?.[u];
-    return (m?.input_tokens || 0) + (m?.cache_read_tokens || 0) + (m?.output_tokens || 0);
-  });
+  const metrics = telemetryToWorkMetrics(telemetry, meta.telemetry_summary?.weighted_hit_rate);
 
   const mappedFigures: FigureItem[] = figures.map((f, idx) => ({
     id: f.fig_id || `fig-${idx + 1}`,
@@ -670,18 +651,8 @@ export function workspaceMetaToWorkItem(
     discussionMemory: chatHist?.memory || "",
     activeOpId: chatOp?.op_id || null,
     activeOpKind: chatOp?.kind || null,
-    cache: {
-      hitRate: hitRatePct,
-      savedPct: Math.round(hitRatePct * 0.78),
-      contextPct,
-      stages: cacheStages,
-    },
-    tokens: {
-      input: t1?.total_input_tokens || 0,
-      cached: t1?.total_cache_read_tokens || 0,
-      output: t1?.total_output_tokens || 0,
-      stages: tokenStages,
-    },
+    cache: metrics.cache,
+    tokens: metrics.tokens,
     stagesDone,
     stageDurations,
     logCursor: 0,
@@ -691,5 +662,68 @@ export function workspaceMetaToWorkItem(
     figures: mappedFigures,
     files: mappedFiles,
     revisions: mappedRevisions,
+  };
+}
+
+export function telemetryToWorkMetrics(
+  telemetry?: BackendCacheTelemetry | null,
+  fallbackHitRate?: number | null,
+): { cache: WorkItem["cache"]; tokens: WorkItem["tokens"] } {
+  const t1 = telemetry?.tier1_global;
+  const hitRatePct =
+    typeof t1?.weighted_hit_rate === "number"
+      ? Math.round(t1.weighted_hit_rate * 100)
+      : typeof fallbackHitRate === "number"
+        ? Math.round(fallbackHitRate * 100)
+        : 0;
+  const ctxUsed =
+    typeof t1?.context_used === "number"
+      ? t1.context_used
+      : typeof t1?.latest_context_used === "number"
+        ? t1.latest_context_used
+        : 0;
+  const contextPct =
+    ctxUsed > 0 && t1?.hard_threshold
+      ? Math.min(100, Math.round((ctxUsed / t1.hard_threshold) * 100))
+      : 0;
+
+  const costUsd = typeof t1?.cost_usd === "number" ? t1.cost_usd : 0;
+  const savedUsd = typeof t1?.cache_saved_usd === "number" ? t1.cache_saved_usd : 0;
+  const savedPct =
+    costUsd + savedUsd > 0
+      ? Math.min(99, Math.round((savedUsd / (costUsd + savedUsd)) * 100))
+      : Math.round(hitRatePct * 0.78);
+
+  const cacheStages = STAGE_ORDER.map((u) => {
+    const r = telemetry?.tier2_by_unit?.[u]?.weighted_hit_rate;
+    return typeof r === "number" ? Math.round(r * 100) : 0;
+  });
+
+  const cachedTokens = t1?.cache_read_tokens ?? t1?.total_cache_read_tokens ?? 0;
+  const totalInput = t1?.input_tokens ?? t1?.total_input_tokens ?? 0;
+  const newInputTokens =
+    typeof t1?.uncached_input_tokens === "number"
+      ? t1.uncached_input_tokens + (t1.cache_write_tokens || 0)
+      : Math.max(0, totalInput - cachedTokens);
+  const outputTokens = t1?.output_tokens ?? t1?.total_output_tokens ?? 0;
+
+  const tokenStages = STAGE_ORDER.map((u) => {
+    const m = telemetry?.tier2_by_unit?.[u];
+    return (m?.input_tokens || 0) + (m?.output_tokens || 0);
+  });
+
+  return {
+    cache: {
+      hitRate: hitRatePct,
+      savedPct,
+      contextPct,
+      stages: cacheStages,
+    },
+    tokens: {
+      input: newInputTokens,
+      cached: cachedTokens,
+      output: outputTokens,
+      stages: tokenStages,
+    },
   };
 }

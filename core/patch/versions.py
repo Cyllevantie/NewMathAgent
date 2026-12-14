@@ -11,6 +11,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from core.contracts.schemas import utc_now_iso
 from core.workspace.paths import WorkspacePaths
+from lib.utils.safe_walk import walk_files
 from lib.utils.atomic_write import atomic_write_bytes, atomic_write_json
 
 
@@ -117,14 +118,20 @@ class VersionStore:
         )
 
     def _patch_files(self) -> dict[str, Path]:
-        """Track editable outputs, delivery files and checkpoints, excluding runtime logs."""
+        """Track editable outputs, delivery files and checkpoints, excluding runtime logs and symlinks."""
         ws = self.ws
         files = {}
         for root in (ws.work_dir, ws.deliverables_dir, ws.meta_dir / "verdicts"):
-            for path in root.rglob("*"):
-                if path.is_relative_to(ws.deliverable_raw_data_dir) or not path.is_file():
+            if not root.is_dir():
+                continue
+            for path, _ in walk_files(root):
+                if path.is_relative_to(ws.deliverable_raw_data_dir):
                     continue
-                files[path.relative_to(ws.root).as_posix()] = ws.ensure_within_dir(path, root)
+                try:
+                    safe = ws.ensure_within_dir(path, root)
+                except ValueError:
+                    continue
+                files[safe.relative_to(ws.root).as_posix()] = safe
         for path in (ws.dep_graph_json, ws.pin_anchors_json, ws.meta_dir / "unit_ledger.json"):
             if path.is_file():
                 files[path.relative_to(ws.root).as_posix()] = path

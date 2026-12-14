@@ -31,7 +31,7 @@ from core.orchestrator.errors import UnitCancelledError
 from core.patch.versions import VersionStore
 from core.runner.profile_router import resolve_unit_route
 from core.runner.provider_credentials import resolve_route_credential
-from core.runner.task_registry import terminate_pid_tree
+from core.runner.subprocess_utils import run_cancellable_subprocess
 from core.runner.zcode_runner import TEXT_ONLY_DISALLOWED_TOOLS, ZCodeRunner
 from core.workspace.paths import WorkspacePaths
 
@@ -143,41 +143,17 @@ def _render_python(
                PYTHONPATH=os.pathsep.join([str(Path(__file__).resolve().parents[2]), os.environ.get("PYTHONPATH", "")]))
     for key in ("ZCODE_API_KEY", "VISION_API_KEY"):
         env.pop(key, None)
-    popen_kwargs: dict[str, Any] = {
-        "cwd": sdir,
-        "env": env,
-        "stdout": subprocess.PIPE,
-        "stderr": subprocess.PIPE,
-        "text": True,
-        "encoding": "utf-8",
-        "errors": "replace",
-    }
-    if os.name == "nt":
-        popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
-    else:
-        popen_kwargs["start_new_session"] = True
-    proc = subprocess.Popen([sys.executable, str(handle.sandbox_src)], **popen_kwargs)
-    if on_process_start is not None:
-        on_process_start(int(proc.pid))
-    deadline = time.monotonic() + 90.0
-    stdout_text = ""
-    stderr_text = ""
-    try:
-        while proc.poll() is None:
-            if cancel_event is not None and cancel_event.is_set():
-                terminate_pid_tree(proc.pid)
-                proc.wait(timeout=5)
-                raise UnitCancelledError("图件重绘已取消")
-            if time.monotonic() >= deadline:
-                terminate_pid_tree(proc.pid)
-                proc.wait(timeout=5)
-                raise subprocess.TimeoutExpired([sys.executable, str(handle.sandbox_src)], 90)
-            time.sleep(0.05)
-        stdout_text, stderr_text = proc.communicate(timeout=5)
-    finally:
-        if on_process_exit is not None:
-            on_process_exit(int(proc.pid))
-    if proc.returncode:
+    returncode, stdout_text, stderr_text = run_cancellable_subprocess(
+        [sys.executable, str(handle.sandbox_src)],
+        cwd=sdir,
+        env=env,
+        timeout_s=90.0,
+        cancel_event=cancel_event,
+        on_process_start=on_process_start,
+        on_process_exit=on_process_exit,
+        cancel_message="图件重绘已取消",
+    )
+    if returncode:
         raise ValueError((stderr_text or stdout_text or "绘图脚本执行失败")[-600:])
     nested_pdf = sdir / "figures" / handle.sandbox_pdf.name
     if not handle.sandbox_pdf.exists() and nested_pdf.is_file():

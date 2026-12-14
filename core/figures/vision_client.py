@@ -26,12 +26,24 @@ _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
 
 def _post_without_redirects(
-    url: str, *, headers: dict[str, str], payload: dict[str, Any], timeout_s: float,
+    url: str,
+    *,
+    headers: dict[str, str],
+    payload: dict[str, Any],
+    timeout_s: float,
     client: httpx.Client | None,
+    cfg: VisionEndpointConfig | None = None,
 ) -> httpx.Response:
-    """Disable redirects even for injected clients, because their default is caller-owned."""
+    """Disable redirects even for injected clients while honoring configured proxy settings."""
     own = client is None
-    session = client or httpx.Client(timeout=timeout_s, follow_redirects=False)
+    if client is not None:
+        session = client
+    elif cfg is not None:
+        kwargs = _build_httpx_kwargs(cfg)
+        kwargs["follow_redirects"] = False
+        session = httpx.Client(**kwargs)
+    else:
+        session = httpx.Client(timeout=timeout_s, follow_redirects=False)
     request = session.build_request("POST", url, headers=headers, json=payload)
     try:
         response = session.send(request, follow_redirects=False)
@@ -76,7 +88,7 @@ class VisionEndpointConfig:
 
 
 def _build_httpx_kwargs(cfg: VisionEndpointConfig) -> dict[str, Any]:
-    kwargs: dict[str, Any] = {"timeout": cfg.timeout_s, "follow_redirects": True}
+    kwargs: dict[str, Any] = {"timeout": cfg.timeout_s, "follow_redirects": False}
     proxy = cfg.proxy
     if proxy is None or proxy.mode == "system":
         kwargs["trust_env"] = True
@@ -249,7 +261,7 @@ def _call_anthropic_vision(
         ],
     }
     resp = _post_without_redirects(
-        url, headers=headers, payload=payload, timeout_s=cfg.timeout_s, client=client,
+        url, headers=headers, payload=payload, timeout_s=cfg.timeout_s, client=client, cfg=cfg,
     )
     if resp.status_code != 200:
         return 2, [{"code": "vision_http_error", "severity": "info", "description": f"Vision endpoint HTTP {resp.status_code}."}]
@@ -287,7 +299,7 @@ def _call_openai_vision(
         ],
     }
     resp = _post_without_redirects(
-        url, headers=headers, payload=payload, timeout_s=cfg.timeout_s, client=client,
+        url, headers=headers, payload=payload, timeout_s=cfg.timeout_s, client=client, cfg=cfg,
     )
     if resp.status_code != 200:
         return 2, [{"code": "vision_http_error", "severity": "info", "description": f"Vision endpoint HTTP {resp.status_code}."}]

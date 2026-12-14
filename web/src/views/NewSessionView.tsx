@@ -23,18 +23,23 @@ export function NewSessionView() {
   } = useStudio();
 
   const folderInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
 
-  const acceptFiles = (files: FileList | File[]) => {
+  const acceptFiles = (files: FileList | File[], append = false) => {
     const arr = Array.from(files);
     if (!arr.length) return;
-    setDraftUploads(
-      arr.map((f) => ({
-        name: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name,
-        size: fmtBytes(f.size),
-        file: f,
-      })),
-    );
+    const mapped = arr.map((f) => ({
+      name: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name,
+      size: fmtBytes(f.size),
+      file: f,
+    }));
+    if (!append) {
+      setDraftUploads(mapped);
+      return;
+    }
+    const existing = new Set(draftUploads.map((d) => d.name));
+    setDraftUploads([...draftUploads, ...mapped.filter((m) => !existing.has(m.name))]);
   };
 
   return (
@@ -79,25 +84,16 @@ export function NewSessionView() {
 
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-              <span style={{ fontWeight: 600 }}>2. 上传赛题与数据文件夹</span>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  setDraftUploads([
-                    { name: "2026_MCM_Problem_C.pdf", size: "1.4 MB" },
-                    { name: "microgrid_load_hourly.csv", size: "620 KB" },
-                    { name: "weather_solar_2025.xlsx", size: "380 KB" },
-                  ]);
-                  setNewWorkName("2026 MCM C 题 · 新建实验");
-                }}
-              >
-                载入示例赛题文件夹
-              </button>
+              <span style={{ fontWeight: 600 }}>2. 上传赛题与数据文件</span>
+              {draftUploads.length > 0 && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDraftUploads([])}>
+                  清空列表
+                </button>
+              )}
             </div>
             <div
               className={`dropzone${dragOver ? " is-drag-over" : ""}`}
-              onClick={() => folderInputRef.current?.click()}
+              onClick={() => fileInputRef.current?.click()}
               onDragOver={(e) => {
                 e.preventDefault();
                 setDragOver(true);
@@ -106,13 +102,23 @@ export function NewSessionView() {
               onDrop={(e) => {
                 e.preventDefault();
                 setDragOver(false);
-                if (e.dataTransfer.files?.length) acceptFiles(e.dataTransfer.files);
+                if (e.dataTransfer.files?.length) acceptFiles(e.dataTransfer.files, true);
               }}
             >
-              <div style={{ fontWeight: 600, marginBottom: 4 }}>拖拽赛题文件夹到此处，或点击选择文件夹</div>
+              <div style={{ fontWeight: 600, marginBottom: 4 }}>拖拽赛题文件到此处，或点击下方按钮选择文件 / 文件夹</div>
               <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>
-                支持 PDF 题干、CSV / Excel 附件与代码
+                支持 PDF 题干、CSV / Excel 附件、代码与图片
               </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                style={{ display: "none" }}
+                onChange={(e) => {
+                  if (e.target.files) acceptFiles(e.target.files, true);
+                  e.target.value = "";
+                }}
+              />
               <input
                 ref={folderInputRef}
                 type="file"
@@ -120,19 +126,32 @@ export function NewSessionView() {
                 style={{ display: "none" }}
                 {...({ webkitdirectory: "" } as React.InputHTMLAttributes<HTMLInputElement>)}
                 onChange={(e) => {
-                  if (e.target.files) acceptFiles(e.target.files);
+                  if (e.target.files) acceptFiles(e.target.files, false);
+                  e.target.value = "";
                 }}
               />
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  folderInputRef.current?.click();
-                }}
-              >
-                选择文件夹
-              </button>
+              <div style={{ display: "inline-flex", gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    fileInputRef.current?.click();
+                  }}
+                >
+                  选择文件
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    folderInputRef.current?.click();
+                  }}
+                >
+                  选择文件夹
+                </button>
+              </div>
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>

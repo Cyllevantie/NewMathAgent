@@ -23,6 +23,7 @@ from core.contracts.state_io import load_validated_json, save_validated_json
 from core.patch.versions import VersionStore
 from core.workspace.manager import WorkspaceManager, mirror_deliverables_to_output_dir
 from core.workspace.paths import WorkspacePathViolationError, WorkspacePaths
+from lib.utils.safe_walk import walk_files
 
 router = APIRouter(tags=["studio"])
 
@@ -204,13 +205,23 @@ def get_studio_settings(request: Request) -> dict[str, Any]:
     }
 
 
+def _validate_user_output_dir(raw: str) -> str:
+    cleaned = raw.strip()
+    if not cleaned:
+        return ""
+    if cleaned.startswith("\\\\") or cleaned.startswith("//"):
+        raise HTTPException(status_code=400, detail="不支持 UNC 网络路径作为产物目录。")
+    resolved = Path(cleaned).expanduser().resolve()
+    if resolved == resolved.parent:
+        raise HTTPException(status_code=400, detail="不允许将磁盘根目录设为产物输出目录，请选择具体子目录。")
+    return cleaned
+
+
 @router.post("/api/studio/settings")
 def save_studio_settings(body: AppSettings, request: Request) -> dict[str, Any]:
     """Validate and atomically persist Studio workspace defaults to config/app_settings.json."""
     paths = _app_paths(request)
-    cleaned_out = body.default_output_dir.strip()
-    if cleaned_out.startswith("\\\\") or cleaned_out.startswith("//"):
-        raise HTTPException(status_code=400, detail="不支持 UNC 网络路径作为默认产物目录。")
+    cleaned_out = _validate_user_output_dir(body.default_output_dir)
     updated = body.model_copy(update={"default_output_dir": cleaned_out})
     save_validated_json(paths.app_settings_file, updated)
     resolved_out = (
@@ -289,9 +300,11 @@ def open_file_location(body: OpenLocationRequest, request: Request) -> dict[str,
     manager = _manager(request)
     settings = _load_app_settings(paths)
 
-    allowed_roots: list[Path] = [paths.workspaces_dir.resolve(), paths.root.resolve()]
+    allowed_roots: list[Path] = [paths.workspaces_dir.resolve()]
     if settings.default_output_dir.strip():
-        allowed_roots.append(Path(settings.default_output_dir).expanduser().resolve())
+        cand_default = Path(settings.default_output_dir).expanduser().resolve()
+        if cand_default != cand_default.parent:
+            allowed_roots.append(cand_default)
 
     ws: WorkspacePaths | None = None
     if body.project_id.strip():
@@ -300,7 +313,9 @@ def open_file_location(body: OpenLocationRequest, request: Request) -> dict[str,
             ws = manager.workspace_paths(meta.project_id)
             allowed_roots.append(ws.root.resolve())
             if meta.output_dir.strip():
-                allowed_roots.append(Path(meta.output_dir).expanduser().resolve())
+                cand_out = Path(meta.output_dir).expanduser().resolve()
+                if cand_out != cand_out.parent:
+                    allowed_roots.append(cand_out)
         except (FileNotFoundError, ValueError) as exc:
             raise HTTPException(status_code=404, detail=f"Workspace not found: {body.project_id}") from exc
 
@@ -438,33 +453,35 @@ def list_workspace_documents(project_id: str, request: Request) -> dict[str, Any
     for base, source in scan_roots:
         if not base.is_dir():
             continue
-        for file_path in sorted(base.rglob("*")):
-            if not file_path.is_file():
+        for file_path, _ in walk_files(base):
+            try:
+                safe_path = ws.ensure_within_dir(file_path, base)
+            except WorkspacePathViolationError:
                 continue
-            rel = file_path.relative_to(ws.root).as_posix()
+            rel = safe_path.relative_to(ws.root).as_posix()
             if rel in seen:
                 continue
-            ext = file_path.suffix.lower()
+            ext = safe_path.suffix.lower()
             if source != "deliverable" and ext not in _READABLE_TEXT_EXTS and ext != ".pdf":
                 continue
-            if ext == ".json" and source == "report" and not file_path.name.endswith(
+            if ext == ".json" and source == "report" and not safe_path.name.endswith(
                 ("_DIGEST.json", "TASK_CONTRACT.json", "DATA_FREEZE.json", "LITERATURE_LEDGER.json", "INTAKE.json")
             ):
                 continue
             seen.add(rel)
             try:
-                st = file_path.stat()
+                st = safe_path.stat()
             except OSError:
                 continue
             unit = _classify_doc_unit(rel)
             docs.append(
                 {
                     "rel_path": rel,
-                    "name": file_path.name,
-                    "title": _extract_md_title(file_path),
+                    "name": safe_path.name,
+                    "title": _extract_md_title(safe_path),
                     "unit": unit,
                     "stage": _UNIT_LABELS.get(unit, "阶段 5"),
-                    "kind": _classify_file_kind(file_path.name, rel),
+                    "kind": _classify_file_kind(safe_path.name, rel),
                     "source": source,
                     "ext": ext,
                     "readable_text": ext in _READABLE_TEXT_EXTS and st.st_size <= _DOC_MAX_BYTES,
@@ -481,8 +498,8 @@ def list_workspace_documents(project_id: str, request: Request) -> dict[str, Any
     for u in ("U1", "U2", "U3", "U4", "U5"):
         md_cand = next((d for d in docs if d["unit"] == u and d["ext"] in (".md", ".markdown") and d["readable_text"]), None)
         if md_cand is not None:
-            md_path = ws.root / md_cand["rel_path"]
             try:
+                md_path = ws.ensure_within_workspace(md_cand["rel_path"])
                 text = md_path.read_text(encoding="utf-8-sig", errors="replace")
                 sections = _parse_markdown_sections(project_id, u, text)
                 if sections:
@@ -492,7 +509,7 @@ def list_workspace_documents(project_id: str, request: Request) -> dict[str, Any
                         "sections": sections,
                     }
                     continue
-            except OSError:
+            except (OSError, WorkspacePathViolationError):
                 pass
         digest = load_unit_digest(ws, u)
         if isinstance(digest, dict) and digest:
@@ -555,9 +572,7 @@ def update_workspace_output_dir(
 ) -> dict[str, Any]:
     """Update a workspace deliverable mirror folder and optionally sync current 产物/ immediately."""
     manager, ws = _ensure_ws(request, project_id)
-    cleaned = body.output_dir.strip()
-    if cleaned.startswith("\\\\") or cleaned.startswith("//"):
-        raise HTTPException(status_code=400, detail="不支持 UNC 网络路径。")
+    cleaned = _validate_user_output_dir(body.output_dir)
     meta = manager.update_workspace_meta(project_id, output_dir=cleaned)
     synced_to = ""
     if body.sync_now and cleaned:

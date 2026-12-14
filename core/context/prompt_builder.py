@@ -8,6 +8,7 @@ from typing import Any
 
 from core.contracts.schemas import DecisionsLedger, RepairTicket
 from core.workspace.paths import WorkspacePaths
+from lib.utils.safe_walk import walk_files
 
 MAX_SNAPSHOT_FILES = 160
 MAX_SNAPSHOT_CHARS = 12_000
@@ -45,13 +46,12 @@ def build_workspace_snapshot(
     for base in scan_roots:
         if not base.is_dir():
             continue
-        for file_path in sorted(base.rglob("*")):
-            if not file_path.is_file():
-                continue
+        for file_path, _ in walk_files(base):
             try:
-                rel = file_path.relative_to(ws.root).as_posix()
-                size = file_path.stat().st_size
-            except OSError:
+                safe = ws.ensure_within_dir(file_path, base)
+                rel = safe.relative_to(ws.root).as_posix()
+                size = safe.stat().st_size
+            except (OSError, ValueError):
                 continue
             entries.append((rel, size))
 

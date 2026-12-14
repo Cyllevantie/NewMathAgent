@@ -29,7 +29,8 @@ from core.contracts.schemas import (
 )
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_text
-from lib.utils.upload_guard import MAX_TOTAL_BYTES, UploadRejected, plan_inbox
+from lib.utils.safe_walk import walk_files
+from lib.utils.upload_guard import MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, UploadRejected, plan_inbox
 
 logger = logging.getLogger(__name__)
 
@@ -261,13 +262,37 @@ class WorkspaceManager:
             for info in zf.infolist():
                 if info.is_dir():
                     continue
-                total_uncompressed += info.file_size
-                if total_uncompressed > MAX_TOTAL_BYTES:
+                if ((info.external_attr >> 16) & 0o170000) == 0o120000:
                     raise UploadRejected(
-                        f"压缩包解压总体积超过上限（{MAX_TOTAL_BYTES // (1024 * 1024)} MiB）",
-                        "请精简无关大文件后重新打包",
+                        f"压缩包包含不允许的符号链接条目：{info.filename}",
+                        "请移除符号链接后重新打包",
                     )
-                uploads.append(UploadedFile(relative_path=info.filename, content=zf.read(info)))
+                if len(uploads) >= MAX_FILES:
+                    raise UploadRejected(
+                        f"压缩包内文件数量超过上限（{MAX_FILES} 个）",
+                        "请精简无关文件后重新打包",
+                    )
+                chunks: list[bytes] = []
+                entry_bytes = 0
+                with zf.open(info, "r") as entry_fp:
+                    while True:
+                        chunk = entry_fp.read(65_536)
+                        if not chunk:
+                            break
+                        entry_bytes += len(chunk)
+                        total_uncompressed += len(chunk)
+                        if entry_bytes > MAX_FILE_BYTES:
+                            raise UploadRejected(
+                                f"压缩包内单文件超过上限（{MAX_FILE_BYTES // (1024 * 1024)} MiB）：{info.filename}",
+                                "请精简超大文件后重新打包",
+                            )
+                        if total_uncompressed > MAX_TOTAL_BYTES:
+                            raise UploadRejected(
+                                f"压缩包解压总体积超过上限（{MAX_TOTAL_BYTES // (1024 * 1024)} MiB）",
+                                "请精简无关大文件后重新打包",
+                            )
+                        chunks.append(chunk)
+                uploads.append(UploadedFile(relative_path=info.filename, content=b"".join(chunks)))
         if not uploads:
             raise UploadRejected("压缩包内没有有效文件", "请确认压缩包包含赛题或数据文件")
         return self.create_workspace(
@@ -393,13 +418,13 @@ def mirror_deliverables_to_output_dir(ws: WorkspacePaths, output_dir: str) -> Pa
         raise ValueError("Resolved mirror path escaped output_dir.")
     target.mkdir(parents=True, exist_ok=True)
     if ws.deliverables_dir.is_dir():
-        for src in sorted(ws.deliverables_dir.rglob("*")):
-            if not src.is_file():
+        for src, rel in walk_files(ws.deliverables_dir):
+            safe_src = ws.ensure_within_dir(src, ws.deliverables_dir)
+            dst = (target / rel).resolve()
+            if dst != target and target not in dst.parents:
                 continue
-            rel = src.relative_to(ws.deliverables_dir)
-            dst = target / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
+            shutil.copy2(safe_src, dst)
     return target
 
 
@@ -408,16 +433,17 @@ def iter_workspace_artifacts(ws: WorkspacePaths) -> Iterable[dict[str, object]]:
     root = ws.deliverables_dir
     if not root.is_dir():
         return
-    for path in sorted(root.rglob("*")):
-        if not path.is_file():
+    for path, rel in walk_files(root):
+        try:
+            safe_path = ws.ensure_within_dir(path, root)
+            stat = safe_path.stat()
+        except (OSError, ValueError):
             continue
-        rel = path.relative_to(root).as_posix()
-        stat = path.stat()
         yield {
             "relative_path": rel,
             "folder": rel.split("/", 1)[0] if "/" in rel else "",
-            "name": path.name,
-            "ext": path.suffix.lower(),
+            "name": safe_path.name,
+            "ext": safe_path.suffix.lower(),
             "size_bytes": stat.st_size,
             "mtime": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
         }

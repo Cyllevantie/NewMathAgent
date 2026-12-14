@@ -10,6 +10,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+import anyio
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 
@@ -20,7 +21,8 @@ from core.contracts.schemas import ConfirmMode, DecisionsLedger, WorkspaceCatego
 from core.contracts.state_io import CorruptStateFileError, load_validated_json
 from core.workspace.manager import UploadedFile, WorkspaceManager, iter_workspace_artifacts
 from core.workspace.paths import WorkspacePathViolationError, requires_standalone_ai_statement_dir
-from lib.utils.upload_guard import UploadRejected
+from lib.utils.safe_walk import walk_files
+from lib.utils.upload_guard import MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, UploadRejected
 
 router = APIRouter(tags=["workspaces"])
 
@@ -92,10 +94,40 @@ async def create_workspace(request: Request) -> dict[str, Any]:
         u1_mode_raw = str(form.get("u1_confirm_mode") or "manual").strip()
         cat_raw = str(form.get("category") or "").strip() or None
         output_dir = str(form.get("output_dir") or "").strip()
+        total_bytes = 0
         for file_item in form.getlist("files"):
             if hasattr(file_item, "read") and getattr(file_item, "filename", None):
-                data = await file_item.read()  # type: ignore[union-attr]
-                uploads.append(UploadedFile(relative_path=str(file_item.filename), content=data))
+                if len(uploads) >= MAX_FILES:
+                    raise HTTPException(
+                        status_code=400,
+                        detail={"message": f"上传文件数量超过上限（{MAX_FILES} 个）", "hint": "请精简无关文件后重试"},
+                    )
+                chunks: list[bytes] = []
+                file_bytes = 0
+                while True:
+                    chunk = await file_item.read(65_536)  # type: ignore[union-attr]
+                    if not chunk:
+                        break
+                    file_bytes += len(chunk)
+                    total_bytes += len(chunk)
+                    if file_bytes > MAX_FILE_BYTES:
+                        raise HTTPException(
+                            status_code=400,
+                            detail={
+                                "message": f"单文件超过上限（{MAX_FILE_BYTES // (1024 * 1024)} MiB）：{file_item.filename}",
+                                "hint": "请精简超大文件后重试",
+                            },
+                        )
+                    if total_bytes > MAX_TOTAL_BYTES:
+                        raise HTTPException(
+                            status_code=400,
+                            detail={
+                                "message": f"上传总体积超过上限（{MAX_TOTAL_BYTES // (1024 * 1024)} MiB）",
+                                "hint": "请精简无关大文件后重试",
+                            },
+                        )
+                    chunks.append(chunk)
+                uploads.append(UploadedFile(relative_path=str(file_item.filename), content=b"".join(chunks)))
     else:
         try:
             body = await request.json()
@@ -119,13 +151,15 @@ async def create_workspace(request: Request) -> dict[str, Any]:
         category = cat_raw  # type: ignore[assignment]
 
     try:
-        meta = manager.create_workspace(
-            name=name,
-            contest=contest,
-            u1_confirm_mode=u1_mode,
-            uploaded_files=uploads,
-            category=category,
-            output_dir=output_dir,
+        meta = await anyio.to_thread.run_sync(
+            lambda: manager.create_workspace(
+                name=name,
+                contest=contest,
+                u1_confirm_mode=u1_mode,
+                uploaded_files=uploads,
+                category=category,
+                output_dir=output_dir,
+            )
         )
     except UploadRejected as exc:
         raise HTTPException(
@@ -147,23 +181,37 @@ async def import_workspace_zip(
     u1_confirm_mode: ConfirmMode = Form(default="manual"),
     category: WorkspaceCategory | None = Form(default=None),
 ) -> dict[str, Any]:
-    """Import a .zip problem package into a new workspace with zip-slip and size validation."""
+    """Import a .zip problem package into a new workspace with streaming size caps and zip-slip validation."""
     manager = _manager(request)
     filename = str(archive.filename or "imported.zip")
     ws_name = name.strip() or Path(filename).stem or "Imported Project"
-    raw_bytes = await archive.read()
 
     with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
-        tmp.write(raw_bytes)
         tmp_path = Path(tmp.name)
 
     try:
-        meta = manager.import_workspace_zip(
-            tmp_path,
-            name=ws_name,
-            contest=contest,
-            u1_confirm_mode=u1_confirm_mode,
-            category=category,
+        written = 0
+        with tmp_path.open("wb") as out_fp:
+            while True:
+                chunk = await archive.read(65_536)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > MAX_TOTAL_BYTES:
+                    raise UploadRejected(
+                        f"压缩包体积超过上限（{MAX_TOTAL_BYTES // (1024 * 1024)} MiB）",
+                        "请精简无关大文件后重新打包",
+                    )
+                out_fp.write(chunk)
+
+        meta = await anyio.to_thread.run_sync(
+            lambda: manager.import_workspace_zip(
+                tmp_path,
+                name=ws_name,
+                contest=contest,
+                u1_confirm_mode=u1_confirm_mode,
+                category=category,
+            )
         )
     except UploadRejected as exc:
         raise HTTPException(
@@ -217,12 +265,24 @@ def get_workspace_detail(project_id: str, request: Request) -> dict[str, Any]:
 
 @router.delete("/api/workspaces/{project_id}")
 def delete_workspace(project_id: str, request: Request) -> dict[str, Any]:
-    """Delete one project workspace folder."""
+    """Delete one project workspace folder after verifying no run or operation is active."""
     manager = _manager(request)
+    coordinator = getattr(request.app.state, "run_coordinator", None)
+    sse_hub = getattr(request.app.state, "sse_hub", None)
+    if coordinator is not None and (
+        coordinator.is_workspace_running(project_id) or coordinator.has_active_operation(project_id)
+    ):
+        raise HTTPException(status_code=409, detail="工作区正在运行任务，请先停止后再删除。")
+    if coordinator is not None:
+        coordinator.cancel_confirm_countdown(project_id, reason="workspace_deleted")
+    if sse_hub is not None:
+        sse_hub.close_project(project_id)
     try:
         manager.delete_workspace(project_id)
     except (FileNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
+    if coordinator is not None:
+        coordinator.purge_project(project_id)
     return {"deleted": True, "project_id": project_id}
 
 
@@ -299,16 +359,29 @@ def export_workspace_artifacts_zip(project_id: str, request: Request) -> Streami
         raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
 
     ws = manager.workspace_paths(project_id)
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    spool = tempfile.SpooledTemporaryFile(max_size=16 * 1024 * 1024)
+    with zipfile.ZipFile(spool, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         if ws.deliverables_dir.is_dir():
-            for file_path in sorted(ws.deliverables_dir.rglob("*")):
-                if file_path.is_file():
-                    arcname = file_path.relative_to(ws.deliverables_dir).as_posix()
-                    zf.write(file_path, arcname=arcname)
-    buf.seek(0)
+            for file_path, arcname in walk_files(ws.deliverables_dir):
+                try:
+                    safe_path = ws.ensure_within_dir(file_path, ws.deliverables_dir)
+                except WorkspacePathViolationError:
+                    continue
+                zf.write(safe_path, arcname=arcname)
+    spool.seek(0)
+
+    def _iter_spool():
+        try:
+            while True:
+                chunk = spool.read(65_536)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            spool.close()
+
     headers = {"Content-Disposition": f'attachment; filename="{project_id}_artifacts.zip"'}
-    return StreamingResponse(buf, media_type="application/zip", headers=headers)
+    return StreamingResponse(_iter_spool(), media_type="application/zip", headers=headers)
 
 
 @router.get("/api/workspaces/{project_id}/events")
@@ -320,7 +393,9 @@ async def stream_workspace_events(
     """Open an SSE stream emitting workspace status, telemetry, and confirmation events."""
     manager = _manager(request)
     try:
-        meta = manager.get_workspace(project_id)
+        meta, badge = await anyio.to_thread.run_sync(
+            lambda: (manager.get_workspace(project_id), _telemetry_badge(manager, project_id))
+        )
     except (FileNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
 
@@ -331,7 +406,7 @@ async def stream_workspace_events(
                 "project_id": project_id,
                 "status": meta.status,
                 "current_unit": meta.current_unit,
-                "telemetry_summary": _telemetry_badge(manager, project_id),
+                "telemetry_summary": badge,
             },
         )
     ]

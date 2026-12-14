@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Iterable
 
 from core.workspace.paths import WorkspacePaths
+from lib.utils.safe_walk import walk_files
 from lib.validators.derivation_evidence import derivation_hashes
 
 
@@ -70,11 +71,9 @@ class UpstreamGuard:
 
         raw_root = self.ws.deliverable_raw_data_dir
         if raw_root.is_dir():
-            for path in sorted(raw_root.rglob("*")):
-                if path.is_file():
-                    rel = path.relative_to(raw_root).as_posix()
-                    raw = path.read_bytes()
-                    snap.raw_data_files[rel] = (_sha256_bytes(raw), raw)
+            for path, rel in walk_files(raw_root):
+                raw = path.read_bytes()
+                snap.raw_data_files[rel] = (_sha256_bytes(raw), raw)
 
         return snap
 
@@ -85,9 +84,8 @@ class UpstreamGuard:
         violations: list[str] = []
 
         if read_only:
-            for path in self.ws.work_dir.rglob("*"):
-                rel = path.relative_to(self.ws.work_dir).as_posix()
-                if path.is_file() and rel not in snapshot.protected_files:
+            for path, rel in walk_files(self.ws.work_dir):
+                if rel not in snapshot.protected_files:
                     quarantine = self.ws.tmp_dir / f"review-{uuid.uuid4().hex}"
                     quarantine.parent.mkdir(parents=True, exist_ok=True)
                     path.replace(quarantine)
@@ -128,13 +126,11 @@ class UpstreamGuard:
 
         # Remove unauthorized files dropped inside 产物/原始数据/.
         if raw_root.is_dir():
-            for path in sorted(raw_root.rglob("*")):
-                if path.is_file():
-                    rel = path.relative_to(raw_root).as_posix()
-                    if rel not in snapshot.raw_data_files:
-                        path.unlink(missing_ok=True)
-                        removed_extra.append(f"产物/原始数据/{rel}")
-                        violations.append(f"Unauthorized file removed from immutable raw data: 产物/原始数据/{rel}")
+            for path, rel in walk_files(raw_root):
+                if rel not in snapshot.raw_data_files:
+                    path.unlink(missing_ok=True)
+                    removed_extra.append(f"产物/原始数据/{rel}")
+                    violations.append(f"Unauthorized file removed from immutable raw data: 产物/原始数据/{rel}")
 
         return GuardReport(
             ok=len(violations) == 0,

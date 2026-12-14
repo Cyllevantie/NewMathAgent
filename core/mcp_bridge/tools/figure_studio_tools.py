@@ -40,25 +40,36 @@ def handle_pick_figure_template(_ctx: MCPBridgeContext, args: dict[str, Any]) ->
     }
 
 
+def _resolve_work_path(ctx: MCPBridgeContext, raw_path: str) -> Path:
+    """Resolve a path strictly inside workspace work/, accepting work/-prefixed or work-relative paths."""
+    cleaned = raw_path.strip().replace("\\", "/")
+    p = Path(cleaned)
+    if p.is_absolute():
+        return ctx.ws.ensure_within_work(p)
+    rel = cleaned[len("work/") :] if cleaned.startswith("work/") else cleaned.lstrip("/")
+    return ctx.ws.ensure_within_work(rel)
+
+
 def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
     """Export an HTML diagram file (or built-in template_id) to vector PDF and PNG preview."""
+    import re
+
     out_rel = str(args.get("out_pdf") or "").strip()
     if not out_rel:
         return {"ok": False, "error": "out_pdf path inside workspace is required."}
-    if not out_rel.startswith("work/"):
-        out_rel = f"work/{out_rel.lstrip('/')}"
-    out_pdf = ctx.ws.ensure_within_workspace(out_rel)
+    out_pdf = _resolve_work_path(ctx, out_rel)
 
     html_rel = str(args.get("html_path") or "").strip()
     template_id = str(args.get("template_id") or "").strip()
     if html_rel:
-        if not html_rel.startswith("work/") and not Path(html_rel).is_absolute():
-            html_rel = f"work/{html_rel.lstrip('/')}"
-        html_path = ctx.ws.ensure_within_workspace(html_rel)
+        html_path = _resolve_work_path(ctx, html_rel)
     elif template_id:
-        html_path = (
-            Path(__file__).resolve().parents[2] / "figures" / "html_templates" / f"{template_id}.html"
-        )
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", template_id):
+            return {"ok": False, "error": f"Invalid template_id: {template_id!r}"}
+        tpl_root = (Path(__file__).resolve().parents[2] / "figures" / "html_templates").resolve()
+        html_path = (tpl_root / f"{template_id}.html").resolve()
+        if tpl_root not in html_path.parents:
+            return {"ok": False, "error": f"Invalid template_id: {template_id!r}"}
     else:
         return {"ok": False, "error": "Either html_path or template_id is required."}
 
@@ -98,15 +109,11 @@ def handle_check_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.Ca
     if not fig_id or not pdf_rel:
         return json_result({"ok": False, "exit_code": 2, "error": "fig_id and pdf are required."}, is_error=True)
 
-    if not pdf_rel.startswith("work/") and not Path(pdf_rel).is_absolute():
-        pdf_rel = f"work/{pdf_rel.lstrip('/')}"
-    pdf_path = ctx.ws.ensure_within_workspace(pdf_rel)
+    pdf_path = _resolve_work_path(ctx, pdf_rel)
 
     src_path: Path | None = None
     if src_rel:
-        if not src_rel.startswith("work/") and not Path(src_rel).is_absolute():
-            src_rel = f"work/{src_rel.lstrip('/')}"
-        src_path = ctx.ws.ensure_within_workspace(src_rel)
+        src_path = _resolve_work_path(ctx, src_rel)
 
     use_vision = bool(args.get("use_vision", True))
     vision_fn = make_vision_callback(mode="figure", app_paths=ctx.app_paths) if use_vision else None
@@ -132,8 +139,7 @@ def handle_view_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.Cal
 
     target: Path | None = None
     if path_arg:
-        rel = path_arg if (path_arg.startswith("work/") or Path(path_arg).is_absolute()) else f"work/{path_arg}"
-        target = ctx.ws.ensure_within_workspace(rel)
+        target = _resolve_work_path(ctx, path_arg)
     elif fig_id:
         for ext in (".png", ".pdf"):
             cand = ctx.ws.figures_dir / f"{fig_id}{ext}"

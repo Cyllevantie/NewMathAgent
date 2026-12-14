@@ -533,6 +533,12 @@ class DiscussionSubAgent:
             explicit_key=self.api_key,
         )
 
+        # Persist fresh activity timestamp before launching ZCode so stage-advance recycling cannot rmtree home_dir.
+        epoch.last_active_at = utc_now_iso()
+        epoch.model_id = route.provider.model_id
+        epoch.effort = route.effort.effective
+        self.save_epoch(epoch)
+
         # Record user turn permanently in UI chat history before executing sub-agent.
         self.store.append_chat_event(
             {

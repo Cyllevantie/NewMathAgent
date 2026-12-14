@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -172,13 +173,18 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
     contest_lang = _detect_contest_lang(ctx)
     fixed_files = _run_precompile_fixes(paper_dir, lang=contest_lang) if precompile_fix else []
 
+    tex_env = dict(os.environ)
+    tex_env["openin_any"] = "p"
+    tex_env["openout_any"] = "p"
+    tex_env["shell_escape"] = "f"
     last_stdout = ""
     last_rc = 0
     for _ in range(runs):
         try:
             proc = subprocess.run(
-                [xelatex, "-interaction=nonstopmode", "-halt-on-error", tex_path.name],
+                [xelatex, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", tex_path.name],
                 cwd=str(tex_path.parent),
+                env=tex_env,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",

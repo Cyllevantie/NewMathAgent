@@ -21,7 +21,7 @@ from core.orchestrator.dep_graph import DepGraphManager
 from core.orchestrator.errors import UnitCancelledError
 from core.orchestrator.upstream_guard import UpstreamGuard
 from core.patch.versions import VersionStore
-from core.runner.task_registry import terminate_pid_tree
+from core.runner.subprocess_utils import run_cancellable_subprocess
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json
 
@@ -166,39 +166,20 @@ class FocusPatchEngine:
         env = dict(os.environ)
         env["PYTHONUTF8"] = "1"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
-        popen_kwargs: dict[str, Any] = {
-            "cwd": str(self.ws.work_dir),
-            "env": env,
-            "stdout": subprocess.PIPE,
-            "stderr": subprocess.PIPE,
-            "text": True,
-            "encoding": "utf-8",
-            "errors": "replace",
-        }
-        if os.name == "nt":
-            popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
-        else:
-            popen_kwargs["start_new_session"] = True
-        proc = subprocess.Popen([sys.executable, str(src_path)], **popen_kwargs)
-        if on_process_start is not None:
-            on_process_start(int(proc.pid))
-        deadline = time.monotonic() + 120.0
         try:
-            while proc.poll() is None:
-                if cancel_event is not None and cancel_event.is_set():
-                    terminate_pid_tree(proc.pid)
-                    proc.wait(timeout=5)
-                    raise UnitCancelledError("局部热修已取消")
-                if time.monotonic() >= deadline:
-                    terminate_pid_tree(proc.pid)
-                    proc.wait(timeout=5)
-                    return False
-                time.sleep(0.05)
-            proc.communicate(timeout=5)
-        finally:
-            if on_process_exit is not None:
-                on_process_exit(int(proc.pid))
-        if proc.returncode != 0:
+            returncode, _, _ = run_cancellable_subprocess(
+                [sys.executable, str(src_path)],
+                cwd=self.ws.work_dir,
+                env=env,
+                timeout_s=120.0,
+                cancel_event=cancel_event,
+                on_process_start=on_process_start,
+                on_process_exit=on_process_exit,
+                cancel_message="局部热修已取消",
+            )
+        except subprocess.TimeoutExpired:
+            return False
+        if returncode != 0:
             return False
 
         if not pdf_path.is_file() or pdf_path.stat().st_mtime_ns == before:
@@ -315,6 +296,12 @@ class FocusPatchEngine:
                 llm_units_executed=llm_units_run,
                 message="Localized focus_patch committed cleanly.",
             )
+        except UnitCancelledError:
+            self._set_node_locks(set())
+            self.guard.verify_and_restore(snap)
+            self.versions.finish_patch(patch_id)
+            self.versions.undo_patch(patch_id)
+            raise
         except Exception as exc:
             logger.exception("Focus patch execution failed (patch_id=%s)", patch_id)
             self._set_node_locks(set())

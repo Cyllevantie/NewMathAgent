@@ -137,6 +137,49 @@ class RunCoordinator:
                 for op in self._active_ops.values()
             )
 
+    def has_active_operation(self, project_id: str, kinds: tuple[str, ...] | None = None) -> bool:
+        """Return whether the workspace has any active tracked operation (optionally matching kinds)."""
+        with self.lock:
+            return any(
+                op.project_id == project_id and (kinds is None or op.kind in kinds)
+                for op in self._active_ops.values()
+            )
+
+    def begin_discussion_operation(
+        self,
+        project_id: str,
+        kind: str,
+        *,
+        emit_sse: bool = True,
+    ) -> ActiveOperation | None:
+        """Atomically start one per-workspace discussion operation, returning None if another is in-flight."""
+        discussion_kinds = ("discussion_chat", "discussion_commit", "discussion_reset")
+        op = ActiveOperation(
+            op_id=f"op_{uuid.uuid4().hex[:10]}",
+            project_id=project_id,
+            kind=kind,
+            exclusive=False,
+        )
+        with self.lock:
+            if any(
+                existing.project_id == project_id and existing.kind in discussion_kinds
+                for existing in self._active_ops.values()
+            ):
+                return None
+            self._active_ops[op.op_id] = op
+        if emit_sse and project_id != "__global__":
+            self.sse_hub.publish(project_id, "operation_started", op.to_summary())
+        return op
+
+    def purge_project(self, project_id: str) -> None:
+        """Evict timers and residual tracking records after deleting a workspace."""
+        self.cancel_confirm_countdown(project_id, reason="workspace_deleted")
+        with self.lock:
+            self._active_runs.pop(project_id, None)
+            stale_ops = [oid for oid, op in self._active_ops.items() if op.project_id == project_id]
+            for oid in stale_ops:
+                self._active_ops.pop(oid, None)
+
     def is_workspace_running(self, project_id: str) -> bool:
         with self.lock:
             if self.has_exclusive_operation(project_id) or self.in_process_active_run(project_id) is not None:

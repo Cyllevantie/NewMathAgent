@@ -130,6 +130,10 @@ class WorkflowService:
             elif event_type == "unit_status" and payload.get("status") == "running":
                 unit = str(payload.get("unit") or "").upper()
                 if unit in ("U1", "U2", "U3", "U4", "U5"):
+                    if self.coordinator.has_active_operation(
+                        pid, ("discussion_chat", "discussion_commit", "discussion_reset")
+                    ):
+                        return
                     try:
                         ws = self.workspace_manager.workspace_paths(pid)
                         sub = self._discussion_factory()(ws, ModelProfile(), "", project_id=pid, app_paths=self.app_paths)
@@ -586,8 +590,10 @@ class WorkflowService:
 
     def discussion_chat(self, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         """Handle a unified front-desk chat turn using a read-only forked sub-agent (non-blocking mid-run)."""
+        op = self.coordinator.begin_discussion_operation(project_id, "discussion_chat", emit_sse=True)
+        if op is None:
+            raise HTTPException(409, "当前工作区已有讨论或修改提案正在处理中，请稍候。")
         self.coordinator.pause_confirm_countdown(project_id, reason="discussion_active")
-        op = self.coordinator.begin_operation(project_id, "discussion_chat", exclusive=False)
         try:
             ws = self.workspace_manager.workspace_paths(project_id)
             profile = self._load_profile()
@@ -659,6 +665,15 @@ class WorkflowService:
 
     def commit_discussion_proposal(self, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         """Commit or dismiss a pending discussion proposal via automatic 3-tier execution routing."""
+        op = self.coordinator.begin_discussion_operation(project_id, "discussion_commit", emit_sse=False)
+        if op is None:
+            raise HTTPException(409, "当前工作区已有讨论或提案正在处理中，请勿重复提交。")
+        try:
+            return self._commit_discussion_proposal_locked(project_id, payload)
+        finally:
+            self.coordinator.end_operation(op, ok=True, emit_sse=False)
+
+    def _commit_discussion_proposal_locked(self, project_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         ws = self.workspace_manager.workspace_paths(project_id)
         store = WorkspaceStore(ws)
         approved = bool(payload.get("approved", True))
@@ -882,11 +897,17 @@ class WorkflowService:
         return outcome
 
     def reset_discussion_epoch(self, project_id: str, *, reason: str = "manual_reset") -> dict[str, Any]:
-        ws = self.workspace_manager.workspace_paths(project_id)
-        agent = self._discussion_factory()(ws, ModelProfile(), "", project_id=project_id, app_paths=self.app_paths)
-        recycled = agent.recycle_epoch(reason=reason)
-        self.sse_hub.publish(project_id, "discussion_epoch_reset", {"recycled": recycled, "reason": reason})
-        return {"accepted": True, "project_id": project_id, "recycled": recycled}
+        op = self.coordinator.begin_discussion_operation(project_id, "discussion_reset", emit_sse=False)
+        if op is None:
+            raise HTTPException(409, "当前讨论子代理正在执行中，请先停止后再开启新话题。")
+        try:
+            ws = self.workspace_manager.workspace_paths(project_id)
+            agent = self._discussion_factory()(ws, ModelProfile(), "", project_id=project_id, app_paths=self.app_paths)
+            recycled = agent.recycle_epoch(reason=reason)
+            self.sse_hub.publish(project_id, "discussion_epoch_reset", {"recycled": recycled, "reason": reason})
+            return {"accepted": True, "project_id": project_id, "recycled": recycled}
+        finally:
+            self.coordinator.end_operation(op, ok=True, emit_sse=False)
 
     # ---- Status & lifecycle ----
 

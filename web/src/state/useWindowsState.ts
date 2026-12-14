@@ -413,6 +413,7 @@ export function useWindowsState({
               tplId: u.tplId ?? next.tplId,
               palette: u.palette ?? next.palette,
               caption: u.caption !== undefined ? u.caption : next.caption,
+              previewUrl: u.previewUrl !== undefined ? u.previewUrl : next.previewUrl,
             };
           }
         });

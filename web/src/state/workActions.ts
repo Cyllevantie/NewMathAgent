@@ -22,6 +22,7 @@ export interface ViewerPatch {
   caption?: string;
   tplId?: string;
   palette?: PaletteId;
+  previewUrl?: string;
 }
 
 export function addTokensToWork(w: WorkItem, stageId: StageId, input: number, cached: number, output: number): WorkItem {

@@ -413,16 +413,72 @@ def handle_register_citation(
     }
 
 
+_MAX_WEB_READ_BYTES = 2 * 1024 * 1024
+_MAX_WEB_REDIRECTS = 3
+
+
+def _validate_public_http_url(url: str, *, resolve_dns: bool) -> str | None:
+    """Reject non-HTTP(S), credentialed, loopback, private, link-local, or reserved targets."""
+    import ipaddress
+    import socket
+    from urllib.parse import urlsplit
+
+    parsed = urlsplit(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return "url must be a valid http:// or https:// URL"
+    if parsed.username is not None or parsed.password is not None:
+        return "credentials in url are not permitted"
+    host = parsed.hostname.strip().lower().rstrip(".")
+    if host in ("localhost", "localhost.localdomain") or host.endswith(".localhost"):
+        return "access to local loopback hosts is forbidden"
+
+    def _is_blocked_ip(raw_ip: str) -> bool:
+        try:
+            ip = ipaddress.ip_address(raw_ip.split("%", 1)[0])
+        except ValueError:
+            return False
+        mapped = getattr(ip, "ipv4_mapped", None)
+        target_ip = mapped if mapped is not None else ip
+        return bool(
+            target_ip.is_loopback
+            or target_ip.is_private
+            or target_ip.is_link_local
+            or target_ip.is_multicast
+            or target_ip.is_reserved
+            or target_ip.is_unspecified
+        )
+
+    if _is_blocked_ip(host):
+        return "access to private or loopback IP addresses is forbidden"
+
+    if resolve_dns:
+        try:
+            infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
+        except OSError as exc:
+            return f"DNS resolution failed: {exc}"
+        for info in infos:
+            addr = info[4][0]
+            if _is_blocked_ip(str(addr)):
+                return "target host resolved to a private or loopback IP address"
+    return None
+
+
 def handle_web_read(
     _ctx: MCPBridgeContext,
     args: dict[str, Any],
     *,
     http_client: httpx.Client | None = None,
 ) -> dict[str, Any]:
-    """Fetch a public HTTP(S) page as clean text with bounded offset/limit slicing and keyword search."""
+    """Fetch a public HTTP(S) page as clean text with SSRF checks, byte caps, and bounded slicing."""
+    from urllib.parse import urljoin
+
     url = str(args.get("url") or "").strip()
     if not (url.startswith("http://") or url.startswith("https://")):
         return {"ok": False, "error": "url must start with http:// or https://"}
+    err = _validate_public_http_url(url, resolve_dns=(http_client is None))
+    if err:
+        return {"ok": False, "error": err}
+
     offset = max(0, int(args.get("offset") or 0))
     limit = max(200, min(int(args.get("limit") or 4000), 12_000))
     find = str(args.get("find") or "").strip()
@@ -431,16 +487,39 @@ def handle_web_read(
         headers = {"User-Agent": "NewMathAgent/2.0"}
         if http_client is not None:
             resp = http_client.get(url, headers=headers)
+            if resp.status_code >= 400:
+                return {"ok": False, "error": f"HTTP {resp.status_code}"}
+            raw_text = resp.content[:_MAX_WEB_READ_BYTES].decode(resp.encoding or "utf-8", errors="replace")
         else:
-            with httpx.Client(timeout=HTTP_TIMEOUT_S, follow_redirects=True) as own:
-                resp = own.get(url, headers=headers)
+            current_url = url
+            raw_text = ""
+            with httpx.Client(timeout=HTTP_TIMEOUT_S, follow_redirects=False) as own:
+                for hop in range(_MAX_WEB_REDIRECTS + 1):
+                    with own.stream("GET", current_url, headers=headers) as resp:
+                        if resp.status_code in (301, 302, 303, 307, 308):
+                            loc = resp.headers.get("location") or ""
+                            if not loc or hop >= _MAX_WEB_REDIRECTS:
+                                return {"ok": False, "error": "Too many or invalid redirects"}
+                            next_url = urljoin(current_url, loc)
+                            hop_err = _validate_public_http_url(next_url, resolve_dns=True)
+                            if hop_err:
+                                return {"ok": False, "error": hop_err}
+                            current_url = next_url
+                            continue
+                        if resp.status_code >= 400:
+                            return {"ok": False, "error": f"HTTP {resp.status_code}"}
+                        buf = bytearray()
+                        for chunk in resp.iter_bytes(chunk_size=16_384):
+                            remaining = _MAX_WEB_READ_BYTES - len(buf)
+                            if remaining <= 0:
+                                break
+                            buf.extend(chunk[:remaining])
+                        raw_text = buf.decode(resp.encoding or "utf-8", errors="replace")
+                        break
     except Exception as exc:
         return {"ok": False, "error": f"Request failed: {exc}"}
 
-    if resp.status_code >= 400:
-        return {"ok": False, "error": f"HTTP {resp.status_code}"}
-
-    cleaned = html.unescape(_TAG_RE.sub(" ", resp.text))
+    cleaned = html.unescape(_TAG_RE.sub(" ", raw_text))
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     total_len = len(cleaned)
     if find:

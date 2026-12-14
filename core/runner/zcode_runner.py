@@ -20,6 +20,7 @@ from core.runner.profile_router import EngineMode, ResolvedUnitRoute, apply_prox
 from core.runner.stream_parser import ParsedStreamEvent, parse_stream_event
 from core.runner.task_registry import terminate_pid_tree
 from lib.utils.atomic_write import atomic_write_json
+from lib.utils.env_file import restrict_secret_file_permissions
 
 DEFAULT_DISALLOWED_TOOLS: tuple[str, ...] = ("AskUserQuestion", "EnterPlanMode", "ExitPlanMode")
 READ_ONLY_DISCUSSION_DISALLOWED_TOOLS: tuple[str, ...] = (
@@ -238,6 +239,10 @@ def materialize_isolated_home(
         },
     }
     _atomic_write_json(provider_path, provider_config)
+    try:
+        restrict_secret_file_permissions(provider_path)
+    except OSError:
+        pass
 
     tools_denied = list(disallowed_tools if disallowed_tools is not None else DEFAULT_DISALLOWED_TOOLS)
     compact_dict = route.compact.model_dump(by_alias=True, mode="json", exclude_none=True)
@@ -573,6 +578,11 @@ class ZCodeRunner:
         if cancel_event is not None and cancel_event.is_set():
             cancelled = True
         exit_code = int(proc.returncode if proc.returncode is not None else -1)
+        raw_stderr = "".join(stderr_chunks)
+        if api_key:
+            raw_stderr = raw_stderr.replace(api_key, "[REDACTED]")
+            if error_message:
+                error_message = error_message.replace(api_key, "[REDACTED]")
         if cancelled:
             failed = True
             error_message = "ZCode turn cancelled."
@@ -581,7 +591,7 @@ class ZCodeRunner:
             error_message = f"ZCode turn timed out after {timeout_s:.1f}s awake time."
         elif exit_code != 0 and not error_message:
             failed = True
-            error_message = "".join(stderr_chunks)[-600:].strip() or f"ZCode exited with code {exit_code}"
+            error_message = raw_stderr[-600:].strip() or f"ZCode exited with code {exit_code}"
 
         return TurnResult(
             exit_code=exit_code,
@@ -598,5 +608,5 @@ class ZCodeRunner:
             context_used=context_used,
             context_window=context_window,
             events=events,
-            stderr_tail="".join(stderr_chunks)[-1200:],
+            stderr_tail=raw_stderr[-1200:],
         )

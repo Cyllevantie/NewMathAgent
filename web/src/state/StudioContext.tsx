@@ -5,9 +5,11 @@ import {
   applyCountdownToMessages,
   formatExecutionOutcome,
   stageLabel,
+  telemetryToWorkMetrics,
   workspaceMetaToWorkItem,
 } from "../api/adapters";
 import {
+  ApiHttpError,
   cancelWorkflow,
   confirmWorkflowStage,
   createWorkspace,
@@ -284,14 +286,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [composerSlots, setComposerSlots] = useState<ComposerSlot[]>([]);
 
   const [expandedRevIds, setExpandedRevIds] = useState<Record<string, boolean>>({});
-  const [draftUploads, setDraftUploads] = useState<DraftUploadItem[]>([
-    { name: "2026_MCM_Problem_C.pdf", size: "1.4 MB" },
-    { name: "microgrid_load_hourly.csv", size: "620 KB" },
-    { name: "weather_solar_2025.xlsx", size: "380 KB" },
-  ]);
+  const [draftUploads, setDraftUploads] = useState<DraftUploadItem[]>([]);
   const [newWorkName, setNewWorkName] = useState("");
   const [newContest, setNewContest] = useState("mcm");
-  const [newOutputDir, setNewOutputDir] = useState("D:\\MathModeling\\Outputs");
+  const [newOutputDir, setNewOutputDir] = useState("");
   const [newConfirmMode, setNewConfirmMode] = useState<ConfirmMode>("manual");
 
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogSpec | null>(null);
@@ -302,7 +300,9 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const toastTimerRef = useRef<number | null>(null);
   const suppressNextClickRef = useRef(false);
   const suppressTimerRef = useRef<number | null>(null);
-  const hydratedIdsRef = useRef<Set<string>>(new Set());
+  const refreshSeqRef = useRef<Map<string, number>>(new Map());
+  const telemetryRefreshTimerRef = useRef<number | null>(null);
+  const backendOnlineRef = useRef<boolean>(false);
 
   const activeWork = useMemo(() => works.find((w) => w.id === activeWorkId) || works[0], [works, activeWorkId]);
   const activeWorkRef = useRef(activeWork);
@@ -368,6 +368,12 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
+  useEffect(() => {
+    if (!newOutputDir && settings.defaultOutputDir) {
+      setNewOutputDir(settings.defaultOutputDir);
+    }
+  }, [newOutputDir, settings.defaultOutputDir]);
+
   /* Load backend figure templates and workspaces on mount. */
   useEffect(() => {
     let cancelled = false;
@@ -379,10 +385,19 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
     fetchWorkspaces()
       .then((metas) => {
-        if (!cancelled && metas.length > 0) {
+        if (cancelled) return;
+        backendOnlineRef.current = true;
+        if (metas.length > 0) {
           const mapped = metas.map((m) => workspaceMetaToWorkItem(m));
-          setWorks(mapped);
-          setActiveWorkId(mapped[0].id);
+          setWorks((prev) => {
+            const realIds = new Set(mapped.map((m) => m.id));
+            const createdDuringFetch = prev.filter((w) => !w.isDemo && !realIds.has(w.id));
+            return [...createdDuringFetch, ...mapped];
+          });
+          setActiveWorkId((prevId) => {
+            const existing = worksRef.current.find((w) => w.id === prevId && !w.isDemo);
+            return existing ? existing.id : mapped[0].id;
+          });
         }
       })
       .catch(() => {});
@@ -392,6 +407,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshBackendWorkspace = useCallback(async (projectId: string) => {
+    const nextSeq = (refreshSeqRef.current.get(projectId) || 0) + 1;
+    refreshSeqRef.current.set(projectId, nextSeq);
     const [detRes, artRes, figRes, telRes, statusRes, histRes, logRes, docRes, revRes] = await Promise.allSettled([
       fetchWorkspaceDetail(projectId),
       fetchWorkspaceArtifacts(projectId),
@@ -403,6 +420,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       fetchWorkspaceDocuments(projectId),
       fetchWorkspaceRevisions(projectId),
     ]);
+    if (refreshSeqRef.current.get(projectId) !== nextSeq) return;
     const detail = detRes.status === "fulfilled" ? detRes.value : null;
     if (!detail) return;
     const hydrated = workspaceMetaToWorkItem(
@@ -418,17 +436,29 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       revRes.status === "fulfilled" ? revRes.value : null,
     );
     setWorks((prev) =>
-      prev.map((item) =>
-        item.id === projectId
-          ? {
-              ...hydrated,
-              focusedStage: item.focusedStage,
-              asideTab: item.asideTab,
-              chatModelOverride: item.chatModelOverride,
-              chatEffortOverride: item.chatEffortOverride,
-            }
-          : item,
-      ),
+      prev.map((item) => {
+        if (item.id !== projectId) return item;
+        const cachedContentByPath = new Map(
+          item.files
+            .filter((f) => Boolean(f.content))
+            .map((f) => [f.artifactPath || f.name, f.content] as const),
+        );
+        const mergedFiles = hydrated.files.map((f) => {
+          const prevContent = cachedContentByPath.get(f.artifactPath || f.name);
+          return !f.content && prevContent ? { ...f, content: prevContent } : f;
+        });
+        return {
+          ...hydrated,
+          files: mergedFiles,
+          messages: histRes.status === "rejected" ? item.messages : hydrated.messages,
+          cache: telRes.status === "rejected" ? item.cache : hydrated.cache,
+          tokens: telRes.status === "rejected" ? item.tokens : hydrated.tokens,
+          focusedStage: item.focusedStage,
+          asideTab: item.asideTab,
+          chatModelOverride: item.chatModelOverride,
+          chatEffortOverride: item.chatEffortOverride,
+        };
+      }),
     );
   }, []);
 
@@ -466,40 +496,61 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const handleOpEventRef = useRef(discussion.handleOperationEvent);
   handleOpEventRef.current = discussion.handleOperationEvent;
 
-  /* Lazy-hydrate active backend workspace and subscribe to SSE stream. */
+  /* Always hydrate active backend workspace on switch/reconnect and subscribe to SSE stream. */
   useEffect(() => {
     const w = activeWorkRef.current;
     if (!w || w.isDemo) return;
     let cancelled = false;
 
-    if (!hydratedIdsRef.current.has(w.id)) {
-      hydratedIdsRef.current.add(w.id);
-      refreshBackendWorkspace(w.id).catch(() => {});
-    }
+    refreshBackendWorkspace(w.id).catch(() => {});
 
-    const unsub = subscribeWorkspaceEvents(w.id, (evName, data) => {
-      if (cancelled) return;
+    const scheduleTelemetryRefresh = () => {
+      if (telemetryRefreshTimerRef.current !== null) return;
+      telemetryRefreshTimerRef.current = window.setTimeout(() => {
+        telemetryRefreshTimerRef.current = null;
+        if (cancelled) return;
+        fetchCacheTelemetry(w.id)
+          .then((tel) => {
+            if (cancelled) return;
+            const metrics = telemetryToWorkMetrics(tel);
+            setWorks((prev) =>
+              prev.map((item) => (item.id === w.id ? { ...item, cache: metrics.cache, tokens: metrics.tokens } : item)),
+            );
+          })
+          .catch(() => {});
+      }, 600);
+    };
 
-      if (
-        evName === "operation_started" ||
-        evName === "operation_progress" ||
-        evName === "operation_completed" ||
-        evName === "operation_cancelled" ||
-        evName === "operation_failed"
-      ) {
-        handleOpEventRef.current(w.id, evName, data);
-        return;
-      }
+    const unsub = subscribeWorkspaceEvents(
+      w.id,
+      (evName, data) => {
+        if (cancelled) return;
 
-      if (
-        evName === "workflow_done" ||
-        evName === "focus_patch_result" ||
-        evName === "patch_undone" ||
-        evName === "figure_adopted" ||
-        evName === "deliverables_packaged"
-      ) {
-        refreshBackendWorkspace(w.id).catch(() => {});
-      }
+        if (
+          evName === "operation_started" ||
+          evName === "operation_progress" ||
+          evName === "operation_completed" ||
+          evName === "operation_cancelled" ||
+          evName === "operation_failed"
+        ) {
+          handleOpEventRef.current(w.id, evName, data);
+          return;
+        }
+
+        if (evName === "telemetry") {
+          scheduleTelemetryRefresh();
+          return;
+        }
+
+        if (
+          evName === "workflow_done" ||
+          evName === "focus_patch_result" ||
+          evName === "patch_undone" ||
+          evName === "figure_adopted" ||
+          evName === "deliverables_packaged"
+        ) {
+          refreshBackendWorkspace(w.id).catch(() => {});
+        }
 
       setWorks((prev) =>
         prev.map((item) => {
@@ -694,10 +745,20 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           return item;
         }),
       );
-    });
+      },
+      {
+        onReconnect: () => {
+          if (!cancelled) refreshBackendWorkspace(w.id).catch(() => {});
+        },
+      },
+    );
 
     return () => {
       cancelled = true;
+      if (telemetryRefreshTimerRef.current !== null) {
+        window.clearTimeout(telemetryRefreshTimerRef.current);
+        telemetryRefreshTimerRef.current = null;
+      }
       unsub();
     };
   }, [activeWorkId, refreshBackendWorkspace]);
@@ -1016,8 +1077,27 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
                   throw new Error(adoptRes.error || "采纳重绘图件失败");
                 }
                 await refreshBackendWorkspace(w.id);
+                const bust = Date.now();
+                const latestFig =
+                  worksRef.current.find((wk) => wk.id === w.id)?.figures.find((f) => f.id === fig.id) || fig;
+                const cleanUrl = latestFig.previewUrl ? latestFig.previewUrl.replace(/[?&]t=\d+/g, "") : undefined;
+                const bustedUrl = cleanUrl
+                  ? `${cleanUrl}${cleanUrl.includes("?") ? "&" : "?"}t=${bust}`
+                  : undefined;
+                if (bustedUrl) {
+                  setWorks((prev) =>
+                    prev.map((wk) =>
+                      wk.id === w.id
+                        ? {
+                            ...wk,
+                            figures: wk.figures.map((f) => (f.id === fig.id ? { ...f, previewUrl: bustedUrl } : f)),
+                          }
+                        : wk,
+                    ),
+                  );
+                }
                 winState.applyViewerPatches([
-                  { figId: fig.id, tplId: atlasItem.tplId, palette: atlasItem.palette },
+                  { figId: fig.id, tplId: atlasItem.tplId, palette: atlasItem.palette, previewUrl: bustedUrl },
                 ]);
                 showToast(`已重绘并保存快照：${fig.title}`);
               })
@@ -1045,14 +1125,22 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         outputDir: chosenOutDir,
         files: realFiles,
       });
+      backendOnlineRef.current = true;
       const created = workspaceMetaToWorkItem(meta);
       setWorks((prev) => [created, ...prev.filter((w) => !w.isDemo)]);
       setActiveWorkId(created.id);
+      setDraftUploads([]);
+      setNewWorkName("");
       setView("workbench");
       showToast(`已创建工作区：${created.name}`);
       return;
-    } catch {
-      /* fallback to local workspace session when backend is offline */
+    } catch (err) {
+      if (err instanceof ApiHttpError || backendOnlineRef.current) {
+        const msg = err instanceof Error ? err.message : "创建工作区失败";
+        showToast(`创建失败：${msg}`);
+        return;
+      }
+      /* Only allow local offline demo fallback when backend is completely unreachable. */
     }
     const localWork = createLocalFallbackWork({
       workName,
