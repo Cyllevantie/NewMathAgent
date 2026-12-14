@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import html
 import importlib.util
 from pathlib import Path
 import shutil
@@ -10,10 +11,12 @@ from typing import Any, AsyncIterator
 import uuid
 
 import anyio
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.deps import corrupt_state_detail
 from api.local_access import LocalOnlyMiddleware, build_cors_origins, resolve_allowed_ports
@@ -68,6 +71,7 @@ def _evaluate_readiness(paths: AppPaths) -> dict[str, Any]:
     return {
         "status": "ok" if ready else "unready",
         "ready": ready,
+        "app_root": str(paths.root.resolve()),
         "engine_mode": mode,
         "engine_source": source,
         "has_web_dist": (paths.web_dist_dir / "index.html").is_file(),
@@ -77,6 +81,33 @@ def _evaluate_readiness(paths: AppPaths) -> dict[str, Any]:
             "python_packages": {"ok": deps_ok, "missing": missing_pkgs},
         },
     }
+
+
+def _missing_web_dist_html(paths: AppPaths) -> str:
+    """Render a self-contained fallback page when web/dist has not been built yet."""
+    root_escaped = html.escape(str(paths.root.resolve()))
+    return (
+        "<!doctype html>"
+        "<html lang='zh-CN'><head><meta charset='utf-8'/>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1'/>"
+        "<title>NewMathAgent - 前端尚未构建</title>"
+        "<style>"
+        "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;"
+        "background:#f6f7f9;color:#1f2328;margin:0;padding:48px 20px;line-height:1.65;}"
+        ".card{max-width:680px;margin:0 auto;background:#fff;border:1px solid #d0d7de;border-radius:12px;"
+        "padding:28px 32px;box-shadow:0 4px 18px rgba(31,35,40,.06);}"
+        "h1{margin:0 0 12px;font-size:20px;}p{margin:8px 0;color:#424a53;}"
+        "pre{background:#f0f3f6;border:1px solid #d8dee4;border-radius:8px;padding:12px 14px;overflow:auto;font-size:13px;}"
+        ".meta{font-size:12px;color:#656d76;margin-top:16px;}"
+        "</style></head><body><div class='card'>"
+        "<h1>后端服务已启动，但前端静态产物尚未构建</h1>"
+        "<p>当前目录缺少 <code>web/dist/index.html</code>（构建产物默认不随代码仓库分发）。</p>"
+        "<p>请在项目根目录执行以下命令完成构建，完成后直接刷新此页面即可：</p>"
+        "<pre>pnpm --dir web install\npnpm --dir web run build</pre>"
+        "<p>或直接通过 <code>run.bat</code> / <code>python runtime/launch.py</code> 启动（会自动检测并构建前端）。</p>"
+        f"<p class='meta'>项目根目录：{root_escaped}</p>"
+        "</div></body></html>"
+    )
 
 
 def create_app(
@@ -177,7 +208,11 @@ def create_app(
     @app.get("/api/health/live")
     def health_live() -> dict[str, Any]:
         """Process liveness probe; returns 200 whenever the HTTP process is responding."""
-        return {"status": "alive"}
+        return {
+            "status": "alive",
+            "app_root": str(paths.root.resolve()),
+            "has_web_dist": (paths.web_dist_dir / "index.html").is_file(),
+        }
 
     @app.get("/api/health/ready")
     def health_ready() -> JSONResponse:
@@ -191,6 +226,7 @@ def create_app(
         return {
             "status": "ok" if payload["ready"] else "degraded",
             "ready": payload["ready"],
+            "app_root": payload["app_root"],
             "engine_mode": payload["engine_mode"],
             "engine_source": payload["engine_source"],
             "has_web_dist": payload["has_web_dist"],
@@ -206,15 +242,25 @@ def create_app(
         app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="web_assets")
 
     index_html = dist_dir / "index.html"
-    if index_html.is_file():
-        @app.get("/{full_path:path}", include_in_schema=False)
-        def serve_spa(full_path: str) -> FileResponse:
-            if full_path.startswith("api/"):
-                raise HTTPException(status_code=404, detail="API route not found")
-            candidate = (dist_dir / full_path).resolve()
-            if full_path and candidate.is_file() and dist_dir.resolve() in candidate.parents:
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _handle_http_exception(request: Request, exc: StarletteHTTPException) -> Any:
+        path = request.url.path or "/"
+        is_api = path == "/api" or path.startswith("/api/")
+        if exc.status_code == 404 and not is_api and request.method in ("GET", "HEAD"):
+            if not index_html.is_file():
+                return HTMLResponse(content=_missing_web_dist_html(paths), status_code=503)
+            rel_path = path.lstrip("/")
+            dist_resolved = dist_dir.resolve()
+            candidate = (dist_dir / rel_path).resolve()
+            if rel_path and candidate.is_file() and dist_resolved in candidate.parents:
                 return FileResponse(candidate)
+            if rel_path.startswith("assets/"):
+                return await http_exception_handler(
+                    request, StarletteHTTPException(status_code=404, detail="Asset not found")
+                )
             return FileResponse(index_html)
+        return await http_exception_handler(request, exc)
 
     return app
 

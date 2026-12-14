@@ -145,3 +145,123 @@ def test_launcher_module_imports_before_reexec_without_starlette() -> None:
     )
     assert proc.returncode == 0, proc.stderr
     assert "IMPORT_OK" in proc.stdout
+
+
+def test_missing_web_dist_serves_fallback_html_and_hot_picks_up_build(tmp_path: Path) -> None:
+    """Missing web/dist returns a friendly 503 HTML page and begins serving SPA as soon as dist is built."""
+    paths = AppPaths(root=tmp_path / "fresh_clone")
+    with TestClient(create_app(paths)) as client:
+        r_live = client.get("/api/health/live")
+        assert r_live.status_code == 200
+        live_body = r_live.json()
+        assert live_body["status"] == "alive"
+        assert Path(live_body["app_root"]).resolve() == paths.root.resolve()
+        assert live_body["has_web_dist"] is False
+
+        r_root = client.get("/")
+        assert r_root.status_code == 503
+        assert "text/html" in r_root.headers.get("content-type", "")
+        assert "web/dist/index.html" in r_root.text
+        assert "pnpm --dir web run build" in r_root.text
+
+        # Unknown /api paths still return JSON 404 for both GET and POST (never 405).
+        assert client.get("/api/nonexistent").status_code == 404
+        assert client.post("/api/nonexistent").status_code == 404
+
+        # Simulate building web/dist while the server is already running.
+        (paths.web_dist_dir / "assets").mkdir(parents=True, exist_ok=True)
+        (paths.web_dist_dir / "index.html").write_text("<html><body>FRESH STUDIO</body></html>", encoding="utf-8")
+        (paths.web_dist_dir / "assets" / "app.js").write_text("console.log('ok');", encoding="utf-8")
+        (paths.root / ".env").write_text("ZCODE_API_KEY=sk-never-leak\n", encoding="utf-8")
+
+        r_built = client.get("/")
+        assert r_built.status_code == 200
+        assert "FRESH STUDIO" in r_built.text
+
+        r_asset = client.get("/assets/app.js")
+        assert r_asset.status_code == 200
+        assert "console.log('ok');" in r_asset.text
+
+        assert client.get("/assets/missing.js").status_code == 404
+        assert client.post("/api/nonexistent").status_code == 404
+        assert "sk-never-leak" not in client.get("/.env").text
+        assert client.get("/api/health/live").json()["has_web_dist"] is True
+
+
+def test_choose_port_only_reuses_same_app_root_instance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Launcher reuses a port only when the running server matches APP_ROOT; foreign copies advance port."""
+    root_a = (tmp_path / "copy_a").resolve()
+    root_b = (tmp_path / "copy_b").resolve()
+    root_a.mkdir()
+    root_b.mkdir()
+
+    monkeypatch.setattr(launch, "_port_is_open", lambda _host, port: port in (8000, 8001))
+
+    def fake_probe_json(url: str, timeout: float = 1.5):
+        if url.startswith("http://127.0.0.1:8000/api/health/live"):
+            # Older instance without app_root in /live; doctor fallback reports root_b.
+            return {"status": "alive"}
+        if url.startswith("http://127.0.0.1:8000/api/health/doctor"):
+            return {"app_root": str(root_b)}
+        if url.startswith("http://127.0.0.1:8001/api/health/live"):
+            return {"status": "alive", "app_root": str(root_a)}
+        return None
+
+    monkeypatch.setattr(launch, "_probe_json", fake_probe_json)
+
+    # For root_a: 8000 belongs to root_b (skip!), 8001 belongs to root_a (reuse!).
+    assert launch._choose_port("127.0.0.1", 8000, root_a) == (8001, True)
+    # For root_b: 8000 belongs to root_b via doctor fallback (reuse!).
+    assert launch._choose_port("127.0.0.1", 8000, root_b) == (8000, True)
+
+    # For a third copy root_c: 8000 (root_b) and 8001 (root_a) are both foreign -> advance to free 8002!
+    root_c = (tmp_path / "copy_c").resolve()
+    root_c.mkdir()
+    assert launch._choose_port("127.0.0.1", 8000, root_c) == (8002, False)
+
+
+def test_ensure_web_dist_auto_installs_and_builds_when_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """_ensure_web_dist runs install (when node_modules absent) and build, then skips on subsequent runs."""
+    web_dir = tmp_path / "web"
+    web_dir.mkdir(parents=True)
+    (web_dir / "package.json").write_text('{"name":"web"}', encoding="utf-8")
+
+    calls: list[tuple[list[str], str]] = []
+
+    def fake_run(cmd, *, cwd=None, check=False, timeout=None):
+        calls.append((list(cmd), str(cwd)))
+        if cmd[1] == "install":
+            (web_dir / "node_modules").mkdir(exist_ok=True)
+        elif cmd[1] == "run" and cmd[2] == "build":
+            (web_dir / "dist").mkdir(exist_ok=True)
+            (web_dir / "dist" / "index.html").write_text("<html>ok</html>", encoding="utf-8")
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(
+        launch,
+        "_find_web_package_manager",
+        lambda: ("pnpm", ["pnpm", "install"], ["pnpm", "run", "build"]),
+    )
+    monkeypatch.setattr(launch.subprocess, "run", fake_run)
+
+    ok, state = launch._ensure_web_dist(tmp_path)
+    assert ok is True and state == "built"
+    assert [c[0] for c in calls] == [["pnpm", "install"], ["pnpm", "run", "build"]]
+
+    # Subsequent call sees dist/index.html and skips without running subprocess.
+    calls.clear()
+    ok2, state2 = launch._ensure_web_dist(tmp_path)
+    assert ok2 is True and state2 == "already_built"
+    assert calls == []
+
+    # Force rebuild skips install (node_modules exists) and runs build only.
+    ok3, state3 = launch._ensure_web_dist(tmp_path, force_rebuild=True)
+    assert ok3 is True and state3 == "built"
+    assert [c[0] for c in calls] == [["pnpm", "run", "build"]]
+
+    # Missing package manager fails gracefully with clear hint.
+    shutil.rmtree(web_dir / "dist")
+    monkeypatch.setattr(launch, "_find_web_package_manager", lambda: None)
+    ok4, msg4 = launch._ensure_web_dist(tmp_path)
+    assert ok4 is False
+    assert "pnpm" in msg4

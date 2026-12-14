@@ -6,11 +6,13 @@ import argparse
 import importlib.util
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
 import threading
 import time
+from typing import Any
 import urllib.request
 import webbrowser
 from pathlib import Path
@@ -84,37 +86,121 @@ def _port_is_open(host: str, port: int) -> bool:
         return False
 
 
-def _live_ok(url: str) -> bool:
+def _normalize_root_key(raw: str | Path) -> str:
     try:
-        with urllib.request.urlopen(f"{url}/api/health/live", timeout=1.5) as resp:
+        resolved = str(Path(raw).resolve())
+    except OSError:
+        resolved = str(raw)
+    return os.path.normcase(resolved)
+
+
+def _probe_json(url: str, timeout: float = 1.5) -> dict[str, Any] | None:
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
             if resp.status != 200:
-                return False
+                return None
             data = json.loads(resp.read().decode("utf-8", errors="replace"))
-            return isinstance(data, dict) and data.get("status") == "alive"
+            return data if isinstance(data, dict) else None
     except Exception:
-        return False
+        return None
+
+
+def _probe_live(url: str) -> dict[str, Any] | None:
+    data = _probe_json(f"{url}/api/health/live")
+    if data and data.get("status") == "alive":
+        return data
+    return None
+
+
+def _live_ok(url: str) -> bool:
+    return _probe_live(url) is not None
 
 
 def _health_ok(url: str) -> bool:
-    try:
-        with urllib.request.urlopen(f"{url}/api/health/ready", timeout=1.5) as resp:
-            if resp.status != 200:
-                return False
-            data = json.loads(resp.read().decode("utf-8", errors="replace"))
-            return isinstance(data, dict) and data.get("status") == "ok" and data.get("ready") is True
-    except Exception:
+    data = _probe_json(f"{url}/api/health/ready")
+    return bool(data and data.get("status") == "ok" and data.get("ready") is True)
+
+
+def _same_app_instance(url: str, app_root: Path) -> bool:
+    """Return True only when the running server on url belongs to app_root."""
+    live = _probe_live(url)
+    if not live:
         return False
+    remote_root = str(live.get("app_root") or "").strip()
+    if not remote_root:
+        doctor = _probe_json(f"{url}/api/health/doctor")
+        if doctor:
+            remote_root = str(doctor.get("app_root") or "").strip()
+    if not remote_root:
+        return False
+    return _normalize_root_key(remote_root) == _normalize_root_key(app_root)
 
 
-def _choose_port(host: str, preferred: int) -> tuple[int, bool]:
+def _choose_port(host: str, preferred: int, app_root: Path | None = None) -> tuple[int, bool]:
     """Return (port, already_running_same_service)."""
+    target_root = app_root or APP_ROOT
     for port in range(preferred, preferred + 15):
         if not _port_is_open(host, port):
             return port, False
         base = _format_http_url(host, port)
-        if _health_ok(base) or _live_ok(base):
+        if _same_app_instance(base, target_root):
             return port, True
     raise RuntimeError(f"No available port found in range {preferred}..{preferred + 14}.")
+
+
+def _find_web_package_manager() -> tuple[str, list[str], list[str]] | None:
+    """Locate pnpm (preferred) or npm executable for automatic frontend build."""
+    candidates = (
+        ("pnpm", ("pnpm.cmd", "pnpm") if os.name == "nt" else ("pnpm",)),
+        ("npm", ("npm.cmd", "npm") if os.name == "nt" else ("npm",)),
+    )
+    for pm_name, bins in candidates:
+        for exe in bins:
+            found = shutil.which(exe)
+            if found:
+                return pm_name, [found, "install"], [found, "run", "build"]
+    return None
+
+
+def _ensure_web_dist(app_root: Path, *, force_rebuild: bool = False) -> tuple[bool, str]:
+    """Install dependencies if absent and build web/dist when index.html is missing or forced."""
+    web_dir = app_root / "web"
+    index_html = web_dir / "dist" / "index.html"
+    if index_html.is_file() and not force_rebuild:
+        return True, "already_built"
+    if not (web_dir / "package.json").is_file():
+        return False, "未找到 web/package.json"
+
+    pm = _find_web_package_manager()
+    if pm is None:
+        return False, "未检测到 pnpm 或 npm，请安装 Node.js / pnpm 后执行 pnpm --dir web install && pnpm --dir web run build"
+
+    pm_name, install_cmd, build_cmd = pm
+    action_label = "重新构建" if force_rebuild else "首次自动构建"
+    print(f"[前端] 正在使用 {pm_name} {action_label}前端静态产物 (web/dist)...")
+
+    if not (web_dir / "node_modules").is_dir():
+        print(f"[前端] 未检测到 web/node_modules，正在执行 {pm_name} install...")
+        try:
+            proc_install = subprocess.run(install_cmd, cwd=str(web_dir), check=False, timeout=300)
+        except Exception as exc:
+            return False, f"{pm_name} install 启动失败：{exc}"
+        if proc_install.returncode != 0:
+            return False, f"{pm_name} install 失败（退出码 {proc_install.returncode}）"
+
+    print(f"[前端] 正在执行 {pm_name} run build...")
+    try:
+        proc_build = subprocess.run(build_cmd, cwd=str(web_dir), check=False, timeout=300)
+    except Exception as exc:
+        return False, f"{pm_name} run build 启动失败：{exc}"
+    if proc_build.returncode != 0:
+        return False, f"{pm_name} run build 失败（退出码 {proc_build.returncode}）"
+
+    if not index_html.is_file():
+        return False, "构建命令已退出，但未生成 web/dist/index.html"
+
+    print(f"[OK] 前端静态产物构建完成：{index_html}")
+    return True, "built"
 
 
 def _open_browser_when_ready(url: str, stop_event: threading.Event) -> None:
@@ -142,6 +228,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-browser", action="store_true", help="仅启动服务，不自动打开浏览器")
     ap.add_argument("--doctor", action="store_true", help="仅运行环境诊断后退出")
     ap.add_argument("--check-only", action="store_true", help="检查依赖与端口可用性后退出")
+    ap.add_argument("--rebuild-web", action="store_true", help="强制重新构建 web/dist 前端静态产物")
+    ap.add_argument("--no-auto-build", action="store_true", help="缺少 web/dist 时跳过自动构建前端")
     args = ap.parse_args(argv)
 
     os.environ["PYTHONUTF8"] = "1"
@@ -168,14 +256,24 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"    - {row['label']}: {row['detail']} ({row['hint']})")
         return 1
 
+    port, already_running = _choose_port(args.host, args.port, APP_ROOT)
+    url = _format_http_url(args.host, port)
+
+    built_web_ok = False
+    web_index = APP_ROOT / "web" / "dist" / "index.html"
+    if not args.check_only and not args.no_auto_build and (args.rebuild_web or not web_index.is_file()):
+        built_web_ok, build_detail = _ensure_web_dist(APP_ROOT, force_rebuild=args.rebuild_web)
+        if not built_web_ok:
+            print(f"[WARN] 前端自动构建失败：{build_detail}")
+            print("       服务仍将启动；您可手动执行 pnpm --dir web install && pnpm --dir web run build 后刷新页面。")
+
     for row in report["checks"]:
         if row["status"] == "warn":
+            if built_web_ok and row.get("id") == "web_dist":
+                continue
             print(f"[提示] {row['label']}: {row['detail']}")
             if row["hint"]:
                 print(f"       {row['hint']}")
-
-    port, already_running = _choose_port(args.host, args.port)
-    url = _format_http_url(args.host, port)
 
     if args.check_only:
         state = "already_running" if already_running else "ready"
@@ -187,6 +285,9 @@ def main(argv: list[str] | None = None) -> int:
         if not args.no_browser:
             webbrowser.open(url)
         return 0
+
+    if port != args.port:
+        print(f"[提示] 端口 {args.port} 已被占用（可能为其他服务或其他目录副本），已自动切换到 {url}")
 
     print(f"正在启动 NewMathAgent 服务：{url}")
     print("按 Ctrl+C 停止服务。")
