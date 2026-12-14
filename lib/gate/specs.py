@@ -215,6 +215,7 @@ CHECKER_SPECS: tuple[Spec, ...] = (
     ),
     _v2_check("qa_physical3d", "U4", "lib.gate.checks.u4_checks", "qa_physical3d"),
     _v2_check("figure_sources_check", "U4", "lib.gate.checks.u4_checks", "figure_sources_check"),
+    _v2_check("figure_text_budget", "U4", "lib.gate.checks.u4_checks", "figure_text_budget"),
     _v2_check("html_pdf_check", "U4", "lib.gate.checks.u4_checks", "html_pdf_check"),
     _v2_check("figure_pdf_quality_check", "U4", "lib.gate.checks.u4_checks", "figure_pdf_quality_check"),
     _v2_check("latex_includes", "U4", "lib.gate.checks.u4_checks", "latex_includes"),

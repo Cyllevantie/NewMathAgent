@@ -440,3 +440,66 @@ def near_monochrome(png_path, *, bucket=16, bg_lum=0.85, bg_sat=0.15):
     ratio = float(counts[k]) / float(keys.size)
     modal = tuple(int(v) for v in q[keys == vals[k]][0] * bucket + bucket // 2)
     return ratio, modal
+
+
+PDF_META_PREFIX = "NMA_FIG_META:"
+
+
+def encode_pdf_figure_metadata(
+    *,
+    placed_width_mm: float | None = None,
+    layout_issues: list[str] | None = None,
+    palette: str | None = None,
+) -> str:
+    """Serialize compact figure placement and live-canvas audit metadata for PDF Keywords."""
+    import json
+
+    payload: dict[str, object] = {}
+    if placed_width_mm is not None and placed_width_mm > 0:
+        payload["placed_width_mm"] = round(float(placed_width_mm), 2)
+    if layout_issues:
+        payload["layout_issues"] = [str(item) for item in layout_issues[:10]]
+    if palette:
+        payload["palette"] = str(palette)
+    return PDF_META_PREFIX + json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+
+
+def read_pdf_figure_metadata(pdf_path) -> dict[str, object]:
+    """Read structured figure metadata previously embedded in a PDF's Keywords field."""
+    import json
+    import pymupdf
+
+    p = Path(pdf_path)
+    if not p.is_file():
+        return {}
+    try:
+        with pymupdf.open(str(p)) as doc:
+            meta = doc.metadata or {}
+            raw = str(meta.get("keywords") or "")
+    except Exception:
+        return {}
+    idx = raw.find(PDF_META_PREFIX)
+    if idx < 0:
+        return {}
+    blob = raw[idx + len(PDF_META_PREFIX) :].strip()
+    try:
+        parsed = json.loads(blob)
+    except ValueError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def audit_figure_canvas(fig) -> list[str]:
+    """Run live-canvas occlusion checks on a Matplotlib figure before saving/closing."""
+    issues: list[str] = []
+    try:
+        issues.extend(legend_data_overlap(fig))
+        issues.extend(legend_patch_overlap(fig))
+        issues.extend(legend_scatter_overlap(fig))
+        text_errors, _ = texts_overlap(fig)
+        issues.extend(text_errors)
+    except Exception:
+        # Guard against exotic artists or headless backend quirks during save.
+        return issues
+    return issues
+

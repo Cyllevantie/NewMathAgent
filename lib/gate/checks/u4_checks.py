@@ -12,6 +12,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from lib.visualization.quality import read_pdf_figure_metadata
+from lib.visualization.text_budget import scan_script_text_budget
+
 _PT_PER_MM = 72.0 / 25.4
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _DATA_LOAD_HINTS = (
@@ -277,13 +280,46 @@ def check_figure_sources(root: Path) -> int:
     return _emit("figure_sources_check", "PASS" if not issues else "FAIL", issues)
 
 
-def _inspect_pdf_geometry(pdf_path: Path, placed_width_mm: float, check_overlap: bool) -> list[str]:
-    try:
-        import pymupdf
-    except ImportError:
-        return ["[CHECK_UNAVAILABLE] 缺少 pymupdf 依赖"]
+def check_figure_text_budget(root: Path) -> int:
+    """Verify matplotlib figure scripts do not embed multi-sentence prose inside plot canvases."""
+    seen: dict[Path, str] = {}
+    for entry in _registry_entries(root):
+        if entry.get("track") not in ("matplotlib", "physical3d", ""):
+            continue
+        src_rel = str(entry.get("src_path") or "")
+        if src_rel and src_rel.endswith(".py"):
+            p = (root / src_rel).resolve()
+            if p.is_file():
+                seen[p] = str(entry.get("fig_id") or p.stem)
+
+    fig_dir = root / "figures"
+    if fig_dir.is_dir():
+        for py_file in sorted(fig_dir.glob("gen_*.py")):
+            seen.setdefault(py_file.resolve(), py_file.stem)
+
+    if not seen:
+        return _emit("figure_text_budget", "NOT_APPLICABLE", [])
 
     issues: list[str] = []
+    for src_path in sorted(seen):
+        for finding in scan_script_text_budget(src_path):
+            issues.append(str(finding.get("description") or finding))
+    return _emit("figure_text_budget", "PASS" if not issues else "FAIL", issues, checked=len(seen))
+
+
+def _inspect_pdf_geometry(pdf_path: Path, placed_width_mm: float, check_overlap: bool) -> list[str]:
+    try:
+        import numpy as np
+        import pymupdf
+    except ImportError:
+        return ["[CHECK_UNAVAILABLE] 缺少 pymupdf/numpy 依赖"]
+
+    issues: list[str] = []
+    meta = read_pdf_figure_metadata(pdf_path)
+    for layout_msg in meta.get("layout_issues") or []:
+        if str(layout_msg).strip():
+            issues.append(f"{pdf_path.name} 画布遮挡: {str(layout_msg).strip()}")
+
     with pymupdf.open(pdf_path) as doc:
         if len(doc) == 0:
             return [f"{pdf_path.name} 为空 PDF"]
@@ -291,6 +327,12 @@ def _inspect_pdf_geometry(pdf_path: Path, placed_width_mm: float, check_overlap:
         rect = page.rect
         if rect.width <= 1 or rect.height <= 1:
             return [f"{pdf_path.name} 页面尺寸异常: {rect.width}x{rect.height}"]
+
+        # Fast 72-DPI raster check to reject completely blank or uniform-color renders.
+        pix = page.get_pixmap(dpi=72, alpha=False)
+        samples = np.frombuffer(pix.samples, dtype=np.uint8)
+        if samples.size == 0 or int(samples.max()) - int(samples.min()) < 3:
+            issues.append(f"{pdf_path.name} 页面渲染为空白或纯色")
 
         scale = (placed_width_mm * _PT_PER_MM) / rect.width if rect.width > 0 else 1.0
         boxes: list[tuple[float, float, float, float, str]] = []
@@ -390,7 +432,12 @@ def check_figure_pdf_quality(root: Path) -> int:
 
     issues: list[str] = []
     for pdf_path in pdfs:
-        placed = width_by_name.get(pdf_path.name, width_mm)
+        meta_w = read_pdf_figure_metadata(pdf_path).get("placed_width_mm")
+        placed = (
+            float(meta_w)
+            if isinstance(meta_w, (int, float)) and meta_w > 20
+            else width_by_name.get(pdf_path.name, width_mm)
+        )
         issues.extend(_inspect_pdf_geometry(pdf_path, placed, check_overlap=False))
 
     if any("[CHECK_UNAVAILABLE]" in x for x in issues):
@@ -433,6 +480,7 @@ def check_latex_includes(root: Path) -> int:
 _HANDLERS = {
     "qa_physical3d": check_qa_physical3d,
     "figure_sources_check": check_figure_sources,
+    "figure_text_budget": check_figure_text_budget,
     "html_pdf_check": check_html_pdf,
     "figure_pdf_quality_check": check_figure_pdf_quality,
     "latex_includes": check_latex_includes,

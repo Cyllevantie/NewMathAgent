@@ -17,6 +17,8 @@ from core.figures.spec_figures import run_physical3d_qa
 from core.figures.vision_ledger import VisionLedger, sha256_file
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json
+from lib.visualization.quality import inspect_png, read_pdf_figure_metadata
+from lib.visualization.text_budget import scan_script_text_budget
 
 _ALLOWED_LITERAL_VAR_HINTS = (
     "color", "palette", "tick", "grid", "bound", "xlim", "ylim", "figsize", "angle", "seed", "level"
@@ -192,7 +194,15 @@ def inspect_figure(
             issues=[{"code": "missing_pdf", "severity": "blocker", "description": f"PDF not found: {pdf_path}"}],
         )
 
-    width_mm = expected_width_mm or contest_page_width(ws)
+    pdf_meta = read_pdf_figure_metadata(pdf_resolved)
+    declared_width = pdf_meta.get("placed_width_mm")
+    width_mm = (
+        float(expected_width_mm)
+        if expected_width_mm is not None and expected_width_mm > 0
+        else float(declared_width)
+        if isinstance(declared_width, (int, float)) and declared_width > 20
+        else contest_page_width(ws)
+    )
     png_path = _ensure_png_preview(pdf_resolved, pdf_resolved.with_suffix(".png"))
     digest = sha256_file(pdf_resolved)
 
@@ -200,7 +210,30 @@ def inspect_figure(
     geom = check_pdf_geometry(pdf_resolved, expected_width_mm=width_mm)
     issues: list[dict[str, Any]] = list(geom.get("issues") or [])
 
+    # Live-canvas occlusion checks embedded by save_academic_figure.
+    for layout_msg in pdf_meta.get("layout_issues") or []:
+        if str(layout_msg).strip():
+            issues.append(
+                {
+                    "code": "layout_occlusion",
+                    "severity": "major",
+                    "description": str(layout_msg).strip(),
+                }
+            )
+
+    # Bitmap quality audit (blank canvas, degenerate size, clipped/asymmetric border bands).
+    png_errors, png_warnings = inspect_png(
+        png_path,
+        settings={"quality": {"minimum_width_px": 360, "minimum_height_px": 160, "maximum_dark_border_ratio": 0.35}},
+        figure_id=fig_id,
+    )
+    for err in png_errors:
+        issues.append({"code": "bitmap_quality_error", "severity": "major", "description": str(err)})
+    for warn in png_warnings:
+        issues.append({"code": "bitmap_quality_advisory", "severity": "info", "description": str(warn)})
+
     if src_path is not None and src_path.is_file():
+        issues.extend(scan_script_text_budget(src_path))
         issues.extend(scan_script_for_hardcoded_arrays(src_path))
 
     if track == "physical3d":
@@ -217,7 +250,10 @@ def inspect_figure(
             cached = True
             vision_code, findings = entry["exit_code"], entry["issues"]
         else:
-            vision_code, findings = vision_fn(png_path, {"fig_id": fig_id, "width_mm": width_mm, "geom": geom})
+            vision_code, findings = vision_fn(
+                png_path,
+                {"fig_id": fig_id, "width_mm": width_mm, "track": track, "geom": geom},
+            )
             if vision_code in (0, 1):
                 ledger.record(digest=digest, fig_id=fig_id, exit_code=vision_code, issues=findings,
                               reviewer="vision", vision_checked=True)
