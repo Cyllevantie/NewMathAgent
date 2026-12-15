@@ -501,6 +501,7 @@ class ZCodeRunner:
         imports = (str(self.app_paths.root.resolve()), child_env.get("PYTHONPATH"))
         child_env["PYTHONPATH"] = os.pathsep.join(filter(None, imports))
         child_env["NMA_TEMPLATES"] = str(self.app_paths.templates_dir.resolve())
+        child_env["NMA_PYTHON"] = sys.executable
         child_env["PYTHONDONTWRITEBYTECODE"] = "1"
         if extra_env:
             child_env.update({str(k): str(v) for k, v in extra_env.items()})
