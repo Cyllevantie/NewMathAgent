@@ -65,7 +65,21 @@ def handle_start_bg_task(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[st
     ckpt_path = _resolve_task_path(ctx, ckpt_arg) if ckpt_arg else None
     label = str(args.get("label") or "")
 
-    rec = _registry_for(ctx).start_task(
+    registry = _registry_for(ctx)
+    if ctx.unit.upper() == "U3":
+        # A lost tool response or stalled heartbeat must not start a competing
+        # solver writing the same checkpoints. Completed runs may be rerun.
+        for current in registry.list_tasks():
+            if (current.status in ("running", "stalled") and current.command == cmd
+                    and Path(current.cwd) == cwd
+                    and (ckpt_path is None or Path(current.checkpoint_path) == ckpt_path)):
+                return {
+                    "ok": current.status == "running", "reused": True, "task_id": current.task_id, "pid": current.pid,
+                    "status": current.status, "log_path": current.log_path,
+                    "checkpoint_path": current.checkpoint_path,
+                    "hint": "相同求解任务仍在运行，请检查进度，勿重复启动。",
+                }
+    rec = registry.start_task(
         cmd,
         cwd=cwd,
         label=label,
@@ -96,7 +110,10 @@ def handle_wait_task(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, A
         max_keepalives=max_ka,
         mailbox_dir=ctx.ws.mailbox_dir,
     )
-    return {"ok": True, **res.to_compact_dict()}
+    response = {"ok": True, **res.to_compact_dict()}
+    if res.status in ("stalled", "interrupted"):
+        response.update(ok=False, hint="停止轮询，核对进程、日志和断点后再决定是否恢复。")
+    return response
 
 
 def handle_kill_task(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -105,7 +122,8 @@ def handle_kill_task(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, A
     if not task_id:
         return {"ok": False, "error": "task_id is required."}
     rec = _registry_for(ctx).kill_task(task_id)
-    return {"ok": True, "task_id": rec.task_id, "status": rec.status, "exit_code": rec.exit_code}
+    return {"ok": rec.status not in ("running", "stalled"), "task_id": rec.task_id,
+            "status": rec.status, "exit_code": rec.exit_code}
 
 
 def get_tool_specs() -> list[ToolSpec]:

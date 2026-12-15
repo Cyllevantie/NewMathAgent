@@ -642,17 +642,21 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     if (!cur) return;
     const nextStatus = cur.status === "running" ? "paused" : "running";
     if (!cur.isDemo) {
+      if (nextStatus === "running" && cur.messages.some((m) => m.type === "confirm" && m.stage === cur.currentStage)) {
+        showToast("当前阶段已完成，请在确认卡中核对并推进。");
+        return;
+      }
       const req =
         nextStatus === "paused"
-          ? cancelWorkflow(cur.id)
+          ? cancelWorkflow(cur.id, cur.activeRunId)
           : runWorkflow(cur.id, cur.currentStage, cur.confirmMode);
       req
-        .then(() => mutateActiveWork((w) => ({ ...w, status: nextStatus })))
-        .catch((err) => showToast(err instanceof Error ? err.message : "切换运行状态失败"));
+        .catch((err) => showToast(err instanceof Error ? err.message : "切换运行状态失败"))
+        .finally(() => refreshBackendWorkspace(cur.id).catch(() => {}));
       return;
     }
     mutateActiveWork((w) => ({ ...w, status: nextStatus }));
-  }, [mutateActiveWork, showToast]);
+  }, [mutateActiveWork, refreshBackendWorkspace, showToast]);
 
   const rerunStage = useCallback(
     (stageId: StageId) => {
@@ -663,14 +667,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (!cur.isDemo) {
-        runWorkflow(cur.id, stageId, cur.confirmMode)
+        runWorkflow(cur.id, stageId, cur.confirmMode, true)
           .then(() => {
-            mutateActiveWork((w) => ({
-              ...w,
-              status: "running",
-              currentStage: stageId,
-              focusedStage: stageId,
-            }));
+            setWorks((prev) => prev.map((w) => w.id === cur.id ? { ...w, focusedStage: stageId } : w));
+            void refreshBackendWorkspace(cur.id).catch(() => {});
             showToast(`已启动从 ${stageId} 开始执行`);
           })
           .catch((err) => showToast(err instanceof Error ? err.message : `从 ${stageId} 重跑失败`));
@@ -679,7 +679,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       mutateActiveWork((w) => ({ ...w, status: "running", currentStage: stageId, focusedStage: stageId }));
       showToast(`已启动从 ${stageId} 开始执行`);
     },
-    [mutateActiveWork, showToast],
+    [mutateActiveWork, refreshBackendWorkspace, showToast],
   );
 
   const advanceToNextStage = useCallback(
@@ -934,8 +934,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       showToast(isSingleZip ? `已导入 ZIP 赛题包：${created.name}` : `已创建工作区：${created.name}`);
       return;
     } catch (err) {
-      if (err instanceof ApiHttpError || backendOnlineRef.current) {
-        const msg = err instanceof Error ? err.message : "创建工作区失败";
+      if (realFiles.length || err instanceof ApiHttpError || backendOnlineRef.current) {
+        const msg = err instanceof TypeError && realFiles.length
+          ? "未收到上传结果。请先检查工作区列表和服务连接，确认未创建后再重新选择文件。"
+          : err instanceof Error ? err.message : "创建工作区失败";
         showToast(`创建失败：${msg}`);
         return;
       }

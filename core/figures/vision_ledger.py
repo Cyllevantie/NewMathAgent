@@ -20,6 +20,15 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def vision_digest(png: Path, reviewer: Any, mode: str, metadata: dict[str, Any]) -> str:
+    """Key only visual findings by the reviewed image, prompt, metadata and reviewer."""
+    from core.figures.vision_client import select_vision_prompt
+
+    payload = [sha256_file(png), mode, select_vision_prompt(mode, str(metadata.get("track", ""))),
+               metadata, getattr(reviewer, "cache_identity", "custom")]
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
 class VisionLedger:
     """Persistent SHA256-indexed figure inspection cache stored in work/figures/vision_ledger.json."""
 
@@ -41,7 +50,7 @@ class VisionLedger:
         atomic_write_json(self.path, data)
 
     def lookup(self, digest: str) -> dict[str, Any] | None:
-        """Return cached inspection result for an exact PNG/PDF SHA256 digest if present."""
+        """Return a cached inspection for the exact review digest if present."""
         data = self._load()
         hit = data["entries"].get(digest)
         return dict(hit) if isinstance(hit, dict) else None

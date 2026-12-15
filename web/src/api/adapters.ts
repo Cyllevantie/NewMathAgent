@@ -540,20 +540,23 @@ export function workspaceMetaToWorkItem(
   const pausedUnit = STAGE_ORDER.find((u) => units[u]?.status === "paused_confirm") || null;
   const runningUnit = STAGE_ORDER.find((u) => units[u]?.status === "running") || null;
   const passedUnits = STAGE_ORDER.filter((u) => units[u]?.status === "passed");
-  const failedUnit = STAGE_ORDER.find((u) => units[u]?.status === "failed") || null;
-
-  let currentStage: StageId =
+  // Earlier incomplete work takes precedence over stale failures from later attempts.
+  const interruptedUnit = STAGE_ORDER.find((u) =>
+    ["pending", "failed", "unavailable", "cancelled", "paused_confirm"].includes(units[u]?.status || "")
+  );
+  const nextUnit = STAGE_ORDER.find((u) => units[u]?.status !== "passed");
+  const currentStage: StageId =
     runningUnit ||
-    pausedUnit ||
-    (meta.current_unit && STAGE_ORDER.includes(meta.current_unit) ? meta.current_unit : null) ||
-    (passedUnits.length > 0 ? STAGE_ORDER[Math.min(STAGE_ORDER.length - 1, passedUnits.length)] : "U1");
+    interruptedUnit ||
+    (passedUnits.length > 0 ? nextUnit || "U5" : null) ||
+    (meta.current_unit && STAGE_ORDER.includes(meta.current_unit) ? meta.current_unit : "U1");
 
   let workStatus: WorkStatus = meta.status;
   if (statusResp) {
     if (statusResp.running || runningUnit) workStatus = "running";
-    else if (pausedUnit) workStatus = "paused";
     else if (passedUnits.length === STAGE_ORDER.length) workStatus = "completed";
-    else if (failedUnit) workStatus = "failed";
+    else if (units[currentStage]?.status === "failed") workStatus = "failed";
+    else if (interruptedUnit || passedUnits.length > 0) workStatus = "paused";
   }
 
   const curIdx = STAGE_ORDER.indexOf(currentStage);
@@ -682,7 +685,9 @@ export function workspaceMetaToWorkItem(
           ? "全部 5 个阶段已完成交付"
           : workStatus === "running"
             ? `正在运行阶段 ${curIdx + 1}（${STAGES[curIdx].title}）`
-            : `当前阶段 ${curIdx + 1}（${STAGES[curIdx].title}）`,
+            : units[currentStage]?.status === "unavailable"
+              ? stageLabel(currentStage) + "检查未完成，可继续推进"
+              : `当前阶段 ${curIdx + 1}（${STAGES[curIdx].title}）`,
       open: workStatus === "running" || !(chatHist?.history?.length),
       live: workStatus === "running",
       logs: stepLogs,
@@ -700,9 +705,10 @@ export function workspaceMetaToWorkItem(
         .trim()
         .slice(0, 260)
     : undefined;
-  if (countdown && (countdown.state === "running" || countdown.state === "paused")) {
+  if (countdown && countdown.unit === currentStage && (!statusResp || pausedUnit === currentStage) &&
+      (countdown.state === "running" || countdown.state === "paused")) {
     messages = applyCountdownToMessages(messages, countdown, confirmSummary);
-  } else if (workStatus === "paused" && pausedUnit) {
+  } else if (workStatus === "paused" && pausedUnit && pausedUnit === currentStage) {
     const pIdx = STAGE_ORDER.indexOf(pausedUnit);
     messages.push({
       type: "confirm",
@@ -732,6 +738,7 @@ export function workspaceMetaToWorkItem(
     isDemo: false,
     discussionEpoch: chatHist?.epoch || null,
     discussionMemory: chatHist?.memory || "",
+    activeRunId: statusResp?.running ? statusResp.active_run_id || null : null,
     activeOpId: chatOp?.op_id || null,
     activeOpKind: chatOp?.kind || null,
     cache: metrics.cache,

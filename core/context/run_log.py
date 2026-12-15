@@ -164,6 +164,9 @@ def format_stream_event_for_log(role: str, ev: ParsedStreamEvent) -> tuple[str, 
     if ev.kind == "tool":
         if ev.error_message:
             return ("warn", f"tool:{ev.tool_name or 'unknown'}", f"[{role}] 工具异常: {ev.error_message}")
+        # The embedded CLI emits both scheduled and started for one tool call.
+        if (ev.raw.get("payload") or {}).get("kind") == "scheduled":
+            return None
         if ev.tool_name:
             return ("info", f"tool:{ev.tool_name}", f"[{role}] 调用工具 {ev.tool_name}")
         return None
@@ -179,11 +182,11 @@ def format_stream_event_for_log(role: str, ev: ParsedStreamEvent) -> tuple[str, 
         return ("info", "model_step", msg)
 
     if ev.kind == "compact":
-        pre = int(ev.compact_payload.get("preCompactTokenCount") or 0)
-        post = int(ev.compact_payload.get("postCompactTokenCount") or 0)
+        pre = int(ev.compact_payload.get("preTokens") or ev.compact_payload.get("preCompactTokenCount") or 0)
+        post = int(ev.compact_payload.get("postTokens") or ev.compact_payload.get("postCompactTokenCount") or 0)
         saved = max(0, pre - post) if pre and post else int(ev.compact_payload.get("tokensSaved") or 0)
         label = "动态小切" if ev.compact_kind == "live_cut" else "锚点硬压"
-        return ("ok", f"compact:{ev.compact_kind}", f"[{role}] {label}完成 · {pre:,} -> {post:,} (释放 {saved:,} tokens)")
+        return ("ok", f"compact:{ev.compact_kind}", f"[{role}] {label}完成 · 估算 {pre:,} -> {post:,} (释放 {saved:,} tokens)")
 
     if ev.kind == "compact_failed":
         return ("warn", "compact_failed", f"[{role}] 自动压缩失败 · 当前上下文 {ev.context_used or 0:,} tokens")

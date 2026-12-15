@@ -203,7 +203,7 @@ def _read_text(path):
     return raw.decode("utf-8", errors="replace")
 
 
-def _evidence(root, anchors):
+def _evidence(root, anchors, *, texts=None):
     if not isinstance(anchors, list) or not anchors:
         raise ValueError("Check needs source anchors")
     root = Path(root).resolve()
@@ -214,15 +214,20 @@ def _evidence(root, anchors):
         path = (root / name).resolve()
         if not path.is_relative_to(root) or not path.is_file():
             raise ValueError("Evidence file missing/outside project")
-        if path.suffix.lower() == ".pdf":
-            import pymupdf
-            with pymupdf.open(path) as document:
-                text = "\n".join(page.get_text() for page in document)
-        elif path.suffix.lower() in {".md", ".txt", ".tex", ".py", ".json", ".csv"}:
-            text = _read_text(path)
-        else:
-            raise ValueError("Use a text source anchor, not binary evidence")
-        if _norm(quote) not in _norm(text):
+        normalized = texts.get(path) if texts is not None else None
+        if normalized is None:
+            if path.suffix.lower() == ".pdf":
+                import pymupdf
+                with pymupdf.open(path) as document:
+                    text = "\n".join(page.get_text() for page in document)
+            elif path.suffix.lower() in {".md", ".txt", ".tex", ".py", ".json", ".csv"}:
+                text = _read_text(path)
+            else:
+                raise ValueError("Use a text source anchor, not binary evidence")
+            normalized = _norm(text)
+            if texts is not None:
+                texts[path] = normalized
+        if _norm(quote) not in normalized:
             raise ValueError(f"Evidence quote does not match source: {name}"
                              "（已按 NFC/空白折叠/全角标点比对，仍不匹配；多为改写而非原文）")
 
@@ -246,6 +251,7 @@ def task_contract_issues(root):
     if not isinstance(spec.get("requirements"), list) or not spec["requirements"]:
         return ["题意契约结构错误: requirements 必须是非空列表"]
     ids, issues = set(), []
+    texts = {}  # One invocation only. Every quote still has to match.
     fields = {"quantifier", "scope", "unit", "time_reference"}
     try:
         for requirement in spec["requirements"]:
@@ -273,8 +279,8 @@ def task_contract_issues(root):
                 issues.append(f"{key}: 题面锚点必须使用产物/原始数据/下的相对路径")
                 continue
             try:
-                _evidence(raw_dir, [dict(source, file=source_path.relative_to(raw_dir).as_posix())])
-                _evidence(root, [requirement.get("model_anchor") or {}])
+                _evidence(raw_dir, [dict(source, file=source_path.relative_to(raw_dir).as_posix())], texts=texts)
+                _evidence(root, [requirement.get("model_anchor") or {}], texts=texts)
             except (ValueError, KeyError, TypeError, OSError) as exc:
                 issues.append(f"{key}: {exc}")
                 continue

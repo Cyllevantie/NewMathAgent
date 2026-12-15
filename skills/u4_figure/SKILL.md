@@ -44,3 +44,8 @@
 
 - 公共纪律：`skills/_references/stage_discipline.md`
 - 绘图辅助库：`core/figures/plot_utils.py`、`core/figures/templates.json`、`core/figures/recipes.json`
+
+## 回合边界
+
+- 沿用内容未变且已验收的图件与记录。返修只重绘受影响的图，并在实际修改后核验。禁止反复渲染或送审同一版本。
+- 退出码 2 时停止对相同图的轮询，报告待核验图号和原因。登记与引用就绪后交回编排器，勿重复整套巡检。

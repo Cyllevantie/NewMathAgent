@@ -226,6 +226,7 @@ def test_zcode_runner_two_turn_resume_real_process(tmp_path: Path) -> None:
         )
         assert turn1.exit_code == 0, turn1.stderr_tail
         assert turn1.session_id
+        assert not list(home_dir.rglob("provider_config.json"))
         assert "Turn 1 acknowledged." in turn1.response_text
 
         turn2 = runner.resume_turn(

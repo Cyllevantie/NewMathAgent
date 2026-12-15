@@ -7,16 +7,14 @@ from typing import Any
 
 import mcp.types as types
 
-from core.figures.checker import contest_page_width, inspect_figure
-from core.figures.figure_match import rank_recipes, rank_templates
-from core.figures.html_export import export_html_to_pdf
-from core.figures.vision_client import make_vision_callback
 from core.mcp_bridge.protocol import ToolSpec, image_and_json_result, json_result
 from core.mcp_bridge.server import MCPBridgeContext
 
 
 def handle_pick_figure_template(_ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
     """Score and return top HTML+KaTeX diagram templates and matching Matplotlib chart recipes."""
+    from core.figures.figure_match import rank_recipes, rank_templates
+
     scene = str(args.get("scene") or "")
     section = str(args.get("section") or "")
     keywords = str(args.get("keywords") or "")
@@ -53,6 +51,9 @@ def _resolve_work_path(ctx: MCPBridgeContext, raw_path: str) -> Path:
 def handle_render_html_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
     """Export an HTML diagram file (or built-in template_id) to vector PDF and PNG preview."""
     import re
+
+    from core.figures.checker import contest_page_width
+    from core.figures.html_export import export_html_to_pdf
 
     out_rel = str(args.get("out_pdf") or "").strip()
     if not out_rel:
@@ -114,6 +115,9 @@ def handle_check_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.Ca
     src_path: Path | None = None
     if src_rel:
         src_path = _resolve_work_path(ctx, src_rel)
+
+    from core.figures.checker import inspect_figure
+    from core.figures.vision_client import make_vision_callback
 
     use_vision = bool(args.get("use_vision", True))
     vision_fn = make_vision_callback(mode="figure", app_paths=ctx.app_paths) if use_vision else None

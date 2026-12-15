@@ -100,7 +100,9 @@ def _record_check(handler):
             result = handler(ctx, args)
         except Exception as exc:
             result = {"ok": False, "error": str(exc), "verified": False}
-        if eq_id:
+        # U3 rechecks its implementation against a protected U2 ledger. Even
+        # refreshing a timestamp here would cause the upstream guard to reject it.
+        if eq_id and ctx.unit.upper() == "U2":
             _stamp_derivation_index(ctx, eq_id, name, {"inputs": args, "verified": False, **result})
         return result
     return run
@@ -401,7 +403,7 @@ def get_tool_specs() -> list[ToolSpec]:
     return [
         ToolSpec(
             name="verify_derivation",
-            description="Verify symbolic equation equivalence or differentiation via SymPy and stamp DERIVATION_INDEX.",
+            description="Verify symbolic equation equivalence or differentiation via SymPy. Only U2 records verification in DERIVATION_INDEX.",
             input_schema={
                 "type": "object",
                 "properties": {

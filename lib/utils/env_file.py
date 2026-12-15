@@ -85,6 +85,8 @@ def restrict_secret_file_permissions(path: Path) -> None:
             ["icacls", str(path), "/inheritance:r", "/grant:r", f"{principal}:(R,W)"],
             capture_output=True,
             text=True,
+            encoding="oem",
+            errors="replace",
             check=False,
             timeout=10,
         )

@@ -219,8 +219,8 @@ def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
         if step.event_kind == "compact_live_cut":
             live_cut_count += 1
             live_cut_saved += step.tokens_saved
-            if step.post_tokens > 0:
-                latest_context_used = step.post_tokens
+            # The live-cut estimate excludes parts of the provider request.
+            latest_context_used = step.context_used or step.post_tokens
             continue
         if step.event_kind == "compact_hard":
             hard_compact_count += 1
@@ -432,7 +432,10 @@ class TelemetryStore:
                         tokens_saved=int(p.get("tokensSaved") or 0),
                         floor_index=p.get("floorIndex") if isinstance(p.get("floorIndex"), int) else None,
                         shadow_file=str(p.get("shadowFile") or ""),
-                        context_used=int(p.get("postTokens") or 0),
+                        context_used=(
+                            context_by_session.get(event.session_id, 0)
+                            if event.compact_kind == "live_cut" else int(p.get("postTokens") or 0)
+                        ),
                         hard_threshold=int(p.get("threshold") or hard_threshold),
                         physical_window=physical_window,
                     )

@@ -414,6 +414,15 @@ def check_html_pdf(root: Path) -> int:
     return _emit("html_pdf_check", "PASS" if not issues else "FAIL", issues)
 
 
+def pending_figure_reviews(root: Path) -> list[str]:
+    """List requested reviews that did not finish, excluding explicit manual acceptance."""
+    return [
+        str(row.get("fig_id") or row.get("pdf_path") or "unknown") for row in _registry_entries(root)
+        if row.get("vision_status") == "unavailable" and row.get("manual_reviewed") is not True
+        and row.get("mechanical_passed") is not False
+    ]
+
+
 def check_figure_pdf_quality(root: Path) -> int:
     """Verify every figure PDF meets printed >=8pt typography and boundary rules at contest page width."""
     fig_dir = root / "figures"
@@ -425,12 +434,16 @@ def check_figure_pdf_quality(root: Path) -> int:
 
     width_mm = _page_width_mm(root)
     width_by_name: dict[str, float] = {}
+    issues: list[str] = []
     for entry in _registry_entries(root):
         rel = str(entry.get("pdf_path") or "")
         if rel and entry.get("width_mm"):
             width_by_name[Path(rel).name] = float(entry["width_mm"])
+        if entry.get("vision_status") in ("failed", "cached_fail"):
+            issues.append(f"{entry.get('fig_id') or rel} 视觉检查未通过，请按已有结论修图后复核。")
+        elif entry.get("mechanical_passed") is False:
+            issues.append(f"{entry.get('fig_id') or rel} 单图机检未通过，请修正后重新核验。")
 
-    issues: list[str] = []
     for pdf_path in pdfs:
         meta_w = read_pdf_figure_metadata(pdf_path).get("placed_width_mm")
         placed = (
@@ -440,6 +453,9 @@ def check_figure_pdf_quality(root: Path) -> int:
         )
         issues.extend(_inspect_pdf_geometry(pdf_path, placed, check_overlap=False))
 
+    pending = pending_figure_reviews(root)
+    if pending:
+        issues.append("[CHECK_UNAVAILABLE] 尚待视觉核验或人工复核：" + "、".join(pending))
     if any("[CHECK_UNAVAILABLE]" in x for x in issues):
         return _emit("figure_pdf_quality_check", "UNVERIFIED", issues)
     return _emit("figure_pdf_quality_check", "PASS" if not issues else "FAIL", issues, checked=len(pdfs))

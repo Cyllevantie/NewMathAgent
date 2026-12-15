@@ -508,7 +508,7 @@ def read_workspace_logs(project_id: str, ws: WorkspacePaths, *, after_seq: int =
                 lvl = "info"
             elif s.event_kind in ("compact_live_cut", "compact_hard"):
                 label = "动态小切" if s.event_kind == "compact_live_cut" else "锚点硬压"
-                msg = f"[{s.role}] {label} · 释放 {s.tokens_saved:,} tokens ({s.pre_tokens:,} -> {s.post_tokens:,})"
+                msg = f"[{s.role}] {label} · 估算释放 {s.tokens_saved:,} tokens ({s.pre_tokens:,} -> {s.post_tokens:,})"
                 lvl = "ok"
             else:
                 msg = f"[{s.role}] 事件 {s.event_kind}"

@@ -20,6 +20,7 @@ export function NewSessionView() {
     setNewConfirmMode,
     openDirPicker,
     startNewModeling,
+    showToast,
   } = useStudio();
 
   const folderInputRef = useRef<HTMLInputElement>(null);
@@ -102,6 +103,11 @@ export function NewSessionView() {
               onDrop={(e) => {
                 e.preventDefault();
                 setDragOver(false);
+                const items = Array.from(e.dataTransfer.items);
+                if (items.some((it) => it.webkitGetAsEntry?.()?.isDirectory)) {
+                  showToast("拖入的内容包含文件夹。请用“选择文件夹”上传整个目录，或单独拖入文件。");
+                  return;
+                }
                 if (e.dataTransfer.files?.length) acceptFiles(e.dataTransfer.files, true);
               }}
             >

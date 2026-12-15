@@ -7,13 +7,14 @@ import json
 import os
 import re
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 
 from core.contracts.schemas import LiteratureEntry
 from core.mcp_bridge.protocol import ToolSpec
 from core.mcp_bridge.server import MCPBridgeContext
+from core.workspace.citation_versions import publish_verified_append
 from lib.utils.atomic_write import atomic_write_json
 from lib.utils.env_file import read_env_value
 
@@ -70,7 +71,8 @@ def _is_retracted_crossref(item: dict[str, Any]) -> bool:
     rel = item.get("relation")
     if isinstance(rel, dict) and ("is-retracted-by" in rel or "has-retraction" in rel):
         return True
-    title = " ".join(str(x) for x in (item.get("title") or [])).lower()
+    titles = item.get("title") or []
+    title = (" ".join(str(x) for x in titles) if isinstance(titles, list) else str(titles)).strip().lower()
     return title.startswith("retracted:") or title.startswith("retraction:")
 
 
@@ -100,24 +102,85 @@ def _resolve_aminer_key(ctx: MCPBridgeContext) -> str:
     return read_env_value("AMINER_API_KEY", ctx.app_paths.env_file, fallback_environ=False)
 
 
-def _http_get_json(
-    url: str,
-    params: dict[str, Any] | None = None,
-    client: httpx.Client | None = None,
-    extra_headers: dict[str, str] | None = None,
-) -> tuple[int, Any]:
+class _SourceError(Exception):
+    def __init__(self, reason: str, retry_after: int = 0) -> None:
+        self.reason = reason
+        self.retry_after = retry_after
+        super().__init__(reason)
+
+
+def _http_get_json(ctx: MCPBridgeContext, url: str, *, params: dict[str, Any] | None = None,
+                   client: httpx.Client | None = None, extra_headers: dict[str, str] | None = None) -> dict:
+    """One request per attempt. Respect a failing source across queries, including DOI validation."""
     headers = {"User-Agent": "NewMathAgent/2.0 (academic-citation-verification)", "Accept": "application/json"}
     if extra_headers:
         headers.update(extra_headers)
-    if client is not None:
-        resp = client.get(url, params=params, headers=headers)
-        return resp.status_code, (resp.json() if resp.status_code == 200 else {})
-    with httpx.Client(timeout=HTTP_TIMEOUT_S, follow_redirects=True) as own:
-        resp = own.get(url, params=params, headers=headers)
-        return resp.status_code, (resp.json() if resp.status_code == 200 else {})
+    source = (urlsplit(url).hostname, client, hash(headers.get("Authorization", "")))
+    # Check cooldown after acquiring this source, so parallel synonyms cannot race a 429.
+    with ctx.lock_for("academic:" + str(source[0])):
+        remaining, reason = ctx.read_memo.paused(source)
+        if remaining:
+            raise _SourceError(reason, remaining)
+
+        def pause(reason: str, seconds: int) -> None:
+            ctx.read_memo.cool_down(source, seconds, reason)
+            raise _SourceError(reason, seconds)
+
+        try:
+            if client is not None:
+                resp = client.get(url, params=params, headers=headers)
+            else:
+                with httpx.Client(timeout=HTTP_TIMEOUT_S, follow_redirects=True) as own:
+                    resp = own.get(url, params=params, headers=headers)
+            if resp.status_code != 200:
+                code = resp.status_code
+                if code in (401, 403, 429) or code >= 500:
+                    seconds = 60 if code in (401, 403, 429) else 15
+                    retry = resp.headers.get("retry-after", "").strip()
+                    if retry.isdigit() and len(retry) <= 9:
+                        seconds = max(seconds, int(retry))
+                    pause(f"HTTP {code}", seconds)
+                raise _SourceError(f"HTTP {code}")
+            data = resp.json()
+            if not isinstance(data, dict):
+                raise ValueError
+            return data
+        except httpx.HTTPError as exc:
+            pause(type(exc).__name__, 15)
+        except ValueError:
+            pause("invalid_json", 15)
+
+
+def _doi(value: Any) -> str:
+    return re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", "", str(value or "").strip().lower()).strip()
+
+
+def _title(value: Any) -> str:
+    return re.sub(r"[\W_]+", "", str(value or "").casefold())
+
+
+def _identity(rec: dict) -> str:
+    return _doi(rec.get("doi")) or _title(rec.get("title"))
+
+
+def _ledger(ctx: MCPBridgeContext) -> dict:
+    path = ctx.ws.literature_ledger_json
+    if not path.is_file():
+        return {"schema_version": 1, "entries": []}
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if (not isinstance(data, dict) or not isinstance(data.get("entries"), list)
+            or not all(isinstance(row, dict) for row in data["entries"])):
+        raise ValueError("invalid literature ledger")
+    return data
+
+
+def _unavailable(error: _SourceError) -> dict:
+    return {"ok": False, "status": "unavailable", "error": error.reason, "retry_after_s": error.retry_after,
+            "hint": "服务未返回可核验结果。保留已有记录，暂停本轮重试，不得将其视为查无文献。"}
 
 
 def _search_aminer(
+    ctx: MCPBridgeContext,
     query: str,
     *,
     limit: int,
@@ -125,19 +188,17 @@ def _search_aminer(
     api_key: str,
     http_client: httpx.Client | None = None,
 ) -> list[dict[str, Any]]:
-    code, data = _http_get_json(
-        AMINER_SEARCH_URL,
+    data = _http_get_json(
+        ctx, AMINER_SEARCH_URL,
         params={"title": query, "page": 0, "size": limit},
         client=http_client,
         extra_headers={"Authorization": api_key},
     )
-    if code != 200 or not isinstance(data, dict):
-        return []
     raw_items = data.get("data")
     if isinstance(raw_items, dict):
         raw_items = raw_items.get("items") or raw_items.get("list") or []
     if not isinstance(raw_items, list):
-        return []
+        raise ValueError
     out: list[dict[str, Any]] = []
     for item in raw_items:
         if not isinstance(item, dict):
@@ -181,224 +242,233 @@ def _search_aminer(
     return out
 
 
-def handle_search_papers(
-    ctx: MCPBridgeContext,
-    args: dict[str, Any],
-    *,
-    http_client: httpx.Client | None = None,
-) -> dict[str, Any]:
-    """Query Crossref, Semantic Scholar, and DBLP and return deduplicated academic paper candidates."""
-    query = str(args.get("query") or "").strip()
+def _candidates(ctx: MCPBridgeContext, source: str, query: str, limit: int, year: int | None,
+                aminer_key: str, client: httpx.Client | None) -> list[dict]:
+    if source == "aminer":
+        return _search_aminer(ctx, query, limit=limit, year_from=year, api_key=aminer_key, http_client=client)
+    if source == "crossref":
+        params: dict[str, Any] = {"query": query, "rows": limit}
+        if year is not None:
+            params["filter"] = f"from-pub-date:{year}"
+        data = _http_get_json(ctx, CROSSREF_WORKS_URL, params=params, client=client)
+        items = data["message"]["items"]
+        if not isinstance(items, list):
+            raise ValueError
+        return [_format_crossref_item(item) for item in items if isinstance(item, dict)]
+    if source == "semantic_scholar":
+        params = {"query": query, "limit": limit, "fields": "title,authors,year,venue,externalIds,url"}
+        data = _http_get_json(ctx, SEMANTIC_SCHOLAR_URL, params=params, client=client)
+        items = data["data"]
+        if not isinstance(items, list):
+            raise ValueError
+        return [
+            {"title": str(item.get("title") or "").strip(),
+             "authors": [str(a["name"]) for a in item.get("authors") or [] if isinstance(a, dict) and a.get("name")][:8],
+             "year": item.get("year"), "venue": str(item.get("venue") or ""),
+             "doi": str((item.get("externalIds") or {}).get("DOI") or ""), "url": str(item.get("url") or ""),
+             "lang": _detect_lang(str(item.get("title") or "")), "source": source, "retracted": False}
+            for item in items if isinstance(item, dict)
+        ]
+    data = _http_get_json(ctx, DBLP_SEARCH_URL, params={"q": query, "format": "json", "h": limit}, client=client)
+    hits = data["result"]["hits"].get("hit") or []
+    out = []
+    for hit in hits:
+        info = hit.get("info") if isinstance(hit, dict) else None
+        if not isinstance(info, dict):
+            continue
+        title = str(info.get("title") or "").strip().rstrip(".")
+        authors = (info.get("authors") or {}).get("author") or []
+        if isinstance(authors, dict):
+            authors = [authors]
+        yr = str(info.get("year") or "")
+        out.append({
+            "title": title, "authors": [str(a.get("text") if isinstance(a, dict) else a) for a in authors][:8],
+            "year": int(yr) if yr.isdigit() else None, "venue": str(info.get("venue") or ""),
+            "doi": str(info.get("doi") or ""), "url": str(info.get("ee") or info.get("url") or ""),
+            "lang": _detect_lang(title), "source": source, "retracted": False,
+        })
+    return out
+
+
+def _search(ctx: MCPBridgeContext, query: str, limit: int, year: int | None, key: str,
+            client: httpx.Client | None) -> dict:
+    papers: list[dict] = []
+    seen, titles, blocked = set(), set(), set()
+    tried: list[str] = []
+    failures = {}
+    sources = (["aminer"] if key else []) + ["crossref", "semantic_scholar", "dblp"]
+    for source in sources:
+        tried.append(source)
+        try:
+            candidates = _candidates(ctx, source, query, limit, year, key, client)
+        except _SourceError as exc:
+            failures[source] = {"reason": exc.reason, "retry_after_s": exc.retry_after}
+            continue
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError):
+            failures[source] = {"reason": "invalid_response"}
+            continue
+        for rec in candidates:
+            identifier = _identity(rec)
+            title = _title(rec["title"])
+            if rec["retracted"]:
+                blocked.add(identifier)
+                continue
+            if (not title or identifier in blocked or identifier in seen or title in titles
+                    or (year and isinstance(rec.get("year"), int) and rec["year"] < year)):
+                continue
+            seen.add(identifier)
+            titles.add(title)
+            papers.append(rec)
+            if len(papers) >= limit:
+                break
+        if len(papers) >= limit:
+            break
+    result = {"sources_tried": tried, "source_errors": failures, "count": len(papers), "papers": papers}
+    if not papers and failures:
+        result.update(ok=False, status="unavailable", error="No usable matches while academic sources were unavailable.",
+                      hint="检索未完整执行，保留待查关键词和已验真文献。请勿轮换近义词重试同一故障源。")
+    else:
+        result.update(ok=True, status="partial" if failures else "ok" if papers else "empty")
+    return result
+
+
+def handle_search_papers(ctx: MCPBridgeContext, args: dict[str, Any], *,
+                         http_client: httpx.Client | None = None) -> dict[str, Any]:
+    """Retrieve, deduplicate and report candidate progress, separately from verified citations."""
+    query = " ".join(str(args.get("query") or "").split())
     if not query:
         return {"ok": False, "error": "query is required."}
     limit = max(1, min(int(args.get("limit") or 8), 20))
-    year_from = args.get("year_from")
-    results: list[dict[str, Any]] = []
-    sources_tried: list[str] = []
-
-    # 0. Optional AMiner Chinese academic channel when AMINER_API_KEY is configured.
-    aminer_key = _resolve_aminer_key(ctx)
-    if aminer_key and (_detect_lang(query) == "zh" or str(args.get("source") or "").lower() == "aminer"):
-        try:
-            sources_tried.append("aminer")
-            results.extend(
-                _search_aminer(
-                    query,
-                    limit=limit,
-                    year_from=year_from if isinstance(year_from, int) else None,
-                    api_key=aminer_key,
-                    http_client=http_client,
-                )
-            )
-        except Exception:
-            pass
-
-    # 1. Crossref
+    year = args.get("year_from") if isinstance(args.get("year_from"), int) else None
+    use_aminer = _detect_lang(query) == "zh" or str(args.get("source") or "").lower() == "aminer"
+    key = _resolve_aminer_key(ctx) if use_aminer else ""
+    result, cached = ctx.read_memo.get(
+        ("papers", query.casefold(), year, limit, hash(key), http_client),
+        lambda: _search(ctx, query, limit, year, key, http_client),
+        lambda value: 10 if value["source_errors"] else 300 if value["papers"] else 60,
+    )
+    result.update(query=query, cached=cached)
+    if not result["ok"]:
+        return result
     try:
-        sources_tried.append("crossref")
-        params: dict[str, Any] = {"query": query, "rows": limit}
-        if isinstance(year_from, int):
-            params["filter"] = f"from-pub-date:{year_from}"
-        code, data = _http_get_json(CROSSREF_WORKS_URL, params=params, client=http_client)
-        if code == 200:
-            for item in (data.get("message") or {}).get("items") or []:
-                if isinstance(item, dict):
-                    rec = _format_crossref_item(item)
-                    if rec["title"] and not rec["retracted"]:
-                        results.append(rec)
-    except Exception:
-        pass
-
-    # 2. Semantic Scholar fallback/enrichment
-    if len(results) < limit:
-        try:
-            sources_tried.append("semantic_scholar")
-            params = {"query": query, "limit": limit, "fields": "title,authors,year,venue,externalIds,url"}
-            code, data = _http_get_json(SEMANTIC_SCHOLAR_URL, params=params, client=http_client)
-            if code == 200:
-                for item in data.get("data") or []:
-                    if not isinstance(item, dict):
-                        continue
-                    yr = item.get("year")
-                    if isinstance(year_from, int) and isinstance(yr, int) and yr < year_from:
-                        continue
-                    ext = item.get("externalIds") or {}
-                    title = str(item.get("title") or "").strip()
-                    if not title:
-                        continue
-                    results.append(
-                        {
-                            "title": title,
-                            "authors": [str(a.get("name") or "") for a in (item.get("authors") or []) if a.get("name")][:8],
-                            "year": yr,
-                            "venue": str(item.get("venue") or ""),
-                            "doi": str(ext.get("DOI") or ""),
-                            "url": str(item.get("url") or ""),
-                            "lang": _detect_lang(title),
-                            "source": "semantic_scholar",
-                            "retracted": False,
-                        }
-                    )
-        except Exception:
-            pass
-
-    # 3. DBLP fallback
-    if len(results) < limit:
-        try:
-            sources_tried.append("dblp")
-            code, data = _http_get_json(DBLP_SEARCH_URL, params={"q": query, "format": "json", "h": limit}, client=http_client)
-            if code == 200:
-                hits = ((data.get("result") or {}).get("hits") or {}).get("hit") or []
-                for h in hits:
-                    info = h.get("info") if isinstance(h, dict) else None
-                    if not isinstance(info, dict):
-                        continue
-                    title = str(info.get("title") or "").strip().rstrip(".")
-                    yr_raw = info.get("year")
-                    yr = int(yr_raw) if str(yr_raw or "").isdigit() else None
-                    if isinstance(year_from, int) and yr is not None and yr < year_from:
-                        continue
-                    raw_auth = (info.get("authors") or {}).get("author") or []
-                    if isinstance(raw_auth, dict):
-                        raw_auth = [raw_auth]
-                    authors = [str(a.get("text") if isinstance(a, dict) else a) for a in raw_auth][:8]
-                    if title:
-                        results.append(
-                            {
-                                "title": title,
-                                "authors": authors,
-                                "year": yr,
-                                "venue": str(info.get("venue") or ""),
-                                "doi": str(info.get("doi") or ""),
-                                "url": str(info.get("ee") or info.get("url") or ""),
-                                "lang": _detect_lang(title),
-                                "source": "dblp",
-                                "retracted": False,
-                            }
-                        )
-        except Exception:
-            pass
-
-    # Deduplicate by normalized DOI or lowercase title.
-    deduped: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    for rec in results:
-        key = (rec["doi"].lower() if rec["doi"] else rec["title"].lower())
-        if key in seen:
-            continue
-        seen.add(key)
-        deduped.append(rec)
-        if len(deduped) >= limit:
-            break
-
-    return {"ok": True, "query": query, "sources_tried": sources_tried, "count": len(deduped), "papers": deduped}
+        known = {_identity(r) for r in _ledger(ctx)["entries"] if r.get("verified") is True and not r.get("retracted")}
+    except (ValueError, OSError):
+        known = set()
+        result["ledger_warning"] = "台账不可读取，请修复原文件。"
+    with ctx.lock_for("candidate_history"):
+        seen = ctx.seen_papers | known
+        fresh = [p for p in result["papers"] if _identity(p) not in seen]
+        ctx.seen_papers.update(_identity(p) for p in fresh)
+        result.update(new_candidates=len(fresh), seen_candidates=len(ctx.seen_papers), verified_count=len(known))
+    if len(known) >= 8:
+        result["hint"] = "已登记至少 8 篇。核对相关性与语言覆盖，仅补具体缺口，勿按关键词重复扫库。"
+    elif not fresh:
+        result["hint"] = "本次没有新增候选。优先验真已有候选，缺口仍在时再换检索方向。"
+    elif result["seen_candidates"] >= 20:
+        result["hint"] = "候选已足够初筛，先对照题目筛选并逐条 register_citation 验真。"
+    return result
 
 
-def handle_register_citation(
-    ctx: MCPBridgeContext,
-    args: dict[str, Any],
-    *,
-    http_client: httpx.Client | None = None,
-) -> dict[str, Any]:
-    """Verify a DOI or bibliographic query via Crossref, reject fake/retracted items, and write LITERATURE_LEDGER.json."""
+def _verify(ctx: MCPBridgeContext, doi: str, query: str, client: httpx.Client | None) -> dict:
+    try:
+        if doi:
+            data = _http_get_json(ctx, f"{CROSSREF_WORKS_URL}/{quote(doi, safe='')}", client=client)
+            item = data["message"]
+        else:
+            data = _http_get_json(ctx, CROSSREF_WORKS_URL, params={"query.bibliographic": query, "rows": 1}, client=client)
+            items = data["message"]["items"]
+            if not isinstance(items, list):
+                raise ValueError
+            if not items:
+                return {"ok": False, "status": "not_found", "error": "No bibliographic match."}
+            item = items[0]
+        rec = _format_crossref_item(item)
+    except _SourceError as exc:
+        if exc.reason in ("HTTP 404", "HTTP 410"):
+            return {"ok": False, "status": "not_found", "error": "No Crossref match. Correct the DOI before retrying."}
+        return _unavailable(exc)
+    except (KeyError, AttributeError, TypeError, IndexError, ValueError):
+        return _unavailable(_SourceError("invalid_response"))
+    if rec["retracted"]:
+        return {"ok": False, "status": "retracted", "retracted": True, "error": "Rejected retracted publication."}
+    if not rec["title"] or doi and _doi(rec["doi"]) != doi:
+        return {"ok": False, "status": "mismatch", "error": "Crossref title missing or DOI mismatch."}
+    title = _title(rec["title"])
+    if not doi and (not title or title != _title(query)):
+        return {"ok": False, "status": "mismatch",
+                "error": "First search result is not an exact title match. Check the title and use its DOI."}
+    return {"ok": True, "record": rec}
+
+
+def handle_register_citation(ctx: MCPBridgeContext, args: dict[str, Any], *,
+                             http_client: httpx.Client | None = None) -> dict[str, Any]:
+    """Independently verify a candidate, then upsert it without changing an existing reference's identity."""
     cite_key = str(args.get("cite_key") or "").strip()
-    doi = str(args.get("doi") or "").strip()
-    query = str(args.get("query") or "").strip()
-    summary = str(args.get("summary") or "").strip()
-    if not cite_key or not re.fullmatch(r"[A-Za-z0-9_:\-]+", cite_key):
+    doi = _doi(args.get("doi"))
+    query = " ".join(str(args.get("query") or "").split())
+    if not re.fullmatch(r"[A-Za-z0-9_:\-]+", cite_key):
         return {"ok": False, "error": f"Invalid cite_key: {cite_key!r}"}
     if not doi and not query:
         return {"ok": False, "error": "Either doi or query must be provided to verify a citation."}
 
-    verified_rec: dict[str, Any] | None = None
-    try:
-        if doi:
-            url = f"{CROSSREF_WORKS_URL}/{quote(doi, safe='')}"
-            code, data = _http_get_json(url, client=http_client)
-            if code != 200 or not isinstance(data.get("message"), dict):
-                return {"ok": False, "verified": False, "error": f"DOI not found or unverifiable: {doi}"}
-            verified_rec = _format_crossref_item(data["message"])
-        else:
-            code, data = _http_get_json(CROSSREF_WORKS_URL, params={"query.bibliographic": query, "rows": 1}, client=http_client)
-            items = (data.get("message") or {}).get("items") or [] if code == 200 else []
-            if not items or not isinstance(items[0], dict):
-                return {"ok": False, "verified": False, "error": f"No verifiable Crossref match for query: {query}"}
-            verified_rec = _format_crossref_item(items[0])
-    except Exception as exc:
-        return {"ok": False, "verified": False, "error": f"Verification network error: {exc}"}
-
-    if verified_rec["retracted"]:
-        return {
-            "ok": False,
-            "verified": False,
-            "retracted": True,
-            "error": f"Rejected retracted publication: {verified_rec['title']}",
-        }
-
-    lang_override = str(args.get("lang") or "").strip().lower()
-    lang = lang_override if lang_override in ("zh", "en", "other") else verified_rec["lang"]
-    entry = LiteratureEntry(
-        cite_key=cite_key,
-        title=verified_rec["title"],
-        authors=verified_rec["authors"],
-        year=verified_rec["year"],
-        venue=verified_rec["venue"],
-        doi=verified_rec["doi"] or doi,
-        url=verified_rec["url"],
-        lang=lang,  # type: ignore[arg-type]
-        source=verified_rec["source"],
-        verified=True,
-        retracted=False,
-        summary=summary,
+    result, cached = ctx.read_memo.get(
+        ("doi" if doi else "title", doi or query.casefold(), http_client),
+        lambda: _verify(ctx, doi, query, http_client),
+        lambda val: 10 if val.get("status") == "unavailable" else 300,
     )
-    bibtex, bibitem = _build_bibtex_and_bibitem(entry)
-    entry = entry.model_copy(update={"bibtex": bibtex, "bibitem": bibitem})
-
-    ledger_path = ctx.ws.literature_ledger_json
-    ledger: dict[str, Any] = {"schema_version": 1, "entries": []}
-    if ledger_path.is_file():
+    if not result["ok"]:
+        return {**result, "verified": False, "cached": cached}
+    verified = result["record"]
+    with ctx.lock_for("citation_commit"):
         try:
-            loaded = json.loads(ledger_path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict) and isinstance(loaded.get("entries"), list):
-                ledger = loaded
+            ledger = _ledger(ctx)
         except (OSError, ValueError):
-            pass
+            return {"ok": False, "verified": False, "status": "invalid_ledger",
+                    "error": "Existing LITERATURE_LEDGER.json is unreadable. Original file preserved."}
+        entries = ledger["entries"]
+        existing = next((r for r in entries if r.get("cite_key") == cite_key), None)
+        duplicate = next((r for r in entries if _identity(r) == _identity(verified)), None)
+        if existing is not None and existing is not duplicate:
+            return {"ok": False, "verified": False, "status": "key_conflict",
+                    "error": "cite_key already identifies a different paper. Choose a new key."}
+        if duplicate is not None and existing is None:
+            if (not duplicate.get("cite_key") or duplicate.get("verified") is not True or duplicate.get("retracted")
+                    or _title(duplicate.get("title")) != _title(verified["title"])):
+                return {"ok": False, "verified": False, "status": "key_conflict",
+                        "error": "Existing record needs verification with its original cite_key."}
+            return _registered(entries, duplicate, cached=cached, reused=True,
+                               hint=f"该文献已登记，请引用已有键 {duplicate['cite_key']}。")
+        previous = existing or {}
+        lang = str(args.get("lang") or previous.get("lang") or "").strip().lower()
+        entry = LiteratureEntry(
+            cite_key=cite_key, title=verified["title"], authors=verified["authors"], year=verified["year"],
+            venue=verified["venue"], doi=verified["doi"], url=verified["url"],
+            lang=lang if lang in ("zh", "en", "other") else verified["lang"],
+            source=verified["source"], verified=True, retracted=False,
+            summary=str(args.get("summary") or previous.get("summary") or "").strip(),
+        )
+        bibtex, bibitem = _build_bibtex_and_bibitem(entry)
+        row = {**previous, **entry.model_dump(mode="json"), "bibtex": bibtex, "bibitem": bibitem}
+        if previous != row:
+            if existing is None:
+                entries.append(row)
+            else:
+                entries[entries.index(existing)] = row
+            if ctx.unit == "U5" and existing is None:
+                publish_verified_append(ctx.ws, ledger)
+            else:
+                atomic_write_json(ctx.ws.literature_ledger_json, ledger)
+        return _registered(entries, row, cached=cached, reused=previous == row)
 
-    entries = [e for e in ledger["entries"] if isinstance(e, dict) and e.get("cite_key") != cite_key]
-    entries.append(entry.model_dump(mode="json"))
-    ledger["entries"] = entries
-    atomic_write_json(ledger_path, ledger)
 
-    zh_count = sum(1 for e in entries if e.get("lang") == "zh")
-    en_count = sum(1 for e in entries if e.get("lang") == "en")
+def _registered(entries: list[dict], row: dict, *, cached: bool, reused: bool, hint: str = "") -> dict:
+    verified = {_identity(e): e for e in entries if e.get("verified") is True and not e.get("retracted")}
     return {
-        "ok": True,
-        "verified": True,
-        "entry": entry.model_dump(mode="json"),
-        "bibitem": bibitem,
-        "total_count": len(entries),
-        "zh_count": zh_count,
-        "en_count": en_count,
+        "ok": True, "verified": True, "cached": cached, "reused": reused, "entry": row, "bibitem": row.get("bibitem", ""),
+        "total_count": len(verified),
+        "zh_count": sum(1 for e in verified.values() if e.get("lang") == "zh"),
+        "en_count": sum(1 for e in verified.values() if e.get("lang") == "en"),
+        "hint": hint or ("达到初筛目标，核对题意与语言覆盖后交回，避免为凑数反复检索。" if len(verified) >= 8 else ""),
     }
 
 
@@ -452,81 +522,68 @@ def _validate_public_http_url(url: str, *, resolve_dns: bool) -> str | None:
     return None
 
 
-def handle_web_read(
-    _ctx: MCPBridgeContext,
-    args: dict[str, Any],
-    *,
-    http_client: httpx.Client | None = None,
-) -> dict[str, Any]:
-    """Fetch a public HTTP(S) page as clean text with SSRF checks, byte caps, and bounded slicing."""
+def _page(url: str, client: httpx.Client | None) -> dict:
+    from contextlib import nullcontext
     from urllib.parse import urljoin
 
-    url = str(args.get("url") or "").strip()
-    if not (url.startswith("http://") or url.startswith("https://")):
-        return {"ok": False, "error": "url must start with http:// or https://"}
-    err = _validate_public_http_url(url, resolve_dns=(http_client is None))
-    if err:
-        return {"ok": False, "error": err}
+    headers = {"User-Agent": "NewMathAgent/2.0"}
+    try:
+        with (nullcontext(client) if client is not None else httpx.Client(timeout=HTTP_TIMEOUT_S)) as http:
+            current = url
+            for hop in range(_MAX_WEB_REDIRECTS + 1):
+                error = _validate_public_http_url(current, resolve_dns=client is None)
+                if error:
+                    return {"ok": False, "error": error}
+                with http.stream("GET", current, headers=headers, follow_redirects=False) as resp:
+                    if resp.status_code in (301, 302, 303, 307, 308):
+                        location = resp.headers.get("location")
+                        if not location or hop == _MAX_WEB_REDIRECTS:
+                            return {"ok": False, "error": "Too many or invalid redirects"}
+                        current = urljoin(current, location)
+                        continue
+                    if resp.status_code >= 400:
+                        return {"ok": False, "error": f"HTTP {resp.status_code}"}
+                    buf = bytearray()
+                    for chunk in resp.iter_bytes(chunk_size=16_384):
+                        buf.extend(chunk[:_MAX_WEB_READ_BYTES + 1 - len(buf)])
+                        if len(buf) > _MAX_WEB_READ_BYTES:
+                            break
+                    raw = buf[:_MAX_WEB_READ_BYTES].decode(resp.encoding or "utf-8", errors="replace")
+                    text = re.sub(r"\s+", " ", html.unescape(_TAG_RE.sub(" ", raw))).strip()
+                    return {"ok": True, "text": text, "truncated": len(buf) > _MAX_WEB_READ_BYTES}
+    except (httpx.HTTPError, LookupError, ValueError, OSError) as exc:
+        return {"ok": False, "error": f"Request failed: {type(exc).__name__}"}
+    return {"ok": False, "error": "Invalid redirect"}
 
+
+def handle_web_read(_ctx: MCPBridgeContext, args: dict[str, Any], *,
+                    http_client: httpx.Client | None = None) -> dict[str, Any]:
+    """Fetch once for paginated reading, keeping URL validation and the byte cap on every network hop."""
+    url = str(args.get("url") or "").strip()
+    try:
+        error = _validate_public_http_url(url, resolve_dns=False)
+    except ValueError:
+        error = "Invalid HTTP URL"
+    if error:
+        return {"ok": False, "error": error}
     offset = max(0, int(args.get("offset") or 0))
     limit = max(200, min(int(args.get("limit") or 4000), 12_000))
     find = str(args.get("find") or "").strip()
-
-    try:
-        headers = {"User-Agent": "NewMathAgent/2.0"}
-        if http_client is not None:
-            resp = http_client.get(url, headers=headers)
-            if resp.status_code >= 400:
-                return {"ok": False, "error": f"HTTP {resp.status_code}"}
-            raw_text = resp.content[:_MAX_WEB_READ_BYTES].decode(resp.encoding or "utf-8", errors="replace")
-        else:
-            current_url = url
-            raw_text = ""
-            with httpx.Client(timeout=HTTP_TIMEOUT_S, follow_redirects=False) as own:
-                for hop in range(_MAX_WEB_REDIRECTS + 1):
-                    with own.stream("GET", current_url, headers=headers) as resp:
-                        if resp.status_code in (301, 302, 303, 307, 308):
-                            loc = resp.headers.get("location") or ""
-                            if not loc or hop >= _MAX_WEB_REDIRECTS:
-                                return {"ok": False, "error": "Too many or invalid redirects"}
-                            next_url = urljoin(current_url, loc)
-                            hop_err = _validate_public_http_url(next_url, resolve_dns=True)
-                            if hop_err:
-                                return {"ok": False, "error": hop_err}
-                            current_url = next_url
-                            continue
-                        if resp.status_code >= 400:
-                            return {"ok": False, "error": f"HTTP {resp.status_code}"}
-                        buf = bytearray()
-                        for chunk in resp.iter_bytes(chunk_size=16_384):
-                            remaining = _MAX_WEB_READ_BYTES - len(buf)
-                            if remaining <= 0:
-                                break
-                            buf.extend(chunk[:remaining])
-                        raw_text = buf.decode(resp.encoding or "utf-8", errors="replace")
-                        break
-    except Exception as exc:
-        return {"ok": False, "error": f"Request failed: {exc}"}
-
-    cleaned = html.unescape(_TAG_RE.sub(" ", raw_text))
-    cleaned = re.sub(r"\s+", " ", cleaned).strip()
-    total_len = len(cleaned)
+    page, hit = _ctx.read_memo.get(("web", url.partition("#")[0], http_client),
+                                   lambda: _page(url, http_client), lambda r: 60 if r["ok"] else 10)
+    if not page["ok"]:
+        return {**page, "cached": hit}
+    text = page["text"]
+    result = {"ok": True, "url": url, "total_chars": len(text), "cached": hit, "truncated": page["truncated"]}
     if find:
-        pos = cleaned.lower().find(find.lower(), offset)
-        if pos < 0:
-            return {"ok": True, "url": url, "total_chars": total_len, "found": False, "content": ""}
-        start = max(0, pos - 200)
-        chunk = cleaned[start : start + limit]
-        return {"ok": True, "url": url, "total_chars": total_len, "found": True, "offset": start, "content": chunk}
-
-    return {
-        "ok": True,
-        "url": url,
-        "total_chars": total_len,
-        "offset": offset,
-        "content": cleaned[offset : offset + limit],
-        "has_more": offset + limit < total_len,
-    }
+        match = re.compile(re.escape(find), re.I).search(text, offset)
+        if not match:
+            return {**result, "found": False, "content": "", "has_more": False}
+        offset = max(offset, match.start() - min(200, max(0, limit - len(find))))
+        result.update(found=True, next_offset=match.end())
+    end = min(offset + limit, len(text))
+    result.setdefault("next_offset", end)
+    return {**result, "offset": offset, "content": text[offset:end], "has_more": result["next_offset"] < len(text)}
 
 
 def get_tool_specs() -> list[ToolSpec]:
@@ -534,7 +591,7 @@ def get_tool_specs() -> list[ToolSpec]:
     return [
         ToolSpec(
             name="search_papers",
-            description="Search academic literature across Crossref, Semantic Scholar, and DBLP.",
+            description="Search literature by topic. Review new_candidates and verified_count before expanding. Candidates require register_citation.",
             input_schema={
                 "type": "object",
                 "properties": {
@@ -549,7 +606,7 @@ def get_tool_specs() -> list[ToolSpec]:
         ),
         ToolSpec(
             name="register_citation",
-            description="Verify a citation via Crossref (rejecting fake/retracted DOIs), write LITERATURE_LEDGER.json, and return bibitem.",
+            description="Verify via Crossref with a DOI or exact title. Use the returned cite_key for existing papers. Never register a guessed title.",
             input_schema={
                 "type": "object",
                 "properties": {
@@ -567,7 +624,7 @@ def get_tool_specs() -> list[ToolSpec]:
         ),
         ToolSpec(
             name="web_read",
-            description="Read a web URL as clean paginated text with optional keyword find.",
+            description="Read paginated text or find a keyword. Advance using next_offset and stop when has_more is false.",
             input_schema={
                 "type": "object",
                 "properties": {

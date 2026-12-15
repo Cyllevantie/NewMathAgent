@@ -14,7 +14,7 @@ import pymupdf
 from core.contracts.schemas import FigureRecord, utc_now_iso
 from core.figures.html_export import check_pdf_geometry
 from core.figures.spec_figures import run_physical3d_qa
-from core.figures.vision_ledger import VisionLedger, sha256_file
+from core.figures.vision_ledger import VisionLedger, sha256_file, vision_digest
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json
 from lib.visualization.quality import inspect_png, read_pdf_figure_metadata
@@ -245,17 +245,20 @@ def inspect_figure(
     vision_status = "unavailable" if require_vision else "not_requested"
     if vision_fn is not None:
         # Cache visual findings only. Source bindings and print geometry can change independently.
-        entry = ledger.lookup(digest)
-        if entry and entry.get("reviewer") == "vision" and entry.get("vision_checked"):
+        metadata = {"fig_id": fig_id, "width_mm": width_mm, "track": track}
+        review_digest = vision_digest(png_path, vision_fn, "figure", metadata)
+        entry = ledger.lookup(review_digest)
+        if (entry and entry.get("reviewer") == "vision" and entry.get("vision_checked")
+                and entry.get("exit_code") in (0, 1)):
             cached = True
             vision_code, findings = entry["exit_code"], entry["issues"]
         else:
             vision_code, findings = vision_fn(
                 png_path,
-                {"fig_id": fig_id, "width_mm": width_mm, "track": track, "geom": geom},
+                {**metadata, "geom": geom},
             )
             if vision_code in (0, 1):
-                ledger.record(digest=digest, fig_id=fig_id, exit_code=vision_code, issues=findings,
+                ledger.record(digest=review_digest, fig_id=fig_id, exit_code=vision_code, issues=findings,
                               reviewer="vision", vision_checked=True)
         issues.extend(findings)
         if vision_code in (0, 1):

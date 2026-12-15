@@ -60,8 +60,37 @@ def check_task_contract_issues(root: Path) -> int:
     if not contract_path.is_file():
         return _emit("task_contract_issues", "NEEDS_INPUT", ["缺少 reports/TASK_CONTRACT.json"])
     issues = list(task_contract_issues(root))
-    status = "PASS" if not issues else "FAIL"
-    return _emit("task_contract_issues", status, issues)
+    if any("缺失或不可读" in issue or "结构错误" in issue for issue in issues):
+        return _emit("task_contract_issues", "NEEDS_INPUT", issues)
+    return _emit("task_contract_issues", "FAIL" if issues else "PASS", issues)
+
+
+def check_literature_ledger(root: Path) -> int:
+    """Reject unusable records at intake without fetching sources again."""
+    path = root / "reports/LITERATURE_LEDGER.json"
+    if not path.is_file():
+        return _emit("literature_ledger", "NOT_APPLICABLE", [])
+    data = _read_json(path)
+    entries = data.get("entries") if isinstance(data, dict) else None
+    if not isinstance(entries, list) or not entries:
+        return _emit("literature_ledger", "FAIL", ["文献台账缺少非空 entries 列表"])
+    issues = []
+    keys, dois = set(), set()
+    for i, entry in enumerate(entries, 1):
+        if not isinstance(entry, dict):
+            issues.append(f"文献条目 {i} 不是有效对象")
+            continue
+        key = str(entry.get("cite_key") or "").strip()
+        if not key or key in keys or not str(entry.get("title") or "").strip():
+            issues.append(f"文献条目 {i} 缺少唯一引用键或标题")
+        keys.add(key)
+        if entry.get("verified") is not True or entry.get("retracted", False) is not False:
+            issues.append(f"文献 {key} 未完成验真或已撤稿")
+        doi = re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", "", str(entry.get("doi") or "").strip().lower())
+        if doi and doi in dois:
+            issues.append(f"文献 {key} 重复登记 DOI {doi}")
+        dois.add(doi)
+    return _emit("literature_ledger", "FAIL" if issues else "PASS", issues, checked=len(entries))
 
 
 def check_intake_probes(root: Path) -> int:
@@ -269,6 +298,7 @@ def check_derivation_ledger_schema(root: Path) -> int:
 
 _HANDLERS = {
     "task_contract_issues": check_task_contract_issues,
+    "literature_ledger": check_literature_ledger,
     "intake_probes": check_intake_probes,
     "figure_manifest_nonbare": check_figure_manifest_nonbare,
     "data_profile": check_data_profile,

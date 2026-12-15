@@ -46,6 +46,24 @@ def test_live_cut_decisions_are_visible_without_inflating_usage(tmp_path: Path) 
     assert "sensitive details" not in store.steps_file.read_text(encoding="utf-8")
 
 
+def test_live_cut_estimates_do_not_replace_provider_usage(tmp_path: Path) -> None:
+    store = TelemetryStore(tmp_path / "steps.jsonl", "p1")
+    record = store.make_stream_callback(unit="U2")
+    for session, payload in [
+        ("a", {"stopReason": "tool_use", "usage": {"inputTokens": 160_000}}),
+        ("b", {"stopReason": "tool_use", "usage": {"inputTokens": 9_000}}),
+        ("a", {"compactKind": "live_cut", "preTokens": 80_000, "postTokens": 77_000, "tokensSaved": 3_000}),
+    ]:
+        event = parse_stream_event({"type": "session.updated", "sessionId": session, "payload": payload})
+        assert event
+        record(event)
+    steps = store.read_all()
+    assert steps[-1].post_tokens == 77_000 and steps[-1].context_used == 160_000
+    panel = build_cache_panel_payload(steps, project_id="p1")["tier1_global"]
+    assert panel["context_used"] == 160_000 and panel["input_tokens"] == 169_000
+    assert panel["live_cut_tokens_saved"] == 3_000
+
+
 def test_failed_hard_compaction_is_visible_without_counting_a_success(tmp_path: Path) -> None:
     """Show the final failed timeline event once, keeping the pre-compaction context."""
     store = TelemetryStore(tmp_path / "steps.jsonl", "p1")

@@ -102,7 +102,7 @@ def test_env_secret_permissions_are_restricted_and_not_downloadable(tmp_path: Pa
     env_path = write_secret("ZCODE_API_KEY", "sk-secret-acl-check", paths)
     assert env_path.is_file()
     if os.name == "nt":
-        proc = subprocess.run(["icacls", str(env_path)], capture_output=True, text=True, check=False, timeout=10)
+        proc = subprocess.run(["icacls", str(env_path)], capture_output=True, encoding="oem", errors="replace", check=False, timeout=10)
         assert proc.returncode == 0
         out = proc.stdout
         assert "(I)" not in out

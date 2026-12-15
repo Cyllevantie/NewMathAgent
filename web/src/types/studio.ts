@@ -328,6 +328,7 @@ export interface WorkItem {
   chatEffortOverride?: EffortLevel | null;
   discussionEpoch?: DiscussionEpochInfo | null;
   discussionMemory?: string;
+  activeRunId?: string | null;
   activeOpId?: string | null;
   activeOpKind?: string | null;
   cache: WorkCacheMetrics;

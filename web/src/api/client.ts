@@ -253,6 +253,18 @@ export async function fetchWorkspaces(): Promise<BackendWorkspaceMeta[]> {
   return Array.isArray(data.items) ? data.items : [];
 }
 
+// Some embedded browsers return file handles that fail when fetch later reads
+// multipart data. Snapshot small uploads before POST, keeping large datasets streamed.
+async function uploadPart(file: File, snapshot: boolean): Promise<Blob> {
+  try {
+    if (snapshot) return new Blob([await file.arrayBuffer()], { type: file.type });
+    await file.slice(0, 1).arrayBuffer();
+    return file;
+  } catch {
+    throw new Error("无法读取“" + file.name + "”，请重新选择文件。目录请使用“选择文件夹”。");
+  }
+}
+
 export async function createWorkspace(params: {
   name: string;
   contest: string;
@@ -266,8 +278,9 @@ export async function createWorkspace(params: {
     form.set("contest", params.contest);
     form.set("u1_confirm_mode", params.confirmMode);
     if (params.outputDir) form.set("output_dir", params.outputDir);
+    const snapshot = params.files.reduce((total, file) => total + file.size, 0) <= 16 * 1024 * 1024;
     for (const f of params.files) {
-      form.append("files", f, (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name);
+      form.append("files", await uploadPart(f, snapshot), f.webkitRelativePath || f.name);
     }
     const res = await requestJson<{ workspace: BackendWorkspaceMeta }>("/api/workspaces", {
       method: "POST",
@@ -308,7 +321,7 @@ export async function importWorkspaceZip(params: {
   confirmMode: ConfirmMode;
 }): Promise<BackendWorkspaceMeta> {
   const form = new FormData();
-  form.set("archive", params.archive, params.archive.name);
+  form.set("archive", await uploadPart(params.archive, false), params.archive.name);
   form.set("name", params.name);
   form.set("contest", params.contest);
   form.set("u1_confirm_mode", params.confirmMode);
@@ -696,16 +709,19 @@ export async function resumeConfirmCountdown(
   );
 }
 
-export async function runWorkflow(projectId: string, startUnit: StageId, confirmMode: ConfirmMode): Promise<void> {
+export async function runWorkflow(
+  projectId: string, startUnit: StageId, confirmMode: ConfirmMode, forceStart = false,
+): Promise<void> {
   await requestJson(`/api/workspaces/${encodeURIComponent(projectId)}/run`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ start_unit: startUnit, u1_confirm_mode: confirmMode }),
+    body: JSON.stringify({ start_unit: startUnit, u1_confirm_mode: confirmMode, force_start: forceStart }),
   });
 }
 
-export async function cancelWorkflow(projectId: string): Promise<void> {
-  await requestJson(`/api/workspaces/${encodeURIComponent(projectId)}/cancel`, {
+export async function cancelWorkflow(projectId: string, runId?: string | null): Promise<void> {
+  const query = runId ? "?run_id=" + encodeURIComponent(runId) : "";
+  await requestJson(`/api/workspaces/${encodeURIComponent(projectId)}/cancel${query}`, {
     method: "POST",
   });
 }

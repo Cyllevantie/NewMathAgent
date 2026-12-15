@@ -5,10 +5,12 @@ from __future__ import annotations
 import ctypes
 import json
 import logging
+import math
 import os
 import signal
 import subprocess
 import time
+import threading
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -31,10 +33,35 @@ if os.name == "nt":
     _KERNEL32.OpenProcess.restype = wintypes.HANDLE
     _KERNEL32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
     _KERNEL32.GetExitCodeProcess.restype = wintypes.BOOL
+    _KERNEL32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+    _KERNEL32.GetProcessTimes.restype = wintypes.BOOL
     _KERNEL32.CloseHandle.argtypes = [wintypes.HANDLE]
     _KERNEL32.CloseHandle.restype = wintypes.BOOL
 else:
     _KERNEL32 = None
+
+
+def _process_start(pid: int) -> str:
+    """Identify the original process if a task is recovered after an MCP restart."""
+    if pid <= 0:
+        return ""
+    if os.name == "nt":
+        assert _KERNEL32 is not None
+        handle = _KERNEL32.OpenProcess(_WIN_PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not handle:
+            return ""
+        try:
+            times = [wintypes.FILETIME() for _ in range(4)]
+            if _KERNEL32.GetProcessTimes(handle, *(ctypes.byref(t) for t in times)):
+                return str(times[0].dwHighDateTime << 32 | times[0].dwLowDateTime)
+        finally:
+            _KERNEL32.CloseHandle(handle)
+        return ""
+    try:
+        # Linux stat field 22 is the start time in ticks since boot. The name can contain spaces.
+        return Path(f"/proc/{pid}/stat").read_bytes().rsplit(b")", 1)[1].split()[19].decode("ascii")
+    except (OSError, ValueError, IndexError):
+        return ""
 
 
 def is_pid_alive(pid: int) -> bool:
@@ -72,8 +99,8 @@ def terminate_pid_tree(pid: int) -> None:
     if os.name == "nt":
         subprocess.run(
             ["taskkill", "/PID", str(pid), "/T", "/F"],
-            capture_output=True,
-            text=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
             check=False,
             timeout=15,
         )
@@ -116,6 +143,9 @@ class BgTaskRecord:
     status: str = "running"
     exit_code: int | None = None
     keepalive_seq: int = 0
+    last_progress_seq: int = 0
+    progress_high: dict[str, float] = field(default_factory=dict)
+    process_start: str = ""
     created_at: str = field(default_factory=utc_now_iso)
     updated_at: str = field(default_factory=utc_now_iso)
 
@@ -131,6 +161,9 @@ class BgTaskRecord:
             "status": self.status,
             "exit_code": self.exit_code,
             "keepalive_seq": self.keepalive_seq,
+            "last_progress_seq": self.last_progress_seq,
+            "progress_high": self.progress_high,
+            "process_start": self.process_start,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
         }
@@ -148,6 +181,9 @@ class BgTaskRecord:
             status=str(data.get("status") or "running"),
             exit_code=data.get("exit_code"),
             keepalive_seq=int(data.get("keepalive_seq") or 0),
+            last_progress_seq=int(data.get("last_progress_seq") or 0),
+            progress_high=dict(data.get("progress_high") or {}),
+            process_start=str(data.get("process_start") or ""),
             created_at=str(data.get("created_at") or utc_now_iso()),
             updated_at=str(data.get("updated_at") or utc_now_iso()),
         )
@@ -160,6 +196,9 @@ class TaskRegistry:
         self.state_dir = state_dir.resolve()
         self.state_dir.mkdir(parents=True, exist_ok=True)
         self._registry_file = self.state_dir / "registry.json"
+        # MCP can poll one solver on the read pool while starting another solver.
+        # Serialize registry updates, never the full keepalive wait.
+        self._lock = threading.RLock()
         self._procs: dict[str, subprocess.Popen[Any]] = {}
         self._handles: dict[str, Any] = {}
 
@@ -226,70 +265,124 @@ class TaskRegistry:
             command=[str(c) for c in command],
             cwd=str(cwd),
             pid=int(proc.pid),
+            process_start=_process_start(proc.pid),
             log_path=str(log_path),
             checkpoint_path=str(ckpt_path),
             label=label,
             status="running",
         )
-        records = self._load_all()
-        records[task_id] = record
-        self._save_all(records)
+        with self._lock:
+            records = self._load_all()
+            records[task_id] = record
+            self._save_all(records)
         return record
 
     def poll_task(self, task_id: str) -> BgTaskRecord:
         """Refresh a task's status from its active process handle and persist changes."""
-        records = self._load_all()
-        if task_id not in records:
-            raise KeyError(f"Unknown background task: {task_id}")
-        rec = records[task_id]
-        proc = self._procs.get(task_id)
-        if proc is not None:
-            rc = proc.poll()
-            if rc is not None:
-                rec.exit_code = int(rc)
-                rec.status = "completed" if rc == 0 else "failed"
+        with self._lock:
+            records = self._load_all()
+            if task_id not in records:
+                raise KeyError(f"Unknown background task: {task_id}")
+            rec = records[task_id]
+            proc = self._procs.get(task_id)
+            if proc is not None:
+                rc = proc.poll()
+                if rc is not None:
+                    rec.exit_code = int(rc)
+                    rec.status = "completed" if rc == 0 else "failed"
+                    rec.updated_at = utc_now_iso()
+                    self._close_handle(task_id)
+                    self._procs.pop(task_id, None)
+                    records[task_id] = rec
+                    self._save_all(records)
+            elif rec.status in ("running", "stalled"):
+                # A vanished process or reused PID cannot establish a successful exit.
+                start = _process_start(rec.pid) if rec.process_start else ""
+                if is_pid_alive(rec.pid) and not (start and start != rec.process_start):
+                    return rec
+                rec.status = "interrupted"
                 rec.updated_at = utc_now_iso()
-                self._close_handle(task_id)
-                self._procs.pop(task_id, None)
                 records[task_id] = rec
                 self._save_all(records)
-        return rec
+            return rec
 
     def update_task(self, task_id: str, *, status: str | None = None, keepalive_seq: int | None = None) -> BgTaskRecord:
         """Update persisted metadata fields on an existing background task record."""
-        records = self._load_all()
-        if task_id not in records:
-            raise KeyError(f"Unknown background task: {task_id}")
-        rec = records[task_id]
-        if status is not None:
-            rec.status = status
-        if keepalive_seq is not None:
-            rec.keepalive_seq = int(keepalive_seq)
-        rec.updated_at = utc_now_iso()
-        records[task_id] = rec
-        self._save_all(records)
-        return rec
+        with self._lock:
+            records = self._load_all()
+            if task_id not in records:
+                raise KeyError(f"Unknown background task: {task_id}")
+            rec = records[task_id]
+            if rec.status != "running":
+                return rec  # A stale heartbeat must never revive a stalled, cancelled or completed task.
+            if status is not None:
+                rec.status = status
+            if keepalive_seq is not None:
+                rec.keepalive_seq = max(rec.keepalive_seq, int(keepalive_seq))
+            rec.updated_at = utc_now_iso()
+            records[task_id] = rec
+            self._save_all(records)
+            return rec
+
+    def heartbeat(self, task_id: str, checkpoint: dict | None, *, limit: int, timeout: bool) -> BgTaskRecord:
+        """Count consecutive unproductive waits, without resetting on a log line or clock tick."""
+        with self._lock:
+            records = self._load_all()
+            rec = records[task_id]
+            if rec.status != "running":
+                return rec
+            rec.keepalive_seq += 1
+            for name in ("iter", "iteration", "step", "epoch", "completed", "processed", "progress", "percent"):
+                value = (checkpoint or {}).get(name)
+                if type(value) not in (int, float) or not 0 <= value <= 1e20 or not math.isfinite(value):
+                    continue
+                if value > rec.progress_high.get(name, 0):
+                    rec.progress_high[name] = value
+                    rec.last_progress_seq = rec.keepalive_seq
+            if timeout and rec.keepalive_seq - rec.last_progress_seq >= limit:
+                rec.status = "stalled"
+            rec.updated_at = utc_now_iso()
+            self._save_all(records)
+            return rec
 
     def kill_task(self, task_id: str) -> BgTaskRecord:
         """Terminate a managed task's PID tree and mark it killed."""
-        records = self._load_all()
-        if task_id not in records:
-            raise KeyError(f"Unknown background task: {task_id}")
-        rec = records[task_id]
-        proc = self._procs.pop(task_id, None)
-        terminate_pid_tree(rec.pid)
-        if proc is not None:
-            try:
-                proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                pass
-        self._close_handle(task_id)
-        rec.status = "killed"
-        rec.exit_code = proc.returncode if proc is not None else -1
-        rec.updated_at = utc_now_iso()
-        records[task_id] = rec
-        self._save_all(records)
-        return rec
+        with self._lock:
+            records = self._load_all()
+            if task_id not in records:
+                raise KeyError(f"Unknown background task: {task_id}")
+            rec = records[task_id]
+            if rec.status not in ("running", "stalled"):
+                return rec
+            proc = self._procs.get(task_id)
+            if proc is not None and proc.poll() is not None:
+                self._procs.pop(task_id, None)
+                self._close_handle(task_id)
+                rec.exit_code = proc.returncode
+                rec.status = "completed" if proc.returncode == 0 else "failed"
+                records[task_id] = rec
+                self._save_all(records)
+                return rec
+            if proc is None:
+                # A persisted PID alone is not authority to terminate a possibly unrelated process.
+                if not rec.process_start or _process_start(rec.pid) != rec.process_start:
+                    return self.poll_task(task_id)
+            terminate_pid_tree(rec.pid)
+            if proc is not None:
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    return rec
+                self._procs.pop(task_id, None)
+            elif is_pid_alive(rec.pid) and _process_start(rec.pid) == rec.process_start:
+                return rec
+            self._close_handle(task_id)
+            rec.status = "killed"
+            rec.exit_code = proc.returncode if proc is not None else -1
+            rec.updated_at = utc_now_iso()
+            records[task_id] = rec
+            self._save_all(records)
+            return rec
 
     def read_tail(self, task_id: str, lines: int = 20) -> str:
         """Return the last N lines of a background task's combined output log."""
@@ -322,16 +415,17 @@ class TaskRegistry:
     def list_tasks(self) -> list[BgTaskRecord]:
         """List all tracked background tasks after refreshing active processes."""
         records = self._load_all()
-        return [self.poll_task(tid) for tid in sorted(records.keys())]
+        return [self.poll_task(tid) if rec.status in ("running", "stalled") else rec
+                for tid, rec in sorted(records.items())]
 
     def kill_all_running(self) -> list[str]:
         """Terminate every persisted background task still marked running and return killed task IDs."""
         killed: list[str] = []
         records = self._load_all()
         for tid, rec in sorted(records.items()):
-            if rec.status == "running":
-                self.kill_task(tid)
-                killed.append(tid)
+            if rec.status in ("running", "stalled") and self.poll_task(tid).status in ("running", "stalled"):
+                if self.kill_task(tid).status == "killed":
+                    killed.append(tid)
         return killed
 
     def _close_handle(self, task_id: str) -> None:

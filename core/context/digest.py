@@ -83,6 +83,9 @@ def build_unit_digest(
 def save_unit_digest(ws: WorkspacePaths, unit: str, digest: dict[str, Any]) -> Path:
     """Atomically write work/reports/U{k}_DIGEST.json after verifying the 6 KB size ceiling."""
     raw = (json.dumps(digest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    if len(raw) > MAX_DIGEST_BYTES and unit == "U2":
+        # Prefer compact serialization over cutting audited methods and rejected alternatives.
+        raw = (json.dumps(digest, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
     if len(raw) > MAX_DIGEST_BYTES:
         raise ValueError(f"Digest for {unit} exceeds {MAX_DIGEST_BYTES} bytes.")
     target = ws.unit_digest_json(unit)
@@ -95,7 +98,7 @@ def load_unit_digest(ws: WorkspacePaths, unit: str) -> dict[str, Any] | None:
     if not target.is_file():
         return None
     try:
-        data = json.loads(target.read_text(encoding="utf-8"))
+        data = json.loads(target.read_text(encoding="utf-8-sig"))
         return data if isinstance(data, dict) else None
     except (OSError, ValueError):
         return None

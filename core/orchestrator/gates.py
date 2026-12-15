@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import logging
 import os
 import re
 import subprocess
@@ -17,6 +19,7 @@ from typing import Any, Callable
 from core.context.telemetry import TelemetryStore
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, RepairIssue, RepairTicket, UnitId
+from core.orchestrator.checkpoints import review_source
 from core.orchestrator.errors import UnitCancelledError
 from core.orchestrator.judge_parsing import (
     _extract_json_block,
@@ -24,10 +27,12 @@ from core.orchestrator.judge_parsing import (
     _parse_track_verdict,
     verdict_to_repair_ticket,
 )
-from core.orchestrator.ledger import JudgeIssue, JudgeVerdict, UnitLedger, compute_subject_digest
+from core.orchestrator.ledger import JudgeIssue, JudgeVerdict, JudgeVerdictStatus, UnitLedger, compute_subject_digest
+from core.orchestrator.turn_progress import TurnProgress
 from core.orchestrator.upstream_guard import UpstreamGuard
 from core.runner.profile_router import resolve_unit_route
 from core.runner.provider_credentials import resolve_route_credential
+from core.runner.stream_parser import ParsedStreamEvent
 from core.runner.task_registry import terminate_pid_tree
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
 from core.workspace.paths import WorkspacePaths
@@ -47,6 +52,44 @@ READ_ONLY_DISALLOWED_TOOLS: tuple[str, ...] = (
 )
 
 TurnExecutor = Callable[..., TurnResult]
+TrackResult = tuple[JudgeVerdictStatus, list[JudgeIssue], str]
+logger = logging.getLogger(__name__)
+
+READ_ONLY_PROMPT = (
+    "Current directory is work/. Resolve work/ paths from here without repeating the prefix.\n"
+    "Use reports/TASK_CONTRACT.json for the problem statement and constraints. "
+    "Do not open PDFs or binary source files. Review the text artifacts for your assigned track. "
+    "Read each required range once. Reopen it only to resolve a concrete discrepancy. "
+    "Cite the location and evidence for each failure. If evidence is insufficient return UNVERIFIED. "
+    "Return the verdict once the checks are complete.\n"
+)
+
+_U2_SCHEMA = (
+    "Return strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", "
+    "\"summary\": \"...\", \"issues\": [{\"code\": \"...\", \"location\": \"...\", "
+    "\"severity\": \"blocker|major|minor|advisory\", \"description\": \"...\", \"suggestion\": \"...\"}]}"
+)
+_U2_TRACKS = [
+    (
+        "proof_counterexample",
+        "Read-only audit of U2 mathematical derivations and proofs in work/reports/DERIVATION_LEDGER.md "
+        "and DERIVATION_INDEX.json. Check step validity and seek counterexamples. Cite exact eq_ids.\n"
+        + _U2_SCHEMA,
+    ),
+    (
+        "task_mechanism",
+        "Read-only audit of U2 model formulation in work/reports/MODEL_DESIGN.md against "
+        "work/reports/TASK_CONTRACT.json for problem fidelity, constraints, and physical soundness.\n"
+        + _U2_SCHEMA,
+    ),
+    (
+        "cross_question_symbols",
+        "Read-only audit of cross-question symbol consistency, time windows, units, and innovation "
+        "feasibility across U2 modeling files. Cross-check U2_DIGEST.json against models/q*.md, shared assumptions, "
+        "MODEL_DESIGN.md and MODEL_PROBES.json. Report contradictory conclusions with both locations.\n"
+        + _U2_SCHEMA,
+    ),
+]
 
 
 @dataclass(frozen=True)
@@ -241,9 +284,9 @@ class IndependentJudgeRunner:
         role_key: str,
         track_name: str,
         prompt: str,
-        timeout_s: int = 240,
-    ) -> tuple[str, list[JudgeIssue], str]:
-        prompt = "Current directory is work/. Resolve work/ paths from here without repeating the prefix.\n" + prompt
+        timeout_s: int = 1_800,
+    ) -> TrackResult:
+        prompt = READ_ONLY_PROMPT + prompt
         short_role = role_key.split(":", 1)[1] if ":" in role_key else role_key
         runner = self.runner
         if runner is None and self._turn_executor is None:
@@ -274,6 +317,16 @@ class IndependentJudgeRunner:
             )
         else:
             assert runner is not None
+            progress = TurnProgress(self.ws, unit, judge=True)
+            record = self.telemetry.make_stream_callback(
+                unit=unit, role=role_key, model_id=route.provider.model_id,
+                hard_threshold=route.hard_threshold, physical_window=route.physical_window,
+            )
+
+            def on_event(event: ParsedStreamEvent) -> None:
+                record(event)
+                progress.observe(event)
+
             turn = runner.run_turn(
                 prompt=prompt,
                 work_dir=self.ws.work_dir,
@@ -285,15 +338,17 @@ class IndependentJudgeRunner:
                 cancel_event=self.cancel_event,
                 on_process_start=self._on_process_start,
                 on_process_exit=self._on_process_exit,
-                on_event=self.telemetry.make_stream_callback(
-                    unit=unit,
-                    role=role_key,
-                    model_id=route.provider.model_id,
-                    hard_threshold=route.hard_threshold,
-                    physical_window=route.physical_window,
-                ),
+                on_event=on_event,
             )
-        return _parse_track_verdict(track_name, turn)
+        if turn.cancelled:
+            raise UnitCancelledError("任务已取消")
+        status, issues, summary = _parse_track_verdict(track_name, turn)
+        if unit in ("U2", "U3", "U5"):
+            if status == "verified_failure" and not issues:
+                return "unavailable", [], f"{track_name} 未列出可返修的问题，无法据此修改。"
+            if status in ("pass", "advisory") and any(i.severity == "blocker" for i in issues):
+                return "unavailable", issues, f"{track_name} 结论与阻断问题矛盾，需复核。"
+        return status, issues, summary
 
     def _execute_guarded_tracks(
         self,
@@ -305,14 +360,17 @@ class IndependentJudgeRunner:
         subject_files: list[str],
         round_index: int = 1,
         allow_rebuttals: bool = False,
+        resume: bool = False,
     ) -> JudgeVerdict:
         # Guard every file in work/ and 产物/原始数据/ so read-only judges cannot mutate production files.
         protected = _all_work_files(self.ws)
         snap = self.guard.prepare_unit(f"{unit}:{gate_name}", protected_work_paths=protected)
-        subject_digest = compute_subject_digest(self.ws, subject_files or protected)
-        prior = self.ledger.read_verdict(gate_name) if allow_rebuttals else None
+        subject_digest = compute_subject_digest(
+            self.ws, (name for name in (subject_files or protected) if review_source(unit, name))
+        )
+        prior = self.ledger.read_verdict(gate_name) if allow_rebuttals or resume else None
         prior_rebuttals = []
-        if prior is not None and prior.subject_digest == subject_digest:
+        if allow_rebuttals and prior is not None and prior.subject_digest == subject_digest:
             prior_rebuttals = [
                 row for row in prior.rebuttals
                 if row.get("status") == "not_reproduced"
@@ -323,28 +381,60 @@ class IndependentJudgeRunner:
             note = "\nPrior findings rebutted for these exact files:\n" + json.dumps(prior_rebuttals, ensure_ascii=False)
             tracks = [(name, prompt + note) for name, prompt in tracks]
 
-        results: list[tuple[str, list[JudgeIssue], str]] = []
+        cp = self.ledger.get(unit)
+        context = [unit, gate_name, role_key, cp.review_id, cp.input_hash,
+                   self.profile.model_dump(mode="json"), READ_ONLY_PROMPT, tracks]
+        review_key = hashlib.sha256(json.dumps(context, sort_keys=True).encode()).hexdigest()
+        by_track: dict[str, TrackResult] = {}
+        if (resume and cp.review_id and prior and prior.gate_name == gate_name and prior.unit == unit
+                and not prior_rebuttals and prior.review_key == review_key and prior.subject_digest == subject_digest
+                and set(prior.track_statuses) == {name for name, _ in tracks}
+                and prior.status == _merge_track_statuses(list(prior.track_statuses.values()))):
+            if ("verified_failure" in prior.track_statuses.values()
+                    and any(prior.track_statuses.get(i.track) == "verified_failure" for i in prior.issues)):
+                # Only an explicit continuation can consume a prior partial failure.
+                # The persisted verdict stays unavailable until fresh checks succeed.
+                return prior.model_copy(update={
+                    "round_index": round_index,
+                    "reused_tracks": [name for name, status in prior.track_statuses.items() if status == "verified_failure"],
+                })
+            for name, status in prior.track_statuses.items():
+                if status in ("pass", "advisory"):
+                    by_track[name] = (status, [i for i in prior.issues if i.track == name],
+                                      prior.track_summaries.get(name, ""))
+
+        interrupted = threading.Event()
+
+        def run_track(name: str, prompt: str) -> TrackResult:
+            try:
+                return self._run_readonly_track(unit=unit, role_key=role_key, track_name=name, prompt=prompt)
+            except UnitCancelledError:
+                interrupted.set()
+                return "unavailable", [], "评审中断，恢复时重新核验该轨道。"
+            except (OSError, subprocess.SubprocessError, RuntimeError):
+                logger.exception("%s judge track %s could not complete", unit, name)
+                message = f"{unit} 评委 {name} 执行中断，未给出结论。"
+                issue = JudgeIssue(code=f"{name}_runtime_error", severity="blocker", description=message, track=name)
+                return "unavailable", [issue], message
+
+        reused = list(by_track)
+        pending = [(name, prompt) for name, prompt in tracks if name not in by_track]
         try:
-            if len(tracks) == 1:
-                tname, tprompt = tracks[0]
-                results.append(self._run_readonly_track(unit=unit, role_key=role_key, track_name=tname, prompt=tprompt))
-            else:
-                with ThreadPoolExecutor(max_workers=len(tracks)) as pool:
-                    futs = [
-                        pool.submit(
-                            self._run_readonly_track,
-                            unit=unit,
-                            role_key=role_key,
-                            track_name=tname,
-                            prompt=tprompt,
-                        )
-                        for tname, tprompt in tracks
-                    ]
-                    for fut in futs:
-                        results.append(fut.result())
+            if len(pending) == 1:
+                name, prompt = pending[0]
+                by_track[name] = run_track(name, prompt)
+            elif pending:
+                with ThreadPoolExecutor(max_workers=len(pending)) as pool:
+                    futures = {name: pool.submit(run_track, name, prompt) for name, prompt in pending}
+                    for name, future in futures.items():
+                        by_track[name] = future.result()
+            results = [by_track[name] for name, _ in tracks]
         finally:
             guard_report = self.guard.verify_and_restore(snap, read_only=True)
-        if self.cancel_event is not None and self.cancel_event.is_set():
+        cancelled = interrupted.is_set() or (self.cancel_event is not None and self.cancel_event.is_set())
+        # Preserve only completed, guarded tracks. A cancelled run never approves a unit.
+        if cancelled and (not guard_report.ok or not cp.review_id
+                          or not any(r[0] in ("pass", "advisory", "verified_failure") for r in results)):
             raise UnitCancelledError("任务已取消")
         statuses = [r[0] for r in results]
         issues: list[JudgeIssue] = [iss for _, iss_list, _ in results for iss in iss_list]
@@ -378,61 +468,58 @@ class IndependentJudgeRunner:
             summary=" | ".join(summaries)[:600],
             issues=issues,
             rebuttals=prior_rebuttals,
+            review_key=review_key if guard_report.ok else "",
+            reused_tracks=reused,
+            track_statuses={name: row[0] for name, row in by_track.items()},
+            track_summaries={name: row[2][:600] for name, row in by_track.items()},
             round_index=round_index,
         )
         self.ledger.write_verdict(verdict)
+        if cancelled:
+            raise UnitCancelledError("任务已取消")
         return verdict
 
-    def run_u2_judge(self, *, round_index: int = 1) -> JudgeVerdict:
-        """Gate 1 (U2, 3 parallel read-only tracks): proof/counterexample, mechanism, cross-question symbols."""
-        subject_files = [
-            p for p in (
-                "reports/MODEL_DESIGN.md",
-                "reports/DERIVATION_LEDGER.md",
-                "reports/DERIVATION_INDEX.json",
-                "reports/TASK_CONTRACT.json",
-            )
-            if (self.ws.work_dir / p).is_file()
+    def legacy_u2_findings(self) -> str:
+        """Use pre-checkpoint feedback only as leads, never to skip production or a review."""
+        prior = self.ledger.read_verdict("u2_gate1")
+        if (prior is None or prior.unit != "U2" or prior.gate_name != "u2_gate1" or prior.track_statuses
+                or prior.status not in ("unavailable", "verified_failure")):
+            return ""
+        old_subject = ["reports/MODEL_DESIGN.md", "reports/DERIVATION_LEDGER.md",
+                       "reports/DERIVATION_INDEX.json", "reports/TASK_CONTRACT.json"]
+        if (not all((self.ws.work_dir / f).is_file() for f in old_subject)
+                or prior.subject_digest != compute_subject_digest(self.ws, old_subject)):
+            return ""
+        # Legacy digests excluded the summary, probes and per-question files.
+        # These may have changed. The author must check the current evidence.
+        findings = [
+            f"- {issue.code[:80]} {issue.location[:160]} {issue.description[:240]}"
+            for issue in prior.issues
+            if issue.severity in ("blocker", "major") and issue.track in {name for name, _ in _U2_TRACKS}
+            and not issue.code.endswith(("_runtime_error", "_unparseable_verdict"))
         ]
-        schema_hint = (
-            "Return strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", "
-            "\"summary\": \"...\", \"issues\": [{\"code\": \"...\", \"location\": \"...\", "
-            "\"severity\": \"blocker|major|minor|advisory\", \"description\": \"...\", \"suggestion\": \"...\"}]}"
-        )
-        tracks = [
-            (
-                "proof_counterexample",
-                "Read-only audit of U2 mathematical derivations and proofs in work/reports/DERIVATION_LEDGER.md "
-                "and DERIVATION_INDEX.json. Attempt counterexample construction and step validity checks.\n"
-                + schema_hint,
-            ),
-            (
-                "task_mechanism",
-                "Read-only audit of U2 model formulation in work/reports/MODEL_DESIGN.md against "
-                "work/reports/TASK_CONTRACT.json for problem fidelity, constraints, and physical soundness.\n"
-                + schema_hint,
-            ),
-            (
-                "cross_question_symbols",
-                "Read-only audit of cross-question symbol consistency, time windows, units, and innovation "
-                "feasibility across all U2 modeling files.\n"
-                + schema_hint,
-            ),
-        ]
+        if not findings:
+            return ""
+        return ("上次评审的记录仅供定位。按当前题面和产物核实这些问题，逐项修订并补齐缺项。"
+                "无需全盘重审，完成后交回独立评审。\n" + "\n".join(findings[:8]))
+
+    def run_u2_judge(self, *, round_index: int = 1, resume: bool = False) -> JudgeVerdict:
+        """Retry missing tracks only for the identical, previously guarded review subject."""
         return self._execute_guarded_tracks(
             gate_name="u2_gate1",
             unit="U2",
             role_key="U2:judge",
-            tracks=tracks,
-            subject_files=subject_files,
+            tracks=_U2_TRACKS,
+            subject_files=[],  # A U2 verdict covers all work/, including per-question files and the digest.
             round_index=round_index,
+            resume=resume,
         )
 
-    def run_u3_judge(self, *, round_index: int = 1) -> JudgeVerdict:
+    def run_u3_judge(self, *, round_index: int = 1, resume: bool = False) -> JudgeVerdict:
         """Gate 2 (U3, fresh read-only): eq_id code fidelity and cross-question numeric handoff before freeze."""
         subject_files = [
             p for p in _all_work_files(self.ws)
-            if p.startswith(("code/", "results/", "reports/DERIVATION_INDEX.json", "reports/KNIFE_EDGE_SCREEN.json"))
+            if p.startswith(("code/", "results/", "reports/"))
         ]
         prompt = (
             "Read-only code fidelity and cross-question numeric handoff audit for U3 BEFORE robustness freeze.\n"
@@ -448,15 +535,14 @@ class IndependentJudgeRunner:
             role_key="U3:judge",
             tracks=[("code_fidelity_and_handoff", prompt)],
             subject_files=subject_files,
-            round_index=round_index,
+            round_index=round_index, resume=resume,
         )
 
-    def run_u5_judge_wave1(self, *, round_index: int = 1) -> JudgeVerdict:
+    def run_u5_judge_wave1(self, *, round_index: int = 1, resume: bool = False) -> JudgeVerdict:
         """Gate 3 Wave 1 (U5, 2 parallel read-only tracks): equation transcription and paper cross-consistency."""
         subject_files = [
             p for p in _all_work_files(self.ws)
-            if p.startswith(("paper/", "reports/DERIVATION_INDEX.json", "reports/DERIVATION_LEDGER.md",
-                             "reports/DATA_FREEZE.json", "figures/registry.json", "results/registry.json"))
+            if p.startswith(("paper/", "reports/", "figures/registry.json", "results/registry.json"))
         ]
         schema_hint = (
             "Return strict JSON: {\"status\": \"PASS|FAIL|ADVISORY|UNVERIFIED\", "
@@ -484,12 +570,12 @@ class IndependentJudgeRunner:
             role_key="U5:judge_wave1",
             tracks=tracks,
             subject_files=subject_files,
-            round_index=round_index,
+            round_index=round_index, resume=resume,
         )
 
-    def run_u5_judge_wave2(self, *, round_index: int = 1) -> JudgeVerdict:
+    def run_u5_judge_wave2(self, *, round_index: int = 1, resume: bool = False) -> JudgeVerdict:
         """Gate 3 Wave 2 (U5, fresh read-only): style, compliance, and presentation bound to subject_digest."""
-        subject_files = [p for p in _all_work_files(self.ws) if p.startswith("paper/")]
+        subject_files = [p for p in _all_work_files(self.ws) if p.startswith(("paper/", "reports/", "figures/registry.json"))]
         prompt = (
             "Read-only Wave 2 audit: evaluate academic tone, compliance, structural clarity, and presentation "
             "of work/paper/**/*.tex. Do not request changes to verified frozen numbers."
@@ -503,6 +589,6 @@ class IndependentJudgeRunner:
             role_key="U5:judge_wave2",
             tracks=[("style_compliance", prompt)],
             subject_files=subject_files,
-            round_index=round_index,
+            round_index=round_index, resume=resume,
             allow_rebuttals=True,
         )

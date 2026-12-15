@@ -70,6 +70,8 @@ if ($LASTEXITCODE -ne 0) { throw "desktop-agent bundle failed" }
 $DistDir = Join-Path $ZCodeDir "apps\zcode-cli\packages\cli\dist"
 & node.exe (Join-Path $PSScriptRoot "preserve_cache_reporting.mjs") (Join-Path $DistDir "zcode.cjs")
 if ($LASTEXITCODE -ne 0) { throw "Cache field presence check failed" }
+& node.exe (Join-Path $PSScriptRoot "pdf_page_fallback.mjs") (Join-Path $DistDir "zcode.cjs")
+if ($LASTEXITCODE -ne 0) { throw "PDF page fallback patch failed" }
 New-Item -ItemType Directory -Force -Path (Join-Path $RuntimeStage "provider") | Out-Null
 Copy-Item -Force (Join-Path $DistDir "zcode.cjs") (Join-Path $RuntimeStage "zcode-nma.cjs")
 Copy-Item -Force (Join-Path $DistDir "provider\zcode-builtin.json") (Join-Path $RuntimeStage "provider\zcode-builtin.json")

@@ -159,9 +159,13 @@ def test_cancel_terminates_live_subprocess_marks_ledger_and_is_idempotent(tmp_pa
         r_dup = client.post(f"/api/workspaces/{pid}/run", json={"start_unit": "U1", "u1_confirm_mode": "auto"})
         assert r_dup.status_code == 409
 
+        stale = client.post(f"/api/workspaces/{pid}/cancel", params={"run_id": "previous"})
+        assert stale.status_code == 409
+        assert is_pid_alive(child_proc.pid) and UnitLedger(ws).get("U1").status == "running"
+
         # Cancel terminates the child process tree within 5s and marks unit cancelled.
         t0 = time.monotonic()
-        r_cancel = client.post(f"/api/workspaces/{pid}/cancel")
+        r_cancel = client.post(f"/api/workspaces/{pid}/cancel", params={"run_id": r_run.json()["run_id"]})
         assert r_cancel.status_code == 200
         body = r_cancel.json()
         assert body["accepted"] is True and body["cancelled"] is True
@@ -179,6 +183,51 @@ def test_cancel_terminates_live_subprocess_marks_ledger_and_is_idempotent(tmp_pa
         assert r_again.status_code == 200
         assert r_again.json()["already_stopped"] is True
         assert r_again.json()["cancelled"] is False
+
+
+def test_cancel_blocks_restart_until_cleanup_finishes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pause cancellation after the run lock disappears and try to start the next run."""
+    import api.services.workflow_hooks as wh
+
+    app = create_app(_app_paths(tmp_path))
+    started, cleaning, release = threading.Event(), threading.Event(), threading.Event()
+
+    class BlockingEngine(wh.OrchestratorEngine):
+        def run_pipeline(self, **kwargs):
+            started.set()
+            self.cancel_event.wait(8)
+            return []
+
+    monkeypatch.setattr(wh, "OrchestratorEngine", BlockingEngine)
+    coordinator = app.state.run_coordinator
+    terminate = coordinator.terminate_active_run
+
+    def terminate_then_wait(active):
+        result = terminate(active)
+        active.thread.join(timeout=3)
+        cleaning.set()
+        release.wait(8)
+        return result
+
+    monkeypatch.setattr(coordinator, "terminate_active_run", terminate_then_wait)
+    with TestClient(app) as client:
+        pid = client.post("/api/workspaces", json={"name": "race", "contest": "mcm"}).json()["workspace"]["project_id"]
+        url = f"/api/workspaces/{pid}"
+        assert client.post(url + "/run", json={"start_unit": "U1"}).status_code == 200
+        assert started.wait(5)
+        responses = []
+        request = threading.Thread(target=lambda: responses.append(client.post(url + "/cancel")))
+        request.start()
+        try:
+            assert cleaning.wait(5)
+            assert coordinator.in_process_active_run(pid) is None
+            assert not app.state.workspace_manager.workspace_paths(pid).run_lock_file.exists()
+            assert client.post(url + "/run", json={"start_unit": "U2"}).status_code == 409
+        finally:
+            release.set()
+            request.join(5)
+        assert responses[0].status_code == 200
+        assert not coordinator.is_workspace_running(pid)
 
 
 def test_crashed_server_restart_blocks_run_with_409_until_cancelled(tmp_path: Path) -> None:

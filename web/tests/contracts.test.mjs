@@ -164,6 +164,146 @@ describe("profileResponseToSettings & settingsToBackendProfile", () => {
   });
 });
 
+describe("workspace uploads", () => {
+  test("preserves filenames and bytes and stops unreadable files before POST", async () => {
+    const original = globalThis.fetch;
+    let posts = 0;
+    const params = { name: "case", contest: "mcm", confirmMode: "manual" };
+    try {
+      globalThis.fetch = async (url, init) => {
+        posts++;
+        assert.equal(url, "/api/workspaces");
+        const part = init.body.get("files");
+        assert.equal(part.name, "附件/题面.pdf");
+        assert.equal(await part.text(), "sample");
+        return Response.json({ workspace: { project_id: "test" } });
+      };
+      const file = new File(["sample"], "题面.pdf");
+      Object.defineProperty(file, "webkitRelativePath", { value: "附件/题面.pdf" });
+      await client.createWorkspace({ ...params, files: [file] });
+      file.arrayBuffer = async () => { throw new Error("unreadable"); };
+      await assert.rejects(client.createWorkspace({ ...params, files: [file] }), /无法读取.*题面/);
+      assert.equal(posts, 1);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});
+
+describe("stage transitions", () => {
+  const reopen = (units, countdown = null) => adapters.workspaceMetaToWorkItem(
+    { project_id: "continued", name: "demo", contest: "mcm", status: "running", current_unit: "U1" },
+    null, [], [], null, { running: false, units, confirm_countdown: countdown },
+  );
+
+  test("selects the first incomplete checkpoint and ignores stale countdowns", () => {
+    const passed = { status: "passed" };
+    const old = { unit: "U2", state: "running", remaining_seconds: 12 };
+    for (const status of ["cancelled", "unavailable", "pending"]) {
+      const item = reopen({ U1: passed, U2: { status }, U4: { status: "failed" } }, old);
+      assert.equal(item.currentStage, "U2");
+      assert.equal(item.status, "paused");
+      assert.equal(item.messages.some((m) => m.type === "confirm"), false);
+    }
+    const item = reopen({ U1: passed, U2: passed, U3: passed });
+    assert.equal(item.currentStage, "U4");
+    assert.equal(item.status, "paused");
+  });
+
+  test("preserves the current confirmation card without jumping past it", () => {
+    const item = reopen({ U1: { status: "paused_confirm" }, U3: { status: "failed" } },
+      { unit: "U1", state: "paused", remaining_seconds: 45, total_seconds: 300 });
+    assert.equal(item.currentStage, "U1");
+    assert.equal(item.status, "paused");
+    const card = item.messages.filter((m) => m.type === "confirm");
+    assert.equal(card.length, 1);
+    assert.equal(card[0].remainingSec, 45);
+    assert.equal(card[0].paused, true);
+  });
+
+  test("keeps an unavailable U2 review on stage two, distinct from an explicit rerun", async () => {
+    const item = adapters.workspaceMetaToWorkItem(
+      { project_id: "p", name: "demo", contest: "mcm", status: "running", current_unit: "U1" },
+      null, [], [], null, { running: false, units: { U1: { status: "passed" }, U2: { status: "unavailable" } } },
+    );
+    assert.equal(item.currentStage, "U2");
+    assert.equal(item.status, "paused");
+    assert.match(item.messages[0].title, /检查未完成/);
+    const running = workspaceSync.applyWorkspaceSseEvent(item, "unit_status", { unit: "U2", status: "running" });
+    assert.equal(running.messages.some((m) => m.title.includes("可继续推进")), false);
+    const paused = workspaceSync.applyWorkspaceSseEvent(running, "unit_status", {
+      unit: "U2", status: "unavailable", error: "timeout",
+    });
+    assert.equal(paused.status, "paused");
+    assert.equal(paused.messages.at(-1).live, false);
+    assert.equal(paused.messages.at(-1).logs.at(-1).text, "timeout");
+    const original = globalThis.fetch;
+    const requests = [];
+    try {
+      globalThis.fetch = async (_url, init) => {
+        requests.push(JSON.parse(init.body));
+        return Response.json({ accepted: true });
+      };
+      await client.runWorkflow("p", "U2", "manual");
+      await client.runWorkflow("p", "U2", "manual", true);
+      assert.deepEqual(requests.map((r) => r.force_start), [false, true]);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  test("scopes cancellation to the displayed run when available", async () => {
+    const original = globalThis.fetch;
+    const urls = [];
+    try {
+      globalThis.fetch = async (url) => {
+        urls.push(url);
+        return Response.json({ cancelled: true });
+      };
+      await client.cancelWorkflow("test", "run +1");
+      await client.cancelWorkflow("test");
+      assert.deepEqual(urls, ["/api/workspaces/test/cancel?run_id=run%20%2B1", "/api/workspaces/test/cancel"]);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  test("late workflow completion cannot pause a newer run", () => {
+    const emit = workspaceSync.applyWorkspaceSseEvent;
+    const initial = reopen({ U1: { status: "passed" } });
+    const active = emit(initial, "unit_status", { unit: "U2", status: "running", run_id: "current" });
+    assert.equal(emit(active, "workflow_done", { cancelled: true, run_id: "old" }), active);
+    const stopped = emit(active, "workflow_done", { cancelled: true, run_id: "current" });
+    assert.equal(stopped.status, "paused");
+    assert.equal(stopped.activeRunId, null);
+  });
+
+  test("replaces the initial title, preserves history and handles restart followed by running", () => {
+    const emit = workspaceSync.applyWorkspaceSseEvent;
+    const work = adapters.workspaceMetaToWorkItem({
+      project_id: "demo", name: "demo", contest: "mcm", status: "paused", current_unit: "U1",
+    });
+    let w = emit(work, "unit_status", { unit: "U1", status: "running" });
+    assert.equal(w.messages.length, 1);
+    w = emit(w, "log", { unit: "U1", message: "intake" });
+    w = emit(w, "unit_status", { unit: "U1", status: "passed" });
+    w = emit(w, "unit_status", { unit: "U2", status: "running", run_id: "run_2" });
+    assert.equal(w.activeRunId, "run_2");
+    assert.equal(w.currentStage, "U2");
+    assert.equal(w.messages[0].logs.at(-1).text, "intake");
+    assert.match(w.messages[0].title, /^已完成阶段 1/);
+    assert.match(w.messages[1].title, /^正在运行阶段 2/);
+    w = emit(w, "unit_restarted", { unit: "U1" });
+    w = emit(w, "unit_status", { unit: "U1", status: "running" });
+    assert.equal(w.currentStage, "U1");
+    assert.equal(w.stagesDone.includes("U1"), false);
+    assert.equal(w.messages.length, 3);
+    assert.equal(w.messages.filter((m) => m.live).length, 1);
+    assert.doesNotMatch(w.messages[1].title, /已完成|当前阶段|正在运行/);
+    assert.match(w.messages[2].title, /^正在运行阶段 1/);
+  });
+});
+
 describe("chatHistoryToMessages & workspaceMetaToWorkItem", () => {
   test("reconciles committed proposal events and hydrates workspace deliverables", () => {
     const msgs = adapters.chatHistoryToMessages(

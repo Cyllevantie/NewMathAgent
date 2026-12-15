@@ -26,6 +26,8 @@
 ## 工作流程
 
 1. 扫描 `产物/原始数据/`，对大表格调用 `profile_data` 获取紧凑结构，避免一次性读入全表撑爆上下文。
+   - 题面为 PDF 时先用 profile_data(path, page=1) 核对总页数，按需换页或用 next_offset 续读。公式歧义或扫描页再定点查原图。接口不支持 PDF 或图片时，用本地 PyMuPDF 按页提取正文。若扫描页无法辨认，明确标记缺失内容，禁止猜测。
+   - CSV、Excel、Parquet 按文件和工作表各探查一次，max_rows 仅调整展示行数。若 sampled=true，明确报告样本范围，需要全表结论时再指定 full_scan=true。题面提及的附件未上传时如实记录，不反复扫描目录或编造数据。
 2. 逐问提取目标、已知条件、隐含约束与原文数字，写入 `TASK_CONTRACT.json` 并附原文锚点，否则下游无法复核题意一致性。
    - 填写 `schema_version=1`、`problems`（按顺序登记 Q1、Q2 等）和非空 `requirements`。每项含唯一 `id`、`status=mapped`、`source` 和 `model_anchor`。
    - 两类锚点都填写 `file` 与逐字 `quote`。`source.file` 形如 `产物/原始数据/problem.txt`，`model_anchor.file` 用 `reports/INTAKE_REPORT.md`。
@@ -33,7 +35,11 @@
 3. 读取选定赛事包的 `profile.json`，将 `template`、`lang`、`page_width_mm`、`ai_statement_mode`、`code_comment_lang` 写入 `contest_profile`。
 4. 调用 `search_knowledge` 检索匹配题型与赛事评审要点卡片，记录关键建模风险。
 5. 调用 `search_papers` 与 `register_citation` 检索并验真文献，目标 8–12 篇（中文赛中英文约 5:5，英文赛以英文为主 8–10 篇），全部写入 `LITERATURE_LEDGER.json`。
+   - 先核对现有台账。按题意缺口分组搜索，每组先筛选、排除无关结果并验真，再决定是否补搜。不要连续换近义词扩搜，数量和语言占比只是目标，不能冒充验真。相同 DOI 沿用已有引用键。
+   - 区分 empty、partial 和 unavailable。服务限流或不可用时尊重冷却时间，记录待核验项，禁止把未检索到等同于文献不存在。撤稿、无匹配或题录冲突时核对来源再更正，勿原样重试。
 6. 若存在附件图片，为每张图写入清晰语义说明至 `FIGURE_MANIFEST.json`，禁止空描述或占位词。
+
+完成上述产物后立即交回编排器。机械检查由编排器运行，收到返修单时只修对应条目。不要反复打开门禁源码、执行整套自检或重扫已分析的数据。
 
 ## 判据与自检
 

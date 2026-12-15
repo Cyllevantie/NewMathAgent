@@ -34,7 +34,7 @@ RECOMMENDED_EFFORT_BY_UNIT: dict[str, EffortLevel] = {
 
 RECOMMENDED_EFFORT_BY_ROLE: dict[str, EffortLevel] = {
     "U1:literature_scout": "low",
-    "U2:judge": "max",
+    "U2:judge": "high",
     "U3:judge": "high",
     "U5:judge_wave1": "high",
     "U5:judge_wave2": "medium",

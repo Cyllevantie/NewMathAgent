@@ -34,6 +34,7 @@ class RunWorkflowRequest(BaseModel):
     """Trigger execution of the full pipeline or a target unit."""
 
     start_unit: str = "U1"
+    force_start: bool = False
     u1_confirm_mode: str | None = None
 
 
@@ -221,10 +222,10 @@ def post_workspace_run(project_id: str, body: RunWorkflowRequest, request: Reque
 
 
 @router.post("/api/workspaces/{project_id}/cancel")
-def post_workspace_cancel(project_id: str, request: Request) -> dict[str, Any]:
+def post_workspace_cancel(project_id: str, request: Request, run_id: str = "") -> dict[str, Any]:
     """Cancel an active or unreconciled workflow execution for one workspace."""
     require_workspace(request, project_id)
-    return _invoke_hook(request, "cancel", project_id, {})
+    return _invoke_hook(request, "cancel", project_id, {"run_id": run_id} if run_id else {})
 
 
 @router.post("/api/workspaces/{project_id}/confirm")

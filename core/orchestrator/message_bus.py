@@ -174,6 +174,8 @@ def format_repair_delta_prompt(msg: BusMessage) -> str:
                     f"  - [{iss.get('severity', 'major')}] {iss.get('code', '')} "
                     f"{iss.get('location', '')}: {iss.get('description', iss.get('fix', ''))}"
                 )
+                if iss.get("suggestion"):
+                    lines.append("    建议核查：" + str(iss["suggestion"])[:300])
             else:
                 lines.append(f"  - {iss}")
     lines.append("Fix only the reported issues within the allowed scope and re-verify.")

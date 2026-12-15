@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 from core.contracts.schemas import RepairIssue, RepairTicket
-from core.orchestrator.ledger import JudgeIssue, JudgeVerdict
+from core.orchestrator.ledger import JudgeIssue, JudgeVerdict, JudgeVerdictStatus
 from core.runner.zcode_runner import TurnResult
 
 
@@ -37,9 +37,9 @@ def _extract_json_block(text: str) -> dict[str, Any] | None:
     return last_obj
 
 
-def _parse_track_verdict(track_name: str, turn: TurnResult) -> tuple[str, list[JudgeIssue], str]:
+def _parse_track_verdict(track_name: str, turn: TurnResult) -> tuple[JudgeVerdictStatus, list[JudgeIssue], str]:
     """Parse one judge track turn into (verdict_status, issues, summary)."""
-    if turn.failed or turn.timed_out or turn.exit_code != 0:
+    if turn.failed or turn.cancelled or turn.timed_out or turn.repeated_tool_loop or turn.exit_code != 0:
         return (
             "unavailable",
             [
@@ -114,13 +114,22 @@ def verdict_to_repair_ticket(
     target_session_id: str = "",
 ) -> RepairTicket:
     """Convert a failed AI judge verdict into a structured RepairTicket for warm repair."""
+    findings = verdict.issues
+    summary = verdict.summary
+    if verdict.track_statuses:
+        # A timed-out reviewer is not evidence of a mathematical defect.
+        findings = [i for i in findings if i.track == "upstream_guard"
+                    or verdict.track_statuses.get(i.track) == "verified_failure"]
+        findings.sort(key=lambda i: ("blocker", "major", "minor", "advisory").index(i.severity))
+        if verdict.status == "unavailable":
+            summary = "仅处理已完成评审确认的缺陷。未完成的评审由编排器在修订后重新执行。"
     return RepairTicket(
         ticket_id=f"tkt_{verdict.gate_name}_r{verdict.round_index}",
         source_unit=verdict.gate_name,
         target_unit=target_unit,
         target_session_id=target_session_id,
         target_files=list(target_files or []),
-        summary=verdict.summary or f"{verdict.gate_name} reported {len(verdict.issues)} issue(s).",
+        summary=summary or f"{verdict.gate_name} reported {len(findings)} issue(s).",
         issues=[
             RepairIssue(
                 code=i.code,
@@ -129,7 +138,7 @@ def verdict_to_repair_ticket(
                 description=i.description,
                 suggestion=i.suggestion,
             )
-            for i in verdict.issues
+            for i in findings
         ],
         round_index=verdict.round_index,
         max_rounds=3,

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from unittest.mock import create_autospec
 
+import pytest
 from test_runner import _LocalMockRelay, _sse_text
 
 from core.context.telemetry import TelemetryStore, build_cache_panel_payload, evaluate_cache_alerts
@@ -88,6 +89,9 @@ def test_stock_judge_and_discussion_use_runner_contract(tmp_path: Path) -> None:
     store = TelemetryStore(ws.telemetry_steps_jsonl, "ws")
     judges = IndependentJudgeRunner(ws, profile, "local", runner=runner, telemetry=store)
     assert judges.run_u3_judge().status == "pass"
+    assert runner.run_turn.call_args.kwargs["timeout_s"] == 1_800
+    assert "reports/TASK_CONTRACT.json" in runner.run_turn.call_args.kwargs["prompt"]
+    assert "Do not open PDFs" in runner.run_turn.call_args.kwargs["prompt"]
     assert "Write" in runner.run_turn.call_args.kwargs["disallowed_tools"]
     assert "mcp_servers" not in runner.run_turn.call_args.kwargs
     sub = DiscussionSubAgent(ws, profile, "local", runner=runner)
@@ -162,9 +166,87 @@ def test_refill_is_session_scoped_and_unknown_breaks_zero_streak() -> None:
 def test_preset_live_cut_thresholds() -> None:
     local = _profile()
     cloud = _profile("https://relay.example.invalid/v1")
-    assert resolve_unit_route(local, "U1").compact.live_cut_min_tokens == 32_000
-    assert resolve_unit_route(cloud, "U1").compact.live_cut_min_tokens == 48_000
+    assert resolve_unit_route(local, "U1").compact.live_cut_min_tokens == 300_000
+    assert resolve_unit_route(cloud, "U1").compact.live_cut_min_tokens == 300_000
+    cloud.context_window_preset = "500k"
+    assert resolve_unit_route(cloud, "U2").compact.live_cut_min_tokens == 300_000
+    cloud.compact.live_cut_min_tokens = 51_000
+    assert resolve_unit_route(cloud, "U2").compact.live_cut_min_tokens == 51_000
+    cloud.compact.live_cut_min_tokens = None
     cloud.context_window_preset = "model_default"
     assert resolve_unit_route(cloud, "U1").compact.live_cut_min_tokens == 32_000
     cloud.provider = local.provider
     assert resolve_unit_route(cloud, "U1").compact.live_cut_min_tokens == 24_000
+
+
+def test_capture_route_judge_and_pdf_capabilities() -> None:
+    profile = _profile("https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1")
+    profile.provider.api_type = "openai-responses"
+    profile.provider.model_id = "deepseek-v4.1-flash-1017"
+    assert resolve_unit_route(profile, "U2").effort.effective == "max"
+    assert resolve_unit_route(profile, "U2", role="judge").effort.effective == "high"
+    profile.effort_overrides_by_role["U2:judge"] = "max"
+    assert resolve_unit_route(profile, "U2", role="judge").effort.effective == "max"
+    profile.provider.model_id = "gpt-5.4"
+    assert not resolve_unit_route(profile, "U1").capabilities.supports_pdf
+    profile.provider.base_url = "https://api.openai.com/v1"
+    assert resolve_unit_route(profile, "U1").capabilities.supports_pdf
+
+
+@pytest.mark.parametrize(("model_id", "pages", "expected"), [
+    ("deepseek-v4.1-flash-1017", 2, "input_image"),
+    ("deepseek-v4.1-flash-1017", 6, "explicit page ranges"),
+    ("gpt-5.4", 2, "input_file"),
+    ("text-only-private-model", 2, "extracted text"),
+])
+def test_responses_pdf_read(tmp_path: Path, model_id: str, pages: int, expected: str) -> None:
+    """Exercise the actual Read tool and inspect its next Responses request."""
+    import pymupdf
+
+    pdf = tmp_path / "题面.pdf"
+    with pymupdf.open() as doc:
+        for page in range(pages):
+            doc.new_page().insert_text((40, 50), f"sample problem {page + 1}")
+        doc.save(pdf)
+
+    def respond(index: int, body: dict) -> bytes:
+        reply = {"id": f"resp_{index}", "model": body["model"], "created_at": 1}
+        events = [{"type": "response.created", "response": reply}]
+        if index == 0:
+            item = {"type": "function_call", "id": "fc_1", "call_id": "call_1", "name": "Read"}
+            args = json.dumps({"file_path": str(pdf)})
+            events.extend([
+                {"type": "response.output_item.added", "output_index": 0, "item": {**item, "arguments": ""}},
+                {"type": "response.function_call_arguments.delta", "output_index": 0, "item_id": "fc_1", "delta": args},
+                {"type": "response.output_item.done", "output_index": 0, "item": {**item, "arguments": args, "status": "completed"}},
+            ])
+        else:
+            events.extend([
+                {"type": "response.output_item.added", "output_index": 0, "item": {"type": "message", "id": "msg_1", "role": "assistant"}},
+                {"type": "response.output_text.delta", "item_id": "msg_1", "output_index": 0, "content_index": 0, "delta": "done"},
+                {"type": "response.output_item.done", "output_index": 0, "item": {"type": "message", "id": "msg_1", "role": "assistant"}},
+            ])
+        events.append({"type": "response.completed", "response": {
+            **reply, "status": "completed", "usage": {"input_tokens": 45, "output_tokens": 12},
+        }})
+        return "".join(f"data: {json.dumps(e)}\n\n" for e in events).encode()
+
+    with _LocalMockRelay(respond) as relay:
+        profile = _profile(relay.base_url)
+        profile.provider.api_type = "openai-responses"
+        profile.provider.model_id = model_id
+        route = resolve_unit_route(profile, "U2", role="judge")
+        turn = ZCodeRunner(env={}).run_turn(
+            prompt="Read the problem file.", work_dir=tmp_path / "work",
+            route=route, api_key="local", proxy=profile.proxy, timeout_s=30,
+        )
+        assert not turn.failed, (turn.error_message, turn.stderr_tail)
+        assert len(relay.requests) == 2
+        result = next(i for i in relay.requests[1]["input"] if i.get("type") == "function_call_output")
+        assert result["call_id"] == "call_1"
+        assert expected in json.dumps(result)
+        if expected == "input_image":
+            assert sum(part["type"] == "input_image" for part in result["output"]) == pages
+        if expected != "input_file":
+            assert "input_file" not in json.dumps(result) and "%PDF" not in json.dumps(result)
+        assert turn.response_text == "done"

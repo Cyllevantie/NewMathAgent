@@ -44,6 +44,9 @@ from core.orchestrator.message_bus import MAX_ALLOWED_ROUNDS, MessageBus
 from core.orchestrator.recovery import choose_recovery_level, detect_rapid_refill
 from core.orchestrator.run_lock import WorkspaceBusyError, WorkspaceRunLock
 from core.orchestrator.session_registry import SessionRegistry
+from core.orchestrator.turn_progress import TurnProgress
+from core.orchestrator.u1_progress import U1Progress, intake_progress
+from core.orchestrator.u2_progress import U2Progress
 from core.orchestrator.upstream_guard import UpstreamGuard
 from core.runner.profile_router import ResolvedUnitRoute, resolve_unit_route
 from core.runner.provider_credentials import (
@@ -52,6 +55,7 @@ from core.runner.provider_credentials import (
 )
 from core.runner.task_registry import TaskRegistry, terminate_pid_tree
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
+from core.workspace.citation_versions import accept_intake_version
 from core.workspace.manager import mirror_deliverables_to_output_dir
 from core.workspace.paths import WorkspacePaths
 from lib.delivery import checks as delivery_checks
@@ -186,8 +190,19 @@ class OrchestratorEngine:
             )
         return self._gate_runner(self.ws, unit, app_paths=self.app_paths, phase=phase)
 
+    def _notify(self, event_type: str, payload: dict[str, Any]) -> None:
+        if self._publish is None:
+            return
+        try:
+            self._publish(self.project_id, event_type, payload)
+        except UnitCancelledError:
+            raise
+        except (OSError, RuntimeError):
+            # Losing a UI connection cannot roll back a committed checkpoint.
+            logger.warning("Cannot publish %s in workspace %s", event_type, self.project_id, exc_info=True)
+
     def _emit(self, event_type: str, payload: dict[str, Any]) -> None:
-        if event_type in ("unit_status", "confirm_required", "unit_restarted", "deliverables_packaged"):
+        if event_type in ("unit_status", "confirm_required", "unit_restarted", "deliverables_packaged", "u2_review", "stage_review"):
             unit = str(payload.get("unit") or ("U5" if event_type == "deliverables_packaged" else "U1")).upper()
             msg = str(
                 payload.get("message")
@@ -212,9 +227,9 @@ class OrchestratorEngine:
                 message=msg,
             )
             if self._publish is not None and entry:
-                self._publish(self.project_id, "log", entry)
+                self._notify("log", entry)
         if self._publish is not None:
-            self._publish(self.project_id, event_type, {"timestamp": utc_now_iso(), **payload})
+            self._notify(event_type, {"timestamp": utc_now_iso(), **payload})
 
     def _load_decisions(self) -> DecisionsLedger:
         return load_validated_json(self.ws.decisions_json, DecisionsLedger, default_factory=DecisionsLedger)
@@ -279,6 +294,7 @@ class OrchestratorEngine:
         agent_id: str,
         resume_session_id: str = "",
         resume_home_dir: Path | None = None,
+        closing: bool = False,
     ) -> TurnResult:
         short_role = (
             role_key.split(":", 1)[1]
@@ -330,14 +346,24 @@ class OrchestratorEngine:
                 physical_window=route.physical_window,
             )
 
+            progress = None
+            if unit == "U1":
+                progress = U1Progress(self.ws, closing=closing)
+            elif unit == "U2":
+                progress = U2Progress(self.ws, closing=closing)
+            elif unit in ("U3", "U4", "U5"):
+                progress = TurnProgress(self.ws, unit, closing=closing)
+
             def on_event(ev: Any) -> None:
                 telemetry_cb(ev)
+                if progress is not None:
+                    progress.observe(ev)
                 formatted = format_stream_event_for_log(role_key or "primary", ev)
                 if formatted is not None:
                     lvl, tag, msg = formatted
                     entry = self.run_log.append(unit=unit, level=lvl, tag=tag, message=msg)
                     if self._publish is not None and entry:
-                        self._publish(self.project_id, "log", entry)
+                        self._notify("log", entry)
             if resume_session_id and resume_home_dir is not None:
                 turn = runner.resume_turn(
                     session_id=resume_session_id,
@@ -366,6 +392,15 @@ class OrchestratorEngine:
                     on_process_start=self._register_child_pid,
                     on_process_exit=self._unregister_child_pid,
                 )
+
+            if isinstance(progress, U1Progress):
+                if turn.repeated_tool_loop:
+                    turn.loop_handoff = progress.candidates()
+                elif not turn.failed and not turn.timed_out and not turn.cancelled:
+                    error = progress.unresolved_literature()
+                    if error:
+                        turn.failed = turn.tool_blocked = True
+                        turn.error_message = error
 
         if turn.session_id:
             self.sessions.upsert(
@@ -397,6 +432,7 @@ class OrchestratorEngine:
         agent_id: str,
         ticket: RepairTicket,
         focus_scope: list[str] | None,
+        fresh: bool = False,
     ) -> TurnResult:
         refresh_pin_anchors(self.ws, scope_allowlist=focus_scope, active_ticket=ticket)
         rec = self.sessions.get(agent_id)
@@ -420,7 +456,7 @@ class OrchestratorEngine:
         )
         decision = route_msg.recovery or choose_recovery_level(rec, rapid_refill=refill)
 
-        if decision.level in (1, 2) and decision.session_id:
+        if not fresh and decision.level in (1, 2) and decision.session_id:
             home = self.sessions.get_home_dir(agent_id)
             return self._execute_turn(
                 unit=unit,
@@ -435,19 +471,23 @@ class OrchestratorEngine:
         packet = build_handoff_packet(
             self.ws,
             unit=unit,
-            reason=decision.reason,
+            reason=f"Resume a pending {unit} repair against current files." if fresh else decision.reason,
             completed_artifacts=self._protected_paths(unit, ()),
             scope_allowlist=focus_scope or ticket.target_files,
             diagnostics=[f"[{i.severity}] {i.code}: {i.description}" for i in ticket.issues],
             repair_ticket=ticket,
         )
         handoff_path = save_handoff_packet(self.ws, unit, packet)
+        index = UNIT_ORDER.index(unit)
+        upstream = load_unit_digest(self.ws, UNIT_ORDER[index - 1]) if index else None
         assembled = assemble_unit_prompt(
             self.ws,
             unit=unit,
+            digest_summary=upstream,
             unit_skill_text=self._load_skill_text(unit),
             contest_guide_text=self._load_contest_guide(unit),
-            task_instruction=f"Resolve active repair ticket {ticket.ticket_id} cleanly.",
+            task_instruction=(f"Resolve active repair ticket {ticket.ticket_id} cleanly."
+                              + ("\n" + intake_progress(self.ws) if unit == "U1" else "")),
             handoff_markdown=handoff_path.read_text(encoding="utf-8"),
             focus_patch_scope=focus_scope,
             repair_ticket=ticket,
@@ -462,7 +502,7 @@ class OrchestratorEngine:
             for msg in extra_issues
         ]
         for row in gate.rows:
-            if row.get("five_state") in ("fail", "needs_input"):
+            if row.get("blocking", True) and row.get("five_state") in ("fail", "needs_input"):
                 issues.append(
                     RepairIssue(
                         code=str(row.get("name") or "gate_fail"),
@@ -472,6 +512,9 @@ class OrchestratorEngine:
                         ])),
                     )
                 )
+        if not issues:
+            issues.extend(RepairIssue(code="gate_fail", severity="blocker", description=str(reason)[:640])
+                          for reason in gate.requires_action if str(reason).strip())
         return RepairTicket(
             ticket_id=f"tkt_{unit}_mech_r{round_idx}",
             source_unit=f"{unit}_mechanical_gate",
@@ -539,25 +582,39 @@ class OrchestratorEngine:
     def _finalize_unit(self, unit: UnitId, *, input_hash: str, status: str, gate_state: str, judge_state: str, rounds: int) -> str:
         work_files = sorted(
             p.relative_to(self.ws.work_dir).as_posix()
-            for p in self.ws.work_dir.rglob("*")
-            if p.is_file()
+            for p in checkpoints.unit_files(self.ws, unit) if p != self.ws.unit_digest_json(unit)
         )
         decisions = self._load_decisions()
         source = load_unit_digest(self.ws, unit) or {}
-        digest = build_unit_digest(
-            methods_by_question=source.get("methods_by_question"),
-            key_metrics=source.get("key_metrics"),
-            open_risks=source.get("open_risks"),
-            notes=source.get("notes", ""),
-            unit=unit,
-            status=status,
-            artifact_paths=list(dict.fromkeys((source.get("artifact_paths") or []) + work_files))[:20],
-            decisions_summary={
-                "accepted": [a for e in decisions.entries for a in e.accepted][:10],
-                "rejected": [r for e in decisions.entries for r in e.rejected][:10],
-            },
-        )
+        choices = {
+            "accepted": [a for e in decisions.entries for a in e.accepted][:10],
+            "rejected": [r for e in decisions.entries for r in e.rejected][:10],
+        }
+        if unit == "U2" and source:
+            # A modeling choice rejected by a probe need not be a user decision.
+            # Keep the exact reviewed content. The prompt includes user decisions separately.
+            digest = {**source, "unit": unit, "status": status, "updated_at": utc_now_iso()}
+            digest.setdefault("schema_version", 1)
+            digest.setdefault("decisions_summary", choices)
+            digest.setdefault("artifact_paths", work_files[:20])
+        else:
+            digest = build_unit_digest(
+                methods_by_question=source.get("methods_by_question"),
+                key_metrics=source.get("key_metrics"),
+                open_risks=source.get("open_risks"),
+                notes=source.get("notes", ""),
+                unit=unit,
+                status=status,
+                artifact_paths=list(dict.fromkeys((source.get("artifact_paths") or []) + work_files))[:20],
+                decisions_summary=choices,
+            )
+        # Revalidating identical work must not change every downstream input through a fresh clock value.
+        if source and source.get("updated_at"):
+            if {**digest, "updated_at": source["updated_at"]} == source:
+                digest = source
         digest_path = save_unit_digest(self.ws, unit, digest)
+        if unit == "U1":
+            accept_intake_version(self.ws)
         if unit == "U1" and self.ws.task_contract_json.is_file():
             contract = json.loads(self.ws.task_contract_json.read_text(encoding="utf-8-sig"))
             count = len(contract.get("problems") or contract.get("questions") or []) or int(contract.get("problem_count") or 0)
@@ -569,6 +626,7 @@ class OrchestratorEngine:
             status=status,  # type: ignore[arg-type]
             input_hash=input_hash,
             output_hash=checkpoints.output_hash(self.ws, unit),
+            review_hash="", review_id="", final_check_hash="", package_hash="", layout_prepared=False,
             gate_verdict=gate_state,
             judge_verdict=judge_state,
             repair_rounds=rounds,
@@ -672,6 +730,7 @@ class OrchestratorEngine:
         self,
         *,
         start_unit: UnitId = "U1",
+        force_start: bool = False,
         confirm_mode: ConfirmMode = "manual",
         skip_ai_judges: bool = False,
     ) -> list[UnitExecutionResult]:
@@ -684,12 +743,39 @@ class OrchestratorEngine:
         try:
             self._ensure_not_running_in_ledger()
             start_idx = UNIT_ORDER.index(start_unit)
+            # An interrupted run can leave a stale downstream selection in the desktop client.
+            # Respect a pending confirmation even when the resumed request names a later stage.
+            ledger = self.ledger.load().units
+            for idx, previous in enumerate(UNIT_ORDER[:start_idx]):
+                checkpoint = ledger.get(previous)
+                if checkpoint is None:
+                    continue  # Allow workspaces imported at a later stage.
+                if checkpoint.status == "paused_confirm":
+                    return [UnitExecutionResult(previous, "paused_confirm", message="请先确认上游阶段。")]
+                if force_start:
+                    continue
+                if checkpoint.status in ("failed", "cancelled", "unavailable", "pending"):
+                    start_idx = idx
+                    break
+                if checkpoint.status == "passed" and checkpoint.output_hash:
+                    expected = checkpoint.confirmation_input_hash or checkpoint.input_hash
+                    changed = (expected != self._compute_input_hash(previous, None)
+                               or checkpoint.output_hash != checkpoints.output_hash(self.ws, previous))
+                    missing_review = (previous in ("U2", "U3") and not skip_ai_judges
+                                      and checkpoint.judge_verdict not in ("pass", "advisory"))
+                    if changed or missing_review:
+                        start_idx = idx
+                        break
+            if start_idx != UNIT_ORDER.index(start_unit):
+                self._emit("stage_review", {"unit": UNIT_ORDER[start_idx],
+                           "message": f"上游检查点未完成或证据已变化，从 {UNIT_ORDER[start_idx]} 继续。"})
             outcomes: list[UnitExecutionResult] = []
             for unit in UNIT_ORDER[start_idx:]:
                 if self.is_cancelled():
                     break
                 lock.set_unit(unit)
-                res = self.run_unit(unit, confirm_mode=confirm_mode, skip_ai_judges=skip_ai_judges)
+                res = self.run_unit(unit, confirm_mode=confirm_mode, skip_ai_judges=skip_ai_judges,
+                                    force=force_start and unit == start_unit)
                 outcomes.append(res)
                 if res.status not in ("passed", "skipped"):
                     break

@@ -16,6 +16,7 @@ from mcp.server.stdio import stdio_server
 
 from core.contracts.app_paths import AppPaths
 from core.mcp_bridge.protocol import MAX_TOOLS_PER_UNIT, UNIT_TOOL_ALLOWLIST, ToolSpec, json_result
+from core.mcp_bridge.read_memo import ReadMemo
 from core.workspace.paths import WorkspacePaths
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,8 @@ class MCPBridgeContext:
         self.unit = unit
         self.ws = WorkspacePaths(workspace_root)
         self.app_paths = app_paths or AppPaths.default()
+        self.read_memo = ReadMemo()
+        self.seen_papers: set[str] = set()
         self._meta_lock = threading.Lock()
         self._write_locks: dict[str, threading.Lock] = {}
 
@@ -156,18 +159,21 @@ class MCPBridgeServer:
         self._read_pool.shutdown(wait=False)
 
 
-def _discover_registered_tools() -> list[ToolSpec]:
-    """Collect tool descriptors from all available tool modules."""
+def _discover_registered_tools(unit: str) -> list[ToolSpec]:
+    """Load only modules needed before the CLI takes its initial tool snapshot."""
     collected: list[ToolSpec] = []
-    module_names = (
-        "core.mcp_bridge.tools.bg_task_tools",
-        "core.mcp_bridge.tools.math_verify_tools",
-        "core.mcp_bridge.tools.literature_tools",
-        "core.mcp_bridge.tools.data_fact_tools",
-        "core.mcp_bridge.tools.latex_build_tools",
-        "core.mcp_bridge.tools.figure_studio_tools",
-    )
-    for mod_name in module_names:
+    modules = {
+        "bg_task_tools": ("U2", "U3"),
+        "math_verify_tools": ("U2", "U3"),
+        "literature_tools": ("U1", "U5"),
+        "data_fact_tools": tuple(UNIT_TOOL_ALLOWLIST),
+        "latex_build_tools": ("U5",),
+        "figure_studio_tools": ("U4", "U5"),
+    }
+    for module, units in modules.items():
+        if unit not in units:
+            continue
+        mod_name = f"core.mcp_bridge.tools.{module}"
         try:
             mod = __import__(mod_name, fromlist=["get_tool_specs"])
         except ModuleNotFoundError as exc:
@@ -188,7 +194,7 @@ def create_bridge_server(
     extra_tools: Iterable[ToolSpec] | None = None,
 ) -> MCPBridgeServer:
     """Instantiate an MCPBridgeServer wired with all registered domain tools filtered for `unit`."""
-    specs = _discover_registered_tools()
+    specs = _discover_registered_tools(unit.upper())
     if extra_tools:
         specs.extend(extra_tools)
     return MCPBridgeServer(

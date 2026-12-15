@@ -30,6 +30,7 @@ class WaitTaskResult:
     checkpoint: dict[str, Any] | None
     tail: str
     mailbox: list[dict[str, Any]] = field(default_factory=list)
+    checkpoint_advanced: bool = False
 
     def to_compact_dict(self) -> dict[str, Any]:
         """Serialize into a compact payload suitable for low-token keepalive replies."""
@@ -41,6 +42,7 @@ class WaitTaskResult:
             "keepalive_seq": self.keepalive_seq,
             "max_keepalives": self.max_keepalives,
             "checkpoint": self.checkpoint,
+            "checkpoint_advanced": self.checkpoint_advanced,
             "tail": self.tail[-1200:] if self.tail else "",
             "mailbox": self.mailbox,
         }
@@ -127,33 +129,34 @@ def wait_for_task(
         if mailbox_dir and wake_on_mailbox:
             inbox = consume_mailbox(mailbox_dir, task_id)
             if inbox:
-                next_seq = rec.keepalive_seq + 1
-                registry.update_task(task_id, keepalive_seq=next_seq)
+                checkpoint = registry.read_checkpoint(task_id)
+                rec = registry.heartbeat(task_id, checkpoint, limit=bounded_max_ka, timeout=False)
                 return WaitTaskResult(
                     task_id=task_id,
-                    status="running",
-                    exit_code=None,
+                    status=rec.status,
+                    exit_code=rec.exit_code,
                     elapsed_s=clock.elapsed(),
-                    keepalive_seq=next_seq,
+                    keepalive_seq=rec.keepalive_seq,
                     max_keepalives=bounded_max_ka,
-                    checkpoint=registry.read_checkpoint(task_id),
+                    checkpoint=checkpoint,
+                    checkpoint_advanced=rec.last_progress_seq == rec.keepalive_seq and rec.status == "running",
                     tail=registry.read_tail(task_id, lines=20),
                     mailbox=inbox,
                 )
 
         if clock.elapsed() >= bounded_timeout:
-            next_seq = rec.keepalive_seq + 1
-            new_status = "stalled" if next_seq >= bounded_max_ka else "running"
-            registry.update_task(task_id, status=new_status, keepalive_seq=next_seq)
+            checkpoint = registry.read_checkpoint(task_id)
+            rec = registry.heartbeat(task_id, checkpoint, limit=bounded_max_ka, timeout=True)
             inbox = consume_mailbox(mailbox_dir, task_id) if mailbox_dir else []
             return WaitTaskResult(
                 task_id=task_id,
-                status=new_status,
-                exit_code=None,
+                status=rec.status,
+                exit_code=rec.exit_code,
                 elapsed_s=clock.elapsed(),
-                keepalive_seq=next_seq,
+                keepalive_seq=rec.keepalive_seq,
                 max_keepalives=bounded_max_ka,
-                checkpoint=registry.read_checkpoint(task_id),
+                checkpoint=checkpoint,
+                checkpoint_advanced=rec.last_progress_seq == rec.keepalive_seq and rec.status == "running",
                 tail=registry.read_tail(task_id, lines=20),
                 mailbox=inbox,
             )

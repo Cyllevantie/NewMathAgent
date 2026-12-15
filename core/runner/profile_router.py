@@ -200,7 +200,7 @@ def resolve_model_capabilities(
     context_window: int | None = None
     max_output = 32_768
     supports_image = True
-    supports_pdf = True
+    supports_pdf = api_type != "openai-responses"
 
     if isinstance(mcr, dict) and cleaned_id:
         for rule in _iter_matching_rules(mcr, model_id=cleaned_id, api_type=api_type, base_url=base_url):
@@ -236,6 +236,14 @@ def resolve_model_capabilities(
             if _matches_pattern(pat, cleaned_id or "default", ignore_case=True):
                 levels = list(fallback)
                 break
+
+    # Qianwen compatible-mode Responses rejects input_file even for PDF-capable models.
+    if api_type == "openai-responses":
+        host = (urlparse(base_url).hostname or "").rstrip(".")
+        if host == "qianwenaiapi.com" or host.endswith(".qianwenaiapi.com") or (
+            host.startswith("dashscope") and host.endswith(".aliyuncs.com")
+        ):
+            supports_pdf = False
 
     return ModelCapabilities(
         model_id=cleaned_id,
@@ -381,7 +389,9 @@ def _live_cut_start(profile: ModelProfile, provider: ProviderConfig, window: int
         local = host in ("", "localhost") or host.endswith((".localhost", ".local"))
     if profile.context_window_preset == "model_default" or window < PRESET_WINDOWS["500k"]:
         return 24_000 if local else 32_000
-    return 32_000 if local else 48_000
+    # Rewriting the prefix every few steps loses audit history and invalidates prompt caches.
+    # Both large presets have a separate hard guard at 450k/550k (or lower with reserves).
+    return 300_000
 
 
 def resolve_unit_route(

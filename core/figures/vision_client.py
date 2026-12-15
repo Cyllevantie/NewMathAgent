@@ -595,4 +595,6 @@ def make_vision_callback(
     def _cb(png_path: Path, ctx: dict[str, Any]) -> tuple[int, list[dict[str, Any]]]:
         return review_image_with_vision(png_path, ctx, mode=mode, config=cfg, http_client=http_client)
 
+    # Bind cached image judgments to the actual reviewer, without including credentials.
+    _cb.cache_identity = (cfg.api_type, cfg.base_url, cfg.model_id, cfg.reasoning_effort)
     return _cb

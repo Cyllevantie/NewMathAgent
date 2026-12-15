@@ -48,3 +48,8 @@
 
 - 公共纪律：`skills/_references/stage_discipline.md`
 - 赛事写作包：`templates/<contest>/writing_guide.md`、`templates/<contest>/profile.json`
+
+## 回合边界
+
+- 初稿和引用就绪后立即交回编排器调度双波独立评审。返修按工单核对涉及的位置、证据和交叉引用。勿自行反复通审。
+- 收到排版指令后才编译与抽页。遇到相同错误，先定位并修改，再重编受影响的文件。未改动的页面沿用有效核验记录，工具不可用时报告阻碍。排版完成后交回编排器进行打包与终验。

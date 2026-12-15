@@ -73,10 +73,14 @@ export function applyWorkspaceSseEvent(
     return { ...item, currentStage: unit, status: "paused", messages: nextMsgs };
   }
 
+  if (evName === "unit_restarted" && typeof data.unit === "string") {
+    return applyWorkspaceSseEvent(item, "unit_status", { ...data, status: "running" });
+  }
+
   if (evName === "unit_status" && typeof data.unit === "string" && typeof data.status === "string") {
     const unit = data.unit as StageId;
     const uStatus = data.status;
-    const stgObj = STAGES.find((s) => s.id === unit);
+    if (!STAGES.some((s) => s.id === unit)) return item;
     const noteText =
       (typeof data.message === "string" && data.message) ||
       (typeof data.error === "string" && data.error) ||
@@ -84,23 +88,32 @@ export function applyWorkspaceSseEvent(
       "";
 
     if (uStatus === "running") {
+      const activeRunId = typeof data.run_id === "string" ? data.run_id : item.activeRunId;
+      if (item.currentStage === unit && item.status === "running" &&
+          item.messages.some((m) => m.type === "steps" && m.stage === unit && m.live)) {
+        return { ...item, activeRunId };
+      }
       const initLog = { ts: nowHms(), text: noteText || `已进入${stageLabel(unit)}，正在执行…` };
       const collapsed = item.messages
-        .filter((m) => m.type !== "confirm")
+        .filter((m) => m.type !== "confirm" && !(m.type === "steps" && m.stage === unit && m.title.startsWith("当前阶段")))
         .map((m) =>
           m.type === "steps"
             ? {
                 ...m,
                 live: false,
                 open: false,
-                title: m.live ? m.title.replace(/^正在运行/, "已完成").replace(/^已启动/, "已完成") : m.title,
+                title: m.live || m.title.endsWith("可继续推进") || /^(当前阶段|正在运行|已启动)/.test(m.title)
+                  ? stageLabel(m.stage) + "记录"
+                  : m.title,
               }
             : m,
         );
       return {
         ...item,
         status: "running",
+        activeRunId,
         currentStage: unit,
+        stagesDone: item.stagesDone.filter((u) => u !== unit),
         stageLogs: {
           ...item.stageLogs,
           [unit]: [...(item.stageLogs[unit] || []), initLog].slice(-60),
@@ -110,10 +123,10 @@ export function applyWorkspaceSseEvent(
           {
             type: "steps",
             stage: unit,
-            title: stgObj ? `正在运行阶段 ${stgObj.num}（${stgObj.title}）` : `正在运行 ${unit}`,
+            title: "正在运行" + stageLabel(unit),
             open: true,
             live: true,
-            logs: [initLog],
+            logs: [...(item.stageLogs[unit] || []), initLog].slice(-40),
           },
         ],
       };
@@ -125,8 +138,8 @@ export function applyWorkspaceSseEvent(
         ...item,
         stagesDone: doneSet,
         messages: item.messages.map((m) =>
-          m.type === "steps" && m.stage === unit
-            ? { ...m, live: false, open: false, title: m.title.replace(/^正在运行/, "已完成") }
+          m.type === "steps" && m.stage === unit && (m.live || /^(当前阶段|正在运行)/.test(m.title))
+            ? { ...m, live: false, open: false, title: "已完成" + stageLabel(unit) }
             : m,
         ),
       };
@@ -141,31 +154,27 @@ export function applyWorkspaceSseEvent(
       };
     }
 
-    if (uStatus === "cancelled" || uStatus === "failed") {
+    if (uStatus === "cancelled" || uStatus === "failed" || uStatus === "unavailable") {
       const logEntry = noteText ? { ts: nowHms(), text: noteText } : null;
       return {
         ...item,
+        currentStage: unit,
         status: uStatus === "failed" ? "failed" : "paused",
         stageLogs: logEntry
           ? { ...item.stageLogs, [unit]: [...(item.stageLogs[unit] || []), logEntry].slice(-60) }
           : item.stageLogs,
         messages: item.messages.map((m) =>
           m.type === "steps" && m.live
-            ? { ...m, live: false, logs: logEntry ? [...m.logs, logEntry].slice(-40) : m.logs }
+            ? {
+                ...m, live: false,
+                title: stageLabel(unit) + (uStatus === "unavailable" ? "检查未完成，可继续推进" :
+                  uStatus === "cancelled" ? "已停止" : "执行失败"),
+                logs: logEntry ? [...m.logs, logEntry].slice(-40) : m.logs,
+              }
             : m,
         ),
       };
     }
-  }
-
-  if (evName === "unit_restarted" && typeof data.unit === "string") {
-    const unit = data.unit as StageId;
-    return {
-      ...item,
-      currentStage: unit,
-      status: "running",
-      stagesDone: item.stagesDone.filter((u) => u !== unit),
-    };
   }
 
   if (evName === "discussion_epoch_reset") {
@@ -222,8 +231,11 @@ export function applyWorkspaceSseEvent(
   }
 
   if (evName === "workflow_done") {
+    // A delayed completion can arrive after the next stage has already started.
+    if (item.activeRunId && data.run_id && item.activeRunId !== data.run_id) return item;
     return {
       ...item,
+      activeRunId: null,
       status: data.cancelled ? "paused" : item.status === "running" ? "paused" : item.status,
       messages: item.messages.map((m) => (m.type === "steps" ? { ...m, live: false } : m)),
     };
@@ -322,7 +334,9 @@ export function useWorkspaceSync({
           return {
             ...hydrated,
             files: mergedFiles,
-            messages: histRes.status === "rejected" ? item.messages : hydrated.messages,
+            messages: histRes.status === "rejected"
+              ? [...hydrated.messages, ...item.messages.filter((m) => m.type !== "steps" && m.type !== "confirm")]
+              : hydrated.messages,
             cache: telRes.status === "rejected" ? item.cache : hydrated.cache,
             tokens: telRes.status === "rejected" ? item.tokens : hydrated.tokens,
             focusedStage: item.focusedStage,
@@ -383,6 +397,8 @@ export function useWorkspaceSync({
         }
 
         if (
+          // Supersede snapshots that started before a stage transition.
+          (evName === "unit_status" && data.status === "running") ||
           evName === "workflow_done" ||
           evName === "focus_patch_result" ||
           evName === "patch_undone" ||

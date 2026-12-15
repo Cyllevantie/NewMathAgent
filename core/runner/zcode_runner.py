@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -20,7 +21,8 @@ from core.runner.profile_router import EngineMode, ResolvedUnitRoute, apply_prox
 from core.runner.stream_parser import ParsedStreamEvent, parse_stream_event
 from core.runner.task_registry import terminate_pid_tree
 from lib.utils.atomic_write import atomic_write_json
-from lib.utils.env_file import restrict_secret_file_permissions
+
+DEFAULT_TURN_TIMEOUT_S = 14_400.0
 
 DEFAULT_DISALLOWED_TOOLS: tuple[str, ...] = ("AskUserQuestion", "EnterPlanMode", "ExitPlanMode")
 READ_ONLY_DISCUSSION_DISALLOWED_TOOLS: tuple[str, ...] = (
@@ -68,6 +70,14 @@ class IsolatedHomeFiles:
     env_overrides: dict[str, str]
 
 
+class RepeatedToolLoop(RuntimeError):
+    """An event consumer requested a controlled stop at a completed tool batch."""
+
+    def __init__(self, message: str, *, blocked: bool = False) -> None:
+        super().__init__(message)
+        self.blocked = blocked
+
+
 @dataclass
 class TurnResult:
     """Aggregated outcome of one ZCode turn or resumed turn."""
@@ -87,6 +97,9 @@ class TurnResult:
     events: list[ParsedStreamEvent] = field(default_factory=list)
     stderr_tail: str = ""
     rapid_refill: bool = False
+    repeated_tool_loop: bool = False
+    tool_blocked: bool = False
+    loop_handoff: str = ""
 
 
 def _find_node_executable() -> str:
@@ -174,13 +187,14 @@ def materialize_isolated_home(
     api_key: str,
     *,
     builtin_provider_config: Path | None = None,
+    provider_dir: Path | None = None,
     mcp_servers: dict[str, Any] | None = None,
     disallowed_tools: tuple[str, ...] | list[str] | None = None,
     proxy: ProxyConfig | None = None,
 ) -> IsolatedHomeFiles:
-    """Write isolated provider_config.json and cli/config.json under one run-scoped home directory."""
+    """Write CLI state under home and optionally keep credentials in a turn-scoped directory."""
     resolved_home = home_dir.resolve()
-    provider_path = resolved_home / ".zcode" / "v2" / "provider_config.json"
+    provider_path = (provider_dir or resolved_home / ".zcode" / "v2") / "provider_config.json"
     cli_path = resolved_home / ".zcode" / "cli" / "config.json"
 
     provider_id = route.provider.id or "primary"
@@ -188,6 +202,10 @@ def materialize_isolated_home(
     if not model_id:
         raise ValueError("ProviderConfig.model_id must be non-empty before running ZCode.")
 
+    levels = route.capabilities.supported_levels
+    selected_level = route.effort.effective
+    if selected_level == "disabled" and selected_level not in levels and "none" in levels:
+        selected_level = "none"
     provider_config = {
         "schemaVersion": 1,
         "config": {
@@ -217,13 +235,14 @@ def materialize_isolated_home(
                         "config": {
                             "optionSpecs": {
                                 "maxOutputTokens": {"max": route.capabilities.output_limit(route.provider)},
+                                "reasoningLevel": {"values": levels},
                             },
                             "properties": {
                                 "contextWindow": route.effective_context_window,
                                 "inputFormat": {
                                     "supportsText": True,
-                                    "supportsImage": True,
-                                    "supportsPdf": True,
+                                    "supportsImage": route.capabilities.supports_image if route.provider.api_type == "openai-responses" else True,
+                                    "supportsPdf": route.capabilities.supports_pdf,
                                 },
                             }
                         },
@@ -234,15 +253,12 @@ def materialize_isolated_home(
             "defaultModelSelection": {
                 "providerId": provider_id,
                 "modelId": model_id,
-                "options": {"reasoningLevel": route.effort.effective},
+                "options": {"reasoningLevel": selected_level},
             },
         },
     }
-    _atomic_write_json(provider_path, provider_config)
-    try:
-        restrict_secret_file_permissions(provider_path)
-    except OSError:
-        pass
+    # Windows ZCode needs inherited permissions. Do not strip the ACL on this file.
+    atomic_write_json(provider_path, provider_config, mode=None if os.name == "nt" else 0o600)
 
     tools_denied = list(disallowed_tools if disallowed_tools is not None else DEFAULT_DISALLOWED_TOOLS)
     compact_dict = route.compact.model_dump(by_alias=True, mode="json", exclude_none=True)
@@ -315,7 +331,7 @@ class ZCodeRunner:
         mcp_servers: dict[str, Any] | None = None,
         disallowed_tools: tuple[str, ...] | list[str] | None = None,
         proxy: ProxyConfig | None = None,
-        timeout_s: float = 1_800.0,
+        timeout_s: float = DEFAULT_TURN_TIMEOUT_S,
         on_event: Callable[[ParsedStreamEvent], None] | None = None,
         extra_env: Mapping[str, str] | None = None,
         cancel_event: threading.Event | None = None,
@@ -354,7 +370,7 @@ class ZCodeRunner:
         mcp_servers: dict[str, Any] | None = None,
         disallowed_tools: tuple[str, ...] | list[str] | None = None,
         proxy: ProxyConfig | None = None,
-        timeout_s: float = 1_800.0,
+        timeout_s: float = DEFAULT_TURN_TIMEOUT_S,
         on_event: Callable[[ParsedStreamEvent], None] | None = None,
         extra_env: Mapping[str, str] | None = None,
         cancel_event: threading.Event | None = None,
@@ -415,15 +431,42 @@ class ZCodeRunner:
                 context_window=route.effective_context_window,
             )
         work_dir.mkdir(parents=True, exist_ok=True)
-        isolated = materialize_isolated_home(
-            home_dir,
-            route,
-            api_key,
-            builtin_provider_config=self.detection.builtin_provider_config,
-            mcp_servers=mcp_servers,
-            disallowed_tools=disallowed_tools,
-            proxy=proxy,
-        )
+        # A resume reuses the session database, never the previous turn's credentials.
+        with tempfile.TemporaryDirectory(prefix="nma-provider-") as provider_dir:
+            isolated = materialize_isolated_home(
+                home_dir,
+                route,
+                api_key,
+                provider_dir=Path(provider_dir),
+                builtin_provider_config=self.detection.builtin_provider_config,
+                mcp_servers=mcp_servers,
+                disallowed_tools=disallowed_tools,
+                proxy=proxy,
+            )
+            return self._run_cli(
+                isolated=isolated, prompt=prompt, work_dir=work_dir, route=route, api_key=api_key,
+                session_id=session_id, disallowed_tools=disallowed_tools, timeout_s=timeout_s,
+                on_event=on_event, extra_env=extra_env, cancel_event=cancel_event,
+                on_process_start=on_process_start, on_process_exit=on_process_exit,
+            )
+
+    def _run_cli(
+        self,
+        *,
+        isolated: IsolatedHomeFiles,
+        prompt: str,
+        work_dir: Path,
+        route: ResolvedUnitRoute,
+        api_key: str,
+        session_id: str | None,
+        disallowed_tools: tuple[str, ...] | list[str] | None,
+        timeout_s: float,
+        on_event: Callable[[ParsedStreamEvent], None] | None,
+        extra_env: Mapping[str, str] | None,
+        cancel_event: threading.Event | None,
+        on_process_start: Callable[[int], None] | None,
+        on_process_exit: Callable[[int], None] | None,
+    ) -> TurnResult:
         tools_denied = " ".join(disallowed_tools if disallowed_tools is not None else DEFAULT_DISALLOWED_TOOLS)
         cmd = [
             *self.detection.command,
@@ -486,6 +529,7 @@ class ZCodeRunner:
         timed_out = False
         cancelled = False
         rapid_refill = False
+        repeated_tool_loop = tool_blocked = False
         cache_reported: bool | None = None
         done_event = threading.Event()
 
@@ -563,6 +607,13 @@ class ZCodeRunner:
                     error_message = parsed.error_message
                 if on_event is not None:
                     on_event(parsed)
+        except RepeatedToolLoop as exc:
+            # This turn alone has stalled. Leave the workflow cancellation event untouched.
+            failed = repeated_tool_loop = True
+            tool_blocked = exc.blocked
+            error_message = str(exc)
+            if proc.poll() is None:
+                terminate_pid_tree(proc.pid)
         finally:
             done_event.set()
             try:
@@ -603,6 +654,8 @@ class ZCodeRunner:
             timed_out=timed_out,
             cancelled=cancelled,
             rapid_refill=rapid_refill,
+            repeated_tool_loop=repeated_tool_loop,
+            tool_blocked=tool_blocked,
             failed=failed,
             error_message=error_message,
             context_used=context_used,

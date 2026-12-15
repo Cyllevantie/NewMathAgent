@@ -88,14 +88,9 @@ def _deprecated(name: str, unit: str, reason: str) -> Spec:
 
 CHECKER_SPECS: tuple[Spec, ...] = (
     # ---- U1: Intake, literature, and contest contract ----
-    _s(
-        "check_contract",
-        "U1",
-        ("-m", "lib.validators.check_contract", "--root", "."),
-        exit_meaning=_STD,
-        skip_kind=((2, "needs-input"),),
-    ),
+    # check_contract is the standalone wrapper of the same task_contract_issues function.
     _v2_check("task_contract_issues", "U1", "lib.gate.checks.u1_u2_checks", "task_contract_issues"),
+    _v2_check("literature_ledger", "U1", "lib.gate.checks.u1_u2_checks", "literature_ledger"),
     _v2_check("intake_probes", "U1", "lib.gate.checks.u1_u2_checks", "intake_probes"),
     _v2_check("figure_manifest_nonbare", "U1", "lib.gate.checks.u1_u2_checks", "figure_manifest_nonbare"),
     _v2_check("data_profile", "U1", "lib.gate.checks.u1_u2_checks", "data_profile"),
@@ -397,6 +392,9 @@ def specs_for_step(step: str, phase: str | None = None) -> tuple[Spec, ...]:
 
 def spec_by_name(name: str, step: str | None = None) -> Spec:
     """Resolve one checker spec by name and optional unit scope."""
+    if name == "check_contract" and step in (None, "U1"):
+        return _s(name, "U1", ("-m", "lib.validators.check_contract", "--root", "."),
+                  exit_meaning=_STD, skip_kind=((2, "needs-input"),))
     matches = [s for s in CHECKER_SPECS if s.name == name and (step is None or s.step == step)]
     if not matches:
         raise KeyError(name)

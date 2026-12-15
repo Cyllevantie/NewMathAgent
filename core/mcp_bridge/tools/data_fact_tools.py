@@ -3,19 +3,22 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+from zipfile import BadZipFile
 
-import pandas as pd
+if TYPE_CHECKING:
+    import pandas as pd
 
 from core.contracts.schemas import utc_now_iso
 from core.knowledge.search import search_knowledge
 from core.mcp_bridge.protocol import ToolSpec
 from core.mcp_bridge.server import MCPBridgeContext
-from lib.result_contract.registration import register
 from lib.utils.atomic_write import atomic_write_json, atomic_write_text
+from lib.utils.safe_walk import walk_files
 
 
 def _sanitize_latex_macro_value(val: Any, unit: str) -> str:
@@ -44,22 +47,28 @@ def _export_result_values_tex(ctx: MCPBridgeContext, registry: dict[str, Any]) -
 
 
 def _profile_dataframe(df: pd.DataFrame, max_rows: int) -> dict[str, Any]:
+    import pandas as pd
+
     cols_summary: list[dict[str, Any]] = []
     for col in list(df.columns)[:40]:
         series = df[col]
         info: dict[str, Any] = {
-            "name": str(col),
+            "name": str(col)[:160],
             "dtype": str(series.dtype),
             "missing": int(series.isna().sum()),
         }
         if pd.api.types.is_numeric_dtype(series) and series.notna().any():
-            info["min"] = round(float(series.min()), 6)
-            info["median"] = round(float(series.median()), 6)
-            info["max"] = round(float(series.max()), 6)
+            for name, value in (("min", series.min()), ("median", series.median()), ("max", series.max())):
+                number = float(value)
+                info[name] = round(number, 6) if math.isfinite(number) else None
+                if not math.isfinite(number):
+                    info["nonfinite"] = True
         else:
             info["unique"] = int(series.nunique(dropna=True))
         cols_summary.append(info)
-    sample = df.head(max(1, min(max_rows, 5))).fillna("").astype(str).to_dict(orient="records")
+    preview = df.iloc[:max(1, min(max_rows, 5)), :40].astype(object)
+    sample = [{str(k)[:160]: str(v)[:128] for k, v in row.items()}
+              for row in preview.where(preview.notna(), "").to_dict(orient="records")]
     return {
         "rows": int(len(df)),
         "cols": int(len(df.columns)),
@@ -86,62 +95,138 @@ def _resolve_profile_target(ctx: MCPBridgeContext, rel: str) -> Path:
     return ws_candidate
 
 
+_TABLE_LIMIT = 50_000
+_TEXT_LIMIT = 24_000
+_MAX_JSON_BYTES = 16 * 1024 * 1024
+
+
+def _stamp(path: Path) -> tuple:
+    stat = path.stat()
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+def _table(target: Path, sheet: str, full: bool) -> dict:
+    import pandas as pd
+
+    suffix = target.suffix.lower()
+    limit = None if full else _TABLE_LIMIT + 1
+    extra: dict[str, Any] = {}
+    kind = "table"
+    if suffix in (".csv", ".tsv"):
+        sep = "\t" if suffix == ".tsv" else ","
+        for encoding in ("utf-8-sig", "gb18030"):
+            try:
+                df = pd.read_csv(target, sep=sep, nrows=limit, encoding=encoding)
+                extra["encoding"] = encoding
+                break
+            except UnicodeDecodeError:
+                if encoding == "gb18030":
+                    raise
+    elif suffix == ".parquet":
+        import pyarrow.parquet as pq
+
+        with pq.ParquetFile(target) as table:
+            extra["total_rows"] = table.metadata.num_rows
+            if limit and table.metadata.num_rows > limit:
+                df = next(table.iter_batches(batch_size=limit)).to_pandas()
+            else:
+                df = table.read().to_pandas()
+    else:
+        kind = "excel"
+        with pd.ExcelFile(target) as xl:
+            names = xl.sheet_names
+            if not names or sheet and sheet not in names:
+                return {"ok": False, "error": "Unknown worksheet. Select an existing name.", "sheets": names[:80]}
+            sheet = sheet or names[0]
+            df = xl.parse(sheet, nrows=limit)
+            extra.update(sheets=names[:80], sheet_count=len(names), active_sheet=sheet)
+    sampled = not full and len(df) > _TABLE_LIMIT
+    if sampled:
+        df = df.iloc[:_TABLE_LIMIT]
+    summary = _profile_dataframe(df, 5)
+    if sampled:
+        summary.update(rows=extra.get("total_rows"), rows_lower_bound=_TABLE_LIMIT + 1,
+                       warning="仅统计前段样本。不得将样本行数、缺失值、极值或中位数当成全表结论。需要全表时显式指定 full_scan。")
+    return {"ok": True, "kind": kind, **extra, **summary, "rows_profiled": len(df), "sampled": sampled}
+
+
+def _inspect(target: Path, sheet: str, full: bool, page: int, offset: int) -> dict:
+    suffix = target.suffix.lower()
+    if suffix in (".csv", ".tsv", ".xlsx", ".xls", ".parquet"):
+        return _table(target, sheet, full)
+    if suffix == ".pdf":
+        import pymupdf
+
+        with pymupdf.open(target) as doc:
+            if doc.needs_pass:
+                return {"ok": False, "error": "PDF is encrypted. Request a readable source."}
+            if not 1 <= page <= len(doc):
+                return {"ok": False, "error": "Requested page does not exist.", "page_count": len(doc)}
+            text = doc[page - 1].get_text()
+            end = min(offset + 5000, len(text))
+            return {"ok": True, "kind": "pdf", "page": page, "page_count": len(doc), "text": text[offset:end],
+                    "offset": offset, "next_offset": end if end < len(text) else None,
+                    "needs_ocr": not text.strip(), "next_page": page + 1 if page < len(doc) else None}
+    if suffix == ".json":
+        if target.stat().st_size > _MAX_JSON_BYTES and not full:
+            return {"ok": False, "error": "JSON exceeds 16 MiB. Use a streaming analysis or request full_scan."}
+        data = json.loads(target.read_text(encoding="utf-8-sig"))
+        if isinstance(data, list):
+            sample = data[:3]
+            rendered = json.dumps(sample, ensure_ascii=False, allow_nan=False)
+            return {"ok": True, "kind": "json_array", "length": len(data),
+                    **({"sample": sample} if len(rendered) <= 5000 else {"sample_preview": rendered[:5000], "truncated": True})}
+        if isinstance(data, dict):
+            return {"ok": True, "kind": "json_object", "keys": [str(k)[:160] for k in list(data)[:40]]}
+    with target.open("rb") as stream:
+        head = stream.read(_TEXT_LIMIT)
+    if b"\x00" in head:
+        return {"ok": False, "error": "Unsupported binary file. Choose a suitable format-specific reader."}
+    text = head.decode("utf-8-sig", errors="replace")
+    return {"ok": True, "kind": "text", "size_bytes": target.stat().st_size,
+            "head_lines": [line[:480] for line in text.splitlines()[:15]]}
+
+
 def handle_profile_data(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
-    """Return a compact schema summary for CSV, Excel, JSON, or image directory data inside the workspace."""
+    """Inspect a source version once, reusing its bounded profile for different sample display lengths."""
     rel = str(args.get("path") or "").strip()
     if not rel:
         return {"ok": False, "error": "path is required."}
     target = _resolve_profile_target(ctx, rel)
     if not target.exists():
         return {"ok": False, "error": f"Path not found inside workspace: {rel}"}
-
     if target.is_dir():
-        files = sorted(p for p in target.rglob("*") if p.is_file())
         exts: dict[str, int] = {}
-        for p in files:
-            ext = p.suffix.lower() or "(none)"
+        samples = []
+        for path, name in walk_files(target):
+            ext = path.suffix.lower() or "(none)"
             exts[ext] = exts.get(ext, 0) + 1
-        return {
-            "ok": True,
-            "kind": "directory",
-            "path": target.relative_to(ctx.ws.root).as_posix(),
-            "file_count": len(files),
-            "extensions": exts,
-            "sample_files": [p.relative_to(target).as_posix() for p in files[:15]],
-        }
+            if len(samples) < 15:
+                samples.append(name)
+        return {"ok": True, "kind": "directory", "path": target.relative_to(ctx.ws.root).as_posix(),
+                "file_count": sum(exts.values()), "extensions": exts, "sample_files": samples}
 
-    suffix = target.suffix.lower()
-    max_rows = int(args.get("max_rows") or 3)
-    if suffix in (".csv", ".tsv"):
-        sep = "\t" if suffix == ".tsv" else ","
-        df = pd.read_csv(target, sep=sep)
-        return {"ok": True, "kind": "table", "path": rel, **_profile_dataframe(df, max_rows)}
-    if suffix in (".xlsx", ".xls"):
-        xl = pd.ExcelFile(target)
-        sheet = str(args.get("sheet") or xl.sheet_names[0])
-        df = xl.parse(sheet)
-        return {
-            "ok": True,
-            "kind": "excel",
-            "path": rel,
-            "sheets": xl.sheet_names,
-            "active_sheet": sheet,
-            **_profile_dataframe(df, max_rows),
-        }
-    if suffix == ".json":
-        data = json.loads(target.read_text(encoding="utf-8"))
-        if isinstance(data, list):
-            return {"ok": True, "kind": "json_array", "path": rel, "length": len(data), "sample": data[:3]}
-        if isinstance(data, dict):
-            return {"ok": True, "kind": "json_object", "path": rel, "keys": list(data.keys())[:40]}
-    text_head = target.read_text(encoding="utf-8", errors="replace").splitlines()[:15]
-    return {
-        "ok": True,
-        "kind": "text",
-        "path": rel,
-        "size_bytes": target.stat().st_size,
-        "head_lines": text_head,
-    }
+    sheet = str(args.get("sheet") or "") if target.suffix.lower() in (".xlsx", ".xls") else ""
+    full = args.get("full_scan") is True
+    is_pdf = target.suffix.lower() == ".pdf"
+    page = int(args.get("page") or 1) if is_pdf else 1
+    offset = max(0, int(args.get("offset") or 0)) if is_pdf else 0
+
+    def read() -> dict:
+        try:
+            return _inspect(target, sheet, full, page, offset)
+        except (ImportError, OSError, ValueError, TypeError, RuntimeError, OverflowError, BadZipFile) as exc:
+            return {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:240]}",
+                    "hint": "检查文件格式、编码、工作表或读取依赖，未修复前不要重复扫描。"}
+
+    version = _stamp(target)
+    data, hit = ctx.read_memo.get(("profile", target, version, sheet, full, page, offset), read,
+                                  lambda item: 900 if item["ok"] else 30)
+    if version != _stamp(target):
+        return {"ok": False, "error": "Source changed during profiling. Recheck the new version."}
+    if "sample_rows" in data:
+        data["sample_rows"] = data["sample_rows"][:max(1, min(5, int(args.get("max_rows") or 3)))]
+    return {**data, "path": rel, "cached": hit}
 
 
 def handle_register_result(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -155,6 +240,8 @@ def handle_register_result(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[
     reg_path = ctx.ws.results_registry_json
     if "artifact" in args:
         try:
+            from lib.result_contract.registration import register
+
             registry = register(ctx.ws.work_dir, dict(args, key=key))
         except (OSError, ValueError, KeyError, IndexError, TypeError, ArithmeticError) as exc:
             return {"ok": False, "audited": False, "error": str(exc)}
@@ -220,15 +307,16 @@ def handle_lookup_fact(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
 
 def handle_search_knowledge(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
     """Query the local structured knowledge base and return Top-K card paths and summaries."""
-    results = search_knowledge(
-        keywords=str(args.get("keywords") or ""),
-        problem_type=str(args.get("problem_type") or ""),
-        contest=str(args.get("contest") or ""),
-        category=str(args.get("category") or ""),
-        top_k=int(args.get("top_k") or 3),
-        knowledge_dir=ctx.app_paths.knowledge_dir,
+    root = ctx.app_paths.knowledge_dir
+    version = tuple((rel, _stamp(path)) for path, rel in walk_files(root) if path.suffix in (".md", ".json"))
+    fields = {name: " ".join(str(args.get(name) or "").split())
+              for name in ("keywords", "problem_type", "contest", "category")}
+    limit = max(1, int(args.get("top_k") or 3))
+    results, hit = ctx.read_memo.get(
+        ("knowledge", root, version, tuple(fields.values()), limit),
+        lambda: [r.to_dict() for r in search_knowledge(**fields, top_k=limit, knowledge_dir=root)], 300,
     )
-    return {"ok": True, "count": len(results), "cards": [r.to_dict() for r in results]}
+    return {"ok": True, "cached": hit, "count": len(results), "cards": results}
 
 
 def get_tool_specs() -> list[ToolSpec]:
@@ -236,13 +324,16 @@ def get_tool_specs() -> list[ToolSpec]:
     return [
         ToolSpec(
             name="profile_data",
-            description="Inspect CSV, Excel, JSON, or file folders in the workspace as a compact schema summary.",
+            description="Profile CSV, Excel, Parquet, JSON, folders or a 1-based PDF page. Reuse cached previews. Check sampled before quoting table statistics.",
             input_schema={
                 "type": "object",
                 "properties": {
                     "path": {"type": "string"},
                     "sheet": {"type": "string"},
-                    "max_rows": {"type": "integer", "default": 3},
+                    "max_rows": {"type": "integer", "default": 3, "maximum": 5},
+                    "page": {"type": "integer", "minimum": 1, "description": "PDF page, starting at 1."},
+                    "offset": {"type": "integer", "minimum": 0, "description": "PDF text offset."},
+                    "full_scan": {"type": "boolean", "description": "Explicitly request exact full-file statistics for a large table."},
                 },
                 "required": ["path"],
             },

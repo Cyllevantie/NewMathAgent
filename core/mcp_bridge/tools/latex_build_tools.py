@@ -15,8 +15,6 @@ from typing import Any
 import mcp.types as types
 import pymupdf
 
-from core.figures.vision_client import make_vision_callback
-from core.figures.vision_ledger import VisionLedger, sha256_file
 from core.mcp_bridge.protocol import ToolSpec, image_and_json_result, json_result
 from core.mcp_bridge.server import MCPBridgeContext
 from lib.gate.checks import cjk_quotes
@@ -177,6 +175,16 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
     tex_env["openin_any"] = "p"
     tex_env["openout_any"] = "p"
     tex_env["shell_escape"] = "f"
+
+    def stamp(path: Path) -> tuple[int, int, int] | None:
+        if not path.is_file():
+            return None
+        stat = path.stat()
+        return stat.st_ino, stat.st_mtime_ns, stat.st_size
+
+    pdf_path = tex_path.with_suffix(".pdf")
+    log_path = tex_path.with_suffix(".log")
+    before_pdf, before_log = stamp(pdf_path), stamp(log_path)
     last_stdout = ""
     last_rc = 0
     for _ in range(runs):
@@ -193,6 +201,10 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
             )
             last_rc = proc.returncode
             last_stdout = proc.stdout + "\n" + proc.stderr
+            built = stamp(pdf_path)
+            if last_rc or not built or built == before_pdf or not built[2]:
+                # A second pass is for resolving references after a successful build.
+                break
         except PermissionError as exc:
             return {
                 "ok": False,
@@ -202,14 +214,18 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
         except subprocess.TimeoutExpired:
             return {"ok": False, "error": "xelatex timed out after 120s."}
 
-    log_path = tex_path.with_suffix(".log")
-    log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else last_stdout
+    log_text = last_stdout
+    if log_path.is_file() and stamp(log_path) != before_log:
+        log_text = log_path.read_text(encoding="utf-8", errors="replace")
     diagnostics = _parse_latex_log(log_text)
 
-    pdf_path = tex_path.with_suffix(".pdf")
+    current = stamp(pdf_path)
+    produced = last_rc == 0 and current is not None and current != before_pdf and current[2] > 0
+    if last_rc == 0 and not produced:
+        diagnostics["error"] = "XeLaTeX did not produce an updated, non-empty PDF."
     page_count = 0
     layout_metrics: dict[str, Any] = {}
-    if pdf_path.is_file():
+    if produced:
         try:
             with pymupdf.open(str(pdf_path)) as doc:
                 page_count = len(doc)
@@ -239,9 +255,9 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
 
     drift = _compute_layout_drift_diff(paper_dir, snap_dir)
     return {
-        "ok": last_rc == 0 and pdf_path.is_file(),
+        "ok": produced,
         "returncode": last_rc,
-        "pdf_path": pdf_path.relative_to(ctx.ws.root).as_posix() if pdf_path.is_file() else "",
+        "pdf_path": pdf_path.relative_to(ctx.ws.root).as_posix() if produced else "",
         "page_count": page_count,
         "snapshot_dir": snap_dir.relative_to(ctx.ws.root).as_posix() if snap_dir else "",
         "precompile_fixed_files": fixed_files,
@@ -265,9 +281,11 @@ def _parse_page_selection(spec: str, total_pages: int) -> list[int]:
         if "-" in tok and not tok.startswith("-"):
             a, b = tok.split("-", 1)
             if a.isdigit() and b.isdigit():
-                for p in range(int(a), int(b) + 1):
-                    if 1 <= p <= total_pages and p not in selected:
+                for p in range(max(1, int(a)), min(total_pages, int(b)) + 1):
+                    if p not in selected:
                         selected.append(p)
+                    if len(selected) == 6:
+                        return selected
         else:
             try:
                 num = int(tok)
@@ -277,6 +295,8 @@ def _parse_page_selection(spec: str, total_pages: int) -> list[int]:
                 num = total_pages + 1 + num
             if 1 <= num <= total_pages and num not in selected:
                 selected.append(num)
+                if len(selected) == 6:
+                    return selected
     return selected[:6]
 
 
@@ -298,6 +318,9 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
     issues: list[dict[str, Any]] = []
     checked_pages: list[int] = []
     use_vision = bool(args.get("use_vision", True))
+    from core.figures.vision_client import make_vision_callback
+    from core.figures.vision_ledger import VisionLedger, vision_digest
+
     vision_fn = make_vision_callback(mode="pdf_page", app_paths=ctx.app_paths) if use_vision else None
     vision_ledger = VisionLedger(out_dir / "pdf_vision_ledger.json")
     vision_codes: list[int] = []
@@ -334,12 +357,14 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
                     break
 
             if vision_fn is not None:
-                digest = sha256_file(img_path)
+                metadata = {"page": pno, "total_pages": total}
+                digest = vision_digest(img_path, vision_fn, "pdf_page", metadata)
                 cached = vision_ledger.lookup(digest)
-                if cached and cached.get("vision_checked") and cached.get("exit_code") in (0, 1):
+                if (cached and cached.get("reviewer") == "pdf_vision" and cached.get("vision_checked")
+                        and cached.get("exit_code") in (0, 1)):
                     code, findings = cached["exit_code"], cached["issues"]
                 else:
-                    code, findings = vision_fn(img_path, {"page": pno, "total_pages": total})
+                    code, findings = vision_fn(img_path, metadata)
                     if code in (0, 1):
                         vision_ledger.record(digest=digest, fig_id=f"{pdf_path.stem}_p{pno:02d}",
                                              exit_code=code, issues=findings, reviewer="pdf_vision", vision_checked=True)

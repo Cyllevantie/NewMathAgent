@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from core.context.digest import MAX_DIGEST_BYTES
 from core.contracts.schemas import DecisionsLedger, RepairTicket
 from core.workspace.paths import WorkspacePaths
 from lib.utils.safe_walk import walk_files
@@ -113,6 +114,7 @@ def _format_dynamic_tail(
     if repair_ticket is not None:
         issue_lines = [
             f"- [{i.severity}] {i.code} ({i.location}): {i.description}"
+            + (f" 建议核查：{i.suggestion[:300]}" if i.suggestion else "")
             for i in repair_ticket.issues[:10]
         ]
         ticket_block = (
@@ -126,9 +128,13 @@ def _format_dynamic_tail(
     if digest_summary:
         import json
 
+        # Never cut through JSON or lose the final rejection list of an otherwise valid digest.
+        serialized = json.dumps(digest_summary, ensure_ascii=False, separators=(",", ":"))
+        if len(serialized.encode("utf-8")) > MAX_DIGEST_BYTES:
+            serialized = json.dumps({"truncated": True, "instruction": "Read the preceding unit digest in reports/."})
         sections.append(
             "## Upstream Digest\n```json\n"
-            + json.dumps(digest_summary, ensure_ascii=False, indent=2)[:4000]
+            + serialized
             + "\n```"
         )
 

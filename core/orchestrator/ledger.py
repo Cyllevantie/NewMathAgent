@@ -27,6 +27,11 @@ class UnitCheckpoint(BaseModel):
     status: UnitRunState = "pending"
     input_hash: str = ""
     output_hash: str = ""
+    review_hash: str = ""  # Production finished, but review is not a pass checkpoint.
+    review_id: str = ""
+    final_check_hash: str = ""
+    package_hash: str = ""
+    layout_prepared: bool = False
     gate_verdict: str = ""
     judge_verdict: str = ""
     confirm_approved: bool = False
@@ -67,6 +72,10 @@ class JudgeVerdict(BaseModel):
     summary: str = ""
     issues: list[JudgeIssue] = Field(default_factory=list)
     rebuttals: list[dict[str, Any]] = Field(default_factory=list)
+    review_key: str = ""
+    track_statuses: dict[str, JudgeVerdictStatus] = Field(default_factory=dict)
+    track_summaries: dict[str, str] = Field(default_factory=dict)
+    reused_tracks: list[str] = Field(default_factory=list, exclude=True)
     round_index: int = 1
     created_at: str = Field(default_factory=utc_now_iso)
 
@@ -117,6 +126,11 @@ class UnitLedger:
         status: UnitRunState | None = None,
         input_hash: str | None = None,
         output_hash: str | None = None,
+        review_hash: str | None = None,
+        review_id: str | None = None,
+        final_check_hash: str | None = None,
+        package_hash: str | None = None,
+        layout_prepared: bool | None = None,
         gate_verdict: str | None = None,
         judge_verdict: str | None = None,
         confirm_approved: bool | None = None,
@@ -149,6 +163,16 @@ class UnitLedger:
                 cp.input_hash = input_hash
             if output_hash is not None:
                 cp.output_hash = output_hash
+            if review_hash is not None:
+                cp.review_hash = review_hash
+            if review_id is not None:
+                cp.review_id = review_id
+            if final_check_hash is not None:
+                cp.final_check_hash = final_check_hash
+            if layout_prepared is not None:
+                cp.layout_prepared = layout_prepared
+            if package_hash is not None:
+                cp.package_hash = package_hash
             if gate_verdict is not None:
                 cp.gate_verdict = gate_verdict
             if judge_verdict is not None:
