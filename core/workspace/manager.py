@@ -5,14 +5,18 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
 import shutil
+import stat
+import subprocess
+import sys
 import uuid
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Callable, Iterable, Sequence
 
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import (
@@ -33,6 +37,36 @@ from lib.utils.safe_walk import walk_files
 from lib.utils.upload_guard import MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, UploadRejected, plan_inbox
 
 logger = logging.getLogger(__name__)
+
+
+def _rmtree_force(root: Path) -> None:
+    """Delete a tree, handling Windows long paths and legacy restricted ACLs."""
+    target = str(root)
+    if os.name == "nt":
+        absolute = os.path.abspath(target)
+        if not absolute.startswith("\\\\?\\"):
+            target = ("\\\\?\\UNC\\" + absolute[2:]) if absolute.startswith("\\\\") else ("\\\\?\\" + absolute)
+
+    def _recover(func: Callable[[str], object], path: str, exc: BaseException) -> None:
+        if not isinstance(exc, PermissionError):
+            raise exc
+        try:
+            os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+            if os.name == "nt":
+                subprocess.run(
+                    ["icacls", path, "/reset"],
+                    capture_output=True,
+                    check=False,
+                    timeout=15,
+                )
+        except OSError:
+            pass
+        func(path)
+
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(target, onexc=_recover)
+    else:
+        shutil.rmtree(target, onerror=lambda func, path, info: _recover(func, path, info[1]))
 
 DEFAULT_CONTEST_PROFILES: dict[str, ContestProfile] = {
     "cumcm": ContestProfile(
@@ -375,7 +409,7 @@ class WorkspaceManager:
         ws = self.workspace_paths(project_id)
         if not ws.root.is_dir():
             raise FileNotFoundError(f"Workspace not found: {project_id}")
-        shutil.rmtree(ws.root)
+        _rmtree_force(ws.root)
 
     def verify_raw_data_integrity(self, project_id: str) -> RawDataIntegrityResult:
         """Verify every file in `产物/原始数据/` against the recorded SHA256 lock."""
