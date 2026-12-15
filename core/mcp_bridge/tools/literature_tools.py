@@ -365,7 +365,7 @@ def handle_search_papers(ctx: MCPBridgeContext, args: dict[str, Any], *,
     elif not fresh:
         result["hint"] = "本次没有新增候选。优先验真已有候选，缺口仍在时再换检索方向。"
     elif result["seen_candidates"] >= 20:
-        result["hint"] = "候选已足够初筛，先对照题目筛选并逐条 register_citation 验真。"
+        result["hint"] = "候选已足够初筛，先对照题目筛选并逐条 mcp_register_citation 验真。"
     return result
 
 
@@ -587,11 +587,11 @@ def handle_web_read(_ctx: MCPBridgeContext, args: dict[str, Any], *,
 
 
 def get_tool_specs() -> list[ToolSpec]:
-    """Return MCP ToolSpecs for search_papers, register_citation, and web_read."""
+    """Return MCP ToolSpecs for mcp_search_papers, mcp_register_citation, and mcp_web_read."""
     return [
         ToolSpec(
-            name="search_papers",
-            description="Search literature by topic. Review new_candidates and verified_count before expanding. Candidates require register_citation.",
+            name="mcp_search_papers",
+            description="Search literature by topic. Review new_candidates and verified_count before expanding. Candidates require mcp_register_citation.",
             input_schema={
                 "type": "object",
                 "properties": {
@@ -605,7 +605,7 @@ def get_tool_specs() -> list[ToolSpec]:
             is_write=False,
         ),
         ToolSpec(
-            name="register_citation",
+            name="mcp_register_citation",
             description="Verify via Crossref with a DOI or exact title. Use the returned cite_key for existing papers. Never register a guessed title.",
             input_schema={
                 "type": "object",
@@ -623,7 +623,7 @@ def get_tool_specs() -> list[ToolSpec]:
             lock_key_fn=lambda _a: "literature_ledger",
         ),
         ToolSpec(
-            name="web_read",
+            name="mcp_web_read",
             description="Read paginated text or find a keyword. Advance using next_offset and stop when has_more is false.",
             input_schema={
                 "type": "object",

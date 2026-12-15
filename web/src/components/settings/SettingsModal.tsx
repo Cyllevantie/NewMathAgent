@@ -122,6 +122,34 @@ export function SettingsModal() {
   if (!settingsOpen) return null;
 
   const inheritPh = `沿用主模型（${draft.primaryModel || modelSettings.primaryModel}）`;
+  const effortPreferences: Record<string, string[]> = {
+    disabled: ["disabled", "none", "low"],
+    none: ["disabled", "none", "low"],
+    enabled: ["enabled", "medium", "high", "max", "low"],
+    low: ["low", "medium", "enabled", "high", "max"],
+    medium: ["high", "enabled", "low", "max"],
+    high: ["high", "max", "enabled", "medium", "low"],
+    xhigh: ["xhigh", "max", "high", "enabled", "medium"],
+    max: ["max", "xhigh", "high", "enabled", "medium", "low"],
+  };
+  const previewEffort = (configured: string, supported: string[]): { effective: string; mapped: boolean; supported: string[] } => {
+    if (!supported.length) return { effective: configured, mapped: false, supported: [] };
+    if (supported.includes(configured)) return { effective: configured, mapped: false, supported };
+    const prefs = effortPreferences[configured] || ["high", "enabled", "medium", "max", "low"];
+    const chosen = prefs.find((v) => supported.includes(v)) || supported[0];
+    return { effective: chosen, mapped: chosen !== configured, supported };
+  };
+  const effortHint = (key: string, configured?: EffortLevel | string | null): string => {
+    const res = draft.effortResolutions?.[key] || modelSettings.effortResolutions?.[key];
+    const supported = res?.supported_levels?.length ? res.supported_levels : modelSettings.supportedEffortLevels || [];
+    const wanted = String(configured || res?.configured || res?.effective || "");
+    if (!wanted) return "";
+    const preview = previewEffort(wanted, supported || []);
+    const levels = preview.supported.filter((x) => x !== "disabled").join("/");
+    return preview.mapped
+      ? `实际映射：${preview.effective}（供应商仅支持 ${levels}）`
+      : `实际强度：${preview.effective}`;
+  };
 
   const updateRouteDraft = (slot: RouteSlot, patch: Partial<RouteProviderOverride>) => {
     setDraft((prev) => ({
@@ -462,6 +490,9 @@ export function SettingsModal() {
                     </option>
                   ))}
                 </select>
+                <div className="muted" style={{ fontSize: 10.5, flexBasis: "100%", marginTop: -4 }}>
+                  {effortHint("chat", draft.chatSubagentEffort)}
+                </div>
                 <button
                   type="button"
                   className={`btn route-toggle-btn${chatCustom ? " btn-soft" : ""}`}
@@ -527,6 +558,9 @@ export function SettingsModal() {
                         </strong>
                         <div className="muted" style={{ fontSize: 11 }}>
                           推荐强度：{recommendedUnitEfforts[s.id] || s.recEffort}
+                        </div>
+                        <div className="muted" style={{ fontSize: 10.5 }}>
+                          {effortHint(s.id, draft.stageEfforts[s.id] || s.recEffort)}
                         </div>
                       </div>
                       <ModelComboBox
@@ -597,12 +631,15 @@ export function SettingsModal() {
             <div className="grid-2">
               {GATE_ROLES.map((r) => (
                 <div key={r.key} className="gate-cfg-row">
-                  <div>
-                    <div style={{ fontWeight: 600 }}>{r.label}</div>
-                    <div className="muted" style={{ fontSize: 11 }}>
-                      推荐：{recommendedRoleEfforts[r.key] || r.rec}
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{r.label}</div>
+                      <div className="muted" style={{ fontSize: 11 }}>
+                        推荐：{recommendedRoleEfforts[r.key] || r.rec}
+                      </div>
+                      <div className="muted" style={{ fontSize: 10.5 }}>
+                        {effortHint(r.key, draft.gateEfforts[r.key] || r.rec)}
+                      </div>
                     </div>
-                  </div>
                   <select
                     className="select"
                     style={{ width: 142, flexShrink: 0 }}

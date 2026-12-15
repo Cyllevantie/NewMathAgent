@@ -130,9 +130,9 @@ def _build_local_dict(var_names: list[str], positive: bool = False) -> dict[str,
     return local
 
 
-def _parse_math(expr_str: str, var_names: list[str], *, positive: bool = False) -> sp.Expr:
+def _parse_math(expr_str: str, var_names: list[str], *, positive: bool = False, evaluate: bool = True) -> sp.Expr:
     local = _build_local_dict(var_names, positive=positive)
-    return parse_expr(str(expr_str), local_dict=local, transformations=_TRANSFORMS)
+    return parse_expr(str(expr_str), local_dict=local, transformations=_TRANSFORMS, evaluate=evaluate)
 
 
 @_record_check
@@ -280,7 +280,7 @@ def handle_check_dimensions(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict
         return {"ok": False, "error": "expr and unit_map dict are required."}
 
     local = _build_local_dict(list(unit_map.keys()))
-    expr = parse_expr(expr_raw, local_dict=local, transformations=_TRANSFORMS)
+    expr = parse_expr(expr_raw, local_dict=local, transformations=_TRANSFORMS, evaluate=False)
     sym_dims = {local[k]: _parse_unit_dim(str(v)) for k, v in unit_map.items()}
 
     try:
@@ -318,7 +318,7 @@ def handle_check_property(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[s
         return {"ok": False, "error": "expr and non-empty bounds dict {var: [low, high]} are required."}
 
     var_names = sorted(bounds.keys())
-    expr = _parse_math(expr_raw, var_names)
+    expr = _parse_math(expr_raw, var_names, evaluate=False)
     local = _build_local_dict(var_names)
     syms = [local[v] for v in var_names]
     if expr.free_symbols.difference(syms):
@@ -333,6 +333,32 @@ def handle_check_property(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[s
     elif prop == "convex":
         if len(syms) == 1:
             target_expr = sp.diff(expr, syms[0], 2)
+
+    if target_expr.free_symbols == set() and target_expr.is_number:
+        exact = sp.simplify(target_expr)
+        approx = exact.evalf(50)
+        if prop == "positive":
+            ok_const = bool(approx > 0)
+        elif prop == "nonnegative":
+            ok_const = bool(approx >= 0)
+        elif prop == "nonpositive":
+            ok_const = bool(approx <= 0)
+        elif prop == "monotone_increasing":
+            ok_const = bool(approx > 0)
+        elif prop == "monotone_decreasing":
+            ok_const = bool(approx < 0)
+        elif prop == "convex":
+            ok_const = bool(approx >= 0)
+        else:
+            return {"ok": False, "error": f"Unsupported property: {prop!r}"}
+        return {
+            "ok": True,
+            "eq_id": eq_id,
+            "property": prop,
+            "samples": samples,
+            "verified": ok_const,
+            "counterexample": None if ok_const else {"evaluated": str(approx)},
+        }
 
     rng = np.random.default_rng(2026)
     limits = np.asarray([bounds[v] for v in var_names], dtype=float)
@@ -385,7 +411,8 @@ def handle_check_property(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[s
         elif bad.size > 0:
             idx = int(bad[0])
             counterexample = point(idx)
-            counterexample["evaluated"] = round(float(vals[idx]), 8)
+            raw_val = float(vals[idx])
+            counterexample["evaluated"] = f"{raw_val:.12g}" if abs(raw_val) < 1e-4 else round(raw_val, 8)
 
     verified = counterexample is None
     return {
@@ -402,7 +429,7 @@ def get_tool_specs() -> list[ToolSpec]:
     """Return MCP ToolSpecs for verify_derivation, check_dimensions, and check_property."""
     return [
         ToolSpec(
-            name="verify_derivation",
+            name="mcp_verify_derivation",
             description="Verify symbolic equation equivalence or differentiation via SymPy. Only U2 records verification in DERIVATION_INDEX.",
             input_schema={
                 "type": "object",
@@ -422,7 +449,7 @@ def get_tool_specs() -> list[ToolSpec]:
             lock_key_fn=lambda _a: "derivation_index",
         ),
         ToolSpec(
-            name="check_dimensions",
+            name="mcp_check_dimensions",
             description="Check dimensional consistency of a formula given a variable unit map.",
             input_schema={
                 "type": "object",
@@ -439,7 +466,7 @@ def get_tool_specs() -> list[ToolSpec]:
             lock_key_fn=lambda _a: "derivation_index",
         ),
         ToolSpec(
-            name="check_property",
+            name="mcp_check_property",
             description="Sample 500 points inside variable bounds to verify sign, monotonicity, or convexity.",
             input_schema={
                 "type": "object",

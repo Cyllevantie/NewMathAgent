@@ -18,7 +18,7 @@ Self-contained writing, structural, and delivery conventions for the Mathematica
 4. **Notations**: List core symbols, definitions, and SI units in a clean three-line table (`booktabs`).
 5. **Model Formulation & Solutions**:
    - Transcribe verified equations directly from `DERIVATION_LEDGER.md` without re-deriving.
-   - Pull all quantitative metrics via `lookup_fact` or `\ResultValue{}` macros so numbers match across Summary, Body, Tables, and Figures.
+   - Pull all quantitative metrics via `mcp_lookup_fact` or `\ResultValue{}` macros so numbers match across Summary, Body, Tables, and Figures.
    - Compare primary models against simple baselines on identical splits/constraints.
 6. **Sensitivity Analysis, Strengths & Weaknesses, and Memo**:
    - Report OAT perturbation elasticities, global sensitivity or Monte Carlo convergence, and stress scenarios.

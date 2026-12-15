@@ -235,11 +235,27 @@ class WorkspaceRunLock:
                     record=status.record,
                     surviving_child_pids=list(status.surviving_child_pids),
                 ) from exc
+            write_error: BaseException | None = None
             try:
-                os.write(fd, payload)
+                view = memoryview(payload)
+                while view:
+                    written = os.write(fd, view)
+                    if written <= 0:
+                        raise OSError("Incomplete run lock write")
+                    view = view[written:]
                 os.fsync(fd)
+            except BaseException as exc:
+                write_error = exc
             finally:
                 os.close(fd)
+            if write_error is not None:
+                try:
+                    current, corrupt = _read_lock_record(self.lock_path)
+                    if not corrupt and current is not None and current.run_id == self.run_id:
+                        self.lock_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                raise write_error
             self._acquired = True
             return record
 

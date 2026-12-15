@@ -19,7 +19,7 @@ from core.contracts.schemas import ProxyConfig
 from core.runner.awake_clock import AwakeClock
 from core.runner.profile_router import EngineMode, ResolvedUnitRoute, apply_proxy_env
 from core.runner.stream_parser import ParsedStreamEvent, parse_stream_event
-from core.runner.task_registry import terminate_pid_tree
+from core.runner.task_registry import register_owned_process_group, terminate_pid_tree
 from lib.utils.atomic_write import atomic_write_json
 
 DEFAULT_TURN_TIMEOUT_S = 14_400.0
@@ -262,6 +262,14 @@ def materialize_isolated_home(
 
     tools_denied = list(disallowed_tools if disallowed_tools is not None else DEFAULT_DISALLOWED_TOOLS)
     compact_dict = route.compact.model_dump(by_alias=True, mode="json", exclude_none=True)
+    if route.pin_snapshot is not None:
+        # The ephemeral provider directory is unique even across concurrent judges / resume.
+        # The standalone materializer falls back to the caller's isolated home in tests.
+        snapshot_path = provider_path.with_name("turn_pins.json")
+        snapshot = json.loads(route.pin_snapshot)
+        snapshot.update(unit=route.unit, role=route.role)
+        atomic_write_json(snapshot_path, snapshot, mode=None if os.name == "nt" else 0o600)
+        compact_dict["pinAnchorsFile"] = str(snapshot_path.resolve())
     cli_config: dict[str, Any] = {
         "features": {
             "compact": bool(route.compact.enabled),
@@ -515,6 +523,8 @@ class ZCodeRunner:
 
         clock = AwakeClock()
         proc = subprocess.Popen(cmd, **popen_kwargs)
+        if os.name != "nt":
+            register_owned_process_group(proc.pid)
         if on_process_start is not None:
             on_process_start(int(proc.pid))
         stderr_chunks: list[str] = []

@@ -39,6 +39,9 @@ _BLOCK_BANNER_RE = re.compile(r"^\s*(?:/\*\*?|\*)\s*([-=*_#~])\1{2,}")
 _NARRATIVE_RE = re.compile(
     r"(?<![\w-])(?:19|20)\d{2}\s*[-年/.]|\u4e8b\u6545|\u65e7\u7248|\u4ee5\u524d|\u66fe\u7ecf")
 _CJK_RE = re.compile(r"[㐀-䶿一-鿿]")
+_PROCESS_RE = re.compile(
+    r"(?i)(?<![A-Za-z0-9_])U[1-5](?![A-Za-z0-9_])|阶段|步骤|流程|本次|修复|新增|临时|待办|TODO|FIXME"
+)
 
 
 def _language(root: Path, requested: str = "auto") -> str:
@@ -127,6 +130,40 @@ def find_issues(root: Path, files: list[str] | None = None, strict: bool = False
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
+        try:
+            tree = ast.parse(text)
+        except (SyntaxError, ValueError):
+            tree = None
+        if tree is not None:
+            rel = path.relative_to(root).as_posix()
+            first_stmt = tree.body[0] if tree.body else None
+            if (isinstance(first_stmt, ast.Expr) and isinstance(first_stmt.value, ast.Constant)
+                    and isinstance(first_stmt.value.value, str)):
+                issues.append({
+                    "file": rel,
+                    "line": first_stmt.lineno,
+                    "kind": "leading_header",
+                    "text": "文件开头不得写模块 docstring/头注释，请直接从 import 开始",
+                })
+            first_code_line = None
+            for tok_type, _tok_str, (_srow, _scol), (_erow, _ecol), _line in tokenize.generate_tokens(
+                io.StringIO(text).readline
+            ):
+                if tok_type in (tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE,
+                                tokenize.ENCODING, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER):
+                    continue
+                first_code_line = _srow
+                break
+            if first_code_line is None:
+                first_code_line = 0
+            for i, comment in _comment_tokens(text):
+                if i < first_code_line:
+                    issues.append({
+                        "file": rel,
+                        "line": i,
+                        "kind": "leading_comment",
+                        "text": comment.strip()[:160],
+                    })
         for i, comment in _comment_tokens(text):
             stripped = comment.strip()
             if not stripped:
@@ -142,6 +179,11 @@ def find_issues(root: Path, files: list[str] | None = None, strict: bool = False
                                "line": i,
                                "kind": "banner",
                                "text": stripped[:160]})
+            elif _PROCESS_RE.search(stripped):
+                issues.append({"file": path.relative_to(root).as_posix(),
+                               "line": i,
+                               "kind": "process_comment",
+                               "text": stripped[:160]})
             elif strict and _NARRATIVE_RE.search(stripped):
                 issues.append({"file": path.relative_to(root).as_posix(),
                                "line": i,
@@ -152,6 +194,24 @@ def find_issues(root: Path, files: list[str] | None = None, strict: bool = False
                                "line": i,
                                "kind": "language",
                                "text": stripped[:160]})
+        if tree is not None:
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                    body = getattr(node, "body", None) or []
+                    if not body:
+                        continue
+                    first = body[0]
+                    if (isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
+                            and isinstance(first.value.value, str)):
+                        doc = " ".join(first.value.value.split())
+                        processes = sorted({m.group(0) for m in _PROCESS_RE.finditer(doc)})
+                        if processes:
+                            issues.append({
+                                "file": path.relative_to(root).as_posix(),
+                                "line": first.lineno,
+                                "kind": "process_comment",
+                                "text": doc[:140],
+                            })
         if language == "en":
             for i, docstring in _docstring_tokens(text):
                 if not _CJK_RE.search(docstring):

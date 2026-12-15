@@ -201,6 +201,13 @@ class FocusPatchEngine:
             node.locked = nid in locked_nodes
         self.dep_graph.save(graph)
 
+    def _restore_node_locks(self, original_locks: dict[str, bool]) -> None:
+        graph = self.dep_graph.load()
+        for nid, node in graph.nodes.items():
+            if nid in original_locks:
+                node.locked = original_locks[nid]
+        self.dep_graph.save(graph)
+
     def execute(
         self,
         *,
@@ -223,9 +230,9 @@ class FocusPatchEngine:
             )
 
         proposal = PatchProposal(**pending)
-        self._pending_file.unlink()
         patch_id = f"patch_{uuid.uuid4().hex[:8]}"
         graph = self.dep_graph.load()
+        original_locks = {nid: node.locked for nid, node in graph.nodes.items()}
 
         # Collect locked clean paths for out-of-process byte guard.
         locked_paths = [
@@ -233,13 +240,21 @@ class FocusPatchEngine:
             for nid in proposal.locked_nodes
             for p in [*graph.nodes[nid].paths, graph.nodes[nid].src] if p
         ]
-        self.versions.begin_patch(
-            patch_id,
-            label=f"focus_patch:{','.join(targets)}",
-            metadata={"dirty_nodes": proposal.dirty_nodes, "instruction": instruction},
-        )
-        self._set_node_locks(set(proposal.locked_nodes))
-        snap = self.guard.prepare_unit(f"focus_patch:{patch_id}", protected_work_paths=locked_paths)
+        try:
+            self.versions.begin_patch(
+                patch_id,
+                label=f"focus_patch:{','.join(targets)}",
+                metadata={"dirty_nodes": proposal.dirty_nodes, "instruction": instruction},
+            )
+            self._set_node_locks(set(proposal.locked_nodes))
+            snap = self.guard.prepare_unit(f"focus_patch:{patch_id}", protected_work_paths=locked_paths)
+        except Exception:
+            for nid, locked in original_locks.items():
+                if nid in graph.nodes:
+                    graph.nodes[nid].locked = locked
+            self.dep_graph.save(graph)
+            raise
+        self._pending_file.unlink(missing_ok=True)
 
         zero_token_passed: list[str] = []
         llm_units_run: list[str] = []
@@ -251,7 +266,8 @@ class FocusPatchEngine:
                 unit_paths: list[str] = []
                 for nid in nodes:
                     node = graph.nodes[nid]
-                    if unit_id == "U4" and node.src:
+                    direct_figure_edit = bool(instruction.strip()) and nid in set(targets)
+                    if unit_id == "U4" and node.src and not direct_figure_edit:
                         pdf_rel = next((p for p in node.paths if p.lower().endswith(".pdf")), "")
                         if self._try_zero_token_figure_rerun(
                             nid,
@@ -297,14 +313,14 @@ class FocusPatchEngine:
                 message="Localized focus_patch committed cleanly.",
             )
         except UnitCancelledError:
-            self._set_node_locks(set())
+            self._restore_node_locks(original_locks)
             self.guard.verify_and_restore(snap)
             self.versions.finish_patch(patch_id)
             self.versions.undo_patch(patch_id)
             raise
         except Exception as exc:
             logger.exception("Focus patch execution failed (patch_id=%s)", patch_id)
-            self._set_node_locks(set())
+            self._restore_node_locks(original_locks)
             self.guard.verify_and_restore(snap)
             self.versions.finish_patch(patch_id)
             rollback = self.versions.undo_patch(patch_id)

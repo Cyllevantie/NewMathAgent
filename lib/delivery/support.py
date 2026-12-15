@@ -68,6 +68,18 @@ def _iter_files(root: Path, rel: str):
         yield file, Path(rel) / inner
 
 
+def _forbidden_archive_reason(arc: str) -> str:
+    if arc.startswith("paper/"):
+        return "论文正文目录"
+    if arc.startswith("reports/"):
+        return "内部报告"
+    if arc.startswith("产物/论文/") or arc.startswith("产物/AI使用说明/"):
+        return "交付论文/AI说明"
+    if arc.startswith(".workspace/"):
+        return "内部状态目录"
+    return ""
+
+
 def build_support_archive(root) -> dict:
     """Write the archive; return its path, file count and byte size."""
     root = Path(root).resolve()
@@ -75,14 +87,21 @@ def build_support_archive(root) -> dict:
     if not name:
         raise ValueError("paper/structure.json 没有可用的 submission.support 命名")
     sources, warnings = support_sources(root)
-    entries, seen = [], set()
+    entries, seen, forbidden = [], set(), []
     for rel in sources:
         for file, arc in _iter_files(root, rel):
             real = file.resolve()
             if real in seen or not real.is_file():
                 continue
+            arc_text = arc.as_posix()
+            reason = _forbidden_archive_reason(arc_text)
+            if reason:
+                forbidden.append(f"{arc_text}（{reason}）")
+                continue
             seen.add(real)
-            entries.append((file, arc.as_posix()))
+            entries.append((file, arc_text))
+    if forbidden:
+        raise ValueError("支撑材料包含不允许提交的文件：" + "；".join(sorted(forbidden)))
     if not entries:
         raise ValueError("支撑材料没有任何文件：检查 submission.support_sources")
     out = root / "submission" / name

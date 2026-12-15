@@ -7,12 +7,13 @@ import logging
 import os
 import re
 import threading
+import time
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from core.context.digest import build_unit_digest, load_unit_digest, save_unit_digest
 from core.context.handoff import build_handoff_packet, save_handoff_packet
-from core.context.pin_anchors import refresh_pin_anchors
+from core.context.pin_anchors import bind_turn_anchors, refresh_pin_anchors
 from core.context.prompt_builder import assemble_unit_prompt
 from core.context.run_log import RunLogStore, format_stream_event_for_log
 from core.context.telemetry import TelemetryStore
@@ -295,6 +296,8 @@ class OrchestratorEngine:
         resume_session_id: str = "",
         resume_home_dir: Path | None = None,
         closing: bool = False,
+        active_ticket: RepairTicket | None = None,
+        scope_allowlist: list[str] | None = None,
     ) -> TurnResult:
         short_role = (
             role_key.split(":", 1)[1]
@@ -312,6 +315,7 @@ class OrchestratorEngine:
             pin_anchors_file=str(self.ws.pin_anchors_json),
             builtin_path=self.app_paths.builtin_provider_config,
         )
+        route = bind_turn_anchors(route, self.ws, active_ticket=active_ticket, scope_allowlist=scope_allowlist)
         try:
             route_key = resolve_route_credential(
                 self.app_paths, self.profile, route.provider.api_type, route.provider.base_url,
@@ -338,12 +342,24 @@ class OrchestratorEngine:
                 workspace_root=self.ws.root,
                 app_paths=self.app_paths,
             )
+            def _on_telemetry(recorded: Any) -> None:
+                if self._publish is not None and recorded is not None:
+                    self._notify(
+                        "telemetry",
+                        {
+                            "unit": unit,
+                            "role": role_key or "primary",
+                            "step": recorded.model_dump(mode="json"),
+                        },
+                    )
+
             telemetry_cb = self.telemetry.make_stream_callback(
                 unit=unit,
                 role=role_key or "primary",
                 model_id=route.provider.model_id,
                 hard_threshold=route.hard_threshold,
                 physical_window=route.physical_window,
+                on_recorded=_on_telemetry,
             )
 
             progress = None
@@ -354,7 +370,14 @@ class OrchestratorEngine:
             elif unit in ("U3", "U4", "U5"):
                 progress = TurnProgress(self.ws, unit, closing=closing)
 
+            last_step_ts = time.monotonic()
+
             def on_event(ev: Any) -> None:
+                nonlocal last_step_ts
+                if getattr(ev, "kind", "") == "model_step" and getattr(ev, "usage", None):
+                    now_ts = time.monotonic()
+                    ev.elapsed_s = max(0.001, now_ts - last_step_ts)
+                    last_step_ts = now_ts
                 telemetry_cb(ev)
                 if progress is not None:
                     progress.observe(ev)
@@ -463,6 +486,7 @@ class OrchestratorEngine:
                 role_key=None,
                 prompt=route_msg.delta_prompt,
                 agent_id=agent_id,
+                active_ticket=ticket, scope_allowlist=focus_scope,
                 resume_session_id=decision.session_id,
                 resume_home_dir=home,
             )
@@ -494,7 +518,10 @@ class OrchestratorEngine:
             decisions=self._load_decisions(),
             runtime_metadata={"driver_pid": os.getpid(), "round": ticket.round_index},
         )
-        return self._execute_turn(unit=unit, role_key=None, prompt=assembled.full_prompt, agent_id=agent_id)
+        return self._execute_turn(
+            unit=unit, role_key=None, prompt=assembled.full_prompt, agent_id=agent_id,
+            active_ticket=ticket, scope_allowlist=focus_scope,
+        )
 
     def _mechanical_to_ticket(self, unit: UnitId, gate: MechanicalGateResult, extra_issues: list[str], round_idx: int) -> RepairTicket:
         issues = [

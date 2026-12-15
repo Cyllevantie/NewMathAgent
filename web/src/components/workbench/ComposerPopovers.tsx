@@ -275,6 +275,13 @@ export function TokenPopover({ anchorEl, onClose }: PopoverProps) {
           </div>
         </div>
 
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
+          <span>模型生成速度</span>
+          <span className="mono">
+            {tk.tps && tk.tps > 0 ? `${tk.tps.toFixed(1)} tok/s` : "—"}
+            {tk.avgTps && tk.avgTps > 0 ? `（平均 ${tk.avgTps.toFixed(1)} tok/s）` : ""}
+          </span>
+        </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 5, borderTop: "1px solid var(--border)", paddingTop: 8 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
             <span style={{ fontWeight: 600 }}>各阶段消耗分布</span>

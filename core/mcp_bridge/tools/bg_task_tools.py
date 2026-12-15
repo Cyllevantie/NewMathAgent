@@ -127,10 +127,10 @@ def handle_kill_task(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, A
 
 
 def get_tool_specs() -> list[ToolSpec]:
-    """Return MCP ToolSpecs for start_bg_task, wait_task, and kill_task."""
+    """Return MCP ToolSpecs for mcp_start_bg_task, mcp_wait_task, and mcp_kill_task."""
     return [
         ToolSpec(
-            name="start_bg_task",
+            name="mcp_start_bg_task",
             description="Launch a long-running solver or probe script in the background inside the workspace.",
             input_schema={
                 "type": "object",
@@ -147,7 +147,7 @@ def get_tool_specs() -> list[ToolSpec]:
             lock_key_fn=lambda _a: "bg_task_registry",
         ),
         ToolSpec(
-            name="wait_task",
+            name="mcp_wait_task",
             description="Wait up to 240s for a background task and return a compact heartbeat plus mailbox messages.",
             input_schema={
                 "type": "object",
@@ -162,7 +162,7 @@ def get_tool_specs() -> list[ToolSpec]:
             is_write=False,
         ),
         ToolSpec(
-            name="kill_task",
+            name="mcp_kill_task",
             description="Terminate a specific background task and its child PID tree.",
             input_schema={
                 "type": "object",

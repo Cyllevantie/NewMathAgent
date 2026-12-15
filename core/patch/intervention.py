@@ -67,6 +67,7 @@ def record_intervention(
     accepted: Iterable[str] = (),
     rejected: Iterable[str] = (),
     entry_type: Literal["confirmation", "intervention", "figure_override", "patch"] = "intervention",
+    reference_id: str = "",
 ) -> DecisionEntry:
     """Persist one user decision into decisions.json and immediately refresh pin_anchors.json."""
     acc_list = [str(x).strip() for x in accepted if str(x).strip()]
@@ -76,6 +77,11 @@ def record_intervention(
 
     with workspace_lock_for(ws.root):
         ledger = load_decisions(ws)
+        ref = str(reference_id or "").strip()
+        if ref:
+            for existing in reversed(ledger.entries):
+                if existing.reference_id == ref and existing.type == entry_type:
+                    return existing
         entry = DecisionEntry(
             id=f"dec_{uuid.uuid4().hex[:8]}",
             unit=unit.upper() if unit.upper().startswith("U") else unit,
@@ -85,6 +91,7 @@ def record_intervention(
             accepted=acc_list,
             rejected=rej_list,
             timestamp=utc_now_iso(),
+            reference_id=ref,
         )
         ledger.entries.append(entry)
         save_validated_json(ws.decisions_json, ledger)

@@ -31,6 +31,7 @@ from core.contracts.schemas import (
     WorkspaceCategory,
     utc_now_iso,
 )
+from core.contracts.state_io import backup_corrupt_file
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_text
 from lib.utils.safe_walk import walk_files
@@ -39,34 +40,82 @@ from lib.utils.upload_guard import MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, U
 logger = logging.getLogger(__name__)
 
 
-def _rmtree_force(root: Path) -> None:
-    """Delete a tree, handling Windows long paths and legacy restricted ACLs."""
-    target = str(root)
+def _windows_long_path(path: Path | str) -> str:
+    """Return a Windows extended-length path so deep subtrees can be deleted reliably."""
+    target = str(path)
+    if os.name != "nt":
+        return target
+    absolute = os.path.abspath(target)
+    if absolute.startswith("\\\\?\\"):
+        return absolute
+    if absolute.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + absolute[2:]
+    return "\\\\?\\" + absolute
+
+
+def _repair_tree_permissions(path: str) -> list[tuple[str, BaseException]]:
+    """Repair owner permissions for one path and report stage-level errors without aborting."""
+    errors: list[tuple[str, BaseException]] = []
+    mode = stat.S_IRWXU if os.path.isdir(path) else (stat.S_IREAD | stat.S_IWRITE)
+    try:
+        os.chmod(path, mode)
+    except OSError as exc:
+        errors.append(("chmod", exc))
     if os.name == "nt":
-        absolute = os.path.abspath(target)
-        if not absolute.startswith("\\\\?\\"):
-            target = ("\\\\?\\UNC\\" + absolute[2:]) if absolute.startswith("\\\\") else ("\\\\?\\" + absolute)
-
-    def _recover(func: Callable[[str], object], path: str, exc: BaseException) -> None:
-        if not isinstance(exc, PermissionError):
-            raise exc
         try:
-            os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
-            if os.name == "nt":
-                subprocess.run(
-                    ["icacls", path, "/reset"],
-                    capture_output=True,
-                    check=False,
-                    timeout=15,
-                )
-        except OSError:
-            pass
-        func(path)
+            result = subprocess.run(
+                ["icacls", path, "/reset"],
+                capture_output=True,
+                text=True,
+                encoding="oem",
+                errors="replace",
+                check=False,
+                timeout=15,
+            )
+            if result.returncode != 0:
+                detail = (result.stderr or result.stdout or "").strip()
+                errors.append(("icacls", RuntimeError(f"icacls exited {result.returncode}: {detail}")))
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            errors.append(("icacls", exc))
+    return errors
 
-    if sys.version_info >= (3, 12):
-        shutil.rmtree(target, onexc=_recover)
-    else:
-        shutil.rmtree(target, onerror=lambda func, path, info: _recover(func, path, info[1]))
+
+def _rmtree_force(root: Path) -> None:
+    """Delete a tree with bounded permission and long-path recovery; raises after retries."""
+    target = _windows_long_path(root)
+    last_exc: BaseException | None = None
+    for _attempt in range(4):
+        stage_errors: list[tuple[str, BaseException]] = []
+
+        if sys.version_info >= (3, 12):
+            def _collect(_func: Callable[[str], object], path: str, exc: BaseException) -> None:
+                nonlocal last_exc
+                if not isinstance(exc, (PermissionError, OSError)):
+                    raise exc
+                last_exc = exc
+                stage_errors.extend(_repair_tree_permissions(path))
+        else:
+            def _collect(_func: Callable[[str], object], path: str, exc: BaseException) -> None:
+                nonlocal last_exc
+                if not isinstance(exc, (PermissionError, OSError)):
+                    raise exc
+                last_exc = exc
+                stage_errors.extend(_repair_tree_permissions(path))
+
+        try:
+            if sys.version_info >= (3, 12):
+                shutil.rmtree(target, onexc=_collect)
+            else:
+                shutil.rmtree(target, onerror=lambda _func, path, info: _collect(_func, path, info[1]))
+        except (PermissionError, OSError) as exc:
+            last_exc = exc
+        if not os.path.exists(target):
+            return
+        if not stage_errors and last_exc is not None and not isinstance(last_exc, PermissionError):
+            break
+    if last_exc is not None:
+        raise last_exc
+    raise PermissionError(f"Unable to remove workspace tree: {root}")
 
 DEFAULT_CONTEST_PROFILES: dict[str, ContestProfile] = {
     "cumcm": ContestProfile(
@@ -135,6 +184,20 @@ class RawDataIntegrityResult:
     extra: list[str]
 
 
+class WorkspaceMetadataCorruptError(ValueError):
+    """Raised when project.json exists but cannot be parsed, after preserving a backup copy."""
+
+    def __init__(self, project_id: str, path: Path, backup: Path | None, cause: Exception) -> None:
+        self.project_id = project_id
+        self.path = path
+        self.backup_path = backup
+        self.cause = cause
+        message = f"工作区元数据损坏，已保留备份：{path.name}"
+        if backup is not None:
+            message += f"（备份：{backup.name}）"
+        super().__init__(message)
+
+
 def _atomic_write_text(path: Path, text: str) -> None:
     atomic_write_text(path, text)
 
@@ -149,6 +212,26 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: fh.read(65536), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def validate_output_dir(output_dir: str | None) -> str:
+    """Validate an external mirror directory shared by project create/update and settings."""
+    cleaned = (output_dir or "").strip()
+    if not cleaned:
+        return ""
+    if cleaned.startswith("\\\\") or cleaned.startswith("//"):
+        raise ValueError("UNC network paths are not permitted as output_dir.")
+    candidate = Path(cleaned).expanduser()
+    try:
+        resolved = candidate.resolve()
+    except OSError as exc:
+        raise ValueError(f"Invalid output_dir: {cleaned}") from exc
+    anchor = Path(resolved.anchor)
+    if resolved == anchor:
+        raise ValueError("The filesystem root cannot be used as output_dir.")
+    if candidate.exists() and not candidate.is_dir():
+        raise ValueError(f"output_dir must be a directory: {cleaned}")
+    return cleaned
 
 
 def _slugify_project_id(name: str) -> str:
@@ -215,6 +298,7 @@ class WorkspaceManager:
             raise ValueError("Workspace name must not be empty.")
 
         contest_profile = self.resolve_contest_profile(contest)
+        cleaned_out = validate_output_dir(output_dir)
         pid = project_id.strip() if project_id else _slugify_project_id(clean_name)
         ws = self.workspace_paths(pid)
         if ws.root.exists():
@@ -227,7 +311,6 @@ class WorkspaceManager:
             sizes = [item.byte_size() for item in files]
             keep_rels, _skipped = plan_inbox(rels, sizes=sizes)
             keep_set = set(keep_rels)
-            # Match normalized paths back to original upload items in order.
             from lib.utils.upload_guard import safe_rel_path
 
             for item in files:
@@ -235,47 +318,51 @@ class WorkspaceManager:
                 if norm in keep_set:
                     kept_map[norm] = item
 
-        ws.ensure_dirs(ai_statement_mode=contest_profile.ai_statement_mode)
-
-        manifest: list[RawDataFileEntry] = []
-        for rel_path, item in sorted(kept_map.items()):
-            dest = ws.ensure_within_dir(rel_path, ws.deliverable_raw_data_dir)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            raw_bytes = item.read_bytes()
-            dest.write_bytes(raw_bytes)
-            manifest.append(
-                RawDataFileEntry(
-                    relative_path=rel_path,
-                    size_bytes=len(raw_bytes),
-                    sha256=_sha256_bytes(raw_bytes),
+        staging = self.app_paths.workspaces_dir / f".creating_{pid}_{uuid.uuid4().hex[:8]}"
+        staging_ws = WorkspacePaths(staging)
+        try:
+            staging_ws.ensure_dirs(ai_statement_mode=contest_profile.ai_statement_mode)
+            manifest: list[RawDataFileEntry] = []
+            for rel_path, item in sorted(kept_map.items()):
+                dest = staging_ws.ensure_within_dir(rel_path, staging_ws.deliverable_raw_data_dir)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                raw_bytes = item.read_bytes()
+                dest.write_bytes(raw_bytes)
+                manifest.append(
+                    RawDataFileEntry(
+                        relative_path=rel_path,
+                        size_bytes=len(raw_bytes),
+                        sha256=_sha256_bytes(raw_bytes),
+                    )
                 )
+
+            now = utc_now_iso()
+            meta = ProjectMeta(
+                project_id=pid,
+                name=clean_name,
+                contest=contest_profile.contest_id,
+                category=category or contest_profile.category,
+                u1_confirm_mode=u1_confirm_mode,
+                output_dir=cleaned_out,
+                status="created",
+                current_unit=None,
+                created_at=now,
+                updated_at=now,
+                raw_data_manifest=manifest,
+                contest_profile=contest_profile,
             )
 
-        now = utc_now_iso()
-        cleaned_out = output_dir.strip()
-        if cleaned_out.startswith("\\\\") or cleaned_out.startswith("//"):
-            raise ValueError("UNC network paths are not permitted as output_dir.")
-        meta = ProjectMeta(
-            project_id=pid,
-            name=clean_name,
-            contest=contest_profile.contest_id,
-            category=category or contest_profile.category,
-            u1_confirm_mode=u1_confirm_mode,
-            output_dir=cleaned_out,
-            status="created",
-            current_unit=None,
-            created_at=now,
-            updated_at=now,
-            raw_data_manifest=manifest,
-            contest_profile=contest_profile,
-        )
-
-        _atomic_write_text(ws.project_json, meta.model_dump_json(indent=2))
-        _atomic_write_text(ws.dep_graph_json, DepGraph().model_dump_json(indent=2))
-        _atomic_write_text(ws.session_registry_json, SessionRegistryData().model_dump_json(indent=2))
-        _atomic_write_text(ws.decisions_json, DecisionsLedger().model_dump_json(indent=2))
-        _atomic_write_text(ws.pin_anchors_json, PinAnchors().model_dump_json(indent=2))
-        return meta
+            _atomic_write_text(staging_ws.project_json, meta.model_dump_json(indent=2))
+            _atomic_write_text(staging_ws.dep_graph_json, DepGraph().model_dump_json(indent=2))
+            _atomic_write_text(staging_ws.session_registry_json, SessionRegistryData().model_dump_json(indent=2))
+            _atomic_write_text(staging_ws.decisions_json, DecisionsLedger().model_dump_json(indent=2))
+            _atomic_write_text(staging_ws.pin_anchors_json, PinAnchors().model_dump_json(indent=2))
+            staging.rename(ws.root)
+            return meta
+        except Exception:
+            if staging.exists():
+                _rmtree_force(staging)
+            raise
 
     def import_workspace_zip(
         self,
@@ -342,7 +429,69 @@ class WorkspaceManager:
         ws = self.workspace_paths(project_id)
         if not ws.project_json.is_file():
             raise FileNotFoundError(f"Workspace not found: {project_id}")
-        return ProjectMeta.model_validate_json(ws.project_json.read_text(encoding="utf-8-sig"))
+        try:
+            return ProjectMeta.model_validate_json(ws.project_json.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as exc:
+            backup = backup_corrupt_file(ws.project_json)
+            raise WorkspaceMetadataCorruptError(project_id, ws.project_json, backup, exc) from exc
+
+    @staticmethod
+    def derive_effective_meta(meta: ProjectMeta, ws: WorkspacePaths) -> ProjectMeta:
+        """Derive list/detail/SSE status from the unit ledger so all read APIs agree."""
+        from core.orchestrator.ledger import UnitLedger
+
+        try:
+            ledger = UnitLedger(ws).load()
+        except Exception:
+            return meta
+        units = ledger.units
+        order = ("U1", "U2", "U3", "U4", "U5")
+        running = [u for u in order if u in units and units[u].status == "running"]
+        paused = [u for u in order if u in units and units[u].status == "paused_confirm"]
+        failed = [u for u in order if u in units and units[u].status in ("failed", "unavailable")]
+        if running:
+            return meta.model_copy(update={"status": "running", "current_unit": running[-1]})
+        if paused:
+            return meta.model_copy(update={"status": "paused", "current_unit": paused[0]})
+        if failed:
+            return meta.model_copy(update={"status": "failed", "current_unit": failed[0]})
+        if units and all(u in units and units[u].status == "passed" for u in order):
+            return meta.model_copy(update={"status": "completed", "current_unit": None})
+        if units and any(units[u].status not in ("pending",) for u in units):
+            return meta.model_copy(update={"status": "paused", "current_unit": meta.current_unit})
+        return meta
+
+    def list_corrupt_workspaces(self) -> list[dict[str, object]]:
+        """Return structured descriptors for workspace folders whose project.json is unreadable."""
+        out: list[dict[str, object]] = []
+        for child in sorted(self.app_paths.workspaces_dir.iterdir()):
+            if not child.is_dir() or child.name.startswith("."):
+                continue
+            meta_file = child / ".workspace" / "project.json"
+            if not meta_file.is_file():
+                continue
+            try:
+                ProjectMeta.model_validate_json(meta_file.read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError) as exc:
+                backup = backup_corrupt_file(meta_file)
+                out.append(
+                    {
+                        "project_id": child.name,
+                        "name": child.name,
+                        "contest": "unknown",
+                        "category": "competition",
+                        "status": "failed",
+                        "current_unit": None,
+                        "degraded": True,
+                        "corrupt": True,
+                        "corrupt_info": {
+                            "file": meta_file.name,
+                            "backup": backup.name if backup else "",
+                            "message": f"工作区元数据损坏，已保存备份：{exc.__class__.__name__}",
+                        },
+                    }
+                )
+        return out
 
     def update_workspace_meta(
         self,
@@ -357,10 +506,7 @@ class WorkspaceManager:
         ws = self.workspace_paths(project_id)
         updates: dict[str, object] = {"updated_at": utc_now_iso()}
         if output_dir is not None:
-            cleaned = output_dir.strip()
-            if cleaned.startswith("\\\\") or cleaned.startswith("//"):
-                raise ValueError("UNC network paths are not permitted as output_dir.")
-            updates["output_dir"] = cleaned
+            updates["output_dir"] = validate_output_dir(output_dir)
         if status is not None:
             updates["status"] = status
         if current_unit is not None:
@@ -396,7 +542,7 @@ class WorkspaceManager:
                 haystack = f"{meta.project_id} {meta.name} {meta.contest}".lower()
                 if query not in haystack:
                     continue
-            items.append(meta)
+            items.append(self.derive_effective_meta(meta, self.workspace_paths(meta.project_id)))
 
         if sort == "name":
             items.sort(key=lambda m: m.name.lower())
@@ -404,12 +550,50 @@ class WorkspaceManager:
             items.sort(key=lambda m: m.updated_at, reverse=True)
         return items
 
-    def delete_workspace(self, project_id: str) -> None:
-        """Remove one workspace folder completely."""
-        ws = self.workspace_paths(project_id)
-        if not ws.root.is_dir():
+    def _validated_delete_target(self, project_id: str) -> tuple[Path, WorkspacePaths]:
+        """Validate that project_id identifies one direct workspace child with matching metadata."""
+        clean = project_id.strip()
+        if not clean or clean != project_id or clean in (".", "..") or "/" in clean or "\\" in clean:
+            raise ValueError(f"Invalid project id for deletion: {project_id!r}")
+        base = self.app_paths.workspaces_dir.resolve()
+        candidate = base / clean
+        if candidate.is_symlink() or not candidate.is_dir():
             raise FileNotFoundError(f"Workspace not found: {project_id}")
-        _rmtree_force(ws.root)
+        resolved = candidate.resolve()
+        if resolved.parent != base or resolved.name != clean:
+            raise ValueError(f"Refusing to delete path outside workspaces root: {project_id!r}")
+        meta_file = resolved / ".workspace" / "project.json"
+        if not meta_file.is_file():
+            raise ValueError(f"Workspace metadata is missing: {project_id}")
+        meta = ProjectMeta.model_validate_json(meta_file.read_text(encoding="utf-8-sig"))
+        if meta.project_id != clean:
+            raise ValueError(f"Workspace metadata id mismatch for {project_id!r}")
+        return resolved, WorkspacePaths(resolved)
+
+    def detach_workspace_for_delete(self, project_id: str) -> Path:
+        """Atomically move a validated workspace into a trash sibling before runtime cleanup."""
+        root, _ws = self._validated_delete_target(project_id)
+        trash_dir = self.app_paths.workspaces_dir / ".trash"
+        trash_dir.mkdir(parents=True, exist_ok=True)
+        detached = trash_dir / f"{project_id}_{uuid.uuid4().hex[:8]}"
+        root.replace(detached)
+        return detached
+
+    def finish_delete_workspace(self, detached: Path) -> None:
+        """Remove a previously detached workspace directory from the trash area."""
+        if Path(detached).exists():
+            _rmtree_force(Path(detached))
+        trash_dir = self.app_paths.workspaces_dir / ".trash"
+        try:
+            if trash_dir.is_dir() and not any(trash_dir.iterdir()):
+                trash_dir.rmdir()
+        except OSError:
+            pass
+
+    def delete_workspace(self, project_id: str) -> None:
+        """Remove one validated workspace folder completely."""
+        detached = self.detach_workspace_for_delete(project_id)
+        self.finish_delete_workspace(detached)
 
     def verify_raw_data_integrity(self, project_id: str) -> RawDataIntegrityResult:
         """Verify every file in `产物/原始数据/` against the recorded SHA256 lock."""
@@ -440,7 +624,7 @@ class WorkspaceManager:
 
 
 def mirror_deliverables_to_output_dir(ws: WorkspacePaths, output_dir: str) -> Path:
-    """Copy `产物/` into `<output_dir>/<project_id>/` without modifying unrelated files."""
+    """Copy `产物/` into `<output_dir>/<project_id>/` and remove untouched stale managed files."""
     raw = output_dir.strip()
     if not raw:
         raise ValueError("output_dir must not be empty.")
@@ -451,6 +635,16 @@ def mirror_deliverables_to_output_dir(ws: WorkspacePaths, output_dir: str) -> Pa
     if target != base and base not in target.parents:
         raise ValueError("Resolved mirror path escaped output_dir.")
     target.mkdir(parents=True, exist_ok=True)
+    manifest_path = target / ".nma_mirror_manifest.json"
+    previous: dict[str, str] = {}
+    if manifest_path.is_file():
+        try:
+            loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and isinstance(loaded.get("files"), dict):
+                previous = {str(k): str(v) for k, v in loaded["files"].items()}
+        except (OSError, ValueError):
+            previous = {}
+    current: dict[str, str] = {}
     if ws.deliverables_dir.is_dir():
         for src, rel in walk_files(ws.deliverables_dir):
             safe_src = ws.ensure_within_dir(src, ws.deliverables_dir)
@@ -459,6 +653,22 @@ def mirror_deliverables_to_output_dir(ws: WorkspacePaths, output_dir: str) -> Pa
                 continue
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(safe_src, dst)
+            current[rel] = _sha256_file(dst)
+    stale = sorted(set(previous) - set(current))
+    for rel in stale:
+        candidate = (target / rel).resolve()
+        if candidate == target or target not in candidate.parents or not candidate.is_file():
+            continue
+        try:
+            if _sha256_file(candidate) == previous[rel]:
+                candidate.unlink()
+                parent = candidate.parent
+                while parent != target and parent.is_dir() and not any(parent.iterdir()):
+                    parent.rmdir()
+                    parent = parent.parent
+        except OSError:
+            continue
+    atomic_write_text(manifest_path, json.dumps({"files": current}, ensure_ascii=False, indent=2) + "\n")
     return target
 
 

@@ -89,7 +89,7 @@ def test_stock_judge_and_discussion_use_runner_contract(tmp_path: Path) -> None:
     store = TelemetryStore(ws.telemetry_steps_jsonl, "ws")
     judges = IndependentJudgeRunner(ws, profile, "local", runner=runner, telemetry=store)
     assert judges.run_u3_judge().status == "pass"
-    assert runner.run_turn.call_args.kwargs["timeout_s"] == 1_800
+    assert runner.run_turn.call_args.kwargs["timeout_s"] == 3_600
     assert "reports/TASK_CONTRACT.json" in runner.run_turn.call_args.kwargs["prompt"]
     assert "Do not open PDFs" in runner.run_turn.call_args.kwargs["prompt"]
     assert "Write" in runner.run_turn.call_args.kwargs["disallowed_tools"]

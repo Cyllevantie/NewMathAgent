@@ -30,10 +30,11 @@ from core.orchestrator.judge_parsing import (
 from core.orchestrator.ledger import JudgeIssue, JudgeVerdict, JudgeVerdictStatus, UnitLedger, compute_subject_digest
 from core.orchestrator.turn_progress import TurnProgress
 from core.orchestrator.upstream_guard import UpstreamGuard
+from core.context.pin_anchors import bind_turn_anchors
 from core.runner.profile_router import resolve_unit_route
 from core.runner.provider_credentials import resolve_route_credential
 from core.runner.stream_parser import ParsedStreamEvent
-from core.runner.task_registry import terminate_pid_tree
+from core.runner.task_registry import register_owned_process_group, terminate_pid_tree
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
 from core.workspace.paths import WorkspacePaths
 
@@ -161,6 +162,8 @@ def run_mechanical_gate(
             requires_action=[f"gate_exec_error:{exc}"],
             raw_stderr=str(exc),
         )
+    if os.name != "nt":
+        register_owned_process_group(proc.pid)
 
     if on_process_start is not None:
         on_process_start(int(proc.pid))
@@ -284,7 +287,7 @@ class IndependentJudgeRunner:
         role_key: str,
         track_name: str,
         prompt: str,
-        timeout_s: int = 1_800,
+        timeout_s: int = 3_600,
     ) -> TrackResult:
         prompt = READ_ONLY_PROMPT + prompt
         short_role = role_key.split(":", 1)[1] if ":" in role_key else role_key
@@ -300,6 +303,7 @@ class IndependentJudgeRunner:
             pin_anchors_file=str(self.ws.pin_anchors_json),
             builtin_path=self.app_paths.builtin_provider_config,
         )
+        route = bind_turn_anchors(route, self.ws)
         route_key = resolve_route_credential(
             self.app_paths, self.profile, route.provider.api_type, route.provider.base_url,
             explicit_key=self.api_key, route_slot=unit,

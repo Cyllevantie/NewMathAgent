@@ -89,7 +89,7 @@ class DiscussionService:
         op = self.coordinator.begin_discussion_operation(project_id, "discussion_chat", emit_sse=True)
         if op is None:
             raise HTTPException(409, "当前工作区已有讨论或修改提案正在处理中，请稍候。")
-        self.coordinator.pause_confirm_countdown(project_id, reason="discussion_active")
+        paused_here = False
         try:
             ws = self.workspace_manager.workspace_paths(project_id)
             profile = self._load_profile()
@@ -98,6 +98,10 @@ class DiscussionService:
             except CredentialScopeError as exc:
                 raise HTTPException(409, str(exc)) from exc
             req = DiscussionRequest.model_validate(payload)
+            before = self.coordinator.countdown_snapshot(project_id)
+            if before is not None and before.get("state") == "running":
+                self.coordinator.pause_confirm_countdown(project_id, reason="discussion_active")
+                paused_here = True
             agent = self._discussion_factory()(ws, profile, api_key, project_id=project_id, app_paths=self.app_paths)
             reply = agent.chat(
                 req,
@@ -131,12 +135,23 @@ class DiscussionService:
                 **data,
             }
         except CorruptStateFileError as exc:
+            if paused_here:
+                self.coordinator.resume_confirm_countdown(project_id, reason="discussion_failed")
             self.coordinator.end_operation(op, ok=False, error=str(exc))
             raise corrupt_http_error(exc) from exc
         except ValueError as exc:
+            if paused_here:
+                self.coordinator.resume_confirm_countdown(project_id, reason="discussion_failed")
             self.coordinator.end_operation(op, ok=False, error=str(exc))
             raise HTTPException(422, str(exc)) from exc
+        except HTTPException as exc:
+            if paused_here:
+                self.coordinator.resume_confirm_countdown(project_id, reason="discussion_failed")
+            self.coordinator.end_operation(op, ok=False, error=str(exc.detail))
+            raise
         except Exception as exc:
+            if paused_here:
+                self.coordinator.resume_confirm_countdown(project_id, reason="discussion_failed")
             self.coordinator.end_operation(op, ok=False, error=type(exc).__name__)
             raise
 
@@ -206,6 +221,7 @@ class DiscussionService:
             accepted=proposal.accepted,
             rejected=proposal.rejected,
             entry_type="patch",
+            reference_id=proposal.proposal_id,
         )
         mode = str(payload.get("execution_mode") or proposal.execution_mode)
         running_now = self.coordinator.is_workspace_running(project_id)
@@ -214,22 +230,82 @@ class DiscussionService:
 
         outcome: dict[str, Any]
         if mode == "running_mailbox":
-            bus = MessageBus(ws)
-            route = bus.dispatch(
-                sender_agent="discussion_subagent",
-                recipient_agent=f"{proposal.target_unit.lower()}_primary",
-                unit=proposal.target_unit,
-                kind="user_intervention",
-                payload={
+            from core.runner.task_registry import TaskRegistry, TaskRegistryCorruptError
+
+            role = f"{proposal.target_unit.lower()}_primary"
+            active_task_ids: list[str] = []
+            try:
+                registry = TaskRegistry(ws.tmp_dir / "bg_tasks")
+                active_task_ids = [
+                    rec.task_id
+                    for rec in registry.list_tasks()
+                    if rec.status in ("running", "stalled")
+                ]
+            except TaskRegistryCorruptError:
+                active_task_ids = []
+            mailbox_paths: list[str] = []
+            if active_task_ids:
+                bus = MessageBus(ws)
+                payload_msg = {
                     "decision_id": decision.id,
                     "proposal_id": proposal.proposal_id,
                     "summary": proposal.summary,
                     "instruction": proposal.instruction,
                     "target_nodes": proposal.target_nodes,
-                },
-                running_task_id=f"{proposal.target_unit.lower()}_primary",
-            )
-            outcome = {"mode": "running_mailbox", "mailbox_path": route.mailbox_path, "dispatched": True}
+                }
+                route = bus.dispatch(
+                    sender_agent="discussion_subagent",
+                    recipient_agent=role,
+                    unit=proposal.target_unit,
+                    kind="user_intervention",
+                    payload=payload_msg,
+                    running_task_id=active_task_ids[0],
+                )
+                mailbox_paths.append(route.mailbox_path)
+                if len(active_task_ids) > 1:
+                    from core.runner.keepalive import post_mailbox_message
+
+                    for extra_tid in active_task_ids[1:]:
+                        extra_path = post_mailbox_message(
+                            ws.mailbox_dir,
+                            extra_tid,
+                            {
+                                "message_id": route.message.message_id,
+                                "from_agent": "discussion_subagent",
+                                "kind": "user_intervention",
+                                "round": route.message.round_index,
+                                "attachments": route.message.attachments,
+                                "payload": payload_msg,
+                            },
+                        )
+                        mailbox_paths.append(str(extra_path))
+                dispatched = True
+            else:
+                bus = MessageBus(ws)
+                route = bus.dispatch(
+                    sender_agent="discussion_subagent",
+                    recipient_agent=role,
+                    unit=proposal.target_unit,
+                    kind="user_intervention",
+                    payload={
+                        "decision_id": decision.id,
+                        "proposal_id": proposal.proposal_id,
+                        "summary": proposal.summary,
+                        "instruction": proposal.instruction,
+                        "target_nodes": proposal.target_nodes,
+                    },
+                    running_task_id=role,
+                )
+                mailbox_paths.append(route.mailbox_path)
+                dispatched = True
+            outcome = {
+                "mode": "running_mailbox",
+                "mailbox_path": mailbox_paths[0] if mailbox_paths else "",
+                "mailbox_paths": mailbox_paths,
+                "task_ids": active_task_ids,
+                "dispatched": dispatched,
+                "pending_delivery": not bool(active_task_ids),
+            }
         elif mode == "abort_and_restart":
             if running_now:
                 cancel_res = self._cancel_run(project_id, {})
@@ -270,7 +346,33 @@ class DiscussionService:
                         "confirmed": True,
                     },
                 )
+                inner = exec_res.get("result") if isinstance(exec_res.get("result"), dict) else {}
+                executed_ok = bool(exec_res.get("accepted")) and bool(inner.get("ok", True))
                 outcome = {"mode": "focus_patch", "result": exec_res}
+                if not executed_ok:
+                    error_msg = str(inner.get("message") or exec_res.get("error") or "局部修订执行失败")
+                    self.sse_hub.publish(
+                        project_id,
+                        "discussion_proposal_failed",
+                        {
+                            "proposal_id": proposal.proposal_id,
+                            "decision_id": decision.id,
+                            "rolled_back": bool(inner.get("rolled_back")),
+                            "error": error_msg,
+                        },
+                    )
+                    countdown = self._restart_paused_countdown(project_id, store)
+                    return {
+                        "accepted": False,
+                        "committed": False,
+                        "proposal_id": proposal.proposal_id,
+                        "decision_id": decision.id,
+                        "error": error_msg,
+                        "rolled_back": bool(inner.get("rolled_back")),
+                        "execution": outcome,
+                        "epoch_recycled": False,
+                        "countdown": countdown,
+                    }
             else:
                 outcome = {"mode": "decision_recorded", "decision_id": decision.id}
 

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import mimetypes
+import os
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import pymupdf
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -18,6 +21,35 @@ from core.patch.intervention import record_intervention
 from core.workspace.paths import WorkspacePathViolationError
 
 router = APIRouter(tags=["workflow"])
+_PREVIEW_DPI = 160
+
+
+def _preview_cache_path(ws: Any, source: Path, page: int = 0) -> Path:
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()[:24]
+    cache_dir = ws.meta_dir / "preview_cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    return cache_dir / f"{digest}_p{page}_d{_PREVIEW_DPI}.png"
+
+
+def _render_pdf_preview(ws: Any, source: Path) -> Path:
+    try:
+        with pymupdf.open(str(source)) as doc:
+            if len(doc) == 0:
+                raise HTTPException(status_code=400, detail="PDF has no pages.")
+            cache_path = _preview_cache_path(ws, source)
+            if cache_path.is_file() and cache_path.stat().st_size > 0:
+                return cache_path
+            tmp = cache_path.with_name(f".tmp_{cache_path.stem}_{os.getpid()}.png")
+            try:
+                doc[0].get_pixmap(dpi=_PREVIEW_DPI).save(str(tmp))
+                tmp.replace(cache_path)
+            finally:
+                tmp.unlink(missing_ok=True)
+            return cache_path
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"无法解析图件 PDF：{exc.__class__.__name__}") from exc
 
 
 class InterveneRequest(BaseModel):
@@ -351,15 +383,31 @@ def list_workspace_figures(project_id: str, request: Request) -> dict[str, Any]:
                 "fig_id": fid,
                 "pdf_path": rel_pdf,
                 "png_path": rel_png,
-                "preview_url": f"/api/workspaces/{project_id}/figures/preview?path={rel_png}",
+                "preview_url": f"/api/workspaces/{project_id}/figures/preview?path={quote(rel_pdf, safe='')}",
             }
 
     for fid, rec in registry_map.items():
         base = discovered.get(fid, {"fig_id": fid})
         merged = {**base, **rec}
-        rel_preview = str(merged.get("png_path") or merged.get("pdf_path") or "")
-        if rel_preview:
-            merged["preview_url"] = f"/api/workspaces/{project_id}/figures/preview?path={rel_preview}"
+        candidate_pdf = str(merged.get("pdf_path") or "")
+        candidate_png = str(merged.get("png_path") or "")
+        try:
+            pdf_exists = bool(candidate_pdf) and (ws.root / candidate_pdf).is_file()
+            png_exists = bool(candidate_png) and (ws.root / candidate_png).is_file()
+        except OSError:
+            pdf_exists = png_exists = False
+        if pdf_exists:
+            preview_rel = candidate_pdf
+        elif png_exists and not candidate_pdf:
+            preview_rel = candidate_png
+        else:
+            preview_rel = candidate_pdf or candidate_png
+        else_ok = bool(preview_rel) and (ws.root / preview_rel).is_file()
+        merged["preview_url"] = (
+            f"/api/workspaces/{project_id}/figures/preview?path={quote(preview_rel, safe='')}"
+            if else_ok
+            else ""
+        )
         discovered[fid] = merged
 
     items = sorted(discovered.values(), key=lambda x: str(x.get("fig_id") or ""))
@@ -388,13 +436,13 @@ def preview_workspace_figure(
         raise HTTPException(status_code=404, detail=f"Figure preview not found: {path}")
 
     if target.suffix.lower() == ".pdf":
-        png_target = target.with_suffix(".png")
-        if not png_target.is_file() or png_target.stat().st_mtime < target.stat().st_mtime:
-            with pymupdf.open(str(target)) as doc:
-                if len(doc) == 0:
-                    raise HTTPException(status_code=400, detail="PDF has no pages.")
-                doc[0].get_pixmap(dpi=160).save(str(png_target))
-        target = png_target
+        target = _render_pdf_preview(ws, target)
+    elif target.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+        sibling_pdf = target.with_suffix(".pdf")
+        if sibling_pdf.is_file() and (not target.exists() or sibling_pdf.stat().st_mtime > target.stat().st_mtime):
+            target = _render_pdf_preview(ws, sibling_pdf)
 
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail=f"Figure preview not found: {path}")
     media_type, _ = mimetypes.guess_type(target.name)
     return FileResponse(path=target, media_type=media_type or "image/png", content_disposition_type="inline")

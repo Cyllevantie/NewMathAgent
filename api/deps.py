@@ -10,7 +10,7 @@ from api.services.sse_hub import SSEHub
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ProjectMeta
 from core.contracts.state_io import CorruptStateFileError
-from core.workspace.manager import WorkspaceManager
+from core.workspace.manager import WorkspaceManager, WorkspaceMetadataCorruptError
 from core.workspace.paths import WorkspacePaths
 from core.workspace.store import CorruptFileInfo
 
@@ -35,6 +35,18 @@ def require_workspace(request: Request, project_id: str) -> tuple[WorkspaceManag
     manager = workspace_manager(request)
     try:
         meta = manager.get_workspace(project_id)
+    except WorkspaceMetadataCorruptError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "workspace_metadata_corrupt",
+                "degraded": True,
+                "message": str(exc),
+                "file": exc.path.name,
+                "backup": exc.backup_path.name if exc.backup_path else "",
+                "project_id": project_id,
+            },
+        ) from exc
     except (FileNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
     return manager, manager.workspace_paths(project_id), meta

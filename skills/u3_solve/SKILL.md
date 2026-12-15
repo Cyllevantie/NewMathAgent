@@ -24,10 +24,10 @@
 ## 工作流程
 
 1. 检查 `contest_profile.code_comment_lang`，严格按模板语言编写代码注释，避免英文赛附录出现中文缺字。
-2. 逐条对照 `DERIVATION_INDEX.json` 的 `eq_id` 编写求解脚本，必要时调用 `verify_derivation` 复核离散化或梯度公式。
-3. 预计耗时超过 5 分钟的求解脚本必须实现断点保存机制，并经 `start_bg_task` 与 `wait_task`（240 秒保活心跳）托管运行，否则中断后会丢失已算进度。
+2. 逐条对照 `DERIVATION_INDEX.json` 的 `eq_id` 编写求解脚本，必要时调用 `mcp_verify_derivation` 复核离散化或梯度公式。
+3. 预计耗时超过 5 分钟的求解脚本必须实现断点保存机制，并经 `mcp_start_bg_task` 与 `mcp_wait_task`（240 秒保活心跳）托管运行，否则中断后会丢失已算进度。
 4. 在 `work/results/validation-spec.json` 声明独立校验。填写 `schema_version=1`、`kind`、`inputs`、`checks_required`。线性模型写 `kind=linear`、`problem` 和 `solution`，其他模型写 `kind=custom`、独立校验脚本 `script` 并先运行 `python -m lib.result_contract --root . validate`。
-   - 每个指标调用 `register_result`，填写 `key`、`value`、`unit`、`source`（求解脚本）、`artifact`（求解器输出 JSON）、`pointer`（如 `/objective`）、`inputs`、`problem_id` 和 `run_id`。路径相对 `work/`，同批运行标识保持一致。只有 `audited=true` 才能交审。
+   - 每个指标调用 `mcp_register_result`，填写 `key`、`value`、`unit`、`source`（求解脚本）、`artifact`（求解器输出 JSON）、`pointer`（如 `/objective`）、`inputs`、`problem_id` 和 `run_id`。路径相对 `work/`，同批运行标识保持一致。只有 `audited=true` 才能交审。
    - 在 `CONSTRAINT_AUDIT.json` 的 `constraints` 逐项写 `id`、有限 `residual` 和非负 `tolerance`。在 `KNIFE_EDGE_SCREEN.json` 的 `cases` 逐项写 `id` 与小扰动目标降幅百分数 `cliff_drop_pct`。
 5. 先执行 1 分钟 ±5% 扰动刀刃解快筛并落盘 `KNIFE_EDGE_SCREEN.json`，排除边界退化或目标骤降 >50% 的纸面极端解。
 6. 等待独立只读 AI 裁判核验代码与 `eq_id` 保真及跨问数值传递无误后，再运行完整稳健性/敏感性批实验并一次性签署 `DATA_FREEZE.json`。
@@ -56,3 +56,9 @@
 - 长求解的 JSON 断点请记录实际单调增加的 iter、step 或 completed 等数值。仅更新时间戳、反复写入相同计数或重复打印日志不会重置停滞判断。
 - 启动求解前核对已有任务和断点。沿用返回的 task_id，遇到 stalled 或 interrupted 停止轮询，核对日志和断点并报告阻碍。不得并发重启同一任务。
 - 返修只处理工单涉及的实现、输出和依赖校验。没有新改动时停止重复自审，明确报告剩余问题。
+
+## Python 注释与文件头约束
+
+- 每个 `.py` 文件开头直接写 `import`/`from` 语句，文件顶部不写注释、不写模块 docstring。
+- 代码注释只解释算法、接口、单位、数值不变量与技术边界；禁止写过程叙述、阶段编号（如 U2）、修复/新增说明或 TODO。
+- 函数/类 docstring 只写输入、输出、关键口径与异常契约，不写任务过程。

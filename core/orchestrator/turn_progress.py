@@ -13,6 +13,16 @@ from core.runner.stream_parser import ParsedStreamEvent
 from core.runner.zcode_runner import RepeatedToolLoop
 from core.workspace.paths import WorkspacePaths
 
+def canonical_tool_name(tool: str) -> str:
+    """Normalize namespaced MCP tool names (mcp__server__mcp_tool) to their action token."""
+    raw = str(tool or "").strip()
+    if raw.startswith("mcp__") and "__" in raw[5:]:
+        raw = raw.rsplit("__", 1)[-1]
+    if raw.startswith("mcp_"):
+        raw = raw[4:]
+    return raw
+
+
 WINDOW = 64
 INCOMPLETE_WINDOW = 160
 CLOSING_WINDOW = 16
@@ -203,7 +213,7 @@ class TurnProgress:
         if payload.get("kind") == "scheduled":
             args = payload.get("input")
             if isinstance(args, dict):
-                self._pending[call] = self._targets(event.tool_name, args)
+                self._pending[call] = self._targets(canonical_tool_name(event.tool_name), args)
         elif payload.get("kind") == "result":
             for target in self._pending.get(call, ()):
                 if target.startswith("wait_task:") and _advanced_solver(payload.get("result")):
@@ -229,7 +239,7 @@ class TurnProgress:
             self._complete_batch(targets)
 
     def _targets(self, tool: str, args: dict[str, Any]) -> set[str]:
-        name = tool.split("__")[-1]
+        name = canonical_tool_name(tool)
         if self.judge:
             return {_signature([name, args])} if name in {"Read", "Grep", "Glob"} else set()
         if name == "Bash":

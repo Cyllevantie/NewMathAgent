@@ -99,16 +99,16 @@ def test_read_concurrency_write_serialization_and_image_block(tmp_path: Path) ->
         return image_and_json_result({"ok": True, "exit_code": 1}, [buf.getvalue()])
 
     specs = [
-        ToolSpec("lookup_fact", "ro", {"type": "object"}, ro_handler, is_write=False),
+        ToolSpec("mcp_lookup_fact", "ro", {"type": "object"}, ro_handler, is_write=False),
         ToolSpec(
-            "render_html_figure",
+            "mcp_render_html_figure",
             "wr",
             {"type": "object"},
             wr_handler,
             is_write=True,
             lock_key_fn=lambda a: str(a.get("out", "default")),
         ),
-        ToolSpec("check_figure", "img", {"type": "object"}, img_handler, is_write=False),
+        ToolSpec("mcp_check_figure", "img", {"type": "object"}, img_handler, is_write=False),
     ]
     registered = {spec.name for spec in specs}
     for name in UNIT_TOOL_ALLOWLIST["U4"]:
@@ -117,11 +117,11 @@ def test_read_concurrency_write_serialization_and_image_block(tmp_path: Path) ->
     bridge = MCPBridgeServer(unit="U4", workspace_root=tmp_path, tools=specs)
     try:
         async def _run() -> None:
-            await asyncio.gather(*(bridge.dispatch_tool("lookup_fact", {}) for _ in range(4)))
+            await asyncio.gather(*(bridge.dispatch_tool("mcp_lookup_fact", {}) for _ in range(4)))
             await asyncio.gather(
-                *(bridge.dispatch_tool("render_html_figure", {"out": "fig1.pdf"}) for _ in range(3))
+                *(bridge.dispatch_tool("mcp_render_html_figure", {"out": "fig1.pdf"}) for _ in range(3))
             )
-            img_res = await bridge.dispatch_tool("check_figure", {})
+            img_res = await bridge.dispatch_tool("mcp_check_figure", {})
             assert len(img_res.content) == 2
             assert isinstance(img_res.content[0], types.TextContent)
             assert json.loads(img_res.content[0].text)["exit_code"] == 1

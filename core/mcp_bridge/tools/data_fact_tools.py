@@ -320,10 +320,10 @@ def handle_search_knowledge(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict
 
 
 def get_tool_specs() -> list[ToolSpec]:
-    """Return MCP ToolSpecs for profile_data, register_result, lookup_fact, and search_knowledge."""
+    """Return MCP ToolSpecs for mcp_profile_data, mcp_register_result, mcp_lookup_fact, and mcp_search_knowledge."""
     return [
         ToolSpec(
-            name="profile_data",
+            name="mcp_profile_data",
             description="Profile CSV, Excel, Parquet, JSON, folders or a 1-based PDF page. Reuse cached previews. Check sampled before quoting table statistics.",
             input_schema={
                 "type": "object",
@@ -341,7 +341,7 @@ def get_tool_specs() -> list[ToolSpec]:
             is_write=False,
         ),
         ToolSpec(
-            name="register_result",
+            name="mcp_register_result",
             description="Bind a numerical result to its solver JSON output and independent validation. Check audited before review.",
             input_schema={
                 "type": "object",
@@ -366,7 +366,7 @@ def get_tool_specs() -> list[ToolSpec]:
             lock_key_fn=lambda _a: "results_registry",
         ),
         ToolSpec(
-            name="lookup_fact",
+            name="mcp_lookup_fact",
             description="Look up frozen numbers, verified equations, or verified citations by keyword or ID.",
             input_schema={
                 "type": "object",
@@ -377,7 +377,7 @@ def get_tool_specs() -> list[ToolSpec]:
             is_write=False,
         ),
         ToolSpec(
-            name="search_knowledge",
+            name="mcp_search_knowledge",
             description="Search local modeling, method, contest, and pitfall knowledge cards (returns Top 2-3).",
             input_schema={
                 "type": "object",

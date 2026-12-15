@@ -29,7 +29,7 @@ def _events(archive, name, sid):
             if not isinstance(msg, dict) or msg.get("role") != "tool":
                 continue
             tool = str(msg.get("toolName") or "").split("__")[-1]
-            if tool in ("search_papers", "register_citation"):
+            if tool in ("mcp_search_papers", "mcp_register_citation"):
                 results.setdefault(msg.get("toolCallId"), {"content": msg.get("content")})
         turns.append((row["startedAt"], row["completedAt"], (row.get("response") or {}).get("toolCalls") or []))
     log = name.partition("/rollout/")[0] + "/log/"
@@ -74,7 +74,7 @@ def _simulate(ws, changes, turns, results, completed):
             ids.append(call["id"])
             result = results.get(call["id"], {})
             data = _result_data(result)
-            if name == "search_papers":
+            if name == "mcp_search_papers":
                 queries.add(json.dumps(args, sort_keys=True))
                 papers = data.get("papers")
                 if not isinstance(papers, list):
@@ -82,9 +82,9 @@ def _simulate(ws, changes, turns, results, completed):
                 else:
                     empty += int(not papers)
                     candidates.update(str(p.get("doi") or p["title"]).casefold() for p in papers)
-            elif name == "register_citation":
+            elif name == "mcp_register_citation":
                 if first is None:
-                    first = {"request": step, "prior_searches": tools["search_papers"]}
+                    first = {"request": step, "prior_searches": tools["mcp_search_papers"]}
                 if data.get("verified") and isinstance(data.get("total_count"), int):
                     registered += 1
                     # Preserve only the returned ledger size. Do not import captured records as trusted data.
@@ -107,7 +107,7 @@ def _simulate(ws, changes, turns, results, completed):
             try:
                 monitor.observe(ParsedStreamEvent(kind="tool", raw_type="tool.updated", raw={"payload": event}))
             except RepeatedToolLoop as exc:
-                trigger = {"request": step, "searches": tools["search_papers"], "reason": str(exc)}
+                trigger = {"request": step, "searches": tools["mcp_search_papers"], "reason": str(exc)}
     return {
         "requests": len(turns), "tools": dict(tools), "distinct_search_arguments": len(queries),
         "candidate_rows": sum(candidates.values()), "unique_by_doi_or_title": len(candidates),

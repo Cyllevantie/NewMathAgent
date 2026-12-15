@@ -52,16 +52,38 @@ def _read_xlsx(path: Path, sheet: str | None):
 
 def _from_rows(rows: list[list], spec: dict, *, sheet, rel: str) -> dict:
     header_row = spec.get("header_row", 1)
-    data_start = spec.get("data_start_row", header_row + 1)
-    if not isinstance(header_row, int) or header_row < 1:
+    if not isinstance(header_row, int) or isinstance(header_row, bool) or header_row < 1:
         raise ValueError(f"{rel}: header_row must be a positive integer")
-    if not isinstance(data_start, int) or data_start < header_row:
+    data_start = spec.get("data_start_row", header_row + 1)
+    if not isinstance(data_start, int) or isinstance(data_start, bool) or data_start < header_row:
         raise ValueError(f"{rel}: data_start_row must be at or after header_row")
     if len(rows) < header_row:
         raise ValueError(f"{rel}: table has no header row {header_row}")
     headers = [_cell_text(value) for value in rows[header_row - 1]]
     data = rows[data_start - 1:]
     return {"headers": headers, "data": data, "sheet": sheet, "path": rel}
+
+
+def _normalize_json_rows(rows: list, headers, rel: str) -> dict:
+    if headers is not None and not isinstance(headers, list):
+        raise ValueError(f"{rel}: headers must be a list")
+    ordered: list[str] = []
+    for h in headers or []:
+        text = str(h)
+        if text not in ordered:
+            ordered.append(text)
+    if all(isinstance(row, dict) for row in rows):
+        for row in rows:
+            for key in row:
+                text = str(key)
+                if text not in ordered:
+                    ordered.append(text)
+        data = [[row.get(h, row.get(str(h))) for h in ordered] for row in rows]
+        return {"headers": ordered, "data": data, "sheet": None, "path": rel}
+    data = [list(row) for row in rows]
+    if not ordered:
+        ordered = ["" for _ in range(max((len(r) for r in data), default=0))]
+    return {"headers": ordered, "data": data, "sheet": None, "path": rel}
 
 
 def _from_json(data, spec: dict, *, rel: str) -> dict:
@@ -72,23 +94,11 @@ def _from_json(data, spec: dict, *, rel: str) -> dict:
         rows = rows.get("rows")
         if not isinstance(rows, list):
             raise ValueError(f"{rel}: rows must be a list")
-        if headers is None:
-            headers = list(rows[0]) if rows and isinstance(rows[0], dict) else []
-        return {"headers": [str(h) for h in headers],
-                "data": [[row.get(h) for h in headers] if isinstance(row, dict) else list(row)
-                         for row in rows],
-                "sheet": None, "path": rel}
+        return _normalize_json_rows(rows, headers, rel)
     if not isinstance(rows, list) or not rows:
         raise ValueError(f"{rel}: JSON table must be a non-empty list")
     if all(isinstance(row, dict) for row in rows):
-        headers = []
-        for row in rows:
-            for key in row:
-                if key not in headers:
-                    headers.append(key)
-        return {"headers": [str(h) for h in headers],
-                "data": [[row.get(h) for h in headers] for row in rows],
-                "sheet": None, "path": rel}
+        return _normalize_json_rows(rows, None, rel)
     if all(isinstance(row, (list, tuple)) for row in rows):
         return _from_rows([list(row) for row in rows], spec, sheet=None, rel=rel)
     raise ValueError(f"{rel}: unsupported JSON table shape")

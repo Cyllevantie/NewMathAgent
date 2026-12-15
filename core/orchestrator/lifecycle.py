@@ -153,7 +153,7 @@ class UnitExecution:
                     ) else []
                     if pending:
                         self._review_log("只补检上轮未完成视觉核验的图件：" + "、".join(pending))
-                        self._produce("仅对以下未完成视觉核验的图件各调用一次 check_figure。"
+                        self._produce("仅对以下未完成视觉核验的图件各调用一次 mcp_check_figure。"
                                       "不要重新绘图或改动其他图件，若仍不可用请报告阻碍并停止。"
                                       + "、".join(pending), include_progress=False)
                     else:
@@ -224,7 +224,10 @@ class UnitExecution:
             save_handoff_packet(self.ws, self.unit, packet)
             fresh = self._prompt(packet, instruction, ticket)
             e._emit("session_rollover", {"unit": self.unit, "reason": "rapid_refill"})
-            turn = e._execute_turn(unit=self.unit, role_key=role, prompt=fresh, agent_id=self.agent)
+            turn = e._execute_turn(
+                unit=self.unit, role_key=role, prompt=fresh, agent_id=self.agent,
+                active_ticket=ticket, scope_allowlist=self.scope,
+            )
             if turn.cancelled or e.is_cancelled():
                 raise UnitCancelledError("任务已取消")
         if turn.tool_blocked:
@@ -269,7 +272,7 @@ class UnitExecution:
             close += " 当前缺失或为空：" + "、".join(missing)
         return self.engine._execute_turn(
             unit=self.unit, role_key=role, prompt=self._prompt(instruction=close + "\n" + instruction, ticket=ticket),
-            agent_id=self.agent, closing=True,
+            agent_id=self.agent, closing=True, active_ticket=ticket, scope_allowlist=self.scope,
         )
 
     def _prompt(self, packet: str = "", instruction: str = "", ticket: RepairTicket | None = None) -> str:
@@ -294,6 +297,7 @@ class UnitExecution:
         task = "\n".join(filter(None, (hints, progress)))
         self._require(self.engine._execute_turn(
             unit=self.unit, role_key=None, prompt=self._prompt(instruction=task), agent_id=self.agent,
+            scope_allowlist=self.scope,
         ), instruction=hints)
 
     def _gate(self, phase: str | None) -> MechanicalGateResult:
@@ -418,6 +422,7 @@ class UnitExecution:
         self._require(e._execute_turn(
             unit=self.unit, role_key=role, prompt=instruction if warm else self._prompt(instruction=instruction),
             agent_id=self.agent, resume_session_id=rec.session_id if warm else "", resume_home_dir=home if warm else None,
+            scope_allowlist=self.scope,
         ), role=role, instruction=instruction)
         report = e.guard.verify_and_restore(self.snapshot)
         if not report.ok:
@@ -460,7 +465,7 @@ class UnitExecution:
                 layout_review.begin(self.ws.work_dir, source_digest=digest, author_receipts=[])
                 self._produce_artifact(
                     self.ws.paper_dir / "main.pdf", "U5:layout",
-                    "Run compile_tex and check_pdf_page for final layout polish. "
+                    "Run mcp_compile_tex and mcp_check_pdf_page for final layout polish. "
                     "Stop on repeated identical errors. Do not re-audit the paper or package it.",
                 )
             if not self.skip_ai:

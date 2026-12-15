@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import mimetypes
 from typing import Any
 
 from fastapi import APIRouter, Query, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from api.deps import app_paths, require_workspace, workspace_manager
+from api.services.file_preview_service import (
+    list_archive_entries,
+    read_archive_text_preview,
+    read_excel_preview,
+    resolve_workspace_any_file,
+)
 from api.services.studio_service import (
     browse_dirs_payload,
     get_settings_payload,
@@ -100,6 +108,75 @@ def get_workspace_document_content(
     """Read UTF-8 text content of one workspace file inside work/ or 产物/."""
     _, ws, _ = require_workspace(request, project_id)
     return read_document_content(project_id, ws, path)
+
+
+@router.get("/api/workspaces/{project_id}/documents/raw")
+def get_workspace_document_raw(
+    project_id: str,
+    request: Request,
+    path: str = Query(..., min_length=1),
+    entry: str = Query(default=""),
+    inline: bool = Query(default=True),
+) -> FileResponse:
+    """Serve any workspace file inside work/ or 产物/, optionally one entry inside a zip."""
+    from api.services.file_preview_service import read_archive_entry
+
+    _, ws, _ = require_workspace(request, project_id)
+    target = resolve_workspace_any_file(ws, path)
+    if entry:
+        raw, info = read_archive_entry(ws, path, entry)
+        media_type, _ = mimetypes.guess_type(info.filename)
+        return FileResponse(
+            path=None,
+            content=raw,
+            media_type=media_type or "application/octet-stream",
+            filename=info.filename.split("/")[-1],
+            content_disposition_type="inline" if inline else "attachment",
+        )
+    media_type, _ = mimetypes.guess_type(target.name)
+    return FileResponse(
+        path=target,
+        media_type=media_type or "application/octet-stream",
+        filename=target.name,
+        content_disposition_type="inline" if inline else "attachment",
+    )
+
+
+@router.get("/api/workspaces/{project_id}/documents/archive")
+def get_workspace_document_archive(
+    project_id: str,
+    request: Request,
+    path: str = Query(..., min_length=1),
+    prefix: str = Query(default=""),
+) -> dict[str, Any]:
+    """List direct children of one directory inside a workspace zip archive."""
+    _, ws, _ = require_workspace(request, project_id)
+    return list_archive_entries(ws, path, prefix=prefix)
+
+
+@router.get("/api/workspaces/{project_id}/documents/archive/text")
+def get_workspace_document_archive_text(
+    project_id: str,
+    request: Request,
+    path: str = Query(..., min_length=1),
+    entry: str = Query(..., min_length=1),
+) -> dict[str, Any]:
+    """Return text content preview for one entry inside a workspace archive."""
+    _, ws, _ = require_workspace(request, project_id)
+    return read_archive_text_preview(ws, path, entry)
+
+
+@router.get("/api/workspaces/{project_id}/documents/excel")
+def get_workspace_document_excel(
+    project_id: str,
+    request: Request,
+    path: str = Query(..., min_length=1),
+    entry: str = Query(default=""),
+    sheet: str = Query(default=""),
+) -> dict[str, Any]:
+    """Return bounded sheet-grid JSON for an Excel file in the workspace or zip entry."""
+    _, ws, _ = require_workspace(request, project_id)
+    return read_excel_preview(ws, path, entry=entry, sheet=sheet)
 
 
 @router.get("/api/workspaces/{project_id}/revisions")

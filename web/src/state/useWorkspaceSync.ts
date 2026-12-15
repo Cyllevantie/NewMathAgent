@@ -24,9 +24,32 @@ import {
 } from "../api/client";
 import { mergeAtlasTemplates } from "../data/atlasCatalog";
 import { STAGES } from "../data/constants";
-import { nowHms } from "../lib/format";
+import { fmtLocalClock, nowHms } from "../lib/format";
 import type { AtlasTemplate, ConfirmCountdownState, StageId, WorkItem } from "../types/studio";
 import { repopConfirmOnWork } from "./workActions";
+
+function mergeStageLogs(
+  current: WorkItem["stageLogs"],
+  byUnit: Record<string, Array<{ ts: string; text: string }>> | undefined,
+): WorkItem["stageLogs"] {
+  if (!byUnit) return current;
+  const merged = { ...current };
+  for (const unit of STAGES) {
+    const incoming = (byUnit[unit.id] || []).map((l) => ({ ts: fmtLocalClock(l.ts), text: l.text }));
+    if (incoming.length === 0) continue;
+    const existing = current[unit.id] || [];
+    const seen = new Set<string>();
+    const combined: typeof existing = [];
+    for (const item of [...existing, ...incoming]) {
+      const key = `${item.ts}|${item.text}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      combined.push(item);
+    }
+    merged[unit.id] = combined.slice(-1000);
+  }
+  return merged;
+}
 
 interface UseWorkspaceSyncArgs {
   activeWorkId: string;
@@ -204,13 +227,30 @@ export function applyWorkspaceSseEvent(
     };
   }
 
+  if (evName === "discussion_proposal_failed" && typeof data.proposal_id === "string") {
+    const pid = data.proposal_id;
+    const errorMsg = typeof data.error === "string" ? data.error : "局部修订执行失败，文件已回滚";
+    return {
+      ...item,
+      messages: item.messages.map((m) =>
+        m.type === "proposal" && m.proposal.proposal_id === pid
+          ? {
+              ...m,
+              committing: false,
+              executionNote: errorMsg,
+            }
+          : m,
+      ),
+    };
+  }
+
   if (evName === "log" && typeof data.message === "string") {
     const rawUnit = typeof data.unit === "string" ? data.unit.toUpperCase() : "";
     const targetUnit: StageId = STAGES.some((s) => s.id === rawUnit)
       ? (rawUnit as StageId)
       : item.currentStage;
     const tsRaw = typeof data.timestamp === "string" ? data.timestamp : "";
-    const ts = tsRaw.length >= 19 ? tsRaw.slice(11, 19) : nowHms();
+    const ts = tsRaw ? fmtLocalClock(tsRaw) : nowHms();
     const entry = { ts, text: data.message };
     return {
       ...item,
@@ -300,7 +340,7 @@ export function useWorkspaceSync({
         fetchCacheTelemetry(projectId),
         fetchWorkspaceStatus(projectId),
         fetchDiscussionHistory(projectId, 200),
-        fetchWorkspaceLogs(projectId, 400),
+        fetchWorkspaceLogs(projectId, 2000),
         fetchWorkspaceDocuments(projectId),
         fetchWorkspaceRevisions(projectId),
       ]);
@@ -322,18 +362,27 @@ export function useWorkspaceSync({
       setWorks((prev) =>
         prev.map((item) => {
           if (item.id !== projectId) return item;
-          const cachedContentByPath = new Map(
-            item.files
-              .filter((f) => Boolean(f.content))
-              .map((f) => [f.artifactPath || f.name, f.content] as const),
-          );
-          const mergedFiles = hydrated.files.map((f) => {
-            const prevContent = cachedContentByPath.get(f.artifactPath || f.name);
-            return !f.content && prevContent ? { ...f, content: prevContent } : f;
-          });
+          const hydratedStageLogs =
+            logRes.status === "fulfilled"
+              ? mergeStageLogs(hydrated.stageLogs, logRes.value.by_unit)
+              : hydrated.stageLogs;
+          const preservedStageLogs: WorkItem["stageLogs"] = {} as WorkItem["stageLogs"];
+          for (const stg of STAGES) {
+            const prevLogs = item.stageLogs[stg.id] || [];
+            const newLogs = hydratedStageLogs[stg.id] || [];
+            const seen = new Set<string>();
+            const mergedLogs: typeof prevLogs = [];
+            for (const entry of [...prevLogs, ...newLogs]) {
+              const key = `${entry.ts}|${entry.text}`;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              mergedLogs.push(entry);
+            }
+            preservedStageLogs[stg.id] = mergedLogs.slice(-1000);
+          }
           return {
             ...hydrated,
-            files: mergedFiles,
+            stageLogs: preservedStageLogs,
             messages: histRes.status === "rejected"
               ? [...hydrated.messages, ...item.messages.filter((m) => m.type !== "steps" && m.type !== "confirm")]
               : hydrated.messages,
@@ -419,8 +468,26 @@ export function useWorkspaceSync({
       },
     );
 
+    const pollId = window.setInterval(() => {
+      if (cancelled) return;
+      const cur = worksRef.current.find((x) => x.id === w.id);
+      if (!cur || cur.status !== "running") return;
+      fetchWorkspaceLogs(w.id, 2000)
+        .then((resp) => {
+          if (cancelled) return;
+          setWorks((prev) =>
+            prev.map((item) =>
+              item.id === w.id ? { ...item, stageLogs: mergeStageLogs(item.stageLogs, resp.by_unit) } : item,
+            ),
+          );
+        })
+        .catch(() => {});
+      scheduleTelemetryRefresh();
+    }, 4000);
+
     return () => {
       cancelled = true;
+      window.clearInterval(pollId);
       if (telemetryRefreshTimerRef.current !== null) {
         window.clearTimeout(telemetryRefreshTimerRef.current);
         telemetryRefreshTimerRef.current = null;

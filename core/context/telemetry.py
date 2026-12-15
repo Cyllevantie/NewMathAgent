@@ -206,6 +206,8 @@ def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
     latest_hard_threshold = 450_000
     latest_physical_window = 500_000
     model_steps = 0
+    total_gen_seconds = 0.0
+    latest_output_tps = 0.0
 
     for step in steps:
         if step.event_kind in ("keepalive", "resume"):
@@ -238,6 +240,9 @@ def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
         total_output += step.output_tokens
         total_cost += step.cost_usd
         total_saved += step.cache_saved_usd
+        if step.elapsed_s > 0:
+            total_gen_seconds += step.elapsed_s
+            latest_output_tps = round(step.output_tokens / step.elapsed_s, 2)
         if step.context_used > 0:
             latest_context_used = step.context_used
         elif step.input_tokens > 0:
@@ -271,6 +276,9 @@ def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
         "live_cut_count": live_cut_count,
         "live_cut_tokens_saved": live_cut_saved,
         "hard_compact_count": hard_compact_count,
+        "latest_output_tps": latest_output_tps,
+        "avg_output_tps": round(total_output / total_gen_seconds, 2) if total_gen_seconds > 0 else 0.0,
+        "total_elapsed_s": round(total_gen_seconds, 3),
     }
 
 
@@ -525,5 +533,6 @@ class TelemetryStore:
                 physical_window=physical_window,
                 cost_usd=cost,
                 cache_saved_usd=saved,
+                elapsed_s=max(0.0, float(getattr(event, "elapsed_s", 0.0) or 0.0)),
             )
         )

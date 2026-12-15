@@ -91,12 +91,60 @@ class SSEHub:
             self._dropped_total += 1
             self._dropped_by_project[project_id] += 1
 
-    def _safe_put(self, project_id: str, queue: asyncio.Queue[str | None], frame: str) -> None:
-        """Enqueue inside the subscriber event loop so QueueFull is accounted without loop exceptions."""
+    @staticmethod
+    def _frame_event_type(frame: str) -> str:
+        if frame.startswith("event: "):
+            return frame[7:].split("\n", 1)[0].strip()
+        return ""
+
+    def _safe_put(self, project_id: str, queue: asyncio.Queue[str | None], frame: str, event_type: str = "") -> None:
+        """Enqueue inside the subscriber event loop; protect terminal/error events by evicting progress."""
         try:
             queue.put_nowait(frame)
+            return
         except asyncio.QueueFull:
-            self._record_drop(project_id)
+            pass
+        priority = event_type in {
+            "workflow_done",
+            "operation_completed",
+            "operation_failed",
+            "operation_cancelled",
+            "operation_cancel_requested",
+            "confirm_required",
+            "discussion_proposal_resolved",
+        }
+        if priority:
+            buffered: list[str] = []
+            while True:
+                try:
+                    buffered.append(queue.get_nowait())
+                except asyncio.QueueEmpty:
+                    break
+            evict_idx = next(
+                (
+                    i
+                    for i, item in enumerate(buffered)
+                    if self._frame_event_type(item) not in {
+                        "workflow_done",
+                        "operation_completed",
+                        "operation_failed",
+                        "operation_cancelled",
+                        "confirm_required",
+                    }
+                ),
+                None,
+            )
+            if evict_idx is not None:
+                buffered.pop(evict_idx)
+                self._record_drop(project_id)
+                buffered.append(frame)
+                for item in buffered:
+                    try:
+                        queue.put_nowait(item)
+                    except asyncio.QueueFull:
+                        break
+                return
+        self._record_drop(project_id)
 
     @staticmethod
     def _signal_close(queue: asyncio.Queue[str | None]) -> None:
@@ -132,7 +180,7 @@ class SSEHub:
             if sub.loop.is_closed():
                 continue
             try:
-                sub.loop.call_soon_threadsafe(self._safe_put, project_id, sub.queue, frame)
+                sub.loop.call_soon_threadsafe(self._safe_put, project_id, sub.queue, frame, event_type)
             except RuntimeError:
                 continue
 

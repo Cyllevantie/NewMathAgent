@@ -15,7 +15,7 @@ from typing import Any, Callable, Literal
 from pydantic import BaseModel, Field
 
 from core.context.digest import load_unit_digest
-from core.context.pin_anchors import build_pin_anchors, refresh_pin_anchors
+from core.context.pin_anchors import bind_turn_anchors, build_pin_anchors
 from core.context.telemetry import TelemetryStore
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, UnitId, utc_now_iso
@@ -354,8 +354,7 @@ class DiscussionSubAgent:
         """Assemble the compact (~1-2K tokens) live state delta appended to a discussion turn."""
         sections: list[str] = []
         if include_full_preamble:
-            refresh_pin_anchors(self.ws)
-            anchors = build_pin_anchors(self.ws)
+            anchors = build_pin_anchors(self.ws, unit=current_unit)
             decisions = self.store.load_decisions()
             digests = {
                 u: load_unit_digest(self.ws, u)
@@ -525,6 +524,7 @@ class DiscussionSubAgent:
             pin_anchors_file=str(self.ws.pin_anchors_json),
             builtin_path=self.app_paths.builtin_provider_config,
         )
+        route = bind_turn_anchors(route, self.ws)
         route_key = resolve_route_credential(
             self.app_paths,
             self.profile,

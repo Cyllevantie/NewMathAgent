@@ -17,6 +17,34 @@ This repository incorporates or builds upon open-source software components list
 - License: MIT License
 - Usage: Prefix-preserving context compaction boundary planning, balanced tool-pair boundary alignment, and atomic shadow backup concepts adapted into the TypeScript runtime patch archived under `tools/build_zcode_runtime/patches/02_live_compact_engine.patch`.
 
+### Additional adaptation for the modeling workflow
+
+- Reference [dsh-live-compact v1.1.20](https://github.com/tranquillitatis-lab/dsh-live-compact/tree/3c7cbf2bc5edf774397ee0b79be5b9fdf7276f75).
+- The mid-turn budget and veto logic in tools/build_zcode_runtime/math_live.mjs
+  and its embedded copy in the CLI adapt index.js for ZCode.
+
+MIT License
+
+Copyright (c) 2026 Merkyor
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 ## 3. KaTeX Math Rendering Library (MIT)
 
 - Project: KaTeX (`KaTeX/KaTeX`)

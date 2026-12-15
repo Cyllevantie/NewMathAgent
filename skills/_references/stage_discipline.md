@@ -12,7 +12,7 @@
 ## 数值、公式与文献真实性
 
 - 严禁编造计算结果、统计指标、参考文献、DOI、公式验证章或探针输出，所有数据必须可溯源到磁盘文件。
-- 任何引用文献必须先经 `register_citation` 实时验真并登记至 `work/reports/LITERATURE_LEDGER.json`，否则无法通过引用核验。
+- 任何引用文献必须先经 `mcp_register_citation` 实时验真并登记至 `work/reports/LITERATURE_LEDGER.json`，否则无法通过引用核验。
 - 生成代码的注释语言必须遵循 `TASK_CONTRACT.json` 中的 `contest_profile.code_comment_lang`（中文赛全中文、英文赛全英文），否则英文赛附录编译会触发缺字。
 
 ## 聚焦覆盖与只读守卫
@@ -25,3 +25,10 @@
 - 每个单元出口接受进程外 `python -m lib.gate run --unit U{k}` 五态判定：`pass`、`advisory`、`fail`、`unavailable`、`needs_input`。
 - 遇 `unavailable` 时必须立刻停止返修并保留现场，严禁盲目重试消耗上下文。
 - 同一单元定向返修上限为 3 轮，超限交由人工介入或发起局部热修。
+
+## Python 注释与文件头约束
+
+- 每个 `.py` 文件开头直接写 `import`/`from` 语句，文件顶部不写注释、不写模块 docstring。
+- 代码注释只解释算法、接口、单位、数值不变量与技术边界；禁止写过程叙述、阶段编号（如 U2）、修复/新增说明或 TODO。
+- 函数/类 docstring 只写输入、输出、关键口径与异常契约，不写任务过程。
+- 编辑已有文件前，必须在当前会话先 `Read` 目标文件最新内容再执行 `Edit`，避免跨会话恢复时触发未读校验失败。

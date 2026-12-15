@@ -82,7 +82,7 @@ def restrict_secret_file_permissions(path: Path) -> None:
         return
     try:
         res = subprocess.run(
-            ["icacls", str(path), "/inheritance:r", "/grant:r", f"{principal}:(R,W)"],
+            ["icacls", str(path), "/inheritance:r", "/grant:r", f"{principal}:(R,W,D)"],
             capture_output=True,
             text=True,
             encoding="oem",
@@ -120,6 +120,9 @@ def upsert_env_file(
         if key not in replaced:
             lines.append(f"{key}={value}")
     raw = ("\n".join(lines).rstrip() + "\n").encode("utf-8")
+    if restrict_permissions:
+        # Upgrade legacy Windows ACLs (e.g. (R,W) without D) so the replace below is allowed.
+        restrict_secret_file_permissions(env_path)
     atomic_write_bytes(env_path, raw, mode=0o600 if restrict_permissions and os.name != "nt" else None)
     if restrict_permissions:
         restrict_secret_file_permissions(env_path)

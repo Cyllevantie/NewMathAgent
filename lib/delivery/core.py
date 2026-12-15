@@ -120,6 +120,14 @@ def _submission_name(root: Path | str, key: str, fallback_suffix: str) -> str:
     return _format_submission_name(root, pattern, fallback_suffix)
 
 
+def _template_id(structure: dict) -> str:
+    raw = str(structure.get("template") or "").strip().lower()
+    for token in ("apmcm", "cumcm", "mcm"):
+        if re.search(rf"(^|[^a-z0-9]){token}([^a-z0-9]|$)", raw):
+            return token
+    return raw
+
+
 def resolve_ai_statement_mode(
     work_root: Path | str,
     workspace_root: Path | str | None = None,
@@ -140,10 +148,12 @@ def resolve_ai_statement_mode(
 
     structure = _read_json(work / "paper/structure.json")
     sub = structure.get("submission") if isinstance(structure.get("submission"), dict) else {}
-    template = str(structure.get("template") or "").lower()
-    if sub.get("single_pdf") or "mcm" in template:
+    template = _template_id(structure)
+    if sub.get("single_pdf"):
         return "in_paper"
-    if "cumcm" in template or "apmcm" in template:
+    if template == "mcm":
+        return "in_paper"
+    if template in ("cumcm", "apmcm"):
         return "standalone_pdf"
     roles = structure.get("roles") if isinstance(structure.get("roles"), dict) else {}
     ai_role = roles.get("ai_statement") if isinstance(roles.get("ai_statement"), dict) else {}
@@ -168,7 +178,7 @@ def ai_pdf_name(root: Path | str) -> str:
     if name:
         return name
     structure = _read_json(Path(root) / "paper/structure.json")
-    if "apmcm" in str(structure.get("template") or "").lower():
+    if _template_id(structure) == "apmcm":
         inferred = _format_submission_name(root, "{problem}{team}ai.pdf", ".pdf")
         if inferred:
             return inferred
@@ -186,10 +196,12 @@ def appendix_pdf_required(root: Path | str) -> bool:
     if not structure:
         return False
     sub = structure.get("submission") if isinstance(structure.get("submission"), dict) else {}
-    template = str(structure.get("template") or "").lower()
-    if sub.get("single_pdf") or "mcm" in template:
+    template = _template_id(structure)
+    if sub.get("single_pdf"):
         return False
-    if "cumcm" in template:
+    if template == "mcm":
+        return False
+    if template == "cumcm":
         return True
     enabled = structure.get("enabled") or []
     return "appendix" not in enabled
@@ -489,28 +501,20 @@ def package(
             if validate_candidate is not None:
                 validate_candidate(staging)
 
-            # Update managed folders atomically without touching `产物/原始数据/` unless empty.
-            out.mkdir(parents=True, exist_ok=True)
-            managed_dirs = [PAPER_DIR, SUPPORT_DIR, OTHER_DIR]
-            if include_ai:
-                managed_dirs.append(AI_STATEMENT_DIR)
-            else:
-                stale_ai = out / AI_STATEMENT_DIR
-                if stale_ai.exists():
-                    shutil.rmtree(stale_ai, ignore_errors=True)
-
-            for folder in managed_dirs:
-                dst_dir = out / folder
-                if dst_dir.exists():
-                    shutil.rmtree(dst_dir)
-                shutil.move(str(staging / folder), str(dst_dir))
-
-            raw_dst = out / RAW_DATA_DIR
-            raw_dst.mkdir(parents=True, exist_ok=True)
-            for p, rel in walk_files(staging / RAW_DATA_DIR):
-                target = raw_dst / rel
-                if not target.exists():
-                    _copy_entry(p, target)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            backup = out.parent / f".{out.name}.backup-{uuid.uuid4().hex[:8]}"
+            had_existing = out.exists()
+            if had_existing:
+                out.replace(backup)
+            try:
+                staging.replace(out)
+            except OSError:
+                if had_existing and backup.exists() and not out.exists():
+                    backup.replace(out)
+                raise
+            if backup.exists():
+                shutil.rmtree(backup, ignore_errors=True)
         finally:
-            shutil.rmtree(staging, ignore_errors=True)
+            if staging.exists():
+                shutil.rmtree(staging, ignore_errors=True)
     return out

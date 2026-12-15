@@ -435,7 +435,11 @@ describe("subscribeWorkspaceEvents & URL helpers", () => {
       });
       const updated = workspaceSync.applyWorkspaceSseEvent(baseWork, "log", received[0].data);
       assert.equal(updated.stageLogs.U2.at(-1).text, "建模推导完成");
-      assert.equal(updated.stageLogs.U2.at(-1).ts, "11:30:00");
+      const localDate = new Date("2026-12-14T11:30:00Z");
+      const expectedTs = [localDate.getHours(), localDate.getMinutes(), localDate.getSeconds()]
+        .map((n) => String(n).padStart(2, "0"))
+        .join(":");
+      assert.equal(updated.stageLogs.U2.at(-1).ts, expectedTs);
     } finally {
       globalThis.EventSource = prevES;
     }

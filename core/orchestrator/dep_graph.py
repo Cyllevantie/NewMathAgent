@@ -166,10 +166,38 @@ class DepGraphManager:
                         ready_list.append(nxt)
                         ready_list.sort(key=_priority)
 
-        # Append any remaining cycle members deterministically.
-        for nid in sorted(dirty_set):
-            if nid not in ordered_dirty:
-                ordered_dirty.append(nid)
+        # Reject dependency cycles instead of silently executing them in arbitrary order.
+        if len(ordered_dirty) != len(dirty_set):
+            remaining = sorted(dirty_set - set(ordered_dirty))
+
+            def _find_cycle() -> list[str]:
+                visiting: list[str] = []
+                visited: set[str] = set()
+
+                def dfs(node: str) -> list[str]:
+                    if node in visiting:
+                        idx = visiting.index(node)
+                        return visiting[idx:] + [node]
+                    if node in visited:
+                        return []
+                    visiting.append(node)
+                    for dep in graph.nodes[node].deps:
+                        if dep in dirty_set:
+                            found = dfs(dep)
+                            if found:
+                                return found
+                    visiting.pop()
+                    visited.add(node)
+                    return []
+
+                for item in remaining:
+                    found = dfs(item)
+                    if found:
+                        return found
+                return remaining
+
+            cycle = _find_cycle()
+            raise ValueError("依赖图存在循环依赖，无法按普通执行序列处理：" + " -> ".join(cycle))
 
         locked = sorted(nid for nid in graph.nodes if nid not in dirty_set)
         return ordered_dirty, locked

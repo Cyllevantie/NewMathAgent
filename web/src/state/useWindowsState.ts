@@ -1,7 +1,6 @@
 /* Floating windows, detached panels, minimized dock, and figure pin annotation state synchronized with composer chips. */
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { fetchArtifactText, fetchWorkspaceDocumentContent } from "../api/client";
 import { fullPathOf } from "../lib/format";
 import type {
   AtlasTemplate,
@@ -56,6 +55,7 @@ export function useWindowsState({
             v.id === spec.id
               ? {
                   ...v,
+                  ...spec,
                   minimized: false,
                   z,
                   tplId: spec.tplId ?? v.tplId,
@@ -100,43 +100,25 @@ export function useWindowsState({
   const openFileViewer = useCallback(
     (file: FileItem) => {
       const w = activeWorkRef.current;
-      const winId = `file-${file.id}`;
+      const winId = `file-${w?.id || "demo"}-${file.id}`;
+      const isDemo = Boolean(w?.isDemo);
       openViewer({
         id: winId,
         kind: "file",
         projectId: w?.id,
         fileId: file.id,
         artifactPath: file.artifactPath,
+        ext: file.ext,
+        readableText: file.readableText,
+        previewKind: file.previewKind,
+        sizeBytes: file.sizeBytes,
         title: file.name,
         sourceFile: file.name,
         sourcePath: w && !w.isDemo ? file.artifactPath || file.name : w ? fullPathOf(w, file.name) : file.name,
-        content: file.content || (file.artifactPath ? "正在加载文件内容…" : ""),
+        content: isDemo ? file.content || "" : "",
       });
-      if (!file.content && file.artifactPath && w && !w.isDemo) {
-        const rel = file.artifactPath;
-        fetchWorkspaceDocumentContent(w.id, rel)
-          .then((res) => res.content)
-          .catch(() => fetchArtifactText(w.id, rel.replace(/^产物\//, "")))
-          .then((txt) => {
-            setWorks((prev) =>
-              prev.map((wk) =>
-                wk.id === w.id
-                  ? { ...wk, files: wk.files.map((f) => (f.id === file.id ? { ...f, content: txt } : f)) }
-                  : wk,
-              ),
-            );
-            setViewerWindows((prev) => prev.map((vw) => (vw.id === winId ? { ...vw, content: txt } : vw)));
-          })
-          .catch(() => {
-            setViewerWindows((prev) =>
-              prev.map((vw) =>
-                vw.id === winId ? { ...vw, content: "（该文件为二进制格式或暂不支持纯文本预览）" } : vw,
-              ),
-            );
-          });
-      }
     },
-    [activeWorkRef, openViewer, setWorks],
+    [activeWorkRef, openViewer],
   );
 
   const openFigureViewer = useCallback(

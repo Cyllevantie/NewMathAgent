@@ -362,7 +362,12 @@ export function Composer() {
               onClick={() => setOpenPop((p) => (p === "token" ? null : "token"))}
             >
               <span className="composer-token-dot" />
-              <span className="mono">{fmtTokens(totalTokens(activeWork))} tok</span>
+              <span className="mono">
+                {fmtTokens(totalTokens(activeWork))} tok
+                {activeWork.tokens.tps && activeWork.tokens.tps > 0
+                  ? ` · ${activeWork.tokens.tps.toFixed(1)} tok/s`
+                  : ""}
+              </span>
             </button>
             <button
               type="button"

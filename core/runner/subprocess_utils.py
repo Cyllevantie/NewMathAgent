@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from core.orchestrator.errors import UnitCancelledError
-from core.runner.task_registry import terminate_pid_tree
+from core.runner.task_registry import register_owned_process_group, terminate_pid_tree
 
 
 def run_cancellable_subprocess(
@@ -44,6 +44,8 @@ def run_cancellable_subprocess(
         popen_kwargs["start_new_session"] = True
 
     proc = subprocess.Popen(list(cmd), **popen_kwargs)  # type: ignore[call-overload]
+    if os.name != "nt":
+        register_owned_process_group(proc.pid)
     if on_process_start is not None:
         on_process_start(int(proc.pid))
 

@@ -233,8 +233,8 @@ def create_app(
         }
 
     @app.get("/api/health/doctor")
-    def health_doctor() -> dict[str, Any]:
-        return run_doctor(paths)
+    def health_doctor(deep: bool = False) -> dict[str, Any]:
+        return run_doctor(paths, deep=deep)
 
     dist_dir = paths.web_dist_dir
     assets_dir = dist_dir / "assets"

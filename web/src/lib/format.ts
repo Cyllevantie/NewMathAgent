@@ -68,3 +68,14 @@ export function nowHms(): string {
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
 }
+
+export function fmtLocalClock(timestamp?: string): string {
+  const raw = String(timestamp || "").trim();
+  if (!raw) return "—";
+  if (/^\d{2}:\d{2}(:\d{2})?$/.test(raw)) return raw;
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return [d.getHours(), d.getMinutes(), d.getSeconds()]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+}

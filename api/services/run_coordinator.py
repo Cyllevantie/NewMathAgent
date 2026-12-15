@@ -120,6 +120,25 @@ class RunCoordinator:
         self._active_runs: dict[str, ActiveRun] = {}
         self._active_ops: dict[str, ActiveOperation] = {}
         self._confirm_timers: dict[str, _ConfirmTimerState] = {}
+        self._deleting: set[str] = set()
+
+    def begin_delete_workspace(self, project_id: str) -> bool:
+        """Atomically reserve a workspace for deletion once it is idle."""
+        with self.lock:
+            if project_id in self._deleting:
+                return False
+            if self.is_workspace_running(project_id) or self.has_active_operation(project_id):
+                return False
+            self._deleting.add(project_id)
+            return True
+
+    def end_delete_workspace(self, project_id: str) -> None:
+        with self.lock:
+            self._deleting.discard(project_id)
+
+    def is_deleting(self, project_id: str) -> bool:
+        with self.lock:
+            return project_id in self._deleting
 
     # ---- Active runs & busy probes ----
 
@@ -161,6 +180,8 @@ class RunCoordinator:
             exclusive=False,
         )
         with self.lock:
+            if project_id in self._deleting:
+                return None
             if any(
                 existing.project_id == project_id and existing.kind in discussion_kinds
                 for existing in self._active_ops.values()
@@ -182,6 +203,8 @@ class RunCoordinator:
 
     def is_workspace_running(self, project_id: str) -> bool:
         with self.lock:
+            if project_id in self._deleting:
+                return True
             if self.has_exclusive_operation(project_id) or self.in_process_active_run(project_id) is not None:
                 return True
         ws = self.workspace_manager.workspace_paths(project_id)
@@ -258,6 +281,8 @@ class RunCoordinator:
             exclusive=exclusive,
         )
         with self.lock:
+            if project_id in self._deleting:
+                raise RuntimeError(f"Workspace is being deleted: {project_id}")
             self._active_ops[op.op_id] = op
         if emit_sse and project_id != "__global__":
             self.sse_hub.publish(project_id, "operation_started", op.to_summary())
@@ -280,6 +305,10 @@ class RunCoordinator:
         error: str = "",
         emit_sse: bool = True,
     ) -> None:
+        with op._lock:
+            if getattr(op, "_ended", False):
+                return
+            op._ended = True
         with self.lock:
             self._active_ops.pop(op.op_id, None)
         if not emit_sse or op.project_id == "__global__":
@@ -312,7 +341,7 @@ class RunCoordinator:
                 terminate_pid_tree(pid)
                 killed.add(pid)
             if project_id != "__global__":
-                self.sse_hub.publish(project_id, "operation_cancelled", {"op_id": op.op_id, "kind": op.kind})
+                self.sse_hub.publish(project_id, "operation_cancel_requested", {"op_id": op.op_id, "kind": op.kind})
         return {
             "cancelled": bool(cancelled_ids),
             "operation_ids": cancelled_ids,

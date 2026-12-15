@@ -25,6 +25,7 @@ class GuardSnapshot:
     protected_files: dict[str, tuple[str, bytes]] = field(default_factory=dict)
     fragments: dict[str, dict[str, str]] = field(default_factory=dict)
     raw_data_files: dict[str, tuple[str, bytes]] = field(default_factory=dict)
+    protected_absent: set[str] = field(default_factory=set)
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,8 @@ class UpstreamGuard:
                         snap.fragments.setdefault(cleaned, {}).update(blocks)
                 raw = target.read_bytes()
                 snap.protected_files[cleaned] = (_sha256_bytes(raw), raw)
+            else:
+                snap.protected_absent.add(cleaned)
 
         raw_root = self.ws.deliverable_raw_data_dir
         if raw_root.is_dir():
@@ -82,6 +85,19 @@ class UpstreamGuard:
         restored: list[str] = []
         removed_extra: list[str] = []
         violations: list[str] = []
+
+        for rel in sorted(snapshot.protected_absent):
+            target = self.ws.ensure_within_work(rel)
+            if target.exists():
+                quarantine = self.ws.tmp_dir / f"guard-{uuid.uuid4().hex}"
+                quarantine.parent.mkdir(parents=True, exist_ok=True)
+                if target.is_dir():
+                    import shutil
+
+                    shutil.move(str(target), str(quarantine))
+                else:
+                    target.replace(quarantine)
+                violations.append(f"Locked absent path was created and quarantined: work/{rel}")
 
         if read_only:
             for path, rel in walk_files(self.ws.work_dir):

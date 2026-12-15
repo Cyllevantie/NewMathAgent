@@ -27,6 +27,7 @@ from core.workspace.paths import WorkspacePathViolationError, WorkspacePaths
 from lib.utils.safe_walk import walk_files
 
 READABLE_TEXT_EXTS = {".md", ".markdown", ".tex", ".txt", ".json", ".py", ".m", ".csv", ".yaml", ".yml"}
+PREVIEW_MEDIA_EXTS = {".pdf", ".xlsx", ".xlsm", ".xltx", ".xltm", ".xls", ".zip", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
 DOC_MAX_BYTES = 2 * 1024 * 1024
 UNIT_LABELS = {
     "U1": "阶段 1",
@@ -89,18 +90,49 @@ def classify_doc_unit(rel_posix: str) -> str:
     return "U5"
 
 
-def classify_file_kind(name: str, rel_posix: str) -> str:
-    """Categorize a workspace file for the deliverables panel."""
+def classify_file_kind(name: str, rel_posix: str, source: str = "") -> str:
+    """Categorize a workspace file by purpose/directory first, then media type."""
     low = name.lower()
-    if rel_posix.startswith("产物/论文/") or low.endswith(".pdf"):
-        return "论文"
+    rel = rel_posix.replace("\\", "/")
+    if rel.startswith("产物/论文/") or source == "paper":
+        return "论文草稿" if source == "paper" else "论文"
+    if rel.startswith("产物/原始数据/") or rel.startswith("request/"):
+        return "原始数据"
+    if rel.startswith("产物/AI使用说明/"):
+        return "AI说明"
+    if rel.startswith("产物/支持材料/"):
+        return "支持材料"
+    if low.endswith((".xlsx", ".xlsm", ".xltx", ".xltm", ".xls", ".csv")):
+        return "数据"
+    if low.endswith(".zip"):
+        return "压缩包"
+    if source == "report" or rel.startswith("work/reports/"):
+        return "报告"
+    if source == "code" or low.endswith((".py", ".m", ".tex")):
+        return "源码"
     if low.endswith((".md", ".markdown", ".txt")):
         return "报告"
-    if low.endswith((".py", ".m", ".tex")):
-        return "源码"
-    if low.endswith((".csv", ".xlsx", ".json")):
+    if low.endswith((".csv", ".xlsx", ".xls", ".json")):
         return "数据"
+    if low.endswith(".pdf"):
+        return "PDF"
     return "产物"
+
+
+def classify_preview_kind(ext: str) -> str:
+    if ext in (".md", ".markdown"):
+        return "markdown"
+    if ext == ".pdf":
+        return "pdf"
+    if ext in (".xlsx", ".xlsm", ".xltx", ".xltm", ".xls"):
+        return "excel"
+    if ext in (".zip", ".whl", ".jar", ".docx", ".xlsx", ".pptx"):
+        return "archive"
+    if ext in READABLE_TEXT_EXTS:
+        return "text"
+    if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".bmp"):
+        return "image"
+    return "binary"
 
 
 def extract_md_title(path: Path) -> str:
@@ -404,7 +436,7 @@ def reveal_location(
         except (FileNotFoundError, ValueError) as exc:
             raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
 
-    cleaned_path = raw_path.strip()
+    cleaned_path = raw_path.strip().replace("\\", "/")
     if cleaned_path.startswith("\\\\") or cleaned_path.startswith("//"):
         raise HTTPException(status_code=400, detail="不支持打开 UNC 网络路径。")
 
@@ -497,14 +529,15 @@ def reveal_location(
 def read_workspace_logs(project_id: str, ws: WorkspacePaths, *, after_seq: int = 0, limit: int = 400) -> dict[str, Any]:
     """Return structured execution logs from run.log.jsonl (or telemetry fallback), grouped by stage U1..U5."""
     store = RunLogStore(ws.run_log_jsonl)
-    entries, next_seq = store.read(after_seq=after_seq, limit=limit)
+    entries, next_seq = store.read(after_seq=after_seq, limit=0)
 
     if not entries and after_seq == 0 and ws.telemetry_steps_jsonl.is_file():
         steps = TelemetryStore(ws.telemetry_steps_jsonl, project_id=project_id).read_all()
-        for idx, s in enumerate(steps[-limit:], start=1):
+        for idx, s in enumerate(steps, start=1):
             if s.event_kind == "model_step":
                 rate = f"{(s.cache_hit_rate * 100):.1f}%" if s.cache_hit_rate is not None else "未回报"
-                msg = f"[{s.role}] 模型步骤 #{s.step_index} · 缓存命中 {rate} · in={s.input_tokens:,} out={s.output_tokens:,}"
+                speed = f" · {s.output_tokens / s.elapsed_s:.1f} tok/s" if s.elapsed_s > 0 else ""
+                msg = f"[{s.role}] 模型步骤 #{s.step_index} · 缓存命中 {rate} · in={s.input_tokens:,} out={s.output_tokens:,}{speed}"
                 lvl = "info"
             elif s.event_kind in ("compact_live_cut", "compact_hard"):
                 label = "动态小切" if s.event_kind == "compact_live_cut" else "锚点硬压"
@@ -531,9 +564,12 @@ def read_workspace_logs(project_id: str, ws: WorkspacePaths, *, after_seq: int =
         if u not in by_unit:
             u = "U1"
         ts_raw = str(e.get("timestamp") or "")
-        ts_hms = ts_raw[11:19] if len(ts_raw) >= 19 else ts_raw or "—"
-        by_unit[u].append({"ts": ts_hms, "text": str(e.get("message") or "")})
-
+        by_unit[u].append({"ts": ts_raw, "text": str(e.get("message") or "")})
+    for u in by_unit:
+        if len(by_unit[u]) > 1000:
+            by_unit[u] = by_unit[u][-1000:]
+    if limit > 0 and len(entries) > limit:
+        entries = entries[-limit:]
     return {"project_id": project_id, "entries": entries, "by_unit": by_unit, "next_seq": next_seq}
 
 
@@ -559,7 +595,7 @@ def list_documents_payload(project_id: str, ws: WorkspacePaths) -> dict[str, Any
             if rel in seen:
                 continue
             ext = safe_path.suffix.lower()
-            if source != "deliverable" and ext not in READABLE_TEXT_EXTS and ext != ".pdf":
+            if source != "deliverable" and ext not in READABLE_TEXT_EXTS and ext not in PREVIEW_MEDIA_EXTS:
                 continue
             if ext == ".json" and source == "report" and not safe_path.name.endswith(
                 ("_DIGEST.json", "TASK_CONTRACT.json", "DATA_FREEZE.json", "LITERATURE_LEDGER.json", "INTAKE.json")
@@ -578,9 +614,10 @@ def list_documents_payload(project_id: str, ws: WorkspacePaths) -> dict[str, Any
                     "title": extract_md_title(safe_path),
                     "unit": unit,
                     "stage": UNIT_LABELS.get(unit, "阶段 5"),
-                    "kind": classify_file_kind(safe_path.name, rel),
+                    "kind": classify_file_kind(safe_path.name, rel, source=source),
                     "source": source,
                     "ext": ext,
+                    "preview_kind": classify_preview_kind(ext),
                     "readable_text": ext in READABLE_TEXT_EXTS and st.st_size <= DOC_MAX_BYTES,
                     "size_bytes": st.st_size,
                     "mtime": datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).isoformat(),
@@ -661,16 +698,25 @@ def update_output_dir_payload(
     sync_now: bool,
 ) -> dict[str, Any]:
     """Update a workspace deliverable mirror folder and optionally synchronize immediately."""
-    cleaned = validate_user_output_dir(output_dir)
-    meta = manager.update_workspace_meta(project_id, output_dir=cleaned)
+    from core.workspace.manager import validate_output_dir
+
+    try:
+        cleaned = validate_output_dir(output_dir)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     synced_to = ""
+    mirror_ok = True
+    mirror_error = ""
     if sync_now and cleaned:
         try:
             synced_to = str(mirror_deliverables_to_output_dir(ws, cleaned))
         except (ValueError, OSError) as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            raise HTTPException(status_code=400, detail=f"同步失败，配置未保存：{exc}") from exc
+    meta = manager.update_workspace_meta(project_id, output_dir=cleaned)
     return {
         "workspace": meta.model_dump(mode="json"),
         "synced_to": synced_to,
+        "mirror_ok": mirror_ok,
+        "mirror_error": mirror_error,
         "deliverables_dir": str(ws.deliverables_dir.resolve()),
     }

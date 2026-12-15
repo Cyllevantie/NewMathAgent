@@ -17,6 +17,7 @@ from .core import (
     body_pdf_name,
     load_manifest,
     resolve_ai_statement_mode,
+    resolve_source,
 )
 
 
@@ -91,19 +92,77 @@ def check(
     if include_ai and not (out / AI_STATEMENT_DIR).is_dir():
         issues.append(f"当前赛事要求独立 AI 使用说明，缺少目录：{AI_STATEMENT_DIR}/")
 
-    paper_pdfs = sorted((out / PAPER_DIR).glob("*.pdf")) if (out / PAPER_DIR).is_dir() else []
-    if not paper_pdfs:
-        issues.append(f"{PAPER_DIR}/ 下缺少论文 PDF（期望 {body_pdf_name(work)}）")
+    manifest_items = items
+    manifest_loaded = manifest_items is not None
+    if manifest_items is None and (work / "reports/SUBMISSION_MANIFEST.json").is_file():
+        try:
+            manifest_items = load_manifest(work)
+            manifest_loaded = True
+        except ValueError:
+            manifest_items = None
+    body_names: list[str] = []
+    ai_names: list[str] = []
+    if manifest_items:
+        for item in manifest_items:
+            item_path = str(item.get("path") or "")
+            src = str(item.get("source") or resolve_source(work, item_path))
+            if src == "paper/main.pdf" or item_path in {body_pdf_name(work), "正文.pdf"}:
+                if item_path not in body_names:
+                    body_names.append(item_path)
+            if src.startswith("paper/ai_tools/") or item_path == ai_pdf_name(work):
+                if item_path not in ai_names:
+                    ai_names.append(item_path)
+    if not body_names:
+        body_names = [body_pdf_name(work)]
+    if include_ai and not ai_names:
+        ai_names = [ai_pdf_name(work)]
 
-    if include_ai and (out / AI_STATEMENT_DIR).is_dir():
-        ai_pdfs = sorted((out / AI_STATEMENT_DIR).glob("*.pdf"))
-        if items is not None:
-            expected_ai = ai_pdf_name(work)
-            ai_declared = any(it.get("path") == expected_ai for it in items)
-            if ai_declared and not ai_pdfs:
-                issues.append(f"{AI_STATEMENT_DIR}/ 下缺少独立 AI 说明 PDF（期望 {expected_ai}）")
+    paper_dir = out / PAPER_DIR
+    valid_bodies = [
+        name for name in body_names
+        if (paper_dir / name).is_file() and _is_valid_pdf(paper_dir / name)
+    ]
+    if not manifest_loaded or not any(
+        isinstance(it, dict) and str(it.get("source") or resolve_source(work, str(it.get("path") or ""))) == "paper/main.pdf"
+        for it in (manifest_items or [])
+    ):
+        issues.append("提交清单缺少论文正文条目（source=paper/main.pdf）")
+    if not valid_bodies:
+        issues.append(f"{PAPER_DIR}/ 下缺少有效的论文正文 PDF（期望 {', '.join(body_names)}）")
+
+    if include_ai:
+        ai_dir = out / AI_STATEMENT_DIR
+        if not ai_dir.is_dir():
+            issues.append(f"当前赛事要求独立 AI 使用说明，缺少目录：{AI_STATEMENT_DIR}/")
+        else:
+            valid_ai = [
+                name for name in ai_names
+                if (ai_dir / name).is_file() and _is_valid_pdf(ai_dir / name)
+            ]
+            if manifest_loaded and not ai_names:
+                issues.append("提交清单缺少独立 AI 使用说明条目")
+            if not valid_ai:
+                issues.append(f"{AI_STATEMENT_DIR}/ 下缺少有效的独立 AI 说明 PDF（期望 {', '.join(ai_names)}）")
+            elif not any(
+                isinstance(it, dict) and (
+                    str(it.get("source") or "").startswith("paper/ai_tools/")
+                    or str(it.get("path") or "") == ai_pdf_name(work)
+                )
+                for it in (manifest_items or [])
+            ) and manifest_loaded:
+                issues.append("提交清单缺少独立 AI 使用说明条目")
 
     return issues
+
+
+def _is_valid_pdf(path: Path) -> bool:
+    try:
+        if path.stat().st_size < 8:
+            return False
+        with path.open("rb") as fh:
+            return fh.read(4) == b"%PDF"
+    except OSError:
+        return False
 
 
 def require_compliant(

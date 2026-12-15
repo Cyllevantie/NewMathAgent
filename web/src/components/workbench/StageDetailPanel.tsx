@@ -22,6 +22,11 @@ export function StageDetailPanel() {
   const hasCustomEndpoint = Boolean(stageRoute?.baseUrl || stageRoute?.usesCustomEndpoint);
   const effortId = modelSettings.stageEfforts[stg] || stgObj.recEffort;
   const effortObj = EFFORT_LEVELS.find((e) => e.id === effortId);
+  const effortRes = modelSettings.effortResolutions?.[stg];
+  const actualEffortLabel =
+    effortRes?.mapped
+      ? `${effortRes.effective}（自动映射自 ${effortRes.configured}）`
+      : effortRes?.effective || effortId;
   const stageGates = GATE_ROLES.filter((g) => g.key.startsWith(`${stg}:`));
   const cachePct = activeWork.cache.stages?.[stgIdx] || 0;
   const logs = activeWork.stageLogs[stg] || [];
@@ -84,7 +89,13 @@ export function StageDetailPanel() {
           </div>
           <div className="stage-cfg-cell">
             <div className="stage-cfg-k">推理复杂度</div>
-            <div className="stage-cfg-v">{effortObj ? effortObj.label : effortId}</div>
+            <div className="stage-cfg-v" title={effortRes?.note || ""}>
+              {effortObj ? effortObj.label : effortId}
+              <span className="muted" style={{ fontWeight: 400, fontSize: 11 }}>
+                {" "}
+                · 实际 {actualEffortLabel}
+              </span>
+            </div>
           </div>
           <div className="stage-cfg-cell">
             <div className="stage-cfg-k">上下文 / 协议</div>

@@ -100,6 +100,6 @@ class AppPaths:
             raise ValueError(f"Invalid project id: {project_id!r}")
         target = (self.workspaces_dir / cleaned).resolve()
         ws_base = self.workspaces_dir.resolve()
-        if target != ws_base and ws_base not in target.parents:
+        if target == ws_base or ws_base not in target.parents:
             raise ValueError(f"Project path escapes workspaces root: {project_id!r}")
         return target

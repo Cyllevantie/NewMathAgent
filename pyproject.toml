@@ -21,6 +21,9 @@ dependencies = [
     "pandas>=2.2.0",
     "scipy>=1.14.0",
     "python-multipart>=0.0.9",
+    "openpyxl>=3.1.5",
+    "xlrd>=2.0.2",
+    "pyarrow>=26.0.1",
 ]
 
 [project.optional-dependencies]

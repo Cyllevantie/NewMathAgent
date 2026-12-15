@@ -220,11 +220,17 @@ class WorkspacePaths:
         """Return the digest file path for a unit inside work/reports/."""
         return self.reports_dir / f"{unit.upper()}_DIGEST.json"
 
-    def compact_shadow_for_session(self, session_id: str) -> Path:
-        """Return the shadow backup folder for one runtime session."""
+    @staticmethod
+    def compact_shadow_segment(session_id: str) -> str:
+        """Use the same directory name as the embedded runtime."""
         segment = session_id
         if not re.fullmatch(r"sess_[a-z0-9_-]{1,59}", session_id):
             segment = "id_" + hashlib.sha256(session_id.encode("utf-8")).hexdigest()
+        return segment
+
+    def compact_shadow_for_session(self, session_id: str) -> Path:
+        """Return the shadow backup folder for one runtime session."""
+        segment = self.compact_shadow_segment(session_id)
         return self.ensure_within_dir(self.compact_shadow_dir / segment, self.compact_shadow_dir)
 
     def ensure_within_dir(self, path: Path | str, parent: Path) -> Path:

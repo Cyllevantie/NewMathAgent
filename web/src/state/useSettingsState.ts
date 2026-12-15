@@ -100,8 +100,8 @@ export function useSettingsState(showToast: (msg: string) => void) {
     fetchStudioSettings()
       .then((resp) => {
         if (cancelled || !resp?.settings) return;
-        const resolved = resp.settings.default_output_dir || resp.resolved_default_output_dir;
-        if (resolved) setDefaultOutputDir(resolved);
+        if (resp.settings.default_output_dir) setDefaultOutputDir(resp.settings.default_output_dir);
+        else setDefaultOutputDir("");
         if (resp.settings.default_contest) setDefaultContest(resp.settings.default_contest);
         if (resp.settings.default_confirm_mode) setDefaultConfirmMode(resp.settings.default_confirm_mode);
       })

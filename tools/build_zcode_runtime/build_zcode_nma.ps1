@@ -72,6 +72,10 @@ $DistDir = Join-Path $ZCodeDir "apps\zcode-cli\packages\cli\dist"
 if ($LASTEXITCODE -ne 0) { throw "Cache field presence check failed" }
 & node.exe (Join-Path $PSScriptRoot "pdf_page_fallback.mjs") (Join-Path $DistDir "zcode.cjs")
 if ($LASTEXITCODE -ne 0) { throw "PDF page fallback patch failed" }
+& node.exe --test (Join-Path $PSScriptRoot "math_live.test.mjs")
+if ($LASTEXITCODE -ne 0) { throw "Math policy tests failed" }
+& node.exe (Join-Path $PSScriptRoot "install_math_live.mjs") (Join-Path $DistDir "zcode.cjs")
+if ($LASTEXITCODE -ne 0) { throw "Math live integration failed" }
 New-Item -ItemType Directory -Force -Path (Join-Path $RuntimeStage "provider") | Out-Null
 Copy-Item -Force (Join-Path $DistDir "zcode.cjs") (Join-Path $RuntimeStage "zcode-nma.cjs")
 Copy-Item -Force (Join-Path $DistDir "provider\zcode-builtin.json") (Join-Path $RuntimeStage "provider\zcode-builtin.json")
@@ -85,7 +89,7 @@ $ver = & node.exe (Join-Path $RuntimeStage "zcode-nma.cjs") --version
 if ($LASTEXITCODE -ne 0) { throw "zcode-nma.cjs --version smoke check failed" }
 $env:NMA_SMOKE_APP_ROOT = $RuntimeStageRoot
 try {
-    & (Join-Path $RepoRoot ".venv\Scripts\python.exe") -m pytest -q (Join-Path $RepoRoot "tests\test_zcode_runtime_smoke.py")
+    & (Join-Path $RepoRoot ".venv\Scripts\python.exe") -m pytest -q (Join-Path $RepoRoot "tests\test_zcode_runtime_smoke.py") (Join-Path $RepoRoot "tests\test_math_live_cli.py")
     if ($LASTEXITCODE -ne 0) { throw "Embedded runtime integration smoke failed" }
 } finally {
     Remove-Item Env:\NMA_SMOKE_APP_ROOT -ErrorAction SilentlyContinue

@@ -115,6 +115,18 @@ export interface WorkTokenMetrics {
   cached: number;
   output: number;
   stages: number[];
+  tps?: number;
+  avgTps?: number;
+}
+
+export interface EffortResolutionInfo {
+  target: string;
+  recommended: string;
+  configured: string;
+  effective: string;
+  supported_levels: string[];
+  mapped: boolean;
+  note: string;
 }
 
 export interface FigureItem {
@@ -139,6 +151,11 @@ export interface FileItem {
   stage: string;
   content: string;
   artifactPath?: string;
+  ext?: string;
+  readableText?: boolean;
+  previewKind?: string;
+  sourceKind?: string;
+  sizeBytes?: number;
 }
 
 export interface RevisionItem {
@@ -354,6 +371,10 @@ export interface OpenViewerSpec {
   fileId?: string;
   artifactPath?: string;
   content?: string;
+  ext?: string;
+  readableText?: boolean;
+  previewKind?: string;
+  sizeBytes?: number;
   figId?: string;
   tplId?: string;
   palette?: PaletteId;
@@ -374,6 +395,11 @@ export interface ViewerWindow {
   sourcePath: string;
   fileId?: string;
   content?: string;
+  artifactPath?: string;
+  ext?: string;
+  readableText?: boolean;
+  previewKind?: string;
+  sizeBytes?: number;
   figId?: string;
   tplId?: string;
   palette?: PaletteId;
@@ -434,6 +460,8 @@ export interface ModelSettings {
   stageEfforts: Record<StageId, EffortLevel>;
   gateEfforts: Record<string, EffortLevel>;
   routeOverrides: Record<RouteSlot, RouteProviderOverride>;
+  effortResolutions?: Record<string, EffortResolutionInfo>;
+  supportedEffortLevels?: string[];
 }
 
 export interface DraftUploadItem {

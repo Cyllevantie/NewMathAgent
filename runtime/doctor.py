@@ -18,8 +18,9 @@ def main(argv: list[str] | None = None) -> int:
             pass
     ap = argparse.ArgumentParser(description="NewMathAgent 环境健康检查")
     ap.add_argument("--json", action="store_true", help="以 JSON 格式输出")
+    ap.add_argument("--deep", action="store_true", help="执行真实打印与 XeLaTeX 编译自检")
     args = ap.parse_args(argv)
-    report = run_doctor()
+    report = run_doctor(deep=args.deep)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:

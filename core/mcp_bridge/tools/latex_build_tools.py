@@ -399,10 +399,10 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
 
 
 def get_tool_specs() -> list[ToolSpec]:
-    """Return MCP ToolSpecs for compile_tex and check_pdf_page."""
+    """Return MCP ToolSpecs for mcp_compile_tex and mcp_check_pdf_page."""
     return [
         ToolSpec(
-            name="compile_tex",
+            name="mcp_compile_tex",
             description="Snapshot work/paper/, apply deterministic precompile fixes, compile via XeLaTeX, and return compact diagnostics.",
             input_schema={
                 "type": "object",
@@ -417,7 +417,7 @@ def get_tool_specs() -> list[ToolSpec]:
             lock_key_fn=lambda _a: "paper_compile",
         ),
         ToolSpec(
-            name="check_pdf_page",
+            name="mcp_check_pdf_page",
             description="Render selected PDF pages to PNG, check blank/margin defects, and return native PNG ImageContent blocks.",
             input_schema={
                 "type": "object",

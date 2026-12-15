@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import mimetypes
 import tempfile
 import zipfile
@@ -19,12 +20,18 @@ from core.context.digest import load_unit_digest
 from core.context.telemetry import TelemetryStore, build_cache_panel_payload
 from core.contracts.schemas import ConfirmMode, DecisionsLedger, WorkspaceCategory
 from core.contracts.state_io import CorruptStateFileError, load_validated_json
-from core.workspace.manager import UploadedFile, WorkspaceManager, iter_workspace_artifacts
+from core.workspace.manager import (
+    UploadedFile,
+    WorkspaceManager,
+    WorkspaceMetadataCorruptError,
+    iter_workspace_artifacts,
+)
 from core.workspace.paths import WorkspacePathViolationError, requires_standalone_ai_statement_dir
 from lib.utils.safe_walk import walk_files
 from lib.utils.upload_guard import MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, UploadRejected
 
 router = APIRouter(tags=["workspaces"])
+logger = logging.getLogger(__name__)
 
 
 def _telemetry_badge(manager: WorkspaceManager, project_id: str) -> dict[str, Any]:
@@ -70,7 +77,11 @@ def list_workspaces(
         entry = meta.model_dump(mode="json")
         entry["telemetry_summary"] = _telemetry_badge(manager, meta.project_id)
         items.append(entry)
-
+    if not query and not contest:
+        for corrupt in manager.list_corrupt_workspaces():
+            if category and corrupt.get("category") != category:
+                continue
+            items.append(corrupt)
     return {"items": items, "counts": counts}
 
 
@@ -223,7 +234,38 @@ async def import_workspace_zip(
 @router.get("/api/workspaces/{project_id}")
 def get_workspace_detail(project_id: str, request: Request) -> dict[str, Any]:
     """Return workspace metadata, raw-data lock verification, unit digests, and telemetry summary."""
-    manager, ws, meta = require_workspace(request, project_id)
+    manager = _manager(request)
+    try:
+        ws = manager.workspace_paths(project_id)
+        meta = manager.get_workspace(project_id)
+    except WorkspaceMetadataCorruptError as exc:
+        return {
+            "workspace": {
+                "project_id": project_id,
+                "name": project_id,
+                "contest": "unknown",
+                "category": "competition",
+                "status": "failed",
+                "current_unit": None,
+                "output_dir": "",
+            },
+            "workspace_root": str(manager.workspace_paths(project_id).root.resolve()),
+            "degraded": True,
+            "corrupt_files": [
+                {
+                    "file": exc.path.name,
+                    "backup": exc.backup_path.name if exc.backup_path else "",
+                    "message": str(exc),
+                }
+            ],
+            "raw_data_integrity": {"ok": False, "missing": [], "tampered": [], "extra": []},
+            "digests": {},
+            "decisions": {"entries": []},
+            "telemetry_summary": _telemetry_badge(manager, project_id),
+        }
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
+    meta = manager.derive_effective_meta(meta, ws)
     integrity = manager.verify_raw_data_integrity(project_id)
     digests = {u: load_unit_digest(ws, u) for u in ("U1", "U2", "U3", "U4", "U5")}
     decisions: dict[str, Any] = {"entries": []}
@@ -253,25 +295,37 @@ def get_workspace_detail(project_id: str, request: Request) -> dict[str, Any]:
 
 @router.delete("/api/workspaces/{project_id}")
 def delete_workspace(project_id: str, request: Request) -> dict[str, Any]:
-    """Delete one project workspace folder after verifying no run or operation is active."""
+    """Delete one project workspace after atomically reserving it and detaching it to trash."""
     manager = _manager(request)
     coordinator = getattr(request.app.state, "run_coordinator", None)
     sse_hub = getattr(request.app.state, "sse_hub", None)
-    if coordinator is not None and (
-        coordinator.is_workspace_running(project_id) or coordinator.has_active_operation(project_id)
-    ):
-        raise HTTPException(status_code=409, detail="工作区正在运行任务，请先停止后再删除。")
     if coordinator is not None:
-        coordinator.cancel_confirm_countdown(project_id, reason="workspace_deleted")
-    if sse_hub is not None:
-        sse_hub.close_project(project_id)
+        with coordinator.lock:
+            if not coordinator.begin_delete_workspace(project_id):
+                raise HTTPException(status_code=409, detail="工作区正在运行任务，请先停止后再删除。")
     try:
-        manager.delete_workspace(project_id)
-    except (FileNotFoundError, ValueError) as exc:
-        raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
-    if coordinator is not None:
-        coordinator.purge_project(project_id)
-    return {"deleted": True, "project_id": project_id}
+        try:
+            detached = manager.detach_workspace_for_delete(project_id)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
+        except (ValueError, OSError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if coordinator is not None:
+            coordinator.cancel_confirm_countdown(project_id, reason="workspace_deleted")
+        if sse_hub is not None:
+            sse_hub.close_project(project_id)
+        if coordinator is not None:
+            coordinator.purge_project(project_id)
+        pending_cleanup = ""
+        try:
+            manager.finish_delete_workspace(detached)
+        except OSError as exc:
+            pending_cleanup = str(detached)
+            logger.warning("Workspace %s detached but cleanup failed at %s: %s", project_id, detached, exc)
+        return {"deleted": True, "project_id": project_id, **({"pending_cleanup": pending_cleanup} if pending_cleanup else {})}
+    finally:
+        if coordinator is not None:
+            coordinator.end_delete_workspace(project_id)
 
 
 @router.get("/api/workspaces/{project_id}/artifacts")
@@ -363,8 +417,18 @@ async def stream_workspace_events(
     """Open an SSE stream emitting workspace status, telemetry, and confirmation events."""
     manager = _manager(request)
     try:
+        meta = manager.get_workspace(project_id)
+    except WorkspaceMetadataCorruptError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "workspace_metadata_corrupt", "message": str(exc), "backup": exc.backup_path.name if exc.backup_path else ""},
+        ) from exc
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
+    meta = manager.derive_effective_meta(meta, manager.workspace_paths(project_id))
+    try:
         meta, badge = await anyio.to_thread.run_sync(
-            lambda: (manager.get_workspace(project_id), _telemetry_badge(manager, project_id))
+            lambda: (meta, _telemetry_badge(manager, project_id))
         )
     except (FileNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc

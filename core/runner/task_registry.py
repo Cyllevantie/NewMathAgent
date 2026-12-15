@@ -21,6 +21,19 @@ from lib.utils.atomic_write import atomic_write_json
 
 logger = logging.getLogger(__name__)
 
+
+class TaskRegistryCorruptError(RuntimeError):
+    """Raised when registry.json exists but cannot be parsed, after preserving a backup."""
+
+    def __init__(self, path: Path, backup: Path | None, cause: Exception) -> None:
+        self.path = path
+        self.backup_path = backup
+        self.cause = cause
+        detail = f"Background task registry is corrupt: {path.name}"
+        if backup is not None:
+            detail += f" (backup: {backup.name})"
+        super().__init__(detail)
+
 _WIN_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 _WIN_STILL_ACTIVE = 259
 _WIN_ERROR_ACCESS_DENIED = 5
@@ -83,17 +96,32 @@ def is_pid_alive(pid: int) -> bool:
             _KERNEL32.CloseHandle(handle)
     try:
         os.kill(pid, 0)
-        return True
     except ProcessLookupError:
         return False
     except PermissionError:
-        return True
+        pass
     except OSError:
         return False
+    try:
+        stat_text = Path(f"/proc/{pid}/stat").read_text(encoding="ascii", errors="replace")
+        state = stat_text.rsplit(")", 1)[1].split()[0]
+        if state in ("Z", "X", "x"):
+            return False
+    except (OSError, IndexError):
+        pass
+    return True
+
+
+_OWNED_PROCESS_GROUPS: set[int] = set()
+
+
+def register_owned_process_group(pgid: int) -> None:
+    if pgid > 0 and os.name != "nt":
+        _OWNED_PROCESS_GROUPS.add(int(pgid))
 
 
 def terminate_pid_tree(pid: int) -> None:
-    """Terminate a specific subprocess and all of its descendants without affecting unrelated processes."""
+    """Terminate a specific subprocess and its verified dedicated process group."""
     if pid <= 0:
         return
     if os.name == "nt":
@@ -105,17 +133,24 @@ def terminate_pid_tree(pid: int) -> None:
             timeout=15,
         )
         return
+    pgid: int | None = None
     try:
-        pgid = os.getpgid(pid)
-        os.killpg(pgid, signal.SIGTERM)
+        candidate = os.getpgid(pid)
+        if candidate != os.getpgrp() and (candidate in _OWNED_PROCESS_GROUPS or candidate == pid):
+            pgid = candidate
     except ProcessLookupError:
         return
     except OSError:
         pgid = None
-        try:
+    try:
+        if pgid is not None:
+            os.killpg(pgid, signal.SIGTERM)
+        else:
             os.kill(pid, signal.SIGTERM)
-        except OSError:
-            return
+    except ProcessLookupError:
+        return
+    except OSError:
+        return
     deadline = time.monotonic() + 1.0
     while time.monotonic() < deadline and is_pid_alive(pid):
         time.sleep(0.05)
@@ -205,13 +240,26 @@ class TaskRegistry:
     def _load_all(self) -> dict[str, BgTaskRecord]:
         if not self._registry_file.is_file():
             return {}
+        raw_bytes = self._registry_file.read_bytes()
         try:
-            raw = json.loads(self._registry_file.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
+            raw = json.loads(raw_bytes.decode("utf-8"))
+        except (OSError, ValueError) as exc:
+            backup: Path | None = None
+            try:
+                stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+                candidate = self._registry_file.with_name(f"registry.json.corrupt.{stamp}")
+                if not candidate.exists():
+                    candidate.write_bytes(raw_bytes)
+                backup = candidate
+            except OSError:
+                pass
+            raise TaskRegistryCorruptError(self._registry_file, backup, exc) from exc
         if not isinstance(raw, dict):
-            return {}
-        return {k: BgTaskRecord.from_dict(v) for k, v in raw.items() if isinstance(v, dict)}
+            raise TaskRegistryCorruptError(self._registry_file, None, ValueError("registry root is not an object"))
+        try:
+            return {k: BgTaskRecord.from_dict(v) for k, v in raw.items() if isinstance(v, dict)}
+        except (KeyError, TypeError, ValueError) as exc:
+            raise TaskRegistryCorruptError(self._registry_file, None, exc) from exc
 
     def _save_all(self, records: Mapping[str, BgTaskRecord]) -> None:
         payload = {k: v.to_dict() for k, v in records.items()}
@@ -227,6 +275,8 @@ class TaskRegistry:
         checkpoint_path: Path | None = None,
     ) -> BgTaskRecord:
         """Spawn a background subprocess and register its exact PID, log file, and checkpoint path."""
+        with self._lock:
+            existing = self._load_all()
         task_id = f"bg_{uuid.uuid4().hex[:10]}"
         log_path = self.state_dir / f"{task_id}.log"
         ckpt_path = checkpoint_path.resolve() if checkpoint_path else (self.state_dir / f"{task_id}.checkpoint.json")
@@ -257,6 +307,8 @@ class TaskRegistry:
             logger.exception("Failed to launch background task %s", task_id)
             log_handle.close()
             raise
+        if os.name != "nt":
+            register_owned_process_group(proc.pid)
 
         self._procs[task_id] = proc
         self._handles[task_id] = log_handle
@@ -271,10 +323,18 @@ class TaskRegistry:
             label=label,
             status="running",
         )
-        with self._lock:
-            records = self._load_all()
-            records[task_id] = record
-            self._save_all(records)
+        try:
+            with self._lock:
+                existing[task_id] = record
+                self._save_all(existing)
+        except Exception:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+            self._procs.pop(task_id, None)
+            self._close_handle(task_id)
+            raise
         return record
 
     def poll_task(self, task_id: str) -> BgTaskRecord:

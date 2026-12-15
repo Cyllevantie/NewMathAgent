@@ -7,7 +7,7 @@ import {
   DEFAULT_MODEL_SETTINGS,
   STAGES,
 } from "../data/constants";
-import { fmtBytes } from "../lib/format";
+import { fmtBytes, fmtLocalClock } from "../lib/format";
 import type {
   ChangeProposal,
   ChatMessage,
@@ -149,6 +149,8 @@ export function profileResponseToSettings(
     stageEfforts,
     gateEfforts,
     routeOverrides,
+    effortResolutions: resp.effort_resolutions || prev.effortResolutions,
+    supportedEffortLevels: resp.supported_levels || prev.supportedEffortLevels,
   };
 }
 
@@ -604,7 +606,9 @@ export function workspaceMetaToWorkItem(
         sections: [{ id: `${meta.project_id}-${s.id}-1`, heading: "阶段摘要", body: summaryText }],
       };
     }
-    stageLogs[s.id] = logsResp?.by_unit?.[s.id] ? [...logsResp.by_unit[s.id]] : [];
+    stageLogs[s.id] = logsResp?.by_unit?.[s.id]
+      ? logsResp.by_unit[s.id].map((l) => ({ ts: fmtLocalClock(l.ts), text: l.text }))
+      : [];
   }
 
   const metrics = telemetryToWorkMetrics(telemetry, meta.telemetry_summary?.weighted_hit_rate);
@@ -633,9 +637,16 @@ export function workspaceMetaToWorkItem(
           stage: d.stage || inferArtifactStage(d.name, d.source),
           content: "",
           artifactPath: d.rel_path,
+          ext: d.ext,
+          readableText: d.readable_text,
+          previewKind: d.preview_kind,
+          sourceKind: d.source,
+          sizeBytes: d.size_bytes,
         }))
       : artifacts.map((a, idx) => {
           const rel = a.relative_path || a.path || a.name;
+          const extMatch = /\.([a-z0-9]+)$/i.exec(a.name);
+          const ext = extMatch ? `.${extMatch[1].toLowerCase()}` : "";
           return {
             id: `art-${idx}-${rel}`,
             name: rel,
@@ -644,6 +655,9 @@ export function workspaceMetaToWorkItem(
             stage: inferArtifactStage(a.name, a.folder),
             content: "",
             artifactPath: rel.startsWith("产物/") ? rel : `产物/${rel}`,
+            ext,
+            readableText: undefined,
+            sizeBytes: a.size_bytes,
           };
         });
 
@@ -814,6 +828,8 @@ export function telemetryToWorkMetrics(
       cached: cachedTokens,
       output: outputTokens,
       stages: tokenStages,
+      tps: typeof t1?.latest_output_tps === "number" ? t1.latest_output_tps : 0,
+      avgTps: typeof t1?.avg_output_tps === "number" ? t1.avg_output_tps : 0,
     },
   };
 }

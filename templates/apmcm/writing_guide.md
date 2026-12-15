@@ -14,7 +14,7 @@ Self-contained writing, layout, and delivery conventions for the Asia and Pacifi
 3. **Notations**: Provide a concise symbol table with units and clear subscripts matching `shared_symbols.md`.
 4. **Model Development & Solution**:
    - Copy verified equations verbatim from `DERIVATION_LEDGER.md`.
-   - Anchor every reported number to frozen solver outputs (`lookup_fact` / `\ResultValue{}`).
+   - Anchor every reported number to frozen solver outputs (`mcp_lookup_fact` / `\ResultValue{}`).
    - Present quantitative error metrics, residual checks, and baseline comparisons alongside visual interpretations.
 5. **Sensitivity & Evaluation**: Quantify stability under parameter perturbations and discuss objective model strengths, boundaries, and generalizations without defensive apologies.
 6. **References & Appendix**: Use only verified bibliography entries from `LITERATURE_LEDGER.json` and include clean English-commented code excerpts in the appendix.

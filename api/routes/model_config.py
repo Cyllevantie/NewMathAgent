@@ -32,12 +32,14 @@ from core.contracts.schemas import (
     RECOMMENDED_EFFORT_BY_ROLE,
     RECOMMENDED_EFFORT_BY_UNIT,
     ApiType,
+    EffortResolution,
     ModelProfile,
     ProxyConfig,
 )
 from core.runner.profile_router import (
     EngineMode,
     load_model_profile,
+    pick_reasoning_level,
     resolve_context_limits,
     resolve_effort_table,
     resolve_model_capabilities,
@@ -86,6 +88,18 @@ def _build_profile_response(profile: ModelProfile, paths: AppPaths) -> dict[str,
         builtin_path=paths.builtin_provider_config,
     )
     efforts = resolve_effort_table(profile, builtin_path=paths.builtin_provider_config)
+    chat_wanted = str(profile.chat_subagent_effort or "medium").strip()
+    chat_eff_raw, chat_mapped, chat_note = pick_reasoning_level(caps.supported_levels, chat_wanted)
+    valid_literal = {"disabled", "enabled", "low", "medium", "high", "xhigh", "max"}
+    chat_effort = EffortResolution(
+        target="chat",
+        recommended="medium",
+        configured=chat_wanted if chat_wanted in valid_literal else "medium",  # type: ignore[arg-type]
+        effective=chat_eff_raw if chat_eff_raw in valid_literal else "medium",  # type: ignore[arg-type]
+        supported_levels=list(caps.supported_levels),
+        mapped=chat_mapped,
+        note=chat_note,
+    )
     physical_window, hard_threshold = resolve_context_limits(profile.context_window_preset, provider, caps)
     saved_key, saved_scope = read_secret_with_origin(API_KEY_NAME, API_SCOPE_NAME, paths)
     try:
@@ -106,7 +120,11 @@ def _build_profile_response(profile: ModelProfile, paths: AppPaths) -> dict[str,
         "physical_window_tokens": physical_window,
         "hard_threshold_tokens": hard_threshold,
         "supported_levels": caps.supported_levels,
-        "effort_resolutions": {key: value.model_dump(mode="json") for key, value in efforts.items()},
+        "effort_resolutions": {
+            **{key: value.model_dump(mode="json") for key, value in efforts.items()},
+            "chat": chat_effort.model_dump(mode="json"),
+        },
+        "chat_effort_resolution": chat_effort.model_dump(mode="json"),
         "recommended_effort_by_unit": dict(RECOMMENDED_EFFORT_BY_UNIT),
         "recommended_effort_by_role": dict(RECOMMENDED_EFFORT_BY_ROLE),
     }

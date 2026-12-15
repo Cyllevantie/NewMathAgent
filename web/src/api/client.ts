@@ -53,6 +53,18 @@ export interface BackendModelProfileResponse {
   api_key_bound?: boolean;
   route_credentials?: Record<string, BackendRouteCredentialStatus>;
   supported_levels?: EffortLevel[];
+  effort_resolutions?: Record<
+    string,
+    {
+      target: string;
+      recommended: string;
+      configured: string;
+      effective: string;
+      supported_levels: string[];
+      mapped: boolean;
+      note: string;
+    }
+  >;
   recommended_effort_by_unit?: Record<string, EffortLevel>;
   recommended_effort_by_role?: Record<string, EffortLevel>;
 }
@@ -135,6 +147,7 @@ export interface BackendDocumentItem {
   kind: string;
   source: string;
   ext: string;
+  preview_kind?: string;
   readable_text: boolean;
   size_bytes: number;
   mtime?: string;
@@ -203,6 +216,9 @@ export interface BackendCacheTelemetry {
     physical_window?: number;
     live_cut_count?: number;
     hard_compact_count?: number;
+    latest_output_tps?: number;
+    avg_output_tps?: number;
+    total_elapsed_s?: number;
     /* Legacy aliases kept optional for backwards compatibility */
     total_input_tokens?: number;
     total_cache_read_tokens?: number;
@@ -575,6 +591,76 @@ export async function fetchWorkspaceDocumentContent(
 ): Promise<{ rel_path: string; name: string; content: string }> {
   return requestJson<{ rel_path: string; name: string; content: string }>(
     `/api/workspaces/${encodeURIComponent(projectId)}/documents/content?path=${encodeURIComponent(relPath)}`,
+  );
+}
+
+export function workspaceDocumentRawUrl(
+  projectId: string,
+  relPath: string,
+  options: { entry?: string; inline?: boolean } = {},
+): string {
+  const params = new URLSearchParams();
+  params.set("path", relPath);
+  if (options.entry) params.set("entry", options.entry);
+  params.set("inline", options.inline === false ? "false" : "true");
+  return `/api/workspaces/${encodeURIComponent(projectId)}/documents/raw?${params.toString()}`;
+}
+
+export interface BackendArchiveEntry {
+  name: string;
+  path: string;
+  is_dir: boolean;
+  size_bytes: number;
+}
+
+export interface BackendArchiveListing {
+  path: string;
+  prefix: string;
+  parent: string;
+  entries: BackendArchiveEntry[];
+  truncated: boolean;
+}
+
+export async function fetchWorkspaceArchiveListing(
+  projectId: string,
+  relPath: string,
+  prefix = "",
+): Promise<BackendArchiveListing> {
+  return requestJson<BackendArchiveListing>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/documents/archive?path=${encodeURIComponent(relPath)}&prefix=${encodeURIComponent(prefix)}`,
+  );
+}
+
+export async function fetchWorkspaceArchiveText(
+  projectId: string,
+  relPath: string,
+  entry: string,
+): Promise<{ path: string; entry: string; name: string; ext: string; size_bytes: number; content: string; truncated: boolean }> {
+  return requestJson(
+    `/api/workspaces/${encodeURIComponent(projectId)}/documents/archive/text?path=${encodeURIComponent(relPath)}&entry=${encodeURIComponent(entry)}`,
+  );
+}
+
+export interface BackendExcelPreview {
+  sheets: string[];
+  sheet: string;
+  rows: Array<Array<string | number | boolean | null>>;
+  truncated: boolean;
+  max_rows: number;
+  max_cols: number;
+}
+
+export async function fetchWorkspaceExcelPreview(
+  projectId: string,
+  relPath: string,
+  options: { entry?: string; sheet?: string } = {},
+): Promise<BackendExcelPreview> {
+  const params = new URLSearchParams();
+  params.set("path", relPath);
+  if (options.entry) params.set("entry", options.entry);
+  if (options.sheet) params.set("sheet", options.sheet);
+  return requestJson<BackendExcelPreview>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/documents/excel?${params.toString()}`,
   );
 }
 

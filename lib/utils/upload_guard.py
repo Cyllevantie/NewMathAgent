@@ -144,6 +144,15 @@ def plan_inbox(rels, sizes=None):
         raise UploadRejected(
             f"有 {len(clash)} 处同名冲突（Windows 上大小写也算同名）：{bad}",
             "把重名的文件改掉，或分别放进不同子文件夹再传")
+    file_like = {rel.lower(): rel for rel in keep}
+    for rel in keep:
+        parts = rel.split("/")
+        for idx in range(1, len(parts)):
+            ancestor = "/".join(parts[:idx]).lower()
+            if ancestor in file_like:
+                raise UploadRejected(
+                    f"同一个包里的路径既被当作文件又是目录：{file_like[ancestor]} ↔ {rel}",
+                    "把其中一项改名或移到单独的文件夹后再传")
     if len(keep) > MAX_FILES:
         raise UploadRejected(
             f"文件太多（{len(keep)} 件，上限 {MAX_FILES}）：这个包可能选错了文件夹",

@@ -143,6 +143,10 @@ class VersionStore:
         with ZipFile(snapshot.snapshot_dir / "before.zip", "w", compression=ZIP_DEFLATED) as archive:
             for name, path in self._patch_files().items():
                 archive.write(path, name)
+        manifest_path = snapshot.snapshot_dir / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest.update(schema_version=2, status="preparing", files=[])
+        atomic_write_json(manifest_path, manifest)
 
     def finish_patch(self, patch_id: str) -> None:
         """Record only changed entries so undo leaves independent later edits alone."""
@@ -158,15 +162,41 @@ class VersionStore:
                 after = _sha256_bytes(current[name].read_bytes()) if name in current else ""
                 if before != after:
                     entries.append({"rel_path": name, "sha256": before, "after": after})
-        manifest.update(schema_version=2, files=entries)
+        after_zip = directory / "after.zip"
+        with ZipFile(after_zip, "w", compression=ZIP_DEFLATED) as archive:
+            for item in entries:
+                name = item["rel_path"]
+                if item["after"] and name in current:
+                    archive.write(current[name], name)
+        manifest.update(schema_version=2, status="ready", files=entries)
         atomic_write_json(manifest_file, manifest)
+
+    def _newer_snapshot_touches(self, patch_id: str, created_at: str, rel_paths: Iterable[str]) -> bool:
+        """Return True if a newer non-undone snapshot touched any of the same paths."""
+        wanted = {str(p).replace("\\", "/") for p in rel_paths}
+        for other in self.list_snapshots():
+            other_id = str(other.get("patch_id") or "")
+            if other_id == patch_id or other.get("undone_at"):
+                continue
+            if str(other.get("created_at") or "") <= created_at:
+                continue
+            other_files = {
+                str(f.get("rel_path") or "").replace("\\", "/")
+                for f in (other.get("files") or [])
+                if isinstance(f, dict)
+            }
+            if wanted & other_files:
+                return True
+        return False
 
     def _restore_patch(self, snapshot: Path, manifest: dict) -> UndoResult:
         patch_id = manifest["patch_id"]
+        if manifest.get("status") != "ready":
+            return UndoResult(False, patch_id, message="快照尚未完成准备，无法撤销")
         if manifest["undone_at"]:
             return UndoResult(False, patch_id, message="本次修改已撤销")
         restored, removed = [], []
-        targets = {}
+        targets: dict[str, tuple[Path, bool, bytes]] = {}
         with ZipFile(snapshot / "before.zip") as archive:
             for item in manifest["files"]:
                 name = item["rel_path"]
@@ -176,16 +206,34 @@ class VersionStore:
                     return UndoResult(False, patch_id, message=f"文件在修改后发生变化，无法撤销 {name}")
                 if item["sha256"] and _sha256_bytes(archive.read(name)) != item["sha256"]:
                     return UndoResult(False, patch_id, message=f"快照校验失败 {name}")
-                targets[name] = (target, bool(item["sha256"]))
-            for name, (target, existed) in targets.items():
+                targets[name] = (target, bool(item["sha256"]), archive.read(name) if item["sha256"] else b"")
+        if self._newer_snapshot_touches(patch_id, str(manifest.get("created_at") or ""), targets.keys()):
+            return UndoResult(False, patch_id, message="存在更新的修订快照，无法撤销历史版本")
+        originals: dict[str, tuple[bool, bytes]] = {
+            name: (target.is_file(), target.read_bytes() if target.is_file() else b"")
+            for name, (target, _existed, _data) in targets.items()
+        }
+        try:
+            for name, (target, existed, before_bytes) in targets.items():
                 if existed:
-                    atomic_write_bytes(target, archive.read(name))
+                    atomic_write_bytes(target, before_bytes)
                     restored.append(name)
                 else:
-                    target.unlink()
+                    target.unlink(missing_ok=True)
                     removed.append(name)
-        manifest["undone_at"] = utc_now_iso()
-        atomic_write_json(snapshot / "manifest.json", manifest)
+            manifest["undone_at"] = utc_now_iso()
+            atomic_write_json(snapshot / "manifest.json", manifest)
+        except OSError:
+            for name, (target, existed, _data) in targets.items():
+                was_present, original_bytes = originals[name]
+                try:
+                    if was_present:
+                        atomic_write_bytes(target, original_bytes)
+                    else:
+                        target.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            return UndoResult(False, patch_id, message="撤销写入失败，已回滚本次撤销操作")
         return UndoResult(True, patch_id, restored_files=restored, removed_new_files=removed)
 
     def undo_patch(self, patch_id: str) -> UndoResult:
@@ -196,32 +244,55 @@ class VersionStore:
             return UndoResult(ok=False, patch_id=patch_id, message=f"Snapshot not found: {patch_id}")
 
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if manifest.get("schema_version") == 2:
+        if int(manifest.get("schema_version") or 1) >= 2:
             return self._restore_patch(snap_dir, manifest)
         if manifest.get("undone_at"):
             return UndoResult(ok=False, patch_id=patch_id, message="本次修改已撤销")
         files_dir = snap_dir / "files"
+        entries = [item for item in (manifest.get("files") or []) if isinstance(item, dict) and item.get("rel_path")]
+        rel_paths = [str(item.get("rel_path")) for item in entries]
+        if self._newer_snapshot_touches(patch_id, str(manifest.get("created_at") or ""), rel_paths):
+            return UndoResult(ok=False, patch_id=patch_id, message="存在更新的修订快照，无法撤销历史版本")
         restored: list[str] = []
         removed: list[str] = []
-
-        for item in manifest.get("files") or []:
+        targets: dict[str, tuple[Path, bool, bytes]] = {}
+        for item in entries:
             rel = str(item.get("rel_path") or "")
-            if not rel:
-                continue
             target = self.ws.ensure_within_work(rel)
-            if item.get("existed"):
+            existed = bool(item.get("existed"))
+            if existed:
                 backup = self.ws.ensure_within_dir(files_dir / rel, files_dir)
                 if not backup.is_file():
                     return UndoResult(ok=False, patch_id=patch_id, message=f"Backup blob missing: {rel}")
-                atomic_write_bytes(target, backup.read_bytes())
-                restored.append(f"work/{rel}")
+                data = backup.read_bytes()
             else:
-                if target.is_file():
+                data = b""
+            targets[rel] = (target, existed, data)
+        originals = {
+            rel: (target.is_file(), target.read_bytes() if target.is_file() else b"")
+            for rel, (target, _existed, _data) in targets.items()
+        }
+        try:
+            for rel, (target, existed, data) in targets.items():
+                if existed:
+                    atomic_write_bytes(target, data)
+                    restored.append(f"work/{rel}")
+                elif target.is_file():
                     target.unlink()
                     removed.append(f"work/{rel}")
-
-        manifest["undone_at"] = utc_now_iso()
-        atomic_write_json(manifest_path, manifest)
+            manifest["undone_at"] = utc_now_iso()
+            atomic_write_json(manifest_path, manifest)
+        except OSError:
+            for rel, (target, _existed, _data) in targets.items():
+                was_present, original_bytes = originals[rel]
+                try:
+                    if was_present:
+                        atomic_write_bytes(target, original_bytes)
+                    else:
+                        target.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            return UndoResult(ok=False, patch_id=patch_id, message="撤销写入失败，已回滚本次撤销操作")
 
         return UndoResult(
             ok=True,
@@ -287,8 +358,13 @@ class VersionStore:
                     if schema_v == 2 and (snap_dir / "before.zip").is_file():
                         with ZipFile(snap_dir / "before.zip") as archive:
                             before_text = _decode_preview(archive.read(rel)) if rel in archive.namelist() else ""
-                        cur_target = self.ws.ensure_within_workspace(rel)
-                        after_text = _decode_preview(cur_target.read_bytes()) if cur_target.is_file() else ""
+                        after_zip = snap_dir / "after.zip"
+                        if after_zip.is_file():
+                            with ZipFile(after_zip) as archive:
+                                after_text = _decode_preview(archive.read(rel)) if rel in archive.namelist() else ""
+                        else:
+                            cur_target = self.ws.ensure_within_workspace(rel)
+                            after_text = _decode_preview(cur_target.read_bytes()) if cur_target.is_file() else ""
                     else:
                         files_dir = snap_dir / "files"
                         backup = self.ws.ensure_within_dir(files_dir / rel, files_dir)

@@ -347,6 +347,7 @@ class DecisionEntry(BaseModel):
     accepted: list[str] = Field(default_factory=list)
     rejected: list[str] = Field(default_factory=list)
     timestamp: str = Field(default_factory=utc_now_iso)
+    reference_id: str = ""
 
 
 class DecisionsLedger(BaseModel):

@@ -33,7 +33,7 @@ from core.orchestrator.run_lock import (
 )
 from core.patch.discussion_agent import DiscussionSubAgent
 from core.patch.focus_patch import FocusPatchEngine, RevisionMismatchError
-from core.patch.intervention import load_decisions
+from core.patch.intervention import load_decisions, record_intervention
 from core.patch.versions import VersionStore
 from core.runner.profile_router import load_model_profile
 from core.workspace.manager import WorkspaceManager
@@ -149,10 +149,12 @@ class WorkflowService:
         ws_lock: WorkspaceRunLock | None = None,
         on_process_start: Callable[[int], None] | None = None,
         on_process_exit: Callable[[int], None] | None = None,
+        require_credentials: bool = True,
     ) -> OrchestratorEngine:
         ws = self.workspace_manager.workspace_paths(project_id)
         profile = self._load_profile()
-        read_profile_slot_credential(self.app_paths, profile, start_unit, required=True)
+        if require_credentials:
+            read_profile_slot_credential(self.app_paths, profile, start_unit, required=True)
         api_key = read_profile_credential(self.app_paths, profile, required=False)
         engine_cls = self._engine_factory()
         return engine_cls(
@@ -185,7 +187,8 @@ class WorkflowService:
             op = self.coordinator.begin_operation(project_id, kind, exclusive=True)
         try:
             result = fn(op)
-            self.coordinator.end_operation(op, ok=True)
+            ok = bool(result.get("accepted", True)) if isinstance(result, dict) else True
+            self.coordinator.end_operation(op, ok=ok, error="" if ok else str((result or {}).get("error") or ""))
             return result
         except UnitCancelledError as exc:
             self.coordinator.end_operation(op, ok=False, cancelled=True)
@@ -219,6 +222,17 @@ class WorkflowService:
                 self._store(project_id).preflight_validate()
             except CorruptStateFileError as exc:
                 raise _corrupt_http_error(exc) from exc
+            integrity = self.workspace_manager.verify_raw_data_integrity(project_id)
+            if not integrity.ok:
+                raise HTTPException(
+                    409,
+                    {
+                        "message": "原始数据与创建时记录的 SHA256 清单不一致，已暂停启动。请确认数据版本后再继续。",
+                        "missing": integrity.missing,
+                        "tampered": integrity.tampered,
+                        "extra": integrity.extra,
+                    },
+                )
             if self.coordinator.is_workspace_running(project_id):
                 raise HTTPException(409, "工作区正在运行，请等待当前任务结束。")
             if self.coordinator.has_unreconciled_run(project_id):
@@ -315,7 +329,23 @@ class WorkflowService:
             worker = threading.Thread(target=_worker, name=f"nma-run-{project_id}", daemon=True)
             active.thread = worker
             self.coordinator.register_run(active)
-            worker.start()
+            try:
+                worker.start()
+            except Exception as exc:
+                ws_lock.release()
+                self.coordinator.unregister_run(active)
+                logger.exception("Failed to start run worker for project %s", project_id)
+                self.sse_hub.publish(
+                    project_id,
+                    "unit_status",
+                    {"unit": start_unit, "status": "failed", "error_code": "worker_start_failed", "error": str(exc)},
+                )
+                self.sse_hub.publish(
+                    project_id,
+                    "workflow_done",
+                    {"running": False, "cancelled": False, "run_id": active.run_id},
+                )
+                raise HTTPException(500, "无法启动工作线程。") from exc
 
         return {
             "accepted": True,
@@ -456,7 +486,7 @@ class WorkflowService:
             confirm_op = self.coordinator.begin_operation(project_id, "confirm_unit", exclusive=True, emit_sse=False)
         try:
             try:
-                res = self._make_engine(project_id).confirm_unit(unit, approved=approved, notes=notes)  # type: ignore[arg-type]
+                res = self._make_engine(project_id, require_credentials=False).confirm_unit(unit, approved=approved, notes=notes)  # type: ignore[arg-type]
             except CorruptStateFileError as exc:
                 raise _corrupt_http_error(exc) from exc
             except ValueError as exc:
@@ -560,7 +590,10 @@ class WorkflowService:
             ws = self.workspace_manager.workspace_paths(project_id)
             patch_id = str(payload.get("patch_id") or "")
             res = VersionStore(ws).undo_patch(patch_id)
-            self.sse_hub.publish(project_id, "patch_undone", res.__dict__)
+            if res.ok:
+                self.sse_hub.publish(project_id, "patch_undone", res.__dict__)
+            else:
+                self.sse_hub.publish(project_id, "patch_undo_failed", {**res.__dict__, "patch_id": patch_id})
             return {"accepted": res.ok, "op_id": op.op_id, "result": res.__dict__}
 
         return self._run_exclusive_op(project_id, "undo", _exec)
@@ -635,7 +668,13 @@ class WorkflowService:
         snaps = VersionStore(ws).list_snapshots()
         pending = health.paused_confirm_unit
         preview = ws.intake_report_md if pending == "U1" else ws.reports_dir / "MODEL_DESIGN.md"
-        summary = preview.read_text(encoding="utf-8-sig")[:1500] if pending and preview.is_file() else ""
+        summary = ""
+        if pending and preview.is_file():
+            try:
+                with preview.open("r", encoding="utf-8-sig", errors="replace") as fh:
+                    summary = fh.read(1500)
+            except OSError:
+                summary = ""
         epoch_raw = store.load_chat_epoch_raw()
 
         return {

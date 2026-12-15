@@ -1,4 +1,4 @@
-"""Streaming figure_studio MCP tools: pick_figure_template, render_html_figure, check_figure, view_figure."""
+"""Streaming figure_studio MCP tools: mcp_pick_figure_template, mcp_render_html_figure, mcp_check_figure, mcp_view_figure."""
 
 from __future__ import annotations
 
@@ -169,10 +169,10 @@ def handle_view_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.Cal
 
 
 def get_tool_specs() -> list[ToolSpec]:
-    """Return MCP ToolSpecs for pick_figure_template, render_html_figure, check_figure, and view_figure."""
+    """Return MCP ToolSpecs for mcp_pick_figure_template, mcp_render_html_figure, mcp_check_figure, and mcp_view_figure."""
     return [
         ToolSpec(
-            name="pick_figure_template",
+            name="mcp_pick_figure_template",
             description="Rank and return Top-3 HTML+CSS diagram templates with palette options and match reasons.",
             input_schema={
                 "type": "object",
@@ -187,7 +187,7 @@ def get_tool_specs() -> list[ToolSpec]:
             is_write=False,
         ),
         ToolSpec(
-            name="render_html_figure",
+            name="mcp_render_html_figure",
             description="Render an HTML diagram or built-in template_id via headless browser to vector PDF and PNG.",
             input_schema={
                 "type": "object",
@@ -206,7 +206,7 @@ def get_tool_specs() -> list[ToolSpec]:
             lock_key_fn=lambda a: f"fig:{a.get('out_pdf', '')}",
         ),
         ToolSpec(
-            name="check_figure",
+            name="mcp_check_figure",
             description="Inspect a rendered figure for font size >=8pt, overlap, clipping, and AST hardcoding; returns PNG ImageContent.",
             input_schema={
                 "type": "object",
@@ -225,7 +225,7 @@ def get_tool_specs() -> list[ToolSpec]:
             lock_key_fn=lambda _a: "figure_registry",
         ),
         ToolSpec(
-            name="view_figure",
+            name="mcp_view_figure",
             description="Return a workspace figure preview as a native PNG ImageContent block.",
             input_schema={
                 "type": "object",

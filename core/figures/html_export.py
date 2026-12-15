@@ -295,10 +295,33 @@ def export_html_to_pdf(
         if created_themes:
             themes_dst.unlink(missing_ok=True)
 
-    # Stamp expected print width metadata and crop blank trailing margin if multi-page.
+    # Stamp expected print width metadata; only trim trailing pages when they are visually blank.
     png_target = out_png.resolve() if out_png else out_pdf.with_suffix(".png")
+    overflow_pages: list[int] = []
     with pymupdf.open(str(out_pdf)) as doc:
         if len(doc) > 1:
+            for idx in range(1, len(doc)):
+                page = doc[idx]
+                has_text = bool(page.get_text().strip())
+                has_images = bool(page.get_images(full=True))
+                has_drawings = bool(page.get_drawings())
+                pix = page.get_pixmap(dpi=48, colorspace=pymupdf.csGRAY)
+                has_pixels = any(sample < 245 for sample in pix.samples)
+                if has_text or has_images or has_drawings or has_pixels:
+                    overflow_pages.append(idx + 1)
+            if overflow_pages:
+                return HtmlExportResult(
+                    ok=False,
+                    pdf_path=str(out_pdf),
+                    png_path="",
+                    width_mm=float(width_mm),
+                    height_mm=float(height_mm),
+                    min_font_pt=0.0,
+                    geometry_issues=[
+                        {"code": "nonempty_overflow_pages", "pages": overflow_pages}
+                    ],
+                    error=f"HTML 图件导出产生非空溢出页（第 {overflow_pages} 页），请调整布局后重试。",
+                )
             doc.select([0])
         meta = dict(doc.metadata or {})
         meta["subject"] = f"nma:width_mm={width_mm:.2f};palette={palette}"

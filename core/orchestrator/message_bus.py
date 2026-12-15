@@ -162,7 +162,7 @@ def format_repair_delta_prompt(msg: BusMessage) -> str:
     if summary:
         lines.append(f"summary: {summary}")
     if msg.attachments:
-        lines.append("image_attachments (inspect with view_figure):")
+        lines.append("image_attachments (inspect with mcp_view_figure):")
         for att in msg.attachments[:6]:
             lines.append(f"  - {att}")
     issues = msg.payload.get("issues") or []

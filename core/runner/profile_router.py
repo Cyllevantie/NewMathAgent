@@ -94,6 +94,7 @@ class ResolvedUnitRoute:
     effective_context_window: int
     hard_threshold: int
     compact: CompactRuntimeConfig
+    pin_snapshot: str | None = None
 
 
 def _normalize_url_for_rule_match(value: str) -> str:
@@ -378,7 +379,7 @@ def resolve_context_limits(
     return window, compute_hard_threshold(preset, window, caps.output_limit(provider))
 
 
-def _live_cut_start(profile: ModelProfile, provider: ProviderConfig, window: int) -> int:
+def _live_cut_start(profile: ModelProfile, provider: ProviderConfig, window: int, hard: int) -> int:
     """Choose a preset minimum for local endpoints or hosted providers."""
     if profile.compact.live_cut_min_tokens is not None:
         return profile.compact.live_cut_min_tokens
@@ -388,10 +389,11 @@ def _live_cut_start(profile: ModelProfile, provider: ProviderConfig, window: int
     except ValueError:
         local = host in ("", "localhost") or host.endswith((".localhost", ".local"))
     if profile.context_window_preset == "model_default" or window < PRESET_WINDOWS["500k"]:
-        return 24_000 if local else 32_000
+        default = 24_000 if local else 32_000
+        return min(default, max(1_000, hard // 2)) if hard else default
     # Rewriting the prefix every few steps loses audit history and invalidates prompt caches.
     # Both large presets have a separate hard guard at 450k/550k (or lower with reserves).
-    return 300_000
+    return min(300_000, max(1_000, hard // 2)) if 0 < hard < 350_000 else 300_000
 
 
 def resolve_unit_route(
@@ -432,7 +434,7 @@ def resolve_unit_route(
         enabled=profile.compact.enabled and hard_threshold > 0,
         mode=mode if hard_threshold else "off",
         hard_threshold_tokens=hard_threshold or None,
-        live_cut_min_tokens=_live_cut_start(profile, provider, physical_window),
+        live_cut_min_tokens=_live_cut_start(profile, provider, physical_window, hard_threshold),
         keep_rounds=profile.compact.keep_rounds,
         pointer_tokens=profile.compact.pointer_tokens,
         shadow_dir=shadow_dir,
@@ -503,7 +505,7 @@ def resolve_discussion_route(
         enabled=profile.compact.enabled and hard_threshold > 0,
         mode=mode if hard_threshold else "off",
         hard_threshold_tokens=hard_threshold or None,
-        live_cut_min_tokens=_live_cut_start(profile, provider, physical_window),
+        live_cut_min_tokens=_live_cut_start(profile, provider, physical_window, hard_threshold),
         keep_rounds=profile.compact.keep_rounds,
         pointer_tokens=profile.compact.pointer_tokens,
         shadow_dir=shadow_dir,

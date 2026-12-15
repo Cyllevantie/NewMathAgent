@@ -9,6 +9,9 @@ from typing import Any
 _LIVE_CUT_SKIP_REASONS = (
     "below_min_tokens", "above_stop_line", "no_eligible_span", "not_shorter",
     "not_worthwhile", "shadow_capacity", "shadow_backup_failed", "checkpoint_failed",
+    "pin_anchors_unavailable", "invalid_estimate", "not_tool_boundary", "unbalanced_tools",
+    "cooldown", "insufficient_growth", "low_gain", "rewrite_cost", "rewrite_budget",
+    "cache_prefix", "repeat_gain", "protected_failure",
 )
 
 
@@ -30,6 +33,7 @@ class ParsedStreamEvent:
     tool_name: str = ""
     error_message: str = ""
     rapid_refill: bool = False
+    elapsed_s: float = 0.0
     raw: dict[str, Any] = field(default_factory=dict)
 
 

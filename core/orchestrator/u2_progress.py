@@ -9,7 +9,8 @@ from typing import Any
 
 from core.orchestrator.checkpoints import hash_files, unit_files
 from core.orchestrator.turn_progress import (
-    CLOSING_WINDOW as CLOSING_WINDOW, JUDGE_REPEATS as JUDGE_REPEATS, WINDOW as WINDOW, TurnProgress, shell_read_scope,
+    CLOSING_WINDOW as CLOSING_WINDOW, JUDGE_REPEATS as JUDGE_REPEATS, WINDOW as WINDOW,
+    TurnProgress, canonical_tool_name, shell_read_scope,
 )
 from core.workspace.paths import WorkspacePaths
 from lib.validators.derivation_evidence import EQUATION_ID, derivation_hashes, derivation_issues
@@ -100,6 +101,7 @@ class U2Progress(TurnProgress):
         return bool(missing_core_reports(self.ws))
 
     def _targets(self, tool: str, args: dict[str, Any]) -> set[str]:
+        tool = canonical_tool_name(tool)
         if self.judge:
             if tool not in {"Read", "Grep", "Glob"}:
                 return set()

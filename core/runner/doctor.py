@@ -45,19 +45,19 @@ def _has_env_key(env_path: Path, key: str) -> bool:
     return bool(read_env_value(key, env_path, fallback_environ=True))
 
 
-def run_doctor(app_paths: AppPaths | None = None) -> dict[str, Any]:
+def run_doctor(app_paths: AppPaths | None = None, *, deep: bool = False) -> dict[str, Any]:
     """Run non-destructive environment checks and return structured status items with fix hints."""
     paths = app_paths or AppPaths.default()
     checks: list[dict[str, Any]] = []
 
-    py_ok = sys.version_info >= (3, 10)
+    py_ok = sys.version_info >= (3, 11)
     checks.append(
         {
             "id": "python",
             "label": "Python 解释器",
             "status": "ok" if py_ok else "fail",
             "detail": f"{sys.version.split()[0]} ({sys.executable})",
-            "hint": "" if py_ok else "需要 Python 3.10 或更高版本。",
+            "hint": "" if py_ok else "需要 Python 3.11 或更高版本。",
         }
     )
 
@@ -101,13 +101,34 @@ def run_doctor(app_paths: AppPaths | None = None) -> dict[str, Any]:
     checks.append({"id": "zcode_runtime", "label": "内置 ZCode 引擎", "status": z_status, "detail": z_detail, "hint": z_hint})
 
     browser = find_headless_browser()
+    browser_status = "ok" if browser else "warn"
+    browser_detail = browser or "未检测到 Chrome 或 Edge"
+    if deep and browser:
+        try:
+            import tempfile
+
+            from core.figures.html_export import export_html_to_pdf
+
+            with tempfile.TemporaryDirectory(prefix="nma_doctor_") as tmp:
+                html = Path(tmp) / "probe.html"
+                html.write_text("<html><body><p style='font-size:12pt'>probe</p></body></html>", encoding="utf-8")
+                out_pdf = Path(tmp) / "probe.pdf"
+                probe = export_html_to_pdf(html, out_pdf, width_mm=80, height_mm=30)
+                if not probe.ok or not out_pdf.is_file():
+                    browser_status = "fail"
+                    browser_detail = probe.error or "无头浏览器无法完成打印输出"
+                else:
+                    browser_detail = f"{browser}；打印自检通过"
+        except Exception as exc:
+            browser_status = "fail"
+            browser_detail = f"{browser}；打印自检异常：{exc}"
     checks.append(
         {
             "id": "headless_browser",
             "label": "无头浏览器 (Chrome/Edge)",
-            "status": "ok" if browser else "warn",
-            "detail": browser or "未检测到 Chrome 或 Edge",
-            "hint": "" if browser else "HTML+KaTeX 矢量流程图导出需要 Chrome 或 Edge。",
+            "status": browser_status,
+            "detail": browser_detail,
+            "hint": "" if browser_status == "ok" else "HTML+KaTeX 矢量流程图导出需要可正常打印的 Chrome 或 Edge。",
         }
     )
 
@@ -124,13 +145,43 @@ def run_doctor(app_paths: AppPaths | None = None) -> dict[str, Any]:
 
     xelatex = shutil.which("xelatex") or shutil.which("xelatex.exe")
     xe_ver = _check_command_version([xelatex, "--version"]) if xelatex else ""
+    xe_status = "ok" if xelatex else "warn"
+    xe_detail = f"{xe_ver} ({xelatex})" if xelatex else "未找到 xelatex"
+    if deep and xelatex:
+        try:
+            import tempfile
+
+            with tempfile.TemporaryDirectory(prefix="nma_doctor_") as tmp:
+                tex = Path(tmp) / "probe.tex"
+                tex.write_text(
+                    "\\documentclass{article}\\begin{document}probe 中文\\end{document}\n",
+                    encoding="utf-8",
+                )
+                proc = subprocess.run(
+                    [xelatex, "-halt-on-error", "-interaction=nonstopmode", "probe.tex"],
+                    cwd=tmp,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=60,
+                )
+                if proc.returncode != 0 or not (Path(tmp) / "probe.pdf").is_file():
+                    xe_status = "fail"
+                    tail = (proc.stdout or proc.stderr or "").strip().splitlines()[-3:]
+                    xe_detail = f"{xe_ver}；编译自检失败：{' | '.join(tail)}"
+                else:
+                    xe_detail = f"{xe_ver}；编译自检通过"
+        except Exception as exc:
+            xe_status = "fail"
+            xe_detail = f"{xe_ver}；编译自检异常：{exc}"
     checks.append(
         {
             "id": "xelatex",
             "label": "XeLaTeX 编译器",
-            "status": "ok" if xelatex else "warn",
-            "detail": f"{xe_ver} ({xelatex})" if xelatex else "未找到 xelatex",
-            "hint": "" if xelatex else "请安装 TeX Live 并将其 bin 目录加入 PATH。",
+            "status": xe_status,
+            "detail": xe_detail,
+            "hint": "" if xe_status == "ok" else "请安装完整 TeX Live 并确认 XeLaTeX 可编译中文文档。",
         }
     )
 
