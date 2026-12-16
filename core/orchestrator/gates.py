@@ -58,10 +58,12 @@ logger = logging.getLogger(__name__)
 
 READ_ONLY_PROMPT = (
     "Current directory is work/. Resolve work/ paths from here without repeating the prefix.\n"
+    "Use Read, Grep and Glob only. Shell commands and writes are unavailable. "
     "Use reports/TASK_CONTRACT.json for the problem statement and constraints. "
     "Do not open PDFs or binary source files. Review the text artifacts for your assigned track. "
     "Read each required range once. Reopen it only to resolve a concrete discrepancy. "
     "Cite the location and evidence for each failure. If evidence is insufficient return UNVERIFIED. "
+    "A FAIL requires a nonempty issues array with a concrete location and correction. "
     "Return the verdict once the checks are complete.\n"
 )
 
@@ -263,6 +265,7 @@ class IndependentJudgeRunner:
         runner: ZCodeRunner | None = None,
         turn_executor: TurnExecutor | None = None,
         telemetry: TelemetryStore | None = None,
+        on_progress: Callable[[str, str, str, ParsedStreamEvent], None] | None = None,
         cancel_event: threading.Event | None = None,
         on_process_start: Callable[[int], None] | None = None,
         on_process_exit: Callable[[int], None] | None = None,
@@ -274,6 +277,7 @@ class IndependentJudgeRunner:
         self.runner = runner
         self._turn_executor = turn_executor
         self.telemetry = telemetry or TelemetryStore(ws.telemetry_steps_jsonl, project_id=ws.root.name)
+        self._on_progress = on_progress
         self.ledger = UnitLedger(ws)
         self.guard = UpstreamGuard(ws)
         self.cancel_event = cancel_event
@@ -322,13 +326,21 @@ class IndependentJudgeRunner:
         else:
             assert runner is not None
             progress = TurnProgress(self.ws, unit, judge=True)
+            last_step = time.monotonic()
             record = self.telemetry.make_stream_callback(
                 unit=unit, role=role_key, model_id=route.provider.model_id,
                 hard_threshold=route.hard_threshold, physical_window=route.physical_window,
             )
 
             def on_event(event: ParsedStreamEvent) -> None:
+                nonlocal last_step
+                if event.kind == "model_step" and event.usage:
+                    now = time.monotonic()
+                    event.elapsed_s = max(0.001, now - last_step)
+                    last_step = now
                 record(event)
+                if self._on_progress:
+                    self._on_progress(unit, role_key, track_name, event)
                 progress.observe(event)
 
             turn = runner.run_turn(
@@ -432,6 +444,20 @@ class IndependentJudgeRunner:
                     futures = {name: pool.submit(run_track, name, prompt) for name, prompt in pending}
                     for name, future in futures.items():
                         by_track[name] = future.result()
+            # A single failed, read-only request can be retried without replaying other
+            # reviewers. Do not fan out more calls on a provider-wide outage or delay a repair.
+            failed = [(name, prompt) for name, prompt in pending if by_track[name][0] == "unavailable"]
+            if (len(failed) == 1 and not interrupted.is_set()
+                    and not any(row[0] == "verified_failure" for row in by_track.values())):
+                name, prompt = failed[0]
+                _, issues, message = by_track[name]
+                if (message == "Model request failed." and len(issues) == 1
+                        and issues[0].code == f"{name}_runtime_error"
+                        and not (self.cancel_event and self.cancel_event.is_set())):
+                    if self._on_progress:
+                        self._on_progress(unit, role_key, name, ParsedStreamEvent("judge_retry", "judge"))
+                    if not (self.cancel_event or threading.Event()).wait(2):
+                        by_track[name] = run_track(name, prompt)
             results = [by_track[name] for name, _ in tracks]
         finally:
             guard_report = self.guard.verify_and_restore(snap, read_only=True)

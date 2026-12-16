@@ -74,11 +74,13 @@ def _parse_iso_seconds(ts: str) -> float | None:
 
 
 def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
-    """Run the 3 automated red/yellow cache health detectors across ordered telemetry steps."""
+    """Check reported usage without treating a missing counter as a cache miss."""
     ordered = list(steps)
     alerts: list[CacheAlert] = []
 
     zero_streak_by_session: dict[str, int] = {}
+    one_token_streak: dict[str, tuple[int, int]] = {}
+    warned_sessions: set[str] = set()
     last_reported_step_by_session: dict[str, TelemetryStep] = {}
     pending_live_cut_baseline: dict[str, tuple[float, int]] = {}
 
@@ -91,14 +93,36 @@ def evaluate_cache_alerts(steps: Iterable[TelemetryStep]) -> list[CacheAlert]:
                 pending_live_cut_baseline[sid] = (prev_step.cache_hit_rate, step.step_index)
             continue
 
+        if step.event_kind in ("compact_hard", "compact_hard_failed", "resume"):
+            one_token_streak.pop(sid, None)
+            pending_live_cut_baseline.pop(sid, None)
+            last_reported_step_by_session.pop(sid, None)
+            zero_streak_by_session.pop(sid, None)
         if step.event_kind != "model_step":
             continue
 
         if step.cache_status != "reported" or step.cache_hit_rate is None:
+            one_token_streak.pop(sid, None)
             zero_streak_by_session.pop(sid, None)
             last_reported_step_by_session.pop(sid, None)
             pending_live_cut_baseline.pop(sid, None)
             continue
+
+        # Some relays report input - 1 for every request, including cold starts.
+        # Retain the raw usage and cost estimate, but flag this unlikely pattern once per session.
+        if step.input_tokens > 4096 and step.cache_read_tokens == step.input_tokens - 1 and not step.cache_write_tokens:
+            count, first_input = one_token_streak.get(sid, (0, step.input_tokens))
+            one_token_streak[sid] = (count + 1, first_input)
+            if count >= 4 and step.input_tokens != first_input and sid not in warned_sessions:
+                warned_sessions.add(sid)
+                alerts.append(CacheAlert(
+                    code="cache_counter_pattern", severity="yellow", unit=step.unit, timestamp=step.timestamp,
+                    session_id=step.session_id, step_index=step.step_index,
+                    message="连续多步输入长度变化，但未命中缓存的输入始终只有 1 token。请核对服务商回报，节省金额仅供估算。",
+                    details={"consecutive_steps": count + 1, "uncached_tokens": 1},
+                ))
+        else:
+            one_token_streak.pop(sid, None)
 
         # Alert 1 (red): >= 2 consecutive reported steps with cache_read==0 and input>4096 in same session.
         if step.cache_status == "reported" and step.cache_read_tokens == 0 and step.input_tokens > 4096:
@@ -262,6 +286,7 @@ def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
         "cache_status": cache_status,
         "weighted_hit_rate": weighted_rate,
         "health_lamp": _health_lamp(cache_status, weighted_rate),
+        "cache_reporting_suspect": False,
         "step_count": model_steps,
         "input_tokens": total_input,
         "uncached_input_tokens": total_uncached,
@@ -300,6 +325,12 @@ def build_cache_panel_payload(
         tier2[u] = _aggregate_bucket([s for s in all_steps if s.unit == u])
 
     alerts = evaluate_cache_alerts(filtered)
+    for alert in alerts:
+        if alert.code == "cache_counter_pattern":
+            for bucket in (tier1, tier2[alert.unit]):
+                bucket["cache_reporting_suspect"] = True
+                if bucket["health_lamp"] == "green":
+                    bucket["health_lamp"] = "yellow"
     return {
         "project_id": project_id,
         "unit_filter": unit_filter or "",
@@ -357,6 +388,7 @@ class TelemetryStore:
             "cache_saved_usd": t1["cache_saved_usd"],
             "live_cut_count": t1["live_cut_count"],
             "alert_count": len(panel["alerts"]),
+            "cache_reporting_suspect": t1.get("cache_reporting_suspect", False),
         }
         try:
             st = self.steps_file.stat()
@@ -373,6 +405,7 @@ class TelemetryStore:
                 "cache_status": "unknown",
                 "weighted_hit_rate": None,
                 "health_lamp": "gray",
+                "cache_reporting_suspect": False,
                 "cache_saved_usd": 0.0,
                 "live_cut_count": 0,
                 "alert_count": 0,
@@ -386,6 +419,7 @@ class TelemetryStore:
                     and cached.get("steps_size") == st.st_size
                     and cached.get("steps_mtime_ns") == st.st_mtime_ns
                     and isinstance(cached.get("badge"), dict)
+                    and "cache_reporting_suspect" in cached["badge"]
                 ):
                     return cached["badge"]
         except (OSError, ValueError):
@@ -523,6 +557,8 @@ class TelemetryStore:
                 session_id=event.session_id,
                 event_kind="model_step",
                 live_cut_skip_reason=event.live_cut_skip_reason,
+                live_cut_estimate_tokens=event.live_cut_estimate_tokens,
+                live_cut_provider_tokens=event.live_cut_provider_tokens,
                 input_tokens=inp,
                 output_tokens=out,
                 cache_read_tokens=cr,

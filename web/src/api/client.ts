@@ -70,6 +70,8 @@ export interface BackendModelProfileResponse {
 }
 
 export interface BackendWorkspaceMeta {
+  stage_durations?: Record<string, number>;
+  unit_states?: Record<string, BackendUnitCheckpoint>;
   project_id: string;
   name: string;
   contest: string;
@@ -134,11 +136,14 @@ export interface BackendDirBrowseResponse {
 export interface BackendWorkspaceLogsResponse {
   project_id: string;
   entries: Array<{ seq: number; timestamp: string; unit: string; level: string; tag: string; message: string }>;
-  by_unit: Record<string, Array<{ ts: string; text: string }>>;
+  by_unit: Record<string, Array<{ ts: string; text: string; seq?: number }>>;
   next_seq: number;
 }
 
 export interface BackendDocumentItem {
+  version?: string;
+  is_final?: boolean;
+  delivery_status?: string;
   rel_path: string;
   name: string;
   title: string;
@@ -201,6 +206,7 @@ export interface BackendFigureRecord {
 
 export interface BackendCacheTelemetry {
   tier1_global?: {
+    cache_reporting_suspect?: boolean;
     cache_status?: string;
     weighted_hit_rate?: number | null;
     health_lamp?: string;
@@ -318,7 +324,7 @@ export async function createWorkspace(params: {
 }
 
 export async function fetchWorkspaceDetail(projectId: string): Promise<BackendWorkspaceDetail> {
-  return requestJson<BackendWorkspaceDetail>(`/api/workspaces/${encodeURIComponent(projectId)}`);
+  return requestJson<BackendWorkspaceDetail>(`/api/workspaces/${encodeURIComponent(projectId)}?summary_only=true`);
 }
 
 export async function deleteWorkspace(
@@ -386,7 +392,7 @@ export async function fetchFigureTemplates(): Promise<BackendFigureTemplate[]> {
 
 export async function fetchCacheTelemetry(projectId: string): Promise<BackendCacheTelemetry> {
   return requestJson<BackendCacheTelemetry>(
-    `/api/telemetry/cache?project_id=${encodeURIComponent(projectId)}`,
+    `/api/telemetry/cache?project_id=${encodeURIComponent(projectId)}&summary_only=true`,
   );
 }
 
@@ -573,9 +579,9 @@ export async function revealFileLocation(params: {
   );
 }
 
-export async function fetchWorkspaceLogs(projectId: string, limit = 400): Promise<BackendWorkspaceLogsResponse> {
+export async function fetchWorkspaceLogs(projectId: string, limit = 400, afterSeq = 0): Promise<BackendWorkspaceLogsResponse> {
   return requestJson<BackendWorkspaceLogsResponse>(
-    `/api/workspaces/${encodeURIComponent(projectId)}/logs?limit=${limit}`,
+    `/api/workspaces/${encodeURIComponent(projectId)}/logs?limit=${limit}&after_seq=${afterSeq}`,
   );
 }
 
@@ -583,6 +589,18 @@ export async function fetchWorkspaceDocuments(projectId: string): Promise<Backen
   return requestJson<BackendWorkspaceDocumentsResponse>(
     `/api/workspaces/${encodeURIComponent(projectId)}/documents`,
   );
+}
+
+export interface WorkspaceVersions {
+  documents: string;
+  figures: string;
+  workflow: string;
+  logs: string;
+  telemetry: string;
+}
+
+export function fetchWorkspaceVersions(projectId: string): Promise<WorkspaceVersions> {
+  return requestJson("/api/workspaces/" + encodeURIComponent(projectId) + "/versions", { cache: "no-store" });
 }
 
 export async function fetchWorkspaceDocumentContent(
@@ -597,11 +615,12 @@ export async function fetchWorkspaceDocumentContent(
 export function workspaceDocumentRawUrl(
   projectId: string,
   relPath: string,
-  options: { entry?: string; inline?: boolean } = {},
+  options: { entry?: string; inline?: boolean; version?: string } = {},
 ): string {
   const params = new URLSearchParams();
   params.set("path", relPath);
   if (options.entry) params.set("entry", options.entry);
+  if (options.version) params.set("v", options.version);
   params.set("inline", options.inline === false ? "false" : "true");
   return `/api/workspaces/${encodeURIComponent(projectId)}/documents/raw?${params.toString()}`;
 }

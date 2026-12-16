@@ -34,7 +34,7 @@ export function useTextSelection() {
 
       const sel = window.getSelection();
       const txt = sel ? sel.toString().trim() : "";
-      if (txt.length < 2 || !sel || sel.rangeCount === 0) {
+      if (txt.length < 2 || !sel || sel.rangeCount === 0 || !surface.contains(sel.anchorNode) || !surface.contains(sel.focusNode)) {
         setSelectionPill(null);
         return;
       }
@@ -46,11 +46,19 @@ export function useTextSelection() {
       let loc = "";
       let sectionId: string | null = null;
 
-      if (docKind === "file") {
-        const full = surface.textContent || "";
-        const idx = full.indexOf(txt.slice(0, 24));
-        if (idx >= 0) {
-          const startLine = full.slice(0, idx).split("\n").length;
+      const page = target.closest("[data-doc-page]")?.getAttribute("data-doc-page");
+      if (page) {
+        loc = "第 " + page + " 页";
+      } else if (docKind === "markdown") {
+        loc = "选中文本";
+      } else if (docKind === "file") {
+        const range = sel.getRangeAt(0);
+        const pre = target.closest("pre") || surface;
+        if (pre.contains(range.startContainer)) {
+          const before = document.createRange();
+          before.selectNodeContents(pre);
+          before.setEnd(range.startContainer, range.startOffset);
+          const startLine = before.toString().split("\n").length;
           const endLine = startLine + txt.split("\n").length - 1;
           loc = startLine === endLine ? `L${startLine}` : `L${startLine}-L${endLine}`;
         }
@@ -75,8 +83,13 @@ export function useTextSelection() {
       });
     };
 
+    const dismiss = () => setSelectionPill(null);
     document.addEventListener("mouseup", onMouseUp);
-    return () => document.removeEventListener("mouseup", onMouseUp);
+    document.addEventListener("scroll", dismiss, true);
+    return () => {
+      document.removeEventListener("mouseup", onMouseUp);
+      document.removeEventListener("scroll", dismiss, true);
+    };
   }, []);
 
   return { selectionPill, clearSelectionPill: () => setSelectionPill(null) };

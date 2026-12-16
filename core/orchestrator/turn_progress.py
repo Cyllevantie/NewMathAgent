@@ -9,18 +9,13 @@ from pathlib import Path
 from typing import Any
 
 from core.orchestrator.checkpoints import hash_files, review_source, unit_files
+from core.contracts.tool_names import action_name
 from core.runner.stream_parser import ParsedStreamEvent
 from core.runner.zcode_runner import RepeatedToolLoop
 from core.workspace.paths import WorkspacePaths
 
 def canonical_tool_name(tool: str) -> str:
-    """Normalize namespaced MCP tool names (mcp__server__mcp_tool) to their action token."""
-    raw = str(tool or "").strip()
-    if raw.startswith("mcp__") and "__" in raw[5:]:
-        raw = raw.rsplit("__", 1)[-1]
-    if raw.startswith("mcp_"):
-        raw = raw[4:]
-    return raw
+    return action_name(tool or "")
 
 
 WINDOW = 64

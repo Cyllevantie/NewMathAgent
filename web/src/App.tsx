@@ -1,5 +1,6 @@
 /* Root Studio application shell integrating sidebar, main view router, floating windows, modals, and drag/selection hooks. */
 
+import { useState } from "react";
 import { ConfirmModal } from "./components/common/ConfirmModal";
 import { DirPickerModal } from "./components/common/DirPickerModal";
 import { DragGhost } from "./components/common/DragGhost";
@@ -23,6 +24,7 @@ function StudioShell() {
   const { view, sidebarWidth, setSidebarWidth, openTextRevise } = useStudio();
   const dragGhost = useDragController();
   const { selectionPill, clearSelectionPill } = useTextSelection();
+  const [collapsed, setCollapsed] = useState(false);
 
   const sidebarSplitter = useSplitterResize({
     currentWidth: sidebarWidth,
@@ -42,13 +44,14 @@ function StudioShell() {
   return (
     <>
       <div className="app-shell">
-        <Sidebar />
-        <div
+        {collapsed ? <button className="sidebar-expand" onClick={() => setCollapsed(false)} aria-label="展开侧边栏" title="展开侧边栏">☰</button> :
+          <Sidebar collapse={() => setCollapsed(true)} />}
+        {!collapsed && <div
           className={`pane-splitter${sidebarSplitter.dragging ? " dragging" : ""}`}
           title="拖动调整侧栏宽度，双击重置"
           onPointerDown={sidebarSplitter.onPointerDown}
           onDoubleClick={sidebarSplitter.onDoubleClick}
-        />
+        />}
         <main className="main-area">
           <ErrorBoundary label="主视图">{activeView}</ErrorBoundary>
         </main>

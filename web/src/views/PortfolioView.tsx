@@ -6,7 +6,7 @@ import { useStudio } from "../state/StudioContext";
 const FILTERS = [
   { id: "all", label: "全部" },
   { id: "running", label: "运行中" },
-  { id: "paused", label: "等待确认" },
+  { id: "paused", label: "已暂停" },
   { id: "completed", label: "已完成" },
 ];
 
@@ -55,7 +55,7 @@ export function PortfolioContent() {
 
       <div className="portfolio-grid">
         {filtered.map((w) => {
-          const st = statusInfo(w.status);
+          const st = statusInfo(w.status, w.unitStates?.[w.currentStage]?.status);
           return (
             <div
               key={w.id}

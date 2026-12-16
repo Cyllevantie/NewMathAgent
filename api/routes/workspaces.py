@@ -20,6 +20,7 @@ from core.context.digest import load_unit_digest
 from core.context.telemetry import TelemetryStore, build_cache_panel_payload
 from core.contracts.schemas import ConfirmMode, DecisionsLedger, WorkspaceCategory
 from core.contracts.state_io import CorruptStateFileError, load_validated_json
+from core.orchestrator.ledger import UnitLedger
 from core.workspace.manager import (
     UploadedFile,
     WorkspaceManager,
@@ -76,6 +77,12 @@ def list_workspaces(
     for meta in metas:
         entry = meta.model_dump(mode="json")
         entry["telemetry_summary"] = _telemetry_badge(manager, meta.project_id)
+        try:
+            ledger = UnitLedger(manager.workspace_paths(meta.project_id))
+            entry["stage_durations"] = ledger.stage_durations()
+            entry["unit_states"] = {u: {"status": cp.status} for u, cp in ledger.load().units.items()}
+        except CorruptStateFileError:
+            entry["degraded"] = True
         items.append(entry)
     if not query and not contest:
         for corrupt in manager.list_corrupt_workspaces():
@@ -232,7 +239,7 @@ async def import_workspace_zip(
 
 
 @router.get("/api/workspaces/{project_id}")
-def get_workspace_detail(project_id: str, request: Request) -> dict[str, Any]:
+def get_workspace_detail(project_id: str, request: Request, summary_only: bool = False) -> dict[str, Any]:
     """Return workspace metadata, raw-data lock verification, unit digests, and telemetry summary."""
     manager = _manager(request)
     try:
@@ -266,6 +273,10 @@ def get_workspace_detail(project_id: str, request: Request) -> dict[str, Any]:
     except (FileNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=404, detail=f"Workspace not found: {project_id}") from exc
     meta = manager.derive_effective_meta(meta, ws)
+    if summary_only:
+        # Live panel refreshes use /documents for digests. Full raw-data checks
+        # remain on the regular detail endpoint and before pipeline execution.
+        return {"workspace": meta.model_dump(mode="json"), "deliverables_dir": str(ws.deliverables_dir.resolve())}
     integrity = manager.verify_raw_data_integrity(project_id)
     digests = {u: load_unit_digest(ws, u) for u in ("U1", "U2", "U3", "U4", "U5")}
     decisions: dict[str, Any] = {"entries": []}
@@ -340,8 +351,11 @@ def list_workspace_artifacts(project_id: str, request: Request) -> dict[str, Any
 
     grouped: dict[str, list[dict[str, Any]]] = {f: [] for f in folders}
     items = list(iter_workspace_artifacts(ws))
+    status = UnitLedger(ws).get("U5").status
     for item in items:
         folder = str(item.get("folder") or "其他")
+        if folder == "论文":
+            item.update(delivery_status=status, is_final=status == "passed")
         grouped.setdefault(folder, []).append(item)
 
     return {

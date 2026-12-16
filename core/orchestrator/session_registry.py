@@ -14,6 +14,7 @@ from core.runner.zcode_runner import clone_session_home
 from core.workspace.locks import workspace_lock_for
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json
+from lib.utils.safe_walk import windows_long_path
 
 
 class SessionRegistry:
@@ -191,7 +192,7 @@ class SessionRegistry:
             dropped = existing.pop(0)
             old_dir = Path(str(dropped.get("home_dir") or ""))
             if old_dir.is_dir() and self.ws.turn_checkpoints_dir.resolve() in old_dir.resolve().parents:
-                shutil.rmtree(old_dir, ignore_errors=True)
+                shutil.rmtree(windows_long_path(old_dir), ignore_errors=True)
         index[unit_key] = existing
         self._save_turn_checkpoints(index)
         return record

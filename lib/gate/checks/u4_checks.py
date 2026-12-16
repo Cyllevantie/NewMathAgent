@@ -471,17 +471,22 @@ def check_latex_includes(root: Path) -> int:
     issues: list[str] = []
     if inc_path.is_file():
         text = inc_path.read_text(encoding="utf-8-sig", errors="replace")
+        registered = {(root / row[key]).resolve() for row in entries for key in ("pdf_path", "png_path")
+                      if isinstance(row.get(key), str) and row[key]}
+        text = re.sub(r"(?<!\\)%.*", "", text)
         refs = _INCLUDEGRAPHICS_RE.findall(text)
         if not refs:
             issues.append("figures/latex_includes.tex 未包含任何 \\includegraphics 引用")
         for ref in refs:
             cand = ref.strip()
-            found = any(
-                (base / cand).is_file() or (base / f"{cand}.pdf").is_file()
-                for base in (root, root / "figures", root / "paper", root / "paper" / "figures")
-            )
-            if not found:
+            found = next((path.resolve()
+                          for base in (root, root / "figures", root / "paper", root / "paper" / "figures")
+                          for path in (base / cand, base / f"{cand}.pdf", base / f"{cand}.png")
+                          if path.is_file()), None)
+            if found is None:
                 issues.append(f"latex_includes.tex 引用的图件不存在: {cand}")
+            elif found not in registered:
+                issues.append(f"latex_includes.tex 引用的图件未在 figures/registry.json 登记: {cand}")
 
     for entry in entries:
         pdf_rel = str(entry.get("pdf_path") or "")

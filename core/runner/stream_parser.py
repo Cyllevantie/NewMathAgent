@@ -5,13 +5,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from core.contracts.tool_names import normalize_tool_names
+
 
 _LIVE_CUT_SKIP_REASONS = (
     "below_min_tokens", "above_stop_line", "no_eligible_span", "not_shorter",
     "not_worthwhile", "shadow_capacity", "shadow_backup_failed", "checkpoint_failed",
     "pin_anchors_unavailable", "invalid_estimate", "not_tool_boundary", "unbalanced_tools",
     "cooldown", "insufficient_growth", "low_gain", "rewrite_cost", "rewrite_budget",
-    "cache_prefix", "repeat_gain", "protected_failure",
+    "cache_prefix", "repeat_gain", "protected_failure", "cache_backoff",
 )
 
 
@@ -30,6 +32,8 @@ class ParsedStreamEvent:
     compact_kind: str | None = None
     compact_payload: dict[str, Any] = field(default_factory=dict)
     live_cut_skip_reason: str = ""
+    live_cut_estimate_tokens: int = 0
+    live_cut_provider_tokens: int = 0
     tool_name: str = ""
     error_message: str = ""
     rapid_refill: bool = False
@@ -99,6 +103,14 @@ def parse_stream_event(obj: dict[str, Any]) -> ParsedStreamEvent | None:
     session_id = str(obj.get("sessionId") or payload.get("sessionId") or "")
 
     if raw_type == "session.updated":
+        network = payload.get("type")
+        if network in ("model_request_started", "model_retry_scheduled", "model_stream_stalled"):
+            # Keep progress independent of billing and never copy headers into the run log.
+            fields = {k: payload[k] for k in ("attempt", "nextAttempt", "delayMs", "statusCode")
+                      if type(payload.get(k)) is int and payload[k] >= 0}
+            return ParsedStreamEvent(kind=network, raw_type=raw_type, session_id=session_id, raw=fields)
+        if network in ("model_request_failed", "model_request_completed"):
+            return None
         if (
             payload.get("status") == "failed" and payload.get("display") == "separator"
             and "compactReason" in payload and isinstance(payload.get("preCompactTokenCount"), int)
@@ -133,6 +145,10 @@ def parse_stream_event(obj: dict[str, Any]) -> ParsedStreamEvent | None:
             ctx_window = int(cw) if isinstance(cw, (int, float)) and int(cw) > 0 else None
             ctx_used = usage_norm.get("input_tokens")
             skip_reason = payload.get("liveCutSkipReason")
+            decision = payload.get("liveCutDecision")
+            decision = decision if isinstance(decision, dict) else {}
+            estimate = decision.get("estimateTokens")
+            provider = decision.get("providerTokens")
             return ParsedStreamEvent(
                 kind="model_step",
                 raw_type=raw_type,
@@ -142,6 +158,8 @@ def parse_stream_event(obj: dict[str, Any]) -> ParsedStreamEvent | None:
                 context_used=ctx_used,
                 context_window=ctx_window,
                 live_cut_skip_reason=skip_reason if skip_reason in _LIVE_CUT_SKIP_REASONS else "",
+                live_cut_estimate_tokens=estimate if type(estimate) is int and estimate > 0 else 0,
+                live_cut_provider_tokens=provider if type(provider) is int and provider > 0 else 0,
                 raw=obj,
             )
         return None
@@ -206,7 +224,7 @@ def parse_stream_event(obj: dict[str, Any]) -> ParsedStreamEvent | None:
         return None
 
     if raw_type == "tool.updated":
-        tool_name = str(payload.get("toolName") or "")
+        tool_name = normalize_tool_names(str(payload.get("toolName") or ""))
         err = payload.get("error") if isinstance(payload.get("error"), dict) else {}
         return ParsedStreamEvent(
             kind="tool",

@@ -48,7 +48,10 @@ export function effortShort(id?: EffortLevel | string | null): string {
   return lv ? lv.short : id || "标准";
 }
 
-export function statusInfo(status: WorkStatus): { text: string; cls: string; lamp: string } {
+export function statusInfo(status: WorkStatus, state?: string): { text: string; cls: string; lamp: string } {
+  if (status !== "running" && state === "unavailable") return { text: "检查未完成", cls: "badge-yellow", lamp: "lamp-yellow" };
+  if (status !== "running" && state === "cancelled") return { text: "已停止", cls: "badge-gray", lamp: "lamp-gray" };
+  if (status !== "running" && state === "pending") return { text: "待执行", cls: "badge-gray", lamp: "lamp-gray" };
   if (status === "completed") return { text: "已完成", cls: "badge-green", lamp: "lamp-green" };
   if (status === "paused") return { text: "等待确认", cls: "badge-yellow", lamp: "lamp-yellow" };
   if (status === "running") return { text: "运行中", cls: "badge-brand", lamp: "lamp-blue" };

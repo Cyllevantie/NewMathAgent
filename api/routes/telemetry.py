@@ -17,9 +17,13 @@ def get_cache_telemetry(
     request: Request,
     project_id: str = Query(..., min_length=1),
     unit: str | None = Query(default=None),
+    summary_only: bool = Query(default=False),
 ) -> dict[str, Any]:
     """Return 3-tier global, per-unit, and step-curve cache telemetry plus automated alerts."""
     _, ws, _ = require_workspace(request, project_id)
     store = TelemetryStore(ws.telemetry_steps_jsonl, project_id=project_id)
     steps = store.read_all()
-    return build_cache_panel_payload(steps, project_id=project_id, unit_filter=unit)
+    panel = build_cache_panel_payload(steps, project_id=project_id, unit_filter=unit)
+    if summary_only:
+        panel.pop("tier3_steps", None)
+    return panel

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import string
@@ -19,9 +21,11 @@ from core.context.digest import load_unit_digest
 from core.context.run_log import RunLogStore
 from core.context.telemetry import TelemetryStore
 from core.contracts.app_paths import AppPaths
+from core.contracts.tool_names import normalize_tool_names
 from core.contracts.schemas import AppSettings
 from core.contracts.state_io import load_validated_json, save_validated_json
 from core.patch.versions import VersionStore
+from core.orchestrator.ledger import UnitLedger
 from core.workspace.manager import WorkspaceManager, mirror_deliverables_to_output_dir
 from core.workspace.paths import WorkspacePathViolationError, WorkspacePaths
 from lib.utils.safe_walk import walk_files
@@ -73,6 +77,27 @@ def _is_within_any(target: Path, allowed_roots: list[Path]) -> bool:
         if resolved == r or r in resolved.parents:
             return True
     return False
+
+
+def _model_scripts(ws: WorkspacePaths) -> set[str]:
+    """U2 probes can live in work/code alongside the later U3 solver scripts."""
+    scripts: set[str] = set()
+    for name, field in (("MODEL_PROBES.json", "source_scripts"), ("U2_DIGEST.json", "artifact_paths")):
+        try:
+            path = ws.ensure_within_dir(ws.reports_dir / name, ws.reports_dir)
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError, WorkspacePathViolationError):
+            continue
+        entries = data.get(field) if isinstance(data, dict) else None
+        if not isinstance(entries, list):
+            continue
+        for value in entries:
+            if not isinstance(value, str):
+                continue
+            rel = value.replace("\\", "/").removeprefix("./").removeprefix("work/")
+            if rel.startswith("code/"):
+                scripts.add("work/" + rel)
+    return scripts
 
 
 def classify_doc_unit(rel_posix: str) -> str:
@@ -530,6 +555,10 @@ def read_workspace_logs(project_id: str, ws: WorkspacePaths, *, after_seq: int =
     """Return structured execution logs from run.log.jsonl (or telemetry fallback), grouped by stage U1..U5."""
     store = RunLogStore(ws.run_log_jsonl)
     entries, next_seq = store.read(after_seq=after_seq, limit=0)
+    for row in entries:
+        for field in ("tag", "message"):
+            if isinstance(row.get(field), str):
+                row[field] = normalize_tool_names(row[field])
 
     if not entries and after_seq == 0 and ws.telemetry_steps_jsonl.is_file():
         steps = TelemetryStore(ws.telemetry_steps_jsonl, project_id=project_id).read_all()
@@ -558,13 +587,13 @@ def read_workspace_logs(project_id: str, ws: WorkspacePaths, *, after_seq: int =
             )
         next_seq = len(entries)
 
-    by_unit: dict[str, list[dict[str, str]]] = {u: [] for u in ("U1", "U2", "U3", "U4", "U5")}
+    by_unit: dict[str, list[dict[str, Any]]] = {u: [] for u in ("U1", "U2", "U3", "U4", "U5")}
     for e in entries:
         u = str(e.get("unit") or "U1").upper()
         if u not in by_unit:
             u = "U1"
         ts_raw = str(e.get("timestamp") or "")
-        by_unit[u].append({"ts": ts_raw, "text": str(e.get("message") or "")})
+        by_unit[u].append({"ts": ts_raw, "text": str(e.get("message") or ""), "seq": int(e.get("seq", 0))})
     for u in by_unit:
         if len(by_unit[u]) > 1000:
             by_unit[u] = by_unit[u][-1000:]
@@ -573,9 +602,36 @@ def read_workspace_logs(project_id: str, ws: WorkspacePaths, *, after_seq: int =
     return {"project_id": project_id, "entries": entries, "by_unit": by_unit, "next_seq": next_seq}
 
 
+def workspace_versions(ws: WorkspacePaths) -> dict[str, str]:
+    """Inspect metadata only. Never hash large uploads or enumerate private runner homes."""
+    def version(*roots: Path) -> str:
+        digest = hashlib.blake2s(digest_size=12)
+        for root in roots:
+            files = walk_files(root) if root.is_dir() else [(root, root.name)]
+            for path, _ in files:
+                try:
+                    st = path.stat()
+                except OSError:
+                    continue
+                name = path.relative_to(ws.root).as_posix()
+                digest.update(f"{name}\0{st.st_size}:{st.st_mtime_ns}:{st.st_ino}\n".encode("utf-8"))
+        return digest.hexdigest()
+
+    return {
+        "documents": version(ws.reports_dir, ws.code_dir, ws.paper_dir, ws.deliverables_dir),
+        "figures": version(ws.figures_dir),
+        "workflow": version(ws.project_json, ws.unit_ledger_json, ws.run_lock_file, ws.decisions_json,
+                            ws.chat_history_jsonl, ws.chat_epoch_json, *sorted(ws.versions_dir.glob("*/manifest.json"))),
+        "logs": version(ws.run_log_jsonl) if ws.run_log_jsonl.is_file() else version(ws.telemetry_steps_jsonl),
+        "telemetry": version(ws.telemetry_steps_jsonl),
+    }
+
+
 def list_documents_payload(project_id: str, ws: WorkspacePaths) -> dict[str, Any]:
     """List workspace reports, code, and deliverables plus parsed stage_docs previews."""
     docs: list[dict[str, Any]] = []
+    model_scripts = _model_scripts(ws)
+    u5_status = UnitLedger(ws).get("U5").status
     scan_roots = [
         (ws.reports_dir, "report"),
         (ws.paper_dir, "paper"),
@@ -606,7 +662,11 @@ def list_documents_payload(project_id: str, ws: WorkspacePaths) -> dict[str, Any
                 st = safe_path.stat()
             except OSError:
                 continue
-            unit = classify_doc_unit(rel)
+            paper_delivery = safe_path.is_relative_to(ws.deliverable_paper_dir)
+            unit = "U5" if paper_delivery else "U2" if rel in model_scripts else classify_doc_unit(rel)
+            kind = classify_file_kind(safe_path.name, rel, source=source)
+            if paper_delivery and u5_status != "passed":
+                kind = "论文草稿（未通过终验）"
             docs.append(
                 {
                     "rel_path": rel,
@@ -614,13 +674,15 @@ def list_documents_payload(project_id: str, ws: WorkspacePaths) -> dict[str, Any
                     "title": extract_md_title(safe_path),
                     "unit": unit,
                     "stage": UNIT_LABELS.get(unit, "阶段 5"),
-                    "kind": classify_file_kind(safe_path.name, rel, source=source),
+                    "kind": kind,
+                    **({"delivery_status": u5_status, "is_final": u5_status == "passed"} if paper_delivery else {}),
                     "source": source,
                     "ext": ext,
                     "preview_kind": classify_preview_kind(ext),
                     "readable_text": ext in READABLE_TEXT_EXTS and st.st_size <= DOC_MAX_BYTES,
                     "size_bytes": st.st_size,
                     "mtime": datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).isoformat(),
+                    "version": f"{st.st_mtime_ns:x}-{st.st_size:x}-{st.st_ino:x}",
                 }
             )
 

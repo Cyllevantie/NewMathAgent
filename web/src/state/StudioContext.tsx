@@ -926,7 +926,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       }
       backendOnlineRef.current = true;
       const created = workspaceMetaToWorkItem(meta);
-      setWorks((prev) => [created, ...prev.filter((w) => !w.isDemo)]);
+      setWorks((prev) => [created, ...prev.filter((w) => !w.isDemo && w.id !== created.id)]);
       setActiveWorkId(created.id);
       setDraftUploads([]);
       setNewWorkName("");

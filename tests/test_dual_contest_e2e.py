@@ -188,30 +188,7 @@ def _judge(ws, unit):
     return json.dumps({"status": "PASS" if ok else "FAIL", "issues": [] if ok else [{"code": "bad_contract"}]})
 
 
-@pytest.mark.parametrize("contest", ["cumcm", "mcm"])
-def test_dual_contest_e2e(tmp_path: Path, contest):
-    if not shutil.which("xelatex"):
-        pytest.skip("XeLaTeX is needed for real template compilation")
-    mgr = WorkspaceManager(AppPaths(root=tmp_path))
-    quote = "Q1: Minimize daily dispatch cost. Q2: Measure the cost of a one-unit increase."
-    meta = mgr.create_workspace(name="Dispatch", contest=contest, u1_confirm_mode="auto", uploaded_files=[
-        UploadedFile(relative_path="problem.txt", content=quote.encode()),
-        UploadedFile(relative_path="orders.csv", content=b"demand,price\n12,10\n"),
-    ])
-    ws = mgr.workspace_paths(meta.project_id)
-    observed = []
-    tracks = []
-
-    def inspect_gate(workspace, unit, **kwargs):
-        gate = run_mechanical_gate(workspace, unit, **kwargs)
-        observed.extend(row["name"] for row in gate.rows)
-        if not gate.passed:
-            for row in gate.rows:
-                if row["five_state"] in {"needs_input", "fail", "unavailable"}:
-                    print(row["name"], row["reason"], row["stdout"], row["stderr"])
-            pytest.fail(f"{unit} {kwargs.get('phase')}: {gate.requires_action}")
-        return gate
-
+def _offline_turns(ws, meta, contest, quote, tracks):
     def execute(**kw):
         unit, role = kw["unit"], kw["role_key"]
         text = unit
@@ -240,6 +217,34 @@ def test_dual_contest_e2e(tmp_path: Path, contest):
             _paper(ws, contest)
         return TurnResult(0, "fixture_" + unit, ws.tmp_dir / unit, "custom", text, 0.05)
 
+    return execute
+
+
+@pytest.mark.parametrize("contest", ["cumcm", "mcm"])
+def test_dual_contest_e2e(tmp_path: Path, contest):
+    if not shutil.which("xelatex"):
+        pytest.skip("XeLaTeX is needed for real template compilation")
+    mgr = WorkspaceManager(AppPaths(root=tmp_path))
+    quote = "Q1: Minimize daily dispatch cost. Q2: Measure the cost of a one-unit increase."
+    meta = mgr.create_workspace(name="Dispatch", contest=contest, u1_confirm_mode="auto", uploaded_files=[
+        UploadedFile(relative_path="problem.txt", content=quote.encode()),
+        UploadedFile(relative_path="orders.csv", content=b"demand,price\n12,10\n"),
+    ])
+    ws = mgr.workspace_paths(meta.project_id)
+    observed = []
+    tracks = []
+
+    def inspect_gate(workspace, unit, **kwargs):
+        gate = run_mechanical_gate(workspace, unit, **kwargs)
+        observed.extend(row["name"] for row in gate.rows)
+        if not gate.passed:
+            for row in gate.rows:
+                if row["five_state"] in {"needs_input", "fail", "unavailable"}:
+                    print(row["name"], row["reason"], row["stdout"], row["stderr"])
+            pytest.fail(f"{unit} {kwargs.get('phase')}: {gate.requires_action}")
+        return gate
+
+    execute = _offline_turns(ws, meta, contest, quote, tracks)
     engine = OrchestratorEngine(ws, ModelProfile(), "", turn_executor=execute, gate_runner=inspect_gate)
     outcomes = engine.run_pipeline(confirm_mode="auto")
     assert [outcome.status for outcome in outcomes] == ["passed"] * 5, [x.message for x in outcomes]

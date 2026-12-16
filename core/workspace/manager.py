@@ -34,23 +34,10 @@ from core.contracts.schemas import (
 from core.contracts.state_io import backup_corrupt_file
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_text
-from lib.utils.safe_walk import walk_files
+from lib.utils.safe_walk import walk_files, windows_long_path
 from lib.utils.upload_guard import MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, UploadRejected, plan_inbox
 
 logger = logging.getLogger(__name__)
-
-
-def _windows_long_path(path: Path | str) -> str:
-    """Return a Windows extended-length path so deep subtrees can be deleted reliably."""
-    target = str(path)
-    if os.name != "nt":
-        return target
-    absolute = os.path.abspath(target)
-    if absolute.startswith("\\\\?\\"):
-        return absolute
-    if absolute.startswith("\\\\"):
-        return "\\\\?\\UNC\\" + absolute[2:]
-    return "\\\\?\\" + absolute
 
 
 def _repair_tree_permissions(path: str) -> list[tuple[str, BaseException]]:
@@ -82,7 +69,7 @@ def _repair_tree_permissions(path: str) -> list[tuple[str, BaseException]]:
 
 def _rmtree_force(root: Path) -> None:
     """Delete a tree with bounded permission and long-path recovery; raises after retries."""
-    target = _windows_long_path(root)
+    target = windows_long_path(root)
     last_exc: BaseException | None = None
     for _attempt in range(4):
         stage_errors: list[tuple[str, BaseException]] = []

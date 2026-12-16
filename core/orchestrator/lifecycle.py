@@ -27,6 +27,7 @@ from core.runner.zcode_runner import TurnResult
 from lib import publication
 from lib.gate.checks.u4_checks import pending_figure_reviews
 from lib.publication import layout_review
+from lib.validators.latex_references import reference_error
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +49,7 @@ class UnitExecutionHost(Protocol):
     def _check_cancelled(self) -> None: ...
     def _emit(self, event_type: str, payload: dict[str, Any]) -> None: ...
     def _compute_input_hash(self, unit: UnitId, scope: list[str] | None, instruction: str = "") -> str: ...
+    def _input_fingerprints(self, unit: UnitId, scope: list[str] | None, instruction: str = "") -> tuple[str, str]: ...
     def _protected_paths(self, unit: UnitId, locked_paths: Iterable[str]) -> list[str]: ...
     def _load_skill_text(self, unit: UnitId) -> str: ...
     def _load_contest_guide(self, unit: UnitId) -> str: ...
@@ -89,7 +91,7 @@ class UnitExecution:
         self.instruction = instruction
         self.skip_ai = skip_ai
         self.result = UnitExecutionResult(unit=unit, status="running")
-        self.input_hash = engine._compute_input_hash(unit, scope, instruction)
+        self.input_hash, self.evidence_hash = engine._input_fingerprints(unit, scope, instruction)
         self._closing_attempted = False
 
     def run(self, force: bool, locked_paths: Iterable[str]) -> UnitExecutionResult:
@@ -103,6 +105,11 @@ class UnitExecution:
                      and cp.output_hash == checkpoints.output_hash(self.ws, unit)
                      and (self.skip_ai or unit not in ("U2", "U3", "U5")
                           or cp.judge_verdict in ("pass", "advisory")))
+        if completed and unit == "U3":
+            try:
+                checkpoints.signed_u3_digest(self.ws)
+            except ValueError:
+                completed = False
         if completed:
             if unit in ("U1", "U2") and (cp.status == "paused_confirm"
                                          or self.confirm_mode == "manual" and not cp.confirm_approved):
@@ -132,7 +139,8 @@ class UnitExecution:
         self.result.repair_rounds = cp.repair_rounds if resume else 0
         e._run_id = uuid.uuid4().hex
         self._review_id = cp.review_id if resume and cp.review_id else e._run_id
-        e.ledger.update(unit, status="running", input_hash=self.input_hash, output_hash="", notes="",
+        e.ledger.update(unit, status="running", input_hash=self.input_hash, evidence_hash=self.evidence_hash,
+                        output_hash="", notes="",
                         repair_rounds=self.result.repair_rounds, confirm_approved=False, confirmation_input_hash="",
                         gate_verdict="", judge_verdict=cp.judge_verdict if resume else "",
                         review_id=self._review_id, final_check_hash=cp.final_check_hash if recheck else "",
@@ -143,6 +151,9 @@ class UnitExecution:
             self.snapshot = e.guard.prepare_unit(unit, protected_work_paths=e._protected_paths(unit, locked_paths))
             try:
                 e._check_cancelled()
+                if unit in ("U4", "U5"):
+                    # A downstream writer is forbidden to fix an invalid upstream signature.
+                    checkpoints.signed_u3_digest(self.ws)
                 refresh_pin_anchors(self.ws, scope_allowlist=self.scope)
                 e._check_cancelled()
                 if recheck:
@@ -344,12 +355,19 @@ class UnitExecution:
                 self.result.status = "unavailable"
                 raise RuntimeError(f"{decision.gate_name} 只读评审发生写入，已还原现场，需重新评审。")
             if decision.status == "unavailable":
-                self.result.status = "unavailable"
                 if decision.track_statuses:
                     pending = [k for k, v in decision.track_statuses.items() if v == "unavailable"]
                     failed = [i.code for i in decision.issues if decision.track_statuses.get(i.track) == "verified_failure"]
                     self._review_log("评审未完成，保留当前产物和分轨结论。待补评：" + "、".join(pending)
                                      + ("。已确认：" + "、".join(failed[:5]) if failed else ""))
+                    # A missing verdict or a closed model request can be rechecked on revised files.
+                    # Retain the explicit continuation boundary on local I/O, auth or guard failures.
+                    interrupted = any(i.track in pending and i.code.endswith("_runtime_error")
+                                      and i.description != "Model request failed." for i in decision.issues)
+                    if failed and not interrupted and self.confirm_mode == "auto" and attempt <= MAX_ALLOWED_ROUNDS:
+                        self._review_log("先返修已确认的问题，修订后重新评审全部相关轨道。")
+                        return verdict_to_repair_ticket(decision, target_unit=self.unit)
+                self.result.status = "unavailable"
                 raise RuntimeError(decision.summary or f"{decision.gate_name} 未完成评审")
             if decision.status == "verified_failure":
                 return verdict_to_repair_ticket(decision, target_unit=self.unit)
@@ -457,6 +475,7 @@ class UnitExecution:
                 self._produce_artifact(
                     self.ws.data_freeze_json, "U3:robustness",
                     "Run robustness and sensitivity checks and sign reports/DATA_FREEZE.json. "
+                    "Finish reports/U3_DIGEST.json before signing. Do not edit signed files afterwards. "
                     "Return after signing. Do not rerun the full solve audit.",
                 )
             else:
@@ -472,6 +491,10 @@ class UnitExecution:
                 self.engine.ledger.update(unit, final_check_hash=self._final_snapshot(self._review_id))
         self.engine._check_cancelled()
         if unit == "U5":
+            unresolved = reference_error(self.ws.paper_dir)
+            if unresolved:
+                self.engine.ledger.update(unit, final_check_hash="")
+                raise ValueError(unresolved)
             checkpoint = self.engine.ledger.get(unit)
             if not recheck or not checkpoint.layout_prepared:
                 try:

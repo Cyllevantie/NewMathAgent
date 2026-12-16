@@ -8,7 +8,7 @@ import { useStudio } from "../../state/StudioContext";
 import type { NavItemId } from "../../types/studio";
 import { ThemePopover } from "./ThemePopover";
 
-export function Sidebar() {
+export function Sidebar({ collapse }: { collapse: () => void }) {
   const {
     view,
     setView,
@@ -101,6 +101,8 @@ export function Sidebar() {
           <div className="brand-name">MathAgent Studio</div>
           <div className="brand-sub">数模研究协作台</div>
         </div>
+        <button type="button" className="btn icon-btn-xs" style={{ marginLeft: "auto" }}
+          onClick={collapse} aria-label="收起侧边栏" title="收起侧边栏">«</button>
       </div>
 
       <nav className="nav-group" ref={navGroupRef}>

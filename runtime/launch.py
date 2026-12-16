@@ -162,11 +162,21 @@ def _find_web_package_manager() -> tuple[str, list[str], list[str]] | None:
     return None
 
 
+def _web_build_needed(web: Path) -> bool:
+    index = web / "dist" / "index.html"
+    if not index.is_file():
+        return True
+    built = index.stat().st_mtime_ns
+    inputs = [web / name for name in ("package.json", "pnpm-lock.yaml", "vite.config.ts", "index.html", "tsconfig.json")]
+    inputs.extend((web / "src").rglob("*"))
+    return any(path.is_file() and path.stat().st_mtime_ns > built for path in inputs)
+
+
 def _ensure_web_dist(app_root: Path, *, force_rebuild: bool = False) -> tuple[bool, str]:
-    """Install dependencies if absent and build web/dist when index.html is missing or forced."""
+    """Build missing or stale assets, installing new direct dependencies on upgrades."""
     web_dir = app_root / "web"
     index_html = web_dir / "dist" / "index.html"
-    if index_html.is_file() and not force_rebuild:
+    if not force_rebuild and not _web_build_needed(web_dir):
         return True, "already_built"
     if not (web_dir / "package.json").is_file():
         return False, "未找到 web/package.json"
@@ -179,8 +189,13 @@ def _ensure_web_dist(app_root: Path, *, force_rebuild: bool = False) -> tuple[bo
     action_label = "重新构建" if force_rebuild else "首次自动构建"
     print(f"[前端] 正在使用 {pm_name} {action_label}前端静态产物 (web/dist)...")
 
-    if not (web_dir / "node_modules").is_dir():
-        print(f"[前端] 未检测到 web/node_modules，正在执行 {pm_name} install...")
+    modules = web_dir / "node_modules"
+    manifest = json.loads((web_dir / "package.json").read_text(encoding="utf-8-sig"))
+    deps = {**manifest.get("dependencies", {}), **manifest.get("devDependencies", {})}
+    if not modules.is_dir() or any(not (modules / name / "package.json").is_file() for name in deps):
+        print(f"[前端] 检测到缺少依赖，正在执行 {pm_name} install...")
+        if pm_name == "pnpm" and (web_dir / "pnpm-lock.yaml").is_file():
+            install_cmd = [*install_cmd, "--frozen-lockfile"]
         try:
             proc_install = subprocess.run(install_cmd, cwd=str(web_dir), check=False, timeout=300)
         except Exception as exc:
@@ -260,8 +275,7 @@ def main(argv: list[str] | None = None) -> int:
     url = _format_http_url(args.host, port)
 
     built_web_ok = False
-    web_index = APP_ROOT / "web" / "dist" / "index.html"
-    if not args.check_only and not args.no_auto_build and (args.rebuild_web or not web_index.is_file()):
+    if not args.check_only and not args.no_auto_build and (args.rebuild_web or _web_build_needed(APP_ROOT / "web")):
         built_web_ok, build_detail = _ensure_web_dist(APP_ROOT, force_rebuild=args.rebuild_web)
         if not built_web_ok:
             print(f"[WARN] 前端自动构建失败：{build_detail}")

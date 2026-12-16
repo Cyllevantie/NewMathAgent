@@ -10,6 +10,7 @@ from typing import Iterable
 from core.contracts.schemas import DecisionsLedger
 from core.workspace.citation_versions import intake_digest
 from core.workspace.paths import WorkspacePaths
+from lib.validators.check_data_freeze import SECTIONS
 
 UNIT_ORDER = ("U1", "U2", "U3", "U4", "U5")
 _OUTPUTS = {
@@ -37,6 +38,30 @@ _REQUIRED = {
 def required_outputs(unit: str) -> tuple[str, ...]:
     """List essential work artifacts that must exist for checkpoint reuse."""
     return _REQUIRED[unit]
+
+
+def signed_u3_digest(ws: WorkspacePaths) -> bool:
+    """A digest included in the freeze must remain byte-identical, even across finalization."""
+    if not ws.data_freeze_json.is_file():
+        return False
+    try:
+        data = json.loads(ws.data_freeze_json.read_text(encoding="utf-8-sig"))
+    except ValueError as exc:
+        raise ValueError("U3 的 DATA_FREEZE.json 损坏，请重新核验并冻结。") from exc
+    path = ws.unit_digest_json("U3")
+    target = path.resolve()
+    pinned = False
+    for section in SECTIONS:
+        records = data.get(section) if isinstance(data, dict) else None
+        if not isinstance(records, dict):
+            continue
+        for name, expected in records.items():
+            if (ws.work_dir / name).resolve() != target:
+                continue
+            if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != str(expected).lower():
+                raise ValueError("U3 冻结清单与 reports/U3_DIGEST.json 不一致，请从 U3 重新核验并冻结。")
+            pinned = True
+    return pinned
 
 
 def can_resume_review(ws: WorkspacePaths, unit: str, review_hash: str) -> bool:
@@ -105,7 +130,12 @@ def files_under(roots: Iterable[Path]) -> Iterable[Path]:
 
 def hash_files(ws: WorkspacePaths, paths: Iterable[Path], parameters: dict, *, intake_view: bool = False) -> str:
     """Include relative filenames and per-file digests so renames invalidate the checkpoint."""
-    hasher = hashlib.sha256(json.dumps(parameters, sort_keys=True).encode())
+    return _fingerprints(ws, paths, [parameters], intake_view=intake_view)[0]
+
+
+def _fingerprints(ws: WorkspacePaths, paths: Iterable[Path], variants: list[dict], *, intake_view: bool) -> list[str]:
+    """Compute related fingerprints with one read of each potentially large input."""
+    hashers = [hashlib.sha256(json.dumps(params, sort_keys=True).encode()) for params in variants]
     for path in sorted(set(paths)):
         digest = hashlib.sha256()
         with path.open("rb") as stream:
@@ -116,9 +146,10 @@ def hash_files(ws: WorkspacePaths, paths: Iterable[Path], parameters: dict, *, i
             content = intake_digest(ws, content)
             if content is None:
                 continue  # The original intake had no literature file.
-        hasher.update(path.relative_to(ws.root).as_posix().encode() + b"\0")
-        hasher.update(content)
-    return hasher.hexdigest()
+        block = path.relative_to(ws.root).as_posix().encode() + b"\0" + content
+        for hasher in hashers:
+            hasher.update(block)
+    return [h.hexdigest() for h in hashers]
 
 
 def unit_files(ws: WorkspacePaths, unit: str) -> list[Path]:
@@ -162,6 +193,11 @@ def output_hash(ws: WorkspacePaths, unit: str) -> str:
 
 def input_hash(ws: WorkspacePaths, unit: str, decisions: DecisionsLedger, **parameters) -> str:
     """Bind input to immutable uploads, relevant decisions and preceding unit outputs."""
+    return input_fingerprints(ws, unit, decisions, **parameters)[0]
+
+
+def input_fingerprints(ws: WorkspacePaths, unit: str, decisions: DecisionsLedger, **parameters) -> tuple[str, str]:
+    """Distinguish a prompt-only upgrade from changed evidence on downstream continuation."""
     prior = UNIT_ORDER[:UNIT_ORDER.index(unit)]
     paths = list(files_under([ws.deliverable_raw_data_dir]))
     for prev in prior:
@@ -172,4 +208,7 @@ def input_hash(ws: WorkspacePaths, unit: str, decisions: DecisionsLedger, **para
     parameters["decisions"] = [
         d.model_dump(mode="json") for d in decisions.entries if d.unit in (*prior, unit)
     ]
-    return hash_files(ws, paths, {"unit": unit, **parameters}, intake_view=unit in ("U2", "U3", "U4"))
+    full = {"unit": unit, **parameters}
+    evidence = {k: v for k, v in full.items() if k != "skill"}
+    complete, material = _fingerprints(ws, paths, [full, evidence], intake_view=unit in ("U2", "U3", "U4"))
+    return complete, material

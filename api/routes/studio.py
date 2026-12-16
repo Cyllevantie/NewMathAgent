@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import mimetypes
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from api.deps import app_paths, require_workspace, workspace_manager
@@ -20,6 +21,7 @@ from api.services.studio_service import (
     browse_dirs_payload,
     get_settings_payload,
     list_documents_payload,
+    workspace_versions,
     list_revisions_payload,
     read_document_content,
     read_workspace_logs,
@@ -92,6 +94,13 @@ def get_workspace_logs(
     return read_workspace_logs(project_id, ws, after_seq=after_seq, limit=limit)
 
 
+@router.get("/api/workspaces/{project_id}/versions")
+def get_workspace_versions(project_id: str, request: Request) -> dict[str, str]:
+    """Cheap change detector for local writes, missed SSE events and reconnects."""
+    _, ws, _ = require_workspace(request, project_id)
+    return workspace_versions(ws)
+
+
 @router.get("/api/workspaces/{project_id}/documents")
 def list_workspace_documents(project_id: str, request: Request) -> dict[str, Any]:
     """List reports, code, and deliverables across work/ and 产物/, plus parsed stage_docs previews."""
@@ -117,7 +126,7 @@ def get_workspace_document_raw(
     path: str = Query(..., min_length=1),
     entry: str = Query(default=""),
     inline: bool = Query(default=True),
-) -> FileResponse:
+) -> Response:
     """Serve any workspace file inside work/ or 产物/, optionally one entry inside a zip."""
     from api.services.file_preview_service import read_archive_entry
 
@@ -126,12 +135,12 @@ def get_workspace_document_raw(
     if entry:
         raw, info = read_archive_entry(ws, path, entry)
         media_type, _ = mimetypes.guess_type(info.filename)
-        return FileResponse(
-            path=None,
+        disposition = "inline" if inline else "attachment"
+        filename = quote(entry.replace("\\", "/").split("/")[-1], safe="")
+        return Response(
             content=raw,
             media_type=media_type or "application/octet-stream",
-            filename=info.filename.split("/")[-1],
-            content_disposition_type="inline" if inline else "attachment",
+            headers={"Content-Disposition": f"{disposition}; filename*=utf-8''{filename}", "Cache-Control": "no-store"},
         )
     media_type, _ = mimetypes.guess_type(target.name)
     return FileResponse(

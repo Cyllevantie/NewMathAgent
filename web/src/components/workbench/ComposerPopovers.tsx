@@ -170,10 +170,11 @@ export function CachePopover({ anchorEl, onClose }: PopoverProps) {
             <div style={{ fontSize: 19, fontWeight: 700, color: "var(--green)" }}>{activeWork.cache.hitRate}%</div>
           </div>
           <div style={{ padding: 9, borderRadius: "var(--radius-sm)", background: "var(--brand-soft)", border: "1px solid var(--brand-border)" }}>
-            <div className="muted" style={{ fontSize: 11 }}>节省重复开销</div>
-            <div style={{ fontSize: 19, fontWeight: 700, color: "var(--brand)" }}>约 {activeWork.cache.savedPct}%</div>
+            <div className="muted" style={{ fontSize: 11 }}>估算节省开销</div>
+            <div style={{ fontSize: 19, fontWeight: 700, color: "var(--brand)" }}>{activeWork.cache.suspect ? "待核对" : "约 " + activeWork.cache.savedPct + "%"}</div>
           </div>
         </div>
+        {activeWork.cache.suspect && <div role="status">服务商连续多步回报仅 1 个未缓存 token，命中率及费用估算需核对。</div>}
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
             <span>上下文占用</span>

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import socket
 import threading
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -230,6 +231,13 @@ def _sse_tool(tool_id: str, tool_name: str, tool_input: dict[str, Any]) -> bytes
     return "".join(f"event: {ev}\ndata: {json.dumps(data)}\n\n" for ev, data in events).encode("utf-8")
 
 
+def test_mock_provider_port_is_exclusive():
+    with local_http_server(BaseHTTPRequestHandler) as server, socket.socket() as other:
+        other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        with pytest.raises(OSError):
+            other.bind(server.server_address)
+
+
 class _MockAnthropic:
     def __init__(self, fn: Callable[[int, dict[str, Any]], bytes]) -> None:
         self.fn = fn
@@ -281,13 +289,12 @@ def test_real_zcode_mounts_u1_to_u5_exact_mcp_allowlists_and_u4_png_loop(tmp_pat
 
     runner = ZCodeRunner()
     for unit in ("U1", "U2", "U3", "U4", "U5"):
-        expected = set(UNIT_TOOL_ALLOWLIST[unit])
+        expected = {f"mcp_nma_{unit}_{name.removeprefix('mcp_')}" for name in UNIT_TOOL_ALLOWLIST[unit]}
         observed_mcp_tools: list[str] = []
 
         def responder(step: int, body: dict[str, Any], u: str = unit) -> bytes:
             tools = [str(t.get("name") or "") for t in (body.get("tools") or [])]
-            prefix = f"mcp__nma_{u.lower()}__"
-            mcp_names = [t[len(prefix) :] for t in tools if t.startswith(prefix)]
+            mcp_names = [t for t in tools if t.startswith("mcp_")]
             if step == 0:
                 observed_mcp_tools.extend(mcp_names)
                 if u == "U4":

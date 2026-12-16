@@ -19,6 +19,7 @@ from core.mcp_bridge.protocol import ToolSpec, image_and_json_result, json_resul
 from core.mcp_bridge.server import MCPBridgeContext
 from lib.gate.checks import cjk_quotes
 from lib.validators import measure_layout
+from lib.validators.latex_references import reference_warnings
 
 _ERROR_LINE_RE = re.compile(r"^!\s+.*|^l\.\d+\s+.*", re.MULTILINE)
 _OVERFULL_RE = re.compile(r"Overfull \\hbox \(([0-9.]+)pt too wide\)")
@@ -184,10 +185,12 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
 
     pdf_path = tex_path.with_suffix(".pdf")
     log_path = tex_path.with_suffix(".log")
-    before_pdf, before_log = stamp(pdf_path), stamp(log_path)
-    last_stdout = ""
+    before_pdf = stamp(pdf_path)
+    log_text = ""
     last_rc = 0
-    for _ in range(runs):
+    unresolved: list[str] = []
+    for attempt in range(1, 4):
+        previous_pdf, previous_log = stamp(pdf_path), stamp(log_path)
         try:
             proc = subprocess.run(
                 [xelatex, "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", tex_path.name],
@@ -200,10 +203,14 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
                 timeout=120,
             )
             last_rc = proc.returncode
-            last_stdout = proc.stdout + "\n" + proc.stderr
+            log_text = proc.stdout + "\n" + proc.stderr
+            if log_path.is_file() and stamp(log_path) != previous_log:
+                log_text = log_path.read_text(encoding="utf-8", errors="replace")
+            unresolved = reference_warnings(log_text)
             built = stamp(pdf_path)
-            if last_rc or not built or built == before_pdf or not built[2]:
-                # A second pass is for resolving references after a successful build.
+            if last_rc or not built or built == previous_pdf or not built[2]:
+                break
+            if attempt >= runs and not unresolved:
                 break
         except PermissionError as exc:
             return {
@@ -214,15 +221,14 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
         except subprocess.TimeoutExpired:
             return {"ok": False, "error": "xelatex timed out after 120s."}
 
-    log_text = last_stdout
-    if log_path.is_file() and stamp(log_path) != before_log:
-        log_text = log_path.read_text(encoding="utf-8", errors="replace")
     diagnostics = _parse_latex_log(log_text)
 
     current = stamp(pdf_path)
-    produced = last_rc == 0 and current is not None and current != before_pdf and current[2] > 0
+    produced = last_rc == 0 and current is not None and current not in (before_pdf, previous_pdf) and current[2] > 0
     if last_rc == 0 and not produced:
         diagnostics["error"] = "XeLaTeX did not produce an updated, non-empty PDF."
+    elif unresolved:
+        diagnostics["error"] = "引用仍未解析，请检查标签、引用键和参考文献。" + "、".join(unresolved[:12])
     page_count = 0
     layout_metrics: dict[str, Any] = {}
     if produced:
@@ -255,7 +261,9 @@ def handle_compile_tex(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str,
 
     drift = _compute_layout_drift_diff(paper_dir, snap_dir)
     return {
-        "ok": produced,
+        "ok": produced and not unresolved,
+        "runs_completed": attempt,
+        "unresolved_references": unresolved[:30],
         "returncode": last_rc,
         "pdf_path": pdf_path.relative_to(ctx.ws.root).as_posix() if produced else "",
         "page_count": page_count,

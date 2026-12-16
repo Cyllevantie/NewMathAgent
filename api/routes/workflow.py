@@ -5,10 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 import mimetypes
-import os
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
+from uuid import uuid4
 
 import pymupdf
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -39,7 +39,7 @@ def _render_pdf_preview(ws: Any, source: Path) -> Path:
             cache_path = _preview_cache_path(ws, source)
             if cache_path.is_file() and cache_path.stat().st_size > 0:
                 return cache_path
-            tmp = cache_path.with_name(f".tmp_{cache_path.stem}_{os.getpid()}.png")
+            tmp = cache_path.with_name(f".tmp_{uuid4().hex}.png")
             try:
                 doc[0].get_pixmap(dpi=_PREVIEW_DPI).save(str(tmp))
                 tmp.replace(cache_path)
@@ -363,53 +363,69 @@ def list_workspace_figures(project_id: str, request: Request) -> dict[str, Any]:
     """List workspace figures from registry and work/figures/ with preview URLs."""
     _, ws, _ = require_workspace(request, project_id)
 
-    registry_map: dict[str, dict[str, Any]] = {}
+    registered: dict[str, dict[str, Any]] = {}
     if ws.figures_registry_json.is_file():
         try:
-            loaded = json.loads(ws.figures_registry_json.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict) and isinstance(loaded.get("figures"), dict):
-                registry_map = {str(k): v for k, v in loaded["figures"].items() if isinstance(v, dict)}
+            loaded = json.loads(ws.figures_registry_json.read_text(encoding="utf-8-sig"))
+            records = loaded.get("figures") if isinstance(loaded, dict) else None
+            if isinstance(records, list):
+                registered = {str(rec["fig_id"]): rec for rec in records if isinstance(rec, dict) and rec.get("fig_id")}
+            elif isinstance(records, dict):
+                registered = {str(fid): rec for fid, rec in records.items() if isinstance(rec, dict)}
         except (OSError, ValueError):
             pass
 
+    # A PDF and its raster preview are one figure. Include standalone rasters as soon
+    # as they appear, and omit stale registry entries when their last file disappears.
     discovered: dict[str, dict[str, Any]] = {}
+    candidates: dict[str, dict[str, str]] = {}
     if ws.figures_dir.is_dir():
-        for pdf in sorted(ws.figures_dir.glob("*.pdf")):
-            fid = pdf.stem
-            png = pdf.with_suffix(".png")
-            rel_pdf = pdf.relative_to(ws.root).as_posix()
-            rel_png = png.relative_to(ws.root).as_posix() if png.is_file() else rel_pdf
-            discovered[fid] = {
-                "fig_id": fid,
-                "pdf_path": rel_pdf,
-                "png_path": rel_png,
-                "preview_url": f"/api/workspaces/{project_id}/figures/preview?path={quote(rel_pdf, safe='')}",
-            }
+        for file in sorted(ws.figures_dir.iterdir()):
+            ext = file.suffix.lower()
+            # Underscore-prefixed inputs such as _src_p1.png are private drawing
+            # assets. An explicit registry path still takes precedence below.
+            if ext not in {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".svg"} or file.name.startswith((".", "_")):
+                continue
+            key = "pdf_path" if ext == ".pdf" else "png_path"
+            candidates.setdefault(file.stem, {})[key] = file.relative_to(ws.root).as_posix()
 
-    for fid, rec in registry_map.items():
-        base = discovered.get(fid, {"fig_id": fid})
-        merged = {**base, **rec}
-        candidate_pdf = str(merged.get("pdf_path") or "")
-        candidate_png = str(merged.get("png_path") or "")
-        try:
-            pdf_exists = bool(candidate_pdf) and (ws.root / candidate_pdf).is_file()
-            png_exists = bool(candidate_png) and (ws.root / candidate_png).is_file()
-        except OSError:
-            pdf_exists = png_exists = False
-        if pdf_exists:
-            preview_rel = candidate_pdf
-        elif png_exists and not candidate_pdf:
-            preview_rel = candidate_png
-        else:
-            preview_rel = candidate_pdf or candidate_png
-        else_ok = bool(preview_rel) and (ws.root / preview_rel).is_file()
-        merged["preview_url"] = (
-            f"/api/workspaces/{project_id}/figures/preview?path={quote(preview_rel, safe='')}"
-            if else_ok
-            else ""
-        )
-        discovered[fid] = merged
-
+    claimed: set[str] = set()
+    for fid in dict.fromkeys([*registered, *candidates]):
+        rec = registered.get(fid, {})
+        files: dict[str, str] = {}
+        stamps: list[str] = []
+        for key in ("pdf_path", "png_path"):
+            for value in (rec.get(key), candidates.get(fid, {}).get(key)):
+                if not value:
+                    continue
+                rel = str(value).replace("\\", "/")
+                if rel.startswith("figures/"):
+                    rel = "work/" + rel
+                try:
+                    path = ws.ensure_within_workspace(rel)
+                    if not path.is_relative_to(ws.figures_dir) or not path.is_file():
+                        continue
+                    st = path.stat()
+                    if not st.st_size:
+                        continue
+                    files[key] = path.relative_to(ws.root).as_posix()
+                    stamps.append(f"{st.st_mtime_ns:x}-{st.st_size:x}-{st.st_ino:x}")
+                    break
+                except (OSError, WorkspacePathViolationError):
+                    continue
+        if not files or (fid not in registered and claimed.intersection(files.values())):
+            continue
+        claimed.update(files.values())
+        preview = files.get("pdf_path") or files["png_path"]
+        # Historical and in-progress workspaces can have assets before registration.
+        # Show their actual state without inventing a caption or changing the registry.
+        title = str(rec.get("title") or "").strip() or ("建模技术路线图" if fid == "fig_roadmap" else Path(preview).name)
+        discovered[fid] = {
+            **rec, "fig_id": fid, "pdf_path": files.get("pdf_path", ""), "png_path": files.get("png_path", ""),
+            "registered": fid in registered, "title": title,
+            "caption": rec.get("caption") or ("尚未登记图注" if fid in registered else "尚未登记到配图清单"),
+            "preview_url": f"/api/workspaces/{project_id}/figures/preview?path={quote(preview, safe='')}&v={'.'.join(stamps)}",
+        }
     items = sorted(discovered.values(), key=lambda x: str(x.get("fig_id") or ""))
     return {"project_id": project_id, "count": len(items), "figures": items}
 

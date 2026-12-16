@@ -86,6 +86,7 @@ export interface AtlasTemplate {
 }
 
 export interface StageLogEntry {
+  seq?: number;
   ts: string;
   text: string;
 }
@@ -104,6 +105,7 @@ export interface StageDoc {
 }
 
 export interface WorkCacheMetrics {
+  suspect?: boolean;
   hitRate: number;
   savedPct: number;
   contextPct: number;
@@ -144,6 +146,7 @@ export interface FigureItem {
 }
 
 export interface FileItem {
+  version?: string;
   id: string;
   name: string;
   kind: string;
@@ -330,6 +333,7 @@ export type ChatMessage =
   | ProposalChatMessage;
 
 export interface WorkItem {
+  unitStates?: Partial<Record<StageId, { status: string; notes?: string }>>;
   id: string;
   name: string;
   contestId: string;

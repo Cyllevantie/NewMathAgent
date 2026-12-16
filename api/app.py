@@ -37,6 +37,16 @@ from core.runner.doctor import REQUIRED_PY_PACKAGES, run_doctor
 _READINESS_PY_PACKAGES: tuple[str, ...] = REQUIRED_PY_PACKAGES
 
 
+class _WebAssets(StaticFiles):
+    """Windows may register .mjs as text/plain, which browsers reject for PDF.js workers."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if path.lower().endswith((".mjs", ".js")) and response.status_code in (200, 206):
+            response.headers["Content-Type"] = "text/javascript; charset=utf-8"
+        return response
+
+
 def _evaluate_readiness(paths: AppPaths) -> dict[str, Any]:
     """Check runtime readiness: ZCode bundle/CLI, Node executable, and core Python dependencies."""
     zcode_ok = False
@@ -239,7 +249,7 @@ def create_app(
     dist_dir = paths.web_dist_dir
     assets_dir = dist_dir / "assets"
     if assets_dir.is_dir():
-        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="web_assets")
+        app.mount("/assets", _WebAssets(directory=str(assets_dir)), name="web_assets")
 
     index_html = dist_dir / "index.html"
 

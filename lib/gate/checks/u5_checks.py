@@ -16,6 +16,7 @@ from lib.publication import layout_review
 from lib.utils.receipt_ledger import receipt_ledger_issues
 from lib.validators import implementation_contract
 from lib.validators.derivation_evidence import derivation_hashes, derivation_issues
+from lib.validators.latex_references import reference_error
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _CITE_RE = re.compile(r"\\cite[a-zA-Z]*(?:\[[^\]]*\])?\{([^}]+)\}")
@@ -336,7 +337,16 @@ def check_layout_drift_diff(root: Path) -> int:
     return _emit("layout_drift_diff", "PASS", [])
 
 
+def check_references(root: Path) -> int:
+    paper = root / "paper"
+    if not (paper / "main.log").is_file():
+        return _emit("latex_references", "NEEDS_INPUT", ["缺少 paper/main.log，请重新编译论文"])
+    error = reference_error(paper)
+    return _emit("latex_references", "FAIL" if error else "PASS", [error] if error else [])
+
+
 _HANDLERS = {
+    "latex_references": check_references,
     "en_coverage_ai_report": check_en_coverage_ai_report,
     "impl_contract_mathproof": check_impl_contract_mathproof,
     "receipt_ledger": check_receipt_ledger,

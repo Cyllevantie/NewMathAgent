@@ -16,6 +16,7 @@ from mcp.server.lowlevel import Server
 from mcp.server.stdio import stdio_server
 
 from core.contracts.app_paths import AppPaths
+from core.contracts.tool_names import normalize_tool_names, public_tool_name
 from core.mcp_bridge.protocol import MAX_TOOLS_PER_UNIT, UNIT_TOOL_ALLOWLIST, ToolSpec, json_result
 from core.mcp_bridge.read_memo import ReadMemo
 from core.workspace.paths import WorkspacePaths
@@ -113,6 +114,7 @@ class MCPBridgeServer:
         if missing:
             raise RuntimeError(f"The following allowlisted MCP tools are not registered: {missing}")
         self._active_tools = {name: catalog[name] for name in self.allowlist}
+        self._public_keys = {public_tool_name(self.unit, name): name for name in self.allowlist}
         self.ctx = MCPBridgeContext(unit=self.unit, workspace_root=workspace_root, app_paths=app_paths)
         self._read_pool = ThreadPoolExecutor(max_workers=READ_POOL_WORKERS, thread_name_prefix="mcp-ro")
         self._memo_lock = threading.Lock()
@@ -131,13 +133,13 @@ class MCPBridgeServer:
     @property
     def active_tool_names(self) -> list[str]:
         """Return the ordered list of exposed tool names for this unit."""
-        return list(self._active_tools.keys())
+        return list(self._public_keys)
 
     async def _handle_list_tools(
         self, _ctx: Any, _params: Any
     ) -> types.ListToolsResult:
         return types.ListToolsResult(
-            tools=[spec.to_mcp_tool() for spec in self._active_tools.values()]
+            tools=[spec.to_mcp_tool(self.unit) for spec in self._active_tools.values()]
         )
 
     async def _handle_call_tool(
@@ -149,12 +151,14 @@ class MCPBridgeServer:
 
     async def dispatch_tool(self, name: str, arguments: dict[str, Any]) -> types.CallToolResult:
         """Execute an allowlisted tool on the read pool or serialized write lock."""
-        spec = self._active_tools.get(name)
+        key = self._public_keys.get(normalize_tool_names(name), name)
+        spec = self._active_tools.get(key)
         if spec is None:
             return json_result(
                 {"ok": False, "error": f"Tool '{name}' is not allowlisted for unit '{self.unit}'."},
                 is_error=True,
             )
+        public_name = public_tool_name(self.unit, spec.name)
         memo_key = ""
         if spec.name in _DEDUPE_TOOL_NAMES or spec.name in _FILE_MEMO_TOOLS:
             memo_key = spec.name + ":" + json.dumps(arguments, ensure_ascii=False, sort_keys=True, default=str)
@@ -163,7 +167,7 @@ class MCPBridgeServer:
             with self._memo_lock:
                 cached = self._result_memo.get(memo_key)
             if cached is not None:
-                logger.info("MCP duplicate call served from memo: %s", spec.name)
+                logger.info("MCP duplicate call served from memo: %s", public_name)
                 return cached
 
         def _invoke() -> types.CallToolResult:
@@ -175,9 +179,9 @@ class MCPBridgeServer:
                 else:
                     raw = spec.handler(self.ctx, arguments)
             except Exception as exc:
-                logger.exception("MCP tool %s failed for unit %s", spec.name, self.unit)
+                logger.exception("MCP tool %s failed for unit %s", public_name, self.unit)
                 return json_result(
-                    {"ok": False, "tool": spec.name, "error": f"{exc.__class__.__name__}: {exc}"},
+                    {"ok": False, "tool": public_name, "error": f"{exc.__class__.__name__}: {exc}"},
                     is_error=True,
                 )
             if isinstance(raw, types.CallToolResult):
@@ -286,5 +290,7 @@ def build_zcode_mcp_entry(
             "env": {"PYTHONUTF8": "1"},
             "enabled": True,
             "alwaysLoad": True,
+            # Up to three 120s XeLaTeX passes, or a multi-page vision review.
+            **({"timeoutMs": 420_000} if normalized_unit in ("U4", "U5") else {}),
         }
     }

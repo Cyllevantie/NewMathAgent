@@ -89,7 +89,7 @@ $ver = & node.exe (Join-Path $RuntimeStage "zcode-nma.cjs") --version
 if ($LASTEXITCODE -ne 0) { throw "zcode-nma.cjs --version smoke check failed" }
 $env:NMA_SMOKE_APP_ROOT = $RuntimeStageRoot
 try {
-    & (Join-Path $RepoRoot ".venv\Scripts\python.exe") -m pytest -q (Join-Path $RepoRoot "tests\test_zcode_runtime_smoke.py") (Join-Path $RepoRoot "tests\test_math_live_cli.py")
+    & (Join-Path $RepoRoot ".venv\Scripts\python.exe") -m pytest -q (Join-Path $RepoRoot "tests\test_zcode_runtime_smoke.py") (Join-Path $RepoRoot "tests\test_math_live_cli.py") (Join-Path $RepoRoot "tests\test_capture_runtime.py")
     if ($LASTEXITCODE -ne 0) { throw "Embedded runtime integration smoke failed" }
 } finally {
     Remove-Item Env:\NMA_SMOKE_APP_ROOT -ErrorAction SilentlyContinue

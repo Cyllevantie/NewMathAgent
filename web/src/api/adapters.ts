@@ -538,7 +538,7 @@ export function workspaceMetaToWorkItem(
   revsResp?: BackendWorkspaceRevisionsResponse | null,
 ): WorkItem {
   const contest = DEFAULT_CONTESTS.find((c) => c.id === meta.contest.toLowerCase());
-  const units = statusResp?.units || {};
+  const units = statusResp?.units || meta.unit_states || {};
   const pausedUnit = STAGE_ORDER.find((u) => units[u]?.status === "paused_confirm") || null;
   const runningUnit = STAGE_ORDER.find((u) => units[u]?.status === "running") || null;
   const passedUnits = STAGE_ORDER.filter((u) => units[u]?.status === "passed");
@@ -554,8 +554,8 @@ export function workspaceMetaToWorkItem(
     (meta.current_unit && STAGE_ORDER.includes(meta.current_unit) ? meta.current_unit : "U1");
 
   let workStatus: WorkStatus = meta.status;
-  if (statusResp) {
-    if (statusResp.running || runningUnit) workStatus = "running";
+  if (statusResp || meta.unit_states) {
+    if (statusResp?.running || runningUnit) workStatus = "running";
     else if (passedUnits.length === STAGE_ORDER.length) workStatus = "completed";
     else if (units[currentStage]?.status === "failed") workStatus = "failed";
     else if (interruptedUnit || passedUnits.length > 0) workStatus = "paused";
@@ -571,7 +571,7 @@ export function workspaceMetaToWorkItem(
 
   const stageDocs = {} as Record<StageId, StageDoc>;
   const stageLogs = {} as Record<StageId, StageLogEntry[]>;
-  const rawDurations = statusResp?.stage_durations || {};
+  const rawDurations = statusResp?.stage_durations || meta.stage_durations || {};
   const stageDurations: Record<StageId, number> = {
     U1: Number(rawDurations.U1 || 0),
     U2: Number(rawDurations.U2 || 0),
@@ -607,7 +607,7 @@ export function workspaceMetaToWorkItem(
       };
     }
     stageLogs[s.id] = logsResp?.by_unit?.[s.id]
-      ? logsResp.by_unit[s.id].map((l) => ({ ts: fmtLocalClock(l.ts), text: l.text }))
+      ? logsResp.by_unit[s.id].map((l) => ({ ts: fmtLocalClock(l.ts), text: l.text, seq: l.seq }))
       : [];
   }
 
@@ -618,7 +618,7 @@ export function workspaceMetaToWorkItem(
     file: f.png_path || f.pdf_path || `work/figures/${f.fig_id}.png`,
     stage: f.stage || "阶段 4",
     section: f.section || "论文配图",
-    format: f.pdf_path ? "PDF / PNG · 300 DPI" : "PNG · 300 DPI",
+    format: [f.pdf_path && "PDF", f.png_path?.split(".").pop()?.toUpperCase()].filter(Boolean).join(" / ") || "—",
     size: "—",
     title: f.title || f.fig_id,
     tplId: f.template_id || "roadmap-pipeline",
@@ -628,9 +628,10 @@ export function workspaceMetaToWorkItem(
   }));
 
   const mappedFiles: FileItem[] =
-    docsResp && docsResp.documents.length > 0
-      ? docsResp.documents.map((d, idx) => ({
-          id: `doc-${idx}-${d.rel_path}`,
+    docsResp
+      ? docsResp.documents.map((d) => ({
+          id: "doc-" + d.rel_path,
+          version: d.version || d.mtime,
           name: d.rel_path,
           kind: d.kind || classifyArtifactKind(d.name, d.source),
           size: fmtBytes(d.size_bytes),
@@ -643,12 +644,13 @@ export function workspaceMetaToWorkItem(
           sourceKind: d.source,
           sizeBytes: d.size_bytes,
         }))
-      : artifacts.map((a, idx) => {
+      : artifacts.map((a) => {
           const rel = a.relative_path || a.path || a.name;
           const extMatch = /\.([a-z0-9]+)$/i.exec(a.name);
           const ext = extMatch ? `.${extMatch[1].toLowerCase()}` : "";
           return {
-            id: `art-${idx}-${rel}`,
+            id: "doc-" + (rel.startsWith("产物/") ? rel : "产物/" + rel),
+            version: a.mtime,
             name: rel,
             kind: classifyArtifactKind(a.name, a.folder),
             size: fmtBytes(a.size_bytes),
@@ -686,7 +688,7 @@ export function workspaceMetaToWorkItem(
       : [
           {
             ts: (meta.updated_at || "").slice(11, 19) || "就绪",
-            text: `已载入工作区 ${meta.project_id}（产出文件 ${mappedFiles.length} 份，配图 ${mappedFigures.length} 张）`,
+            text: units[currentStage]?.notes?.trim() || `已载入工作区 ${meta.project_id}`,
           },
         ];
 
@@ -699,9 +701,11 @@ export function workspaceMetaToWorkItem(
           ? "全部 5 个阶段已完成交付"
           : workStatus === "running"
             ? `正在运行阶段 ${curIdx + 1}（${STAGES[curIdx].title}）`
-            : units[currentStage]?.status === "unavailable"
-              ? stageLabel(currentStage) + "检查未完成，可继续推进"
-              : `当前阶段 ${curIdx + 1}（${STAGES[curIdx].title}）`,
+            : workStatus === "failed" ? stageLabel(currentStage) + "执行失败"
+            : units[currentStage]?.status === "unavailable" ? stageLabel(currentStage) + "检查未完成，可继续推进"
+            : units[currentStage]?.status === "cancelled" ? stageLabel(currentStage) + "已停止"
+            : units[currentStage]?.status === "paused_confirm" ? stageLabel(currentStage) + "等待确认"
+            : `当前阶段 ${curIdx + 1}（${STAGES[curIdx].title}）`,
       open: workStatus === "running" || !(chatHist?.history?.length),
       live: workStatus === "running",
       logs: stepLogs,
@@ -744,6 +748,7 @@ export function workspaceMetaToWorkItem(
     contestId: meta.contest,
     contestLabel: contest?.short || meta.contest.toUpperCase(),
     status: workStatus,
+    unitStates: units,
     currentStage,
     focusedStage: currentStage,
     asideTab: "stage-detail",
@@ -818,6 +823,7 @@ export function telemetryToWorkMetrics(
 
   return {
     cache: {
+      suspect: t1?.cache_reporting_suspect,
       hitRate: hitRatePct,
       savedPct,
       contextPct,

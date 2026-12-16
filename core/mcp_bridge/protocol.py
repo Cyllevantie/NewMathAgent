@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
 import mcp.types as types
+
+from core.contracts.tool_names import normalize_tool_names, public_tool_name
 
 MAX_TOOLS_PER_UNIT = 6
 
@@ -59,6 +62,14 @@ for _unit_name, _tools in UNIT_TOOL_ALLOWLIST.items():
     )
 
 
+def model_tool_names(unit: str, text: str) -> str:
+    """Qualify the active stage's internal action keys in model instructions."""
+    allowed = UNIT_TOOL_ALLOWLIST[unit]
+    return re.sub(r"(?<![a-zA-Z0-9_])mcp_[a-z][a-z0-9_]*",
+                  lambda m: public_tool_name(unit, m[0]) if m[0] in allowed else m[0],
+                  normalize_tool_names(text))
+
+
 @dataclass(frozen=True)
 class ToolSpec:
     """Declarative descriptor for one MCP tool handler."""
@@ -70,11 +81,11 @@ class ToolSpec:
     is_write: bool = False
     lock_key_fn: Callable[[dict[str, Any]], str] | None = None
 
-    def to_mcp_tool(self) -> types.Tool:
+    def to_mcp_tool(self, unit: str) -> types.Tool:
         """Convert this descriptor into an MCP Tool definition."""
         return types.Tool(
-            name=self.name,
-            description=self.description,
+            name=public_tool_name(unit, self.name),
+            description=model_tool_names(unit, self.description),
             input_schema=self.input_schema,
         )
 

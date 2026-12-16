@@ -40,7 +40,7 @@ export function FilesPanel() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card file-list-card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
           <strong style={{ fontSize: 13.5 }}>报告与文件产出 ({activeWork.files.length})</strong>
         </div>
@@ -56,6 +56,7 @@ export function FilesPanel() {
               return (
                 <div
                   key={f.id}
+                  className="workspace-file-row"
                   style={{
                     display: "flex",
                     justifyContent: "space-between",
@@ -73,7 +74,7 @@ export function FilesPanel() {
                     <span className="badge badge-brand" style={{ fontSize: 10.5 }}>
                       {f.kind}
                     </span>
-                    <span className="mono truncate" style={{ fontSize: 12.5, fontWeight: 500 }}>
+                    <span className="mono file-row-name" title={f.name} style={{ fontSize: 12.5, fontWeight: 500 }}>
                       {f.name}
                     </span>
                   </div>

@@ -26,6 +26,7 @@ class UnitCheckpoint(BaseModel):
     unit: str
     status: UnitRunState = "pending"
     input_hash: str = ""
+    evidence_hash: str = ""
     output_hash: str = ""
     review_hash: str = ""  # Production finished, but review is not a pass checkpoint.
     review_id: str = ""
@@ -125,6 +126,7 @@ class UnitLedger:
         *,
         status: UnitRunState | None = None,
         input_hash: str | None = None,
+        evidence_hash: str | None = None,
         output_hash: str | None = None,
         review_hash: str | None = None,
         review_id: str | None = None,
@@ -160,7 +162,11 @@ class UnitLedger:
                     cp.started_at = ""
                 cp.status = status
             if input_hash is not None:
+                if input_hash != cp.input_hash:
+                    cp.evidence_hash = ""
                 cp.input_hash = input_hash
+            if evidence_hash is not None:
+                cp.evidence_hash = evidence_hash
             if output_hash is not None:
                 cp.output_hash = output_hash
             if review_hash is not None:

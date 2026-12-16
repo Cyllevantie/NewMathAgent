@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -21,8 +22,10 @@ from core.runner.profile_router import EngineMode, ResolvedUnitRoute, apply_prox
 from core.runner.stream_parser import ParsedStreamEvent, parse_stream_event
 from core.runner.task_registry import register_owned_process_group, terminate_pid_tree
 from lib.utils.atomic_write import atomic_write_json
+from lib.utils.safe_walk import windows_long_path
 
 DEFAULT_TURN_TIMEOUT_S = 14_400.0
+PROGRESS_INTERVAL_S = 60.0
 
 DEFAULT_DISALLOWED_TOOLS: tuple[str, ...] = ("AskUserQuestion", "EnterPlanMode", "ExitPlanMode")
 READ_ONLY_DISCUSSION_DISALLOWED_TOOLS: tuple[str, ...] = (
@@ -158,10 +161,11 @@ def clone_session_home(source_home_dir: Path, target_home_dir: Path) -> Path:
     if not src.is_dir():
         raise FileNotFoundError(f"Source ZCode session home not found: {src}")
     dst = Path(target_home_dir).resolve()
-    if dst == src or src in dst.parents:
+    if dst == src or src in dst.parents or dst in src.parents:
         raise ValueError("Target cloned session home must not overlap source home.")
     dst.parent.mkdir(parents=True, exist_ok=True)
-    staging = dst.parent / f".clone_{dst.name}_{uuid.uuid4().hex[:8]}"
+    staging = dst.parent / f".clone_{uuid.uuid4().hex[:12]}"
+    previous = dst.parent / f".previous_{uuid.uuid4().hex[:12]}"
 
     def _ignore_transient(_directory: str, names: list[str]) -> set[str]:
         return {
@@ -171,14 +175,23 @@ def clone_session_home(source_home_dir: Path, target_home_dir: Path) -> Path:
         }
 
     try:
-        shutil.copytree(src, staging, ignore=_ignore_transient)
+        shutil.copytree(windows_long_path(src), windows_long_path(staging), ignore=_ignore_transient)
         if dst.exists():
-            shutil.rmtree(dst, ignore_errors=True)
-        staging.replace(dst)
+            if not dst.is_dir():
+                raise NotADirectoryError(dst)
+            dst.replace(previous)
+        try:
+            staging.replace(dst)
+        except OSError:
+            if previous.exists() and not dst.exists():
+                previous.replace(dst)
+            raise
+        if previous.exists():
+            shutil.rmtree(windows_long_path(previous), ignore_errors=True)
         return dst
     finally:
         if staging.exists():
-            shutil.rmtree(staging, ignore_errors=True)
+            shutil.rmtree(windows_long_path(staging), ignore_errors=True)
 
 
 def materialize_isolated_home(
@@ -543,6 +556,8 @@ class ZCodeRunner:
         repeated_tool_loop = tool_blocked = False
         cache_reported: bool | None = None
         done_event = threading.Event()
+        last_activity = 0.0
+        last_kind = "startup"
 
         def _read_stderr() -> None:
             if proc.stderr is None:
@@ -557,15 +572,36 @@ class ZCodeRunner:
                     cancelled = True
                     terminate_pid_tree(proc.pid)
                     return
-                if clock.elapsed() >= timeout_s:
+                now = clock.elapsed()
+                if now >= timeout_s:
                     timed_out = True
                     terminate_pid_tree(proc.pid)
                     return
 
+        def _heartbeat() -> None:
+            # Log I/O or a blocked event subscriber must not delay the cancellation watchdog.
+            if not on_event:
+                return
+            last_heartbeat = 0.0
+            while not done_event.wait(min(1.0, PROGRESS_INTERVAL_S)):
+                now = clock.elapsed()
+                if now - max(last_activity, last_heartbeat) >= PROGRESS_INTERVAL_S:
+                    last_heartbeat = now
+                    try:
+                        on_event(ParsedStreamEvent(
+                            kind="heartbeat", raw_type=last_kind, session_id=observed_session_id,
+                            elapsed_s=now - last_activity,
+                        ))
+                    except Exception:
+                        # Failure to publish a progress message must never disable process cancellation.
+                        logging.getLogger(__name__).warning("Cannot publish ZCode progress", exc_info=True)
+
         stderr_thread = threading.Thread(target=_read_stderr, daemon=True)
         watchdog_thread = threading.Thread(target=_watchdog, daemon=True)
+        heartbeat_thread = threading.Thread(target=_heartbeat, daemon=True)
         stderr_thread.start()
         watchdog_thread.start()
+        heartbeat_thread.start()
 
         try:
             assert proc.stdout is not None
@@ -584,6 +620,8 @@ class ZCodeRunner:
                 parsed = parse_stream_event(obj)
                 if parsed is None:
                     continue
+                last_activity = clock.elapsed()
+                last_kind = parsed.kind
                 if parsed.kind == "model_step" and parsed.usage:
                     if self.engine_mode == "stock_fallback" and not any(
                         parsed.usage.get(key) for key in ("cache_read_tokens", "cache_write_tokens")
@@ -634,6 +672,7 @@ class ZCodeRunner:
                 proc.wait(timeout=5)
             stderr_thread.join(timeout=3)
             watchdog_thread.join(timeout=2)
+            heartbeat_thread.join(timeout=1)
             if on_process_exit is not None:
                 on_process_exit(int(proc.pid))
 

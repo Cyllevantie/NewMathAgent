@@ -590,6 +590,8 @@
 }
 
 .chat-composer {
+  container-type: inline-size;
+  min-width: 0;
   padding: 11px 13px;
   border-top: 1px solid var(--border);
   background: var(--bg-surface);
@@ -807,7 +809,29 @@
   max-height: 112px;
 }
 .composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
-.composer-foot-right { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.composer-foot-right { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.composer-foot-right > button:not(.composer-token-btn) { flex: none; }
+.composer-foot .composer-token-btn { min-width: 0; }
+.composer-foot .composer-cache-btn.suspect { color: var(--text-secondary); background: var(--bg-subtle); border-color: var(--border-strong); }
+.sidebar-expand {
+  align-self: flex-start; flex: none; width: 36px; height: 36px; margin: 7px 2px;
+  background: var(--bg-surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text-secondary); cursor: pointer;
+}
+.stage-interruption { color: var(--text-secondary); font-size: 12.5px; overflow-wrap: anywhere; }
+.stage-detail-log-box, .step-log-scroll { overflow-anchor: none; overscroll-behavior: contain; }
+@container (max-width: 470px) {
+  .composer-foot .composer-model-btn { max-width: 42%; flex: 1 1 auto; }
+  .composer-foot .composer-tps { display: none; }
+}
+@container (max-width: 360px) {
+  .composer-foot { align-items: stretch; flex-direction: column; }
+  .composer-foot .composer-model-btn { max-width: 100%; width: fit-content; }
+  .composer-foot-right .composer-send-btn { margin-left: auto; }
+  .composer-foot .composer-tps { display: inline; }
+}
+@container (max-width: 295px) {
+  .composer-foot .composer-tps { display: none; }
+}
 
 .composer-model-btn {
   display: inline-flex;

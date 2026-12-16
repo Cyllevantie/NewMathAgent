@@ -1,13 +1,14 @@
 /* Stage detail tab showing focused stage model/effort config, gate efforts, live logs, and selectable report preview. */
 
-import { useEffect, useRef } from "react";
+import { lazy, Suspense } from "react";
+import { useLogScroll } from "../../hooks/useLogScroll";
 import { EFFORT_LEVELS, GATE_ROLES, STAGES } from "../../data/constants";
 import { fmtDur, fullPathOf } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
+const MarkdownPreview = lazy(() => import("../windows/MarkdownPreview").then(m => ({ default: m.MarkdownPreview })));
 
 export function StageDetailPanel() {
   const { activeWork, modelSettings, openSettings, openFileViewer, openFileLocation, rerunStage } = useStudio();
-  const logBoxRef = useRef<HTMLDivElement>(null);
 
   const stg = activeWork.focusedStage || activeWork.currentStage;
   const stgObj = STAGES.find((s) => s.id === stg) || STAGES[0];
@@ -34,12 +35,12 @@ export function StageDetailPanel() {
   const sourceFile = doc?.sourceFile || `${stg}_report.md`;
   const matchedFile = activeWork.files.find((f) => f.name === sourceFile);
 
-  useEffect(() => {
-    const el = logBoxRef.current;
-    if (!el) return;
-    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
-    if (nearBottom || el.scrollTop === 0) el.scrollTop = el.scrollHeight;
-  }, [logs.length, stg]);
+  const logBoxRef = useLogScroll(activeWork.id + stg, logs);
+  const checkpoint = activeWork.unitStates?.[stg];
+  const state = checkpoint?.status || (done ? "passed" : active && activeWork.status === "running" ? "running" :
+    active && activeWork.status === "failed" ? "failed" : active && activeWork.status === "paused" ? "paused_confirm" : "pending");
+  const labels: Record<string, string> = { pending: "待执行", passed: "已完成", failed: "执行失败",
+    unavailable: "检查未完成", cancelled: "已停止", paused_confirm: "等待确认", running: "运行中" };
 
   return (
     <div className="stage-detail-wrap">
@@ -51,10 +52,10 @@ export function StageDetailPanel() {
             </strong>
             <span
               className={`badge ${
-                done ? "badge-green" : active ? (activeWork.status === "paused" ? "badge-yellow" : "badge-brand") : "badge-gray"
+                done ? "badge-green" : state === "running" ? "badge-brand" : state === "pending" ? "badge-gray" : "badge-yellow"
               }`}
             >
-              {done ? "已完成" : active ? (activeWork.status === "paused" ? "等待确认" : "运行中") : "待执行"}
+              {labels[state] || state}
             </span>
             <span className="badge badge-gray mono">⏱ {fmtDur(activeWork.stageDurations[stg])}</span>
           </div>
@@ -74,6 +75,8 @@ export function StageDetailPanel() {
           </div>
         </div>
 
+        {checkpoint?.notes && ["unavailable", "failed", "cancelled"].includes(state) &&
+          <div className="stage-interruption" role="status">{checkpoint.notes}</div>}
         <div className="stage-cfg-grid">
           <div className="stage-cfg-cell">
             <div className="stage-cfg-k">执行模型</div>
@@ -150,7 +153,7 @@ export function StageDetailPanel() {
         <div className="stage-detail-log-box" ref={logBoxRef}>
           {logs.length > 0 ? (
             logs.map((l, idx) => (
-              <div key={`${l.ts}-${idx}`} className="step-log-line">
+              <div key={l.seq ?? `${l.ts}-${idx}`} className="step-log-line">
                 <span className="step-log-ts">{l.ts}</span>
                 <span>• {l.text}</span>
               </div>
@@ -198,14 +201,14 @@ export function StageDetailPanel() {
               <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 2 }} data-sec-heading={s.heading}>
                 {s.heading}
               </div>
-              <p
+              <div
                 style={{ margin: 0, fontSize: 12.5, color: "var(--text-secondary)" }}
                 data-sec-id={s.id}
                 data-sec-heading={s.heading}
                 className={s.revised ? "md-revised-mark" : undefined}
               >
-                {s.body}
-              </p>
+                <Suspense fallback={s.body}><MarkdownPreview content={s.body} /></Suspense>
+              </div>
             </div>
           ))}
         </article>

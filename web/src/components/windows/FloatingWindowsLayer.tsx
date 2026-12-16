@@ -23,6 +23,7 @@ function DetachedPanelBody({ panelId }: { panelId: DetachablePanelId }) {
 export function FloatingWindowsLayer() {
   const {
     viewerWindows,
+    works,
     detachedPanels,
     minimizeViewer,
     closeViewer,
@@ -37,7 +38,14 @@ export function FloatingWindowsLayer() {
     <div className="ps-window-layer" id="ps-window-layer">
       {viewerWindows
         .filter((vw) => !vw.minimized)
-        .map((vw) => (
+        .map((item) => {
+          const project = item.kind === "figure" && item.figId ? works.find(w => w.id === item.projectId) : null;
+          const live = project?.figures.find(f => f.id === item.figId);
+          const missing = project && !project.isDemo && !live;
+          const vw = live && !project?.isDemo ? { ...item, title: live.title, caption: live.caption,
+            previewUrl: live.previewUrl, format: live.format, size: live.size, stage: live.stage,
+            section: live.section, sourcePath: live.file, sourceFile: live.file, tplId: live.tplId, palette: live.palette } : item;
+          return (
           <FloatingWindowFrame
             key={`viewer:${vw.id}`}
             winType="viewer"
@@ -54,9 +62,10 @@ export function FloatingWindowsLayer() {
             onMinimize={() => minimizeViewer(vw.id)}
             onClose={() => closeViewer(vw.id)}
           >
-            {vw.kind === "figure" ? <FigureViewerBody vw={vw} /> : <FileViewerBody vw={vw} />}
+            {missing ? <div className="file-viewer-hint">配图已移除，等待工作区更新。</div>
+              : vw.kind === "figure" ? <FigureViewerBody vw={vw} /> : <FileViewerBody vw={vw} />}
           </FloatingWindowFrame>
-        ))}
+        );})}
 
       {panelEntries.map(([panelId, p]) => (
         <FloatingWindowFrame

@@ -8,7 +8,6 @@ report.  It never edits the paper and never fills a DOI from model memory.
 from __future__ import annotations
 
 import argparse
-import difflib
 import json
 import re
 import sys
@@ -33,7 +32,7 @@ def normalize(text: str) -> str:
     text = unicodedata.normalize("NFKD", text)
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
     text = re.sub(r"\\[A-Za-z]+", " ", text)
-    text = re.sub(r"[^a-z0-9]+", " ", text.lower())
+    text = re.sub(r"[^a-z0-9\u3400-\u9fff]+", " ", text.lower())
     return " ".join(text.split())
 
 
@@ -41,7 +40,10 @@ def extract_doi(raw: str) -> str:
     match = DOI_RE.search(raw)
     if not match:
         return ""
-    return match.group(0).rstrip(".,;)]}")
+    doi = re.sub(r"\\([_&#%])", r"\1", match.group(0)).rstrip(".,;]}")
+    while doi.endswith(")") and doi.count(")") > doi.count("("):
+        doi = doi[:-1]
+    return doi
 
 
 def entry_years(raw: str) -> list[int]:
@@ -51,8 +53,8 @@ def entry_years(raw: str) -> list[int]:
 def first_author(raw: str) -> str:
     text = raw.strip()
     text = re.sub(r"^\\textit\{([^}]*)\}", r"\1", text)
-    match = re.match(r"([A-Z][A-Za-z'’.-]+)", text)
-    return match.group(1) if match else ""
+    # Keep initials and multiword family names. Never search later authors or the title.
+    return re.split(r"[,，;；。]|\s+(?:and|et al\b|&)\s*|(?<!\b[A-Za-z])\.\s+", text, maxsplit=1)[0].strip()
 
 
 def crossref_year(message: dict) -> int | None:
@@ -64,6 +66,8 @@ def crossref_year(message: dict) -> int | None:
 
 
 def title_match(crossref_title: str, raw: str) -> bool:
+    if re.search(r"[\u3400-\u9fff]", crossref_title):
+        return normalize(crossref_title).replace(" ", "") in normalize(raw).replace(" ", "")
     title_tokens = set(normalize(crossref_title).split())
     if not title_tokens:
         return False
@@ -74,12 +78,14 @@ def title_match(crossref_title: str, raw: str) -> bool:
 
 def author_match(raw: str, family: str) -> bool:
     left = normalize(first_author(raw))
-    right = normalize(family)
+    right = normalize(re.split(r"[,，;；]", family)[0])
     if not left or not right:
         return False
-    if left == right:
-        return True
-    return difflib.SequenceMatcher(None, left, right).ratio() >= 0.8
+    return left == right or left.startswith(right + " ") or left.endswith(" " + right)
+
+
+def _different_scripts(raw: str, family: str) -> bool:
+    return bool(re.search(r"[\u3400-\u9fff]", first_author(raw))) != bool(re.search(r"[\u3400-\u9fff]", family))
 
 
 def volume_page(raw: str) -> tuple[str, str]:
@@ -127,7 +133,7 @@ def check_doi(doi: str, raw: str, timeout: float) -> tuple[str, str, str]:
     notes = []
     if not title_match(title, raw):
         notes.append(f"标题不匹配: {title[:120]}")
-    if family and not author_match(raw, family):
+    if family and not _different_scripts(raw, family) and not author_match(raw, family):
         notes.append(f"第一作者不匹配: {family}")
     if year and years and year not in years:
         notes.append(f"年份不匹配: 条目 {years}, Crossref {year}")
@@ -140,6 +146,8 @@ def check_doi(doi: str, raw: str, timeout: float) -> tuple[str, str, str]:
         notes.append(f"起始页不匹配: 条目 {page}, Crossref {crossref_page}")
     if notes:
         return "MISMATCH", doi, "; ".join(notes)
+    if family and _different_scripts(raw, family):
+        return "UNVERIFIED", doi, "第一作者姓名文字系统不同，需人工核验"
     return "VERIFIED", doi, f"Crossref: {title[:120]} ({year})"
 
 
@@ -167,6 +175,8 @@ def check_query(raw: str, timeout: float) -> tuple[str, str, str]:
     years = entry_years(raw)
     if not title_match(title, raw):
         return "MISMATCH", str(message.get("DOI") or ""), f"标题不匹配: {title[:120]}"
+    if family and _different_scripts(raw, family):
+        return "UNVERIFIED", str(message.get("DOI") or ""), "第一作者姓名文字系统不同，需人工核验"
     if family and not author_match(raw, family):
         return "MISMATCH", str(message.get("DOI") or ""), f"第一作者不匹配: {family}"
     if year and years and year not in years:
@@ -258,7 +268,12 @@ def main(argv: list[str] | None = None) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render(rows, references), encoding="utf-8")
     print(f"报告已写入: {out}", file=sys.stderr)
-    return 0
+    issues = [f"{key} {state} {evidence}" for key, state, _, evidence in rows
+              if state in {"MISMATCH", "NOT_FOUND", "RETRACTED"}]
+    unverified = [key for key, state, _, _ in rows if state == "UNVERIFIED"]
+    print(json.dumps({"status": "FAIL" if issues else "ADVISORY" if unverified else "PASS",
+                      "issues": issues, "unverified": unverified}, ensure_ascii=False))
+    return 1 if issues else 0
 
 
 if __name__ == "__main__":

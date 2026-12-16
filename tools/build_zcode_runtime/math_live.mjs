@@ -66,7 +66,7 @@ export function createMathPolicy(host) {
 
   // Spend the final, rendered suffix only. Small, explicitly low floors use a
   // proportional minimum and the NMA quarter-suffix rule for short test/work windows.
-  function veto({ before, after, prefix, rewrite, card, spent, floor }) {
+  function veto({ before, after, prefix, rewrite, card, spent, floor, pressure = 0 }) {
     const saved = before - after;
     if (![before, after, prefix, rewrite, card, spent, floor].every(x => Number.isFinite(x) && x >= 0)
         || prefix > after || rewrite > after) return "invalid_estimate";
@@ -75,6 +75,9 @@ export function createMathPolicy(host) {
     if (saved < Math.max(card, small ? Math.ceil(floor / 6) : 8000)) return "low_gain";
     if (rewrite > saved * (small ? 4 : 1)) return "rewrite_cost";
     if (spent + rewrite > 96000) return "rewrite_budget";
+    // A cheap-looking suffix can still invalidate a large cached prefix.
+    if (before >= 128000 && prefix < after * 0.8) return "cache_prefix";
+    if (before >= 128000 && spent > 0 && pressure < 0.85 && saved < 12000) return "repeat_gain";
     if (!small && before < 64000 && (prefix < 16000 || prefix * 2 < rewrite * 3)) return "cache_prefix";
     if (!small && spent > 0 && before < 80000 && saved < 20000) return "repeat_gain";
     return "";
@@ -118,21 +121,42 @@ export function createMathPolicy(host) {
     return header.join("\n");
   }
 
-  async function apply(input, owner, turn, step) {
+  async function apply(input, owner, turn, step, context) {
     const { messages, options: opts } = input;
     const preTokens = host.estimate(messages);
+    // Use exactly the provider projection and incremental accounting used by hard compaction.
+    // Keep savings, growth and rewrite budgets in local units on both sides of the cut.
+    let usage;
+    if (context) {
+      const request = host.project(owner, { entries: context.turnRequestState.entries,
+        applyCacheControl: false, model: context.model });
+      usage = host.override(request.messages, request.sourceEntries);
+    }
+    const providerTokens = Number.isSafeInteger(usage?.tokenCount) && usage.tokenCount > 0 ? usage.tokenCount : 0;
+    const decisionTokens = Math.max(preTokens, providerTokens);
+    const decision = { estimateTokens: preTokens, providerTokens, decisionTokens };
+    if (context) context.turnRequestState.liveCutDecision = decision;
     const floor = Math.max(1, Math.floor(opts.liveCutMinTokens ?? 24000));
     const hard = opts.hardThresholdTokens;
     const stop = hard > 0 ? hard - Math.min(30000, Math.ceil(hard * 0.15)) : Infinity;
     const skip = (reason, floorIndex = 0) => ({ applied: false, reason, preTokens, floorIndex, messages });
-    if (preTokens >= stop) return skip("above_stop_line");
-    if (preTokens < floor) return skip("below_min_tokens");
-    if (!Number.isSafeInteger(step) || step < 1 || messages.at(-1)?.role !== "tool") return skip("not_tool_boundary");
     let state = states.get(owner);
     if (!state || state.turn !== turn) {
-      state = { turn, next: 0, after: null, charges: [] };
+      state = { turn, next: 0, after: null, charges: [], cacheUntil: 0 };
       states.set(owner, state);
     }
+    if (decisionTokens >= stop) return skip("above_stop_line");
+    const usageInput = usage?.baseTokenCount - (usage?.contextUsageTokenCount != null ? usage.outputTokens : 0);
+    // The native projection fills absent cache fields with zero. Only compare positive observations.
+    const rate = usageInput > 4096 && usage?.cacheReadTokens > 0
+      ? Math.min(1, usage.cacheReadTokens / usageInput) : null;
+    if (rate !== null && state.rate != null && state.rate - rate > 0.25) {
+      state.cacheUntil = step + (state.lastCut === step - 1 ? 8 : 2);
+    }
+    state.rate = rate;
+    if (decisionTokens < floor) return skip("below_min_tokens");
+    if (!Number.isSafeInteger(step) || step < 1 || messages.at(-1)?.role !== "tool") return skip("not_tool_boundary");
+    if (step < state.cacheUntil) return skip("cache_backoff");
     if (step < state.next) return skip("cooldown");
     state.charges = state.charges.filter(c => step - c.step < 48);
     const spent = state.charges.reduce((sum, c) => sum + c.rewrite, 0);
@@ -178,10 +202,10 @@ export function createMathPolicy(host) {
     if (!paired(next)) return skip("unbalanced_tools", floorIndex);
     const postTokens = host.estimate(next), rewrite = host.estimate(suffix);
     const reason = veto({ before: preTokens, after: postTokens, prefix: host.estimate(prefix),
-      rewrite, card: host.estimate([replacement]), spent, floor });
+      rewrite, card: host.estimate([replacement]), spent, floor, pressure: hard > 0 ? decisionTokens / hard : 0 });
     if (reason) return skip(reason, floorIndex);
     const payload = { kind: span.kind, start: span.start, end: span.end, floorIndex, preTokens,
-      postTokens, rewriteTokens: rewrite, modelStep: step, unit: pins?.unit, messages: cut };
+      ...decision, postTokens, rewriteTokens: rewrite, modelStep: step, unit: pins?.unit, messages: cut };
     const backup = await host.write({ shadowDir, sessionId, payload }, key);
     if (!backup.ok || backup.filePath !== shadowFile) return skip(backup.reason ?? "shadow_backup_failed", floorIndex);
     let charged = false;
@@ -194,6 +218,7 @@ export function createMathPolicy(host) {
         if (charged) return;
         charged = true;
         state.charges.push({ step, rewrite });
+        state.lastCut = step;
         state.after = postTokens;
       },
     };

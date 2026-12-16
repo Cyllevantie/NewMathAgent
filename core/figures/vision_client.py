@@ -329,11 +329,12 @@ def resolve_vision_config(app_paths: AppPaths | None = None) -> VisionEndpointCo
 
 
 def _extract_json_verdict(raw_text: str, *, truncated: bool = False) -> tuple[int, list[dict[str, Any]]]:
+    if truncated:
+        return 2, [{"code": "vision_truncated", "severity": "info",
+                    "description": "Vision output reached its token limit. A complete verdict is required."}]
     text = (raw_text or "").strip()
     if not text:
-        code = "vision_truncated" if truncated else "vision_empty_response"
-        desc = "Vision reviewer output was truncated before text." if truncated else "Vision reviewer returned empty text."
-        return 2, [{"code": code, "severity": "info", "description": desc}]
+        return 2, [{"code": "vision_empty_response", "severity": "info", "description": "Vision reviewer returned empty text."}]
     candidate = text
     match = _JSON_BLOCK_RE.search(text)
     if match:
@@ -341,9 +342,7 @@ def _extract_json_verdict(raw_text: str, *, truncated: bool = False) -> tuple[in
     try:
         data = json.loads(candidate)
     except ValueError:
-        code = "vision_truncated" if truncated else "vision_unparseable_response"
-        desc = "Vision reviewer response was truncated mid-JSON." if truncated else "Vision reviewer output was not valid JSON."
-        return 2, [{"code": code, "severity": "info", "description": desc}]
+        return 2, [{"code": "vision_unparseable_response", "severity": "info", "description": "Vision reviewer output was not valid JSON."}]
     if not isinstance(data, dict):
         return 2, [{"code": "vision_invalid_schema", "severity": "info", "description": "Vision reviewer output must be a JSON object."}]
 
@@ -424,6 +423,7 @@ def _call_anthropic_vision(
     mime_type: str,
     prompt: str,
     *,
+    max_tokens: int = 900,
     client: httpx.Client | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> tuple[int, list[dict[str, Any]]]:
@@ -436,7 +436,7 @@ def _call_anthropic_vision(
     }
     payload = {
         "model": cfg.model_id,
-        "max_tokens": 900,
+        "max_tokens": max_tokens,
         "messages": [
             {
                 "role": "user",
@@ -474,6 +474,7 @@ def _call_openai_vision(
     mime_type: str,
     prompt: str,
     *,
+    max_tokens: int = 900,
     client: httpx.Client | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> tuple[int, list[dict[str, Any]]]:
@@ -485,7 +486,7 @@ def _call_openai_vision(
     }
     payload: dict[str, Any] = {
         "model": cfg.model_id,
-        "max_tokens": 900,
+        "max_tokens": max_tokens,
         "temperature": 0.0,
         "messages": [
             {
@@ -573,9 +574,13 @@ def review_image_with_vision(
         prompt = base_prompt
 
     try:
-        if cfg.api_type == "anthropic-messages":
-            return _call_anthropic_vision(cfg, image_b64, mime_type, prompt, client=http_client, sleep_fn=sleep_fn)
-        return _call_openai_vision(cfg, image_b64, mime_type, prompt, client=http_client, sleep_fn=sleep_fn)
+        call = _call_anthropic_vision if cfg.api_type == "anthropic-messages" else _call_openai_vision
+        code, findings = call(cfg, image_b64, mime_type, prompt, client=http_client, sleep_fn=sleep_fn)
+        if code == 2 and any(item.get("code") == "vision_truncated" for item in findings):
+            # Reasoning and JSON share the generation budget. A blind repeat can truncate forever.
+            prompt += "\nReturn only the complete required JSON. Keep descriptions concise. Omit optional polish notes."
+            return call(cfg, image_b64, mime_type, prompt, max_tokens=3600, client=http_client, sleep_fn=sleep_fn)
+        return code, findings
     except Exception as exc:
         logger.exception("Vision review request failed for %s", png_path.name)
         return 2, [{"code": "vision_request_error", "severity": "info", "description": f"Vision review unavailable: {type(exc).__name__}"}]

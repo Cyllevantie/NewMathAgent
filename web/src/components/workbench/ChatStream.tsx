@@ -1,19 +1,13 @@
 /* Left chat stream displaying user provenance instructions, collapsible step cards, proposal confirmations, and countdowns. */
 
 import { useEffect, useRef } from "react";
+import { useLogScroll } from "../../hooks/useLogScroll";
 import { formatExecutionModeHint, formatForkBaseLabel, stageLabel } from "../../api/adapters";
 import { effortShort, fmtCountdown } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
 
 function AutoScrollLogBox({ logs }: { logs: Array<{ ts: string; text: string }> }) {
-  const boxRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = boxRef.current;
-    if (!el) return;
-    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
-    if (nearBottom || el.scrollTop === 0) el.scrollTop = el.scrollHeight;
-  }, [logs.length]);
+  const boxRef = useLogScroll("chat", logs);
 
   return (
     <div className="step-log-scroll" ref={boxRef}>

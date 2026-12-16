@@ -20,24 +20,38 @@ import {
   fetchWorkspaceRevisions,
   fetchWorkspaces,
   fetchWorkspaceStatus,
+  fetchWorkspaceVersions,
+  type WorkspaceVersions,
   subscribeWorkspaceEvents,
 } from "../api/client";
 import { mergeAtlasTemplates } from "../data/atlasCatalog";
 import { STAGES } from "../data/constants";
+import { createSeedWorks } from "../data/seedWorks";
 import { fmtLocalClock, nowHms } from "../lib/format";
 import type { AtlasTemplate, ConfirmCountdownState, StageId, WorkItem } from "../types/studio";
 import { repopConfirmOnWork } from "./workActions";
 
-function mergeStageLogs(
+export function mergeStageLogs(
   current: WorkItem["stageLogs"],
-  byUnit: Record<string, Array<{ ts: string; text: string }>> | undefined,
+  byUnit: Record<string, Array<{ ts: string; text: string; seq?: number }>> | undefined,
+  afterSeq = 0,
 ): WorkItem["stageLogs"] {
   if (!byUnit) return current;
   const merged = { ...current };
   for (const unit of STAGES) {
-    const incoming = (byUnit[unit.id] || []).map((l) => ({ ts: fmtLocalClock(l.ts), text: l.text }));
+    const incoming = (byUnit[unit.id] || []).map((l) => ({ ts: fmtLocalClock(l.ts), text: l.text, seq: l.seq }));
     if (incoming.length === 0) continue;
     const existing = current[unit.id] || [];
+    if (incoming.every(l => l.seq)) {
+      // Only a confirmed HTTP cursor advances the lower bound. A newer SSE event
+      // can arrive ahead of a missed entry while the HTTP delta is in flight.
+      const last = incoming[incoming.length - 1].seq!;
+      merged[unit.id] = [
+        ...existing.filter(l => l.seq && l.seq <= afterSeq), ...incoming,
+        ...existing.filter(l => l.seq && l.seq > last),
+      ].slice(-1000);
+      continue;
+    }
     const seen = new Set<string>();
     const combined: typeof existing = [];
     for (const item of [...existing, ...incoming]) {
@@ -93,7 +107,8 @@ export function applyWorkspaceSseEvent(
       total_seconds: 300,
       remaining_seconds: 300,
     });
-    return { ...item, currentStage: unit, status: "paused", messages: nextMsgs };
+    return { ...item, currentStage: unit, status: "paused", activeRunId: null,
+      unitStates: { ...item.unitStates, [unit]: { status: "paused_confirm" } }, messages: nextMsgs };
   }
 
   if (evName === "unit_restarted" && typeof data.unit === "string") {
@@ -110,6 +125,9 @@ export function applyWorkspaceSseEvent(
       (typeof data.notes === "string" && data.notes) ||
       "";
 
+    if (uStatus !== "running" && data.run_id && item.activeRunId && item.activeRunId !== data.run_id) return item;
+    item = { ...item, unitStates: { ...item.unitStates, [unit]: { status: uStatus, notes: noteText } },
+      focusedStage: item.currentStage === item.focusedStage ? unit : item.focusedStage };
     if (uStatus === "running") {
       const activeRunId = typeof data.run_id === "string" ? data.run_id : item.activeRunId;
       if (item.currentStage === unit && item.status === "running" &&
@@ -139,7 +157,7 @@ export function applyWorkspaceSseEvent(
         stagesDone: item.stagesDone.filter((u) => u !== unit),
         stageLogs: {
           ...item.stageLogs,
-          [unit]: [...(item.stageLogs[unit] || []), initLog].slice(-60),
+          [unit]: [...(item.stageLogs[unit] || []), initLog].slice(-1000),
         },
         messages: [
           ...collapsed,
@@ -183,8 +201,10 @@ export function applyWorkspaceSseEvent(
         ...item,
         currentStage: unit,
         status: uStatus === "failed" ? "failed" : "paused",
+        activeRunId: null,
+        stagesDone: item.stagesDone.filter(id => id !== unit),
         stageLogs: logEntry
-          ? { ...item.stageLogs, [unit]: [...(item.stageLogs[unit] || []), logEntry].slice(-60) }
+          ? { ...item.stageLogs, [unit]: [...(item.stageLogs[unit] || []), logEntry].slice(-1000) }
           : item.stageLogs,
         messages: item.messages.map((m) =>
           m.type === "steps" && m.live
@@ -251,12 +271,14 @@ export function applyWorkspaceSseEvent(
       : item.currentStage;
     const tsRaw = typeof data.timestamp === "string" ? data.timestamp : "";
     const ts = tsRaw ? fmtLocalClock(tsRaw) : nowHms();
-    const entry = { ts, text: data.message };
+    const seq = typeof data.seq === "number" ? data.seq : undefined;
+    if (seq && item.stageLogs[targetUnit]?.some(l => l.seq === seq)) return item;
+    const entry = { ts, text: data.message, seq };
     return {
       ...item,
       stageLogs: {
         ...item.stageLogs,
-        [targetUnit]: [...(item.stageLogs[targetUnit] || []), entry].slice(-80),
+        [targetUnit]: [...(item.stageLogs[targetUnit] || []), entry].slice(-1000),
       },
       messages: item.messages.map((m) =>
         m.type === "steps" && m.live && m.stage === targetUnit
@@ -294,6 +316,8 @@ export function useWorkspaceSync({
   onOperationEventRef,
 }: UseWorkspaceSyncArgs) {
   const refreshSeqRef = useRef<Map<string, number>>(new Map());
+  const incompleteRef = useRef(new Set<string>());
+  const logSeqRef = useRef(new Map<string, number>());
   const telemetryRefreshTimerRef = useRef<number | null>(null);
   const backendOnlineRef = useRef<boolean>(false);
 
@@ -306,28 +330,60 @@ export function useWorkspaceSync({
       })
       .catch(() => {});
 
-    fetchWorkspaces()
-      .then((metas) => {
+    let loading = false;
+    const updateList = async () => {
+      if (cancelled || loading || (document.hidden && backendOnlineRef.current)) return;
+      loading = true;
+      const initialIds = new Set(worksRef.current.map(item => item.id));
+      try {
+        const metas = await fetchWorkspaces();
         if (cancelled) return;
         backendOnlineRef.current = true;
-        if (metas.length > 0) {
-          const mapped = metas.map((m) => workspaceMetaToWorkItem(m));
-          setWorks((prev) => {
-            const realIds = new Set(mapped.map((m) => m.id));
-            const createdDuringFetch = prev.filter((w) => !w.isDemo && !realIds.has(w.id));
-            return [...createdDuringFetch, ...mapped];
-          });
-          setActiveWorkId((prevId) => {
-            const existing = worksRef.current.find((w) => w.id === prevId && !w.isDemo);
-            return existing ? existing.id : mapped[0].id;
-          });
+        const current = worksRef.current;
+        // Discard an old list if the user added/deleted a project while it was in flight.
+        if (initialIds.size !== current.length || current.some(item => !initialIds.has(item.id))) return;
+        if (!metas.length) {
+          if (current.some(w => !w.isDemo)) {
+            const demos = createSeedWorks();
+            setWorks(demos);
+            setActiveWorkId(demos[0].id);
+          }
+          return;
         }
-      })
-      .catch(() => {});
+        const mapped = metas.map(m => workspaceMetaToWorkItem(m));
+        const active = activeWorkRef.current;
+        const byId = new Map(mapped.map(m => [m.id, m]));
+        setWorks(prev => {
+          const old = new Map(prev.map(item => [item.id, item]));
+          const next = mapped.map(item => {
+            const prior = old.get(item.id);
+            if (!prior || prior.isDemo) return item;
+            if (item.id === active?.id) return prior;
+            return { ...prior, name: item.name, status: item.status, currentStage: item.currentStage,
+              stageDurations: item.stageDurations, unitStates: item.unitStates, stagesDone: item.stagesDone,
+              outputDir: item.outputDir, confirmMode: item.confirmMode };
+          });
+          // Preserve local work created after the response, including a pending upload.
+          return [...prev.filter(w => !w.isDemo && !byId.has(w.id) && !initialIds.has(w.id)), ...next];
+        });
+        setActiveWorkId(prevId => byId.has(prevId) || !initialIds.has(prevId) ? prevId : mapped[0].id);
+      } catch {
+        // A transient failure keeps the existing list. The timer also retries a failed initial load.
+      } finally {
+        loading = false;
+      }
+    };
+    void updateList();
+    const timer = window.setInterval(updateList, 8000);
+    document.addEventListener("visibilitychange", updateList);
+    window.addEventListener("focus", updateList);
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", updateList);
+      window.removeEventListener("focus", updateList);
     };
-  }, [setActiveWorkId, setAtlasTemplates, setWorks, worksRef]);
+  }, [setActiveWorkId, setAtlasTemplates, setWorks, worksRef, activeWorkRef]);
 
   const refreshBackendWorkspace = useCallback(
     async (projectId: string) => {
@@ -345,8 +401,14 @@ export function useWorkspaceSync({
         fetchWorkspaceRevisions(projectId),
       ]);
       if (refreshSeqRef.current.get(projectId) !== nextSeq) return;
+      if ([detRes, figRes, telRes, statusRes, histRes, logRes, docRes, revRes].some(r => r.status === "rejected")) {
+        incompleteRef.current.add(projectId);
+      } else {
+        incompleteRef.current.delete(projectId);
+      }
       const detail = detRes.status === "fulfilled" ? detRes.value : null;
       if (!detail) return;
+      if (logRes.status === "fulfilled") logSeqRef.current.set(projectId, logRes.value.next_seq);
       const hydrated = workspaceMetaToWorkItem(
         detail.workspace,
         detail,
@@ -362,24 +424,7 @@ export function useWorkspaceSync({
       setWorks((prev) =>
         prev.map((item) => {
           if (item.id !== projectId) return item;
-          const hydratedStageLogs =
-            logRes.status === "fulfilled"
-              ? mergeStageLogs(hydrated.stageLogs, logRes.value.by_unit)
-              : hydrated.stageLogs;
-          const preservedStageLogs: WorkItem["stageLogs"] = {} as WorkItem["stageLogs"];
-          for (const stg of STAGES) {
-            const prevLogs = item.stageLogs[stg.id] || [];
-            const newLogs = hydratedStageLogs[stg.id] || [];
-            const seen = new Set<string>();
-            const mergedLogs: typeof prevLogs = [];
-            for (const entry of [...prevLogs, ...newLogs]) {
-              const key = `${entry.ts}|${entry.text}`;
-              if (seen.has(key)) continue;
-              seen.add(key);
-              mergedLogs.push(entry);
-            }
-            preservedStageLogs[stg.id] = mergedLogs.slice(-1000);
-          }
+          const preservedStageLogs = mergeStageLogs(item.stageLogs, logRes.status === "fulfilled" ? logRes.value.by_unit : undefined);
           return {
             ...hydrated,
             stageLogs: preservedStageLogs,
@@ -388,7 +433,12 @@ export function useWorkspaceSync({
               : hydrated.messages,
             cache: telRes.status === "rejected" ? item.cache : hydrated.cache,
             tokens: telRes.status === "rejected" ? item.tokens : hydrated.tokens,
-            focusedStage: item.focusedStage,
+            unitStates: statusRes.status === "fulfilled" ? hydrated.unitStates : item.unitStates,
+            files: docRes.status === "fulfilled" || !item.files.length ? hydrated.files : item.files,
+            figures: figRes.status === "fulfilled" ? hydrated.figures : item.figures,
+            stageDocs: docRes.status === "fulfilled" ? hydrated.stageDocs : item.stageDocs,
+            revisions: revRes.status === "fulfilled" ? hydrated.revisions : item.revisions,
+            focusedStage: item.focusedStage === item.currentStage ? hydrated.currentStage : item.focusedStage,
             asideTab: item.asideTab,
             chatModelOverride: item.chatModelOverride,
             chatEffortOverride: item.chatEffortOverride,
@@ -405,7 +455,9 @@ export function useWorkspaceSync({
     if (!w || w.isDemo) return;
     let cancelled = false;
 
-    refreshBackendWorkspace(w.id).catch(() => {});
+    let versions: Partial<WorkspaceVersions> = {};
+    let polling = false;
+    let reschedule = false;
 
     const scheduleTelemetryRefresh = () => {
       if (telemetryRefreshTimerRef.current !== null) return;
@@ -420,7 +472,7 @@ export function useWorkspaceSync({
               prev.map((item) => (item.id === w.id ? { ...item, cache: metrics.cache, tokens: metrics.tokens } : item)),
             );
           })
-          .catch(() => {});
+          .catch(() => { if (!cancelled) versions.telemetry = undefined; });
       }, 600);
     };
 
@@ -447,7 +499,8 @@ export function useWorkspaceSync({
 
         if (
           // Supersede snapshots that started before a stage transition.
-          (evName === "unit_status" && data.status === "running") ||
+          evName === "unit_status" ||
+          evName === "confirm_required" ||
           evName === "workflow_done" ||
           evName === "focus_patch_result" ||
           evName === "patch_undone" ||
@@ -468,26 +521,79 @@ export function useWorkspaceSync({
       },
     );
 
-    const pollId = window.setInterval(() => {
-      if (cancelled) return;
-      const cur = worksRef.current.find((x) => x.id === w.id);
-      if (!cur || cur.status !== "running") return;
-      fetchWorkspaceLogs(w.id, 2000)
-        .then((resp) => {
-          if (cancelled) return;
-          setWorks((prev) =>
-            prev.map((item) =>
-              item.id === w.id ? { ...item, stageLogs: mergeStageLogs(item.stageLogs, resp.by_unit) } : item,
-            ),
-          );
-        })
-        .catch(() => {});
-      scheduleTelemetryRefresh();
-    }, 4000);
+    // Files are often written by child processes without an SSE event. Only request
+    // changed panels, even while paused, without replacing a user's current draft or tab.
+    const sync = async () => {
+      if (cancelled || (document.hidden && versions.workflow)) return;
+      if (polling) { reschedule = true; return; }
+      polling = true;
+      try {
+        const next = await fetchWorkspaceVersions(w.id);
+        if (cancelled) return;
+        if (versions.workflow !== next.workflow || incompleteRef.current.has(w.id)) {
+          await refreshBackendWorkspace(w.id);
+          versions = next;
+          return;
+        }
+        const seq = refreshSeqRef.current.get(w.id);
+        const afterSeq = logSeqRef.current.get(w.id) || 0;
+        const changedLogs = async () => {
+          const delta = await fetchWorkspaceLogs(w.id, 2000, afterSeq);
+          // A truncated/replaced log or a telemetry-only workspace may need a fresh snapshot.
+          if (afterSeq && delta.next_seq <= afterSeq) {
+            return { data: await fetchWorkspaceLogs(w.id, 2000), cursor: 0 };
+          }
+          return { data: delta, cursor: afterSeq };
+        };
+        const [docs, figures, logs] = await Promise.allSettled([
+          next.documents !== versions.documents ? fetchWorkspaceDocuments(w.id) : null,
+          next.figures !== versions.figures ? fetchWorkspaceFigures(w.id) : null,
+          next.logs !== versions.logs ? changedLogs() : null,
+        ]);
+        if (cancelled || seq !== refreshSeqRef.current.get(w.id)) return;
+        const d = docs.status === "fulfilled" ? docs.value : null;
+        const f = figures.status === "fulfilled" ? figures.value : null;
+        const update = logs.status === "fulfilled" ? logs.value : null;
+        const l = update?.data;
+        if (next.telemetry !== versions.telemetry) scheduleTelemetryRefresh();
+        if (d || f || l) setWorks(prev => prev.map(item => {
+          if (item.id !== w.id) return item;
+          const assets = (d || f) && workspaceMetaToWorkItem({
+            project_id: item.id, name: item.name, contest: item.contestId, status: item.status,
+            current_unit: item.currentStage, u1_confirm_mode: item.confirmMode,
+          }, null, [], f || [], null, { project_id: item.id, running: item.status === "running",
+            units: item.unitStates }, null, null, d);
+          const reset = update && !update.cursor && afterSeq && update.data.next_seq < afterSeq;
+          const stageLogs = mergeStageLogs(reset ? {} as WorkItem["stageLogs"] : item.stageLogs, l?.by_unit, update?.cursor);
+          return { ...item, stageLogs, ...(assets && d ? { files: assets.files, stageDocs: assets.stageDocs } : {}),
+            ...(assets && f ? { figures: assets.figures } : {}),
+            messages: l ? item.messages.map(m => m.type === "steps" && (m.live || m.stage === item.currentStage)
+              ? { ...m, logs: stageLogs[m.stage as StageId]?.slice(-40) || m.logs } : m) : item.messages };
+        }));
+        if (d) versions.documents = next.documents;
+        if (f) versions.figures = next.figures;
+        if (l) {
+          logSeqRef.current.set(w.id, l.next_seq);
+          versions.logs = next.logs;
+        }
+        versions.telemetry = next.telemetry;
+      } catch {
+        if (!cancelled) await refreshBackendWorkspace(w.id).catch(() => {});
+      } finally {
+        polling = false;
+        if (reschedule && !cancelled) { reschedule = false; void sync(); }
+      }
+    };
+    void sync();
+    const pollId = window.setInterval(sync, 2000);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
 
     return () => {
       cancelled = true;
       window.clearInterval(pollId);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
       if (telemetryRefreshTimerRef.current !== null) {
         window.clearTimeout(telemetryRefreshTimerRef.current);
         telemetryRefreshTimerRef.current = null;

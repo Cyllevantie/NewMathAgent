@@ -17,16 +17,30 @@ interface DiagramSvgProps {
 export function DiagramSvg({ tplId, paletteId = "blue", compact = false, previewUrl, alt }: DiagramSvgProps) {
   const { atlasTemplates } = useStudio();
   const [imgFailed, setImgFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const rawUid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
 
   useEffect(() => {
     setImgFailed(false);
   }, [previewUrl]);
 
-  if (previewUrl && !imgFailed) {
+  if (previewUrl && imgFailed) {
+    return (
+      <div className="file-viewer-error" role="alert">
+        <span>配图暂时无法预览，请检查源文件。</span>
+        <button type="button" className="btn btn-sm" onPointerDown={e => e.stopPropagation()} onClick={e => {
+          e.stopPropagation();
+          setRetry(n => n + 1);
+          setImgFailed(false);
+        }}>重新加载</button>
+      </div>
+    );
+  }
+  if (previewUrl) {
     return (
       <img
-        src={previewUrl}
+        src={retry && previewUrl.startsWith("/api/")
+          ? previewUrl + (previewUrl.includes("?") ? "&" : "?") + "retry=" + retry : previewUrl}
         alt={alt || tplId || "figure"}
         onError={() => setImgFailed(true)}
         style={{

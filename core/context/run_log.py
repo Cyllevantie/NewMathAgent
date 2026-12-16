@@ -161,6 +161,20 @@ class RunLogStore:
 
 def format_stream_event_for_log(role: str, ev: ParsedStreamEvent) -> tuple[str, str, str] | None:
     """Translate a stream event into (level, tag, message) for live stage logs."""
+    if ev.kind == "heartbeat":
+        phase = {"startup": "等待首个运行事件", "model_request_started": "模型请求已发出，等待响应",
+                 "model_retry_scheduled": "正在等待模型请求重试", "tool": "上个事件为工具调用"}.get(
+                     ev.raw_type, f"上个事件为 {ev.raw_type}")
+        return "info", "heartbeat", f"[{role}] 进程仍在运行，{int(ev.elapsed_s)} 秒无新事件，{phase}。"
+    if ev.kind == "model_retry_scheduled":
+        status = f"（HTTP {ev.raw['statusCode']}）" if ev.raw.get("statusCode") else ""
+        delay = f"{ev.raw['delayMs'] / 1000:.1f} 秒后" if "delayMs" in ev.raw else ""
+        return "warn", "provider_retry", f"[{role}] 模型请求暂时失败{status}，{delay}重试当前请求。"
+    if ev.kind == "model_stream_stalled":
+        return "warn", "provider_stalled", f"[{role}] 模型响应流长时间未更新。"
+    if ev.kind == "judge_retry":
+        return "warn", "judge_retry", f"[{role}] 模型请求失败，单独补评一次。"
+
     if ev.kind == "tool":
         if ev.error_message:
             return ("warn", f"tool:{ev.tool_name or 'unknown'}", f"[{role}] 工具异常: {ev.error_message}")
@@ -178,6 +192,8 @@ def format_stream_event_for_log(role: str, ev: ParsedStreamEvent) -> tuple[str, 
         cw = int(ev.usage.get("cache_write_tokens") or 0)
         rate = f"{(cr / inp) * 100:.1f}%" if (ev.cache_reported and inp > 0) else "未回报"
         skip = f" · skip={ev.live_cut_skip_reason}" if ev.live_cut_skip_reason else ""
+        if skip and ev.live_cut_provider_tokens and ev.live_cut_estimate_tokens:
+            skip += f" · 决策前本地估算={ev.live_cut_estimate_tokens:,}，服务端推算={ev.live_cut_provider_tokens:,}"
         msg = f"[{role}] 模型步骤完成 · 缓存命中 {rate} · in={inp:,} (read={cr:,}, write={cw:,}) out={out:,}{skip}"
         return ("info", "model_step", msg)
 

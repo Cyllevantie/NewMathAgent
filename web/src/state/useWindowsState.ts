@@ -126,7 +126,7 @@ export function useWindowsState({
       const w = activeWorkRef.current;
       const sf = fig.file || `figures/${fig.id}.svg`;
       openViewer({
-        id: `fig-${fig.id}`,
+        id: `fig-${w?.id || "demo"}-${fig.id}`,
         kind: "figure",
         projectId: w?.id,
         figId: fig.id,

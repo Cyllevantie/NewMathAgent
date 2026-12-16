@@ -457,3 +457,57 @@ describe("subscribeWorkspaceEvents & URL helpers", () => {
     );
   });
 });
+
+describe("live workspace snapshots", () => {
+  const meta = { project_id: "p", name: "模型", status: "running", contest: "cumcm", current_unit: "U4" };
+  test("same-second duplicates survive, a stale HTTP response retains newer SSE and retries do not duplicate", () => {
+    const ts = "2026-12-16T12:34:56Z";
+    const rows = [1, 2].map(seq => ({ ts, text: "同一日志", seq }));
+    let w = adapters.workspaceMetaToWorkItem(meta);
+    w = workspaceSync.applyWorkspaceSseEvent(w, "log", { unit: "U4", timestamp: ts, message: "新行", seq: 3 });
+    w.stageLogs = workspaceSync.mergeStageLogs(w.stageLogs, { U4: rows });
+    assert.deepEqual(w.stageLogs.U4.map(r => r.seq), [1, 2, 3]);
+    assert.equal(workspaceSync.applyWorkspaceSseEvent(w, "log", { unit: "U4", message: "新行", seq: 3 }), w);
+    for (let seq = 4; seq <= 1010; ++seq) {
+      w = workspaceSync.applyWorkspaceSseEvent(w, "log", { unit: "U4", message: "进度", seq });
+    }
+    assert.equal(w.stageLogs.U4.length, 1000);
+    assert.equal(w.stageLogs.U4[0].seq, 11);
+  });
+  test("document identities survive reorder and update, and an empty snapshot removes stale artifacts", () => {
+    const file = { name: "图例.md", rel_path: "work/reports/图例.md", size_bytes: 10, version: "old" };
+    const map = documents => adapters.workspaceMetaToWorkItem(meta, null, [
+      { name: "old.pdf", relative_path: "论文/old.pdf", size_bytes: 3 },
+    ], [], null, null, null, null, { documents, stage_docs: {} });
+    const a = map([file]);
+    const b = map([{ ...file, rel_path: "work/reports/其他.md" }, { ...file, version: "new" }]);
+    assert.equal(a.files[0].id, b.files[1].id);
+    assert.equal(b.files[1].version, "new");
+    assert.equal(map([]).files.length, 0);
+    assert.doesNotMatch(a.messages[0].logs[0].text, /产出文件|配图 \d/);
+  });
+  test("an HTTP delta fills a gap before the newest SSE row without losing older entries", () => {
+    const line = seq => ({ seq, text: "消息", ts: "2026-12-16T12:34:56Z" });
+    const merged = workspaceSync.mergeStageLogs({ U4: [line(9), line(10), line(12), line(13)] },
+      { U4: [line(11), line(12)] }, 10);
+    assert.deepEqual(merged.U4.map(r => r.seq), [9, 10, 11, 12, 13]);
+  });
+  test("archive paths keep reserved characters, version and disposition separate", () => {
+    const path = "产物/原始数据/附件 #.zip", entry = "数据 A/测试 & 图#3+%.PNG";
+    const url = new URL(client.workspaceDocumentRawUrl("p", path, { entry, inline: false, version: "v2" }), "http://localhost");
+    assert.deepEqual(Object.fromEntries(url.searchParams), { path, entry, v: "v2", inline: "false" });
+    assert.equal(url.hash, "");
+  });
+  test("lobby durations, failure notes and the active checkpoint agree after rehydration", () => {
+    const w = adapters.workspaceMetaToWorkItem({ ...meta, status: "paused", stage_durations: { U4: 53 },
+      unit_states: { U1: { status: "passed" }, U4: { status: "failed", notes: "复核失败" } } });
+    assert.equal(w.currentStage, "U4");
+    assert.equal(w.status, "failed");
+    assert.equal(w.stageDurations.U4, 53);
+    assert.match(w.messages[0].title, /执行失败/);
+    assert.equal(w.messages[0].logs[0].text, "复核失败");
+    const next = workspaceSync.applyWorkspaceSseEvent(w, "unit_restarted", { unit: "U4" });
+    assert.equal(next.unitStates.U4.status, "running");
+    assert.equal(next.unitStates.U4.notes, "");
+  });
+});

@@ -275,8 +275,9 @@ CHECKER_SPECS: tuple[Spec, ...] = (
         requires=("paper/references.tex",),
         requires_kind="not-applicable",
         exit_meaning=_STD,
-        blocking=False,
-        notes="online citation cross-check; hard enforcement is handled by citation_ledger_check",
+        status_field="status",
+        status_meaning=_JSON_STATUS,
+        notes="Negative Crossref results block writing. Unavailable metadata still requires ledger review.",
     ),
     _v2_check("receipt_ledger", "U5", "lib.gate.checks.u5_checks", "receipt_ledger", phase="write"),
     _s(
@@ -308,6 +309,7 @@ CHECKER_SPECS: tuple[Spec, ...] = (
     _v2_check("defensive_writing_scan", "U5", "lib.gate.checks.u5_checks", "defensive_writing_scan", phase="write"),
 
     # ---- U5 phase=verify: Tail typesetting verification and delivery packaging ----
+    _v2_check("latex_references", "U5", "lib.gate.checks.u5_checks", "latex_references", phase="verify"),
     _s(
         "cjk_quotes",
         "U5",

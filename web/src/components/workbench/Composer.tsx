@@ -308,7 +308,7 @@ export function Composer() {
           aria-live="polite"
         >
           <span className="composer-status-mark" />
-          <span className="composer-status-label">{composerStatus.text || "Agent 正在处理…"}</span>
+          <span className="composer-status-label">{composerStatus.text}</span>
         </div>
 
         <textarea
@@ -336,7 +336,7 @@ export function Composer() {
             ref={modelBtnRef}
             type="button"
             className={`composer-model-btn${openPop === "model" ? " active" : ""}`}
-            title="对话子代理模型与思考强度（点击调整）"
+            title={chatCfg.model + " · " + effortShort(chatCfg.effort) + "（点击调整）"}
             onClick={() => setOpenPop((p) => (p === "model" ? null : "model"))}
           >
             <span className="composer-model-ico">✦</span>
@@ -348,11 +348,11 @@ export function Composer() {
             <button
               ref={cacheBtnRef}
               type="button"
-              className="composer-cache-btn"
+              className={"composer-cache-btn" + (activeWork.cache.suspect ? " suspect" : "")}
               title={`上下文缓存复用 ${activeWork.cache.hitRate}% · 点击查看详情`}
               onClick={() => setOpenPop((p) => (p === "cache" ? null : "cache"))}
             >
-              <span>⚡ {activeWork.cache.hitRate}%</span>
+              <span>{activeWork.cache.suspect ? "⚠" : "⚡"} {activeWork.cache.hitRate}%</span>
             </button>
             <button
               ref={tokenBtnRef}
@@ -362,11 +362,11 @@ export function Composer() {
               onClick={() => setOpenPop((p) => (p === "token" ? null : "token"))}
             >
               <span className="composer-token-dot" />
-              <span className="mono">
+              <span className="mono truncate">
                 {fmtTokens(totalTokens(activeWork))} tok
-                {activeWork.tokens.tps && activeWork.tokens.tps > 0
+                <span className="composer-tps">{activeWork.tokens.tps && activeWork.tokens.tps > 0
                   ? ` · ${activeWork.tokens.tps.toFixed(1)} tok/s`
-                  : ""}
+                  : ""}</span>
               </span>
             </button>
             <button

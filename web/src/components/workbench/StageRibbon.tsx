@@ -80,18 +80,24 @@ export function StageRibbon() {
           const done = activeWork.stagesDone.includes(s.id);
           const active = activeWork.currentStage === s.id && !done;
           const focused = activeWork.focusedStage === s.id;
+          const state = activeWork.unitStates?.[s.id]?.status;
+          const interrupted = state === "failed" || state === "unavailable" || state === "cancelled";
           return (
             <button
               key={s.id}
               type="button"
               className={`stage-pill${done ? " done" : active ? " active" : ""}${focused ? " focused" : ""}`}
               data-focus-stage={s.id}
+              data-unit-state={state}
+              title={activeWork.unitStates?.[s.id]?.notes || s.title}
               onClick={() => focusStage(s.id)}
             >
               {done ? (
                 <svg className="stage-check-svg" viewBox="0 0 16 16" aria-hidden="true">
                   <path d="M3.2 8.4L6.6 11.8L13 4.8" />
                 </svg>
+              ) : interrupted ? (
+                <span className="lamp lamp-yellow" />
               ) : active ? (
                 <span className="lamp lamp-blue" style={{ width: 6, height: 6 }} />
               ) : (

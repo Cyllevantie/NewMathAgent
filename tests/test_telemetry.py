@@ -150,6 +150,22 @@ def test_ai_sdk_v6_non_overlapping_billing_and_unknown_vs_zero() -> None:
     assert panel_zero["tier1_global"]["health_lamp"] == "red"
 
 
+def test_constant_one_uncached_token_warning_preserves_counts_and_is_session_scoped(tmp_path) -> None:
+    store = TelemetryStore(tmp_path / "steps.jsonl", "project")
+    for i in range(8):
+        for sid, status in (("a", "reported"), ("b", "unknown")):
+            store.append(TelemetryStep(project_id="project", unit="U2", session_id=sid,
+                                        input_tokens=11029+i*200, cache_read_tokens=11028+i*200, cache_status=status))
+    panel = build_cache_panel_payload(store.read_all(), project_id="project")
+    assert [(x["code"], x["session_id"]) for x in panel["alerts"]] == [("cache_counter_pattern", "a")]
+    assert panel["tier1_global"]["weighted_hit_rate"] > .99
+    assert panel["tier2_by_unit"]["U2"]["health_lamp"] == "yellow"
+    assert panel["tier2_by_unit"]["U1"]["health_lamp"] == "gray"
+    assert store.read_badge_summary()["cache_reporting_suspect"]
+    short = store.read_all()[:8]
+    assert not evaluate_cache_alerts(short + [short[1].model_copy(update={"session_id": "a"})] + short)
+
+
 def test_all_three_automated_cache_alerts() -> None:
     """Verify all 3 automated red/yellow cache health alerts fire on exact threshold crossings."""
     # Alert 1: >=2 consecutive reported zero-read steps with input > 4096.

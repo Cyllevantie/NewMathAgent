@@ -31,6 +31,7 @@ from core.contracts.schemas import (
     utc_now_iso,
 )
 from core.mcp_bridge.server import build_zcode_mcp_entry
+from core.mcp_bridge.protocol import model_tool_names
 from core.orchestrator import checkpoints
 from core.orchestrator.dep_graph import DepGraphManager
 from core.orchestrator.gates import (
@@ -127,10 +128,22 @@ class OrchestratorEngine:
             runner=runner,
             turn_executor=turn_executor,
             telemetry=self.telemetry,
+            on_progress=self._judge_progress,
             cancel_event=self.cancel_event,
             on_process_start=self._register_child_pid,
             on_process_exit=self._unregister_child_pid,
         )
+
+    def _judge_progress(self, unit: str, role: str, track: str, event: Any) -> None:
+        if event.kind not in ("model_step", "compact", "compact_failed", "heartbeat", "turn_failed", "tool",
+                              "model_retry_scheduled", "model_stream_stalled", "judge_retry"):
+            return
+        formatted = format_stream_event_for_log(f"{role}/{track}", event)
+        if formatted:
+            level, tag, message = formatted
+            entry = self.run_log.append(unit=unit, level=level, tag=tag, message=message)
+            if entry:
+                self._notify("log", entry)
 
     def _register_child_pid(self, pid: int) -> None:
         if pid <= 0:
@@ -278,7 +291,11 @@ class OrchestratorEngine:
         return guide.read_text(encoding="utf-8") if guide.is_file() else ""
 
     def _compute_input_hash(self, unit: UnitId, focus_scope: list[str] | None, instruction: str = "") -> str:
-        return checkpoints.input_hash(
+        return self._input_fingerprints(unit, focus_scope, instruction)[0]
+
+    def _input_fingerprints(self, unit: UnitId, focus_scope: list[str] | None,
+                            instruction: str = "") -> tuple[str, str]:
+        return checkpoints.input_fingerprints(
             self.ws, unit, self._load_decisions(), skill=self._load_skill_text(unit),
             guide=self._load_contest_guide(unit), instruction=instruction, scope=sorted(focus_scope or []),
         )
@@ -316,6 +333,7 @@ class OrchestratorEngine:
             builtin_path=self.app_paths.builtin_provider_config,
         )
         route = bind_turn_anchors(route, self.ws, active_ticket=active_ticket, scope_allowlist=scope_allowlist)
+        prompt = model_tool_names(unit, prompt)
         try:
             route_key = resolve_route_credential(
                 self.app_paths, self.profile, route.provider.api_type, route.provider.base_url,
@@ -584,18 +602,11 @@ class OrchestratorEngine:
                     ai_statement_mode=ai_mode,
                 ),
             )
-            mirrored_to = ""
-            if self.ws.project_json.is_file():
-                try:
-                    proj_meta = ProjectMeta.model_validate_json(self.ws.project_json.read_text(encoding="utf-8-sig"))
-                    if proj_meta.output_dir:
-                        mirrored_to = str(mirror_deliverables_to_output_dir(self.ws, proj_meta.output_dir))
-                except (ValueError, OSError):
-                    logger.warning("Failed to mirror deliverables for project %s", self.project_id, exc_info=True)
             payload = {
                 "ok": True,
                 "deliverables_dir": str(self.ws.deliverables_dir),
-                "mirrored_to": mirrored_to,
+                "message": "已生成本地交付候选文件，等待终验。",
+                "mirrored_to": "",
                 "ai_statement_mode": ai_mode,
             }
             self._emit("deliverables_packaged", payload)
@@ -639,7 +650,13 @@ class OrchestratorEngine:
         if source and source.get("updated_at"):
             if {**digest, "updated_at": source["updated_at"]} == source:
                 digest = source
-        digest_path = save_unit_digest(self.ws, unit, digest)
+        if unit == "U3" and checkpoints.signed_u3_digest(self.ws):
+            # The ledger owns status. Re-serializing a reviewed digest changes its signed bytes.
+            if not source:
+                raise ValueError("冻结的 U3_DIGEST.json 无法读取，请重新生成并冻结。")
+            digest_path = self.ws.unit_digest_json(unit)
+        else:
+            digest_path = save_unit_digest(self.ws, unit, digest)
         if unit == "U1":
             accept_intake_version(self.ws)
         if unit == "U1" and self.ws.task_contract_json.is_file():
@@ -658,6 +675,16 @@ class OrchestratorEngine:
             judge_verdict=judge_state,
             repair_rounds=rounds,
         )
+        if unit == "U5" and status == "passed" and self.ws.project_json.is_file():
+            try:
+                meta = ProjectMeta.model_validate_json(self.ws.project_json.read_text(encoding="utf-8-sig"))
+                if meta.output_dir:
+                    target = mirror_deliverables_to_output_dir(self.ws, meta.output_dir)
+                    self._emit("deliverables_packaged", {"ok": True, "mirrored_to": str(target),
+                                                        "message": "终验通过，已同步交付文件。"})
+            except (ValueError, OSError):
+                logger.warning("Failed to mirror deliverables for project %s", self.project_id, exc_info=True)
+                self._emit("stage_review", {"unit": "U5", "message": "终验通过，外部目录同步失败，本地文件已保留。"})
         return digest_path.relative_to(self.ws.root).as_posix()
 
     def run_unit(
@@ -773,6 +800,7 @@ class OrchestratorEngine:
             # An interrupted run can leave a stale downstream selection in the desktop client.
             # Respect a pending confirmation even when the resumed request names a later stage.
             ledger = self.ledger.load().units
+            reason = ""
             for idx, previous in enumerate(UNIT_ORDER[:start_idx]):
                 checkpoint = ledger.get(previous)
                 if checkpoint is None:
@@ -782,20 +810,33 @@ class OrchestratorEngine:
                 if force_start:
                     continue
                 if checkpoint.status in ("failed", "cancelled", "unavailable", "pending"):
+                    reason = f"{previous} 状态为 {checkpoint.status}"
                     start_idx = idx
                     break
                 if checkpoint.status == "passed" and checkpoint.output_hash:
                     expected = checkpoint.confirmation_input_hash or checkpoint.input_hash
-                    changed = (expected != self._compute_input_hash(previous, None)
-                               or checkpoint.output_hash != checkpoints.output_hash(self.ws, previous))
-                    missing_review = (previous in ("U2", "U3") and not skip_ai_judges
-                                      and checkpoint.judge_verdict not in ("pass", "advisory"))
-                    if changed or missing_review:
+                    full, evidence = self._input_fingerprints(previous, None)
+                    if expected != full and checkpoint.evidence_hash != evidence:
+                        reason = f"{previous} 输入、决策或阶段指令已变化"
+                    elif checkpoint.output_hash != checkpoints.output_hash(self.ws, previous):
+                        reason = f"{previous} 产物已变化"
+                    elif (previous in ("U2", "U3") and not skip_ai_judges
+                          and checkpoint.judge_verdict not in ("pass", "advisory")):
+                        reason = f"{previous} 缺少有效评审"
+                    elif previous == "U3":
+                        try:
+                            checkpoints.signed_u3_digest(self.ws)
+                        except ValueError:
+                            reason = "U3 冻结清单与摘要不一致"
+                    if reason:
                         start_idx = idx
                         break
+                    if expected != full:
+                        self._emit("stage_review", {"unit": start_unit, "message":
+                                   f"{previous} 阶段提示词已更新，已核对输入、产物及评审，沿用上游结果。"})
             if start_idx != UNIT_ORDER.index(start_unit):
                 self._emit("stage_review", {"unit": UNIT_ORDER[start_idx],
-                           "message": f"上游检查点未完成或证据已变化，从 {UNIT_ORDER[start_idx]} 继续。"})
+                           "message": f"请求从 {start_unit} 继续，{reason}，从 {UNIT_ORDER[start_idx]} 继续。"})
             outcomes: list[UnitExecutionResult] = []
             for unit in UNIT_ORDER[start_idx:]:
                 if self.is_cancelled():

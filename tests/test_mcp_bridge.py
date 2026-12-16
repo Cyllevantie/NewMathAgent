@@ -47,7 +47,13 @@ def test_unit_allowlist_counts_and_strict_filtering(tmp_path: Path) -> None:
         bridge = MCPBridgeServer(unit=unit, workspace_root=tmp_path, tools=dummy_specs)
         try:
             assert len(bridge.active_tool_names) == count
-            assert tuple(bridge.active_tool_names) == UNIT_TOOL_ALLOWLIST[unit]
+            names = [f"mcp_nma_{unit}_{key[4:]}" for key in UNIT_TOOL_ALLOWLIST[unit]]
+            assert bridge.active_tool_names == names
+            assert [t.name for t in asyncio.run(bridge._handle_list_tools(None, None)).tools] == names
+            assert not asyncio.run(bridge.dispatch_tool(names[0], {})).is_error
+            old = f"mcp__nma_{unit.lower()}__{UNIT_TOOL_ALLOWLIST[unit][0]}"
+            assert not asyncio.run(bridge.dispatch_tool(old, {})).is_error
+            assert asyncio.run(bridge.dispatch_tool(names[0].replace(unit, "U9"), {})).is_error
         finally:
             bridge.close()
 
@@ -144,3 +150,15 @@ def test_read_concurrency_write_serialization_and_image_block(tmp_path: Path) ->
 def test_server_rejects_incomplete_required_tool_registry(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="allowlisted MCP tools are not registered"):
         MCPBridgeServer(unit="U2", workspace_root=tmp_path, tools=[])
+
+
+def test_prompt_names_match_advertised_tools_and_keep_foreign_names():
+    from core.mcp_bridge.protocol import UNIT_TOOL_ALLOWLIST, model_tool_names
+
+    for unit, keys in UNIT_TOOL_ALLOWLIST.items():
+        for key in keys:
+            action = key.removeprefix("mcp_")
+            public = f"mcp_nma_{unit}_{action}"
+            for spelling in (key, public, f"mcp__nma_{unit.lower()}__{key}", f"mcp__nma_{unit.lower()}__{action}"):
+                assert model_tool_names(unit, f"调用 {spelling}()") == f"调用 {public}()"
+        assert model_tool_names(unit, "mcp__other__mcp_view_figure") == "mcp__other__mcp_view_figure"

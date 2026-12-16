@@ -262,7 +262,7 @@ class ModelProfile(BaseModel):
 class CacheAlert(BaseModel):
     """Automated red or yellow cache health diagnostic alert."""
 
-    code: Literal["cache_not_effective", "ttl_expired_drop", "live_cut_prefix_regression"]
+    code: Literal["cache_not_effective", "ttl_expired_drop", "live_cut_prefix_regression", "cache_counter_pattern"]
     severity: Literal["red", "yellow"]
     message: str
     step_index: int = Field(ge=0)
@@ -298,6 +298,8 @@ class TelemetryStep(BaseModel):
     cache_saved_usd: float = Field(default=0.0, ge=0.0)
     compact_kind: Literal["live_cut", "hard"] | None = None
     live_cut_skip_reason: str = ""
+    live_cut_estimate_tokens: int = Field(default=0, ge=0)
+    live_cut_provider_tokens: int = Field(default=0, ge=0)
     tokens_saved: int = Field(default=0, ge=0)
     pre_tokens: int = Field(default=0, ge=0)
     post_tokens: int = Field(default=0, ge=0)

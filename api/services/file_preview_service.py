@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import zipfile
+import zlib
 from datetime import date, datetime, time
 from pathlib import Path
 from typing import Any
@@ -43,23 +44,48 @@ def _open_zip(target: Path) -> zipfile.ZipFile:
         raise HTTPException(status_code=400, detail=f"无法读取压缩包：{exc}") from exc
 
 
+def _member_path(info: zipfile.ZipInfo) -> str:
+    """Use the same logical path for directory listings, text and binary reads."""
+    name = info.filename
+    if not info.flag_bits & 0x800 and not name.isascii():
+        # Older Windows ZIP writers often used GBK without a filename flag.
+        try:
+            raw = name.encode("cp437")
+            try:
+                name = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                name = raw.decode("gbk")
+            else:
+                # Some GBK pairs are valid UTF-8 too (e.g. CD BC for 图). In an
+                # unflagged Chinese archive prefer the readable Han filename.
+                if not any("\u3400" <= c <= "\u9fff" for c in name):
+                    candidate = raw.decode("gbk")
+                    if any("\u3400" <= c <= "\u9fff" for c in candidate):
+                        name = candidate
+        except UnicodeError:
+            pass
+    parts = [p for p in name.replace("\\", "/").split("/") if p not in ("", ".")]
+    if ".." in parts or "__MACOSX" in parts:
+        return ""
+    return "/".join(parts)
+
+
 def list_archive_entries(ws: WorkspacePaths, rel_path: str, prefix: str = "") -> dict[str, Any]:
     """Return direct children of prefix inside a workspace zip archive."""
     target = resolve_workspace_any_file(ws, rel_path)
     if target.suffix.lower() not in {".zip", ".whl", ".jar", ".docx", ".xlsx", ".pptx"}:
         raise HTTPException(status_code=400, detail="仅支持预览压缩包。")
-    cleaned_prefix = prefix.strip().strip("/").replace("\\", "/")
+    cleaned_prefix = prefix.replace("\\", "/").strip("/")
     if cleaned_prefix:
         cleaned_prefix += "/"
     seen: dict[str, dict[str, Any]] = {}
     try:
         with _open_zip(target) as zf:
             infos = zf.infolist()
-            if len(infos) > MAX_ARCHIVE_ENTRIES:
-                infos = infos[:MAX_ARCHIVE_ENTRIES]
+            truncated = False
             for info in infos:
-                name = info.filename.replace("\\", "/")
-                if info.is_dir() or name.endswith("/"):
+                name = _member_path(info)
+                if info.is_dir() or info.filename.endswith("\\") or not name:
                     continue
                 if cleaned_prefix and not name.startswith(cleaned_prefix):
                     continue
@@ -67,6 +93,9 @@ def list_archive_entries(ws: WorkspacePaths, rel_path: str, prefix: str = "") ->
                 if not rest or rest.startswith("__MACOSX/"):
                     continue
                 head, sep, tail = rest.partition("/")
+                if head not in seen and len(seen) >= MAX_ARCHIVE_ENTRIES:
+                    truncated = True
+                    break
                 if sep:
                     if head not in seen:
                         seen[head] = {
@@ -92,7 +121,7 @@ def list_archive_entries(ws: WorkspacePaths, rel_path: str, prefix: str = "") ->
         "prefix": cleaned_prefix,
         "parent": "/".join(cleaned_prefix.rstrip("/").split("/")[:-1]) if cleaned_prefix else "",
         "entries": entries,
-        "truncated": len(infos) >= MAX_ARCHIVE_ENTRIES,
+        "truncated": truncated,
     }
 
 
@@ -104,17 +133,18 @@ def read_archive_entry(ws: WorkspacePaths, rel_path: str, entry: str) -> tuple[b
         raise HTTPException(status_code=400, detail="缺少压缩包内文件路径。")
     try:
         with _open_zip(target) as zf:
-            try:
-                info = zf.getinfo(cleaned)
-            except KeyError as exc:
-                raise HTTPException(status_code=404, detail=f"压缩包内文件不存在：{cleaned}") from exc
+            info = next((i for i in reversed(zf.infolist()) if not i.is_dir() and _member_path(i) == cleaned), None)
+            if info is None:
+                raise HTTPException(status_code=404, detail=f"压缩包内文件不存在：{cleaned}")
+            if info.flag_bits & 1:
+                raise HTTPException(status_code=422, detail="该条目已加密，请下载压缩包后解压查看。")
             if info.file_size > MAX_ARCHIVE_PREVIEW_BYTES:
                 raise HTTPException(status_code=413, detail="压缩包内文件过大，请下载压缩包后查看。")
             return zf.read(info), info
     except HTTPException:
         raise
-    except OSError as exc:
-        raise HTTPException(status_code=400, detail=f"无法读取压缩包内文件：{exc}") from exc
+    except (OSError, zipfile.BadZipFile, RuntimeError, EOFError, zlib.error) as exc:
+        raise HTTPException(status_code=400, detail="压缩包条目损坏或压缩格式不受支持。") from exc
 
 
 def _json_cell(value: Any) -> Any:

@@ -8,6 +8,18 @@ from collections.abc import Iterator
 from pathlib import Path
 
 
+def windows_long_path(path: Path | str) -> str:
+    """Use extended-length absolute paths for deep Windows copies and cleanup."""
+    if os.name != "nt":
+        return str(path)
+    absolute = os.path.abspath(path)
+    if absolute.startswith("\\\\?\\"):
+        return absolute
+    if absolute.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + absolute[2:]
+    return "\\\\?\\" + absolute
+
+
 def is_reparse_point(path: Path | str) -> bool:
     """Return True if path is a symlink or Windows directory junction (or unreadable)."""
     try:
