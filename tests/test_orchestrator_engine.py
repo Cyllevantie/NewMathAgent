@@ -44,6 +44,7 @@ def seed_layout(ws: WorkspacePaths) -> None:
     (ws.paper_dir / "structure.json").write_text(json.dumps(structure), encoding="utf-8")
     for path, title in (
         (ws.paper_dir / "main.pdf", "Dispatch cost"),
+        (ws.work_dir / "paper_appendix/main.pdf", "Appendix A"),
         (ws.paper_dir / "ai_tools" / ai_pdf_name(ws.work_dir), "AI usage disclosure"),
     ):
         path.parent.mkdir(exist_ok=True)

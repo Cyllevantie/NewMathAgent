@@ -237,8 +237,10 @@ def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
         if step.event_kind in ("keepalive", "resume"):
             continue
         latest_hard_threshold = step.hard_threshold
-        if step.physical_window > 0:
-            latest_physical_window = step.physical_window
+        # A panel sample is a single event. Never carry a numerator from another
+        # session into a new window when the provider only reports output tokens.
+        latest_physical_window = step.physical_window
+        latest_context_used = 0
         if step.event_kind == "compact_hard_failed":
             latest_context_used = step.context_used
             continue
@@ -296,6 +298,7 @@ def _aggregate_bucket(steps: list[TelemetryStep]) -> dict[str, Any]:
         "cost_usd": round(total_cost, 4),
         "cache_saved_usd": round(total_saved, 4),
         "context_used": latest_context_used,
+        "context_reported": latest_context_used > 0,
         "hard_threshold": latest_hard_threshold,
         "physical_window": latest_physical_window,
         "live_cut_count": live_cut_count,

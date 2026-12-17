@@ -177,12 +177,20 @@ export function CachePopover({ anchorEl, onClose }: PopoverProps) {
         {activeWork.cache.suspect && <div role="status">服务商连续多步回报仅 1 个未缓存 token，命中率及费用估算需核对。</div>}
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
-            <span>上下文占用</span>
-            <span className="mono">{activeWork.cache.contextPct}%</span>
+            <span>{activeWork.cache.contextWindow || activeWork.isDemo ? "最近一次上下文占用" : "最近一次压缩阈值占比"}</span>
+            <span className="mono">{activeWork.cache.contextReported === false ? "未上报"
+              : activeWork.cache.contextWindow || activeWork.cache.hardThreshold || activeWork.isDemo
+              ? `${activeWork.cache.contextPct}%` : "—"}</span>
           </div>
           <div className="bar-track">
             <div className="bar-fill" style={{ width: `${activeWork.cache.contextPct}%`, background: "var(--brand)" }} />
           </div>
+          {!!activeWork.cache.contextWindow && (
+            <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
+              {activeWork.cache.contextReported === false ? "—" : (activeWork.cache.contextUsed ?? 0).toLocaleString()} / {activeWork.cache.contextWindow.toLocaleString()} tokens
+              {!!activeWork.cache.hardThreshold && ` · 压缩阈值 ${activeWork.cache.hardThreshold.toLocaleString()}`}
+            </div>
+          )}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 5, borderTop: "1px solid var(--border)", paddingTop: 8 }}>
           <div style={{ fontWeight: 600, fontSize: 12 }}>各阶段缓存复用</div>

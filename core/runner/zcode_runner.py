@@ -21,7 +21,7 @@ from core.runner.awake_clock import AwakeClock
 from core.runner.profile_router import EngineMode, ResolvedUnitRoute, apply_proxy_env
 from core.runner.stream_parser import ParsedStreamEvent, parse_stream_event
 from core.runner.task_registry import register_owned_process_group, terminate_pid_tree
-from lib.utils.atomic_write import atomic_write_json
+from lib.utils.atomic_write import atomic_write_json, replace_with_retry
 from lib.utils.safe_walk import windows_long_path
 
 DEFAULT_TURN_TIMEOUT_S = 14_400.0
@@ -155,8 +155,8 @@ def _atomic_write_json(path: Path, data: dict[str, Any]) -> None:
     atomic_write_json(path, data)
 
 
-def clone_session_home(source_home_dir: Path, target_home_dir: Path) -> Path:
-    """Atomically clone a quiescent ZCode isolated home directory into a new target folder."""
+def clone_session_home(source_home_dir: Path, target_home_dir: Path, *, unpublished: bool = False) -> Path:
+    """Clone a home atomically, or fill a unique private directory published later by an index."""
     src = Path(source_home_dir).resolve()
     if not src.is_dir():
         raise FileNotFoundError(f"Source ZCode session home not found: {src}")
@@ -174,17 +174,29 @@ def clone_session_home(source_home_dir: Path, target_home_dir: Path) -> Path:
             if name.endswith((".tmp", ".lock")) or name in ("__pycache__",)
         }
 
+    if unpublished:
+        # A checkpoint is invisible until its index is committed. Avoid renaming a tree
+        # while a Windows file scanner may still have one of the new files open.
+        dst.mkdir(exist_ok=False)
+        try:
+            shutil.copytree(windows_long_path(src), windows_long_path(dst),
+                            ignore=_ignore_transient, dirs_exist_ok=True)
+        except BaseException:
+            shutil.rmtree(windows_long_path(dst), ignore_errors=True)
+            raise
+        return dst
+
     try:
         shutil.copytree(windows_long_path(src), windows_long_path(staging), ignore=_ignore_transient)
         if dst.exists():
             if not dst.is_dir():
                 raise NotADirectoryError(dst)
-            dst.replace(previous)
+            replace_with_retry(dst, previous)
         try:
-            staging.replace(dst)
+            replace_with_retry(staging, dst)
         except OSError:
             if previous.exists() and not dst.exists():
-                previous.replace(dst)
+                replace_with_retry(previous, dst)
             raise
         if previous.exists():
             shutil.rmtree(windows_long_path(previous), ignore_errors=True)

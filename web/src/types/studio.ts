@@ -109,6 +109,10 @@ export interface WorkCacheMetrics {
   hitRate: number;
   savedPct: number;
   contextPct: number;
+  contextUsed?: number;
+  contextReported?: boolean;
+  contextWindow?: number;
+  hardThreshold?: number;
   stages: number[];
 }
 

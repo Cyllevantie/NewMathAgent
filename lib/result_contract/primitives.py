@@ -116,7 +116,7 @@ def check_rows(rows, required):
         raise ValueError("Required validation checks omitted")
 
 
-def validate(root, spec_path="results/validation-spec.json", *, arguments=()):
+def validate(root, spec_path="results/validation-spec.json", *, arguments=(), write_receipt=True):
     root = Path(root).resolve()
     spec = read(root, spec_path)
     if spec.get("schema_version") != 1 or not spec.get("inputs") or not spec.get("checks_required"):
@@ -153,5 +153,6 @@ def validate(root, spec_path="results/validation-spec.json", *, arguments=()):
                    status="PASS" if all(r["passed"] for r in rows) else "FAIL")
     if spec["kind"] == "custom":
         receipt["argv"] = command
-    write_json(root / "results/validation.json", receipt)
+    if write_receipt:
+        write_json(root / "results/validation.json", receipt)
     return receipt

@@ -85,10 +85,12 @@ class Pipeline:
             self.cancel.set()
         return reply(ws, '{"status":"PASS","issues":[]}')
 
-    def package(self):
+    def package(self, verify, commit):
+        verify(self.ws.tmp_dir)
         self.calls["package"] += 1
         self.ws.deliverable_paper_dir.mkdir(parents=True, exist_ok=True)
         (self.ws.deliverable_paper_dir / "paper.pdf").write_bytes(b"packaged")
+        commit()
         return {"ok": True}
 
     def gate(self, ws, unit, **kwargs):
@@ -112,7 +114,7 @@ def chain(tmp_path, monkeypatch):
     ws.ensure_dirs()
     state = Pipeline(ws)
     monkeypatch.setattr("core.orchestrator.lifecycle.publication.prepare", lambda root: None)
-    monkeypatch.setattr(OrchestratorEngine, "_package_deliverables_zero_token", lambda engine: state.package())
+    monkeypatch.setattr(OrchestratorEngine, "_package_deliverables_zero_token", lambda e, v, c: state.package(v, c))
     return state
 
 
@@ -204,16 +206,18 @@ def test_append_only_verified_u5_citations_do_not_reopen_intake_or_invalidate_ot
 
 @pytest.mark.parametrize("change", ["absent", "modified"])
 def test_terminal_retry_rebuilds_lost_or_modified_package_only(chain, change):
+    path = chain.ws.deliverable_paper_dir / "paper.pdf"
+    path.write_bytes(b"previously verified")
     chain.interrupt_gate = "verify"
     assert chain.run()[-1].status == "unavailable"
-    path = chain.ws.deliverable_paper_dir / "paper.pdf"
+    assert not chain.calls["package"] and path.read_bytes() == b"previously verified"
     if change == "absent":
         path.unlink()
     else:
         path.write_bytes(b"changed")
     chain.interrupt_gate = ""
     assert chain.run("U5")[-1].status == "passed"
-    assert chain.calls["package"] == 2 and path.read_bytes() == b"packaged"
+    assert chain.calls["package"] == 1 and path.read_bytes() == b"packaged"
     assert chain.calls["U5:layout"] == chain.calls[STYLE] == 1
 
 
@@ -513,7 +517,7 @@ OrchestratorEngine(ws,_profile(),'local',turn_executor=execute,gate_runner=_pass
 
     state = Pipeline(ws)
     monkeypatch.setattr("core.orchestrator.lifecycle.publication.prepare", lambda root: None)
-    monkeypatch.setattr(OrchestratorEngine, "_package_deliverables_zero_token", lambda engine: state.package())
+    monkeypatch.setattr(OrchestratorEngine, "_package_deliverables_zero_token", lambda e, v, c: state.package(v, c))
     assert state.run("U5")[-1].status == "passed"
     assert state.calls == {STYLE: 1, "U5:layout": 1, "package": 1}
     assert (ws.paper_dir / "main.tex").read_text() == "reviewed draft"

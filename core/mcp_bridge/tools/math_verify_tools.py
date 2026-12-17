@@ -52,7 +52,11 @@ _BASE_UNITS: dict[str, tuple[int, ...]] = {
     "pa": (-1, 1, -2, 0, 0, 0, 0),
     "j": (2, 1, -2, 0, 0, 0, 0),
     "w": (2, 1, -3, 0, 0, 0, 0),
+    "kw": (2, 1, -3, 0, 0, 0, 0),
+    "mw": (2, 1, -3, 0, 0, 0, 0),
+    "wh": (2, 1, -2, 0, 0, 0, 0),
     "kwh": (2, 1, -2, 0, 0, 0, 0),
+    "mwh": (2, 1, -2, 0, 0, 0, 0),
     "hz": (0, 0, -1, 0, 0, 0, 0),
 }
 _ZERO_DIM = (0, 0, 0, 0, 0, 0, 0)
@@ -95,7 +99,14 @@ def _record_check(handler):
         eq_id = str(args.get("eq_id") or "").strip()
         name = handler.__name__.removeprefix("handle_")
         if name == "check_property":
-            name += ":" + str(args.get("property") or "nonnegative").strip().lower()
+            prop = str(args.get("property") or "nonnegative").strip().lower()
+            name += ":" + prop
+            wrt = str(args.get("wrt") or "").strip()
+            if prop.startswith("monotone_") and not wrt and isinstance(args.get("bounds"), dict):
+                wrt = min(args["bounds"], default="")
+            if wrt and (prop == "convex" or prop.startswith("monotone_")):
+                # Keep the joint result, and every coordinate, independently auditable.
+                name += ":wrt=" + wrt
         try:
             result = handler(ctx, args)
         except Exception as exc:
@@ -311,11 +322,11 @@ def handle_check_property(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[s
     eq_id = str(args.get("eq_id") or "").strip()
     expr_raw = str(args.get("expr") or "").strip()
     prop = str(args.get("property") or "nonnegative").strip().lower()
-    bounds = args.get("bounds") or {}
+    bounds = args.get("bounds", {})
     samples = max(50, min(int(args.get("samples") or 500), 5000))
 
-    if not expr_raw or not isinstance(bounds, dict) or not bounds:
-        return {"ok": False, "error": "expr and non-empty bounds dict {var: [low, high]} are required."}
+    if not expr_raw or not isinstance(bounds, dict):
+        return {"ok": False, "error": "expr and bounds dict {var: [low, high]} are required."}
 
     var_names = sorted(bounds.keys())
     expr = _parse_math(expr_raw, var_names, evaluate=False)
@@ -323,16 +334,25 @@ def handle_check_property(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[s
     syms = [local[v] for v in var_names]
     if expr.free_symbols.difference(syms):
         return {"ok": False, "error": "All variables need bounds."}
+    limits = np.asarray([bounds[v] for v in var_names], dtype=float)
+    if syms and (limits.shape != (len(syms), 2) or not np.isfinite(limits).all()
+                 or np.any(limits[:, 0] > limits[:, 1])):
+        return {"ok": False, "error": "Bounds must be finite, ordered pairs."}
 
     target_expr = expr
+    wrt = str(args.get("wrt") or "")
+    if wrt and wrt not in bounds:
+        return {"ok": False, "error": "wrt must refer to a bounded variable."}
+    convex_vars = [local[wrt]] if wrt else syms
+    # A kink has a distributional second derivative. Test midpoint inequalities
+    # on the function values instead of trying to evaluate DiracDelta numerically.
+    use_midpoints = prop == "convex" and expr.has(sp.Abs)
     if prop in ("monotone_increasing", "monotone_decreasing"):
-        wrt_name = str(args.get("wrt") or var_names[0])
-        if wrt_name not in bounds:
+        if not var_names:
             return {"ok": False, "error": "wrt must refer to a bounded variable."}
-        target_expr = sp.diff(expr, local[wrt_name])
-    elif prop == "convex":
-        if len(syms) == 1:
-            target_expr = sp.diff(expr, syms[0], 2)
+        target_expr = sp.diff(expr, local[wrt or var_names[0]])
+    elif prop == "convex" and not use_midpoints and len(convex_vars) == 1:
+        target_expr = sp.diff(expr, convex_vars[0], 2)
 
     if target_expr.free_symbols == set() and target_expr.is_number:
         exact = sp.simplify(target_expr)
@@ -348,7 +368,7 @@ def handle_check_property(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[s
         elif prop == "monotone_decreasing":
             ok_const = bool(approx < 0)
         elif prop == "convex":
-            ok_const = bool(approx >= 0)
+            ok_const = bool(approx >= 0) if expr.free_symbols else bool(approx.is_real and approx.is_finite)
         else:
             return {"ok": False, "error": f"Unsupported property: {prop!r}"}
         return {
@@ -361,28 +381,46 @@ def handle_check_property(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[s
         }
 
     rng = np.random.default_rng(2026)
-    limits = np.asarray([bounds[v] for v in var_names], dtype=float)
-    if limits.shape != (len(syms), 2) or not np.isfinite(limits).all() or np.any(limits[:, 0] > limits[:, 1]):
-        return {"ok": False, "error": "Bounds must be finite, ordered pairs."}
     grid = rng.uniform(*limits.T, size=(samples, len(syms)))
     grid[:2] = limits.T
     grid[2] = limits.mean(axis=1)
 
-    def evaluate(formula):
+    def evaluate(formula, points=grid):
         fn = sp.lambdify(syms, formula, modules="numpy")
         with np.errstate(all="ignore"):
-            values = np.asarray(fn(*grid.T), dtype=complex)
+            values = np.asarray(fn(*points.T), dtype=complex)
         values = np.broadcast_to(values, (samples,))
         return np.where(values.imag == 0, values.real, np.nan)
 
-    def point(index):
-        return {v: round(float(grid[index, i]), 6) for i, v in enumerate(var_names)}
+    def point(index, points=grid):
+        return {v: round(float(points[index, i]), 6) for i, v in enumerate(var_names)}
 
     counterexample = None
-    invalid = np.flatnonzero(~np.isfinite(evaluate(expr)))
+    values = evaluate(expr)
+    invalid = np.flatnonzero(~np.isfinite(values))
     if invalid.size:
         counterexample = {**point(invalid[0]), "error": "Outside real domain"}
-    elif prop == "convex" and len(syms) > 1:
+    elif use_midpoints:
+        other = rng.uniform(*limits.T, size=grid.shape)
+        other[:2] = limits.T[::-1]
+        if wrt:
+            fixed = [i for i, v in enumerate(var_names) if v != wrt]
+            other[:, fixed] = grid[:, fixed]
+        # A vertical shift must not change convexity. Strip additive offsets before
+        # conversion to floats and scale roundoff by local differences.
+        _, varying = expr.as_independent(*convex_vars, as_Add=True)
+        left = evaluate(varying)
+        right = evaluate(varying, other)
+        mid = evaluate(varying, (grid + other) / 2)
+        gap = (mid - left) / 2 + (mid - right) / 2
+        scale = np.maximum(np.abs(mid - left), np.abs(mid - right))
+        rounding = 16 * np.finfo(float).eps * np.maximum.reduce([np.abs(left), np.abs(mid), np.abs(right)])
+        bad = np.flatnonzero(~np.isfinite(gap) | (gap > 1e-10 * scale + rounding))
+        if bad.size:
+            i = int(bad[0])
+            counterexample = {"left": point(i), "right": point(i, other),
+                              "error": "Midpoint inequality failed or outside real domain"}
+    elif prop == "convex" and len(convex_vars) > 1:
         hess_fn = sp.lambdify(syms, sp.hessian(expr, syms), modules="numpy")
         for i, row in enumerate(grid):
             with np.errstate(all="ignore"):
@@ -420,6 +458,7 @@ def handle_check_property(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[s
         "eq_id": eq_id,
         "property": prop,
         "samples": samples,
+        **({"method": "sampled_midpoint", "wrt": wrt or "joint"} if use_midpoints else {}),
         "verified": verified,
         "counterexample": counterexample,
     }
@@ -467,7 +506,8 @@ def get_tool_specs() -> list[ToolSpec]:
         ),
         ToolSpec(
             name="mcp_check_property",
-            description="Sample 500 points inside variable bounds to verify sign, monotonicity, or convexity.",
+            description="Sample sign, monotonicity or convexity. For convexity, wrt holds other variables fixed. "
+                        "Omit wrt for joint convexity. Use bounds={} only for constants.",
             input_schema={
                 "type": "object",
                 "properties": {

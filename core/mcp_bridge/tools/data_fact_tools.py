@@ -232,8 +232,10 @@ def handle_profile_data(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str
 def handle_register_result(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[str, Any]:
     """Register one verified numerical result in work/results/registry.json and update result-values.tex."""
     key = str(args.get("key") or "").strip()
-    if not key or not re.fullmatch(r"[A-Za-z0-9_.\-]+", key):
-        return {"ok": False, "error": f"Invalid result key: {key!r}"}
+    pattern = r"[a-z][a-z0-9_.-]*" if "artifact" in args else r"[A-Za-z0-9_.-]+"
+    if not key or not re.fullmatch(pattern, key):
+        return {"ok": False, "error": "Invalid result key. Use a short ASCII identifier such as q3cost_total "
+                                       "(start with a lowercase letter, then lowercase letters, digits, _, . or -)."}
     if "value" not in args:
         return {"ok": False, "error": "value is required."}
 
@@ -346,8 +348,9 @@ def get_tool_specs() -> list[ToolSpec]:
             input_schema={
                 "type": "object",
                 "properties": {
-                    "key": {"type": "string"},
-                    "value": {"type": "number"},
+                    "key": {"type": "string", "pattern": "^[a-z][a-z0-9_.-]*$",
+                            "description": "Short ASCII metric ID, e.g. q3cost_total."},
+                    "value": {"type": "number", "description": "Exact solver JSON value. Use precision only for display."},
                     "unit": {"type": "string"},
                     "source": {"type": "string"},
                     "artifact": {"type": "string", "description": "Solver JSON output under results/"},

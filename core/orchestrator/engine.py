@@ -37,6 +37,7 @@ from core.orchestrator.dep_graph import DepGraphManager
 from core.orchestrator.gates import (
     IndependentJudgeRunner,
     MechanicalGateResult,
+    READ_ONLY_DISALLOWED_TOOLS,
     TurnExecutor,
     run_mechanical_gate,
 )
@@ -62,6 +63,7 @@ from core.workspace.manager import mirror_deliverables_to_output_dir
 from core.workspace.paths import WorkspacePaths
 from lib.delivery import checks as delivery_checks
 from lib.delivery import core as delivery_core
+from lib.utils.atomic_write import atomic_copy_file
 
 logger = logging.getLogger(__name__)
 
@@ -191,18 +193,20 @@ class OrchestratorEngine:
             TaskRegistry(bg_dir).kill_all_running()
         return pids
 
-    def _invoke_gate(self, unit: UnitId, *, phase: str | None) -> MechanicalGateResult:
+    def _invoke_gate(self, unit: UnitId, *, phase: str | None, delivery_dir: Path | None = None) -> MechanicalGateResult:
+        options = {"delivery_dir": delivery_dir} if delivery_dir is not None else {}
         if self._gate_runner is run_mechanical_gate:
             return run_mechanical_gate(
                 self.ws,
                 unit,
                 app_paths=self.app_paths,
                 phase=phase,
+                **options,
                 cancel_event=self.cancel_event,
                 on_process_start=self._register_child_pid,
                 on_process_exit=self._unregister_child_pid,
             )
-        return self._gate_runner(self.ws, unit, app_paths=self.app_paths, phase=phase)
+        return self._gate_runner(self.ws, unit, app_paths=self.app_paths, phase=phase, **options)
 
     def _notify(self, event_type: str, payload: dict[str, Any]) -> None:
         if self._publish is None:
@@ -341,6 +345,7 @@ class OrchestratorEngine:
             )
         except StoredCredentialScopeError as exc:
             raise ValueError(str(exc)) from exc
+        formula_review = role_key == "U5:formula_review"
         if self._turn_executor is not None:
             turn = self._turn_executor(
                 prompt=prompt,
@@ -349,7 +354,8 @@ class OrchestratorEngine:
                 role_key=role_key or "primary",
                 agent_id=agent_id,
                 resume_session_id=resume_session_id,
-                read_only=False,
+                read_only=formula_review,
+                **({"track_name": "formula_review"} if formula_review else {}),
                 api_key=route_key,
             )
         else:
@@ -360,6 +366,8 @@ class OrchestratorEngine:
                 workspace_root=self.ws.root,
                 app_paths=self.app_paths,
             )
+            if formula_review:
+                mcp_servers["nma_u5"]["env"]["NMA_FORMULA_REVIEW_ID"] = self._run_id
             def _on_telemetry(recorded: Any) -> None:
                 if self._publish is not None and recorded is not None:
                     self._notify(
@@ -423,6 +431,8 @@ class OrchestratorEngine:
             else:
                 turn = runner.run_turn(
                     prompt=prompt,
+                    **({"disallowed_tools": (*READ_ONLY_DISALLOWED_TOOLS, "mcp_nma_U5_compile_tex",
+                                            "mcp_nma_U5_register_citation")} if formula_review else {}),
                     work_dir=self.ws.work_dir,
                     route=route,
                     api_key=route_key,
@@ -443,7 +453,7 @@ class OrchestratorEngine:
                         turn.failed = turn.tool_blocked = True
                         turn.error_message = error
 
-        if turn.session_id:
+        if turn.session_id and not formula_review:
             self.sessions.upsert(
                 agent_id=agent_id,
                 session_id=turn.session_id,
@@ -548,12 +558,19 @@ class OrchestratorEngine:
         ]
         for row in gate.rows:
             if row.get("blocking", True) and row.get("five_state") in ("fail", "needs_input"):
+                detail = str(row.get("stdout") or "")
+                try:
+                    parsed = json.loads(detail)
+                except ValueError:
+                    parsed = None
+                if isinstance(parsed, dict) and isinstance(parsed.get("issues"), list) and parsed["issues"]:
+                    detail = "、".join(str(item) for item in parsed["issues"][:8])
                 issues.append(
                     RepairIssue(
                         code=str(row.get("name") or "gate_fail"),
                         severity="blocker",
                         description=" ".join(filter(None, [
-                            str(row.get("reason") or ""), str(row.get("stdout") or "")[:640],
+                            str(row.get("reason") or ""), detail[:640],
                         ])),
                     )
                 )
@@ -570,7 +587,8 @@ class OrchestratorEngine:
             max_rounds=MAX_ALLOWED_ROUNDS,
         )
 
-    def _package_deliverables_zero_token(self) -> dict[str, Any]:
+    def _package_deliverables_zero_token(self, verify: Callable[[Path], None] | None = None,
+                                         commit: Callable[[], None] | None = None) -> dict[str, Any]:
         """Deterministically package compiled paper and support files into flat 产物/ at zero LLM cost."""
         main_pdf = self.ws.paper_dir / "main.pdf"
         if not main_pdf.is_file():
@@ -587,6 +605,15 @@ class OrchestratorEngine:
                 ai_statement_mode=ai_mode,
             )
         )
+
+        def validate(candidate: Path) -> None:
+            delivery_checks.require_compliant(
+                self.ws.work_dir, candidate, items, workspace_root=self.ws.root, ai_statement_mode=ai_mode,
+            )
+            if verify is not None:
+                verify(candidate)
+            self._check_cancelled()
+
         try:
             delivery_core.package(
                 self.ws.work_dir,
@@ -594,24 +621,26 @@ class OrchestratorEngine:
                 items,
                 workspace_root=self.ws.root,
                 ai_statement_mode=ai_mode,
-                validate_candidate=lambda cand: delivery_checks.require_compliant(
-                    self.ws.work_dir,
-                    cand,
-                    items,
-                    workspace_root=self.ws.root,
-                    ai_statement_mode=ai_mode,
-                ),
+                validate_candidate=validate,
+                on_publish=commit,
             )
             payload = {
                 "ok": True,
                 "deliverables_dir": str(self.ws.deliverables_dir),
-                "message": "已生成本地交付候选文件，等待终验。",
+                "message": "终验通过，已发布本地交付文件。" if verify else "已完成本地打包。",
                 "mirrored_to": "",
                 "ai_statement_mode": ai_mode,
             }
-            self._emit("deliverables_packaged", payload)
+            try:
+                self._emit("deliverables_packaged", payload)
+                if commit is not None:
+                    self._mirror_published_delivery()
+            except Exception:
+                logger.warning("Post-commit notification failed", exc_info=True)
             return payload
-        except Exception as exc:
+        except UnitCancelledError:
+            raise
+        except (ValueError, OSError) as exc:
             logger.exception("Deliverable packaging failed for project %s", self.project_id)
             payload = {"ok": False, "error": str(exc), "ai_statement_mode": ai_mode}
             self._emit("deliverables_packaged", payload)
@@ -657,6 +686,12 @@ class OrchestratorEngine:
             digest_path = self.ws.unit_digest_json(unit)
         else:
             digest_path = save_unit_digest(self.ws, unit, digest)
+        if unit == "U5":
+            # The staged reports were copied before verification. Refresh the internal
+            # digest inside the same rollback boundary, before hashing or mirroring.
+            internal = self.ws.deliverable_other_dir / "内部报告"
+            if internal.is_dir():
+                atomic_copy_file(digest_path, internal / digest_path.name)
         if unit == "U1":
             accept_intake_version(self.ws)
         if unit == "U1" and self.ws.task_contract_json.is_file():
@@ -665,27 +700,32 @@ class OrchestratorEngine:
             if count:
                 self.dep_graph.ensure_questions(count)
         self.dep_graph.refresh_hashes()
+        output_hash = checkpoints.output_hash(self.ws, unit)
+        if unit == "U5":
+            self._check_cancelled()
         self.ledger.update(
             unit,
             status=status,  # type: ignore[arg-type]
             input_hash=input_hash,
-            output_hash=checkpoints.output_hash(self.ws, unit),
+            output_hash=output_hash,
             review_hash="", review_id="", final_check_hash="", package_hash="", layout_prepared=False,
             gate_verdict=gate_state,
             judge_verdict=judge_state,
             repair_rounds=rounds,
         )
-        if unit == "U5" and status == "passed" and self.ws.project_json.is_file():
+        return digest_path.relative_to(self.ws.root).as_posix()
+
+    def _mirror_published_delivery(self) -> None:
+        if self.ws.project_json.is_file():
             try:
                 meta = ProjectMeta.model_validate_json(self.ws.project_json.read_text(encoding="utf-8-sig"))
                 if meta.output_dir:
                     target = mirror_deliverables_to_output_dir(self.ws, meta.output_dir)
                     self._emit("deliverables_packaged", {"ok": True, "mirrored_to": str(target),
                                                         "message": "终验通过，已同步交付文件。"})
-            except (ValueError, OSError):
+            except (ValueError, OSError) as exc:
                 logger.warning("Failed to mirror deliverables for project %s", self.project_id, exc_info=True)
-                self._emit("stage_review", {"unit": "U5", "message": "终验通过，外部目录同步失败，本地文件已保留。"})
-        return digest_path.relative_to(self.ws.root).as_posix()
+                self._emit("stage_review", {"unit": "U5", "message": "终验通过，外部目录同步失败，本地文件已保留。" + str(exc)[:300]})
 
     def run_unit(
         self,

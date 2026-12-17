@@ -7,7 +7,7 @@ import os
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Protocol
+from typing import Any, Callable, Iterable, Protocol
 
 from core.context.digest import load_unit_digest
 from core.context.handoff import build_handoff_packet, save_handoff_packet
@@ -16,9 +16,11 @@ from core.context.prompt_builder import assemble_unit_prompt
 from core.contracts.schemas import ConfirmMode, RepairTicket, UnitId
 from core.orchestrator import checkpoints
 from core.orchestrator.errors import UnitCancelledError
+from core.orchestrator.formula_review import FormulaLayoutError, review_final_formulas
 from core.orchestrator.gates import MechanicalGateResult, verdict_to_repair_ticket
 from core.orchestrator.ledger import JudgeVerdict
 from core.orchestrator.message_bus import MAX_ALLOWED_ROUNDS
+from core.orchestrator.recovery import choose_recovery_level
 from core.orchestrator.turn_progress import missing_reports, progress_hash as downstream_progress
 from core.orchestrator.u1_progress import intake_progress, verified_references
 from core.orchestrator.u2_progress import derivation_progress, missing_core_reports, progress_hash
@@ -27,6 +29,7 @@ from core.runner.zcode_runner import TurnResult
 from lib import publication
 from lib.gate.checks.u4_checks import pending_figure_reviews
 from lib.publication import layout_review
+from lib.utils.atomic_write import atomic_write_bytes
 from lib.validators.latex_references import reference_error
 
 logger = logging.getLogger(__name__)
@@ -55,12 +58,13 @@ class UnitExecutionHost(Protocol):
     def _load_contest_guide(self, unit: UnitId) -> str: ...
     def _load_decisions(self) -> list[Any]: ...
     def _execute_turn(self, **kwargs: Any) -> TurnResult: ...
-    def _invoke_gate(self, unit: UnitId, *, phase: str | None = None) -> MechanicalGateResult: ...
+    def _invoke_gate(self, unit: UnitId, *, phase: str | None = None, delivery_dir: Path | None = None) -> MechanicalGateResult: ...
     def _mechanical_to_ticket(
         self, unit: UnitId, gate: MechanicalGateResult, violations: list[str], attempt: int
     ) -> RepairTicket: ...
     def _run_repair_turn(self, **kwargs: Any) -> TurnResult: ...
-    def _package_deliverables_zero_token(self) -> dict[str, Any]: ...
+    def _package_deliverables_zero_token(self, verify: Callable[[Path], None],
+                                         commit: Callable[[], None]) -> dict[str, Any]: ...
     def _finalize_unit(self, unit: UnitId, **kwargs: Any) -> str: ...
 
 
@@ -93,6 +97,7 @@ class UnitExecution:
         self.result = UnitExecutionResult(unit=unit, status="running")
         self.input_hash, self.evidence_hash = engine._input_fingerprints(unit, scope, instruction)
         self._closing_attempted = False
+        self._committed = False
 
     def run(self, force: bool, locked_paths: Iterable[str]) -> UnitExecutionResult:
         """Restore protected inputs on every exit, including interrupted turns."""
@@ -130,6 +135,7 @@ class UnitExecution:
             continuation and cp.final_check_hash and cp.judge_verdict in ("pass", "advisory")
             and cp.final_check_hash == self._final_snapshot(cp.review_id)
         )
+        self._retry_layout = recheck and unit == "U5" and cp.gate_verdict == "fail"
         # Changed evidence from an already completed final phase invalidates the entire continuation.
         resume = recheck or (continuation and not cp.final_check_hash
                              and checkpoints.can_resume_review(self.ws, unit, cp.review_hash))
@@ -137,12 +143,23 @@ class UnitExecution:
         self._post_hint = (cp.notes[:600] if resume and unit in ("U3", "U5")
                            and cp.judge_verdict in ("pass", "advisory") else "")
         self.result.repair_rounds = cp.repair_rounds if resume else 0
+        # A completed third repair can produce a new, actionable verdict on check 4.
+        # A no-op repair leaves the older verdict on disk and must not reset the limit.
+        extend = False
+        if (resume and unit == "U2" and cp.status in ("failed", "unavailable")
+                and cp.repair_rounds == MAX_ALLOWED_ROUNDS and not cp.repair_extension_used):
+            last = e.ledger.read_verdict("u2_gate1")
+            extend = bool(last and last.round_index == MAX_ALLOWED_ROUNDS + 1 and last.review_key
+                          and any(last.track_statuses.get(i.track) == "verified_failure" for i in last.issues))
+            if extend:
+                self.result.repair_rounds = 0
         e._run_id = uuid.uuid4().hex
         self._review_id = cp.review_id if resume and cp.review_id else e._run_id
         e.ledger.update(unit, status="running", input_hash=self.input_hash, evidence_hash=self.evidence_hash,
                         output_hash="", notes="",
                         repair_rounds=self.result.repair_rounds, confirm_approved=False, confirmation_input_hash="",
-                        gate_verdict="", judge_verdict=cp.judge_verdict if resume else "",
+                        repair_extension_used=extend or (resume and cp.repair_extension_used),
+                        gate_verdict="fail" if self._retry_layout else "", judge_verdict=cp.judge_verdict if resume else "",
                         review_id=self._review_id, final_check_hash=cp.final_check_hash if recheck else "",
                         package_hash=cp.package_hash if recheck else "", layout_prepared=recheck and cp.layout_prepared,
                         review_hash=cp.review_hash if resume else "")
@@ -156,9 +173,13 @@ class UnitExecution:
                     checkpoints.signed_u3_digest(self.ws)
                 refresh_pin_anchors(self.ws, scope_allowlist=self.scope)
                 e._check_cancelled()
-                if recheck:
+                if self._retry_layout:
+                    self._review_log("沿用已审正文和两轮审稿结论，只处理上次未通过的排版及终验项目。")
+                elif recheck:
                     self._review_log(f"{unit} 终验产物与评审记录未变，直接重试终验和必要的打包。")
                 elif resume:
+                    if extend:
+                        self._review_log("继续处理上轮已确认的建模缺陷，保留现有推导，本次最多追加三轮定向返修。")
                     pending = pending_figure_reviews(self.ws.work_dir) if (
                         unit == "U4" and cp.status == "unavailable"
                     ) else []
@@ -177,11 +198,14 @@ class UnitExecution:
                 if not recheck:
                     self._review(resume=resume)
                 e._check_cancelled()
-                self._finish(recheck=recheck)
+                self._finish(recheck=recheck and not self._retry_layout)
             finally:
-                report = e.guard.verify_and_restore(self.snapshot)
-                if not report.ok and not e.is_cancelled():
-                    raise ValueError(" ".join(report.violations))
+                if not self._committed:
+                    report = e.guard.verify_and_restore(self.snapshot)
+                    if not report.ok and not e.is_cancelled():
+                        raise ValueError(" ".join(report.violations))
+            if self._committed:
+                return self.result
             e._check_cancelled()
             self._complete()
         except Exception as exc:
@@ -311,10 +335,10 @@ class UnitExecution:
             scope_allowlist=self.scope,
         ), instruction=hints)
 
-    def _gate(self, phase: str | None) -> MechanicalGateResult:
+    def _gate(self, phase: str | None, delivery_dir: Path | None = None) -> MechanicalGateResult:
         e = self.engine
         e._check_cancelled()
-        gate = e._invoke_gate(self.unit, phase=phase)
+        gate = e._invoke_gate(self.unit, phase=phase, delivery_dir=delivery_dir)
         if e.is_cancelled() or gate.verdict_state == "cancelled":
             raise UnitCancelledError("任务已取消")
         self.result.gate_result = gate
@@ -402,7 +426,8 @@ class UnitExecution:
             if ticket is None:
                 return
             if attempt > MAX_ALLOWED_ROUNDS:
-                raise RuntimeError("评审仍未通过，已达到修复上限：" + ticket.summary)
+                codes = "、".join(i.code for i in ticket.issues[:6])
+                raise RuntimeError("评审仍未通过，已达到修复上限：" + (codes or ticket.summary))
             e._check_cancelled()
             self.result.repair_rounds = attempt
             seen.add(self._progress_hash())
@@ -437,6 +462,11 @@ class UnitExecution:
         rec = None if self._fresh_post else e.sessions.get(self.agent)
         home = e.sessions.get_home_dir(self.agent) if rec else None
         warm = rec and rec.status == "idle" and rec.session_id and home is not None
+        if warm and choose_recovery_level(rec).level != 1:
+            # At a role boundary near compaction the full author transcript can cost
+            # hundreds of thousands of cold tokens. Use the reviewed files and digest.
+            self._review_log(f"{role} 上一会话已用 {rec.context_used:,} tokens，改用新会话读取已审产物。")
+            warm = False
         self._require(e._execute_turn(
             unit=self.unit, role_key=role, prompt=instruction if warm else self._prompt(instruction=instruction),
             agent_id=self.agent, resume_session_id=rec.session_id if warm else "", resume_home_dir=home if warm else None,
@@ -481,19 +511,23 @@ class UnitExecution:
             else:
                 reviews = self.result.judge_verdicts
                 digest = reviews[-1].subject_digest if reviews else checkpoints.output_hash(self.ws, unit)
-                layout_review.begin(self.ws.work_dir, source_digest=digest, author_receipts=[])
+                if not self._retry_layout:
+                    layout_review.begin(self.ws.work_dir, source_digest=digest, author_receipts=[])
                 self._produce_artifact(
                     self.ws.paper_dir / "main.pdf", "U5:layout",
                     "Run mcp_compile_tex and mcp_check_pdf_page for final layout polish. "
+                    "Only adjust layout. Do not edit reviewed content, formulas or values. "
+                    "Do not sign formula-review.json. The author checks the final pages after compilation. "
                     "Stop on repeated identical errors. Do not re-audit the paper or package it.",
                 )
             if not self.skip_ai:
-                self.engine.ledger.update(unit, final_check_hash=self._final_snapshot(self._review_id))
+                self.engine.ledger.update(unit, final_check_hash=self._final_snapshot(self._review_id),
+                                          gate_verdict="" if self._retry_layout else None)
         self.engine._check_cancelled()
         if unit == "U5":
             unresolved = reference_error(self.ws.paper_dir)
             if unresolved:
-                self.engine.ledger.update(unit, final_check_hash="")
+                self.engine.ledger.update(unit, gate_verdict="fail", layout_prepared=False)
                 raise ValueError(unresolved)
             checkpoint = self.engine.ledger.get(unit)
             if not recheck or not checkpoint.layout_prepared:
@@ -501,27 +535,73 @@ class UnitExecution:
                     publication.prepare(self.ws.work_dir)
                 except ValueError:
                     # A real classification defect needs another targeted layout turn.
-                    self.engine.ledger.update(unit, final_check_hash="")
+                    self.engine.ledger.update(unit, gate_verdict="fail", layout_prepared=False,
+                                              final_check_hash=self._final_snapshot(self._review_id))
                     raise
                 if not self.skip_ai:
                     self.engine.ledger.update(unit, layout_prepared=True,
                                               final_check_hash=self._final_snapshot(self._review_id))
             self.engine._check_cancelled()
-            previous = checkpoint.package_hash if recheck else ""
-            if previous and previous == checkpoints.package_snapshot(self.ws):
-                self._review_log("U5 已确认交付目录与上次打包一致，只重试终验。")
-            else:
-                package = self.engine._package_deliverables_zero_token()
-                if not package.get("ok"):
-                    raise ValueError(package.get("error") or package.get("reason") or "交付打包失败")
-                if not self.skip_ai:
-                    self.engine.ledger.update(unit, package_hash=checkpoints.package_snapshot(self.ws))
-        gate = self._gate("freeze" if unit == "U3" else "verify")
+            try:
+                reviewed = review_final_formulas(self.engine, skip_ai=self.skip_ai)
+            except UnitCancelledError:
+                raise
+            except FormulaLayoutError:
+                self.engine.ledger.update(unit, gate_verdict="fail", layout_prepared=False)
+                raise
+            except (ValueError, RuntimeError, OSError):
+                self.result.status = "unavailable"
+                self.engine.ledger.update(unit, gate_verdict="unavailable")
+                raise
+            if reviewed:
+                self._review_log(f"已核对最终 PDF 的 {reviewed} 项公式，复核记录已绑定当前文件。")
+                self.engine.ledger.update(unit, final_check_hash=self._final_snapshot(self._review_id))
+            self._review_log("正在临时目录核验论文和交付文件，通过后更新产物。")
+            package = self.engine._package_deliverables_zero_token(self._verify_final, self._commit_delivery)
+            if not package.get("ok"):
+                raise ValueError(package.get("error") or package.get("reason") or "交付打包失败")
+            if not self._committed:
+                raise RuntimeError("交付事务未完成，未登记终验通过。")
+        else:
+            self._verify_final()
+
+    def _verify_final(self, candidate: Path | None = None) -> None:
+        unit = self.unit
+        before = self._final_snapshot(self._review_id) if candidate is not None else ""
+        gate = self._gate("freeze" if unit == "U3" else "verify", candidate)
         if not gate.passed:
-            self.engine.ledger.update(unit, final_check_hash="")
+            if unit == "U3":
+                self.engine.ledger.update(unit, final_check_hash="")
+            else:
+                self.engine.ledger.update(unit, gate_verdict="fail", layout_prepared=False)
             ticket = self.engine._mechanical_to_ticket(unit, gate, [], 1)
             findings = [f"{issue.code} {issue.description}" for issue in ticket.issues]
             raise ValueError("终验未通过：" + "、".join(findings or gate.requires_action or [unit]))
+        if candidate is not None:
+            protected = self.engine.guard.verify_and_restore(self.snapshot)
+            if not protected.ok or (before and before != self._final_snapshot(self._review_id)):
+                self.engine.ledger.update(unit, final_check_hash="", gate_verdict="fail")
+                raise ValueError("终验期间论文、上游产物或评审记录已变化，停止发布。" + " ".join(protected.violations))
+        self.engine._check_cancelled()
+
+    def _commit_delivery(self) -> None:
+        """Run inside the directory swap while the prior delivery is still recoverable."""
+        self.engine._check_cancelled()
+        report = self.engine.guard.verify_and_restore(self.snapshot)
+        if not report.ok:
+            raise ValueError(" ".join(report.violations))
+        previous = {p: p.read_bytes() if p.is_file() else None for p in
+                    (self.ws.unit_digest_json("U5"), self.ws.dep_graph_json, self.ws.unit_ledger_json)}
+        try:
+            self._complete()
+        except BaseException:
+            for path, raw in previous.items():
+                if raw is None:
+                    path.unlink(missing_ok=True)
+                elif not path.is_file() or path.read_bytes() != raw:
+                    atomic_write_bytes(path, raw)
+            raise
+        self._committed = True
 
     def _stop(self, exc: Exception) -> None:
         e = self.engine
@@ -553,5 +633,8 @@ class UnitExecution:
         )
         if pause:
             e.ledger.update(unit, confirmation_input_hash=e._compute_input_hash(unit, None))
-        e._emit("confirm_required" if pause else "unit_status",
-                {"unit": unit, "status": res.status, "digest_path": res.digest_path})
+        try:
+            e._emit("confirm_required" if pause else "unit_status",
+                    {"unit": unit, "status": res.status, "digest_path": res.digest_path})
+        except Exception:
+            logger.warning("Could not notify after checkpoint commit", exc_info=True)

@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from lib.publication.task_documents import read_task_documents
+from lib.publication.formula_pages import locate_formula_pages
 from lib.visualization.evidence import path_in, sha, write_json
 
 KINDS = {"cover", "summary", "abstract", "contents", "body", "references",
@@ -378,7 +379,7 @@ def formula_hints(root):
         if p.suffix != ".tex":
             continue
         for n, line in enumerate(p.read_text(encoding="utf-8-sig").splitlines(), 1):
-            text = line.split("%", 1)[0]
+            text = re.split(r"(?<!\\)%", line, maxsplit=1)[0]
             checks = []
             if "$$" in text:
                 checks.append("用标准展示公式环境替代双美元写法")
@@ -626,32 +627,50 @@ def style_hints(root):
     return hints
 
 
-def formula_review_issues(root, hints, pdf_hash):
+def formula_review_issues(root, hints, pdf_hash, *, total_pages=None, review=None):
     """Bind explicit editorial decisions to current source and rendered PDF."""
     if not hints:
         return []
     root = Path(root)
     try:
-        review = json.loads((root / "paper/formula-review.json").read_text(encoding="utf-8-sig"))
+        if review is None:
+            review = json.loads(path_in(root, "paper/formula-review.json").read_text(encoding="utf-8-sig"))
         if review.get("pdf_sha256") != pdf_hash:
             return ["公式复核记录未绑定当前PDF，需编译后逐项复核"]
+        if not isinstance(review.get("items"), list):
+            raise ValueError("复核项必须是数组")
         expected = {(h["file"], h["line"], h["message"]) for h in hints}
+        locations = locate_formula_pages(root, hints)
         seen = set()
         for item in review["items"]:
             key = (item["file"], item["line"], item["message"])
-            if key in seen or key not in expected:
+            if type(item["line"]) is not int or key in seen or key not in expected:
                 raise ValueError("重复或过期的公式复核项")
             if item["source_sha256"] != sha(path_in(root, item["file"])):
                 raise ValueError("公式源文件已变化")
-            if item["decision"] not in {"retain", "reformatted"} or not str(item.get("reason", "")).strip():
+            if (item["decision"] not in {"retain", "reformatted"}
+                    or not isinstance(item.get("reason"), str)
+                    or item["reason"].strip().casefold() in {"", "ok", "pass", "通过", "无", "已检查", "具体复核依据"}):
                 raise ValueError("缺少逐项保留或整理理由")
             if type(item.get("page")) is not int or item["page"] < 1:
                 raise ValueError("缺少实际PDF物理页码")
+            end = item.get("end_page", item["page"])
+            if type(end) is not int or end < item["page"]:
+                raise ValueError("公式复核页码范围无效")
+            if total_pages is not None and end > total_pages:
+                raise ValueError(f"复核页码 {end} 超出 PDF 总页数 {total_pages}")
+            located = locations[item["file"], item["line"]]
+            if not located:
+                raise ValueError(f"{item['file']}:{item['line']} 未能在 PDF 中定位，需核对源文与页面")
+            if located[0] != item["page"] or located[-1] != end:
+                raise ValueError(f"{item['file']}:{item['line']} 复核范围与 PDF 定位页 {located} 不一致")
             seen.add(key)
         if seen != expected:
             raise ValueError("公式复核未覆盖全部排版提示")
+    except FileNotFoundError:
+        return [f"缺少公式复核记录，共 {len(hints)} 项待核对"]
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-        return ["公式排版待复核: " + str(exc)]
+        return ["公式排版待复核，" + str(exc)]
     return []
 
 
@@ -1195,7 +1214,7 @@ def inspect(root):
         # 公式复核也是**文字/阅读**层面的活：逐条读公式、翻到物理页核对、再签这份记录。
         # 只有 ⑨ 做得了（⑭ 既不能读公式语义、也无权重签），故一并打 `prose_issues` 标记 ——
         # 否则它被判给 ⑭排版 ⇒ ⑭ 下一轮照样报同一条 ⇒ `_mechanical_floor` 死循环。
-        _formula = formula_review_issues(root, result["formula_hints"], pdf_hash)
+        _formula = formula_review_issues(root, result["formula_hints"], pdf_hash, total_pages=count["total_pages"])
         _zh_abs = chinese_abstract_binding_issues(root)
         result["issues"].extend(_formula)
         result["prose_issues"].extend(_formula)

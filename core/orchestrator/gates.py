@@ -37,6 +37,7 @@ from core.runner.stream_parser import ParsedStreamEvent
 from core.runner.task_registry import register_owned_process_group, terminate_pid_tree
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
 from core.workspace.paths import WorkspacePaths
+from lib.gate.specs import specs_for_step
 
 READ_ONLY_DISALLOWED_TOOLS: tuple[str, ...] = (
     "AskUserQuestion",
@@ -116,6 +117,7 @@ def run_mechanical_gate(
     app_paths: AppPaths | None = None,
     phase: str | None = None,
     specs: list[str] | None = None,
+    delivery_dir: Path | None = None,
     python_exe: str | None = None,
     timeout_s: int = 300,
     cancel_event: threading.Event | None = None,
@@ -136,6 +138,8 @@ def run_mechanical_gate(
     cmd = [py, "-m", "lib.gate", "--root", str(ws.work_dir), "run", "--unit", unit.upper(), "--json"]
     if phase:
         cmd.extend(["--phase", phase])
+    if delivery_dir is not None:
+        cmd.extend(["--delivery-dir", str(delivery_dir.resolve())])
     if specs:
         cmd.extend(["--specs", *specs])
 
@@ -216,6 +220,8 @@ def run_mechanical_gate(
 
     try:
         payload = json.loads(stdout_text)
+        if not isinstance(payload, dict):
+            raise ValueError("Expected a gate report")
     except ValueError:
         return MechanicalGateResult(
             unit=unit.upper(),
@@ -228,6 +234,16 @@ def run_mechanical_gate(
 
     summary = payload.get("summary") if isinstance(payload.get("summary"), dict) else {}
     rows = payload.get("results") if isinstance(payload.get("results"), list) else []
+    if not all(isinstance(row, dict) for row in rows) or type(summary.get("pass")) is not bool:
+        return MechanicalGateResult(unit.upper(), False, "unavailable", True, ["检查报告格式无效，需重试。"])
+    if unit.upper() == "U5" and phase == "verify" and summary["pass"]:
+        expected = specs or [spec.name for spec in specs_for_step("U5", "verify")]
+        actual = [str(row.get("name") or "") for row in rows]
+        if (proc.returncode != 0 or sorted(actual) != sorted(expected)
+                or summary.get("verdict_state") not in ("pass", "advisory")
+                or any(row.get("blocking", True) and row.get("five_state") not in ("pass", "advisory")
+                       for row in rows)):
+            return MechanicalGateResult("U5", False, "unavailable", True, ["终验报告缺项或结论不一致，需重试。"])
     verdict_state = str(summary.get("verdict_state") or ("pass" if summary.get("pass") else "fail"))
     halt_repair = bool(summary.get("halt_repair") or verdict_state == "unavailable")
     return MechanicalGateResult(
@@ -362,8 +378,8 @@ class IndependentJudgeRunner:
         if unit in ("U2", "U3", "U5"):
             if status == "verified_failure" and not issues:
                 return "unavailable", [], f"{track_name} 未列出可返修的问题，无法据此修改。"
-            if status in ("pass", "advisory") and any(i.severity == "blocker" for i in issues):
-                return "unavailable", issues, f"{track_name} 结论与阻断问题矛盾，需复核。"
+            if status in ("pass", "advisory") and any(i.severity in ("blocker", "major") for i in issues):
+                return "unavailable", issues, f"{track_name} 结论与重大或阻断问题矛盾，需复核。"
         return status, issues, summary
 
     def _execute_guarded_tracks(
@@ -391,6 +407,7 @@ class IndependentJudgeRunner:
                 row for row in prior.rebuttals
                 if row.get("status") == "not_reproduced"
                 and str(row.get("evidence") or "").strip()
+                and isinstance(row.get("issue"), dict)
                 and row.get("issue_code") != "readonly_judge_write_violation"
             ]
         if prior_rebuttals:
@@ -405,7 +422,9 @@ class IndependentJudgeRunner:
         if (resume and cp.review_id and prior and prior.gate_name == gate_name and prior.unit == unit
                 and not prior_rebuttals and prior.review_key == review_key and prior.subject_digest == subject_digest
                 and set(prior.track_statuses) == {name for name, _ in tracks}
-                and prior.status == _merge_track_statuses(list(prior.track_statuses.values()))):
+                and prior.status == _merge_track_statuses(list(prior.track_statuses.values()))
+                and not any(i.severity in ("blocker", "major") and prior.track_statuses.get(i.track) in ("pass", "advisory")
+                            for i in prior.issues)):
             if ("verified_failure" in prior.track_statuses.values()
                     and any(prior.track_statuses.get(i.track) == "verified_failure" for i in prior.issues)):
                 # Only an explicit continuation can consume a prior partial failure.
@@ -482,13 +501,16 @@ class IndependentJudgeRunner:
                     )
                 )
 
-        # Filter out issues that were formally rebutted as not_reproduced on the same subject_digest.
-        rebutted_codes = {str(r.get("issue_code")) for r in prior_rebuttals if r.get("issue_code")}
-        if rebutted_codes and issues and guard_report.ok:
-            filtered = [i for i in issues if i.code not in rebutted_codes]
-            if not filtered and _merge_track_statuses(statuses) == "verified_failure":
-                statuses = ["pass"]
-            issues = filtered
+        # A repeated issue code at a different location is a new finding.
+        if prior_rebuttals and issues and guard_report.ok:
+            rebutted = [row["issue"] for row in prior_rebuttals]
+            for name, (status, findings, summary) in by_track.items():
+                if status != "verified_failure" or not findings:
+                    continue
+                remaining = [i for i in findings if i.model_dump(mode="json") not in rebutted]
+                by_track[name] = (status if remaining else "pass", remaining, summary)
+            statuses = [row[0] for row in by_track.values()]
+            issues = [i for _, findings, _ in by_track.values() for i in findings]
 
         verdict = JudgeVerdict(
             gate_name=gate_name,

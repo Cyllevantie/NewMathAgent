@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import zipfile
+from hashlib import file_digest
 from pathlib import Path
 
 from lib.utils.ai_statement import AIStatementMode
@@ -14,8 +17,12 @@ from .core import (
     SUPPORT_DIR,
     ai_pdf_name,
     ai_pdf_required,
+    appendix_pdf_required,
     body_pdf_name,
+    flat_destination,
+    load_excludes,
     load_manifest,
+    provisional_items,
     resolve_ai_statement_mode,
     resolve_source,
 )
@@ -100,6 +107,8 @@ def check(
             manifest_loaded = True
         except ValueError:
             manifest_items = None
+    if manifest_loaded:
+        issues.extend(_manifest_issues(work, out, manifest_items or [], include_ai))
     body_names: list[str] = []
     ai_names: list[str] = []
     if manifest_items:
@@ -129,6 +138,15 @@ def check(
         issues.append("提交清单缺少论文正文条目（source=paper/main.pdf）")
     if not valid_bodies:
         issues.append(f"{PAPER_DIR}/ 下缺少有效的论文正文 PDF（期望 {', '.join(body_names)}）")
+    elif (work / "paper/main.pdf").is_file():
+        with (work / "paper/main.pdf").open("rb") as source:
+            expected = file_digest(source, "sha256").digest()
+        for name in valid_bodies:
+            with (paper_dir / name).open("rb") as candidate:
+                if file_digest(candidate, "sha256").digest() != expected:
+                    issues.append(f"{PAPER_DIR}/{name} 与当前 paper/main.pdf 内容不一致")
+    else:
+        issues.append("缺少对应的论文正文源文件 paper/main.pdf")
 
     if include_ai:
         ai_dir = out / AI_STATEMENT_DIR
@@ -155,13 +173,81 @@ def check(
     return issues
 
 
+def _manifest_issues(work: Path, out: Path, items: list[dict], include_ai: bool) -> list[str]:
+    """Check actual submission bytes and independently discover omitted mandatory materials."""
+    issues = []
+    submitted = set()
+    destinations = set()
+    for item in items:
+        name = item["path"]
+        source = item.get("source") or resolve_source(work, name)
+        rel = flat_destination(work, source, name, include_ai_dir=include_ai)
+        if rel is None:
+            continue
+        src, dst = (work / source).resolve(), (out / rel).resolve()
+        if not src.is_relative_to(work) or not dst.is_relative_to(out) or rel.casefold() in destinations:
+            issues.append(f"提交路径无效或重复 {rel}")
+            continue
+        destinations.add(rel.casefold())
+        if not src.is_file() or not dst.is_file() or not dst.stat().st_size:
+            issues.append(f"提交文件缺失或为空 {rel}")
+            continue
+        with src.open("rb") as a, dst.open("rb") as b:
+            if file_digest(a, "sha256").digest() != file_digest(b, "sha256").digest():
+                issues.append(f"{rel} 与源文件 {source} 内容不一致")
+                continue
+        if src.suffix.lower() == ".pdf" and dst.suffix.lower() != ".pdf":
+            issues.append(f"PDF 提交文件扩展名不正确 {rel}")
+            continue
+        if dst.suffix.lower() == ".pdf" and not _is_valid_pdf(dst):
+            issues.append(f"提交 PDF 损坏或为空 {rel}")
+            continue
+        submitted.add(source)
+        if rel.startswith(SUPPORT_DIR + "/") and dst.suffix.lower() == ".zip":
+            try:
+                with zipfile.ZipFile(dst) as archive:
+                    for info in archive.infolist():
+                        original = (work / info.filename).resolve()
+                        if (original.is_relative_to(work) and original.is_file()
+                                and info.file_size == original.stat().st_size):
+                            with archive.open(info) as member, original.open("rb") as actual:
+                                if file_digest(member, "sha256").digest() == file_digest(actual, "sha256").digest():
+                                    submitted.add(original.relative_to(work).as_posix())
+            except (OSError, RuntimeError, zipfile.BadZipFile):
+                issues.append(f"无法校验支持材料压缩包 {rel}")
+
+    if appendix_pdf_required(work) and "paper_appendix/main.pdf" not in {
+        item.get("source") or resolve_source(work, item["path"]) for item in items
+    }:
+        issues.append("本模板要求独立附录，提交清单缺少 paper_appendix/main.pdf")
+    try:
+        excludes = {x["path"] for x in load_excludes(work) if x["why"]}
+        spec = work / "results/metric-spec.json"
+        scripts = set(json.loads(spec.read_text(encoding="utf-8-sig")).get("scripts", [])) if spec.is_file() else set()
+    except (OSError, ValueError, AttributeError, TypeError):
+        return issues + ["无法核对支持材料的来源或排除说明"]
+    needed = set(scripts)
+    for row in provisional_items(work):
+        source = row["source"]
+        if source.startswith("results/") or (
+            (source.startswith("code/") or source == "运行说明.md")
+            and source not in excludes and row["path"] not in excludes
+        ):
+            needed.add(source)
+    for source in sorted(needed - submitted):
+        issues.append(f"支持材料未覆盖 {source}")
+    return issues
+
+
 def _is_valid_pdf(path: Path) -> bool:
+    import pymupdf
     try:
         if path.stat().st_size < 8:
             return False
-        with path.open("rb") as fh:
-            return fh.read(4) == b"%PDF"
-    except OSError:
+        with pymupdf.open(path) as pdf:
+            return (pdf.is_pdf and not pdf.needs_pass and len(pdf) > 0
+                    and any(page.get_text().strip() or page.get_image_info() or page.get_drawings() for page in pdf))
+    except (OSError, RuntimeError, ValueError):
         return False
 
 

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+import pymupdf
 
 from core.contracts.schemas import ContestProfile, ProjectMeta
 from core.workspace.paths import WorkspacePaths
@@ -40,7 +41,12 @@ def _setup_sample_workspace(tmp_path: Path, name: str, contest_profile: ContestP
     raw_file.write_text("x,y\n1,2\n", encoding="utf-8")
 
     # Production files inside work/.
-    (ws.paper_dir / "main.pdf").write_bytes(b"%PDF-1.4\n% demo paper\n")
+    def write_pdf(path, title):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with pymupdf.open() as doc:
+            doc.new_page().insert_text((60, 100), title)
+            doc.save(path)
+    write_pdf(ws.paper_dir / "main.pdf", "demo paper")
     (ws.paper_dir / "main.tex").write_text("\\documentclass{article}\n", encoding="utf-8")
     (ws.code_dir / "solve_q1.py").write_text("print('ok')\n", encoding="utf-8")
     (ws.results_dir / "result1.xlsx").write_bytes(b"PK\x03\x04demo")
@@ -59,11 +65,14 @@ def _setup_sample_workspace(tmp_path: Path, name: str, contest_profile: ContestP
     items = [
         {"path": "Demo Modeling Paper.pdf", "desc": "Paper", "source": "paper/main.pdf"},
         {"path": "solve_q1.py", "desc": "Solver", "source": "code/solve_q1.py"},
+        {"path": "result1.xlsx", "desc": "Results", "source": "results/result1.xlsx"},
     ]
     if contest_profile.ai_statement_mode in ("standalone_pdf", "both"):
         ai_dir = ws.paper_dir / "ai_tools"
         ai_dir.mkdir(parents=True, exist_ok=True)
-        (ai_dir / "AI工具使用详情.pdf").write_bytes(b"%PDF-1.4\n% ai statement\n")
+        write_pdf(ai_dir / "AI工具使用详情.pdf", "ai statement")
+        write_pdf(ws.work_dir / "paper_appendix/main.pdf", "Appendix A")
+        items.append({"path": "附录A.pdf", "source": "paper_appendix/main.pdf"})
         items.append(
             {
                 "path": "AI工具使用详情.pdf",

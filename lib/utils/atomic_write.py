@@ -13,7 +13,7 @@ from typing import Any
 _WINDOWS_RETRY_DELAYS = (0.02, 0.05, 0.1, 0.0)
 
 
-def _replace_with_retry(temp: Path, target: Path) -> None:
+def replace_with_retry(temp: Path, target: Path) -> None:
     """Replace target with temp, retrying briefly on transient Windows sharing violations."""
     for delay in _WINDOWS_RETRY_DELAYS:
         try:
@@ -49,7 +49,7 @@ def atomic_write_bytes(
                 os.chmod(temp, mode)
             except OSError:
                 pass
-        _replace_with_retry(temp, path)
+        replace_with_retry(temp, path)
         return path
     finally:
         temp.unlink(missing_ok=True)
@@ -96,7 +96,7 @@ def atomic_copy_file(src: Path, dst: Path, *, fsync: bool = True) -> Path:
                     os.fsync(fh.fileno())
             except OSError:
                 pass
-        _replace_with_retry(temp, dst)
+        replace_with_retry(temp, dst)
         return dst
     finally:
         temp.unlink(missing_ok=True)

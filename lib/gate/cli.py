@@ -75,6 +75,8 @@ def _run_unit(unit: str, args: argparse.Namespace) -> int:
         print(f"未知单元：{unit}（用 python -m lib.gate list 查）")
         return 2
     ctx = _runner.context(args.root, args.python)
+    if args.delivery_dir:
+        ctx["delivery_dir"] = args.delivery_dir
     if args.phase and not specs_for_step(unit, args.phase):
         print(f"单元 {unit} 不含阶段 {args.phase}")
         return 2
@@ -164,6 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--phase", default=None, help="按单元子阶段过滤（U3 solve / freeze，U5 write / verify）")
     run.add_argument("--include-mutating", action="store_true", help="包含会改写工作区的检查器")
     run.add_argument("--specs", nargs="*", default=None, help="只运行指定名称的检查器")
+    run.add_argument("--delivery-dir", help="在发布前对临时交付目录执行 delivery_check")
 
     one = sub.add_parser("one", help="单跑一条检查器")
     one.add_argument("--json", action="store_true", default=argparse.SUPPRESS)

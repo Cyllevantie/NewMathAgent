@@ -11,7 +11,8 @@ def main():
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("build")
     sub.add_parser("export")
-    sub.add_parser("validate")
+    validate_cmd = sub.add_parser("validate")
+    validate_cmd.add_argument("--no-write", action="store_true", help="Check without replacing the frozen U3 receipt")
     run = sub.add_parser("execute")
     run.add_argument("--spec", default="results/metric-spec.json")
     run.add_argument("--registry", default="results/registry.json")
@@ -21,7 +22,7 @@ def main():
     if args.action == "build": build(args.root)
     elif args.action == "export": export(args.root)
     elif args.action == "validate":
-        result = validate(args.root)
+        result = validate(args.root, write_receipt=not args.no_write)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return result["status"] != "PASS"
     elif args.action == "execute":

@@ -351,7 +351,7 @@ CHECKER_SPECS: tuple[Spec, ...] = (
     _s(
         "result_contract_validate",
         "U5",
-        ("-m", "lib.result_contract", "--root", ".", "validate"),
+        ("-m", "lib.result_contract", "--root", ".", "validate", "--no-write"),
         phase="verify",
         requires=("results/registry.json", "results/validation-spec.json"),
         exit_meaning=((0, "pass"), (1, "fail")),

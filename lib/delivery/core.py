@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Callable
 
 from lib.utils.ai_statement import AIStatementMode, requires_standalone_ai_statement_dir
+from lib.utils.atomic_write import replace_with_retry
 
 from .safe_walk import walk_files
 
@@ -245,22 +246,21 @@ def load_manifest(root: Path | str) -> list[dict[str, str]]:
     if not isinstance(items, list) or not items:
         raise ValueError(f"{MANIFEST_REL} 结构错误：items 必须是非空列表")
     out: list[dict[str, str]] = []
-    seen: list[str] = []
+    seen: set[str] = set()
     for item in items:
         if not isinstance(item, dict) or not isinstance(item.get("path"), str) or not item["path"].strip():
             raise ValueError(f"{MANIFEST_REL} 结构错误：每个 item 必须有非空 path")
         name = item["path"].strip().replace("\\", "/")
-        if "/" in name:
+        if "/" in name or name in (".", "..") or ":" in name:
             raise ValueError(f"{MANIFEST_REL}: path 必须为文件名，收到 {name!r}")
+        if name.casefold() in seen:
+            raise ValueError(f"{MANIFEST_REL}: 重复的 path {name!r}")
+        seen.add(name.casefold())
         out.append({
             "path": name,
             "desc": str(item.get("desc") or "").strip(),
             "source": str(item.get("source") or "").strip().replace("\\", "/"),
         })
-        seen.append(name)
-    dup = sorted({n for n in seen if seen.count(n) > 1})
-    if dup:
-        raise ValueError(f"{MANIFEST_REL}: 重复的 path {dup}")
     return out
 
 
@@ -323,7 +323,7 @@ def flat_destination(
     Returns None when the item is a standalone AI statement excluded by `ai_statement_mode`.
     """
     src_norm = str(src or "").replace("\\", "/")
-    if src_norm == "paper/main.pdf" or name in {body_pdf_name(work_root), BODY_PDF, APPENDIX_PDF}:
+    if src_norm in ("paper/main.pdf", "paper_appendix/main.pdf") or name in {body_pdf_name(work_root), BODY_PDF, APPENDIX_PDF}:
         return f"{PAPER_DIR}/{name}"
     if name == ai_pdf_name(work_root) or src_norm.startswith("paper/ai_tools/"):
         if not include_ai_dir:
@@ -386,6 +386,8 @@ def build_plan(
 
     for item in items:
         src = item.get("source") or resolve_source(work, item["path"])
+        if not (work / src).resolve().is_relative_to(work) or Path(src).is_absolute():
+            raise ValueError(f"提交源必须在 work/ 内。{src}")
         dest = flat_destination(work, src, item["path"], include_ai_dir=include_ai)
         if dest is not None:
             submission.append((src, dest))
@@ -442,6 +444,7 @@ def package(
     clean_other_submitted: bool = True,
     allow_missing: bool = False,
     validate_candidate: Callable[[Path], None] | None = None,
+    on_publish: Callable[[], None] | None = None,
 ) -> Path:
     """Materialize deliverables into flat `产物/` while preserving immutable `产物/原始数据/`."""
     work = Path(work_root).resolve()
@@ -505,12 +508,17 @@ def package(
             backup = out.parent / f".{out.name}.backup-{uuid.uuid4().hex[:8]}"
             had_existing = out.exists()
             if had_existing:
-                out.replace(backup)
+                replace_with_retry(out, backup)
             try:
-                staging.replace(out)
-            except OSError:
+                replace_with_retry(staging, out)
+                # Keep the previous version until the U5 ledger is durable.
+                if on_publish is not None:
+                    on_publish()
+            except BaseException:
+                if not staging.exists() and out.exists():
+                    replace_with_retry(out, staging)
                 if had_existing and backup.exists() and not out.exists():
-                    backup.replace(out)
+                    replace_with_retry(backup, out)
                 raise
             if backup.exists():
                 shutil.rmtree(backup, ignore_errors=True)

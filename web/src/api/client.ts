@@ -218,6 +218,7 @@ export interface BackendCacheTelemetry {
     cost_usd?: number;
     cache_saved_usd?: number;
     context_used?: number;
+    context_reported?: boolean;
     hard_threshold?: number;
     physical_window?: number;
     live_cut_count?: number;

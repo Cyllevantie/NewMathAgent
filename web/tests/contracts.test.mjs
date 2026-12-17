@@ -28,6 +28,31 @@ after(async () => {
 });
 
 describe("telemetryToWorkMetrics", () => {
+  test("does not reuse an older session's token count when the new model omits usage", () => {
+    const result = adapters.telemetryToWorkMetrics({ tier1_global: {
+      context_reported: false, context_used: 99800, physical_window: 64000, hard_threshold: 57600,
+    }});
+    assert.equal(result.cache.contextReported, false);
+    assert.equal(result.cache.contextUsed, 0);
+    assert.equal(result.cache.contextPct, 0);
+  });
+  test("uses the physical window at completion and only shows 100% for a full window", () => {
+    const metric = (context_used, hard_threshold = 450_000) => adapters.telemetryToWorkMetrics({
+      tier1_global: { context_used, hard_threshold, physical_window: 500_000, weighted_hit_rate: 0.9525 },
+    }).cache;
+    const last = metric(447_866);
+    assert.equal(last.hitRate, 95);
+    assert.equal(last.contextPct, 90);
+    assert.equal(last.contextUsed, 447_866);
+    assert.equal(last.contextWindow, 500_000);
+    assert.equal(last.hardThreshold, 450_000);
+    assert.equal(metric(450_000).contextPct, 90);
+    assert.equal(metric(250_000, 0).contextPct, 50);
+    assert.equal(metric(499_999).contextPct, 99);
+    assert.equal(metric(500_000).contextPct, 100);
+    assert.equal(metric(520_000).contextPct, 100);
+  });
+
   test("maps real backend telemetry.py fields without double-counting cached tokens", () => {
     const res = adapters.telemetryToWorkMetrics({
       tier1_global: {

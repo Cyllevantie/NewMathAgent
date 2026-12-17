@@ -39,7 +39,11 @@ def ws(tmp_path, monkeypatch):
     (ws.figures_dir / "latex_includes.tex").write_text("fig")
     (ws.paper_dir / "main.tex").write_text("draft")
     monkeypatch.setattr("core.orchestrator.lifecycle.publication.prepare", lambda root: None)
-    monkeypatch.setattr(OrchestratorEngine, "_package_deliverables_zero_token", lambda self: {"ok": True})
+    def package(self, verify, commit):
+        verify(self.ws.tmp_dir)
+        commit()
+        return {"ok": True}
+    monkeypatch.setattr(OrchestratorEngine, "_package_deliverables_zero_token", package)
     return ws
 
 
@@ -213,8 +217,11 @@ def test_retry_package_only_when_layout_and_evidence_unchanged(ws, monkeypatch, 
         calls[role] += 1
         return finish(ws, role)
 
-    def package(self):
+    def package(self, verify, commit):
         calls["package"] += 1
+        if calls["package"] > 1:
+            verify(self.ws.tmp_dir)
+            commit()
         return {"ok": calls["package"] > 1, "error": "locked"}
 
     monkeypatch.setattr(OrchestratorEngine, "_package_deliverables_zero_token", package)

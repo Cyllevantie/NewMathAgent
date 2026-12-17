@@ -178,7 +178,7 @@ class SessionRegistry:
         existing = index.get(unit_key, [])
         next_turn = (max((int(item.get("turn_index") or 0) for item in existing), default=0)) + 1
         ckpt_dir = self.ws.turn_checkpoints_dir / unit_key / f"turn_{next_turn:03d}_{uuid.uuid4().hex[:6]}"
-        cloned = clone_session_home(src, ckpt_dir)
+        cloned = clone_session_home(src, ckpt_dir, unpublished=True)
         record = {
             "unit": unit_key,
             "agent_id": agent_id,
@@ -187,14 +187,20 @@ class SessionRegistry:
             "turn_index": next_turn,
             "created_at": utc_now_iso(),
         }
-        existing.append(record)
-        while len(existing) > max(1, max_keep):
-            dropped = existing.pop(0)
+        keep = max(1, max_keep)
+        entries = [*existing, record]
+        index[unit_key] = entries[-keep:]
+        try:
+            self._save_turn_checkpoints(index)
+        except OSError:
+            shutil.rmtree(windows_long_path(cloned), ignore_errors=True)
+            raise
+        # A failed index write must leave *all* prior checkpoints usable.
+        for dropped in entries[:-keep]:
             old_dir = Path(str(dropped.get("home_dir") or ""))
-            if old_dir.is_dir() and self.ws.turn_checkpoints_dir.resolve() in old_dir.resolve().parents:
+            if (old_dir.is_dir() and old_dir.resolve().parent == ckpt_dir.parent.resolve()
+                    and old_dir.name.startswith("turn_") and old_dir.resolve() != cloned):
                 shutil.rmtree(windows_long_path(old_dir), ignore_errors=True)
-        index[unit_key] = existing
-        self._save_turn_checkpoints(index)
         return record
 
     def latest_turn_checkpoint(self, unit: str) -> dict[str, Any] | None:

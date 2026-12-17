@@ -791,10 +791,14 @@ export function telemetryToWorkMetrics(
       : typeof t1?.latest_context_used === "number"
         ? t1.latest_context_used
         : 0;
-  const contextPct =
-    ctxUsed > 0 && t1?.hard_threshold
-      ? Math.min(100, Math.round((ctxUsed / t1.hard_threshold) * 100))
-      : 0;
+  const physicalWindow = t1?.physical_window ?? 0;
+  const threshold = t1?.hard_threshold ?? 0;
+  // Older telemetry only reported the compaction budget. Label that separately in the UI.
+  const capacity = physicalWindow > 0 ? physicalWindow : threshold;
+  const contextReported = t1?.context_reported ?? (ctxUsed > 0);
+  const contextPct = contextReported && ctxUsed > 0 && capacity > 0
+    ? ctxUsed >= capacity ? 100 : Math.min(99, Math.round(ctxUsed / capacity * 100))
+    : 0;
 
   const costUsd = typeof t1?.cost_usd === "number" ? t1.cost_usd : 0;
   const savedUsd = typeof t1?.cache_saved_usd === "number" ? t1.cache_saved_usd : 0;
@@ -827,6 +831,10 @@ export function telemetryToWorkMetrics(
       hitRate: hitRatePct,
       savedPct,
       contextPct,
+      contextReported,
+      contextUsed: contextReported ? ctxUsed : 0,
+      contextWindow: physicalWindow,
+      hardThreshold: threshold,
       stages: cacheStages,
     },
     tokens: {

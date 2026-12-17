@@ -18,8 +18,10 @@ import pymupdf
 from core.mcp_bridge.protocol import ToolSpec, image_and_json_result, json_result
 from core.mcp_bridge.server import MCPBridgeContext
 from lib.gate.checks import cjk_quotes
+from lib.utils.atomic_write import atomic_write_json
 from lib.validators import measure_layout
 from lib.validators.latex_references import reference_warnings
+from lib.visualization.evidence import sha
 
 _ERROR_LINE_RE = re.compile(r"^!\s+.*|^l\.\d+\s+.*", re.MULTILINE)
 _OVERFULL_RE = re.compile(r"Overfull \\hbox \(([0-9.]+)pt too wide\)")
@@ -321,11 +323,15 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
     dpi = max(96, min(int(args.get("dpi") or 144), 220))
     out_dir = ctx.ws.tmp_dir / "pdf_pages"
     out_dir.mkdir(parents=True, exist_ok=True)
+    review_id = os.environ.get("NMA_FORMULA_REVIEW_ID", "")
+    reviewing = bool(re.fullmatch("[0-9a-f]{32}", review_id)) and pdf_path == ctx.ws.paper_dir / "main.pdf"
+    pdf_hash = sha(pdf_path) if reviewing else ""
 
     rendered_paths: list[Path] = []
     issues: list[dict[str, Any]] = []
     checked_pages: list[int] = []
-    use_vision = bool(args.get("use_vision", True))
+    # During a dedicated review the author inspects the returned page images directly.
+    use_vision = not reviewing and bool(args.get("use_vision", True))
     from core.figures.vision_client import make_vision_callback
     from core.figures.vision_ledger import VisionLedger, vision_digest
 
@@ -391,6 +397,9 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
     else:
         vision_status = "passed"
     exit_code = 1 if not mechanical_passed or vision_status == "failed" else (2 if vision_status == "unavailable" else 0)
+    if reviewing and mechanical_passed and sha(pdf_path) == pdf_hash:
+        for page in checked_pages:
+            atomic_write_json(out_dir / "formula" / f"{page}.json", {"review_id": review_id, "pdf_sha256": pdf_hash})
     payload = {
         "ok": exit_code in (0, 1),
         "passed": exit_code == 0,

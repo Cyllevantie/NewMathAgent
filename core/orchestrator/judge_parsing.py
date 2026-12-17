@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from typing import Any
 
 from core.contracts.schemas import RepairIssue, RepairTicket
@@ -12,34 +11,42 @@ from core.runner.zcode_runner import TurnResult
 
 
 def _extract_json_block(text: str) -> dict[str, Any] | None:
-    """Extract the last JSON object embedded in a judge response (fenced or raw)."""
-    if not text:
+    """Reject incomplete, nested or ambiguous positive verdicts, including duplicated fields."""
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate verdict field")
+            result[key] = value
+        return result
+
+    if not text or text.lstrip().startswith("["):
         return None
-    fenced = re.findall(r"```(?:json)?\s*(\{.*?\})\s*```", text, flags=re.S)
-    for candidate in reversed(fenced):
-        try:
-            parsed = json.loads(candidate)
-            if isinstance(parsed, dict):
-                return parsed
-        except ValueError:
-            continue
-    decoder = json.JSONDecoder()
-    last_obj: dict[str, Any] | None = None
+    decoder = json.JSONDecoder(object_pairs_hook=unique)
+    verdicts = []
+    last_obj = None
     idx = text.find("{")
     while idx >= 0:
         try:
             obj, end = decoder.raw_decode(text, idx)
-            if isinstance(obj, dict):
-                last_obj = obj
-            idx = text.find("{", end)
         except ValueError:
-            idx = text.find("{", idx + 1)
+            # Never descend into a malformed outer object or reuse a preceding example.
+            return None
+        last_obj = obj
+        if "status" in obj:
+            verdicts.append(obj)
+        idx = text.find("{", end)
+        if idx < 0 and text[end:].strip() not in ("", "```"):
+            return None
+    if len(verdicts) > 1 and str(last_obj.get("status", "")).strip().upper() not in ("FAIL", "VERIFIED_FAILURE"):
+        return None
     return last_obj
 
 
 def _parse_track_verdict(track_name: str, turn: TurnResult) -> tuple[JudgeVerdictStatus, list[JudgeIssue], str]:
     """Parse one judge track turn into (verdict_status, issues, summary)."""
-    if turn.failed or turn.cancelled or turn.timed_out or turn.repeated_tool_loop or turn.exit_code != 0:
+    if (turn.failed or turn.cancelled or turn.timed_out or turn.repeated_tool_loop
+            or turn.tool_blocked or turn.rapid_refill or turn.exit_code != 0):
         return (
             "unavailable",
             [
@@ -67,11 +74,15 @@ def _parse_track_verdict(track_name: str, turn: TurnResult) -> tuple[JudgeVerdic
             "unparseable judge output",
         )
 
-    raw_status = str(data.get("status") or "UNVERIFIED").upper()
+    raw_status = str(data.get("status") or "UNVERIFIED").strip().upper()
     issues: list[JudgeIssue] = []
-    for item in data.get("issues") or []:
-        if not isinstance(item, dict):
-            continue
+    findings = data.get("issues", [])
+    if not isinstance(findings, list):
+        return "unavailable", [], f"{track_name} 的 issues 必须是数组，需重新评审。"
+    for item in findings:
+        description = (item.get("description") or item.get("message")) if isinstance(item, dict) else None
+        if not isinstance(description, str) or not description.strip():
+            return "unavailable", [], f"{track_name} 的问题缺少具体描述，需重新评审。"
         sev = str(item.get("severity") or "major").lower()
         if sev not in ("blocker", "major", "minor", "advisory"):
             sev = "major"
@@ -80,7 +91,7 @@ def _parse_track_verdict(track_name: str, turn: TurnResult) -> tuple[JudgeVerdic
                 code=str(item.get("code") or f"{track_name}_issue"),
                 location=str(item.get("location") or ""),
                 severity=sev,  # type: ignore[arg-type]
-                description=str(item.get("description") or item.get("message") or "").strip() or "unspecified defect",
+                description=description.strip(),
                 suggestion=str(item.get("suggestion") or ""),
                 track=track_name,
             )

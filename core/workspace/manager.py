@@ -33,7 +33,7 @@ from core.contracts.schemas import (
 )
 from core.contracts.state_io import backup_corrupt_file
 from core.workspace.paths import WorkspacePaths
-from lib.utils.atomic_write import atomic_write_text
+from lib.utils.atomic_write import atomic_copy_file, atomic_write_text
 from lib.utils.safe_walk import walk_files, windows_long_path
 from lib.utils.upload_guard import MAX_FILE_BYTES, MAX_FILES, MAX_TOTAL_BYTES, UploadRejected, plan_inbox
 
@@ -621,6 +621,9 @@ def mirror_deliverables_to_output_dir(ws: WorkspacePaths, output_dir: str) -> Pa
     target = (base / ws.root.name).resolve()
     if target != base and base not in target.parents:
         raise ValueError("Resolved mirror path escaped output_dir.")
+    source_root = ws.deliverables_dir.resolve()
+    if target.is_relative_to(source_root) or source_root.is_relative_to(target):
+        raise ValueError("外部同步目录不能与工作区产物目录重叠。")
     target.mkdir(parents=True, exist_ok=True)
     manifest_path = target / ".nma_mirror_manifest.json"
     previous: dict[str, str] = {}
@@ -632,15 +635,28 @@ def mirror_deliverables_to_output_dir(ws: WorkspacePaths, output_dir: str) -> Pa
         except (OSError, ValueError):
             previous = {}
     current: dict[str, str] = {}
+    copies: list[tuple[Path, Path, str, str | None]] = []
+    conflicts = []
     if ws.deliverables_dir.is_dir():
         for src, rel in walk_files(ws.deliverables_dir):
             safe_src = ws.ensure_within_dir(src, ws.deliverables_dir)
             dst = (target / rel).resolve()
             if dst != target and target not in dst.parents:
                 continue
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(safe_src, dst)
-            current[rel] = _sha256_file(dst)
+            current[rel] = _sha256_file(safe_src)
+            existing = _sha256_file(dst) if dst.is_file() else None
+            if existing == current[rel]:
+                continue
+            if dst.exists() and (existing is None or previous.get(rel) != existing):
+                conflicts.append(rel)
+            else:
+                copies.append((safe_src, dst, rel, existing))
+    if conflicts:
+        raise ValueError("外部目录存在人工修改或同名文件，已停止同步并保留原件。" + "、".join(conflicts[:8]))
+    for src, dst, rel, expected in copies:
+        if (_sha256_file(dst) if dst.is_file() else None) != expected:
+            raise ValueError(f"外部文件在同步期间发生变化，已停止同步。{rel}")
+        atomic_copy_file(src, dst)
     stale = sorted(set(previous) - set(current))
     for rel in stale:
         candidate = (target / rel).resolve()

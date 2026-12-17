@@ -46,6 +46,8 @@ def command_of(spec, ctx):
     still lives beside this package.
     """
     argv = list(spec.argv)
+    if spec.name == "delivery_check" and ctx.get("delivery_dir"):
+        argv[-1:-1] = ["--output-dir", str(ctx["delivery_dir"])]
     if argv and argv[0].endswith(".py") and not Path(argv[0]).is_absolute():
         argv[0] = str(Path(ctx["code_root"]) / argv[0])
     return [ctx["python"], *argv]

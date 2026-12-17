@@ -108,6 +108,9 @@ def final_snapshot(ws: WorkspacePaths, unit: str, review_id: str, settings: dict
         baseline = ws.work_dir / "_tmp/format_before/LAYOUT_BASELINE.json"
         if baseline.is_file():
             files.append(baseline)
+        receipt = ws.verdicts_dir / "u5_formula_receipt.json"
+        if receipt.is_file():
+            files.append(receipt)
     gate_names = ("u3_gate2",) if unit == "U3" else ("u5_gate3_wave1", "u5_gate3_wave2")
     for gate in gate_names:
         verdict = ws.verdicts_dir / f"{gate}.verdict.json"
@@ -188,6 +191,13 @@ def output_hash(ws: WorkspacePaths, unit: str) -> str:
     if unit == "U5":
         files.extend(files_under([ws.deliverable_paper_dir, ws.deliverable_ai_statement_dir,
                                   ws.deliverable_support_dir, ws.deliverable_other_dir]))
+        # These are terminal evidence, not inputs to the writing or upstream stages.
+        files.extend(files_under([
+            ws.work_dir / "paper_appendix", ws.work_dir / "config", ws.work_dir / "submission",
+            ws.work_dir / "运行说明.md", ws.work_dir / "_tmp/format_before/LAYOUT_BASELINE.json",
+            ws.verdicts_dir / "u5_gate3_wave1.verdict.json", ws.verdicts_dir / "u5_gate3_wave2.verdict.json",
+            ws.verdicts_dir / "u5_formula_receipt.json",
+        ]))
     return hash_files(ws, files, {"unit": unit}, intake_view=unit == "U1")
 
 
