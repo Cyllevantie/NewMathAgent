@@ -28,28 +28,40 @@ import { mergeAtlasTemplates } from "../data/atlasCatalog";
 import { STAGES } from "../data/constants";
 import { createSeedWorks } from "../data/seedWorks";
 import { fmtLocalClock, nowHms } from "../lib/format";
-import type { AtlasTemplate, ConfirmCountdownState, StageId, WorkItem } from "../types/studio";
+import type { AtlasTemplate, ConfirmCountdownState, StageId, StageLogEntry, WorkItem } from "../types/studio";
 import { repopConfirmOnWork } from "./workActions";
+
+// Mirror stage_log_window on the server, including on live-only updates.
+function stageLogWindow(rows: StageLogEntry[]): StageLogEntry[] {
+  if (rows.length <= 1000) return rows;
+  const protectedRows = new Set(rows.filter(row => row.milestone).slice(-64));
+  let drop = rows.length - 1000;
+  return rows.filter(row => {
+    if (!drop || protectedRows.has(row)) return true;
+    drop--;
+    return false;
+  });
+}
 
 export function mergeStageLogs(
   current: WorkItem["stageLogs"],
-  byUnit: Record<string, Array<{ ts: string; text: string; seq?: number }>> | undefined,
+  byUnit: Record<string, StageLogEntry[]> | undefined,
   afterSeq = 0,
 ): WorkItem["stageLogs"] {
   if (!byUnit) return current;
   const merged = { ...current };
   for (const unit of STAGES) {
-    const incoming = (byUnit[unit.id] || []).map((l) => ({ ts: fmtLocalClock(l.ts), text: l.text, seq: l.seq }));
+    const incoming = (byUnit[unit.id] || []).map((l) => ({ ...l, ts: fmtLocalClock(l.ts) }));
     if (incoming.length === 0) continue;
     const existing = current[unit.id] || [];
     if (incoming.every(l => l.seq)) {
       // Only a confirmed HTTP cursor advances the lower bound. A newer SSE event
       // can arrive ahead of a missed entry while the HTTP delta is in flight.
       const last = incoming[incoming.length - 1].seq!;
-      merged[unit.id] = [
+      merged[unit.id] = stageLogWindow([
         ...existing.filter(l => l.seq && l.seq <= afterSeq), ...incoming,
         ...existing.filter(l => l.seq && l.seq > last),
-      ].slice(-1000);
+      ]);
       continue;
     }
     const seen = new Set<string>();
@@ -60,7 +72,7 @@ export function mergeStageLogs(
       seen.add(key);
       combined.push(item);
     }
-    merged[unit.id] = combined.slice(-1000);
+    merged[unit.id] = stageLogWindow(combined);
   }
   return merged;
 }
@@ -157,7 +169,7 @@ export function applyWorkspaceSseEvent(
         stagesDone: item.stagesDone.filter((u) => u !== unit),
         stageLogs: {
           ...item.stageLogs,
-          [unit]: [...(item.stageLogs[unit] || []), initLog].slice(-1000),
+          [unit]: stageLogWindow([...(item.stageLogs[unit] || []), initLog]),
         },
         messages: [
           ...collapsed,
@@ -204,7 +216,7 @@ export function applyWorkspaceSseEvent(
         activeRunId: null,
         stagesDone: item.stagesDone.filter(id => id !== unit),
         stageLogs: logEntry
-          ? { ...item.stageLogs, [unit]: [...(item.stageLogs[unit] || []), logEntry].slice(-1000) }
+          ? { ...item.stageLogs, [unit]: stageLogWindow([...(item.stageLogs[unit] || []), logEntry]) }
           : item.stageLogs,
         messages: item.messages.map((m) =>
           m.type === "steps" && m.live
@@ -273,12 +285,17 @@ export function applyWorkspaceSseEvent(
     const ts = tsRaw ? fmtLocalClock(tsRaw) : nowHms();
     const seq = typeof data.seq === "number" ? data.seq : undefined;
     if (seq && item.stageLogs[targetUnit]?.some(l => l.seq === seq)) return item;
-    const entry = { ts, text: data.message, seq };
+    const entry: StageLogEntry = {
+      ts, text: data.message, seq,
+      tag: typeof data.tag === "string" ? data.tag : undefined,
+      level: typeof data.level === "string" ? data.level : undefined,
+      milestone: data.milestone === true,
+    };
     return {
       ...item,
       stageLogs: {
         ...item.stageLogs,
-        [targetUnit]: [...(item.stageLogs[targetUnit] || []), entry].slice(-1000),
+        [targetUnit]: stageLogWindow([...(item.stageLogs[targetUnit] || []), entry]),
       },
       messages: item.messages.map((m) =>
         m.type === "steps" && m.live && m.stage === targetUnit

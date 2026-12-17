@@ -223,7 +223,7 @@ def input_fingerprints(ws: WorkspacePaths, unit: str, decisions: DecisionsLedger
     # original input fingerprint, while every other skill edit still invalidates it.
     if unit == "U2" and "skill" in parameters:
         parameters["skill"] = parameters["skill"].replace(
-            "U2_DIGEST.json`（≤32 KiB，完整保留方法、约束、风险、决策和否决理由）",
+            "U2_DIGEST.json`（完整保留方法、约束、风险、决策和否决理由，不按篇幅删减）",
             "U2_DIGEST.json`（≤6 KB 交接摘要）",
         )
     full = {"unit": unit, **parameters}

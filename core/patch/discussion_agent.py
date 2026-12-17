@@ -14,7 +14,7 @@ from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, Field
 
-from core.context.digest import MAX_U2_DIGEST_BYTES, load_unit_digest
+from core.context.digest import load_unit_digest
 from core.context.pin_anchors import bind_turn_anchors, build_pin_anchors
 from core.context.telemetry import TelemetryStore
 from core.contracts.app_paths import AppPaths
@@ -362,11 +362,12 @@ class DiscussionSubAgent:
                 data = load_unit_digest(self.ws, u)
                 if not data:
                     continue
+                if u == "U2":
+                    present_digests[u] = data
+                    continue
                 text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
                 # Never present part of a rejected method or cut through a JSON object.
-                if u == "U2" and len(text.encode("utf-8")) <= MAX_U2_DIGEST_BYTES:
-                    present_digests[u] = data
-                elif u != "U2" and len(text) <= remaining:
+                if len(text) <= remaining:
                     present_digests[u] = data
                     remaining -= len(text)
                 else:

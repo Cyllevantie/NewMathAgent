@@ -12,6 +12,31 @@ from core.contracts.schemas import utc_now_iso
 from core.runner.stream_parser import ParsedStreamEvent
 
 
+# Reserve a small portion of each stage's rolling history for infrequent milestones.
+MILESTONE_TAGS = frozenset({
+    "skill_loaded", "skill_reference", "skill_fallback", "guide_loaded", "handoff_loaded",
+    "handoff_saved", "checkpoint_reused", "session_rollover", "gate_result", "judge_verdict",
+    "deliverables_packaged",
+})
+
+
+def stage_log_window(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Match the client's 1,000-row window without evicting a stage's setup in a busy run."""
+    if len(rows) <= 1000:
+        return rows
+    protected = {row["seq"] for row in rows if row.get("milestone")}
+    if len(protected) > 64:
+        protected = set(sorted(protected)[-64:])
+    drop = len(rows) - 1000
+    kept = []
+    for row in rows:
+        if drop and row["seq"] not in protected:
+            drop -= 1
+        else:
+            kept.append(row)
+    return kept
+
+
 class _LogWriterState:
     """Weak-referenceable lock and sequence cache for one run.log.jsonl file."""
 
@@ -68,6 +93,8 @@ class RunLogStore:
                 "tag": tag,
                 "message": clean_msg[:2000],
             }
+            if tag in MILESTONE_TAGS:
+                entry["milestone"] = True
             with self.log_file.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
             try:

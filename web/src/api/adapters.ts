@@ -607,7 +607,7 @@ export function workspaceMetaToWorkItem(
       };
     }
     stageLogs[s.id] = logsResp?.by_unit?.[s.id]
-      ? logsResp.by_unit[s.id].map((l) => ({ ts: fmtLocalClock(l.ts), text: l.text, seq: l.seq }))
+      ? logsResp.by_unit[s.id].map((l) => ({ ...l, ts: fmtLocalClock(l.ts) }))
       : [];
   }
 

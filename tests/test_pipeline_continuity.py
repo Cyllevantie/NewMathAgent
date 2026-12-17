@@ -118,6 +118,42 @@ def chain(tmp_path, monkeypatch):
     return state
 
 
+def test_stage_logs_track_real_skills_handoffs_and_reviews_without_fingerprint_noise(chain):
+    published = []
+    e = chain.engine(event_publisher=lambda _, kind, data: published.append(data) if kind == "log" else None)
+    e._compute_input_hash("U2", None)
+    assert not e.run_log.read()[0]
+    results = e.run_pipeline(confirm_mode="auto")
+    assert [r.status for r in results] == ["passed"] * 5
+    rows, cursor = e.run_log.read()
+    assert rows == published
+    for unit in checkpoints.UNIT_ORDER:
+        stage = [r for r in rows if r["unit"] == unit]
+        tags = [r["tag"] for r in stage]
+        assert tags.count("skill_loaded") == tags.count("skill_reference") == 1
+        assert tags.index("skill_loaded") < tags.index("gate_started") < tags.index("gate_result")
+        assert tags.count("handoff_loaded") == int(unit != "U1")
+        assert tags.count("handoff_saved") == 1
+        assert tags.count("judge_verdict") == {"U2": 1, "U3": 1, "U5": 2}.get(unit, 0)
+        assert tags.count("judge_verdict") == tags.count("judge_started")
+        assert "stage_discipline.md" in stage[tags.index("skill_reference")]["message"]
+        assert stage[tags.index("skill_loaded")]["milestone"]
+    messages = " ".join(r["message"] for r in rows)
+    assert "u2_model/SKILL.md" in messages and "完整载入 U2_DIGEST.json" in messages
+    assert "Use pressure constraints" not in messages and str(chain.ws.root) not in messages
+    assert [r.status for r in e.run_pipeline(confirm_mode="auto")] == ["skipped"] * 5
+    assert [r["tag"] for r in e.run_log.read(after_seq=cursor)[0]] == ["checkpoint_reused"] * 5
+
+
+def test_missing_skill_reports_fallback_only_on_prompt_assembly(chain, tmp_path):
+    from core.contracts.app_paths import AppPaths
+
+    engine = chain.engine(app_paths=AppPaths(root=tmp_path / "app"))
+    assert "Unit Skill" in engine._assemble_prompt("U2")
+    rows = engine.run_log.read()[0]
+    assert [(r["tag"], r["level"]) for r in rows] == [("skill_fallback", "warn")]
+
+
 def test_resume_at_pending_card_and_later_stage_never_runs_or_implicitly_approves(chain):
     for unit in ("U1", "U2"):
         paused = chain.run(mode="manual")[-1]

@@ -143,9 +143,7 @@ class OrchestratorEngine:
         formatted = format_stream_event_for_log(f"{role}/{track}", event)
         if formatted:
             level, tag, message = formatted
-            entry = self.run_log.append(unit=unit, level=level, tag=tag, message=message)
-            if entry:
-                self._notify("log", entry)
+            self._log(unit, tag, message, level)
 
     def _register_child_pid(self, pid: int) -> None:
         if pid <= 0:
@@ -219,6 +217,15 @@ class OrchestratorEngine:
             # Losing a UI connection cannot roll back a committed checkpoint.
             logger.warning("Cannot publish %s in workspace %s", event_type, self.project_id, exc_info=True)
 
+    def _log(self, unit: str, tag: str, message: str, level: str = "info") -> None:
+        try:
+            entry = self.run_log.append(unit=unit, level=level, tag=tag, message=message)
+        except OSError:
+            logger.warning("Cannot write run log for %s", unit, exc_info=True)
+            return
+        if entry:
+            self._notify("log", entry)
+
     def _emit(self, event_type: str, payload: dict[str, Any]) -> None:
         if event_type in ("unit_status", "confirm_required", "unit_restarted", "deliverables_packaged", "u2_review", "stage_review"):
             unit = str(payload.get("unit") or ("U5" if event_type == "deliverables_packaged" else "U1")).upper()
@@ -238,14 +245,8 @@ class OrchestratorEngine:
                     msg = f"已保存新决策并重新启动 {unit}"
                 elif event_type == "deliverables_packaged":
                     msg = "已完成最终产物打包" if payload.get("ok") else "最终产物打包失败"
-            entry = self.run_log.append(
-                unit=unit,
-                level="error" if payload.get("error") or payload.get("status") == "failed" else "info",
-                tag=event_type,
-                message=msg,
-            )
-            if self._publish is not None and entry:
-                self._notify("log", entry)
+            level = "error" if payload.get("error") or payload.get("status") == "failed" else "info"
+            self._log(unit, event_type, msg, level)
         if self._publish is not None:
             self._notify(event_type, {"timestamp": utc_now_iso(), **payload})
 
@@ -253,11 +254,15 @@ class OrchestratorEngine:
         return load_validated_json(self.ws.decisions_json, DecisionsLedger, default_factory=DecisionsLedger)
 
     def _load_skill_text(self, unit: UnitId) -> str:
+        # Computing checkpoint fingerprints reads the skill but does not start a turn.
+        return self._read_skill(unit)[0]
+
+    def _read_skill(self, unit: UnitId) -> tuple[str, list[str]]:
         skill_path = self.app_paths.skills_dir / _SKILL_DIR_BY_UNIT[unit] / "SKILL.md"
         if not skill_path.is_file():
-            return f"# {unit} Unit Skill\nExecute {unit} deliverables inside work/ strictly following contract rules."
+            return f"# {unit} Unit Skill\nExecute {unit} deliverables inside work/ strictly following contract rules.", []
         skills_root = self.app_paths.skills_dir.resolve()
-        loaded: set[Path] = set()
+        loaded: dict[Path, str] = {}
 
         def load(path: Path) -> str:
             resolved = path.resolve()
@@ -265,7 +270,7 @@ class OrchestratorEngine:
                 return ""
             if skills_root != resolved and skills_root not in resolved.parents:
                 raise ValueError(f"Skill reference escapes the skills directory: {path}")
-            loaded.add(resolved)
+            loaded[resolved] = resolved.relative_to(skills_root).as_posix()
             text = resolved.read_text(encoding="utf-8")
             blocks = [text]
             for relative in re.findall(r"`(skills/[^`]+\.md)`", text):
@@ -279,7 +284,32 @@ class OrchestratorEngine:
                     blocks.append(referenced)
             return "\n\n".join(blocks)
 
-        return load(skill_path)
+        text = load(skill_path)
+        return text, list(loaded.values())
+
+    def _assemble_prompt(self, unit: UnitId, **kwargs: Any) -> str:
+        """Log only the files used in a newly assembled turn, never their contents."""
+        index = UNIT_ORDER.index(unit)
+        previous = UNIT_ORDER[index - 1] if index else None
+        upstream = load_unit_digest(self.ws, previous, strict=previous == "U2") if previous else None
+        skill, files = self._read_skill(unit)
+        guide = self._load_contest_guide(unit)
+        assembled = assemble_unit_prompt(
+            self.ws, unit=unit, unit_skill_text=skill, contest_guide_text=guide,
+            digest_summary=upstream, decisions=self._load_decisions(), **kwargs,
+        )
+        if files:
+            self._log(unit, "skill_loaded", f"已载入 {files[0]} · {len(skill.encode('utf-8')):,} 字节（含引用）")
+            if len(files) > 1:
+                self._log(unit, "skill_reference", "已载入参考规则 " + "、".join(files[1:]))
+        else:
+            self._log(unit, "skill_fallback", f"未找到 {_SKILL_DIR_BY_UNIT[unit]}/SKILL.md，使用内置基础指令。", "warn")
+        if guide:
+            self._log(unit, "guide_loaded", "已载入赛题与竞赛配置" if unit == "U1" else "已载入竞赛模板写作指南")
+        if upstream:
+            detail = "完整载入" if previous == "U2" else "载入"
+            self._log(unit, "handoff_loaded", f"已{detail} {previous}_DIGEST.json · {len(upstream)} 个字段")
+        return assembled.full_prompt
 
     def _load_contest_guide(self, unit: UnitId) -> str:
         if unit not in ("U1", "U5"):
@@ -337,7 +367,11 @@ class OrchestratorEngine:
             builtin_path=self.app_paths.builtin_provider_config,
         )
         route = bind_turn_anchors(route, self.ws, active_ticket=active_ticket, scope_allowlist=scope_allowlist)
-        prompt = model_tool_names(unit, prompt)
+        # Qualify tool instructions without rewriting identifiers inside reviewed JSON.
+        blocks = re.split(r"(## Upstream Digest\n```json\n[^\n]*\n```)", prompt)
+        prompt = "".join(block if i % 2 else model_tool_names(unit, block) for i, block in enumerate(blocks))
+        if resume_session_id and resume_home_dir is not None:
+            self._log(unit, "session_resumed", "沿用已有会话和上下文，继续处理当前阶段。")
         try:
             route_key = resolve_route_credential(
                 self.app_paths, self.profile, route.provider.api_type, route.provider.base_url,
@@ -410,9 +444,7 @@ class OrchestratorEngine:
                 formatted = format_stream_event_for_log(role_key or "primary", ev)
                 if formatted is not None:
                     lvl, tag, msg = formatted
-                    entry = self.run_log.append(unit=unit, level=lvl, tag=tag, message=msg)
-                    if self._publish is not None and entry:
-                        self._notify("log", entry)
+                    self._log(unit, tag, msg, lvl)
             if resume_session_id and resume_home_dir is not None:
                 turn = runner.resume_turn(
                     session_id=resume_session_id,
@@ -530,24 +562,17 @@ class OrchestratorEngine:
             repair_ticket=ticket,
         )
         handoff_path = save_handoff_packet(self.ws, unit, packet)
-        index = UNIT_ORDER.index(unit)
-        upstream = load_unit_digest(self.ws, UNIT_ORDER[index - 1], strict=unit == "U3") if index else None
-        assembled = assemble_unit_prompt(
-            self.ws,
-            unit=unit,
-            digest_summary=upstream,
-            unit_skill_text=self._load_skill_text(unit),
-            contest_guide_text=self._load_contest_guide(unit),
+        prompt = self._assemble_prompt(
+            unit,
             task_instruction=(f"Resolve active repair ticket {ticket.ticket_id} cleanly."
                               + ("\n" + intake_progress(self.ws) if unit == "U1" else "")),
             handoff_markdown=handoff_path.read_text(encoding="utf-8"),
             focus_patch_scope=focus_scope,
             repair_ticket=ticket,
-            decisions=self._load_decisions(),
             runtime_metadata={"driver_pid": os.getpid(), "round": ticket.round_index},
         )
         return self._execute_turn(
-            unit=unit, role_key=None, prompt=assembled.full_prompt, agent_id=agent_id,
+            unit=unit, role_key=None, prompt=prompt, agent_id=agent_id,
             active_ticket=ticket, scope_allowlist=focus_scope,
         )
 
@@ -702,6 +727,7 @@ class OrchestratorEngine:
             count = len(contract.get("problems") or contract.get("questions") or []) or int(contract.get("problem_count") or 0)
             if count:
                 self.dep_graph.ensure_questions(count)
+        self._log(unit, "handoff_saved", f"已保存 {digest_path.name} · {digest_path.stat().st_size:,} 字节", "ok")
         self.dep_graph.refresh_hashes()
         output_hash = checkpoints.output_hash(self.ws, unit)
         if unit == "U5":

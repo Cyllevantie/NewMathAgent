@@ -1,7 +1,7 @@
 /* Stage detail tab showing focused stage model/effort config, gate efforts, live logs, and selectable report preview. */
 
 import { lazy, Suspense } from "react";
-import { useLogScroll } from "../../hooks/useLogScroll";
+import { StageRunLog } from "./RunLog";
 import { EFFORT_LEVELS, GATE_ROLES, STAGES } from "../../data/constants";
 import { fmtDur, fullPathOf } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
@@ -35,7 +35,6 @@ export function StageDetailPanel() {
   const sourceFile = doc?.sourceFile || `${stg}_report.md`;
   const matchedFile = activeWork.files.find((f) => f.name === sourceFile);
 
-  const logBoxRef = useLogScroll(activeWork.id + stg, logs);
   const checkpoint = activeWork.unitStates?.[stg];
   const state = checkpoint?.status || (done ? "passed" : active && activeWork.status === "running" ? "running" :
     active && activeWork.status === "failed" ? "failed" : active && activeWork.status === "paused" ? "paused_confirm" : "pending");
@@ -140,31 +139,7 @@ export function StageDetailPanel() {
         )}
       </div>
 
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <strong style={{ fontSize: 13.5, display: "inline-flex", alignItems: "center", gap: 6 }}>
-            {active && activeWork.status === "running" && <span className="lamp lamp-blue" />}
-            阶段运行日志
-          </strong>
-          <span className="muted mono" style={{ fontSize: 11.5 }}>
-            {logs.length} 条
-          </span>
-        </div>
-        <div className="stage-detail-log-box" ref={logBoxRef}>
-          {logs.length > 0 ? (
-            logs.map((l, idx) => (
-              <div key={l.seq ?? `${l.ts}-${idx}`} className="step-log-line">
-                <span className="step-log-ts">{l.ts}</span>
-                <span>• {l.text}</span>
-              </div>
-            ))
-          ) : (
-            <div className="muted" style={{ fontSize: 12 }}>
-              该阶段尚未产生运行日志
-            </div>
-          )}
-        </div>
-      </div>
+      <StageRunLog key={activeWork.id + stg} logs={logs} running={active && activeWork.status === "running"} />
 
       {doc && (
         <article

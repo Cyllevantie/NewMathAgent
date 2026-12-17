@@ -1,22 +1,19 @@
 /* Left chat stream displaying user provenance instructions, collapsible step cards, proposal confirmations, and countdowns. */
 
 import { useEffect, useRef } from "react";
+import type { StageLogEntry } from "../../types/studio";
+import { RunLogLine } from "./RunLog";
 import { useLogScroll } from "../../hooks/useLogScroll";
 import { formatExecutionModeHint, formatForkBaseLabel, stageLabel } from "../../api/adapters";
 import { effortShort, fmtCountdown } from "../../lib/format";
 import { useStudio } from "../../state/StudioContext";
 
-function AutoScrollLogBox({ logs }: { logs: Array<{ ts: string; text: string }> }) {
+function AutoScrollLogBox({ logs }: { logs: StageLogEntry[] }) {
   const boxRef = useLogScroll("chat", logs);
 
   return (
     <div className="step-log-scroll" ref={boxRef}>
-      {logs.map((l, idx) => (
-        <div key={`${l.ts}-${idx}`} className="step-log-line">
-          <span className="step-log-ts">{l.ts}</span>
-          <span>• {l.text}</span>
-        </div>
-      ))}
+      {logs.map((row, i) => <RunLogLine key={row.seq ?? (row.ts + "-" + i)} entry={row} />)}
     </div>
   );
 }

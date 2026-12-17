@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from core.context.digest import MAX_DIGEST_BYTES, MAX_U2_DIGEST_BYTES, build_unit_digest, load_unit_digest, save_unit_digest
+from core.context.digest import MAX_DIGEST_BYTES, build_unit_digest, load_unit_digest, save_unit_digest
 from core.context.handoff import MAX_HANDOFF_BYTES, build_handoff_packet, save_handoff_packet
 from core.context.pin_anchors import load_pin_anchors, refresh_pin_anchors
 from core.context.prompt_builder import assemble_unit_prompt, prefixes_match
@@ -123,7 +123,7 @@ def test_digest_and_handoff_strict_byte_budgets(tmp_path: Path) -> None:
         notes="N" * 4000,
     )
     digest_path = save_unit_digest(ws, "U2", huge_digest)
-    assert MAX_DIGEST_BYTES < digest_path.stat().st_size <= MAX_U2_DIGEST_BYTES
+    assert MAX_DIGEST_BYTES < digest_path.stat().st_size
     assert load_unit_digest(ws, "U2") == huge_digest
     assert len(huge_digest["methods_by_question"]) == 25
     assert len(huge_digest["open_risks"]) == 30

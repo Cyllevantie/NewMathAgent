@@ -9,7 +9,7 @@ import pytest
 from test_orchestrator_engine import _pass_gate, _profile
 from test_u2_review_recovery import PROOF, SYMBOLS, TASK, artifacts, reply
 
-from core.context.digest import MAX_DIGEST_BYTES, MAX_U2_DIGEST_BYTES, build_unit_digest, load_unit_digest, save_unit_digest
+from core.context.digest import MAX_DIGEST_BYTES, build_unit_digest, load_unit_digest, save_unit_digest
 from core.context.prompt_builder import assemble_unit_prompt
 from core.mcp_bridge.server import MCPBridgeContext
 from core.mcp_bridge.tools.math_verify_tools import handle_check_dimensions, handle_check_property
@@ -87,7 +87,7 @@ def test_oversize_handoff_is_lossless_and_readable_by_u3(ws, mode):
         assert result.status == "passed", result.message
     saved = load_unit_digest(ws,"U2")
     assert saved["status"] == "passed" and not saved.get("truncated")
-    assert MAX_DIGEST_BYTES < ws.unit_digest_json("U2").stat().st_size <= MAX_U2_DIGEST_BYTES
+    assert MAX_DIGEST_BYTES < ws.unit_digest_json("U2").stat().st_size
     if mode == "auto":
         assert ws.unit_digest_json("U2").read_bytes() == raw
     assert {**saved, "updated_at": original["updated_at"]} == original
@@ -132,7 +132,7 @@ def test_full_decision_lists_and_discussion_keep_the_last_rejection(ws, monkeypa
 def test_size_only_skill_upgrade_preserves_review_fingerprint(ws):
     e = engine(ws, lambda **kw: reply(ws, PASS))
     current = e._load_skill_text("U2")
-    legacy = current.replace("≤32 KiB，完整保留方法、约束、风险、决策和否决理由", "≤6 KB 交接摘要")
+    legacy = current.replace("完整保留方法、约束、风险、决策和否决理由，不按篇幅删减", "≤6 KB 交接摘要")
     assert current != legacy
     def fingerprint(skill):
         return checkpoints.input_hash(ws, "U2", e._load_decisions(), skill=skill)
@@ -140,35 +140,33 @@ def test_size_only_skill_upgrade_preserves_review_fingerprint(ws):
     assert fingerprint(current + " changed method") != fingerprint(legacy)
 
 
-def test_u2_budget_includes_last_utf8_byte_and_never_drops_fields(ws):
+@pytest.mark.parametrize("size", [6145, 32768, 32769, 256 * 1024, 1024 * 1024])
+def test_unbounded_handoff_preserves_every_utf8_field(ws, size):
     data = long_digest()
     data["key_metrics"] = [{"value": n, "note": "物流" * 50} for n in range(50)]
-    data["custom"] = "🚚"
-    size = len(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode())
-    data["custom"] += "x" * (MAX_U2_DIGEST_BYTES - size)
+    data["custom"] = "🚚" + "x" * size + "末尾约束"
     path = save_unit_digest(ws, "U2", data)
-    raw = path.read_bytes()
-    assert len(raw) == MAX_U2_DIGEST_BYTES
+    assert path.stat().st_size > size
     assert solver_input(ws, load_unit_digest(ws, "U2")) == data
-    data["custom"] += "x"
-    with pytest.raises(ValueError, match="32769"):
-        save_unit_digest(ws, "U2", data)
-    assert path.read_bytes() == raw
-    with pytest.raises(ValueError, match="32769"):
-        solver_input(ws, data)
-    with pytest.raises(ValueError, match="未删减"):
-        build_unit_digest(unit="U2", status="passed", notes="x" * MAX_U2_DIGEST_BYTES)
+    assert build_unit_digest(unit="U2", status="passed", notes=data["custom"])["notes"] == data["custom"]
 
 
-def test_rejected_oversized_review_remains_intact_and_blocks_solver(ws):
-    data = dict(long_digest(), details="约束" * 6000)
+def test_large_review_keeps_original_bytes_and_reaches_u3(ws):
+    data = dict(long_digest(), schema_version=1, updated_at="2026-12-17T05:30:00Z",
+                details="约束" * 30000 + "最后一条 mcp_register_result")
     raw = json.dumps(data, ensure_ascii=False).encode()
     ws.unit_digest_json("U2").write_bytes(raw)
-    e = engine(ws, lambda **kw: reply(ws, PASS))
+    received = []
+    def turn(**kw):
+        if kw["unit"] == "U3":
+            received.append(json.loads(kw["prompt"].split("## Upstream Digest", 1)[1].splitlines()[2]))
+        return reply(ws, PASS)
+    e = engine(ws, turn)
     result = e.run_unit("U2", confirm_mode="auto")
-    assert result.status == "failed" and "未删减" in result.message
+    assert result.status == "passed", result.message
     assert ws.unit_digest_json("U2").read_bytes() == raw
-    assert not e.ledger.get("U2").output_hash
+    e.run_unit("U3", confirm_mode="auto")
+    assert received[0] == data
 
 
 def test_legacy_handoff_uses_only_the_verified_original(ws):

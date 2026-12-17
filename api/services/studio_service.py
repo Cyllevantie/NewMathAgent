@@ -18,7 +18,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from core.context.digest import load_unit_digest
-from core.context.run_log import RunLogStore
+from core.context.run_log import MILESTONE_TAGS, RunLogStore, stage_log_window
 from core.context.telemetry import TelemetryStore
 from core.contracts.app_paths import AppPaths
 from core.contracts.tool_names import normalize_tool_names
@@ -593,10 +593,11 @@ def read_workspace_logs(project_id: str, ws: WorkspacePaths, *, after_seq: int =
         if u not in by_unit:
             u = "U1"
         ts_raw = str(e.get("timestamp") or "")
-        by_unit[u].append({"ts": ts_raw, "text": str(e.get("message") or ""), "seq": int(e.get("seq", 0))})
+        tag = str(e.get("tag") or "")
+        by_unit[u].append({"ts": ts_raw, "text": str(e.get("message") or ""), "seq": int(e.get("seq", 0)),
+                           "tag": tag, "level": str(e.get("level") or "info"), "milestone": tag in MILESTONE_TAGS})
     for u in by_unit:
-        if len(by_unit[u]) > 1000:
-            by_unit[u] = by_unit[u][-1000:]
+        by_unit[u] = stage_log_window(by_unit[u])
     if limit > 0 and len(entries) > limit:
         entries = entries[-limit:]
     return {"project_id": project_id, "entries": entries, "by_unit": by_unit, "next_seq": next_seq}

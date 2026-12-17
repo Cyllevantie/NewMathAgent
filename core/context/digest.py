@@ -13,7 +13,6 @@ from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_bytes
 
 MAX_DIGEST_BYTES = 6 * 1024
-MAX_U2_DIGEST_BYTES = 32 * 1024
 
 
 def _encode(payload: dict[str, Any], *, compact: bool = False) -> bytes:
@@ -22,15 +21,10 @@ def _encode(payload: dict[str, Any], *, compact: bool = False) -> bytes:
 
 
 def serialize_u2_digest(digest: dict[str, Any]) -> str:
-    """Apply one inclusive UTF-8 limit to both storage and the U3 prompt."""
+    """Preserve every reviewed field, regardless of the size of the UTF-8 payload."""
     if digest.get("truncated"):
         raise ValueError("U2 建模摘要不完整，请恢复完整原文后再继续。")
-    text = json.dumps(digest, ensure_ascii=False, separators=(",", ":"))
-    size = len(text.encode("utf-8"))
-    if size > MAX_U2_DIGEST_BYTES:
-        raise ValueError(f"U2 建模摘要为 {size} 字节，超过 {MAX_U2_DIGEST_BYTES} 字节上限。"
-                         "已停止交接，原文件未改动，未删减任何内容。")
-    return text
+    return json.dumps(digest, ensure_ascii=False, separators=(",", ":"))
 
 
 def _restore_u2(ws: WorkspacePaths, data: dict[str, Any]) -> dict[str, Any]:
@@ -90,7 +84,6 @@ def build_unit_digest(
     }
 
     if payload["unit"] == "U2":
-        serialize_u2_digest(payload)
         return payload
 
     encoded = _encode(payload)
@@ -129,15 +122,14 @@ def save_unit_digest(ws: WorkspacePaths, unit: str, digest: dict[str, Any], *, r
     """Validate the entire payload before touching any existing file."""
     target = ws.unit_digest_json(unit)
     if unit == "U2":
-        compact = serialize_u2_digest(digest).encode("utf-8")
+        if digest.get("truncated"):
+            raise ValueError("U2 建模摘要不完整，请恢复完整原文后再继续。")
         if reviewed is not None:
             if target.read_bytes() != reviewed:
                 raise ValueError("评审完成后 U2 摘要发生变化，需重新核验。")
-            if len(reviewed) <= MAX_U2_DIGEST_BYTES and json.loads(reviewed.decode("utf-8-sig")) == digest:
+            if json.loads(reviewed.decode("utf-8-sig")) == digest:
                 return target
         raw = _encode(digest)
-        if len(raw) > MAX_U2_DIGEST_BYTES:
-            raw = compact  # Only insignificant JSON whitespace may be removed.
     else:
         raw = _encode(digest)
         if len(raw) > MAX_DIGEST_BYTES:

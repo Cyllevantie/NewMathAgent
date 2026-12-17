@@ -485,6 +485,31 @@ describe("subscribeWorkspaceEvents & URL helpers", () => {
 
 describe("live workspace snapshots", () => {
   const meta = { project_id: "p", name: "模型", status: "running", contest: "cumcm", current_unit: "U4" };
+  test("log tags survive bootstrap, SSE, HTTP reconciliation and stage filters", async () => {
+    const { filterLogs, logCategory } = await server.ssrLoadModule("/src/components/workbench/RunLog.tsx");
+    const ts = "2026-12-16T12:34:56Z";
+    const skill = { seq: 1, ts, tag: "skill_loaded", level: "info", text: "已载入 u4_figure/SKILL.md", milestone: true };
+    let w = adapters.workspaceMetaToWorkItem(meta, null, [], [], null, null, null, { by_unit: { U4: [skill] } });
+    assert.equal(w.stageLogs.U4[0].tag, "skill_loaded");
+    for (let seq = 2; seq <= 1668; ++seq) {
+      w = workspaceSync.applyWorkspaceSseEvent(w, "log", { unit: "U4", timestamp: ts, tag: "tool:Read", message: "工具", seq });
+    }
+    assert.equal(w.stageLogs.U4.length, 1000);
+    assert.equal(w.stageLogs.U4[0].seq, 1);
+    const judge = { seq: 1669, ts, tag: "judge_verdict", level: "warn", text: "有建议", milestone: true };
+    const cut = { seq: 1670, ts, tag: "compact:live_cut", level: "ok", text: "动态小切" };
+    w = workspaceSync.applyWorkspaceSseEvent(w, "log", { unit: "U4", timestamp: ts, ...judge, message: judge.text });
+    assert.equal(w.messages[0].logs.at(-1).tag, judge.tag);
+    const logs = workspaceSync.mergeStageLogs(w.stageLogs, { U4: [judge, cut] }, 1668).U4;
+    assert.equal(logs.length, 1000);
+    assert.deepEqual(filterLogs(logs, "setup").map(l => l.seq), [1]);
+    assert.equal(filterLogs(logs, "tool").length, 997);
+    assert.equal(filterLogs(logs, "review")[0].text, "有建议");
+    assert.equal(filterLogs(logs, "compact")[0].text, "动态小切");
+    assert.equal(filterLogs(logs, "problem")[0].seq, 1669);
+    assert.equal(logCategory({ text: "历史日志", ts })[1], "");
+  });
+
   test("same-second duplicates survive, a stale HTTP response retains newer SSE and retries do not duplicate", () => {
     const ts = "2026-12-16T12:34:56Z";
     const rows = [1, 2].map(seq => ({ ts, text: "同一日志", seq }));

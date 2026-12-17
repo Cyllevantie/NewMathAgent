@@ -87,6 +87,9 @@ export interface AtlasTemplate {
 
 export interface StageLogEntry {
   seq?: number;
+  tag?: string;
+  level?: string;
+  milestone?: boolean;
   ts: string;
   text: string;
 }

@@ -78,6 +78,24 @@ def test_versions_track_independent_panels_including_overwrite_and_delete(studio
     assert get("versions")["documents"] == before["documents"]
 
 
+def test_stage_log_snapshot_preserves_early_skills_and_tagged_delta(studio):
+    client, base, ws = studio
+    logs = RunLogStore(ws.run_log_jsonl)
+    first = logs.append(unit="U2", tag="skill_loaded", message="载入 u2_model/SKILL.md")
+    with ws.run_log_jsonl.open("a", encoding="utf8") as f:
+        for n in range(2, 1669):
+            f.write(json.dumps(dict(seq=n, timestamp=first["timestamp"], unit="U2", level="info",
+                                    tag="tool:Read", message="read")) + "\n")
+    response = client.get(base + "/logs").json()
+    rows = response["by_unit"]["U2"]
+    assert len(rows) == 1000 and rows[0]["seq"] == 1 and rows[0]["milestone"]
+    assert rows[0]["tag"] == "skill_loaded" and rows[-1]["seq"] == response["next_seq"] == 1668
+    logs.append(unit="U2", tag="judge_verdict", message="未通过", level="warn")
+    delta = client.get(base + "/logs", params={"after_seq": 1668}).json()
+    assert [(row["seq"], row["tag"], row["level"]) for row in delta["by_unit"]["U2"]] == [
+        (1669, "judge_verdict", "warn")]
+
+
 def test_archive_directory_paths_encoding_and_download(studio):
     client, base, ws = studio
     archive = ws.deliverable_paper_dir / "中文 & #1.zip"

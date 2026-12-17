@@ -9,10 +9,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Protocol
 
-from core.context.digest import load_unit_digest
 from core.context.handoff import build_handoff_packet, save_handoff_packet
 from core.context.pin_anchors import refresh_pin_anchors
-from core.context.prompt_builder import assemble_unit_prompt
 from core.contracts.schemas import ConfirmMode, RepairTicket, UnitId
 from core.orchestrator import checkpoints
 from core.orchestrator.errors import UnitCancelledError
@@ -54,9 +52,8 @@ class UnitExecutionHost(Protocol):
     def _compute_input_hash(self, unit: UnitId, scope: list[str] | None, instruction: str = "") -> str: ...
     def _input_fingerprints(self, unit: UnitId, scope: list[str] | None, instruction: str = "") -> tuple[str, str]: ...
     def _protected_paths(self, unit: UnitId, locked_paths: Iterable[str]) -> list[str]: ...
-    def _load_skill_text(self, unit: UnitId) -> str: ...
-    def _load_contest_guide(self, unit: UnitId) -> str: ...
-    def _load_decisions(self) -> list[Any]: ...
+    def _log(self, unit: str, tag: str, message: str, level: str = "info") -> None: ...
+    def _assemble_prompt(self, unit: UnitId, **kwargs: Any) -> str: ...
     def _execute_turn(self, **kwargs: Any) -> TurnResult: ...
     def _invoke_gate(self, unit: UnitId, *, phase: str | None = None, delivery_dir: Path | None = None) -> MechanicalGateResult: ...
     def _mechanical_to_ticket(
@@ -125,6 +122,7 @@ class UnitExecution:
                     e._emit("confirm_required", {"unit": unit, "status": "paused_confirm", "digest_path": path})
                 return UnitExecutionResult(unit, "paused_confirm", repair_rounds=cp.repair_rounds,
                                            digest_path=path, message="已有有效产物，等待确认。")
+            e._log(unit, "checkpoint_reused", "输入与产物校验一致，沿用已完成阶段。", "ok")
             return UnitExecutionResult(unit, "skipped", message="Checkpoint and artifacts verified.")
 
         continuation = (
@@ -258,6 +256,7 @@ class UnitExecution:
             )
             save_handoff_packet(self.ws, self.unit, packet)
             fresh = self._prompt(packet, instruction, ticket)
+            e._log(self.unit, "session_rollover", "上下文快速回填，转入新会话并载入交接包。")
             e._emit("session_rollover", {"unit": self.unit, "reason": "rapid_refill"})
             turn = e._execute_turn(
                 unit=self.unit, role_key=role, prompt=fresh, agent_id=self.agent,
@@ -314,18 +313,14 @@ class UnitExecution:
         e = self.engine
         if self.unit == "U1":
             instruction = "\n".join(filter(None, (intake_progress(self.ws), instruction)))
-        index = checkpoints.UNIT_ORDER.index(self.unit)
-        prev = load_unit_digest(self.ws, checkpoints.UNIT_ORDER[index - 1], strict=self.unit == "U3") if index else None
-        prompt = assemble_unit_prompt(
-            self.ws, unit=self.unit, unit_skill_text=e._load_skill_text(self.unit),
-            contest_guide_text=e._load_contest_guide(self.unit),
+        return e._assemble_prompt(
+            self.unit,
             task_instruction="\n".join(filter(None, (self.instruction, instruction)))
                              or f"Complete {self.unit} unit deliverables inside work/.",
             handoff_markdown=packet, repair_ticket=ticket,
-            digest_summary=prev, focus_patch_scope=self.scope, decisions=e._load_decisions(),
+            focus_patch_scope=self.scope,
             runtime_metadata={"driver_pid": os.getpid(), "confirm_mode": self.confirm_mode},
         )
-        return prompt.full_prompt
 
     def _produce(self, hints: str, *, include_progress: bool) -> None:
         progress = derivation_progress(self.ws) if include_progress else ""
@@ -338,9 +333,16 @@ class UnitExecution:
     def _gate(self, phase: str | None, delivery_dir: Path | None = None) -> MechanicalGateResult:
         e = self.engine
         e._check_cancelled()
+        label = {"solve": "求解", "write": "正文", "freeze": "数据冻结", "verify": "交付终验"}.get(phase, self.unit)
+        e._log(self.unit, "gate_started", f"开始{label}机械检查")
         gate = e._invoke_gate(self.unit, phase=phase, delivery_dir=delivery_dir)
         if e.is_cancelled() or gate.verdict_state == "cancelled":
             raise UnitCancelledError("任务已取消")
+        verdict = {"pass": "通过", "advisory": "有建议", "unavailable": "未完成"}.get(
+            gate.verdict_state, "通过" if gate.passed else "未通过")
+        count = f" · {len(gate.rows)} 项" if gate.rows else ""
+        e._log(self.unit, "gate_result", f"{label}机械检查{verdict}{count}",
+               "ok" if gate.passed and gate.verdict_state == "pass" else "warn")
         self.result.gate_result = gate
         e.ledger.update(self.unit, gate_verdict=gate.verdict_state)
         e._emit("gate_result", {"unit": self.unit, "phase": phase or "default",
@@ -363,9 +365,19 @@ class UnitExecution:
             "U3": (e.judges.run_u3_judge,),
             "U5": (e.judges.run_u5_judge_wave1, e.judges.run_u5_judge_wave2),
         }
-        for review in judges.get(self.unit, ()):
+        for wave, review in enumerate(judges.get(self.unit, ()), 1):
             e._check_cancelled()
+            label = {"U2": "建模", "U3": "求解", "U5": f"论文第 {wave} 轮"}[self.unit]
+            e._log(self.unit, "judge_started", f"开始{label}独立评审")
             decision = review(round_index=attempt, resume=retry_review)
+            verdict = {"pass": "通过", "advisory": "有建议", "verified_failure": "未通过",
+                       "unavailable": "未完成"}.get(decision.status, decision.status)
+            tracks = len(decision.track_statuses)
+            detail = f" · {tracks} 路" if tracks else ""
+            if decision.reused_tracks:
+                detail += f" · 复用 {len(decision.reused_tracks)} 路"
+            e._log(self.unit, "judge_verdict", f"{label}评审{verdict}{detail}",
+                   "ok" if decision.status == "pass" else "warn")
             if decision.reused_tracks:
                 self._review_log(f"{self.unit} 沿用相同材料的评审记录：" + "、".join(decision.reused_tracks))
                 if any(decision.track_statuses.get(k) == "verified_failure" for k in decision.reused_tracks):

@@ -257,9 +257,9 @@ def test_full_u2_prompt_survives_windows_command_limit(tmp_path: Path) -> None:
 
     ws = WorkspacePaths(tmp_path / "ws")
     ws.ensure_dirs()
-    digest = {"unit": "U2", "notes": "开头约束🚚" + "long record " * 2600 + "末尾否决理由"}
+    digest = {"unit": "U2", "notes": "开头约束🚚" + "long record " * 12288 + "末尾否决理由"}
     prompt = assemble_unit_prompt(ws, unit="U3", unit_skill_text="solver " * 400, digest_summary=digest)
-    assert len(prompt.full_prompt) > 32767
+    assert len(prompt.full_prompt) > 128 * 1024
     with _LocalMockRelay(lambda *_: _sse_text("OK", input_tokens=10000)) as relay:
         profile = ModelProfile(provider=ProviderConfig(
             id="mock-relay", api_type="anthropic-messages", base_url=relay.base_url, model_id="claude-sonnet-4-5",

@@ -520,8 +520,11 @@ class ZCodeRunner:
 
         # CreateProcess counts UTF-16 code units including quotes, escapes and the final NUL.
         # A full U2 digest plus the workspace snapshot can exceed this before ZCode starts.
-        if os.name == "nt" and len(subprocess.list2cmdline(cmd).encode("utf-16-le")) >= 32767 * 2:
-            if len(self.detection.command) != 2 or Path(cmd[1]).suffix.lower() not in (".cjs", ".mjs", ".js"):
+        # On Unix a single argument can hit the kernel's per-string limit as well.
+        node_entry = len(self.detection.command) == 2 and Path(cmd[1]).suffix.lower() in (".cjs", ".mjs", ".js")
+        windows_limit = os.name == "nt" and len(subprocess.list2cmdline(cmd).encode("utf-16-le")) >= 32767 * 2
+        if windows_limit or (os.name != "nt" and node_entry and len(prompt.encode("utf-8")) >= 128 * 1024):
+            if not node_entry:
                 raise ValueError("完整提示词超过 Windows 命令行上限，请使用内置 ZCode 运行时。")
             # This directory is private to the turn and removed even on cancellation or launch failure.
             prompt_path = isolated.provider_config_path.with_name("prompt.txt")

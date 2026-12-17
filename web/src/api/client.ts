@@ -9,6 +9,7 @@ import type {
   DiscussionEpochInfo,
   EffortLevel,
   StageId,
+  StageLogEntry,
 } from "../types/studio";
 import type { BackendFigureTemplate } from "../data/atlasCatalog";
 
@@ -136,7 +137,7 @@ export interface BackendDirBrowseResponse {
 export interface BackendWorkspaceLogsResponse {
   project_id: string;
   entries: Array<{ seq: number; timestamp: string; unit: string; level: string; tag: string; message: string }>;
-  by_unit: Record<string, Array<{ ts: string; text: string; seq?: number }>>;
+  by_unit: Record<string, StageLogEntry[]>;
   next_seq: number;
 }
 

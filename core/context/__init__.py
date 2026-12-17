@@ -1,6 +1,6 @@
 ﻿"""Context engineering, pin anchors, prompt assembly, handoff packets, and cache telemetry."""
 
-from core.context.digest import MAX_DIGEST_BYTES, MAX_U2_DIGEST_BYTES, build_unit_digest, load_unit_digest, save_unit_digest
+from core.context.digest import MAX_DIGEST_BYTES, build_unit_digest, load_unit_digest, save_unit_digest
 from core.context.handoff import MAX_HANDOFF_BYTES, build_handoff_packet, save_handoff_packet
 from core.context.pin_anchors import build_pin_anchors, load_pin_anchors, refresh_pin_anchors
 from core.context.prompt_builder import (
@@ -25,7 +25,6 @@ __all__ = [
     "AssembledPrompt",
     "DEFAULT_STATIC_CONSTITUTION",
     "MAX_DIGEST_BYTES",
-    "MAX_U2_DIGEST_BYTES",
     "MAX_HANDOFF_BYTES",
     "MAX_SNAPSHOT_CHARS",
     "MAX_SNAPSHOT_FILES",
