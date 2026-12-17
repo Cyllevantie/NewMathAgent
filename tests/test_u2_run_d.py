@@ -9,7 +9,7 @@ import pytest
 from test_orchestrator_engine import _pass_gate, _profile
 from test_u2_review_recovery import PROOF, SYMBOLS, TASK, artifacts, reply
 
-from core.context.digest import MAX_DIGEST_BYTES, load_unit_digest, save_unit_digest
+from core.context.digest import MAX_DIGEST_BYTES, MAX_U2_DIGEST_BYTES, build_unit_digest, load_unit_digest, save_unit_digest
 from core.context.prompt_builder import assemble_unit_prompt
 from core.mcp_bridge.server import MCPBridgeContext
 from core.mcp_bridge.tools.math_verify_tools import handle_check_dimensions, handle_check_property
@@ -71,7 +71,7 @@ def long_digest():
 
 @pytest.mark.parametrize("mode", ["auto","manual"])
 def test_oversize_handoff_is_lossless_and_readable_by_u3(ws, mode):
-    original = long_digest()
+    original = dict(long_digest(), schema_version=1, updated_at="2026-12-17T05:30:00Z", extra={"ordered":[3,2,1]})
     raw = json.dumps(original, ensure_ascii=False, indent=2).encode("utf8") + b"\r\n"
     ws.unit_digest_json("U2").write_bytes(raw)
     calls = Counter()
@@ -86,43 +86,126 @@ def test_oversize_handoff_is_lossless_and_readable_by_u3(ws, mode):
     else:
         assert result.status == "passed", result.message
     saved = load_unit_digest(ws,"U2")
-    assert saved["truncated"] and saved["status"] == "passed"
-    assert ws.unit_digest_json("U2").stat().st_size <= MAX_DIGEST_BYTES
-    for key in ("methods_by_question","decisions_summary","open_risks","key_metrics","artifact_paths"):
-        assert saved[key] == original[key]
-    assert "26/26" in saved["notes"] and "早期笔记" not in saved["notes"]
-    archived = ws.work_dir / saved["full_digest"]
-    assert archived.read_bytes() == raw and saved["full_digest_sha256"] == hashlib.sha256(raw).hexdigest()
-    assert saved["full_digest"] in checkpoints.upstream_paths(ws,"U3")
-    prompt = assemble_unit_prompt(ws,unit="U3",unit_skill_text="solver",digest_summary=saved)
-    assert saved["full_digest"] in prompt.dynamic_tail and "不允许省掉双线性项" in prompt.dynamic_tail
+    assert saved["status"] == "passed" and not saved.get("truncated")
+    assert MAX_DIGEST_BYTES < ws.unit_digest_json("U2").stat().st_size <= MAX_U2_DIGEST_BYTES
+    if mode == "auto":
+        assert ws.unit_digest_json("U2").read_bytes() == raw
+    assert {**saved, "updated_at": original["updated_at"]} == original
+    assert not (ws.reports_dir / "digest_sources").exists()
+    assert "reports/U2_DIGEST.json" in checkpoints.upstream_paths(ws, "U3")
+    assert solver_input(ws, saved) == saved
     assert e.run_unit("U2",confirm_mode=mode).status == "skipped"
     assert calls == {"primary":1,PROOF:1,TASK:1,SYMBOLS:1}
-    archived.write_bytes(b"changed")
+    ws.unit_digest_json("U2").write_bytes(b"changed")
     assert checkpoints.output_hash(ws,"U2") != e.ledger.get("U2").output_hash
 
 
-def test_structured_overflow_archives_full_entries_and_keeps_small_decisions(ws):
+def solver_input(ws, data):
+    prompt = assemble_unit_prompt(ws, unit="U3", unit_skill_text="solver", digest_summary=data)
+    return json.loads(prompt.dynamic_tail.split("## Upstream Digest", 1)[1].splitlines()[2])
+
+
+def test_full_decision_lists_and_discussion_keep_the_last_rejection(ws, monkeypatch):
+    from core.contracts.schemas import DecisionEntry, DecisionsLedger
+    from core.patch.discussion_agent import DiscussionRequest, DiscussionSubAgent
+
+    rejected = [f"rejected-{i}" for i in range(20)]
+    ledger = DecisionsLedger(entries=[DecisionEntry(id="1", unit="U2", user_raw_text="stop", rejected=rejected)])
+    e = engine(ws, lambda **kw: reply(ws, PASS))
+    monkeypatch.setattr(e, "_load_decisions", lambda: ledger)
     data = long_digest()
-    data["key_metrics"] = [{"value": n, "note":"物流"*100} for n in range(50)]
-    data["custom"] = "x" * 7000
-    path = save_unit_digest(ws,"U2",data)
-    small = load_unit_digest(ws,"U2")
-    assert path.stat().st_size <= MAX_DIGEST_BYTES and small["decisions_summary"] == data["decisions_summary"]
-    assert small["methods_by_question"] == data["methods_by_question"]
-    assert json.loads((ws.work_dir/small["full_digest"]).read_bytes()) == data
+    del data["decisions_summary"]
+    save_unit_digest(ws, "U2", data)
+    result = e.run_unit("U2", confirm_mode="auto")
+    assert result.status == "passed", result.message
+    saved = load_unit_digest(ws, "U2")
+    assert saved["decisions_summary"]["rejected"] == rejected
+    for unit in ("U2", "U3"):
+        prompt = assemble_unit_prompt(ws, unit=unit, unit_skill_text="unit", decisions=ledger)
+        assert rejected[-1] in prompt.dynamic_tail
+    agent = DiscussionSubAgent(ws, _profile(), "offline")
+    package = agent._build_delta_state_package(DiscussionRequest(message="what was rejected?"),
+                                                current_unit="U3", is_running=False, include_full_preamble=True)
+    assert json.loads(package.split("## Unit Digests", 1)[1].splitlines()[2])["U2"] == saved
 
 
-def test_archive_failure_keeps_original(ws, monkeypatch):
-    raw = json.dumps(long_digest(),ensure_ascii=False).encode()
+def test_size_only_skill_upgrade_preserves_review_fingerprint(ws):
+    e = engine(ws, lambda **kw: reply(ws, PASS))
+    current = e._load_skill_text("U2")
+    legacy = current.replace("≤32 KiB，完整保留方法、约束、风险、决策和否决理由", "≤6 KB 交接摘要")
+    assert current != legacy
+    def fingerprint(skill):
+        return checkpoints.input_hash(ws, "U2", e._load_decisions(), skill=skill)
+    assert fingerprint(current) == fingerprint(legacy)
+    assert fingerprint(current + " changed method") != fingerprint(legacy)
+
+
+def test_u2_budget_includes_last_utf8_byte_and_never_drops_fields(ws):
+    data = long_digest()
+    data["key_metrics"] = [{"value": n, "note": "物流" * 50} for n in range(50)]
+    data["custom"] = "🚚"
+    size = len(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode())
+    data["custom"] += "x" * (MAX_U2_DIGEST_BYTES - size)
+    path = save_unit_digest(ws, "U2", data)
+    raw = path.read_bytes()
+    assert len(raw) == MAX_U2_DIGEST_BYTES
+    assert solver_input(ws, load_unit_digest(ws, "U2")) == data
+    data["custom"] += "x"
+    with pytest.raises(ValueError, match="32769"):
+        save_unit_digest(ws, "U2", data)
+    assert path.read_bytes() == raw
+    with pytest.raises(ValueError, match="32769"):
+        solver_input(ws, data)
+    with pytest.raises(ValueError, match="未删减"):
+        build_unit_digest(unit="U2", status="passed", notes="x" * MAX_U2_DIGEST_BYTES)
+
+
+def test_rejected_oversized_review_remains_intact_and_blocks_solver(ws):
+    data = dict(long_digest(), details="约束" * 6000)
+    raw = json.dumps(data, ensure_ascii=False).encode()
+    ws.unit_digest_json("U2").write_bytes(raw)
+    e = engine(ws, lambda **kw: reply(ws, PASS))
+    result = e.run_unit("U2", confirm_mode="auto")
+    assert result.status == "failed" and "未删减" in result.message
+    assert ws.unit_digest_json("U2").read_bytes() == raw
+    assert not e.ledger.get("U2").output_hash
+
+
+def test_legacy_handoff_uses_only_the_verified_original(ws):
+    data = long_digest()
+    raw = json.dumps(data, ensure_ascii=False).encode()
+    checksum = hashlib.sha256(raw).hexdigest()
+    relative = f"reports/digest_sources/U2-{checksum}.json"
+    archive = ws.work_dir / relative
+    archive.parent.mkdir()
+    archive.write_bytes(raw)
+    old = dict(truncated=True, unit="U2", notes="excerpt", full_digest=relative, full_digest_sha256=checksum)
+    path = ws.unit_digest_json("U2")
+    path.write_text(json.dumps(old), encoding="utf8")
+    before = checkpoints.output_hash(ws, "U2")
+    assert solver_input(ws, load_unit_digest(ws, "U2", strict=True)) == data
+    assert checkpoints.output_hash(ws, "U2") == before
+    assert relative in checkpoints.upstream_paths(ws, "U3")
+    archive.write_bytes(b"{}")
+    assert checkpoints.output_hash(ws, "U2") != before
+    with pytest.raises(ValueError, match="校验失败"):
+        load_unit_digest(ws, "U2", strict=True)
+    with pytest.raises(ValueError, match="不完整"):
+        solver_input(ws, old)
+    e = engine(ws, lambda **kw: pytest.fail("must not run U3 with missing evidence"))
+    assert e.run_unit("U3", confirm_mode="auto").status == "failed"
+    path.write_text(json.dumps(dict(old, full_digest="../different.json")), encoding="utf8")
+    with pytest.raises(ValueError, match="路径"):
+        load_unit_digest(ws, "U2", strict=True)
+
+
+def test_reviewed_digest_cannot_overwrite_a_changed_file(ws):
     target = ws.unit_digest_json("U2")
-    target.write_bytes(raw)
-    def fail(*_):
-        raise PermissionError("archive locked")
-    monkeypatch.setattr("core.context.digest.atomic_write_bytes",fail)
-    with pytest.raises(PermissionError):
-        save_unit_digest(ws,"U2",json.loads(raw),reviewed=raw)
-    assert target.read_bytes() == raw
+    reviewed = target.read_bytes()
+    target.write_bytes(b'{"new":true}')
+    with pytest.raises(ValueError, match="重新核验"):
+        save_unit_digest(ws, "U2", long_digest(), reviewed=reviewed)
+    assert target.read_bytes() == b'{"new":true}'
 
 
 @pytest.mark.parametrize("initial", [BAD_JSON,CONFLICT])

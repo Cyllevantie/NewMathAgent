@@ -1,4 +1,4 @@
-"""Compact <=6 KB per-unit digest builder and store for Layer 0 cold/warm reads."""
+"""Per-unit handoffs. U2 modeling evidence must reach the solver in full."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_bytes
 
 MAX_DIGEST_BYTES = 6 * 1024
+MAX_U2_DIGEST_BYTES = 32 * 1024
 
 
 def _encode(payload: dict[str, Any], *, compact: bool = False) -> bytes:
@@ -20,47 +21,37 @@ def _encode(payload: dict[str, Any], *, compact: bool = False) -> bytes:
     return (json.dumps(payload, ensure_ascii=False, **options) + "\n").encode("utf-8")
 
 
-def _u2_handoff(ws: WorkspacePaths, digest: dict[str, Any], reviewed: bytes | None) -> bytes:
-    """Retain a lossless copy and fit complete, prioritized fields into the prompt budget."""
-    original = reviewed if reviewed is not None else _encode(digest)
-    checksum = hashlib.sha256(original).hexdigest()
-    relative = f"reports/digest_sources/U2-{checksum}.json"
-    full = ws.work_dir / relative
-    # The current digest is replaced only after the original is safely archived.
-    if not full.is_file() or full.read_bytes() != original:
-        atomic_write_bytes(full, original)
+def serialize_u2_digest(digest: dict[str, Any]) -> str:
+    """Apply one inclusive UTF-8 limit to both storage and the U3 prompt."""
+    if digest.get("truncated"):
+        raise ValueError("U2 建模摘要不完整，请恢复完整原文后再继续。")
+    text = json.dumps(digest, ensure_ascii=False, separators=(",", ":"))
+    size = len(text.encode("utf-8"))
+    if size > MAX_U2_DIGEST_BYTES:
+        raise ValueError(f"U2 建模摘要为 {size} 字节，超过 {MAX_U2_DIGEST_BYTES} 字节上限。"
+                         "已停止交接，原文件未改动，未删减任何内容。")
+    return text
 
-    # Prefer removing the long narrative before any structured, reviewed content.
-    base = {"schema_version": 1, "unit": "U2", "status": digest.get("status", "passed"),
-            "updated_at": digest.get("updated_at"), "truncated": True,
-            "full_digest": relative, "full_digest_sha256": checksum}
-    priority = ("decisions_summary", "methods_by_question", "open_risks", "key_metrics", "artifact_paths")
-    result = dict(base)
-    for key in dict.fromkeys((*priority, *digest)):
-        if key in base or key == "notes":
-            continue
-        if key in digest and len(_encode({**result, key: digest[key]}, compact=True)) <= MAX_DIGEST_BYTES:
-            result[key] = digest[key]
-    # Return the most recent complete sentences. Earlier iterations can explicitly
-    # contradict later corrections, so retaining the start of the log is misleading.
-    notes = digest.get("notes")
-    if isinstance(notes, str):
-        space = MAX_DIGEST_BYTES - len(_encode({**result, "notes": ""}, compact=True))
-        sentences = re.split(r"(?<=[。！？\n])|(?<=\. )", notes)
-        tail = []
-        for sentence in reversed(sentences):
-            space -= len(json.dumps(sentence, ensure_ascii=False).encode("utf-8")) - 2
-            if space < 0:
-                break
-            tail.append(sentence)
-        if tail:
-            excerpt = "".join(reversed(tail)).lstrip()
-            if len(tail) < len(sentences):
-                rounds = list(re.finditer(r"第[一二三四五六七八九十\d]+轮(?:门审|复核|返修|修订)", excerpt))
-                if rounds:
-                    excerpt = excerpt[rounds[-1].start():]
-            result["notes"] = excerpt
-    return _encode(result, compact=True)
+
+def _restore_u2(ws: WorkspacePaths, data: dict[str, Any]) -> dict[str, Any]:
+    """Hydrate old shortened handoffs in memory without changing checkpoint bytes."""
+    checksum = data.get("full_digest_sha256")
+    if not isinstance(checksum, str) or not re.fullmatch("[0-9a-f]{64}", checksum):
+        raise ValueError("缺少 U2 原文校验值。")
+    name = f"reports/digest_sources/U2-{checksum}.json"
+    if data.get("full_digest") != name:
+        raise ValueError("U2 原文路径与校验值不符。")
+    path = ws.ensure_within_dir(name, ws.work_dir)
+    original = path.read_bytes()
+    if hashlib.sha256(original).hexdigest() != checksum:
+        raise ValueError("U2 原文校验失败。")
+    restored = json.loads(original.decode("utf-8-sig"))
+    if not isinstance(restored, dict) or not restored or restored.get("truncated"):
+        raise ValueError("U2 原文不完整。")
+    # Only the workflow status may have changed when a manual confirmation was accepted.
+    if "status" in data:
+        restored["status"] = data["status"]
+    return restored
 
 
 def _trim_value(value: Any, max_str: int, max_list: int) -> Any:
@@ -84,7 +75,7 @@ def build_unit_digest(
     decisions_summary: dict[str, list[str]] | None = None,
     notes: str = "",
 ) -> dict[str, Any]:
-    """Construct a structured U{k}_DIGEST.json dictionary guaranteed to fit within 6 KB UTF-8."""
+    """Build a full U2 handoff or a compact summary for another unit."""
     payload: dict[str, Any] = {
         "schema_version": 1,
         "unit": unit.upper(),
@@ -97,6 +88,10 @@ def build_unit_digest(
         "decisions_summary": dict(decisions_summary or {"accepted": [], "rejected": []}),
         "notes": str(notes or ""),
     }
+
+    if payload["unit"] == "U2":
+        serialize_u2_digest(payload)
+        return payload
 
     encoded = _encode(payload)
     if len(encoded) <= MAX_DIGEST_BYTES:
@@ -131,25 +126,40 @@ def build_unit_digest(
 
 
 def save_unit_digest(ws: WorkspacePaths, unit: str, digest: dict[str, Any], *, reviewed: bytes | None = None) -> Path:
-    """Atomically write work/reports/U{k}_DIGEST.json after verifying the 6 KB size ceiling."""
-    raw = _encode(digest)
-    if len(raw) > MAX_DIGEST_BYTES:
-        raw = _encode(digest, compact=True)
-    if len(raw) > MAX_DIGEST_BYTES and unit == "U2":
-        raw = _u2_handoff(ws, digest, reviewed)
-    if len(raw) > MAX_DIGEST_BYTES:
-        raise ValueError(f"Digest for {unit} exceeds {MAX_DIGEST_BYTES} bytes.")
+    """Validate the entire payload before touching any existing file."""
     target = ws.unit_digest_json(unit)
+    if unit == "U2":
+        compact = serialize_u2_digest(digest).encode("utf-8")
+        if reviewed is not None:
+            if target.read_bytes() != reviewed:
+                raise ValueError("评审完成后 U2 摘要发生变化，需重新核验。")
+            if len(reviewed) <= MAX_U2_DIGEST_BYTES and json.loads(reviewed.decode("utf-8-sig")) == digest:
+                return target
+        raw = _encode(digest)
+        if len(raw) > MAX_U2_DIGEST_BYTES:
+            raw = compact  # Only insignificant JSON whitespace may be removed.
+    else:
+        raw = _encode(digest)
+        if len(raw) > MAX_DIGEST_BYTES:
+            raw = _encode(digest, compact=True)
+        if len(raw) > MAX_DIGEST_BYTES:
+            raise ValueError(f"Digest for {unit} exceeds {MAX_DIGEST_BYTES} bytes.")
     return atomic_write_bytes(target, raw)
 
 
-def load_unit_digest(ws: WorkspacePaths, unit: str) -> dict[str, Any] | None:
-    """Load work/reports/U{k}_DIGEST.json if present."""
+def load_unit_digest(ws: WorkspacePaths, unit: str, *, strict: bool = False) -> dict[str, Any] | None:
+    """Allow previews to omit unreadable data, but never hand an excerpt to the solver."""
     target = ws.unit_digest_json(unit)
     if not target.is_file():
         return None
     try:
         data = json.loads(target.read_text(encoding="utf-8-sig"))
-        return data if isinstance(data, dict) else None
-    except (OSError, ValueError):
+        if not isinstance(data, dict):
+            raise ValueError("摘要应为 JSON 对象。")
+        if unit == "U2" and data.get("truncated"):
+            return _restore_u2(ws, data)
+        return data
+    except (OSError, ValueError) as exc:
+        if strict:
+            raise ValueError(f"{unit} 交接摘要无法完整读取，请恢复原文后再继续。{exc}") from exc
         return None

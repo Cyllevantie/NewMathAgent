@@ -315,7 +315,7 @@ class UnitExecution:
         if self.unit == "U1":
             instruction = "\n".join(filter(None, (intake_progress(self.ws), instruction)))
         index = checkpoints.UNIT_ORDER.index(self.unit)
-        prev = load_unit_digest(self.ws, checkpoints.UNIT_ORDER[index - 1]) if index else None
+        prev = load_unit_digest(self.ws, checkpoints.UNIT_ORDER[index - 1], strict=self.unit == "U3") if index else None
         prompt = assemble_unit_prompt(
             self.ws, unit=self.unit, unit_skill_text=e._load_skill_text(self.unit),
             contest_guide_text=e._load_contest_guide(self.unit),

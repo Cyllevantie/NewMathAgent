@@ -19,7 +19,7 @@ _OUTPUTS = {
     "U2": ("reports/models", "reports/MODEL_DESIGN.md", "reports/DERIVATION_LEDGER.md",
            "reports/DERIVATION_INDEX.json", "reports/MODEL_PROBES.json", "reports/MODEL_SKELETON.json",
            "reports/INNOVATION_LEDGER.json", "reports/ANALYSIS_MODELING_REPORT.md", "models",
-           "reports/digest_sources"),
+           "reports/digest_sources"),  # Protect originals referenced by older, shortened U2 handoffs.
     "U3": ("code", "results", "reports/DATA_FREEZE.json", "reports/KNIFE_EDGE_SCREEN.json",
            "reports/CONSTRAINT_AUDIT.json", "reports/IMPLEMENTATION_CONTRACT.json",
            "reports/COMPUTE_RECEIPTS.json", "reports/ROBUSTNESS_REPORT.md", "reports/CLAIMS.json"),
@@ -219,6 +219,13 @@ def input_fingerprints(ws: WorkspacePaths, unit: str, decisions: DecisionsLedger
     parameters["decisions"] = [
         d.model_dump(mode="json") for d in decisions.entries if d.unit in (*prior, unit)
     ]
+    # This size-only relaxation leaves already reviewed U2 work valid. Keep its
+    # original input fingerprint, while every other skill edit still invalidates it.
+    if unit == "U2" and "skill" in parameters:
+        parameters["skill"] = parameters["skill"].replace(
+            "U2_DIGEST.json`（≤32 KiB，完整保留方法、约束、风险、决策和否决理由）",
+            "U2_DIGEST.json`（≤6 KB 交接摘要）",
+        )
     full = {"unit": unit, **parameters}
     evidence = {k: v for k, v in full.items() if k != "skill"}
     complete, material = _fingerprints(ws, paths, [full, evidence], intake_view=unit in ("U2", "U3", "U4"))

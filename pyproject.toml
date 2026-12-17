@@ -36,6 +36,9 @@ dev = [
 where = ["."]
 include = ["core*", "lib*", "api*"]
 
+[tool.setuptools.package-data]
+"core.runner" = ["long_prompt.cjs"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

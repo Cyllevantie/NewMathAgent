@@ -1,11 +1,11 @@
-"""Unit tests for pin_anchors, static-prefix prompt_builder, <=6KB digest, and <=4KB handoff."""
+"""Unit tests for pin_anchors, static-prefix prompt_builder, unit digest budgets, and <=4KB handoff."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-from core.context.digest import MAX_DIGEST_BYTES, build_unit_digest, load_unit_digest, save_unit_digest
+from core.context.digest import MAX_DIGEST_BYTES, MAX_U2_DIGEST_BYTES, build_unit_digest, load_unit_digest, save_unit_digest
 from core.context.handoff import MAX_HANDOFF_BYTES, build_handoff_packet, save_handoff_packet
 from core.context.pin_anchors import load_pin_anchors, refresh_pin_anchors
 from core.context.prompt_builder import assemble_unit_prompt, prefixes_match
@@ -110,7 +110,7 @@ def test_prompt_builder_keeps_static_prefix_byte_identical_and_caps_snapshot(tmp
 
 
 def test_digest_and_handoff_strict_byte_budgets(tmp_path: Path) -> None:
-    """Verify U{k}_DIGEST.json fits <=6 KB and HANDOFF_PACKET.md fits <=4 KB even on oversized inputs."""
+    """Keep U2 complete while retaining the ordinary 6 KiB digest and 4 KiB packet limits."""
     ws = WorkspacePaths(tmp_path / "ws_budget")
     ws.ensure_dirs("in_paper")
     (ws.reports_dir / "DERIVATION_LEDGER.md").write_text("eq_1: a = b\n", encoding="utf-8")
@@ -123,8 +123,13 @@ def test_digest_and_handoff_strict_byte_budgets(tmp_path: Path) -> None:
         notes="N" * 4000,
     )
     digest_path = save_unit_digest(ws, "U2", huge_digest)
-    assert digest_path.stat().st_size <= MAX_DIGEST_BYTES
-    assert load_unit_digest(ws, "U2") is not None
+    assert MAX_DIGEST_BYTES < digest_path.stat().st_size <= MAX_U2_DIGEST_BYTES
+    assert load_unit_digest(ws, "U2") == huge_digest
+    assert len(huge_digest["methods_by_question"]) == 25
+    assert len(huge_digest["open_risks"]) == 30
+    assert huge_digest["notes"] == "N" * 4000
+    other = build_unit_digest(unit="U1", status="completed", notes="N" * 10000)
+    assert save_unit_digest(ws, "U1", other).stat().st_size <= MAX_DIGEST_BYTES
 
     huge_handoff = build_handoff_packet(
         ws,

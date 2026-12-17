@@ -518,6 +518,17 @@ class ZCodeRunner:
         if session_id:
             cmd += ["--resume", session_id]
 
+        # CreateProcess counts UTF-16 code units including quotes, escapes and the final NUL.
+        # A full U2 digest plus the workspace snapshot can exceed this before ZCode starts.
+        if os.name == "nt" and len(subprocess.list2cmdline(cmd).encode("utf-16-le")) >= 32767 * 2:
+            if len(self.detection.command) != 2 or Path(cmd[1]).suffix.lower() not in (".cjs", ".mjs", ".js"):
+                raise ValueError("完整提示词超过 Windows 命令行上限，请使用内置 ZCode 运行时。")
+            # This directory is private to the turn and removed even on cancellation or launch failure.
+            prompt_path = isolated.provider_config_path.with_name("prompt.txt")
+            prompt_path.write_bytes(prompt.encode("utf-8"))
+            preload = Path(__file__).with_name("long_prompt.cjs").resolve()
+            cmd = [cmd[0], "--require", str(preload), cmd[1], "--nma-prompt-file", str(prompt_path), *cmd[4:]]
+
         child_env = os.environ.copy()
         child_env.update(isolated.env_overrides)
         # Shell tools start in work/, outside the application package and its Python environment.

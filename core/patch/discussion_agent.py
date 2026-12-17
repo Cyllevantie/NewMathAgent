@@ -14,7 +14,7 @@ from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, Field
 
-from core.context.digest import load_unit_digest
+from core.context.digest import MAX_U2_DIGEST_BYTES, load_unit_digest
 from core.context.pin_anchors import bind_turn_anchors, build_pin_anchors
 from core.context.telemetry import TelemetryStore
 from core.contracts.app_paths import AppPaths
@@ -351,16 +351,26 @@ class DiscussionSubAgent:
         is_running: bool,
         include_full_preamble: bool,
     ) -> str:
-        """Assemble the compact (~1-2K tokens) live state delta appended to a discussion turn."""
+        """Include complete modeling evidence on initial discussion turns, then send live deltas."""
         sections: list[str] = []
         if include_full_preamble:
             anchors = build_pin_anchors(self.ws, unit=current_unit)
             decisions = self.store.load_decisions()
-            digests = {
-                u: load_unit_digest(self.ws, u)
-                for u in UNIT_ORDER
-            }
-            present_digests = {k: v for k, v in digests.items() if v is not None}
+            present_digests = {}
+            remaining = 2000
+            for u in UNIT_ORDER:
+                data = load_unit_digest(self.ws, u)
+                if not data:
+                    continue
+                text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+                # Never present part of a rejected method or cut through a JSON object.
+                if u == "U2" and len(text.encode("utf-8")) <= MAX_U2_DIGEST_BYTES:
+                    present_digests[u] = data
+                elif u != "U2" and len(text) <= remaining:
+                    present_digests[u] = data
+                    remaining -= len(text)
+                else:
+                    present_digests[u] = {"read_full_digest": f"reports/{u}_DIGEST.json"}
             rolling_memory = self.store.read_chat_memory()
 
             sections.append(
@@ -392,7 +402,7 @@ class DiscussionSubAgent:
             if present_digests:
                 sections.append(
                     "## Unit Digests\n```json\n"
-                    + json.dumps(present_digests, ensure_ascii=False)[:2000]
+                    + json.dumps(present_digests, ensure_ascii=False, separators=(",", ":"))
                     + "\n```"
                 )
             if rolling_memory:

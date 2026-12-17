@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from core.context.digest import MAX_DIGEST_BYTES
+from core.context.digest import MAX_DIGEST_BYTES, serialize_u2_digest
 from core.contracts.schemas import DecisionsLedger, RepairTicket
 from core.workspace.paths import WorkspacePaths
 from lib.utils.safe_walk import walk_files
@@ -103,11 +103,12 @@ def _format_dynamic_tail(
         for entry in decisions.entries:
             rej_lines.extend(f"- [{entry.unit}] {r}" for r in entry.rejected)
             acc_lines.extend(f"- [{entry.unit}] {a}" for a in entry.accepted)
+        choice_limit = None if unit in ("U2", "U3") else 12
         block_parts: list[str] = []
         if rej_lines:
-            block_parts.append("Rejected (never reuse):\n" + "\n".join(rej_lines[:12]))
+            block_parts.append("Rejected (never reuse):\n" + "\n".join(rej_lines[:choice_limit]))
         if acc_lines:
-            block_parts.append("Accepted:\n" + "\n".join(acc_lines[:12]))
+            block_parts.append("Accepted:\n" + "\n".join(acc_lines[:choice_limit]))
         if block_parts:
             sections.append("## User Decisions\n" + "\n".join(block_parts))
 
@@ -128,18 +129,17 @@ def _format_dynamic_tail(
     if digest_summary:
         import json
 
-        # Never cut through JSON or lose the final rejection list of an otherwise valid digest.
-        serialized = json.dumps(digest_summary, ensure_ascii=False, separators=(",", ":"))
-        if len(serialized.encode("utf-8")) > MAX_DIGEST_BYTES:
-            serialized = json.dumps({"truncated": True, "instruction": "Read the preceding unit digest in reports/."})
+        if unit == "U3":
+            serialized = serialize_u2_digest(digest_summary)
+        else:
+            serialized = json.dumps(digest_summary, ensure_ascii=False, separators=(",", ":"))
+            if len(serialized.encode("utf-8")) > MAX_DIGEST_BYTES:
+                serialized = json.dumps({"truncated": True, "instruction": "Read the preceding unit digest in reports/."})
         sections.append(
             "## Upstream Digest\n```json\n"
             + serialized
             + "\n```"
         )
-        if digest_summary.get("truncated") and digest_summary.get("full_digest"):
-            sections.append("Upstream digest shortened. Read full_digest for omitted details before using "
-                            "a missing method, constraint, risk or decision. Preserve all rejected alternatives.")
 
     if handoff_markdown.strip():
         sections.append("## Handoff Packet\n" + handoff_markdown.strip()[:4096])

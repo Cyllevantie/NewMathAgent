@@ -249,3 +249,28 @@ def test_zcode_runner_two_turn_resume_real_process(tmp_path: Path) -> None:
         step_events = [e for e in turn2.events if e.kind in ("model_step", "result") and e.usage]
         assert step_events
         assert any(e.cache_reported and e.usage.get("cache_read_tokens", 0) > 0 for e in step_events)
+
+
+def test_full_u2_prompt_survives_windows_command_limit(tmp_path: Path) -> None:
+    from core.context.prompt_builder import assemble_unit_prompt
+    from core.workspace.paths import WorkspacePaths
+
+    ws = WorkspacePaths(tmp_path / "ws")
+    ws.ensure_dirs()
+    digest = {"unit": "U2", "notes": "开头约束🚚" + "long record " * 2600 + "末尾否决理由"}
+    prompt = assemble_unit_prompt(ws, unit="U3", unit_skill_text="solver " * 400, digest_summary=digest)
+    assert len(prompt.full_prompt) > 32767
+    with _LocalMockRelay(lambda *_: _sse_text("OK", input_tokens=10000)) as relay:
+        profile = ModelProfile(provider=ProviderConfig(
+            id="mock-relay", api_type="anthropic-messages", base_url=relay.base_url, model_id="claude-sonnet-4-5",
+        ), proxy=ProxyConfig(mode="direct"))
+        runner = ZCodeRunner()
+        route = resolve_unit_route(profile, "U3", engine_mode=runner.engine_mode)
+        turn = runner.run_turn(prompt=prompt.full_prompt, work_dir=ws.work_dir, route=route,
+                               api_key="sk-local-test", home_dir=tmp_path / "home",
+                               proxy=profile.proxy, timeout_s=45.0)
+        assert turn.exit_code == 0, turn.stderr_tail
+        messages = relay.requests[0]["messages"]
+        text = "\n".join(part["text"] for m in messages if m["role"] == "user"
+                         for part in m["content"] if isinstance(part, dict) and part.get("type") == "text")
+        assert json.loads(text.split("## Upstream Digest", 1)[1].splitlines()[2]) == digest

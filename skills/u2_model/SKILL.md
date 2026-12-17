@@ -20,7 +20,7 @@
   - `work/reports/models/q{k}.md` 与 `work/reports/MODEL_DESIGN.md`
   - `work/reports/DERIVATION_LEDGER.md` 与 `work/reports/DERIVATION_INDEX.json`
   - `work/reports/MODEL_PROBES.json`（量纲、边界退化与快速探针结论）
-  - `work/reports/U2_DIGEST.json`（≤6 KB 交接摘要）
+  - `work/reports/U2_DIGEST.json`（≤32 KiB，完整保留方法、约束、风险、决策和否决理由）
 
 ## 工作流程
 

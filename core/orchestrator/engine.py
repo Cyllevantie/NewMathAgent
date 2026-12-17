@@ -531,7 +531,7 @@ class OrchestratorEngine:
         )
         handoff_path = save_handoff_packet(self.ws, unit, packet)
         index = UNIT_ORDER.index(unit)
-        upstream = load_unit_digest(self.ws, UNIT_ORDER[index - 1]) if index else None
+        upstream = load_unit_digest(self.ws, UNIT_ORDER[index - 1], strict=unit == "U3") if index else None
         assembled = assemble_unit_prompt(
             self.ws,
             unit=unit,
@@ -652,16 +652,15 @@ class OrchestratorEngine:
             for p in checkpoints.unit_files(self.ws, unit) if p != self.ws.unit_digest_json(unit)
         )
         decisions = self._load_decisions()
-        source = load_unit_digest(self.ws, unit) or {}
+        target = self.ws.unit_digest_json(unit)
+        reviewed = target.read_bytes() if unit == "U2" and target.is_file() else None
+        source = load_unit_digest(self.ws, unit, strict=unit == "U2") or {}
+        choice_limit = None if unit == "U2" else 10
         choices = {
-            "accepted": [a for e in decisions.entries for a in e.accepted][:10],
-            "rejected": [r for e in decisions.entries for r in e.rejected][:10],
+            "accepted": [a for e in decisions.entries for a in e.accepted][:choice_limit],
+            "rejected": [r for e in decisions.entries for r in e.rejected][:choice_limit],
         }
-        reviewed = None
         if unit == "U2" and source:
-            reviewed = self.ws.unit_digest_json(unit).read_bytes()
-            if json.loads(reviewed.decode("utf-8-sig")) != source:
-                raise ValueError("评审完成后 U2 摘要发生变化，需重新核验。")
             # A modeling choice rejected by a probe need not be a user decision.
             # Keep the exact reviewed content. The prompt includes user decisions separately.
             digest = {**source, "unit": unit, "status": status, "updated_at": utc_now_iso()}
@@ -690,11 +689,6 @@ class OrchestratorEngine:
             digest_path = self.ws.unit_digest_json(unit)
         else:
             digest_path = save_unit_digest(self.ws, unit, digest, reviewed=reviewed)
-            if unit == "U2" and reviewed:
-                saved = load_unit_digest(self.ws, unit) or {}
-                if saved.get("full_digest") and not source.get("full_digest"):
-                    self._emit("u2_review", {"unit": "U2", "message":
-                               f"建模摘要已精简至 {digest_path.stat().st_size:,} 字节，完整原文保存在 {saved['full_digest']}。"})
         if unit == "U5":
             # The staged reports were copied before verification. Refresh the internal
             # digest inside the same rollback boundary, before hashing or mirroring.
@@ -776,7 +770,7 @@ class OrchestratorEngine:
         if ((cp.confirmation_input_hash or cp.input_hash) != self._compute_input_hash(unit, None)
                 or cp.output_hash != checkpoints.output_hash(self.ws, unit)):
             raise ValueError("输入或产物已变化，请重新运行当前单元后确认。")
-        digest = load_unit_digest(self.ws, unit)
+        digest = load_unit_digest(self.ws, unit, strict=unit == "U2")
         if digest:
             digest["status"] = "passed"
             save_unit_digest(self.ws, unit, digest)
