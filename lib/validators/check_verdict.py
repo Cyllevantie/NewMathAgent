@@ -11,7 +11,7 @@ grep `read_verdict` / `verdict_conflict` / `_evidence`，最后还试着把驱�
 只为回答一个"这份侧车会不会被打回"。
 
 本工具把那件事变成一条命令：**用驱动同一套函数**校验侧车，逐条说清哪里不合格。
-`python lib/web/check_skeleton.py` 早就是同一套路（⑨⑭⑦ 的 SKILL 里都写着"跑它，别凭印象动"），
+`python -m lib.validators.check_skeleton` 早就是同一套路（⑨⑭⑦ 的 SKILL 里都写着"跑它，别凭印象动"），
 缺的只是裁决 JSON 这一份。
 
 两条纪律：

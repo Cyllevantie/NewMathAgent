@@ -554,6 +554,9 @@ def _is_en_bare_pointer(sentence: str) -> bool:
 def style_hints(root):
     """文字层面的两条检查 —— 只给定位线索，不改任何东西。
 
+    硬性写作规则（公式标点/解释段、摘要段数与纯度、内部话语、禁用表达、图表引用）
+    由 ``lib/validators/prose_lint.py`` 在 U5 写后门禁中强制；这里保留主观提示。
+
     · **纯指引句**：一份真稿里有 18 处（`...路线如图 1 所示。` 这类，删掉后全文信息量为零）。
       判据只按「。」切句、**不按逗号/分号切** —— 否则 `…；结果如图 X 所示。` 会被切成裸指针，
       每一处尾部引用都成假阳性。**尾部引用不算缺陷。**
@@ -577,19 +580,19 @@ def style_hints(root):
                 if _is_bare_pointer(sent + "。"):
                     hints.append({"file": rel, "line": start, "message":
                                   "整句只在指路（如图/见表 X 所示）：把图要支撑的结论/机制/量级写进正文，"
-                                  "指针只作句尾出处（见 docs/WRITING_QUALITY.md 的「图表引用」一节）"})
+                                  "指针只作句尾出处（见 skills/_references/writing_craft.md 的「图表规范」一节）"})
         for start, sent in _iter_en_sentences(_mask_nonprose(raw)):
             if _is_en_bare_pointer(sent):
                 hints.append({"file": rel, "line": start, "message":
                               "整句只在指路（shown in / see Figure/Table X）：把图要支撑的结论/机制/量级写进正文，"
-                              "指针只作句尾出处（见 docs/WRITING_QUALITY.md 的「图表引用」一节）"})
+                              "指针只作句尾出处（见 skills/_references/writing_craft.md 的「图表规范」一节）"})
     bold = [m.group(1) for p in sorted((Path(root) / "paper").rglob("*.tex"))
             for m in BOLD_RE.finditer(p.read_text(encoding="utf-8-sig"))]
     numbered = [b for b in bold if _has_result_number(b)]
     if bold and not numbered:
         hints.append({"file": "paper/", "line": 0, "message":
                       f"加粗 {len(bold)} 处**全是结构标签**，没有任何一处包住结果数字 ⇒ "
-                      "关键结论数字要加粗，让读者一眼看到（见 docs/WRITING_QUALITY.md）"})
+                      "关键结论数字要加粗，让读者一眼看到（见 skills/_references/writing_craft.md）"})
     # **按小问**核加粗：关键的比较、重要词汇与结果数字要让评委一眼看到。
     # 只要求"全文至少有一处含数字的加粗"不够 —— 某个小问一处都没有照样过。
     # 判据：每个 `5_problemN.tex` 至少 1 处；摘要（`\\abstractcn` 那段）至少 N 处
@@ -929,7 +932,7 @@ def formula_clearance_issues(pdf):
                     f"第 {pno} 页公式 {nline['eqnum']}「{label}」的下净空只有 {gap:.2f}pt"
                     f"（正常档 11.7–19.0pt）—— 压到下一行正文上了。多行公式多因写成 `equation` 套 "
                     f"`aligned`（净空被右侧盒子吃掉），或末行带 `\\frac`；改成 `gather` + 逐行 "
-                    f"`\\notag\\\\[-12pt]`、末行改平（配方见 docs/WRITING_QUALITY.md）")
+                    f"`\\notag\\\\[-12pt]`、末行改平（配方见 skills/_references/writing_craft.md）")
     return problems
 
 
@@ -1206,11 +1209,11 @@ def inspect(root):
         result["formula_hints"] = formula_hints(root)
         result["style_hints"] = style_hints(root)
         if result["style_hints"]:
-            # 只提示、不进 issues：指引句与加粗都是**论文措辞**层面的活，回退目标写死成 ⑭ 会打转
-            # （与上面 `min_kind_chars` 同一条理由）。修法：⑫评分标判词 → ⑬就地改，或 ⑨ 下一轮。
+            # 只提示、不进 issues：指引句与加粗都是**论文措辞**层面的活；硬性写作规则由
+            # prose_lint 在 U5 write 门禁中检查，这里只保留主观提示。
             result["warnings"].append(
                 f"文字层提示 {len(result['style_hints'])} 条（纯指引句 / 结果型加粗）；"
-                "见 style_hints，逐条按 docs/WRITING_QUALITY.md 处理")
+                "硬性写作规则见 U5 prose_lint，其余逐条按 skills/_references/writing_craft.md 处理")
         # 公式复核也是**文字/阅读**层面的活：逐条读公式、翻到物理页核对、再签这份记录。
         # 只有 ⑨ 做得了（⑭ 既不能读公式语义、也无权重签），故一并打 `prose_issues` 标记 ——
         # 否则它被判给 ⑭排版 ⇒ ⑭ 下一轮照样报同一条 ⇒ `_mechanical_floor` 死循环。

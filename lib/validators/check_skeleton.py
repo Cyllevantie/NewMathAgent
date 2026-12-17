@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 r"""骨架与版式对账：正文小节的标题、符号表的列、表的并排、措辞。
 
-**给 `9Paper-writing` 收尾自检用**（也给人工排查用）。
+**给 U5 写作自检用**（也给人工排查用）。
 
 五类检查：
 
@@ -27,8 +27,8 @@ r"""骨架与版式对账：正文小节的标题、符号表的列、表的并�
    `skills/7Route-diagram/scripts/check_figure_plan.py` 统一判。
 
 为什么要有它：模板 `sections/*.tex` 是**骨架** ——
-`\\subsection{}`/`\\subsubsection{}` 的**名称、层级、顺序都是给定的**，`9Paper-writing` 只能往里填内容。
-但骨架的约束若只写在 LaTeX **注释**里（"% 篇幅：全节 ≤ 一页、每个问题的分析 ≤ 3 行"），
+`\\subsection{}`/`\\subsubsection{}` 的**名称、层级、顺序都是给定的**，U5 写作只能往里填内容。
+但骨架的约束若只写在 LaTeX **注释**里（"% 篇幅：全节 ≤ 一页、每个问题的分析 ≤ 5 行"），
 **没有任何东西强制它** —— 不核就会把骨架当"参考"自行重排：
 
 | 节 | 模板骨架 | 偏离写法 |
@@ -44,9 +44,9 @@ r"""骨架与版式对账：正文小节的标题、符号表的列、表的并�
 
 用法：
 
-    python lib/web/check_skeleton.py                 # 在项目根跑
-    python lib/web/check_skeleton.py --root <其它工作区>
-    python lib/web/check_skeleton.py --json
+    python -m lib.validators.check_skeleton                 # 在项目根跑
+    python -m lib.validators.check_skeleton --root <其它工作区>
+    python -m lib.validators.check_skeleton --json
 
 返回码 `0 = 通过`、`1 = 与骨架不一致`、`2 = 找不到模板骨架（配置问题）`。
 """
@@ -952,9 +952,9 @@ def _analysis_detail(cuts):
 
 
 def _analysis_length_problems(root):
-    """`2_analysis.tex` 的篇幅：**全节 ≤ 一页半**、**每个问题的分析 ≤ 3 行**。
+    """`2_analysis.tex` 的篇幅：**全节 ≤ 一页半**、**每个问题的分析 ≤ 5 行**。
 
-    两个上限都按参考件量出来（见 `ANALYSIS_CHARS_PER_PAGE` 那段注释）。量不了页数就量
+    两个上限按当前实现（ANALYSIS_MAX_LINES=5）与参考件换算量出（见 `ANALYSIS_CHARS_PER_PAGE` 那段注释）。量不了页数就量
     字数，换算基准是 989 字/页、38 字/行。
 
     超了要报**分节明细**：只说"整节太长"，写手不知道该砍哪一段 —— 而超额的通常正是
@@ -998,7 +998,7 @@ def _analysis_length_problems(root):
     return problems
 
 
-# 四种图命令的**实参表**（照 `skills/9Paper-writing/templates/_base/macros.tex` 抄，别猜）：
+# 四种图命令的**实参表**（照 `templates/cumcm/latex/_base/macros.tex` 抄，别猜）：
 #   \paperfigure[宽]{文件}{图注}{标签}
 #   \paperfigurepair {左图}{左题}{左标签}{右图}{右题}{右标签}          ← 各占半栏
 #   \paperfigurestack{上图}{上题}{上标签}{下图}{下题}{下标签}          ← 上下排，各自编号

@@ -42,7 +42,7 @@ def command_of(spec, ctx):
     """Render the argv this spec runs, for logging and for the report.
 
     Script paths are relative to the **code root**, never to the work root:
-    `--root` can point at another workspace while `lib/web/check_skeleton.py`
+    `--root` can point at another workspace while `lib/validators/check_skeleton.py`
     still lives beside this package.
     """
     argv = list(spec.argv)

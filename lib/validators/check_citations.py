@@ -201,7 +201,7 @@ def render(rows: list[tuple[str, str, str, str]], source: Path) -> str:
     lines = [
         "# Citation Check Report",
         "",
-        f"来源：`{source.as_posix()}`；检查器：`skills/9Paper-writing/scripts/check_citations.py`。",
+        f"来源：`{source.as_posix()}`；检查器：`lib/validators/check_citations.py`。",
         "",
         "## Summary",
         "",

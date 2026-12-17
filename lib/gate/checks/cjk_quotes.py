@@ -45,7 +45,7 @@ _PROTECT_PATTERNS = (
 
 _PLACEHOLDER = "\x00MHQP{}\x00"
 DEFAULT_PATTERNS = ("paper/**/*.tex", "paper_appendix/**/*.tex")
-#: 排版层的稳定外壳（14Layout 独占，9Paper 不许碰）—— 扫进来再 --write 就是越权改模板。
+#: 排版层的稳定外壳（排版层独占，U5 写作不许碰）—— 扫进来再 --write 就是越权改模板。
 #: 判据来自 `check_skeleton.py:1962` 的正文面：paper/sections、paper/blocks、paper_appendix/sections。
 SKIP_PARTS = {"_base", "base"}
 SKIP_NAMES = {"main.tex", "paper-structure.tex"}

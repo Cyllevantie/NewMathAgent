@@ -1,0 +1,239 @@
+"""Tests for the U5 writing-craft lint (skills/_references/writing_craft.md rules)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from lib.gate.checks import u5_checks
+from lib.validators import prose_lint
+
+
+def _write(root: Path, rel: str, text: str) -> None:
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _clean_workspace(tmp_path: Path) -> Path:
+    root = tmp_path / "work"
+    _write(root, "paper/structure.json", json.dumps({
+        "template": "cumcm", "language": "zh", "problem_count": 2,
+    }))
+    _write(root, "paper/blocks/abstract.tex", r"""\abstractcn{%
+本文研究两阶段调度问题，在需求与供给约束下建立线性规划模型，依次求解基准调度与需求扰动两个递进问题。
+
+\textbf{针对问题一，}以调度量为决策变量建立线性规划，最优费用为 \textbf{\ResultValue{q1_cost} 元}。需求为 12 件时调度量恰好等于需求量。
+
+\textbf{针对问题二，}在需求增加 1 件的条件下重算最优费用，结果较基准增加 \textbf{10 元}，变化量与需求增量呈线性关系。该关系只在供应上限内成立。
+
+在 ±5\% 扰动下结论方向一致，主要结论在供应上限以内成立；未获得上限外的可行数据，故只报告可行区间内的结果。模型可用于同类单资源调度，并可迁移到带时间窗的派工问题。
+}{调度；线性规划；灵敏度}
+""")
+    _write(root, "paper/sections/1_restatement.tex", r"""\section{问题重述}
+\subsection{问题背景}
+单资源调度需要在需求与供给之间取得平衡，本问题要求给出最低费用方案。
+\subsection{问题提出}
+\textbf{问题 1：}给出基准需求下的最低费用与调度量。
+\textbf{问题 2：}需求增加 1 件时重算最低费用并说明变化原因。
+""")
+    _write(root, "paper/sections/2_analysis.tex", r"""\section{问题分析}
+\subsection{问题一的分析}
+问题一要求给出基准需求下的最低费用，难点在于需求与供给上限同时约束可行域。常规做法直接按平均成本分摊，但单位成本随调度量分档，故改用线性规划。本文以调度量为决策变量，费用最小为目标，约束为需求下界与供给上界。
+\subsection{问题二的分析}
+问题二要求给出需求增加后的最低费用，难点在于可行域边界可能发生移动。直接沿用基准解会违反需求约束，故需要重新求解并比较两次费用之差。本文在同一模型上改变需求约束右端项，用差分刻画费用变化。
+\subsection{本文主要创新点}
+\textbf{创新点一：}把需求扰动写成约束右端变化，使费用变化可由两次最优值相减直接得到，共计算两次线性规划，避免重复枚举候选调度量。
+""")
+    _write(root, "paper/sections/3_assumptions.tex", r"""\section{模型假设}
+\noindent 为刻画单资源调度的核心机理并保证模型适定，本文作如下合理简化：
+\begin{enumerate}[label=\textbf{假设\chinese{enumi}：}]
+  \item 每个调度单元费用相同，不随批次变化。该约定对应题面给出的单价口径，其影响见假设二与灵敏度分析。
+  \item 需求为确定性常数且不超过供给上限。该约定使可行域非空，放宽后需引入缺口变量。
+  \item 调度量与费用均为连续量。该约定使模型为线性规划，离散化误差在灵敏度分析中检验。
+\end{enumerate}
+""")
+    _write(root, "paper/sections/4_symbols.tex", r"""\section{符号说明}
+\begin{longtable}{@{}L{0.19\textwidth}C{0.57\textwidth}R{0.19\textwidth}@{}}
+\toprule
+符号 & 含义 & 单位 \\
+\midrule
+$x$ & 调度量 & 件 \\
+$c$ & 单位调度费用 & 元 \\
+$d$ & 需求量 & 件 \\
+\bottomrule
+\end{longtable}
+""")
+    _write(root, "paper/sections/5_problem1.tex", r"""\subsection{问题一的模型的建立和求解}
+\subsubsection{模型建立}
+将单位费用与目标函数定义为：
+\begin{equation}
+\min f = c x
+\label{eq:q1:objective}
+\end{equation}
+其中，$c$ 为单位调度费用（元），$x$ 为调度量（件）。
+\subsubsection{模型求解}
+由假设一与假设二，最优调度量等于需求量，基准费用为 \textbf{120 元}。
+""")
+    _write(root, "paper/sections/5_problem2.tex", r"""\subsection{问题二的模型的建立和求解}
+\subsubsection{模型建立}
+需求约束改为 $x \ge d+1$，目标函数与式\eqref{eq:q1:objective}相同，费用增量为 \textbf{10 元}。
+\subsubsection{模型求解}
+由式\eqref{eq:q1:objective}与约束，新需求下的最优费用为 130 元，较基准增加 10 元。
+""")
+    _write(root, "paper/sections/6_check.tex", r"""\section{模型检验与分析}
+\subsection{误差分析}
+约束残差为 0，目标函数与解析解相差不超过 1e-12 元。
+\subsection{灵敏度分析}
+单位费用在 ±5\% 扰动下目标值同向变化，变化率在 4.8\% 至 5.2\% 之间。图\ref{fig:sensitivity}表明费用随单位费用线性上升，说明结论在给定区间内保持一致。
+\paperfigure[0.8\textwidth]{fig_sensitivity}{单位费用灵敏度}{sensitivity}
+""")
+    _write(root, "paper/sections/7_evaluation.tex", r"""\section{模型的评价与推广}
+\subsection{模型的优点}
+\textbf{优点一：}线性规划结构使最优值可在 0.01 秒内得到，残差为 0。
+\subsection{模型的缺点}
+模型未刻画需求随机波动，需求超过供给上限时无可行解。
+\subsection{模型的改进与推广}
+加入缺口变量后可处理供给不足；替换成本参数后可迁移到同类的派工问题。
+""")
+    _write(root, "paper/references.tex", r"""\begin{thebibliography}{99}
+\bibitem{ref1} 张三. 单资源调度研究[J]. 运筹学报, 2024.
+\bibitem{ref2} 李四. 线性规划灵敏度分析[J]. 应用数学, 2023.
+\bibitem{ref3} 王五. 调度模型综述[J]. 管理科学, 2022.
+\bibitem{ref4} A. Smith. Dispatch Optimization[J]. Operations Research, 2023.
+\bibitem{ref5} DeepSeek, DeepSeek-V4.1-Flash, 深度求索, 2026-10-26.
+\end{thebibliography}
+""")
+    return root
+
+
+def test_clean_paper_passes_all_hard_rules(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    report = prose_lint.lint(root)
+    assert report["issues"] == []
+
+
+def test_formula_trailing_punctuation_without_explanation_fails(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    _write(root, "paper/sections/5_problem1.tex", r"""\subsection{问题一的模型的建立和求解}
+\begin{equation}
+\min f = c x.
+\label{eq:q1:objective}
+\end{equation}
+基准费用为 120 元。
+""")
+    report = prose_lint.lint(root)
+    codes = {item.split("]")[0][1:] for item in report["issues"]}
+    assert "WRITE-01" in codes
+    advisories = {item.split("]")[0][1:] for item in report["advisories"]}
+    assert "WRITE-03" in advisories
+
+
+def test_abstract_structure_formula_and_bold_rules(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    _write(root, "paper/blocks/abstract.tex", r"""\abstractcn{%
+本文研究两阶段调度问题，使用公式 $f=cx$ 说明目标函数。
+
+\textbf{针对问题一，}\textbf{\ResultValue{q1_cost}}\textbf{\ResultValue{q2_cost}}\textbf{\ResultValue{q3_cost}}\textbf{\ResultValue{q4_cost}}\textbf{\ResultValue{q5_cost}}\textbf{\ResultValue{q6_cost}}。
+
+\textbf{针对问题二，}费用增加 10 元。
+}{调度；线性规划}
+""")
+    report = prose_lint.lint(root)
+    codes = [item.split("]")[0][1:] for item in report["issues"]]
+    assert "WRITE-04" in codes
+    assert "WRITE-05" in codes
+    assert "WRITE-06" in codes
+    assert "WRITE-07" in codes
+
+
+def test_language_and_internal_terms_are_rejected(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    _write(root, "paper/sections/6_check.tex", r"""\section{模型检验与分析}
+\subsection{误差分析}
+结果工作簿按模板列位置写入 144 个时段，结果表明模型效果良好，众所周知误差很小。
+\subsection{灵敏度分析}
+灵敏度分析表明结论稳定。
+""")
+    report = prose_lint.lint(root)
+    codes = [item.split("]")[0][1:] for item in report["issues"]]
+    assert "WRITE-09" in codes
+    assert "WRITE-10" in codes
+
+
+def test_figures_and_references_emit_advisories(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    _write(root, "paper/sections/6_check.tex", r"""\section{模型检验与分析}
+\subsection{误差分析}
+约束残差为 0。
+\subsection{灵敏度分析}
+\paperfigure[0.8\textwidth]{fig_unused}{未引用图}{unused}
+""")
+    _write(root, "paper/references.tex", r"""\begin{thebibliography}{99}
+\bibitem{ref1} 张三. 单资源调度研究[J]. 运筹学报, 2024.
+\end{thebibliography}
+""")
+    report = prose_lint.lint(root)
+    codes = {item.split("]")[0][1:] for item in report["advisories"]}
+    assert "WRITE-13" in codes
+    assert "WRITE-16" in codes
+
+
+def test_gate_handler_reports_pass_fail_and_advisory(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    import io
+    import contextlib
+
+    def run() -> dict:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            u5_checks.check_prose_lint(root)
+        return json.loads(buf.getvalue())
+
+    payload = run()
+    assert payload["check"] == "prose_lint"
+    assert payload["status"] in ("PASS", "ADVISORY")
+    _write(root, "paper/sections/6_check.tex", "\\section{模型检验与分析}\n众所周知结果很好。\n")
+    payload = run()
+    assert payload["status"] == "FAIL" and any("WRITE-09" in i for i in payload["issues"])
+
+
+def test_abstract_check_skips_template_placeholders(tmp_path: Path) -> None:
+    root = tmp_path / "work"
+    _write(root, "paper/structure.json", json.dumps({"template": "cumcm", "language": "zh", "problem_count": 3}))
+    _write(root, "paper/blocks/abstract.tex",
+           r"\abstractcn{<摘要正文：总起句。> \textbf{针对问题一，}<结果>}{<关键词1>；<关键词2>}")
+    _write(root, "paper/sections/1_restatement.tex", "\\section{问题重述}\n<占位>")
+    report = prose_lint.lint(root)
+    assert report["issues"] == []
+
+
+def test_bare_pointer_sentence_fails(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    lines = [
+        r"\section{模型检验与分析}",
+        r"\subsection{灵敏度分析}",
+        r"如图\ref{fig:sensitivity}所示。",
+        r"\paperfigure[0.8\textwidth]{fig_sensitivity}{图}{sensitivity}",
+    ]
+    _write(root, "paper/sections/6_check.tex", "\n".join(lines) + "\n")
+    report = prose_lint.lint(root)
+    codes = {item.split("]")[0][1:] for item in report["issues"]}
+    assert "WRITE-12" in codes
+
+
+def test_formula_explanation_and_lead_in_advisories(tmp_path: Path) -> None:
+    root = _clean_workspace(tmp_path)
+    lines = [
+        r"\subsection{问题一的模型的建立和求解}",
+        "根据上面的讨论得到",
+        r"\begin{equation}",
+        r"f = c x",
+        r"\label{eq:q1:objective}",
+        r"\end{equation}",
+        "费用为 120 元。",
+    ]
+    _write(root, "paper/sections/5_problem1.tex", "\n".join(lines) + "\n")
+    report = prose_lint.lint(root)
+    codes = {item.split("]")[0][1:] for item in report["advisories"]}
+    assert {"WRITE-02", "WRITE-03"} <= codes

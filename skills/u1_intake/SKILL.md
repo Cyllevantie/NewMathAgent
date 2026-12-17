@@ -34,7 +34,7 @@
    - `source_semantics`、`model_semantics` 逐一核对 `quantifier`、`scope`、`unit`、`time_reference`。无对应概念写 `not_applicable`。
 3. 读取选定赛事包的 `profile.json`，将 `template`、`lang`、`page_width_mm`、`ai_statement_mode`、`code_comment_lang` 写入 `contest_profile`。
 4. 调用 `mcp_search_knowledge` 检索匹配题型与赛事评审要点卡片，记录关键建模风险。
-5. 调用 `mcp_search_papers` 与 `mcp_register_citation` 检索并验真文献，目标 8–12 篇（中文赛中英文约 5:5，英文赛以英文为主 8–10 篇），全部写入 `LITERATURE_LEDGER.json`。
+5. 调用 `mcp_search_papers` 与 `mcp_register_citation` 检索并验真文献：中文赛 5–10 篇（中文优先、英文 2–4 篇），英文赛 8–12 篇，全部写入 `LITERATURE_LEDGER.json`；中文赛需登记 AI 工具条目（工具名称、版本型号、开发机构、使用日期）。
    - 先核对现有台账。按题意缺口分组搜索，每组先筛选、排除无关结果并验真，再决定是否补搜。不要连续换近义词扩搜，数量和语言占比只是目标，不能冒充验真。相同 DOI 沿用已有引用键。
    - 区分 empty、partial 和 unavailable。服务限流或不可用时尊重冷却时间，记录待核验项，禁止把未检索到等同于文献不存在。撤稿、无匹配或题录冲突时核对来源再更正，勿原样重试。
 6. 若存在附件图片，为每张图写入清晰语义说明至 `FIGURE_MANIFEST.json`，禁止空描述或占位词。
@@ -58,4 +58,5 @@
 
 - 公共纪律：`skills/_references/stage_discipline.md`
 - 赛事模板配置：`templates/<contest>/profile.json`
+- 写作规范：`skills/_references/writing_craft.md`
 - 知识库索引：`knowledge/INDEX.json`

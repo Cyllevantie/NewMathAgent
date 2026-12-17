@@ -17,6 +17,7 @@ from lib.utils.receipt_ledger import receipt_ledger_issues
 from lib.validators import implementation_contract
 from lib.validators.derivation_evidence import derivation_hashes, derivation_issues
 from lib.validators.latex_references import reference_error
+from lib.validators.prose_lint import lint as prose_lint
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _CITE_RE = re.compile(r"\\cite[a-zA-Z]*(?:\[[^\]]*\])?\{([^}]+)\}")
@@ -149,10 +150,10 @@ def check_citation_ledger(root: Path) -> int:
             continue
 
     total = len(by_key)
-    if total < 6:
-        advisories.append(f"文献台账共 {total} 篇，低于推荐目标区间 (8–12 篇)")
-    elif total > 16:
-        advisories.append(f"文献台账共 {total} 篇，高于常规目标区间 (8–12 篇)")
+    if total < 5:
+        advisories.append(f"文献台账共 {total} 篇，低于推荐目标区间 (中文赛 5–10 篇，英文赛 8–12 篇)")
+    elif total > 12:
+        advisories.append(f"文献台账共 {total} 篇，高于常规目标区间 (中文赛 5–10 篇，英文赛 8–12 篇)")
 
     contract = _read_json(root / "reports" / "TASK_CONTRACT.json")
     lang = ""
@@ -163,9 +164,9 @@ def check_citation_ledger(root: Path) -> int:
             1 for e in by_key.values()
             if str(e.get("lang") or "").lower() == "zh" or _CJK_RE.search(str(e.get("title") or ""))
         )
-        ratio = zh_count / total
-        if ratio < 0.25 or ratio > 0.75:
-            advisories.append(f"中文赛文献中英比例偏斜: 中文 {zh_count}/{total} (推荐约 5:5)")
+        en_count = total - zh_count
+        if not 2 <= en_count <= 4:
+            advisories.append(f"中文赛英文文献 {en_count}/{total} 篇，建议 2–4 篇（中文优先）")
 
     if issues:
         return _emit("citation_ledger_check", "FAIL", issues, advisories, cited=len(cited_keys), total=total)
@@ -337,6 +338,22 @@ def check_layout_drift_diff(root: Path) -> int:
     return _emit("layout_drift_diff", "PASS", [])
 
 
+def check_prose_lint(root: Path) -> int:
+    """Run the writing-craft lint (formula/abstract/language/figure/reference rules)."""
+    if not (root / "paper").is_dir():
+        return _emit("prose_lint", "NEEDS_INPUT", ["缺少 paper/ 目录"])
+    result = prose_lint(root)
+    issues = list(result.get("issues") or [])
+    advisories = list(result.get("advisories") or [])
+    if not result.get("checked"):
+        return _emit("prose_lint", "NEEDS_INPUT", ["缺少 paper/sections 或 paper/blocks 下的 .tex"])
+    if issues:
+        return _emit("prose_lint", "FAIL", issues, advisories)
+    if advisories:
+        return _emit("prose_lint", "ADVISORY", [], advisories)
+    return _emit("prose_lint", "PASS", [])
+
+
 def check_references(root: Path) -> int:
     paper = root / "paper"
     if not (paper / "main.log").is_file():
@@ -353,6 +370,7 @@ _HANDLERS = {
     "citation_ledger_check": check_citation_ledger,
     "unregistered_proof_claim_scan": check_unregistered_proof_claims,
     "defensive_writing_scan": check_defensive_writing,
+    "prose_lint": check_prose_lint,
     "measure_layout": check_measure_layout,
     "layout_drift_diff": check_layout_drift_diff,
 }

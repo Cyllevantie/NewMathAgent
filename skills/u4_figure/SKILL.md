@@ -43,6 +43,7 @@
 ## 参考
 
 - 公共纪律：`skills/_references/stage_discipline.md`
+- 写作规范（图表引用/图注）：`skills/_references/writing_craft.md`
 - 绘图辅助库：`core/figures/plot_utils.py`、`core/figures/templates.json`、`core/figures/recipes.json`
 
 ## 回合边界

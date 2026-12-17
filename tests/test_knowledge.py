@@ -13,7 +13,7 @@ def test_knowledge_index_completeness_and_card_size_budget() -> None:
     assert len(cards) >= 22
 
     categories = {c.category for c in cards}
-    assert categories == {"problem_types", "methods", "contests", "pitfalls"}
+    assert categories == {"problem_types", "methods", "contests", "pitfalls", "writing"}
 
     for card in cards:
         p = paths.knowledge_dir / card.file

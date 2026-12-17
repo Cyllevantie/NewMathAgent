@@ -306,7 +306,7 @@
         "cumcm"
       ],
       "problem_type": [],
-      "size_bytes": 3851
+      "size_bytes": 4018
     },
     {
       "id": "c_mcm_icm",
@@ -472,6 +472,82 @@
       "contest": [],
       "problem_type": [],
       "size_bytes": 3637
+    },
+    {
+      "id": "w_abstract",
+      "category": "writing",
+      "title": "竞赛论文摘要 n+2 段写作规范",
+      "summary": "中文赛摘要段数、每段字数配比、无公式文献、每问 1–2 个带口径结果与加粗上限。",
+      "file": "writing/abstract.md",
+      "tags": [
+        "摘要",
+        "abstract",
+        "n+2",
+        "段数",
+        "加粗",
+        "关键词",
+        "关键结果"
+      ],
+      "contest": [],
+      "problem_type": [],
+      "size_bytes": 3436
+    },
+    {
+      "id": "w_structure",
+      "category": "writing",
+      "title": "竞赛论文逐章结构与语言规范",
+      "summary": "问题分析三问、假设引用、符号表三列、建模求解三层解读、检验与评价证据、禁用空话与过程语言。",
+      "file": "writing/structure.md",
+      "tags": [
+        "结构",
+        "写作",
+        "问题分析",
+        "假设",
+        "符号表",
+        "评价",
+        "语言",
+        "文风"
+      ],
+      "contest": [],
+      "problem_type": [],
+      "size_bytes": 3619
+    },
+    {
+      "id": "w_formula_figure",
+      "category": "writing",
+      "title": "公式、图表与语言写作规范",
+      "summary": "公式引出/无末尾标点/其中解释段、图表引用带论点、图注短名词、禁用表达与推荐句式。",
+      "file": "writing/formula_figure.md",
+      "tags": [
+        "公式",
+        "图表",
+        "图注",
+        "引用",
+        "语言",
+        "文风",
+        "禁用表达"
+      ],
+      "contest": [],
+      "problem_type": [],
+      "size_bytes": 3580
+    },
+    {
+      "id": "w_references",
+      "category": "writing",
+      "title": "参考文献、AI 工具说明与验收清单",
+      "summary": "文献数量配比与双向闭环、AI 工具条目格式与说明四项、交付前写作验收清单。",
+      "file": "writing/references.md",
+      "tags": [
+        "参考文献",
+        "引用",
+        "AI",
+        "验收",
+        "清单",
+        "交付"
+      ],
+      "contest": [],
+      "problem_type": [],
+      "size_bytes": 3355
     }
   ]
 }
