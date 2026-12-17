@@ -173,7 +173,7 @@ def format_stream_event_for_log(role: str, ev: ParsedStreamEvent) -> tuple[str, 
     if ev.kind == "model_stream_stalled":
         return "warn", "provider_stalled", f"[{role}] 模型响应流长时间未更新。"
     if ev.kind == "judge_retry":
-        return "warn", "judge_retry", f"[{role}] 模型请求失败，单独补评一次。"
+        return "warn", "judge_retry", f"[{role}] {ev.text or '模型请求失败'}，单独补评一次。"
 
     if ev.kind == "tool":
         if ev.error_message:

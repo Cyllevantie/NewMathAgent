@@ -17,7 +17,7 @@ from core.contracts.schemas import ConfirmMode, RepairTicket, UnitId
 from core.orchestrator import checkpoints
 from core.orchestrator.errors import UnitCancelledError
 from core.orchestrator.formula_review import FormulaLayoutError, review_final_formulas
-from core.orchestrator.gates import MechanicalGateResult, verdict_to_repair_ticket
+from core.orchestrator.gates import MechanicalGateResult, review_format_problem, verdict_to_repair_ticket
 from core.orchestrator.ledger import JudgeVerdict
 from core.orchestrator.message_bus import MAX_ALLOWED_ROUNDS
 from core.orchestrator.recovery import choose_recovery_level
@@ -379,19 +379,32 @@ class UnitExecution:
                 self.result.status = "unavailable"
                 raise RuntimeError(f"{decision.gate_name} 只读评审发生写入，已还原现场，需重新评审。")
             if decision.status == "unavailable":
+                pending = [k for k, v in decision.track_statuses.items() if v == "unavailable"]
+                failed = [i.code for i in decision.issues if decision.track_statuses.get(i.track) == "verified_failure"]
                 if decision.track_statuses:
-                    pending = [k for k, v in decision.track_statuses.items() if v == "unavailable"]
-                    failed = [i.code for i in decision.issues if decision.track_statuses.get(i.track) == "verified_failure"]
                     self._review_log("评审未完成，保留当前产物和分轨结论。待补评：" + "、".join(pending)
                                      + ("。已确认：" + "、".join(failed[:5]) if failed else ""))
                     # A missing verdict or a closed model request can be rechecked on revised files.
                     # Retain the explicit continuation boundary on local I/O, auth or guard failures.
                     interrupted = any(i.track in pending and i.code.endswith("_runtime_error")
                                       and i.description != "Model request failed." for i in decision.issues)
-                    if failed and not interrupted and self.confirm_mode == "auto" and attempt <= MAX_ALLOWED_ROUNDS:
+                    # Only spend the one-time extension automatically when another
+                    # track has a concrete defect and the pending reports are malformed.
+                    mixed = (self.unit == "U2" and bool(pending) and attempt == MAX_ALLOWED_ROUNDS + 1
+                             and not e.ledger.get(self.unit).repair_extension_used
+                             and all(review_format_problem(name, decision.issues, decision.track_summaries.get(name, ""))
+                                     for name in pending))
+                    if (failed and not interrupted and self.confirm_mode == "auto"
+                            and (attempt <= MAX_ALLOWED_ROUNDS or mixed)):
+                        if mixed:
+                            self._extend_mixed_review = True
                         self._review_log("先返修已确认的问题，修订后重新评审全部相关轨道。")
                         return verdict_to_repair_ticket(decision, target_unit=self.unit)
                 self.result.status = "unavailable"
+                if pending:
+                    details = "、".join(f"{k} {decision.track_summaries.get(k, '')[:120]}" for k in pending)
+                    raise RuntimeError(f"{self.unit} 评审未完成，已保留当前产物。{details}。"
+                                       "点击继续推进可恢复评审。" + ("已确认问题：" + "、".join(failed[:5]) if failed else ""))
                 raise RuntimeError(decision.summary or f"{decision.gate_name} 未完成评审")
             if decision.status == "verified_failure":
                 return verdict_to_repair_ticket(decision, target_unit=self.unit)
@@ -408,7 +421,9 @@ class UnitExecution:
         if not 1 <= first <= MAX_ALLOWED_ROUNDS + 1:
             raise RuntimeError("修复轮次无效，无法继续评审。")
         seen: set[str] = set()
-        for attempt in range(first, MAX_ALLOWED_ROUNDS + 2):
+        attempt = first
+        self._extend_mixed_review = False
+        while attempt <= MAX_ALLOWED_ROUNDS + 1:
             report = e.guard.verify_and_restore(self.snapshot)
             resume_here = resume and attempt == first
             self._save_review(report.ok)
@@ -425,6 +440,15 @@ class UnitExecution:
                 ticket = self._judge_ticket(attempt, retry_review=resume_here)
             if ticket is None:
                 return
+            if self._extend_mixed_review:
+                e._check_cancelled()
+                self._extend_mixed_review = False
+                e._run_id = uuid.uuid4().hex
+                e.ledger.update(unit, repair_extension_used=True, repair_rounds=0)
+                self._review_log("U2 末轮存在已确认缺陷和待补评项，启用一次追加返修，最多三轮。")
+                attempt = 1
+                resume_here = True
+                ticket = ticket.model_copy(update={"round_index": 1, "ticket_id": f"tkt_{unit}_extension_r1"})
             if attempt > MAX_ALLOWED_ROUNDS:
                 codes = "、".join(i.code for i in ticket.issues[:6])
                 raise RuntimeError("评审仍未通过，已达到修复上限：" + (codes or ticket.summary))
@@ -447,6 +471,7 @@ class UnitExecution:
                 what = "建模产物" if unit == "U2" else "有效产物或回到了已检查的版本"
                 raise RuntimeError(f"{unit} 第 {attempt} 轮返修未改变{what}，已停止重复评审。待解决：{codes}")
             refresh_pin_anchors(self.ws, scope_allowlist=self.scope)
+            attempt += 1
 
     def _save_review(self, valid: bool) -> None:
         if valid and self.unit == "U5":

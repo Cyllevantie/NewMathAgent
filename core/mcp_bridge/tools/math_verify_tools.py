@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from functools import wraps
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,11 @@ _BASE_UNITS: dict[str, tuple[int, ...]] = {
     "mm": (1, 0, 0, 0, 0, 0, 0),
     "cm": (1, 0, 0, 0, 0, 0, 0),
     "km": (1, 0, 0, 0, 0, 0, 0),
+    # Dimension vectors check compatibility only. A litre has volume dimension L^3.
+    "l": (3, 0, 0, 0, 0, 0, 0),
+    "liter": (3, 0, 0, 0, 0, 0, 0),
+    "litre": (3, 0, 0, 0, 0, 0, 0),
+    "ml": (3, 0, 0, 0, 0, 0, 0),
     "kg": (0, 1, 0, 0, 0, 0, 0),
     "g": (0, 1, 0, 0, 0, 0, 0),
     "t": (0, 1, 0, 0, 0, 0, 0),
@@ -332,8 +338,14 @@ def handle_check_property(ctx: MCPBridgeContext, args: dict[str, Any]) -> dict[s
     expr = _parse_math(expr_raw, var_names, evaluate=False)
     local = _build_local_dict(var_names)
     syms = [local[v] for v in var_names]
-    if expr.free_symbols.difference(syms):
-        return {"ok": False, "error": "All variables need bounds."}
+    unknown = expr.free_symbols.difference(syms)
+    if unknown:
+        # Implicit multiplication can split an undeclared EPK into several SymPy
+        # symbols. Report names as written so the next call can supply the bounds.
+        names = set(re.findall(r"\b[A-Za-z_]\w*\b", expr_raw)) - local.keys()
+        missing = sorted(names or {str(sym) for sym in unknown})
+        return {"ok": False, "verified": False, "missing_bounds": missing,
+                "error": "All variables need bounds. Supply [low, high] for: " + ", ".join(missing)}
     limits = np.asarray([bounds[v] for v in var_names], dtype=float)
     if syms and (limits.shape != (len(syms), 2) or not np.isfinite(limits).all()
                  or np.any(limits[:, 0] > limits[:, 1])):

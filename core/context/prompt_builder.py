@@ -137,6 +137,9 @@ def _format_dynamic_tail(
             + serialized
             + "\n```"
         )
+        if digest_summary.get("truncated") and digest_summary.get("full_digest"):
+            sections.append("Upstream digest shortened. Read full_digest for omitted details before using "
+                            "a missing method, constraint, risk or decision. Preserve all rejected alternatives.")
 
     if handoff_markdown.strip():
         sections.append("## Handoff Packet\n" + handoff_markdown.strip()[:4096])

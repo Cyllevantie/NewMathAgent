@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +13,54 @@ from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_bytes
 
 MAX_DIGEST_BYTES = 6 * 1024
+
+
+def _encode(payload: dict[str, Any], *, compact: bool = False) -> bytes:
+    options = {"separators": (",", ":")} if compact else {"indent": 2}
+    return (json.dumps(payload, ensure_ascii=False, **options) + "\n").encode("utf-8")
+
+
+def _u2_handoff(ws: WorkspacePaths, digest: dict[str, Any], reviewed: bytes | None) -> bytes:
+    """Retain a lossless copy and fit complete, prioritized fields into the prompt budget."""
+    original = reviewed if reviewed is not None else _encode(digest)
+    checksum = hashlib.sha256(original).hexdigest()
+    relative = f"reports/digest_sources/U2-{checksum}.json"
+    full = ws.work_dir / relative
+    # The current digest is replaced only after the original is safely archived.
+    if not full.is_file() or full.read_bytes() != original:
+        atomic_write_bytes(full, original)
+
+    # Prefer removing the long narrative before any structured, reviewed content.
+    base = {"schema_version": 1, "unit": "U2", "status": digest.get("status", "passed"),
+            "updated_at": digest.get("updated_at"), "truncated": True,
+            "full_digest": relative, "full_digest_sha256": checksum}
+    priority = ("decisions_summary", "methods_by_question", "open_risks", "key_metrics", "artifact_paths")
+    result = dict(base)
+    for key in dict.fromkeys((*priority, *digest)):
+        if key in base or key == "notes":
+            continue
+        if key in digest and len(_encode({**result, key: digest[key]}, compact=True)) <= MAX_DIGEST_BYTES:
+            result[key] = digest[key]
+    # Return the most recent complete sentences. Earlier iterations can explicitly
+    # contradict later corrections, so retaining the start of the log is misleading.
+    notes = digest.get("notes")
+    if isinstance(notes, str):
+        space = MAX_DIGEST_BYTES - len(_encode({**result, "notes": ""}, compact=True))
+        sentences = re.split(r"(?<=[。！？\n])|(?<=\. )", notes)
+        tail = []
+        for sentence in reversed(sentences):
+            space -= len(json.dumps(sentence, ensure_ascii=False).encode("utf-8")) - 2
+            if space < 0:
+                break
+            tail.append(sentence)
+        if tail:
+            excerpt = "".join(reversed(tail)).lstrip()
+            if len(tail) < len(sentences):
+                rounds = list(re.finditer(r"第[一二三四五六七八九十\d]+轮(?:门审|复核|返修|修订)", excerpt))
+                if rounds:
+                    excerpt = excerpt[rounds[-1].start():]
+            result["notes"] = excerpt
+    return _encode(result, compact=True)
 
 
 def _trim_value(value: Any, max_str: int, max_list: int) -> Any:
@@ -48,7 +98,7 @@ def build_unit_digest(
         "notes": str(notes or ""),
     }
 
-    encoded = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+    encoded = _encode(payload)
     if len(encoded) <= MAX_DIGEST_BYTES:
         return payload
 
@@ -67,7 +117,7 @@ def build_unit_digest(
             "notes": _trim_value(payload["notes"], max_str, max_list),
             "truncated": True,
         }
-        if len(json.dumps(shrunk, ensure_ascii=False, indent=2).encode("utf-8")) <= MAX_DIGEST_BYTES:
+        if len(_encode(shrunk)) <= MAX_DIGEST_BYTES:
             return shrunk
 
     return {
@@ -80,12 +130,13 @@ def build_unit_digest(
     }
 
 
-def save_unit_digest(ws: WorkspacePaths, unit: str, digest: dict[str, Any]) -> Path:
+def save_unit_digest(ws: WorkspacePaths, unit: str, digest: dict[str, Any], *, reviewed: bytes | None = None) -> Path:
     """Atomically write work/reports/U{k}_DIGEST.json after verifying the 6 KB size ceiling."""
-    raw = (json.dumps(digest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    raw = _encode(digest)
+    if len(raw) > MAX_DIGEST_BYTES:
+        raw = _encode(digest, compact=True)
     if len(raw) > MAX_DIGEST_BYTES and unit == "U2":
-        # Prefer compact serialization over cutting audited methods and rejected alternatives.
-        raw = (json.dumps(digest, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+        raw = _u2_handoff(ws, digest, reviewed)
     if len(raw) > MAX_DIGEST_BYTES:
         raise ValueError(f"Digest for {unit} exceeds {MAX_DIGEST_BYTES} bytes.")
     target = ws.unit_digest_json(unit)

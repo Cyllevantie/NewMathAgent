@@ -657,7 +657,11 @@ class OrchestratorEngine:
             "accepted": [a for e in decisions.entries for a in e.accepted][:10],
             "rejected": [r for e in decisions.entries for r in e.rejected][:10],
         }
+        reviewed = None
         if unit == "U2" and source:
+            reviewed = self.ws.unit_digest_json(unit).read_bytes()
+            if json.loads(reviewed.decode("utf-8-sig")) != source:
+                raise ValueError("评审完成后 U2 摘要发生变化，需重新核验。")
             # A modeling choice rejected by a probe need not be a user decision.
             # Keep the exact reviewed content. The prompt includes user decisions separately.
             digest = {**source, "unit": unit, "status": status, "updated_at": utc_now_iso()}
@@ -685,7 +689,12 @@ class OrchestratorEngine:
                 raise ValueError("冻结的 U3_DIGEST.json 无法读取，请重新生成并冻结。")
             digest_path = self.ws.unit_digest_json(unit)
         else:
-            digest_path = save_unit_digest(self.ws, unit, digest)
+            digest_path = save_unit_digest(self.ws, unit, digest, reviewed=reviewed)
+            if unit == "U2" and reviewed:
+                saved = load_unit_digest(self.ws, unit) or {}
+                if saved.get("full_digest") and not source.get("full_digest"):
+                    self._emit("u2_review", {"unit": "U2", "message":
+                               f"建模摘要已精简至 {digest_path.stat().st_size:,} 字节，完整原文保存在 {saved['full_digest']}。"})
         if unit == "U5":
             # The staged reports were copied before verification. Refresh the internal
             # digest inside the same rollback boundary, before hashing or mirroring.

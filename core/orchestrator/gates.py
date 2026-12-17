@@ -19,7 +19,7 @@ from typing import Any, Callable
 from core.context.telemetry import TelemetryStore
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, RepairIssue, RepairTicket, UnitId
-from core.orchestrator.checkpoints import review_source
+from core.orchestrator.checkpoints import review_source, unit_files
 from core.orchestrator.errors import UnitCancelledError
 from core.orchestrator.judge_parsing import (
     _extract_json_block,
@@ -56,6 +56,19 @@ READ_ONLY_DISALLOWED_TOOLS: tuple[str, ...] = (
 TurnExecutor = Callable[..., TurnResult]
 TrackResult = tuple[JudgeVerdictStatus, list[JudgeIssue], str]
 logger = logging.getLogger(__name__)
+_CONFLICT = "结论与重大或阻断问题矛盾，需复核。"
+
+
+def review_format_problem(name: str, issues: list[JudgeIssue], summary: str) -> str:
+    """Identify correctable responses without turning a process failure into a model defect."""
+    findings = [i for i in issues if i.track == name]
+    if any(i.code.endswith("_runtime_error") for i in findings):
+        return ""
+    if any(i.code == f"{name}_unparseable_verdict" for i in findings):
+        return "评审 JSON 无法解析"
+    if summary == f"{name} {_CONFLICT}" and any(i.location for i in findings):
+        return "评审结论与重大问题矛盾"
+    return ""
 
 READ_ONLY_PROMPT = (
     "Current directory is work/. Resolve work/ paths from here without repeating the prefix.\n"
@@ -379,7 +392,7 @@ class IndependentJudgeRunner:
             if status == "verified_failure" and not issues:
                 return "unavailable", [], f"{track_name} 未列出可返修的问题，无法据此修改。"
             if status in ("pass", "advisory") and any(i.severity in ("blocker", "major") for i in issues):
-                return "unavailable", issues, f"{track_name} 结论与重大或阻断问题矛盾，需复核。"
+                return "unavailable", issues, f"{track_name} {_CONFLICT}"
         return status, issues, summary
 
     def _execute_guarded_tracks(
@@ -401,6 +414,15 @@ class IndependentJudgeRunner:
             self.ws, (name for name in (subject_files or protected) if review_source(unit, name))
         )
         prior = self.ledger.read_verdict(gate_name) if allow_rebuttals or resume else None
+        if (unit == "U2" and resume and prior and prior.status in ("pass", "advisory")
+                and prior.subject_digest != subject_digest):
+            # A forced downstream run may have added files after a successful U2 review.
+            # Reuse only if removing those additions reconstructs the exact previous tree.
+            # Files already present at review time (including code) must still match.
+            downstream = {p.relative_to(self.ws.work_dir).as_posix()
+                          for later in ("U3", "U4", "U5") for p in unit_files(self.ws, later)}
+            if downstream and compute_subject_digest(self.ws, set(protected) - downstream) == prior.subject_digest:
+                subject_digest = prior.subject_digest
         prior_rebuttals = []
         if allow_rebuttals and prior is not None and prior.subject_digest == subject_digest:
             prior_rebuttals = [
@@ -470,12 +492,24 @@ class IndependentJudgeRunner:
                     and not any(row[0] == "verified_failure" for row in by_track.values())):
                 name, prompt = failed[0]
                 _, issues, message = by_track[name]
-                if (message == "Model request failed." and len(issues) == 1
-                        and issues[0].code == f"{name}_runtime_error"
-                        and not (self.cancel_event and self.cancel_event.is_set())):
+                request_failure = (message == "Model request failed." and len(issues) == 1
+                                   and issues[0].code == f"{name}_runtime_error")
+                retry_format = review_format_problem(name, issues, message) if unit == "U2" else ""
+                if (request_failure or retry_format) and not (self.cancel_event and self.cancel_event.is_set()):
+                    if retry_format:
+                        prompt += (
+                            "\nRecheck this track only. Return one valid JSON object with no surrounding "
+                            "text or fences. Escape quotes inside strings or use Chinese quotation marks. "
+                            "Confirmed major or blocker findings require FAIL with locations and suggestions. "
+                            "Use UNVERIFIED if evidence is insufficient. Do not omit a finding to obtain PASS."
+                        )
+                        locations = [f"{i.code} at {i.location}" for i in issues
+                                     if i.location and i.severity in ("major", "blocker")]
+                        if locations:
+                            prompt += "\nIndependently resolve the previous conflicting findings: " + ", ".join(locations)[:600]
                     if self._on_progress:
-                        self._on_progress(unit, role_key, name, ParsedStreamEvent("judge_retry", "judge"))
-                    if not (self.cancel_event or threading.Event()).wait(2):
+                        self._on_progress(unit, role_key, name, ParsedStreamEvent("judge_retry", "judge", text=retry_format))
+                    if not (self.cancel_event or threading.Event()).wait(2 if request_failure else 0):
                         by_track[name] = run_track(name, prompt)
             results = [by_track[name] for name, _ in tracks]
         finally:
@@ -562,7 +596,7 @@ class IndependentJudgeRunner:
             unit="U2",
             role_key="U2:judge",
             tracks=_U2_TRACKS,
-            subject_files=[],  # A U2 verdict covers all work/, including per-question files and the digest.
+            subject_files=[],  # Include every current work file in a fresh U2 review.
             round_index=round_index,
             resume=resume,
         )
