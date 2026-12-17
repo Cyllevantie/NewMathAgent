@@ -11,7 +11,6 @@ import subprocess
 import sys
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -477,14 +476,10 @@ class IndependentJudgeRunner:
         reused = list(by_track)
         pending = [(name, prompt) for name, prompt in tracks if name not in by_track]
         try:
-            if len(pending) == 1:
-                name, prompt = pending[0]
+            # Run read-only tracks one at a time: each ZCode CLI process holds ~300 MB
+            # resident memory, so three concurrent judges can push a 16 GB host into swap.
+            for name, prompt in pending:
                 by_track[name] = run_track(name, prompt)
-            elif pending:
-                with ThreadPoolExecutor(max_workers=len(pending)) as pool:
-                    futures = {name: pool.submit(run_track, name, prompt) for name, prompt in pending}
-                    for name, future in futures.items():
-                        by_track[name] = future.result()
             # A single failed, read-only request can be retried without replaying other
             # reviewers. Do not fan out more calls on a provider-wide outage or delay a repair.
             failed = [(name, prompt) for name, prompt in pending if by_track[name][0] == "unavailable"]

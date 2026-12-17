@@ -1,4 +1,4 @@
-"""Controlled multimodal message bus with max_rounds<=3 circuit breaker and 3 routing paths."""
+"""Controlled multimodal message bus with optional round cap and 3 routing paths."""
 
 from __future__ import annotations
 
@@ -14,11 +14,11 @@ from core.orchestrator.session_registry import SessionRegistry
 from core.runner.keepalive import post_mailbox_message
 from core.workspace.paths import WorkspacePaths
 
-MAX_ALLOWED_ROUNDS = 3
+MAX_ALLOWED_ROUNDS = 0
 
 
 class RoundLimitExceededError(RuntimeError):
-    """Raised when a repair conversation exceeds the max_rounds <= 3 circuit breaker."""
+    """Raised only when an explicit positive max_rounds cap is exceeded."""
 
 
 @dataclass(frozen=True)
@@ -90,14 +90,14 @@ class MessageBus:
         engine_mode: str = "custom",
         rapid_refill: bool = False,
     ) -> DeliveryRoute:
-        """Validate circuit breaker, log the message, and select one of the 3 controlled delivery channels."""
-        bounded_max = min(max(1, int(max_rounds)), MAX_ALLOWED_ROUNDS)
+        """Validate any explicit round cap, log the message, and select one of the 3 delivery channels."""
+        bounded_max = max(0, int(max_rounds or 0))
         artifact_key = str(payload.get("repair_run_id") or payload.get("artifact_path") or "")
         prior_rounds = self.count_rounds(recipient_agent, artifact_key)
         next_round = prior_rounds + 1
-        if kind in ("repair_ticket", "figure_feedback") and next_round > bounded_max:
+        if kind in ("repair_ticket", "figure_feedback") and bounded_max > 0 and next_round > bounded_max:
             raise RoundLimitExceededError(
-                f"Circuit breaker tripped for {recipient_agent} ({artifact_key or unit}): "
+                f"Round cap reached for {recipient_agent} ({artifact_key or unit}): "
                 f"round {next_round} exceeds max_rounds={bounded_max}."
             )
 
@@ -152,7 +152,8 @@ class MessageBus:
 def format_repair_delta_prompt(msg: BusMessage) -> str:
     """Build a compact 1-2 KB multimodal repair delta prompt for targeted --resume wake-up."""
     lines = [
-        f"[REPAIR_DISPATCH id={msg.message_id} round={msg.round_index}/{msg.max_rounds}]",
+        f"[REPAIR_DISPATCH id={msg.message_id} round={msg.round_index}"
+        + (f"/{msg.max_rounds}]" if msg.max_rounds > 0 else "]"),
         f"from: {msg.sender_agent} -> to: {msg.recipient_agent} ({msg.unit})",
     ]
     artifact = msg.payload.get("artifact_path")

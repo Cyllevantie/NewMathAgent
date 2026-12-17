@@ -25,8 +25,8 @@ def test_recovery_uses_the_persisted_compaction_limit(
     assert choose_recovery_level(record).level == level
 
 
-def test_three_tier_recovery_and_multimodal_message_bus_circuit_breaker(tmp_path: Path) -> None:
-    """Verify Level 1/2/3 recovery selection, all 3 message delivery paths, and max_rounds<=3 enforcement."""
+def test_three_tier_recovery_and_multimodal_message_bus_without_default_round_cap(tmp_path: Path) -> None:
+    """Verify Level 1/2/3 recovery, all 3 delivery paths, unlimited default rounds, and opt-in round cap."""
     ws = WorkspacePaths(tmp_path / "ws_bus")
     ws.ensure_dirs("in_paper")
     reg = SessionRegistry(ws)
@@ -111,12 +111,23 @@ def test_three_tier_recovery_and_multimodal_message_bus_circuit_breaker(tmp_path
     assert d3.recovery is not None and d3.recovery.level == 1
     assert "view_figure" in d3.delta_prompt
 
-    # Round 4 trips the max_rounds <= 3 circuit breaker!
+    # Default dispatch has no fixed round cap: round 4 is still delivered.
+    d4 = bus.dispatch(
+        sender_agent="u5:judge",
+        recipient_agent="u4:fig_q2",
+        unit="U4",
+        kind="figure_feedback",
+        payload={"artifact_path": "figures/fig_q2.pdf", "summary": "Fourth round allowed"},
+    )
+    assert d4.channel == "resume_session" and d4.message.round_index == 4 and d4.message.max_rounds == 0
+
+    # An explicit positive max_rounds still enforces its own caller-selected cap.
     with pytest.raises(RoundLimitExceededError):
         bus.dispatch(
             sender_agent="u5:judge",
             recipient_agent="u4:fig_q2",
             unit="U4",
             kind="figure_feedback",
-            payload={"artifact_path": "figures/fig_q2.pdf", "summary": "Fourth round blocked"},
+            payload={"artifact_path": "figures/fig_q2.pdf", "summary": "Capped fourth round"},
+            max_rounds=3,
         )

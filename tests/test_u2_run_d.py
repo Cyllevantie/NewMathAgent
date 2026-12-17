@@ -229,8 +229,7 @@ def test_one_bad_track_gets_one_retry_and_no_assumed_approval(ws, initial, again
     assert sum(l["tag"]=="judge_retry" for l in e.run_log.read()[0]) == 1
 
 
-@pytest.mark.parametrize("persist", [True,False])
-def test_mixed_fourth_review_has_one_bounded_extension_and_rechecks_every_track(ws, persist):
+def test_review_continues_past_fourth_round_and_rechecks_every_track(ws):
     calls = Counter()
     def turn(**kw):
         name = kw.get("track_name","primary")
@@ -239,23 +238,16 @@ def test_mixed_fourth_review_has_one_bounded_extension_and_rechecks_every_track(
             if calls[name] > 1:
                 assert "BAD_DECOMPOSITION" in kw["prompt"] and "MISCLAIM" not in kw["prompt"]
                 (ws.reports_dir/"MODEL_DESIGN.md").write_text(f"revision {calls[name]}")
-            if calls[name] == 5:
-                assert not kw["resume_session_id"]
-        if name == PROOF and (calls[name] <= 4 or persist):
+        if name == PROOF and calls[name] <= 4:
             return reply(ws, FAIL)
-        if name == TASK and (calls[name] == 4 or persist and calls[name] > 4):
+        if name == TASK and calls[name] == 4:
             return reply(ws, CONFLICT)
         return reply(ws, PASS)
     e = engine(ws,turn)
     result = e.run_unit("U2",confirm_mode="auto")
-    assert e.ledger.get("U2").repair_extension_used
-    assert result.status == ("unavailable" if persist else "passed"), result.message
-    n = 7 if persist else 5
-    assert calls == {"primary":n,PROOF:n,TASK:n,SYMBOLS:n}
-    if persist:
-        assert not e.ledger.get("U2").output_hash
-        assert e.run_unit("U2",confirm_mode="auto").status != "passed"
-        assert calls["primary"] == n
+    assert result.status == "passed", result.message
+    assert result.repair_rounds == 4
+    assert calls == {"primary":5,PROOF:5,TASK:5,SYMBOLS:5}
 
 
 @pytest.mark.parametrize("change", ["solver_additions","existing_code","upstream","reviewer","unknown"])

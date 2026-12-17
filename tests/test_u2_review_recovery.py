@@ -199,7 +199,7 @@ def test_partial_failure_repair_is_targeted_then_all_tracks_recheck(tmp_path):
     assert not UnitLedger(ws).get("U2").confirm_approved
 
 
-def test_unchanged_repairs_never_rejudge_or_reset_round_budget(tmp_path):
+def test_unchanged_repairs_stop_without_a_round_cap(tmp_path):
     ws = WorkspacePaths(tmp_path)
     artifacts(ws)
     calls = Counter()
@@ -214,12 +214,11 @@ def test_unchanged_repairs_never_rejudge_or_reset_round_budget(tmp_path):
     def run():
         return OrchestratorEngine(ws, _profile(), "test", gate_runner=_pass_gate, turn_executor=executor).run_unit("U2")
 
-    for i in range(1, 4):
+    for i in range(1, 5):
         result = run()
         assert result.status == "failed" and "未改变建模产物" in result.message
         assert result.repair_rounds == i
-    assert "上限" in run().message
-    assert calls == {PROOF: 1, TASK: 1, SYMBOLS: 1, "primary": 4}
+    assert calls == {PROOF: 1, TASK: 1, SYMBOLS: 1, "primary": 5}
     assert not UnitLedger(ws).get("U2").output_hash
 
 

@@ -38,7 +38,6 @@ class UnitCheckpoint(BaseModel):
     confirm_approved: bool = False
     confirmation_input_hash: str = ""
     repair_rounds: int = 0
-    repair_extension_used: bool = False
     notes: str = ""
     started_at: str = ""
     elapsed_seconds: float = 0.0
@@ -139,7 +138,6 @@ class UnitLedger:
         confirm_approved: bool | None = None,
         confirmation_input_hash: str | None = None,
         repair_rounds: int | None = None,
-        repair_extension_used: bool | None = None,
         notes: str | None = None,
     ) -> UnitCheckpoint:
         """Update fields of one unit checkpoint and save atomically under workspace lock."""
@@ -191,8 +189,6 @@ class UnitLedger:
                 cp.confirm_approved = confirm_approved
             if repair_rounds is not None:
                 cp.repair_rounds = repair_rounds
-            if repair_extension_used is not None:
-                cp.repair_extension_used = repair_extension_used
             if notes is not None:
                 cp.notes = notes
             cp.updated_at = now_iso

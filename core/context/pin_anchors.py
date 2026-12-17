@@ -121,7 +121,7 @@ def _collect_active_ticket(ws: WorkspacePaths, active_ticket: RepairTicket | Non
     items = [
         _clip(
             f"ticket={ticket.ticket_id} target={ticket.target_unit} "
-            f"round={ticket.round_index}/{ticket.max_rounds} summary={ticket.summary}"
+            f"round={ticket.round_index} summary={ticket.summary}"
         )
     ]
     if ticket.target_files:

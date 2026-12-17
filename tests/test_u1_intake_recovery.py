@@ -413,12 +413,12 @@ def test_no_progress_preserves_errors_and_retry_budget_across_restarts(ctx):
         return MechanicalGateResult("U1", False, "fail", False, rows=[
             {"name": "data_profile", "five_state": "fail", "reason": "missing input"}])
 
-    for i in range(1, 4):
+    for i in range(1, 5):
         result = run(ws, turn, gate)
         assert result.status == "failed" and result.repair_rounds == i and "data_profile" in result.message
         assert calls == {"model": i + 1, "gate": i}
-    assert "上限" in run(ws, turn, gate).message
-    assert calls["model"] == 4 and not UnitLedger(ws).get("U1").output_hash
+    assert "未改变" in result.message
+    assert calls["model"] == 5 and not UnitLedger(ws).get("U1").output_hash
 
 
 def test_data_version_and_sample_size_coalesce_across_parallel_readers(ctx, monkeypatch):

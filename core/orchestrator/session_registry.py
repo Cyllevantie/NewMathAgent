@@ -6,7 +6,7 @@ import json
 import shutil
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from core.contracts.schemas import SessionRecord, SessionRegistryData, utc_now_iso
 from core.contracts.state_io import load_validated_json, save_validated_json
@@ -211,3 +211,29 @@ class SessionRegistry:
             if entry.get("session_id") and home.is_dir():
                 return entry
         return None
+
+    def prune_unregistered_homes(self, *, extra_keep: Iterable[Path] = ()) -> int:
+        """Remove turn-local zcode_home/run_* dirs not bound to any surviving session."""
+        root = self.ws.zcode_home_dir
+        if not root.is_dir():
+            return 0
+        keep = {Path(v).resolve() for v in self._load_home_map().values() if v}
+        keep.update(Path(p).resolve() for p in extra_keep if p)
+        removed = 0
+        try:
+            candidates = list(root.iterdir())
+        except OSError:
+            return 0
+        for path in candidates:
+            if not path.is_dir() or not path.name.startswith("run_"):
+                continue
+            try:
+                resolved = path.resolve()
+            except OSError:
+                continue
+            if resolved in keep or any(parent in resolved.parents for parent in keep):
+                continue
+            shutil.rmtree(windows_long_path(path), ignore_errors=True)
+            if not path.exists():
+                removed += 1
+        return removed

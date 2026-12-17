@@ -43,7 +43,7 @@ from core.orchestrator.gates import (
 )
 from core.orchestrator.ledger import UnitLedger
 from core.orchestrator.lifecycle import UnitCancelledError, UnitExecution, UnitExecutionResult
-from core.orchestrator.message_bus import MAX_ALLOWED_ROUNDS, MessageBus
+from core.orchestrator.message_bus import MessageBus
 from core.orchestrator.recovery import choose_recovery_level, detect_rapid_refill
 from core.orchestrator.run_lock import WorkspaceBusyError, WorkspaceRunLock
 from core.orchestrator.session_registry import SessionRegistry
@@ -506,6 +506,11 @@ class OrchestratorEngine:
                     )
                 except (OSError, ValueError):
                     logger.warning("Failed to snapshot turn checkpoint for %s/%s", unit, agent_id, exc_info=True)
+        # Judge and repair turns create turn-local homes; drop ones no session still references.
+        try:
+            self.sessions.prune_unregistered_homes(extra_keep=[turn.home_dir] if turn.home_dir else [])
+        except OSError:
+            logger.warning("Failed to prune unregistered session homes", exc_info=True)
         return turn
 
     def _run_repair_turn(
@@ -535,7 +540,7 @@ class OrchestratorEngine:
                 "target_files": ticket.target_files,
             },
             attachments=ticket.image_paths,
-            max_rounds=MAX_ALLOWED_ROUNDS,
+            max_rounds=ticket.max_rounds,
         )
         decision = route_msg.recovery or choose_recovery_level(rec, rapid_refill=refill)
 
@@ -609,7 +614,7 @@ class OrchestratorEngine:
             summary=f"{unit} mechanical gate failed ({len(issues)} issue(s)).",
             issues=issues,
             round_index=round_idx,
-            max_rounds=MAX_ALLOWED_ROUNDS,
+            max_rounds=0,
         )
 
     def _package_deliverables_zero_token(self, verify: Callable[[Path], None] | None = None,

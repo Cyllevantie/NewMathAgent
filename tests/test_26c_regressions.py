@@ -165,7 +165,7 @@ def test_real_package_swap_is_after_all_gates(ws, monkeypatch, failure):
 
 
 @pytest.mark.parametrize("partial", [False, True])
-def test_new_judgment_after_third_repair_can_resume_once_without_regeneration(ws, partial):
+def test_repairs_continue_past_third_round_until_review_passes(ws, partial):
     artifacts(ws)
     calls = Counter()
     def turn(**kw):
@@ -175,22 +175,16 @@ def test_new_judgment_after_third_repair_can_resume_once_without_regeneration(ws
             if calls[name] > 1:
                 assert "SIGN" in kw["prompt"]
                 (ws.reports_dir / "MODEL_DESIGN.md").write_text(f"model version {calls[name]}")
-            if calls[name] == 5:
-                assert not kw["resume_session_id"]
         if name == SYMBOLS and calls[name] <= 4:
             return reply(ws, '{"status":"FAIL","issues":[{"code":"SIGN","description":"wrong sign"}]}')
         if partial and name == PROOF and calls[name] == 4:
             return reply(ws, failed=True, error_message="Model request failed.")
         return reply(ws, '{"status":"PASS","issues":[]}')
 
-    def run():
-        return OrchestratorEngine(ws, _profile(), "offline", turn_executor=turn,
-                                  gate_runner=_pass_gate).run_unit("U2", confirm_mode="auto")
-
-    first = run()
-    assert first.status in ("failed", "unavailable") and first.repair_rounds == 3 and calls["primary"] == 4
-    second = run()
-    assert second.status == "passed" and second.repair_rounds == 1, second.message
+    result = OrchestratorEngine(ws, _profile(), "offline", turn_executor=turn,
+                                gate_runner=_pass_gate).run_unit("U2", confirm_mode="auto")
+    assert result.status == "passed", result.message
+    assert result.repair_rounds == 4
     assert calls == {"primary": 5, TASK: 5, PROOF: 5, SYMBOLS: 5}
 
 

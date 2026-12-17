@@ -80,14 +80,13 @@ def test_noop_repair_is_bounded_across_restarts_and_never_passes(ws, unit, total
         calls["gate"] += 1
         return failed_gate(u) if u == "U4" else _pass_gate(ws, u)
 
-    for i in (1, 2, 3):
+    for i in (1, 2, 3, 4):
         out = execute(ws, unit, turn, gate)
         assert out.status == "failed" and "E17" in out.message and out.repair_rounds == i
         if i == 1:
             assert sum(calls.values()) == total
-    out = execute(ws, unit, turn, gate)
-    assert "上限" in out.message and not UnitLedger(ws).get(unit).output_hash
-    assert calls["primary"] == 4 and calls["gate"] == 4
+    assert "未改变" in out.message and not UnitLedger(ws).get(unit).output_hash
+    assert calls["primary"] == 5 and calls["gate"] == 4
     assert calls[CODE] + calls[TRANS] + calls[CROSS] == total - 3
 
 

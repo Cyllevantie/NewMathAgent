@@ -119,7 +119,7 @@ def _format_dynamic_tail(
             for i in repair_ticket.issues[:10]
         ]
         ticket_block = (
-            f"ticket_id: {repair_ticket.ticket_id} (round {repair_ticket.round_index}/{repair_ticket.max_rounds})\n"
+            f"ticket_id: {repair_ticket.ticket_id} (repair round {repair_ticket.round_index})\n"
             f"summary: {repair_ticket.summary}\n"
             f"target_files: {', '.join(repair_ticket.target_files)}\n"
             + ("\n".join(issue_lines) if issue_lines else "")

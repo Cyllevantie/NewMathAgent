@@ -415,7 +415,7 @@ class RepairTicket(BaseModel):
     issues: list[RepairIssue] = Field(default_factory=list)
     image_paths: list[str] = Field(default_factory=list)
     round_index: int = Field(default=1, ge=1)
-    max_rounds: int = Field(default=3, ge=1, le=5)
+    max_rounds: int = Field(default=0, ge=0)
     status: Literal["open", "in_progress", "resolved", "escalated"] = "open"
     created_at: str = Field(default_factory=utc_now_iso)
 
@@ -431,7 +431,7 @@ class BusMessage(BaseModel):
     payload: dict[str, Any] = Field(default_factory=dict)
     attachments: list[str] = Field(default_factory=list)
     round_index: int = Field(default=1, ge=1)
-    max_rounds: int = Field(default=3, ge=1, le=5)
+    max_rounds: int = Field(default=0, ge=0)
     created_at: str = Field(default_factory=utc_now_iso)
     consumed: bool = False
 

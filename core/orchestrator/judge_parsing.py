@@ -152,5 +152,5 @@ def verdict_to_repair_ticket(
             for i in findings
         ],
         round_index=verdict.round_index,
-        max_rounds=3,
+        max_rounds=0,
     )
