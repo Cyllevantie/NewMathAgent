@@ -1,0 +1,451 @@
+"""Writing-craft lint for U5: formulas, abstract structure, language, tables, figures, and references.
+
+Rules are documented in ``skills/_references/writing_craft.md``.  The checker is
+read-only and reports ``WRITE-xx`` codes so repair tickets can map back to the
+writing specification.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+from lib.paper_profile import active_language
+from lib.validators.skeleton_tex import _balanced, _strip_comment
+
+_PROSE_EXCLUDE = frozenset({
+    "A1_materials.tex",
+    "materials_list.tex",
+    "ai_statement.tex",
+    "ai_report.tex",
+    "references.tex",
+})
+
+_PLACEHOLDER = re.compile(r"<(?![^<>\n]*[\\$])[^<>\n{}]{1,40}>")
+_BANNED_PHRASES = [
+    (re.compile(p), label)
+    for p, label in (
+        (r"效果良好|表现优异|较为理想", "无指标评价词"),
+        (r"众所周知|不难发现|显而易见", "套话"),
+        (r"具有(?:重要|重大)的?理论意义|广泛的应用前景", "空泛意义表述"),
+        (r"由于时间有限|受条件限制|为了使得论文更加完善|为了更加完善", "防御性自白"),
+        (r"综上所述|总的来说|总体而言", "模板化收尾"),
+        (r"首先[^。]{0,80}其次[^。]{0,80}最后", "首先/其次/最后结构提示"),
+        (r"也可以采用", "未使用备选方法"),
+        (r"时间有限未|条件限制未|未能考虑", "防御性自白"),
+    )
+]
+_VAGUE_WORDS = ("显著", "明显", "非常", "十分", "良好", "大幅", "较大", "极大", "有效")
+_INTERNAL_WORDS = (
+    "工作簿", "模板列", "表头", "单元格", "冻结结果", "校验脚本", "运行日志",
+    "返修", "工单", "裁判", "本轮", "上次", "流水线", "管线", "台账", "登记表",
+    "工作流", "pipeline",
+)
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+_DIGIT_RE = re.compile(r"\d|\\ResultValue\s*\{")
+
+
+def _read(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return ""
+
+
+def _clean(text: str) -> str:
+    return "\n".join(_strip_comment(line) for line in text.splitlines())
+
+
+def _paper_prose_files(root: Path) -> list[Path]:
+    files: list[Path] = []
+    for sub in ("paper/sections", "paper/blocks"):
+        d = root / sub
+        if not d.is_dir():
+            continue
+        for p in sorted(d.glob("*.tex")):
+            if p.name not in _PROSE_EXCLUDE:
+                files.append(p)
+    return files
+
+
+def _is_stub(text: str) -> bool:
+    """Template placeholders are skipped so fixture papers can exercise wiring."""
+    return bool(_PLACEHOLDER.search(text))
+
+
+def _line_of(text: str, pos: int) -> int:
+    return text.count("\n", 0, pos) + 1
+
+
+def _problem_count(root: Path) -> int:
+    structure = root / "paper" / "structure.json"
+    if structure.is_file():
+        try:
+            data = json.loads(structure.read_text(encoding="utf-8-sig"))
+            count = data.get("problem_count")
+            if isinstance(count, int) and not isinstance(count, bool) and count > 0:
+                return count
+        except (OSError, ValueError):
+            pass
+    nums = [int(m.group(1)) for p in (root / "paper" / "sections").glob("5_problem*.tex")
+            if (m := re.match(r"5_problem(\d+)\.tex$", p.name))]
+    return max(nums) if nums else 0
+
+
+def _abstract(root: Path) -> tuple[Path | None, str]:
+    cands = [root / "paper" / "blocks" / "abstract.tex", root / "paper" / "main.tex"]
+    for path in cands:
+        if not path.is_file():
+            continue
+        raw = _read(path)
+        m = re.search(r"\\abstractcn\s*\{", raw)
+        if m:
+            body = _balanced(raw, m.end())
+            body = "\n".join(_strip_comment(line) for line in body.splitlines())
+            return path, body
+    return None, ""
+
+
+def _abstract_paragraphs(body: str) -> list[str]:
+    return [p.strip() for p in re.split(r"\n\s*\n", body)
+            if p.strip() and not p.strip().startswith("%")]
+
+
+def _plain(text: str) -> str:
+    text = re.sub(r"\\ResultValue\s*\{[^{}]*\}", " R ", text)
+    text = re.sub(r"\\(?:cite|ref|eqref|label)\s*\{[^{}]*\}", " ", text)
+    text = re.sub(r"\\[a-zA-Z]+\*?", " ", text)
+    return re.sub(r"[{}$]", " ", text)
+
+
+def _word_count(text: str) -> int:
+    plain = _plain(text)
+    return len(_CJK_RE.findall(plain)) + len(re.findall(r"[A-Za-z0-9]+(?:\.[0-9]+)?", plain))
+
+
+def _paragraphs(text: str) -> list[tuple[str, int]]:
+    out, pos = [], 0
+    for m in re.finditer(r"\n\s*\n", text):
+        chunk = text[pos:m.start()]
+        if chunk.strip():
+            out.append((chunk.strip(), pos + len(chunk) - len(chunk.lstrip())))
+        pos = m.end()
+    chunk = text[pos:]
+    if chunk.strip():
+        out.append((chunk.strip(), pos + len(chunk) - len(chunk.lstrip())))
+    return out
+
+
+def _issue(code: str, path: Path, line: int, message: str) -> str:
+    rel = path.as_posix()
+    return f"[{code}] {rel}:{line}: {message}"
+
+
+def _formula_rules(root: Path, files: list[Path], issues: list[str], advisories: list[str]) -> None:
+    for path in files:
+        text = _clean(_read(path))
+        if _is_stub(text):
+            continue
+        for m in re.finditer(r"\\begin\{equation\*?\}(.*?)\\end\{equation\*?\}", text, re.S):
+            body = re.sub(r"\\label\s*\{[^{}]*\}", "", m.group(1)).strip()
+            if body and body[-1] in ",.;":
+                issues.append(_issue("WRITE-01", path, _line_of(text, m.start()),
+                                     f"公式末尾带标点 `{body[-1]}`；公式末尾不加逗号/句号/分号"))
+            if not body or not re.search(r"[A-Za-z\\]", body):
+                continue
+            before = text[max(0, m.start() - 240):m.start()]
+            before_tail = re.split(r"\n\s*\n", before)[-1].strip()
+            if before_tail and not re.search(r"[:：]|定义|满足|给出|表示为|如下|记|设|则|为", before_tail[-120:]):
+                advisories.append(_issue("WRITE-02", path, _line_of(text, m.start()),
+                                         "公式前缺少引出句（应写“将其定义为：/满足/给出”）"))
+            after = text[m.end():m.end() + 280]
+            if not re.search(r"其中|式中|这里|此处", after):
+                advisories.append(_issue("WRITE-03", path, _line_of(text, m.start()),
+                                         "公式后缺少“其中，……”符号解释段"))
+
+
+def _abstract_rules(root: Path, issues: list[str], advisories: list[str]) -> None:
+    path, body = _abstract(root)
+    if path is None or _is_stub(body):
+        return
+    n = _problem_count(root)
+    paragraphs = _abstract_paragraphs(body)
+    if n > 0 and len(paragraphs) != n + 2:
+        issues.append(_issue("WRITE-04", path, 1,
+                             f"摘要正文为 {len(paragraphs)} 段，赛题 {n} 问要求 n+2={n + 2} 段"
+                             "（总起段 + 逐问段 + 评估/价值末段）"))
+    for idx, para in enumerate(paragraphs, 1):
+        if re.search(r"\$|\\begin\{(?:equation|align|figure|table)\}|\\cite|\\ref\b|\\eqref|\\includegraphics", para):
+            issues.append(_issue("WRITE-05", path, idx,
+                                 "摘要出现公式/图表/文献/交叉引用；摘要只写文字方法、结果与结论"))
+        rv = len(re.findall(r"\\ResultValue\s*\{", para))
+        if rv > 5:
+            issues.append(_issue("WRITE-06", path, idx,
+                                 f"摘要段有 {rv} 个 \\ResultValue；每问只保留 1–2 个最关键量化结果"))
+        elif rv > 3:
+            advisories.append(_issue("WRITE-06", path, idx,
+                                     f"摘要段有 {rv} 个 \\ResultValue，建议压缩为 1–2 个主结果"))
+        bolds = re.findall(r"\\textbf\s*\{", para)
+        label = len(re.findall(r"\\textbf\s*\{\s*针对问题", para))
+        if len(bolds) - label > 3:
+            issues.append(_issue("WRITE-07", path, idx,
+                                 f"摘要段除段首标签外有 {len(bolds) - label} 处加粗，超过 3 处上限"
+                                 "（只加粗核心方法名/关键数字/结论词，不整句加粗）"))
+        if n > 0 and 2 <= idx <= n + 1 and not re.match(r"\s*(?:\\textbf\s*\{\s*)?针对问题[一二三四五六七八九十\d]+[，,]", para):
+            issues.append(_issue("WRITE-04", path, idx,
+                                 f"第 {idx} 段未以“针对问题N，”开头（应逐问一段、顺序对应）"))
+    words = _word_count(body)
+    if words and not 700 <= words <= 1200:
+        advisories.append(_issue("WRITE-08", path, 1,
+                                 f"摘要约 {words} 字，中文赛建议 800–1000 字"))
+    for idx, para in enumerate(paragraphs, 1):
+        if _word_count(para) == 0:
+            continue
+        lo, hi = (80, 180) if idx in (1, len(paragraphs)) else (100, 220)
+        if not lo <= _word_count(para) <= hi:
+            advisories.append(_issue("WRITE-08", path, idx,
+                                     f"摘要第 {idx} 段约 {_word_count(para)} 字，建议 {lo}–{hi} 字"))
+
+
+def _language_rules(root: Path, files: list[Path], lang: str, issues: list[str], advisories: list[str]) -> None:
+    if lang == "zh":
+        for path in files:
+            text = _clean(_read(path))
+            if _is_stub(text):
+                continue
+            for lineno, line in enumerate(text.splitlines(), 1):
+                for rx, label in _BANNED_PHRASES:
+                    m = rx.search(line)
+                    if m:
+                        issues.append(_issue("WRITE-09", path, lineno,
+                                             f"禁用表达（{label}）：「{m.group(0)[:40]}」"))
+                for word in _INTERNAL_WORDS:
+                    if word in line:
+                        issues.append(_issue("WRITE-10", path, lineno,
+                                             f"正文出现内部流程/实现话语「{word}」；改写成论文语言或删除"))
+                        break
+            if path.name == "7_evaluation.tex":
+                for lineno, line in enumerate(text.splitlines(), 1):
+                    if re.search(r"与(?:实际)?求解器严格一致|求解器严格一致", line):
+                        advisories.append(_issue("WRITE-11", path, lineno,
+                                                 "评价节不宜用“与实际求解器严格一致”作为模型优点"))
+            # Vague adjectives without evidence (advisory only).
+            for sent in re.split(r"[。！？\n]", text):
+                if not sent.strip():
+                    continue
+                for word in _VAGUE_WORDS:
+                    if word in sent and not _DIGIT_RE.search(sent):
+                        advisories.append(_issue("WRITE-09", path, 0,
+                                                 f"判断句含“{word}”但同句无数字/引用，缺少证据：{sent.strip()[:40]}"))
+                        break
+    for path in files:
+        text = _clean(_read(path))
+        if _is_stub(text):
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            stripped = line.strip()
+            if not stripped:
+                continue
+            if re.fullmatch(r"(?:如图|见表|由图|由表)[^，；。]{0,40}所示[。.]?", stripped):
+                issues.append(_issue("WRITE-12", path, lineno,
+                                     "整句只在指路（如图/见表 X 所示）；补上该图支撑的结论、机制或量级"))
+
+
+def _analysis_rules(root: Path, files: list[Path], advisories: list[str]) -> None:
+    path = root / "paper" / "sections" / "2_analysis.tex"
+    if not path.is_file():
+        return
+    text = _clean(_read(path))
+    if _is_stub(text):
+        return
+    pieces = re.split(r"\\subsection\*?\{([^{}]*)\}", text)
+    question_bodies = []
+    for i in range(1, len(pieces) - 1, 2):
+        title, body = pieces[i], pieces[i + 1]
+        if re.match(r"问题[零一二三四五六七八九十\d]+的", title):
+            question_bodies.append(body)
+            cleaned = re.sub(r"\\(?:cite|ref|eqref|label)\s*\{[^{}]*\}", "", body)
+            nums = re.findall(r"\d+(?:\.\d+)?", cleaned)
+            if len(nums) > 2:
+                advisories.append(_issue("WRITE-14", path, 1,
+                                         f"“{title}”含 {len(nums)} 个数字（{', '.join(nums[:5])}）；"
+                                         "问题分析只写难点、常规为何失效与路线，结果数字留给正文"))
+    if len(question_bodies) >= 2 and all("难点" in b and "路线" in b for b in question_bodies):
+        advisories.append(_issue("WRITE-14", path, 1,
+                                 "各问分析均为“难点……路线……”同构句式；补充“常规做法为何失效”的具体依据"))
+
+
+def _assumption_rules(root: Path, files: list[Path], advisories: list[str]) -> None:
+    path = root / "paper" / "sections" / "3_assumptions.tex"
+    if not path.is_file():
+        return
+    text = _clean(_read(path))
+    if _is_stub(text):
+        return
+    items = re.findall(r"\\item\b", text)
+    if items and not 3 <= len(items) <= 6:
+        advisories.append(_issue("WRITE-15", path, 1,
+                                 f"模型假设 {len(items)} 条，中文赛模板口径为 3–6 条"))
+    others = "\n".join(_clean(_read(p)) for p in files if p.name != "3_assumptions.tex")
+    if items and "假设" not in others and not re.search(r"假设[一二三四五六七八九十\d]", others):
+        advisories.append(_issue("WRITE-15", path, 1,
+                                 "正文建模处未引用任何假设条目；每条假设应有对应方程或约束的引用"))
+
+
+def _brace_args(text: str, start: int, count: int) -> list[str]:
+    args, pos = [], start
+    for _ in range(count):
+        while pos < len(text) and text[pos] in " \t\n\r":
+            pos += 1
+        if pos >= len(text) or text[pos] != "{":
+            return []
+        end, depth = pos + 1, 1
+        while end < len(text) and depth:
+            ch = text[end]
+            if ch == "\\":
+                end += 2
+                continue
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+            end += 1
+        args.append(text[pos + 1:end - 1])
+        pos = end
+    return args
+
+
+def _figure_rules(root: Path, files: list[Path], advisories: list[str]) -> None:
+    labels: dict[str, Path] = {}
+    refs: set[str] = set()
+    contexts: list[tuple[Path, str]] = []
+    fig_re = re.compile(r"\\(paperfigure(?:pairw|pair|stack|here)?)\b\s*(?:\[[^\]]*\])?\s*")
+    for path in files:
+        text = _clean(_read(path))
+        if _is_stub(text):
+            continue
+        for m in fig_re.finditer(text):
+            macro = m.group(1)
+            need = 6 if macro in ("paperfigurepair", "paperfigurestack") else (8 if macro == "paperfigurepairw" else 3)
+            args = _brace_args(text, m.end(), need)
+            if macro == "paperfigurepairw" and len(args) == 8:
+                for label in (args[3], args[7]):
+                    labels[f"fig:{label.strip()}"] = path
+            elif macro in ("paperfigurepair", "paperfigurestack") and len(args) == 6:
+                for label in (args[2], args[5]):
+                    labels[f"fig:{label.strip()}"] = path
+            elif len(args) == 3:
+                labels[f"fig:{args[2].strip()}"] = path
+        for label in re.findall(r"\\label\s*\{(fig:[^}]+)\}", text):
+            labels.setdefault(label, path)
+        for m in re.finditer(r"\\ref\s*\{(fig:[^}]+)\}", text):
+            refs.add(m.group(1))
+            contexts.append((path, text[max(0, m.start() - 120):m.end() + 120]))
+    for label, path in labels.items():
+        if label not in refs:
+            advisories.append(_issue("WRITE-13", path, 1,
+                                     f"图 {label} 未在正文被引用；每张图必须被正文引用并解释"))
+    for path, context in contexts:
+        if _DIGIT_RE.search(context) or re.search(r"说明|表明|可见|高于|低于|增加|减少|下降|上升|揭示|反映", context):
+            continue
+        advisories.append(_issue("WRITE-13", path, 0,
+                                 "图/表引用附近没有数字或结论性解读；引用句应带论点或量级"))
+
+
+def _reference_rules(root: Path, lang: str, advisories: list[str]) -> None:
+    path = root / "paper" / "references.tex"
+    if not path.is_file():
+        return
+    raw = _read(path)
+    lines = [line.strip() for line in raw.splitlines() if line.strip().startswith("\\bibitem")]
+    if not lines:
+        return
+    for line in lines:
+        for marker in ("[J]", "[M]", "[C]", "[D]", "[R]"):
+            if marker in line:
+                prefix = line.split(marker, 1)[0]
+                prefix = re.sub(r"^\\bibitem(?:\[[^\]]*\])?\{[^}]*\}", "", prefix).strip()
+                if prefix and not re.search(r"[.．。]", prefix):
+                    advisories.append(_issue("WRITE-16", path, 0,
+                                             f"参考文献条目疑缺作者：{line[:60]}"))
+                break
+    if lang == "zh":
+        if not any(re.search(r"deepseek|chatgpt|claude|openai|gemini|AI\s*工具|大模型", line, re.I)
+                   for line in lines):
+            advisories.append(_issue("WRITE-16", path, 0,
+                                     "中文赛参考文献未登记 AI 工具条目（工具名称、版本型号、开发机构、使用日期）"))
+        zh = sum(1 for line in lines if _CJK_RE.search(line))
+        en = len(lines) - zh
+        if not 5 <= len(lines) <= 10:
+            advisories.append(_issue("WRITE-16", path, 0,
+                                     f"参考文献 {len(lines)} 篇，中文赛建议 5–10 篇（中文优先、英文 2–4 篇）"))
+        elif not 2 <= en <= 4:
+            advisories.append(_issue("WRITE-16", path, 0,
+                                     f"英文文献 {en} 篇，中文赛建议 2–4 篇"))
+    else:
+        if not 8 <= len(lines) <= 12:
+            advisories.append(_issue("WRITE-16", path, 0,
+                                     f"参考文献 {len(lines)} 篇，英文赛建议 8–12 篇"))
+
+
+def _rhythm_rules(files: list[Path], advisories: list[str]) -> None:
+    for path in files:
+        text = _clean(_read(path))
+        if _is_stub(text):
+            continue
+        for para, pos in _paragraphs(text):
+            if para.startswith("\\") and re.match(r"\\(?:sub)*section\b", para):
+                continue
+            cjk = len(_CJK_RE.findall(_plain(para)))
+            if cjk > 550:
+                advisories.append(_issue("WRITE-17", path, _line_of(text, pos),
+                                         f"连续段落约 {cjk} 个汉字，建议分段或插入图表锚点"))
+            for sent in re.split(r"[。！？]", para):
+                n = len(_CJK_RE.findall(_plain(sent)))
+                if n > 120:
+                    advisories.append(_issue("WRITE-17", path, _line_of(text, pos),
+                                             f"单句约 {n} 个汉字，建议拆句"))
+                    break
+
+
+def lint(root: str | Path) -> dict:
+    root = Path(root).resolve()
+    files = _paper_prose_files(root)
+    issues: list[str] = []
+    advisories: list[str] = []
+    if not files:
+        return {"issues": [], "advisories": [], "checked": 0, "lang": ""}
+    lang = active_language(root, default="zh")
+    _formula_rules(root, files, issues, advisories)
+    if lang == "zh":
+        _abstract_rules(root, issues, advisories)
+    _language_rules(root, files, lang, issues, advisories)
+    _analysis_rules(root, files, advisories)
+    _assumption_rules(root, files, advisories)
+    _figure_rules(root, files, advisories)
+    _reference_rules(root, lang, advisories)
+    _rhythm_rules(files, advisories)
+    return {"issues": issues, "advisories": advisories, "checked": len(files), "lang": lang}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="U5 writing-craft lint")
+    ap.add_argument("--root", type=Path, default=Path.cwd())
+    ap.add_argument("--check", default="prose_lint")
+    args = ap.parse_args(argv)
+    result = lint(args.root)
+    status = "FAIL" if result["issues"] else ("ADVISORY" if result["advisories"] else "PASS")
+    payload = {"check": "prose_lint", "status": status,
+               "issues": result["issues"], "advisories": result["advisories"],
+               "checked": result["checked"], "lang": result["lang"]}
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    if status == "PASS" or status == "ADVISORY":
+        return 0
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

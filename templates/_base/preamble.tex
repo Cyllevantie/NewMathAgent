@@ -3,7 +3,7 @@
 %
 %  这一层的作用是把格式规则变成机械保证，而不是留给写作者自觉。
 %  使用方式：模板族的 main.tex 写完 \documentclass 后立即 \input{_base/preamble.tex}
-%            （9Paper-writing 复制模板时会把 _base/ 一并复制到 paper/_base/）。
+%            （U5 装配论文时会把 _base/ 一并复制到 paper/_base/）。
 %
 %  本文件里几乎每条设置都带「现象 → 原因 → 改法」注释。改动前先读注释：
 %  多数看似多余的设置都是为了修具体的排版问题（行距不齐、标点出界、图表标题不统一、
@@ -29,7 +29,7 @@
 %    同一份探针：紧接上文 → 净空 13.2pt；前面空一行 → 23.1pt（且把 skip 从 14pt
 %    改到 2pt 也纹丝不动，因为压根没用到它）。**本项目 91% 的公式前面都有空行**，
 %    所以"公式离上面的字非常远"主要来自这里 —— 修法在源文件：公式紧跟引出它的
-%    那句话，不要在中间留空行（规则见 docs/WRITING_QUALITY.md「公式的三种间距」）。
+%    那句话，不要在中间留空行（规则见 skills/_references/writing_craft.md「公式的三种间距」）。
 %
 % ② `align` 那种多行对齐还有一段额外的上方空档，与 ①②两个参数都无关（把 skip
 %    设成 0、把 \jot 设成 0 都不动它，恒为 28.8pt）。症结是正文那套刚性行距
@@ -57,7 +57,7 @@
 %    这类补偿只治"末行带深下探"的那一式，别推广成全局加间距。
 %
 % 三处净空的验收标准（同一页里应当落在同一条带内，18.7~21.6pt）：
-%    文字→公式 / 公式→公式 / 公式→文字 ≈ 20pt。量法见 docs/WRITING_QUALITY.md。
+%    文字→公式 / 公式→公式 / 公式→文字 ≈ 20pt。量法见 skills/_references/writing_craft.md。
 \AtBeginDocument{%
   \setlength{\abovedisplayskip}{12pt}%
   \setlength{\belowdisplayskip}{14pt}%

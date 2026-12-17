@@ -48,4 +48,5 @@
 ## 参考
 
 - 公共纪律：`skills/_references/stage_discipline.md`
+- 写作规范：`skills/_references/writing_craft.md`
 - 知识库方法与避坑卡片：`knowledge/methods/`、`knowledge/pitfalls/`

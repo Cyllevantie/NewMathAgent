@@ -48,7 +48,7 @@
 % 附录 —— 本宏用在两个工程里，两个工程的用法不同：
 %
 %   ① 正文工程（`paper/`）：正文的最后一页，放支撑材料文件清单表。
-%      `\appendixAcn[支撑材料清单]{A1_materials}`，由 9Paper-writing 收尾（「工作流」步骤 7）生成该节。
+%      `\appendixAcn[支撑材料清单]{A1_materials}`，由 U5 收尾（「工作流」步骤 7）生成该节。
 %   ② 附录工程（`paper_appendix/`）：整份就是附录 A（补充推导 / 补充图表 / 补充结果），
 %      直接 `\input{sections/A_appendix}`，章节用 `\subsection*{A.x}`，独立编译成 附录A.pdf。
 %
@@ -97,7 +97,7 @@
 % 格内两行：第一行与同行各格同基线（靠 [t]）。**不许直接写嵌套 tabular**——
 % 不带位置参数的嵌套 tabular 在行的基线上竖直居中，同行数据会落在两行中间
 % （表 6 偏 8.58pt、表 7 偏 8.58pt，正常行距 18.x pt ⇒ 表现为「那排数字不对齐」）。
-% 由 lib/web/check_skeleton.py 的 _nested_cell_problems 机械拦。
+% 由 lib/validators/check_skeleton.py 的 _nested_cell_problems 机械拦。
 \newcommand{\twolinecell}[2]{\begin{tabular}[t]{@{}c@{}}#1\\#2\end{tabular}}
 
 % 插图：#1 可选宽度（默认整栏）#2 图文件名 #3 图题 #4 标签
