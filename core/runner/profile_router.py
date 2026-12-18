@@ -405,6 +405,7 @@ def resolve_unit_route(
     shadow_dir: str = "",
     pin_anchors_file: str = "",
     builtin_path: Path | None = None,
+    effort_override: str = "",
 ) -> ResolvedUnitRoute:
     """Build the complete runtime provider, effort, window, and compaction route for a unit."""
     provider = effective_slot_provider(profile, unit)
@@ -416,7 +417,21 @@ def resolve_unit_route(
     )
     effort_table = resolve_effort_table(profile, builtin_path=builtin_path)
     role_key = f"{unit}:{role}"
-    effort = effort_table.get(role_key, effort_table[unit])
+    if effort_override:
+        # A read-only reviewer that exhausted its output budget on reasoning may be retried
+        # at a lower effort without touching the configured role profile.
+        eff_raw, mapped, note = pick_reasoning_level(caps.supported_levels, effort_override)
+        effort = EffortResolution(
+            target=role_key,
+            recommended=RECOMMENDED_EFFORT_BY_ROLE.get(role_key, "medium"),
+            configured=effort_override,
+            effective=_normalize_effort_literal(eff_raw),
+            supported_levels=list(caps.supported_levels),
+            mapped=mapped,
+            note=note,
+        )
+    else:
+        effort = effort_table.get(role_key, effort_table[unit])
 
     physical_window, hard_threshold = resolve_context_limits(profile.context_window_preset, provider, caps)
 

@@ -20,14 +20,14 @@ MILESTONE_TAGS = frozenset({
 })
 
 
-def stage_log_window(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Match the client's 1,000-row window without evicting a stage's setup in a busy run."""
-    if len(rows) <= 1000:
+def stage_log_window(rows: list[dict[str, Any]], limit: int = 1000) -> list[dict[str, Any]]:
+    """Bound a stage's rolling history while protecting its setup milestones (0 = no limit)."""
+    if limit <= 0 or len(rows) <= limit:
         return rows
     protected = {row["seq"] for row in rows if row.get("milestone")}
     if len(protected) > 64:
         protected = set(sorted(protected)[-64:])
-    drop = len(rows) - 1000
+    drop = len(rows) - limit
     kept = []
     for row in rows:
         if drop and row["seq"] not in protected:

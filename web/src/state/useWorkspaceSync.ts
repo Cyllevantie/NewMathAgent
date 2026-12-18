@@ -28,19 +28,14 @@ import { mergeAtlasTemplates } from "../data/atlasCatalog";
 import { STAGES } from "../data/constants";
 import { createSeedWorks } from "../data/seedWorks";
 import { fmtLocalClock, nowHms } from "../lib/format";
-import type { AtlasTemplate, ConfirmCountdownState, StageId, StageLogEntry, WorkItem } from "../types/studio";
+import type { AtlasTemplate, ConfirmCountdownState, StageId, StageLogEntry, ThoughtEntry, WorkItem } from "../types/studio";
 import { repopConfirmOnWork } from "./workActions";
 
-// Mirror stage_log_window on the server, including on live-only updates.
+// Keep the full stage history: the server can return every persisted line with full=1.
+const STAGE_LOG_CLIENT_LIMIT = 50000;
 function stageLogWindow(rows: StageLogEntry[]): StageLogEntry[] {
-  if (rows.length <= 1000) return rows;
-  const protectedRows = new Set(rows.filter(row => row.milestone).slice(-64));
-  let drop = rows.length - 1000;
-  return rows.filter(row => {
-    if (!drop || protectedRows.has(row)) return true;
-    drop--;
-    return false;
-  });
+  if (rows.length <= STAGE_LOG_CLIENT_LIMIT) return rows;
+  return rows.slice(-STAGE_LOG_CLIENT_LIMIT);
 }
 
 export function mergeStageLogs(
@@ -413,7 +408,7 @@ export function useWorkspaceSync({
         fetchCacheTelemetry(projectId),
         fetchWorkspaceStatus(projectId),
         fetchDiscussionHistory(projectId, 200),
-        fetchWorkspaceLogs(projectId, 2000),
+        fetchWorkspaceLogs(projectId, 200000, 0, true),
         fetchWorkspaceDocuments(projectId),
         fetchWorkspaceRevisions(projectId),
       ]);
@@ -442,12 +437,20 @@ export function useWorkspaceSync({
         prev.map((item) => {
           if (item.id !== projectId) return item;
           const preservedStageLogs = mergeStageLogs(item.stageLogs, logRes.status === "fulfilled" ? logRes.value.by_unit : undefined);
+          /* Keep client-captured thinking chains when history hydration rebuilds the list. */
+          const preservedProcess = new Map<string, ThoughtEntry[]>();
+          for (const m of item.messages) {
+            if (m.type === "agent" && m.process?.length) preservedProcess.set(m.text, m.process);
+          }
+          const mergedMessages = hydrated.messages.map((m) =>
+            m.type === "agent" && preservedProcess.has(m.text) ? { ...m, process: preservedProcess.get(m.text) } : m,
+          );
           return {
             ...hydrated,
             stageLogs: preservedStageLogs,
             messages: histRes.status === "rejected"
               ? [...hydrated.messages, ...item.messages.filter((m) => m.type !== "steps" && m.type !== "confirm")]
-              : hydrated.messages,
+              : mergedMessages,
             cache: telRes.status === "rejected" ? item.cache : hydrated.cache,
             tokens: telRes.status === "rejected" ? item.tokens : hydrated.tokens,
             unitStates: statusRes.status === "fulfilled" ? hydrated.unitStates : item.unitStates,
@@ -555,10 +558,10 @@ export function useWorkspaceSync({
         const seq = refreshSeqRef.current.get(w.id);
         const afterSeq = logSeqRef.current.get(w.id) || 0;
         const changedLogs = async () => {
-          const delta = await fetchWorkspaceLogs(w.id, 2000, afterSeq);
+          const delta = await fetchWorkspaceLogs(w.id, 200000, afterSeq, true);
           // A truncated/replaced log or a telemetry-only workspace may need a fresh snapshot.
           if (afterSeq && delta.next_seq <= afterSeq) {
-            return { data: await fetchWorkspaceLogs(w.id, 2000), cursor: 0 };
+            return { data: await fetchWorkspaceLogs(w.id, 200000, 0, true), cursor: 0 };
           }
           return { data: delta, cursor: afterSeq };
         };

@@ -15,6 +15,7 @@ from typing import Any, Callable, Literal
 from pydantic import BaseModel, Field
 
 from core.context.digest import load_unit_digest
+from core.context.live_thinking import LiveThinkingStore
 from core.context.pin_anchors import bind_turn_anchors, build_pin_anchors
 from core.context.telemetry import TelemetryStore
 from core.contracts.app_paths import AppPaths
@@ -22,6 +23,7 @@ from core.contracts.schemas import ModelProfile, UnitId, utc_now_iso
 from core.orchestrator.dep_graph import DepGraphManager
 from core.orchestrator.ledger import UnitLedger
 from core.orchestrator.session_registry import SessionRegistry
+from core.runner.rollout_activity import collect_rollout_activity, prime_rollout_offsets
 from core.runner.profile_router import ResolvedUnitRoute, resolve_discussion_route
 from core.runner.provider_credentials import resolve_route_credential
 from core.runner.zcode_runner import (
@@ -136,6 +138,7 @@ class DiscussionTurnReply(BaseModel):
     effort: str = "medium"
     proposal: ChangeProposal | None = None
     direct_patch: dict[str, Any] | None = None
+    thinking: list[dict[str, Any]] = Field(default_factory=list)
     error: str = ""
 
 
@@ -584,6 +587,8 @@ class DiscussionSubAgent:
             is_running=is_running,
             include_full_preamble=not reused,
         )
+        activity_offsets = prime_rollout_offsets(home_dir, session_id=resume_session_id or "")
+        live_key = LiveThinkingStore.key(self.project_id, "chat")
 
         if self._turn_executor is not None:
             turn = self._turn_executor(
@@ -600,13 +605,41 @@ class DiscussionSubAgent:
             )
         else:
             assert runner is not None
-            on_event = self.telemetry.make_stream_callback(
+            telemetry_cb = self.telemetry.make_stream_callback(
                 unit=current_unit,
                 role="discussion",
                 model_id=route.provider.model_id,
                 hard_threshold=route.hard_threshold,
                 physical_window=route.physical_window,
             )
+            live_key = LiveThinkingStore.key(self.project_id, "chat")
+
+            def on_event(ev: Any) -> None:
+                """Record telemetry and mirror reasoning into the live chat buffer in the same pass."""
+                kind = getattr(ev, "kind", "")
+                if kind == "thinking_start":
+                    LiveThinkingStore.begin(live_key)
+                elif kind == "thinking_delta":
+                    LiveThinkingStore.delta(live_key, str(getattr(ev, "text", "") or ""))
+                elif kind == "thinking_end":
+                    LiveThinkingStore.end_reasoning(live_key)
+                elif kind == "thinking":
+                    LiveThinkingStore.block(live_key, str(getattr(ev, "text", "") or ""))
+                elif kind == "tool_detail":
+                    raw = getattr(ev, "raw", {}) or {}
+                    LiveThinkingStore.tool(
+                        live_key,
+                        str(getattr(ev, "tool_name", "") or "tool"),
+                        str(raw.get("arguments") or ""),
+                    )
+                elif kind == "tool":
+                    LiveThinkingStore.tool(live_key, str(getattr(ev, "tool_name", "") or "tool"))
+                elif kind == "model_request_started":
+                    LiveThinkingStore.request_started(live_key)
+                elif kind == "model_step":
+                    LiveThinkingStore.step_done(live_key)
+                telemetry_cb(ev)
+
             if resume_session_id:
                 turn = runner.resume_turn(
                     session_id=resume_session_id,
@@ -637,7 +670,27 @@ class DiscussionSubAgent:
                     on_process_exit=on_process_exit,
                 )
 
+        # The live buffer stops here; the reply carries the persisted thinking blocks from the rollout.
+        LiveThinkingStore.finish(live_key)
+
         failed = turn.failed or turn.timed_out or turn.cancelled or turn.exit_code != 0
+        thinking: list[dict[str, Any]] = []
+        for activity in collect_rollout_activity(
+            home_dir, session_id=turn.session_id, offsets=activity_offsets,
+        ):
+            if activity.kind == "thinking" and activity.text:
+                thinking.append({"ts": activity.ts, "kind": "thinking", "text": activity.text})
+            elif activity.kind == "tool_detail" and activity.tool:
+                thinking.append(
+                    {
+                        "ts": activity.ts,
+                        "kind": "tool",
+                        "text": f"调用工具 {activity.tool}",
+                        "tool": activity.tool,
+                        "arguments": activity.arguments,
+                    }
+                )
+        thinking = thinking[-200:]
         envelope = _extract_structured_envelope(turn.response_text) if not failed else None
         action: Literal["discuss", "direct_local_patch", "confirm_proposal"] = "discuss"
         reply_text = turn.response_text.strip()
@@ -693,6 +746,7 @@ class DiscussionSubAgent:
                 "effort": epoch.effort,
                 "proposal": proposal.model_dump(mode="json") if proposal else None,
                 "direct_patch": direct_patch,
+                "thinking": thinking,
             }
         )
 
@@ -719,6 +773,7 @@ class DiscussionSubAgent:
             effort=epoch.effort,
             proposal=proposal,
             direct_patch=direct_patch,
+            thinking=thinking,
             error=turn.error_message if failed else "",
         )
 

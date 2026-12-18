@@ -24,6 +24,7 @@ def get_cache_telemetry(
     store = TelemetryStore(ws.telemetry_steps_jsonl, project_id=project_id)
     steps = store.read_all()
     panel = build_cache_panel_payload(steps, project_id=project_id, unit_filter=unit)
+    panel["generation_speed"] = store.generation_speed(unit or "")
     if summary_only:
         panel.pop("tier3_steps", None)
     return panel

@@ -413,6 +413,13 @@ export function chatHistoryToMessages(
       const ok = entry.ok !== false;
       const text = ok ? entry.reply || "" : entry.error || entry.reply || "讨论子代理处理失败。";
       if (text) {
+        const process = (entry.thinking || []).map((t) => ({
+          ts: t.ts ? fmtLocalClock(t.ts) : undefined,
+          text: t.kind === "tool" ? `调用工具 ${t.tool || ""}` : t.text,
+          kind: (t.kind === "tool" ? "tool" : "thinking") as "tool" | "thinking",
+          detail: t.kind === "tool" ? t.arguments || "" : t.text,
+          tool: t.tool,
+        }));
         messages.push({
           type: "agent",
           text,
@@ -422,6 +429,7 @@ export function chatHistoryToMessages(
           baseSource: entry.base_source,
           action: entry.action,
           isError: !ok,
+          process: process.length ? process : undefined,
         });
       }
       if (entry.proposal && entry.proposal.proposal_id) {
@@ -842,8 +850,19 @@ export function telemetryToWorkMetrics(
       cached: cachedTokens,
       output: outputTokens,
       stages: tokenStages,
-      tps: typeof t1?.latest_output_tps === "number" ? t1.latest_output_tps : 0,
-      avgTps: typeof t1?.avg_output_tps === "number" ? t1.avg_output_tps : 0,
+      /* Prefer provider-reported request duration; the legacy estimate used inter-step wall time. */
+      tps:
+        typeof telemetry?.generation_speed?.latest_tps === "number" && telemetry.generation_speed.latest_tps > 0
+          ? telemetry.generation_speed.latest_tps
+          : typeof t1?.latest_output_tps === "number"
+            ? t1.latest_output_tps
+            : 0,
+      avgTps:
+        typeof telemetry?.generation_speed?.avg_tps === "number" && telemetry.generation_speed.avg_tps > 0
+          ? telemetry.generation_speed.avg_tps
+          : typeof t1?.avg_output_tps === "number"
+            ? t1.avg_output_tps
+            : 0,
     },
   };
 }

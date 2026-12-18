@@ -217,9 +217,25 @@ def parse_stream_event(obj: dict[str, Any]) -> ParsedStreamEvent | None:
         return None
 
     if raw_type == "model.streaming":
-        if payload.get("kind") in (None, "text", "text_delta") and isinstance(payload.get("delta"), str):
+        payload_kind = payload.get("kind")
+        if payload_kind in (None, "text", "text_delta") and isinstance(payload.get("delta"), str):
             return ParsedStreamEvent(
                 kind="text_delta", raw_type=raw_type, session_id=session_id, text=payload["delta"], raw=obj
+            )
+        if payload_kind in ("reasoning_start", "reasoning_delta", "reasoning_end"):
+            delta = payload.get("delta")
+            if payload_kind == "reasoning_delta" and not (isinstance(delta, str) and delta):
+                return None
+            return ParsedStreamEvent(
+                kind={
+                    "reasoning_start": "thinking_start",
+                    "reasoning_delta": "thinking_delta",
+                    "reasoning_end": "thinking_end",
+                }[payload_kind],
+                raw_type=raw_type,
+                session_id=session_id,
+                text=delta if isinstance(delta, str) else "",
+                raw=obj,
             )
         return None
 

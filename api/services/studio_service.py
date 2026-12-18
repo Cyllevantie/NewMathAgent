@@ -551,7 +551,14 @@ def reveal_location(
     }
 
 
-def read_workspace_logs(project_id: str, ws: WorkspacePaths, *, after_seq: int = 0, limit: int = 400) -> dict[str, Any]:
+def read_workspace_logs(
+    project_id: str,
+    ws: WorkspacePaths,
+    *,
+    after_seq: int = 0,
+    limit: int = 400,
+    full: bool = False,
+) -> dict[str, Any]:
     """Return structured execution logs from run.log.jsonl (or telemetry fallback), grouped by stage U1..U5."""
     store = RunLogStore(ws.run_log_jsonl)
     entries, next_seq = store.read(after_seq=after_seq, limit=0)
@@ -597,8 +604,8 @@ def read_workspace_logs(project_id: str, ws: WorkspacePaths, *, after_seq: int =
         by_unit[u].append({"ts": ts_raw, "text": str(e.get("message") or ""), "seq": int(e.get("seq", 0)),
                            "tag": tag, "level": str(e.get("level") or "info"), "milestone": tag in MILESTONE_TAGS})
     for u in by_unit:
-        by_unit[u] = stage_log_window(by_unit[u])
-    if limit > 0 and len(entries) > limit:
+        by_unit[u] = stage_log_window(by_unit[u], limit=0 if full else 1000)
+    if not full and limit > 0 and len(entries) > limit:
         entries = entries[-limit:]
     return {"project_id": project_id, "entries": entries, "by_unit": by_unit, "next_seq": next_seq}
 
@@ -761,7 +768,7 @@ def update_output_dir_payload(
     sync_now: bool,
 ) -> dict[str, Any]:
     """Update a workspace deliverable mirror folder and optionally synchronize immediately."""
-    from core.workspace.manager import validate_output_dir
+    from core.workspace.manager import is_workspace_self_mirror, validate_output_dir
 
     try:
         cleaned = validate_output_dir(output_dir)
@@ -770,7 +777,7 @@ def update_output_dir_payload(
     synced_to = ""
     mirror_ok = True
     mirror_error = ""
-    if sync_now and cleaned:
+    if sync_now and cleaned and not is_workspace_self_mirror(ws, cleaned):
         try:
             synced_to = str(mirror_deliverables_to_output_dir(ws, cleaned))
         except (ValueError, OSError) as exc:

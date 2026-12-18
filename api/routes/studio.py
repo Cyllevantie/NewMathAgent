@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import mimetypes
+import queue
 from typing import Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from api.deps import app_paths, require_workspace, workspace_manager
@@ -30,6 +32,7 @@ from api.services.studio_service import (
     update_output_dir_payload,
 )
 from core.contracts.schemas import AppSettings
+from core.context.live_thinking import LiveThinkingStore
 
 router = APIRouter(tags=["studio"])
 
@@ -87,11 +90,12 @@ def get_workspace_logs(
     project_id: str,
     request: Request,
     after_seq: int = Query(default=0, ge=0),
-    limit: int = Query(default=400, ge=1, le=2000),
+    limit: int = Query(default=400, ge=1, le=200000),
+    full: bool = Query(default=False),
 ) -> dict[str, Any]:
     """Return structured execution logs persisted in run.log.jsonl, grouped by stage U1..U5."""
     _, ws, _ = require_workspace(request, project_id)
-    return read_workspace_logs(project_id, ws, after_seq=after_seq, limit=limit)
+    return read_workspace_logs(project_id, ws, after_seq=after_seq, limit=limit, full=full)
 
 
 @router.get("/api/workspaces/{project_id}/versions")
@@ -209,4 +213,49 @@ def update_workspace_output_dir(
         project_id,
         output_dir=body.output_dir,
         sync_now=body.sync_now,
+    )
+
+
+@router.get("/api/workspaces/{project_id}/live-thinking")
+def get_workspace_live_thinking(
+    project_id: str,
+    request: Request,
+    channel: str = Query(default="primary", max_length=32),
+) -> dict[str, Any]:
+    """Return the in-memory reasoning stream for a running chat turn or stage (never persisted)."""
+    require_workspace(request, project_id)
+    safe_channel = channel if channel.replace("_", "").replace("-", "").isalnum() else "primary"
+    return LiveThinkingStore.snapshot(LiveThinkingStore.key(project_id, safe_channel))
+
+
+@router.get("/api/workspaces/{project_id}/live-thinking/stream")
+def stream_workspace_live_thinking(
+    project_id: str,
+    request: Request,
+    channel: str = Query(default="primary", max_length=32),
+) -> StreamingResponse:
+    """Push reasoning snapshots as they arrive (SSE) so the UI can render deltas without polling."""
+    require_workspace(request, project_id)
+    safe_channel = channel if channel.replace("_", "").replace("-", "").isalnum() else "primary"
+    key = LiveThinkingStore.key(project_id, safe_channel)
+
+    def _events():
+        listener = LiveThinkingStore.subscribe(key)
+        try:
+            yield f"data: {json.dumps(LiveThinkingStore.snapshot(key), ensure_ascii=False)}\n\n"
+            while True:
+                try:
+                    snapshot = listener.get(timeout=15.0)
+                except queue.Empty:
+                    # Keep proxies and the browser from considering the stream idle.
+                    yield ": keepalive\n\n"
+                    continue
+                yield f"data: {json.dumps(snapshot, ensure_ascii=False)}\n\n"
+        finally:
+            LiveThinkingStore.unsubscribe(key, listener)
+
+    return StreamingResponse(
+        _events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
     )

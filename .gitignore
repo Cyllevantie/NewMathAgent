@@ -8,6 +8,11 @@ config/app_settings.json
 workspaces/*
 !workspaces/.gitkeep
 logs/
+# Stray root-level runtime dirs and monitor/capture archives stay local
+/work/
+/.workspace/
+/.nma_monitor/
+/NMA_*.zip
 
 # Python artifacts
 __pycache__/

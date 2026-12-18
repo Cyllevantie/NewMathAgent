@@ -13,6 +13,7 @@ from typing import Any, Callable, Iterable
 
 from core.context.digest import build_unit_digest, load_unit_digest, save_unit_digest
 from core.context.handoff import build_handoff_packet, save_handoff_packet
+from core.context.live_thinking import LiveThinkingStore
 from core.context.pin_anchors import bind_turn_anchors, refresh_pin_anchors
 from core.context.prompt_builder import assemble_unit_prompt
 from core.context.run_log import RunLogStore, format_stream_event_for_log
@@ -59,7 +60,7 @@ from core.runner.provider_credentials import (
 from core.runner.task_registry import TaskRegistry, terminate_pid_tree
 from core.runner.zcode_runner import TurnResult, ZCodeRunner
 from core.workspace.citation_versions import accept_intake_version
-from core.workspace.manager import mirror_deliverables_to_output_dir
+from core.workspace.manager import is_workspace_self_mirror, mirror_deliverables_to_output_dir
 from core.workspace.paths import WorkspacePaths
 from lib.delivery import checks as delivery_checks
 from lib.delivery import core as delivery_core
@@ -76,6 +77,23 @@ _SKILL_DIR_BY_UNIT: dict[UnitId, str] = {
     "U5": "u5_write",
 }
 EventPublisher = Callable[[str, str, dict[str, Any]], None]
+
+
+def is_transient_model_failure(turn: TurnResult) -> bool:
+    """A mid-stream provider/connection failure keeps the session resumable; retry it once."""
+    if (not turn.failed or turn.cancelled or turn.timed_out or turn.tool_blocked
+            or turn.repeated_tool_loop or not turn.session_id):
+        return False
+    message = turn.error_message.strip().lower()
+    return message == "model request failed." or "connection lost mid-reply" in message
+
+
+def resume_after_disconnect_prompt(unit: str) -> str:
+    """Continuation prompt for a session whose upstream stream was cut mid-reply."""
+    return (
+        f"{unit} 续跑：上一回合因上游连接中断而中止。已写入的文件和成功的工具调用继续有效。"
+        "先核对当前产物和未完成步骤，从未完成处继续；不要重复已成功的工具调用，也不要重新开始整个阶段。"
+    )
 
 
 class OrchestratorEngine:
@@ -137,6 +155,45 @@ class OrchestratorEngine:
         )
 
     def _judge_progress(self, unit: str, role: str, track: str, event: Any) -> None:
+        live_key = f"{self.project_id}:{unit}"
+        if event.kind == "thinking_start":
+            LiveThinkingStore.begin(live_key)
+            return
+        if event.kind == "thinking_delta":
+            LiveThinkingStore.delta(live_key, str(getattr(event, "text", "") or ""))
+            return
+        if event.kind == "thinking_end":
+            LiveThinkingStore.end_reasoning(live_key)
+            return
+        if event.kind == "model_request_started":
+            LiveThinkingStore.request_started(live_key)
+        if event.kind == "model_timing":
+            raw = getattr(event, "raw", {}) or {}
+            try:
+                self.telemetry.record_timing(
+                    unit=unit,
+                    role=f"{role}/{track}",
+                    session_id=getattr(event, "session_id", ""),
+                    output_tokens=int(raw.get("output_tokens") or 0),
+                    duration_ms=int(raw.get("duration_ms") or 0),
+                    tps=float(raw.get("tps") or 0.0),
+                )
+            except OSError:
+                logger.warning("Cannot record judge provider timing for %s", unit, exc_info=True)
+            return
+        if event.kind == "thinking":
+            text = str(getattr(event, "text", "") or "").strip()
+            if text:
+                LiveThinkingStore.block(live_key, text)
+                self._log(unit, "think", f"[{role}/{track}] {text}")
+            return
+        if event.kind == "tool_detail":
+            raw = getattr(event, "raw", {}) or {}
+            args = str(raw.get("arguments") or "").strip()
+            LiveThinkingStore.tool(live_key, str(getattr(event, "tool_name", "") or ""), args)
+            if args:
+                self._log(unit, "tool_detail", f"[{role}/{track}] 工具参数 · {getattr(event, 'tool_name', '')} {args}")
+            return
         if event.kind not in ("model_step", "compact", "compact_failed", "heartbeat", "turn_failed", "tool",
                               "model_retry_scheduled", "model_stream_stalled", "judge_retry"):
             return
@@ -381,17 +438,24 @@ class OrchestratorEngine:
             raise ValueError(str(exc)) from exc
         formula_review = role_key == "U5:formula_review"
         if self._turn_executor is not None:
-            turn = self._turn_executor(
-                prompt=prompt,
-                route=route,
-                unit=unit,
-                role_key=role_key or "primary",
-                agent_id=agent_id,
-                resume_session_id=resume_session_id,
-                read_only=formula_review,
-                **({"track_name": "formula_review"} if formula_review else {}),
-                api_key=route_key,
-            )
+            def run_exec(*, resume_id: str, delta: str) -> TurnResult:
+                return self._turn_executor(
+                    prompt=delta,
+                    route=route,
+                    unit=unit,
+                    role_key=role_key or "primary",
+                    agent_id=agent_id,
+                    resume_session_id=resume_id,
+                    read_only=formula_review,
+                    **({"track_name": "formula_review"} if formula_review else {}),
+                    api_key=route_key,
+                )
+            turn = run_exec(resume_id=resume_session_id, delta=prompt)
+            if is_transient_model_failure(turn) and not self.is_cancelled():
+                self._log(unit, "turn_retry", "上游连接中断，保留会话续跑一次。", "warn")
+                turn = run_exec(
+                    resume_id=turn.session_id, delta=resume_after_disconnect_prompt(unit),
+                )
         else:
             runner = self.runner
             assert runner is not None
@@ -434,10 +498,56 @@ class OrchestratorEngine:
 
             def on_event(ev: Any) -> None:
                 nonlocal last_step_ts
-                if getattr(ev, "kind", "") == "model_step" and getattr(ev, "usage", None):
+                kind = getattr(ev, "kind", "")
+                live_key = f"{self.project_id}:{unit}"
+                if kind == "thinking_start":
+                    LiveThinkingStore.begin(live_key)
+                    return
+                if kind == "thinking_delta":
+                    LiveThinkingStore.delta(live_key, str(getattr(ev, "text", "") or ""))
+                    return
+                if kind == "thinking_end":
+                    LiveThinkingStore.end_reasoning(live_key)
+                    return
+                if kind == "model_request_started":
+                    LiveThinkingStore.request_started(live_key)
+                elif kind == "tool":
+                    LiveThinkingStore.tool(live_key, str(getattr(ev, "tool_name", "") or ""))
+                elif kind in ("turn_completed", "turn_failed"):
+                    LiveThinkingStore.finish(live_key)
+                if kind == "model_step" and getattr(ev, "usage", None):
                     now_ts = time.monotonic()
                     ev.elapsed_s = max(0.001, now_ts - last_step_ts)
                     last_step_ts = now_ts
+                    LiveThinkingStore.step_done(live_key)
+                if kind == "model_timing":
+                    raw = getattr(ev, "raw", {}) or {}
+                    try:
+                        self.telemetry.record_timing(
+                            unit=unit,
+                            role=role_key or "primary",
+                            session_id=getattr(ev, "session_id", ""),
+                            output_tokens=int(raw.get("output_tokens") or 0),
+                            duration_ms=int(raw.get("duration_ms") or 0),
+                            tps=float(raw.get("tps") or 0.0),
+                        )
+                    except OSError:
+                        logger.warning("Cannot record provider timing for %s", unit, exc_info=True)
+                    return
+                if kind == "thinking":
+                    text = str(getattr(ev, "text", "") or "").strip()
+                    if text:
+                        LiveThinkingStore.block(live_key, text)
+                        self._log(unit, "think", f"[{role_key or 'primary'}] {text}")
+                    return
+                if kind == "tool_detail":
+                    tool = str(getattr(ev, "tool_name", "") or "tool")
+                    raw = getattr(ev, "raw", {}) or {}
+                    args = str(raw.get("arguments") or "").strip()
+                    LiveThinkingStore.tool(live_key, tool, args)
+                    if args:
+                        self._log(unit, "tool_detail", f"[{role_key or 'primary'}] 工具参数 · {tool} {args}")
+                    return
                 telemetry_cb(ev)
                 if progress is not None:
                     progress.observe(ev)
@@ -445,24 +555,24 @@ class OrchestratorEngine:
                 if formatted is not None:
                     lvl, tag, msg = formatted
                     self._log(unit, tag, msg, lvl)
-            if resume_session_id and resume_home_dir is not None:
-                turn = runner.resume_turn(
-                    session_id=resume_session_id,
-                    home_dir=resume_home_dir,
-                    delta_prompt=prompt,
-                    work_dir=self.ws.work_dir,
-                    route=route,
-                    api_key=route_key,
-                    mcp_servers=mcp_servers,
-                    proxy=self.profile.proxy,
-                    on_event=on_event,
-                    cancel_event=self.cancel_event,
-                    on_process_start=self._register_child_pid,
-                    on_process_exit=self._unregister_child_pid,
-                )
-            else:
-                turn = runner.run_turn(
-                    prompt=prompt,
+            def run_once(*, resume_id: str, resume_home: Path | None, delta: str) -> TurnResult:
+                if resume_id and resume_home is not None:
+                    return runner.resume_turn(
+                        session_id=resume_id,
+                        home_dir=resume_home,
+                        delta_prompt=delta,
+                        work_dir=self.ws.work_dir,
+                        route=route,
+                        api_key=route_key,
+                        mcp_servers=mcp_servers,
+                        proxy=self.profile.proxy,
+                        on_event=on_event,
+                        cancel_event=self.cancel_event,
+                        on_process_start=self._register_child_pid,
+                        on_process_exit=self._unregister_child_pid,
+                    )
+                return runner.run_turn(
+                    prompt=delta,
                     **({"disallowed_tools": (*READ_ONLY_DISALLOWED_TOOLS, "mcp_nma_U5_compile_tex",
                                             "mcp_nma_U5_register_citation")} if formula_review else {}),
                     work_dir=self.ws.work_dir,
@@ -474,6 +584,16 @@ class OrchestratorEngine:
                     cancel_event=self.cancel_event,
                     on_process_start=self._register_child_pid,
                     on_process_exit=self._unregister_child_pid,
+                )
+
+            turn = run_once(
+                resume_id=resume_session_id, resume_home=resume_home_dir, delta=prompt,
+            )
+            if is_transient_model_failure(turn) and not self.is_cancelled():
+                self._log(unit, "turn_retry", "上游连接中断，保留会话续跑一次。", "warn")
+                turn = run_once(
+                    resume_id=turn.session_id, resume_home=turn.home_dir,
+                    delta=resume_after_disconnect_prompt(unit),
                 )
 
             if isinstance(progress, U1Progress):
@@ -672,7 +792,13 @@ class OrchestratorEngine:
             raise
         except (ValueError, OSError) as exc:
             logger.exception("Deliverable packaging failed for project %s", self.project_id)
-            payload = {"ok": False, "error": str(exc), "ai_statement_mode": ai_mode}
+            error = str(exc)
+            if getattr(exc, "winerror", None) == 5 or "WinError 5" in error:
+                error += (
+                    "（产物目录被其他程序占用：请关闭停在 产物/ 的文件资源管理器窗口或 PDF 预览，然后点击“继续推进”重试；"
+                    "已通过的内容不会重算。）"
+                )
+            payload = {"ok": False, "error": error, "ai_statement_mode": ai_mode}
             self._emit("deliverables_packaged", payload)
             return payload
 
@@ -753,7 +879,7 @@ class OrchestratorEngine:
         if self.ws.project_json.is_file():
             try:
                 meta = ProjectMeta.model_validate_json(self.ws.project_json.read_text(encoding="utf-8-sig"))
-                if meta.output_dir:
+                if meta.output_dir and not is_workspace_self_mirror(self.ws, meta.output_dir):
                     target = mirror_deliverables_to_output_dir(self.ws, meta.output_dir)
                     self._emit("deliverables_packaged", {"ok": True, "mirrored_to": str(target),
                                                         "message": "终验通过，已同步交付文件。"})

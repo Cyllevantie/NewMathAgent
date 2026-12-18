@@ -101,8 +101,10 @@ _U2_TRACKS = [
     (
         "cross_question_symbols",
         "Read-only audit of cross-question symbol consistency, time windows, units, and innovation "
-        "feasibility across U2 modeling files. Cross-check U2_DIGEST.json against models/q*.md, shared assumptions, "
-        "MODEL_DESIGN.md and MODEL_PROBES.json. Report contradictory conclusions with both locations.\n"
+        "feasibility across U2 modeling files. Cross-check work/reports/U2_DIGEST.json against "
+        "work/reports/models/q*.md, work/reports/models/shared_assumptions.md, "
+        "work/reports/models/shared_symbols.md, work/reports/MODEL_DESIGN.md and "
+        "work/reports/MODEL_PROBES.json. Report contradictory conclusions with both locations.\n"
         + _U2_SCHEMA,
     ),
 ]
@@ -320,6 +322,7 @@ class IndependentJudgeRunner:
         track_name: str,
         prompt: str,
         timeout_s: int = 3_600,
+        effort_override: str = "",
     ) -> TrackResult:
         prompt = READ_ONLY_PROMPT + prompt
         short_role = role_key.split(":", 1)[1] if ":" in role_key else role_key
@@ -334,6 +337,7 @@ class IndependentJudgeRunner:
             shadow_dir=str(self.ws.compact_shadow_dir),
             pin_anchors_file=str(self.ws.pin_anchors_json),
             builtin_path=self.app_paths.builtin_provider_config,
+            effort_override=effort_override,
         )
         route = bind_turn_anchors(route, self.ws)
         route_key = resolve_route_credential(
@@ -390,6 +394,11 @@ class IndependentJudgeRunner:
         if unit in ("U2", "U3", "U5"):
             if status == "verified_failure" and not issues:
                 return "unavailable", [], f"{track_name} 未列出可返修的问题，无法据此修改。"
+            # A FAIL whose own severity list contains only minor/advisory findings is a
+            # recommendation, not a blocking defect: blocking it burns a whole repair round
+            # (U2 round 7: 1 minor + 1 advisory FAIL forced round 8 and a wrong churn stop).
+            if status == "verified_failure" and not any(i.severity in ("blocker", "major") for i in issues):
+                return "advisory", issues, summary
             if status in ("pass", "advisory") and any(i.severity in ("blocker", "major") for i in issues):
                 return "unavailable", issues, f"{track_name} {_CONFLICT}"
         return status, issues, summary
@@ -461,9 +470,12 @@ class IndependentJudgeRunner:
 
         interrupted = threading.Event()
 
-        def run_track(name: str, prompt: str) -> TrackResult:
+        def run_track(name: str, prompt: str, effort_override: str = "") -> TrackResult:
             try:
-                return self._run_readonly_track(unit=unit, role_key=role_key, track_name=name, prompt=prompt)
+                return self._run_readonly_track(
+                    unit=unit, role_key=role_key, track_name=name, prompt=prompt,
+                    effort_override=effort_override,
+                )
             except UnitCancelledError:
                 interrupted.set()
                 return "unavailable", [], "评审中断，恢复时重新核验该轨道。"
@@ -503,9 +515,14 @@ class IndependentJudgeRunner:
                         if locations:
                             prompt += "\nIndependently resolve the previous conflicting findings: " + ", ".join(locations)[:600]
                     if self._on_progress:
-                        self._on_progress(unit, role_key, name, ParsedStreamEvent("judge_retry", "judge", text=retry_format))
+                        note = retry_format or ("降低推理强度后重试该评审轨" if request_failure else "")
+                        self._on_progress(unit, role_key, name, ParsedStreamEvent("judge_retry", "judge", text=note))
                     if not (self.cancel_event or threading.Event()).wait(2 if request_failure else 0):
-                        by_track[name] = run_track(name, prompt)
+                        # A stream that spent its whole output budget on reasoning returns an
+                        # empty reply. Retrying at a lower effort leaves room for the verdict.
+                        by_track[name] = run_track(
+                            name, prompt, effort_override="low" if request_failure else "",
+                        )
             results = [by_track[name] for name, _ in tracks]
         finally:
             guard_report = self.guard.verify_and_restore(snap, read_only=True)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from core.contracts.schemas import RepairIssue, RepairTicket
@@ -23,24 +24,42 @@ def _extract_json_block(text: str) -> dict[str, Any] | None:
     if not text or text.lstrip().startswith("["):
         return None
     decoder = json.JSONDecoder(object_pairs_hook=unique)
-    verdicts = []
-    last_obj = None
-    idx = text.find("{")
-    while idx >= 0:
-        try:
-            obj, end = decoder.raw_decode(text, idx)
-        except ValueError:
-            # Never descend into a malformed outer object or reuse a preceding example.
+
+    def scan(source: str) -> dict[str, Any] | None:
+        verdicts = []
+        last_obj = None
+        idx = source.find("{")
+        while idx >= 0:
+            try:
+                obj, end = decoder.raw_decode(source, idx)
+            except ValueError:
+                # Never descend into a malformed outer object or reuse a preceding example.
+                return None
+            last_obj = obj
+            if "status" in obj:
+                verdicts.append(obj)
+            idx = source.find("{", end)
+            if idx < 0 and source[end:].strip() not in ("", "```"):
+                return None
+        if len(verdicts) > 1 and str(last_obj.get("status", "")).strip().upper() not in ("FAIL", "VERIFIED_FAILURE"):
             return None
-        last_obj = obj
-        if "status" in obj:
-            verdicts.append(obj)
-        idx = text.find("{", end)
-        if idx < 0 and text[end:].strip() not in ("", "```"):
-            return None
-    if len(verdicts) > 1 and str(last_obj.get("status", "")).strip().upper() not in ("FAIL", "VERIFIED_FAILURE"):
-        return None
-    return last_obj
+        return last_obj
+
+    # Raw scan first: it preserves multi-object semantics (an earlier fenced PASS followed
+    # by a trailing raw FAIL must stay a failure, and duplicated positive verdicts reject).
+    found = scan(text)
+    if found is not None:
+        return found
+    # Judge prose legitimately cites TeX braces and {{SECRET_*}} placeholders, which break a
+    # raw scan from the first brace. Fall back to fenced blocks so a valid verdict still parses.
+    for match in re.finditer(r"```(?:json)?\s*(.*?)```", text, re.DOTALL | re.IGNORECASE):
+        block = match.group(1).strip()
+        if not block.startswith("{"):
+            continue
+        found = scan(block)
+        if found is not None:
+            return found
+    return None
 
 
 def _parse_track_verdict(track_name: str, turn: TurnResult) -> tuple[JudgeVerdictStatus, list[JudgeIssue], str]:

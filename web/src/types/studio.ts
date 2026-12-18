@@ -313,6 +313,14 @@ export interface ConfirmChatMessage {
   pauseReason?: string;
 }
 
+export interface ThoughtEntry {
+  ts?: string;
+  text: string;
+  kind?: "status" | "thinking" | "tool" | "step" | "compact";
+  detail?: string;
+  tool?: string;
+}
+
 export interface AgentChatMessage {
   type: "agent";
   text: string;
@@ -323,6 +331,8 @@ export interface AgentChatMessage {
   action?: "discuss" | "direct_local_patch" | "confirm_proposal";
   isError?: boolean;
   directPatchStatus?: string;
+  process?: ThoughtEntry[];
+  processLive?: boolean;
 }
 
 export interface ProposalChatMessage {

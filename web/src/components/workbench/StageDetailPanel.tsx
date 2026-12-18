@@ -139,7 +139,13 @@ export function StageDetailPanel() {
         )}
       </div>
 
-      <StageRunLog key={activeWork.id + stg} logs={logs} running={active && activeWork.status === "running"} />
+      <StageRunLog
+        key={activeWork.id + stg}
+        logs={logs}
+        running={active && activeWork.status === "running"}
+        projectId={activeWork.isDemo ? "" : activeWork.id}
+        unit={stg}
+      />
 
       {doc && (
         <article
