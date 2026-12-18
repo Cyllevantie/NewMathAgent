@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "sessions": {
+    "u1_primary": {
+      "agent_id": "u1_primary",
+      "session_id": "sess_f93a151a-a70f-4d8d-a832-b4225f7419ce",
+      "unit": "U1",
+      "role": "primary",
+      "target_artifact": "",
+      "status": "idle",
+      "context_used": 132693,
+      "hard_threshold": 447000,
+      "created_at": "2026-12-18T05:26:30.059095+00:00",
+      "updated_at": "2026-12-18T05:28:53.074786+00:00"
+    },
+    "u2_primary": {
+      "agent_id": "u2_primary",
+      "session_id": "sess_e5f74804-eaac-4a64-ad8e-66609a1b32f0",
+      "unit": "U2",
+      "role": "primary",
+      "target_artifact": "",
+      "status": "idle",
+      "context_used": 82218,
+      "hard_threshold": 447000,
+      "created_at": "2026-12-18T05:39:09.926386+00:00",
+      "updated_at": "2026-12-18T07:13:28.452360+00:00"
+    },
+    "u3_primary": {
+      "agent_id": "u3_primary",
+      "session_id": "sess_4eadd43e-26c3-4698-959d-c849bb52f13b",
+      "unit": "U3",
+      "role": "U3:robustness",
+      "target_artifact": "",
+      "status": "idle",
+      "context_used": 39549,
+      "hard_threshold": 447000,
+      "created_at": "2026-12-18T08:04:06.031871+00:00",
+      "updated_at": "2026-12-18T08:12:36.198188+00:00"
+    },
+    "u4_primary": {
+      "agent_id": "u4_primary",
+      "session_id": "sess_a9987e68-3645-4b32-99f0-0285551f0787",
+      "unit": "U4",
+      "role": "primary",
+      "target_artifact": "",
+      "status": "idle",
+      "context_used": 156831,
+      "hard_threshold": 447000,
+      "created_at": "2026-12-18T08:35:42.624005+00:00",
+      "updated_at": "2026-12-18T08:35:42.624005+00:00"
+    },
+    "u5_primary": {
+      "agent_id": "u5_primary",
+      "session_id": "sess_8657b7ab-40b0-45d4-8de1-a5cd3df49f38",
+      "unit": "U5",
+      "role": "U5:layout",
+      "target_artifact": "",
+      "status": "idle",
+      "context_used": 38025,
+      "hard_threshold": 447000,
+      "created_at": "2026-12-18T09:10:14.752089+00:00",
+      "updated_at": "2026-12-18T09:59:59.647595+00:00"
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "kind": "custom",
+  "script": "code/validate_results.py",
+  "timeout_seconds": 120,
+  "inputs": [
+    "results/preprocessed.json",
+    "results/q1.json",
+    "results/q2.json",
+    "results/q3.json",
+    "results/q1.checkpoint.jsonl",
+    "results/q2.checkpoint.jsonl",
+    "results/q3.checkpoint.jsonl",
+    "results/knife_edge.json",
+    "code/preprocess.py",
+    "code/shared_core.py",
+    "code/problem_1.py",
+    "code/problem_2.py",
+    "code/problem_3.py",
+    "code/knife_edge.py",
+    "code/validate_results.py",
+    "reports/CONSTRAINT_AUDIT.json",
+    "reports/KNIFE_EDGE_SCREEN.json"
+  ],
+  "checks_required": [
+    "demand_balance_q1",
+    "demand_balance_q2",
+    "feasibility_q1",
+    "feasibility_q2",
+    "distance_consistency_q1",
+    "distance_consistency_q2",
+    "q2_nesting_cost",
+    "q3_event_feasibility",
+    "q3_in_transit_nonneg",
+    "preprocessed_internal_consistency"
+  ]
+}

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="katex/katex.min.css" />
+<link rel="stylesheet" href="themes.css" />
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<style>@page { size: 160mm 78mm; margin: 0; }</style>
+</head>
+<body data-palette="blue">
+  <div class="canvas">
+    <div class="title-bar">
+      <span>动态事件驱动的滚动重规划流程</span>
+      <span class="subtitle">Event-Triggered Rolling Replanning</span>
+    </div>
+    <div class="row" style="align-items:stretch;">
+      <div class="col" style="flex:0.92;">
+        <div class="node">
+          <div class="node-title">事件监测 $t_e=10.5\,\mathrm{h}$</div>
+          <div class="node-body">订单取消、新订单、改址、时间窗变更四类事件</div>
+        </div>
+        <div class="node">
+          <div class="node-title">车辆状态冻结</div>
+          <div class="node-body">已服务前缀保留；在途剩余 5.88 km 计入里程</div>
+        </div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node highlight" style="flex:1.38;">
+        <div class="node-title">待服务集切分与精确重排</div>
+        <div class="node-body">在途不可撤回，待服务点按插入代价重新定序：</div>
+        <div class="math-chip">$\mathcal{W}=\mathcal{P}\setminus \mathcal{S}_{done}$</div>
+        <div class="node-body" style="margin-top:1.4mm;">最小化重排成本，同时校核禁行、时间窗与作业时段</div>
+        <div class="math-chip">$\pi'=\arg\min_{\pi} Z(\pi\mid\mathcal{E}_t)$</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="col" style="flex:0.92;">
+        <div class="node">
+          <div class="node-title">方案输出</div>
+          <div class="node-body">新访问序列、节省额与服务完成率</div>
+        </div>
+        <div class="node side">
+          <div class="node-title">滚动推进</div>
+          <div class="node-body">更新车辆位置与待服务集，等待下一事件</div>
+        </div>
+      </div>
+    </div>
+    <div class="feedback-strip">&#8634; 反馈闭环：重排结果写回路径执行层，约束违例非零时回退并重算插入代价</div>
+    <div class="footer-note">注：事件时点、在途里程与四类事件结果均取自冻结结果，口径与正文一致。</div>
+  </div>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$", right: "$", display: false}
+        ],
+        output: "html",
+        throwOnError: false
+      });
+    }
+  </script>
+</body>
+</html>

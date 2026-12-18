@@ -1,0 +1,115 @@
+\subsection{问题一的模型的建立和求解}
+
+\subsubsection{具体分析}
+本问要求在无政策限制下为全部有需求客户确定启用车型、行驶路径和逐点到位时刻。常规同质车队模型把弧费用写成与出发时刻无关的常数，既不能表达软时间窗下的等待与惩罚，也不能表达一个客户由多辆车共同交付。本文按假设二允许拆单，按假设三直接使用道路距离，并按假设四以原始到位时刻计费，建立弧流形式的混合整数模型；其成本口径被问题二与问题三原样继承。时变车速下以油耗最小为目标的路径建模已有成熟做法\cite{norouzi2017time}，异构车队与同时取送的扩展亦见文献\cite{sun2025heterogeneous}，本文在其基础上把装载修正与碳成本并入同一目标\cite{ghannadpour2016multi}。
+
+\subsubsection{模型准备}
+按假设一，先把订单按目标客户分组，缺失项用同客户中位数填补，得到客户级需求。将填补规则定义为：
+\begin{equation}\label{eq:shared:demand}
+\hat w_o=\begin{cases}
+w_o, & \mathrm{obs}\\
+\operatorname{med}\{w_{o'}:o'\in\mathcal O_i,\ w_{o'}\ \text{已观测}\}, & \mathrm{peer}\\
+w^{\rm glob}, & \mathrm{else}
+\end{cases}
+\end{equation}
+其中，$w_o$ 为订单原始重量，$w^{\rm glob}$ 为全表重量中位数；体积填补与重量同构，仅单位不同。客户级需求满足
+\begin{equation}\label{eq:demand-agg}
+W_i=\sum_{o\in\mathcal O_i}\hat w_o,\qquad V_i=\sum_{o\in\mathcal O_i}\hat v_o
+\end{equation}
+其中，无订单客户的空和取零，故其不进入有需求集合 $\mathcal C^{+}$。
+
+各时段车速满足
+\begin{equation}\label{eq:shared:speed}
+\bar v(t)=\mu_{\phi(t)},\quad \mu_{\text{顺畅}}=55.3,\quad \mu_{\text{一般}}=35.4,\quad \mu_{\text{拥堵}}=9.8
+\end{equation}
+其中，$t$ 为绝对钟点，$\phi(t)$ 将其映射到三个时段；补充说明只覆盖 08:00--17:00，按假设三将 17:00 以后归入一般段、08:00 以前归入拥堵段。弧 $(i,j)$ 自出发时刻 $t_0$ 的行程时间满足
+\begin{equation}\label{eq:shared:traveltime}
+\tau_{ij}(t_0)=\min\Big\{\Delta\ge 0:\int_{t_0}^{t_0+\Delta}\bar v(s)\,ds=d_{ij}\Big\}
+\end{equation}
+其中，$d_{ij}$ 为给定道路距离；因 $\bar v>0$，该方程的解存在且唯一。弧在时段 $p$ 内行驶的里程记为 $\ell_{ij,p}$，满足 $\sum_{p\in\mathcal P}\ell_{ij,p}=d_{ij}$；整段弧落在单一时段时有闭式 $\tau_{ij}=d_{ij}/\mu_p$。
+
+单位里程油耗与电耗满足
+\begin{equation}\label{eq:shared:fpk}
+\mathrm{FPK}(v)=0.0025v^2-0.2554v+31.75
+\end{equation}
+\begin{equation}\label{eq:shared:epk}
+\mathrm{EPK}(v)=0.0014v^2-0.12v+36.19
+\end{equation}
+其中，$\mathrm{FPK}$ 与 $\mathrm{EPK}$ 的单位分别为 L/100km 与 kWh/100km，$v$ 为 km/h；两个二次式二阶导均为正，三档车速均落在其正值与凸性区间内。
+
+装载压缩为单一等效装载率，其定义为
+\begin{equation}\label{eq:shared:loadratio}
+\rho_k=\max\Big(\frac{\sum_i q_i^k}{Q_{t(k)}},\ \frac{\sum_i g_i^k}{\Pi_{t(k)}}\Big)
+\end{equation}
+其中，取更紧的一维作为等效占用，避免重载轻抛货被低估能耗。能耗修正因子满足
+\begin{equation}\label{eq:shared:loadfactor}
+\kappa_k=1+\alpha_k\rho_k,\quad \alpha_F=0.40,\ \alpha_E=0.35
+\end{equation}
+其中，$\alpha_k$ 依车型取值，空车 $\kappa_k=1$，满载分别为 1.40 与 1.35。按假设五，弧能耗按各时段实速逐段累加：
+\begin{equation}\label{eq:shared:energy}
+F_{ij}^k=\frac{\kappa_k}{100}\sum_{p\in\mathcal P}\mathrm{FPK}(\mu_p)\ell_{ij,p},\qquad
+E_{ij}^k=\frac{\kappa_k}{100}\sum_{p\in\mathcal P}\mathrm{EPK}(\mu_p)\ell_{ij,p}
+\end{equation}
+其中，$F_{ij}^k$ 为 L，$E_{ij}^k$ 为 kWh；不以弧平均速度代入二次式，以免把变速弧压缩为单一速度。碳排放折算满足
+\begin{equation}\label{eq:shared:carbon}
+E^{\rm CO_2}_k=\eta F_k+\gamma E_k,\quad \eta=2.547,\ \gamma=0.501
+\end{equation}
+其中，$F_k,E_k$ 为车辆全程油耗与电耗，$\eta$ 与 $\gamma$ 的单位分别为 kg/L 与 kg/kWh。
+
+\subsubsection{模型建立}
+决策变量为 $z_k,y_i^k,x_{ij}^k\in\{0,1\}$，连续交付量 $q_i^k\ge 0$（kg）与 $g_i^k\ge 0$（m$^3$），原始到位时刻 $8\le t_i^k\le 21$（h），以及等待量 $w_i^k$、晚到量 $\delta_i^k\ge 0$。目标函数为最小化总配送成本：
+\begin{equation}\label{eq:q1:objective}
+\min C^{\rm tot}=c_0\sum_{k\in\mathcal K}z_k+\sum_{k\in\mathcal K}\big(p_fF_k+p_eE_k+p_cE^{\rm CO_2}_k\big)+\sum_{k\in\mathcal K}\sum_{i\in\mathcal C}\big(c_ww_i^k+c_p\delta_i^k\big)
+\end{equation}
+其中，目标函数五项依次为启动、燃油、电费、碳成本与软时间窗成本，单价 $p_f=7.61$、$p_e=1.64$、$p_c=0.65$，$c_w=20$、$c_p=50$；结果登记的总成本口径为其中四项直接成本之和，碳成本按折算单列（见表 2）。
+
+容量约束满足
+\begin{equation}\label{eq:q1:capacity}
+\sum_{i\in\mathcal C}q_i^k\le Q_{t(k)}z_k,\qquad \sum_{i\in\mathcal C}g_i^k\le \Pi_{t(k)}z_k,\quad \forall k\in\mathcal K
+\end{equation}
+其中，$z_k=0$ 时右端为零，强制该车不装载。需求平衡满足
+\begin{equation}\label{eq:q1:split}
+\sum_{k\in\mathcal K}q_i^k=W_i,\qquad \sum_{k\in\mathcal K}g_i^k=V_i,\quad 0\le q_i^k\le W_i y_i^k,\quad 0\le g_i^k\le V_i y_i^k
+\end{equation}
+其中，上界含服务指示 $y_i^k$：车辆不服务客户 $i$ 时 $y_i^k=0$，该车上界为零，强制其不向 $i$ 交付；最大客户需求超过最大车型容量，故拆单是可行性前提。路径流满足
+\begin{equation}\label{eq:q1:flow}
+\sum_{j\in\mathcal N}x_{ij}^k=y_i^k,\quad \sum_{j\in\mathcal N}x_{ji}^k=y_i^k\ \ (\forall i\in\mathcal C),\qquad
+\sum_{j\in\mathcal C^{+}}x_{0j}^k=\sum_{j\in\mathcal C^{+}}x_{j0}^k=z_k
+\end{equation}
+其中，每个被服务客户恰有一次进出，启用车辆从配送中心出发并返回。子回路由单商品流消除：
+\begin{equation}\label{eq:q1:subtour}
+\sum_{j\in\mathcal N}f_{ji}^k-\sum_{j\in\mathcal N}f_{ij}^k=q_i^k\ \ (i\in\mathcal C^{+}),\qquad 0\le f_{ij}^k\le U_kx_{ij}^k
+\end{equation}
+其中，$U_k=\sum_{i\in\mathcal C^{+}}q_i^k$ 为车辆离库载量；若存在不含中心的孤立环，环内流相互抵消而右侧为正，矛盾。时间窗回放满足
+\begin{equation}\label{eq:q1:twlink}
+t_j^k=t_i^{s,k}+s+\tau_{ij}\big(t_i^{s,k}+s\big),\quad
+w_j^k=\max(0,a_j-t_j^k),\quad
+\delta_j^k=\max(0,t_j^k-b_j),\quad M_{\rm tw}=28
+\end{equation}
+其中，选中弧 $x_{ij}^k=1$ 时到位时刻被锁定，求解器不能通过上推 $t_j^k$ 抹去等待；配送中心出发时刻固定为 $t_0^{{\rm dep},k}=8$，$M_{\rm tw}$ 由 $21+s+\tau_{\max}-8$ 向上取整得到。
+
+\subsubsection{模型求解}
+按假设六，采用固定种子的构造与局部搜索给出可行上界。先按 $W_i/3000$ 与 $V_i/15$ 的较大者估算车辆数下界，再以单位里程综合成本排序选择车型并构造初始路线；随后反复执行相关移除与最优回插，并以弧交换、2-opt 和客户重定位改进，每步逐站回放时间窗与车载量。遗传算法等启发式在物流路径优化中常作为对照基线\cite{pang2025ga}，本文以节约里程法为基线报告改进量。
+
+成本构成见表 2，登记目标成本为 \textbf{\ResultValue{q1_objective_cny} 元}，等于启动、燃油、电力与时间窗四项直接成本之和；碳排放按 0.65 元/kg 折算为 8276.89 元单列，含碳合计 121478.38 元。启用车辆 \ResultValue{q1_vehicles} 辆，碳排放 \ResultValue{q1_carbon_kg} kg；相对节约里程法初解的 120665.04 元，局部搜索将成本降低 6.19\%，说明改进来自路径重排而非车型扩容。等待时长 692.43 h、晚到时长 63.98 h 均计入目标，早到成本进入优化而非事后核算。
+
+\begin{tableblock}
+{\small
+  \setlength{\lineskiplimit}{0pt}\setlength{\lineskip}{\baselineskip}%
+  {\fontsize{10.5pt}{12.6pt}\bfseries 表 2\quad 问题一成本构成\par}
+  \vspace{0.5em}\renewcommand{\arraystretch}{1.0}%
+  \begin{tabular}{@{}l r@{}}
+    \toprule
+    成本项 & 金额（元） \\
+    \midrule
+    车辆启动 & 49600.00 \\
+    燃油费用 & 43383.08 \\
+    电力费用 & 3170.67 \\
+    时间窗成本 & 17047.73 \\
+    直接成本合计 & \ResultValue{q1_objective_cny} \\
+    碳排放折算（单列） & 8276.89 \\
+    含碳合计 & 121478.38 \\
+    \bottomrule
+  \end{tabular}
+}
+\end{tableblock}

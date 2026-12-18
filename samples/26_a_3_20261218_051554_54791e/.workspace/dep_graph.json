@@ -1,0 +1,225 @@
+{
+  "schema_version": 2,
+  "nodes": {
+    "shared:contract": {
+      "paths": [
+        "reports/TASK_CONTRACT.json"
+      ],
+      "src": "",
+      "hash": "sha256:4ffa1764f418d8d94f04684e880586a3bfb30309991e2fd397991010b22e634e",
+      "deps": [],
+      "locked": false
+    },
+    "shared:literature": {
+      "paths": [
+        "reports/LITERATURE_LEDGER.json"
+      ],
+      "src": "",
+      "hash": "sha256:99a7104feefd7815f568ad9fc6a3653fd722638963e0df691782908dd9a15a12",
+      "deps": [
+        "shared:contract"
+      ],
+      "locked": false
+    },
+    "shared:symbols": {
+      "paths": [
+        "reports/models/shared_symbols.md"
+      ],
+      "src": "",
+      "hash": "sha256:2e7346c5e9aa37fabca00b5f8a10d21f00fac783e544adaddd804e79ab306aa6",
+      "deps": [
+        "shared:contract"
+      ],
+      "locked": false
+    },
+    "shared:assumptions": {
+      "paths": [
+        "reports/models/shared_assumptions.md"
+      ],
+      "src": "",
+      "hash": "sha256:02a4bfd95cc1984148f99149a60bf6cc02dc27204000f064f610a14549711e0c",
+      "deps": [
+        "shared:contract"
+      ],
+      "locked": false
+    },
+    "shared:preprocess": {
+      "paths": [
+        "code/preprocess.py",
+        "results/clean_data.npz"
+      ],
+      "src": "",
+      "hash": "sha256:40d343a2a63010ab51188ab25b381b299eb5498ecc63acfd14dab7bc20bf674b",
+      "deps": [
+        "shared:contract"
+      ],
+      "locked": false
+    },
+    "model:q1": {
+      "paths": [
+        "reports/models/q1.md",
+        "reports/DERIVATION_LEDGER.md#q1"
+      ],
+      "src": "",
+      "hash": "sha256:9a815cc7fdc50706d95399c4272e299a315486c66d213bb83546375fc244ce65",
+      "deps": [
+        "shared:symbols",
+        "shared:assumptions"
+      ],
+      "locked": false
+    },
+    "code:q1": {
+      "paths": [
+        "code/problem_1.py",
+        "results/q1.json"
+      ],
+      "src": "",
+      "hash": "sha256:9b52871a9b47ba15c8697d96d356971dfa0230256d12073f7827854b23ea2a16",
+      "deps": [
+        "model:q1",
+        "shared:preprocess"
+      ],
+      "locked": false
+    },
+    "fig:q1_main": {
+      "paths": [
+        "figures/fig_q1_main.pdf",
+        "figures/fig_q1_main.png"
+      ],
+      "src": "figures/gen_fig_q1_main.py",
+      "hash": "",
+      "deps": [
+        "code:q1"
+      ],
+      "locked": false
+    },
+    "tex:q1": {
+      "paths": [
+        "paper/sections/5_problem1.tex"
+      ],
+      "src": "",
+      "hash": "sha256:53cf9cccdb9666b09e778bde9855a95d4b6aa914e7296f90644f0bd7bd13341f",
+      "deps": [
+        "model:q1",
+        "code:q1",
+        "fig:q1_main"
+      ],
+      "locked": false
+    },
+    "model:q2": {
+      "paths": [
+        "reports/models/q2.md",
+        "reports/DERIVATION_LEDGER.md#q2"
+      ],
+      "src": "",
+      "hash": "sha256:2e005c7ce99fcf54c640712dc8ad1fa919ba6e70f795a836c57aa63461304fa6",
+      "deps": [
+        "shared:symbols",
+        "shared:assumptions"
+      ],
+      "locked": false
+    },
+    "code:q2": {
+      "paths": [
+        "code/problem_2.py",
+        "results/q2.json"
+      ],
+      "src": "",
+      "hash": "sha256:a1afe38d72861e19a71a18708832b76b017d16747154594deb655cd1abf3db4a",
+      "deps": [
+        "model:q2",
+        "shared:preprocess"
+      ],
+      "locked": false
+    },
+    "fig:q2_main": {
+      "paths": [
+        "figures/fig_q2_main.pdf",
+        "figures/fig_q2_main.png"
+      ],
+      "src": "figures/gen_fig_q2_main.py",
+      "hash": "",
+      "deps": [
+        "code:q2"
+      ],
+      "locked": false
+    },
+    "tex:q2": {
+      "paths": [
+        "paper/sections/5_problem2.tex"
+      ],
+      "src": "",
+      "hash": "sha256:e1d91dfc184635e0ecfd00d611155bd1329c20d061aabbb18dcec1352590ffd7",
+      "deps": [
+        "model:q2",
+        "code:q2",
+        "fig:q2_main"
+      ],
+      "locked": false
+    },
+    "model:q3": {
+      "paths": [
+        "reports/models/q3.md",
+        "reports/DERIVATION_LEDGER.md#q3"
+      ],
+      "src": "",
+      "hash": "sha256:5a9185fdab45d18e34ce926e166ee4c6d42b241ca47f8c0ca32d59bbaf9f7d85",
+      "deps": [
+        "shared:symbols",
+        "shared:assumptions"
+      ],
+      "locked": false
+    },
+    "code:q3": {
+      "paths": [
+        "code/problem_3.py",
+        "results/q3.json"
+      ],
+      "src": "",
+      "hash": "sha256:9a59e0b64ad0cf03bfe29a2decdfff3f7e04310de80d081df1bc4b582f2d693c",
+      "deps": [
+        "model:q3",
+        "shared:preprocess"
+      ],
+      "locked": false
+    },
+    "fig:q3_main": {
+      "paths": [
+        "figures/fig_q3_main.pdf",
+        "figures/fig_q3_main.png"
+      ],
+      "src": "figures/gen_fig_q3_main.py",
+      "hash": "",
+      "deps": [
+        "code:q3"
+      ],
+      "locked": false
+    },
+    "tex:q3": {
+      "paths": [
+        "paper/sections/5_problem3.tex"
+      ],
+      "src": "",
+      "hash": "sha256:54d970c852278eb314aa6c1f31d5cb763d5ed099b4cb5ec3d65f635ebaa77c1d",
+      "deps": [
+        "model:q3",
+        "code:q3",
+        "fig:q3_main"
+      ],
+      "locked": false
+    },
+    "tex:abstract": {
+      "paths": [
+        "paper/blocks/abstract.tex"
+      ],
+      "src": "",
+      "hash": "sha256:b0423948cb109d252f66c1e3c068b7d7914d95ed3e3461ad31aa583bb5f1a636",
+      "deps": [
+        "code:q1",
+        "code:q2",
+        "code:q3"
+      ],
+      "locked": false
+    }
+  }
+}

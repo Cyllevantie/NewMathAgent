@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "pdf_sha256": "1807eb1021b90210b073ac30392a2b8e29a87278bb3ca70738553c0ee9c92c8d",
+  "items": [
+    {
+      "file": "paper/sections/5_problem1.tex",
+      "line": 62,
+      "message": "检查长公式是否混合定义、推导和数值代入；必要时分组",
+      "page": 7,
+      "end_page": 7,
+      "reason": "式(11)目标函数单行完整体现三项求和，上下标与括号清晰、编号齐全，位于页边距内；单价数值置于随后正文（第8页页首）而非公式内，无定义/推导/数值代入混排，无需分组",
+      "decision": "retain",
+      "source_sha256": "37a49615310395f6181729ee649912c5c4edf9a655d662afacdfd40bb80e9160"
+    },
+    {
+      "file": "paper/sections/5_problem2.tex",
+      "line": 28,
+      "message": "检查长公式是否混合定义、推导和数值代入；必要时分组",
+      "page": 10,
+      "end_page": 10,
+      "reason": "禁入约束式(18)两条不等式单行排布、间距正常、未越界且可读；数值代入与分支说明在公式下方正文中，与展示公式分离，无混排、挤压或误读",
+      "decision": "retain",
+      "source_sha256": "a6d343da1f2c301277e28e47143f8acd8558089164d468376dff3a3aa47046d8"
+    },
+    {
+      "file": "paper/sections/5_problem2.tex",
+      "line": 30,
+      "message": "多条关系横向拼接；检查是否应拆为约束组",
+      "page": 10,
+      "end_page": 10,
+      "reason": "式(19)三条影响量关系以\\qquad 横向拼接，单行容纳、间距均匀、远离右边距，符号与上下标清晰；为简洁定义，无需拆为多行约束组",
+      "decision": "retain",
+      "source_sha256": "a6d343da1f2c301277e28e47143f8acd8558089164d468376dff3a3aa47046d8"
+    }
+  ]
+}

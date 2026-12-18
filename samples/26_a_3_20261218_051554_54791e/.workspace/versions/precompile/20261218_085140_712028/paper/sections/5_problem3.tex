@@ -1,0 +1,58 @@
+\subsection{问题三的模型的建立和求解}
+
+\subsubsection{具体分析}
+订单取消、新增订单、地址变更与时间窗调整会在配送途中改变任务，而已行驶路径、已完成服务与已发生成本均不可回溯。若把问题一整体重解，已执行前缀被改写，事件前后成本失去可比性；若不作调整，取消与改址带来的机会损失无法回收。带时间窗动态路径研究强调实时满意度与可变更集\cite{barkaoui2015customer}，多目标动态重调度亦给出滚动思路\cite{kucharska2019dynamic}。本文按假设六采用事件驱动的滚动重规划：以触发时刻切分已完成与待执行部分，沿用问题一的目标与约束重排剩余任务，并显式平衡取消客户的在车货物。
+
+\subsubsection{模型准备}
+事件 $e$ 由触发时刻 $\theta_e$、类型、受影响客户集合与变更内容描述，场景给定而不在模型内随机生成。处理流程如图~\ref{fig:fig_q3_replan_flow}所示：先冻结已服务前缀，再按剩余距离重算在途弧，最后对待服务点重定序并校核容量与时间窗。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/fig_q3_replan_flow.pdf}
+  \caption{动态事件驱动的滚动重规划流程}
+  \label{fig:fig_q3_replan_flow}
+\end{figure}
+
+车辆 $k$ 在事件时刻所在弧 $(u_k,v_k)$ 的已行驶里程为 $\int_{T_k^{\rm dep}}^{\theta_e}\bar v(s)ds$，剩余距离与剩余行程时间满足
+\begin{equation}\label{eq:q3:replan}
+r_k=d_{u_kv_k}-\int_{T_k^{\rm dep}}^{\theta_e}\bar v(s)\,ds,\qquad
+\tau^{\rm rem}_k=\min\Big\{\Delta\ge0:\int_{\theta_e}^{\theta_e+\Delta}\bar v(s)\,ds=r_k\Big\}
+\end{equation}
+其中，剩余时间按分段时间均值重新积分，不对单一行程时间作线性扣减，以免跨时段弧与问题一口径不一致。事件后剩余需求与在途货物满足
+\begin{equation}\label{eq:q3:demand-remain}
+W_i(\theta_e)=W_i-\sum_{k:\,i\in S_k^{\rm done}(\theta_e)}q_i^k,\qquad
+V_i(\theta_e)=V_i-\sum_{k:\,i\in S_k^{\rm done}(\theta_e)}g_i^k
+\end{equation}
+其中，$S_k^{\rm done}(\theta_e)$ 为车辆 $k$ 已服务客户集合，剩余需求非负。
+
+\subsubsection{模型建立}
+四类事件对剩余问题的更新满足
+\begin{equation}\label{eq:q3:events}
+\text{取消}:\ W_i(\theta_e)\leftarrow0,\ V_i(\theta_e)\leftarrow0;\quad
+\text{新增}:\ W_i(\theta_e)\leftarrow W_i(\theta_e)+\Delta W_i;\quad
+\text{改址}:\ d'_{ij}=\xi\sqrt{(x_i'-x_j)^2+(y_i'-y_j)^2};\quad
+\text{改窗}:\ a_i\leftarrow a_i',\ b_i\leftarrow b_i'
+\end{equation}
+其中，取消事件把该客户剩余需求清零并把在车货物 $\chi_i^{w,k},\chi_i^{v,k}$ 计入初始车载量，由回库量 $r_k^{w},r_k^{v}$ 或改送交付量显式平衡；新增订单指向已有客户编号，不新增节点，距离矩阵不变；改址距离用邻域已知节点局部重算，全局绕行系数 $\xi$ 仅作近似对照；改窗只改回放参数。滚动重优化问题为
+\begin{equation}\label{eq:q3:objective}
+\min\ C^{\rm past}+c_0\sum_{k\in\mathcal K^{\rm av}}z_k+\sum_{k}\big(p_fF_k^{\rm rem}+p_eE_k^{\rm rem}+p_cE_k^{\rm CO_2,\rm rem}\big)+\sum_{k,i}\big(c_ww_i^k+c_p\delta_i^k\big)
+\end{equation}
+其中，$C^{\rm past}$ 为已发生成本常数，不参与本次优化，从而保证事件前后可比；约束与问题一相同，初始节点、时刻与车载量替换为事件时刻状态。取消货物的平衡满足
+\begin{equation}\label{eq:q3:balance}
+\sum_{i\in\mathcal C^{+}(\theta_e)}\tilde q_i^k+r_k^{w}=L_k^{w}(\theta_e),\qquad
+\sum_{i\in\mathcal C^{+}(\theta_e)}\tilde g_i^k+r_k^{v}=L_k^{v}(\theta_e)
+\end{equation}
+其中，$r_k^{w},r_k^{v}$ 经新增回库弧计入重规划成本，$\tilde q_i^k,\tilde g_i^k$ 为改送交付量，二者均受车型容量约束。由式\eqref{eq:q3:replan}的精确重算，在途剩余里程与剩余时间按分段速度重新积分，不对单一行程时间作线性扣减。
+
+\subsubsection{模型求解}
+以事件前执行计划为热启动，仅对受影响车辆与客户邻域执行移除与回插，单次事件计算预算固定。在途弧按触发时刻的已行驶里程切分，剩余距离与剩余行程时间按分段速度重算；取消客户仍装在车上的货物由回库或改送显式平衡，不允许静默丢弃。四类事件均在 $\theta_e=10.5$ h 触发于代表路线，输出新的访问顺序、到位时刻、成本变化和完成率。
+
+\subsubsection{结果分析}
+四类事件的作业顺序均发生改变，响应收益与完成率如图~\ref{fig:fig_q3_events}所示。在途弧剩余距离为 5.87565183 km、剩余行程时间为 0.16597887 h，按分段速度重算而非线性扣减。相对不调整基准，取消订单节省 176.30 元，地址变更节省 40.76 元，时间窗调整节省 21.64 元，新增订单为 -3.38 元；合计节省 \textbf{\ResultValue{q3_total_saving_cny} 元}，平均服务完成率 \ResultValue{q3_completion_rate}。新增订单出现负节省，说明该情形下维持原计划更省，滚动重规划并不强行改变路径。取消事件完成率为 0.75，其余三类保持满完成率，四类事件的禁入违例与时域违例均为 0。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/fig_q3_events.pdf}
+  \caption{Q3 四类事件响应收益与完成率}
+  \label{fig:fig_q3_events}
+\end{figure}

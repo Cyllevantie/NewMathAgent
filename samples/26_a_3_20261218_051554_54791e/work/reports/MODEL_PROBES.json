@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "generated_by": "U2 modeling probes",
+  "updated_at": "2026-12-18T06:45:00+00:00",
+  "data_source": {
+    "extracted_from": "产物/原始数据/附件.zip",
+    "read_from": ".workspace/_tmp/attachment_extract/附件",
+    "probe_script": ".workspace/_tmp/probes/u2_probe.py",
+    "raw_output": ".workspace/_tmp/probes/probe_output.json",
+    "read_only_on_raw_data": true
+  },
+  "dimension_checks": {
+    "index_file": "work/reports/DERIVATION_INDEX.json",
+    "equations_registered": 23,
+    "equations_with_derivation_stamp": 23,
+    "registered_checks_failed": 0,
+    "coverage": "每条 eq_id 均含 verify_derivation 推导核验章，另含量纲、500 点反例采样或符号等价核验章",
+    "additional_executed_dimension_checks": [
+      {"eq_id": "eq:shared:energy", "expr": "FPK*d*kappa/100", "expected_unit": "L", "verified": true},
+      {"eq_id": "eq:shared:energy", "expr": "EPK*d*kappa/100", "expected_unit": "kWh", "verified": true},
+      {"eq_id": "eq:q2:impact", "expr": "C2-C1", "expected_unit": "CNY", "verified": true},
+      {"eq_id": "eq:q2:impact", "expr": "E2-E1", "expected_unit": "kg", "verified": true},
+      {"eq_id": "eq:q3:replan", "expr": "W-served", "expected_unit": "kg", "verified": true},
+      {"eq_id": "eq:q3:events", "expr": "xi*sqrt((xp-xj)**2+(yp-yj)**2)", "expected_unit": "km", "verified": true}
+    ],
+    "note": "同一 eq_id 下多次量纲调用在索引中按检查类型覆盖，上列保留实际执行且通过的工具输出。"
+  },
+  "boundary_degeneracy_probes": {
+    "load_factor": {
+      "fuel": {"alpha": 0.4, "kappa_empty": 1.0, "kappa_full": 1.4},
+      "electric": {"alpha": 0.35, "kappa_empty": 1.0, "kappa_full": 1.35},
+      "interpretation": "空车能耗等于空载基准，满载等于题面给定增幅，线性修正无跳变。"
+    },
+    "zero_demand_customers": {
+      "customers_without_orders": [1, 14, 15, 17, 18, 20, 21, 22, 23, 96],
+      "handling": "需求置零并排除出有需求集合，不产生访问弧",
+      "zone_without_orders": [1, 14, 15],
+      "zone_with_orders": 12
+    },
+    "all_zero_solution": {
+      "total_weight_kg": 285554.98632,
+      "total_volume_m3": 774.10897,
+      "all_zero_infeasible": true,
+      "interpretation": "总需求严格为正，零车辆解不可行，不存在全零平凡最优解。"
+    },
+    "time_extension_after_17": {
+      "windows_ending_after_17": 41,
+      "max_window_end": "20:58",
+      "assumption": "17:00 后沿用一般段均值 35.4 km/h，08:00 前沿用拥堵段 9.8 km/h",
+      "impact_direction": "若真实晚间车速更低，则晚间到位被高估、晚到惩罚被低估；需在灵敏度中按 ±20% 扰动检验。",
+      "travel_time_samples_h": [
+        {"d_km": 5, "tau_0800": 0.510204, "tau_1500": 0.141243, "tau_0900": 0.090416},
+        {"d_km": 20, "tau_0800": 1.184448, "tau_1500": 0.564972, "tau_0900": 0.361664},
+        {"d_km": 60, "tau_0800": 1.907776, "tau_1500": 1.694915, "tau_0900": 1.132768}
+      ],
+      "note": "08:00 出发按确定性均值精确分段积分：首小时拥堵段 9.8 km/h 行驶 9.8 km，其后顺畅段 55.3 km/h；20 km 与 60 km 样本只跨过 09:00 边界，未跨 10:00。",
+      "bigm_check": {
+        "M_tw_h": 28,
+        "derivation": "t_s_max=21，s=1/3，tau_max=140.851/9.8≈14.37，t_j_min=8，故 t_s+s+tau-t_j≤27.70，向上取整 28",
+        "counterexample_with_M13": "x=0,t_s=20,s=1/3,tau=4,t_j=10 时 20+1/3+4-13=11.33>10，未选弧约束误生效；同参数 M_tw=28 时 20+1/3+4-28=-3.67<10，约束正确失效（与含 s 的 derivation、verified_property 同口径）",
+        "verified_property": "500 点采样 expr=t_s+s+tau-t_j-28 非正，无反例点"
+      }
+    },
+    "fleet_size_relaxation": {
+      "method": "忽略路径与时间窗，仅按载重与容积容量、车型可用数做最小车辆数贪心枚举",
+      "baseline_min_vehicles": 121,
+      "baseline_min_startup_CNY": 48400,
+      "fleet_available": 185,
+      "relative_change_minus5pct": -0.082645,
+      "relative_change_plus5pct": 0.090909,
+      "rows": [
+        {"scale": 0.8, "min_vehicles": 83, "min_startup_CNY": 33200},
+        {"scale": 0.95, "min_vehicles": 111, "min_startup_CNY": 44400},
+        {"scale": 1.0, "min_vehicles": 121, "min_startup_CNY": 48400},
+        {"scale": 1.05, "min_vehicles": 132, "min_startup_CNY": 52800},
+        {"scale": 1.1, "min_vehicles": 144, "min_startup_CNY": 57600},
+        {"scale": 1.2, "min_vehicles": 167, "min_startup_CNY": 66800}
+      ],
+      "interpretation": "±5% 需求扰动使车辆数变化约 8%~9%，无刀刃式骤降；该下界只含容量，真实需求车辆数不低于 121。"
+    }
+  },
+  "numeric_counterexample_probes": {
+    "energy_curves": [
+      {"v_kmh": 9.8, "FPK_L_100km": 29.48718, "EPK_kWh_100km": 35.148456},
+      {"v_kmh": 35.4, "FPK_L_100km": 25.84174, "EPK_kWh_100km": 33.696424},
+      {"v_kmh": 55.3, "FPK_L_100km": 25.271605, "EPK_kWh_100km": 33.835326}
+    ],
+    "fpk_positive": true,
+    "epk_positive": true,
+    "fpk_convex_verified": true,
+    "epk_convex_verified": true,
+    "travel_time_monotone_decreasing_in_speed": true,
+    "arrival_monotone_increasing_in_window_start": true,
+    "load_ratio_upper_bound_verified": true,
+    "time_window_cost_nonnegative_verified": true,
+    "waiting_cost_not_identically_zero": "eq:shared:arrival 用原始到位时刻定义 w=max(0,a-t)，早到分支 t+(a-t)=a 已由符号等价核验；w 不再恒为 0",
+    "twlink_two_sided_lock": "eq:q1:twlink 用 t_j>=base-M(1-x) 与 t_j<=base+M(1-x) 双侧收紧，选中弧锁定 t_j=base；500 点采样 max(base-t_j,t_j-base)-28<=0 无反例，求解器不能上推 t_j 至 a_j 抹掉等待",
+    "ban_bigm_case_correction": "推界来自 (lambda=0,y=0) 与 (lambda=1,y=1) 时下式右端 16-M^ban，而非 (lambda=0,y=1) 晚到激活分支；禁入判定升级为停留区间 [到位,出发] 与 (8,16) 无交后，上式在 lambda=1,y=0 需 8+M^ban>=21+s≈21.33 即 M^ban>=13.33，下式需 16-M^ban<=8 即 M^ban>=8；综合取 24 留裕度，约束与数值不变",
+    "ban_arrival_only_counterexample": "只约束原始到位 t_i<=8 时，到位 8 后等待至 a_i=9.15 并服务至 9.48，停留区间与 (8,16) 相交，违反政策；故上支改为 t_i^{dep}<=8",
+    "travel_time_sensitivity": {
+      "formula": "非到位时段 dtau/dmu_p = -Dp/mu_end = -ell_p/(mu_p*mu_end)；到位时段 p=end 才退化为 -ell_p/mu_p^2",
+      "derivation": "d=sum_{q<end} mu_q*Delta_q + mu_end*(tau-sum Delta_q)，Delta_q(q<end)由时钟边界固定，隐函数对 mu_p 求导得 0=Delta_p+mu_end*dtau/dmu_p",
+      "counterexample": {
+        "departure_h": 8.5,
+        "segments": [["congested", 9.8, 4.9], ["smooth", 55.3, 27.65]],
+        "distance_km": 32.55,
+        "tau_h": 1.0,
+        "mu_cong_perturbation_kmh": 1.0,
+        "tau_after_h": 0.9910,
+        "true_derivative_per_kmh": -0.0090,
+        "correct_formula_value": -0.00904159,
+        "wrong_formula_value": -0.05102041,
+        "interpretation": "误用 -ell_p/mu_p^2 会把敏感度高估约 5.7 倍；单调下降结论与 tau 计算本身不受影响"
+      },
+      "verification": "符号等价核验 -(mp*Dp)/(mp*me) = -Dp/me 已登记，符号敏感度非正 500 点采样无反例"
+    },
+    "energy_averaging_probe": {
+      "arc_km": 60.0,
+      "start_h": 8.0,
+      "segments": [["congested", 9.8], ["smooth", 50.2]],
+      "segment_integrated_fuel_L": 15.57608935,
+      "average_speed_kmh": 31.450237,
+      "average_speed_fuel_L": 15.714242,
+      "difference_L": 0.138152,
+      "interpretation": "平均速度口径在本样本高估 0.138 L；偏差方向依时段组合而变，主模型按 A11 分段积分。"
+    },
+    "source": "mcp_nma_U2_check_property 500 点采样，DERIVATION_INDEX.json 中逐条登记，反例点均为 null"
+  },
+  "data_preprocessing_probes": {
+    "global_median_weight_kg": 31.086,
+    "global_median_volume_m3": 0.10003,
+    "missing_weight_orders": 14,
+    "missing_volume_orders": 16,
+    "missing_customers": 25,
+    "total_weight_after_imputation_kg": 285554.98632,
+    "total_volume_after_imputation_m3": 774.10897,
+    "imputed_weight_kg": 432.3395,
+    "imputed_volume_m3": 1.67797,
+    "imputed_weight_share": 0.001514,
+    "imputed_volume_share": 0.002168,
+    "profile_total_weight_kg": 285122.64682,
+    "profile_total_volume_m3": 772.431,
+    "weight_diff_vs_profile_kg": 432.3395,
+    "volume_diff_vs_profile_m3": 1.67797,
+    "interpretation": "U1 画像总量为观测值直接求和；A1 的中位数填补新增重量 432.34 kg（0.15%）与体积 1.678 m³（0.22%），占比低于 1%，论文须披露估计部分占比。"
+  },
+  "geometry_probes": {
+    "green_zone_customers": 15,
+    "green_zone_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    "green_zone_with_orders": 12,
+    "boundary_exact_customers": 0,
+    "depot_distance_to_center_km": 28.284271,
+    "distance_matrix": {
+      "shape": [99, 99],
+      "asymmetric_pairs": 0,
+      "nonzero_diagonal": 0,
+      "triangle_violating_pairs": 3572,
+      "pairs_total": 4851,
+      "max_closure_reduction_km": 68.56974,
+      "mean_closure_reduction_km": 10.53707,
+      "interpretation": "矩阵实测与 U1 画像一致：非度量且闭合最多压缩 68.57 km，故按 A4 直接使用给定道路距离。"
+    }
+  },
+  "q2_feasible_set_nesting_probe": {
+    "method": "从区内 3 户与区外 3 户中取 4 户全排列，逐条回放时变行程、软时间窗与禁入判定（停留区间 [到位,出发] 与 (8,16) 是否相交），共 360 条候选路径",
+    "sample_customers": [2, 3, 4, 16, 19, 24],
+    "q1_feasible_routes": 11,
+    "q2_feasible_routes": 4,
+    "q1_min_cost_CNY": 786.856346,
+    "q2_min_cost_CNY": 946.052496,
+    "subset_holds": true,
+    "cost_monotone_holds": true,
+    "interpretation": "小规模枚举支持 eq:q2:impact 的结构性结论：Q2 可行域是 Q1 子集，最优成本不下降；本探针不替代全量求解。"
+  },
+  "open_items_for_downstream": [
+    "17:00 后车速延拓的方向性影响须在 U4 灵敏度分析中按 ±20% 扰动核实",
+    "随机车速抽样口径须固定种子并报告到达时间与成本区间，主结果仍用均值口径",
+    "ALNS 只给可行上界，须报告收敛曲线与节约里程法基线对比，不宣称全局最优",
+    "改址事件全局绕行系数 xi 为工程近似，主结果用邻域局部距离重算并做 xi 正负 10% 灵敏度",
+    "全量求解后的冻结数值由 U3/U4 写入 work/results/，本探针不含最终调度方案"
+  ]
+}

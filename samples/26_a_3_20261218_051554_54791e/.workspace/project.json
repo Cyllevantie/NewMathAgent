@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "project_id": "26_a_3_20261218_051554_54791e",
+  "name": "26华中杯A测试3",
+  "contest": "cumcm",
+  "category": "competition",
+  "u1_confirm_mode": "auto",
+  "output_dir": "",
+  "status": "created",
+  "current_unit": null,
+  "created_at": "2026-12-18T05:15:54.840282+00:00",
+  "updated_at": "2026-12-18T05:15:54.840282+00:00",
+  "raw_data_manifest": [
+    {
+      "relative_path": "A题：城市绿色物流配送调度.pdf",
+      "size_bytes": 1132427,
+      "sha256": "ac544c511da2647a993056d112cf68dda7bf4469d4c0a4b58cc0dc1aaa66ac23"
+    },
+    {
+      "relative_path": "关于第十八届“华中杯”大学生数学建模挑战赛A题的补充说明_1776999228430.pdf",
+      "size_bytes": 55862,
+      "sha256": "4abbbc08065d977dd5530e7bfce701468841846661b37c6235ef73a5d364f773"
+    },
+    {
+      "relative_path": "附件.zip",
+      "size_bytes": 238016,
+      "sha256": "8a8f48010866af68e7678c8094e347752b5d80f02d6c05855823a254dc123175"
+    }
+  ],
+  "contest_profile": {
+    "contest_id": "cumcm",
+    "name": "CUMCM 全国大学生数学建模竞赛",
+    "lang": "zh",
+    "page_width_mm": 160.0,
+    "page_limit": 25,
+    "ai_statement_mode": "standalone_pdf",
+    "code_comment_lang": "zh",
+    "category": "competition",
+    "delivery_allowlist": [
+      "论文",
+      "AI使用说明",
+      "原始数据",
+      "支持材料",
+      "其他"
+    ]
+  }
+}

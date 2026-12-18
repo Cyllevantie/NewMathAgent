@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "unit": "U5",
+  "status": "passed",
+  "updated_at": "2026-12-18T10:05:30.499874+00:00",
+  "methods_by_question": {
+    "Q1": [
+      "fig_tech_roadmap(A)",
+      "弧流混合整数模型",
+      "构造加局部搜索可行上界"
+    ],
+    "Q2": [
+      "fig_spatial(B)",
+      "fig_cost_structure(B)",
+      "停留区间与禁入时段无交的析取约束",
+      "可行域嵌套成本下界"
+    ],
+    "Q3": [
+      "fig_q3_replan_flow(A)",
+      "fig_q3_events(B)",
+      "事件驱动滚动重规划",
+      "取消货物显式回库或改送"
+    ],
+    "validation": [
+      "fig_sensitivity(B)",
+      "八类正负5%扰动",
+      "晚间车速盲区正负20%扰动"
+    ]
+  },
+  "key_metrics": [
+    "paper_pages=19",
+    "figure_count=7",
+    "citation_count=10",
+    "result_value_metrics=8",
+    "write_gate=pass(9 pass,2 advisory,0 fail)",
+    "verify_gate=pass(9 pass,0 fail)",
+    "layout_drift_diff=pass",
+    "publication=pass",
+    "pdf_fonts=pass",
+    "delivery_check=pass"
+  ],
+  "artifact_paths": [
+    "paper/main.pdf",
+    "paper/main.tex",
+    "paper/paper-structure.tex",
+    "paper/structure.json",
+    "paper/figure_narrative.md",
+    "paper/formula-review.json",
+    "paper/page-map.json",
+    "paper/ai_tools/AI工具使用详情.pdf",
+    "paper_appendix/main.pdf",
+    "reports/SUBMISSION_MANIFEST.json",
+    "reports/CITATION_CHECK.md",
+    "config/publication.json",
+    "产物/论文/正文.pdf",
+    "产物/论文/附录A.pdf",
+    "产物/AI使用说明/AI工具使用详情.pdf",
+    "产物/支持材料/源程序.zip",
+    "产物/支持材料/计算结果.zip",
+    "paper/_base/macros.tex",
+    "paper/_base/math-style.tex",
+    "paper/_base/preamble.tex"
+  ],
+  "open_risks": [
+    "prose_lint 的 WRITE-17 提示把 4_symbols.tex 的 longtable 整表当作一个长句；该表为三列符号表，按模板形制分段会破坏表体，判为测量假阳性并豁免。",
+    "check_citations 对 AI 工具条目为 ADVISORY：该条目是使用记录而非 Crossref 注册文献，无 DOI，按检查器规则标为 UNVERIFIED；已在条目中给出机构链接，保留于文献表并在正文引用。",
+    "视觉复核剩余 minor 提示：图 4 的统计注记框位于右上角（上游图件既有设计）；图 5 图注与图间仍有一行左右留白（已裁去图件底部空白，不影响可读性）。",
+    "成果为元启发式可行上界，不宣称全局最优；晚间车速盲区按一般段均值延拓，改址距离用邻域节点局部重算，三项边界均已在正文与检验节披露。",
+    "上游冻结口径存在一处需编排器关注的结构性差异：results/q1.json 的 objective（113201.48807650 元）等于启动、燃油、电力与时间窗四项之和，而 DERIVATION_LEDGER.md 的 eq:q1:objective 明列碳成本为第五项。U5 不修改冻结数值，已在表 2 与检验节把碳成本单列并给出含碳合计 121478.38 元，正文口径自洽；如需统一目标函数与登记值，应由上游 focus_patch 处理。"
+  ],
+  "decisions_summary": {
+    "accepted": [],
+    "rejected": []
+  },
+  "notes": "摘要按 n+2=5 段写成，逐问段以“针对问题一/二/三，”开头，每段加粗不超过 3 处；8 个冻结指标全部通过 \\ResultValue 引用。正文公式逐条照抄 DERIVATION_LEDGER.md 的 eq_id 并加 \\label，公式引出句、无末尾标点与“其中，……”解释段齐备。10 篇文献全部经 Crossref 或 AI 使用记录登记，\\cite 与文献表双向闭环。编译 2 遍无未解引用、无 Overfull、无缺字；19 页在 25 页上限内。Wave 1 只读审修（round 1）后完成定向返修：拆单上界按 eq:q1:split 冻结占位符照抄为 y_i^k 缩放形式；成本表改为四项直接成本合计等于登记目标值、碳成本单列并给出含碳合计，消除分项与合计冲突；符号表补齐客户全集、钟点 t/车型 t(k)、到位与出发时刻、Q3 局部符号与绕行系数；抽样区间补注 8 轮与 60 轮预算差异。返修后 write/verify 门禁重跑全绿。冻结指标与推导公式均未改数，故未发起上游 focus_patch。 Wave 1 第 2 轮：eq:q3:events 新增分支补齐体积增量 ΔV_i，并把绕行系数 xi 的闭式定义写入同式；重编后 write/verify 门禁仍全绿，视觉抽页确认公式渲染完整。"
+}

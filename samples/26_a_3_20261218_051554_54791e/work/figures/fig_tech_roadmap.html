@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="katex/katex.min.css" />
+<link rel="stylesheet" href="themes.css" />
+<script src="katex/katex.min.js"></script>
+<script src="katex/contrib/auto-render.min.js"></script>
+<style>@page { size: 160mm 74mm; margin: 0; }</style>
+</head>
+<body data-palette="blue">
+  <div class="canvas">
+    <div class="title-bar">
+      <span>城市绿色物流配送调度总体技术路线图</span>
+      <span class="subtitle">Green Logistics VRP Pipeline</span>
+    </div>
+    <div class="banner">冻结数据契约 &rarr; 时变混合车队 VRP &rarr; 限行政策对比 &rarr; 动态事件滚动重规划 &rarr; 稳健性检验</div>
+    <div class="row">
+      <div class="node">
+        <div class="node-title">一、数据与契约</div>
+        <div class="node-body">88 个有订单客户、7 段时变车速、5 类混合车队</div>
+        <div class="math-chip">$n=88,\; |F|=5$</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node">
+        <div class="node-title">二、Q1 静态调度</div>
+        <div class="node-body">时变成本最小化；最便宜插入加 60 轮局部搜索</div>
+        <div class="math-chip">$\min Z_1=C_s+C_f+C_e+C_c+C_{tw}$</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node">
+        <div class="node-title">三、Q2 限行政策</div>
+        <div class="node-body">绿色配送区 8:00&ndash;16:00 禁行；可行域嵌套复用</div>
+        <div class="math-chip">$\Omega_2\subset\Omega_1$</div>
+      </div>
+      <div class="arrow">&#8594;</div>
+      <div class="node highlight">
+        <div class="node-title">四、Q3 动态响应</div>
+        <div class="node-body">四类事件在 10.5 h 触发；已服务前缀冻结后重排</div>
+        <div class="math-chip">$\pi'=\arg\min Z\mid \mathcal{E}_t$</div>
+      </div>
+    </div>
+    <div class="feedback-strip">&#8634; 闭环校验：重量与体积需求残差为 0、硬约束违例为 0、&plusmn;5% 扰动无断崖，回写冻结结果</div>
+    <div class="footer-note">注：图中口径与数量均取自冻结结果，图注与正文数值一致。</div>
+  </div>
+  <script>
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          {left: "$$", right: "$$", display: true},
+          {left: "$", right: "$", display: false}
+        ],
+        output: "html",
+        throwOnError: false
+      });
+    }
+  </script>
+</body>
+</html>

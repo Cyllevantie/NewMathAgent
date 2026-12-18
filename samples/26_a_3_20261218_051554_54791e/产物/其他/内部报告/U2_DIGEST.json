@@ -1,0 +1,486 @@
+{
+  "schema_version": 1,
+  "unit": "U2",
+  "status": "passed",
+  "updated_at": "2026-12-18T07:20:53.546759+00:00",
+  "scope": {
+    "focus_patch_scope": null,
+    "decisions_entries": [],
+    "accepted_by_user": [],
+    "rejected_by_user": [],
+    "raw_data_modified": false,
+    "note": "decisions.json 的 entries 为空，pin_anchors 的 current_scope_allowlist 为空，故无白名单限制与用户否决路线；产物/原始数据/ 全程只读。"
+  },
+  "shared_model": {
+    "symbol_source": "work/reports/models/shared_symbols.md",
+    "assumption_source": "work/reports/models/shared_assumptions.md",
+    "cost_definition": "C_tot = 启动成本 + 燃油费 + 电费 + 碳成本 + 软时间窗等待与惩罚，Q1/Q2/Q3 完全同口径",
+    "unit_convention": "时间一律用绝对钟点小时数（09:09=9.15），禁入时段 [8,16] 同口径；t_i^k 为原始到位时刻且 8<=t_i^k<=21，t_i^{s,k}=t_i^k+w_i^k 为服务开始，出发时刻 t_i^{s,k}+s，t_0^{dep,k}=8 固定出库；回放用双侧 Big-M 在选中弧上收紧为等式锁定 t_i^k；重量 kg，体积 m³，距离 km，成本元，碳排 kg",
+    "fleet": {
+      "fuel_3000kg_13_5m3": 60,
+      "fuel_1500kg_10_8m3": 50,
+      "fuel_1250kg_6_5m3": 50,
+      "electric_3000kg_15m3": 10,
+      "electric_1250kg_8_5m3": 15,
+      "startup_cost_CNY_per_vehicle": 400
+    },
+    "parameters": {
+      "service_time_h": 0.3333333,
+      "waiting_cost_CNY_per_h": 20,
+      "tardiness_cost_CNY_per_h": 50,
+      "speed_means_kmh": {
+        "smooth": 55.3,
+        "normal": 35.4,
+        "congested": 9.8
+      },
+      "speed_std_kmh": {
+        "smooth": 0.1,
+        "normal": 5.2,
+        "congested": 4.7
+      },
+      "fuel_full_load_increase": 0.4,
+      "electric_full_load_increase": 0.35,
+      "carbon_fuel_kg_per_L": 2.547,
+      "carbon_electric_kg_per_kWh": 0.501,
+      "price_fuel_CNY_per_L": 7.61,
+      "price_electric_CNY_per_kWh": 1.64,
+      "price_carbon_CNY_per_kg": 0.65,
+      "green_zone_radius_km": 10,
+      "ban_window_h": [
+        8,
+        16
+      ]
+    },
+    "solver_strategy": "精确弧流模型作公式真源；实际求解用修正节约里程法构造初解 + ALNS 移除回插 + 模拟退火准入 + 2-opt/重定位局部搜索；固定种子 20261218，报告与节约里程法基线对比，不宣称全局最优",
+    "subtour_elimination": "单商品流守恒 f 入减 f 出等于客户需求，MTZ 顺序变量作等价替换"
+  },
+  "methods_by_question": {
+    "Q1": {
+      "title": "静态环境下的车辆调度",
+      "model": "拆单异质车队时变速度软时间窗 VRP，最小化统一口径总成本",
+      "decision_variables": [
+        "z_k 启用",
+        "y_i^k 服务指派",
+        "x_ij^k 弧选择",
+        "q_i^k 重量交付",
+        "g_i^k 体积交付",
+        "t_i^k 原始到位时刻（8~21）",
+        "w_i^k 等待",
+        "delta_i^k 惩罚",
+        "f_ij^k 单商品流"
+      ],
+      "objective_terms": [
+        "启动成本",
+        "燃油费",
+        "电费",
+        "碳成本",
+        "时间窗等待与惩罚"
+      ],
+      "hard_constraints": [
+        "逐客户需求平衡（重量与体积分别取等号）",
+        "车型载重与容积容量，未启用车辆容量为零",
+        "逐客户一次进出与中心起终点",
+        "单商品流消子回路",
+        "双侧 Big-M 回放：t_j>=base-M(1-x) 且 t_j<=base+M(1-x)，选中弧收紧为等式锁定原始到位时刻，M_tw=28 h 由 21+s+tau_max-8 推得",
+        "t_0^{dep,k}=8 固定出库；等待 w=max(0,a-t) 按锁定的原始到位时刻计费，不恒为零"
+      ],
+      "energy_accounting": "按各时段速度分段积分 FPK(mu_p)*ell_{ij,p}/100，不使用弧平均速度代入凸二次式（A11）",
+      "outputs": [
+        "车辆使用方案",
+        "行驶路径",
+        "逐客户到位时刻",
+        "成本构成表"
+      ],
+      "source_file": "work/reports/models/q1.md"
+    },
+    "Q2": {
+      "title": "环保政策影响下的车辆调度策略",
+      "model": "在 Q1 全部约束上增加燃油车在 [8,16] 禁入绿色配送区的时空析取约束，可行域为 Q1 子集",
+      "ban_linearization": "对 k 属于燃油车、i 属于区内客户引入 lambda_i^k：t_i^{dep,k} <= 8 + 24(1-lambda) + 24(1-y)，t_i^k >= 16 - 24*lambda - 24(1-y)；约束停留区间 [t_i^k,t_i^{dep,k}] 与 (8,16) 无交，到位单侧约束不够（到位 8 点后等待到 9.15 并服务到 9.48 仍违规）；M=24 h 由上界需 8+M>=21+s 推得",
+      "green_zone_definition": "按坐标到 (0,0) 距离 <= 10 km 判定，得 15 户（编号 1-15），其中 1/14/15 无订单，实际受约束 12 户；正文 30 户不采用",
+      "impact_metrics": [
+        "Delta C = C2-C1，结构性非负",
+        "Delta E_CO2，方向由数值结果决定",
+        "Delta n_t 车型启用数变化",
+        "区内客户到位时刻与路径变化"
+      ],
+      "outputs": [
+        "重新规划路径",
+        "总成本变化",
+        "车辆使用结构变化",
+        "碳排放总量变化"
+      ],
+      "source_file": "work/reports/models/q2.md"
+    },
+    "Q3": {
+      "title": "动态事件下的实时车辆调度策略",
+      "model": "事件驱动滚动重规划：已完成弧与已服务客户固定为前缀，按当前位置/时刻/车载量为初始状态，对剩余需求与可用车辆重优化 Q1 目标，已发生成本作常数",
+      "event_types": [
+        "订单取消",
+        "新增订单",
+        "配送地址变更",
+        "时间窗调整"
+      ],
+      "event_operators": [
+        "取消置剩余需求为 0、撤销未执行停靠，在车残余 chi 计入初始载量并由回库 r 或改送 q_tilde 显式平衡",
+        "新增累加需求到已有客户编号不新增节点",
+        "改址主结果用变更客户邻域已知节点局部重算 d'_ij，全局绕行系数 xi 给出的估计仅作近似对照并按 xi±10% 做灵敏度",
+        "改窗只更新 a_i 与 b_i"
+      ],
+      "in_transit_rule": "先按分段速度积分已行驶里程，剩余距离 r=d_uv-∫v ds，再由 ∫_{theta_e}^{theta_e+Delta} v ds=r 重算剩余行程时间，不对单一 tau_uv(T_dep) 做线性扣减",
+      "outputs": [
+        "四类事件下的实时响应策略",
+        "一个或若干事件下的车辆调度方案",
+        "服务完成率与相对不调整的节约"
+      ],
+      "source_file": "work/reports/models/q3.md"
+    }
+  },
+  "decisions_and_rejections": [
+    {
+      "id": "D1",
+      "topic": "拆单",
+      "accepted": "允许单客户拆单，交付量 q_i^k 与 g_i^k 多车分担，启动成本按启用车辆计一次",
+      "reason": "单客户最大 12197.65 kg / 36.03 m³ 超过最大车型 3000 kg / 15 m³，不拆单无可行解",
+      "rejected": "不拆单且单客户单车服务；拆单按次数额外计启动成本"
+    },
+    {
+      "id": "D2",
+      "topic": "缺失值与无订单客户",
+      "accepted": "缺失重量/体积按同客户其余订单中位数填补，同客户无观测退到全表中位数；10 户无订单需求置零并排除",
+      "reason": "缺失订单 14 条重量、16 条体积、涉及 25 户，填补占比低于 1%；无订单客户不产生访问",
+      "rejected": "直接删除缺失订单导致需求低估；给无订单客户虚拟需求"
+    },
+    {
+      "id": "D3",
+      "topic": "17:00 后与 08:00 前车速",
+      "accepted": "确定性均值口径，17:00 后沿用一般段 35.4 km/h，08:00 前沿用拥堵段 9.8 km/h，并做正负 20% 灵敏度",
+      "reason": "速度表只覆盖 08:00-17:00，41 户时间窗结束晚于 17:00（最晚 20:58）",
+      "rejected": "把缺失时段速度设为零或沿用 17:00 瞬时值而不做灵敏度"
+    },
+    {
+      "id": "D4",
+      "topic": "距离矩阵",
+      "accepted": "按给定道路距离 d_ij 直接使用，不做 Floyd 三角闭合",
+      "reason": "矩阵对称零对角但 3572/4851 点对违反三角不等式，闭合平均压缩 10.54 km、最大 68.57 km",
+      "rejected": "Floyd 闭合为度量距离；用坐标欧氏距离替代道路距离"
+    },
+    {
+      "id": "D5",
+      "topic": "随机车速口径",
+      "accepted": "均值 mu_p 作主口径，固定种子抽样只作稳健性区间对照",
+      "reason": "题面 v(t) 为正态分布，需固定口径保证可复现并报告区间",
+      "rejected": "用一次随机抽样结果替换主结果"
+    },
+    {
+      "id": "D6",
+      "topic": "时间窗判定时点",
+      "accepted": "t_i^k 为原始到位时刻（未计等待，8~21），w_i=max(0,a_i-t_i^k) 可严格为正，t_i^{s,k}=t_i^k+w_i^k 为服务开始，出发为 t_i^{s,k}+s，行程时间以出发时刻求值；双侧 Big-M 回放锁定原始到位时刻且 t_0^{dep,k}=8，M_tw=28 h 由 21+s+tau_max-8 推得",
+      "reason": "若把 t_i 定义成等待后到位，w_i=max(0,a_i-t_i) 恒为 0；若回放只给单侧下界，求解器可上推 t_i 至 a_i 同样使等待成本归零；13 h 的 Big-M 在 tau≈14.4 h 时失效",
+      "rejected": "把等待后到位时刻直接用于等待成本；回放只写单侧下界；取 M_tw=13 h；回放漏加服务时长 s"
+    },
+    {
+      "id": "D11",
+      "topic": "能耗核算口径",
+      "accepted": "按各时段速度分段积分 FPK(mu_p)*ell_{ij,p}/100，不使用弧平均速度代入凸二次式",
+      "reason": "变速弧压缩为单一平均速度会产生系统性偏差，样本弧实测平均速度口径高估 0.138 L",
+      "rejected": "用 d_ij/tau_ij 的弧平均速度直接计算 FPK/EPK"
+    },
+    {
+      "id": "D12",
+      "topic": "取消事件在车货物",
+      "accepted": "在车残余 chi 计入初始载量，由回库变量 r 或改送量 q_tilde 显式平衡",
+      "reason": "取消发生在已装货之后，若初始载量只保留继续服务的客户需求，这部分货物会被静默丢弃",
+      "rejected": "取消即把在车货物从容量与需求平衡中删除"
+    },
+    {
+      "id": "D7",
+      "topic": "绿色区客户数",
+      "accepted": "15 户（编号 1-15，其中有订单 12 户）",
+      "reason": "补充说明要求按实际计算确定，坐标实算为 15 户",
+      "rejected": "沿用题面正文所述 30 户"
+    },
+    {
+      "id": "D8",
+      "topic": "限行判定范围",
+      "accepted": "区内客户节点且停留区间 [到位,出发] 与 (8,16) 无交，即离开<=8 或到位>=16；燃油车只能改派新能源或 16 点后到位",
+      "reason": "题面以圆形区域和时段定义限行；到位后等待与服务会使车辆在禁入时段实际占用区内，仅约束到位时刻会漏判",
+      "rejected": "弧穿越区域即判定进入（需额外弧-圆相交约束）；只约束原始到位时刻"
+    },
+    {
+      "id": "D9",
+      "topic": "动态事件处理",
+      "accepted": "已执行前缀固定 + 剩余需求滚动重优化 + 已发生成本作常数",
+      "reason": "车辆位置与已送达货物不可回溯，需保证事件前后成本可比",
+      "rejected": "对全部需求整体重解静态模型"
+    },
+    {
+      "id": "D10",
+      "topic": "装载率压缩",
+      "accepted": "取重量率与容积率较大者，能耗按 1+alpha*rho 线性修正",
+      "reason": "题面只给满载单一增幅，取较紧一维避免重载轻抛货能耗被低估",
+      "rejected": "仅用重量率；不做装载修正"
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A1",
+      "summary": "缺失重量/体积按同客户中位数填补，无观测退到全表中位数；对应 eq:shared:demand"
+    },
+    {
+      "id": "A2",
+      "summary": "10 户无订单需求置零并排除出有需求客户集合；对应 eq:shared:demand、eq:q2:zone"
+    },
+    {
+      "id": "A3",
+      "summary": "允许拆单且拆单不额外计启动成本；对应 eq:q1:split、eq:q1:objective"
+    },
+    {
+      "id": "A4",
+      "summary": "道路距离直接用给定矩阵不做三角闭合；对应 eq:shared:traveltime"
+    },
+    {
+      "id": "A5",
+      "summary": "车速取时段均值并显式延拓 17:00 后与 08:00 前；对应 eq:shared:speed、eq:shared:traveltime"
+    },
+    {
+      "id": "A6",
+      "summary": "软时间窗按锁定的原始到位时刻判定，等待 w=max(0,a-t)>0，服务开始=t+w，出发=t+w+s，t_0^{dep}=8 固定出库；对应 eq:shared:arrival、eq:shared:twcost、eq:q1:twlink"
+    },
+    {
+      "id": "A7",
+      "summary": "装载率取重量率与容积率较大者并线性修正能耗；对应 eq:shared:loadratio、eq:shared:loadfactor、eq:shared:energy"
+    },
+    {
+      "id": "A8",
+      "summary": "限行按区内客户节点与停留区间判定，离开<=8 或到位>=16；对应 eq:q2:zone、eq:q2:ban"
+    },
+    {
+      "id": "A9",
+      "summary": "动态事件前缀固定、剩余需求重优化；对应 eq:q3:replan、eq:q3:events"
+    },
+    {
+      "id": "A10",
+      "summary": "单商品流消子回路，元启发式求可行上界；对应 eq:q1:subtour、eq:q1:objective"
+    },
+    {
+      "id": "A11",
+      "summary": "能耗按各时段速度分段积分，不用弧平均速度代入凸二次式；对应 eq:shared:energy、eq:shared:traveltime"
+    },
+    {
+      "id": "A12",
+      "summary": "取消事件在车货物显式回库或改送，不允许静默丢弃；对应 eq:q3:replan、eq:q3:events"
+    }
+  ],
+  "equations": [
+    {
+      "eq_id": "eq:shared:demand",
+      "scope": "shared",
+      "role": "填补规则与客户重量/体积聚合"
+    },
+    {
+      "eq_id": "eq:shared:greenzone",
+      "scope": "shared",
+      "role": "绿色区空间判定与平方等价"
+    },
+    {
+      "eq_id": "eq:shared:speed",
+      "scope": "shared",
+      "role": "分段时间车速与盲区延拓"
+    },
+    {
+      "eq_id": "eq:shared:traveltime",
+      "scope": "shared",
+      "role": "时变弧行程时间与分时段里程 ell_{ij,p}"
+    },
+    {
+      "eq_id": "eq:shared:arrival",
+      "scope": "shared",
+      "role": "原始到位、等待与服务回放，等待成本不恒为零"
+    },
+    {
+      "eq_id": "eq:shared:twcost",
+      "scope": "shared",
+      "role": "等待、惩罚与时间窗成本"
+    },
+    {
+      "eq_id": "eq:shared:fpk",
+      "scope": "shared",
+      "role": "燃油车油耗二次式"
+    },
+    {
+      "eq_id": "eq:shared:epk",
+      "scope": "shared",
+      "role": "新能源车电耗二次式"
+    },
+    {
+      "eq_id": "eq:shared:loadratio",
+      "scope": "shared",
+      "role": "等效装载率与上界证明"
+    },
+    {
+      "eq_id": "eq:shared:loadfactor",
+      "scope": "shared",
+      "role": "装载率能耗修正因子"
+    },
+    {
+      "eq_id": "eq:shared:energy",
+      "scope": "shared",
+      "role": "分时段速度积分的弧油耗与弧电耗"
+    },
+    {
+      "eq_id": "eq:shared:carbon",
+      "scope": "shared",
+      "role": "能耗折算碳排放"
+    },
+    {
+      "eq_id": "eq:q1:objective",
+      "scope": "Q1",
+      "role": "总配送成本目标"
+    },
+    {
+      "eq_id": "eq:q1:capacity",
+      "scope": "Q1",
+      "role": "载重与容积容量"
+    },
+    {
+      "eq_id": "eq:q1:split",
+      "scope": "Q1",
+      "role": "拆单需求平衡"
+    },
+    {
+      "eq_id": "eq:q1:flow",
+      "scope": "Q1",
+      "role": "逐点进出与中心起终点"
+    },
+    {
+      "eq_id": "eq:q1:subtour",
+      "scope": "Q1",
+      "role": "单商品流与 MTZ 消子回路"
+    },
+    {
+      "eq_id": "eq:q1:twlink",
+      "scope": "Q1",
+      "role": "双侧 Big-M 回放，选中弧收紧为等式以锁定原始到位时刻，M_tw=28 h"
+    },
+    {
+      "eq_id": "eq:q2:zone",
+      "scope": "Q2",
+      "role": "区内客户判定口径"
+    },
+    {
+      "eq_id": "eq:q2:ban",
+      "scope": "Q2",
+      "role": "燃油车禁入析取约束"
+    },
+    {
+      "eq_id": "eq:q2:impact",
+      "scope": "Q2",
+      "role": "政策影响量与可行域嵌套证明"
+    },
+    {
+      "eq_id": "eq:q3:replan",
+      "scope": "Q3",
+      "role": "剩余需求、分段重算在途剩余行程与在车残余平衡"
+    },
+    {
+      "eq_id": "eq:q3:events",
+      "scope": "Q3",
+      "role": "四类事件算子，取消含显式回库或改送，改址 xi 标为工程近似"
+    }
+  ],
+  "verification": {
+    "ledger": "work/reports/DERIVATION_LEDGER.md",
+    "index": "work/reports/DERIVATION_INDEX.json",
+    "equations_registered": 23,
+    "equations_with_derivation_stamp": 23,
+    "failed_checks": 0,
+    "check_types": [
+      "verify_derivation(equivalence)",
+      "verify_derivative",
+      "check_dimensions",
+      "check_property(nonnegative/positive/nonpositive/monotone_increasing/monotone_decreasing/convex)"
+    ],
+    "samples_per_property": 500,
+    "counterexamples": [],
+    "note": "23 条 eq_id 全部含 verify_derivation 推导核验章，且至少一条量纲或性质核验章；eq:shared:arrival 已补登记 check_dimensions，23 条量纲状态全部有效；eq:q1:twlink、eq:q2:ban、eq:q3:events 在第三轮返修后由工具重写核验记录，eq:q2:ban 在第四、五轮因推界文字与停留区间编码修正分别重验，eq:shared:traveltime 在第五轮因分段敏感度表述修正重验、第六轮因隐函数公式修正再次重验，eq:q1:twlink 在第六轮补齐反例服务时长后重验；同 id 多条量纲调用在索引按类型覆盖，额外通过的量纲结果见 MODEL_PROBES.json。"
+  },
+  "probe_summary": {
+    "file": "work/reports/MODEL_PROBES.json",
+    "script": ".workspace/_tmp/probes/u2_probe.py",
+    "raw_output": ".workspace/_tmp/probes/probe_output.json",
+    "results": {
+      "total_weight_after_imputation_kg": 285554.98632,
+      "total_volume_after_imputation_m3": 774.10897,
+      "imputed_weight_share": 0.001514,
+      "imputed_volume_share": 0.002168,
+      "green_zone_customers": 15,
+      "green_zone_with_orders": 12,
+      "triangle_violating_pairs": 3572,
+      "max_closure_reduction_km": 68.56974,
+      "fleet_lower_bound_vehicles": 121,
+      "fleet_lower_bound_startup_CNY": 48400,
+      "fleet_change_minus5pct": -0.082645,
+      "fleet_change_plus5pct": 0.090909,
+      "q2_small_enumeration": {
+        "q1_feasible": 11,
+        "q2_feasible": 4,
+        "q1_min_cost_CNY": 786.856346,
+        "q2_min_cost_CNY": 946.052496,
+        "nesting_holds": true
+      },
+      "travel_time_samples_h": {
+        "tau_0800_20km": 1.184448,
+        "tau_0800_60km": 1.907776
+      },
+      "bigm_tw_h": 28,
+      "energy_averaging_difference_L_on_60km": 0.138152,
+      "traveltime_sensitivity_true_vs_wrong": {
+        "true": -0.009,
+        "wrong": -0.051
+      },
+      "twlink_counterexample_with_s": {
+        "M13_rhs": 11.33,
+        "M28_rhs": -3.67
+      }
+    }
+  },
+  "alignment_check": {
+    "q1_md_matches": "回放为双侧 Big-M，选中弧收紧为等式锁定原始到位时刻，t_0^{dep}=8，等待按锁定到位时刻计费；模型、目标五项与 eq:q1:* 一致",
+    "q2_md_matches": "限行线性化、区内 15 户口径、三项对比量与 eq:q2:* 对应；Q2 复用 Q1 全部成本口径",
+    "q3_md_matches": "四类事件、前缀固定、在途弧按分段速度重算剩余时间、取消在车货物显式回库或改送、改址以邻域局部重算为主且 xi 标为近似对照，与 eq:q3:* 对应",
+    "shared_assumptions_matches": "A1-A12 每条在 DERIVATION_LEDGER.md 有对应公式或探针，并在 MODEL_DESIGN.md 列为口径决策",
+    "probes_matches": "MODEL_PROBES.json 的每个数值来自 probe_output.json 或核验工具输出，无手填核验章",
+    "symbol_mapping": "shared_symbols.md 显式声明 Q_k=Q_{t(k)}、Pi_k=Pi_{t(k)}、alpha_k=alpha_{t(k)}、n_k=n_{t(k)}，统一车型下标与车辆下标简写",
+    "event_time_unified": "shared_symbols.md 与 q3.md 全部使用 theta_e 表示事件触发时刻及其派生的剩余需求与可用车辆集合",
+    "ban_bigm_text_aligned": "q2.md、DERIVATION_LEDGER.md eq:q2:ban 与 MODEL_PROBES.json 对 M^ban 推界表述一致，均排除 (lambda=0,y=1) 晚到激活分支；禁入判定已升级为停留区间无交",
+    "traveltime_derivative_restated": "eq:shared:traveltime 第 4 步用隐函数求导得非到位时段 dtau/dmu_p=-ell_p/(mu_p*mu_end)，仅到位时段退化为 -ell_p/mu_p^2；数值算例显示误用后者高估约 5.7 倍",
+    "twlink_counterexample_with_s": "M_tw=13 反例按含 s 的回放式计算：20+1/3+4-13=11.33>10，20+1/3+4-28=-3.67<10，结论不变"
+  },
+  "open_risks": [
+    "17:00 后车速按一般段均值延拓的方向性影响需在 U4 按正负 20% 扰动核实",
+    "随机车速抽样口径须固定种子并报告到达时间与成本区间，主结果保持均值口径",
+    "Q2 碳排放变化方向不确定，须由数值结果给出，不作先验断言",
+    "ALNS 给出可行上界而非全局最优，须报告收敛曲线与节约里程法基线对比",
+    "填补后总需求与 U1 观测值求和存在 432.34 kg / 1.678 m³ 差异，论文须披露估计部分占比",
+    "区内客户数正文 30 户与坐标计算 15 户冲突，论文按补充说明取 15 户并说明口径",
+    "改址事件的全局绕行系数 xi 为工程近似，主结果用邻域局部距离重算，须按 xi 正负 10% 做灵敏度"
+  ],
+  "artifact_paths": [
+    "work/reports/models/shared_symbols.md",
+    "work/reports/models/shared_assumptions.md",
+    "work/reports/models/q1.md",
+    "work/reports/models/q2.md",
+    "work/reports/models/q3.md",
+    "work/reports/MODEL_DESIGN.md",
+    "work/reports/DERIVATION_LEDGER.md",
+    "work/reports/DERIVATION_INDEX.json",
+    "work/reports/MODEL_PROBES.json",
+    "work/reports/U2_DIGEST.json"
+  ],
+  "notes": "U2 只完成建模设计、显式公式推导验真与 5 分钟内快速探针；未运行全量数值求解、未冻结最终数据、未生成论文 .tex。原始附件只读，所有派生量写入 work/ 与 .workspace/_tmp/。",
+  "decisions_summary": {
+    "accepted": [],
+    "rejected": []
+  }
+}

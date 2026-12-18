@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "gate_name": "u5_gate3_wave1",
+  "unit": "U5",
+  "status": "pass",
+  "subject_digest": "7e5cc8cb8af4729b0b7a884707f3d7eb5f9f42c9fb901e1b2607801b7abbe5e5",
+  "summary": "Wave 1 read-only audit of work/paper/**/*.tex against reports/DERIVATION_LEDGER.md and reports/DATA_FREEZE.json. All labeled formulas (shared/Q1/Q2/Q3 equations) transcribe the ledger with matching coefficients and parameters (55.3/35.4/9.8 km/h; FPK 0.0025v^2-0.2554v+31.75; EPK 0.0014v^2-0.12v+36.19; alpha_F=0.40/alpha_E=0.35; eta=2.547, gamma=0.501; p_f=7.61/p_e=1.64/p_c=0.65; c_w=20/c_p=50; M_tw=28; R=10; M_ban=24). All eight DATA_FREEZE metrics match result-values.tex and every \\ResultValue reference exactly (Q1 cost 113201.48807650, carbon 12733.67678982 kg, vehicles 124; Q2 cost 114985.5",
+  "issues": [],
+  "rebuttals": [],
+  "review_key": "64edcaa98cd15b54efd9554806ed41aca4e25a4d94ca87723c886faa280a2136",
+  "track_statuses": {
+    "transcription_check": "pass",
+    "paper_cross_consistency": "pass"
+  },
+  "track_summaries": {
+    "transcription_check": "Wave 1 read-only audit of work/paper/**/*.tex against reports/DERIVATION_LEDGER.md and reports/DATA_FREEZE.json. All labeled formulas (shared/Q1/Q2/Q3 equations) transcribe the ledger with matching coefficients and parameters (55.3/35.4/9.8 km/h; FPK 0.0025v^2-0.2554v+31.75; EPK 0.0014v^2-0.12v+36.19; alpha_F=0.40/alpha_E=0.35; eta=2.547, gamma=0.501; p_f=7.61/p_e=1.64/p_c=0.65; c_w=20/c_p=50; M_tw=28; R=10; M_ban=24). All eight DATA_FREEZE metrics match result-values.tex and every \\ResultValue reference exactly (Q1 cost 113201.48807650, carbon 12733.67678982 kg, vehicles 124; Q2 cost 114985.5",
+    "paper_cross_consistency": "Wave 1 read-only audit of all paper/**/*.tex found no failures across the three checks. (1) Abstract-to-body numeric agreement: Q1 total cost 113201.49 equals Table 2's four-item sum (49600+43383.08+3170.67+17047.73) and equals carbon 12733.68x0.65=8276.89 -> 121478.38 total; 6.19% reduction from 120665.04; Q2 114985.53-113201.49=1784.04 (+1.58%), 15/12 in-zone customers, 124->123 vehicles; Q3 savings 176.30+40.76+21.64-3.38=235.32 and completion (0.75+1+1+1)/4=0.9375; sensitivity figures 3.38%-6.71%, 4.58%/6.38%, fill 0.15%/0.22%, 3572 triangle violations all agree between abstract (blocks/ab"
+  },
+  "round_index": 3,
+  "created_at": "2026-12-18T09:53:33.379859+00:00"
+}

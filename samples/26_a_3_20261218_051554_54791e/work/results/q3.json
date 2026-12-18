@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "problem_id": "Q3",
+  "run_id": "run-20261218-q3",
+  "solver": "event_rolling_replan_exact_resequence",
+  "seed": 20261218,
+  "base_problem": "Q1",
+  "event_time_h": 10.5,
+  "case_vehicle_type": 3,
+  "case_customers": [
+    66,
+    35,
+    94,
+    37,
+    56
+  ],
+  "case_target_customer": 35,
+  "case_served_prefix": [
+    66
+  ],
+  "case_pending_customers": [
+    35,
+    94,
+    37,
+    56
+  ],
+  "events": [
+    {
+      "event": "cancel",
+      "target_customer": 35,
+      "theta_e_h": 10.5,
+      "served_prefix": [
+        66
+      ],
+      "pending_customers": [
+        35,
+        94,
+        37,
+        56
+      ],
+      "in_transit_origin": 66,
+      "in_transit_remaining_km": 5.87565183,
+      "in_transit_remaining_h": 0.16597887,
+      "new_sequence": [
+        37,
+        94,
+        56
+      ],
+      "removed_customers": [
+        35
+      ],
+      "original_route_cost_CNY": 756.63810406,
+      "incurred_cost_CNY": 471.93941328,
+      "replan_route_cost_CNY": 508.40281512,
+      "total_cost_after_event_CNY": 580.34222841,
+      "saving_vs_no_adjust_CNY": 176.29587565,
+      "carbon_kg": 25.39874321,
+      "wait_h": 0.43760188,
+      "tardy_h": 0.0,
+      "horizon_violations": 0,
+      "ban_violations": 0,
+      "service_completion_rate": 0.75
+    },
+    {
+      "event": "new_order",
+      "target_customer": 35,
+      "theta_e_h": 10.5,
+      "served_prefix": [
+        66
+      ],
+      "pending_customers": [
+        35,
+        94,
+        37,
+        56
+      ],
+      "in_transit_origin": 66,
+      "in_transit_remaining_km": 5.87565183,
+      "in_transit_remaining_h": 0.16597887,
+      "new_sequence": [
+        35,
+        94,
+        37,
+        56
+      ],
+      "removed_customers": [],
+      "original_route_cost_CNY": 756.63810406,
+      "incurred_cost_CNY": 471.93941328,
+      "replan_route_cost_CNY": 688.07681592,
+      "total_cost_after_event_CNY": 760.0162292,
+      "saving_vs_no_adjust_CNY": -3.37812514,
+      "carbon_kg": 34.2104172,
+      "wait_h": 0.4757569,
+      "tardy_h": 2.88677422,
+      "horizon_violations": 0,
+      "ban_violations": 0,
+      "service_completion_rate": 1.0
+    },
+    {
+      "event": "address_change",
+      "target_customer": 35,
+      "theta_e_h": 10.5,
+      "served_prefix": [
+        66
+      ],
+      "pending_customers": [
+        35,
+        94,
+        37,
+        56
+      ],
+      "in_transit_origin": 66,
+      "in_transit_remaining_km": 5.87565183,
+      "in_transit_remaining_h": 0.16597887,
+      "new_sequence": [
+        37,
+        35,
+        94,
+        56
+      ],
+      "removed_customers": [],
+      "original_route_cost_CNY": 756.63810406,
+      "incurred_cost_CNY": 471.93941328,
+      "replan_route_cost_CNY": 643.94045063,
+      "total_cost_after_event_CNY": 715.87986391,
+      "saving_vs_no_adjust_CNY": 40.75824015,
+      "carbon_kg": 33.29923313,
+      "wait_h": 0.0,
+      "tardy_h": 2.26584943,
+      "horizon_violations": 0,
+      "ban_violations": 0,
+      "service_completion_rate": 1.0
+    },
+    {
+      "event": "window_change",
+      "target_customer": 35,
+      "theta_e_h": 10.5,
+      "served_prefix": [
+        66
+      ],
+      "pending_customers": [
+        35,
+        94,
+        37,
+        56
+      ],
+      "in_transit_origin": 66,
+      "in_transit_remaining_km": 5.87565183,
+      "in_transit_remaining_h": 0.16597887,
+      "new_sequence": [
+        37,
+        94,
+        35,
+        56
+      ],
+      "removed_customers": [],
+      "original_route_cost_CNY": 756.63810406,
+      "incurred_cost_CNY": 471.93941328,
+      "replan_route_cost_CNY": 663.05532631,
+      "total_cost_after_event_CNY": 734.99473959,
+      "saving_vs_no_adjust_CNY": 21.64336447,
+      "carbon_kg": 38.59159029,
+      "wait_h": 0.0,
+      "tardy_h": 2.23286064,
+      "horizon_violations": 0,
+      "ban_violations": 0,
+      "service_completion_rate": 1.0
+    }
+  ],
+  "total_saving_CNY": 235.31935513,
+  "avg_service_completion_rate": 0.9375
+}

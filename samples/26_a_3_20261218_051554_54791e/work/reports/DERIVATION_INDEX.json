@@ -1,0 +1,1848 @@
+{
+  "schema_version": 1,
+  "equations": {
+    "eq:shared:demand": {
+      "eq_id": "eq:shared:demand",
+      "checks": {
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:shared:demand",
+            "expr": "what1+what2+what3",
+            "expected_unit": "kg",
+            "unit_map": {
+              "what1": "kg",
+              "what2": "kg",
+              "what3": "kg"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:demand",
+          "dimension_vector": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:22.325423+00:00"
+        },
+        "check_property:nonnegative": {
+          "inputs": {
+            "bounds": {
+              "what1": [
+                0,
+                6000
+              ],
+              "what2": [
+                0,
+                6000
+              ],
+              "what3": [
+                0,
+                6000
+              ]
+            },
+            "eq_id": "eq:shared:demand",
+            "expr": "what1+what2+what3",
+            "property": "nonnegative",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:demand",
+          "property": "nonnegative",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:22.350153+00:00"
+        },
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:shared:demand",
+            "lhs": "w1+w2+w3",
+            "mode": "derivative",
+            "rhs": "1",
+            "vars": [
+              "w1",
+              "w2",
+              "w3"
+            ],
+            "wrt": "w1"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:demand",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:39:42.748969+00:00"
+        }
+      },
+      "ledger_sha256": "6ad4afa0263479e3deca2284abbbc030163bf18736f0d52c2412aa251acdb76c",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:39:42.748982+00:00"
+    },
+    "eq:shared:greenzone": {
+      "eq_id": "eq:shared:greenzone",
+      "checks": {
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:shared:greenzone",
+            "lhs": "x**2+y**2",
+            "rhs": "(x-0)**2+(y-0)**2",
+            "vars": [
+              "x",
+              "y"
+            ]
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:greenzone",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:22.372122+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:shared:greenzone",
+            "expr": "sqrt(x**2+y**2)",
+            "expected_unit": "km",
+            "unit_map": {
+              "x": "km",
+              "y": "km"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:greenzone",
+          "dimension_vector": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:22.395083+00:00"
+        }
+      },
+      "ledger_sha256": "c5a820f3ebcc3bb08f7d5d0d227453180f6b626612d06fe38250bd8b88faa498",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:34:22.395095+00:00"
+    },
+    "eq:shared:speed": {
+      "eq_id": "eq:shared:speed",
+      "checks": {
+        "check_property:positive": {
+          "inputs": {
+            "bounds": {
+              "mu": [
+                9.8,
+                55.3
+              ]
+            },
+            "eq_id": "eq:shared:speed",
+            "expr": "mu",
+            "property": "positive",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:speed",
+          "property": "positive",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:22.418893+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:shared:speed",
+            "expr": "mu",
+            "expected_unit": "km/h",
+            "unit_map": {
+              "mu": "km/h"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:speed",
+          "dimension_vector": [
+            1,
+            0,
+            -1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:22.438202+00:00"
+        },
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:shared:speed",
+            "lhs": "mu",
+            "mode": "derivative",
+            "rhs": "0",
+            "vars": [
+              "mu",
+              "t"
+            ],
+            "wrt": "t"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:speed",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:39:42.774318+00:00"
+        }
+      },
+      "ledger_sha256": "12379ba2bef16e440e7e4937ffb86638c695521332ed1728a5be3a1025f3a2fd",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:39:42.774337+00:00"
+    },
+    "eq:shared:traveltime": {
+      "eq_id": "eq:shared:traveltime",
+      "checks": {
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:shared:traveltime",
+            "lhs": "-Dp/me",
+            "mode": "equivalence",
+            "rhs": "-(mp*Dp)/(mp*me)",
+            "vars": [
+              "Dp",
+              "mp",
+              "me"
+            ]
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:traveltime",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T07:11:09.403328+00:00"
+        },
+        "check_property:nonpositive": {
+          "inputs": {
+            "bounds": {
+              "Dp": [
+                0,
+                1
+              ],
+              "me": [
+                9.8,
+                55.3
+              ]
+            },
+            "eq_id": "eq:shared:traveltime",
+            "expr": "-Dp/me",
+            "property": "nonpositive",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:traveltime",
+          "property": "nonpositive",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T07:11:13.774521+00:00"
+        },
+        "check_property:monotone_decreasing:wrt=v": {
+          "inputs": {
+            "bounds": {
+              "d": [
+                0,
+                141
+              ],
+              "v": [
+                5,
+                60
+              ]
+            },
+            "eq_id": "eq:shared:traveltime",
+            "property": "monotone_decreasing",
+            "samples": 500,
+            "wrt": "v",
+            "expr": "d/v"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:traveltime",
+          "property": "monotone_decreasing",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T07:11:18.367728+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:shared:traveltime",
+            "expr": "d/v",
+            "expected_unit": "h",
+            "unit_map": {
+              "d": "km",
+              "v": "km/h"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:traveltime",
+          "dimension_vector": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T07:12:18.172167+00:00"
+        }
+      },
+      "ledger_sha256": "44882421542f68a3c6988cf1b28920c2b6924f1b5bc17ccf6dffdc76a92b8032",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T07:12:18.172193+00:00"
+    },
+    "eq:shared:arrival": {
+      "eq_id": "eq:shared:arrival",
+      "checks": {
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:shared:arrival",
+            "expr": "t+w+s+tau",
+            "expected_unit": "h",
+            "unit_map": {
+              "t": "h",
+              "w": "h",
+              "s": "h",
+              "tau": "h"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:arrival",
+          "dimension_vector": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:55:34.908317+00:00"
+        },
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:shared:arrival",
+            "lhs": "t+(a-t)",
+            "rhs": "a",
+            "vars": [
+              "t",
+              "a"
+            ]
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:arrival",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:55:34.926895+00:00"
+        },
+        "check_property:nonnegative": {
+          "inputs": {
+            "bounds": {
+              "a": [
+                0,
+                21
+              ],
+              "t": [
+                0,
+                21
+              ],
+              "s": [
+                0.333,
+                0.333
+              ],
+              "tau": [
+                0,
+                15
+              ]
+            },
+            "eq_id": "eq:shared:arrival",
+            "expr": "max(a, t+s+tau)",
+            "property": "nonnegative",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:arrival",
+          "property": "nonnegative",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:55:34.937963+00:00"
+        }
+      },
+      "ledger_sha256": "71ca13d41fafcff6f106816cfd2c8644cd6490fc7d1abd1cc496a28db409d74f",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:55:34.937973+00:00"
+    },
+    "eq:shared:twcost": {
+      "eq_id": "eq:shared:twcost",
+      "checks": {
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:shared:twcost",
+            "lhs": "cw*w+cp*dlt",
+            "mode": "derivative",
+            "rhs": "cw",
+            "vars": [
+              "cw",
+              "w",
+              "cp",
+              "dlt"
+            ],
+            "wrt": "w"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:twcost",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:55:34.954547+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:shared:twcost",
+            "expr": "cw*Wa+cp*D",
+            "expected_unit": "CNY",
+            "unit_map": {
+              "cw": "CNY/h",
+              "Wa": "h",
+              "cp": "CNY/h",
+              "D": "h"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:twcost",
+          "dimension_vector": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:55:34.975340+00:00"
+        },
+        "check_property:nonnegative": {
+          "inputs": {
+            "bounds": {
+              "cw": [
+                20,
+                20
+              ],
+              "Wa": [
+                0,
+                12
+              ],
+              "cp": [
+                50,
+                50
+              ],
+              "D": [
+                0,
+                12
+              ]
+            },
+            "eq_id": "eq:shared:twcost",
+            "expr": "cw*Wa+cp*D",
+            "property": "nonnegative",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:twcost",
+          "property": "nonnegative",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:55:34.999770+00:00"
+        }
+      },
+      "ledger_sha256": "4566d6be0f963ecba84141fd054e990531127939da5a531eadfd8ceda3c4b7c4",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:55:34.999782+00:00"
+    },
+    "eq:shared:fpk": {
+      "eq_id": "eq:shared:fpk",
+      "checks": {
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:shared:fpk",
+            "lhs": "0.0025*v**2-0.2554*v+31.75",
+            "mode": "derivative",
+            "rhs": "0.005*v-0.2554",
+            "vars": [
+              "v"
+            ],
+            "wrt": "v"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:fpk",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:28.715557+00:00"
+        },
+        "check_property:nonnegative": {
+          "inputs": {
+            "bounds": {
+              "v": [
+                5,
+                60
+              ]
+            },
+            "eq_id": "eq:shared:fpk",
+            "expr": "0.0025*v**2-0.2554*v+31.75",
+            "property": "nonnegative",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:fpk",
+          "property": "nonnegative",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:28.735597+00:00"
+        },
+        "check_property:convex:wrt=v": {
+          "inputs": {
+            "bounds": {
+              "v": [
+                9.8,
+                55.3
+              ]
+            },
+            "eq_id": "eq:shared:fpk",
+            "expr": "0.0025*v**2-0.2554*v+31.75",
+            "property": "convex",
+            "samples": 500,
+            "wrt": "v"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:fpk",
+          "property": "convex",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:28.753241+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:shared:fpk",
+            "expr": "FPK*d/100",
+            "expected_unit": "L",
+            "unit_map": {
+              "FPK": "L/km",
+              "d": "km"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:fpk",
+          "dimension_vector": [
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:28.771249+00:00"
+        }
+      },
+      "ledger_sha256": "a6bd0fab429fb9098484b337a707acb2f0f025f1e36a9da22d65f18a82d0025b",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:34:28.771261+00:00"
+    },
+    "eq:shared:epk": {
+      "eq_id": "eq:shared:epk",
+      "checks": {
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:shared:epk",
+            "lhs": "0.0014*v**2-0.12*v+36.19",
+            "mode": "derivative",
+            "rhs": "0.0028*v-0.12",
+            "vars": [
+              "v"
+            ],
+            "wrt": "v"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:epk",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:34.253035+00:00"
+        },
+        "check_property:nonnegative": {
+          "inputs": {
+            "bounds": {
+              "v": [
+                5,
+                60
+              ]
+            },
+            "eq_id": "eq:shared:epk",
+            "expr": "0.0014*v**2-0.12*v+36.19",
+            "property": "nonnegative",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:epk",
+          "property": "nonnegative",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:34.278854+00:00"
+        },
+        "check_property:convex:wrt=v": {
+          "inputs": {
+            "bounds": {
+              "v": [
+                9.8,
+                55.3
+              ]
+            },
+            "eq_id": "eq:shared:epk",
+            "expr": "0.0014*v**2-0.12*v+36.19",
+            "property": "convex",
+            "samples": 500,
+            "wrt": "v"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:epk",
+          "property": "convex",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:34.302064+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:shared:epk",
+            "expr": "EPK*d/100",
+            "expected_unit": "kWh",
+            "unit_map": {
+              "EPK": "kWh/km",
+              "d": "km"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:epk",
+          "dimension_vector": [
+            2,
+            1,
+            -2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:34.326668+00:00"
+        }
+      },
+      "ledger_sha256": "1a497f5a0e9321182fdb859926803fcae295886151500ec56ebf759fb11b733a",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:34:34.326681+00:00"
+    },
+    "eq:shared:loadratio": {
+      "eq_id": "eq:shared:loadratio",
+      "checks": {
+        "check_property:nonpositive": {
+          "inputs": {
+            "bounds": {
+              "W": [
+                0,
+                3000
+              ],
+              "Q": [
+                3000,
+                3000
+              ],
+              "V": [
+                0,
+                15
+              ],
+              "P": [
+                15,
+                15
+              ]
+            },
+            "eq_id": "eq:shared:loadratio",
+            "expr": "max(W/Q, V/P)-1",
+            "property": "nonpositive",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:loadratio",
+          "property": "nonpositive",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:34.353600+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:shared:loadratio",
+            "expr": "W/Q",
+            "expected_unit": "1",
+            "unit_map": {
+              "W": "kg",
+              "Q": "kg"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:loadratio",
+          "dimension_vector": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:34.374891+00:00"
+        },
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:shared:loadratio",
+            "lhs": "W/Q",
+            "mode": "derivative",
+            "rhs": "1/Q",
+            "vars": [
+              "W",
+              "Q"
+            ],
+            "wrt": "W"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:loadratio",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:39:42.867548+00:00"
+        }
+      },
+      "ledger_sha256": "98008b7fbf5371b5fff04433f003030f21f90d3718403e0aab611478bfd129ec",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:39:42.867562+00:00"
+    },
+    "eq:shared:loadfactor": {
+      "eq_id": "eq:shared:loadfactor",
+      "checks": {
+        "check_property:monotone_increasing:wrt=rho": {
+          "inputs": {
+            "bounds": {
+              "alpha": [
+                0.35,
+                0.4
+              ],
+              "rho": [
+                0,
+                1
+              ]
+            },
+            "eq_id": "eq:shared:loadfactor",
+            "expr": "1+alpha*rho",
+            "property": "monotone_increasing",
+            "samples": 500,
+            "wrt": "rho"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:loadfactor",
+          "property": "monotone_increasing",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:34.396237+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:shared:loadfactor",
+            "expr": "1+alpha*rho",
+            "expected_unit": "1",
+            "unit_map": {
+              "alpha": "1",
+              "rho": "1"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:loadfactor",
+          "dimension_vector": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:34.414657+00:00"
+        },
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:shared:loadfactor",
+            "lhs": "1+alpha*rho",
+            "mode": "derivative",
+            "rhs": "alpha",
+            "vars": [
+              "alpha",
+              "rho"
+            ],
+            "wrt": "rho"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:loadfactor",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:39:42.892885+00:00"
+        }
+      },
+      "ledger_sha256": "bbcc6173131d5a9e2ed2d4ca2732b72fc6a9b389e1c2b93d62a726acd940c454",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:39:42.892899+00:00"
+    },
+    "eq:shared:energy": {
+      "eq_id": "eq:shared:energy",
+      "checks": {
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:shared:energy",
+            "lhs": "kappa*(FPK1*l1+FPK2*l2)/100",
+            "mode": "derivative",
+            "rhs": "kappa*FPK1/100",
+            "vars": [
+              "kappa",
+              "FPK1",
+              "FPK2",
+              "l1",
+              "l2"
+            ],
+            "wrt": "l1"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:energy",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:55:43.586474+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:shared:energy",
+            "expr": "kappa*(FPK1*l1+FPK2*l2)/100",
+            "expected_unit": "L",
+            "unit_map": {
+              "kappa": "1",
+              "FPK1": "L/km",
+              "l1": "km",
+              "FPK2": "L/km",
+              "l2": "km"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:energy",
+          "dimension_vector": [
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:55:43.609621+00:00"
+        },
+        "check_property:nonnegative": {
+          "inputs": {
+            "bounds": {
+              "kappa": [
+                1,
+                1.4
+              ],
+              "FPK1": [
+                20,
+                40
+              ],
+              "l1": [
+                0,
+                141
+              ],
+              "FPK2": [
+                20,
+                40
+              ],
+              "l2": [
+                0,
+                141
+              ]
+            },
+            "eq_id": "eq:shared:energy",
+            "expr": "kappa*(FPK1*l1+FPK2*l2)/100",
+            "property": "nonnegative",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:energy",
+          "property": "nonnegative",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:55:43.632524+00:00"
+        }
+      },
+      "ledger_sha256": "87747b705e2e40a82aa56506e934eb5c7d0cd69b974f9dd127e44c5f02171dc6",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:55:43.632535+00:00"
+    },
+    "eq:shared:carbon": {
+      "eq_id": "eq:shared:carbon",
+      "checks": {
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:shared:carbon",
+            "expr": "eta*F+gamma*E",
+            "expected_unit": "kg",
+            "unit_map": {
+              "eta": "kg/L",
+              "F": "L",
+              "gamma": "kg/kWh",
+              "E": "kWh"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:carbon",
+          "dimension_vector": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:40.431058+00:00"
+        },
+        "check_property:nonnegative": {
+          "inputs": {
+            "bounds": {
+              "eta": [
+                2.547,
+                2.547
+              ],
+              "F": [
+                0,
+                100000
+              ],
+              "gamma": [
+                0.501,
+                0.501
+              ],
+              "E": [
+                0,
+                100000
+              ]
+            },
+            "eq_id": "eq:shared:carbon",
+            "expr": "eta*F+gamma*E",
+            "property": "nonnegative",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:carbon",
+          "property": "nonnegative",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:40.454079+00:00"
+        },
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:shared:carbon",
+            "lhs": "eta*Fu+gamma*El",
+            "mode": "derivative",
+            "rhs": "eta",
+            "vars": [
+              "eta",
+              "Fu",
+              "gamma",
+              "El"
+            ],
+            "wrt": "Fu"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:shared:carbon",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:40:10.028929+00:00"
+        }
+      },
+      "ledger_sha256": "661d707cf0ba933e3b64ff34bd878bdf6be7d0a928ef121011a3c9a325b084f0",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:40:10.028942+00:00"
+    },
+    "eq:q1:objective": {
+      "eq_id": "eq:q1:objective",
+      "checks": {
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:q1:objective",
+            "expr": "C0*Z+pf*F+pe*E+pc*CO2+cw*Wa+cp*D",
+            "expected_unit": "CNY",
+            "unit_map": {
+              "C0": "CNY",
+              "Z": "1",
+              "pf": "CNY/L",
+              "F": "L",
+              "pe": "CNY/kWh",
+              "E": "kWh",
+              "pc": "CNY/kg",
+              "CO2": "kg",
+              "cw": "CNY/h",
+              "Wa": "h",
+              "cp": "CNY/h",
+              "D": "h"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:objective",
+          "dimension_vector": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:40.471924+00:00"
+        },
+        "check_property:nonnegative": {
+          "inputs": {
+            "bounds": {
+              "C0": [
+                400,
+                400
+              ],
+              "Z": [
+                0,
+                185
+              ],
+              "pf": [
+                7.61,
+                7.61
+              ],
+              "F": [
+                0,
+                100000
+              ],
+              "pe": [
+                1.64,
+                1.64
+              ],
+              "E": [
+                0,
+                100000
+              ],
+              "pc": [
+                0.65,
+                0.65
+              ],
+              "CO2": [
+                0,
+                100000
+              ],
+              "cw": [
+                20,
+                20
+              ],
+              "Wa": [
+                0,
+                12
+              ],
+              "cp": [
+                50,
+                50
+              ],
+              "D": [
+                0,
+                12
+              ]
+            },
+            "eq_id": "eq:q1:objective",
+            "expr": "C0*Z+pf*F+pe*E+pc*CO2+cw*Wa+cp*D",
+            "property": "nonnegative",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:objective",
+          "property": "nonnegative",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:40.492948+00:00"
+        },
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:q1:objective",
+            "lhs": "C0*Z+pf*F+pe*E+pc*CO2+cw*Wa+cp*D",
+            "mode": "derivative",
+            "rhs": "C0",
+            "vars": [
+              "C0",
+              "Z",
+              "pf",
+              "F",
+              "pe",
+              "E",
+              "pc",
+              "CO2",
+              "cw",
+              "Wa",
+              "cp",
+              "D"
+            ],
+            "wrt": "Z"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:objective",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:40:10.046685+00:00"
+        }
+      },
+      "ledger_sha256": "1ac42fb6eb4d8dcaa8929353f36ee65e5ee13d29aa343eb0db7271aa7dfec066",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:40:10.046698+00:00"
+    },
+    "eq:q1:capacity": {
+      "eq_id": "eq:q1:capacity",
+      "checks": {
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:q1:capacity",
+            "lhs": "Q*z",
+            "rhs": "Q-Q*(1-z)",
+            "vars": [
+              "Q",
+              "z"
+            ]
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:capacity",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:40.512774+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:q1:capacity",
+            "expr": "Q*z",
+            "expected_unit": "kg",
+            "unit_map": {
+              "Q": "kg",
+              "z": "1"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:capacity",
+          "dimension_vector": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:45.810112+00:00"
+        }
+      },
+      "ledger_sha256": "34b4324dc7e0ea331744923e66237fc2d5b50e8e9895c630edd2e48ca51a8d07",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:34:45.810121+00:00"
+    },
+    "eq:q1:split": {
+      "eq_id": "eq:q1:split",
+      "checks": {
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:q1:split",
+            "expr": "q1+q2+q3",
+            "expected_unit": "kg",
+            "unit_map": {
+              "q1": "kg",
+              "q2": "kg",
+              "q3": "kg"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:split",
+          "dimension_vector": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:45.837394+00:00"
+        },
+        "check_property:nonnegative": {
+          "inputs": {
+            "bounds": {
+              "q1": [
+                0,
+                3000
+              ],
+              "q2": [
+                0,
+                3000
+              ],
+              "q3": [
+                0,
+                3000
+              ]
+            },
+            "eq_id": "eq:q1:split",
+            "expr": "q1+q2+q3",
+            "property": "nonnegative",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:split",
+          "property": "nonnegative",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:45.864720+00:00"
+        },
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:q1:split",
+            "lhs": "q1+q2+q3",
+            "mode": "derivative",
+            "rhs": "1",
+            "vars": [
+              "q1",
+              "q2",
+              "q3"
+            ],
+            "wrt": "q1"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:split",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:40:10.067174+00:00"
+        }
+      },
+      "ledger_sha256": "e9246698d7e814947be86091f91ffbba94d6864239b255f94a9fa6abedd60980",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:40:10.067188+00:00"
+    },
+    "eq:q1:flow": {
+      "eq_id": "eq:q1:flow",
+      "checks": {
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:q1:flow",
+            "expr": "x_in+x_out-y",
+            "expected_unit": "1",
+            "unit_map": {
+              "x_in": "1",
+              "x_out": "1",
+              "y": "1"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:flow",
+          "dimension_vector": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:45.888188+00:00"
+        },
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:q1:flow",
+            "lhs": "x_in-x_out",
+            "rhs": "-(x_out-x_in)",
+            "vars": [
+              "x_in",
+              "x_out"
+            ]
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:flow",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:40:10.090344+00:00"
+        }
+      },
+      "ledger_sha256": "d53d4980d7f7a7dbe5a8c049e37d31f5ba69d27e32c88635df5197a1e04796a2",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:40:10.090359+00:00"
+    },
+    "eq:q1:subtour": {
+      "eq_id": "eq:q1:subtour",
+      "checks": {
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:q1:subtour",
+            "lhs": "u_j-u_i-1+M*(1-x)",
+            "rhs": "u_j-u_i-1+M-M*x",
+            "vars": [
+              "u_j",
+              "u_i",
+              "M",
+              "x"
+            ]
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:subtour",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:45.913736+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:q1:subtour",
+            "expr": "f_in-f_out",
+            "expected_unit": "kg",
+            "unit_map": {
+              "f_in": "kg",
+              "f_out": "kg"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:subtour",
+          "dimension_vector": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:45.938831+00:00"
+        }
+      },
+      "ledger_sha256": "f096eebf7d9d2a4c5a97748a7f555ea1e2fca336147caefc561e3285f50a0c78",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:34:45.938843+00:00"
+    },
+    "eq:q1:twlink": {
+      "eq_id": "eq:q1:twlink",
+      "checks": {
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:q1:twlink",
+            "lhs": "(t_j-base-M*(1-x))*(t_j-base+M*(1-x))",
+            "rhs": "(t_j-base)**2-M**2*(1-x)**2",
+            "vars": [
+              "t_j",
+              "base",
+              "M",
+              "x"
+            ]
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:twlink",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T06:42:29.563752+00:00"
+        },
+        "check_property:nonpositive": {
+          "inputs": {
+            "bounds": {
+              "t_s": [
+                8,
+                21
+              ],
+              "s": [
+                0.333,
+                0.333
+              ],
+              "tau": [
+                0,
+                14.37
+              ],
+              "t_j": [
+                8,
+                21
+              ]
+            },
+            "eq_id": "eq:q1:twlink",
+            "expr": "max(t_s+s+tau-t_j, t_j-t_s-s-tau)-28",
+            "property": "nonpositive",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:twlink",
+          "property": "nonpositive",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T06:42:29.602412+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:q1:twlink",
+            "expr": "t_s+s+tau+M*(1-x)",
+            "expected_unit": "h",
+            "unit_map": {
+              "t_s": "h",
+              "s": "h",
+              "tau": "h",
+              "M": "h",
+              "x": "1"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q1:twlink",
+          "dimension_vector": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T06:44:33.240098+00:00"
+        }
+      },
+      "ledger_sha256": "96b6c206be5ee979e2bef835a9b8fe629761f8a8a2bc1592eb82ac671a85ed65",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T06:44:33.240110+00:00"
+    },
+    "eq:q2:zone": {
+      "eq_id": "eq:q2:zone",
+      "checks": {
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:q2:zone",
+            "lhs": "x**2+y**2",
+            "rhs": "(x-0)**2+(y-0)**2",
+            "vars": [
+              "x",
+              "y"
+            ]
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q2:zone",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:34:51.259409+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:q2:zone",
+            "expr": "x**2+y**2",
+            "expected_unit": "km**2",
+            "unit_map": {
+              "x": "km",
+              "y": "km"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q2:zone",
+          "dimension_vector": [
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:51.283522+00:00"
+        }
+      },
+      "ledger_sha256": "6b38954651ef509701ef6dd8e6fef16b49e9b229e79658bb0459e8b6c2f10944",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:34:51.283537+00:00"
+    },
+    "eq:q2:ban": {
+      "eq_id": "eq:q2:ban",
+      "checks": {
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:q2:ban",
+            "lhs": "Td+M*(1-lam)+M*(1-y)",
+            "rhs": "Td+2*M-M*lam-M*y",
+            "vars": [
+              "Td",
+              "M",
+              "lam",
+              "y"
+            ]
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q2:ban",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T06:32:16.755970+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:q2:ban",
+            "expr": "tdep-Td-M*(1-lam)-M*(1-y)",
+            "expected_unit": "h",
+            "unit_map": {
+              "tdep": "h",
+              "Td": "h",
+              "M": "h",
+              "lam": "1",
+              "y": "1"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q2:ban",
+          "dimension_vector": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T06:32:16.786561+00:00"
+        }
+      },
+      "ledger_sha256": "72d00c5ca4d0568ba8551155250466cab281111cf00fbde3312e6f4ff0471681",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T06:32:16.786585+00:00"
+    },
+    "eq:q2:impact": {
+      "eq_id": "eq:q2:impact",
+      "checks": {
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:q2:impact",
+            "expr": "E2-E1",
+            "expected_unit": "kg",
+            "unit_map": {
+              "E2": "kg",
+              "E1": "kg"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q2:impact",
+          "dimension_vector": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:34:51.382533+00:00"
+        },
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:q2:impact",
+            "lhs": "C2-C1",
+            "mode": "derivative",
+            "rhs": "1",
+            "vars": [
+              "C2",
+              "C1"
+            ],
+            "wrt": "C2"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q2:impact",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:40:10.113131+00:00"
+        }
+      },
+      "ledger_sha256": "d52123c9a37deee03a2ca61c1c5dc29c7476b1cd76cb79070774d211d2b20f75",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:40:10.113142+00:00"
+    },
+    "eq:q3:replan": {
+      "eq_id": "eq:q3:replan",
+      "checks": {
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:q3:replan",
+            "lhs": "q+chi",
+            "mode": "derivative",
+            "rhs": "1",
+            "vars": [
+              "q",
+              "chi"
+            ],
+            "wrt": "chi"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q3:replan",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:55:50.110791+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:q3:replan",
+            "expr": "q+chi",
+            "expected_unit": "kg",
+            "unit_map": {
+              "q": "kg",
+              "chi": "kg"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q3:replan",
+          "dimension_vector": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T05:55:50.128332+00:00"
+        },
+        "check_property:nonnegative": {
+          "inputs": {
+            "bounds": {
+              "q": [
+                0,
+                13000
+              ],
+              "chi": [
+                0,
+                3000
+              ]
+            },
+            "eq_id": "eq:q3:replan",
+            "expr": "q+chi",
+            "property": "nonnegative",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q3:replan",
+          "property": "nonnegative",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T05:55:50.146755+00:00"
+        }
+      },
+      "ledger_sha256": "b3770b306568ed45daf2fc8f0414eb42236e7e7c2c74d6b104eb697f20a2b01c",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T05:55:50.146768+00:00"
+    },
+    "eq:q3:events": {
+      "eq_id": "eq:q3:events",
+      "checks": {
+        "verify_derivation": {
+          "inputs": {
+            "eq_id": "eq:q3:events",
+            "lhs": "W-served+add",
+            "mode": "derivative",
+            "rhs": "1",
+            "vars": [
+              "W",
+              "served",
+              "add"
+            ],
+            "wrt": "add"
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q3:events",
+          "sympy_verified": true,
+          "simplified_diff": "0",
+          "counterexample": null,
+          "timestamp": "2026-12-18T06:11:31.535730+00:00"
+        },
+        "check_dimensions": {
+          "inputs": {
+            "eq_id": "eq:q3:events",
+            "expr": "xi*sqrt((xp-xj)**2+(yp-yj)**2)",
+            "expected_unit": "km",
+            "unit_map": {
+              "xi": "1",
+              "xp": "km",
+              "xj": "km",
+              "yp": "km",
+              "yj": "km"
+            }
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q3:events",
+          "dimension_vector": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "error": "",
+          "timestamp": "2026-12-18T06:11:31.560455+00:00"
+        },
+        "check_property:nonnegative": {
+          "inputs": {
+            "bounds": {
+              "W": [
+                1000,
+                13000
+              ],
+              "served": [
+                0,
+                1000
+              ],
+              "add": [
+                0,
+                1000
+              ]
+            },
+            "eq_id": "eq:q3:events",
+            "expr": "W-served+add",
+            "property": "nonnegative",
+            "samples": 500
+          },
+          "verified": true,
+          "ok": true,
+          "eq_id": "eq:q3:events",
+          "property": "nonnegative",
+          "samples": 500,
+          "counterexample": null,
+          "timestamp": "2026-12-18T06:11:31.583855+00:00"
+        }
+      },
+      "ledger_sha256": "6067f25a84b9988bb8f84ea9741cb909fc91db21d0ea4bef0ac15a7c7e8b3b34",
+      "sympy_verified": true,
+      "dimensions_verified": true,
+      "updated_at": "2026-12-18T06:11:31.583867+00:00"
+    }
+  }
+}

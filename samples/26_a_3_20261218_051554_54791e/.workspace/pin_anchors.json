@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-18T10:05:26.860901+00:00",
+  "task_contract_numbers": [
+    "contest=cumcm lang=zh page_width_mm=160.0 page_limit=25 ai_statement_mode=standalone_pdf code_comment_lang=zh",
+    "problems=Q1,Q2,Q3",
+    "{'id': 'Q1-R1', 'problem': 'Q1', 'status': 'mapped', 'statement': '98个客户点的配送需求由2169个订单汇总为各客户需求重量与体积；每个客户有软时间窗，早到产生20元/小时等待成本，晚到产生50元/小时惩罚成本，服务时间20分钟。', 'source': {'file': '产物/原始...",
+    "{'id': 'Q1-R2', 'problem': 'Q1', 'status': 'mapped', 'statement': '配送车辆分为5种类型：三种燃油车载重3000/1500/1250 kg、容积13.5/10.8/6.5 m³、数量60/50/50辆；两种新能源车载重3000/1250 kg、容积15/8.5 m³、数量10/15辆；车...",
+    "{'id': 'Q1-R3', 'problem': 'Q1', 'status': 'mapped', 'statement': '全天按交通状态划分三个时段：顺畅时段9:00-10:00与13:00-15:00，车速服从N(55.3,0.1²)；一般时段10:00-11:30与15:00-17:00，车速服从N(35.4,5.2²)；拥堵时段8:0...",
+    "{'id': 'Q1-R4', 'problem': 'Q1', 'status': 'mapped', 'statement': '每百公里油耗FPK与电耗EPK均为车速v的二次多项式：FPK=0.0025v²-0.2554v+31.75（L/100km），EPK=0.0014v²-0.12v+36.19（kWh/100km），v单位为km/h；该系...",
+    "{'id': 'Q1-R5', 'problem': 'Q1', 'status': 'mapped', 'statement': '满载能耗高于空载：燃油车满载能耗比空载高40%，新能源车满载能耗比空载高35%；需明确按装载率修正能耗的计算口径。', 'source': {'file': '产物/原始数据/A题：城市绿色物流配送调度.pdf', 'q...",
+    "{'id': 'Q1-R6', 'problem': 'Q1', 'status': 'mapped', 'statement': '碳排放转换系数：油耗η=2.547 kg/L，电耗γ=0.501 kg/kWh；每百公里碳排放量与FPK或EPK呈线性关系。', 'source': {'file': '产物/原始数据/A题：城市绿色物流配送调度.pdf...",
+    "contest={'name': 'CUMCM 全国大学生数学建模竞赛（题面为第十八届“华中杯”大学生数学建模挑战赛 A 题）', 'year': 2026, 'problem': 'A', 'title': '城市绿色物流配送调度', 'source_file': '产物/原始数据/A题：城市绿色物流配送调度.pdf', 'page_count': ..."
+  ],
+  "user_decisions_rejected": [],
+  "active_repair_ticket": [],
+  "current_scope_allowlist": [],
+  "artifact_manifest_head": [
+    "TASK_CONTRACT.json sha256=1e17882ba3b6",
+    "LITERATURE_LEDGER.json sha256=c8c87034bba5",
+    "DERIVATION_LEDGER.md sha256=bffdb44e7468",
+    "DATA_FREEZE.json sha256=96b94c47e837",
+    "results/registry.json sha256=1d99981fc676",
+    "figures/registry.json sha256=702c416dbffb",
+    "node:code:q1 sha256=sha256:9b528",
+    "node:code:q2 sha256=sha256:a1afe",
+    "node:code:q3 sha256=sha256:9a59e",
+    "node:model:q1 sha256=sha256:9a815",
+    "node:model:q2 sha256=sha256:2e005",
+    "node:model:q3 sha256=sha256:5a918"
+  ]
+}

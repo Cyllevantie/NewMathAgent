@@ -1,0 +1,81 @@
+% !TEX program = xelatex
+\documentclass[12pt, a4paper]{ctexart}
+\input{_base/preamble.tex}
+\input{_base/macros.tex}
+\IfFileExists{result-values.tex}{\input{result-values.tex}}{}
+\providecommand{\ResultValue}[1]{\textbf{[未生成 result-values.tex：\detokenize{#1}]}}
+\begin{document}
+\papertitle{附录 A：补充推导与结果表}
+
+\section{分段行程时间与能耗的同口径推导}
+
+\noindent 弧 $(i,j)$ 自出发时刻 $t_0$ 的行程时间由积分方程确定：
+\begin{equation}
+\tau_{ij}(t_0)=\min\Big\{\Delta\ge0:\int_{t_0}^{t_0+\Delta}\bar v(s)\,ds=d_{ij}\Big\}
+\end{equation}
+其中，$\bar v(s)$ 为分段常数，取值依次为 9.8、55.3、35.4 km/h。若弧全程落在单一时段 $p$，闭式为 $\tau_{ij}=d_{ij}/\mu_p$；跨时段时按时钟边界逐段消耗里程 $d_{ij}$，第 $p$ 段消耗的里程记为 $\ell_{ij,p}$，满足 $\sum_p\ell_{ij,p}=d_{ij}$。
+
+对非到位时段 $p<m$，距离约束为 $d_{ij}=\sum_{q<m}\mu_q\Delta_q+\mu_m\big(\tau_{ij}-\sum_{q<m}\Delta_q\big)$。隐函数求导得
+\begin{equation}
+\frac{\partial\tau_{ij}}{\partial\mu_p}=-\frac{\ell_{ij,p}}{\mu_p\mu_m}
+\end{equation}
+其中，$m$ 为到位时段；对到位时段有 $\partial\tau_{ij}/\partial\mu_m=-\ell_{ij,m}/\mu_m^2$。因此以 $-\ell_{ij,p}/\mu_p^2$ 统一代替会高估非到位时段的敏感度。
+
+能耗按各时段实速逐段累加：
+\begin{equation}
+F_{ij}^k=\frac{\kappa_k}{100}\sum_{p}\mathrm{FPK}(\mu_p)\ell_{ij,p},\qquad
+E_{ij}^k=\frac{\kappa_k}{100}\sum_{p}\mathrm{EPK}(\mu_p)\ell_{ij,p}
+\end{equation}
+其中，$\kappa_k=1+\alpha_k\rho_k$，$\rho_k=\max\big(\sum_i q_i^k/Q_k,\ \sum_i g_i^k/\Pi_k\big)$。若改用弧平均速度 $d_{ij}/\tau_{ij}$ 代入二次式，会把变速弧压缩为单一速度，偏差方向不能由凸性单独断定。
+
+\section{时间窗回放与大 M 推界}
+
+选中弧 $x_{ij}^k=1$ 时回放约束收紧为
+\begin{equation}
+t_j^k=t_i^{s,k}+s+\tau_{ij}\big(t_i^{s,k}+s\big),\qquad
+t_i^{s,k}=\max(a_i,t_i^k),\qquad t_i^{{\rm dep},k}=t_i^{s,k}+s
+\end{equation}
+其中，$t_i^k$ 为原始到位时刻。等待量与晚到量取正部：$w_i^k=\max(0,a_i-t_i^k)$，$\delta_i^k=\max(0,t_i^k-b_i)$。把回放写成双侧大 M 形式后，下界失效需
+\begin{equation}
+M_{\rm tw}\ge \max\big(t_i^{s,k}+s+\tau_{ij}-t_j^k\big)=21+\tfrac13+14.37-8\approx27.70
+\end{equation}
+其中，$\tau_{\max}=140.851/9.8\approx14.37$ h；上界失效需 $M_{\rm tw}\ge12.67$ h。取 $M_{\rm tw}=28$ h 并向上取整，未选弧约束在非选中情形下自动失效。
+
+\section{限行析取约束的分支复核}
+
+对燃油车 $k$ 与区内客户 $i$，引入 $\lambda_i^k\in\{0,1\}$：
+\begin{align}
+t_i^{{\rm dep},k}&\le 8+M^{\rm ban}(1-\lambda_i^k)+M^{\rm ban}(1-y_i^k)\\
+t_i^k&\ge 16-M^{\rm ban}\lambda_i^k-M^{\rm ban}(1-y_i^k)
+\end{align}
+其中，$M^{\rm ban}=24$ h。$\lambda_i^k=1,y_i^k=1$ 时收紧为 $t_i^{{\rm dep},k}\le8$，$\lambda_i^k=0,y_i^k=1$ 时收紧为 $t_i^k\ge16$；$y_i^k=0$ 时两式均松弛。区内客户时间窗起点不早于 09:09，等待使离开时刻不早于 9.48 h，故早离分支不可行。
+
+\section{逐问结果表}
+
+\begin{tableblock}
+{\small
+  \setlength{\lineskiplimit}{0pt}\setlength{\lineskip}{\baselineskip}%
+  {\fontsize{10.5pt}{12.6pt}\bfseries 表 A1\quad 三问主结果\par}
+  \vspace{0.5em}\renewcommand{\arraystretch}{1.0}%
+  \begin{tabular}{@{}l r@{}}
+    \toprule
+    指标 & 数值 \\
+    \midrule
+    问题一总配送成本（元） & \ResultValue{q1_objective_cny} \\
+    问题一碳排放（kg） & \ResultValue{q1_carbon_kg} \\
+    问题一启用车辆（辆） & \ResultValue{q1_vehicles} \\
+    问题二总成本（元） & \ResultValue{q2_objective_cny} \\
+    问题二成本增量（元） & \ResultValue{q2_delta_cost_cny} \\
+    问题二碳排增量（kg） & \ResultValue{q2_delta_carbon_kg} \\
+    问题三节省（元） & \ResultValue{q3_total_saving_cny} \\
+    问题三平均完成率 & \ResultValue{q3_completion_rate} \\
+    \bottomrule
+  \end{tabular}
+}
+\end{tableblock}
+
+\section{成本构成与车型结构}
+
+问题一成本构成为：启动 49600 元、燃油 43383.08 元、电力 3170.67 元、碳成本 8276.89 元、时间窗 17047.73 元。问题二对应为：启动 49200 元、燃油 46199.65 元、电力 2299.28 元、碳成本 8635.78 元、时间窗 17286.60 元。车型编号 0--4 的使用量在问题一为 60/39/0/10/15，问题二为 60/46/0/10/7，变化量为 0/+7/0/0/-8。
+
+\end{document}

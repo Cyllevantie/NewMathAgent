@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "generated_by": "U1 intake",
+  "source_archive": "产物/原始数据/附件.zip",
+  "extracted_to": ".workspace/_tmp/attachment_extract/附件",
+  "datasets": [
+    {
+      "file": "订单信息.xlsx",
+      "role": "2169条订单的重量、体积与目标客户编号，按客户汇总为需求",
+      "sheet": "Sheet1",
+      "rows_data": 2169,
+      "cols": 4,
+      "sampled": false,
+      "columns": [
+        {"name": "订单编号", "dtype": "int64", "unit": "无量纲", "missing": 0, "min": 1, "max": 2169},
+        {"name": "重量", "dtype": "float64", "unit": "kg", "missing": 14, "min": 0.0, "median": 31.086, "max": 5987.0},
+        {"name": "体积", "dtype": "float64", "unit": "m³", "missing": 16, "min": 0.0, "max": 13.79751},
+        {"name": "目标客户编号", "dtype": "int64", "unit": "无量纲", "missing": 0, "min": 2, "max": 98}
+      ],
+      "notes": "按客户汇总后总重量285122.64682 kg、总体积772.431 m³；88个客户有订单，1/14/15/17/18/20/21/22/23/96无订单；订单1287与1686重量超过最大车型载重3000 kg；25个客户存在字段缺失。"
+    },
+    {
+      "file": "客户坐标信息.xlsx",
+      "role": "配送中心与98个客户二维坐标，市中心为(0,0)",
+      "sheet": "Sheet1",
+      "rows_data": 99,
+      "cols": 4,
+      "sampled": false,
+      "columns": [
+        {"name": "类型", "dtype": "object", "unit": "无量纲", "missing": 0, "unique": 2, "values": ["配送中心", "客户"]},
+        {"name": "ID", "dtype": "int64", "unit": "无量纲", "missing": 0, "min": 0, "max": 98},
+        {"name": "X (km)", "dtype": "float64", "unit": "km", "missing": 0, "min": -33.606065, "max": 35.979855},
+        {"name": "Y (km)", "dtype": "float64", "unit": "km", "missing": 0, "min": -37.573696, "max": 38.866308}
+      ],
+      "notes": "配送中心坐标(20,20) km；到市中心距离不超过10 km的客户共15户（编号1–15），其中1/14/15无订单；客户最大半径39.996 km。"
+    },
+    {
+      "file": "距离矩阵.xlsx",
+      "role": "99个节点间实际道路距离，用于行驶里程与能耗核算",
+      "sheet": "Sheet1",
+      "rows_data": 99,
+      "cols": 100,
+      "sampled": false,
+      "columns": [
+        {"name": "客户", "dtype": "int64", "unit": "无量纲", "missing": 0, "min": 0, "max": 98, "role": "行索引"},
+        {"name": "0..98", "dtype": "float64", "unit": "km", "missing": 0, "min": 0.0, "max": 140.851268, "role": "列索引为节点编号"}
+      ],
+      "notes": "矩阵对称、对角线为0；4851个无序点对中3572个违反三角不等式，说明为给定道路距离而非最短路闭合距离；直接按题面口径使用，不做Floyd闭合。"
+    },
+    {
+      "file": "时间窗.xlsx",
+      "role": "98个客户的最早与最晚到达时刻",
+      "sheet": "Sheet1",
+      "rows_data": 98,
+      "cols": 3,
+      "sampled": false,
+      "columns": [
+        {"name": "客户编号", "dtype": "int64", "unit": "无量纲", "missing": 0, "min": 1, "max": 98},
+        {"name": "开始时间", "dtype": "object(hh:mm)", "unit": "hh:mm", "missing": 0, "unique": 91, "min": "09:09", "max": "20:09"},
+        {"name": "结束时间", "dtype": "object(hh:mm)", "unit": "hh:mm", "missing": 0, "unique": 93, "min": "10:23", "max": "20:58"}
+      ],
+      "notes": "41个客户的最晚到达时刻晚于17:00，超出题面速度表8:00–17:00覆盖范围，需对17:00后车速作显式假设。"
+    }
+  ],
+  "derived_facts": {
+    "green_zone": {
+      "center_km": [0.0, 0.0],
+      "radius_km": 10.0,
+      "customer_count": 15,
+      "customer_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "with_orders": 12,
+      "without_orders": [1, 14, 15],
+      "discrepancy": "题面正文称30户，补充说明要求计算确定，坐标计算为15户；按补充说明取15户。"
+    },
+    "demand": {
+      "total_weight_kg": 285122.64682,
+      "total_volume_m3": 772.431,
+      "max_customer_weight_kg": 12197.6473,
+      "max_customer_volume_m3": 36.02702,
+      "customers_over_3000kg": 36,
+      "customers_over_15m3": 21,
+      "orders_over_3000kg": [1287, 1686]
+    },
+    "distance_matrix": {
+      "shape": [99, 99],
+      "symmetric": true,
+      "diagonal_zero": true,
+      "triangle_violations": 3572,
+      "pairs_total": 4851
+    },
+    "time_coverage": {
+      "speed_table": "8:00–17:00",
+      "window_end_max": "20:58",
+      "windows_ending_after_17": 41
+    }
+  }
+}
