@@ -38,10 +38,19 @@ UNIT_SKILLS = (
 )
 
 
+def _prompt_bytes(raw: bytes) -> int:
+    """Byte budget is about prompt text, so measure LF-normalized size.
+
+    A Windows checkout with core.autocrlf adds one CR per line, which pushed
+    u5_write over 6144 B in CI although the repo blob is well under it.
+    """
+    return len(raw.replace(b"\r\n", b"\n"))
+
+
 def test_all_unit_skills_obey_budget_skeleton_and_focus_header() -> None:
     ref = REPO_ROOT / "skills" / "_references" / "stage_discipline.md"
     assert ref.is_file()
-    assert len(ref.read_bytes()) <= 8192
+    assert _prompt_bytes(ref.read_bytes()) <= 8192
 
     for folder, max_bytes in UNIT_SKILLS:
         path = REPO_ROOT / "skills" / folder / "SKILL.md"
@@ -50,7 +59,8 @@ def test_all_unit_skills_obey_budget_skeleton_and_focus_header() -> None:
         text = raw.decode("utf-8")
         lines = text.splitlines()
 
-        assert len(raw) <= max_bytes, f"{folder}/SKILL.md is {len(raw)} B > {max_bytes} B"
+        size = _prompt_bytes(raw)
+        assert size <= max_bytes, f"{folder}/SKILL.md is {size} B > {max_bytes} B"
         assert len(lines) <= 200, f"{folder}/SKILL.md has {len(lines)} lines > 200"
 
         # 3-line FOCUS_PATCH_SCOPE declaration near top.
