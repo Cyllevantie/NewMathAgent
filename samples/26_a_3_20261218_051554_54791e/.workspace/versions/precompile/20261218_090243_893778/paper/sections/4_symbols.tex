@@ -1,0 +1,54 @@
+\section{符号说明}
+
+\setlength{\LTleft}{\fill}
+\setlength{\LTright}{\fill}
+\par\vspace{0.25\baselineskip}
+{\centering\fontsize{10.5pt}{12.6pt}\selectfont\bfseries 表 1\quad 符号说明\par}
+\nopagebreak
+\vspace{0.5em}
+{\small
+  \setlength{\lineskiplimit}{0pt}%
+  \setlength{\lineskip}{\baselineskip}%
+  \renewcommand{\arraystretch}{1.0}%
+  \begin{longtable}{@{}L{0.17\textwidth}C{0.51\textwidth}R{0.26\textwidth}@{}}
+    \endfirsthead
+    \endhead
+    \bottomrule
+    \endlastfoot
+    \toprule
+    符号 & 含义 & 单位 \\
+    \midrule
+    $\mathcal{N}$ & 节点集合，含配送中心 & 无量纲 \\
+    $\mathcal{C}^{+}$ & 有需求客户集合 & 无量纲 \\
+    $\mathcal{G}$ & 绿色配送区客户集合 & 无量纲 \\
+    $\mathcal{K},\mathcal{K}^{F}$ & 可用车辆集合、燃油车子集 & 无量纲 \\
+    $\mathcal{T},\mathcal{P}$ & 车型集合、交通时段集合 & 无量纲 \\
+    $i,j,k,t,p$ & 节点、车辆、车型与时段索引 & 无量纲 \\
+    $x_i,y_i$ & 节点 $i$ 的平面坐标 & km \\
+    $d_{ij}$ & 节点间给定道路距离 & km \\
+    $a_i,b_i$ & 客户最早、最晚到位时刻 & h \\
+    $s$ & 每客户固定服务时长 & h \\
+    $c_w,c_p$ & 等待单价、惩罚单价 & 元/小时 \\
+    $Q_t,\Pi_t$ & 车型载重上限、容积上限 & kg、m$^3$ \\
+    $n_t,c_0$ & 车型可用车辆数、单车启动成本 & 辆、元/辆 \\
+    $\mu_p,\bar v(t)$ & 时段车速均值、确定性车速 & km/h \\
+    $\alpha_F,\alpha_E$ & 燃油车、新能源车满载能耗增幅 & 无量纲 \\
+    $\eta,\gamma$ & 油耗、电耗碳转换系数 & kg/L、kg/kWh \\
+    $p_f,p_e,p_c$ & 油价、电价、碳成本单价 & 元/L、元/kWh、元/kg \\
+    $R$ & 绿色配送区半径 & km \\
+    $W_i,V_i$ & 客户需求重量、体积 & kg、m$^3$ \\
+    $\zeta_i$ & 客户是否位于绿色配送区 & 无量纲 \\
+    $\tau_{ij},\ell_{ij,p}$ & 弧行程时间、时段内行驶里程 & h、km \\
+    $\rho_k,\kappa_k$ & 等效装载率、能耗修正因子 & 无量纲 \\
+    $\mathrm{FPK},\mathrm{EPK}$ & 单位里程油耗、电耗 & L/100km、kWh/100km \\
+    $z_k,y_i^k,x_{ij}^k$ & 启用、服务与弧选择变量 & 无量纲 \\
+    $q_i^k,g_i^k$ & 交付重量、交付体积 & kg、m$^3$ \\
+    $t_i^k,w_i^k,\delta_i^k$ & 原始到位时刻、等待时长、晚到时长 & h \\
+    $F_k,E_k$ & 车辆全程油耗、电耗 & L、kWh \\
+    $C^{\rm tot},E^{\rm CO_2}$ & 总配送成本、总碳排放 & 元、kg \\
+    $\lambda_i^k,M^{\rm ban}$ & 早离分支变量、限行大 M & 无量纲、h \\
+    $\theta_e$ & 事件触发时刻 & h \\
+    $W_i(\theta_e),\chi_i^{w,k}$ & 事件后剩余需求、在车残余货物 & kg \\
+    $r_k^{w},r_k^{v}$ & 回库残余货物 & kg、m$^3$ \\
+    $C^{\rm past},r_k$ & 已发生成本、在途剩余距离 & 元、km \\
+  \end{longtable}}

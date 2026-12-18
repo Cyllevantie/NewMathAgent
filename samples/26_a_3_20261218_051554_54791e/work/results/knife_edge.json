@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "baseline_objective_CNY": 113201.4880765,
+  "perturbation_pct": 5.0,
+  "cases": [
+    {
+      "id": "speed_plus5",
+      "base_objective_CNY": 113201.4880765,
+      "perturbed_objective_CNY": 119636.50187664,
+      "change_pct": 5.68456644,
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    },
+    {
+      "id": "speed_minus5",
+      "base_objective_CNY": 113201.4880765,
+      "perturbed_objective_CNY": 119672.70658858,
+      "change_pct": 5.71654898,
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    },
+    {
+      "id": "service_plus5",
+      "base_objective_CNY": 113201.4880765,
+      "perturbed_objective_CNY": 119450.12960543,
+      "change_pct": 5.51992879,
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    },
+    {
+      "id": "service_minus5",
+      "base_objective_CNY": 113201.4880765,
+      "perturbed_objective_CNY": 118393.77330476,
+      "change_pct": 4.58676411,
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    },
+    {
+      "id": "waitcost_plus5",
+      "base_objective_CNY": 113201.4880765,
+      "perturbed_objective_CNY": 119656.71937183,
+      "change_pct": 5.70242618,
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    },
+    {
+      "id": "waitcost_minus5",
+      "base_objective_CNY": 113201.4880765,
+      "perturbed_objective_CNY": 118247.39139135,
+      "change_pct": 4.45745317,
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    },
+    {
+      "id": "fuelprice_plus5",
+      "base_objective_CNY": 113201.4880765,
+      "perturbed_objective_CNY": 120794.8001934,
+      "change_pct": 6.70778472,
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    },
+    {
+      "id": "fuelprice_minus5",
+      "base_objective_CNY": 113201.4880765,
+      "perturbed_objective_CNY": 117028.99239868,
+      "change_pct": 3.38114312,
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    }
+  ],
+  "max_cliff_drop_pct": 0.0
+}

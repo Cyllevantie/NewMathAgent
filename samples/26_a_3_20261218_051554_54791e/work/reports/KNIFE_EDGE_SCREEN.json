@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "baseline_objective_CNY": 113201.4880765,
+  "perturbation_pct": 5.0,
+  "cases": [
+    {
+      "id": "speed_plus5",
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    },
+    {
+      "id": "speed_minus5",
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    },
+    {
+      "id": "service_plus5",
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    },
+    {
+      "id": "service_minus5",
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    },
+    {
+      "id": "waitcost_plus5",
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    },
+    {
+      "id": "waitcost_minus5",
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    },
+    {
+      "id": "fuelprice_plus5",
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    },
+    {
+      "id": "fuelprice_minus5",
+      "cliff_drop_pct": 0.0,
+      "degenerate_boundary": false
+    }
+  ],
+  "max_cliff_drop_pct": 0.0,
+  "detail": "results/knife_edge.json"
+}

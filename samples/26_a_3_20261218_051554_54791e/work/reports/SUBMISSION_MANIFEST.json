@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "problem": "A",
+  "contest": "cumcm",
+  "generated_at": "2026-12-18T09:05:00+00:00",
+  "items": [
+    {
+      "path": "正文.pdf",
+      "desc": "城市绿色物流配送的时变车辆调度与动态重规划研究论文正文",
+      "source": "paper/main.pdf"
+    },
+    {
+      "path": "附录A.pdf",
+      "desc": "补充推导、大 M 推界、限行分支复核与三问结果表",
+      "source": "paper_appendix/main.pdf"
+    },
+    {
+      "path": "AI工具使用详情.pdf",
+      "desc": "AI 工具名称版本、使用环节、关键交互与人工审核边界",
+      "source": "paper/ai_tools/AI工具使用详情.pdf"
+    },
+    {
+      "path": "源程序.zip",
+      "desc": "预处理、三问求解、稳健性与校验的 8 个源程序",
+      "source": "支持材料/源程序.zip"
+    },
+    {
+      "path": "计算结果.zip",
+      "desc": "三问最优解、预处理需求、约束核对与敏感性结果",
+      "source": "支持材料/计算结果.zip"
+    }
+  ]
+}

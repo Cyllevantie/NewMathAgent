@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "spec": "results/validation-spec.json",
+  "checks": [
+    {
+      "id": "demand_balance_q1",
+      "passed": true,
+      "evidence": "q1 weight/volume residuals: 0, 0"
+    },
+    {
+      "id": "demand_balance_q2",
+      "passed": true,
+      "evidence": "q2 weight/volume residuals: 0, 0"
+    },
+    {
+      "id": "feasibility_q1",
+      "passed": true,
+      "evidence": "q1 horizon=0 ban=0"
+    },
+    {
+      "id": "distance_consistency_q1",
+      "passed": true,
+      "evidence": "route sum=16484.62629531 reported=16484.62629531"
+    },
+    {
+      "id": "feasibility_q2",
+      "passed": true,
+      "evidence": "q2 horizon=0 ban=0"
+    },
+    {
+      "id": "distance_consistency_q2",
+      "passed": true,
+      "evidence": "route sum=16344.93408014 reported=16344.93408014"
+    },
+    {
+      "id": "q2_nesting_cost",
+      "passed": true,
+      "evidence": "q1=113201.48807650 q2=114985.53157954"
+    },
+    {
+      "id": "q3_event_feasibility",
+      "passed": true,
+      "evidence": "events=4"
+    },
+    {
+      "id": "q3_in_transit_nonneg",
+      "passed": true,
+      "evidence": "remaining_h=[0.16597887, 0.16597887, 0.16597887, 0.16597887]"
+    },
+    {
+      "id": "preprocessed_internal_consistency",
+      "passed": true,
+      "evidence": "weight=285554.98632 volume=774.10897 zone=15"
+    }
+  ],
+  "snapshot": {
+    "code/knife_edge.py": "ba36c3b30c50b5064e5688ff5a127e6af5374b5a70adc6a6fb40f3e2e64e559b",
+    "code/preprocess.py": "db96230c5df97e9bea915404d6d1c506671058b38804eabea84a2c209b0c417e",
+    "code/problem_1.py": "d1f2fcd8ea881baecea38416d8006488b1538c19ea086cd8cb3eb6a956c2e658",
+    "code/problem_2.py": "a29a52d0b6477d8e247a21f48a97f7f579752b8dc28ea220017512bc646b1474",
+    "code/problem_3.py": "dade041b9fe494d4caf96a0ea300ab1e9125026e89b229308ac7dbbf79a1e445",
+    "code/shared_core.py": "4d2fbb7860e2f16c01ebd6742b5eb869778f4b49a2f49c7491ed83e574006d3a",
+    "code/validate_results.py": "8f53f376d1237a517be3fe06540b2f01ecd828dd3210ae4e93b7add054ebc873",
+    "reports/CONSTRAINT_AUDIT.json": "7d6596b57b052b8cfafe8be9e02ed6e0a9573b0dd05e19ae8dc1c221d4dbb088",
+    "reports/KNIFE_EDGE_SCREEN.json": "064b43548885223c95a7da4431cc349e84827e486bfb31c27c5d936ca4d34930",
+    "results/knife_edge.json": "3adac115b94c7aa85caa6c162fed2b80f1d73a67c7b5f6c0d66255dbb3dba833",
+    "results/preprocessed.json": "96b971b52b6a9f1ac22f0f079cf0787ae6a40b06eb73901a1820b97604059c48",
+    "results/q1.checkpoint.jsonl": "a8849ada4315aac8edf2e6c9509074fb97a4dfd4492b0dfeb4d254298d34130d",
+    "results/q1.json": "68483aadd125b5c105fc986b05431ba4204c7bc37e8268bfb60776f1b4a520ad",
+    "results/q2.checkpoint.jsonl": "9439f5422a10d78ea4ce7a0eab735d438f8f52c5796905c91c9acad8294303e9",
+    "results/q2.json": "20f6c299ba082e49b68680006ad4473091dba8b253d73e8fb0e0ba6d156368e4",
+    "results/q3.checkpoint.jsonl": "2aada357bc17e8659708f9beb4bc1b7aa48f1c694da7507e8634ee4fbf29c476",
+    "results/q3.json": "f6b8c32e430b9753f66eddc85f98eca37dbaee2654541213777aff4902de741a",
+    "results/validation-spec.json": "1744fcd9080103788ed1c735ba508329dd7edc245da2291e7c6152bc3aae6bbe"
+  },
+  "status": "PASS",
+  "argv": [
+    "<python>",
+    "-B",
+    "<repo>\\workspaces\\26_a_3_20261218_051554_54791e\\work\\code\\validate_results.py"
+  ]
+}

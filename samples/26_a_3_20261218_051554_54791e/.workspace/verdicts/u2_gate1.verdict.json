@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "gate_name": "u2_gate1",
+  "unit": "U2",
+  "status": "advisory",
+  "subject_digest": "ff2482dba55b5c02fc9982d30ad73ae2629267816369e461f70ffb99f30cda43",
+  "summary": "Audited all 23 eq_ids in DERIVATION_LEDGER.md against DERIVATION_INDEX.json and the cited probes in MODEL_PROBES.json. All registered checks are verified with no counterexamples. Core algebra, calculus, dimension vectors and Big-M bounds are correct, including the multi-period travel-time sensitivity (eq:shared:traveltime step 4), the two-sided twlink lock with M_tw=28 (eq:q1:twlink), and the q2:ban stay-interval disjunction with M_ban=24. No blocker/major errors found. Two non-blocking issues remain: an over-broad 'overestimate' claim in eq:shared:traveltime step 4 that is only conditionally ",
+  "issues": [
+    {
+      "code": "TRAVELTIME_SENSITIVITY_DIRECTION_NOT_UNIVERSAL",
+      "location": "DERIVATION_LEDGER.md, eq:shared:traveltime, derivation step 4 (line 90); supporting counterexample in MODEL_PROBES.json numeric_counterexample_probes.travel_time_sensitivity.counterexample (lines 103-113)",
+      "severity": "minor",
+      "description": "Step 4 asserts that misusing -ell_{ij,p}/mu_p^2 at a non-arrival period 'overestimates sensitivity'. The correct non-arrival derivative is -ell_p/(mu_p*mu_end) and the wrong one is -ell_p/mu_p^2, so their magnitude ratio is mu_end/mu_p: the wrong formula overestimates only when mu_end > mu_p. The cited probe (departure 8.5, congested 9.8 -> smooth 55.3, ~5.7x overestimate) is a case with mu_end > mu_p, so it does not establish a general claim. Counterexample: an arc departing 09:50 in the smooth period (mu_p=55.3) covering about 65 km arrives in the congested period 11:30-13:00 (mu_end=9.8). For the non-arrival smooth segment ell_p≈9.22 km, the wrong value is -9.22/55.3^2≈-0.00302 while the correct value is -9.22/(55.3*9.8)≈-0.0170, i.e. the wrong formula UNDERestimates by ~5.6x. The main derivative formulas and the monotonic non-increasing conclusion themselves are correct.",
+      "suggestion": "Qualify the statement: state that the sign/size of the error depends on mu_end relative to mu_p (overestimate iff mu_end>mu_p, underestimate iff mu_end<mu_p), or restrict the 'overestimate' wording to arcs whose arrival period is faster than the traversed period. Keep the correct derivatives -ell_p/(mu_p*mu_end) for p<m and -ell_p/mu_m^2 for p=m unchanged.",
+      "track": "proof_counterexample"
+    },
+    {
+      "code": "SUBTOUR_FLOW_PROOF_ASSUMES_POSITIVE_DEMAND",
+      "location": "DERIVATION_LEDGER.md, eq:q1:subtour, derivation steps 2 and 4 (lines 325 and 327)",
+      "severity": "advisory",
+      "description": "Step 2 claims an isolated cycle not containing the depot is excluded because summing the flow balance over the cycle gives 0 = sum_{i in cycle} q_i^k > 0, a contradiction. Under split delivery (eq:q1:split), a visited customer may have y_i^k=1 with q_i^k=0 (only q_i^k <= W_i y_i^k is enforced). A cycle of such zero-delivery customers then has f_ij=0 on all its arcs, satisfies inflow-minus-outflow = q_i^k = 0, and produces no contradiction. So the single-commodity-flow form alone does not strictly exclude zero-load subtours, and the claimed equivalence with the MTZ form (which does exclude every cycle) is imprecise. The optimal solution and optimal value are unaffected because all travel/energy costs are strictly positive, so such zero-load cycles are never optimal.",
+      "suggestion": "Either add a visit lower link such as q_i^k >= eps*y_i^k for served customers so the contradiction argument is valid, or state explicitly that MTZ is the operative subtour-elimination constraint and that zero-load cycles are excluded by optimality (positive costs) rather than by the single-commodity-flow balance.",
+      "track": "proof_counterexample"
+    },
+    {
+      "code": "PHYS-LOADFACTOR-CONSTANT",
+      "location": "reports/DERIVATION_LEDGER.md eq:shared:loadratio 与 eq:shared:energy；reports/models/shared_assumptions.md A7；MODEL_DESIGN.md 第1节共享层“能耗与碳排核算”",
+      "severity": "advisory",
+      "description": "ρ_k=max(Σq_i^k/Q, Σg_i^k/Π) 取车辆全程交付总量（即出库最大载量），并在每条弧 i→j 的能耗 F_ij^k=(κ_k/100)Σ FPK(μ_p)ℓ_{ij,p} 中作为常数 κ_k=1+αρ_k 使用。车辆沿途卸货后载量递减，末段及空车返程仍按满/初始载量计费，系统性高估油耗、电耗与碳排；该偏差在 Q1 与 Q2 结构不同时可能不等比抵消，影响 ΔE_CO2 与 ΔC 的可靠性。契约 Q1-R5 要求“明确按装载率修正能耗的计算口径”，模型确已定义口径，故属保真度已满足但物理近似偏粗。",
+      "suggestion": "在论文中明确披露 κ 按出库满载常数计算的口径，并在灵敏度分析中增加“逐弧按当前载量动态修正 κ”的对照，量化对总成本与 Q2 碳排变化方向的影响。",
+      "track": "task_mechanism"
+    },
+    {
+      "code": "FIDELITY-ZONE-TRANSIT-IGNORED",
+      "location": "reports/models/q2.md 第2节与 reports/models/shared_assumptions.md A8；MODEL_DESIGN.md 第4节拒绝项“弧穿越区域即判定进入”",
+      "severity": "advisory",
+      "description": "Q2-R1 禁止燃油车 8:00–16:00 “进入”绿色配送区，但模型仅在燃油车停靠区内客户节点时用停留区间 [t_i^k, t_i^{dep,k}] 与 (8,16) 无交来约束，明确不判定“路径穿越区域但不停靠”。配送中心 (20,20) 距圆心 28.28 km，燃油车进出外区客户可能仅穿区不停靠，此时在 (8,16) 内物理进入区域却不受约束，属对题面字面范围的收窄。该简化已作为 A8 显式披露。",
+      "suggestion": "在论文假设中明确写出“穿区不停靠不计入禁入”的口径并给出理由（客户为离散节点），或补充弧-圆相交几何约束作为稳健性对照，说明其对可行域与 ΔC 的影响。",
+      "track": "task_mechanism"
+    },
+    {
+      "code": "PHYS-FIXED-DEPOT-DEPARTURE",
+      "location": "reports/DERIVATION_LEDGER.md eq:q1:twlink (t_0^{dep,k}=8)；reports/models/shared_assumptions.md A6；MODEL_DESIGN.md 第3节时间窗回放",
+      "severity": "advisory",
+      "description": "所有启用车辆统一在 t_0^{dep,k}=8 出库且不可选择更晚发车。题面未规定发车时刻，统一出库是合理假设；但在拥堵时段(8–9, 9.8 km/h)与早到等待成本(c_w=20元/h)耦合下，允许延后发车可能降低拥暴露与等待费用，模型将其排除在决策外。该限制与 Q2 禁入早期分支（≤8）相互作用，使燃油车服务区内客户只能 16:00 后到位并承担晚到惩罚。",
+      "suggestion": "在论文中说明统一8:00出库假设，并在灵敏度或扩展中检验“允许晚发车/错峰出库”对成本与碳排的改进空间，以佐证主口径的合理性。",
+      "track": "task_mechanism"
+    }
+  ],
+  "rebuttals": [],
+  "review_key": "188c8095fb024335af4e675c9fa00dbbef0e4f84269f3cbfe9670e85a1e7d5cb",
+  "track_statuses": {
+    "proof_counterexample": "advisory",
+    "task_mechanism": "advisory",
+    "cross_question_symbols": "pass"
+  },
+  "track_summaries": {
+    "proof_counterexample": "Audited all 23 eq_ids in DERIVATION_LEDGER.md against DERIVATION_INDEX.json and the cited probes in MODEL_PROBES.json. All registered checks are verified with no counterexamples. Core algebra, calculus, dimension vectors and Big-M bounds are correct, including the multi-period travel-time sensitivity (eq:shared:traveltime step 4), the two-sided twlink lock with M_tw=28 (eq:q1:twlink), and the q2:ban stay-interval disjunction with M_ban=24. No blocker/major errors found. Two non-blocking issues remain: an over-broad 'overestimate' claim in eq:shared:traveltime step 4 that is only conditionally ",
+    "task_mechanism": "U2 模型对 TASK_CONTRACT.json 的 12 项需求全部覆盖，参数、口径与约束映射准确，推导账本与探针自洽，未发现阻断性、单位错误或契约偏离。问题1的拆单异质车队时变VRP、双侧Big-M=28锁定原始到位时刻、问题2的15户区内客户与停留区间析取禁入、问题3的前缀固定滚动重规划均忠实于题面与补充说明，且假设充分披露。存在若干物理合理性/保真度的建议性缺口：能耗装载修正因子在全路径被当作常数、绿色区禁入未计入穿区不停车、所有车辆统一8:00出库，均已在文档 disclose，故判 ADVISORY 而非 FAIL。",
+    "cross_question_symbols": "Cross-checked U2_DIGEST.json against q1.md/q2.md/q3.md, shared_assumptions.md, shared_symbols.md, MODEL_DESIGN.md and MODEL_PROBES.json. Symbols are unified across questions: Q_k≡Q_{t(k)}, Π_k≡Π_{t(k)}, α_k≡α_{t(k)}, n_k≡n_{t(k)}; the Q3-only local symbols (θ_e, A_k^done, S_k^done, ℓ_k, (u_k,v_k), T_k, r_k, τ_k^rem, d'_ij, d̃'_ij, ξ, χ, r_k^w/r_k^v, q̃/g̃, C^past, etc.) are registered as Q3-only with no cross-question name collision; V_i (需求体积) vs Π_t (车型容积) and r_k (在途剩余距离) vs r_k^{w,v} (回库残余) are explicitly distinguished by role/superscript. Units are consistent (kg, m³, km, h, 元, 元/kg, kg/L"
+  },
+  "round_index": 9,
+  "created_at": "2026-12-18T07:20:53.534586+00:00"
+}

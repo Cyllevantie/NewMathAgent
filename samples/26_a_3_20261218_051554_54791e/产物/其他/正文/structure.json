@@ -1,0 +1,385 @@
+{
+  "content_checks": null,
+  "deliverables": [
+    "AI工具使用详情.pdf",
+    "附录A.pdf"
+  ],
+  "disabled": [],
+  "enabled": [
+    "title",
+    "abstract",
+    "restatement",
+    "analysis",
+    "assumptions",
+    "symbols",
+    "model",
+    "check",
+    "evaluation",
+    "ai_statement",
+    "references",
+    "materials_list"
+  ],
+  "figure_half_width_mm": null,
+  "figure_width_mm": null,
+  "files": [
+    "blocks/title.tex",
+    "blocks/abstract.tex",
+    "sections/1_restatement.tex",
+    "sections/2_analysis.tex",
+    "sections/3_assumptions.tex",
+    "sections/4_symbols.tex",
+    "blocks/model_section.tex",
+    "sections/5_problem1.tex",
+    "sections/5_problem2.tex",
+    "sections/5_problem3.tex",
+    "sections/6_check.tex",
+    "sections/7_evaluation.tex",
+    "blocks/ai_statement.tex",
+    "blocks/references.tex",
+    "references.tex",
+    "blocks/materials_list.tex",
+    "sections/A1_materials.tex"
+  ],
+  "inputs": [
+    "blocks/title",
+    "blocks/abstract",
+    "sections/1_restatement",
+    "sections/2_analysis",
+    "sections/3_assumptions",
+    "sections/4_symbols",
+    "blocks/model_section",
+    "sections/5_problem1",
+    "sections/5_problem2",
+    "sections/5_problem3",
+    "sections/6_check",
+    "sections/7_evaluation",
+    "blocks/ai_statement",
+    "blocks/references",
+    "blocks/materials_list"
+  ],
+  "intake_subquestion_count": 3,
+  "keywords": null,
+  "language": "zh",
+  "modes": {
+    "abstract": "section",
+    "ai_statement": "section",
+    "analysis": "section",
+    "assumptions": "section",
+    "check": "section",
+    "evaluation": "section",
+    "materials_list": "section",
+    "model": "section",
+    "references": "section",
+    "restatement": "section",
+    "symbols": "section",
+    "title": "section"
+  },
+  "numbering": "chinese",
+  "order": [
+    "title",
+    "abstract",
+    "restatement",
+    "analysis",
+    "assumptions",
+    "symbols",
+    "model",
+    "check",
+    "evaluation",
+    "ai_statement",
+    "references",
+    "materials_list"
+  ],
+  "page_kind_aliases": {
+    "references": "ai_statement"
+  },
+  "page_kinds": {
+    "abstract": [
+      "title",
+      "abstract"
+    ],
+    "ai_statement": [
+      "ai_statement",
+      "references"
+    ],
+    "appendix": [
+      "materials_list"
+    ],
+    "body": [
+      "restatement",
+      "analysis",
+      "assumptions",
+      "symbols",
+      "model",
+      "check",
+      "evaluation"
+    ]
+  },
+  "page_markers": {
+    "abstract": [
+      "摘要"
+    ],
+    "ai_statement": [
+      "八、"
+    ],
+    "appendix": [
+      "附录"
+    ],
+    "body": [
+      "一、"
+    ]
+  },
+  "paper_structure_sha256": "8fcdf5750b940aef3ad79820acf340baf04491903a83f0c457eed54361855a09",
+  "problem_chosen": null,
+  "problem_chosen_source": "not_applicable",
+  "problem_count": 3,
+  "problem_count_source": "task_contract",
+  "profile": "template_default_cumcm",
+  "profile_source": "template-default",
+  "publication": null,
+  "report_language": "zh",
+  "roles": {
+    "abstract": {
+      "block": "blocks/abstract.tex",
+      "deliverables": [],
+      "disablable": false,
+      "emitted_headings": [
+        "摘要"
+      ],
+      "label": "摘要",
+      "marker": "\\abstractcn",
+      "numbering": "unnumbered",
+      "page_kind": "abstract",
+      "pinned": "after:title",
+      "placement": "block",
+      "required": true,
+      "shares_page_with": "title",
+      "source_headings": []
+    },
+    "ai_statement": {
+      "block": "blocks/ai_statement.tex",
+      "deliverables": [
+        "AI工具使用详情.pdf"
+      ],
+      "disablable": true,
+      "emitted_headings": [
+        "AI 工具使用说明"
+      ],
+      "label": "AI 工具使用说明",
+      "marker": "\\section{AI 工具使用说明}",
+      "numbering": "section",
+      "page_kind": "ai_statement",
+      "placement": "block",
+      "required": true,
+      "source_headings": []
+    },
+    "analysis": {
+      "disablable": false,
+      "emitted_headings": [],
+      "file": "sections/2_analysis.tex",
+      "label": "问题分析",
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "placement": "file",
+      "repeat": {
+        "after": "问题分析",
+        "before": "本文主要创新点",
+        "count_from": "problem_count",
+        "heading_pattern": "问题{N}的分析",
+        "in_same_file": true,
+        "kind": "problem",
+        "level": "subsection"
+      },
+      "required": true,
+      "source_headings": [
+        "问题分析"
+      ],
+      "source_headings_after": [
+        "本文主要创新点"
+      ],
+      "source_headings_after_choices": [
+        "本文主要创新点",
+        "模型特点与关键处理",
+        "本文主要创新点与模型特点"
+      ]
+    },
+    "assumptions": {
+      "disablable": false,
+      "emitted_headings": [],
+      "file": "sections/3_assumptions.tex",
+      "label": "模型假设",
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "placement": "file",
+      "required": true,
+      "source_headings": [
+        "模型假设"
+      ]
+    },
+    "check": {
+      "disablable": false,
+      "emitted_headings": [],
+      "file": "sections/6_check.tex",
+      "label": "模型检验与分析",
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "placement": "file",
+      "required": true,
+      "source_headings": [
+        "模型检验与分析",
+        "误差分析",
+        "灵敏度分析"
+      ]
+    },
+    "evaluation": {
+      "disablable": false,
+      "emitted_headings": [],
+      "file": "sections/7_evaluation.tex",
+      "label": "模型的评价与推广",
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "placement": "file",
+      "required": true,
+      "source_headings": [
+        "模型的评价与推广",
+        "模型的优点",
+        "模型的缺点",
+        "模型的改进与推广"
+      ]
+    },
+    "materials_list": {
+      "block": "blocks/materials_list.tex",
+      "disablable": true,
+      "emitted_headings": [
+        "附录"
+      ],
+      "file": "sections/A1_materials.tex",
+      "label": "支撑材料清单",
+      "marker": "\\appendixAcn[支撑材料清单]{A1_materials}",
+      "numbering": "unnumbered-appendix",
+      "page_kind": "appendix",
+      "pinned": "last",
+      "placement": "block",
+      "required": true,
+      "source_headings": []
+    },
+    "model": {
+      "disablable": false,
+      "emitted_headings": [],
+      "file_pattern": "sections/5_problem{N}.tex",
+      "label": "模型的建立与求解",
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "placement": "file",
+      "repeat": {
+        "count_from": "problem_count",
+        "heading_pattern": "问题{N}的模型的建立和求解",
+        "kind": "problem",
+        "level": "subsection",
+        "optional_subheadings": [
+          "结果分析"
+        ],
+        "source_subheadings": [
+          "具体分析",
+          "模型准备",
+          "模型建立",
+          "模型求解"
+        ]
+      },
+      "required": true,
+      "wrapper_block": "blocks/model_section.tex",
+      "wrapper_headings": [
+        "模型的建立与求解"
+      ]
+    },
+    "references": {
+      "block": "blocks/references.tex",
+      "disablable": false,
+      "emitted_headings": [
+        "参考文献"
+      ],
+      "file": "references.tex",
+      "label": "参考文献",
+      "marker": "\\referencescn",
+      "numbering": "section",
+      "page_kind": "references",
+      "placement": "block",
+      "required": true,
+      "shares_page_with": "ai_statement",
+      "source_headings": []
+    },
+    "restatement": {
+      "disablable": false,
+      "emitted_headings": [],
+      "file": "sections/1_restatement.tex",
+      "label": "问题重述",
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "placement": "file",
+      "required": true,
+      "source_headings": [
+        "问题重述",
+        "问题背景",
+        "问题提出"
+      ]
+    },
+    "symbols": {
+      "barrier_before": true,
+      "disablable": false,
+      "emitted_headings": [],
+      "file": "sections/4_symbols.tex",
+      "label": "符号说明",
+      "mode": "section",
+      "numbering": "section",
+      "page_kind": "body",
+      "placement": "file",
+      "required": true,
+      "source_headings": [
+        "符号说明"
+      ]
+    },
+    "title": {
+      "block": "blocks/title.tex",
+      "deliverables": [],
+      "disablable": false,
+      "emitted_headings": [],
+      "label": "论文标题",
+      "marker": "\\papertitle",
+      "numbering": "unnumbered",
+      "page_kind": null,
+      "pinned": "first",
+      "placement": "block",
+      "required": true,
+      "shares_page_with": "abstract",
+      "source_headings": []
+    }
+  },
+  "schema_version": 1,
+  "section_numbers": {
+    "ai_statement": "八",
+    "analysis": "二",
+    "assumptions": "三",
+    "check": "六",
+    "evaluation": "七",
+    "model": "五",
+    "references": "九",
+    "restatement": "一",
+    "symbols": "四"
+  },
+  "structure_sha256": "2158d15295ab6d1c4fff05156dc89f295d91afa60d1a0d1c8828e0ce6f4046d5",
+  "submission": null,
+  "supplement": [
+    "appendix_pdf"
+  ],
+  "team_number": null,
+  "template": "cumcm",
+  "template_roles_sha256": "893893f868c3598573ddd60afc9e96595f0a6b5b10268aabeaeb68674b16661a",
+  "title": "城市绿色物流配送的时变车辆调度与动态重规划研究",
+  "title_source": "blocks/title.tex",
+  "warnings": []
+}

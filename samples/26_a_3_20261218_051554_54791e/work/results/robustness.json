@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "baseline": {
+    "cost_CNY": 113201.4880765,
+    "carbon_kg": 12733.67678982,
+    "construction_cost_CNY": 120665.03839242,
+    "local_search_gain_pct": 6.18534616
+  },
+  "post17_speed_sensitivity": [
+    {
+      "id": "post17_speed_plus20",
+      "cost_CNY": 118383.92761166,
+      "carbon_kg": 13708.51111688,
+      "vehicles": 123,
+      "cost_change_pct": 4.57806662,
+      "carbon_change_pct": 7.65556047
+    },
+    {
+      "id": "post17_speed_minus20",
+      "cost_CNY": 120428.86279283,
+      "carbon_kg": 13865.31096492,
+      "vehicles": 125,
+      "cost_change_pct": 6.38452271,
+      "carbon_change_pct": 8.88693968
+    }
+  ],
+  "stochastic_speed_samples": [
+    {
+      "seed": 11,
+      "cost_CNY": 118495.95613791,
+      "carbon_kg": 13710.23651808,
+      "vehicles": 124
+    },
+    {
+      "seed": 22,
+      "cost_CNY": 118982.46269482,
+      "carbon_kg": 13918.61202235,
+      "vehicles": 123
+    },
+    {
+      "seed": 33,
+      "cost_CNY": 119296.06556357,
+      "carbon_kg": 13708.16301065,
+      "vehicles": 123
+    }
+  ],
+  "stochastic_cost_range_CNY": [
+    118495.95613791,
+    119296.06556357
+  ],
+  "q2_policy": {
+    "q1_objective_CNY": 113201.4880765,
+    "q2_objective_CNY": 114985.53157954,
+    "delta_cost_CNY": 1784.04350304,
+    "delta_cost_pct": 1.57598944,
+    "q1_carbon_kg": 12733.67678982,
+    "q2_carbon_kg": 13285.82151704,
+    "delta_carbon_kg": 552.14472722,
+    "q1_vehicles": 124,
+    "q2_vehicles": 123,
+    "delta_vehicles": -1,
+    "vehicle_type_change": {
+      "0": 0,
+      "1": 7,
+      "2": 0,
+      "3": 0,
+      "4": -8
+    }
+  },
+  "q3_event_savings": [
+    {
+      "event": "cancel",
+      "saving_CNY": 176.29587565,
+      "completion": 0.75
+    },
+    {
+      "event": "new_order",
+      "saving_CNY": -3.37812514,
+      "completion": 1.0
+    },
+    {
+      "event": "address_change",
+      "saving_CNY": 40.75824015,
+      "completion": 1.0
+    },
+    {
+      "event": "window_change",
+      "saving_CNY": 21.64336447,
+      "completion": 1.0
+    }
+  ],
+  "knife_edge": {
+    "max_cliff_drop_pct": 0.0,
+    "perturbation_pct": 5.0,
+    "cases": 8
+  },
+  "imputation": {
+    "global_median_weight_kg": 31.086,
+    "global_median_volume_m3": 0.10003,
+    "missing_weight_orders": 14,
+    "missing_volume_orders": 16,
+    "imputed_weight_kg": 432.3395,
+    "imputed_volume_m3": 1.67797,
+    "total_weight_kg": 285554.98632,
+    "total_volume_m3": 774.10897,
+    "imputed_weight_share": 0.0015140323955523918,
+    "imputed_volume_share": 0.002167614722252863
+  },
+  "zone_customers": 15
+}

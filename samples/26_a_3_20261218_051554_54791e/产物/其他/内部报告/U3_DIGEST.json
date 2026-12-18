@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "unit": "U3",
+  "status": "passed",
+  "updated_at": "2026-12-18T08:12:36.972656+00:00",
+  "methods_by_question": {},
+  "key_metrics": [],
+  "artifact_paths": [
+    "work/code/preprocess.py",
+    "work/code/shared_core.py",
+    "work/code/problem_1.py",
+    "work/code/problem_2.py",
+    "work/code/problem_3.py",
+    "work/code/knife_edge.py",
+    "work/code/robustness.py",
+    "work/code/validate_results.py",
+    "work/results/preprocessed.json",
+    "work/results/q1.json",
+    "work/results/q2.json",
+    "work/results/q3.json",
+    "work/results/registry.json",
+    "work/results/validation.json",
+    "work/results/validation-spec.json",
+    "work/results/knife_edge.json",
+    "work/results/robustness.json",
+    "work/reports/CONSTRAINT_AUDIT.json",
+    "work/reports/KNIFE_EDGE_SCREEN.json",
+    "work/reports/COMPUTE_RECEIPTS.json"
+  ],
+  "open_risks": [
+    "ALNS 与模拟退火未按 U2 命名策略单独实现，现有为最便宜插入加局部搜索的可行上界",
+    "随机车速抽样使用 8 轮局部搜索，与主结果 60 轮不同预算，仅作区间对照",
+    "改址采用邻域已知节点局部重算，全局绕行系数 xi 标为工程近似未入正式结论",
+    "17:00 后车速延拓已做正负 20% 灵敏度，论文须披露该口径"
+  ],
+  "decisions_summary": {
+    "accepted": [],
+    "rejected": []
+  },
+  "notes": "Q1/Q2 重量与体积需求平衡残差为 0，硬约束违例为 0；Q2 可行域嵌套成立；四类事件均有可行重规划结果。"
+}

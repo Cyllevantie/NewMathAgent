@@ -1,0 +1,54 @@
+\subsection{问题二的模型的建立和求解}
+
+\subsubsection{具体分析}
+限行政策同时给出圆形空间与时段时间双重条件，且区内客户的软时间窗跨越禁入时段。若直接禁止燃油车进入区域，会把本可由新能源车或晚到时段完成的配送判为不可行；若只约束到位时刻，车辆仍可在区内等待停留，形式上满足限行却实际占用区域。低碳配送的成本—排放权衡与时间窗约束已有研究\cite{chen2025carbon}，冷链低碳路径亦给出同类结构\cite{zhou2024coldcarbon}。本文沿用问题一全部口径，仅增加停留区间与禁入时段不相交的析取约束，使问题二可行域收缩，从而以同口径差值度量政策影响。
+
+\subsubsection{模型准备}
+按补充说明以坐标实算区内客户。绿色配送区判定满足
+\begin{equation}\label{eq:q2:zone}
+\zeta_i=\mathbf 1\big[x_i^2+y_i^2\le R^2\big],\qquad R=10
+\end{equation}
+其中，$x_i,y_i$ 为客户坐标，$R$ 为半径；按附件坐标得区内客户 15 户（编号 1--15），其中 1、14、15 无订单，实际受约束 12 户，正文所称 30 户不采用。空间分布如图~\ref{fig:fig_spatial}所示，配送中心位于区域之外。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.86\textwidth]{figures/fig_spatial.pdf}
+  \caption{客户空间分布与绿色配送区}
+  \label{fig:fig_spatial}
+\end{figure}
+
+按假设六，限行按"区内客户节点 + 停留区间"判定：燃油车的停留区间 $[\,t_i^k,t_i^{{\rm dep},k}\,]$ 与开区间 $(8,16)$ 无交，等价于在 08:00 前离开或在 16:00 后到位；新能源车不受此约束。城市配送政策的绿色化影响见文献\cite{yang2025green}。
+
+\subsubsection{模型建立}
+对每辆燃油车 $k\in\mathcal K^{F}$ 与区内客户 $i\in\mathcal G$，引入二变量 $\lambda_i^k$，令 $\lambda_i^k=1$ 表示 08:00 前离开、$\lambda_i^k=0$ 表示 16:00 后到位。禁入约束满足
+\begin{equation}\label{eq:q2:ban}
+t_i^{{\rm dep},k}\le 8+M^{\rm ban}\big(1-\lambda_i^k\big)+M^{\rm ban}\big(1-y_i^k\big),\qquad
+t_i^k\ge 16-M^{\rm ban}\lambda_i^k-M^{\rm ban}\big(1-y_i^k\big)
+\end{equation}
+其中，$M^{\rm ban}=24$ h，且 $t_i^{{\rm dep},k}=\max(a_i,t_i^k)+s$。当 $\lambda_i^k=0,y_i^k=1$ 时两式分别松弛与收紧为 $t_i^k\ge16$，即晚到分支；当 $\lambda_i^k=1,y_i^k=1$ 时收紧为 $t_i^{{\rm dep},k}\le8$。区内客户时间窗起点均不早于 09:09，等待使离开时刻不早于 9.48 h，故早离分支对有订单区内客户事实上不可行。$M^{\rm ban}$ 由需松弛的分支推得不小于 13.33 h，取 24 留出时域裕度。政策影响量满足
+\begin{equation}\label{eq:q2:impact}
+\Delta C=C_2^{*}-C_1^{*},\qquad \Delta E^{\rm CO_2}=E^{\rm CO_2}_2-E^{\rm CO_2}_1,\qquad \Delta n_t=n_t^{(2)}-n_t^{(1)}
+\end{equation}
+其中，两组量取自同一目标与单位。记 $\mathcal F_2\subseteq\mathcal F_1$，对最小化问题有 $C_2^{*}\ge C_1^{*}$，即 $\Delta C\ge0$；这是结构性结论，不依赖求解器数值。碳排放受车型替换、绕行与等待共同作用，方向由数值结果给出，不作先验断言。
+
+\subsubsection{模型求解}
+以问题一最优路径为热启动，在插入环节检查限行；对违反限行的燃油车停靠点执行改派新能源车、移至 16 点后到位、与相邻站重排三类修复。每次修复后回放时间窗、车载量与禁入判定，记录违反次数。求解后禁入违例为 0，12 户区内客户全部由新能源车在允许时段服务，重量与体积需求残差均为 0。
+
+政策后总成本为 \ResultValue{q2_objective_cny} 元，相对问题一上升 \textbf{\ResultValue{q2_delta_cost_cny} 元}（+1.58\%），与 $\Delta C\ge0$ 的结构结论一致；碳排放上升 \ResultValue{q2_delta_carbon_kg} kg，启用车辆减少 1 辆。燃油成本由 43383 元升至 46200 元，电力成本由 3171 元降至 2299 元，说明增量主要来自燃油项而非固定费用，成本构成对比如图~\ref{fig:fig_cost_structure}所示。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/fig_cost_structure.pdf}
+  \caption{Q1 与 Q2 成本构成对比}
+  \label{fig:fig_cost_structure}
+\end{figure}
+
+\subsubsection{车型结构变化}
+限行改变的是车型组合而非车辆总量：车辆总数由 \ResultValue{q1_vehicles} 降至 123，电动 1.25 t 减少 8 辆、燃油 1.5 t 增加 7 辆，燃油 3 t 与电动 3 t 使用量不变，结构对比如图~\ref{fig:fig_fleet_mix}所示。该组合把区内停靠转给新能源车，同时用中型燃油车承接区外需求，因而碳排上升而车辆数略降。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/fig_fleet_mix.pdf}
+  \caption{Q1 与 Q2 车型使用结构对比}
+  \label{fig:fig_fleet_mix}
+\end{figure}

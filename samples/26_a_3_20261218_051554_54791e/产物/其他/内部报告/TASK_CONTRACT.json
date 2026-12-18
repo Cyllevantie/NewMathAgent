@@ -1,0 +1,435 @@
+{
+  "schema_version": 1,
+  "contest": {
+    "name": "CUMCM 全国大学生数学建模竞赛（题面为第十八届“华中杯”大学生数学建模挑战赛 A 题）",
+    "year": 2026,
+    "problem": "A",
+    "title": "城市绿色物流配送调度",
+    "source_file": "产物/原始数据/A题：城市绿色物流配送调度.pdf",
+    "page_count": 3,
+    "supplement_file": "产物/原始数据/关于第十八届“华中杯”大学生数学建模挑战赛A题的补充说明_1776999228430.pdf",
+    "supplement_page_count": 1
+  },
+  "contest_profile": {
+    "template": "cumcm",
+    "lang": "zh",
+    "page_width_mm": 160.0,
+    "ai_statement_mode": "standalone_pdf",
+    "code_comment_lang": "zh",
+    "page_limit": 25,
+    "delivery_allowlist": [
+      "论文",
+      "AI使用说明",
+      "原始数据",
+      "支持材料",
+      "其他"
+    ]
+  },
+  "attachments": [
+    {
+      "file": "产物/原始数据/附件.zip",
+      "members": [
+        "附件/订单信息.xlsx",
+        "附件/距离矩阵.xlsx",
+        "附件/客户坐标信息.xlsx",
+        "附件/时间窗.xlsx"
+      ],
+      "role": "订单信息=2169条订单的重量/体积/目标客户；距离矩阵=99×99道路距离；客户坐标=配送中心与98客户二维坐标（市中心(0,0)，配送中心(20,20)）；时间窗=98客户最早/最晚到达时间"
+    }
+  ],
+  "problems": [
+    {
+      "id": "Q1",
+      "title": "静态环境下的车辆调度",
+      "stage": "无政策限制下混合车队时变VRP",
+      "requirement_ids": [
+        "Q1-R1",
+        "Q1-R2",
+        "Q1-R3",
+        "Q1-R4",
+        "Q1-R5",
+        "Q1-R6",
+        "Q1-R7",
+        "Q1-R8",
+        "DATA-R1"
+      ],
+      "outputs": [
+        "车辆使用方案",
+        "行驶路径",
+        "到达时间",
+        "成本构成"
+      ]
+    },
+    {
+      "id": "Q2",
+      "title": "环保政策影响下的车辆调度策略",
+      "stage": "绿色配送区限行政策对比",
+      "requirement_ids": [
+        "Q2-R1",
+        "Q2-R2"
+      ],
+      "outputs": [
+        "重新规划的车辆路径",
+        "总成本变化",
+        "车辆使用结构变化",
+        "碳排放总量变化"
+      ]
+    },
+    {
+      "id": "Q3",
+      "title": "动态事件下的实时车辆调度策略",
+      "stage": "突发事件驱动路径重规划",
+      "requirement_ids": [
+        "Q3-R1"
+      ],
+      "outputs": [
+        "实时响应与路径调整策略",
+        "一个或若干突发事件下的车辆调度策略"
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "Q1-R1",
+      "problem": "Q1",
+      "status": "mapped",
+      "statement": "98个客户点的配送需求由2169个订单汇总为各客户需求重量与体积；每个客户有软时间窗，早到产生20元/小时等待成本，晚到产生50元/小时惩罚成本，服务时间20分钟。",
+      "source": {
+        "file": "产物/原始数据/A题：城市绿色物流配送调度.pdf",
+        "quote": "该公司某日的配送任务涉及98 个客户点，这些客户分布在城市不同区域， 其中30 个客户位于“绿色配送区”内（以市中心为圆心、半径10 公里的圆形区 域），所有配送需求由2169 个订单汇总而成"
+      },
+      "model_anchor": {
+        "file": "reports/INTAKE_REPORT.md",
+        "quote": "题面给定98个客户点、需求由2169个订单汇总，每个客户有软时间窗：早到等待成本20元/小时、晚到惩罚成本50元/小时，服务时间20分钟。"
+      },
+      "source_semantics": {
+        "quantifier": "98个客户点、2169个订单、每客户1条软时间窗",
+        "scope": "问题1–3全部客户点，配送中心往返，每客户服务时长固定20分钟",
+        "unit": "重量kg，体积m³，等待与惩罚成本元/小时，服务时间分钟",
+        "time_reference": "单日配送，时间窗为当日最早/最晚到达时刻"
+      },
+      "model_semantics": {
+        "quantifier": "98个客户点、2169个订单、每客户1条软时间窗",
+        "scope": "问题1–3全部客户点，配送中心往返，每客户服务时长固定20分钟",
+        "unit": "重量kg，体积m³，等待与惩罚成本元/小时，服务时间分钟",
+        "time_reference": "单日配送，时间窗为当日最早/最晚到达时刻"
+      }
+    },
+    {
+      "id": "Q1-R2",
+      "problem": "Q1",
+      "status": "mapped",
+      "statement": "配送车辆分为5种类型：三种燃油车载重3000/1500/1250 kg、容积13.5/10.8/6.5 m³、数量60/50/50辆；两种新能源车载重3000/1250 kg、容积15/8.5 m³、数量10/15辆；车辆启动成本均为400元/辆。",
+      "source": {
+        "file": "产物/原始数据/A题：城市绿色物流配送调度.pdf",
+        "quote": "配送车辆分为五种类型：三种燃油车（载重分别为3000kg、1500kg、1250kg， 容积分别为13.5m³、10.8m³、6.5m³，数量分别有60 辆、50 辆、50 辆）和两种 新能源车（载重分别为3000kg、1250kg，容积分别为15m³、8.5m³，数量分别有 10 辆、15 辆）。车辆启动成本均为400 元/辆。"
+      },
+      "model_anchor": {
+        "file": "reports/INTAKE_REPORT.md",
+        "quote": "车队共5种车型：燃油车载重3000/1500/1250 kg、容积13.5/10.8/6.5 m³、数量60/50/50辆；新能源车载重3000/1250 kg、容积15/8.5 m³、数量10/15辆；每辆车启动成本400元。"
+      },
+      "source_semantics": {
+        "quantifier": "5种车型；燃油车60/50/50辆，新能源车10/15辆",
+        "scope": "问题1–3可用车队，每车启动一次计启动成本，载重与容积同时约束",
+        "unit": "载重kg，容积m³，数量辆，启动成本元/辆",
+        "time_reference": "单日调度，车辆从配送中心出发并返回"
+      },
+      "model_semantics": {
+        "quantifier": "5种车型；燃油车60/50/50辆，新能源车10/15辆",
+        "scope": "问题1–3可用车队，每车启动一次计启动成本，载重与容积同时约束",
+        "unit": "载重kg，容积m³，数量辆，启动成本元/辆",
+        "time_reference": "单日调度，车辆从配送中心出发并返回"
+      }
+    },
+    {
+      "id": "Q1-R3",
+      "problem": "Q1",
+      "status": "mapped",
+      "statement": "全天按交通状态划分三个时段：顺畅时段9:00-10:00与13:00-15:00，车速服从N(55.3,0.1²)；一般时段10:00-11:30与15:00-17:00，车速服从N(35.4,5.2²)；拥堵时段8:00-9:00与11:30-13:00，车速服从N(9.8,4.7²)，单位km/h。补充说明以该表为准。",
+      "source": {
+        "file": "产物/原始数据/关于第十八届“华中杯”大学生数学建模挑战赛A题的补充说明_1776999228430.pdf",
+        "quote": "顺畅时段 一般时段 拥堵时段 具体时段 9:00-10:00 13:00-15:00 10:00-11:30 15:00-17:00 8:00-9:00 11:30-13:00 车速（Km/h） 2 ( )~ (55.3,0.1 ) v t N 2 ( )~ (35.4,5.2 ) v t N 2 ( )~ (9.8,4.7 ) v t N"
+      },
+      "model_anchor": {
+        "file": "reports/INTAKE_REPORT.md",
+        "quote": "全天速度按三个时段取值：顺畅时段9:00-10:00与13:00-15:00服从N(55.3,0.1²)，一般时段10:00-11:30与15:00-17:00服从N(35.4,5.2²)，拥堵时段8:00-9:00与11:30-13:00服从N(9.8,4.7²)，单位km/h。"
+      },
+      "source_semantics": {
+        "quantifier": "全天3个交通时段，每时段车速1个正态分布",
+        "scope": "车辆在道路上的行驶速度，按行驶时刻所属时段取值",
+        "unit": "速度km/h，时刻hh:mm，分布参数均值km/h与标准差km/h",
+        "time_reference": "单日8:00–17:00三个时段；17:00后速度需另行假设"
+      },
+      "model_semantics": {
+        "quantifier": "全天3个交通时段，每时段车速1个正态分布",
+        "scope": "车辆在道路上的行驶速度，按行驶时刻所属时段取值",
+        "unit": "速度km/h，时刻hh:mm，分布参数均值km/h与标准差km/h",
+        "time_reference": "单日8:00–17:00三个时段；17:00后速度需另行假设"
+      }
+    },
+    {
+      "id": "Q1-R4",
+      "problem": "Q1",
+      "status": "mapped",
+      "statement": "每百公里油耗FPK与电耗EPK均为车速v的二次多项式：FPK=0.0025v²-0.2554v+31.75（L/100km），EPK=0.0014v²-0.12v+36.19（kWh/100km），v单位为km/h；该系数经题面原图核对。",
+      "source": {
+        "file": "产物/原始数据/A题：城市绿色物流配送调度.pdf",
+        "quote": "油耗/电耗与车速呈U 型关系，根据文献[1]，取每百公里油耗量（FPK）"
+      },
+      "model_anchor": {
+        "file": "reports/INTAKE_REPORT.md",
+        "quote": "油耗与车速满足FPK=0.0025v²-0.2554v+31.75 L/100km，电耗满足EPK=0.0014v²-0.12v+36.19 kWh/100km，v单位为km/h。"
+      },
+      "source_semantics": {
+        "quantifier": "每百公里油耗量FPK与电耗量EPK各1个二次函数",
+        "scope": "全部燃油车与新能源车的单位里程能耗核算",
+        "unit": "FPK为L/100km，EPK为kWh/100km，车速v为km/h",
+        "time_reference": "not_applicable"
+      },
+      "model_semantics": {
+        "quantifier": "每百公里油耗量FPK与电耗量EPK各1个二次函数",
+        "scope": "全部燃油车与新能源车的单位里程能耗核算",
+        "unit": "FPK为L/100km，EPK为kWh/100km，车速v为km/h",
+        "time_reference": "not_applicable"
+      }
+    },
+    {
+      "id": "Q1-R5",
+      "problem": "Q1",
+      "status": "mapped",
+      "statement": "满载能耗高于空载：燃油车满载能耗比空载高40%，新能源车满载能耗比空载高35%；需明确按装载率修正能耗的计算口径。",
+      "source": {
+        "file": "产物/原始数据/A题：城市绿色物流配送调度.pdf",
+        "quote": "同时满载能耗比空载更高（燃油车高40%，新能源车高35%）。"
+      },
+      "model_anchor": {
+        "file": "reports/INTAKE_REPORT.md",
+        "quote": "满载能耗比空载提高：燃油车40%、新能源车35%。"
+      },
+      "source_semantics": {
+        "quantifier": "每辆车1个满载相对空载能耗增幅：燃油车40%、新能源车35%",
+        "scope": "按车辆实际装载率对单位里程能耗进行修正",
+        "unit": "增幅为百分比%，能耗单位为L/100km或kWh/100km",
+        "time_reference": "not_applicable"
+      },
+      "model_semantics": {
+        "quantifier": "每辆车1个满载相对空载能耗增幅：燃油车40%、新能源车35%",
+        "scope": "按车辆实际装载率对单位里程能耗进行修正",
+        "unit": "增幅为百分比%，能耗单位为L/100km或kWh/100km",
+        "time_reference": "not_applicable"
+      }
+    },
+    {
+      "id": "Q1-R6",
+      "problem": "Q1",
+      "status": "mapped",
+      "statement": "碳排放转换系数：油耗η=2.547 kg/L，电耗γ=0.501 kg/kWh；每百公里碳排放量与FPK或EPK呈线性关系。",
+      "source": {
+        "file": "产物/原始数据/A题：城市绿色物流配送调度.pdf",
+        "quote": "油耗与电耗的碳排放转换系数分别为η = 2.547kg/L 和γ = 0.501kg/kW h"
+      },
+      "model_anchor": {
+        "file": "reports/INTAKE_REPORT.md",
+        "quote": "碳排放转换系数η=2.547 kg/L、γ=0.501 kg/kWh。"
+      },
+      "source_semantics": {
+        "quantifier": "燃油与电耗各1个碳排放转换系数",
+        "scope": "燃油车与新能源车行驶能耗折算为碳排放量的核算",
+        "unit": "η为kg/L，γ为kg/kWh，碳排放量为kg",
+        "time_reference": "not_applicable"
+      },
+      "model_semantics": {
+        "quantifier": "燃油与电耗各1个碳排放转换系数",
+        "scope": "燃油车与新能源车行驶能耗折算为碳排放量的核算",
+        "unit": "η为kg/L，γ为kg/kWh，碳排放量为kg",
+        "time_reference": "not_applicable"
+      }
+    },
+    {
+      "id": "Q1-R7",
+      "problem": "Q1",
+      "status": "mapped",
+      "statement": "费用与碳成本参数：燃油价格7.61元/L，电费1.64元/kWh，碳排放成本0.65元/单位。",
+      "source": {
+        "file": "产物/原始数据/A题：城市绿色物流配送调度.pdf",
+        "quote": "燃油车每升油费7.61 元，新能源车每度电费 1.64 元，碳排放成本为每单位0.65 元。"
+      },
+      "model_anchor": {
+        "file": "reports/INTAKE_REPORT.md",
+        "quote": "燃油价格7.61元/L、电费1.64元/kWh、碳排放成本0.65元/单位。"
+      },
+      "source_semantics": {
+        "quantifier": "燃油、电耗、碳排放各1个单价",
+        "scope": "总配送成本中的能源费用与碳排放成本核算",
+        "unit": "价格元/L、元/kWh，碳排放成本元/单位碳排放",
+        "time_reference": "not_applicable"
+      },
+      "model_semantics": {
+        "quantifier": "燃油、电耗、碳排放各1个单价",
+        "scope": "总配送成本中的能源费用与碳排放成本核算",
+        "unit": "价格元/L、元/kWh，碳排放成本元/单位碳排放",
+        "time_reference": "not_applicable"
+      }
+    },
+    {
+      "id": "Q1-R8",
+      "problem": "Q1",
+      "status": "mapped",
+      "statement": "问题1在无政策限制条件下，以总配送成本最低为目标，建立考虑车辆类型、载重体积约束、时间窗约束与速度时变特性的车辆调度模型，输出车辆使用方案、行驶路径、到达时间及成本构成。",
+      "source": {
+        "file": "产物/原始数据/A题：城市绿色物流配送调度.pdf",
+        "quote": "在无政策限制条件下，建立考虑车辆类型、载重体积约束、时间窗约束与速 度时变特性的车辆调度模型，以总配送成本最低为目标，为该公司设计调度方案， 给出车辆使用方案、行驶路径、到达时间及成本构成。"
+      },
+      "model_anchor": {
+        "file": "reports/INTAKE_REPORT.md",
+        "quote": "问题1在无政策限制下以总配送成本最低为目标，建立考虑车辆类型、载重体积、时间窗与速度时变特性的调度模型，输出车辆使用方案、行驶路径、到达时间及成本构成。"
+      },
+      "source_semantics": {
+        "quantifier": "问题1单一优化目标：总配送成本最小；输出4类决策结果",
+        "scope": "问题1全部有需求客户与可用车队，无区域限行政策",
+        "unit": "成本元，路径为节点序列，到达时刻hh:mm，载重kg，体积m³",
+        "time_reference": "单日静态调度，起止于配送中心"
+      },
+      "model_semantics": {
+        "quantifier": "问题1单一优化目标：总配送成本最小；输出4类决策结果",
+        "scope": "问题1全部有需求客户与可用车队，无区域限行政策",
+        "unit": "成本元，路径为节点序列，到达时刻hh:mm，载重kg，体积m³",
+        "time_reference": "单日静态调度，起止于配送中心"
+      }
+    },
+    {
+      "id": "DATA-R1",
+      "problem": "Q1",
+      "status": "mapped",
+      "statement": "四个附件数据文件：订单信息.xlsx给出2169条订单的重量、体积与目标客户编号；客户坐标信息.xlsx给出配送中心与98个客户二维坐标（市中心(0,0)，配送中心(20,20)）；距离矩阵.xlsx给出99×99实际道路距离；时间窗.xlsx给出98个客户最早与最晚到达时间。",
+      "source": {
+        "file": "产物/原始数据/A题：城市绿色物流配送调度.pdf",
+        "quote": "附件1：数据文件（包含以下四个数据文件） 订单信息.xlsx：各客户的总需求量（重量与体积）； 距离矩阵.xlsx：各点之间的实际道路距离；"
+      },
+      "model_anchor": {
+        "file": "reports/INTAKE_REPORT.md",
+        "quote": "四个附件分别给出2169条订单的重量与体积、配送中心与98个客户坐标、99×99道路距离矩阵和98个客户的最早与最晚到达时间。"
+      },
+      "source_semantics": {
+        "quantifier": "4个数据文件；2169条订单、98个客户、99个节点、98条时间窗",
+        "scope": "问题1–3的数据输入与节点集合",
+        "unit": "坐标km，距离km，重量kg，体积m³，时刻hh:mm",
+        "time_reference": "单日配送数据，时间窗为当日时刻"
+      },
+      "model_semantics": {
+        "quantifier": "4个数据文件；2169条订单、98个客户、99个节点、98条时间窗",
+        "scope": "问题1–3的数据输入与节点集合",
+        "unit": "坐标km，距离km，重量kg，体积m³，时刻hh:mm",
+        "time_reference": "单日配送数据，时间窗为当日时刻"
+      }
+    },
+    {
+      "id": "Q2-R1",
+      "problem": "Q2",
+      "status": "mapped",
+      "statement": "问题2在问题1基础上加入绿色配送区限行：8:00–16:00禁止燃油车进入以市中心为圆心的半径10千米圆形区域；重新规划车辆调度路径，并给出政策对总成本、车辆使用结构与碳排放总量的影响。",
+      "source": {
+        "file": "产物/原始数据/A题：城市绿色物流配送调度.pdf",
+        "quote": "在问题1 的基础上，加入绿色配送区限行政策：8:00–16:00 禁止燃油车进 入“绿色配送区”（以市中心为圆心的半径10 千米的圆形范围为“绿色配送区”）。 请重新规划车辆调度路径，并给出该政策对总成本、车辆使用结构与碳排放总量 的影响。"
+      },
+      "model_anchor": {
+        "file": "reports/INTAKE_REPORT.md",
+        "quote": "问题2加入8:00–16:00禁止燃油车进入绿色配送区的限行政策，重新规划路径并分析政策对总成本、车辆使用结构与碳排放总量的影响。"
+      },
+      "source_semantics": {
+        "quantifier": "燃油车在8:00–16:00禁止进入半径10 km绿色配送区；输出3类政策影响",
+        "scope": "问题2全部路径与车型选择，绿色配送区内客户访问时段约束",
+        "unit": "限行时段hh:mm，半径km，成本元，碳排放kg",
+        "time_reference": "单日8:00–16:00限行时段"
+      },
+      "model_semantics": {
+        "quantifier": "燃油车在8:00–16:00禁止进入半径10 km绿色配送区；输出3类政策影响",
+        "scope": "问题2全部路径与车型选择，绿色配送区内客户访问时段约束",
+        "unit": "限行时段hh:mm，半径km，成本元，碳排放kg",
+        "time_reference": "单日8:00–16:00限行时段"
+      }
+    },
+    {
+      "id": "Q2-R2",
+      "problem": "Q2",
+      "status": "mapped",
+      "statement": "绿色配送区以市中心(0,0)为圆心、半径10 km；补充说明要求按实际计算确定区内客户数，按附件坐标计算为15户（编号1–15），与正文所述30户不一致，应以补充说明和坐标计算为准。",
+      "source": {
+        "file": "产物/原始数据/关于第十八届“华中杯”大学生数学建模挑战赛A题的补充说明_1776999228430.pdf",
+        "quote": "“绿色配送区”的定义为以市中心为圆心、半径10 公里的圆形区 域，该区域内的客户数量请根据具体计算确定"
+      },
+      "model_anchor": {
+        "file": "reports/INTAKE_REPORT.md",
+        "quote": "绿色配送区是以市中心(0,0)为圆心、半径10 km的圆形区域，按客户坐标计算圆内客户共15户（编号1至15），与题面正文所述30户不一致，按补充说明以实际计算结果为准。"
+      },
+      "source_semantics": {
+        "quantifier": "绿色配送区1个圆形区域；区内客户数按坐标计算",
+        "scope": "问题2限行判定范围，圆心市中心(0,0)半径10 km",
+        "unit": "半径km，坐标为km，客户数为户",
+        "time_reference": "not_applicable"
+      },
+      "model_semantics": {
+        "quantifier": "绿色配送区1个圆形区域；区内客户数按坐标计算",
+        "scope": "问题2限行判定范围，圆心市中心(0,0)半径10 km",
+        "unit": "半径km，坐标为km，客户数为户",
+        "time_reference": "not_applicable"
+      }
+    },
+    {
+      "id": "Q3-R1",
+      "problem": "Q3",
+      "status": "mapped",
+      "statement": "问题3针对配送过程中订单取消、新增订单、配送地址变更或时间窗调整等突发事件，设计能实时响应并调整路径的动态调度策略，并给出一个或几个突发事件下的车辆调度策略。",
+      "source": {
+        "file": "产物/原始数据/A题：城市绿色物流配送调度.pdf",
+        "quote": "配送过程中可能出现订单取消、新增订单、配送地址变更或时间窗调整等突 发事件。请设计一个能实时响应并调整路径的动态调度策略，并给出一个或者几 个突发事件下的车辆调度策略。"
+      },
+      "model_anchor": {
+        "file": "reports/INTAKE_REPORT.md",
+        "quote": "问题3针对订单取消、新增订单、配送地址变更或时间窗调整等突发事件，设计实时响应与路径调整策略，并给出若干突发事件下的调度策略。"
+      },
+      "source_semantics": {
+        "quantifier": "4类突发事件：订单取消、新增订单、配送地址变更或时间窗调整",
+        "scope": "问题3配送过程动态调度，事件发生后实时调整路径",
+        "unit": "事件时刻hh:mm，路径为节点序列，时间窗hh:mm",
+        "time_reference": "单日配送过程中的实时动态事件"
+      },
+      "model_semantics": {
+        "quantifier": "4类突发事件：订单取消、新增订单、配送地址变更或时间窗调整",
+        "scope": "问题3配送过程动态调度，事件发生后实时调整路径",
+        "unit": "事件时刻hh:mm，路径为节点序列，时间窗hh:mm",
+        "time_reference": "单日配送过程中的实时动态事件"
+      }
+    }
+  ],
+  "data_findings": {
+    "green_zone_customers": 15,
+    "green_zone_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    "green_zone_customers_with_orders": 12,
+    "green_zone_customers_without_orders": [1, 14, 15],
+    "depot_xy_km": [20.0, 20.0],
+    "city_center_xy_km": [0.0, 0.0],
+    "customers_with_orders": 88,
+    "customers_without_orders": [1, 14, 15, 17, 18, 20, 21, 22, 23, 96],
+    "missing_order_weight": 14,
+    "missing_order_volume": 16,
+    "customers_with_missing_fields": 25,
+    "total_demand_weight_kg": 285122.64682,
+    "total_demand_volume_m3": 772.431,
+    "max_customer_weight_kg": 12197.6473,
+    "max_customer_volume_m3": 36.02702,
+    "orders_over_max_vehicle_weight_3000kg": [1287, 1686],
+    "customers_total_weight_over_3000kg": 36,
+    "customers_total_volume_over_15m3": 21,
+    "distance_matrix_shape": [99, 99],
+    "distance_matrix_symmetric": true,
+    "distance_matrix_diagonal_zero": true,
+    "distance_matrix_triangle_violating_pairs": 3572,
+    "distance_matrix_pairs_total": 4851,
+    "time_window_start_min": "09:09",
+    "time_window_end_min": "10:23",
+    "time_window_end_max": "20:58",
+    "time_window_end_after_17": 41,
+    "speed_table_coverage": "8:00–17:00；17:00之后与8:00之前车速分布未给出"
+  }
+}

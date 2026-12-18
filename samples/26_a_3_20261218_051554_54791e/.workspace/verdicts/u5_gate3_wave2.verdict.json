@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "gate_name": "u5_gate3_wave2",
+  "unit": "U5",
+  "status": "advisory",
+  "subject_digest": "7a25288aedf850c1d2e0b936ba92ae5d568353a96d24c25f68de4c640c2fe4c0",
+  "summary": "Read writing_craft.md first, then audited all work/paper/**/*.tex. Core compliance is sound: abstract is exactly n+2=5 paragraphs with all three '针对问题N' segments and a final evaluation/boundary/value paragraph; abstract contains no formulas, figures, tables, citations or cross-references and uses at most one bold key result per paragraph; every equation has a proper lead-in, no trailing punctuation, and a '其中' explanation; all six assumptions are cited in the body and the symbol table has three columns with units; per-problem analyses cover difficulty/failure/structural choice; references are ",
+  "issues": [
+    {
+      "code": "WRITE-10",
+      "location": "paper/sections/5_problem3.tex:7",
+      "severity": "minor",
+      "description": "The model-preparation sentence '处理流程如图~\\ref{fig:fig_q3_replan_flow}所示：先冻结已服务前缀，再按剩余距离重算在途弧，最后对待服务点重定序并校核容量与时间窗。' uses the banned template sequence cue '最后' (as part of '先…再…最后…'). writing_craft.md line 12 explicitly forbids '首先……其次……最后……' structural signposts. Evidence: the literal token '最后' appears in this prose sentence.",
+      "suggestion": "Remove the template sequencing and state the three operations as content, e.g. '处理流程如图~\\ref{fig:fig_q3_replan_flow}所示：冻结已服务前缀，按剩余距离重算在途弧，并对剩余客户重定序后校核容量与时间窗。'",
+      "track": "style_compliance"
+    },
+    {
+      "code": "WRITE-06",
+      "location": "paper/blocks/abstract.tex:4,6,8",
+      "severity": "minor",
+      "description": "Each '针对问题N' abstract paragraph carries more than the required 1-2 key quantified results, and the figures are given with units only rather than explicit scope. Q1 (line 4) lists total cost, vehicle count and carbon emission; Q2 (line 6) lists total cost, cost increase, carbon increase and vehicle-count reduction; Q3 (line 8) lists total saving, average completion rate and the 0.75 cancellation completion rate. writing_craft.md line 76 requires '只保留 1～2 个最关键量化结果并写清口径，其余数字留给正文'.",
+      "suggestion": "In each problem paragraph keep only the single most important quantified result (the one currently bolded) with its scope, and move the secondary figures (e.g. Q1 vehicle count and carbon, Q2 vehicle-count change, Q3 the 0.75 completion detail) to the corresponding body sections.",
+      "track": "style_compliance"
+    },
+    {
+      "code": "WRITE-12",
+      "location": "paper/sections/5_problem2.tex:37 and paper/sections/5_problem2.tex:47",
+      "severity": "advisory",
+      "description": "For fig:fig_cost_structure (line 37) and fig:fig_fleet_mix (line 47) the claim and numbers are stated first and the reference is appended as a trailing bare-pointer clause ('成本构成对比如图~\\ref{fig:fig_cost_structure}所示。' / '结构对比如图~\\ref{fig:fig_fleet_mix}所示。'), with no interpretation sentence following the figure. This inverts the required '先写“如图 X 所示”引出，再写它支撑的结论、机制或量级' pattern and deviates from the lead-in sentences planned in paper/figure_narrative.md lines 11 and 13.",
+      "suggestion": "Rewrite each as a lead-in followed by the claim, e.g. '成本构成对比如图~\\ref{fig:fig_cost_structure}所示：燃油成本由 43383 元升至 46200 元、电力成本由 3171 元降至 2299 元，增量主要来自燃油项。', placing the interpretive sentence immediately after the '如图所示' pointer rather than before the figure.",
+      "track": "style_compliance"
+    }
+  ],
+  "rebuttals": [],
+  "review_key": "00e09cfad966600cb5d4c36f067f6c8fde69b0495e93f7b36a47d6bb52f9d89b",
+  "track_statuses": {
+    "style_compliance": "advisory"
+  },
+  "track_summaries": {
+    "style_compliance": "Read writing_craft.md first, then audited all work/paper/**/*.tex. Core compliance is sound: abstract is exactly n+2=5 paragraphs with all three '针对问题N' segments and a final evaluation/boundary/value paragraph; abstract contains no formulas, figures, tables, citations or cross-references and uses at most one bold key result per paragraph; every equation has a proper lead-in, no trailing punctuation, and a '其中' explanation; all six assumptions are cited in the body and the symbol table has three columns with units; per-problem analyses cover difficulty/failure/structural choice; references are "
+  },
+  "round_index": 3,
+  "created_at": "2026-12-18T09:56:10.233977+00:00"
+}

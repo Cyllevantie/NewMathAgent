@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "runs": [
+    {
+      "script": "code/preprocess.py",
+      "purpose": "从原始附件生成 preprocessed.json",
+      "elapsed_s": 1.5199,
+      "checkpoint_path": null,
+      "output": "results/preprocessed.json"
+    },
+    {
+      "script": "code/problem_1.py",
+      "purpose": "静态车辆路径求解",
+      "elapsed_s": 34.9878,
+      "checkpoint_path": "results/q1.checkpoint.jsonl",
+      "output": "results/q1.json"
+    },
+    {
+      "script": "code/problem_2.py",
+      "purpose": "绿色区禁行下的车辆路径求解",
+      "elapsed_s": 33.3693,
+      "checkpoint_path": "results/q2.checkpoint.jsonl",
+      "output": "results/q2.json"
+    },
+    {
+      "script": "code/problem_3.py",
+      "purpose": "四类动态事件滚动重规划",
+      "elapsed_s": 0.1406,
+      "checkpoint_path": "results/q3.checkpoint.jsonl",
+      "output": "results/q3.json"
+    },
+    {
+      "script": "code/knife_edge.py",
+      "purpose": "正负百分之五参数扰动刀刃解快筛",
+      "elapsed_s": 31.1331,
+      "checkpoint_path": null,
+      "output": "results/knife_edge.json"
+    }
+  ]
+}

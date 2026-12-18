@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "profile": "cumcm",
+  "rule_basis": "templates/cumcm/profile.json",
+  "max_counted_pages": 25,
+  "target_counted_pages": 25,
+  "counted_kinds": [
+    "abstract",
+    "ai_statement",
+    "appendix",
+    "body",
+    "contents",
+    "cover",
+    "references",
+    "summary"
+  ],
+  "paper_size_mm": [
+    210,
+    297
+  ],
+  "max_kind_pages": {
+    "abstract": 1,
+    "summary": 1,
+    "references": 1
+  },
+  "kind_start_markers": {
+    "abstract": [
+      "摘要"
+    ],
+    "ai_statement": [
+      "八、"
+    ],
+    "appendix": [
+      "附录"
+    ],
+    "body": [
+      "一、"
+    ]
+  },
+  "header_band_pt": 55
+}

@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "problem_id": "A",
+  "run_id": "run-20261218",
+  "inputs": [
+    "code/knife_edge.py",
+    "code/preprocess.py",
+    "code/problem_1.py",
+    "code/problem_2.py",
+    "code/problem_3.py",
+    "code/shared_core.py",
+    "code/validate_results.py",
+    "reports/CONSTRAINT_AUDIT.json",
+    "reports/KNIFE_EDGE_SCREEN.json",
+    "results/knife_edge.json",
+    "results/preprocessed.json",
+    "results/q1.checkpoint.jsonl",
+    "results/q1.json",
+    "results/q2.checkpoint.jsonl",
+    "results/q2.json",
+    "results/q3.checkpoint.jsonl",
+    "results/q3.json"
+  ],
+  "scripts": [
+    "code/problem_1.py",
+    "code/problem_2.py",
+    "code/problem_3.py"
+  ],
+  "metrics": [
+    {
+      "id": "q1_objective_cny",
+      "label": "Q1 optimal total cost",
+      "scenario": "base",
+      "unit": "CNY",
+      "source": "results/q1.json",
+      "pointer": "/objective",
+      "script": "code/problem_1.py",
+      "precision": 8
+    },
+    {
+      "id": "q1_carbon_kg",
+      "label": "Q1 total carbon emission",
+      "scenario": "base",
+      "unit": "kg",
+      "source": "results/q1.json",
+      "pointer": "/carbon_kg",
+      "script": "code/problem_1.py",
+      "precision": 8
+    },
+    {
+      "id": "q1_vehicles",
+      "label": "Q1 number of activated vehicles",
+      "scenario": "base",
+      "unit": "vehicle",
+      "source": "results/q1.json",
+      "pointer": "/vehicles_used",
+      "script": "code/problem_1.py",
+      "precision": 8
+    },
+    {
+      "id": "q2_objective_cny",
+      "label": "Q2 optimal total cost under ban",
+      "scenario": "base",
+      "unit": "CNY",
+      "source": "results/q2.json",
+      "pointer": "/objective",
+      "script": "code/problem_2.py",
+      "precision": 8
+    },
+    {
+      "id": "q2_delta_cost_cny",
+      "label": "Q2 cost increase versus Q1",
+      "scenario": "base",
+      "unit": "CNY",
+      "source": "results/q2.json",
+      "pointer": "/impact/delta_cost_CNY",
+      "script": "code/problem_2.py",
+      "precision": 8
+    },
+    {
+      "id": "q2_delta_carbon_kg",
+      "label": "Q2 carbon change versus Q1",
+      "scenario": "base",
+      "unit": "kg",
+      "source": "results/q2.json",
+      "pointer": "/impact/delta_carbon_kg",
+      "script": "code/problem_2.py",
+      "precision": 8
+    },
+    {
+      "id": "q3_total_saving_cny",
+      "label": "Q3 rolling replan total saving",
+      "scenario": "base",
+      "unit": "CNY",
+      "source": "results/q3.json",
+      "pointer": "/total_saving_CNY",
+      "script": "code/problem_3.py",
+      "precision": 8
+    },
+    {
+      "id": "q3_completion_rate",
+      "label": "Q3 average service completion rate",
+      "scenario": "base",
+      "unit": "ratio",
+      "source": "results/q3.json",
+      "pointer": "/avg_service_completion_rate",
+      "script": "code/problem_3.py",
+      "precision": 8
+    }
+  ]
+}
