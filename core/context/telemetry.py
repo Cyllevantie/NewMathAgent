@@ -362,9 +362,65 @@ class TelemetryStore:
     def __init__(self, steps_file: Path, project_id: str) -> None:
         self.steps_file = steps_file.resolve()
         self.summary_file = self.steps_file.with_name("summary.json")
+        self.timings_file = self.steps_file.with_name("provider_timings.jsonl")
         self.project_id = project_id
         with _writers_lock:
             self._writer = _writers.setdefault(self.steps_file, _WorkspaceWriter())
+
+    def record_timing(
+        self,
+        *,
+        unit: str,
+        role: str,
+        session_id: str,
+        output_tokens: int,
+        duration_ms: int,
+        tps: float,
+    ) -> None:
+        """Persist one provider-reported generation timing sample (output tokens per wall second)."""
+        if output_tokens <= 0 or duration_ms <= 0:
+            return
+        row = {
+            "timestamp": utc_now_iso(),
+            "unit": unit,
+            "role": role,
+            "session_id": session_id,
+            "output_tokens": int(output_tokens),
+            "duration_ms": int(duration_ms),
+            "tps": round(float(tps), 2),
+        }
+        with self._writer.lock:
+            self.timings_file.parent.mkdir(parents=True, exist_ok=True)
+            with self.timings_file.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    def read_timings(self, limit: int = 2000) -> list[dict[str, Any]]:
+        """Read recent provider timing samples in chronological order."""
+        if not self.timings_file.is_file():
+            return []
+        rows: list[dict[str, Any]] = []
+        for line in self.timings_file.read_text(encoding="utf-8", errors="replace").splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+            try:
+                row = json.loads(stripped)
+            except ValueError:
+                continue
+            if isinstance(row, dict):
+                rows.append(row)
+        return rows[-limit:] if limit > 0 else rows
+
+    def generation_speed(self, unit: str = "") -> dict[str, Any]:
+        """Return latest and average provider generation speed, optionally for one unit."""
+        rows = [r for r in self.read_timings() if not unit or str(r.get("unit") or "").upper() == unit.upper()]
+        if not rows:
+            return {"latest_tps": 0.0, "avg_tps": 0.0, "samples": 0, "source": "provider"}
+        latest = float(rows[-1].get("tps") or 0.0)
+        total_tokens = sum(int(r.get("output_tokens") or 0) for r in rows)
+        total_ms = sum(int(r.get("duration_ms") or 0) for r in rows)
+        avg = round(total_tokens / (total_ms / 1000.0), 2) if total_ms > 0 else 0.0
+        return {"latest_tps": round(latest, 2), "avg_tps": avg, "samples": len(rows), "source": "provider"}
 
     def append(self, step: TelemetryStep) -> TelemetryStep:
         """Append one validated TelemetryStep line to .workspace/telemetry/steps.jsonl."""

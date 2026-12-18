@@ -16,19 +16,31 @@ function mathDelimiters(content: string) {
     .join("");
 }
 
-export const MarkdownPreview = memo(function MarkdownPreview({ content, imageUrl }: {
+export const MarkdownPreview = memo(function MarkdownPreview({ content, imageUrl, className = "", onFileLink }: {
   content: string;
   imageUrl?: (src: string) => string | undefined;
+  className?: string;
+  onFileLink?: (path: string) => void;
 }) {
   return (
-    <div className="md-preview">
-      <Markdown skipHtml remarkPlugins={[remarkGfm, remarkMath]}
+    <div className={`md-preview${className ? ` ${className}` : ""}`}>
+      <Markdown skipHtml urlTransform={(url) => url} remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[[rehypeKatex, { trust: false, strict: "ignore", maxExpand: 1000, maxSize: 20 }]]}
         components={{
           table: ({ children }) => <div className="md-table-wrap"><table>{children}</table></div>,
           pre: ({ children }) => <pre className="md-code-block">{children}</pre>,
-          a: ({ href, children }) => /^https?:\/\//i.test(href || "")
-            ? <a href={href} target="_blank" rel="noreferrer">{children}</a> : <span>{children}</span>,
+          a: ({ href, children }) => {
+            if (href?.startsWith("nma-file:") && onFileLink) {
+              const path = decodeURIComponent(href.slice("nma-file:".length));
+              return (
+                <button type="button" className="msg-file-link" title={`预览 ${path}`} onClick={() => onFileLink(path)}>
+                  {children}
+                </button>
+              );
+            }
+            return /^https?:\/\//i.test(href || "")
+              ? <a href={href} target="_blank" rel="noreferrer">{children}</a> : <span>{children}</span>;
+          },
           img: ({ src, alt }) => {
             const url = src && imageUrl?.(src);
             return url ? <img src={url} alt={alt || "文档插图"} loading="lazy" /> : <span>{alt || "插图"}</span>;

@@ -19,6 +19,7 @@ from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ProxyConfig
 from core.runner.awake_clock import AwakeClock
 from core.runner.profile_router import EngineMode, ResolvedUnitRoute, apply_proxy_env
+from core.runner.rollout_activity import RolloutActivityTail
 from core.runner.stream_parser import ParsedStreamEvent, parse_stream_event
 from core.runner.task_registry import register_owned_process_group, terminate_pid_tree
 from lib.utils.atomic_write import atomic_write_json, replace_with_retry
@@ -567,6 +568,7 @@ class ZCodeRunner:
             register_owned_process_group(proc.pid)
         if on_process_start is not None:
             on_process_start(int(proc.pid))
+        activity_tail = RolloutActivityTail(isolated.home_dir)
         stderr_chunks: list[str] = []
         events: list[ParsedStreamEvent] = []
         observed_session_id = session_id or ""
@@ -584,6 +586,35 @@ class ZCodeRunner:
         done_event = threading.Event()
         last_activity = 0.0
         last_kind = "startup"
+
+        def _publish_activity(activity: Any) -> None:
+            """Expose real reasoning/tool/timing captured from this turn's rollout files."""
+            if on_event is None:
+                return
+            try:
+                on_event(
+                    ParsedStreamEvent(
+                        kind=activity.kind,
+                        raw_type="rollout.activity",
+                        session_id=observed_session_id,
+                        text=activity.text,
+                        tool_name=activity.tool,
+                        usage={"output_tokens": activity.output_tokens} if activity.output_tokens else {},
+                        elapsed_s=(activity.duration_ms / 1000.0) if activity.duration_ms else 0.0,
+                        raw={
+                            "arguments": activity.arguments,
+                            "tps": activity.tps,
+                            "output_tokens": activity.output_tokens,
+                            "duration_ms": activity.duration_ms,
+                            "ts": activity.ts,
+                            "request_id": activity.request_id,
+                        },
+                    )
+                )
+            except Exception:  # noqa: BLE001 - activity capture must not break the turn
+                logging.getLogger(__name__).warning("Cannot publish rollout activity", exc_info=True)
+
+        activity_tail.start(_publish_activity)
 
         def _read_stderr() -> None:
             if proc.stderr is None:
@@ -691,6 +722,7 @@ class ZCodeRunner:
                 terminate_pid_tree(proc.pid)
         finally:
             done_event.set()
+            activity_tail.stop()
             try:
                 proc.wait(timeout=10)
             except subprocess.TimeoutExpired:

@@ -610,6 +610,23 @@ class WorkspaceManager:
         return RawDataIntegrityResult(ok=ok, missing=missing, tampered=tampered, extra=extra)
 
 
+def is_workspace_self_mirror(ws: WorkspacePaths, output_dir: str) -> bool:
+    """A mirror target that resolves to this workspace itself is a no-op, not an external sync.
+
+    The Studio default output_dir is the workspaces root, so <output_dir>/<project_id> equals
+    ws.root. Mirroring there would copy 产物/ onto the workspace root (colliding with its own
+    files and every sibling directory), so callers must treat it as "keep deliverables local".
+    """
+    raw = (output_dir or "").strip()
+    if not raw or raw.startswith("\\\\") or raw.startswith("//"):
+        return False
+    try:
+        target = (Path(raw).expanduser().resolve() / ws.root.name).resolve()
+    except OSError:
+        return False
+    return target == ws.root.resolve()
+
+
 def mirror_deliverables_to_output_dir(ws: WorkspacePaths, output_dir: str) -> Path:
     """Copy `产物/` into `<output_dir>/<project_id>/` and remove untouched stale managed files."""
     raw = output_dir.strip()

@@ -143,16 +143,37 @@ def handle_view_figure(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.Cal
 
     target: Path | None = None
     if path_arg:
-        target = _resolve_work_path(ctx, path_arg)
+        try:
+            candidate = _resolve_work_path(ctx, path_arg)
+            if candidate.is_file():
+                target = candidate
+        except Exception:
+            target = None
+        if target is None:
+            # Rendered page images live under .workspace/_tmp/... which is workspace-relative,
+            # not work-relative. Accept that path too, still confined to the workspace root.
+            try:
+                cleaned = path_arg.replace("\\", "/")
+                if not cleaned.startswith(("\\\\", "//")):
+                    candidate = ctx.ws.ensure_within_workspace(cleaned)
+                    if candidate.is_file():
+                        target = candidate
+            except Exception:
+                target = None
     elif fig_id:
-        for ext in (".png", ".pdf"):
-            cand = ctx.ws.figures_dir / f"{fig_id}{ext}"
-            if cand.is_file():
-                target = cand
+        for candidate in (
+            ctx.ws.figures_dir / f"{fig_id}.png",
+            ctx.ws.figures_dir / f"{fig_id}.pdf",
+            ctx.ws.tmp_dir / "pdf_pages" / f"{fig_id}.png",
+        ):
+            if candidate.is_file():
+                target = candidate
                 break
 
     if target is None or not target.is_file():
-        return json_result({"ok": False, "error": f"Figure not found: {fig_id or path_arg}"}, is_error=True)
+        return json_result({"ok": False, "error": f"Figure not found: {fig_id or path_arg}. "
+                            "Pass path=work/figures/<id>.png or path=.workspace/_tmp/pdf_pages/<page>.png."},
+                           is_error=True)
 
     if target.suffix.lower() == ".pdf":
         import pymupdf

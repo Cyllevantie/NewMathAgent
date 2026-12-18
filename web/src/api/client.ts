@@ -206,6 +206,7 @@ export interface BackendFigureRecord {
 }
 
 export interface BackendCacheTelemetry {
+  generation_speed?: { latest_tps?: number; avg_tps?: number; samples?: number; source?: string };
   tier1_global?: {
     cache_reporting_suspect?: boolean;
     cache_status?: string;
@@ -485,6 +486,7 @@ export interface BackendDiscussionTurnReply {
   effort: string;
   proposal?: ChangeProposal | null;
   direct_patch?: Record<string, unknown> | null;
+  thinking?: Array<{ ts?: string; kind?: string; text: string; tool?: string; arguments?: string }>;
   direct_patch_execution?: {
     dispatched: boolean;
     mode?: string;
@@ -513,6 +515,7 @@ export interface BackendChatHistoryEntry {
   effort?: string;
   proposal?: ChangeProposal | null;
   direct_patch?: Record<string, unknown> | null;
+  thinking?: Array<{ ts?: string; kind?: string; text: string; tool?: string; arguments?: string }>;
   event?: string;
   proposal_id?: string;
   execution_mode?: string;
@@ -581,9 +584,30 @@ export async function revealFileLocation(params: {
   );
 }
 
-export async function fetchWorkspaceLogs(projectId: string, limit = 400, afterSeq = 0): Promise<BackendWorkspaceLogsResponse> {
+export async function fetchWorkspaceLogs(
+  projectId: string,
+  limit = 400,
+  afterSeq = 0,
+  full = false,
+): Promise<BackendWorkspaceLogsResponse> {
+  const fullQuery = full ? "&full=1" : "";
   return requestJson<BackendWorkspaceLogsResponse>(
-    `/api/workspaces/${encodeURIComponent(projectId)}/logs?limit=${limit}&after_seq=${afterSeq}`,
+    `/api/workspaces/${encodeURIComponent(projectId)}/logs?limit=${limit}&after_seq=${afterSeq}${fullQuery}`,
+  );
+}
+
+export interface LiveThinkingResponse {
+  active: boolean;
+  phase: string;
+  text: string;
+  elapsed_s: number;
+  tool?: string;
+}
+
+/** In-memory reasoning stream for the running turn; returns inactive once the turn settles. */
+export async function fetchLiveThinking(projectId: string, channel: string): Promise<LiveThinkingResponse> {
+  return requestJson<LiveThinkingResponse>(
+    `/api/workspaces/${encodeURIComponent(projectId)}/live-thinking?channel=${encodeURIComponent(channel)}`,
   );
 }
 

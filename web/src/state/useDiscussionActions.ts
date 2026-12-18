@@ -17,13 +17,14 @@ import {
   resumeConfirmCountdown,
   sendDiscussionChat,
 } from "../api/client";
-import { effortShort } from "../lib/format";
+import { effortShort, fmtLocalClock, nowHms } from "../lib/format";
 import type {
   ComposerQuote,
   ComposerRegion,
   ComposerSlot,
   EffortLevel,
   StageId,
+  ThoughtEntry,
   WorkItem,
 } from "../types/studio";
 import { applyComposerSubmission, type ViewerPatch } from "./workActions";
@@ -80,6 +81,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
     kind: null,
   });
   const cancelledCurrentRef = useRef(false);
+  const liveThoughtRef = useRef<{ workId: string; entries: ThoughtEntry[] }>({ workId: "", entries: [] });
 
   const scheduleClearStatus = useCallback((delayMs = 1500) => {
     if (statusCollapseTimerRef.current) window.clearTimeout(statusCollapseTimerRef.current);
@@ -118,6 +120,13 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
           tone: "thinking",
           text: reused ? `复用讨论子代理${tag}正在推演…` : `${baseLabel}已 Fork 子代理${tag}，正在分析…`,
         });
+        if (liveThoughtRef.current.workId === workId) {
+          liveThoughtRef.current.entries.push({
+            ts: nowHms(),
+            text: reused ? `复用讨论子代理${tag}，开始推演` : `${baseLabel}已 Fork 子代理${tag}，开始分析`,
+            kind: "status",
+          });
+        }
         return;
       }
 
@@ -245,6 +254,16 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
         tone: "thinking",
         text: `子代理（${chatCfg.model} · ${effortShort(chatCfg.effort)}）正在解析指令…`,
       });
+      liveThoughtRef.current = {
+        workId,
+        entries: [
+          {
+            ts: nowHms(),
+            text: `已提交问题，子代理（${chatCfg.model} · ${effortShort(chatCfg.effort)}）正在解析指令`,
+            kind: "status",
+          },
+        ],
+      };
 
       /* Demo workspaces run the lightweight local simulation without network calls. */
       if (curWork.isDemo) {
@@ -282,6 +301,11 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
 
         if (!resp.ok) {
           const errText = wasCancelled ? "已停止本次讨论子代理生成。" : resp.error || "讨论子代理处理失败。";
+          const errThought: ThoughtEntry[] =
+            liveThoughtRef.current.workId === workId
+              ? [...liveThoughtRef.current.entries, { ts: nowHms(), text: errText, kind: "status" }]
+              : [];
+          liveThoughtRef.current = { workId: "", entries: [] };
           setWorks((prev) =>
             prev.map((w) =>
               w.id === workId
@@ -291,7 +315,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
                     activeOpKind: null,
                     messages: [
                       ...applyCountdownToMessages(w.messages, resp.countdown),
-                      { type: "agent", text: errText, isError: !wasCancelled },
+                      { type: "agent", text: errText, isError: !wasCancelled, process: errThought.length ? errThought : undefined },
                     ],
                   }
                 : w,
@@ -317,6 +341,23 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
                   : undefined
             : undefined;
 
+        const realThought: ThoughtEntry[] = (resp.thinking || []).map((t) => ({
+          ts: t.ts ? fmtLocalClock(t.ts) : undefined,
+          text: t.kind === "tool" ? `调用工具 ${t.tool || ""}` : t.text,
+          kind: t.kind === "tool" ? "tool" : "thinking",
+          detail: t.kind === "tool" ? t.arguments || "" : t.text,
+          tool: t.tool,
+        }));
+        const statusThought =
+          liveThoughtRef.current.workId === workId ? liveThoughtRef.current.entries : [];
+        const thoughtEntries: ThoughtEntry[] = [
+          ...(realThought.length ? realThought : statusThought),
+          ...(statusThought.length || realThought.length
+            ? [{ ts: nowHms(), text: "子代理回复完成", kind: "status" as const }]
+            : []),
+        ];
+        liveThoughtRef.current = { workId: "", entries: [] };
+
         setWorks((prev) =>
           prev.map((w) => {
             if (w.id !== workId) return w;
@@ -333,6 +374,7 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
                   baseSource: resp.base_source,
                   action: resp.action,
                   directPatchStatus,
+                  process: thoughtEntries.length ? thoughtEntries : undefined,
                 },
               ];
             }
@@ -382,6 +424,11 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : "请求讨论子代理失败";
+        const errThought: ThoughtEntry[] =
+          liveThoughtRef.current.workId === workId
+            ? [...liveThoughtRef.current.entries, { ts: nowHms(), text: `请求失败：${msg}`, kind: "status" }]
+            : [];
+        liveThoughtRef.current = { workId: "", entries: [] };
         setWorks((prev) =>
           prev.map((w) =>
             w.id === workId
@@ -389,7 +436,15 @@ export function useDiscussionActions(params: UseDiscussionActionsParams) {
                   ...w,
                   activeOpId: null,
                   activeOpKind: null,
-                  messages: [...w.messages, { type: "agent", text: `无法完成本次讨论：${msg}`, isError: true }],
+                  messages: [
+                    ...w.messages,
+                    {
+                      type: "agent",
+                      text: `无法完成本次讨论：${msg}`,
+                      isError: true,
+                      process: errThought.length ? errThought : undefined,
+                    },
+                  ],
                 }
               : w,
           ),

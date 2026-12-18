@@ -494,16 +494,16 @@ describe("live workspace snapshots", () => {
     for (let seq = 2; seq <= 1668; ++seq) {
       w = workspaceSync.applyWorkspaceSseEvent(w, "log", { unit: "U4", timestamp: ts, tag: "tool:Read", message: "工具", seq });
     }
-    assert.equal(w.stageLogs.U4.length, 1000);
+    assert.equal(w.stageLogs.U4.length, 1668);
     assert.equal(w.stageLogs.U4[0].seq, 1);
     const judge = { seq: 1669, ts, tag: "judge_verdict", level: "warn", text: "有建议", milestone: true };
     const cut = { seq: 1670, ts, tag: "compact:live_cut", level: "ok", text: "动态小切" };
     w = workspaceSync.applyWorkspaceSseEvent(w, "log", { unit: "U4", timestamp: ts, ...judge, message: judge.text });
     assert.equal(w.messages[0].logs.at(-1).tag, judge.tag);
     const logs = workspaceSync.mergeStageLogs(w.stageLogs, { U4: [judge, cut] }, 1668).U4;
-    assert.equal(logs.length, 1000);
+    assert.equal(logs.length, 1670);
     assert.deepEqual(filterLogs(logs, "setup").map(l => l.seq), [1]);
-    assert.equal(filterLogs(logs, "tool").length, 997);
+    assert.equal(filterLogs(logs, "tool").length, 1667);
     assert.equal(filterLogs(logs, "review")[0].text, "有建议");
     assert.equal(filterLogs(logs, "compact")[0].text, "动态小切");
     assert.equal(filterLogs(logs, "problem")[0].seq, 1669);
@@ -521,8 +521,8 @@ describe("live workspace snapshots", () => {
     for (let seq = 4; seq <= 1010; ++seq) {
       w = workspaceSync.applyWorkspaceSseEvent(w, "log", { unit: "U4", message: "进度", seq });
     }
-    assert.equal(w.stageLogs.U4.length, 1000);
-    assert.equal(w.stageLogs.U4[0].seq, 11);
+    assert.equal(w.stageLogs.U4.length, 1010);
+    assert.equal(w.stageLogs.U4[0].seq, 1);
   });
   test("document identities survive reorder and update, and an empty snapshot removes stale artifacts", () => {
     const file = { name: "图例.md", rel_path: "work/reports/图例.md", size_bytes: 10, version: "old" };

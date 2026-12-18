@@ -21,6 +21,8 @@ DEFAULT_STATIC_CONSTITUTION = (
     "2. Never fabricate measurements, citations, equations, or test results.\n"
     "3. Keep generated code comments in the contest template's required language.\n"
     "4. Respect FOCUS_PATCH_SCOPE when present and never modify locked upstream artifacts.\n"
+    "5. Edit one file at a time: read, edit, then re-read before the next edit to the same file. "
+    "Never batch several Edit/Write calls for one file in a single tool round.\n"
 )
 
 
@@ -124,6 +126,17 @@ def _format_dynamic_tail(
             f"target_files: {', '.join(repair_ticket.target_files)}\n"
             + ("\n".join(issue_lines) if issue_lines else "")
         )
+        if unit == "U2":
+            ticket_block += (
+                "\n\nDerivation ledger rule: if this repair edits, moves or rewrites any "
+                "`eq:<scope>:<name>` block, re-run mcp_verify_derivation for every affected id "
+                "(plus mcp_check_dimensions/mcp_check_property when applicable) so the tool rewrites "
+                "the verification receipt. Never keep a stale hash or hand-write the receipt."
+                "\n\nSync rule: the same defect often appears in the ledger, MODEL_PROBES, U2_DIGEST, "
+                "shared_symbols and q*.md at several places. Search every related file by the defect's "
+                "meaning and fix all occurrences; do not fix only the ticket's named location. Verify a "
+                "judge suggestion against the ledger and probe tooling before adopting it."
+            )
         sections.append("## Active Repair Ticket\n" + ticket_block.strip())
 
     if digest_summary:

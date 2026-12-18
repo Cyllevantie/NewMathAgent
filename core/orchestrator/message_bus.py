@@ -179,5 +179,16 @@ def format_repair_delta_prompt(msg: BusMessage) -> str:
                     lines.append("    建议核查：" + str(iss["suggestion"])[:300])
             else:
                 lines.append(f"  - {iss}")
+    if msg.unit == "U2" and msg.kind == "repair_ticket":
+        lines.append(
+            "复核要求：若改动、移动或重写任何 `eq:<scope>:<name>` 推导块，必须重新调用 "
+            "mcp_verify_derivation（必要时 mcp_check_dimensions/mcp_check_property）由工具重写核验记录，"
+            "禁止保留旧哈希或手填核验章。"
+        )
+        lines.append(
+            "同步要求：同一缺陷常在账本、MODEL_PROBES、U2_DIGEST、shared_symbols 或 q*.md 的多个位置重复出现。"
+            "按缺陷的语义在全部相关文件里检索并同步修正；只需优先改第一处，但必须通查其余位置，"
+            "不得只改工单点名的那一处。评审建议若与账本/题面不一致，先用工具核实再采纳，不要盲从。"
+        )
     lines.append("Fix only the reported issues within the allowed scope and re-verify.")
     return "\n".join(lines)

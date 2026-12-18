@@ -31,6 +31,40 @@ from lib.validators.latex_references import reference_error
 
 logger = logging.getLogger(__name__)
 
+# A judge that keeps discarding every confirmed defect and replacing it with a fresh batch is
+# churning, not converging. Two consecutive rounds of "all previous codes gone, count not lower"
+# stop automatic repair. A persistent code with revised artifacts is legitimate repair and keeps
+# running: review rounds stay uncapped by design.
+REPAIR_CHURN_ROUNDS = 2
+
+_SEVERITY_WEIGHT = {"blocker": 3, "major": 2, "minor": 1, "advisory": 0}
+
+
+def _issue_weight(issues: Iterable[Any]) -> int:
+    return sum(_SEVERITY_WEIGHT.get(getattr(i, "severity", ""), 0) for i in issues)
+
+
+def repair_churn_streak(
+    streak: int,
+    previous: tuple[Any, ...] | None,
+    codes: frozenset[str],
+    count: int,
+    weight: int | None = None,
+) -> int:
+    """Return consecutive judge rounds that fully replaced the previous findings without shrinking them.
+
+    A batch that replaces every code but only with lower-severity findings is convergence, not
+    churn: 1 major + 1 minor replaced by 1 minor + 1 advisory still made progress.
+    """
+    if previous is None or not previous[0] or not codes:
+        return 0
+    replaced_all = not (previous[0] & codes)
+    previous_weight = previous[2] if len(previous) > 2 else None
+    severity_dropped = (
+        weight is not None and previous_weight is not None and weight < previous_weight
+    )
+    return streak + 1 if replaced_all and count >= previous[1] and not severity_dropped else 0
+
 
 class UnitExecutionHost(Protocol):
     """Minimal orchestrator host contract consumed by UnitExecution."""
@@ -94,6 +128,8 @@ class UnitExecution:
         self.input_hash, self.evidence_hash = engine._input_fingerprints(unit, scope, instruction)
         self._closing_attempted = False
         self._committed = False
+        self._judge_issue_history: list[tuple[frozenset[str], int, int]] = []
+        self._judge_stall_streak = 0
 
     def run(self, force: bool, locked_paths: Iterable[str]) -> UnitExecutionResult:
         """Restore protected inputs on every exit, including interrupted turns."""
@@ -426,6 +462,8 @@ class UnitExecution:
                     raise RuntimeError(f"{unit} 机械检查未提供可定位的问题，已停止自动返修。")
             elif not self.skip_ai:
                 ticket = self._judge_ticket(attempt, retry_review=resume_here)
+                if ticket is not None:
+                    self._check_judge_convergence(ticket)
             if ticket is None:
                 return
             e._check_cancelled()
@@ -448,6 +486,24 @@ class UnitExecution:
                 raise RuntimeError(f"{unit} 第 {attempt} 轮返修未改变{what}，已停止重复评审。待解决：{codes}")
             refresh_pin_anchors(self.ws, scope_allowlist=self.scope)
             attempt += 1
+
+    def _check_judge_convergence(self, ticket: RepairTicket) -> None:
+        """Stop only when successive judge rounds churn findings instead of shrinking them."""
+        codes = frozenset(i.code for i in ticket.issues)
+        count = len(ticket.issues)
+        weight = _issue_weight(ticket.issues)
+        previous = self._judge_issue_history
+        self._judge_stall_streak = repair_churn_streak(
+            self._judge_stall_streak, previous[-1] if previous else None, codes, count, weight,
+        )
+        previous.append((codes, count, weight))
+        if self._judge_stall_streak >= REPAIR_CHURN_ROUNDS:
+            self.result.status = "unavailable"
+            raise RuntimeError(
+                f"{self.unit} 连续 {self._judge_stall_streak} 轮评审把上一轮问题全部换新且数量未下降"
+                f"（本轮 {count} 项），判定为返修震荡而非收敛，已停止自动返修并保留产物。"
+                "请检查评审模型输出预算或人工确认后继续。"
+            )
 
     def _save_review(self, valid: bool) -> None:
         if valid and self.unit == "U5":
@@ -491,6 +547,25 @@ class UnitExecution:
         if before and before.st_mtime_ns == after.st_mtime_ns and before.st_ino == after.st_ino:
             raise ValueError(f"未更新 {target.relative_to(self.ws.work_dir).as_posix()}")
 
+    def _u3_freeze_already_valid(self) -> bool:
+        """A freeze signed by the solve turn is complete once the full handoff check passes.
+
+        Re-running the robustness turn only to rewrite identical bytes wastes a round and
+        failed as '未更新 reports/DATA_FREEZE.json' when the author correctly declined to
+        re-touch a file that was already signed for the current artifacts.
+        """
+        if not self.ws.data_freeze_json.is_file():
+            return False
+        try:
+            from lib.validators.check_robustness_handoff import check as check_handoff
+
+            result = check_handoff(self.ws.work_dir)
+            # Raises when a pinned digest drifted; False merely means U3_DIGEST was not pinned.
+            checkpoints.signed_u3_digest(self.ws)
+        except Exception:
+            return False
+        return bool(result.get("ok")) and bool((result.get("counts") or {}).get("frozen_dependencies"))
+
     def _final_snapshot(self, review_id: str) -> str:
         return checkpoints.final_snapshot(
             self.ws, self.unit, review_id, self.engine.profile.model_dump(mode="json")
@@ -503,12 +578,15 @@ class UnitExecution:
             return
         if not recheck:
             if unit == "U3":
-                self._produce_artifact(
-                    self.ws.data_freeze_json, "U3:robustness",
-                    "Run robustness and sensitivity checks and sign reports/DATA_FREEZE.json. "
-                    "Finish reports/U3_DIGEST.json before signing. Do not edit signed files afterwards. "
-                    "Return after signing. Do not rerun the full solve audit.",
-                )
+                if self._u3_freeze_already_valid():
+                    self._review_log("数据冻结已签署且交接校验通过，沿用现有冻结，不再重复催签。")
+                else:
+                    self._produce_artifact(
+                        self.ws.data_freeze_json, "U3:robustness",
+                        "Run robustness and sensitivity checks and sign reports/DATA_FREEZE.json. "
+                        "Finish reports/U3_DIGEST.json before signing. Do not edit signed files afterwards. "
+                        "Return after signing. Do not rerun the full solve audit.",
+                    )
             else:
                 reviews = self.result.judge_verdicts
                 digest = reviews[-1].subject_digest if reviews else checkpoints.output_hash(self.ws, unit)
