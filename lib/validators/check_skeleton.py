@@ -288,9 +288,12 @@ def _figure_plan_problems(root, stage="format"):
                    ("reports/FIGURE_PLAN.md", "reports/figure_map.json", "figures/manifest.json"))
     script = Path(root) / "skills" / "7Route-diagram" / "scripts" / "check_figure_plan.py"
     if not script.is_file():
+        # 仓库从未提供这个检查器，路径又相对工作区解析；required=True 会让任何
+        # 声明过图计划的工作区永远卡在 U5。保留 UNVERIFIED 供审计，但不阻塞。
         check_coverage.record(check_coverage.row("figure_plan", "figure_plan",
                               "UNVERIFIED" if declared else "NOT_APPLICABLE",
-                              "checker_missing" if declared else "not_declared", required=declared))
+                              "checker_missing_advisory" if declared else "not_declared",
+                              required=False))
         return []
     try:
         spec = importlib.util.spec_from_file_location("fma_check_figure_plan", script)
