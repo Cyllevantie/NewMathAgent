@@ -24,11 +24,12 @@ _FLOAT = re.compile(r"\\begin\{(figure\*?|table\*?)\}(?:\s*\[[!htbpH]+\])?.*?\\e
 _COMMENT = re.compile(r"(?<!\\)%[^\n]*")
 _UNSAFE = re.compile(r"\\(?:verb\*?\b|begin\{(?:Verbatim|verbatim\*?|lstlisting|minted)\})")
 _DIMENSION = r"(?:[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*)?(?:pt|mm|cm|in|ex|em|\\[A-Za-z]+)"
-_SPACING = re.compile(r"\\(?:vspace|hspace)\*?\s*\{\s*" + _DIMENSION + r"\s*\}")
+_SPACING = re.compile(r"\\(?:vspace|hspace|needspace)\*?\s*\{\s*" + _DIMENSION + r"\s*\}")
 _SPACING_LENGTH = re.compile(r"\\setlength\s*\{\\(?:parskip|parindent|abovecaptionskip|belowcaptionskip|"
-                             r"textfloatsep|intextsep|floatsep|tabcolsep|arraycolsep|columnsep)\}\s*\{\s*"
+                             r"textfloatsep|intextsep|floatsep|tabcolsep|arraycolsep|columnsep|"
+                             r"@fptop|@fpsep|@dblfptop|@dblfpsep|@dblfpbot)\}\s*\{\s*"
                              + _DIMENSION + r"\s*\}")
-_PAGE_LAYOUT = re.compile(r"\\(?:FloatBarrier|clearpage|newpage)(?![A-Za-z])")
+_PAGE_LAYOUT = re.compile(r"\\(?:FloatBarrier|clearpage|newpage|makeatletter|makeatother)(?![A-Za-z])")
 _FLOAT_PLACEMENT = re.compile(r"(\\begin\{(?:figure\*?|table\*?)\})\s*\[[!htbpH]+\]")
 _GRAPHIC_WIDTH = re.compile(r"(\\(?:includegraphics|paperfigure|appfigure)\*?)\s*\[([^\[\]\n]+)\]")
 _INCLUDEGRAPHICS_PATH = re.compile(r"(\\includegraphics(?:\[[^\]]*\])?\{)([^}]+)(\})")
