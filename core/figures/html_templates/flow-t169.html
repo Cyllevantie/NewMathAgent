@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .zh {
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .math {
+    font-family: 'Times New Roman', 'Cambria Math', 'STIX Two Math', serif;
+  }
+  .fig {
+    width: 720px;
+    height: 454px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  /* ===== HEADER ROW ===== */
+  .hdr-row {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr-sub {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--ink-muted, #64748b);
+    margin-left: auto;
+  }
+  /* ===== THREE COLUMN GRID ===== */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 26px 1fr 26px 1.12fr;
+    gap: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .zone {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    position: relative;
+  }
+  .zone-divider {
+    width: 0;
+    border-left: 0.9px dashed var(--grid-line, #e2e8f0);
+    margin: 0 auto;
+  }
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .arrow-col svg {
+    display: block;
+  }
+  .zone-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    padding-bottom: 3px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    margin-bottom: 2px;
+  }
+  .zone-label.c2 { color: var(--c2, #0e7490); }
+  .zone-label.c3 { color: var(--c3, #b45309); }
+
+  /* ===== PANEL CARD ===== */
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .card.tint-c1 { background: var(--c1-soft, #f0f5fa); border-color: var(--c1-tint, #dbe8f4); }
+  .card.tint-c2 { background: var(--c2-soft, #ecfeff); border-color: var(--c2-tint, #cffafe); }
+  .card.tint-c3 { background: var(--c3-soft, #fffbeb); border-color: var(--c3-tint, #fef3c7); }
+  .card-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.2px;
+  }
+  .badge.c2 { background: var(--c2-tint, #cffafe); color: var(--c2-ink, #083344); }
+  .badge.c3 { background: var(--c3-tint, #fef3c7); color: var(--c3-ink, #78350f); }
+
+  /* ===== BIPARTITE SVG BOX ===== */
+  .bipartite-box {
+    flex: 1 1 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 0;
+  }
+  .bipartite-box svg { display: block; }
+
+  /* ===== COST MATRIX ===== */
+  .matrix-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+  }
+  .matrix-row {
+    display: grid;
+    grid-template-columns: 44px 1fr 1fr 1fr 1fr;
+    gap: 3px;
+    align-items: center;
+  }
+  .matrix-head {
+    font-size: 10px;
+    font-weight: 700;
+    text-align: center;
+    color: var(--ink-muted, #64748b);
+  }
+  .matrix-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    text-align: right;
+    padding-right: 4px;
+  }
+  .cell {
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    padding: 4px 0;
+    border-radius: 3px;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    color: var(--ink-primary, #1e293b);
+    font-family: 'Lexend', 'Microsoft YaHei', sans-serif;
+  }
+  .cell.hi-c1 {
+    background: var(--c1-tint, #dbe8f4);
+    border-color: var(--c1, #1e4e79);
+    color: var(--c1-ink, #122d47);
+    font-weight: 800;
+    box-shadow: inset 0 0 0 1.1px var(--c1, #1e4e79);
+  }
+  .cell.hi-c2 {
+    background: var(--c2-tint, #cffafe);
+    border-color: var(--c2, #0e7490);
+    color: var(--c2-ink, #083344);
+    font-weight: 800;
+    box-shadow: inset 0 0 0 1.1px var(--c2, #0e7490);
+  }
+
+  /* ===== FORMULA CHIP ===== */
+  .formula-chip {
+    font-family: 'Times New Roman', 'Cambria Math', serif;
+    font-style: italic;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--ink-primary, #1e293b);
+    background: var(--c1-soft, #f0f5fa);
+    border-left: 2.2px solid var(--c1, #1e4e79);
+    padding: 4px 7px;
+    border-radius: 0 3px 3px 0;
+  }
+  .formula-chip.c2 {
+    background: var(--c2-soft, #ecfeff);
+    border-left-color: var(--c2, #0e7490);
+  }
+  .formula-chip.c3 {
+    background: var(--c3-soft, #fffbeb);
+    border-left-color: var(--c3, #b45309);
+  }
+
+  /* ===== MINI GRAPHS ===== */
+  .mini-graph {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .mini-graph svg { display: block; }
+
+  /* ===== STEP LIST ===== */
+  .step-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .step {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    font-size: 10px;
+    line-height: 1.3;
+    color: var(--ink-primary, #1e293b);
+  }
+  .step-num {
+    flex-shrink: 0;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--c3, #b45309);
+    color: #ffffff;
+    font-size: 9px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ===== BOTTOM FEEDBACK ROW ===== */
+  .feedback-row {
+    height: 24px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 3px;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .feedback-svg { flex-shrink: 0; display: block; }
+
+  /* ===== FOOTER LEGEND ===== */
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 16px;
+    flex-shrink: 0;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .legend-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 3px;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== HEADER ===== -->
+  <div class="hdr-row">
+    <span class="hdr-title">智慧农田土壤墒情反演与精准滴灌控制</span>
+    <span class="hdr-sub">二分图最优指派 · Hungarian Matching · 最小能耗灌溉调度</span>
+  </div>
+
+  <!-- ===== MAIN 3-COLUMN GRID ===== -->
+  <div class="main-grid">
+
+    <!-- ========== COLUMN 1: BIPARTITE GRAPH ========== -->
+    <div class="zone">
+      <div class="zone-label">① 灌区—阀组二分匹配</div>
+      <div class="card tint-c1" data-edit="card">
+        <div class="card-title">
+          <span class="badge" data-edit="badge">G = (U, V, E)</span>
+          <span style="font-weight:500;color:var(--ink-muted,#64748b);font-size:10px;">墒情传感区 ↔ 滴灌阀组</span>
+        </div>
+        <div class="bipartite-box" data-edit="illustration">
+          <svg viewBox="0 0 220 190" width="210" height="182" xmlns="http://www.w3.org/2000/svg">
+            <!-- Left header -->
+            <text x="40" y="13" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ink-muted,#64748b)">传感区 U</text>
+            <text x="180" y="13" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ink-muted,#64748b)">阀组 V</text>
+
+            <!-- All candidate edges (thin) -->
+            <g stroke="var(--wire-stroke,#475569)" stroke-width="0.9" opacity="0.35">
+              <line x1="40" y1="40" x2="180" y2="40"/>
+              <line x1="40" y1="40" x2="180" y2="78"/>
+              <line x1="40" y1="40" x2="180" y2="116"/>
+              <line x1="40" y1="40" x2="180" y2="154"/>
+              <line x1="40" y1="78" x2="180" y2="40"/>
+              <line x1="40" y1="78" x2="180" y2="78"/>
+              <line x1="40" y1="78" x2="180" y2="116"/>
+              <line x1="40" y1="78" x2="180" y2="154"/>
+              <line x1="40" y1="116" x2="180" y2="40"/>
+              <line x1="40" y1="116" x2="180" y2="78"/>
+              <line x1="40" y1="116" x2="180" y2="116"/>
+              <line x1="40" y1="116" x2="180" y2="154"/>
+              <line x1="40" y1="154" x2="180" y2="40"/>
+              <line x1="40" y1="154" x2="180" y2="78"/>
+              <line x1="40" y1="154" x2="180" y2="116"/>
+              <line x1="40" y1="154" x2="180" y2="154"/>
+            </g>
+
+            <!-- Highlighted matched edges (thick dashed) -->
+            <g stroke="var(--c1,#1e4e79)" stroke-width="2.2" stroke-dasharray="4,3">
+              <line x1="40" y1="40" x2="180" y2="78"/>
+              <line x1="40" y1="78" x2="180" y2="40"/>
+              <line x1="40" y1="116" x2="180" y2="116"/>
+              <line x1="40" y1="154" x2="180" y2="154"/>
+            </g>
+
+            <!-- Left nodes (sensor zones) -->
+            <g fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width="1">
+              <circle cx="40" cy="40" r="11"/>
+              <circle cx="40" cy="78" r="11"/>
+              <circle cx="40" cy="116" r="11"/>
+              <circle cx="40" cy="154" r="11"/>
+            </g>
+            <g font-size="8.5" font-weight="700" fill="var(--c1-ink,#122d47)" text-anchor="middle" dominant-baseline="central">
+              <text x="40" y="40">S₁</text>
+              <text x="40" y="78">S₂</text>
+              <text x="40" y="116">S₃</text>
+              <text x="40" y="154">S₄</text>
+            </g>
+
+            <!-- Right nodes (valve groups) -->
+            <g fill="var(--c2-tint,#cffafe)" stroke="var(--c2,#0e7490)" stroke-width="1">
+              <rect x="169" y="29" width="22" height="22" rx="4"/>
+              <rect x="169" y="67" width="22" height="22" rx="4"/>
+              <rect x="169" y="105" width="22" height="22" rx="4"/>
+              <rect x="169" y="143" width="22" height="22" rx="4"/>
+            </g>
+            <g font-size="8.5" font-weight="700" fill="var(--c2-ink,#083344)" text-anchor="middle" dominant-baseline="central">
+              <text x="180" y="40">V₁</text>
+              <text x="180" y="78">V₂</text>
+              <text x="180" y="116">V₃</text>
+              <text x="180" y="154">V₄</text>
+            </g>
+
+            <!-- Matched-pair labels -->
+            <g font-size="7.5" fill="var(--c1,#1e4e79)" font-weight="600">
+              <text x="108" y="56" text-anchor="middle">S₁–V₂</text>
+              <text x="108" y="62" text-anchor="middle" font-size="6.5" fill="var(--ink-muted,#64748b)">匹配</text>
+              <text x="108" y="130" text-anchor="middle">S₃–V₃</text>
+              <text x="108" y="168" text-anchor="middle">S₄–V₄</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Arrow col 1 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 12h13M13 7l6 5-6 5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span style="font-size:8px;color:var(--ink-muted,#64748b);font-weight:600;writing-mode:vertical-lr;">映射</span>
+    </div>
+
+    <!-- ========== COLUMN 2: COST MATRIX ========== -->
+    <div class="zone">
+      <div class="zone-label c2">② 能耗代价矩阵 C</div>
+      <div class="card tint-c2" data-edit="card">
+        <div class="card-title">
+          <span class="badge c2" data-edit="badge">Cᵢⱼ = 灌溉能耗</span>
+          <span style="font-weight:500;color:var(--ink-muted,#64748b);font-size:10px;">kW·h / 轮次</span>
+        </div>
+        <div class="matrix-wrap" data-edit="illustration">
+          <!-- Header row -->
+          <div class="matrix-row">
+            <div></div>
+            <div class="matrix-head">V₁</div>
+            <div class="matrix-head">V₂</div>
+            <div class="matrix-head">V₃</div>
+            <div class="matrix-head">V₄</div>
+          </div>
+          <!-- Row S1 -->
+          <div class="matrix-row">
+            <div class="matrix-label">S₁</div>
+            <div class="cell">14</div>
+            <div class="cell hi-c1">2.1</div>
+            <div class="cell">11</div>
+            <div class="cell">9</div>
+          </div>
+          <!-- Row S2 -->
+          <div class="matrix-row">
+            <div class="matrix-label">S₂</div>
+            <div class="cell hi-c1">3.8</div>
+            <div class="cell">7</div>
+            <div class="cell">5</div>
+            <div class="cell">12</div>
+          </div>
+          <!-- Row S3 -->
+          <div class="matrix-row">
+            <div class="matrix-label">S₃</div>
+            <div class="cell">8</div>
+            <div class="cell">13</div>
+            <div class="cell hi-c2">1.6</div>
+            <div class="cell">6</div>
+          </div>
+          <!-- Row S4 -->
+          <div class="matrix-row">
+            <div class="matrix-label">S₄</div>
+            <div class="cell">10</div>
+            <div class="cell">6</div>
+            <div class="cell">9</div>
+            <div class="cell hi-c2">2.4</div>
+          </div>
+        </div>
+
+        <!-- Formula chip -->
+        <div class="formula-chip c2" data-edit="formula">
+          min ∑<sub><i>i</i></sub> <i>C</i><sub><i>i,π(i)</i></sub> &nbsp;s.t.&nbsp; <i>π</i> ∈ S<sub>4</sub>
+        </div>
+      </div>
+    </div>
+
+    <!-- Arrow col 2 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 12h13M13 7l6 5-6 5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span style="font-size:8px;color:var(--ink-muted,#64748b);font-weight:600;writing-mode:vertical-lr;">求解</span>
+    </div>
+
+    <!-- ========== COLUMN 3: HUNGARIAN + CONTROL ========== -->
+    <div class="zone">
+      <div class="zone-label c3">③ Hungarian 求解与滴灌执行</div>
+
+      <!-- Algorithm steps card -->
+      <div class="card tint-c3" data-edit="card">
+        <div class="card-title">
+          <span class="badge c3" data-edit="badge">O(n³) 指派</span>
+          <span style="font-weight:500;color:var(--ink-muted,#64748b);font-size:10px;">Hungarian Algorithm</span>
+        </div>
+        <div class="step-list">
+          <div class="step">
+            <span class="step-num">1</span>
+            <span>行归约：每行减最小元 → 零元素矩阵</span>
+          </div>
+          <div class="step">
+            <span class="step-num">2</span>
+            <span>列归约：每列减最小元 → 覆盖零线</span>
+          </div>
+          <div class="step">
+            <span class="step-num">3</span>
+            <span>增广路径搜索：独立零元匹配</span>
+          </div>
+          <div class="step">
+            <span class="step-num">4</span>
+            <span>未覆盖行/列调整 → 迭代至最优</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini graph: convergence / allocation -->
+      <div class="mini-graph" data-edit="illustration">
+        <svg viewBox="0 0 230 72" width="230" height="72" xmlns="http://www.w3.org/2000/svg">
+          <!-- Background grid -->
+          <line x1="12" y1="10" x2="12" y2="62" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+          <line x1="12" y1="62" x2="220" y2="62" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+          <line x1="12" y1="36" x2="220" y2="36" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.6" stroke-dasharray="3,3"/>
+
+          <!-- Axis labels -->
+          <text x="12" y="8" font-size="6.5" fill="var(--ink-muted,#64748b)">能耗</text>
+          <text x="220" y="70" font-size="6.5" fill="var(--ink-muted,#64748b)" text-anchor="end">迭代</text>
+
+          <!-- Convergence curve -->
+          <polyline points="18,22 45,30 75,42 105,50 135,55 165,58 200,60"
+            fill="none" stroke="var(--c3,#b45309)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <!-- Optimal point marker -->
+          <circle cx="200" cy="60" r="3" fill="var(--c3,#b45309)"/>
+          <text x="204" y="58" font-size="6.5" font-weight="700" fill="var(--c3-ink,#78350f)">C*</text>
+
+          <!-- Early gap indicator -->
+          <line x1="18" y1="22" x2="102" y2="22" stroke="var(--c3-tint,#fef3c7)" stroke-width="2" opacity="0.7"/>
+          <text x="60" y="20" font-size="5.8" fill="var(--c3-ink,#78350f)" text-anchor="middle">初始代价</text>
+        </svg>
+      </div>
+
+      <!-- Output assignment card -->
+      <div class="card" style="background:var(--c3-soft,#fffbeb);border-color:var(--c3-tint,#fef3c7);" data-edit="card">
+        <div class="card-title" style="font-size:10px;">
+          <span class="badge c3" data-edit="badge">最优调度 π*</span>
+        </div>
+        <div style="font-size:10px;line-height:1.45;color:var(--ink-primary,#1e293b);">
+          <span style="font-family:'Times New Roman',serif;font-style:italic;font-weight:700;color:var(--c3-ink,#78350f);">π*:</span>
+          S₁→V₂, S₂→V₁, S₃→V₃, S₄→V₄
+        </div>
+        <div style="font-size:9.5px;color:var(--ink-muted,#64748b);">
+          总能耗 <b style="color:var(--c3,#b45309);">9.9 kW·h</b> · 节水 <b style="color:var(--c2,#0e7490);">27%</b>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===== BOTTOM FEEDBACK ROW ===== -->
+  <div class="feedback-row">
+    <svg class="feedback-svg" viewBox="0 0 24 24" width="16" height="16" xmlns="http://www.w3.org/2000/svg">
+      <path d="M20 12H7M11 7l-6 5 6 5" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span><b style="color:var(--c1,#1e4e79);">闭环反馈：</b>滴灌执行后土壤墒情实时回传 → 更新传感区状态 <i>s<sub>i</sub></i>(<i>t</i>+1) → 重新计算能耗矩阵 <i>C<sub>ij</sub></i></span>
+    <span style="margin-left:auto;font-family:'Times New Roman',serif;font-style:italic;color:var(--ink-muted,#64748b);">T<sub>update</sub> = 15 min</span>
+  </div>
+
+  <!-- ===== LEGEND ===== -->
+  <div class="legend-row">
+    <span><span class="legend-dot" style="background:var(--c1,#1e4e79);"></span>传感区节点</span>
+    <span><span class="legend-dot" style="background:var(--c2,#0e7490);"></span>滴灌阀组节点</span>
+    <span><span class="legend-dot" style="background:var(--c3,#b45309);"></span>最优匹配边</span>
+    <span style="margin-left:auto;">— 0.9px hairline · 虚线 = 匹配 · 实线边界 = 区域分隔</span>
+  </div>
+
+</div>
+</body>
+</html>

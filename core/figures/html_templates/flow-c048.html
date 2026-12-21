@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题一/问题二技术路线图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1443px;
+    height: 1871px;
+    display: grid;
+    grid-template-columns: 73.94px 65.9px 150.22px 65.12px 0.17px 43.49px 2.6px 0.5px 41.83px 0.12px 3.85px 0.12px 19.08px 150.12px 62.08px 3.81px 0.11px 0.1px 0.09px 2.81px 52.41px 0.25px 14.15px 198.86px 68.33px 0.08px 55.58px 0.09px 281.25px 85.94px;
+    grid-template-rows: 62.23px 60.83px 47.74px 55.43px 9.07px 44.32px 13.44px 37.88px 15.12px 44.09px 7.15px 59.76px 43.83px 67.17px 156.13px 61.37px 41.38px 0.85px 38.58px 24.97px 0.96px 25.64px 13.12px 3.84px 48.16px 16.88px 5.87px 2.13px 60.12px 2.12px 26.76px 1px 40.96px 22.16px 1px 26.6px 14.97px 49.43px 22.84px 65.04px 22.5px 13.71px 50.91px 14px 8.88px 27.96px 36.87px 22.42px 5.29px 36.41px 23.17px 42px 36.49px 64.51px 124.94px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "SimSun", "NSimSun", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .box {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: transparent;
+    border: none;
+    font-size: 25.2px;
+    line-height: 30.8px;
+    white-space: nowrap;
+    padding: 0 2px;
+  }
+  .pill {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: transparent;
+    border: none;
+    font-size: 25.2px;
+    line-height: 30.8px;
+    white-space: nowrap;
+    padding: 0;
+  }
+  .slot {
+    -webkit-text-stroke: 0.08px var(--ink-primary, #1e293b);
+  }
+  .heading .slot {
+    display: inline-block;
+  }
+
+  .heading {
+    position: relative;
+    z-index: 2;
+    font-family: "SimSun", "NSimSun", serif;
+    font-size: 28.5px;
+    font-weight: 700;
+    line-height: 30px;
+    color: var(--c1-ink, #1e293b);
+    white-space: nowrap;
+    align-self: start;
+    justify-self: start;
+  }
+  .head1 { grid-area: 2 / 1 / 3 / 3; margin-left: 53px; margin-top: -19px; }
+  .head2 { grid-area: 16 / 1 / 17 / 3; margin-left: 41px; margin-top: -31px; }
+
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1443px;
+    height: 1871px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* semantic palette bindings */
+  .fig .box, .fig .pill { color: var(--ink-primary, #1e293b); }
+.fig .heading.head1 { color: var(--c1-ink, #1e293b); }
+.fig .heading.head2 { color: var(--c2-ink, #1e293b); }
+.fig .box[data-slot="s02"], .fig .box[data-slot="s03"], .fig .box[data-slot="s04"], .fig .box[data-slot="s05"], .fig .box[data-slot="s06"], .fig .box[data-slot="s07"] { color: var(--c1-ink, #1e293b); }
+.fig .box[data-slot="s09"], .fig .box[data-slot="s10"], .fig .box[data-slot="s11"], .fig .box[data-slot="s12"], .fig .box[data-slot="s13"], .fig .box[data-slot="s14"], .fig .box[data-slot="s15"], .fig .box[data-slot="s16"] { color: var(--c2-ink, #1e293b); }
+.fig .box[data-slot="s17"], .fig .box[data-slot="s18"], .fig .box[data-slot="s19"], .fig .box[data-slot="s20"] { color: var(--c3-ink, #1e293b); }
+.fig .box[data-slot="s21"], .fig .box[data-slot="s22"], .fig .box[data-slot="s23"], .fig .box[data-slot="s24"], .fig .box[data-slot="s25"] { color: var(--c4-ink, #1e293b); }
+.fig .box[data-slot="s26"], .fig .box[data-slot="s27"], .fig .box[data-slot="s28"], .fig .box[data-slot="s29"], .fig .box[data-slot="s30"], .fig .box[data-slot="s31"] { color: var(--c3-ink, #1e293b); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00178" data-source-fig="fig_00178" data-width="1443" data-height="1871" data-category="flowchart">
+  <div class="pill" data-slot="s01" style="grid-area: 2 / 14 / 3 / 15;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.25px, -0.9px);">问题的提出</span></div>
+  <div class="box" data-slot="s02" style="grid-area: 4 / 8 / 6 / 18;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(-0.05px, -1.75px);">分析问题要求</span></div>
+  <div class="box" data-slot="s03" style="grid-area: 7 / 9 / 10 / 18;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(-0.4px, -1.3px);">建立基于均匀-交叉的多<br>目标分配模型</span></div>
+  <div class="box" data-slot="s04" style="grid-area: 11 / 9 / 13 / 17;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(-0.15px, -1.05px);">利用MO-GA算法</span></div>
+  <div class="box" data-slot="s05" style="grid-area: 14 / 7 / 15 / 21;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(-0.15px, -1.1px);">模型求解</span></div>
+  <div class="box" data-slot="s06" style="grid-area: 5 / 24 / 8 / 25;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.1px, -0.75px);">专家工作量均衡</span></div>
+  <div class="box" data-slot="s07" style="grid-area: 9 / 24 / 12 / 25;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.05px, -1.1px);">专家评审论文尽<br>量分叉</span></div>
+  <div class="pill" data-slot="s08" style="grid-area: 16 / 3 / 17 / 4;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(-0.35px, -0.85px);">问题的提出</span></div>
+  <div class="box" data-slot="s09" style="grid-area: 19 / 2 / 22 / 5;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(-0.25px, -1.6px);">附件数据分析及预处理</span></div>
+  <div class="box" data-slot="s10" style="grid-area: 25 / 2 / 27 / 6;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(-0.3px, -0.85px);">分析多种评审方案</span></div>
+  <div class="box" data-slot="s11" style="grid-area: 34 / 2 / 38 / 6;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(-0.1px, -1.25px);">改进标准分计算模型</span></div>
+  <div class="box" data-slot="s12" style="grid-area: 40 / 2 / 41 / 5;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(-0.25px, 0.2px);">利用离差比调整专家分<br>数权重值</span></div>
+  <div class="box" data-slot="s13" style="grid-area: 43 / 2 / 45 / 5;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(-0.25px, -0.1px);">新方案</span></div>
+  <div class="box" data-slot="s14" style="grid-area: 47 / 2 / 50 / 5;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(-0.4px, -0.1px);">利用成对比较矩阵进一<br>步调整专家权重</span></div>
+  <div class="box" data-slot="s15" style="grid-area: 51 / 2 / 53 / 5;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(-0.1px, -0.5px);">新方案的改进</span></div>
+  <div class="box" data-slot="s16" style="grid-area: 54 / 2 / 55 / 5;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(-0.35px, -0.25px);">改进的评审模型</span></div>
+  <div class="box" data-slot="s17" style="grid-area: 20 / 10 / 24 / 20;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.05px, -0.4px);">数据分析</span></div>
+  <div class="box" data-slot="s18" style="grid-area: 28 / 11 / 31 / 19;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0px, -0.3px);">方案分析</span></div>
+  <div class="box" data-slot="s19" style="grid-area: 32 / 12 / 36 / 20;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.35px, -0.75px);">数据依据</span></div>
+  <div class="box" data-slot="s20" style="grid-area: 37 / 13 / 39 / 16;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(-0.1px, -0.15px);">算法依据</span></div>
+  <div class="box" data-slot="s21" style="grid-area: 18 / 23 / 21 / 26;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.4px, -1.15px);">专家</span></div>
+  <div class="box" data-slot="s22" style="grid-area: 23 / 23 / 26 / 26;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.35px, -1.15px);">作品分布</span></div>
+  <div class="box" data-slot="s23" style="grid-area: 28 / 22 / 31 / 27;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.6px, -0.7px);">分析依据</span></div>
+  <div class="box" data-slot="s24" style="grid-area: 33 / 22 / 35 / 26;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.65px, -0.4px);">数据1中一等奖排名</span></div>
+  <div class="box" data-slot="s25" style="grid-area: 37 / 22 / 39 / 27;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.35px, -0.15px);">优化模型</span></div>
+  <div class="box" data-slot="s26" style="grid-area: 29 / 29 / 30 / 30;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.75px, -0.4px);">数据1中一等奖排名</span></div>
+  <div class="box" data-slot="s27" style="grid-area: 37 / 29 / 39 / 30;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.6px, -0.2px);">遗传算法</span></div>
+  <div class="box" data-slot="s28" style="grid-area: 40 / 28 / 41 / 30;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.5px, -0.4px);">机器学习</span></div>
+  <div class="box" data-slot="s29" style="grid-area: 42 / 28 / 44 / 30;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(1.05px, 0px);">正则化</span></div>
+  <div class="box" data-slot="s30" style="grid-area: 46 / 28 / 48 / 30;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.8px, -0.6px);">集成学习</span></div>
+  <div class="box" data-slot="s31" style="grid-area: 49 / 28 / 52 / 30;" data-edit="card"><span class="slot" spellcheck="false" style="transform: translate(0.7px, 0px);">参数调优</span></div>
+  <div class="heading head1" data-slot="s32"><span class="slot" spellcheck="false" style="transform: translate(-0.15px, 0px);">问题一</span></div>
+  <div class="heading head2" data-slot="s33"><span class="slot" spellcheck="false" style="transform: translate(-0.15px, 0.5px);">问题二</span></div>
+
+  <!-- SVG wire / frame layer: all coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1443 1871" xmlns="http://www.w3.org/2000/svg">
+    <!-- dashed section frames -->
+    <g fill="none" stroke="var(--c2, #30859B)" stroke-width="3.1" stroke-linecap="butt">
+      <g id="frame1">
+        <line x1="39.5" y1="12.2" x2="1414.5" y2="12.2" stroke-dasharray="24.68 13.16" stroke-dashoffset="31.34"/>
+        <line x1="1430.5" y1="28.2" x2="1430.5" y2="592.5" stroke-dasharray="24.68 13.16" stroke-dashoffset="30.04"/>
+        <line x1="39.5" y1="608.5" x2="1414.5" y2="608.5" stroke-dasharray="24.68 13.16" stroke-dashoffset="37.34"/>
+        <line x1="23.5" y1="28.2" x2="23.5" y2="592.5" stroke-dasharray="24.68 13.16" stroke-dashoffset="17.04"/>
+        <g stroke-dasharray="none">
+          <path d="M23.5 28.2 A16 16 0 0 0 31 14.64"/>
+          <path d="M1414.5 12.2 A16 16 0 0 1 1423 14.64"/>
+          <path d="M1430.5 592.5 A16 16 0 0 1 1426.53 603.05"/>
+          <path d="M39.5 608.5 A16 16 0 0 1 28.95 604.53"/>
+        </g>
+      </g>
+      <g id="frame2">
+        <line x1="23" y1="668.2" x2="1407" y2="668.2" stroke-dasharray="24.68 13.16" stroke-dashoffset="0"/>
+        <line x1="1418.5" y1="679.7" x2="1418.5" y2="1771.9" stroke-dasharray="24.68 13.16" stroke-dashoffset="0"/>
+        <line x1="28.16" y1="1783.4" x2="1407" y2="1783.4" stroke-dasharray="24.68 13.16" stroke-dashoffset="0"/>
+        <line x1="11.5" y1="679.7" x2="11.5" y2="1771.9" stroke-dasharray="24.68 13.16" stroke-dashoffset="1.70"/>
+        <g stroke-dasharray="none">
+          <path d="M23 1783.4 A11.5 11.5 0 0 1 13.85 1778.87"/>
+          <path d="M1416.98 1777.61 A11.5 11.5 0 0 1 1407 1783.4"/>
+        </g>
+      </g>
+    </g>
+    <!-- big block arrows between sections -->
+    <g id="block-arrows" fill="var(--c3-tint, #DDE1CD)" stroke="var(--c3, #6d6e67)" stroke-width="1.1" stroke-linejoin="miter">
+    <path d="M606.5 609.5 H636.5 V653.5 H651.5 L621.5 668 L591.5 653.5 H606.5 Z"/>
+    <path d="M622.5 1801.5 H652.5 V1845 H667.5 L637.5 1860.5 L607.5 1845 H622.5 Z"/>
+  </g>
+    <!-- node borders (box / pill) -->
+    <g fill="none" stroke="var(--c1, #767676)" stroke-width="1.0">
+    <rect x="467.5" y="62.79" width="149" height="59.71" rx="29.85" ry="29.85"/>
+    <rect x="402" y="171.37" width="280.38" height="63.37"/>
+    <rect x="402.39" y="280.13" width="279.99" height="65.25"/>
+    <rect x="402.39" y="390.75" width="279.99" height="65.63"/>
+    <rect x="399.39" y="501.5" width="286.11" height="66"/>
+    <rect x="753.5" y="226.75" width="197.66" height="65.63"/>
+    <rect x="753.5" y="331.5" width="197.66" height="65.24"/>
+    <rect x="140.38" y="724.75" width="149.11" height="59.75" rx="29.85" ry="29.85"/>
+    <rect x="74.57" y="828.37" width="280.04" height="63.37"/>
+    <rect x="74.57" y="935.5" width="280.04" height="63.88"/>
+    <rect x="74.57" y="1139.38" width="280.04" height="63.62"/>
+    <rect x="74.57" y="1276.5" width="280.04" height="63.88"/>
+    <rect x="74.57" y="1377.75" width="280.04" height="63.63"/>
+    <rect x="74.57" y="1479.37" width="280.04" height="63.5"/>
+    <rect x="74.57" y="1580.38" width="280.04" height="64.12"/>
+    <rect x="74.57" y="1682.13" width="280.04" height="63.37"/>
+    <rect x="444.5" y="866.88" width="237.89" height="63.5"/>
+    <rect x="444.5" y="1006.21" width="237.89" height="63.41"/>
+    <rect x="448.5" y="1097.5" width="233.89" height="64"/>
+    <rect x="448.5" y="1189.13" width="229.88" height="63.37"/>
+    <rect x="739.39" y="827.37" width="280" height="63.38"/>
+    <rect x="739.39" y="918.5" width="280" height="63.87"/>
+    <rect x="739.39" y="1006.21" width="280" height="63.41"/>
+    <rect x="739.38" y="1098.38" width="280.01" height="62.12"/>
+    <rect x="739.39" y="1189.13" width="280" height="63.37"/>
+    <rect x="1076.39" y="1008.5" width="280" height="59"/>
+    <rect x="1076.39" y="1189.13" width="280" height="63.37"/>
+    <rect x="1076.39" y="1276.5" width="280" height="63.88"/>
+    <rect x="1076.39" y="1364" width="280" height="63.5"/>
+    <rect x="1076.39" y="1451.38" width="280" height="63.75"/>
+    <rect x="1076.39" y="1538.75" width="280" height="63.75"/>
+    </g>
+    <!-- connector brackets (light orange) -->
+    <g fill="none" stroke="var(--c1, #EEB07E)" stroke-width="1.06" stroke-linecap="butt" stroke-linejoin="miter">
+    <path d="M542.3 123 V161"/>
+    <path d="M542.3 235.3 V270"/>
+    <path d="M542.4 346.1 V381"/>
+    <path d="M542.4 457.1 V492"/>
+    <path d="M720.9 259.5 H753"/>
+    <path d="M683 312.75 H721"/>
+    <path d="M720.9 364.13 H753"/>
+    <path d="M720.9 259.5 V364.13"/>
+    <path d="M214.5 785.5 V818"/>
+    <path d="M214.5 892.3 V926"/>
+    <path d="M214.5 999.9 V1129"/>
+    <path d="M214.5 1203.6 V1267"/>
+    <path d="M214.5 1340.9 V1368"/>
+    <path d="M214.5 1442.1 V1469"/>
+    <path d="M214.5 1543.5 V1571"/>
+    <path d="M214.5 1645.1 V1672"/>
+    <path d="M355.18 967.5 H418.5"/>
+    <path d="M418.5 898.62 V1038"/>
+    <path d="M418.5 898.62 H443.77"/>
+    <path d="M418.5 1038 H443.95"/>
+    <path d="M683.25 898.62 H705.14"/>
+    <path d="M705.14 859.13 V950.5"/>
+    <path d="M705.14 859.13 H738.86"/>
+    <path d="M705.14 950.5 H738.78"/>
+    <path d="M682.1 1038 H729"/>
+    <path d="M682.2 1129.5 H729"/>
+    <path d="M355.18 1171.38 H399.37"/>
+    <path d="M399.37 1129.5 V1220.87"/>
+    <path d="M399.37 1129.5 H447.8"/>
+    <path d="M399.37 1220.87 H447.92"/>
+    <path d="M679.14 1220.87 H729"/>
+    <path d="M1019.11 1038 H1075.87"/>
+    <path d="M1019.08 1220.87 H1075.92"/>
+    <path d="M1040.55 1220.87 V1570.5"/>
+    <path d="M1040.55 1308.5 H1075.78"/>
+    <path d="M1040.55 1395.62 H1075.81"/>
+    <path d="M1040.55 1483.5 H1075.78"/>
+    <path d="M1040.55 1570.5 H1075.78"/>
+    </g>
+    <!-- solid orange arrowheads -->
+    <g fill="var(--c1, #EA6F0D)" stroke="var(--c1, #EA6F0D)" stroke-width="0.5" stroke-linejoin="miter">
+    <polygon points="536.8,160.45 547.2,160.45 542,170.65"/>
+    <polygon points="536.8,269.45 547.2,269.45 542,279.65"/>
+    <polygon points="536.8,380.45 547.2,380.45 542,390.65"/>
+    <polygon points="536.8,491.45 547.2,491.45 542,501.65"/>
+    <polygon points="209.8,817.45 220.2,817.45 215,827.65"/>
+    <polygon points="209.8,925.45 220.2,925.45 215,935.65"/>
+    <polygon points="209.8,1128.45 220.2,1128.45 215,1138.65"/>
+    <polygon points="209.8,1266.45 220.2,1266.45 215,1276.65"/>
+    <polygon points="209.8,1367.45 220.2,1367.45 215,1377.65"/>
+    <polygon points="209.8,1468.45 220.2,1468.45 215,1478.65"/>
+    <polygon points="209.8,1570.45 220.2,1570.45 215,1580.65"/>
+    <polygon points="209.8,1671.45 220.2,1671.45 215,1681.65"/>
+    <polygon points="728.55,1032.65 728.55,1043.15 739.05,1037.9"/>
+    <polygon points="728.55,1123.65 728.55,1134.55 739.05,1129.1"/>
+    <polygon points="728.55,1215.75 728.55,1226.25 739.05,1221"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

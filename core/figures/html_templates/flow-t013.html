@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>城市轨道交通客流演化与行车间隔优化 · 机器学习建模流程</title>
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79;
+    --c1-tint:#dbe8f4;
+    --c1-soft:#f0f5fa;
+    --c1-ink:#122d47;
+    --c2:#0f766e;
+    --c2-tint:#d6efeb;
+    --c2-soft:#f0faf8;
+    --c2-ink:#0a3f3b;
+    --c3:#b45309;
+    --c3-tint:#fbe6cf;
+    --c3-soft:#fdf5ec;
+    --c3-ink:#5c2a05;
+    --c4:#7c3aed;
+    --c4-tint:#e9dffd;
+    --c4-soft:#f6f1fe;
+    --c4-ink:#3d1c7a;
+  }
+  html,body{margin:0;padding:0;background:var(--canvas-bg,#ffffff);}
+  body{display:flex;justify-content:center;align-items:center;min-height:100vh;}
+
+  .fig{
+    width:720px;
+    height:300px;
+    position:relative;
+    overflow:hidden;
+    box-sizing:border-box;
+    background:var(--canvas-bg,#ffffff);
+    padding:12px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+    -webkit-font-smoothing:antialiased;
+    color:var(--ink-primary,#1e293b);
+  }
+
+  /* ---------- header ---------- */
+  .fig-head{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    padding:0 2px;
+    flex:0 0 auto;
+  }
+  .fig-title{
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:.2px;
+    color:var(--c1-ink,#122d47);
+  }
+  .fig-title span{
+    font-weight:500;
+    color:var(--ink-muted,#64748b);
+    margin-left:6px;
+    font-size:11px;
+  }
+  .fig-tag{
+    font-size:10.5px;
+    color:var(--ink-muted,#64748b);
+    border:1px solid var(--grid-line,#e2e8f0);
+    border-radius:3px;
+    padding:1px 6px;
+    background:var(--c1-soft,#f0f5fa);
+  }
+
+  /* ---------- main pipeline row ---------- */
+  .pipe{
+    flex:1 1 auto;
+    min-height:0;
+    display:grid;
+    grid-template-columns:1fr 20px 1fr 20px 1fr 20px 1fr;
+    gap:0;
+    align-items:stretch;
+  }
+
+  .card{
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+    border:0.9px solid var(--grid-line,#e2e8f0);
+    border-radius:5px;
+    background:var(--canvas-bg,#ffffff);
+    padding:7px 8px 6px 8px;
+    position:relative;
+    overflow:hidden;
+    min-width:0;
+  }
+  .card::before{
+    content:"";
+    position:absolute;
+    left:0;top:0;bottom:0;
+    width:3px;
+    background:var(--c1,#1e4e79);
+  }
+  .card.c2::before{background:var(--c2,#0f766e);}
+  .card.c3::before{background:var(--c3,#b45309);}
+  .card.c4::before{background:var(--c4,#7c3aed);}
+
+  .badge{
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:.3px;
+    color:var(--c1,#1e4e79);
+    background:var(--c1-tint,#dbe8f4);
+    border-radius:3px;
+    padding:1px 5px;
+    align-self:flex-start;
+  }
+  .card.c2 .badge{color:var(--c2,#0f766e);background:var(--c2-tint,#d6efeb);}
+  .card.c3 .badge{color:var(--c3,#b45309);background:var(--c3-tint,#fbe6cf);}
+  .card.c4 .badge{color:var(--c4,#7c3aed);background:var(--c4-tint,#e9dffd);}
+
+  .card-title{
+    font-size:11.5px;
+    font-weight:700;
+    line-height:1.25;
+    color:var(--ink-primary,#1e293b);
+  }
+  .card-desc{
+    font-size:10px;
+    line-height:1.35;
+    color:var(--ink-muted,#64748b);
+  }
+
+  .formula{
+    font-size:10.5px;
+    line-height:1.4;
+    color:var(--c1-ink,#122d47);
+    background:var(--c1-soft,#f0f5fa);
+    border-radius:3px;
+    padding:3px 5px;
+    font-family:'Cambria Math','Times New Roman',serif;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .card.c2 .formula{background:var(--c2-soft,#f0faf8);color:var(--c2-ink,#0a3f3b);}
+  .card.c3 .formula{background:var(--c3-soft,#fdf5ec);color:var(--c3-ink,#5c2a05);}
+  .card.c4 .formula{background:var(--c4-soft,#f6f1fe);color:var(--c4-ink,#3d1c7a);}
+
+  .mini{
+    display:block;
+    margin-top:auto;
+    flex:0 0 auto;
+  }
+
+  /* ---------- arrow columns ---------- */
+  .arrow-col{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex:0 0 20px;
+  }
+  .arrow-col svg{
+    display:block;
+    width:18px;
+    height:18px;
+  }
+
+  /* ---------- footer feedback loop ---------- */
+  .loop{
+    flex:0 0 24px;
+    display:grid;
+    grid-template-columns:1fr 20px 1fr 20px 1fr 20px 1fr;
+    align-items:center;
+    gap:0;
+  }
+  .loop .spacer{flex:1 1 auto;}
+  .loop-line{
+    grid-column:1 / -1;
+    position:relative;
+    height:24px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .loop-bg{
+    width:100%;
+    height:24px;
+    display:block;
+  }
+  .loop-label{
+    position:absolute;
+    left:50%;
+    transform:translateX(-50%);
+    background:var(--canvas-bg,#ffffff);
+    padding:0 8px;
+    font-size:10px;
+    font-weight:600;
+    color:var(--c3,#b45309);
+    letter-spacing:.2px;
+    white-space:nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="fig-head">
+    <div class="fig-title" data-edit="card">
+      城市轨道交通客流演化与行车间隔优化
+      <span>· 机器学习建模流程</span>
+    </div>
+    <div class="fig-tag" data-edit="badge">MODEL PIPELINE</div>
+  </div>
+
+  <!-- ================= PIPELINE ================= -->
+  <div class="pipe">
+
+    <!-- ---------- CARD 1 ---------- -->
+    <div class="card c1" data-edit="card">
+      <div class="badge" data-edit="badge">① 数据构建</div>
+      <div class="card-title">多源客流时空样本</div>
+      <div class="card-desc">AFC刷卡 · 列车时刻 · 气象日历</div>
+      <div class="formula" data-edit="formula">
+        <i>X</i><sub>t</sub> = {<i>q</i><sub>t</sub>, <i>h</i><sub>t</sub>, <i>w</i><sub>t</sub>} ∈ ℝ<sup>n×d</sup>
+      </div>
+      <!-- mini schematic: time series -->
+      <svg class="mini" width="100%" height="46" viewBox="0 0 140 46" data-edit="illustration" preserveAspectRatio="xMidYMid meet">
+        <rect x="0" y="0" width="140" height="46" fill="var(--c1-soft,#f0f5fa)" rx="3"/>
+        <line x1="8" y1="36" x2="132" y2="36" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+        <line x1="8" y1="24" x2="132" y2="24" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8" stroke-dasharray="2 3"/>
+        <line x1="8" y1="12" x2="132" y2="12" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8" stroke-dasharray="2 3"/>
+        <polyline points="8,31 22,26 36,19 50,23 64,14 78,18 92,11 106,16 120,9 132,13"
+                  fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="132" cy="13" r="2.2" fill="var(--c1,#1e4e79)"/>
+        <text x="10" y="9" font-size="6" fill="var(--ink-muted,#64748b)">flow</text>
+      </svg>
+    </div>
+
+    <!-- arrow -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <path d="M3 12 H17 M13 7 L18 12 L13 17" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ---------- CARD 2 ---------- -->
+    <div class="card c2" data-edit="card">
+      <div class="badge" data-edit="badge">② 特征提取</div>
+      <div class="card-title">客流演化特征学习</div>
+      <div class="card-desc">时序分解 · 空间交互 · 注意力权重</div>
+      <div class="formula" data-edit="formula">
+        <i>z</i><sub>t</sub> = σ(<i>W</i> · <i>X</i><sub>t</sub> + <i>b</i>)
+      </div>
+      <!-- mini schematic: matrix / heatmap -->
+      <svg class="mini" width="100%" height="46" viewBox="0 0 140 46" data-edit="illustration" preserveAspectRatio="xMidYMid meet">
+        <rect x="0" y="0" width="140" height="46" fill="var(--c2-soft,#f0faf8)" rx="3"/>
+        <g>
+          <rect x="10" y="8"  width="14" height="8" fill="var(--c2-tint,#d6efeb)"/>
+          <rect x="27" y="8"  width="14" height="8" fill="var(--c2,#0f766e)" opacity="0.85"/>
+          <rect x="44" y="8"  width="14" height="8" fill="var(--c2-tint,#d6efeb)"/>
+          <rect x="61" y="8"  width="14" height="8" fill="var(--c2,#0f766e)" opacity="0.45"/>
+          <rect x="78" y="8"  width="14" height="8" fill="var(--c2-tint,#d6efeb)"/>
+          <rect x="95" y="8"  width="14" height="8" fill="var(--c2,#0f766e)" opacity="0.7"/>
+          <rect x="112" y="8" width="14" height="8" fill="var(--c2-tint,#d6efeb)"/>
+          <rect x="10" y="19" width="14" height="8" fill="var(--c2,#0f766e)" opacity="0.5"/>
+          <rect x="27" y="19" width="14" height="8" fill="var(--c2-tint,#d6efeb)"/>
+          <rect x="44" y="19" width="14" height="8" fill="var(--c2,#0f766e)" opacity="0.9"/>
+          <rect x="61" y="19" width="14" height="8" fill="var(--c2-tint,#d6efeb)"/>
+          <rect x="78" y="19" width="14" height="8" fill="var(--c2,#0f766e)" opacity="0.6"/>
+          <rect x="95" y="19" width="14" height="8" fill="var(--c2-tint,#d6efeb)"/>
+          <rect x="112" y="19" width="14" height="8" fill="var(--c2,#0f766e)" opacity="0.8"/>
+        </g>
+        <line x1="8" y1="30" x2="132" y2="30" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+        <text x="10" y="40" font-size="6" fill="var(--ink-muted,#64748b)">attention</text>
+      </svg>
+    </div>
+
+    <!-- arrow -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <path d="M3 12 H17 M13 7 L18 12 L13 17" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ---------- CARD 3 ---------- -->
+    <div class="card c3" data-edit="card">
+      <div class="badge" data-edit="badge">③ 演化预测</div>
+      <div class="card-title">客流区间动态预测</div>
+      <div class="card-desc">Encoder–Decoder · 残差校正</div>
+      <div class="formula" data-edit="formula">
+        <i>ŷ</i><sub>t+τ</sub> = <i>g</i>(<i>z</i><sub>t</sub>; θ)
+      </div>
+      <!-- mini schematic: prediction interval -->
+      <svg class="mini" width="100%" height="46" viewBox="0 0 140 46" data-edit="illustration" preserveAspectRatio="xMidYMid meet">
+        <rect x="0" y="0" width="140" height="46" fill="var(--c3-soft,#fdf5ec)" rx="3"/>
+        <path d="M8 32 C22 24,34 20,48 22 C62 24,74 14,88 16 C102 18,116 10,132 12"
+              fill="none" stroke="var(--c3,#b45309)" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M8 36 C22 28,34 24,48 26 C62 28,74 18,88 20 C102 22,116 14,132 16"
+              fill="none" stroke="var(--c3,#b45309)" stroke-width="0.9" stroke-dasharray="2 2" opacity="0.65"/>
+        <path d="M8 28 C22 20,34 16,48 18 C62 20,74 10,88 12 C102 14,116 6,132 8"
+              fill="none" stroke="var(--c3,#b45309)" stroke-width="0.9" stroke-dasharray="2 2" opacity="0.65"/>
+        <circle cx="48" cy="22" r="2.2" fill="var(--c3,#b45309)"/>
+        <circle cx="88" cy="16" r="2.2" fill="var(--c3,#b45309)"/>
+        <text x="10" y="8" font-size="6" fill="var(--ink-muted,#64748b)">predict</text>
+      </svg>
+    </div>
+
+    <!-- arrow -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <path d="M3 12 H17 M13 7 L18 12 L13 17" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ---------- CARD 4 ---------- -->
+    <div class="card c4" data-edit="card">
+      <div class="badge" data-edit="badge">④ 间隔优化</div>
+      <div class="card-title">行车间隔最优决策</div>
+      <div class="card-desc">约束优化 · 强化学习策略</div>
+      <div class="formula" data-edit="formula">
+        min <i>J</i>(<i>h</i>) = Σ <i>c</i><sub>1</sub><i>w</i> + <i>c</i><sub>2</sub><i>d</i>
+      </div>
+      <!-- mini schematic: optimization curve -->
+      <svg class="mini" width="100%" height="46" viewBox="0 0 140 46" data-edit="illustration" preserveAspectRatio="xMidYMid meet">
+        <rect x="0" y="0" width="140" height="46" fill="var(--c4-soft,#f6f1fe)" rx="3"/>
+        <path d="M10 34 Q40 36 56 22 Q72 8 90 18 Q108 28 128 14"
+              fill="none" stroke="var(--c4,#7c3aed)" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="56" y1="22" x2="56" y2="38" stroke="var(--c4,#7c3aed)" stroke-width="1" stroke-dasharray="2 2"/>
+        <circle cx="56" cy="22" r="2.6" fill="var(--c4,#7c3aed)"/>
+        <text x="60" y="36" font-size="6" fill="var(--c4-ink,#3d1c7a)">h*</text>
+        <text x="10" y="8" font-size="6" fill="var(--ink-muted,#64748b)">optimum</text>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- ================= FEEDBACK LOOP ================= -->
+  <div class="loop">
+    <div class="loop-line">
+      <svg class="loop-bg" viewBox="0 0 696 24" preserveAspectRatio="none" data-edit="illustration">
+        <path d="M340 2 V14 H12 V22"
+              fill="none" stroke="var(--c3,#b45309)" stroke-width="1.1" stroke-dasharray="4 3" stroke-linecap="round"/>
+        <path d="M8 18 L12 24 L16 18"
+              fill="none" stroke="var(--c3,#b45309)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M340 14 H684 V22"
+              fill="none" stroke="var(--c3,#b45309)" stroke-width="1.1" stroke-dasharray="4 3" stroke-linecap="round"/>
+        <path d="M680 18 L684 24 L688 18"
+              fill="none" stroke="var(--c3,#b45309)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="340" y1="2" x2="340" y2="14" stroke="var(--c3,#b45309)" stroke-width="1.1" stroke-dasharray="4 3"/>
+      </svg>
+      <div class="loop-label" data-edit="badge">滚动重训练 · 在线反馈校正</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

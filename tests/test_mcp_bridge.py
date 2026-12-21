@@ -26,7 +26,7 @@ from core.mcp_bridge.server import MCPBridgeServer, build_zcode_mcp_entry
 
 def test_unit_allowlist_counts_and_strict_filtering(tmp_path: Path) -> None:
     """Verify exact 5-6 tool caps per unit and rejection of unlisted tool calls."""
-    expected_counts = {"U1": 5, "U2": 6, "U3": 6, "U4": 5, "U5": 6}
+    expected_counts = {"U1": 5, "U2": 6, "U3": 6, "U4": 6, "U5": 6}
     assert set(UNIT_TOOL_ALLOWLIST.keys()) == set(expected_counts.keys())
     for unit, count in expected_counts.items():
         assert len(UNIT_TOOL_ALLOWLIST[unit]) == count

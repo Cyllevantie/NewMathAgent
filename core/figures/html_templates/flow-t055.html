@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>风光氢储一体化系统容量配置与能量管理</title>
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    color: var(--ink-primary, #1e293b);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .fig {
+    width: 720px;
+    height: 544px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+  }
+
+  /* ---------- Header Band ---------- */
+  .top-band {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 34px;
+    flex: 0 0 34px;
+    padding: 0 4px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    gap: 10px;
+  }
+  .title-block {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .title-main {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+  .title-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .badge-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 3px;
+    line-height: 1.4;
+    white-space: nowrap;
+    border: 0.9px solid transparent;
+  }
+  .badge-c1 {
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    border-color: var(--c1, #1e4e79);
+  }
+  .badge-c2 {
+    background: var(--c2-tint, #dceee6);
+    color: var(--c2-ink, #123528);
+    border-color: var(--c2, #1f6f52);
+  }
+  .badge-c3 {
+    background: var(--c3-tint, #f7e9d4);
+    color: var(--c3-ink, #4a2c0b);
+    border-color: var(--c3, #a8641c);
+  }
+
+  /* ---------- Main 3-column flow ---------- */
+  .flow-grid {
+    display: grid;
+    grid-template-columns: 1fr 22px 1fr 22px 1fr;
+    gap: 0;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 1px;
+  }
+  .arrow-col svg {
+    width: 20px;
+    height: 20px;
+    display: block;
+  }
+
+  /* ---------- Cards ---------- */
+  .card {
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+  }
+  .idx {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 3px;
+    font-size: 9.5px;
+    font-weight: 700;
+    flex-shrink: 0;
+    color: #ffffff;
+    background: var(--c1, #1e4e79);
+  }
+  .idx.c2 { background: var(--c2, #1f6f52); }
+  .idx.c3 { background: var(--c3, #a8641c); }
+  .idx.c4 { background: var(--c4, #6d3e9e); }
+
+  .card p, .body-txt {
+    font-size: 10.5px;
+    line-height: 1.45;
+    color: var(--ink-primary, #1e293b);
+  }
+  .muted {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.4;
+  }
+
+  /* Formula chip */
+  .formula {
+    font-family: 'Times New Roman', Georgia, serif;
+    font-style: italic;
+    font-size: 11px;
+    background: var(--c1-soft, #f0f5fa);
+    border-left: 2px solid var(--c1, #1e4e79);
+    padding: 3px 6px;
+    border-radius: 0 3px 3px 0;
+    color: var(--c1-ink, #122d47);
+    line-height: 1.45;
+  }
+  .formula sub, .formula sup {
+    font-style: normal;
+    font-size: 8.5px;
+  }
+  .formula .op {
+    font-style: normal;
+    color: var(--ink-muted, #64748b);
+    padding: 0 1px;
+  }
+  .formula.f2 {
+    background: var(--c2-soft, #eef6f2);
+    border-left-color: var(--c2, #1f6f52);
+    color: var(--c2-ink, #123528);
+  }
+  .formula.f3 {
+    background: var(--c3-soft, #fbf3e7);
+    border-left-color: var(--c3, #a8641c);
+    color: var(--c3-ink, #4a2c0b);
+  }
+
+  /* Chips / tags */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .chip {
+    font-size: 9.5px;
+    padding: 1.5px 5px;
+    border-radius: 8px;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    background: var(--c1-soft, #f0f5fa);
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .chip.c2 { background: var(--c2-soft, #eef6f2); }
+  .chip.c3 { background: var(--c3-soft, #fbf3e7); }
+  .chip.c4 { background: var(--c4-soft, #f3eefa); }
+
+  /* SVG mini-illustration */
+  .mini {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  /* ---------- Bottom feedback band ---------- */
+  .bottom-band {
+    flex: 0 0 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-top: 2px;
+  }
+  .loop-svg {
+    width: 100%;
+    height: 22px;
+    display: block;
+  }
+  .loop-label {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ TOP HEADER ============ -->
+  <div class="top-band">
+    <div class="title-block">
+      <span class="title-main" data-edit="card">风光氢储一体化系统容量配置与能量管理</span>
+      <span class="title-sub" data-edit="card">双层协同 · 模拟退火内外双循环</span>
+    </div>
+    <div class="badge-row">
+      <span class="badge badge-c1" data-edit="badge">外层 · 容量寻优</span>
+      <span class="badge badge-c2" data-edit="badge">内层 · 能量调度</span>
+    </div>
+  </div>
+
+  <!-- ============ 3-COLUMN FLOW ============ -->
+  <div class="flow-grid">
+
+    <!-- ===== COLUMN 1 ===== -->
+    <div class="col">
+
+      <!-- Stage 1 -->
+      <div class="card" data-edit="card">
+        <div class="card-head"><span class="idx">1</span>源荷场景建模</div>
+        <p>风光出力曲线与电–氢负荷序列联合抽样</p>
+        <svg class="mini" data-edit="illustration" viewBox="0 0 188 52" xmlns="http://www.w3.org/2000/svg" width="188" height="52">
+          <line x1="6" y1="44" x2="182" y2="44" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <line x1="6" y1="4" x2="6" y2="44" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <!-- PV curve -->
+          <path d="M8 42 Q 42 6, 68 20 T 128 34 T 180 43" fill="none" stroke="var(--c3, #a8641c)" stroke-width="1.4"/>
+          <!-- Wind curve -->
+          <path d="M8 34 Q 26 12, 42 30 T 80 14 T 118 32 T 154 18 T 180 36" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-dasharray="3 1.6"/>
+          <!-- Load -->
+          <path d="M8 30 L 38 26 L 66 30 L 96 20 L 126 28 L 156 22 L 180 30" fill="none" stroke="var(--c2, #1f6f52)" stroke-width="1.2"/>
+          <circle cx="42" cy="30" r="2" fill="var(--c1, #1e4e79)"/>
+          <circle cx="68" cy="20" r="2" fill="var(--c3, #a8641c)"/>
+          <circle cx="96" cy="20" r="2" fill="var(--c2, #1f6f52)"/>
+          <text x="150" y="14" font-size="8" fill="var(--c1, #1e4e79)" font-family="'Lexend','Microsoft YaHei',sans-serif">风</text>
+          <text x="26" y="12" font-size="8" fill="var(--c3, #a8641c)" font-family="'Lexend','Microsoft YaHei',sans-serif">光</text>
+          <text x="146" y="34" font-size="8" fill="var(--c2, #1f6f52)" font-family="'Lexend','Microsoft YaHei',sans-serif">荷</text>
+        </svg>
+      </div>
+
+      <!-- Stage 2 -->
+      <div class="card" data-edit="card">
+        <div class="card-head"><span class="idx">2</span>外层解编码</div>
+        <p>容量向量与设备启停状态联合编码</p>
+        <div class="formula" data-edit="formula">
+          <b>X</b> = ( <i>P</i><sub>PV</sub>, <i>P</i><sub>W</sub>, <i>P</i><sub>EL</sub>, <i>E</i><sub>bat</sub>, <i>V</i><sub>H₂</sub> )
+        </div>
+        <div class="chips">
+          <span class="chip" data-edit="badge">光伏</span>
+          <span class="chip" data-edit="badge">风电</span>
+          <span class="chip c2" data-edit="badge">电解槽</span>
+          <span class="chip c2" data-edit="badge">储电</span>
+          <span class="chip c4" data-edit="badge">储氢</span>
+        </div>
+      </div>
+
+      <!-- Stage 3 -->
+      <div class="card" data-edit="card">
+        <div class="card-head"><span class="idx c3">3</span>初温与邻域设定</div>
+        <div class="formula f3" data-edit="formula">
+          <i>T</i><sub>0</sub> = − Δ<i>F</i><sub>avg</sub> <span class="op">/</span> ln <i>p</i><sub>0</sub>
+        </div>
+        <div class="formula f3" data-edit="formula">
+          <i>X</i><sup>′</sup> = <i>X</i> ⊕ <i>N</i>(0, <i>σ</i><sup>2</sup>)
+        </div>
+      </div>
+
+    </div>
+
+    <!-- arrow 1 -> 2 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M3 12 H17" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none"/>
+        <path d="M15 7.5 L21 12 L15 16.5 Z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- ===== COLUMN 2 ===== -->
+    <div class="col">
+
+      <!-- Stage 4 -->
+      <div class="card" data-edit="card">
+        <div class="card-head"><span class="idx c2">4</span>内层能量调度循环</div>
+        <p>逐时功率平衡与氢电协同约束</p>
+        <div class="formula f2" data-edit="formula">
+          <i>P</i><sub>PV</sub><sup>t</sup> + <i>P</i><sub>W</sub><sup>t</sup> − <i>P</i><sub>EL</sub><sup>t</sup> − <i>P</i><sub>bat</sub><sup>t</sup> = <i>L</i><sub>e</sub><sup>t</sup>
+        </div>
+        <svg class="mini" data-edit="illustration" viewBox="0 0 188 48" xmlns="http://www.w3.org/2000/svg" width="188" height="48">
+          <!-- energy flow bars -->
+          <rect x="8" y="10" width="30" height="28" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <text x="23" y="27" text-anchor="middle" font-size="8.5" fill="var(--c1-ink, #122d47)" font-family="'Lexend','Microsoft YaHei',sans-serif">源</text>
+          <rect x="52" y="6" width="34" height="36" rx="2" fill="var(--c2-tint, #dceee6)" stroke="var(--c2, #1f6f52)" stroke-width="0.9"/>
+          <text x="69" y="20" text-anchor="middle" font-size="8.5" fill="var(--c2-ink, #123528)" font-family="'Lexend','Microsoft YaHei',sans-serif">氢</text>
+          <text x="69" y="32" text-anchor="middle" font-size="8.5" fill="var(--c2-ink, #123528)" font-family="'Lexend','Microsoft YaHei',sans-serif">储</text>
+          <rect x="100" y="12" width="32" height="26" rx="2" fill="var(--c3-tint, #f7e9d4)" stroke="var(--c3, #a8641c)" stroke-width="0.9"/>
+          <text x="116" y="28" text-anchor="middle" font-size="8.5" fill="var(--c3-ink, #4a2c0b)" font-family="'Lexend','Microsoft YaHei',sans-serif">电</text>
+          <rect x="146" y="14" width="30" height="24" rx="2" fill="var(--c4-soft, #f3eefa)" stroke="var(--c4, #6d3e9e)" stroke-width="0.9"/>
+          <text x="161" y="29" text-anchor="middle" font-size="8.5" fill="var(--c4-ink, #2f1a4d)" font-family="'Lexend','Microsoft YaHei',sans-serif">荷</text>
+          <!-- connectors -->
+          <path d="M38 24 H50" stroke="var(--wire-stroke, #475569)" stroke-width="1" fill="none"/>
+          <path d="M48 21 L52 24 L48 27 Z" fill="var(--wire-stroke, #475569)"/>
+          <path d="M86 24 H98" stroke="var(--wire-stroke, #475569)" stroke-width="1" fill="none"/>
+          <path d="M96 21 L100 24 L96 27 Z" fill="var(--wire-stroke, #475569)"/>
+          <path d="M132 24 H144" stroke="var(--wire-stroke, #475569)" stroke-width="1" fill="none"/>
+          <path d="M142 21 L146 24 L142 27 Z" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+
+      <!-- Stage 5 -->
+      <div class="card" data-edit="card">
+        <div class="card-head"><span class="idx c2">5</span>适应度评价</div>
+        <div class="formula f2" data-edit="formula">
+          <i>F</i> = <i>C</i><sub>inv</sub> + <i>C</i><sub>om</sub> + <i>C</i><sub>curt</sub> + <i>λ</i><sub>e</sub> · <i>E</i><sub>slack</sub>
+        </div>
+        <div class="chips">
+          <span class="chip c2" data-edit="badge">投资</span>
+          <span class="chip c2" data-edit="badge">运维</span>
+          <span class="chip c3" data-edit="badge">弃风弃光</span>
+          <span class="chip c4" data-edit="badge">缺电惩罚</span>
+        </div>
+      </div>
+
+      <!-- Stage 6 -->
+      <div class="card" data-edit="card">
+        <div class="card-head"><span class="idx c3">6</span>Metropolis 判据</div>
+        <svg class="mini" data-edit="illustration" viewBox="0 0 188 40" xmlns="http://www.w3.org/2000/svg" width="188" height="40">
+          <!-- acceptance curve -->
+          <line x1="8" y1="34" x2="180" y2="34" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <path d="M10 8 C 50 8, 70 30, 176 33" fill="none" stroke="var(--c3, #a8641c)" stroke-width="1.4"/>
+          <line x1="70" y1="34" x2="70" y2="6" stroke="var(--c3, #a8641c)" stroke-width="0.8" stroke-dasharray="2 2"/>
+          <circle cx="70" cy="22" r="2.6" fill="var(--c3, #a8641c)"/>
+          <text x="76" y="12" font-size="8.5" fill="var(--c3-ink, #4a2c0b)" font-family="'Times New Roman',serif" font-style="italic">exp(−ΔF/T)</text>
+          <text x="150" y="10" font-size="8" fill="var(--ink-muted, #64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">接受概率</text>
+        </svg>
+        <div class="formula f3" data-edit="formula">
+          <i>P</i><sub>acc</sub> = 1 <span class="op">,</span> Δ<i>F</i> ≤ 0 <span class="op">;</span> exp(−Δ<i>F</i>/<i>T</i>) <span class="op">,</span> Δ<i>F</i> &gt; 0
+        </div>
+      </div>
+
+    </div>
+
+    <!-- arrow 2 -> 3 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M3 12 H17" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none"/>
+        <path d="M15 7.5 L21 12 L15 16.5 Z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- ===== COLUMN 3 ===== -->
+    <div class="col">
+
+      <!-- Stage 7 -->
+      <div class="card" data-edit="card">
+        <div class="card-head"><span class="idx c3">7</span>冷却与回温</div>
+        <div class="formula f3" data-edit="formula">
+          <i>T</i><sub>k+1</sub> = <i>α</i> · <i>T</i><sub>k</sub> <span class="op">,</span> <i>α</i> ∈ (0.90, 0.99)
+        </div>
+        <svg class="mini" data-edit="illustration" viewBox="0 0 188 46" xmlns="http://www.w3.org/2000/svg" width="188" height="46">
+          <line x1="8" y1="38" x2="180" y2="38" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <line x1="8" y1="38" x2="8" y2="6" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <!-- temperature decay curve -->
+          <path d="M12 10 C 40 12, 60 20, 90 26 C 120 31, 150 35, 176 37" fill="none" stroke="var(--c3, #a8641c)" stroke-width="1.5"/>
+          <!-- outer cycle markers -->
+          <circle cx="12" cy="10" r="2.2" fill="var(--c3, #a8641c)"/>
+          <circle cx="64" cy="21" r="2.2" fill="var(--c3, #a8641c)"/>
+          <circle cx="118" cy="30" r="2.2" fill="var(--c3, #a8641c)"/>
+          <circle cx="176" cy="37" r="2.2" fill="var(--c3, #a8641c)"/>
+          <text x="140" y="10" font-size="8" fill="var(--ink-muted, #64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">温度 decay</text>
+        </svg>
+      </div>
+
+      <!-- Stage 8 -->
+      <div class="card" data-edit="card">
+        <div class="card-head"><span class="idx c4">8</span>收敛判据</div>
+        <div class="formula" data-edit="formula" style="background:var(--c4-soft,#f3eefa);border-left-color:var(--c4,#6d3e9e);color:var(--c4-ink,#2f1a4d);">
+          <i>T</i><sub>k</sub> &lt; <i>T</i><sub>ε</sub> &nbsp;<span class="op">∧</span>&nbsp; σ<sub><i>F</i></sub><sup>(20)</sup> &lt; 10<sup>−4</sup>
+        </div>
+        <svg class="mini" data-edit="illustration" viewBox="0 0 188 42" xmlns="http://www.w3.org/2000/svg" width="188" height="42">
+          <line x1="8" y1="34" x2="180" y2="34" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <line x1="8" y1="34" x2="8" y2="4" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <!-- convergence staircase -->
+          <polyline points="10,8 30,14 48,12 66,22 86,20 108,28 130,27 152,32 174,33" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.5"/>
+          <line x1="10" y1="31" x2="176" y2="31" stroke="var(--c4, #6d3e9e)" stroke-width="0.9" stroke-dasharray="3 2"/>
+          <text x="128" y="24" font-size="8" fill="var(--c4-ink, #2f1a4d)" font-family="'Lexend','Microsoft YaHei',sans-serif">收敛阈值</text>
+        </svg>
+      </div>
+
+      <!-- Stage 9 -->
+      <div class="card" data-edit="card">
+        <div class="card-head"><span class="idx c4">9</span>最优容量配置输出</div>
+        <div class="chips">
+          <span class="chip" data-edit="badge">光伏 12.4 MW</span>
+          <span class="chip" data-edit="badge">风电 18.0 MW</span>
+          <span class="chip c2" data-edit="badge">电解槽 6.2 MW</span>
+          <span class="chip c2" data-edit="badge">储电 9.5 MWh</span>
+          <span class="chip c4" data-edit="badge">储氢 3200 kg</span>
+        </div>
+        <p class="muted">对应总成本 <i style="font-family:'Times New Roman',serif;">F</i><sup>∗</sup> = 2 486.7 万元 · 消纳率 97.3%</p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ BOTTOM FEEDBACK LOOP ============ -->
+  <div class="bottom-band">
+    <span class="loop-label" data-edit="badge">内层调度收敛</span>
+    <svg class="loop-svg" data-edit="illustration" viewBox="0 0 520 22" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- outer cycle: right to left main loop -->
+      <path d="M500 4 H420 Q 410 4, 410 12 Q 410 18, 400 18 H110 Q 100 18, 100 12 Q 100 4, 90 4 H40"
+            fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-dasharray="5 3"/>
+      <path d="M44 0.5 L34 4 L44 7.5 Z" fill="var(--c1, #1e4e79)"/>
+      <!-- inner cycle small loop -->
+      <path d="M370 18 Q 378 18, 378 12 Q 378 8, 368 8 H220"
+            fill="none" stroke="var(--c2, #1f6f52)" stroke-width="1.2"/>
+      <path d="M226 5.2 L216 8 L226 10.8 Z" fill="var(--c2, #1f6f52)"/>
+      <!-- labels -->
+      <text x="430" y="15" font-size="8.5" fill="var(--c1, #1e4e79)" font-family="'Lexend','Microsoft YaHei',sans-serif">外层邻域更新 · 回退至步骤 3</text>
+      <text x="252" y="20" font-size="8" fill="var(--c2, #1f6f52)" font-family="'Lexend','Microsoft YaHei',sans-serif">内层时序滚动</text>
+    </svg>
+    <span class="loop-label" data-edit="badge">外层迭代步进</span>
+  </div>
+
+</div>
+</body>
+</html>

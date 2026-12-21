@@ -3,16 +3,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { profileResponseToSettings, settingsToBackendProfile } from "../api/adapters";
 import {
+  createModelCardApi,
+  deleteModelCardApi,
   discoverProviderModels,
+  fetchModelCards,
   fetchModelProfile,
   fetchStudioSettings,
+  previewModelProfile,
   saveModelProfile,
   saveStudioSettings,
   testModelConnection,
+  updateModelCardApi,
   type BackendModelProfile,
+  type ModelCardSavePayload,
 } from "../api/client";
 import { DEFAULT_MODEL_SETTINGS, GATE_ROLES, STAGES } from "../data/constants";
-import type { ApiType, ConfirmMode, ConnStatusBadge, EffortLevel, ModelSettings, RouteSlot, StageId } from "../types/studio";
+import type {
+  ApiType,
+  ConfirmMode,
+  ConnStatusBadge,
+  EffortLevel,
+  EffortResolutionInfo,
+  ModelCardItem,
+  ModelSettings,
+  RouteSlot,
+  StageId,
+} from "../types/studio";
 
 function formatProviderError(raw: string, fallback = "请求接口失败"): string {
   const text = String(raw || "").trim();
@@ -63,6 +79,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
   const [defaultContest, setDefaultContest] = useState("mcm");
   const [defaultConfirmMode, setDefaultConfirmMode] = useState<ConfirmMode>("manual");
   const [modelSettings, setModelSettings] = useState<ModelSettings>(DEFAULT_MODEL_SETTINGS);
+  const [modelCards, setModelCards] = useState<ModelCardItem[]>([]);
   const [recommendedUnitEfforts, setRecommendedUnitEfforts] = useState<Record<StageId, EffortLevel>>(
     defaultRecUnitEfforts,
   );
@@ -73,30 +90,47 @@ export function useSettingsState(showToast: (msg: string) => void) {
   const modelSettingsRef = useRef(modelSettings);
   modelSettingsRef.current = modelSettings;
 
-  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const refreshModelCards = useCallback(async () => {
+    try {
+      const res = await fetchModelCards();
+      if (Array.isArray(res?.cards)) setModelCards(res.cards);
+    } catch {
+      /* backend may be offline or not yet restarted with cards endpoint */
+    }
+  }, []);
+
+  const refreshModelProfile = useCallback(async () => {
+    try {
+      const resp = await fetchModelProfile();
+      if (resp?.profile) {
+        backendProfileRef.current = resp.profile;
+        setModelSettings((prev) => profileResponseToSettings(resp, prev));
+        if (resp.recommended_effort_by_unit) {
+          setRecommendedUnitEfforts((prev) => ({
+            ...prev,
+            ...(resp.recommended_effort_by_unit as Partial<Record<StageId, EffortLevel>>),
+          }));
+        }
+        if (resp.recommended_effort_by_role) {
+          setRecommendedRoleEfforts((prev) => ({ ...prev, ...resp.recommended_effort_by_role }));
+        }
+      }
+    } catch {
+      /* retain local settings when unreachable */
+    }
+  }, []);
+
+  const openSettings = useCallback(() => {
+    setSettingsOpen(true);
+    void refreshModelProfile();
+    void refreshModelCards();
+  }, [refreshModelCards, refreshModelProfile]);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
   useEffect(() => {
     let cancelled = false;
-    fetchModelProfile()
-      .then((resp) => {
-        if (!cancelled && resp?.profile) {
-          backendProfileRef.current = resp.profile;
-          setModelSettings((prev) => profileResponseToSettings(resp, prev));
-          if (resp.recommended_effort_by_unit) {
-            setRecommendedUnitEfforts((prev) => ({
-              ...prev,
-              ...(resp.recommended_effort_by_unit as Partial<Record<StageId, EffortLevel>>),
-            }));
-          }
-          if (resp.recommended_effort_by_role) {
-            setRecommendedRoleEfforts((prev) => ({ ...prev, ...resp.recommended_effort_by_role }));
-          }
-        }
-      })
-      .catch(() => {
-        /* retain default local settings when backend profile is unreachable */
-      });
+    void refreshModelProfile();
+    void refreshModelCards();
     fetchStudioSettings()
       .then((resp) => {
         if (cancelled || !resp?.settings) return;
@@ -111,7 +145,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshModelCards, refreshModelProfile]);
 
   const patchSlotState = useCallback(
     (
@@ -143,7 +177,14 @@ export function useSettingsState(showToast: (msg: string) => void) {
   );
 
   const runConnectionTest = useCallback(
-    async (params: { baseUrl: string; apiType: ApiType; modelId: string; apiKey?: string; routeSlot?: RouteSlot }) => {
+    async (params: {
+      baseUrl: string;
+      apiType: ApiType;
+      modelId: string;
+      apiKey?: string;
+      routeSlot?: RouteSlot;
+      cardId?: string;
+    }) => {
       const url = params.baseUrl.trim();
       if (!url) {
         patchSlotState(params.routeSlot, { connStatus: { cls: "badge-yellow", text: "请先填写请求地址" } });
@@ -158,6 +199,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
           modelId: params.modelId.trim() || modelSettingsRef.current.primaryModel,
           apiKey: params.apiKey,
           routeSlot: params.routeSlot,
+          cardId: params.cardId,
         });
         const ms = Math.max(12, Math.round(performance.now() - started));
         if (res.ok) {
@@ -178,7 +220,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
   );
 
   const runFetchModels = useCallback(
-    async (params: { baseUrl: string; apiType: ApiType; apiKey?: string; routeSlot?: RouteSlot }) => {
+    async (params: { baseUrl: string; apiType: ApiType; apiKey?: string; routeSlot?: RouteSlot; cardId?: string }) => {
       const url = params.baseUrl.trim();
       if (!url) {
         patchSlotState(params.routeSlot, {
@@ -195,6 +237,7 @@ export function useSettingsState(showToast: (msg: string) => void) {
           apiType: params.apiType,
           apiKey: params.apiKey,
           routeSlot: params.routeSlot,
+          cardId: params.cardId,
         });
         if (res.ok && res.models.length > 0) {
           const uniq = Array.from(new Set(res.models));
@@ -252,6 +295,80 @@ export function useSettingsState(showToast: (msg: string) => void) {
     showToast("已恢复推荐推理复杂度");
   }, [recommendedRoleEfforts, recommendedUnitEfforts, showToast]);
 
+  const previewDraftEfforts = useCallback(
+    async (
+      draftSettings: ModelSettings,
+    ): Promise<{ effortResolutions: Record<string, EffortResolutionInfo>; supportedLevels: string[] } | null> => {
+      try {
+        const backendPayload = settingsToBackendProfile(draftSettings, backendProfileRef.current);
+        const resp = await previewModelProfile(backendPayload);
+        return {
+          effortResolutions: resp.effort_resolutions || {},
+          supportedLevels: resp.supported_levels || [],
+        };
+      } catch {
+        return null;
+      }
+    },
+    [],
+  );
+
+  const createModelCard = useCallback(
+    async (payload: ModelCardSavePayload): Promise<ModelCardItem | null> => {
+      try {
+        const res = await createModelCardApi(payload);
+        if (Array.isArray(res.cards)) setModelCards(res.cards);
+        showToast(`已保存模型卡片「${res.card.name}」`);
+        return res.card;
+      } catch (err) {
+        const msg = formatProviderError(err instanceof Error ? err.message : "", "保存模型卡片失败");
+        showToast(msg);
+        throw new Error(msg);
+      }
+    },
+    [showToast],
+  );
+
+  const updateModelCard = useCallback(
+    async (cardId: string, payload: ModelCardSavePayload): Promise<ModelCardItem | null> => {
+      try {
+        const res = await updateModelCardApi(cardId, payload);
+        if (Array.isArray(res.cards)) setModelCards(res.cards);
+        if (res.syncedSlots && res.syncedSlots.length > 0) {
+          void refreshModelProfile();
+          showToast(`已更新卡片「${res.card.name}」并同步 ${res.syncedSlots.length} 处路由`);
+        } else {
+          showToast(`已更新模型卡片「${res.card.name}」`);
+        }
+        return res.card;
+      } catch (err) {
+        const msg = formatProviderError(err instanceof Error ? err.message : "", "更新模型卡片失败");
+        showToast(msg);
+        throw new Error(msg);
+      }
+    },
+    [refreshModelProfile, showToast],
+  );
+
+  const removeModelCard = useCallback(
+    async (cardId: string): Promise<boolean> => {
+      try {
+        const res = await deleteModelCardApi(cardId);
+        if (Array.isArray(res.cards)) setModelCards(res.cards);
+        if (res.clearedSlots && res.clearedSlots.length > 0) {
+          void refreshModelProfile();
+        }
+        showToast("已删除该模型卡片");
+        return true;
+      } catch (err) {
+        const msg = formatProviderError(err instanceof Error ? err.message : "", "删除模型卡片失败");
+        showToast(msg);
+        return false;
+      }
+    },
+    [refreshModelProfile, showToast],
+  );
+
   const saveAllSettings = useCallback(
     async (payload: {
       defaultOutputDir: string;
@@ -259,7 +376,8 @@ export function useSettingsState(showToast: (msg: string) => void) {
       defaultConfirmMode: ConfirmMode;
       modelSettings: ModelSettings;
       apiKey?: string;
-      routeApiKeys?: Partial<Record<RouteSlot, string>>;
+      routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
+      extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
     }) => {
       const [studioResult, profileResult] = await Promise.allSettled([
         saveStudioSettings({
@@ -269,7 +387,12 @@ export function useSettingsState(showToast: (msg: string) => void) {
         }),
         (async () => {
           const backendPayload = settingsToBackendProfile(payload.modelSettings, backendProfileRef.current);
-          return saveModelProfile(backendPayload, payload.apiKey, payload.routeApiKeys as Record<string, string> | undefined);
+          return saveModelProfile(
+            backendPayload,
+            payload.apiKey,
+            payload.routeApiKeys as Record<string, string> | undefined,
+            payload.extraSecrets,
+          );
         })(),
       ]);
       if (studioResult.status === "rejected") {
@@ -294,10 +417,11 @@ export function useSettingsState(showToast: (msg: string) => void) {
       } else {
         setModelSettings(payload.modelSettings);
       }
+      void refreshModelCards();
       setSettingsOpen(false);
       showToast("设置已保存");
     },
-    [defaultOutputDir, showToast],
+    [defaultOutputDir, refreshModelCards, showToast],
   );
 
   return useMemo(
@@ -311,6 +435,12 @@ export function useSettingsState(showToast: (msg: string) => void) {
       defaultConfirmMode,
       modelSettings,
       modelSettingsRef,
+      modelCards,
+      refreshModelCards,
+      createModelCard,
+      updateModelCard,
+      removeModelCard,
+      previewDraftEfforts,
       recommendedUnitEfforts,
       recommendedRoleEfforts,
       saveAllSettings,
@@ -321,19 +451,25 @@ export function useSettingsState(showToast: (msg: string) => void) {
     }),
     [
       closeSettings,
+      createModelCard,
       defaultConfirmMode,
       defaultContest,
       defaultOutputDir,
+      modelCards,
       modelSettings,
       openSettings,
+      previewDraftEfforts,
       recommendedRoleEfforts,
       recommendedUnitEfforts,
+      refreshModelCards,
+      removeModelCard,
       resetRecommendedEfforts,
       runConnectionTest,
       runFetchModels,
       saveAllSettings,
       settingsOpen,
       toggleFetchedListOpen,
+      updateModelCard,
     ],
   );
 }

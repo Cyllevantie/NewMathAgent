@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>海上风电场尾流效应耦合与机位布局优化 · PSM 流程</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  .fig {
+    width: 720px;
+    height: 520px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- Header ---------- */
+  .header {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-shrink: 0;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 5px;
+  }
+  .header .title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .header .subtitle {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+    margin-left: auto;
+  }
+
+  /* ---------- Main split body ---------- */
+  .body-grid {
+    display: flex;
+    flex-direction: row;
+    gap: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .side-track {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 0 0 184px;
+    min-width: 0;
+  }
+  .side-track.left {
+    flex: 0 0 198px;
+  }
+  .side-track.right {
+    flex: 0 0 198px;
+  }
+  .arrow-gutter {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    flex: 0 0 38px;
+    min-width: 0;
+    padding: 0 3px;
+  }
+  .track-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 2px 0 1px 0;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+    flex-shrink: 0;
+  }
+
+  /* ---------- Cards ---------- */
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 5px;
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .card.c1 {
+    border-color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .card.c2 {
+    border-color: var(--c2, #0f766e);
+    background: var(--c2-soft, #f0faf8);
+  }
+  .card.c3 {
+    border-color: var(--c3, #b45309);
+    background: var(--c3-soft, #fef9ee);
+  }
+  .card.c4 {
+    border-color: var(--c4, #7c3aed);
+    background: var(--c4-soft, #f7f3fe);
+  }
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 2px 5px;
+    border-radius: 3px;
+    letter-spacing: 0.3px;
+    flex-shrink: 0;
+  }
+  .badge.b1 { background: var(--c1, #1e4e79); color: #ffffff; }
+  .badge.b2 { background: var(--c2, #0f766e); color: #ffffff; }
+  .badge.b3 { background: var(--c3, #b45309); color: #ffffff; }
+  .badge.b4 { background: var(--c4, #7c3aed); color: #ffffff; }
+  .card-title {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+  }
+  .card-body {
+    font-size: 9.8px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.4;
+    flex: 1 1 auto;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .card-body strong {
+    color: var(--ink-primary, #1e293b);
+    font-weight: 600;
+  }
+  .formula-chip {
+    display: inline-block;
+    font-family: 'Times New Roman', Times, serif;
+    font-style: italic;
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+    margin-top: 2px;
+    align-self: flex-start;
+  }
+  .mini-svg {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  /* ---------- Arrow cells ---------- */
+  .arrow-cell {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .arrow-cell svg {
+    display: block;
+    overflow: visible;
+  }
+  .gutter-spacer {
+    flex: 1 1 auto;
+    min-height: 2px;
+  }
+
+  /* ---------- Bottom strip ---------- */
+  .bottom-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 26px;
+    flex-shrink: 0;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 5px;
+  }
+  .loop-badge {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--c4, #7c3aed);
+    background: var(--c4-soft, #f7f3fe);
+    border: 0.9px solid var(--c4, #7c3aed);
+    border-radius: 3px;
+    padding: 2px 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .loop-text {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .loop-text em {
+    font-family: 'Times New Roman', Times, serif;
+    font-style: italic;
+    color: var(--ink-primary, #1e293b);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="header">
+    <span class="title">海上风电场尾流效应耦合与机位布局优化 — PSM 因果验证流程</span>
+    <span class="subtitle">Propensity Score Matching Pipeline</span>
+  </div>
+
+  <!-- ============ MAIN 3-TRACK BODY ============ -->
+  <div class="body-grid">
+
+    <!-- ======== LEFT TRACK ======== -->
+    <div class="side-track left">
+      <div class="track-label">输入 · Input</div>
+
+      <!-- Card 1: Wind field data -->
+      <div class="card c1" data-edit="card">
+        <div class="card-header">
+          <span class="badge b1" data-edit="badge">S1</span>
+          <span class="card-title">风场尾流观测与协变量</span>
+        </div>
+        <div class="card-body">
+          风机阵列 <strong>风速 <i>U</i><sub>i</sub>, 风向 θ<sub>i</sub></strong>, 湍流强度 <i>I</i><sub>t</sub>, 机组间距 <i>d</i><sub>ij</sub>.
+        </div>
+        <svg class="mini-svg" width="168" height="36" viewBox="0 0 168 36" data-edit="illustration">
+          <!-- wind farm layout schematic -->
+          <rect x="1" y="1" width="166" height="34" rx="3" fill="none" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <!-- turbines -->
+          <circle cx="26" cy="18" r="4" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <circle cx="54" cy="10" r="4" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <circle cx="54" cy="26" r="4" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <circle cx="84" cy="18" r="4" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <circle cx="114" cy="10" r="4" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <circle cx="114" cy="26" r="4" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <circle cx="144" cy="18" r="4" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <!-- wake cones -->
+          <path d="M30 16 L44 12 L44 24 L30 20 Z" fill="var(--c1-tint, #dbe8f4)" opacity="0.5"/>
+          <path d="M58 8 L74 14 L74 22 L58 17 Z" fill="var(--c1-tint, #dbe8f4)" opacity="0.5"/>
+          <path d="M88 16 L102 13 L102 23 L88 20 Z" fill="var(--c1-tint, #dbe8f4)" opacity="0.5"/>
+          <!-- wind arrow -->
+          <line x1="6" y1="30" x2="20" y2="30" stroke="var(--wire-stroke, #475569)" stroke-width="0.9" marker-end="url(#windArrow)"/>
+          <defs>
+            <marker id="windArrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
+              <path d="M0 0.8 L4 2.5 L0 4.2 Z" fill="var(--wire-stroke, #475569)"/>
+            </marker>
+          </defs>
+        </svg>
+      </div>
+
+      <!-- Card 2: Treatment definition -->
+      <div class="card c1" data-edit="card">
+        <div class="card-header">
+          <span class="badge b1" data-edit="badge">S2</span>
+          <span class="card-title">处理组与对照组划分</span>
+        </div>
+        <div class="card-body">
+          布局重排为 <strong>处理组 <i>T</i><sub>i</sub>=1</strong>，原始阵列保留为<strong>对照组 <i>T</i><sub>i</sub>=0</strong>。
+        </div>
+        <span class="formula-chip" data-edit="formula">
+          <i>T</i><sub>i</sub> = 𝟙[重排机位 ∈ 优化方案]
+        </span>
+      </div>
+    </div>
+
+    <!-- ======== ARROW GUTTER (LEFT→RIGHT) ======== -->
+    <div class="arrow-gutter">
+      <div class="gutter-spacer"></div>
+      <!-- arrow from S2 to S3 -->
+      <div class="arrow-cell">
+        <svg width="24" height="24" viewBox="0 0 24 24" data-edit="illustration">
+          <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" marker-end="url(#arrR)"/>
+          <defs>
+            <marker id="arrR" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto">
+              <path d="M0 1.2 L5.5 3.5 L0 5.8 Z" fill="var(--wire-stroke, #475569)"/>
+            </marker>
+          </defs>
+        </svg>
+      </div>
+      <div class="gutter-spacer"></div>
+    </div>
+
+    <!-- ======== CENTER TRACK ======== -->
+    <div class="side-track right" style="flex: 1 1 auto;">
+      <div class="track-label">倾向得分匹配 · Propensity Score Matching</div>
+
+      <!-- Card 3: Logit estimation -->
+      <div class="card c2" data-edit="card">
+        <div class="card-header">
+          <span class="badge b2" data-edit="badge">M1</span>
+          <span class="card-title">Logit 倾向得分估计</span>
+        </div>
+        <div class="card-body">
+          以风速、风向、间距等协变量拟合处理概率，获得 <strong>倾向得分 <i>e</i>(<i>x</i><sub>i</sub>)</strong>。
+        </div>
+        <span class="formula-chip" data-edit="formula">
+          <i>e</i>(<i>x</i><sub>i</sub>) = P(<i>T</i><sub>i</sub>=1 | <i>x</i><sub>i</sub>) = [1 + exp(−β<sup>⊤</sup><i>x</i><sub>i</sub>)]<sup>−1</sup>
+        </span>
+        <!-- Mini propensity score density curve -->
+        <svg class="mini-svg" width="260" height="40" viewBox="0 0 260 40" data-edit="illustration">
+          <rect x="1" y="1" width="258" height="38" rx="3" fill="none" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <!-- axes -->
+          <line x1="18" y1="32" x2="240" y2="32" stroke="var(--wire-stroke, #475569)" stroke-width="0.8"/>
+          <line x1="18" y1="32" x2="18" y2="6" stroke="var(--wire-stroke, #475569)" stroke-width="0.8"/>
+          <!-- control group curve (c2 tint) -->
+          <path d="M22 31 Q50 31 70 26 Q90 20 105 14 Q115 8 128 6 Q140 8 150 14 Q165 22 180 28 Q195 31 210 31" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.3" stroke-dasharray="3 2"/>
+          <!-- treated group curve -->
+          <path d="M130 31 Q150 31 165 26 Q180 20 192 13 Q202 8 212 6 Q222 8 230 14 Q238 20 242 26" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3"/>
+          <!-- overlap shading -->
+          <path d="M130 31 Q145 31 155 27 Q165 22 172 16 Q180 10 188 6 L212 6 Q222 8 230 14 Q238 20 242 26 L242 32 L130 32 Z" fill="var(--c2-tint, #ccf0ea)" opacity="0.35"/>
+          <text x="22" y="12" font-size="7" fill="var(--c2, #0f766e)" font-family="Lexend, sans-serif">对照</text>
+          <text x="218" y="12" font-size="7" fill="var(--c1, #1e4e79)" font-family="Lexend, sans-serif">处理</text>
+          <text x="186" y="37" font-size="6.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif" text-anchor="middle">e(xᵢ)</text>
+        </svg>
+      </div>
+
+      <!-- Card 4: Caliper matching -->
+      <div class="card c3" data-edit="card" style="padding: 6px 8px; gap: 3px;">
+        <div class="card-header">
+          <span class="badge b3" data-edit="badge">M2</span>
+          <span class="card-title">卡尺最近邻匹配与平衡性检验</span>
+        </div>
+        <div class="card-body">
+          按 <strong>1:1 无放回</strong> 卡尺匹配 <i>‖e<sub>j</sub>−e<sub>i</sub>‖ ≤ δ</i>；SMD 检验标准化偏差 &lt; 0.1。
+        </div>
+        <svg class="mini-svg" width="260" height="34" viewBox="0 0 260 38" preserveAspectRatio="xMidYMid meet" data-edit="illustration">
+          <rect x="1" y="1" width="258" height="36" rx="3" fill="none" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <!-- love plot style -->
+          <line x1="30" y1="28" x2="230" y2="28" stroke="var(--wire-stroke, #475569)" stroke-width="0.8"/>
+          <!-- threshold line -->
+          <line x1="180" y1="6" x2="180" y2="30" stroke="var(--c3, #b45309)" stroke-width="0.9" stroke-dasharray="2 2"/>
+          <text x="181" y="11" font-size="6.5" fill="var(--c3, #b45309)" font-family="Lexend, sans-serif">SMD=0.1</text>
+          <!-- before matching dots -->
+          <circle cx="95" cy="10" r="2.5" fill="var(--c3, #b45309)" opacity="0.8"/>
+          <circle cx="140" cy="14" r="2.5" fill="var(--c3, #b45309)" opacity="0.8"/>
+          <circle cx="112" cy="18" r="2.5" fill="var(--c3, #b45309)" opacity="0.8"/>
+          <circle cx="160" cy="22" r="2.5" fill="var(--c3, #b45309)" opacity="0.8"/>
+          <!-- after matching dots -->
+          <circle cx="55" cy="10" r="2.5" fill="var(--c2, #0f766e)" opacity="0.8"/>
+          <circle cx="78" cy="14" r="2.5" fill="var(--c2, #0f766e)" opacity="0.8"/>
+          <circle cx="60" cy="18" r="2.5" fill="var(--c2, #0f766e)" opacity="0.8"/>
+          <circle cx="72" cy="22" r="2.5" fill="var(--c2, #0f766e)" opacity="0.8"/>
+          <text x="44" y="37" font-size="6.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif" text-anchor="middle">匹配后</text>
+          <text x="136" y="37" font-size="6.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif" text-anchor="middle">匹配前</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ======== ARROW GUTTER (CENTER→RIGHT) ======== -->
+    <div class="arrow-gutter">
+      <div class="gutter-spacer"></div>
+      <div class="arrow-cell">
+        <svg width="24" height="24" viewBox="0 0 24 24" data-edit="illustration">
+          <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" marker-end="url(#arrR2)"/>
+          <defs>
+            <marker id="arrR2" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto">
+              <path d="M0 1.2 L5.5 3.5 L0 5.8 Z" fill="var(--wire-stroke, #475569)"/>
+            </marker>
+          </defs>
+        </svg>
+      </div>
+      <div class="gutter-spacer"></div>
+    </div>
+
+    <!-- ======== RIGHT TRACK ======== -->
+    <div class="side-track right">
+      <div class="track-label">输出 · Output &amp; 评价</div>
+
+      <!-- Card 5: ATT estimation -->
+      <div class="card c4" data-edit="card">
+        <div class="card-header">
+          <span class="badge b4" data-edit="badge">O1</span>
+          <span class="card-title">ATT 因果效应估计</span>
+        </div>
+        <div class="card-body">
+          匹配样本上计算布局重排的<strong>平均处理效应</strong>，量化尾流耦合增益。
+        </div>
+        <span class="formula-chip" data-edit="formula">
+          ATT = 𝔼[<i>Y</i>(1)−<i>Y</i>(0) | <i>T</i>=1, <i>e</i>(<i>x</i>)]
+        </span>
+      </div>
+
+      <!-- Card 6: Wake-coupled validation -->
+      <div class="card c4" data-edit="card">
+        <div class="card-header">
+          <span class="badge b4" data-edit="badge">O2</span>
+          <span class="card-title">尾流耦合模型交叉验证</span>
+        </div>
+        <div class="card-body">
+          对比 <strong>Jensen / 高斯尾流</strong> 模型的功率预测误差，确认效应稳健。
+        </div>
+        <!-- Validation bar chart -->
+        <svg class="mini-svg" width="168" height="38" viewBox="0 0 168 38" data-edit="illustration">
+          <rect x="1" y="1" width="166" height="36" rx="3" fill="none" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <!-- bars -->
+          <rect x="20" y="22" width="18" height="12" fill="var(--c4, #7c3aed)" opacity="0.85"/>
+          <rect x="46" y="16" width="18" height="18" fill="var(--c4, #7c3aed)" opacity="0.65"/>
+          <rect x="72" y="10" width="18" height="24" fill="var(--c4, #7c3aed)" opacity="0.45"/>
+          <rect x="98" y="19" width="18" height="15" fill="var(--c4, #7c3aed)" opacity="0.65"/>
+          <rect x="124" y="26" width="18" height="8" fill="var(--c4, #7c3aed)" opacity="0.85"/>
+          <!-- baseline -->
+          <line x1="12" y1="34" x2="156" y2="34" stroke="var(--wire-stroke, #475569)" stroke-width="0.8"/>
+          <!-- labels -->
+          <text x="29" y="10" font-size="6.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif" text-anchor="middle">−12%</text>
+          <text x="81" y="10" font-size="6.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif" text-anchor="middle">−8%</text>
+          <text x="133" y="10" font-size="6.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif" text-anchor="middle">−3%</text>
+          <text x="84" y="37" font-size="6" fill="var(--ink-muted, #64748b)" font-family="Lexend, sans-serif" text-anchor="middle">功率误差分布</text>
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ BOTTOM FEEDBACK LOOP ============ -->
+  <div class="bottom-strip">
+    <span class="loop-badge" data-edit="badge">↺ 反馈</span>
+    <span class="loop-text">
+      <strong>迭代回环：</strong>若敏感性分析 <em>Γ &gt; 1.5</em> 或平衡性未达标，则调整卡尺宽度 <em>δ</em> 与协变量集，返回 <strong>M1</strong> 重新估计倾向得分。
+    </span>
+  </div>
+
+</div>
+</body>
+</html>

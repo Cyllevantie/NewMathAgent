@@ -24,6 +24,11 @@ from api.services.provider_credentials import (
     resolve_request_credential,
     validate_profile_routes,
 )
+from api.services.model_cards_service import (
+    hydrate_slot_card_capabilities,
+    read_card_credential_for_request,
+    resolve_slot_cards_for_profile_save,
+)
 from api.services.model_discovery import discover_models
 from api.services.profile_transaction import save_profile_transaction
 from core.contracts.app_paths import AppPaths
@@ -31,7 +36,7 @@ from core.contracts.state_io import CorruptStateFileError
 from core.contracts.schemas import (
     RECOMMENDED_EFFORT_BY_ROLE,
     RECOMMENDED_EFFORT_BY_UNIT,
-    ApiType,
+    CardApiType,
     EffortResolution,
     ModelProfile,
     ProxyConfig,
@@ -45,6 +50,7 @@ from core.runner.profile_router import (
     resolve_model_capabilities,
     resolve_unit_route,
 )
+from core.runner.provider_credentials import effective_slot_provider
 from core.runner.zcode_runner import detect_zcode_runtime
 
 logger = logging.getLogger(__name__)
@@ -57,11 +63,25 @@ class DiscoverModelsRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     provider_base_url: str = Field(alias="baseUrl")
-    api_type: ApiType = Field(default="anthropic-messages", alias="apiType")
+    api_type: CardApiType = Field(default="anthropic-messages", alias="apiType")
     api_key: str = Field(default="", alias="apiKey")
     proxy: ProxyConfig | None = None
     model_id: str = Field(default="", alias="modelId")
     route_slot: str = Field(default="", alias="routeSlot")
+    card_id: str = Field(default="", alias="cardId")
+
+
+class TestImageGenRequest(BaseModel):
+    """Request body for testing an optional micro-illustration (image-gen) API endpoint."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    api_type: str = Field(default="openai-images", alias="apiType")
+    base_url: str = Field(default="", alias="baseUrl")
+    model_id: str = Field(default="", alias="modelId")
+    api_key: str = Field(default="", alias="apiKey")
+    card_id: str = Field(default="", alias="cardId")
+    proxy: ProxyConfig | None = None
 
 
 def _engine_info(paths: AppPaths) -> tuple[EngineMode, str]:
@@ -84,19 +104,36 @@ def _scoped_profile_key(profile: ModelProfile, paths: AppPaths, *, required: boo
 def _build_profile_response(profile: ModelProfile, paths: AppPaths) -> dict[str, Any]:
     provider = profile.provider
     caps = resolve_model_capabilities(
-        provider.model_id, api_type=provider.api_type, base_url=provider.base_url,
+        provider.model_id,
+        api_type=provider.api_type,
+        base_url=provider.base_url,
         builtin_path=paths.builtin_provider_config,
+        supported_levels_override=provider.supported_levels_override,
     )
     efforts = resolve_effort_table(profile, builtin_path=paths.builtin_provider_config)
+    chat_provider = effective_slot_provider(profile, "chat")
+    chat_caps = resolve_model_capabilities(
+        chat_provider.model_id,
+        api_type=chat_provider.api_type,
+        base_url=chat_provider.base_url,
+        builtin_path=paths.builtin_provider_config,
+        supported_levels_override=chat_provider.supported_levels_override,
+    )
     chat_wanted = str(profile.chat_subagent_effort or "medium").strip()
-    chat_eff_raw, chat_mapped, chat_note = pick_reasoning_level(caps.supported_levels, chat_wanted)
+    chat_mapping = {**(getattr(profile, "effort_mapping", None) or {}), **(chat_provider.effort_mapping or {})}
+    chat_eff_raw, chat_mapped, chat_note = pick_reasoning_level(
+        chat_caps.supported_levels,
+        chat_wanted,
+        custom_mapping=chat_mapping,
+        strategy=getattr(profile, "effort_mapping_strategy", "quality_first"),
+    )
     valid_literal = {"disabled", "enabled", "low", "medium", "high", "xhigh", "max"}
     chat_effort = EffortResolution(
         target="chat",
         recommended="medium",
         configured=chat_wanted if chat_wanted in valid_literal else "medium",  # type: ignore[arg-type]
         effective=chat_eff_raw if chat_eff_raw in valid_literal else "medium",  # type: ignore[arg-type]
-        supported_levels=list(caps.supported_levels),
+        supported_levels=list(chat_caps.supported_levels),
         mapped=chat_mapped,
         note=chat_note,
     )
@@ -131,11 +168,39 @@ def _build_profile_response(profile: ModelProfile, paths: AppPaths) -> dict[str,
 
 
 def _request_key(body: DiscoverModelsRequest, profile: ModelProfile, paths: AppPaths) -> str:
+    from lib.utils.env_file import read_env_value
+
     try:
         validate_provider_url(body.provider_base_url)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     try:
+        if not body.api_key.strip() and body.card_id.strip():
+            return read_card_credential_for_request(
+                paths,
+                body.card_id.strip(),
+                body.api_type,
+                body.provider_base_url,
+                "",
+            )
+        slot_raw = str(body.route_slot or "").strip()
+        if slot_raw in ("vision", "visionSecondary", "imageGen"):
+            if body.api_key.strip():
+                return body.api_key.strip()
+            env_name = {
+                "vision": "VISION_API_KEY",
+                "visionSecondary": "VISION_SECONDARY_API_KEY",
+                "imageGen": "IMAGE_GEN_API_KEY",
+            }[slot_raw]
+            stored = read_env_value(env_name, paths.env_file, fallback_environ=False)
+            if stored:
+                return stored
+            if slot_raw == "vision":
+                key, _ = resolve_request_credential(
+                    paths, profile, body.api_type, body.provider_base_url, "", route_slot="primary",
+                )
+                return key
+            raise CredentialScopeError("请先填写该接口的 API Key。")
         key, _ = resolve_request_credential(
             paths, profile, body.api_type, body.provider_base_url, body.api_key, route_slot=body.route_slot,
         )
@@ -158,8 +223,15 @@ def post_discover_models(body: DiscoverModelsRequest, request: Request) -> dict[
     key = _request_key(body, profile, paths)
     proxy = body.proxy or profile.proxy
     try:
+        discovery_api_type = (
+            "openai-chat-completions"
+            if body.api_type == "openai-images"
+            else "google-generative-ai"
+            if body.api_type == "google-gemini-image"
+            else body.api_type
+        )
         return discover_models(
-            base_url=body.provider_base_url, api_type=body.api_type, api_key=key, proxy=proxy,
+            base_url=body.provider_base_url, api_type=discovery_api_type, api_key=key, proxy=proxy,
         ).to_dict()
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -174,8 +246,20 @@ def post_test_model_connection(body: DiscoverModelsRequest, request: Request) ->
         raise HTTPException(status_code=400, detail="请填写模型 ID 后再测试。")
     profile = _load_profile_or_500(paths).model_copy(deep=True)
     key = _request_key(body, profile, paths)
+    if body.api_type in ("openai-images", "google-gemini-image"):
+        from core.figures.illustrate import ImageGenEndpoint, probe_image_gen_connection
+
+        ep = ImageGenEndpoint(
+            api_type=body.api_type,
+            base_url=body.provider_base_url.strip().rstrip("/"),
+            model_id=body.model_id.strip(),
+            api_key=key,
+            timeout_s=45.0,
+            proxy=body.proxy or profile.proxy,
+        )
+        return probe_image_gen_connection(ep)
     profile.provider.base_url = body.provider_base_url
-    profile.provider.api_type = body.api_type
+    profile.provider.api_type = body.api_type  # type: ignore[assignment]
     profile.provider.model_id = body.model_id.strip()
     profile.unit_model_overrides.clear()
     profile.effort_by_unit["U1"] = "low"
@@ -216,6 +300,51 @@ def post_test_model_connection(body: DiscoverModelsRequest, request: Request) ->
     }
 
 
+@router.post("/api/model_config/test_image_gen")
+def post_test_image_gen_connection(body: TestImageGenRequest, request: Request) -> dict[str, Any]:
+    """Verify optional spot-illustration (OpenAI Images / Gemini Image) endpoint end-to-end without persisting secrets."""
+    from core.figures.illustrate import ImageGenEndpoint, probe_image_gen_connection
+    from lib.utils.env_file import read_env_value
+
+    paths = _app_paths(request)
+    profile = _load_profile_or_500(paths)
+    base_url = (body.base_url or profile.image_gen.base_url or "").strip().rstrip("/")
+    model_id = (body.model_id or profile.image_gen.model_id or "").strip()
+    api_type = (body.api_type or profile.image_gen.api_type or "openai-images").strip()
+    if not base_url:
+        raise HTTPException(status_code=400, detail="请先填写图像接口 Base URL。")
+    if not model_id:
+        raise HTTPException(status_code=400, detail="请先填写图像模型 ID。")
+    try:
+        validate_provider_url(base_url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    key = body.api_key.strip()
+    if not key and body.card_id.strip():
+        try:
+            key = read_card_credential_for_request(paths, body.card_id.strip(), api_type, base_url, "")
+        except CredentialScopeError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not key:
+        key = (
+            os.environ.get("IMAGE_GEN_API_KEY", "").strip()
+            or read_env_value("IMAGE_GEN_API_KEY", paths.env_file, fallback_environ=False)
+        )
+    if not key:
+        raise HTTPException(status_code=400, detail="请填写图像接口 API Key（或先保存配置后再测）。")
+
+    ep = ImageGenEndpoint(
+        api_type=api_type,
+        base_url=base_url,
+        model_id=model_id,
+        api_key=key,
+        timeout_s=45.0,
+        proxy=body.proxy or profile.proxy,
+    )
+    return probe_image_gen_connection(ep)
+
+
 @router.get("/api/model_profile")
 def get_model_profile(request: Request) -> dict[str, Any]:
     paths = _app_paths(request)
@@ -224,7 +353,9 @@ def get_model_profile(request: Request) -> dict[str, Any]:
 
 @router.post("/api/model_profile/preview")
 def preview_model_profile(profile: ModelProfile, request: Request) -> dict[str, Any]:
-    return _build_profile_response(profile, _app_paths(request))
+    paths = _app_paths(request)
+    enriched = hydrate_slot_card_capabilities(paths, profile)
+    return _build_profile_response(enriched, paths)
 
 
 @router.post("/api/model_profile")
@@ -233,6 +364,15 @@ def post_model_profile(payload: dict[str, Any], request: Request) -> dict[str, A
     raw = dict(payload)
     api_key = raw.pop("apiKey", raw.pop("api_key", None))
     raw_route_keys = raw.pop("routeApiKeys", raw.pop("route_api_keys", None))
+    extra_secrets: dict[str, str] = {}
+    for req_k, env_k in (
+        ("visionApiKey", "VISION_API_KEY"),
+        ("visionSecondaryApiKey", "VISION_SECONDARY_API_KEY"),
+        ("imageGenApiKey", "IMAGE_GEN_API_KEY"),
+    ):
+        val = raw.pop(req_k, None)
+        if isinstance(val, str) and val.strip():
+            extra_secrets[env_k] = val.strip()
     route_api_keys: dict[str, str] = {}
     if isinstance(raw_route_keys, dict):
         for k, v in raw_route_keys.items():
@@ -249,7 +389,20 @@ def post_model_profile(payload: dict[str, Any], request: Request) -> dict[str, A
 
     supplied = api_key.strip() if isinstance(api_key, str) else ""
     try:
-        save_profile_transaction(paths, profile, supplied, route_api_keys=route_api_keys)
+        supplied, route_api_keys, extra_secrets = resolve_slot_cards_for_profile_save(
+            paths,
+            profile,
+            supplied_primary_key=supplied,
+            route_api_keys=route_api_keys,
+            extra_secrets=extra_secrets,
+        )
+        save_profile_transaction(
+            paths,
+            profile,
+            supplied,
+            route_api_keys=route_api_keys,
+            extra_secrets=extra_secrets,
+        )
     except (CredentialScopeError, ValueError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except OSError as exc:

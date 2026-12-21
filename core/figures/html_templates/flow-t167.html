@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  .fig {
+    width: 720px;
+    height: 429px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+
+  /* --- top titles --- */
+  .titles-row {
+    display: grid;
+    grid-template-columns: 190px 26px 1fr 22px 190px;
+    align-items: center;
+    height: 20px;
+    flex: 0 0 20px;
+  }
+  .col-title {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    color: var(--ink-primary, #1e293b);
+    text-align: center;
+    white-space: nowrap;
+  }
+  .col-title.muted { color: var(--ink-muted, #64748b); font-weight: 500; }
+
+  /* --- main 3-column body --- */
+  .body-row {
+    display: grid;
+    grid-template-columns: 190px 26px 1fr 22px 190px;
+    gap: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .panel {
+    border-radius: 7px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-height: 0;
+  }
+  .panel-left {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+  }
+  .panel-mid {
+    background: var(--c3-soft, #f7f4fb);
+    border: 0.9px solid var(--c3-tint, #e6dcf3);
+  }
+  .panel-right {
+    background: var(--c4-soft, #f5f9f4);
+    border: 0.9px solid var(--c4-tint, #dcebdc);
+  }
+
+  .p-head {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--c1, #1e4e79);
+    padding-bottom: 5px;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+    margin-bottom: 1px;
+    white-space: nowrap;
+  }
+  .panel-right .p-head { color: var(--c4, #2f6b3f); }
+
+  .obj-card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-left: 3px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .obj-card .expr {
+    font-size: 12px;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .obj-card .desc {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  .constraint-card {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px dashed var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .constraint-card .expr {
+    font-size: 12px;
+    color: var(--c1-ink, #122d47);
+  }
+  .constraint-card .desc {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  .note-line {
+    font-size: 10.5px;
+    line-height: 1.55;
+    color: var(--ink-muted, #64748b);
+    padding: 0 2px;
+  }
+
+  /* --- middle method stack --- */
+  .method-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    justify-content: center;
+    height: 100%;
+  }
+  .method-card {
+    background: var(--c3-soft, #f7f4fb);
+    border: 0.9px solid var(--c3-tint, #e6dcf3);
+    border-radius: 5px;
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .method-card.hi {
+    border-color: var(--c2, #1e4e79);
+    border-width: 1.3px;
+    background: var(--c2-soft, #f0f5fa);
+  }
+  .m-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .m-badge {
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--c3-tint, #dbe8f4);
+    color: var(--c3-ink, #122d47);
+  }
+  .method-card.hi .m-badge { background: var(--c2, #1e4e79); color: #fff; }
+  .m-formula {
+    font-size: 11.5px;
+    color: var(--c3-ink, #122d47);
+    font-family: 'Times New Roman', serif;
+    white-space: nowrap;
+  }
+  .m-formula i { font-style: italic; }
+  .m-formula sub { font-size: 8.5px; }
+  .m-desc {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.4;
+  }
+
+  /* --- arrow columns --- */
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* --- right side mini-chart stack --- */
+  .chart-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    height: 100%;
+    justify-content: space-between;
+  }
+  .chart-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .chart-cap {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+  }
+
+  /* --- bottom feedback row --- */
+  .feedback-row {
+    flex: 0 0 22px;
+    display: grid;
+    grid-template-columns: 190px 26px 1fr 22px 190px;
+    align-items: center;
+  }
+  .fb-label {
+    grid-column: 1 / 6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .fb-dash {
+    flex: 1 1 auto;
+    height: 0;
+    border-top: 0.9px dashed var(--c4-tint, #e2e8f0);
+  }
+
+  /* inline formula chips */
+  .chip {
+    display: inline-block;
+    padding: 0 3px;
+    border-radius: 2px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    font-family: 'Times New Roman', serif;
+    font-size: 10.5px;
+  }
+  .chip.green {
+    background: var(--c4-tint, #dcebdc);
+    color: var(--c4-ink, #173a1e);
+  }
+
+  /* semantic palette bindings */
+  .panel-mid .p-head { color: var(--c3, #1e4e79); }
+.panel-mid .method-card.hi .m-title { color: var(--c2-ink, #122d47); }
+.panel-mid .method-card:not(.hi) .m-title { color: var(--c3-ink, #122d47); }
+.panel-mid .method-card:not(.hi) .m-badge { background: var(--c3-tint, #dbe8f4); color: var(--c3-ink, #122d47); }
+.panel-mid .method-card:not(.hi) .m-formula { color: var(--c3-ink, #122d47); }
+.panel-mid .method-card.hi .m-formula { color: var(--c2-ink, #122d47); }
+.panel-right .chart-cap { color: var(--c4-ink, #173a1e); }
+.panel-right .p-head { border-bottom-color: var(--c4-tint, #dcebdc); }
+.panel-left .p-head { border-bottom-color: var(--c1-tint, #dbe8f4); }
+.panel-mid .p-head { border-bottom-color: var(--c3-tint, #e6dcf3); }
+.arrow-col svg path { stroke: var(--c3, #475569); }
+.arrow-col svg marker path { fill: var(--c3, #475569); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ TOP TITLES ============ -->
+  <div class="titles-row">
+    <div class="col-title">原始多目标配置模型</div>
+    <div></div>
+    <div class="col-title muted">多目标 → 单目标 变换</div>
+    <div></div>
+    <div class="col-title">帕累托前沿 &amp; 权重扫描</div>
+  </div>
+
+  <!-- ============ MAIN BODY ============ -->
+  <div class="body-row">
+
+    <!-- ---------- LEFT: original model ---------- -->
+    <div class="panel panel-left" data-edit="card">
+      <div class="p-head">风光氢储一体化 · 目标</div>
+
+      <div class="obj-card" data-edit="card">
+        <div class="expr" data-edit="formula">
+          min <i>f</i><sub>1</sub>(<i>x</i>) = <i>C</i><sub>inv</sub> + <i>C</i><sub>op</sub>
+        </div>
+        <div class="desc">总年化成本 · 元/年</div>
+      </div>
+
+      <div class="obj-card" data-edit="card">
+        <div class="expr" data-edit="formula">
+          min <i>f</i><sub>2</sub>(<i>x</i>) = <i>E</i><sub>cur</sub> + <i>E</i><sub>grid</sub>
+        </div>
+        <div class="desc">弃风弃光 + 网电碳排</div>
+      </div>
+
+      <div class="constraint-card" data-edit="card">
+        <div class="expr" data-edit="formula">
+          <i>x</i> ∈ <i>𝒳</i> :
+          <span class="chip"><i>P</i><sub>pv</sub></span>
+          <span class="chip"><i>P</i><sub>wt</sub></span>
+          <span class="chip"><i>P</i><sub>el</sub></span>
+          <span class="chip"><i>E</i><sub>h2</sub></span>
+        </div>
+        <div class="desc">容量上限 · 功率平衡 · 氢平衡</div>
+      </div>
+
+      <div class="note-line">
+        两目标相互制约：降本需扩容 → 增弃电；减弃电需限容 → 抬高成本。
+      </div>
+    </div>
+
+    <!-- arrow: left -> mid -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <defs>
+          <marker id="ah1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--c3, #475569)"/>
+          </marker>
+        </defs>
+        <path d="M 3 12 L 17 12" stroke="var(--c3, #475569)" stroke-width="1.1" marker-end="url(#ah1)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- MIDDLE: two transformation methods ---------- -->
+    <div class="panel panel-mid" data-edit="card">
+      <div class="p-head" style="color: var(--ink-muted, #64748b);">两种转单目标范式</div>
+
+      <div class="method-stack">
+
+        <!-- weighted sum -->
+        <div class="method-card hi" data-edit="card">
+          <div class="m-title">
+            <span class="m-badge" data-edit="badge">A</span>
+            加权和法 · Weighted Sum
+          </div>
+          <div class="m-formula" data-edit="formula">
+            min &nbsp;<i>w</i><sub>1</sub><i>f</i><sub>1</sub>(<i>x</i>) + <i>w</i><sub>2</sub><i>f</i><sub>2</sub>(<i>x</i>)
+            &nbsp; s.t. &nbsp;<i>w</i><sub>1</sub>+<i>w</i><sub>2</sub>=1
+          </div>
+          <div class="m-desc">
+            <i>w</i> 从 0→1 等步长扫描；凸前沿处切点即为最优配方。
+          </div>
+        </div>
+
+        <!-- epsilon constraint -->
+        <div class="method-card" data-edit="card">
+          <div class="m-title">
+            <span class="m-badge" data-edit="badge">B</span>
+            ε-约束法 · ε-Constraint
+          </div>
+          <div class="m-formula" data-edit="formula">
+            min <i>f</i><sub>1</sub>(<i>x</i>) &nbsp; s.t. &nbsp;
+            <i>f</i><sub>2</sub>(<i>x</i>) ≤ <i>ε</i>
+          </div>
+          <div class="m-desc">
+            <i>ε</i> 逐档放宽 → 可捕获非凸段，补足加权和的盲区。
+          </div>
+        </div>
+
+        <!-- aggregation chip -->
+        <div class="method-card" data-edit="card" style="border-style: dashed; border-color: var(--c2, #2f6b3f);">
+          <div class="m-title" style="color: var(--c2-ink, #173a1e);">
+            <span class="m-badge" data-edit="badge" style="background: var(--c2, #2f6b3f); color:#fff;">⇩</span>
+            求解与前沿拼装
+          </div>
+          <div class="m-desc">
+            逐点求解 MIP / NLP → 合并为完整帕累托前沿 → 选取膝点方案。
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- arrow: mid -> right -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <defs>
+          <marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--c3, #475569)"/>
+          </marker>
+        </defs>
+        <path d="M 3 12 L 17 12" stroke="var(--c3, #475569)" stroke-width="1.1" marker-end="url(#ah2)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- RIGHT: mini charts ---------- -->
+    <div class="panel panel-right" data-edit="card">
+      <div class="p-head">前沿采样与膝点定位</div>
+
+      <div class="chart-stack">
+
+        <!-- mini chart 1: weighted sum tangent -->
+        <div class="chart-box">
+          <svg viewBox="0 0 175 105" width="170" height="92" data-edit="illustration">
+            <!-- grid -->
+            <line x1="22" y1="8" x2="22" y2="88" stroke="var(--c1, #94a3b8)" stroke-width="0.9"/>
+            <line x1="22" y1="88" x2="166" y2="88" stroke="var(--c1, #94a3b8)" stroke-width="0.9"/>
+            <line x1="22" y1="48" x2="166" y2="48" stroke="var(--c4-tint, #e2e8f0)" stroke-width="0.5" stroke-dasharray="2,3"/>
+            <line x1="94" y1="8" x2="94" y2="88" stroke="var(--c4-tint, #e2e8f0)" stroke-width="0.5" stroke-dasharray="2,3"/>
+            <!-- pareto front -->
+            <path d="M 34 16 Q 40 48 58 64 Q 80 80 142 84"
+                  fill="none" stroke="var(--c2, #2f6b3f)" stroke-width="1.5"/>
+            <!-- dashed level set -->
+            <line x1="28" y1="24" x2="118" y2="78"
+                  stroke="var(--c1, #1e4e79)" stroke-width="1" stroke-dasharray="3.5,2.5"/>
+            <!-- tangent point -->
+            <circle cx="62" cy="66" r="4.2" fill="var(--c1, #1e4e79)" stroke="#ffffff" stroke-width="0.7"/>
+            <!-- labels -->
+            <text x="24" y="16" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="Times New Roman, serif" font-style="italic">f₂</text>
+            <text x="160" y="98" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="Times New Roman, serif" font-style="italic">f₁</text>
+            <text x="108" y="40" font-size="7.5" fill="var(--c1, #1e4e79)">等值线 w₁f₁+w₂f₂</text>
+          </svg>
+          <div class="chart-cap">A · 切点 = 给定权重下的最优</div>
+        </div>
+
+        <!-- mini chart 2: epsilon constraint -->
+        <div class="chart-box">
+          <svg viewBox="0 0 175 110" width="170" height="96" data-edit="illustration">
+            <line x1="22" y1="8" x2="22" y2="92" stroke="var(--c1, #94a3b8)" stroke-width="0.9"/>
+            <line x1="22" y1="92" x2="166" y2="92" stroke="var(--c1, #94a3b8)" stroke-width="0.9"/>
+            <!-- pareto front with non-convex dip -->
+            <path d="M 34 18 Q 40 54 56 70 Q 68 82 78 78 Q 96 68 120 80 Q 140 86 154 88"
+                  fill="none" stroke="var(--c2, #2f6b3f)" stroke-width="1.5"/>
+            <!-- epsilon horizontal line -->
+            <line x1="24" y1="52" x2="160" y2="52"
+                  stroke="var(--c3, #64748b)" stroke-width="1" stroke-dasharray="3.5,2.5"/>
+            <!-- feasible arrow -->
+            <path d="M 60 58 L 60 52" stroke="var(--c2, #2f6b3f)" stroke-width="0.9" marker-end="url(#ah3)"/>
+            <defs>
+              <marker id="ah3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">
+                <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="var(--c2, #2f6b3f)"/>
+              </marker>
+            </defs>
+            <!-- intersection point -->
+            <circle cx="48" cy="52" r="4.2" fill="var(--c2, #2f6b3f)" stroke="#ffffff" stroke-width="0.7"/>
+            <!-- labels -->
+            <text x="24" y="16" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="Times New Roman, serif" font-style="italic">f₂</text>
+            <text x="160" y="102" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="Times New Roman, serif" font-style="italic">f₁</text>
+            <text x="130" y="49" font-size="8" fill="var(--c3-ink, #475569)" font-family="Times New Roman, serif">f₂=ε</text>
+            <text x="66" y="44" font-size="7.5" fill="var(--c2, #2f6b3f)">可行域</text>
+          </svg>
+          <div class="chart-cap">B · 水平约束扫出非凸段</div>
+        </div>
+
+        <!-- mini chart 3: assembled front with knee -->
+        <div class="chart-box">
+          <svg viewBox="0 0 175 80" width="170" height="68" data-edit="illustration">
+            <line x1="22" y1="6" x2="22" y2="66" stroke="var(--c1, #94a3b8)" stroke-width="0.9"/>
+            <line x1="22" y1="66" x2="166" y2="66" stroke="var(--c1, #94a3b8)" stroke-width="0.9"/>
+            <!-- full front -->
+            <path d="M 34 12 Q 40 34 56 48 Q 78 62 142 63"
+                  fill="none" stroke="var(--c2, #2f6b3f)" stroke-width="1.6"/>
+            <!-- sampled points -->
+            <circle cx="36" cy="16" r="2.4" fill="var(--c1, #1e4e79)"/>
+            <circle cx="44" cy="32" r="2.4" fill="var(--c1, #1e4e79)"/>
+            <circle cx="56" cy="48" r="2.4" fill="var(--c1, #1e4e79)"/>
+            <circle cx="74" cy="58" r="2.4" fill="var(--c1, #1e4e79)"/>
+            <circle cx="100" cy="62" r="2.4" fill="var(--c1, #1e4e79)"/>
+            <circle cx="130" cy="63" r="2.4" fill="var(--c1, #1e4e79)"/>
+            <!-- knee point highlighted -->
+            <circle cx="56" cy="48" r="5.2" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-dasharray="2.5,1.8"/>
+            <text x="60" y="44" font-size="7.5" fill="var(--c1-ink, #122d47)">膝点</text>
+            <text x="24" y="14" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="Times New Roman, serif" font-style="italic">f₂</text>
+            <text x="160" y="76" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="Times New Roman, serif" font-style="italic">f₁</text>
+          </svg>
+          <div class="chart-cap">A+B 合成为候选容量方案集</div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ BOTTOM FEEDBACK ROW ============ -->
+  <div class="feedback-row">
+    <div class="fb-label">
+      <span class="fb-dash"></span>
+      <span>权重 / ε 步长 ← 由能量管理仿真反馈修正 · 闭环筛选</span>
+      <span class="fb-dash"></span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

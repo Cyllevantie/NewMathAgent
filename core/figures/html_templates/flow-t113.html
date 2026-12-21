@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .fig {
+    width: 720px;
+    height: 344px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+  .zone-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    min-height: 0;
+  }
+  .zone-head {
+    font-size: 11px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.4px;
+    padding-left: 2px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .zone-head::after {
+    content: '';
+    flex: 1;
+    height: 0.9px;
+    background: var(--grid-line, #e2e8f0);
+  }
+  .main-grid {
+    display: grid;
+    grid-template-columns: 132px 22px 168px 22px 160px 22px 160px;
+    align-items: stretch;
+    gap: 0;
+    flex: 1;
+    min-height: 0;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .card-c1 {
+    background: var(--c1-soft, #f0f5fa);
+    border-color: var(--c1, #1e4e79);
+  }
+  .card-c2 {
+    background: var(--c2-soft, #f4f7f0);
+    border-color: var(--c2, #3d6b35);
+  }
+  .card-accent {
+    border-width: 1.6px;
+    border-color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+  }
+  .card-accent2 {
+    border-width: 1.5px;
+    border-color: var(--c3, #8a4b1e);
+    background: var(--c3-soft, #faf3ec);
+  }
+  .card-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .card-title-c3 {
+    color: var(--c3-ink, #5a2e0c);
+  }
+  .card-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+  }
+  .formula-chip {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    padding: 3px 6px;
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+    font-style: italic;
+    display: inline-block;
+    margin-top: 2px;
+    align-self: flex-start;
+  }
+  .formula-chip i {
+    font-family: 'Georgia', 'Times New Roman', serif;
+  }
+  .bottom-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 22px;
+    flex-shrink: 0;
+    padding: 0 2px;
+  }
+  .loop-line {
+    flex: 1;
+    height: 0.9px;
+    background: var(--c3, #8a4b1e);
+    position: relative;
+  }
+  .loop-label {
+    font-size: 10px;
+    color: var(--c3, #8a4b1e);
+    white-space: nowrap;
+    font-style: italic;
+  }
+  .caption {
+    text-align: center;
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+  }
+  .arrow-svg {
+    display: block;
+    flex-shrink: 0;
+  }
+  .mini-chart {
+    display: block;
+    margin: 2px 0;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--c2-tint, #dcebd7);
+    color: var(--c2-ink, #1e3d18);
+    font-weight: 600;
+    align-self: flex-start;
+  }
+  .badge-c1 {
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- Zone headers -->
+  <div style="display:grid; grid-template-columns: 132px 22px 168px 22px 160px 22px 160px; gap:0; flex-shrink:0;">
+    <div class="zone-head">参数域 <i style="font-family:Georgia,serif;font-style:italic;color:var(--c1,#1e4e79);">Θ</i></div>
+    <div></div>
+    <div class="zone-head">正演映射 <i style="font-family:Georgia,serif;font-style:italic;color:var(--c1,#1e4e79);">M</i></div>
+    <div></div>
+    <div class="zone-head">观测残差</div>
+    <div></div>
+    <div class="zone-head">反演估计</div>
+  </div>
+
+  <!-- Main 4-column flow -->
+  <div class="main-grid">
+    <!-- Column 1: Parameters -->
+    <div class="col">
+      <div class="card card-c1" data-edit="card">
+        <div class="card-title">调度参数 <i>θ</i></div>
+        <div class="card-sub">储能 <i>S</i><sub>ESS</sub> · 负荷 <i>L</i><sub>t</sub></div>
+        <div class="card-sub">碳价 <i>π</i><sub>C</sub> · 光伏出力 <i>P</i><sub>PV</sub></div>
+        <div class="formula-chip" data-edit="formula"><i>θ</i> = (<i>k</i><sub>ess</sub>, <i>α</i><sub>l</sub>, <i>β</i><sub>p</sub>)<sup>⊤</sup></div>
+      </div>
+      <div class="card card-accent" data-edit="card">
+        <div class="card-title">迭代更新</div>
+        <div class="card-sub">灵敏度矩阵 <i>J</i><sub>θ</sub> · 步长 <i>γ</i></div>
+        <div class="formula-chip" data-edit="formula"><i>θ</i><sup>(<i>k</i>+1)</sup> = <i>θ</i><sup>(<i>k</i>)</sup> − <i>γ</i> <i>J</i><sub>θ</sub><sup>†</sup> <i>r</i></div>
+      </div>
+    </div>
+
+    <!-- Arrow col 1→2 -->
+    <div class="arrow-col">
+      <svg class="arrow-svg" viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <defs>
+          <marker id="a1" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M 0.8 1.2 L 7 4 L 0.8 6.8 z" fill="var(--c1,#1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="2" y1="12" x2="20" y2="12" stroke="var(--c1,#1e4e79)" stroke-width="1.1" marker-end="url(#a1)"/>
+      </svg>
+    </div>
+
+    <!-- Column 2: Forward model -->
+    <div class="col">
+      <div class="card card-c1" data-edit="card">
+        <div class="card-title">正演：多目标调度</div>
+        <div class="card-sub">经济–低碳–韧性 协同优化</div>
+        <div class="card-sub">时域 <i>t</i> ∈ [1, <i>T</i>]，步长 Δ<i>t</i></div>
+        <div class="formula-chip" data-edit="formula"><i>y</i> = <i>M</i>(<i>θ</i>; <i>t</i>)</div>
+        <svg class="mini-chart" viewBox="0 0 144 26" width="144" height="26" data-edit="illustration">
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--c1,#1e4e79)" stop-opacity="0.85"/>
+              <stop offset="100%" stop-color="var(--c2,#3d6b35)" stop-opacity="0.85"/>
+            </linearGradient>
+          </defs>
+          <line x1="0" y1="22" x2="144" y2="22" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+          <polyline points="0,16 18,13 36,15 54,9 72,11 90,6 108,8 126,4 144,7"
+                    fill="none" stroke="url(#g1)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="0,20 18,19 36,20 54,18 72,19 90,17 108,18 126,16 144,17"
+                    fill="none" stroke="var(--c2,#3d6b35)" stroke-width="1" stroke-dasharray="2.5 2"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Arrow col 2→3 -->
+    <div class="arrow-col">
+      <svg class="arrow-svg" viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <defs>
+          <marker id="a2" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M 0.8 1.2 L 7 4 L 0.8 6.8 z" fill="var(--c1,#1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="2" y1="12" x2="20" y2="12" stroke="var(--c1,#1e4e79)" stroke-width="1.1" marker-end="url(#a2)"/>
+      </svg>
+    </div>
+
+    <!-- Column 3: Observation / Residual -->
+    <div class="col">
+      <div class="card card-accent2" data-edit="card">
+        <div class="card-title card-title-c3">观测与失配</div>
+        <div class="card-sub">实测碳流 <i>d</i><sub>C,t</sub> · 节点电价 <i>d</i><sub>P,t</sub></div>
+        <div class="card-sub">残差 <i>r</i> = <i>d</i> − <i>M</i>(<i>θ</i>)</div>
+        <div class="formula-chip" data-edit="formula">Φ(<i>θ</i>) = ‖<i>W</i>(<i>r</i>)‖<sub>2</sub><sup>2</sup> + <i>λ</i>‖<i>θ</i>‖<sub>1</sub></div>
+        <svg class="mini-chart" viewBox="0 0 136 26" width="136" height="26" data-edit="illustration">
+          <rect x="2"   y="12" width="5" height="10" fill="var(--c3,#8a4b1e)" opacity="0.7"/>
+          <rect x="12"  y="8"  width="5" height="14" fill="var(--c3,#8a4b1e)" opacity="0.8"/>
+          <rect x="22"  y="15" width="5" height="7"  fill="var(--c3,#8a4b1e)" opacity="0.65"/>
+          <rect x="32"  y="5"  width="5" height="17" fill="var(--c3,#8a4b1e)" opacity="0.9"/>
+          <rect x="42"  y="11" width="5" height="11" fill="var(--c3,#8a4b1e)" opacity="0.75"/>
+          <rect x="52"  y="3"  width="5" height="19" fill="var(--c3,#8a4b1e)" opacity="0.95"/>
+          <rect x="62"  y="14" width="5" height="8"  fill="var(--c3,#8a4b1e)" opacity="0.6"/>
+          <rect x="72"  y="7"  width="5" height="15" fill="var(--c3,#8a4b1e)" opacity="0.85"/>
+          <rect x="82"  y="10" width="5" height="12" fill="var(--c3,#8a4b1e)" opacity="0.8"/>
+          <rect x="92"  y="16" width="5" height="6"  fill="var(--c3,#8a4b1e)" opacity="0.55"/>
+          <rect x="102" y="6"  width="5" height="16" fill="var(--c3,#8a4b1e)" opacity="0.88"/>
+          <rect x="112" y="13" width="5" height="9"  fill="var(--c3,#8a4b1e)" opacity="0.72"/>
+          <rect x="122" y="9"  width="5" height="13" fill="var(--c3,#8a4b1e)" opacity="0.78"/>
+          <line x1="0" y1="22" x2="136" y2="22" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Arrow col 3→4 -->
+    <div class="arrow-col">
+      <svg class="arrow-svg" viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <defs>
+          <marker id="a3" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M 0.8 1.2 L 7 4 L 0.8 6.8 z" fill="var(--c3,#8a4b1e)"/>
+          </marker>
+        </defs>
+        <line x1="2" y1="12" x2="20" y2="12" stroke="var(--c3,#8a4b1e)" stroke-width="1.3" marker-end="url(#a3)"/>
+      </svg>
+    </div>
+
+    <!-- Column 4: Inversion estimation -->
+    <div class="col">
+      <div class="card card-accent2" data-edit="card">
+        <div class="card-title card-title-c3">反演求解</div>
+        <div class="card-sub">伴随梯度 ∇<sub>θ</sub>Φ · 信赖域约束</div>
+        <div class="card-sub">后验 <i>p</i>(<i>θ</i>|<i>d</i>) ∝ <i>p</i>(<i>d</i>|<i>θ</i>) <i>p</i>(<i>θ</i>)</div>
+        <svg class="mini-chart" viewBox="0 0 136 26" width="136" height="26" data-edit="illustration">
+          <path d="M 2,24 Q 18,24 28,18 T 52,10 T 80,6 T 110,9 T 134,16"
+                fill="none" stroke="var(--c2,#3d6b35)" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="52" cy="10" r="2.4" fill="var(--c3,#8a4b1e)"/>
+          <line x1="52" y1="10" x2="52" y2="24" stroke="var(--c3,#8a4b1e)" stroke-width="0.7" stroke-dasharray="2 2"/>
+          <line x1="0" y1="24" x2="136" y2="24" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+        </svg>
+        <span class="badge" data-edit="badge">MAP 最优解</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom feedback loop row -->
+  <div class="bottom-row">
+    <svg viewBox="0 0 16 16" width="14" height="14" data-edit="illustration" style="flex-shrink:0;">
+      <defs>
+        <marker id="a4" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="4.5" markerHeight="4.5" orient="auto">
+          <path d="M 0.8 1.2 L 7 4 L 0.8 6.8 z" fill="var(--c3,#8a4b1e)"/>
+        </marker>
+      </defs>
+      <path d="M 2 8 L 14 8" stroke="var(--c3,#8a4b1e)" stroke-width="1.2" marker-end="url(#a4)"/>
+    </svg>
+    <div class="loop-line"></div>
+    <span class="loop-label">反演反馈：<i>θ</i><sup>(<i>k</i>)</sup> → <i>θ</i><sup>(<i>k</i>+1)</sup>，残差 Φ(<i>θ</i>) 收敛判据 ε</span>
+    <div class="loop-line"></div>
+    <svg viewBox="0 0 16 16" width="14" height="14" data-edit="illustration" style="flex-shrink:0; transform: rotate(180deg);">
+      <path d="M 2 8 L 14 8" stroke="var(--c3,#8a4b1e)" stroke-width="1.2" marker-end="url(#a4)"/>
+    </svg>
+  </div>
+
+  <!-- Caption -->
+  <div class="caption">城市综合能源微电网多目标低碳调度：正演（参数→观测）与反演（观测→参数）双向机理框架</div>
+</div>
+</body>
+</html>

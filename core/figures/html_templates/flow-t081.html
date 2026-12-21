@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>城市综合能源微电网 · 联邦学习多目标低碳调度</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+
+    --c2: #0f766e;
+    --c2-tint: #d4ece9;
+    --c2-soft: #eff8f7;
+    --c2-ink: #0a4c46;
+
+    --c3: #b45309;
+    --c3-tint: #f7e4cc;
+    --c3-soft: #fdf5ea;
+    --c3-ink: #7c3906;
+
+    --cmap-grad: linear-gradient(90deg, #1e4e79 0%, #0f766e 55%, #b45309 100%);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  .fig {
+    width: 720px;
+    height: 436px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- Top: cloud / coordination layer ---------- */
+  .layer-top {
+    height: 92px;
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 8px;
+    padding: 8px 10px 6px;
+    background: var(--c1-soft, #f0f5fa);
+    position: relative;
+  }
+
+  .layer-top::before {
+    content: "";
+    position: absolute;
+    left: 10px;
+    top: 0;
+    width: 48px;
+    height: 3px;
+    border-radius: 0 0 2px 2px;
+    background: var(--c1, #1e4e79);
+  }
+
+  .coordination-title {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted, #64748b);
+    font-weight: 500;
+  }
+
+  .top-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 30px 1.45fr 30px 1.05fr;
+    gap: 4px;
+    margin-top: 14px;
+    align-items: stretch;
+  }
+
+  .card {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 5px 8px;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .card-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .card-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 10px;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .badge-c1 { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+  .badge-c2 { background: var(--c2-tint, #d4ece9); color: var(--c2-ink, #0a4c46); }
+  .badge-c3 { background: var(--c3-tint, #f7e4cc); color: var(--c3-ink, #7c3906); }
+
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .arrow-col svg {
+    width: 20px;
+    height: 20px;
+    display: block;
+  }
+
+  /* formula chip */
+  .formula {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 11.5px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border-left: 2px solid var(--c1, #1e4e79);
+    padding: 1.5px 6px;
+    border-radius: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* mini schematic area inside top cards */
+  .mini-svg-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* ---------- Middle: communication band ---------- */
+  .layer-mid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    gap: 8px;
+    height: 74px;
+    align-items: center;
+    position: relative;
+  }
+
+  /* each node panel in mid */
+  .node-panel {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    height: 100%;
+    justify-content: center;
+    min-width: 0;
+    position: relative;
+  }
+
+  .node-panel::after {
+    content: "";
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--c2, #0f766e);
+    opacity: 0.65;
+  }
+
+  .node-name {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .node-metric {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .node-metric i {
+    font-family: Georgia, serif;
+    color: var(--c2-ink, #0a4c46);
+  }
+
+  /* vertical connector strip between top and mid */
+  .connector-row {
+    height: 18px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    gap: 8px;
+    align-items: center;
+    justify-items: center;
+  }
+
+  .connector-row svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+  }
+
+  /* ---------- Bottom: feedback / aggregation loop ---------- */
+  .layer-bottom {
+    flex: 1;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 6px;
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .agg-panel {
+    flex: 1;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--c3-soft, #fdf5ea);
+    padding: 5px 9px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .agg-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  .agg-formula {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 11.5px;
+    color: var(--c3-ink, #7c3906);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .loop-col {
+    width: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .loop-col svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+  }
+
+  /* indicator bar */
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 1px;
+  }
+
+  .bar-track {
+    flex: 1;
+    height: 4px;
+    border-radius: 3px;
+    background: var(--grid-line, #e2e8f0);
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: var(--c2, #0f766e);
+  }
+
+  .bar-label {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .math {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+  }
+
+  .sec-mark {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ TOP LAYER: 云协调层 ============ -->
+  <div class="layer-top" data-edit="card">
+    <div class="coordination-title">FEDERATED COORDINATION · 云协调层</div>
+
+    <div class="top-grid">
+
+      <!-- 全局调度模型 -->
+      <div class="card" data-edit="card" style="background: var(--c1-soft, #f0f5fa); border-color: var(--c1-tint, #dbe8f4);">
+        <div class="card-title">
+          <span class="badge badge-c1" data-edit="badge">全局</span>
+          <span>调度模型 <i class="math">θ</i><sup>(<i>t</i>)</sup></span>
+        </div>
+        <div class="card-sub">跨域共享 · 参数广播</div>
+        <div class="bar-row">
+          <div class="bar-track"><div class="bar-fill" style="width:72%; background: var(--c1, #1e4e79);"></div></div>
+          <span class="bar-label">72%</span>
+        </div>
+      </div>
+
+      <!-- arrow -->
+      <div class="arrow-col">
+        <svg viewBox="0 0 20 20" fill="none" data-edit="illustration">
+          <path d="M3 10 H14" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round"/>
+          <path d="M12 7.2 L16.2 10 L12 12.8" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </svg>
+      </div>
+
+      <!-- 多目标聚合器 -->
+      <div class="card" data-edit="card">
+        <div class="card-title">
+          <span>多目标加权聚合</span>
+          <span class="badge badge-c3" data-edit="badge">Pareto</span>
+        </div>
+        <div class="card-sub">碳排放 · 经济性 · 弃风弃光</div>
+        <div class="formula" data-edit="formula">
+          <i>θ</i><sup>(<i>t</i>+1)</sup> ← ∑<sub><i>i</i></sub> <i>λ<sub>i</sub></i> <i>Δθ<sub>i</sub></i> &nbsp; s.t. <i>λ<sub>i</sub></i> ≥ 0
+        </div>
+        <div class="mini-svg-wrap">
+          <svg viewBox="0 0 120 14" width="120" height="14" data-edit="illustration">
+            <rect x="0" y="4" width="120" height="6" rx="3" fill="var(--grid-line, #e2e8f0)"/>
+            <rect x="0" y="4" width="40" height="6" rx="3" fill="var(--c1, #1e4e79)"/>
+            <rect x="40" y="4" width="42" height="6" fill="var(--c2, #0f766e)"/>
+            <rect x="82" y="4" width="38" height="6" rx="3" fill="var(--c3, #b45309)"/>
+          </svg>
+          <span class="bar-label">碳</span>
+          <span class="bar-label">经</span>
+          <span class="bar-label">风</span>
+        </div>
+      </div>
+
+      <!-- arrow -->
+      <div class="arrow-col">
+        <svg viewBox="0 0 20 20" fill="none" data-edit="illustration">
+          <path d="M3 10 H14" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round"/>
+          <path d="M12 7.2 L16.2 10 L12 12.8" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </svg>
+      </div>
+
+      <!-- 隐私保护 -->
+      <div class="card" data-edit="card" style="border-style: dashed;">
+        <div class="card-title">
+          <span>隐私掩码</span>
+          <span class="badge badge-c2" data-edit="badge">SecAgg</span>
+        </div>
+        <div class="card-sub">梯度加密 · 差分噪声注入</div>
+        <div class="formula" data-edit="formula" style="border-left-color: var(--c2, #0f766e); background: var(--c2-soft, #eff8f7); color: var(--c2-ink, #0a4c46);">
+          <i>θ̃</i> = <i>θ</i> + <i>𝒩</i>(0, <i>σ</i><sup>2</sup><i>I</i>)
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ VERTICAL CONNECTORS ============ -->
+  <div class="connector-row">
+    <svg viewBox="0 0 18 18" fill="none" data-edit="illustration">
+      <path d="M9 2 V13" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-dasharray="2.5 2"/>
+      <path d="M6 11 L9 15 L12 11" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>
+    <svg viewBox="0 0 18 18" fill="none" data-edit="illustration">
+      <path d="M9 2 V13" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-dasharray="2.5 2"/>
+      <path d="M6 11 L9 15 L12 11" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>
+    <svg viewBox="0 0 18 18" fill="none" data-edit="illustration">
+      <path d="M9 2 V13" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-dasharray="2.5 2"/>
+      <path d="M6 11 L9 15 L12 11" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>
+    <svg viewBox="0 0 18 18" fill="none" data-edit="illustration">
+      <path d="M9 2 V13" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-dasharray="2.5 2"/>
+      <path d="M6 11 L9 15 L12 11" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>
+  </div>
+
+  <!-- ============ MIDDLE LAYER: 微电网本地节点 ============ -->
+  <div class="layer-mid">
+
+    <!-- 居民园区微电网 -->
+    <div class="node-panel" data-edit="card" style="border-top: 2.5px solid var(--c1, #1e4e79);">
+      <div class="node-name">居民园区微网</div>
+      <div class="node-metric">
+        <i>P</i><sub>load</sub> = 2.4 MW
+        <span class="badge badge-c1" data-edit="badge" style="margin-left:auto;">本地</span>
+      </div>
+      <div class="node-metric">
+        <i>E</i><sub>CO₂</sub> = 0.42 t
+        <svg viewBox="0 0 40 10" width="40" height="10" data-edit="illustration" style="margin-left:auto;">
+          <path d="M1 8 L10 5 L20 6 L30 2 L39 3" stroke="var(--c1, #1e4e79)" stroke-width="1.2" fill="none"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 商业楼宇微电网 -->
+    <div class="node-panel" data-edit="card" style="border-top: 2.5px solid var(--c2, #0f766e);">
+      <div class="node-name">商业楼宇微网</div>
+      <div class="node-metric">
+        <i>P</i><sub>load</sub> = 3.1 MW
+        <span class="badge badge-c2" data-edit="badge" style="margin-left:auto;">本地</span>
+      </div>
+      <div class="node-metric">
+        <i>E</i><sub>CO₂</sub> = 0.58 t
+        <svg viewBox="0 0 40 10" width="40" height="10" data-edit="illustration" style="margin-left:auto;">
+          <path d="M1 7 L10 6 L20 4 L30 5 L39 2" stroke="var(--c2, #0f766e)" stroke-width="1.2" fill="none"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 工业园区微电网 -->
+    <div class="node-panel" data-edit="card" style="border-top: 2.5px solid var(--c3, #b45309);">
+      <div class="node-name">工业园区微网</div>
+      <div class="node-metric">
+        <i>P</i><sub>load</sub> = 5.8 MW
+        <span class="badge badge-c3" data-edit="badge" style="margin-left:auto;">本地</span>
+      </div>
+      <div class="node-metric">
+        <i>E</i><sub>CO₂</sub> = 1.12 t
+        <svg viewBox="0 0 40 10" width="40" height="10" data-edit="illustration" style="margin-left:auto;">
+          <path d="M1 9 L10 8 L20 7 L30 6 L39 4" stroke="var(--c3, #b45309)" stroke-width="1.2" fill="none"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- 数据中心微电网 -->
+    <div class="node-panel" data-edit="card" style="border-top: 2.5px solid var(--c1, #1e4e79);">
+      <div class="node-name">数据中心微网</div>
+      <div class="node-metric">
+        <i>P</i><sub>load</sub> = 4.2 MW
+        <span class="badge badge-c1" data-edit="badge" style="margin-left:auto;">本地</span>
+      </div>
+      <div class="node-metric">
+        <i>E</i><sub>CO₂</sub> = 0.87 t
+        <svg viewBox="0 0 40 10" width="40" height="10" data-edit="illustration" style="margin-left:auto;">
+          <path d="M1 6 L10 4 L20 5 L30 3 L39 1" stroke="var(--c1, #1e4e79)" stroke-width="1.2" fill="none"/>
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ BOTTOM LAYER: 反馈与更新回路 ============ -->
+  <div class="layer-bottom">
+
+    <div class="agg-panel" data-edit="card">
+      <div class="agg-header">
+        <span class="badge badge-c3" data-edit="badge">聚合</span>
+        <span>全局更新与低碳目标收敛</span>
+      </div>
+      <div class="agg-formula" data-edit="formula">
+        <i>L</i>(<i>θ</i>) = <i>w</i><sub>1</sub><i>L</i><sub>CO₂</sub> + <i>w</i><sub>2</sub><i>L</i><sub>cost</sub> + <i>w</i><sub>3</sub><i>L</i><sub>curt</sub>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">收敛残差</span>
+        <div class="bar-track"><div class="bar-fill" style="width:18%; background: var(--c3, #b45309);"></div></div>
+        <span class="bar-label">0.018</span>
+      </div>
+    </div>
+
+    <div class="loop-col">
+      <svg viewBox="0 0 22 22" fill="none" data-edit="illustration">
+        <path d="M4 14 A 7 7 0 1 0 18 14" stroke="var(--c3, #b45309)" stroke-width="1.2" stroke-linecap="round" fill="none"/>
+        <path d="M15.4 11.2 L18.2 14.6 L14.4 15.4" stroke="var(--c3, #b45309)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+    </div>
+
+    <div class="agg-panel" style="background: var(--c2-soft, #eff8f7); border-style: dashed;" data-edit="card">
+      <div class="agg-header">
+        <span class="badge badge-c2" data-edit="badge">广播</span>
+        <span>模型参数下发至各微网</span>
+      </div>
+      <div class="node-metric">
+        <i>θ</i><sub>global</sub> → { <i>θ</i><sub>1</sub>, <i>θ</i><sub>2</sub>, <i>θ</i><sub>3</sub>, <i>θ</i><sub>4</sub> }
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">迭代轮次</span>
+        <div class="bar-track"><div class="bar-fill" style="width:64%; background: var(--c2, #0f766e);"></div></div>
+        <span class="bar-label">T = 120</span>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+</body>
+</html>

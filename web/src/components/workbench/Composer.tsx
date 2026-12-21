@@ -3,9 +3,34 @@
 import { useEffect, useRef, useState } from "react";
 import { effortShort, fmtTokens, totalTokens } from "../../lib/format";
 import { makeSpring, runSpringJob, stopSpringJob, type SpringJob } from "../../lib/spring";
+import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
+import type { ComposerRegion, ComposerSlot } from "../../types/studio";
 import { DiagramSvg } from "../common/DiagramSvg";
 import { CachePopover, ChatModelPopover, TokenPopover } from "./ComposerPopovers";
+
+const PURE_QA_RE = /^(?:请)?(?:帮我)?(?:解释|说明|分析|告诉我|说说|讲讲|介绍一下|总结一下|看看|这是什么|什么意思|为什么|怎么理解|数据是多少|数值是多少|有哪些数据)/;
+const FIG_EDIT_RE = /(重新生成|重画|重绘|改|换|调整|优化|美化|清爽|简洁|简约|风格|布局|排版|配色|颜色|色板|字体|字号|增大|放大|缩小|突出|删|去|加|增|替换|参考|仿照|做成|画成|变成|虚线|留白|横向|纵向|柱状|折线|热力|散点|棒棒糖|流程图|框架|示意图|结构|标注|图注|标题)/;
+
+function shouldRouteToFigureRegenerate(
+  rawText: string,
+  slots: ComposerSlot[],
+  regions: ComposerRegion[],
+  quotesCount: number,
+  workFigureIds: Set<string>,
+): boolean {
+  if (quotesCount > 0) return false;
+  const hasWorkFigInSlots = slots.some((sl) => sl.items.some((it) => it.kind === "figure" && workFigureIds.has(it.id)));
+  const hasWorkFigInRegions = regions.some((rg) => Boolean(rg.figId && workFigureIds.has(rg.figId)));
+  if (!hasWorkFigInSlots && !hasWorkFigInRegions) return false;
+  if (hasWorkFigInRegions) return true;
+  if (slots.some((sl) => sl.items.some((it) => it.kind === "atlas"))) return true;
+  const clean = rawText.trim();
+  if (!clean) return true;
+  if (FIG_EDIT_RE.test(clean)) return true;
+  if (PURE_QA_RE.test(clean)) return false;
+  return true;
+}
 
 export function Composer() {
   const {
@@ -22,8 +47,10 @@ export function Composer() {
     composerBusy,
     composerStatus,
     sendComposerMessage,
+    clearComposerDraft,
     getChatSubagentConfig,
   } = useStudio();
+  const figStudio = useFigureStudio();
 
   const [text, setText] = useState("");
   const [openPop, setOpenPop] = useState<"model" | "cache" | "token" | null>(null);
@@ -58,6 +85,26 @@ export function Composer() {
   }, [composerStatus.tone]);
 
   const handleSend = () => {
+    const workFigIds = new Set(activeWork.figures.map((f) => f.id));
+    if (
+      !activeWork.isDemo &&
+      hasDraft &&
+      shouldRouteToFigureRegenerate(text, composerSlots, composerRegions, composerQuotes.length, workFigIds)
+    ) {
+      const snapText = text;
+      const snapSlots = composerSlots.map((sl) => ({ ...sl, items: [...sl.items] }));
+      const snapRegions = composerRegions.map((rg) => ({ ...rg }));
+      clearComposerDraft(new Set(snapRegions.map((rg) => rg.pinId).filter(Boolean)));
+      setText("");
+      if (textareaRef.current) textareaRef.current.style.height = "42px";
+      void figStudio.regenerateFromComposer({
+        workId: activeWork.id,
+        text: snapText,
+        slots: snapSlots,
+        regions: snapRegions,
+      });
+      return;
+    }
     if (composerBusy) {
       sendComposerMessage("");
       return;
@@ -345,15 +392,40 @@ export function Composer() {
           </button>
 
           <div className="composer-foot-right">
-            <button
-              ref={cacheBtnRef}
-              type="button"
-              className={"composer-cache-btn" + (activeWork.cache.suspect ? " suspect" : "")}
-              title={`上下文缓存复用 ${activeWork.cache.hitRate}% · 点击查看详情`}
-              onClick={() => setOpenPop((p) => (p === "cache" ? null : "cache"))}
-            >
-              <span>{activeWork.cache.suspect ? "⚠" : "⚡"} {activeWork.cache.hitRate}%</span>
-            </button>
+            {(() => {
+              const redN = activeWork.cache.redAlertCount || 0;
+              const yellowN = activeWork.cache.yellowAlertCount || 0;
+              const toneClass =
+                redN > 0 || activeWork.cache.healthLamp === "red"
+                  ? " is-red"
+                  : yellowN > 0 || activeWork.cache.suspect || activeWork.cache.healthLamp === "yellow"
+                    ? " is-yellow"
+                    : "";
+              const alertSuffix =
+                redN > 0
+                  ? ` · ${redN}红`
+                  : yellowN > 0
+                    ? ` · ${yellowN}黄`
+                    : "";
+              const cacheTitle =
+                redN > 0 || yellowN > 0
+                  ? `上下文缓存复用 ${activeWork.cache.hitRate}%（${redN} 红 / ${yellowN} 黄告警）· 点击查看详情`
+                  : `上下文缓存复用 ${activeWork.cache.hitRate}% · 点击查看详情`;
+              return (
+                <button
+                  ref={cacheBtnRef}
+                  type="button"
+                  className={"composer-cache-btn" + (activeWork.cache.suspect ? " suspect" : "") + toneClass}
+                  title={cacheTitle}
+                  onClick={() => setOpenPop((p) => (p === "cache" ? null : "cache"))}
+                >
+                  <span>
+                    {redN > 0 || yellowN > 0 || activeWork.cache.suspect ? "⚠" : "⚡"} {activeWork.cache.hitRate}%
+                    {alertSuffix && <span className="composer-cache-alerts">{alertSuffix}</span>}
+                  </span>
+                </button>
+              );
+            })()}
             <button
               ref={tokenBtnRef}
               type="button"

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>网球比分状态转移图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 458px;
+    height: 291px;
+    display: grid;
+    grid-template-columns: 11px 67px 67px 8px 68px 8px 67px 8px 68px 7px 68px 11px;
+    grid-template-rows: 10px 43px 37px 37px 37px 36px 38px 43px 10px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Times New Roman", "SimSun", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .state {
+    width: 68px;
+    height: 42px;
+    border: 2.2px solid var(--c1, #1e4e79);
+    border-radius: 50%;
+    background: var(--c1-tint, #e8f0f8);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    justify-self: center;
+    align-self: center;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 13px;
+    white-space: nowrap;
+    letter-spacing: 0.1px;
+    -webkit-text-stroke: 0.18px currentColor;
+  }
+  .state .slot { display: block; }
+
+  /* row / column placement */
+  .r1c4 { grid-area: 2 / 7 / 3 / 8; }
+  .r1c6 { grid-area: 2 / 11 / 3 / 12; }
+  .r2c3 { grid-area: 3 / 5 / 4 / 6; transform: translateY(3px); }
+  .r2c5 { grid-area: 3 / 9 / 4 / 10; transform: translateY(-1px); }
+  .r3c2 { grid-area: 4 / 3 / 5 / 4; transform: translateY(-1px); }
+  .r3c4 { grid-area: 4 / 7 / 5 / 8; transform: translateY(-1px); }
+  .r3c6 { grid-area: 4 / 11 / 5 / 12; transform: translateY(-1px); }
+  .r4c1 { grid-area: 5 / 2 / 6 / 3; transform: translateY(-0.5px); }
+  .r4c3 { grid-area: 5 / 5 / 6 / 6; }
+  .r4c5 { grid-area: 5 / 9 / 6 / 10; }
+  .r5c2 { grid-area: 6 / 3 / 7 / 4; transform: translateY(1px); }
+  .r5c4 { grid-area: 6 / 7 / 7 / 8; transform: translateY(1px); }
+  .r5c6 { grid-area: 6 / 11 / 7 / 12; transform: translateY(1px); }
+  .r6c3 { grid-area: 7 / 5 / 8 / 6; transform: translateY(-3.5px); }
+  .r6c5 { grid-area: 7 / 9 / 8 / 10; transform: translateY(1.5px); }
+  .r7c4 { grid-area: 8 / 7 / 9 / 8; transform: translateY(-1px); }
+  .r7c6 { grid-area: 8 / 11 / 9 / 12; transform: translateY(-1px); }
+
+  /* free edge labels (p / 1-p) */
+  .elabel {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--ink-primary, #1e293b);
+    -webkit-text-stroke: 0.18px currentColor;
+    pointer-events: auto;
+  }
+
+  .wires {
+    position: absolute;
+    left: 0; top: 0;
+    width: 458px; height: 291px;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  /* Live palette slot bindings */
+  .fig svg ellipse[stroke], .fig svg circle[stroke] { stroke: var(--c1, #1e4e79); fill: var(--c1-soft, #f0f5fa); }
+  .fig svg rect[stroke] { stroke: var(--c2, #0f766e); fill: var(--c2-soft, #effaf8); }
+  .fig svg path[stroke], .fig svg line[stroke] { stroke: var(--c2, #0f766e); }
+  .fig svg polygon[fill="#000000"], .fig svg polygon[fill="#000"] { fill: var(--c2, #0f766e); }
+  .fig [class*="r0"], .fig [class*="e0"] { color: var(--c1-ink, #122d47); }
+  .fig [class*="r1"], .fig [class*="e1"] { color: var(--c2-ink, #0a4f4a); }
+  .fig [class*="r2"], .fig [class*="e2"] { color: var(--c3-ink, #7c3a06); }
+
+  /* semantic palette bindings */
+  .fig .state { color: var(--c1-ink, #122d47); }
+.fig .state[data-slot="s02"],
+.fig .state[data-slot="s17"] { border-color: var(--c4, #7c3a06); background: var(--c4-tint, #f8ede4); color: var(--c4-ink, #5a2a04); }
+.fig .state[data-slot="s07"],
+.fig .state[data-slot="s10"],
+.fig .state[data-slot="s13"] { border-color: var(--c3, #0f766e); background: var(--c3-tint, #e6f4f2); color: var(--c3-ink, #0a4f4a); }
+.fig .state[data-slot="s04"],
+.fig .state[data-slot="s06"],
+.fig .state[data-slot="s09"],
+.fig .state[data-slot="s12"],
+.fig .state[data-slot="s15"] { border-color: var(--c2, #2563eb); background: var(--c2-tint, #e8effd); color: var(--c2-ink, #173a8a); }
+.fig .elabel { color: var(--ink-muted, #64748b); }
+.fig svg path[stroke] { stroke: var(--c2, #2563eb); }
+.fig svg marker path { fill: var(--c2, #2563eb); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00131" data-source-fig="fig_00131" data-width="458" data-height="291" data-category="flowchart">
+  <!-- 17 score states -->
+  <div class="state r1c4" data-slot="s01"><span class="slot" spellcheck="false">40 - 0</span></div>
+  <div class="state r1c6" data-slot="s02"><span class="slot" spellcheck="false">win A</span></div>
+  <div class="state r2c3" data-slot="s03"><span class="slot" spellcheck="false">30 - 0</span></div>
+  <div class="state r2c5" data-slot="s04"><span class="slot" spellcheck="false">40 - 15</span></div>
+  <div class="state r3c2" data-slot="s05"><span class="slot" spellcheck="false">15 - 0</span></div>
+  <div class="state r3c4" data-slot="s06"><span class="slot" spellcheck="false">30 - 15</span></div>
+  <div class="state r3c6" data-slot="s07"><span class="slot" spellcheck="false"><span class="ln" style="display:block">40 - 30</span><span class="ln" style="display:block">adv A</span></span></div>
+  <div class="state r4c1" data-slot="s08"><span class="slot" spellcheck="false">0 - 0</span></div>
+  <div class="state r4c3" data-slot="s09"><span class="slot" spellcheck="false">15 - 15</span></div>
+  <div class="state r4c5" data-slot="s10"><span class="slot" spellcheck="false"><span class="ln" style="display:block">30 - 30</span><span class="ln" style="display:block">deuce</span></span></div>
+  <div class="state r5c2" data-slot="s11"><span class="slot" spellcheck="false">0 - 15</span></div>
+  <div class="state r5c4" data-slot="s12"><span class="slot" spellcheck="false">15 - 30</span></div>
+  <div class="state r5c6" data-slot="s13"><span class="slot" spellcheck="false"><span class="ln" style="display:block">30 - 40</span><span class="ln" style="display:block">adv B</span></span></div>
+  <div class="state r6c3" data-slot="s14"><span class="slot" spellcheck="false">0 - 30</span></div>
+  <div class="state r6c5" data-slot="s15"><span class="slot" spellcheck="false">15 - 40</span></div>
+  <div class="state r7c4" data-slot="s16"><span class="slot" spellcheck="false">0 - 40</span></div>
+  <div class="state r7c6" data-slot="s17"><span class="slot" spellcheck="false">lose A</span></div>
+
+  <!-- 29 directed edge labels -->
+  <span class="elabel" data-slot="s18" style="left:73px; top:120px;"><span class="slot" spellcheck="false">p</span></span>
+  <span class="elabel" data-slot="s19" style="left:65.5px; top:169px;"><span class="slot" spellcheck="false">1-p</span></span>
+  <span class="elabel" data-slot="s20" style="left:144px; top:83.5px;"><span class="slot" spellcheck="false">p</span></span>
+  <span class="elabel" data-slot="s21" style="left:156.5px; top:119px;"><span class="slot" spellcheck="false">1-p</span></span>
+  <span class="elabel" data-slot="s22" style="left:218px; top:46px;"><span class="slot" spellcheck="false">p</span></span>
+  <span class="elabel" data-slot="s23" style="left:230.5px; top:83px;"><span class="slot" spellcheck="false">1-p</span></span>
+  <span class="elabel" data-slot="s24" style="left:336px; top:23px;"><span class="slot" spellcheck="false">p</span></span>
+  <span class="elabel" data-slot="s25" style="left:307.5px; top:46px;"><span class="slot" spellcheck="false">1-p</span></span>
+  <span class="elabel" data-slot="s26" style="left:371px; top:45.5px;"><span class="slot" spellcheck="false">p</span></span>
+  <span class="elabel" data-slot="s27" style="left:381.5px; top:82px;"><span class="slot" spellcheck="false">1-p</span></span>
+  <span class="elabel" data-slot="s28" style="left:219px; top:121px;"><span class="slot" spellcheck="false">p</span></span>
+  <span class="elabel" data-slot="s29" style="left:230px; top:158px;"><span class="slot" spellcheck="false">1-p</span></span>
+  <span class="elabel" data-slot="s30" style="left:296px; top:83px;"><span class="slot" spellcheck="false">p</span></span>
+  <span class="elabel" data-slot="s31" style="left:307px; top:121px;"><span class="slot" spellcheck="false">1-p</span></span>
+  <span class="elabel" data-slot="s32" style="left:144px; top:159px;"><span class="slot" spellcheck="false">p</span></span>
+  <span class="elabel" data-slot="s33" style="left:139.5px; top:205px;"><span class="slot" spellcheck="false">1-p</span></span>
+  <span class="elabel" data-slot="s34" style="left:223.5px; top:194px;"><span class="slot" spellcheck="false">p</span></span>
+  <span class="elabel" data-slot="s35" style="left:210.5px; top:246px;"><span class="slot" spellcheck="false">1-p</span></span>
+  <span class="elabel" data-slot="s36" style="left:296px; top:159px;"><span class="slot" spellcheck="false">p</span></span>
+  <span class="elabel" data-slot="s37" style="left:307.5px; top:196px;"><span class="slot" spellcheck="false">1-p</span></span>
+  <span class="elabel" data-slot="s38" style="left:371.5px; top:198px;"><span class="slot" spellcheck="false">p</span></span>
+  <span class="elabel" data-slot="s39" style="left:381px; top:232.5px;"><span class="slot" spellcheck="false">1-p</span></span>
+  <span class="elabel" data-slot="s40" style="left:339.5px; top:270px;"><span class="slot" spellcheck="false">1-p</span></span>
+  <span class="elabel" data-slot="s41" style="left:423.5px; top:71px;"><span class="slot" spellcheck="false">p</span></span>
+  <span class="elabel" data-slot="s42" style="left:361.5px; top:116px;"><span class="slot" spellcheck="false">1-p</span></span>
+  <span class="elabel" data-slot="s43" style="left:419px; top:138px;"><span class="slot" spellcheck="false">p</span></span>
+  <span class="elabel" data-slot="s44" style="left:419px; top:154px;"><span class="slot" spellcheck="false">p</span></span>
+  <span class="elabel" data-slot="s45" style="left:359.5px; top:176px;"><span class="slot" spellcheck="false">1-p</span></span>
+  <span class="elabel" data-slot="s46" style="left:428.5px; top:221px;"><span class="slot" spellcheck="false">1-p</span></span>
+
+  <!-- transition arrows -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 458 291" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="ah" viewBox="0 0 6 6" refX="5.6" refY="3" markerWidth="6" markerHeight="6" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M0 0.4 L5.8 3 L0 5.6 L1.3 3 Z" fill="var(--c2, #2563eb)"/>
+      </marker>
+    </defs>
+    <g fill="none" stroke="var(--c2, #2563eb)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M69 131 L86 119" marker-end="url(#ah)"/>
+      <path d="M68 158 L86 172" marker-end="url(#ah)"/>
+      <path d="M132 96 L159 82" marker-end="url(#ah)"/>
+      <path d="M131 126 L160 132" marker-end="url(#ah)"/>
+      <path d="M209 60 L233 47" marker-end="url(#ah)"/>
+      <path d="M211 91 L233 95" marker-end="url(#ah)"/>
+      <path d="M296 31 L379 31" marker-end="url(#ah)"/>
+      <path d="M283 50 L316 58" marker-end="url(#ah)"/>
+      <path d="M360 56 L386 42" marker-end="url(#ah)"/>
+      <path d="M359 89 L384 99" marker-end="url(#ah)"/>
+      <path d="M204 130 L230 120" marker-end="url(#ah)"/>
+      <path d="M203 163 L232 176" marker-end="url(#ah)"/>
+      <path d="M282 93 L307 82" marker-end="url(#ah)"/>
+      <path d="M286 121 L308 132" marker-end="url(#ah)"/>
+      <path d="M127 167 L157 156" marker-end="url(#ah)"/>
+      <path d="M126 197 L158 209" marker-end="url(#ah)"/>
+      <path d="M206 200 L232 193" marker-end="url(#ah)"/>
+      <path d="M208 232 L236 246" marker-end="url(#ah)"/>
+      <path d="M285 171 L309 159" marker-end="url(#ah)"/>
+      <path d="M283 197 L311 208" marker-end="url(#ah)"/>
+      <path d="M360 203 L384 194" marker-end="url(#ah)"/>
+      <path d="M362 236 L383 250" marker-end="url(#ah)"/>
+      <path d="M296 258 L379 258" marker-end="url(#ah)"/>
+      <path d="M413 87 L413 54" marker-end="url(#ah)"/>
+      <path d="M381 107 C 368 107, 352 108, 344 112 C 340 114.5, 338 117.5, 338 124" marker-end="url(#ah)"/>
+      <path d="M373 145 C 390 145, 403 143, 409 137 C 411.5 134, 413 131, 413 129" marker-end="url(#ah)"/>
+      <path d="M413 162 L 413 158 C 413 152, 409 147, 400 145.5 C 392 144.5, 382 145, 374 145" marker-end="url(#ah)"/>
+      <path d="M338 165 C 338 176, 343 182, 358 183 L 377 183" marker-end="url(#ah)"/>
+      <path d="M413 204 L413 237" marker-end="url(#ah)"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

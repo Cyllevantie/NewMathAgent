@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
+import re
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -77,15 +79,24 @@ _LINE_STYLES: tuple[str, ...] = ("-", "--", "-.", ":", (0, (5, 1.5, 1.5, 1.5)), 
 _MARKERS: tuple[str, ...] = ("o", "s", "^", "D", "v", "P")
 
 
-def select_workspace_palette(seed_key: str | None = None) -> str:
-    """Deterministically choose one harmonious academic palette per workspace/paper."""
-    env_override = str(os.environ.get("NMA_FIG_PALETTE") or "").strip().lower()
-    if env_override in ACADEMIC_PALETTES:
+def select_workspace_palette(seed_key: str | None = None, *, config_dir: Path | None = None) -> str:
+    """Deterministically choose one harmonious academic palette per workspace/paper, honoring user prefs and env."""
+    from core.figures.color_context import resolve_effective_color_context
+
+    env_override = str(os.environ.get("NMA_FIG_PALETTE") or "").strip()
+    if env_override:
+        if env_override.lower() in ACADEMIC_PALETTES:
+            return env_override.lower()
         return env_override
+
+    # Honor workspace FIGURE_PLAN.json / house_style.json or workspace seed (never Atlas UI preview prefs)
+    ctx = resolve_effective_color_context(config_dir=config_dir, respect_env=True, inherit_ui_prefs=False)
+    if ctx.palette_id:
+        return ctx.palette_id
 
     key = (seed_key or "").strip()
     if not key:
-        cwd = Path.cwd().resolve()
+        cwd = Path.cwd()
         work = cwd.parent if cwd.name == "figures" else cwd
         contract = work / "reports" / "TASK_CONTRACT.json"
         if contract.is_file():
@@ -102,14 +113,131 @@ def select_workspace_palette(seed_key: str | None = None) -> str:
     return _CHROMATIC_PALETTE_NAMES[idx]
 
 
-def get_palette(name: str = "slate_teal") -> tuple[str, ...]:
-    """Return one of 29 curated academic palettes by name (supports 'auto')."""
-    cleaned = name.strip().lower()
-    if cleaned == "tab10":
+def get_palette(name: str = "auto", *, config_dir: Path | None = None) -> tuple[str, ...]:
+    """Return a curated academic palette by name (29 built-ins, 232 catalog palettes, custom prefs/env, or 'auto')."""
+    cleaned = str(name or "auto").strip()
+    cleaned_low = cleaned.lower()
+    if cleaned_low == "tab10":
         raise ValueError("Default tab10 palette is disallowed; choose a curated academic palette.")
-    if cleaned == "auto":
-        cleaned = select_workspace_palette()
-    return ACADEMIC_PALETTES.get(cleaned, ACADEMIC_PALETTES["slate_teal"])
+
+    from core.figures.color_context import resolve_effective_color_context
+
+    # If explicitly requesting a built-in ACADEMIC_PALETTES name without custom env override, honor it cleanly.
+    custom_env = str(os.environ.get("NMA_FIG_CUSTOM_COLORS") or "").strip()
+    if cleaned_low in ACADEMIC_PALETTES and not custom_env:
+        alpha_raw = str(os.environ.get("NMA_FIG_PALETTE_ALPHA") or "").strip()
+        if alpha_raw:
+            try:
+                a = float(alpha_raw)
+                if a > 0.0:
+                    from core.figures.palette_engine import mix_hex
+
+                    return tuple(mix_hex(c, "#FFFFFF", min(85.0, a) / 100.0) for c in ACADEMIC_PALETTES[cleaned_low])
+            except ValueError:
+                pass
+        return ACADEMIC_PALETTES[cleaned_low]
+
+    if cleaned_low == "auto":
+        ctx = resolve_effective_color_context(config_dir=config_dir, respect_env=True, inherit_ui_prefs=False)
+        if len(ctx.colors) >= 2:
+            return ctx.colors
+        return ACADEMIC_PALETTES["cobalt_amber"]
+
+    ctx = resolve_effective_color_context(
+        palette_id=cleaned,
+        config_dir=config_dir,
+        respect_env=True,
+        inherit_ui_prefs=False,
+    )
+    if len(ctx.colors) >= 2:
+        return ctx.colors
+    return ACADEMIC_PALETTES["cobalt_amber"]
+
+
+def get_colormap(name: str | None = None, *, config_dir: Path | None = None) -> Any:
+    """Return a Matplotlib LinearSegmentedColormap from the 25 bundled or user-custom scientific colormaps."""
+    from core.figures.color_context import resolve_effective_color_context
+    from core.figures.palette_engine import build_matplotlib_colormap
+
+    ctx = resolve_effective_color_context(
+        cmap_id=str(name).strip() if name else None,
+        config_dir=config_dir,
+        respect_env=True,
+        inherit_ui_prefs=False,
+    )
+    return build_matplotlib_colormap(
+        ctx.cmap_id,
+        custom_stops=list(ctx.cmap_stops) if ctx.cmap_stops else None,
+        config_dir=ctx.config_dir,
+    )
+
+
+def lighten_hex(hex_color: str, amount: float = 0.20) -> str:
+    """Blend a hex color toward white; keep amount <= 0.22 for crisp primary fills and >= 0.65 strictly for background bands."""
+    from core.figures.palette_engine import mix_hex
+
+    clamped = max(0.0, min(0.92, float(amount)))
+    return mix_hex(hex_color, "#FFFFFF", clamped)
+
+
+def make_sequential_cmap(base_hex: str, *, name: str = "nma_derived_seq", light_amount: float = 0.84) -> Any:
+    """Build a harmonious single-hue sequential colormap derived from an active palette color."""
+    from matplotlib.colors import LinearSegmentedColormap
+
+    stops = [lighten_hex(base_hex, light_amount), lighten_hex(base_hex, light_amount * 0.45), base_hex]
+    return LinearSegmentedColormap.from_list(name, stops)
+
+
+def annotate_gap(
+    ax: Axes,
+    p1: float,
+    p2: float,
+    anchor: float,
+    label: str,
+    *,
+    orientation: str = "horizontal",
+    color: str = "#1e293b",
+    fontsize: float = 8.5,
+) -> None:
+    """Draw a clean bidirectional delta arrow with a compact numeric label instead of a prose box."""
+    if orientation == "vertical":
+        xy, xytext = (anchor, p2), (anchor, p1)
+        tx, ty, ha, va = anchor, 0.5 * (p1 + p2), "left", "center"
+    else:
+        xy, xytext = (p2, anchor), (p1, anchor)
+        tx, ty, ha, va = 0.5 * (p1 + p2), anchor, "center", "bottom"
+    ax.annotate(
+        "",
+        xy=xy,
+        xytext=xytext,
+        arrowprops={"arrowstyle": "<->", "color": color, "lw": 1.3},
+        zorder=6,
+    )
+    ax.text(tx, ty, f" {label}", ha=ha, va=va, fontsize=fontsize, fontweight="bold", color=color, zorder=7)
+
+
+def apply_color_roles(
+    palette: str = "auto",
+    *,
+    cmap: str | None = None,
+    alpha_pct: float | None = None,
+    config_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Derive 6 semantic color role tokens (solid/tint/soft/ink) plus colormap for figure styling."""
+    from core.figures.color_context import resolve_effective_color_context
+
+    pal_arg = None if str(palette or "auto").strip().lower() == "auto" else str(palette).strip()
+    custom_colors = list(ACADEMIC_PALETTES[pal_arg.lower()]) if (pal_arg and pal_arg.lower() in ACADEMIC_PALETTES) else None
+    ctx = resolve_effective_color_context(
+        palette_id=pal_arg,
+        custom_colors=custom_colors,
+        alpha_pct=alpha_pct,
+        cmap_id=cmap,
+        config_dir=config_dir,
+        respect_env=True,
+        inherit_ui_prefs=False,
+    )
+    return ctx.tokens
 
 
 def resolve_aspect_fraction(aspect: float, *, nrows: int = 1, ncols: int = 1) -> float:
@@ -122,6 +250,82 @@ def resolve_aspect_fraction(aspect: float, *, nrows: int = 1, ncols: int = 1) ->
     return 0.58
 
 
+def _resolve_contest_placement(
+    width_mm: float | None,
+    contest: str,
+    lang: str,
+) -> tuple[float, str]:
+    cwd = Path.cwd()
+    work = cwd.parent if cwd.name == "figures" else cwd
+    contract = work / "reports" / "TASK_CONTRACT.json"
+    eff_w = width_mm
+    eff_lang = lang
+    if contract.is_file():
+        try:
+            profile = json.loads(contract.read_text(encoding="utf-8-sig")).get("contest_profile", {})
+            eff_w = eff_w or profile.get("page_width_mm")
+            eff_lang = profile.get("lang") or eff_lang
+        except (OSError, ValueError):
+            pass
+    base_mm = float(eff_w) if eff_w else CONTEST_PAGE_WIDTH_MM.get(contest.lower(), 160.0)
+    return base_mm, eff_lang
+
+
+def _configure_academic_rc(
+    colors: Sequence[str],
+    *,
+    lang: str = "zh",
+    dense_grid: bool = False,
+) -> None:
+    serif_fonts = (
+        ["SimSun", "STSong", "Noto Serif SC", "Times New Roman", "STIXGeneral", "DejaVu Serif"]
+        if str(lang).lower().startswith("zh")
+        else ["Times New Roman", "STIXGeneral", "DejaVu Serif"]
+    )
+    sans_fonts = (
+        ["SimHei", "Microsoft YaHei", "Noto Sans CJK SC", "DejaVu Sans"]
+        if str(lang).lower().startswith("zh")
+        else ["DejaVu Sans", "Arial", "Liberation Sans"]
+    )
+    base_sz = 8.6 if dense_grid else 9.0
+    tick_sz = 8.2 if dense_grid else 8.5
+    title_sz = 9.5 if dense_grid else 10.0
+    plt.rcParams.update(
+        {
+            "font.family": "serif",
+            "font.serif": serif_fonts,
+            "font.sans-serif": sans_fonts,
+            "mathtext.fontset": "stix",
+            "axes.unicode_minus": False,
+            "axes.prop_cycle": cycler(color=list(colors)),
+            "font.size": base_sz,
+            "axes.titlesize": title_sz,
+            "axes.labelsize": base_sz,
+            "xtick.labelsize": tick_sz,
+            "ytick.labelsize": tick_sz,
+            "legend.fontsize": tick_sz,
+            "text.color": "#0f172a",
+            "axes.labelcolor": "#0f172a",
+            "xtick.color": "#1e293b",
+            "ytick.color": "#1e293b",
+            "figure.facecolor": "#FFFFFF",
+            "axes.facecolor": "#FFFFFF",
+            "axes.edgecolor": "#1e293b",
+            "axes.linewidth": 0.78,
+            "lines.linewidth": 1.65,
+            "xtick.major.width": 0.72,
+            "ytick.major.width": 0.72,
+            "xtick.major.size": 3.2,
+            "ytick.major.size": 3.2,
+            "xtick.direction": "out",
+            "ytick.direction": "out",
+            "pdf.fonttype": 42,
+            "ps.fonttype": 42,
+            "svg.fonttype": "none",
+        }
+    )
+
+
 def set_paper_placement(
     *,
     width_mm: float | None = None,
@@ -131,23 +335,12 @@ def set_paper_placement(
     nrows: int = 1,
     ncols: int = 1,
     lang: str = "zh",
-    palette: str = "slate_teal",
+    palette: str = "auto",
     sharex: bool = False,
     sharey: bool = False,
 ) -> tuple[Figure, Any]:
-    """Create a Matplotlib figure sized to real printed millimeters so printed fonts remain >= 8.5pt."""
-    cwd = Path.cwd()
-    work = cwd.parent if cwd.name == "figures" else cwd
-    contract = work / "reports" / "TASK_CONTRACT.json"
-    if contract.is_file():
-        try:
-            profile = json.loads(contract.read_text(encoding="utf-8-sig")).get("contest_profile", {})
-            width_mm = width_mm or profile.get("page_width_mm")
-            lang = profile.get("lang") or lang
-        except (OSError, ValueError):
-            pass
-
-    base_mm = float(width_mm) if width_mm else CONTEST_PAGE_WIDTH_MM.get(contest.lower(), 160.0)
+    """Create a Matplotlib figure sized to real printed millimeters so printed fonts remain >= 8.2pt."""
+    base_mm, eff_lang = _resolve_contest_placement(width_mm, contest, lang)
     eff_fraction = (
         resolve_aspect_fraction(aspect, nrows=nrows, ncols=ncols)
         if fraction is None
@@ -159,31 +352,8 @@ def set_paper_placement(
 
     pal_name = select_workspace_palette() if palette.strip().lower() == "auto" else palette
     colors = get_palette(pal_name)
+    _configure_academic_rc(colors, lang=eff_lang, dense_grid=(nrows * ncols >= 4 or ncols >= 3))
 
-    fonts = (
-        ["Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "DejaVu Sans"]
-        if lang == "zh"
-        else ["DejaVu Sans", "Arial", "Liberation Sans"]
-    )
-    plt.rcParams.update(
-        {
-            "font.sans-serif": fonts,
-            "axes.unicode_minus": False,
-            "axes.prop_cycle": cycler(color=list(colors)),
-            "font.size": 9.0,
-            "axes.titlesize": 10.0,
-            "axes.labelsize": 9.0,
-            "xtick.labelsize": 8.5,
-            "ytick.labelsize": 8.5,
-            "legend.fontsize": 8.5,
-            "axes.linewidth": 0.9,
-            "lines.linewidth": 1.6,
-            "xtick.direction": "out",
-            "ytick.direction": "out",
-            "pdf.fonttype": 42,
-            "ps.fonttype": 42,
-        }
-    )
     fig, axes = plt.subplots(
         nrows,
         ncols,
@@ -192,6 +362,123 @@ def set_paper_placement(
         sharey=sharey,
         constrained_layout=True,
     )
+    setattr(fig, "_nma_placed_width_mm", round(placed_mm, 2))
+    setattr(fig, "_nma_palette", pal_name)
+    return fig, axes
+
+
+def _parse_panel_rows(layout: str | tuple[int, int] | Sequence[int]) -> list[int]:
+    """Parse symmetric ('2x2', '2x3') or asymmetric ('1+3', '3+2', '2+1') layout specs into per-row panel counts."""
+    if isinstance(layout, tuple) and len(layout) == 2:
+        r, c = max(1, int(layout[0])), max(1, int(layout[1]))
+        return [c] * r
+    if isinstance(layout, Sequence) and not isinstance(layout, (str, bytes)):
+        rows = [max(1, int(v)) for v in layout if int(v) > 0]
+        return rows or [1]
+    raw = str(layout or "1x2").strip().lower().replace(" ", "")
+    presets: dict[str, list[int]] = {
+        "single": [1],
+        "single_hero": [1],
+        "1-panel": [1],
+        "1": [1],
+        "2-panel": [2],
+        "2": [2],
+        "3-panel": [3],
+        "3": [3],
+        "4-panel": [2, 2],
+        "4": [2, 2],
+        "5-panel": [3, 2],
+        "5": [3, 2],
+        "6-panel": [3, 3],
+        "6": [3, 3],
+    }
+    if raw in presets:
+        return list(presets[raw])
+    if "+" in raw:
+        parts = [int(tok) for tok in raw.split("+") if tok.isdigit() and int(tok) > 0]
+        if parts:
+            return parts
+    m = re.fullmatch(r"(\d+)[x×](\d+)", raw)
+    if m:
+        r, c = max(1, int(m.group(1))), max(1, int(m.group(2)))
+        return [c] * r
+    return [2]
+
+
+def subplot_grid(
+    layout: str | tuple[int, int] | Sequence[int] = "1x2",
+    *,
+    width_mm: float | None = None,
+    contest: str = "cumcm",
+    fraction: float | None = None,
+    aspect: float | None = None,
+    height_ratios: Sequence[float] | None = None,
+    width_ratios: Sequence[float] | None = None,
+    lang: str = "zh",
+    palette: str = "auto",
+    sharex: bool = False,
+    sharey: bool = False,
+) -> tuple[Figure, list[Axes]]:
+    """Create a print-calibrated symmetric or asymmetric 1-6 panel figure (e.g. 'single', '1x2', '1+2', '2x2', '1+3', '3+2', '2x3')."""
+    rows = _parse_panel_rows(layout)
+    nrows = len(rows)
+    max_cols = max(rows)
+    total_panels = sum(rows)
+    is_symmetric = len(set(rows)) == 1
+
+    if aspect is None:
+        if total_panels == 1:
+            eff_aspect = 0.64
+        elif nrows == 1 and max_cols == 2:
+            eff_aspect = 0.46
+        elif nrows == 1 and max_cols >= 3:
+            eff_aspect = 0.39
+        elif nrows == 2 and max_cols <= 2:
+            eff_aspect = 0.76
+        elif nrows == 2:
+            eff_aspect = 0.75
+        else:
+            eff_aspect = min(1.18, 0.34 * nrows)
+    else:
+        eff_aspect = float(aspect)
+
+    default_frac = 0.96 if total_panels <= 2 else 0.98
+    eff_fraction = default_frac if fraction is None else max(0.35, min(0.98, float(fraction)))
+    base_mm, eff_lang = _resolve_contest_placement(width_mm, contest, lang)
+    placed_mm = base_mm * eff_fraction
+    fig_w_in = max(2.6, placed_mm / 25.4)
+    fig_h_in = max(1.8, fig_w_in * eff_aspect)
+
+    pal_name = select_workspace_palette() if palette.strip().lower() == "auto" else palette
+    colors = get_palette(pal_name)
+    _configure_academic_rc(colors, lang=eff_lang, dense_grid=(total_panels >= 4 or max_cols >= 3))
+
+    fig = plt.figure(figsize=(fig_w_in, fig_h_in), constrained_layout=True)
+    grid_cols = math.lcm(*rows)
+    gs_kwargs: dict[str, Any] = {}
+    if height_ratios is not None and len(height_ratios) == nrows:
+        gs_kwargs["height_ratios"] = list(height_ratios)
+    if width_ratios is not None and is_symmetric and len(width_ratios) == max_cols:
+        gs_kwargs["width_ratios"] = list(width_ratios)
+        grid_cols = max_cols
+    gs = fig.add_gridspec(nrows, grid_cols, **gs_kwargs)
+
+    axes: list[Axes] = []
+    first_ax: Axes | None = None
+    for r_idx, count in enumerate(rows):
+        span = grid_cols // count
+        for c_idx in range(count):
+            kw: dict[str, Any] = {}
+            if first_ax is not None:
+                if sharex:
+                    kw["sharex"] = first_ax
+                if sharey:
+                    kw["sharey"] = first_ax
+            ax = fig.add_subplot(gs[r_idx, c_idx * span : (c_idx + 1) * span], **kw)
+            if first_ax is None:
+                first_ax = ax
+            axes.append(ax)
+
     setattr(fig, "_nma_placed_width_mm", round(placed_mm, 2))
     setattr(fig, "_nma_palette", pal_name)
     return fig, axes
@@ -259,15 +546,15 @@ def highlight_method(
     *,
     label: str,
     is_primary: bool = True,
-    palette: str = "slate_teal",
+    palette: str = "auto",
     series_index: int = 0,
     marker: str | None = None,
 ) -> Any:
     """Plot a proposed method curve with emphasis or a baseline curve with grayscale-safe style."""
     colors = get_palette(palette)
     color = colors[0] if is_primary else colors[(series_index + 1) % len(colors)]
-    lw = 2.2 if is_primary else 1.3
-    alpha = 0.98 if is_primary else 0.65
+    lw = 2.2 if is_primary else 1.4
+    alpha = 0.98 if is_primary else 0.82
     ls = "-" if is_primary else _LINE_STYLES[(series_index % (len(_LINE_STYLES) - 1)) + 1]
     zorder = 5 if is_primary else 2
     return ax.plot(x, y, label=label, color=color, linewidth=lw, alpha=alpha, linestyle=ls, marker=marker, zorder=zorder)
@@ -283,7 +570,7 @@ def uncertainty_band(
     label: str = "",
     band_label: str | None = None,
     is_primary: bool = True,
-    palette: str = "slate_teal",
+    palette: str = "auto",
     series_index: int = 0,
     alpha: float = 0.20,
 ) -> Any:
@@ -354,7 +641,6 @@ def auto_extrema(
         fontsize=8.5,
         fontweight="bold",
         color=color,
-        bbox={"boxstyle": "round,pad=0.22", "facecolor": "#ffffff", "edgecolor": color, "alpha": 0.9},
         arrowprops={"arrowstyle": "->", "color": color, "lw": 0.9},
         zorder=7,
     )
@@ -421,16 +707,27 @@ def auto_zoom(
     bounds: tuple[float, float, float, float] = (0.52, 0.45, 0.42, 0.42),
     color: str = "#1f4e79",
 ) -> Axes:
-    """Add an inset zoomed axes highlighting a dense local region."""
-    inset = ax.inset_axes(list(bounds))
+    """Add an inset zoomed axes highlighting a dense local region with white-haloed ticks to prevent curve-over-text."""
+    inset = ax.inset_axes(list(bounds), zorder=6)
+    inset.set_facecolor("#ffffff")
     xa = np.asarray(x, dtype=float)
     ya = np.asarray(y, dtype=float)
     mask = (xa >= x_range[0]) & (xa <= x_range[1])
     inset.plot(xa[mask], ya[mask], color=color, linewidth=1.6)
     inset.set_xlim(x_range[0], x_range[1])
     inset.tick_params(labelsize=8.0)
+    for lbl in (*inset.get_xticklabels(), *inset.get_yticklabels()):
+        lbl.set_bbox({"facecolor": "#ffffff", "edgecolor": "none", "alpha": 0.92, "pad": 0.7})
     inset.grid(True, linestyle="--", linewidth=0.4, alpha=0.35)
-    ax.indicate_inset_zoom(inset, edgecolor="#64748b", alpha=0.65)
+    ind = ax.indicate_inset_zoom(inset, edgecolor="#64748b", alpha=0.65)
+    if isinstance(ind, tuple):
+        for part in ind:
+            if hasattr(part, "set_zorder"):
+                part.set_zorder(2)
+            elif isinstance(part, (list, tuple)):
+                for conn in part:
+                    if hasattr(conn, "set_zorder"):
+                        conn.set_zorder(2)
     return inset
 
 
@@ -563,10 +860,10 @@ def auto_legend(
     loc: str = "auto",
     ncol: int = 1,
     outside_fallback: bool = True,
-    frameon: bool = True,
+    frameon: bool = False,
     fontsize: float = 8.5,
 ) -> Legend | None:
-    """Place a legend using measured data/text/inset occlusion with clean outside fallback."""
+    """Place a frameless publication legend using measured data/text/inset occlusion with clean outside fallback."""
     handles, labels = ax.get_legend_handles_labels()
     if not handles:
         return None
@@ -574,10 +871,14 @@ def auto_legend(
     style_kw: dict[str, Any] = {
         "ncol": ncol,
         "frameon": frameon,
-        "framealpha": 0.90,
+        "framealpha": 0.90 if frameon else 0.0,
         "edgecolor": "#cbd5e1",
         "facecolor": "#ffffff",
         "fontsize": fontsize,
+        "handlelength": 1.7,
+        "labelspacing": 0.28,
+        "handletextpad": 0.36,
+        "borderpad": 0.22,
     }
     preferred = (loc or "auto").strip().lower()
     candidates: list[str] = []
@@ -679,23 +980,29 @@ def label_panels(
     axes: Sequence[Axes] | np.ndarray,
     *,
     labels: Sequence[str] | None = None,
+    panel_titles: Sequence[str] | None = None,
     x: float = -0.10,
     y: float = 1.06,
     fontsize: float = 10.0,
+    pad: float = 4.0,
 ) -> None:
-    """Add crisp bold panel identifiers ('a', 'b', 'c', ...) without distracting boxes or dots."""
+    """Anchor crisp bold left-aligned panel tags ('(a)', '(b)', ...) via set_title so equal-aspect plots never drift."""
+    _ = (x, y)
     flat = list(np.ravel(axes))
-    tags = list(labels) if labels is not None else [chr(ord("a") + i) for i in range(len(flat))]
-    for ax, tag in zip(flat, tags):
-        ax.text(
-            x,
-            y,
-            tag,
-            transform=ax.transAxes,
+    if labels is not None:
+        raw_tags = list(labels)
+    else:
+        raw_tags = [f"({chr(ord('a') + i)})" for i in range(len(flat))]
+    titles = list(panel_titles) if panel_titles is not None else []
+    for idx, (ax, tag) in enumerate(zip(flat, raw_tags)):
+        norm_tag = f"({tag})" if len(tag) == 1 and tag.isalpha() else str(tag)
+        suffix = f" {titles[idx].strip()}" if idx < len(titles) and str(titles[idx]).strip() else ""
+        ax.set_title(
+            f"{norm_tag}{suffix}",
+            loc="left",
+            pad=pad,
             fontsize=fontsize,
             fontweight="bold",
-            va="bottom",
-            ha="left",
             color="#0f172a",
         )
 
@@ -706,7 +1013,7 @@ def bar_compare(
     series: Mapping[str, Sequence[float]],
     *,
     errors: Mapping[str, Sequence[float]] | None = None,
-    palette: str = "slate_teal",
+    palette: str = "auto",
     show_values: bool = False,
     fmt: str = "{:.2g}",
 ) -> Axes:
@@ -727,14 +1034,17 @@ def bar_compare(
         all_vals.extend(vals.tolist())
         if err is not None:
             all_vals.extend((vals + err).tolist())
+        primary_col = colors[idx % len(colors)]
         bars = ax.bar(
             x + offsets[idx],
             vals,
             width=width * 0.92,
             yerr=err,
             capsize=3 if err is not None else 0,
-            color=colors[idx % len(colors)],
-            alpha=0.90,
+            color=lighten_hex(primary_col, 0.14),
+            edgecolor=primary_col,
+            linewidth=1.0,
+            alpha=0.96,
             label=name,
             zorder=3,
         )
@@ -767,7 +1077,7 @@ def forest_plot(
     ref_value: float = 1.0,
     show_values: bool = True,
     value_header: str = "Estimate [95% CI]",
-    palette: str = "slate_teal",
+    palette: str = "auto",
 ) -> Axes:
     """Draw a publication forest plot with aligned numeric confidence intervals on the right."""
     declutter_axes(ax, grid_axis="x")
@@ -820,7 +1130,7 @@ def distribution_plot(
     *,
     labels: Sequence[str] | None = None,
     kind: str = "raincloud",
-    palette: str = "slate_teal",
+    palette: str = "auto",
     show_points: bool = True,
 ) -> Axes:
     """Draw a clean raincloud (half-violin + slim box + jittered points) or box distribution comparison."""
@@ -839,7 +1149,7 @@ def distribution_plot(
             verts[:, 0] = np.clip(verts[:, 0], center, center + 0.35)
             body.set_facecolor(colors[idx % len(colors)])
             body.set_edgecolor(colors[idx % len(colors)])
-            body.set_alpha(0.32)
+            body.set_alpha(0.38)
             body.set_zorder(2)
 
     bp = ax.boxplot(
@@ -854,7 +1164,7 @@ def distribution_plot(
     )
     for idx, box in enumerate(bp["boxes"]):
         box.set_facecolor(colors[idx % len(colors)])
-        box.set_alpha(0.65)
+        box.set_alpha(0.82)
         box.set_edgecolor("#334155")
 
     if show_points:
@@ -865,7 +1175,7 @@ def distribution_plot(
                 positions[idx] + jitter,
                 sample,
                 s=10,
-                alpha=0.45,
+                alpha=0.58,
                 color=colors[idx % len(colors)],
                 edgecolors="none",
                 zorder=4,
@@ -882,7 +1192,7 @@ def residual_diagnostic(
     fitted: Sequence[float] | None = None,
     contest: str = "cumcm",
     lang: str = "zh",
-    palette: str = "slate_teal",
+    palette: str = "auto",
 ) -> tuple[Figure, tuple[Axes, Axes]]:
     """Build a 1x2 residual diagnostic figure (sequence/vs-fitted + lag ACF with 95% bounds)."""
     fig, (ax1, ax2) = set_paper_placement(contest=contest, aspect=0.46, ncols=2, lang=lang, palette=palette)
@@ -919,6 +1229,201 @@ def residual_diagnostic(
 
     label_panels((ax1, ax2))
     return fig, (ax1, ax2)
+
+
+def contour_field(
+    ax: Axes,
+    X: np.ndarray,
+    Y: np.ndarray,
+    Z: np.ndarray,
+    *,
+    cmap: Any = None,
+    levels: int = 44,
+    line_levels: int | Sequence[float] = 7,
+    clabel: bool = True,
+    clabel_fmt: str = "%.2g",
+    colorbar: bool = True,
+    colorbar_label: str | None = "",
+    vmin: float | None = None,
+    vmax: float | None = None,
+    norm: Any = None,
+) -> Any:
+    """Render an anti-washout 2D contour field with luminance-adaptive clabels and clean rounded colorbar ticks."""
+    from matplotlib.ticker import MaxNLocator
+
+    eff_cmap = cmap if cmap is not None else get_colormap("parula")
+    cmap_obj = plt.get_cmap(eff_cmap) if isinstance(eff_cmap, str) else eff_cmap
+    z_arr = np.asarray(Z, dtype=float)
+    finite = z_arr[np.isfinite(z_arr)]
+    z_lo = float(finite.min()) if (vmin is None and finite.size) else float(vmin or 0.0)
+    z_hi = float(finite.max()) if (vmax is None and finite.size) else float(vmax or 1.0)
+    if z_hi <= z_lo:
+        z_hi = z_lo + 1e-6
+
+    n_fill = max(36, int(levels))
+    fill_levels = np.linspace(z_lo, z_hi, n_fill)
+    cf = ax.contourf(X, Y, z_arr, levels=fill_levels, cmap=cmap_obj, norm=norm, extend="neither")
+
+    if isinstance(line_levels, int) and line_levels >= 2:
+        iso_vals = list(np.linspace(z_lo, z_hi, line_levels + 2)[1:-1])
+    elif isinstance(line_levels, Sequence):
+        iso_vals = list(line_levels)
+    else:
+        iso_vals = []
+
+    if len(iso_vals) > 0:
+        span = max(1e-9, z_hi - z_lo)
+        level_colors: list[str] = []
+        for lv in iso_vals:
+            t_norm = float(norm(lv)) if norm is not None else max(0.0, min(1.0, (float(lv) - z_lo) / span))
+            rgba = cmap_obj(max(0.0, min(1.0, t_norm)))
+            lum = 0.299 * rgba[0] + 0.587 * rgba[1] + 0.114 * rgba[2]
+            level_colors.append("#ffffff" if lum < 0.45 else "#0f172a")
+        cs = ax.contour(X, Y, z_arr, levels=iso_vals, colors=level_colors, linewidths=0.65, alpha=0.80)
+        if clabel:
+            texts = ax.clabel(cs, inline=True, inline_spacing=6, fontsize=8.0, fmt=clabel_fmt, colors=level_colors)
+            for txt in texts or ():
+                txt.set_clip_on(True)
+
+    ax.spines["top"].set_visible(True)
+    ax.spines["right"].set_visible(True)
+    ax.tick_params(direction="out", top=False, right=False)
+    if colorbar and colorbar_label is not None:
+        cbar = ax.figure.colorbar(cf, ax=ax, pad=0.025, fraction=0.046)
+        cbar.locator = MaxNLocator(nbins=5)
+        cbar.update_ticks()
+        cbar.outline.set_linewidth(0.7)
+        cbar.ax.tick_params(labelsize=8.2, width=0.7)
+        if colorbar_label:
+            cbar.set_label(colorbar_label, fontsize=8.6)
+    return cf
+
+
+def shared_colorbar(
+    fig: Figure,
+    mappable: Any,
+    axes: Sequence[Axes] | np.ndarray,
+    *,
+    label: str = "",
+    orientation: str = "vertical",
+    pad: float = 0.02,
+    fraction: float = 0.032,
+    nbins: int = 5,
+) -> Any:
+    """Attach ONE shared publication colorbar across multiple panels sharing the same physical quantity and scale."""
+    from matplotlib.ticker import MaxNLocator
+
+    ax_list = list(np.ravel(axes)) if isinstance(axes, (np.ndarray, list, tuple)) else [axes]
+    cbar = fig.colorbar(mappable, ax=ax_list, orientation=orientation, pad=pad, fraction=fraction)
+    cbar.locator = MaxNLocator(nbins=nbins)
+    cbar.update_ticks()
+    cbar.outline.set_linewidth(0.7)
+    cbar.ax.tick_params(labelsize=8.2, width=0.7)
+    if label:
+        cbar.set_label(label, fontsize=8.6)
+    return cbar
+
+
+def tornado_sensitivity(
+    ax: Axes,
+    labels: Sequence[str],
+    low_deltas: Sequence[float],
+    high_deltas: Sequence[float],
+    *,
+    low_label: str = "下调扰动",
+    high_label: str = "上调扰动",
+    baseline_note: str = "",
+    unit: str = "",
+    fmt: str = "{:+.2f}",
+    sort_by_span: bool = True,
+    palette: str = "auto",
+) -> Axes:
+    """Draw a publication-grade bidirectional tornado sensitivity chart with sorted impact spans and direct value labels."""
+    declutter_axes(ax, grid_axis="x")
+    colors = get_palette(palette)
+    col_low = colors[0]
+    col_high = colors[1] if len(colors) > 1 else "#D97706"
+
+    items = list(zip(labels, low_deltas, high_deltas))
+    if sort_by_span:
+        items.sort(key=lambda r: abs(float(r[1])) + abs(float(r[2])), reverse=True)
+
+    n = len(items)
+    if n == 0:
+        return ax
+    y = np.arange(n, dtype=float)
+    lbls = [str(it[0]) for it in items]
+    lo = np.asarray([float(it[1]) for it in items], dtype=float)
+    hi = np.asarray([float(it[2]) for it in items], dtype=float)
+    bar_h = min(0.56, max(0.34, 2.4 / max(n, 3)))
+
+    ax.axvline(0.0, color="#1e293b", linewidth=0.95, zorder=3)
+    ax.barh(
+        y,
+        lo,
+        height=bar_h,
+        color=lighten_hex(col_low, 0.12),
+        edgecolor=col_low,
+        linewidth=0.95,
+        label=low_label,
+        zorder=4,
+    )
+    ax.barh(
+        y,
+        hi,
+        height=bar_h,
+        color=lighten_hex(col_high, 0.12),
+        edgecolor=col_high,
+        linewidth=0.95,
+        label=high_label,
+        zorder=4,
+    )
+
+    all_vals = np.concatenate([lo, hi, np.array([0.0])])
+    x_min = float(np.nanmin(all_vals))
+    x_max = float(np.nanmax(all_vals))
+    span = max(1e-6, x_max - x_min)
+    pad_l = max(0.24 * span, 0.18 * max(abs(x_min), abs(x_max), 1e-3))
+    pad_r = max(0.24 * span, 0.18 * max(abs(x_min), abs(x_max), 1e-3))
+    ax.set_xlim(x_min - pad_l, x_max + pad_r)
+
+    offset_x = 0.025 * span
+    suffix = f" {unit.strip()}" if unit.strip() else ""
+    for yi, lv, hv in zip(y, lo, hi):
+        for v in (lv, hv):
+            if not np.isfinite(v) or abs(v) < 1e-12:
+                continue
+            ha = "left" if v >= 0 else "right"
+            tx = v + offset_x if v >= 0 else v - offset_x
+            ax.text(
+                tx,
+                yi,
+                f"{fmt.format(v)}{suffix}",
+                va="center",
+                ha=ha,
+                fontsize=8.2,
+                color="#0f172a",
+                zorder=6,
+            )
+
+    ax.set_yticks(y)
+    ax.set_yticklabels(lbls)
+    ax.invert_yaxis()
+    ax.set_ylim(n - 0.45, -0.55)
+    if baseline_note.strip():
+        ax.text(
+            0.98,
+            0.04,
+            baseline_note.strip(),
+            transform=ax.transAxes,
+            ha="right",
+            va="bottom",
+            fontsize=8.2,
+            color="#334155",
+            bbox={"boxstyle": "round,pad=0.22", "facecolor": "#ffffff", "edgecolor": "#cbd5e1", "alpha": 0.92},
+            zorder=7,
+        )
+    return ax
 
 
 def vector_heatmap(
@@ -966,14 +1471,28 @@ def save_academic_figure(
     out_pdf: Path | str,
     *,
     out_png: Path | str | None = None,
+    out_svg: Path | str | None = None,
+    emit_svg: bool = True,
     dpi: int = 220,
     placed_width_mm: float | None = None,
     check_layout: bool = True,
 ) -> tuple[Path, Path]:
-    """Save figure as vector PDF (with print width & layout audit metadata) and high-DPI PNG preview."""
-    pdf_path = Path(out_pdf).resolve()
+    """Save figure as vector PDF (with print width & layout audit metadata), high-DPI PNG preview, and editable companion SVG."""
+    env_pdf = str(os.environ.get("NMA_FIG_OUT_PDF") or "").strip()
+    env_png = str(os.environ.get("NMA_FIG_OUT_PNG") or "").strip()
+    env_svg = str(os.environ.get("NMA_FIG_OUT_SVG") or "").strip()
+    pdf_path = Path(env_pdf).resolve() if env_pdf else Path(out_pdf).resolve()
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
-    png_path = Path(out_png).resolve() if out_png else pdf_path.with_suffix(".png")
+    png_path = (
+        Path(env_png).resolve()
+        if env_png
+        else (Path(out_png).resolve() if out_png else pdf_path.with_suffix(".png"))
+    )
+    svg_path = (
+        Path(env_svg).resolve()
+        if env_svg
+        else (Path(out_svg).resolve() if out_svg else pdf_path.with_suffix(".svg"))
+    )
 
     eff_width_mm = (
         float(placed_width_mm)
@@ -990,5 +1509,11 @@ def save_academic_figure(
 
     fig.savefig(pdf_path, format="pdf", bbox_inches="tight", metadata={"Keywords": meta_keywords})
     fig.savefig(png_path, format="png", dpi=dpi, bbox_inches="tight")
+    if emit_svg:
+        try:
+            with plt.rc_context({"svg.fonttype": "none"}):
+                fig.savefig(svg_path, format="svg", bbox_inches="tight")
+        except Exception:
+            pass
     plt.close(fig)
     return pdf_path, png_path

@@ -1,35 +1,51 @@
-/* Collapsible custom provider endpoint drawer (API type, Base URL, API Key, test & model fetch) for chat or U1..U5. */
+/* Unified collapsible custom endpoint drawer (API type, Base URL, API Key, test, fetch & click-to-select models). */
 
+import { useState } from "react";
 import { API_TYPE_OPTIONS } from "../../data/constants";
-import type { ApiType, RouteProviderOverride, RouteSlot } from "../../types/studio";
+import type { CardApiType, ConnStatusBadge } from "../../types/studio";
+import { StyledSelect } from "../common/StyledSelect";
 
 interface RouteEndpointDrawerProps {
-  slot: RouteSlot;
-  primaryApiType: ApiType;
-  primaryBaseUrl: string;
-  primaryModel: string;
-  slotModelId: string;
-  override: RouteProviderOverride;
+  slot: string;
+  apiType: string;
+  baseUrl: string;
+  modelId: string;
   apiKeyDraft: string;
+  apiKeyBound?: boolean;
+  apiKeyMasked?: string;
+  fetchedModels: string[];
+  connStatus?: ConnStatusBadge | null;
+  primaryApiType?: string;
+  primaryBaseUrl?: string;
+  allowInheritApi?: boolean;
+  inheritLabel?: string;
+  apiTypeOptions?: Array<{ id: CardApiType; label: string }>;
   testing: boolean;
   fetching: boolean;
-  onChangeApiType: (apiType: ApiType | "") => void;
+  onChangeApiType: (apiType: string) => void;
   onChangeBaseUrl: (baseUrl: string) => void;
   onChangeApiKey: (apiKey: string) => void;
   onSelectModel: (modelId: string) => void;
-  onResetInherit: () => void;
+  onResetInherit?: () => void;
   onTest: () => void;
   onFetchModels: () => void;
 }
 
 export function RouteEndpointDrawer({
   slot,
-  primaryApiType,
-  primaryBaseUrl,
-  primaryModel,
-  slotModelId,
-  override,
+  apiType,
+  baseUrl,
+  modelId,
   apiKeyDraft,
+  apiKeyBound = false,
+  apiKeyMasked = "",
+  fetchedModels,
+  connStatus = null,
+  primaryApiType = "",
+  primaryBaseUrl = "",
+  allowInheritApi = false,
+  inheritLabel = "恢复沿用默认",
+  apiTypeOptions = API_TYPE_OPTIONS,
   testing,
   fetching,
   onChangeApiType,
@@ -40,32 +56,21 @@ export function RouteEndpointDrawer({
   onTest,
   onFetchModels,
 }: RouteEndpointDrawerProps) {
-  const effectiveApiType: ApiType = override.apiType || primaryApiType;
-  const effectiveBaseUrl = override.baseUrl.trim() || primaryBaseUrl;
-  const effectiveModel = slotModelId.trim() || primaryModel;
-  const primaryNorm = primaryBaseUrl.trim().replace(/\/+$/, "");
-  const customNorm = override.baseUrl.trim().replace(/\/+$/, "");
-  const hasDistinctEndpoint = Boolean(
-    (customNorm && customNorm !== primaryNorm) || (override.apiType && override.apiType !== primaryApiType),
-  );
-  const needsKey = hasDistinctEndpoint && !override.apiKeyBound && !apiKeyDraft.trim();
-  const primaryApiLabel = API_TYPE_OPTIONS.find((o) => o.id === primaryApiType)?.label || primaryApiType;
+  const [manualInputOpen, setManualInputOpen] = useState(false);
+
+  const effectiveApiType = apiType || primaryApiType || apiTypeOptions[0]?.id || "openai-chat-completions";
+  const effectiveBaseUrl = baseUrl.trim() || primaryBaseUrl;
+  const primaryApiLabel =
+    apiTypeOptions.find((o) => o.id === primaryApiType)?.label || primaryApiType || "";
 
   return (
     <div className="route-endpoint-drawer" data-route-slot={slot}>
       <div className="route-endpoint-head">
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 12, fontWeight: 600 }}>独立接口配置</span>
-          {hasDistinctEndpoint ? (
-            <span className={`badge ${needsKey ? "badge-yellow" : "badge-brand"}`}>
-              {needsKey ? "需填写独立 API Key" : "已启用独立接口"}
-            </span>
-          ) : (
-            <span className="badge badge-gray">当前沿用主模型接口</span>
-          )}
-          {override.connStatus && <span className={`badge ${override.connStatus.cls}`}>{override.connStatus.text}</span>}
-          {override.fetchedModels.length > 0 && (
-            <span className="badge badge-brand">✓ 已获取 {override.fetchedModels.length} 个模型</span>
+          <span style={{ fontSize: 12, fontWeight: 600 }}>自定义接口配置</span>
+          {connStatus && <span className={`badge ${connStatus.cls}`}>{connStatus.text}</span>}
+          {fetchedModels.length > 0 && (
+            <span className="badge badge-brand">已获取 {fetchedModels.length} 个模型</span>
           )}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -73,7 +78,7 @@ export function RouteEndpointDrawer({
             type="button"
             className="btn btn-sm"
             disabled={testing || !effectiveBaseUrl}
-            title={`测试 ${effectiveModel} 在该接口的连通性`}
+            title={modelId ? `检测 ${modelId} 连通性` : "检测该接口连通性"}
             onClick={onTest}
           >
             {testing ? "检测中…" : "检测连通"}
@@ -87,9 +92,9 @@ export function RouteEndpointDrawer({
           >
             {fetching ? "获取中…" : "获取模型"}
           </button>
-          {(override.baseUrl || override.apiType || apiKeyDraft) && (
+          {onResetInherit && (baseUrl || apiType || apiKeyDraft) && (
             <button type="button" className="btn btn-ghost btn-sm" onClick={onResetInherit}>
-              恢复沿用主接口
+              {inheritLabel}
             </button>
           )}
         </div>
@@ -98,26 +103,29 @@ export function RouteEndpointDrawer({
       <div className="route-endpoint-grid">
         <div>
           <div className="route-endpoint-label">API 协议</div>
-          <select
-            className="select"
-            value={override.apiType}
-            onChange={(e) => onChangeApiType(e.target.value as ApiType | "")}
-          >
-            <option value="">沿用主协议（{primaryApiLabel}）</option>
-            {API_TYPE_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+          <StyledSelect
+            value={apiType}
+            ariaLabel="API 协议"
+            options={[
+              ...(allowInheritApi && primaryApiType
+                ? [{ value: "", label: `沿用主协议（${primaryApiLabel}）` }]
+                : []),
+              ...apiTypeOptions.map((opt) => ({ value: opt.id, label: opt.label })),
+            ]}
+            onChange={onChangeApiType}
+          />
         </div>
 
         <div>
           <div className="route-endpoint-label">请求地址 (Base URL)</div>
           <input
             className="input mono"
-            placeholder={primaryBaseUrl ? `留空沿用主地址（${primaryBaseUrl}）` : "例如：https://api.openai.com/v1"}
-            value={override.baseUrl}
+            placeholder={
+              allowInheritApi && primaryBaseUrl
+                ? `留空沿用主地址（${primaryBaseUrl}）`
+                : "例如：https://api.openai.com/v1"
+            }
+            value={baseUrl}
             onChange={(e) => onChangeBaseUrl(e.target.value)}
           />
         </div>
@@ -125,9 +133,9 @@ export function RouteEndpointDrawer({
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
             <span className="route-endpoint-label">API Key</span>
-            {override.apiKeyBound && override.apiKeyMasked && (
+            {apiKeyBound && apiKeyMasked && (
               <span className="muted mono" style={{ fontSize: 10.5 }}>
-                已保存：{override.apiKeyMasked}
+                已保存：{apiKeyMasked}
               </span>
             )}
           </div>
@@ -135,11 +143,9 @@ export function RouteEndpointDrawer({
             type="password"
             className="input mono"
             placeholder={
-              override.apiKeyBound
-                ? "留空沿用已保存独立密钥，输入新值可更新"
-                : hasDistinctEndpoint
-                  ? "填写该独立接口的 API Key"
-                  : "留空沿用主模型 API Key（也可单独指定）"
+              apiKeyBound
+                ? "留空沿用已保存密钥，输入新值可更新"
+                : "填写该接口的 API Key"
             }
             value={apiKeyDraft}
             onChange={(e) => onChangeApiKey(e.target.value)}
@@ -148,14 +154,17 @@ export function RouteEndpointDrawer({
         </div>
       </div>
 
-      {override.fetchedModels.length > 0 && (
-        <div className="fetched-models-tray" style={{ marginTop: 2 }}>
-          {override.fetchedModels.map((m) => (
+      {fetchedModels.length > 0 && (
+        <div className="fetched-models-row">
+          <span className="muted" style={{ fontSize: 11, marginRight: 2 }}>
+            点击选用：
+          </span>
+          {fetchedModels.map((m) => (
             <button
               key={m}
               type="button"
-              className={`fetched-model-chip${slotModelId === m ? " active" : ""}`}
-              title={`点击设为 ${slot === "chat" ? "对话子代理" : slot} 模型`}
+              className={`fetched-model-chip${modelId === m ? " active" : ""}`}
+              title={`点击选用模型 ${m}`}
               onClick={() => onSelectModel(m)}
             >
               {m}
@@ -164,8 +173,38 @@ export function RouteEndpointDrawer({
         </div>
       )}
 
-      <div className="muted" style={{ fontSize: 11 }}>
-        当前生效：{effectiveApiType} · {effectiveBaseUrl || "未配置地址"}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <span className="muted mono" style={{ fontSize: 11 }}>
+          当前接口：{effectiveApiType} · {effectiveBaseUrl || "未配置地址"}
+          {modelId ? ` · ${modelId}` : ""}
+        </span>
+        {!manualInputOpen ? (
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            style={{ fontSize: 11, padding: "2px 6px" }}
+            onClick={() => setManualInputOpen(true)}
+          >
+            手动输入模型名
+          </button>
+        ) : (
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <input
+              className="input mono"
+              style={{ width: 210, padding: "4px 8px", fontSize: 12 }}
+              placeholder="输入模型 ID"
+              value={modelId}
+              onChange={(e) => onSelectModel(e.target.value)}
+            />
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs"
+              onClick={() => setManualInputOpen(false)}
+            >
+              收起
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

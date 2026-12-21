@@ -325,7 +325,7 @@ class TurnProgress:
                 if scope:
                     scopes.setdefault(base, set()).add(scope)
         groups = [
-            {key if len(scopes.get(key.partition("|range=")[0], ())) >= 8 else key.partition("|range=")[0]
+            {key if len(scopes.get(key.partition("|range=")[0], ())) >= 4 else key.partition("|range=")[0]
              for key in batch} for batch in self._visits
         ]
         visits = Counter(key for batch in groups for key in batch)
@@ -337,7 +337,7 @@ class TurnProgress:
             if batch and batch <= covered:
                 repeated_batches += 1
             covered.update(batch)
-        if repeats >= 24 and repeated_batches >= 12 and max(visits.values()) >= 6:
+        if repeats >= 40 and repeated_batches >= 28 and max(visits.values()) >= 10:
             common = ", ".join(dict.fromkeys(key.partition(":")[0] for key, _ in visits.most_common(3)))
             raise RepeatedToolLoop(
                 f"{self.unit} 连续 {self._unchanged} 批工具操作未改变产物，最近 {WINDOW} 批重复访问 "

@@ -59,14 +59,15 @@ _DIAGRAM_FIGURE_REVIEW_PROMPT = (
     "You are a strict academic publication visual reviewer inspecting a DIAGRAM / FLOWCHART / ARCHITECTURE FIGURE.\n"
     "Step 1: List the visible connectors/arrows in \"edges\" (start node, end node, whether both ends cleanly touch a node "
     "or connector without dangling in empty space, and edge label if any).\n"
-    "Step 2: Separate HARD READABILITY DEFECTS (\"issues\", must fix) from POLISH OBSERVATIONS (\"notes\", non-blocking):\n"
-    "Hard defects (\"issues\"):\n"
-    "1. Text clipped, overflowing its node box/canvas, or unreadably tiny.\n"
-    "2. Nodes overlapping and hiding text or other boxes.\n"
-    "3. Connectors crossing through nodes/text, broken lines, or dangling arrow endpoints (never ask to invent missing edges).\n"
-    "4. Edge labels colliding with lines/nodes or ambiguous about which connector they belong to.\n"
-    "5. Raw HTML/LaTeX code, garbled math glyphs, or broken shapes.\n"
-    "Polish observations (\"notes\" only, NEVER put in \"issues\"): alignment, symmetry, whitespace balance, palette polish.\n"
+    "Step 2: Separate HARD READABILITY DEFECTS (\"issues\", MUST return verdict=\"fail\") from POLISH OBSERVATIONS (\"notes\", non-blocking):\n"
+    "Hard defects (\"issues\", severity=\"blocker\" or \"major\"):\n"
+    "1. Any text, box, arrow, or sub-panel clipped, truncated, touching/cut off by canvas borders, or half-rendered.\n"
+    "2. Nodes or text blocks overlapping/colliding and hiding text or other boxes.\n"
+    "3. Severely overcrowded wall of tightly crammed boxes where labels wrap awkwardly or become unreadable (<8pt printed).\n"
+    "4. Connectors crossing through nodes/text, broken lines, or dangling arrow endpoints (never ask to invent missing edges).\n"
+    "5. Edge labels colliding with lines/nodes or ambiguous about which connector they belong to.\n"
+    "6. Raw HTML/LaTeX code, garbled math glyphs, or broken shapes.\n"
+    "Polish observations (\"notes\" only, NEVER put in \"issues\"): minor alignment tweaks, subtle palette preference.\n"
     "Return ONLY valid JSON with schema:\n"
     '{"verdict": "pass" | "fail", '
     '"edges": [{"from": "<source>", "to": "<target>", "connected": true, "label": ""}], '
@@ -303,9 +304,9 @@ def resolve_vision_config(app_paths: AppPaths | None = None) -> VisionEndpointCo
         return None
 
     dedicated_key = env_key or _read_dotenv_secret(paths.env_file, "VISION_API_KEY")
-    if dedicated_key:
-        api_key = dedicated_key
-    elif not dedicated and not (env_base or env_type):
+    if not dedicated and not (env_base or env_type):
+        # Primary-provider mode MUST match the active primary provider credential first so a stale
+        # VISION_API_KEY from another gateway never hijacks primary-provider multimodal requests.
         try:
             api_key = read_provider_credential(
                 paths,
@@ -315,8 +316,17 @@ def resolve_vision_config(app_paths: AppPaths | None = None) -> VisionEndpointCo
             )
         except ValueError:
             api_key = ""
+        if not api_key:
+            api_key = dedicated_key
+    elif dedicated:
+        api_key = dedicated_key
+        if not api_key and base_url:
+            try:
+                api_key = read_provider_credential(paths, api_type, base_url, required=False)
+            except ValueError:
+                api_key = ""
     else:
-        api_key = ""
+        api_key = dedicated_key
     if not api_key:
         return None
     return VisionEndpointConfig(
@@ -423,7 +433,7 @@ def _call_anthropic_vision(
     mime_type: str,
     prompt: str,
     *,
-    max_tokens: int = 900,
+    max_tokens: int = 2048,
     client: httpx.Client | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> tuple[int, list[dict[str, Any]]]:
@@ -434,7 +444,7 @@ def _call_anthropic_vision(
         "anthropic-version": "2023-06-01",
         "content-type": "application/json",
     }
-    payload = {
+    payload: dict[str, Any] = {
         "model": cfg.model_id,
         "max_tokens": max_tokens,
         "messages": [
@@ -450,6 +460,8 @@ def _call_anthropic_vision(
             }
         ],
     }
+    if (cfg.reasoning_effort or "").strip().lower() in ("", "none", "off", "disabled", "low"):
+        payload["thinking"] = {"type": "disabled"}
     resp = _post_with_retry(
         url,
         headers=headers,
@@ -459,6 +471,21 @@ def _call_anthropic_vision(
         cfg=cfg,
         sleep_fn=sleep_fn,
     )
+    if (
+        resp.status_code == 400
+        and "thinking" in payload
+        and "thinking" in (resp.text or "").lower()
+    ):
+        fallback_payload = {k: v for k, v in payload.items() if k != "thinking"}
+        resp = _post_with_retry(
+            url,
+            headers=headers,
+            payload=fallback_payload,
+            timeout_s=cfg.timeout_s,
+            client=client,
+            cfg=cfg,
+            sleep_fn=sleep_fn,
+        )
     if resp.status_code != 200:
         return 2, [{"code": "vision_http_error", "severity": "info", "description": f"Vision endpoint HTTP {resp.status_code}."}]
     data = resp.json()
@@ -474,7 +501,7 @@ def _call_openai_vision(
     mime_type: str,
     prompt: str,
     *,
-    max_tokens: int = 900,
+    max_tokens: int = 2048,
     client: httpx.Client | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> tuple[int, list[dict[str, Any]]]:
@@ -584,6 +611,304 @@ def review_image_with_vision(
     except Exception as exc:
         logger.exception("Vision review request failed for %s", png_path.name)
         return 2, [{"code": "vision_request_error", "severity": "info", "description": f"Vision review unavailable: {type(exc).__name__}"}]
+
+
+_PROOFREAD_FIDELITY_PROMPT = (
+    "You are an independent scientific proofreader checking a publication figure against its paper context.\n"
+    "Check ONLY concrete factual fidelity and objective readability faults; NEVER give vague aesthetic opinions.\n"
+    "Verify:\n"
+    "1. Every quoted number, symbol, variable, equation, and stage name matches the paper context.\n"
+    "2. Zero invented metrics, zero swapped labels, zero misdirected arrows, zero broken formulas.\n"
+    "3. Zero overlapping text, zero clipped edges, zero illegible micro-labels.\n"
+    "Return ONLY valid JSON:\n"
+    '{"verdict": "pass" | "fail", '
+    '"issues": [{"code": "<short_snake_case>", "severity": "blocker" | "major", '
+    '"location": "<region>", "description": "<exact fault>", "fix_hint": "<minimal surgical edit>"}], '
+    '"notes": ["<optional concise observation>"]}'
+)
+
+
+def resolve_secondary_vision_config(app_paths: AppPaths | None = None) -> VisionEndpointConfig | None:
+    """Resolve an optional second independent vision proofreader endpoint (for dual-model proofreading)."""
+    if os.environ.get("VISION_DISABLE", "").strip().lower() in ("1", "true", "yes"):
+        return None
+    paths = app_paths or AppPaths.default()
+    env_key = os.environ.get("VISION_SECONDARY_API_KEY", "").strip() or _read_dotenv_secret(paths.env_file, "VISION_SECONDARY_API_KEY")
+    env_base = os.environ.get("VISION_SECONDARY_API_BASE", "").strip()
+    env_model = os.environ.get("VISION_SECONDARY_MODEL", "").strip()
+    env_type = os.environ.get("VISION_SECONDARY_API_TYPE", "").strip()
+
+    profile: ModelProfile | None = None
+    if paths.model_profile_file.is_file():
+        try:
+            profile = ModelProfile.model_validate_json(paths.model_profile_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            profile = None
+    if profile and not profile.vision.enabled:
+        return None
+
+    sec_base = env_base or (getattr(profile.vision, "secondary_base_url", "") if profile else "")
+    sec_model = env_model or (getattr(profile.vision, "secondary_model_id", "") if profile else "")
+    sec_type = env_type or (getattr(profile.vision, "secondary_api_type", "") if profile else "") or "openai-chat-completions"
+    sec_base = sec_base.strip().rstrip("/")
+    sec_model = sec_model.strip()
+    if not sec_base or not sec_model:
+        return None
+
+    api_key = env_key
+    if not api_key:
+        primary_cfg = resolve_vision_config(paths)
+        if primary_cfg and primary_cfg.base_url.rstrip("/") == sec_base:
+            api_key = primary_cfg.api_key
+    if not api_key:
+        return None
+    return VisionEndpointConfig(
+        api_type=sec_type,
+        base_url=sec_base,
+        model_id=sec_model,
+        api_key=api_key,
+        proxy=profile.proxy if profile else None,
+    )
+
+
+def proofread_figure_dual(
+    png_path: Path,
+    *,
+    paper_excerpt: str = "",
+    track: str = "html_katex",
+    fig_id: str = "",
+    width_mm: float = 160.0,
+    app_paths: AppPaths | None = None,
+    http_client: httpx.Client | None = None,
+) -> dict[str, Any]:
+    """Run 2 independent proofread passes (dual vision models if configured, else EDGE-first + fidelity dual pass)."""
+    primary = resolve_vision_config(app_paths)
+    if primary is None:
+        return {
+            "available": False,
+            "verdict": "unavailable",
+            "reviewers": [],
+            "confirmed_issues": [],
+            "notes": [],
+        }
+    secondary = resolve_secondary_vision_config(app_paths)
+    image_b64, mime_type = encode_image_for_vision(png_path)
+    meta_str = json.dumps({"fig_id": fig_id, "track": track, "width_mm": width_mm}, ensure_ascii=False)
+
+    # Pass 1: EDGE-first layout & readability audit
+    prompt_1 = select_vision_prompt(mode="figure", track=track) + f"\nMetadata: {meta_str}"
+    call_1 = _call_anthropic_vision if primary.api_type == "anthropic-messages" else _call_openai_vision
+    try:
+        code_1, issues_1 = call_1(primary, image_b64, mime_type, prompt_1, client=http_client)
+        if code_1 == 2 and any(item.get("code") == "vision_truncated" for item in issues_1):
+            code_1, issues_1 = call_1(
+                primary,
+                image_b64,
+                mime_type,
+                prompt_1 + "\nReturn only the complete required JSON. Keep descriptions concise.",
+                max_tokens=3600,
+                client=http_client,
+            )
+    except Exception as exc:
+        code_1, issues_1 = 2, [{"code": "vision_request_error", "severity": "info", "description": str(exc)}]
+
+    # Pass 2: Independent paper fidelity & symbol accuracy audit (second model if configured, else primary)
+    cfg_2 = secondary or primary
+    excerpt = (paper_excerpt or "")[:3600]
+    prompt_2 = f"{_PROOFREAD_FIDELITY_PROMPT}\nMetadata: {meta_str}\nPaper context:\n{excerpt}"
+    call_2 = _call_anthropic_vision if cfg_2.api_type == "anthropic-messages" else _call_openai_vision
+    try:
+        code_2, issues_2 = call_2(cfg_2, image_b64, mime_type, prompt_2, client=http_client)
+        if code_2 == 2 and any(item.get("code") == "vision_truncated" for item in issues_2):
+            code_2, issues_2 = call_2(
+                cfg_2,
+                image_b64,
+                mime_type,
+                prompt_2 + "\nReturn only the complete required JSON. Keep descriptions concise.",
+                max_tokens=3600,
+                client=http_client,
+            )
+    except Exception as exc:
+        code_2, issues_2 = 2, [{"code": "vision_request_error", "severity": "info", "description": str(exc)}]
+
+    confirmed: list[dict[str, Any]] = []
+    notes: list[str] = []
+    seen_desc: set[str] = set()
+    for reviewer_tag, items in (("layout_edge_reviewer", issues_1), ("fidelity_reviewer", issues_2)):
+        for it in items:
+            sev = str(it.get("severity") or "major").lower()
+            desc = str(it.get("description") or "").strip()
+            if not desc:
+                continue
+            if sev == "info":
+                if desc not in notes:
+                    notes.append(desc)
+                continue
+            key = desc.lower()[:80]
+            if key not in seen_desc:
+                seen_desc.add(key)
+                confirmed.append({**it, "reviewer": reviewer_tag})
+
+    available = code_1 in (0, 1) or code_2 in (0, 1)
+    verdict = "unavailable" if not available else ("fail" if confirmed else "pass")
+    return {
+        "available": available,
+        "verdict": verdict,
+        "dual_model": secondary is not None,
+        "reviewers": [
+            {"role": "layout_edge", "model": primary.model_id, "exit_code": code_1, "issue_count": len(issues_1)},
+            {"role": "fidelity", "model": cfg_2.model_id, "exit_code": code_2, "issue_count": len(issues_2)},
+        ],
+        "confirmed_issues": confirmed,
+        "notes": notes[:10],
+    }
+
+
+def compose_before_after_png(before_png: Path, after_png: Path, out_png: Path) -> Path | None:
+    """Create a crisp labeled side-by-side Before / After PNG sheet for proofread confirmation."""
+    if not before_png.is_file() or not after_png.is_file():
+        return None
+    try:
+        from PIL import Image, ImageDraw
+
+        with Image.open(before_png) as im_b, Image.open(after_png) as im_a:
+            b = im_b.convert("RGB")
+            a = im_a.convert("RGB")
+            target_h = min(1100, max(b.height, a.height))
+            if b.height != target_h:
+                b = b.resize((max(1, int(b.width * target_h / b.height)), target_h), Image.Resampling.LANCZOS)
+            if a.height != target_h:
+                a = a.resize((max(1, int(a.width * target_h / a.height)), target_h), Image.Resampling.LANCZOS)
+            pad = 24
+            header_h = 36
+            total_w = b.width + a.width + pad * 3
+            total_h = target_h + header_h + pad * 2
+            sheet = Image.new("RGB", (total_w, total_h), (248, 250, 252))
+            draw = ImageDraw.Draw(sheet)
+            draw.text((pad, 10), "BEFORE", fill=(71, 85, 105))
+            draw.text((pad * 2 + b.width, 10), "AFTER (Corrected)", fill=(15, 118, 110))
+            sheet.paste(b, (pad, header_h))
+            sheet.paste(a, (pad * 2 + b.width, header_h))
+            draw.rectangle([pad - 1, header_h - 1, pad + b.width, header_h + b.height], outline=(203, 213, 225), width=2)
+            draw.rectangle(
+                [pad * 2 + b.width - 1, header_h - 1, pad * 2 + b.width + a.width, header_h + a.height],
+                outline=(15, 118, 110),
+                width=2,
+            )
+            out_png.parent.mkdir(parents=True, exist_ok=True)
+            sheet.save(out_png, format="PNG", optimize=True)
+            return out_png
+    except Exception:
+        logger.debug("Failed to compose before-after PNG", exc_info=True)
+        return None
+
+
+_CANDIDATE_SCORING_PROMPT = (
+    "You are an impartial publication editor scoring a candidate academic figure (mechanism schematic, roadmap, or data plot).\n"
+    "Evaluate the image strictly on 5 concrete publication criteria (0-20 points each, total 0-100):\n"
+    "1. scientific_clarity (0-20): Immediately communicates the domain mechanism, physical/mathematical structure, and relationships.\n"
+    "2. typography_legibility (0-20): Every Chinese/English character and mathematical symbol is sharp, accurately spelled, >=8pt, zero garbled strokes.\n"
+    "3. layout_cleanliness (0-20): Pure white ground, balanced breathing room, crisp arrows/connectors cleanly attached, zero overlap or clipping.\n"
+    "4. visual_craft (0-20): Publication-grade restraint (Nature/Science/IEEE quality), coherent palette contrast, zero cheap PPT/AI-art clutter.\n"
+    "5. factual_discipline (0-20): No outer 'Figure 1'/'图 1' title, no fabricated numeric axis ticks on schematics, no clipped borders.\n"
+    "Return ONLY valid JSON:\n"
+    '{"score": <0-100 number>, "verdict": "pass" | "fail", '
+    '"hard_defects": ["<concise blocking defect if any>"], '
+    '"notes": ["<1-2 concise observations>"]}'
+)
+
+
+def score_figure_candidate_with_vision(
+    png_path: Path,
+    *,
+    topic: str = "",
+    kind: str = "mechanism",
+    render_engine: str = "python",
+    app_paths: AppPaths | None = None,
+    config: VisionEndpointConfig | None = None,
+    http_client: httpx.Client | None = None,
+) -> dict[str, Any]:
+    """Score one candidate figure PNG (0-100) using the configured multimodal vision model for multi-engine selection."""
+    if not png_path.is_file():
+        return {"available": False, "visual_score": 0.0, "passed": False, "hard_defects": [], "notes": []}
+    cfg = config or resolve_vision_config(app_paths)
+    if cfg is None:
+        return {"available": False, "visual_score": 0.0, "passed": False, "hard_defects": [], "notes": []}
+
+    image_b64, mime_type = encode_image_for_vision(png_path, max_side=1600)
+    prompt = (
+        f"{_CANDIDATE_SCORING_PROMPT}\n"
+        f"Figure metadata: topic={topic[:160]!r}, kind={kind!r}, render_engine={render_engine!r}."
+    )
+    try:
+        base = cfg.base_url.rstrip("/")
+        if cfg.api_type == "anthropic-messages":
+            url = f"{base}/messages" if base.endswith("/v1") else f"{base}/v1/messages"
+            headers = {"x-api-key": cfg.api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+            payload: dict[str, Any] = {
+                "model": cfg.model_id,
+                "max_tokens": 1800,
+                "messages": [{
+                    "role": "user",
+                    "content": [
+                        {"type": "image", "source": {"type": "base64", "media_type": mime_type, "data": image_b64}},
+                        {"type": "text", "text": prompt},
+                    ],
+                }],
+            }
+            resp = _post_with_retry(url, headers=headers, payload=payload, timeout_s=cfg.timeout_s, client=http_client, cfg=cfg)
+            if resp.status_code != 200:
+                return {"available": False, "visual_score": 0.0, "passed": False, "hard_defects": [], "notes": []}
+            blocks = (resp.json().get("content") or []) if isinstance(resp.json(), dict) else []
+            raw_text = "\n".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict) and b.get("type") == "text")
+        else:
+            url = f"{base}/chat/completions" if base.endswith("/v1") else f"{base}/v1/chat/completions"
+            headers = {"Authorization": f"Bearer {cfg.api_key}", "Content-Type": "application/json"}
+            payload = {
+                "model": cfg.model_id,
+                "max_tokens": 1800,
+                "temperature": 0.0,
+                "messages": [{
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_b64}"}},
+                    ],
+                }],
+            }
+            resp = _post_with_retry(url, headers=headers, payload=payload, timeout_s=cfg.timeout_s, client=http_client, cfg=cfg)
+            if resp.status_code != 200:
+                return {"available": False, "visual_score": 0.0, "passed": False, "hard_defects": [], "notes": []}
+            choices = (resp.json().get("choices") or []) if isinstance(resp.json(), dict) else []
+            msg = (choices[0].get("message") or {}) if choices and isinstance(choices[0], dict) else {}
+            content = msg.get("content")
+            raw_text = (
+                "\n".join(str(p.get("text") or "") for p in content if isinstance(p, dict))
+                if isinstance(content, list)
+                else str(content or "")
+            )
+        m = _JSON_BLOCK_RE.search(raw_text or "")
+        data = json.loads(m.group(0)) if m else json.loads(raw_text)
+        if not isinstance(data, dict):
+            return {"available": False, "visual_score": 0.0, "passed": False, "hard_defects": [], "notes": []}
+        raw_score = float(data.get("score") if isinstance(data.get("score"), (int, float)) else 70.0)
+        score = max(0.0, min(100.0, raw_score))
+        defects = [str(d).strip() for d in (data.get("hard_defects") or []) if str(d).strip()][:5]
+        notes = [str(n).strip() for n in (data.get("notes") or []) if str(n).strip()][:4]
+        verdict = str(data.get("verdict") or "pass").strip().lower()
+        passed = (verdict != "fail") and (len(defects) == 0)
+        if not passed:
+            score = min(score, 58.0)
+        return {
+            "available": True,
+            "visual_score": round(score, 1),
+            "passed": passed,
+            "hard_defects": defects,
+            "notes": notes,
+        }
+    except Exception:
+        logger.debug("Candidate vision scoring unavailable for %s", png_path.name, exc_info=True)
+        return {"available": False, "visual_score": 0.0, "passed": False, "hard_defects": [], "notes": []}
 
 
 def make_vision_callback(

@@ -4,9 +4,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { THEMES } from "../../data/constants";
 import { statusInfo } from "../../lib/format";
 import { makeSpring, runSpringJob, stopSpringJob, type SpringJob } from "../../lib/spring";
+import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
 import type { NavItemId } from "../../types/studio";
 import { ThemePopover } from "./ThemePopover";
+import { UpdatePopover } from "./UpdatePopover";
 
 export function Sidebar({ collapse }: { collapse: () => void }) {
   const {
@@ -23,11 +25,16 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
     openSettings,
     closeSettings,
     theme,
+    updateStatus,
+    updateChecking,
     suppressNextClickRef,
   } = useStudio();
 
+  const figStudio = useFigureStudio();
   const [themePopOpen, setThemePopOpen] = useState(false);
+  const [updatePopOpen, setUpdatePopOpen] = useState(false);
   const themeBtnRef = useRef<HTMLButtonElement>(null);
+  const updateBtnRef = useRef<HTMLButtonElement>(null);
   const navGroupRef = useRef<HTMLElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
   const prevRectRef = useRef<{ y: number; h: number } | null>(null);
@@ -38,7 +45,20 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
   const navMeta: Record<NavItemId, { id: NavItemId; icon: string; label: string; tear: boolean; badge?: string }> = {
     "new-chat": { id: "new-chat", icon: "＋", label: "新对话", tear: false },
     portfolio: { id: "portfolio", icon: "◫", label: "作品集", tear: true, badge: String(works.length) },
-    atlas: { id: "atlas", icon: "❖", label: "图集", tear: true, badge: String(atlasTemplates.length) },
+    atlas: {
+      id: "atlas",
+      icon: "❖",
+      label: "图集",
+      tear: true,
+      badge: String(figStudio.flowcharts.length + figStudio.charts.length || atlasTemplates.length),
+    },
+    "figure-workbench": {
+      id: "figure-workbench",
+      icon: "✎",
+      label: "图工作台",
+      tear: true,
+      badge: figStudio.wbItems.length > 0 ? String(figStudio.wbItems.length) : undefined,
+    },
     about: { id: "about", icon: "ⓘ", label: "关于", tear: false },
   };
 
@@ -94,7 +114,12 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
   }, []);
 
   return (
-    <aside className="sidebar" id="app-sidebar" aria-label="主导航" style={{ width: sidebarWidth }}>
+    <aside
+      className="sidebar"
+      id="app-sidebar"
+      aria-label="主导航"
+      style={{ width: sidebarWidth }}
+    >
       <div className="sidebar-head">
         <div className="brand-mark">MA</div>
         <div style={{ minWidth: 0 }}>
@@ -110,13 +135,18 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
         {navOrder.map((id) => {
           const item = navMeta[id];
           if (!item) return null;
-          const isDetached = Boolean(item.tear && (id === "portfolio" || id === "atlas") && detachedPanels[id]);
+          const isDetached = Boolean(
+            item.tear &&
+              (id === "portfolio" || id === "atlas" || id === "figure-workbench") &&
+              detachedPanels[id],
+          );
           return (
             <button
               key={item.id}
               type="button"
               className={`nav-item${view === item.id ? " active" : ""}${isDetached ? " is-detached" : ""}`}
               data-nav-drag={item.id}
+              data-drop-figure-workbench={item.id === "figure-workbench" ? "1" : undefined}
               data-tear-panel={item.tear ? item.id : undefined}
               onClick={() => {
                 if (suppressNextClickRef.current) return;
@@ -161,10 +191,11 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
         <div className="foot-actions">
           <button
             type="button"
-            className={`foot-btn${settingsOpen ? " active" : ""}`}
-            style={{ flex: 1 }}
+            className={`foot-btn foot-btn-compact${settingsOpen ? " active" : ""}`}
+            title="打开设置"
             onClick={() => {
               setThemePopOpen(false);
+              setUpdatePopOpen(false);
               if (settingsOpen) closeSettings();
               else openSettings();
             }}
@@ -175,18 +206,42 @@ export function Sidebar({ collapse }: { collapse: () => void }) {
           <button
             ref={themeBtnRef}
             type="button"
-            className="foot-btn theme-toggle-btn"
+            className={`foot-btn foot-btn-compact theme-toggle-btn${themePopOpen ? " active" : ""}`}
             title="切换主题"
-            onClick={() => setThemePopOpen((v) => !v)}
+            onClick={() => {
+              setUpdatePopOpen(false);
+              setThemePopOpen((v) => !v);
+            }}
           >
             <span className="theme-dot" style={{ background: activeTheme.dot }} />
             <span>{activeTheme.short}</span>
+          </button>
+          <button
+            ref={updateBtnRef}
+            type="button"
+            className={`foot-btn foot-btn-compact update-toggle-btn${updatePopOpen ? " active" : ""}${updateStatus?.has_update ? " has-update" : ""}`}
+            title={
+              updateStatus?.has_update
+                ? `发现分支 ${updateStatus.branch} 有 ${updateStatus.behind_count || 1} 个新提交，点击查看更新`
+                : "检查 GitHub 分支更新"
+            }
+            onClick={() => {
+              setThemePopOpen(false);
+              setUpdatePopOpen((v) => !v);
+            }}
+          >
+            <span className={updateChecking ? "update-spin" : ""}>↻</span>
+            <span>{updateStatus?.has_update ? "有更新" : "更新"}</span>
+            {updateStatus?.has_update && <span className="update-dot" aria-hidden="true" />}
           </button>
         </div>
       </div>
 
       {themePopOpen && (
         <ThemePopover anchorEl={themeBtnRef.current} onClose={() => setThemePopOpen(false)} />
+      )}
+      {updatePopOpen && (
+        <UpdatePopover anchorEl={updateBtnRef.current} onClose={() => setUpdatePopOpen(false)} />
       )}
     </aside>
   );

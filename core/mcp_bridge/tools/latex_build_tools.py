@@ -409,7 +409,7 @@ def handle_check_pdf_page(ctx: MCPBridgeContext, args: dict[str, Any]) -> types.
         "pdf_path": pdf_path.relative_to(ctx.ws.root).as_posix(),
         "total_pages": total,
         "checked_pages": checked_pages,
-        "rendered_images": [p.relative_to(ctx.ws.root).as_posix() for p in rendered_paths],
+        "rendered_images": [os.path.relpath(p, ctx.ws.work_dir).replace("\\", "/") for p in rendered_paths],
         "issues": issues,
     }
     return image_and_json_result(payload, rendered_paths, is_error=(exit_code == 2))

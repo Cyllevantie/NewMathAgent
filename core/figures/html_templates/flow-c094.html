@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>总体技术流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1128px;
+    height: 667px;
+    display: grid;
+    grid-template-columns:
+      11.5px 24px 199px 1.5px 20.5px 196px 22px 196px 21px 195.5px 6px 15px 184.5px 24px 11.5px;
+    /* x boundaries: 0 | 11.5 | 35.5 | 234.5 | 236 | 256.5 | 452.5 | 474.5 | 670.5 | 691.5 | 887 | 893 | 908 | 1092.5 | 1116.5 | 1128 */
+    grid-template-rows: 11.5px 11.5px 54px 22.5px 426px 27px 71px 31.5px 12px;
+    /* y boundaries: 0 | 11.5 | 23 | 77 | 99.5 | 525.5 | 552.5 | 623.5 | 655 | 667 */
+    background: #ffffff;
+    font-family: "Microsoft YaHei", "SimHei", sans-serif;
+    color: #111111;
+  }
+
+  /* banners */
+  .title-banner {
+    grid-area: 3 / 5 / 4 / 12;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c1, #012071);
+    border-radius: 8px;
+    color: #ffffff;
+    font-size: 39px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+    line-height: 1;
+    padding-bottom: 2px;
+    transform: translateX(-1px);
+  }
+  .bottom-banner {
+    grid-area: 7 / 3 / 8 / 14;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c1-soft, #E2E9F5);
+    border: 1.5px solid var(--c1, #96ACD9);
+    border-radius: 10px;
+    color: var(--c1-ink, #0A1670);
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.26px;
+    line-height: 1;
+    white-space: nowrap;
+    padding-left: 4px;
+  }
+  .bottom-banner .phi { font-family: "Times New Roman", serif; font-style: italic; font-weight: 700; font-size: 24px; }
+  .bottom-banner sup { font-size: 15px; vertical-align: 8px; line-height: 0; margin-left: 0.5px; }
+
+  /* five dashed columns (frames drawn in SVG layer; panels hold nested grids) */
+  .panel { position: relative; }
+  .p1 { grid-area: 5 / 3 / 6 / 4; }
+  .p2 { grid-area: 5 / 6 / 6 / 7; }
+  .p3 { grid-area: 5 / 8 / 6 / 9; }
+  .p4 { grid-area: 5 / 10 / 6 / 11; }
+  .p5 { grid-area: 5 / 13 / 6 / 14; }
+
+  .pgrid {
+    display: grid;
+    width: 100%; height: 426px;
+    grid-template-rows: 88.5px 67.5px 16.5px 67.5px 16.5px 68px 17.5px 67.5px 16.5px;
+  }
+  .p1 .pgrid { grid-template-columns: 8px 183px 8px; }
+  .p2 .pgrid { grid-template-columns: 7.5px 180px 8.5px; }
+  .p3 .pgrid { grid-template-columns: 9.5px 178px 8.5px; }
+  .p4 .pgrid { grid-template-columns: 8.5px 178px 9px; }
+  .p5 .pgrid { grid-template-columns: 9px 168px 7.5px; }
+
+  .heading {
+    grid-column: 1 / 4;
+    grid-row: 1 / 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 17.5px;
+    font-weight: 700;
+    line-height: 27.5px;
+    white-space: nowrap;
+  }
+  .heading .slot { display: block; text-align: center; }
+  .p3 .heading, .p4 .heading { font-size: 17.5px; letter-spacing: -0.4px; }
+  .p5 .heading { font-size: 17.3px; }
+  .p1 .heading { transform: translate(1.5px, -7px); }
+  .p2 .heading { transform: translate(1.8px, 0.75px); }
+  .p3 .heading { transform: translate(0.5px, 0.75px); }
+  .p4 .heading { transform: translate(2px, 0.25px); }
+  .p5 .heading { transform: translate(2.2px, 0.75px); }
+  .p1 .heading.one { transform: translate(1.5px, -7px); }
+  .heading, .l1, .mix { -webkit-text-stroke: 0.32px currentColor; }
+  .heading.one { transform: translateY(-7px); }
+  .heading.two { transform: translateY(0.75px); }
+  .h-navy { color: var(--c1-ink, #0A1670); }
+  .h-orange { color: var(--c3-ink, #CD620B); }
+  .h-green { color: var(--c2-ink, #4A8512); }
+  .h-purple { color: var(--c4-ink, #480B94); }
+  .lat { font-family: "Times New Roman", serif; font-weight: 700; }
+  .heading .lat { font-size: 17.5px; }
+  .p2 .heading .lat { font-size: 18px; letter-spacing: 0; }
+  .p3 .heading .lat { font-size: 18.5px; letter-spacing: 0; }
+  .heading .fw { font-family: "Times New Roman", serif; font-weight: 400; font-size: 18px; }
+
+  /* boxes */
+  .box {
+    grid-column: 2 / 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border: 1.5px solid var(--c1, #B4CFA0);
+    border-radius: 6px;
+    background: var(--c1-soft, #EAF2DF);
+    padding: 0;
+    line-height: 1;
+  }
+  .box.r1 { grid-row: 2 / 3; }
+  .box.r2 { grid-row: 4 / 5; }
+  .box.r3 { grid-row: 6 / 7; }
+  .box.r4 { grid-row: 8 / 9; }
+
+  .p2 .box { border-color: var(--c3, #E4C49C); background: var(--c3-soft, #FCEBD9); color: var(--c3-ink, #8A3B0A); }
+  .p3 .box { border-color: var(--c2, #B4CFA0); background: var(--c2-soft, #EAF2DF); color: var(--c2-ink, #4A8512); }
+  .p4 .box { border-color: var(--c4, #B9AFD6); background: var(--c4-soft, #E9E3F0); color: var(--c4-ink, #480B94); }
+  .p5 .box { border-color: var(--c5, #ADC1E6); background: var(--c5-soft, #E1E9F5); color: var(--c5-ink, #0A1670); }
+
+  .l1 { display: block; font-family: "Microsoft YaHei", "SimHei", sans-serif; font-weight: 700; font-size: 15.5px; letter-spacing: -0.8px; line-height: 24px; white-space: nowrap; }
+  .l2 { display: block; font-family: "Times New Roman", serif; font-weight: 700; font-size: 17px; line-height: 24px; white-space: nowrap; }
+  .box.two .slot { transform: translateY(0); }
+  .box:not(.two) .slot { transform: translateY(-1px); }
+  .l2.formula { font-size: 16px; letter-spacing: -0.25px; }
+  .l2 .song { font-size: 15px; }
+  .nls { letter-spacing: 0; margin-left: 1px; }
+  .p1 .box.r3 .slot, .p1 .box.r4 .slot { transform: translate(-1.5px, -1px); }
+  .l2.small { font-size: 15.5px; }
+  .l2.small .song { font-size: 14px; }
+  .song { font-family: "SimSun", "NSimSun", serif; font-weight: 700; font-size: 16px; }
+  .l2 i { font-style: italic; }
+  .l2 sup { font-size: 12px; vertical-align: 5px; line-height: 0; }
+  .l2 sub { font-size: 12px; vertical-align: -2px; line-height: 0; }
+  .mix { font-family: "Microsoft YaHei", "SimHei", sans-serif; font-weight: 700; font-size: 15.5px; letter-spacing: -0.8px; line-height: 24px; white-space: nowrap; }
+  .mix .lat { font-family: "Times New Roman", serif; font-weight: 700; font-size: 16.5px; }
+  .mix .phi { font-family: "Times New Roman", serif; font-style: italic; font-weight: 700; font-size: 17px; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1128px; height: 667px; pointer-events: none; }
+
+  /* semantic palette bindings */
+  .p1 .heading { color: var(--c1-ink, #0A1670); }
+.p2 .heading { color: var(--c3-ink, #8A3B0A); }
+.p3 .heading { color: var(--c2-ink, #4A8512); }
+.p4 .heading { color: var(--c4-ink, #480B94); }
+.p5 .heading { color: var(--c5-ink, #0A1670); }
+.p1 .box { border-color: var(--c1, #96ACD9); background: var(--c1-soft, #E2E9F5); color: var(--c1-ink, #0A1670); }
+.p2 .box { border-color: var(--c3, #CD620B); background: var(--c3-soft, #FCEBD9); color: var(--c3-ink, #8A3B0A); }
+.p3 .box { border-color: var(--c2, #4A8512); background: var(--c2-soft, #EAF2DF); color: var(--c2-ink, #4A8512); }
+.p4 .box { border-color: var(--c4, #480B94); background: var(--c4-soft, #E9E3F0); color: var(--c4-ink, #480B94); }
+.p5 .box { border-color: var(--c5, #5C74BB); background: var(--c5-soft, #E1E9F5); color: var(--c5-ink, #0A1670); }
+.bottom-banner { border-color: var(--c1, #96ACD9); background: var(--c1-soft, #E2E9F5); color: var(--c1-ink, #0A1670); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00252" data-source-fig="fig_00252" data-width="1128" data-height="667" data-category="flowchart">
+
+  <div class="title-banner" data-slot="s01"><span class="slot" spellcheck="false">总体技术流程图</span></div>
+
+  <!-- Column 1 -->
+  <div class="panel p1"><div class="pgrid">
+    <div class="heading one h-navy" data-slot="s02"><span class="slot" spellcheck="false">数据来源与预处理</span></div>
+    <div class="box r1" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">附件坐标数据解析</span></span></div>
+    <div class="box r2" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">边界截断与数据洞察</span></span></div>
+    <div class="box r3" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">生成口径确定<span class="nls"> (C1)</span></span></span></div>
+    <div class="box r4" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">图模型抽象<span class="nls"> (节点/源汇)</span></span></span></div>
+  </div></div>
+
+  <!-- Column 2 -->
+  <div class="panel p2"><div class="pgrid">
+    <div class="heading two h-orange" data-slot="s07"><span class="slot" spellcheck="false">问题一：几何图模型+<br>并查集（<span class="lat">Union–Find</span>）</span></div>
+    <div class="box r1" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">构建几何连通图</span></span></div>
+    <div class="box r2 two" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">距离阈值判定</span><span class="l2">(61.8/31.8 nm)</span></span></div>
+    <div class="box r3" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">并查集连通判定</span></span></div>
+    <div class="box r4" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">三组导通结论</span></span></div>
+  </div></div>
+
+  <!-- Column 3 -->
+  <div class="panel p3"><div class="pgrid">
+    <div class="heading two h-green" data-slot="s12"><span class="slot" spellcheck="false">问题二：蒙特卡洛模拟+<br><span class="lat">Wilson</span>置信区间</span></div>
+    <div class="box r1 two" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">数量换算</span><span class="l2 formula">(<span class="lat">N=round(</span><i>φ</i>·<span class="lat">V/V</span><sub>A</sub>))</span></span></div>
+    <div class="box r2" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">C1随机构型生成</span></span></div>
+    <div class="box r3 two" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">蒙特卡洛判定</span><span class="l2">(M=3000)</span></span></div>
+    <div class="box r4" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false"><span class="mix"><span class="lat">p–</span><span class="phi">φ</span>相变曲线</span></span></div>
+  </div></div>
+
+  <!-- Column 4 -->
+  <div class="panel p4"><div class="pgrid">
+    <div class="heading two h-purple" data-slot="s17"><span class="slot" spellcheck="false">问题三：渗透模型拟合+<br>概率二分</span></div>
+    <div class="box r1" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">粗扫蒙特卡洛</span></span></div>
+    <div class="box r2 two" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">渗透模型拟合</span><span class="l2">(<span class="lat">sigmoid/</span><span class="song">幂律</span>)</span></span></div>
+    <div class="box r3 two" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">概率二分</span><span class="l2 small">(<span class="lat">CI</span><span class="song">决策规则</span>)</span></span></div>
+    <div class="box r4 two" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">双方法互证</span><span class="l2">(<i>φ</i><sup>*</sup>=1.36%)</span></span></div>
+  </div></div>
+
+  <!-- Column 5 -->
+  <div class="panel p5"><div class="pgrid">
+    <div class="heading two h-navy" data-slot="s22"><span class="slot" spellcheck="false">问题四：等效体积LP+<br>代理模型优化</span></div>
+    <div class="box r1" data-slot="s23" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">纯A/纯B基线扫描</span></span></div>
+    <div class="box r2 two" data-slot="s24" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">等效体积线性规划</span><span class="l2">(<span class="song">理论层</span>)</span></span></div>
+    <div class="box r3 two" data-slot="s25" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">代理曲面二维优化</span><span class="l2">(<span class="song">工程层</span>)</span></span></div>
+    <div class="box r4" data-slot="s26" data-edit="card"><span class="slot" spellcheck="false"><span class="l1">候选验证与成本前沿</span></span></div>
+  </div></div>
+
+  <div class="bottom-banner" data-slot="s27"><span class="slot" spellcheck="false">结果输出与应用：三组导通结论 · p–<span class="phi">φ</span>相变曲线 · <span class="phi">φ</span><sup>*</sup> = 1.36% · 最优配比与成本 → 数据表/图表/论文</span></div>
+
+  <!-- SVG wire / frame layer: coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1128 667" xmlns="http://www.w3.org/2000/svg">
+    <!-- outer frame -->
+    <rect x="11.5" y="11.5" width="1105" height="643.5" rx="10" fill="none" stroke="var(--c1, #5C74BB)" stroke-width="2"/>
+    <!-- dashed column frames -->
+    <g fill="none" stroke-width="2" stroke-dasharray="7.2 1.8" stroke-linecap="butt">
+      <rect x="35.5" y="99.5" width="199" height="426" rx="10" stroke="var(--c1, #96B4E0)"/>
+      <rect x="256.5" y="99.5" width="196" height="426" rx="10" stroke="var(--c3, #ECC9A3)"/>
+      <rect x="474.5" y="99.5" width="196" height="426" rx="10" stroke="var(--c2, #C0C8B0)"/>
+      <rect x="691.5" y="99.5" width="195.5" height="426" rx="10" stroke="var(--c4, #C5BDDB)"/>
+      <rect x="908" y="99.5" width="184.5" height="426" rx="10" stroke="var(--c5, #A6BCD8)"/>
+    </g>
+    <!-- fat arrows between columns (fill var(--c1-ink, #021D77)) -->
+    <g fill="var(--c1, #021D77)">
+      <path d="M231 312.5 H246 V308 L258 318.3 L246 328.5 V324 H231 Z"/>
+      <path d="M449 312.5 H464 V308 L476 318.3 L464 328.5 V324 H449 Z"/>
+      <path d="M667 312.5 H682 V308 L694 318.3 L682 328.5 V324 H667 Z"/>
+      <path d="M883 312.5 H898 V308 L911 318.3 L898 328.5 V324 H883 Z"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [{left: "\\(", right: "\\)", display: false}, {left: "$$", right: "$$", display: true}],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

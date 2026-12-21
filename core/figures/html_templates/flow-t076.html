@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .fig {
+    width: 720px;
+    height: 560px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig * {
+    box-sizing: border-box;
+  }
+
+  /* ---------- TITLE BAR ---------- */
+  .title-bar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-bottom: 4px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    flex-shrink: 0;
+  }
+  .title-main {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+  }
+  .title-sub {
+    font-size: 11px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* ---------- GRID LAYOUT ---------- */
+  .main-row {
+    display: grid;
+    grid-template-columns: 1fr 24px 1fr 24px 1fr;
+    gap: 0;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* ---------- CARDS ---------- */
+  .card {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 5px;
+    padding: 8px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .card.c2 {
+    background: var(--c2-soft, #f0faf5);
+    border-color: var(--c2, #1a6b4a);
+  }
+  .card.c3 {
+    background: var(--c3-soft, #fef7ed);
+    border-color: var(--c3, #b85c1a);
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--c1, #1e4e79);
+    color: #ffffff;
+    line-height: 1.3;
+    min-width: 16px;
+  }
+  .badge.c2 { background: var(--c2, #1a6b4a); }
+  .badge.c3 { background: var(--c3, #b85c1a); }
+
+  .card-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+  }
+  .card.c2 .card-title { color: var(--c2-ink, #0e3b28); }
+  .card.c3 .card-title { color: var(--c3-ink, #6b3410); }
+
+  .card-desc {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+  }
+
+  /* ---------- MICRO-SVG ILLUSTRATION ---------- */
+  .micro-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    flex-shrink: 0;
+  }
+
+  /* ---------- FORMULA CHIP ---------- */
+  .formula-chip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 4px 6px;
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+    font-style: italic;
+    flex-shrink: 0;
+    line-height: 1.3;
+  }
+  .formula-chip sub, .formula-chip sup {
+    font-size: 8.5px;
+    font-style: normal;
+  }
+
+  /* ---------- ARROW COLUMN ---------- */
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .arrow-svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+  .arrow-lbl {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  /* ---------- BOTTOM FEEDBACK ROW ---------- */
+  .bottom-row {
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    gap: 0;
+    padding: 0 8px;
+  }
+  .fb-line {
+    flex: 1;
+    height: 0.9px;
+    background: var(--c4, #7c3aed);
+    opacity: 0.6;
+  }
+  .fb-arrow {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+  .fb-label {
+    font-size: 10px;
+    color: var(--c4, #7c3aed);
+    font-weight: 500;
+    white-space: nowrap;
+    padding: 0 6px;
+  }
+
+  /* ---------- MINI CHART ---------- */
+  .mini-chart {
+    display: block;
+    width: 100%;
+    height: auto;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- TITLE BAR -->
+  <div class="title-bar">
+    <span class="title-main">海上风电场尾流效应耦合与机位布局优化 · 编码器–解码器 / U-Net 架构</span>
+    <span class="title-sub">Wake-Coupled Layout Optimization</span>
+  </div>
+
+  <!-- MAIN GRID ROW -->
+  <div class="main-row">
+
+    <!-- CARD 1: ENCODER -->
+    <div class="card" data-edit="card">
+      <div class="card-head">
+        <span class="badge" data-edit="badge">E</span>
+        <span class="card-title">编码器 · 尾流特征提取</span>
+      </div>
+      <div class="card-desc">多尺度卷积下采样，逐级融合尾流亏损场与风速梯度</div>
+
+      <!-- Micro-illustration: encoder downsampling -->
+      <svg class="micro-svg" viewBox="0 0 170 52" data-edit="illustration">
+        <defs>
+          <marker id="arr-s" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0,0 L8,4 L0,8 Z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <!-- layer bars -->
+        <rect x="4" y="10" width="32" height="32" rx="3" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <text x="20" y="30" text-anchor="middle" font-size="8" fill="var(--c1-ink, #122d47)">H×W</text>
+        <line x1="38" y1="26" x2="52" y2="26" stroke="var(--c1, #1e4e79)" stroke-width="0.9" marker-end="url(#arr-s)"/>
+        <rect x="56" y="14" width="28" height="24" rx="3" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <text x="70" y="30" text-anchor="middle" font-size="8" fill="var(--c1-ink, #122d47)">H/2</text>
+        <line x1="86" y1="26" x2="100" y2="26" stroke="var(--c1, #1e4e79)" stroke-width="0.9" marker-end="url(#arr-s)"/>
+        <rect x="104" y="18" width="24" height="16" rx="3" fill="var(--c1, #1e4e79)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <text x="116" y="29" text-anchor="middle" font-size="8" fill="#ffffff">H/4</text>
+        <!-- down arrows -->
+        <text x="20" y="48" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)">Conv+Pool</text>
+        <text x="70" y="48" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)">Conv+Pool</text>
+        <text x="116" y="48" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)">Bottleneck</text>
+      </svg>
+
+      <!-- Formula chip -->
+      <div class="formula-chip" data-edit="formula">
+        <i>F</i><sub>e</sub> = σ(<i>W</i> ∗ <i>X</i><sub>wake</sub> + <i>b</i>)
+      </div>
+
+      <!-- Mini wake profile chart -->
+      <svg class="mini-chart" viewBox="0 0 170 40" data-edit="illustration">
+        <defs>
+          <linearGradient id="wake-grad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="var(--c1, #1e4e79)" stop-opacity="0.7"/>
+            <stop offset="100%" stop-color="var(--c1, #1e4e79)" stop-opacity="0.05"/>
+          </linearGradient>
+        </defs>
+        <rect x="0" y="0" width="170" height="40" fill="var(--canvas-bg, #ffffff)" rx="3"/>
+        <!-- axes -->
+        <line x1="18" y1="4" x2="18" y2="34" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+        <line x1="18" y1="34" x2="166" y2="34" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+        <!-- wake curve -->
+        <path d="M18,10 Q40,32 70,28 Q110,24 160,14" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4"/>
+        <path d="M18,10 Q40,32 70,28 Q110,24 160,14 L160,34 L18,34 Z" fill="url(#wake-grad)" opacity="0.3"/>
+        <text x="88" y="10" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)">尾流亏损剖面 u(x)</text>
+      </svg>
+    </div>
+
+    <!-- ARROW 1 -->
+    <div class="arrow-col">
+      <svg class="arrow-svg" viewBox="0 0 24 24">
+        <line x1="3" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-linecap="round"/>
+        <polygon points="18,8 23,12 18,16" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+      <span class="arrow-lbl">跳连</span>
+    </div>
+
+    <!-- CARD 2: BOTTLENECK -->
+    <div class="card c2" data-edit="card">
+      <div class="card-head">
+        <span class="badge c2" data-edit="badge">B</span>
+        <span class="card-title">瓶颈层 · 尾流耦合建模</span>
+      </div>
+      <div class="card-desc">低维潜空间聚合多机尾流交互，捕获全局速度亏损耦合</div>
+
+      <!-- Micro-illustration: bottleneck matrix -->
+      <svg class="micro-svg" viewBox="0 0 170 52" data-edit="illustration">
+        <rect x="26" y="4" width="118" height="44" rx="4" fill="var(--c2-soft, #f0faf5)" stroke="var(--c2, #1a6b4a)" stroke-width="0.9" stroke-dasharray="3,2"/>
+        <!-- inner matrix dots -->
+        <g fill="var(--c2, #1a6b4a)" opacity="0.7">
+          <circle cx="40" cy="14" r="2.5"/><circle cx="58" cy="14" r="2.5"/><circle cx="76" cy="14" r="2.5"/><circle cx="94" cy="14" r="2.5"/><circle cx="112" cy="14" r="2.5"/><circle cx="130" cy="14" r="2.5"/>
+          <circle cx="40" cy="26" r="2.5"/><circle cx="58" cy="26" r="2.5"/><circle cx="76" cy="26" r="2.5"/><circle cx="94" cy="26" r="2.5"/><circle cx="112" cy="26" r="2.5"/><circle cx="130" cy="26" r="2.5"/>
+          <circle cx="40" cy="38" r="2.5"/><circle cx="58" cy="38" r="2.5"/><circle cx="76" cy="38" r="2.5"/><circle cx="94" cy="38" r="2.5"/><circle cx="112" cy="38" r="2.5"/><circle cx="130" cy="38" r="2.5"/>
+        </g>
+        <text x="85" y="8" text-anchor="middle" font-size="7" fill="var(--c2-ink, #0e3b28)" font-weight="600">潜空间特征 Z ∈ ℝ^(H/4 × W/4)</text>
+      </svg>
+
+      <div class="formula-chip" data-edit="formula">
+        <i>Z</i> = <i>f</i><sub>bot</sub>(<i>F</i><sub>e</sub>; θ) ,&nbsp; <i>L</i><sub>wake</sub> = ‖<i>u</i><sub>∞</sub> − <i>û</i><sub>∞</sub>‖<sup>2</sup>
+      </div>
+
+      <!-- Mini coupling graph -->
+      <svg class="mini-chart" viewBox="0 0 170 40" data-edit="illustration">
+        <rect x="0" y="0" width="170" height="40" fill="var(--canvas-bg, #ffffff)" rx="3"/>
+        <!-- turbine nodes -->
+        <g fill="var(--c2, #1a6b4a)">
+          <circle cx="30" cy="12" r="3.5"/>
+          <circle cx="85" cy="8" r="3.5"/>
+          <circle cx="140" cy="16" r="3.5"/>
+        </g>
+        <!-- coupling edges -->
+        <line x1="33" y1="12" x2="82" y2="9" stroke="var(--c2, #1a6b4a)" stroke-width="0.8" opacity="0.5"/>
+        <line x1="88" y1="10" x2="137" y2="15" stroke="var(--c2, #1a6b4a)" stroke-width="0.8" opacity="0.5"/>
+        <line x1="33" y1="14" x2="137" y2="18" stroke="var(--c2, #1a6b4a)" stroke-width="0.6" stroke-dasharray="2,2" opacity="0.35"/>
+        <text x="30" y="30" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)">WTG-1</text>
+        <text x="85" y="28" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)">WTG-2</text>
+        <text x="140" y="32" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)">WTG-3</text>
+      </svg>
+    </div>
+
+    <!-- ARROW 2 -->
+    <div class="arrow-col">
+      <svg class="arrow-svg" viewBox="0 0 24 24">
+        <line x1="3" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-linecap="round"/>
+        <polygon points="18,8 23,12 18,16" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+      <span class="arrow-lbl">上采样</span>
+    </div>
+
+    <!-- CARD 3: DECODER -->
+    <div class="card c3" data-edit="card">
+      <div class="card-head">
+        <span class="badge c3" data-edit="badge">D</span>
+        <span class="card-title">解码器 · 布局优化重构</span>
+      </div>
+      <div class="card-desc">逐级上采样恢复空间分辨率，输出每机位最优功率权重</div>
+
+      <!-- Micro-illustration: decoder upsampling -->
+      <svg class="micro-svg" viewBox="0 0 170 52" data-edit="illustration">
+        <defs>
+          <marker id="arr-s3" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0,0 L8,4 L0,8 Z" fill="var(--c3, #b85c1a)"/>
+          </marker>
+        </defs>
+        <rect x="4" y="18" width="24" height="16" rx="3" fill="var(--c3, #b85c1a)" stroke="var(--c3, #b85c1a)" stroke-width="0.9"/>
+        <text x="16" y="29" text-anchor="middle" font-size="8" fill="#ffffff">H/4</text>
+        <line x1="30" y1="26" x2="44" y2="26" stroke="var(--c3, #b85c1a)" stroke-width="0.9" marker-end="url(#arr-s3)"/>
+        <rect x="48" y="14" width="28" height="24" rx="3" fill="var(--c3-tint, #fae5cf)" stroke="var(--c3, #b85c1a)" stroke-width="0.9"/>
+        <text x="62" y="30" text-anchor="middle" font-size="8" fill="var(--c3-ink, #6b3410)">H/2</text>
+        <line x1="78" y1="26" x2="92" y2="26" stroke="var(--c3, #b85c1a)" stroke-width="0.9" marker-end="url(#arr-s3)"/>
+        <rect x="96" y="10" width="32" height="32" rx="3" fill="var(--c3-tint, #fae5cf)" stroke="var(--c3, #b85c1a)" stroke-width="0.9"/>
+        <text x="112" y="30" text-anchor="middle" font-size="8" fill="var(--c3-ink, #6b3410)">H×W</text>
+        <line x1="130" y1="26" x2="144" y2="26" stroke="var(--c3, #b85c1a)" stroke-width="0.9" marker-end="url(#arr-s3)"/>
+        <rect x="148" y="14" width="20" height="24" rx="3" fill="var(--c3, #b85c1a)" stroke="var(--c3, #b85c1a)" stroke-width="0.9"/>
+        <text x="158" y="30" text-anchor="middle" font-size="7" fill="#ffffff">P*</text>
+        <text x="16" y="48" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)">Bottleneck</text>
+        <text x="62" y="48" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)">Up+Conv</text>
+        <text x="112" y="48" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)">Up+Conv</text>
+        <text x="158" y="48" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)">Output</text>
+      </svg>
+
+      <div class="formula-chip" data-edit="formula">
+        <i>P</i><sup>*</sup><sub>i</sub> = arg max<sub>(x<sub>i</sub>, y<sub>i</sub>)</sub> ∑<sub>j</sub> <i>η</i><sub>j</sub>(<i>u</i><sub>j</sub>, <i>x</i><sub>j</sub>)
+      </div>
+
+      <!-- Mini layout chart -->
+      <svg class="mini-chart" viewBox="0 0 170 40" data-edit="illustration">
+        <rect x="0" y="0" width="170" height="40" fill="var(--canvas-bg, #ffffff)" rx="3"/>
+        <!-- grid -->
+        <line x1="4" y1="10" x2="166" y2="10" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.5"/>
+        <line x1="4" y1="22" x2="166" y2="22" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.5"/>
+        <line x1="4" y1="34" x2="166" y2="34" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.5"/>
+        <!-- optimized turbine positions -->
+        <g fill="var(--c3, #b85c1a)">
+          <circle cx="28" cy="10" r="3"/>
+          <circle cx="62" cy="18" r="3"/>
+          <circle cx="98" cy="8" r="3"/>
+          <circle cx="134" cy="22" r="3"/>
+        </g>
+        <!-- wake direction arrows -->
+        <g stroke="var(--c3, #b85c1a)" stroke-width="0.6" opacity="0.4">
+          <line x1="31" y1="10" x2="48" y2="14"/>
+          <line x1="65" y1="18" x2="82" y2="16"/>
+          <line x1="101" y1="8" x2="118" y2="12"/>
+        </g>
+        <text x="85" y="36" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)">优化后机位分布 · 来流方向 →</text>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- BOTTOM FEEDBACK ROW -->
+  <div class="bottom-row">
+    <svg class="fb-arrow" viewBox="0 0 16 16">
+      <line x1="2" y1="8" x2="12" y2="8" stroke="var(--c4, #7c3aed)" stroke-width="1.1" stroke-linecap="round"/>
+      <polygon points="12,5 15,8 12,11" fill="var(--c4, #7c3aed)"/>
+    </svg>
+    <div class="fb-line"></div>
+    <span class="fb-label" data-edit="badge">尾流耦合反馈 · 损失梯度回传</span>
+    <div class="fb-line"></div>
+    <svg class="fb-arrow" viewBox="0 0 16 16">
+      <line x1="14" y1="8" x2="4" y2="8" stroke="var(--c4, #7c3aed)" stroke-width="1.1" stroke-linecap="round"/>
+      <polygon points="4,5 1,8 4,11" fill="var(--c4, #7c3aed)"/>
+    </svg>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>碳交易机制下制造业绿色工艺升级博弈 · ARIMA 时间序列建模（Box–Jenkins）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { display: flex; justify-content: center; align-items: center; }
+
+  .fig {
+    width: 720px;
+    height: 516px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ============ HEADER ============ */
+  .fig-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+    flex: 0 0 auto;
+  }
+  .fig-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+  }
+  .fig-title .tag {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-left: 6px;
+    vertical-align: 1px;
+  }
+  .fig-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+
+  /* ============ MAIN BODY ============ */
+  .fig-body {
+    flex: 1 1 auto;
+    display: flex;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  /* --- Left: ARIMA pipeline --- */
+  .pipe-col {
+    flex: 0 0 208px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 0;
+  }
+  .pipe-head {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--c1, #1e4e79);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-left: 3px solid var(--c1, #1e4e79);
+    padding-left: 6px;
+    flex: 0 0 auto;
+  }
+  .stage {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 5px 7px;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .stage .num {
+    flex: 0 0 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .stage .txt {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    line-height: 1.15;
+    min-width: 0;
+  }
+  .stage .t1 {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .stage .t2 {
+    font-size: 9.8px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .stage.accent {
+    background: var(--c1-tint, #dbe8f4);
+    border-width: 1.2px;
+  }
+  .stage .mathbox {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+  }
+
+  .arrow-v {
+    flex: 0 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 8px;
+  }
+  .arrow-v svg { width: 12px; height: 12px; }
+
+  /* --- Middle narrow arrow col --- */
+  .arrow-col {
+    flex: 0 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { width: 18px; height: 18px; }
+
+  /* --- Right: diagnostics panels --- */
+  .diag-col {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    min-height: 0;
+  }
+  .diag-head {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--c2, #0e7c66);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-left: 3px solid var(--c2, #0e7c66);
+    padding-left: 6px;
+    flex: 0 0 auto;
+  }
+  .panel {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .panel-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--c2-ink, #053f33);
+    letter-spacing: 0.2px;
+    flex: 0 0 auto;
+  }
+  .panel-row {
+    display: flex;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .mini-chart {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  .mini-chart svg { display: block; }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 6px;
+    flex: 1 1 auto;
+    align-content: center;
+  }
+  .stat {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    padding: 1px 0;
+    border-bottom: 0.5px dashed var(--grid-line, #e2e8f0);
+  }
+  .stat .k { font-family: Georgia, 'Times New Roman', serif; font-style: italic; color: var(--ink-primary, #1e293b); }
+  .stat .v { font-weight: 600; color: var(--c2, #0e7c66); font-size: 9.8px; }
+
+  .formula-chip {
+    background: var(--c3-soft, #fdf2e9);
+    border: 0.9px solid var(--c3, #b45309);
+    border-radius: 3px;
+    padding: 3px 6px;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 10px;
+    color: var(--c3-ink, #5c2603);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 0 0 auto;
+  }
+  .formula-chip b { font-weight: 700; font-style: normal; }
+
+  /* ============ FOOTER ============ */
+  .fig-foot {
+    flex: 0 0 auto;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 3px;
+    font-size: 9.8px;
+    color: var(--ink-muted, #64748b);
+  }
+  .foot-loop {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9.8px;
+  }
+  .foot-loop .badge {
+    background: var(--c4-tint, #f0e7f5);
+    color: var(--c4-ink, #3d1e52);
+    padding: 1px 5px;
+    border-radius: 2px;
+    font-weight: 600;
+    font-size: 9.5px;
+  }
+  .foot-loop svg { width: 14px; height: 10px; }
+
+  .end-note {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 9.8px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* Arrow SVG colors */
+  .arw-line { stroke: var(--wire-stroke, #475569); stroke-width: 1.3; fill: none; }
+  .arw-head { fill: var(--wire-stroke, #475569); }
+  .arw-dash { stroke: var(--c4, #7c3aed); stroke-width: 1.2; fill: none; stroke-dasharray: 3 2; }
+  .arw-dashhead { fill: var(--c4, #7c3aed); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- HEADER -->
+  <div class="fig-head">
+    <div class="fig-title">
+      碳交易机制下制造业绿色工艺升级博弈
+      <span class="tag" data-edit="badge">ARIMA · Box–Jenkins</span>
+    </div>
+    <div class="fig-sub">time-series pipeline &amp; diagnostics</div>
+  </div>
+
+  <!-- MAIN BODY -->
+  <div class="fig-body">
+
+    <!-- LEFT: 5-stage pipeline -->
+    <div class="pipe-col">
+      <div class="pipe-head">建模流程 · Pipeline</div>
+
+      <div class="stage" data-edit="card">
+        <div class="num">1</div>
+        <div class="txt">
+          <div class="t1">碳价序列预处理</div>
+          <div class="t2">对数变换 · 缺失插补</div>
+        </div>
+      </div>
+
+      <div class="arrow-v">
+        <svg viewBox="0 0 12 12" data-edit="illustration">
+          <path d="M6 1.5 V9" class="arw-line"/>
+          <path d="M3 8 L6 11 L9 8 Z" class="arw-head"/>
+        </svg>
+      </div>
+
+      <div class="stage" data-edit="card">
+        <div class="num">2</div>
+        <div class="txt">
+          <div class="t1">ADF 平稳性检验</div>
+          <div class="t2">单位根 · 差分阶 <span class="mathbox">d</span></div>
+        </div>
+      </div>
+
+      <div class="arrow-v">
+        <svg viewBox="0 0 12 12" data-edit="illustration">
+          <path d="M6 1.5 V9" class="arw-line"/>
+          <path d="M3 8 L6 11 L9 8 Z" class="arw-head"/>
+        </svg>
+      </div>
+
+      <div class="stage accent" data-edit="card">
+        <div class="num">3</div>
+        <div class="txt">
+          <div class="t1">ACF / PACF 定阶</div>
+          <div class="t2">截尾·拖尾判 <span class="mathbox">p , q</span></div>
+        </div>
+      </div>
+
+      <div class="arrow-v">
+        <svg viewBox="0 0 12 12" data-edit="illustration">
+          <path d="M6 1.5 V9" class="arw-line"/>
+          <path d="M3 8 L6 11 L9 8 Z" class="arw-head"/>
+        </svg>
+      </div>
+
+      <div class="stage" data-edit="card">
+        <div class="num">4</div>
+        <div class="txt">
+          <div class="t1">参数估计与选优</div>
+          <div class="t2">AIC / BIC 准则</div>
+        </div>
+      </div>
+
+      <div class="arrow-v">
+        <svg viewBox="0 0 12 12" data-edit="illustration">
+          <path d="M6 1.5 V9" class="arw-line"/>
+          <path d="M3 8 L6 11 L9 8 Z" class="arw-head"/>
+        </svg>
+      </div>
+
+      <div class="stage" data-edit="card">
+        <div class="num">5</div>
+        <div class="txt">
+          <div class="t1">残差白噪声检验</div>
+          <div class="t2">Ljung–Box · 预测区间</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MIDDLE arrow -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 18 18" data-edit="illustration">
+        <path d="M2 9 H13" class="arw-line"/>
+        <path d="M12 6 L16 9 L12 12 Z" class="arw-head"/>
+      </svg>
+    </div>
+
+    <!-- RIGHT: diagnostics -->
+    <div class="diag-col">
+      <div class="diag-head">模型诊断 · Diagnostics</div>
+
+      <!-- Panel 1: series + diff series -->
+      <div class="panel">
+        <div class="panel-label">原序列与差分序列（示意）</div>
+        <div class="panel-row">
+          <div class="mini-chart">
+            <svg viewBox="0 0 100 34" width="100" height="34" data-edit="illustration">
+              <line x1="2" y1="30" x2="98" y2="30" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.6"/>
+              <polyline points="2,26 10,24 18,25 26,21 34,22 42,18 50,19 58,15 66,17 74,12 82,10 90,8 98,9"
+                        fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.1"/>
+            </svg>
+          </div>
+          <div class="mini-chart">
+            <svg viewBox="0 0 100 34" width="100" height="34" data-edit="illustration">
+              <line x1="2" y1="17" x2="98" y2="17" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.6"/>
+              <polyline points="2,14 10,19 18,13 26,20 34,16 42,22 50,15 58,19 66,14 74,18 82,16 90,20 98,17"
+                        fill="none" stroke="var(--c2,#0e7c66)" stroke-width="1.1"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel 2: ACF / PACF -->
+      <div class="panel">
+        <div class="panel-label">ACF / PACF 定阶图（示意）</div>
+        <div class="panel-row">
+          <div class="mini-chart">
+            <svg viewBox="0 0 100 38" width="100" height="38" data-edit="illustration">
+              <line x1="4" y1="19" x2="98" y2="19" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.7"/>
+              <line x1="4" y1="13" x2="98" y2="13" stroke="var(--c3,#b45309)" stroke-width="0.5" stroke-dasharray="2 1.5"/>
+              <line x1="4" y1="25" x2="98" y2="25" stroke="var(--c3,#b45309)" stroke-width="0.5" stroke-dasharray="2 1.5"/>
+              <g stroke="var(--c1,#1e4e79)" stroke-width="1.4">
+                <line x1="10" y1="19" x2="10" y2="7"/>
+                <line x1="18" y1="19" x2="18" y2="30"/>
+                <line x1="26" y1="19" x2="26" y2="10"/>
+                <line x1="34" y1="19" x2="34" y2="23"/>
+                <line x1="42" y1="19" x2="42" y2="16"/>
+                <line x1="50" y1="19" x2="50" y2="22"/>
+                <line x1="58" y1="19" x2="58" y2="18"/>
+                <line x1="66" y1="19" x2="66" y2="20"/>
+              </g>
+            </svg>
+          </div>
+          <div class="mini-chart">
+            <svg viewBox="0 0 100 38" width="100" height="38" data-edit="illustration">
+              <line x1="4" y1="19" x2="98" y2="19" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.7"/>
+              <line x1="4" y1="13" x2="98" y2="13" stroke="var(--c3,#b45309)" stroke-width="0.5" stroke-dasharray="2 1.5"/>
+              <line x1="4" y1="25" x2="98" y2="25" stroke="var(--c3,#b45309)" stroke-width="0.5" stroke-dasharray="2 1.5"/>
+              <g stroke="var(--c2,#0e7c66)" stroke-width="1.4">
+                <line x1="10" y1="19" x2="10" y2="6"/>
+                <line x1="18" y1="19" x2="18" y2="31"/>
+                <line x1="26" y1="19" x2="26" y2="22"/>
+                <line x1="34" y1="19" x2="34" y2="17"/>
+                <line x1="42" y1="19" x2="42" y2="20"/>
+                <line x1="50" y1="19" x2="50" y2="18"/>
+                <line x1="58" y1="19" x2="58" y2="19"/>
+                <line x1="66" y1="19" x2="66" y2="20"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel 3: Ljung-Box stats -->
+      <div class="panel">
+        <div class="panel-label">残差白噪声检验 · Ljung–Box</div>
+        <div class="stat-grid">
+          <div class="stat"><span class="k">Q<sub>10</sub></span><span class="v">8.42</span></div>
+          <div class="stat"><span class="k">p</span><span class="v">0.587</span></div>
+          <div class="stat"><span class="k">Q<sub>20</sub></span><span class="v">15.18</span></div>
+          <div class="stat"><span class="k">p</span><span class="v">0.762</span></div>
+        </div>
+      </div>
+
+      <!-- Panel 4: formula -->
+      <div class="panel" style="flex:0 0 auto;">
+        <div class="formula-chip" data-edit="formula">
+          ARIMA(<b>p</b>,<b>d</b>,<b>q</b>): (1−φ<sub>1</sub><i>B</i>−⋯)∇<sup>d</sup><i>y</i><sub>t</sub> = (1+θ<sub>1</sub><i>B</i>+⋯)ε<sub>t</sub>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="fig-foot">
+    <div class="foot-loop">
+      <span class="badge" data-edit="badge">反馈环路</span>
+      <span>残差未通过 → 返回步骤 3 重新定阶</span>
+      <svg viewBox="0 0 14 10" data-edit="illustration">
+        <path d="M2 5 H10" class="arw-dash"/>
+        <path d="M9 2 L13 5 L9 8 Z" class="arw-dashhead"/>
+      </svg>
+    </div>
+    <div class="end-note">Fig. · 绿色工艺升级博弈下的碳价 ARIMA 建模框架</div>
+  </div>
+
+</div>
+</body>
+</html>

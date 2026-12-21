@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+
+  .fig {
+    width: 720px;
+    height: 531px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  /* ---------- Phase rail + body ---------- */
+  .rail { display: flex; flex-direction: column; width: 26px; }
+  .rail-seg {
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 3px;
+    color: var(--ink-primary, #1e293b);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+  }
+
+  .track-row {
+    display: flex;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* ---------- Column shell ---------- */
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+  .col-left { flex: 0 0 322px; }
+  .col-right { flex: 1 1 auto; }
+
+  /* ---------- Cards ---------- */
+  .card {
+    border: 1px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 7px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 0;
+  }
+  .card.tint-c1 { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); }
+  .card.tint-c2 { background: var(--c2-soft, #f2f8f4); border-color: var(--c2, #1f6b4a); }
+  .card.tint-c3 { background: var(--c3-soft, #fbf6ec); border-color: var(--c3, #8a5a12); }
+  .card.tint-c4 { background: var(--c4-soft, #f7f0f8); border-color: var(--c4, #6b3a7a); }
+  .card.dashed { border-style: dashed; border-color: var(--ink-muted, #64748b); }
+  .card.focus { border-width: 2.2px; border-color: var(--c1, #1e4e79); box-shadow: 0 0 0 2px var(--c1-tint, #dbe8f4) inset; }
+
+  .card-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+  .card-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 9.8px;
+    font-weight: 600;
+    letter-spacing: .2px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    border: 1px solid var(--c1, #1e4e79);
+  }
+  .badge.b2 { background: var(--c2-tint, #d9ede2); color: var(--c2-ink, #0d2f20); border-color: var(--c2, #1f6b4a); }
+  .badge.b3 { background: var(--c3-tint, #f6e8cb); color: var(--c3-ink, #3c2606); border-color: var(--c3, #8a5a12); }
+  .badge.b4 { background: var(--c4-tint, #ecdff0); color: var(--c4-ink, #2e1736); border-color: var(--c4, #6b3a7a); }
+
+  .formula {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 11px;
+    color: var(--c1-ink, #122d47);
+  }
+  .formula .up { font-style: normal; }
+
+  /* ---------- Arrow cells ---------- */
+  .arrow-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 16px;
+    flex: 0 0 16px;
+  }
+  .arrow-row svg { display: block; }
+
+  /* ---------- Split row ---------- */
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* ---------- Matrix ---------- */
+  .matrix-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .matrix-head {
+    display: grid;
+    grid-template-columns: 46px 1fr 1fr;
+    gap: 3px;
+    font-size: 9.8px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+  }
+  .matrix-body {
+    display: grid;
+    grid-template-columns: 46px 1fr 1fr;
+    gap: 3px;
+  }
+  .mrow-label {
+    display: flex; align-items: center; justify-content: flex-end;
+    padding-right: 3px;
+    font-size: 9.8px;
+    color: var(--ink-muted, #64748b);
+    text-align: right;
+  }
+  .mcell {
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 0;
+    color: var(--ink-primary, #1e293b);
+  }
+  .mcell.diag {
+    border: 1.6px solid var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+  }
+
+  .hr {
+    height: 1px;
+    background: var(--grid-line, #e2e8f0);
+    border: none;
+    flex: 0 0 1px;
+  }
+
+  .metric-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .metric-line .val {
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Bottom loop row ---------- */
+  .loop-row {
+    height: 24px;
+    flex: 0 0 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 1px dashed var(--grid-line, #e2e8f0);
+    padding-top: 5px;
+  }
+  .loop-text {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+
+  /* ---------- Header strip ---------- */
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 26px;
+    flex: 0 0 26px;
+    border-bottom: 1px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+  }
+  .head h1 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .head .sub {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  svg { overflow: visible; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="head">
+    <h1>智慧农田土壤墒情反演与精准滴灌控制 · 诊断试验流程（STARD 式）</h1>
+    <span class="sub">v2.1 · 双流域验证队列</span>
+  </div>
+
+  <!-- ============ MAIN TRACK ============ -->
+  <div class="track-row">
+
+    <!-- ===== LEFT COLUMN ===== -->
+    <div class="col col-left">
+
+      <!-- Step 1: 入组 -->
+      <div class="card tint-c1" data-edit="card">
+        <div class="card-title">
+          <span class="badge" data-edit="badge">阶段 I · 入组</span>
+          <span>连续监测地块纳入 <i>N</i><sub>0</sub> = 486</span>
+        </div>
+        <div class="card-sub">多光谱 + 热红外遥感覆盖 · 2 个灌溉分区 · 生长季 4—10 月</div>
+      </div>
+
+      <div class="arrow-row">
+        <svg width="20" height="16" viewBox="0 0 20 16" data-edit="illustration">
+          <line x1="10" y1="0" x2="10" y2="11" stroke="var(--wire-stroke, #475569)" stroke-width="1.4"/>
+          <path d="M 5 10 L 10 16 L 15 10 Z" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+
+      <!-- Step 2: 待评价试验 -->
+      <div class="card focus tint-c1" data-edit="card">
+        <div class="card-title">
+          <span class="badge" data-edit="badge">阶段 II · 反演</span>
+          <span>墒情反演模型输出 <i>N</i><sub>1</sub> = 462</span>
+        </div>
+        <div class="card-sub">指数特征 <i>NDVI</i> / <i>NDWI</i> / <i>LST</i> → 随机森林回归</div>
+        <div class="formula" data-edit="formula">
+          <i>θ̂</i><sub>v</sub> = <i>f</i>(<i>X</i><sub>i</sub>; <i>W</i>, <i>b</i>) &nbsp;|&nbsp; 阈值 <i>τ</i> = 0.21 m³·m⁻³
+        </div>
+        <!-- mini schematic: 曲线 + 阈值 -->
+        <svg width="282" height="26" viewBox="0 0 282 26" data-edit="illustration">
+          <line x1="2" y1="22" x2="280" y2="22" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <line x1="2" y1="10" x2="280" y2="10" stroke="var(--c3, #8a5a12)" stroke-width="0.9" stroke-dasharray="3 2"/>
+          <path d="M 4 18 C 40 14, 70 6, 105 8 C 140 10, 165 16, 200 13 C 235 10, 255 6, 278 7"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.5"/>
+          <circle cx="105" cy="8" r="2" fill="var(--c1, #1e4e79)"/>
+          <circle cx="200" cy="13" r="2" fill="var(--c2, #1f6b4a)"/>
+          <text x="6" y="8" font-size="7" fill="var(--ink-muted, #64748b)">θ̂v</text>
+          <text x="248" y="8" font-size="7" fill="var(--c3, #8a5a12)">τ</text>
+        </svg>
+      </div>
+
+      <div class="arrow-row">
+        <svg width="20" height="16" viewBox="0 0 20 16" data-edit="illustration">
+          <line x1="10" y1="0" x2="10" y2="11" stroke="var(--wire-stroke, #475569)" stroke-width="1.4"/>
+          <path d="M 5 10 L 10 16 L 15 10 Z" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+
+      <!-- Step 3: 分层 -->
+      <div class="split">
+        <div class="card tint-c2" data-edit="card">
+          <div class="card-title">
+            <span class="badge b2" data-edit="badge">缺水判读 +</span>
+          </div>
+          <div class="card-sub"><i>θ̂</i><sub>v</sub> &lt; <i>τ</i> &nbsp;·&nbsp; <i>n</i> = 168</div>
+        </div>
+        <div class="card tint-c3" data-edit="card">
+          <div class="card-title">
+            <span class="badge b3" data-edit="badge">缺水判读 −</span>
+          </div>
+          <div class="card-sub"><i>θ̂</i><sub>v</sub> ≥ <i>τ</i> &nbsp;·&nbsp; <i>n</i> = 294</div>
+        </div>
+      </div>
+
+      <div class="arrow-row">
+        <svg width="20" height="14" viewBox="0 0 20 14" data-edit="illustration">
+          <line x1="10" y1="0" x2="10" y2="9" stroke="var(--wire-stroke, #475569)" stroke-width="1.4"/>
+          <path d="M 5 8 L 10 14 L 15 8 Z" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+
+      <!-- Step 4: 参考标准 -->
+      <div class="split">
+        <div class="card dashed" data-edit="card">
+          <div class="card-title"><span>参考标准核查</span></div>
+          <div class="card-sub">张力计剖面取样 · <i>n</i> = 166（失访 2）</div>
+        </div>
+        <div class="card dashed" data-edit="card">
+          <div class="card-title"><span>参考标准核查</span></div>
+          <div class="card-sub">张力计剖面取样 · <i>n</i> = 290（失访 4）</div>
+        </div>
+      </div>
+
+      <div class="arrow-row">
+        <svg width="20" height="14" viewBox="0 0 20 14" data-edit="illustration">
+          <line x1="10" y1="0" x2="10" y2="9" stroke="var(--wire-stroke, #475569)" stroke-width="1.4"/>
+          <path d="M 5 8 L 10 14 L 15 8 Z" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+
+      <!-- Step 5: 真实标签 -->
+      <div class="split">
+        <div class="card tint-c2" data-edit="card">
+          <div class="card-title"><span class="badge b2" data-edit="badge">真值分组</span></div>
+          <div class="card-sub">缺水 <i>n</i> = 148 &nbsp;|&nbsp; 充足 <i>n</i> = 18</div>
+        </div>
+        <div class="card tint-c3" data-edit="card">
+          <div class="card-title"><span class="badge b3" data-edit="badge">真值分组</span></div>
+          <div class="card-sub">缺水 <i>n</i> = 20 &nbsp;|&nbsp; 充足 <i>n</i> = 270</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ===== RIGHT COLUMN ===== -->
+    <div class="col col-right">
+
+      <!-- 排除 / 不确定 -->
+      <div class="card dashed" data-edit="card" style="flex:0 0 auto;">
+        <div class="card-title">
+          <span class="badge" data-edit="badge">排除</span>
+          <span><i>n</i> = 24</span>
+        </div>
+        <div class="card-sub">云遮挡 9 · 传感器漂移 7 · 弃耕 8</div>
+      </div>
+
+      <div class="card dashed" data-edit="card" style="flex:0 0 auto;">
+        <div class="card-title">
+          <span class="badge" data-edit="badge">判读不确定</span>
+          <span><i>n</i> = 10</span>
+        </div>
+        <div class="card-sub">单独报告，不进入四格表</div>
+      </div>
+
+      <!-- 2×2 列联表 -->
+      <div class="card" data-edit="card" style="flex:0 0 auto; padding:8px 9px;">
+        <div class="card-title" style="margin-bottom:2px;">
+          <span class="badge" data-edit="badge">混淆矩阵</span>
+          <span>墒情状态判定</span>
+        </div>
+
+        <div class="matrix-wrap">
+          <div class="matrix-head">
+            <span></span>
+            <span>参考:缺水</span>
+            <span>参考:充足</span>
+          </div>
+          <div class="matrix-body">
+            <div class="mrow-label">判读:+</div>
+            <div class="mcell diag">148</div>
+            <div class="mcell">18</div>
+            <div class="mrow-label">判读:−</div>
+            <div class="mcell">20</div>
+            <div class="mcell diag">270</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 指标 -->
+      <div class="card" data-edit="card" style="flex:0 0 auto; padding:7px 9px;">
+        <div class="card-title" style="margin-bottom:3px;">
+          <span class="badge" data-edit="badge">诊断效能</span>
+        </div>
+        <div class="metric-line"><span>灵敏度 <i>Se</i></span><span class="val">88.1% <span style="font-weight:400;color:var(--ink-muted,#64748b)">= 148/168</span></span></div>
+        <div class="metric-line"><span>特异度 <i>Sp</i></span><span class="val">93.8% <span style="font-weight:400;color:var(--ink-muted,#64748b)">= 270/288</span></span></div>
+        <div class="metric-line"><span>阳性预测值 <i>PPV</i></span><span class="val">89.2%</span></div>
+        <div class="metric-line"><span>阴性预测值 <i>NPV</i></span><span class="val">93.1%</span></div>
+        <div class="hr" style="margin:3px 0;"></div>
+        <div class="metric-line"><span>F1 · 阈值 τ</span><span class="val" style="font-size:10px;">0.889 · 0.21 m³·m⁻³</span></div>
+      </div>
+
+      <!-- 滴灌控制联动 -->
+      <div class="card tint-c4" data-edit="card" style="flex:1 1 auto; min-height:0; padding:7px 9px;">
+        <div class="card-title">
+          <span class="badge b4" data-edit="badge">控制联动</span>
+          <span style="font-size:10px;">精准滴灌策略</span>
+        </div>
+        <div class="card-sub">依据 <i>θ̂</i><sub>v</sub> 与 <i>τ</i> 的偏差量调节阀位 <i>u</i></div>
+        <svg width="100%" height="30" viewBox="0 0 300 30" preserveAspectRatio="none" data-edit="illustration">
+          <rect x="0" y="0" width="300" height="30" fill="none"/>
+          <line x1="0" y1="24" x2="300" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <line x1="0" y1="8" x2="300" y2="8" stroke="var(--c3, #8a5a12)" stroke-width="0.9" stroke-dasharray="3 2"/>
+          <!-- 阶梯阀位条 -->
+          <rect x="4" y="14" width="36" height="10" rx="2" fill="var(--c4-tint, #ecdff0)" stroke="var(--c4, #6b3a7a)" stroke-width="1"/>
+          <rect x="46" y="10" width="36" height="14" rx="2" fill="var(--c4-tint, #ecdff0)" stroke="var(--c4, #6b3a7a)" stroke-width="1"/>
+          <rect x="88" y="6" width="36" height="18" rx="2" fill="var(--c4, #6b3a7a)" stroke="var(--c4, #6b3a7a)" stroke-width="1"/>
+          <rect x="130" y="3" width="36" height="21" rx="2" fill="var(--c4, #6b3a7a)" stroke="var(--c4, #6b3a7a)" stroke-width="1"/>
+          <rect x="172" y="10" width="36" height="14" rx="2" fill="var(--c4-tint, #ecdff0)" stroke="var(--c4, #6b3a7a)" stroke-width="1"/>
+          <rect x="214" y="16" width="36" height="8" rx="2" fill="var(--c4-tint, #ecdff0)" stroke="var(--c4, #6b3a7a)" stroke-width="1"/>
+          <rect x="256" y="20" width="36" height="4" rx="2" fill="var(--c4-tint, #ecdff0)" stroke="var(--c4, #6b3a7a)" stroke-width="1"/>
+          <text x="4" y="6" font-size="7" fill="var(--ink-muted,#64748b)">u(t)</text>
+          <text x="252" y="6" font-size="7" fill="var(--c3,#8a5a12)">τ</text>
+        </svg>
+        <div class="card-sub" style="margin-top:2px;">闭环反馈：<i>θ̂</i><sub>v</sub> 低于阈值时提高阀位，回灌后重新反演</div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- ============ BOTTOM LOOP ROW ============ -->
+  <div class="loop-row">
+    <svg width="28" height="16" viewBox="0 0 28 16" data-edit="illustration">
+      <path d="M 26 3 L 4 3 L 4 11" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" stroke-dasharray="3 2"/>
+      <path d="M 1 9 L 4 14 L 7 9 Z" fill="var(--wire-stroke,#475569)"/>
+    </svg>
+    <span class="loop-text">反馈回路：反演误差 <i>e</i><sub>t</sub> = <i>θ̂</i><sub>v</sub> − <i>θ</i><sub>v</sub><sup>ref</sup> 回传至模型权重更新与阈值重标定</span>
+    <span style="flex:1 1 auto;"></span>
+    <span class="loop-text" style="color:var(--ink-muted,#64748b);">示意数据 · STARD 2015 流程结构</span>
+  </div>
+
+</div>
+</body>
+</html>

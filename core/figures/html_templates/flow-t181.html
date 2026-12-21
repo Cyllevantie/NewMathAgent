@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>自动化港口岸桥与集卡协同作业调度 — 消融实验设计矩阵</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{margin:0;padding:0;background:var(--canvas-bg,#ffffff);}
+  .fig{
+    width:720px;height:472px;position:relative;overflow:hidden;
+    box-sizing:border-box;
+    background:var(--canvas-bg,#ffffff);
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+    color:var(--ink-primary,#1e293b);
+    padding:12px;display:flex;flex-direction:column;gap:8px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex:0 0 auto;}
+  .hd-title{font-size:12.5px;font-weight:700;letter-spacing:.2px;color:var(--ink-primary,#1e293b);}
+  .hd-sub{font-size:10.5px;color:var(--ink-muted,#64748b);}
+  .badge{
+    font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px;
+    background:var(--c1-tint,#dbe8f4);color:var(--c1-ink,#122d47);
+    border:.9px solid var(--c1,#1e4e79);white-space:nowrap;
+  }
+  .body{flex:1 1 auto;display:grid;grid-template-columns:196px 22px 1fr;gap:0;min-height:0;}
+  /* ---- left module column ---- */
+  .modcol{display:flex;flex-direction:column;gap:6px;min-width:0;}
+  .modhead{
+    font-size:10px;font-weight:700;color:var(--c1,#1e4e79);
+    padding-bottom:3px;border-bottom:.9px solid var(--grid-line,#e2e8f0);
+    letter-spacing:.3px;
+  }
+  .mod{
+    border:.9px solid var(--wire-stroke,#475569);border-radius:4px;
+    background:var(--c1-soft,#f0f5fa);
+    padding:5px 7px;display:flex;flex-direction:column;gap:3px;flex:1 1 0;min-height:0;
+    justify-content:center;
+  }
+  .mod.lock{
+    border-style:dashed;border-color:var(--c2,#0f766e);
+    background:var(--c2-soft,#ecf7f5);
+  }
+  .mod.var{
+    border-color:var(--c3,#b45309);
+    background:var(--c3-soft,#fdf6ec);
+  }
+  .mod-top{display:flex;align-items:center;gap:5px;}
+  .chip{
+    font-size:9px;font-weight:700;line-height:1;padding:2px 4px;border-radius:2px;
+    background:var(--c1,#1e4e79);color:#fff;flex:0 0 auto;
+  }
+  .mod.lock .chip{background:var(--c2,#0f766e);}
+  .mod.var .chip{background:var(--c3,#b45309);}
+  .mod-name{font-size:10.8px;font-weight:700;color:var(--ink-primary,#1e293b);}
+  .mod-desc{font-size:9.6px;line-height:1.35;color:var(--ink-muted,#64748b);}
+  /* ---- arrow column ---- */
+  .arrow-col{display:flex;align-items:center;justify-content:center;}
+  .arrow-col svg{display:block;}
+  /* ---- right matrix ---- */
+  .mxcol{display:flex;flex-direction:column;gap:5px;min-width:0;}
+  .mxhead{
+    font-size:10px;font-weight:700;color:var(--c1,#1e4e79);
+    padding-bottom:3px;border-bottom:.9px solid var(--grid-line,#e2e8f0);
+    letter-spacing:.3px;display:flex;justify-content:space-between;
+  }
+  table.mx{
+    width:100%;border-collapse:collapse;table-layout:fixed;
+    font-size:10px;color:var(--ink-primary,#1e293b);
+  }
+  table.mx th{
+    font-weight:700;font-size:9.4px;color:var(--ink-muted,#64748b);
+    text-align:center;padding:2px 2px;border-bottom:.9px solid var(--wire-stroke,#475569);
+  }
+  table.mx th.lft{text-align:left;color:var(--c1-ink,#122d47);}
+  table.mx td{
+    text-align:center;padding:2.5px 2px;border-bottom:.9px dashed var(--grid-line,#e2e8f0);
+    font-variant-numeric:tabular-nums;
+  }
+  table.mx td.lft{text-align:left;font-size:9.6px;color:var(--ink-primary,#1e293b);}
+  table.mx tr:last-child td{border-bottom:none;}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c1,#1e4e79);}
+  .dot.off{background:var(--grid-line,#e2e8f0);}
+  .dot.c2{background:var(--c2,#0f766e);}
+  .up{color:var(--c2,#0f766e);font-weight:700;}
+  .dn{color:var(--c3,#b45309);font-weight:700;}
+  /* ---- bottom row ---- */
+  .botrow{flex:0 0 auto;height:86px;display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .panel{
+    border:.9px solid var(--grid-line,#e2e8f0);border-radius:4px;
+    background:var(--canvas-bg,#ffffff);padding:5px 7px;
+    display:flex;flex-direction:column;gap:3px;min-width:0;
+  }
+  .panel-h{font-size:9.6px;font-weight:700;color:var(--c1,#1e4e79);letter-spacing:.2px;}
+  .panel-h span{color:var(--ink-muted,#64748b);font-weight:500;}
+  .panel svg{display:block;}
+  .footrow{
+    flex:0 0 auto;height:24px;display:flex;align-items:center;gap:8px;
+    border-top:.9px dashed var(--grid-line,#e2e8f0);padding-top:4px;
+  }
+  .foot-l{font-size:9.4px;color:var(--ink-muted,#64748b);white-space:nowrap;}
+  .foot-lt{display:flex;align-items:center;gap:4px;font-size:9.2px;color:var(--ink-muted,#64748b);}
+  .sw{width:9px;height:9px;border-radius:2px;border:.9px solid var(--wire-stroke,#475569);}
+  .sw.t1{background:var(--c1-soft,#f0f5fa);border-color:var(--c1,#1e4e79);}
+  .sw.t2{background:var(--c2-soft,#ecf7f5);border-color:var(--c2,#0f766e);border-style:dashed;}
+  .sw.t3{background:var(--c3-soft,#fdf6ec);border-color:var(--c3,#b45309);}
+  .flex1{flex:1 1 auto;}
+  .fml{
+    font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:9.8px;
+    color:var(--c1-ink,#122d47);white-space:nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig" data-edit="card">
+
+  <!-- ============ HEADER ============ -->
+  <div class="hd">
+    <div style="display:flex;align-items:baseline;gap:7px;">
+      <div class="hd-title" data-edit="card">自动化港口岸桥—集卡协同调度 · 消融实验设计矩阵</div>
+      <div class="hd-sub">模块组合 × 指标变化</div>
+    </div>
+    <div class="badge" data-edit="badge">Φ7 组合 / 5 项指标</div>
+  </div>
+
+  <!-- ============ MAIN BODY ============ -->
+  <div class="body">
+
+    <!-- ---------- LEFT: MODULE COLUMN ---------- -->
+    <div class="modcol">
+      <div class="modhead">解耦模块库 <span style="color:var(--ink-muted,#64748b);font-weight:500;">/ 仅符号化</span></div>
+
+      <div class="mod lock" data-edit="card">
+        <div class="mod-top"><span class="chip">M1</span><span class="mod-name">岸桥时窗锚定</span></div>
+        <div class="mod-desc">固定 crane 作业序列，锁死装卸窗口边界</div>
+      </div>
+
+      <div class="mod lock" data-edit="card">
+        <div class="mod-top"><span class="chip">M2</span><span class="mod-name">集卡环网路由</span></div>
+        <div class="mod-desc">AGV 车道图 + 冲突消解，决定空驶段</div>
+      </div>
+
+      <div class="mod var" data-edit="card">
+        <div class="mod-top"><span class="chip">M3</span><span class="mod-name">双资源耦合势</span></div>
+        <div class="mod-desc">岸桥 / 集卡联合拉格朗日松弛</div>
+      </div>
+
+      <div class="mod var" data-edit="card">
+        <div class="mod-top"><span class="chip">M4</span><span class="mod-name">滚动重优化</span></div>
+        <div class="mod-desc">扰动触发重排，自适应分辨率</div>
+      </div>
+    </div>
+
+    <!-- ---------- ARROW COLUMN ---------- -->
+    <div class="arrow-col">
+      <svg width="20" height="200" viewBox="0 0 20 200" data-edit="illustration" aria-hidden="true">
+        <defs>
+          <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,0 L8,4 L0,8 z" fill="var(--c1,#1e4e79)"/>
+          </marker>
+        </defs>
+        <path d="M10,8 L10,88" stroke="var(--c1,#1e4e79)" stroke-width="1.1" fill="none" marker-end="url(#ah)"/>
+        <path d="M10,100 L10,188" stroke="var(--c2,#0f766e)" stroke-width="1.1" stroke-dasharray="4 3" fill="none" marker-end="url(#ah)"/>
+        <circle cx="10" cy="96" r="4" fill="var(--canvas-bg,#ffffff)" stroke="var(--wire-stroke,#475569)" stroke-width=".9"/>
+        <text x="10" y="98.5" text-anchor="middle" font-size="6" font-weight="700" fill="var(--wire-stroke,#475569)">×</text>
+      </svg>
+    </div>
+
+    <!-- ---------- RIGHT: ABLATION MATRIX ---------- -->
+    <div class="mxcol">
+      <div class="mxhead"><span>消融配置矩阵</span><span>Δ 相对完整模型</span></div>
+      <table class="mx" data-edit="card">
+        <colgroup>
+          <col style="width:30%"><col style="width:8%"><col style="width:8%">
+          <col style="width:14%"><col style="width:14%"><col style="width:13%"><col style="width:13%">
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="lft">配置</th>
+            <th>M3</th><th>M4</th>
+            <th>总完工 T</th><th>均衡 J</th><th>空驶率</th><th>鲁棒 R</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="lft">Full</td>
+            <td><span class="dot"></span></td><td><span class="dot"></span></td>
+            <td>0.00</td><td>0.00</td><td>0.00</td><td>0.00</td>
+          </tr>
+          <tr>
+            <td class="lft">w/o M3</td>
+            <td><span class="dot off"></span></td><td><span class="dot"></span></td>
+            <td class="dn">+6.4%</td><td class="dn">+9.1%</td><td class="dn">+3.2%</td><td class="dn">−4.7%</td>
+          </tr>
+          <tr>
+            <td class="lft">w/o M4</td>
+            <td><span class="dot"></span></td><td><span class="dot off"></span></td>
+            <td class="dn">+2.1%</td><td class="dn">+1.8%</td><td class="up">−0.9%</td><td class="dn">−8.3%</td>
+          </tr>
+          <tr>
+            <td class="lft">w/o M3M4</td>
+            <td><span class="dot off"></span></td><td><span class="dot off"></span></td>
+            <td class="dn">+8.9%</td><td class="dn">+11.5%</td><td class="dn">+2.6%</td><td class="dn">−13.0%</td>
+          </tr>
+          <tr>
+            <td class="lft">M3 → 静态</td>
+            <td><span class="dot c2"></span></td><td><span class="dot"></span></td>
+            <td class="dn">+4.0%</td><td class="dn">+5.3%</td><td class="dk" style="color:var(--ink-primary,#1e293b)">0.0%</td><td class="dn">−6.1%</td>
+          </tr>
+          <tr>
+            <td class="lft">M4 → 固定步</td>
+            <td><span class="dot"></span></td><td><span class="dot c2"></span></td>
+            <td class="dn">+1.6%</td><td class="up">−0.7%</td><td class="dn">+1.1%</td><td class="dn">−5.4%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ============ BOTTOM PANELS ============ -->
+  <div class="botrow">
+
+    <!-- mini curve: 耦合势随迭代 -->
+    <div class="panel" data-edit="illustration">
+      <div class="panel-h">耦合势收敛 <span>· 有无 M3 对照</span></div>
+      <svg width="330" height="56" viewBox="0 0 330 56" aria-hidden="true">
+        <line x1="26" y1="46" x2="322" y2="46" stroke="var(--grid-line,#e2e8f0)" stroke-width=".9"/>
+        <line x1="26" y1="8" x2="26" y2="46" stroke="var(--grid-line,#e2e8f0)" stroke-width=".9"/>
+        <g stroke="var(--grid-line,#e2e8f0)" stroke-width=".6" stroke-dasharray="2 3">
+          <line x1="26" y1="20" x2="322" y2="20"/>
+          <line x1="26" y1="33" x2="322" y2="33"/>
+        </g>
+        <path d="M30,13 C70,14 92,30 130,36 C170,41 235,42 318,43"
+              fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.5"/>
+        <path d="M30,11 C76,16 104,38 148,43 C196,47 250,46 318,46"
+              fill="none" stroke="var(--c3,#b45309)" stroke-width="1.2" stroke-dasharray="5 3"/>
+        <circle cx="130" cy="36" r="2.4" fill="var(--c1,#1e4e79)"/>
+        <circle cx="148" cy="43" r="2.4" fill="var(--c3,#b45309)"/>
+        <text x="30" y="7" font-size="6.6" fill="var(--c1,#1e4e79)" font-weight="700">L(λ)</text>
+        <text x="150" y="10" font-size="6.2" fill="var(--ink-muted,#64748b)">k →</text>
+        <text x="268" y="41" font-size="6" fill="var(--c1,#1e4e79)">M3 启用</text>
+        <text x="268" y="52" font-size="6" fill="var(--c3,#b45309)">M3 关闭</text>
+      </svg>
+    </div>
+
+    <!-- mini formula chip panel -->
+    <div class="panel" data-edit="formula">
+      <div class="panel-h">指标增量定义 <span>· 归一化</span></div>
+      <div style="display:flex;align-items:center;gap:10px;height:100%;">
+        <svg width="52" height="44" viewBox="0 0 52 44" data-edit="illustration" aria-hidden="true">
+          <rect x="2" y="4" width="46" height="12" rx="2" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width=".9"/>
+          <rect x="2" y="17" width="46" height="12" rx="2" fill="var(--c2-soft,#ecf7f5)" stroke="var(--c2,#0f766e)" stroke-width=".9" stroke-dasharray="3 2"/>
+          <rect x="2" y="30" width="46" height="12" rx="2" fill="var(--c3-soft,#fdf6ec)" stroke="var(--c3,#b45309)" stroke-width=".9"/>
+          <text x="25" y="12.5" text-anchor="middle" font-size="7.4" fill="var(--c1-ink,#122d47)" font-weight="700">T / J</text>
+          <text x="25" y="25.5" text-anchor="middle" font-size="7.4" fill="var(--c2,#0f766e)" font-weight="700">空驶</text>
+          <text x="25" y="38.5" text-anchor="middle" font-size="7.4" fill="var(--c3,#b45309)" font-weight="700">R</text>
+        </svg>
+        <div style="display:flex;flex-direction:column;gap:2px;">
+          <div class="fml">Δ<sub>φ</sub> = (<i>x</i><sub>φ</sub> − <i>x</i><sub>full</sub>) / <i>x</i><sub>full</sub></div>
+          <div style="font-size:9px;color:var(--ink-muted,#64748b);">
+            正号 <span class="dn">▲ 恶化</span> · 负号 <span class="up">▼ 改善</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ FOOTER LEGEND ============ -->
+  <div class="footrow">
+    <div class="foot-lt"><span class="sw t1"></span>锁定模块</div>
+    <div class="foot-lt"><span class="sw t2"></span>替换变体</div>
+    <div class="foot-lt"><span class="sw t3"></span>可消融模块</div>
+    <div class="flex1"></div>
+    <div class="foot-l">基准：港区 4 岸桥 / 32 集卡 · 消融评估统一仿真种子</div>
+  </div>
+
+</div>
+</body>
+</html>

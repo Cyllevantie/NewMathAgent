@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>文献综述框架 · 流域水资源梯级水库防洪与生态联调</title>
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79;
+    --c1-tint:#dbe8f4;
+    --c1-soft:#f0f5fa;
+    --c1-ink:#122d47;
+    --c2:#1f7a6b;
+    --c2-tint:#d6efe9;
+    --c2-soft:#eff8f5;
+    --c2-ink:#0f4038;
+    --c3:#8a5a1c;
+    --c3-tint:#f7e6cf;
+    --c3-soft:#fdf6ec;
+    --c3-ink:#4d3110;
+    --c4:#7a3352;
+    --c4-tint:#f2d9e3;
+    --c4-soft:#fbf1f6;
+    --c4-ink:#411a2c;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{margin:0;padding:0;background:var(--canvas-bg,#ffffff);}
+  body{display:flex;justify-content:center;align-items:center;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;}
+
+  .fig{
+    width:720px;height:363px;position:relative;overflow:hidden;box-sizing:border-box;
+    background:var(--canvas-bg,#ffffff);padding:12px;
+    display:flex;flex-direction:column;gap:8px;
+    color:var(--ink-primary,#1e293b);
+  }
+
+  /* ---------- header ---------- */
+  .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;
+      height:30px;flex:0 0 30px;}
+  .hd-title{font-size:13.5px;font-weight:700;letter-spacing:.4px;
+      color:var(--c1-ink,#122d47);display:flex;align-items:center;gap:7px;}
+  .hd-mark{width:4px;height:16px;border-radius:1px;background:var(--c1,#1e4e79);}
+  .hd-sub{font-size:10.5px;color:var(--ink-muted,#64748b);letter-spacing:.2px;}
+
+  /* ---------- zone header row ---------- */
+  .zones{display:grid;grid-template-columns:26px 1fr 126px 20px 132px;
+      gap:8px;height:20px;flex:0 0 20px;align-items:center;}
+  .zlabel{font-size:10px;color:var(--ink-muted,#64748b);text-align:center;
+      letter-spacing:.5px;}
+  .zone-wide{display:grid;grid-template-columns:1fr 22px 1fr 22px 1fr;gap:0;
+      align-items:center;}
+  .zone-strip{font-size:10.5px;font-weight:600;text-align:center;
+      padding:2px 0;border-bottom:1px dashed var(--grid-line,#e2e8f0);
+      color:var(--c1,#1e4e79);letter-spacing:.4px;}
+  .zone-strip.b2{color:var(--c2,#1f7a6b);}
+  .zone-strip.b3{color:var(--c3,#8a5a1c);}
+  .zone-gap{font-size:10px;color:var(--grid-line,#e2e8f0);text-align:center;}
+  .zr{font-size:10px;font-weight:600;color:var(--ink-muted,#64748b);
+      text-align:center;letter-spacing:.3px;}
+
+  /* ---------- main body ---------- */
+  .body{flex:1 1 auto;display:flex;flex-direction:column;gap:8px;min-height:0;}
+
+  .track{display:grid;grid-template-columns:26px 1fr 126px 20px 132px;
+      gap:8px;align-items:center;flex:1 1 0;min-height:0;}
+
+  /* vertical spine label */
+  .spine{display:flex;align-items:center;justify-content:center;
+      height:100%;border-radius:3px;font-size:10.5px;font-weight:700;
+      writing-mode:vertical-rl;letter-spacing:2px;
+      color:var(--c1,#1e4e79);background:var(--c1-soft,#f0f5fa);
+      border:0.9px solid var(--c1-tint,#dbe8f4);}
+  .spine.s2{color:var(--c2,#1f7a6b);background:var(--c2-soft,#eff8f5);
+      border-color:var(--c2-tint,#d6efe9);}
+  .spine.s3{color:var(--c3,#8a5a1c);background:var(--c3-soft,#fdf6ec);
+      border-color:var(--c3-tint,#f7e6cf);}
+
+  /* chain of nodes */
+  .chain{display:grid;grid-template-columns:1fr 20px 1fr 20px 1fr;
+      gap:0;align-items:center;height:100%;}
+
+  .arrow-col{display:flex;align-items:center;justify-content:center;}
+
+  .node{
+    height:100%;min-width:0;border-radius:4px;padding:5px 7px;
+    display:flex;flex-direction:column;justify-content:center;gap:2px;
+    background:var(--c1-soft,#f0f5fa);border:0.9px solid var(--c1-tint,#dbe8f4);
+    border-left:2.5px solid var(--c1,#1e4e79);
+  }
+  .node.s2{background:var(--c2-soft,#eff8f5);border-color:var(--c2-tint,#d6efe9);
+    border-left-color:var(--c2,#1f7a6b);}
+  .node.s3{background:var(--c3-soft,#fdf6ec);border-color:var(--c3-tint,#f7e6cf);
+    border-left-color:var(--c3,#8a5a1c);}
+  .n-title{font-size:11.5px;font-weight:700;color:var(--c1-ink,#122d47);
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .node.s2 .n-title{color:var(--c2-ink,#0f4038);}
+  .node.s3 .n-title{color:var(--c3-ink,#4d3110);}
+  .n-desc{font-size:9.8px;color:var(--ink-muted,#64748b);line-height:1.25;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+  /* gap (limitation) column */
+  .gap{
+    height:100%;border-radius:4px;padding:4px 6px;
+    display:flex;flex-direction:column;justify-content:center;gap:1px;
+    background:var(--canvas-bg,#ffffff);
+    border:0.9px dashed var(--wire-stroke,#475569);}
+  .g-title{font-size:10.5px;font-weight:700;color:var(--wire-stroke,#475569);
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .g-note{font-size:9.3px;color:var(--ink-muted,#64748b);line-height:1.2;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+  /* target column */
+  .target{
+    height:100%;border-radius:4px;padding:5px 8px;
+    display:flex;flex-direction:column;justify-content:center;gap:3px;
+    background:var(--c4-soft,#fbf1f6);border:1.1px solid var(--c4,#7a3352);
+    border-top:3px solid var(--c4,#7a3352);}
+  .t-title{font-size:11px;font-weight:700;color:var(--c4-ink,#411a2c);
+      letter-spacing:.3px;}
+  .t-item{font-size:9.6px;color:var(--c4-ink,#411a2c);line-height:1.3;
+      display:flex;align-items:center;gap:4px;}
+  .dot{width:4px;height:4px;border-radius:50%;background:var(--c4,#7a3352);
+      flex:0 0 4px;}
+
+  /* formula chip */
+  .chip{display:inline-flex;align-items:center;padding:1px 4px;border-radius:3px;
+      background:var(--c1-tint,#dbe8f4);color:var(--c1-ink,#122d47);
+      font-size:9.5px;font-style:italic;}
+
+  /* ---------- bottom loop row ---------- */
+  .loop{height:24px;flex:0 0 24px;display:grid;
+      grid-template-columns:26px 1fr 126px 20px 132px;gap:8px;align-items:center;}
+  .loop-line{grid-column:2 / 3;display:flex;align-items:center;gap:6px;
+      border-top:0.9px dashed var(--wire-stroke,#475569);padding-top:3px;}
+  .loop-txt{font-size:9.8px;color:var(--ink-muted,#64748b);letter-spacing:.2px;}
+  .loop-note{grid-column:4 / 6;font-size:9.5px;color:var(--ink-muted,#64748b);
+      text-align:right;white-space:nowrap;}
+</style>
+</head>
+<body>
+<div class="fig" data-edit="card">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hd">
+    <div class="hd-title">
+      <span class="hd-mark"></span>
+      流域水资源梯级水库防洪与生态联调 · 研究脉络图
+    </div>
+    <div class="hd-sub" data-edit="badge">文献综述框架</div>
+  </div>
+
+  <!-- ================= ZONE HEADER ================= -->
+  <div class="zones">
+    <div></div>
+    <div class="zone-wide">
+      <div class="zone-strip">阶段Ⅰ · 防洪主导</div>
+      <div class="zone-gap">›</div>
+      <div class="zone-strip b2">阶段Ⅱ · 生态介入</div>
+      <div class="zone-gap">›</div>
+      <div class="zone-strip b3">阶段Ⅲ · 多目标协同</div>
+    </div>
+    <div class="zr">研究缺口</div>
+    <div></div>
+    <div class="zr">本文切入点</div>
+  </div>
+
+  <!-- ================= BODY ================= -->
+  <div class="body">
+
+    <!-- ---------- TRACK A : 模型层 ---------- -->
+    <div class="track">
+      <div class="spine">模型</div>
+
+      <div class="chain">
+        <div class="node" data-edit="card">
+          <div class="n-title">单库调洪</div>
+          <div class="n-desc">经验规则 / 线性规划</div>
+        </div>
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" width="18" height="16" data-edit="illustration">
+            <line x1="2" y1="8" x2="17" y2="8" stroke="var(--wire-stroke,#475569)" stroke-width="1" stroke-dasharray="3,2.4"/>
+            <polygon points="16,5.2 22,8 16,10.8" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="node s2" data-edit="card">
+          <div class="n-title">生态需水约束</div>
+          <div class="n-desc">最小流量 / 脉冲过程</div>
+        </div>
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" width="18" height="16" data-edit="illustration">
+            <line x1="2" y1="8" x2="17" y2="8" stroke="var(--wire-stroke,#475569)" stroke-width="1" stroke-dasharray="3,2.4"/>
+            <polygon points="16,5.2 22,8 16,10.8" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="node s3" data-edit="card">
+          <div class="n-title">多目标优化</div>
+          <div class="n-desc">Pareto 前沿 / 权重权衡</div>
+        </div>
+      </div>
+
+      <div class="gap" data-edit="card">
+        <div class="g-title">防洪–生态尺度割裂</div>
+        <div class="g-note">短历时洪峰 vs 长周期生态</div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="16" data-edit="illustration">
+          <line x1="2" y1="8" x2="17" y2="8" stroke="var(--c4,#7a3352)" stroke-width="1.1"/>
+          <polygon points="16,5.2 22,8 16,10.8" fill="var(--c4,#7a3352)"/>
+        </svg>
+      </div>
+
+      <div class="target" data-edit="card">
+        <div class="t-title">耦合调洪–生态模型</div>
+        <div class="t-item"><span class="dot"></span>统一时间尺度</div>
+        <div class="t-item"><span class="dot"></span>多情景仿真</div>
+      </div>
+    </div>
+
+    <!-- ---------- TRACK B : 算法层 ---------- -->
+    <div class="track">
+      <div class="spine s2">算法</div>
+
+      <div class="chain">
+        <div class="node" data-edit="card">
+          <div class="n-title">确定性优化</div>
+          <div class="n-desc">动态规划 / 启发式</div>
+        </div>
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" width="18" height="16" data-edit="illustration">
+            <line x1="2" y1="8" x2="17" y2="8" stroke="var(--wire-stroke,#475569)" stroke-width="1" stroke-dasharray="3,2.4"/>
+            <polygon points="16,5.2 22,8 16,10.8" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="node s2" data-edit="card">
+          <div class="n-title">随机不确定性</div>
+          <div class="n-desc">径流情景 / 风险度量</div>
+        </div>
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" width="18" height="16" data-edit="illustration">
+            <line x1="2" y1="8" x2="17" y2="8" stroke="var(--wire-stroke,#475569)" stroke-width="1" stroke-dasharray="3,2.4"/>
+            <polygon points="16,5.2 22,8 16,10.8" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="node s3" data-edit="card">
+          <div class="n-title">强化学习调度</div>
+          <div class="n-desc">在线反馈 / 策略网络</div>
+        </div>
+      </div>
+
+      <div class="gap" data-edit="card">
+        <div class="g-title">策略可解释性弱</div>
+        <div class="g-note">黑箱决策难入调度规程</div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="16" data-edit="illustration">
+          <line x1="2" y1="8" x2="17" y2="8" stroke="var(--c4,#7a3352)" stroke-width="1.1"/>
+          <polygon points="16,5.2 22,8 16,10.8" fill="var(--c4,#7a3352)"/>
+        </svg>
+      </div>
+
+      <div class="target" data-edit="card">
+        <div class="t-title">可解释规则–学习混合</div>
+        <div class="t-item"><span class="dot"></span>约束嵌入策略</div>
+        <div class="t-item"><span class="dot"></span>在线滚动校正</div>
+      </div>
+    </div>
+
+    <!-- ---------- TRACK C : 数据与评估层 ---------- -->
+    <div class="track">
+      <div class="spine s3">数据</div>
+
+      <div class="chain">
+        <div class="node" data-edit="card">
+          <div class="n-title">水文站实测</div>
+          <div class="n-desc">流量 / 水位时间序列</div>
+        </div>
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" width="18" height="16" data-edit="illustration">
+            <line x1="2" y1="8" x2="17" y2="8" stroke="var(--wire-stroke,#475569)" stroke-width="1" stroke-dasharray="3,2.4"/>
+            <polygon points="16,5.2 22,8 16,10.8" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="node s2" data-edit="card">
+          <div class="n-title">生态监测补全</div>
+          <div class="n-desc">鱼类 / 藻类 / 生境</div>
+        </div>
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" width="18" height="16" data-edit="illustration">
+            <line x1="2" y1="8" x2="17" y2="8" stroke="var(--wire-stroke,#475569)" stroke-width="1" stroke-dasharray="3,2.4"/>
+            <polygon points="16,5.2 22,8 16,10.8" fill="var(--wire-stroke,#475569)"/>
+          </svg>
+        </div>
+        <div class="node s3" data-edit="card">
+          <div class="n-title">多源融合评估</div>
+          <div class="n-desc">遥感 / 气象 / 调度日志</div>
+        </div>
+      </div>
+
+      <div class="gap" data-edit="card">
+        <div class="g-title">生态响应数据稀疏</div>
+        <div class="g-note">样本少且空间代表性不足</div>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="16" data-edit="illustration">
+          <line x1="2" y1="8" x2="17" y2="8" stroke="var(--c4,#7a3352)" stroke-width="1.1"/>
+          <polygon points="16,5.2 22,8 16,10.8" fill="var(--c4,#7a3352)"/>
+        </svg>
+      </div>
+
+      <div class="target" data-edit="card">
+        <div class="t-title">数据驱动生态指标集</div>
+        <div class="t-item"><span class="dot"></span>稀疏样本外推</div>
+        <div class="t-item"><span class="dot"></span>过程–状态联合标定</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ================= BOTTOM LOOP ================= -->
+  <div class="loop">
+    <div></div>
+    <div class="loop-line">
+      <svg viewBox="0 0 90 14" width="90" height="14" data-edit="illustration">
+        <path d="M2,7 C16,7 20,2 32,2 L58,2 C70,2 74,7 88,7"
+              fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <polygon points="88,4.4 94,7 88,9.6" fill="var(--wire-stroke,#475569)"/>
+        <circle cx="2" cy="7" r="1.6" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+      <span class="loop-txt" data-edit="formula">
+        反馈：调度结果 ⇄ 生态与防洪指标 → 迭代修订情景库
+      </span>
+    </div>
+    <div></div>
+    <div class="loop-note">综述主线：三条脉络收敛于耦合联调框架</div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>城市共享出行时空需求预测与动态定价 — 系统结构图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .fig {
+    width: 720px;
+    height: 560px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig svg { display: block; }
+
+  /* ---------- Header ---------- */
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    height: 22px;
+    flex: 0 0 auto;
+  }
+  .hdr-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 2px 6px;
+    line-height: 1.2;
+  }
+  .hdr-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    margin-left: auto;
+  }
+
+  /* ---------- Stage 1: input row ---------- */
+  .stage-input {
+    display: grid;
+    grid-template-columns: 1fr 22px 1fr 22px 1fr;
+    gap: 0;
+    flex: 0 0 auto;
+    height: 84px;
+  }
+  .card {
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 5px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow: hidden;
+  }
+  .card.s1 { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+  .card.s2 { border-color: var(--c2, #0e7c86); background: var(--c2-soft, #eaf6f7); }
+  .card.s3 { border-color: var(--c3, #b45309); background: var(--c3-soft, #fdf5ea); }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .card-badge {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--canvas-bg, #ffffff);
+    background: var(--c1, #1e4e79);
+    border-radius: 50%;
+    width: 15px; height: 15px;
+    display: flex; align-items: center; justify-content: center;
+    flex: 0 0 auto;
+    line-height: 1;
+  }
+  .card.s2 .card-badge { background: var(--c2, #0e7c86); }
+  .card.s3 .card-badge { background: var(--c3, #b45309); }
+  .card-name {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .card-desc {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+  .card-desc i { font-style: italic; }
+
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ---------- Stage 2: model core ---------- */
+  .stage-model {
+    display: grid;
+    grid-template-columns: 1fr 24px 1.35fr 24px 1fr;
+    gap: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .panel {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .panel-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+  }
+  .panel-title .pip {
+    width: 4px; height: 11px;
+    border-radius: 1px;
+    background: var(--c1, #1e4e79);
+  }
+  .panel.p-left .pip { background: var(--c1, #1e4e79); }
+  .panel.p-mid .pip { background: var(--c2, #0e7c86); }
+  .panel.p-right .pip { background: var(--c3, #b45309); }
+
+  .formula-chip {
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px dashed var(--c1-tint, #dbe8f4);
+    border-radius: 4px;
+    padding: 4px 6px;
+    line-height: 1.35;
+    flex: 0 0 auto;
+  }
+  .panel.p-mid .formula-chip {
+    background: var(--c2-soft, #eaf6f7);
+    border-color: var(--c2-tint, #cde8ea);
+  }
+  .panel.p-right .formula-chip {
+    background: var(--c3-soft, #fdf5ea);
+    border-color: var(--c3-tint, #f3e0c2);
+  }
+  .formula-chip i { font-family: 'Times New Roman', serif; font-style: italic; font-size: 11.5px; }
+
+  .mini-svg-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+  }
+  .svg-cap {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  /* ---------- Stage 3: bottom decision ---------- */
+  .stage-bottom {
+    display: grid;
+    grid-template-columns: 1fr 24px 1fr 24px 1fr;
+    gap: 0;
+    flex: 0 0 auto;
+    height: 96px;
+  }
+  .kpi {
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 5px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .kpi.k1 { border-left: 3px solid var(--c1, #1e4e79); }
+  .kpi.k2 { border-left: 3px solid var(--c2, #0e7c86); }
+  .kpi.k3 { border-left: 3px solid var(--c4, #6d28d9); }
+  .kpi-label {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+  .kpi-val {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.1;
+  }
+  .kpi-val small { font-size: 10px; font-weight: 500; color: var(--ink-muted, #64748b); }
+  .kpi-bar {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--grid-line, #e2e8f0);
+    overflow: hidden;
+    margin-top: 1px;
+  }
+  .kpi-bar > span { display: block; height: 100%; border-radius: 2px; }
+  .k1 .kpi-bar > span { background: var(--c1, #1e4e79); width: 78%; }
+  .k2 .kpi-bar > span { background: var(--c2, #0e7c86); width: 64%; }
+  .k3 .kpi-bar > span { background: var(--c4, #6d28d9); width: 86%; }
+
+  /* ---------- divider & loop ---------- */
+  .zone-divider {
+    height: 0;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    flex: 0 0 auto;
+  }
+  .loop-row {
+    height: 24px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .loop-track {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+  }
+  .loop-track svg {
+    width: 100%;
+    height: 18px;
+    flex: 0 1 auto;
+  }
+  .loop-label {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: normal;
+    word-break: break-word;
+    flex: 0 1 auto;
+    min-width: 0;
+    line-height: 1.2;
+  }
+  .loop-label i { font-style: italic; font-family: 'Times New Roman', serif; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hdr">
+    <span class="hdr-tag" data-edit="badge">系统结构图 · 算法流程</span>
+    <span class="hdr-title" data-edit="card">城市共享出行时空需求预测与动态定价</span>
+    <span class="hdr-sub">ST-Demand · Dynamic Pricing</span>
+  </div>
+
+  <!-- ================= STAGE 1 : INPUTS ================= -->
+  <div class="stage-input">
+
+    <div class="card s1" data-edit="card">
+      <div class="card-head">
+        <span class="card-badge" data-edit="badge">1</span>
+        <span class="card-name">时空订单流</span>
+      </div>
+      <div class="card-desc">
+        网格轨迹 <i>x</i><sub>t</sub><sup>s</sup> · 起讫 O–D · 时段粒度 Δ<i>t</i> = 15 min
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M3 12 H17 M13 7 L19 12 L13 17" fill="none"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1.4"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="card s2" data-edit="card">
+      <div class="card-head">
+        <span class="card-badge" data-edit="badge">2</span>
+        <span class="card-name">外生特征</span>
+      </div>
+      <div class="card-desc">
+        天气 <i>w</i><sub>t</sub> · 路况 <i>v</i><sub>t</sub> · 事件热度 <i>h</i><sub>t</sub>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M3 12 H17 M13 7 L19 12 L13 17" fill="none"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1.4"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="card s3" data-edit="card">
+      <div class="card-head">
+        <span class="card-badge" data-edit="badge">3</span>
+        <span class="card-name">供给与约束</span>
+      </div>
+      <div class="card-desc">
+        可用车辆 <i>K</i><sub>t</sub> · 充电桩容量 <i>C</i><sub>t</sub>
+      </div>
+    </div>
+  </div>
+
+  <div class="zone-divider"></div>
+
+  <!-- ================= STAGE 2 : MODEL CORE ================= -->
+  <div class="stage-model">
+
+    <!-- LEFT PANEL : spatio-temporal encoder -->
+    <div class="panel p-left" data-edit="card">
+      <div class="panel-title"><span class="pip"></span>时空编码器</div>
+      <div class="mini-svg-wrap">
+        <svg data-edit="illustration" viewBox="0 0 150 84" width="150" height="84" aria-hidden="true">
+          <!-- grid -->
+          <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6">
+            <line x1="6" y1="10" x2="6" y2="70"/>
+            <line x1="6" y1="70" x2="144" y2="70"/>
+            <line x1="6" y1="50" x2="144" y2="50" stroke-dasharray="2 2"/>
+            <line x1="6" y1="30" x2="144" y2="30" stroke-dasharray="2 2"/>
+          </g>
+          <!-- bars (demand intensity across zones) -->
+          <g>
+            <rect x="12" y="52" width="10" height="18" rx="1" fill="var(--c1-tint, #dbe8f4)"/>
+            <rect x="26" y="42" width="10" height="28" rx="1" fill="var(--c1-tint, #dbe8f4)"/>
+            <rect x="40" y="30" width="10" height="40" rx="1" fill="var(--c1, #1e4e79)" opacity="0.85"/>
+            <rect x="54" y="46" width="10" height="24" rx="1" fill="var(--c1-tint, #dbe8f4)"/>
+            <rect x="68" y="36" width="10" height="34" rx="1" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+            <rect x="82" y="22" width="10" height="48" rx="1" fill="var(--c1, #1e4e79)" opacity="0.85"/>
+            <rect x="96" y="40" width="10" height="30" rx="1" fill="var(--c1-tint, #dbe8f4)"/>
+            <rect x="110" y="50" width="10" height="20" rx="1" fill="var(--c1-tint, #dbe8f4)"/>
+            <rect x="124" y="44" width="10" height="26" rx="1" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+          </g>
+          <!-- trend overlay -->
+          <path d="M17 62 Q45 20 70 44 T135 56" fill="none"
+                stroke="var(--ink-primary, #1e293b)" stroke-width="1.1" stroke-linecap="round"/>
+          <circle cx="70" cy="44" r="2.3" fill="var(--ink-primary, #1e293b)"/>
+        </svg>
+        <div class="svg-cap">分区需求热力 + 时序趋势</div>
+      </div>
+      <div class="formula-chip" data-edit="formula">
+        <i>z</i><sub>t</sub> = σ(<i>W</i><sub>s</sub> ∗ <i>x</i><sub>t</sub> + <i>W</i><sub>h</sub> ∗ <i>h</i><sub>t−1</sub>) · 空间注意力
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M4 12 H20 M15 7 L20 12 L15 17" fill="none"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1.4"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- MIDDLE PANEL : demand prediction + pricing kernel -->
+    <div class="panel p-mid" data-edit="card">
+      <div class="panel-title"><span class="pip"></span>需求预测 → 动态定价内核</div>
+      <div class="mini-svg-wrap">
+        <svg data-edit="illustration" viewBox="0 0 190 92" width="190" height="92" aria-hidden="true">
+          <!-- axes -->
+          <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6">
+            <line x1="8" y1="12" x2="8" y2="78"/>
+            <line x1="8" y1="78" x2="182" y2="78"/>
+          </g>
+          <!-- demand curve -->
+          <path d="M10 72 C40 60, 58 26, 88 40 C112 50, 132 30, 178 22"
+                fill="none" stroke="var(--c2, #0e7c86)" stroke-width="1.5" stroke-linecap="round"/>
+          <!-- price curve (dashed) -->
+          <path d="M10 20 C44 26, 60 62, 90 56 C118 50, 140 66, 178 70"
+                fill="none" stroke="var(--c3, #b45309)" stroke-width="1.4"
+                stroke-dasharray="4 2.6" stroke-linecap="round"/>
+          <!-- intersection marks -->
+          <circle cx="88" cy="40" r="2.4" fill="var(--c2, #0e7c86)"/>
+          <circle cx="90" cy="56" r="2.4" fill="var(--c3, #b45309)"/>
+          <line x1="89" y1="40" x2="89" y2="78" stroke="var(--ink-muted, #64748b)"
+                stroke-width="0.6" stroke-dasharray="2 2"/>
+          <!-- legend -->
+          <g font-size="7.5" font-family="'Lexend','Microsoft YaHei',sans-serif">
+            <rect x="108" y="6" width="7" height="2.6" fill="var(--c2, #0e7c86)"/>
+            <text x="118" y="9.6" fill="var(--ink-muted, #64748b)">需求 λ̂</text>
+            <rect x="146" y="6" width="7" height="2.6" fill="var(--c3, #b45309)"/>
+            <text x="156" y="9.6" fill="var(--ink-muted, #64748b)">价格 p*</text>
+          </g>
+          <!-- x label -->
+          <text x="92" y="88" font-size="7.5" text-anchor="middle"
+                fill="var(--ink-muted, #64748b)"
+                font-family="'Lexend','Microsoft YaHei',sans-serif">时空分箱</text>
+        </svg>
+        <div class="svg-cap">供需曲线交叉 → 均衡定价</div>
+      </div>
+      <div class="formula-chip" data-edit="formula">
+        λ̂<sub>t+1</sub> = <i>f</i><sub>θ</sub>(<i>z</i><sub>t</sub>)，&nbsp;
+        <i>p</i>*<sub>t</sub> = argmax<sub>p</sub> [ <i>p</i> · λ̂<sub>t</sub>(<i>p</i>) − <i>c</i><sub>t</sub> ]
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M4 12 H20 M15 7 L20 12 L15 17" fill="none"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1.4"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- RIGHT PANEL : dispatching / bin-packing -->
+    <div class="panel p-right" data-edit="card">
+      <div class="panel-title"><span class="pip"></span>调度分配 · 装箱示意</div>
+      <div class="mini-svg-wrap">
+        <svg data-edit="illustration" viewBox="0 0 150 84" width="150" height="84" aria-hidden="true">
+          <!-- 3 bins -->
+          <g stroke="var(--c3, #b45309)" stroke-width="1" fill="none">
+            <rect x="8" y="16" width="40" height="52" rx="2"/>
+            <rect x="54" y="16" width="40" height="52" rx="2"/>
+            <rect x="100" y="16" width="40" height="52" rx="2"/>
+          </g>
+          <!-- packed items -->
+          <g fill="var(--c3-tint, #f3e0c2)">
+            <rect x="10" y="30" width="36" height="14" rx="1.5"/>
+            <rect x="10" y="46" width="36" height="14" rx="1.5"/>
+            <rect x="56" y="30" width="36" height="14" rx="1.5"/>
+            <rect x="56" y="46" width="36" height="14" rx="1.5"/>
+            <rect x="102" y="34" width="36" height="14" rx="1.5"/>
+            <rect x="102" y="50" width="36" height="10" rx="1.5"/>
+          </g>
+          <g fill="var(--c3, #b45309)" font-size="7" text-anchor="middle"
+             font-family="'Lexend','Microsoft YaHei',sans-serif">
+            <text x="28" y="40">批次 A</text>
+            <text x="28" y="56">批次 B</text>
+            <text x="74" y="40">批次 C</text>
+            <text x="74" y="56">批次 D</text>
+            <text x="120" y="44">批次 E</text>
+            <text x="120" y="58">批次 F</text>
+          </g>
+          <!-- capacity baseline -->
+          <line x1="6" y1="70" x2="142" y2="70" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          <text x="74" y="80" font-size="7.2" text-anchor="middle"
+                fill="var(--ink-muted, #64748b)"
+                font-family="'Lexend','Microsoft YaHei',sans-serif">车辆容量约束 · 分箱装载</text>
+        </svg>
+      </div>
+      <div class="formula-chip" data-edit="formula">
+        <i>y</i><sub>ij</sub> ∈ {0,1}，&nbsp; ∑<sub>j</sub> <i>d</i><sub>j</sub> · <i>y</i><sub>ij</sub> ≤ <i>K</i><sub>i</sub>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= STAGE 3 : KPI / OUTPUT ================= -->
+  <div class="stage-bottom">
+
+    <div class="kpi k1" data-edit="card">
+      <div class="kpi-label">预测准确率</div>
+      <div class="kpi-val">92.4 <small>%</small></div>
+      <div class="kpi-bar"><span></span></div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M4 12 H20 M15 7 L20 12 L15 17" fill="none"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1.4"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="kpi k2" data-edit="card">
+      <div class="kpi-label">动态响应延迟</div>
+      <div class="kpi-val">38 <small>ms</small></div>
+      <div class="kpi-bar"><span></span></div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M4 12 H20 M15 7 L20 12 L15 17" fill="none"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1.4"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="kpi k3" data-edit="card">
+      <div class="kpi-label">平台收益提升</div>
+      <div class="kpi-val">+17.8 <small>%</small></div>
+      <div class="kpi-bar"><span></span></div>
+    </div>
+  </div>
+
+  <!-- ================= FEEDBACK LOOP ================= -->
+  <div class="loop-row">
+    <div class="loop-track">
+      <svg viewBox="0 0 640 18" width="100%" height="18" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M620 9 H60" fill="none"
+              stroke="var(--c4, #6d28d9)" stroke-width="1" stroke-dasharray="4 3" opacity="0.55"/>
+        <path d="M60 9 L66 5.5 L66 12.5 Z" fill="var(--c4, #6d28d9)" opacity="0.75"/>
+        <path d="M620 9 L614 5.5 L614 12.5 Z" fill="var(--c4, #6d28d9)" opacity="0.75"/>
+      </svg>
+    </div>
+    <span class="loop-label" data-edit="badge">
+      反馈更新 <i>θ</i> ← <i>θ</i> + η∇<i>L</i>
+    </span>
+  </div>
+
+</div>
+</body>
+</html>

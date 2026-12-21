@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #b45309;
+    --c2-tint: #fdecc8;
+    --c2-soft: #fff8ec;
+    --c2-ink: #7c3a05;
+    --c3: #0f766e;
+    --c3-tint: #d2f0ec;
+    --c3-soft: #effaf8;
+    --c3-ink: #0a4f4a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  body {
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    display: flex; justify-content: center; align-items: center; min-height: 100vh;
+  }
+  .fig {
+    width: 720px; height: 389px; position: relative; overflow: hidden;
+    box-sizing: border-box; background: var(--canvas-bg, #ffffff);
+    padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+
+  /* ---------- header ---------- */
+  .hdr {
+    display: flex; align-items: baseline; gap: 8px; height: 20px;
+    border-bottom: 0.9px solid var(--c1-tint, #dbe8f4);
+    padding-bottom: 3px;
+  }
+  .hdr .tag {
+    font-size: 10.5px; font-weight: 700; letter-spacing: .5px;
+    color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 3px; padding: 1px 5px;
+  }
+  .hdr .title { font-size: 12.5px; font-weight: 600; color: var(--ink-primary, #1e293b); }
+  .hdr .sub { font-size: 10.5px; color: var(--ink-muted, #64748b); margin-left: auto; }
+
+  /* ---------- main body ---------- */
+  .body {
+    display: grid; grid-template-columns: 1fr 20px 1.15fr;
+    gap: 0; flex: 1; min-height: 0;
+  }
+  .panel { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .phead {
+    display: flex; align-items: center; gap: 5px; height: 16px;
+  }
+  .pnum {
+    width: 15px; height: 15px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 10px; font-weight: 700;
+    background: var(--c1, #1e4e79); color: #ffffff;
+    font-family: Georgia, serif;
+  }
+  .ptitle { font-size: 11px; font-weight: 600; color: var(--ink-primary, #1e293b); }
+
+  /* ---------- arrow column ---------- */
+  .arrow-col { display: flex; align-items: center; justify-content: center; }
+
+  /* ---------- panel A : chart ---------- */
+  .chart-wrap {
+    flex: 1; border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px; background: var(--canvas-bg, #ffffff);
+    display: flex; align-items: center; justify-content: center;
+    padding: 4px; min-height: 0;
+  }
+
+  /* ---------- panel B : flow ---------- */
+  .flow {
+    flex: 1; display: flex; flex-direction: column; gap: 5px; min-height: 0;
+  }
+  .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .chip {
+    border: 0.9px solid var(--c2, #b45309);
+    border-radius: 4px; background: var(--c2-soft, #fff8ec);
+    padding: 4px 4px 3px; text-align: center;
+  }
+  .chip .k { font-size: 10px; font-weight: 600; color: var(--c2-ink, #7c3a05); }
+  .chip .v { font-size: 11px; color: var(--ink-primary, #1e293b); font-family: Georgia, serif; font-style: italic; }
+  .chip .v .rm { font-style: normal; font-family: 'Lexend', sans-serif; font-size: 9.5px; color: var(--ink-muted, #64748b); }
+
+  .conn { height: 10px; position: relative; }
+  .conn svg { display: block; width: 100%; height: 10px; }
+
+  .obj {
+    border: 1.4px solid var(--c1, #1e4e79);
+    border-radius: 5px; background: var(--c1-soft, #f0f5fa);
+    padding: 5px 8px; text-align: center;
+  }
+  .obj .t { font-size: 11px; font-weight: 700; color: var(--c1-ink, #122d47); }
+  .obj .f {
+    font-size: 11px; color: var(--c1-ink, #122d47); font-family: Georgia, serif;
+    font-style: italic; margin-top: 1px;
+  }
+  .obj .f .rm { font-style: normal; font-family: 'Lexend', sans-serif; font-size: 9.5px; }
+
+  .arrow-down { display: flex; justify-content: center; height: 12px; }
+  .arrow-down svg { display: block; }
+
+  .solve {
+    border: 0.9px dashed var(--c3, #0f766e);
+    border-radius: 5px; background: var(--c3-soft, #effaf8);
+    padding: 5px 8px;
+  }
+  .solve .t { font-size: 11px; font-weight: 600; color: var(--c3-ink, #0a4f4a); }
+  .solve .d { font-size: 10.5px; color: var(--c3-ink, #0a4f4a); margin-top: 2px; }
+  .solve .d code {
+    font-family: Georgia, serif; font-style: italic;
+    color: var(--c2-ink, #7c3a05); background: var(--c2-soft, #fff8ec);
+    padding: 0 2px; border-radius: 2px;
+  }
+
+  .result {
+    border: 0.9px solid var(--c4, #7c3aed);
+    border-radius: 5px; background: var(--c4-tint, #ede9fe);
+    padding: 5px 8px; display: flex; align-items: center; gap: 8px;
+  }
+  .result .lbl { font-size: 10.5px; font-weight: 700; color: var(--c4-ink, #4c1d95); }
+  .result .val {
+    font-size: 12px; font-weight: 700; color: var(--c4-ink, #4c1d95);
+    font-family: Georgia, serif;
+  }
+
+  /* ---------- bottom loop ---------- */
+  .loop {
+    height: 24px; display: flex; align-items: center; gap: 6px;
+    border-top: 0.9px dashed var(--c1, #1e4e79); padding-top: 3px;
+  }
+  .loop .txt { font-size: 10.5px; color: var(--ink-muted, #64748b); }
+  .loop .txt b { color: var(--c1-ink, #122d47); font-weight: 600; }
+  .loop svg { display: block; }
+
+  .formula-chip {
+    display: inline-block; font-family: Georgia, serif; font-style: italic;
+    font-size: 10.5px; color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4); border-radius: 3px; padding: 0 4px;
+  }
+
+  /* semantic palette bindings */
+  .panel:nth-of-type(1) .pnum { background: var(--c1, #1e4e79); color: #ffffff; }
+.panel:nth-of-type(1) .ptitle { color: var(--c1-ink, #122d47); }
+.panel:nth-of-type(2) .pnum { background: var(--c2, #b45309); color: #ffffff; }
+.panel:nth-of-type(2) .ptitle { color: var(--c2-ink, #7c3a05); }
+.arrow-col svg line { stroke: var(--c2, #b45309); }
+.arrow-col svg polygon { fill: var(--c2, #b45309); }
+.conn svg line { stroke: var(--c2, #b45309); }
+.conn svg polygon { fill: var(--c2, #b45309); }
+.arrow-down svg line { stroke: var(--c3, #0f766e); }
+.arrow-down svg polygon { fill: var(--c3, #0f766e); }
+.loop svg path { stroke: var(--c1, #1e4e79); }
+.loop svg polygon { fill: var(--c1, #1e4e79); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <span class="tag" data-edit="badge">算法流程</span>
+    <span class="title" data-edit="card">无人机群协同应急搜救 · 动态路径规划与库存补货控制</span>
+    <span class="sub">(s, S) 策略驱动的搜救资源调度</span>
+  </div>
+
+  <!-- MAIN BODY -->
+  <div class="body">
+
+    <!-- ============ PANEL A ============ -->
+    <div class="panel">
+      <div class="phead">
+        <span class="pnum">A</span>
+        <span class="ptitle" data-edit="card">资源储备水平动态演化</span>
+      </div>
+      <div class="chart-wrap">
+        <svg data-edit="illustration" width="330" height="248" viewBox="0 0 330 248" xmlns="http://www.w3.org/2000/svg">
+          <!-- grid -->
+          <g stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.7">
+            <line x1="34" y1="30" x2="322" y2="30"/>
+            <line x1="34" y1="70" x2="322" y2="70"/>
+            <line x1="34" y1="110" x2="322" y2="110"/>
+            <line x1="34" y1="150" x2="322" y2="150"/>
+            <line x1="34" y1="190" x2="322" y2="190"/>
+            <line x1="34" y1="226" x2="322" y2="226"/>
+          </g>
+
+          <!-- axes -->
+          <line x1="34" y1="226" x2="34" y2="26" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <polygon points="34,20 31,28 37,28" fill="var(--c1, #1e4e79)"/>
+          <line x1="34" y1="226" x2="326" y2="226" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <polygon points="330,226 322,223.4 322,228.6" fill="var(--c1, #1e4e79)"/>
+
+          <text x="6" y="26" font-size="9.5" fill="var(--c1-ink, #122d47)">Q</text>
+          <text x="322" y="240" font-size="9.5" fill="var(--c1-ink, #122d47)">t</text>
+          <text x="22" y="238" font-size="9" fill="var(--c1-ink, #122d47)">0</text>
+
+          <!-- thresholds -->
+          <line x1="34" y1="58" x2="324" y2="58" stroke="var(--c1, #1e4e79)" stroke-width="0.8" stroke-dasharray="4 3"/>
+          <text x="8" y="61" font-size="10" font-family="Georgia" font-style="italic" fill="var(--c1, #1e4e79)">S</text>
+          <line x1="34" y1="176" x2="324" y2="176" stroke="var(--c2, #b45309)" stroke-width="0.8" stroke-dasharray="4 3"/>
+          <text x="9" y="179" font-size="10" font-family="Georgia" font-style="italic" fill="var(--c2, #b45309)">s</text>
+
+          <!-- area fill under curve (soft) -->
+          <polygon points="34,58 96,176 118,210 118,96 176,176 200,206 200,110 244,176 268,222 268,58 34,58"
+                   fill="var(--c1-soft, #dbe8f4)" opacity="0.45"/>
+
+          <!-- sawtooth curve -->
+          <polyline points="
+            34,58
+            96,176
+            118,210
+            118,96
+            176,176
+            200,206
+            200,110
+            244,176
+            268,222
+            268,132
+            316,176"
+            fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6"
+            stroke-linejoin="round" stroke-linecap="round"/>
+
+          <!-- reorder trigger points -->
+          <circle cx="96" cy="176" r="3.4" fill="var(--c2, #b45309)"/>
+          <circle cx="176" cy="176" r="3.4" fill="var(--c2, #b45309)"/>
+          <circle cx="244" cy="176" r="3.4" fill="var(--c2, #b45309)"/>
+
+          <!-- lead-time indicator -->
+          <line x1="98" y1="164" x2="116" y2="164" stroke="var(--c2, #b45309)" stroke-width="0.9"/>
+          <polygon points="96,164 100,162.2 100,165.8" fill="var(--c2, #b45309)"/>
+          <polygon points="118,164 114,162.2 114,165.8" fill="var(--c2, #b45309)"/>
+          <text x="104" y="160" font-size="9" font-family="Georgia" font-style="italic" fill="var(--c2-ink, #7c3a05)">L</text>
+
+          <!-- annotations -->
+          <text x="120" y="106" font-size="9" fill="var(--c1-ink, #122d47)">补货到位</text>
+          <text x="272" y="224" font-size="9" fill="var(--c2, #b45309)">消耗触发</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ============ ARROW COL ============ -->
+    <div class="arrow-col">
+      <svg data-edit="illustration" width="20" height="20" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <line x1="2" y1="12" x2="18" y2="12" stroke="var(--c2, #b45309)" stroke-width="1.4"/>
+        <polygon points="22,12 15,8.6 15,15.4" fill="var(--c2, #b45309)"/>
+      </svg>
+    </div>
+
+    <!-- ============ PANEL B ============ -->
+    <div class="panel">
+      <div class="phead">
+        <span class="pnum">B</span>
+        <span class="ptitle" data-edit="card">成本建模与策略求解链</span>
+      </div>
+
+      <div class="flow">
+
+        <!-- three cost chips -->
+        <div class="row3">
+          <div class="chip" data-edit="card">
+            <div class="k">缺货罚金</div>
+            <div class="v">p <span class="rm">= 42</span></div>
+          </div>
+          <div class="chip" data-edit="card">
+            <div class="k">调度启动</div>
+            <div class="v">c<sub>0</sub> <span class="rm">= 280</span></div>
+          </div>
+          <div class="chip" data-edit="card">
+            <div class="k">滞存成本</div>
+            <div class="v">h <span class="rm">= 3.5</span></div>
+          </div>
+        </div>
+
+        <!-- collector -->
+        <div class="conn">
+          <svg viewBox="0 0 100 10" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="16" y1="0" x2="16" y2="6" stroke="var(--c2, #b45309)" stroke-width="0.9"/>
+            <line x1="50" y1="0" x2="50" y2="6" stroke="var(--c2, #b45309)" stroke-width="0.9"/>
+            <line x1="84" y1="0" x2="84" y2="6" stroke="var(--c2, #b45309)" stroke-width="0.9"/>
+            <line x1="16" y1="6" x2="84" y2="6" stroke="var(--c2, #b45309)" stroke-width="0.9"/>
+            <line x1="50" y1="6" x2="50" y2="9.2" stroke="var(--c2, #b45309)" stroke-width="0.9"/>
+            <polygon points="50,10 47.6,6.4 52.4,6.4" fill="var(--c2, #b45309)"/>
+          </svg>
+        </div>
+
+        <!-- objective -->
+        <div class="obj" data-edit="formula">
+          <div class="t">综合期望损失函数</div>
+          <div class="f">E[ C(s,S) ] = c<sub>0</sub>N<sub>o</sub> + h·Ī + p·Š</div>
+        </div>
+
+        <div class="arrow-down">
+          <svg width="12" height="12" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">
+            <line x1="6" y1="0" x2="6" y2="9" stroke="var(--c3, #0f766e)" stroke-width="1.2"/>
+            <polygon points="6,12 3,7.5 9,7.5" fill="var(--c3, #0f766e)"/>
+          </svg>
+        </div>
+
+        <!-- solve layer -->
+        <div class="solve" data-edit="card">
+          <div class="t">双阈值参数寻优</div>
+          <div class="d">对 <code>s</code> 与 <code>S</code> 做网格扫描，结合蒙特卡洛路径仿真迭代更新</div>
+        </div>
+
+        <div class="arrow-down">
+          <svg width="12" height="12" viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg">
+            <line x1="6" y1="0" x2="6" y2="9" stroke="var(--c3, #0f766e)" stroke-width="1.2"/>
+            <polygon points="6,12 3,7.5 9,7.5" fill="var(--c3, #0f766e)"/>
+          </svg>
+        </div>
+
+        <!-- result -->
+        <div class="result" data-edit="card">
+          <span class="lbl">最优策略</span>
+          <span class="val">( s*, S* ) = ( 34 , 152 )</span>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- FEEDBACK LOOP -->
+  <div class="loop">
+    <svg width="16" height="14" viewBox="0 0 16 14" xmlns="http://www.w3.org/2000/svg">
+      <path d="M13 2 H3 V11" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+      <polygon points="3,14 1,10 5,10" fill="var(--c1, #1e4e79)"/>
+    </svg>
+    <span class="txt" data-edit="card">
+      反馈：按 <b>(s, S)</b> 触发补货，实时更新搜救队位置与库存状态，滚动重规划
+    </span>
+    <span class="formula-chip" data-edit="formula" style="margin-left:auto;">s<sub>k</sub> ≤ Q<sub>k</sub> ⇒ 补至 S<sub>k</sub></span>
+  </div>
+
+</div>
+</body>
+</html>

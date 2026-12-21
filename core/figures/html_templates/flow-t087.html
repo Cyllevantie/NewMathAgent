@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>风光氢储一体化系统容量配置与能量管理 · UML 用例图</title>
+<style>
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  .fig {
+    width: 720px; height: 414px; position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig * { box-sizing: border-box; }
+
+  /* ---------- top bar ---------- */
+  .topbar { display: flex; align-items: center; justify-content: space-between; height: 20px; }
+  .title { font-size: 13px; font-weight: 600; letter-spacing: .2px; color: var(--ink-primary, #1e293b); }
+  .title em { font-style: normal; font-weight: 400; font-size: 11px; color: var(--ink-muted, #64748b); margin-left: 6px; }
+  .badge {
+    font-size: 10.5px; padding: 2px 8px; border-radius: 999px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    color: var(--c1-ink, #122d47); background: var(--c1-soft, #f0f5fa);
+    white-space: nowrap;
+  }
+
+  /* ---------- main body ---------- */
+  .body {
+    flex: 1; display: grid;
+    grid-template-columns: 74px 18px 1fr 18px 74px;
+    gap: 0; min-height: 0;
+  }
+  .actor-col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  .arrow-col { display: flex; align-items: center; justify-content: center; }
+
+  /* system boundary */
+  .boundary {
+    position: relative; border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 8px; background: var(--c1-soft, #f0f5fa);
+    padding: 7px 9px 8px; display: flex; flex-direction: column; gap: 6px;
+    min-width: 0;
+  }
+  .boundary-head {
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 0.9px dashed var(--c1, #1e4e79);
+    padding-bottom: 4px;
+  }
+  .boundary-head span { font-size: 11px; font-weight: 600; color: var(--c1-ink, #122d47); }
+  .boundary-head small { font-size: 10px; color: var(--ink-muted, #64748b); font-style: italic; }
+
+  /* use case grid */
+  .uc-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: auto auto auto; gap: 6px 8px; align-content: space-evenly; }
+
+  .uc {
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 999px;
+    background: var(--c1-soft, #f0f5fa);
+    color: var(--c1-ink, #122d47);
+    font-size: 10.5px; line-height: 1.15; text-align: center;
+    padding: 5px 6px; display: flex; align-items: center; justify-content: center;
+    min-width: 0;
+  }
+  .uc.alt1 { border-color: var(--c2, #2b7a78); background: var(--c2-tint, #d7ecea); color: var(--c2-ink, #17423f); }
+  .uc.alt2 { border-color: var(--c3, #8a5a2b); background: var(--c3-tint, #f1e3d1); color: var(--c3-ink, #4b3016); }
+  .uc.core { border-width: 1.8px; font-weight: 600; }
+
+  .span2 { grid-column: span 2; }
+  .span3 { grid-column: span 3; }
+
+  /* relationship row between use cases */
+  .relrow {
+    grid-column: span 3; display: flex; align-items: center; gap: 5px;
+    justify-content: center; font-size: 10px; color: var(--ink-muted, #64748b);
+  }
+  .relrow i { font-style: italic; }
+  .relrow svg { display: block; }
+
+  /* actor */
+  .actor { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .actor svg { display: block; }
+  .actor span { font-size: 10.5px; font-weight: 600; color: var(--ink-primary, #1e293b); }
+  .actor small { font-size: 9.5px; color: var(--ink-muted, #64748b); }
+
+  /* ---------- bottom strip ---------- */
+  .bottom {
+    height: 40px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;
+  }
+  .note-box {
+    border: 0.9px dashed var(--c1, #1e4e79); border-radius: 6px;
+    padding: 4px 7px; display: flex; align-items: center; gap: 6px;
+    font-size: 10px; color: var(--ink-muted, #64748b); min-width: 0;
+  }
+  .note-box b { color: var(--c1-ink, #122d47); font-weight: 600; font-size: 10px; }
+  .note-box svg { display: block; flex: none; }
+
+  .footline { font-size: 10px; color: var(--ink-muted, #64748b); padding-left: 2px; }
+
+  /* semantic palette bindings */
+  .note-box:nth-child(1) { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+.note-box:nth-child(1) b { color: var(--c1-ink, #122d47); }
+.note-box:nth-child(2) { border-color: var(--c2, #2b7a78); background: var(--c2-soft, #eef7f6); }
+.note-box:nth-child(2) b { color: var(--c2-ink, #17423f); }
+.note-box:nth-child(3) { border-color: var(--c3, #8a5a2b); background: var(--c3-soft, #fbf5ee); }
+.note-box:nth-child(3) b { color: var(--c3-ink, #4b3016); }
+.actor-col:nth-child(1) .actor span { color: var(--c1-ink, #122d47); }
+.actor-col:nth-child(5) .actor span { color: var(--c2-ink, #17423f); }
+.arrow-col:nth-child(2) svg { stroke: var(--c1, #1e4e79); }
+.arrow-col:nth-child(4) svg { stroke: var(--c2, #2b7a78); }
+.relrow svg line { stroke: var(--c3, #8a5a2b); }
+.relrow svg polygon { fill: var(--c3, #8a5a2b); }
+.relrow i { color: var(--c3-ink, #4b3016); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ TOP BAR ============ -->
+  <div class="topbar">
+    <div class="title">风光氢储一体化系统 用例图<em>容量配置 · 能量管理</em></div>
+    <div class="badge" data-edit="badge">UML 2.5 · Use-Case View</div>
+  </div>
+
+  <!-- ============ MAIN BODY ============ -->
+  <div class="body">
+
+    <!-- LEFT ACTOR -->
+    <div class="actor-col">
+      <div class="actor">
+        <svg width="34" height="46" viewBox="0 0 34 46" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-linecap="round">
+          <circle cx="17" cy="8" r="6"/>
+          <line x1="17" y1="14" x2="17" y2="30"/>
+          <line x1="6" y1="21" x2="28" y2="21"/>
+          <line x1="17" y1="30" x2="8" y2="43"/>
+          <line x1="17" y1="30" x2="26" y2="43"/>
+        </svg>
+        <span>调度员</span>
+        <small>Dispatcher</small>
+      </div>
+    </div>
+
+    <!-- LEFT ARROW COLUMN -->
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="12" x2="17" y2="12"/>
+        <polyline points="13,8 17,12 13,16"/>
+      </svg>
+    </div>
+
+    <!-- SYSTEM BOUNDARY -->
+    <div class="boundary">
+      <div class="boundary-head">
+        <span>风光氢储一体化系统 · 系统边界</span>
+        <small>System Boundary</small>
+      </div>
+
+      <div class="uc-grid">
+
+        <!-- row 1 -->
+        <div class="uc alt1" data-edit="card">风资源评估</div>
+        <div class="uc alt1" data-edit="card">光资源评估</div>
+        <div class="uc alt1" data-edit="card">负荷曲线分析</div>
+
+        <div class="relrow">
+          <i>«include»</i>
+          <svg width="26" height="12" viewBox="0 0 26 12"><line x1="1" y1="6" x2="19" y2="6" stroke="var(--ink-muted, #64748b)" stroke-dasharray="3,2"/><polygon points="26,6 18,2.5 18,9.5" fill="var(--ink-muted, #64748b)"/></svg>
+          <span>三资源数据同源接入</span>
+        </div>
+
+        <!-- row 2 -->
+        <div class="uc core alt2" data-edit="card">容量配置优化</div>
+        <div class="uc core" data-edit="card">能量管理调度</div>
+        <div class="uc alt2" data-edit="card">电解槽容量定容</div>
+
+        <div class="relrow">
+          <span>经济性 / 供电可靠性权重</span>
+          <svg width="26" height="12" viewBox="0 0 26 12"><line x1="1" y1="6" x2="19" y2="6" stroke="var(--ink-muted, #64748b)" stroke-dasharray="3,2"/><polygon points="26,6 18,2.5 18,9.5" fill="var(--ink-muted, #64748b)"/></svg>
+          <i>«extend»</i>
+        </div>
+
+        <!-- row 3 -->
+        <div class="uc alt1" data-edit="card">储氢罐容量定容</div>
+        <div class="uc alt1" data-edit="card">电化学储能定容</div>
+        <div class="uc alt1" data-edit="card">制氢功率分配</div>
+
+      </div>
+    </div>
+
+    <!-- RIGHT ARROW COLUMN -->
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="20" y1="12" x2="7" y2="12"/>
+        <polyline points="11,8 7,12 11,16"/>
+      </svg>
+    </div>
+
+    <!-- RIGHT ACTOR -->
+    <div class="actor-col">
+      <div class="actor">
+        <svg width="34" height="46" viewBox="0 0 34 46" fill="none" stroke="var(--c2, #2b7a78)" stroke-width="1.4" stroke-linecap="round">
+          <circle cx="17" cy="8" r="6"/>
+          <line x1="17" y1="14" x2="17" y2="30"/>
+          <line x1="6" y1="21" x2="28" y2="21"/>
+          <line x1="17" y1="30" x2="8" y2="43"/>
+          <line x1="17" y1="30" x2="26" y2="43"/>
+        </svg>
+        <span>运维平台</span>
+        <small>O&amp;M Platform</small>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ BOTTOM STRIP ============ -->
+  <div class="bottom">
+    <div class="note-box">
+      <svg width="26" height="16" viewBox="0 0 26 16" data-edit="illustration"><rect x="2" y="3" width="5" height="10" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width=".9"/><rect x="9.5" y="6" width="5" height="7" fill="var(--c2-tint, #d7ecea)" stroke="var(--c2, #2b7a78)" stroke-width=".9"/><rect x="17" y="1.5" width="5" height="11.5" fill="var(--c3-tint, #f1e3d1)" stroke="var(--c3, #8a5a2b)" stroke-width=".9"/></svg>
+      <div><b>配置层</b> 风 · 光 · 氢 · 储</div>
+    </div>
+    <div class="note-box">
+      <svg width="26" height="16" viewBox="0 0 26 16" data-edit="illustration"><polyline points="1.5,11 7,7 12,9 18,4 24.5,6" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/><circle cx="24.5" cy="6" r="1.8" fill="var(--c1, #1e4e79)"/></svg>
+      <div><b>时序</b> 逐时滚动优化</div>
+    </div>
+    <div class="note-box">
+      <svg width="26" height="16" viewBox="0 0 26 16"><line x1="1" y1="8" x2="21" y2="8" stroke="var(--ink-muted, #64748b)" stroke-dasharray="3,2"/><polygon points="26,8 19,4.5 19,11.5" fill="var(--ink-muted, #64748b)"/></svg>
+      <div><b>关系</b> 含 «include» / «extend»</div>
+    </div>
+  </div>
+
+  <div class="footline">注：椭圆为系统用例；实线指向参与者可触发的用例；虚线箭头表达用例之间的包含与扩展依赖。</div>
+
+</div>
+</body>
+</html>

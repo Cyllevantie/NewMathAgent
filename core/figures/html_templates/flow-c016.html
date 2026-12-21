@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NIPT 时点优化与异常判定技术路线</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1265px;
+    height: 507px;
+    display: grid;
+    grid-template-columns:
+      15px 14.5px 248px 12.5px 17px 24.5px 246px 25.5px 12px 28px 249px 21px 14px 29px 249px 24px 36px;
+    grid-template-rows: 67px 67px 1px 356px 3px 13px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Times New Roman", "SimSun", "NSimSun", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig > .bg { position: absolute; inset: 0; width: 1265px; height: 507px; z-index: 0; pointer-events: none; }
+  .fig > .hbox, .fig > .panel { position: relative; z-index: 1; }
+
+  /* ---------- header title boxes ---------- */
+  .hbox {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: var(--c1-soft, #EEF3F8);
+    border: 2.2px solid var(--c1, #45536B);
+    border-radius: 5px;
+    text-align: center;
+    font-weight: 700;
+    color: var(--c1-ink, #2B3A52);
+    font-size: 18px;
+    line-height: 26px;
+    padding-bottom: 5px;
+    white-space: nowrap;
+    box-shadow: 0 1px 1px color-mix(in srgb, var(--c1, #45536B) 25%, transparent);
+  }
+  .hbox .ln { display: block; }
+  .hb1 { grid-area: 2 / 3 / 3 / 4; }
+  .hb2 { grid-area: 2 / 7 / 3 / 8; }
+  .hb3 { grid-area: 2 / 11 / 3 / 12; }
+  .hb4 { grid-area: 2 / 15 / 3 / 16; }
+
+  /* ---------- panels ---------- */
+  .panel { overflow: hidden; border-radius: 20px; }
+  .p1 { grid-area: 4 / 2 / 5 / 5; }
+  .p2 { grid-area: 4 / 6 / 5 / 9; }
+  .p3 { grid-area: 4 / 10 / 5 / 13; }
+  .p4 { grid-area: 4 / 14 / 6 / 17; }
+  .panel > svg.art { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
+  .panel > .pg { position: absolute; left: 0; top: 0; display: grid; }
+  .panel > .pg > * { position: relative; z-index: 2; }
+
+  .pt {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+  .pt .ln { display: block; white-space: nowrap; }
+
+  /* Panel 1 : 275 x 356 */
+  .p1 .pg {
+    width: 275px; height: 356px;
+    grid-template-columns: 44px 8px 138px 6px 46px 33px;
+    grid-template-rows: 16px 28px 34px 40px 72px 114px 52px;
+  }
+  .p1-title { grid-area: 2 / 3 / 3 / 4; font-size: 17.8px; transform: translateX(3px); }
+  .p1-bmi {
+    grid-area: 4 / 5 / 5 / 6;
+    font-family: "Arial", "Microsoft YaHei", sans-serif;
+    font-size: 28px; font-weight: 700; color: var(--c1, #1A8EC2); letter-spacing: 1px;
+    transform: translate(2px, -3px);
+  }
+  .p1-vert { grid-area: 6 / 5 / 7 / 6; font-size: 18.5px; line-height: 22.5px; transform: translateY(1px); }
+
+  /* Panel 2 : 296 x 356 */
+  .p2 .pg {
+    width: 296px; height: 356px;
+    grid-template-columns: 15px 40px 32px 78px 5px 120px 6px;
+    grid-template-rows: 8px 20px 12px 70px 4px 17px 46px 17px 102px 22px 26px 12px;
+  }
+  .p2-prep { grid-area: 2 / 2 / 3 / 4; justify-self: start; padding-left: 0; font-size: 17px; transform: translate(0px, 2px); }
+  .p2-opt  { grid-area: 2 / 6 / 3 / 7; font-size: 18px; transform: translate(-6px, 5px); }
+  .p2-dp   { grid-area: 6 / 2 / 8 / 3; font-size: 18px; line-height: 21.5px; transform: translateY(4.5px); }
+  .p2-stairs { grid-area: 7 / 6 / 8 / 7; font-size: 18px; line-height: 23px; justify-self: start; padding-left: 11px; transform: translateY(2px); }
+  .p2-bmi { grid-area: 10 / 2 / 11 / 4; font-family: "Arial", sans-serif; font-size: 31px; font-weight: 700; color: var(--c2-ink, #2F5A24); letter-spacing: 1px; transform: translate(9px, -1px); }
+  .p2-gauge { grid-area: 11 / 2 / 12 / 4; font-size: 15.5px; transform: translate(10px, 2.5px); }
+
+  /* Panel 3 : 298 x 356 */
+  .p3 .pg {
+    width: 298px; height: 356px;
+    grid-template-columns: 6px 36px 8px 25px 60px 22px 109px 32px;
+    grid-template-rows: 8px 84px 24px 71px 35px 41px 60px 33px;
+  }
+  .p3-dataext { grid-area: 2 / 2 / 3 / 3; font-size: 16px; line-height: 18px; transform: translateX(-2px); }
+  .p3-decide  { grid-area: 2 / 7 / 3 / 8; font-size: 15.5px; line-height: 19px; transform: translate(50px, -3.5px); }
+  .p3-upgrade { grid-area: 4 / 2 / 5 / 3; font-size: 17px; line-height: 22.5px; transform: translate(-1px, 1.5px); }
+  .p3-strengthen { grid-area: 4 / 7 / 5 / 8; font-size: 18px; line-height: 22.5px; transform: translate(62.5px, -1px); }
+  .p3-build { grid-area: 6 / 2 / 8 / 4; font-size: 15px; line-height: 17.5px; transform: translateY(12px); }
+  .p3-bmi {
+    grid-area: 7 / 5 / 8 / 6;
+    font-family: "Arial", sans-serif; font-weight: 700; font-size: 23px; color: #ffffff; letter-spacing: 1px;
+  }
+  .p3-plus {
+    grid-area: 7 / 6 / 8 / 7;
+    font-family: "Arial", sans-serif; font-weight: 400; font-size: 58px; color: var(--c3-ink, #5A3A2C);
+    transform: translate(2px, -4px);
+  }
+  .p3-age {
+    grid-area: 7 / 7 / 8 / 8;
+    font-family: "Arial", sans-serif; font-weight: 700; font-size: 34px; color: var(--c3-ink, #5A3A2C); letter-spacing: 1px;
+    transform: translate(-3px, -1px);
+  }
+
+  /* Panel 4 : 302 x 359 */
+  .p4 .pg {
+    width: 302px; height: 359px;
+    grid-template-columns: 52px 28px 64px 32px 64px 62px;
+    grid-template-rows: 4px 34px 60px 56px 42px 25px 48px 65px 25px;
+  }
+  .p4-left { grid-area: 2 / 1 / 5 / 2; font-size: 16.5px; line-height: 20.5px; transform: translate(2px, -12.5px); }
+  .p4-top  { grid-area: 2 / 3 / 3 / 5; font-size: 16.5px; line-height: 19px; transform: translate(27px, -1px); }
+  .p4-diff { grid-area: 4 / 3 / 5 / 5; transform: translate(29px, 3px); font-size: 14.8px; }
+  .p4-diff .ln { display: block; line-height: 22px; }
+  .p4-diff .vs { font-family: "Times New Roman", serif; font-size: 13px; font-style: italic; font-weight: 700; letter-spacing: 0.5px; line-height: 16px; color: var(--c4-ink, #6B4A2E); }
+  .p4-strat { grid-area: 6 / 3 / 7 / 5; font-size: 13.5px; transform: translate(24px, 0px); }
+  .p4-boxA { grid-area: 8 / 3 / 9 / 4; font-size: 16.5px; line-height: 22.5px; transform: translate(1.5px, 1px); }
+  .p4-boxB { grid-area: 8 / 5 / 9 / 6; font-size: 16.5px; line-height: 22.5px; transform: translate(1px, 2px); }
+
+  /* semantic palette bindings */
+  .hb1 { background: var(--c1-soft, #EEF3F8); border-color: var(--c1, #45536B); color: var(--c1-ink, #2B3A52); }
+.hb2 { background: var(--c2-soft, #EEF6EC); border-color: var(--c2, #5D9A48); color: var(--c2-ink, #2F5A24); }
+.hb3 { background: var(--c3-soft, #F8F1EE); border-color: var(--c3, #B07A5E); color: var(--c3-ink, #5A3A2C); }
+.hb4 { background: var(--c4-soft, #F7F1E8); border-color: var(--c4, #B8A587); color: var(--c4-ink, #6B4A2E); }
+.p1 .pt { color: var(--c1-ink, #2B3A52); }
+.p2 .pt { color: var(--c2-ink, #2F5A24); }
+.p3 .pt { color: var(--c3-ink, #5A3A2C); }
+.p4 .pt { color: var(--c4-ink, #6B4A2E); }
+.p1-bmi { color: var(--c1, #1A8EC2); }
+.p2-bmi { color: var(--c2-ink, #2F5A24); }
+.p3-plus, .p3-age { color: var(--c3-ink, #5A3A2C); }
+.p4-diff .vs { color: var(--c4-ink, #6B4A2E); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00049" data-source-fig="fig_00049" data-width="1265" data-height="507" data-category="flowchart">
+
+  <!-- ===== background layer: header line + icons + rounded panel frames ===== -->
+  <svg data-edit="illustration" class="bg" viewBox="0 0 1265 507" xmlns="http://www.w3.org/2000/svg">
+    <!-- header connecting thick line + left arrow head at right end -->
+    <rect x="14" y="89.7" width="1243" height="4.6" fill="var(--c1, #45536B)"/>
+    <polygon points="1207,92 1246,79 1246,105" fill="var(--c1, #45536B)"/>
+    <rect x="1244" y="89.5" width="12" height="5" fill="var(--c1, #45536B)"/>
+
+    <!-- icon 1: 灰度影像/报告图示 -->
+    <g>
+      <polygon points="167,51 186,66 179,68 163,58" fill="var(--c1-tint, #C3DCF3)" stroke="var(--c1, #45536B)" stroke-width="1.2"/>
+      <rect x="128" y="22" width="43" height="36" rx="5" fill="var(--c1-soft, #EEF3F8)" stroke="var(--c1, #45536B)" stroke-width="2.6"/>
+      <rect x="137" y="28" width="11" height="7" rx="1" fill="var(--c1-tint, #C3DCF3)"/>
+      <ellipse cx="146" cy="40" rx="10" ry="8" fill="var(--c1, #45536B)"/>
+      <ellipse cx="158" cy="45" rx="8" ry="7.5" fill="var(--c1-ink, #2B3A52)"/>
+      <path d="M134 51 Q146 44 159 53" fill="none" stroke="var(--c1, #45536B)" stroke-width="2"/>
+    </g>
+
+    <!-- icon 2: 显示器上的 DNA 监测 -->
+    <g>
+      <path d="M452 58 L449 65 M469 58 L472 65 M447 65 H474" fill="none" stroke="var(--c2, #5D9A48)" stroke-width="2.4"/>
+      <rect x="437" y="22" width="48" height="37" rx="4" fill="var(--c2-soft, #EEF6EC)" stroke="var(--c2, #5D9A48)" stroke-width="2.6"/>
+      <g fill="none" stroke="var(--c2, #5D9A48)" stroke-width="2.2" stroke-linecap="round">
+        <path d="M455 27 C463 33 449 37 456 42 C462 47 449 51 456 55"/>
+        <path d="M463 27 C455 33 469 37 462 42 C456 47 469 51 462 55"/>
+        <path d="M457 31 H462 M455 38 H462 M455 46 H462 M456 51 H460" stroke-width="1.4"/>
+      </g>
+      <circle cx="472" cy="41" r="5" fill="var(--c2-tint, #D6E8D2)"/>
+    </g>
+
+    <!-- icon 3: 彩色染色体核型簇 -->
+    <g fill="none" stroke-width="3.2" stroke-linecap="round">
+      <g stroke="var(--c3, #D38F9D)" transform="translate(748,31)"><path d="M-6 -8 L6 8 M6 -8 L-6 8"/></g>
+      <g stroke="var(--c2-ink, #2F5A24)" transform="translate(763,29)"><path d="M-6 -8 L6 8 M6 -8 L-6 8"/></g>
+      <g stroke="var(--c2, #8FBF8A)" transform="translate(778,31)"><path d="M-6 -8 L6 8 M6 -8 L-6 8"/></g>
+      <g stroke="var(--c2, #95C08F)" transform="translate(745,47)"><path d="M-6 -8 L6 8 M6 -8 L-6 8"/></g>
+      <g stroke="var(--c5, #B494BD)" transform="translate(760,46)"><path d="M-6 -8 L6 8 M6 -8 L-6 8"/></g>
+      <g stroke="var(--c3, #D38F9D)" transform="translate(775,47)"><path d="M-6 -8 L6 8 M6 -8 L-6 8"/></g>
+      <g stroke="var(--c2, #5D9A48)" transform="translate(763,57)"><path d="M-6 -7 L6 7 M6 -7 L-6 7"/></g>
+    </g>
+
+    <!-- icon 4: 卡通婴儿脸 -->
+    <g>
+      <path d="M1058 42 C1054 30 1060 22 1068 22 C1070 15 1086 15 1088 22 C1096 22 1102 30 1098 42 C1098 53 1090 61 1078 61 C1066 61 1058 53 1058 42 Z" fill="var(--c4-soft, #F7F1E8)" stroke="var(--c4, #B8A587)" stroke-width="2.6"/>
+      <path d="M1072 22 C1075 17 1082 17 1085 22" fill="none" stroke="var(--c4, #B8A587)" stroke-width="2.2"/>
+      <circle cx="1069" cy="40" r="2.6" fill="var(--c4-ink, #6B4A2E)"/>
+      <circle cx="1087" cy="40" r="2.6" fill="var(--c4-ink, #6B4A2E)"/>
+      <path d="M1067 47 C1072 54 1084 54 1089 47" fill="none" stroke="var(--c4, #B8A587)" stroke-width="2.6" stroke-linecap="round"/>
+    </g>
+
+    <!-- four rounded panels -->
+    <g fill="var(--c4-tint, #F2D6C2)" stroke="var(--c4, #B8A587)" stroke-width="3">
+      <rect x="15.5" y="135.5" width="274" height="355" rx="20"/>
+      <rect x="307" y="135.5" width="296" height="355" rx="20"/>
+      <rect x="615.5" y="135.5" width="297" height="355" rx="20"/>
+      <rect x="927.5" y="135.5" width="301" height="358" rx="20"/>
+    </g>
+  </svg>
+
+  <!-- ===== header title boxes ===== -->
+  <div class="hbox hb1" data-slot="s01"><span class="slot" spellcheck="false"><span class="ln">Y 染色体浓度与孕周和BMI</span><span class="ln">的关联模型</span></span></div>
+  <div class="hbox hb2" data-slot="s02"><span class="slot" spellcheck="false"><span class="ln">基于 BMI 分组的 NIPT 时点</span><span class="ln">优化模型</span></span></div>
+  <div class="hbox hb3" data-slot="s03"><span class="slot" spellcheck="false"><span class="ln">多因素协同下的 NIPT 时点决</span><span class="ln">策模型</span></span></div>
+  <div class="hbox hb4" data-slot="s04"><span class="slot" spellcheck="false"><span class="ln">女胎染色体异常的统计判定</span><span class="ln">模型</span></span></div>
+
+  <!-- ================= Panel 1 : 275 x 356 ================= -->
+  <div class="panel p1">
+    <svg data-edit="illustration" class="art" width="275" height="356" viewBox="0 0 275 356" xmlns="http://www.w3.org/2000/svg">
+      <!-- oval -->
+      <ellipse cx="213.5" cy="91.5" rx="41.5" ry="80.5" fill="var(--c1-soft, #EEF3F8)" stroke="var(--c1, #45536B)" stroke-width="1.8"/>
+      <!-- person illustration (vector approximation) -->
+      <g>
+        <path d="M198 30 C194 14 204 8 211 10 C219 7 227 14 224 26 C223 32 219 36 216 36 L203 36 Z" fill="var(--c3, #7D513E)"/>
+        <circle cx="212" cy="21" r="7.5" fill="var(--c4-tint, #F2D6C2)"/>
+        <path d="M203 32 L222 32 L225 52 L216 56 L206 54 L198 44 Z" fill="var(--c1-tint, #C3DCF3)" stroke="var(--c1, #45536B)" stroke-width="1.4"/>
+        <path d="M216 34 Q226 40 222 48 L214 47" fill="none" stroke="var(--c1, #45536B)" stroke-width="3"/>
+        <path d="M204 48 Q211 44 220 47 Q227 50 226 57 L204 58 Z" fill="var(--c4-soft, #F4EFE8)"/>
+        <path d="M207 57 L207 62 M219 57 L220 62" stroke="var(--c1-ink, #2B3A52)" stroke-width="2.4"/>
+      </g>
+      <!-- chromosome pair (vector approximation) -->
+      <g stroke-linecap="round" fill="none">
+        <g stroke="var(--c4, #B8A587)" stroke-width="5.2">
+          <path d="M203 135 L219 167 M219 135 L203 167"/>
+          <path d="M221 137 L237 169 M237 137 L221 169"/>
+        </g>
+        <g stroke="var(--c1, #8FB7CF)" stroke-width="4.6">
+          <path d="M208 148 L214 161 M212 148 L206 161 M226 150 L232 163 M230 150 L224 163"/>
+        </g>
+      </g>
+      <!-- document icon with green check -->
+      <g>
+        <path d="M12 26 H40 L52 38 V72 H12 Z" fill="var(--c1-soft, #EEF3F8)" stroke="var(--c1, #45536B)" stroke-width="2.2"/>
+        <path d="M40 26 V38 H52" fill="none" stroke="var(--c1, #45536B)" stroke-width="2"/>
+        <path d="M18 45 H42 M18 53 H42 M18 61 H34" stroke="var(--c1-ink, #2B3A52)" stroke-width="2" fill="none"/>
+        <circle cx="42" cy="77" r="11" fill="var(--c2, #4F9B3F)"/>
+        <path d="M37 77 l3.6 3.6 L48 72" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <!-- green curved arrows -->
+      <g>
+        <path d="M54 57 C84 46 122 45 153 53" fill="none" stroke="var(--c2, #5D9A48)" stroke-width="8" stroke-linecap="round"/>
+        <polygon points="177,64 155,48 158,69" fill="var(--c2, #5D9A48)"/>
+        <path d="M172 114 C150 105 122 111 102 130" fill="none" stroke="var(--c2, #5D9A48)" stroke-width="9" stroke-linecap="round"/>
+        <polygon points="85,147 96,124 111,140" fill="var(--c2, #5D9A48)"/>
+      </g>
+      <!-- scatter + fitted curve plot -->
+      <g>
+        <rect x="13" y="163" width="155" height="145" fill="var(--c1-soft, #EEF3F8)"/>
+        <path d="M14 165 V306 H168" fill="none" stroke="var(--c1, #45536B)" stroke-width="1.6"/>
+        <path d="M25 306 V301 M50 306 V301 M75 306 V301 M100 306 V301 M125 306 V301 M150 306 V301 M14 180 H19 M14 205 H19 M14 230 H19 M14 255 H19 M14 280 H19" stroke="var(--c1, #45536B)" stroke-width="1.4"/>
+        <!-- scattered observations -->
+        <g fill="var(--c1, #7B88A0)" opacity="0.85">
+          <circle cx="20" cy="211" r="1.5"/><circle cx="28" cy="219" r="1.5"/><circle cx="35" cy="211" r="1.4"/><circle cx="41" cy="217" r="1.5"/><circle cx="46" cy="212" r="1.4"/><circle cx="33" cy="208" r="1.3"/>
+          <circle cx="53" cy="216" r="1.5"/><circle cx="56" cy="224" r="1.4"/><circle cx="58" cy="233" r="1.5"/><circle cx="60" cy="246" r="1.5"/><circle cx="62" cy="257" r="1.4"/><circle cx="64" cy="268" r="1.5"/><circle cx="66" cy="279" r="1.5"/><circle cx="68" cy="287" r="1.4"/><circle cx="71" cy="296" r="1.5"/><circle cx="73" cy="284" r="1.5"/><circle cx="76" cy="275" r="1.4"/><circle cx="78" cy="264" r="1.5"/><circle cx="81" cy="248" r="1.5"/><circle cx="84" cy="235" r="1.4"/><circle cx="87" cy="220" r="1.5"/><circle cx="90" cy="207" r="1.5"/><circle cx="93" cy="196" r="1.4"/><circle cx="96" cy="188" r="1.5"/><circle cx="99" cy="182" r="1.5"/><circle cx="102" cy="190" r="1.4"/><circle cx="105" cy="202" r="1.5"/><circle cx="108" cy="214" r="1.5"/><circle cx="112" cy="225" r="1.4"/><circle cx="117" cy="229" r="1.5"/><circle cx="123" cy="226" r="1.5"/><circle cx="130" cy="222" r="1.4"/><circle cx="138" cy="221" r="1.5"/><circle cx="146" cy="219" r="1.5"/><circle cx="155" cy="217" r="1.4"/><circle cx="162" cy="216" r="1.5"/>
+          <circle cx="22" cy="200" r="1.2"/><circle cx="30" cy="228" r="1.2"/><circle cx="48" cy="204" r="1.2"/><circle cx="55" cy="205" r="1.2"/><circle cx="70" cy="303" r="1.2"/><circle cx="79" cy="252" r="1.2"/><circle cx="88" cy="229" r="1.2"/><circle cx="92" cy="180" r="1.2"/><circle cx="97" cy="176" r="1.2"/><circle cx="101" cy="173" r="1.2"/><circle cx="104" cy="184" r="1.2"/><circle cx="110" cy="205" r="1.2"/><circle cx="114" cy="216" r="1.2"/><circle cx="121" cy="218" r="1.2"/><circle cx="128" cy="212" r="1.2"/><circle cx="135" cy="230" r="1.2"/><circle cx="143" cy="212" r="1.2"/><circle cx="150" cy="208" r="1.2"/><circle cx="158" cy="222" r="1.2"/><circle cx="164" cy="209" r="1.2"/><circle cx="36" cy="226" r="1.2"/><circle cx="44" cy="228" r="1.2"/><circle cx="61" cy="263" r="1.2"/><circle cx="67" cy="294" r="1.2"/><circle cx="74" cy="270" r="1.2"/><circle cx="82" cy="240" r="1.2"/><circle cx="86" cy="214" r="1.2"/>
+        </g>
+        <!-- fitted curve -->
+        <path d="M14 215 L48 215 C56 215 58 240 62 265 C65 283 68 292 73 292 C78 292 80 268 84 238 C88 210 90 196 95 190 C99 185 104 196 108 207 C113 220 122 221 134 217 L166 214" fill="none" stroke="var(--c1, #6C7C96)" stroke-width="2.4"/>
+      </g>
+    </svg>
+    <div class="pg">
+      <div class="pt p1-title" data-slot="s05"><span class="slot" spellcheck="false">数据处理与提取</span></div>
+      <div class="pt p1-bmi" data-slot="s06"><span class="slot" spellcheck="false">BMI</span></div>
+      <div class="pt p1-vert" data-slot="s07"><span class="slot" spellcheck="false"><span class="ln">建立</span><span class="ln">线性</span><span class="ln">混合</span><span class="ln">效应</span><span class="ln">模型</span></span></div>
+    </div>
+  </div>
+
+  <!-- ================= Panel 2 : 296 x 356 ================= -->
+  <div class="panel p2">
+    <svg data-edit="illustration" class="art" width="296" height="356" viewBox="0 0 296 356" xmlns="http://www.w3.org/2000/svg">
+      <!-- bar chart with line markers -->
+      <g>
+        <g fill="var(--c2-tint, #D6E8D2)" stroke="var(--c2, #5D9A48)" stroke-width="1.8">
+          <rect x="15" y="75" width="11" height="15"/>
+          <rect x="31" y="61" width="11" height="29"/>
+          <rect x="46" y="67" width="11" height="23"/>
+          <rect x="60" y="50" width="11" height="40"/>
+        </g>
+        <path d="M14 90 H86" stroke="var(--c2, #5D9A48)" stroke-width="1.8" fill="none"/>
+        <polyline points="18,55 34,41 51,50 66,32" fill="none" stroke="var(--c2, #5D9A48)" stroke-width="1.8"/>
+        <g fill="var(--c2-tint, #D6E8D2)" stroke="var(--c2, #5D9A48)" stroke-width="1.8">
+          <circle cx="18" cy="55" r="4.6"/><circle cx="34" cy="41" r="5.6"/><circle cx="51" cy="50" r="5.6"/><circle cx="66" cy="32" r="5.6"/>
+        </g>
+      </g>
+      <!-- blue arrow 1: right-down -->
+      <g transform="rotate(12 127 54)">
+        <rect x="96" y="46" width="44" height="16" fill="var(--c1-tint, #C3DCF3)" stroke="var(--c1, #92B3D5)" stroke-width="1.6"/>
+        <polygon points="136,36 164,54 136,72" fill="var(--c1-tint, #C3DCF3)" stroke="var(--c1, #92B3D5)" stroke-width="1.6"/>
+      </g>
+      <!-- atom 1 -->
+      <g fill="none" stroke="var(--c2-ink, #2F5A24)" stroke-width="4.2">
+        <ellipse cx="224" cy="63" rx="28" ry="14.5"/>
+        <ellipse cx="224" cy="63" rx="28" ry="14.5" transform="rotate(60 224 63)"/>
+        <ellipse cx="224" cy="63" rx="28" ry="14.5" transform="rotate(120 224 63)"/>
+      </g>
+      <!-- atom 2 -->
+      <g fill="none" stroke="var(--c2-ink, #2F5A24)" stroke-width="4">
+        <ellipse cx="98" cy="155" rx="23" ry="12.5"/>
+        <ellipse cx="98" cy="155" rx="23" ry="12.5" transform="rotate(60 98 155)"/>
+        <ellipse cx="98" cy="155" rx="23" ry="12.5" transform="rotate(120 98 155)"/>
+      </g>
+      <!-- blue arrow 2: from atom 1 to center-left -->
+      <polygon points="223.3,87.5 228.7,102.5 178.7,123.5 172.8,135 144,126 161.2,103 173.3,108.5" fill="var(--c1-tint, #C3DCF3)" stroke="var(--c1, #92B3D5)" stroke-width="1.6" stroke-linejoin="round"/>
+      <!-- blue arrow 3: atom 2 to stairs -->
+      <polygon points="122,165 128,175 157,183 153,194 175,195 169,179 162,186" fill="var(--c1-tint, #C3DCF3)" stroke="var(--c1, #92B3D5)" stroke-width="1.6" stroke-linejoin="round"/>
+      <!-- staircase chart -->
+      <g fill="none" stroke-linejoin="miter">
+        <path d="M169 171 V265 H271" stroke="var(--c2, #5D9A48)" stroke-width="2.6"/>
+        <path d="M171 262 V229 H191 V210 H212 V186 H249" stroke="var(--c4, #D99A2C)" stroke-width="3"/>
+        <path d="M170 265 V257 H186 V243 H197 V229 H207 V218 H218 V205 H230 V191 H247" stroke="var(--c6, #5A4F9E)" stroke-width="3"/>
+      </g>
+      <!-- gauge icon -->
+      <g transform="translate(5px, 1px) rotate(-12 58 272)">
+        <g fill="none" stroke="var(--c1, #5a5d60)" stroke-width="13" stroke-linecap="butt">
+          <path d="M61.0 243.7 A28.5 28.5 0 0 1 81.1 255.2"/>
+          <path d="M84.0 260.4 A28.5 28.5 0 0 1 84.0 283.6"/>
+          <path d="M81.1 288.8 A28.5 28.5 0 0 1 61.0 300.3"/>
+          <path d="M55.0 300.3 A28.5 28.5 0 0 1 34.9 288.8"/>
+          <path d="M32.0 283.6 A28.5 28.5 0 0 1 32.0 260.4"/>
+          <path d="M34.9 255.2 A28.5 28.5 0 0 1 55.0 243.7"/>
+        </g>
+        <circle cx="58" cy="272" r="17" fill="none" stroke="var(--c1, #6a6d70)" stroke-width="5"/>
+        <polygon points="55.5,269 73,252 74.8,255 58.5,274.5" fill="var(--c1-ink, #4f5356)"/>
+        <circle cx="58" cy="272" r="6" fill="var(--c1-tint, #C3DCF3)" stroke="var(--c1-ink, #4f5356)" stroke-width="3"/>
+      </g>
+      <!-- blue curved arrow 4 -->
+      <g>
+        <path d="M215 271 C190 286 150 288 112 286" fill="none" stroke="var(--c1-tint, #A9C4DE)" stroke-width="7" stroke-linecap="round"/>
+        <polygon points="95,286 116,275 116,296" fill="var(--c1-tint, #C3DCF3)" stroke="var(--c1, #92B3D5)" stroke-width="1.4"/>
+      </g>
+    </svg>
+    <div class="pg">
+      <div class="pt p2-prep" data-slot="s08"><span class="slot" spellcheck="false">数据准备</span></div>
+      <div class="pt p2-opt" data-slot="s09"><span class="slot" spellcheck="false">建立优化模型</span></div>
+      <div class="pt p2-dp" data-slot="s10"><span class="slot" spellcheck="false"><span class="ln">动态</span><span class="ln">规划</span><span class="ln">求解</span></span></div>
+      <div class="pt p2-stairs" data-slot="s11"><span class="slot" spellcheck="false"><span class="ln">对BMI台</span><span class="ln">阶化分组</span></span></div>
+      <div class="pt p2-bmi" data-slot="s12"><span class="slot" spellcheck="false">BMI</span></div>
+      <div class="pt p2-gauge" data-slot="s13"><span class="slot" spellcheck="false">敏感性分析</span></div>
+    </div>
+  </div>
+
+  <!-- ================= Panel 3 : 298 x 356 ================= -->
+  <div class="panel p3">
+    <svg data-edit="illustration" class="art" width="298" height="356" viewBox="0 0 298 356" xmlns="http://www.w3.org/2000/svg">
+      <!-- expand icon -->
+      <g>
+        <rect x="42" y="22" width="46" height="46" rx="9" fill="var(--c1-tint, #C3DCF3)" stroke="var(--c2-ink, #2F5A24)" stroke-width="4.6"/>
+        <g fill="none" stroke="var(--c2-ink, #2F5A24)" stroke-width="4" stroke-linecap="round">
+          <path d="M65 46 L53 34"/>
+          <path d="M63 52 L75 64"/>
+        </g>
+        <polygon points="49,30 61,33 53,41" fill="var(--c2-ink, #2F5A24)"/>
+        <polygon points="79,68 67,65 75,57" fill="var(--c2-ink, #2F5A24)"/>
+      </g>
+      <!-- gray right arrow -->
+      <polygon points="97,40 121,40 121,31 138,47 121,63 121,54 97,54" fill="var(--c1, #7f8489)"/>
+      <!-- check/cross rows + dark bars -->
+      <g>
+        <path d="M147.5 21 L153 26.5 L162 15" fill="none" stroke="var(--c3, #B07A5E)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M147 37 L158 48 M158 37 L147 48" stroke="var(--c3, #B07A5E)" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+        <path d="M147 56 L158 67 M158 56 L147 67" stroke="var(--c3, #B07A5E)" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+        <rect x="171" y="16" width="41" height="11" rx="1.5" fill="var(--c3-ink, #5A3A2C)"/>
+        <rect x="171" y="36" width="41" height="11" rx="1.5" fill="var(--c3-ink, #5A3A2C)"/>
+        <rect x="171" y="55" width="41" height="11" rx="1.5" fill="var(--c3-ink, #5A3A2C)"/>
+      </g>
+      <!-- gray down arrow 1 -->
+      <polygon points="149,87 170,87 170,102 179,102 159.5,117 140,102 149,102" fill="var(--c1, #45536B)"/>
+      <!-- small multi-curve chart -->
+      <g>
+        <path d="M38 108 V198" stroke="var(--c1, #9FB6C0)" stroke-width="1.6" fill="none"/>
+        <path d="M33 112 H153 M33 198 H134" stroke="var(--c1, #8FB0C2)" stroke-width="1.6" fill="none"/>
+        <polygon points="158,112 149,107 149,117" fill="var(--c1, #8FB0C2)"/>
+        <polygon points="139,198 130,193 130,203" fill="var(--c1, #8FB0C2)"/>
+        <g fill="none" stroke-width="1.5">
+          <path d="M44 160 C52 138 60 180 68 154 C76 128 84 176 92 150 C100 126 108 172 116 148 C124 128 132 160 138 150" stroke="var(--c3, #D98A8A)"/>
+          <path d="M44 172 C52 150 60 192 68 166 C76 140 84 188 92 162 C100 138 108 184 116 160 C124 140 132 172 138 162" stroke="var(--c2, #82B282)"/>
+          <path d="M44 184 C52 162 60 204 68 178 C76 152 84 200 92 174 C100 150 108 196 116 172 C124 152 132 184 138 174" stroke="var(--c1, #7FA8C8)"/>
+          <path d="M44 148 C52 130 60 168 68 144 C76 120 84 164 92 140 C100 118 108 160 116 138 C124 120 132 150 138 142" stroke="var(--c4, #D9A36A)"/>
+          <path d="M44 130 C54 120 62 140 72 126 C82 112 92 136 102 122 C112 110 124 132 136 124" stroke="var(--c5, #9A86C0)"/>
+        </g>
+      </g>
+      <!-- 3D cube with orbit -->
+      <g>
+        <circle cx="215" cy="153" r="45" fill="none" stroke="var(--c3-tint, #D9C6C2)" stroke-width="1.8"/>
+        <g fill="var(--c1-tint, #C3DCF3)" stroke="var(--c3-tint, #CDB8B4)" stroke-width="1.6">
+          <circle cx="183" cy="122" r="5"/><circle cx="260" cy="153" r="5"/><circle cx="245" cy="188" r="5"/><circle cx="177" cy="179" r="5"/>
+        </g>
+        <g stroke="var(--c1, #1F86AE)" stroke-width="3" fill="none">
+          <path d="M212 124 L243 138 L243 168 L212 183 L181 168 L181 138 Z" fill="var(--c1-soft, #EEF9FD)" fill-opacity="0.75"/>
+          <path d="M181 138 L212 153 L243 138 M212 124 V153"/>
+          <path d="M212 153 V183" stroke-dasharray="4 4"/>
+        </g>
+      </g>
+      <!-- gray down arrow 2 -->
+      <polygon points="149,202 171,202 171,225 180,225 160,241 140,225 149,225" fill="var(--c1, #45536B)"/>
+      <!-- big ellipse + blue circle -->
+      <ellipse cx="161" cy="296" rx="105" ry="52" fill="var(--c1-tint, #C3DCF3)" stroke="var(--c1-ink, #2c3035)" stroke-width="3"/>
+      <circle cx="105" cy="293" r="30" fill="var(--c1, #1B8EC2)"/>
+    </svg>
+    <div class="pg">
+      <div class="pt p3-dataext" data-slot="s14"><span class="slot" spellcheck="false"><span class="ln">数</span><span class="ln">据</span><span class="ln">扩</span><span class="ln">展</span></span></div>
+      <div class="pt p3-decide" data-slot="s15"><span class="slot" spellcheck="false"><span class="ln">决策</span><span class="ln">变量</span><span class="ln">扩展</span></span></div>
+      <div class="pt p3-upgrade" data-slot="s16"><span class="slot" spellcheck="false"><span class="ln">升级</span><span class="ln">目标</span><span class="ln">函数</span></span></div>
+      <div class="pt p3-strengthen" data-slot="s17"><span class="slot" spellcheck="false"><span class="ln">强化</span><span class="ln">约束</span><span class="ln">条件</span></span></div>
+      <div class="pt p3-build" data-slot="s18"><span class="slot" spellcheck="false"><span class="ln">构建</span><span class="ln">BMI与</span><span class="ln">年龄多</span><span class="ln">维度动</span><span class="ln">态规划</span><span class="ln">求解</span></span></div>
+      <div class="pt p3-bmi" data-slot="s19"><span class="slot" spellcheck="false">BMI</span></div>
+      <div class="pt p3-plus" data-slot="s20"><span class="slot" spellcheck="false">+</span></div>
+      <div class="pt p3-age" data-slot="s21"><span class="slot" spellcheck="false">Age</span></div>
+    </div>
+  </div>
+
+  <!-- ================= Panel 4 : 302 x 359 ================= -->
+  <div class="panel p4">
+    <svg data-edit="illustration" class="art" width="302" height="359" viewBox="0 0 302 359" xmlns="http://www.w3.org/2000/svg">
+      <!-- gray document icon -->
+      <g>
+        <path d="M57 8 H87 L105 26 V62 Q105 67 100 67 H57 Q52 67 52 62 V13 Q52 8 57 8 Z" fill="var(--c1, #6e7174)"/>
+        <polygon points="87,8 105,26 87,26" fill="var(--c1-tint, #9a9da0)"/>
+        <rect x="61" y="36" width="36" height="11" rx="4" fill="var(--c1-tint, #C3DCF3)"/>
+        <rect x="61" y="52" width="36" height="10" rx="4" fill="var(--c1-tint, #C3DCF3)"/>
+      </g>
+      <!-- slate right arrow -->
+      <polygon points="122,47 161,47 161,36 195,54 161,72 161,61 122,61" fill="var(--c1, #8697AC)"/>
+      <!-- baby in frame icon -->
+      <g>
+        <rect x="221" y="12" width="67" height="64" rx="12" fill="var(--c1-tint, #C3DCF3)" stroke="var(--c1, #45536B)" stroke-width="3.4"/>
+        <rect x="236" y="9" width="30" height="11" fill="var(--c1-tint, #C3DCF3)"/>
+        <path d="M238 6 V24 M265 6 V24 M238 16 H265" stroke="var(--c1, #45536B)" stroke-width="4.4" fill="none" stroke-linecap="round"/>
+        <circle cx="253" cy="30" r="7" fill="var(--c1, #666a6e)"/>
+        <path d="M250 39 L238 49 M256 39 L268 49" stroke="var(--c1, #45536B)" stroke-width="4.6" stroke-linecap="round" fill="none"/>
+        <path d="M253 39 V63 M249 52 L251 64 M257 52 L255 64" stroke="var(--c1, #45536B)" stroke-width="4.6" stroke-linecap="round" fill="none"/>
+      </g>
+      <!-- left bell curve -->
+      <g>
+        <path d="M39 149 C54 146 65 140 73 125 C79 113 82 102 86 102 C90 102 93 113 99 125 C107 140 118 146 127 149 Z" fill="var(--c1-soft, #f4f5f4)" fill-opacity="0.7" stroke="none"/>
+        <path d="M39 149 C54 146 65 140 73 125 C79 113 82 102 86 102 C90 102 93 113 99 125 C107 140 118 146 127 149" fill="none" stroke="var(--c1, #5f6368)" stroke-width="2"/>
+        <path d="M39 149 H131 M42 154 V158 M58 154 V158 M74 154 V158 M92 154 V158 M110 154 V158 M126 154 V158" stroke="var(--c1, #85898d)" stroke-width="1.3" fill="none"/>
+      </g>
+      <!-- right bell curve -->
+      <g>
+        <path d="M173 149 C188 146 200 138 208 122 C214 110 217 97 221 97 C225 97 228 110 234 122 C242 138 254 146 269 149 Z" fill="var(--c4-soft, #F7F6EF)" fill-opacity="0.8" stroke="none"/>
+        <path d="M173 149 C188 146 200 138 208 122 C214 110 217 97 221 97 C225 97 228 110 234 122 C242 138 254 146 269 149" fill="none" stroke="var(--c4, #B5A67A)" stroke-width="2.2"/>
+        <path d="M173 150 H272 M178 155 V159 M196 155 V159 M216 155 V159 M236 155 V159 M254 155 V159 M268 155 V159" stroke="var(--c4, #9c9a8c)" stroke-width="1.3" fill="none"/>
+      </g>
+      <!-- navy downward arrows -->
+      <g fill="var(--c1-ink, #2C3D5C)">
+        <polygon points="158,151 160,151 164,180 170,182 159.5,194 149,182 155,180"/>
+        <polygon points="158,210 160,210 164,239 170,241 159.5,254 149,241 155,239"/>
+      </g>
+      <!-- bottom boxes -->
+      <g fill="var(--c1-tint, #C3DCF3)" stroke="var(--c1, #5b6065)" stroke-width="2.8">
+        <rect x="82" y="262" width="68" height="88" rx="13"/>
+        <rect x="174" y="263" width="70" height="88" rx="13"/>
+      </g>
+    </svg>
+    <div class="pg">
+      <div class="pt p4-left" data-slot="s22"><span class="slot" spellcheck="false"><span class="ln">引入</span><span class="ln">男孩</span><span class="ln">样本</span><span class="ln">邻近</span><span class="ln">似然</span><span class="ln">性集</span></span></div>
+      <div class="pt p4-top" data-slot="s23"><span class="slot" spellcheck="false"><span class="ln">数据处理与</span><span class="ln">特征提取</span></span></div>
+      <div class="pt p4-diff" data-slot="s24"><span class="slot" spellcheck="false"><span class="ln">差异化分布拟</span><span class="ln">合</span><span class="ln vs">VS</span></span></div>
+      <div class="pt p4-strat" data-slot="s25"><span class="slot" spellcheck="false">提出一致性聚合判定策略</span></div>
+      <div class="pt p4-boxA" data-slot="s26"><span class="slot" spellcheck="false"><span class="ln">提升判</span><span class="ln">定可靠</span><span class="ln">性</span></span></div>
+      <div class="pt p4-boxB" data-slot="s27"><span class="slot" spellcheck="false"><span class="ln">显著降</span><span class="ln">低假阳</span><span class="ln">性率</span></span></div>
+    </div>
+  </div>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

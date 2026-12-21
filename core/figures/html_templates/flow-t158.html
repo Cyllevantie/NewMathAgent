@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>碳交易机制下制造业绿色工艺升级博弈 · 扩散模型</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+  }
+  .fig {
+    width: 720px; height: 415px;
+    position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .math {
+    font-family: 'Cambria Math', Georgia, 'Times New Roman', serif;
+    font-style: italic;
+  }
+
+  /* ---------- Header strip ---------- */
+  .hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 26px; flex: 0 0 26px;
+    border-bottom: 0.9px solid var(--c1, #1e4e79);
+    padding-bottom: 4px;
+  }
+  .hdr-title {
+    font-size: 12.5px; font-weight: 600;
+    letter-spacing: .4px;
+    color: var(--c1-ink, #122d47);
+  }
+  .hdr-title .tag {
+    display: inline-block;
+    font-size: 10.5px; font-weight: 600;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 1px 6px; margin-left: 6px;
+    letter-spacing: .3px;
+  }
+  .legend {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+  }
+  .legend svg { display: block; }
+
+  /* ---------- Main row ---------- */
+  .main {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1.05fr 22px 1.05fr 22px 1.05fr 22px 1.05fr;
+    gap: 0; align-items: stretch;
+    min-height: 0;
+  }
+
+  .panel {
+    min-height: 0;
+    display: flex; flex-direction: column; gap: 5px;
+    padding: 6px 7px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .panel.tint1 { background: var(--c1-soft, #f0f5fa); }
+  .panel.tint2 { background: var(--c2-soft, #f3faf7); }
+  .panel.tint3 { background: var(--c3-soft, #fdf6ef); }
+  .panel.tint4 { background: var(--c4-soft, #f7f5fd); }
+
+  .p-head {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .2px;
+  }
+  .p-idx {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 15px; height: 15px; border-radius: 50%;
+    font-size: 9.5px; font-weight: 700;
+    color: #ffffff; flex: 0 0 15px;
+  }
+  .panel.tint1 .p-idx { background: var(--c1, #1e4e79); }
+  .panel.tint2 .p-idx { background: var(--c2, #1f7a5a); }
+  .panel.tint3 .p-idx { background: var(--c3, #b4652a); }
+  .panel.tint4 .p-idx { background: var(--c4, #5b4a9e); }
+
+  .p-sub {
+    font-size: 10.5px; line-height: 1.35;
+    color: var(--ink-muted, #64748b);
+  }
+
+  .chip {
+    display: inline-block;
+    font-size: 9.8px;
+    font-family: 'Cambria Math', Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    padding: 1.5px 5px;
+    border-radius: 3px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .chip b { font-style: normal; font-weight: 600; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+
+  .ill { display: block; width: 100%; height: auto; }
+
+  /* ---------- Arrow column ---------- */
+  .arrow-col {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 2px;
+  }
+  .arrow-col svg { display: block; }
+  .alab {
+    font-size: 9px; text-align: center;
+    line-height: 1.2;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .alab.fwd { color: var(--c1, #1e4e79); }
+  .alab.rev { color: var(--c2, #1f7a5a); }
+
+  /* ---------- Bottom band ---------- */
+  .bottom {
+    flex: 0 0 62px;
+    display: grid;
+    grid-template-columns: 1fr 22px 1fr 1fr;
+    gap: 0;
+    align-items: stretch;
+    border-top: 0.9px dashed var(--c1, #1e4e79);
+    padding-top: 7px;
+    min-height: 0;
+  }
+  .b-card {
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 5px 7px;
+    display: flex; flex-direction: column; gap: 3px;
+    justify-content: center;
+    background: var(--canvas-bg, #ffffff);
+    min-height: 0;
+  }
+  .b-title {
+    font-size: 10.5px; font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    display: flex; align-items: center; gap: 5px;
+  }
+  .b-dot {
+    width: 6px; height: 6px; border-radius: 2px; flex: 0 0 6px;
+  }
+  .b-text {
+    font-size: 10px; line-height: 1.3;
+    color: var(--ink-muted, #64748b);
+  }
+  .formula-line {
+    font-family: 'Cambria Math', Georgia, 'Times New Roman', serif;
+    font-size: 10.5px; font-style: italic;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border-left: 2px solid var(--c1, #1e4e79);
+    padding: 2px 6px; border-radius: 2px;
+    white-space: nowrap;
+  }
+  .formula-line sup, .formula-line sub { font-size: 8px; }
+  .formula-line .op { font-style: normal; }
+
+  /* semantic palette bindings */
+  .panel.tint1 { border-color: var(--c1, #1e4e79); }
+.panel.tint2 { border-color: var(--c2, #1f7a5a); }
+.panel.tint3 { border-color: var(--c3, #b4652a); }
+.panel.tint4 { border-color: var(--c4, #5b4a9e); }
+.panel.tint1 .p-head { color: var(--c1-ink, #122d47); }
+.panel.tint2 .p-head { color: var(--c2-ink, #0f3d2e); }
+.panel.tint3 .p-head { color: var(--c3-ink, #5a3214); }
+.panel.tint4 .p-head { color: var(--c4-ink, #2e2452); }
+.panel.tint1 .chip { border-color: var(--c1, #1e4e79); background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+.panel.tint2 .chip { border-color: var(--c2, #1f7a5a); background: var(--c2-tint, #d9f0e7); color: var(--c2-ink, #0f3d2e); }
+.panel.tint3 .chip { border-color: var(--c3, #b4652a); background: var(--c3-tint, #f6e3d3); color: var(--c3-ink, #5a3214); }
+.panel.tint4 .chip { border-color: var(--c4, #5b4a9e); background: var(--c4-tint, #e4dff5); color: var(--c4-ink, #2e2452); }
+.bottom .b-card:nth-child(1) { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+.bottom .b-card:nth-child(3) { border-color: var(--c2, #1f7a5a); background: var(--c2-soft, #f3faf7); }
+.bottom .b-card:nth-child(4) { border-color: var(--c4, #5b4a9e); background: var(--c4-soft, #f7f5fd); }
+.bottom .b-card:nth-child(1) .b-title { color: var(--c1-ink, #122d47); }
+.bottom .b-card:nth-child(3) .b-title { color: var(--c2-ink, #0f3d2e); }
+.bottom .b-card:nth-child(4) .b-title { color: var(--c4-ink, #2e2452); }
+.bottom .b-card:nth-child(3) .formula-line { color: var(--c2-ink, #0f3d2e); background: var(--c2-soft, #f3faf7); border-left-color: var(--c2, #1f7a5a); }
+.bottom .b-card:nth-child(4) .formula-line { color: var(--c4-ink, #2e2452); background: var(--c4-soft, #f7f5fd); border-left-color: var(--c4, #5b4a9e); }
+.bottom .b-card:nth-child(1) .b-dot { background: var(--c1, #1e4e79); }
+.bottom .b-card:nth-child(3) .b-dot { background: var(--c2, #1f7a5a); }
+.bottom .b-card:nth-child(4) .b-dot { background: var(--c4, #5b4a9e); }
+.legend svg:first-of-type line, .legend svg:first-of-type path { stroke: var(--c1, #1e4e79); fill: var(--c1, #1e4e79); }
+.legend svg:last-of-type line, .legend svg:last-of-type path { stroke: var(--c2, #1f7a5a); fill: var(--c2, #1f7a5a); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="hdr">
+    <div class="hdr-title" data-edit="badge">
+      碳交易机制下制造业绿色工艺升级博弈
+      <span class="tag">前向加噪 · 反向去噪 扩散框架</span>
+    </div>
+    <div class="legend">
+      <svg width="26" height="10" viewBox="0 0 26 10">
+        <line x1="1" y1="5" x2="20" y2="5" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+        <path d="M20,1.6 L25.5,5 L20,8.4 Z" fill="var(--c1, #1e4e79)"/>
+      </svg>
+      <span>前向加噪</span>
+      <svg width="26" height="10" viewBox="0 0 26 10" style="margin-left:4px">
+        <line x1="1" y1="5" x2="20" y2="5" stroke="var(--c2, #1f7a5a)" stroke-width="2.2"/>
+        <path d="M19,1.4 L25.5,5 L19,8.6 Z" fill="var(--c2, #1f7a5a)"/>
+      </svg>
+      <span>反向去噪</span>
+    </div>
+  </div>
+
+  <!-- ============ MAIN ROW ============ -->
+  <div class="main">
+
+    <!-- Panel 1 -->
+    <div class="panel tint1" data-edit="card">
+      <div class="p-head"><span class="p-idx">1</span>初始策略态</div>
+      <div class="p-sub">制造企业 × 政府监管的均衡分布 <span class="math">q</span>(<span class="math">x</span><sub>0</sub>)</div>
+      <svg class="ill" viewBox="0 0 150 62" preserveAspectRatio="xMidYMid meet" data-edit="illustration">
+        <!-- baseline -->
+        <line x1="8" y1="56" x2="142" y2="56" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+        <line x1="8" y1="8" x2="8" y2="56" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+        <!-- curve (Q1 稳定, Q2 扰动) -->
+        <path d="M12,54 C26,54 30,18 48,14 C66,10 70,40 86,46 C102,52 112,54 138,55"
+              fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6"/>
+        <path d="M12,54 C26,54 30,18 48,14 C66,10 70,40 86,46 C102,52 112,54 138,55 L138,56 L12,56 Z"
+              fill="var(--c1, #1e4e79)" fill-opacity="0.10"/>
+        <!-- peak marker -->
+        <circle cx="48" cy="14" r="2.4" fill="var(--c1, #1e4e79)"/>
+        <text x="48" y="10" font-size="7.5" fill="var(--c1-ink, #122d47)" text-anchor="middle">Q*</text>
+        <text x="48" y="60.5" font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="middle">高减排跃迁</text>
+        <text x="118" y="60.5" font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="middle">观望</text>
+      </svg>
+      <div class="chips">
+        <span class="chip" data-edit="formula"><b>s</b><sub>i</sub> ∈ {升级, 观望}</span>
+        <span class="chip" data-edit="formula">碳配额 <b>E</b><sub>i</sub></span>
+      </div>
+    </div>
+
+    <!-- Arrow 1 -->
+    <div class="arrow-col">
+      <svg width="20" height="34" viewBox="0 0 20 34">
+        <line x1="10" y1="4" x2="10" y2="26" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+        <path d="M6.6,25 L10,32.5 L13.4,25 Z" fill="var(--c1, #1e4e79)"/>
+      </svg>
+      <div class="alab fwd">加噪<br/>β<sub>t</sub></div>
+    </div>
+
+    <!-- Panel 2 -->
+    <div class="panel tint2" data-edit="card">
+      <div class="p-head"><span class="p-idx">2</span>中间扩散链</div>
+      <div class="p-sub">政策噪声与市场波动逐步注入</div>
+      <svg class="ill" viewBox="0 0 150 62" preserveAspectRatio="xMidYMid meet" data-edit="illustration">
+        <!-- 4 mini states with increasing noise -->
+        <g>
+          <rect x="6" y="16" width="26" height="26" rx="3" fill="var(--c2, #1f7a5a)" fill-opacity="0.78"/>
+          <text x="19" y="56" font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="middle">t=1</text>
+
+          <rect x="42" y="16" width="26" height="26" rx="3" fill="var(--c2, #1f7a5a)" fill-opacity="0.55"/>
+          <rect x="42" y="16" width="26" height="8" rx="3" fill="var(--c1-tint, #cbd5e1)" fill-opacity="0.6"/>
+          <text x="55" y="56" font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="middle">t=2</text>
+
+          <rect x="78" y="16" width="26" height="26" rx="3" fill="var(--c2, #1f7a5a)" fill-opacity="0.32"/>
+          <rect x="78" y="16" width="26" height="14" rx="3" fill="var(--c1-tint, #cbd5e1)" fill-opacity="0.7"/>
+          <text x="91" y="56" font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="middle">t=3</text>
+
+          <rect x="114" y="16" width="26" height="26" rx="3" fill="var(--c2, #1f7a5a)" fill-opacity="0.14"/>
+          <rect x="114" y="16" width="26" height="20" rx="3" fill="var(--c1-tint, #cbd5e1)" fill-opacity="0.8"/>
+          <text x="127" y="56" font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="middle">t=T</text>
+        </g>
+        <!-- connecting dashes -->
+        <line x1="34" y1="29" x2="40" y2="29" stroke="var(--c2, #1f7a5a)" stroke-width="1" stroke-dasharray="2 2"/>
+        <line x1="70" y1="29" x2="76" y2="29" stroke="var(--c2, #1f7a5a)" stroke-width="1" stroke-dasharray="2 2"/>
+        <line x1="106" y1="29" x2="112" y2="29" stroke="var(--c2, #1f7a5a)" stroke-width="1" stroke-dasharray="2 2"/>
+        <text x="75" y="10" font-size="7.5" fill="var(--c2, #1f7a5a)" text-anchor="middle">有序性 ↓  噪声 ↑</text>
+      </svg>
+      <div class="chips">
+        <span class="chip" data-edit="formula"><b>x</b><sub>t</sub> = √ᾱ<sub>t</sub> <b>x</b><sub>0</sub> + √(1−ᾱ<sub>t</sub>) ε</span>
+      </div>
+    </div>
+
+    <!-- Arrow 2 -->
+    <div class="arrow-col">
+      <svg width="20" height="34" viewBox="0 0 20 34">
+        <line x1="10" y1="4" x2="14" y2="26" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+        <path d="M10.5,25.6 L15.4,32 L12.5,26.6 Z" fill="var(--c1, #1e4e79)"/>
+        <line x1="10" y1="4" x2="6" y2="26" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+        <path d="M9.5,25.6 L4.6,32 L7.5,26.6 Z" fill="var(--c1, #1e4e79)"/>
+      </svg>
+      <div class="alab fwd">极限<br/>纯噪声</div>
+    </div>
+
+    <!-- Panel 3 -->
+    <div class="panel tint3" data-edit="card">
+      <div class="p-head"><span class="p-idx">3</span>先验噪声域</div>
+      <div class="p-sub">无信息态 <span class="math">N</span>(0, <span class="math">I</span>) · 策略空间塌缩</div>
+      <svg class="ill" viewBox="0 0 150 62" preserveAspectRatio="xMidYMid meet" data-edit="illustration">
+        <!-- scattered noise dots -->
+        <g fill="var(--c3, #b4652a)" fill-opacity="0.55">
+          <circle cx="20" cy="18" r="2.2"/><circle cx="34" cy="30" r="2.0"/>
+          <circle cx="48" cy="14" r="2.4"/><circle cx="62" cy="38" r="1.9"/>
+          <circle cx="76" cy="22" r="2.3"/><circle cx="88" cy="46" r="2.0"/>
+          <circle cx="100" cy="16" r="2.1"/><circle cx="112" cy="34" r="2.4"/>
+          <circle cx="126" cy="24" r="1.9"/><circle cx="136" cy="42" r="2.2"/>
+          <circle cx="26" cy="44" r="2.0"/><circle cx="58" cy="10" r="1.8"/>
+          <circle cx="94" cy="30" r="2.2"/><circle cx="120" cy="12" r="1.9"/>
+        </g>
+        <line x1="10" y1="54" x2="140" y2="54" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+        <text x="75" y="60.5" font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="middle">各向同性 · 无策略偏好</text>
+      </svg>
+      <div class="chips">
+        <span class="chip" data-edit="formula"><b>x</b><sub>T</sub> ~ 𝒩(0, <b>I</b>)</span>
+        <span class="chip" data-edit="formula">t → T</span>
+      </div>
+    </div>
+
+    <!-- Arrow 3 (reverse, thick) -->
+    <div class="arrow-col">
+      <svg width="20" height="34" viewBox="0 0 20 34">
+        <line x1="10" y1="6" x2="10" y2="22" stroke="var(--c2, #1f7a5a)" stroke-width="2.3"/>
+        <path d="M6.2,21.5 L10,31.5 L13.8,21.5 Z" fill="var(--c2, #1f7a5a)"/>
+      </svg>
+      <div class="alab rev">去噪<br/>θ 学习</div>
+    </div>
+
+    <!-- Panel 4 -->
+    <div class="panel tint4" data-edit="card">
+      <div class="p-head"><span class="p-idx">4</span>重建均衡策略</div>
+      <div class="p-sub">绿色工艺升级概率与配额再分配</div>
+      <svg class="ill" viewBox="0 0 150 62" preserveAspectRatio="xMidYMid meet" data-edit="illustration">
+        <!-- reconstructed bar + curve -->
+        <g>
+          <rect x="12" y="40" width="16" height="14" rx="2" fill="var(--c4, #5b4a9e)" fill-opacity="0.30"/>
+          <rect x="34" y="30" width="16" height="24" rx="2" fill="var(--c4, #5b4a9e)" fill-opacity="0.55"/>
+          <rect x="56" y="18" width="16" height="36" rx="2" fill="var(--c4, #5b4a9e)" fill-opacity="0.80"/>
+          <rect x="78" y="26" width="16" height="28" rx="2" fill="var(--c4, #5b4a9e)" fill-opacity="0.58"/>
+          <rect x="100" y="36" width="16" height="18" rx="2" fill="var(--c4, #5b4a9e)" fill-opacity="0.34"/>
+        </g>
+        <line x1="8" y1="54" x2="142" y2="54" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+        <text x="64" y="12" font-size="7.5" fill="var(--c4, #5b4a9e)" text-anchor="middle">最优升级强度</text>
+        <text x="19" y="60.5" font-size="7" fill="var(--ink-muted, #64748b)" text-anchor="middle">低</text>
+        <text x="64" y="60.5" font-size="7" fill="var(--ink-muted, #64748b)" text-anchor="middle">中</text>
+        <text x="108" y="60.5" font-size="7" fill="var(--ink-muted, #64748b)" text-anchor="middle">高</text>
+      </svg>
+      <div class="chips">
+        <span class="chip" data-edit="formula">π<sub>θ</sub>(<b>x</b><sub>t-1</sub> | <b>x</b><sub>t</sub>)</span>
+        <span class="chip" data-edit="formula"><b>E</b><sup>*</sup> 配额均衡</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ BOTTOM BAND ============ -->
+  <div class="bottom">
+
+    <div class="b-card" data-edit="card">
+      <div class="b-title"><span class="b-dot" style="background:var(--c1, #1e4e79)"></span>前向加噪核</div>
+      <div class="formula-line" data-edit="formula">
+        q(<i>x</i><sub>t</sub>|<i>x</i><sub>t−1</sub>) <span class="op">=</span> 𝒩(<i>x</i><sub>t</sub>; √(1−β<sub>t</sub>)<i>x</i><sub>t−1</sub>, β<sub>t</sub><b>I</b>)
+      </div>
+      <div class="b-text">固定高斯扰动刻画碳价冲击与政策不确定性。</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="20" height="24" viewBox="0 0 20 24">
+        <path d="M4,12 L14,12" stroke="var(--c2, #1f7a5a)" stroke-width="1.6"/>
+        <path d="M13,8 L19.5,12 L13,16 Z" fill="var(--c2, #1f7a5a)"/>
+      </svg>
+    </div>
+
+    <div class="b-card" data-edit="card">
+      <div class="b-title"><span class="b-dot" style="background:var(--c2, #1f7a5a)"></span>反向去噪网络</div>
+      <div class="formula-line" data-edit="formula">
+        p<sub>θ</sub>(<i>x</i><sub>t−1</sub>|<i>x</i><sub>t</sub>) <span class="op">=</span> 𝒩(μ<sub>θ</sub>(<i>x</i><sub>t</sub>,t), Σ<sub>θ</sub>)
+      </div>
+      <div class="b-text">条件于碳市场状态，学习绿色工艺升级轨迹。</div>
+    </div>
+
+    <div class="b-card" data-edit="card">
+      <div class="b-title"><span class="b-dot" style="background:var(--c4, #5b4a9e)"></span>博弈训练目标</div>
+      <div class="formula-line" data-edit="formula">
+        𝓛 <span class="op">=</span> 𝔼‖ε − ε<sub>θ</sub>(<i>x</i><sub>t</sub>, t)‖<sup>2</sup> <span class="op">+</span> λ·<i>u</i><sub>gov</sub>
+      </div>
+      <div class="b-text">联合企业减排收益与政府监管效用的双重目标。</div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

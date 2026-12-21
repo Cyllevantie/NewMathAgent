@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f766e;
+    --c2-tint: #d5ece9;
+    --c2-soft: #f0f8f7;
+    --c2-ink: #08433e;
+    --c3: #b45309;
+    --c3-tint: #fae8d4;
+    --c3-soft: #fdf6ec;
+    --c3-ink: #733108;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig {
+    width: 720px;
+    height: 560px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  /* Header */
+  .fig-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 0.9px solid var(--c1-tint, #dbe8f4);
+    padding-bottom: 6px;
+    flex: 0 0 auto;
+  }
+  .fig-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+  }
+  .fig-tag {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    font-weight: 500;
+    border: 0.8px solid var(--c1, #1e4e79);
+    border-radius: 999px;
+    padding: 1px 8px;
+    background: var(--c1-soft, #f0f5fa);
+  }
+
+  /* Main grid: left plot | arrow | right steps */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 274px 24px 1fr;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* Panel styling */
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 0;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    line-height: 1;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    font-size: 10px;
+    font-weight: 700;
+    background: var(--c1, #1e4e79);
+    color: #fff;
+    flex: 0 0 auto;
+  }
+  .badge.c2 { background: var(--c2, #0f766e); }
+  .badge.c3 { background: var(--c3, #b45309); }
+
+  /* Plot card */
+  .plot-card {
+    flex: 1 1 auto;
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 6px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 6px 6px 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+  }
+  .plot-caption {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    line-height: 1.2;
+  }
+  .plot-svg-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  .legend-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    flex-wrap: wrap;
+  }
+  .lg-item { display: inline-flex; align-items: center; gap: 3px; }
+  .lg-dot { width: 7px; height: 7px; border-radius: 50%; }
+  .lg-line { width: 12px; height: 2px; border-radius: 1px; }
+
+  /* Formula strip under plot */
+  .formula-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-top: 0.9px dashed var(--c1, #1e4e79);
+    padding-top: 5px;
+    margin-top: 2px;
+    flex: 0 0 auto;
+  }
+  .formula-chip {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 11.5px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.8px solid var(--c1-tint, #dbe8f4);
+    border-radius: 4px;
+    padding: 3px 7px;
+    white-space: nowrap;
+  }
+  .formula-note {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.25;
+  }
+
+  /* Arrow column */
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 20px;
+  }
+
+  /* Right stack */
+  .steps-col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .step-card {
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-left: 2.5px solid var(--c1, #1e4e79);
+    border-radius: 5px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 5px 8px 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1 1 0;
+    min-height: 0;
+    justify-content: center;
+  }
+  .step-card.teal { border-left-color: var(--c2, #0f766e); }
+  .step-card.amber { border-left-color: var(--c3, #b45309); }
+  .step-kicker {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--ink-muted, #64748b);
+  }
+  .step-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.2;
+  }
+  .step-desc {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+  }
+
+  /* Bottom band: validation & feedback */
+  .bottom-band {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    border-top: 0.9px solid var(--c4, #6d28d9);
+    padding-top: 7px;
+  }
+  .mini-card {
+    border: 0.9px solid var(--c2, #0f766e);
+    border-radius: 5px;
+    background: var(--c2-soft, #f0f8f7);
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .mini-card.neutral { background: var(--c1-soft, #f0f5fa); }
+  .mini-card.amber-soft { background: var(--c3-soft, #fdf6ec); }
+  .mini-head {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--c2-ink, #08433e);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .mini-card.neutral .mini-head { color: var(--c1-ink, #122d47); }
+  .mini-card.amber-soft .mini-head { color: var(--c3-ink, #733108); }
+  .mini-body {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+  }
+  .mini-body code {
+    font-family: 'Cambria Math', serif;
+    font-style: italic;
+    font-size: 10px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .meter-track {
+    width: 100%;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--c4-tint, #ede9fe);
+    overflow: hidden;
+    margin-top: 1px;
+  }
+  .meter-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: var(--c2, #0f766e);
+  }
+  .meter-fill.amber { background: var(--c3, #b45309); }
+  .meter-fill.blue { background: var(--c1, #1e4e79); }
+
+  /* Feedback row */
+  .feedback-row {
+    flex: 0 0 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .loop-dash {
+    flex: 1 1 auto;
+    height: 1px;
+    border-top: 0.9px dashed var(--c1, #1e4e79);
+  }
+  .loop-label {
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.8px solid var(--c1-tint, #dbe8f4);
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 9.5px;
+    white-space: nowrap;
+  }
+
+  /* semantic palette bindings */
+  .fig-tag { background: var(--c4-soft, #f5f3ff); border-color: var(--c4, #6d28d9); color: var(--c4-ink, #3b1d8f); }
+  .plot-card { background: var(--c1-soft, #f0f5fa); }
+  .step-card { background: var(--c1-soft, #f0f5fa); }
+  .step-card.teal { background: var(--c2-soft, #f0f8f7); border-color: var(--c2, #0f766e); }
+  .step-card.amber { background: var(--c3-soft, #fdf6ec); border-color: var(--c3, #b45309); }
+  .mini-card.neutral { border-color: var(--c1, #1e4e79); }
+  .mini-card { border-color: var(--c2, #0f766e); }
+  .mini-card.amber-soft { border-color: var(--c3, #b45309); }
+  .mini-card.neutral .mini-head { color: var(--c1-ink, #122d47); }
+  .mini-card .mini-head { color: var(--c2-ink, #08433e); }
+  .mini-card.amber-soft .mini-head { color: var(--c3-ink, #733108); }
+  .loop-dash { border-top-color: var(--c1, #1e4e79); }
+  .loop-label { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+  .formula-chip { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+  .meter-track { background: var(--c4-tint, #ede9fe); }
+  .meter-fill.blue { background: var(--c1, #1e4e79); }
+  .meter-fill { background: var(--c2, #0f766e); }
+  .meter-fill.amber { background: var(--c3, #b45309); }
+  .badge { background: var(--c1, #1e4e79); }
+  .badge.c2 { background: var(--c2, #0f766e); }
+  .badge.c3 { background: var(--c3, #b45309); }
+  .panel-head { color: var(--c1-ink, #122d47); }
+  .fig-title { color: var(--ink-primary, #1e293b); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Header -->
+  <div class="fig-head">
+    <div class="fig-title" data-edit="card">城市轨道交通客流演化与行车间隔优化 · 断点回归（RDD）框架</div>
+    <div class="fig-tag" data-edit="badge">验证 · 因果识别</div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="main-grid">
+
+    <!-- LEFT: RDD plot panel -->
+    <div class="panel">
+      <div class="panel-head">
+        <span class="badge" data-edit="badge">A</span>
+        <span>断点局部线性拟合</span>
+      </div>
+
+      <div class="plot-card">
+        <div class="plot-svg-wrap">
+          <svg data-edit="illustration" viewBox="0 0 250 160" width="250" height="150" style="max-width:100%;height:auto;">
+            <!-- grid lines -->
+            <g stroke="var(--c4-tint, #ede9fe)" stroke-width="0.8">
+              <line x1="18" y1="126" x2="240" y2="126"/>
+              <line x1="18" y1="98" x2="240" y2="98"/>
+              <line x1="18" y1="70" x2="240" y2="70"/>
+              <line x1="18" y1="42" x2="240" y2="42"/>
+              <line x1="18" y1="14" x2="240" y2="14"/>
+              <line x1="18" y1="14" x2="18" y2="126"/>
+              <line x1="129" y1="14" x2="129" y2="126"/>
+              <line x1="240" y1="14" x2="240" y2="126"/>
+            </g>
+            <!-- cut-off vertical dashed -->
+            <line x1="129" y1="10" x2="129" y2="132" stroke="var(--c3, #b45309)" stroke-width="1.2" stroke-dasharray="3,3"/>
+            <text x="129" y="146" font-size="7.5" fill="var(--c3, #b45309)" text-anchor="middle" font-weight="600">c = 阈值</text>
+
+            <!-- left-side scatter dots (below cutoff) -->
+            <g fill="var(--c1, #1e4e79)" opacity="0.75">
+              <circle cx="30" cy="118" r="2.2"/>
+              <circle cx="42" cy="112" r="2.2"/>
+              <circle cx="54" cy="110" r="2.2"/>
+              <circle cx="66" cy="104" r="2.2"/>
+              <circle cx="78" cy="99" r="2.2"/>
+              <circle cx="90" cy="96" r="2.2"/>
+              <circle cx="102" cy="89" r="2.2"/>
+              <circle cx="114" cy="85" r="2.2"/>
+              <circle cx="120" cy="81" r="2.2"/>
+              <circle cx="38" cy="108" r="2.2"/>
+              <circle cx="72" cy="108" r="2.2"/>
+              <circle cx="96" cy="92" r="2.2"/>
+            </g>
+            <!-- right-side scatter dots (above cutoff, jump down) -->
+            <g fill="var(--c2, #0f766e)" opacity="0.8">
+              <circle cx="138" cy="66" r="2.2"/>
+              <circle cx="150" cy="62" r="2.2"/>
+              <circle cx="162" cy="58" r="2.2"/>
+              <circle cx="174" cy="55" r="2.2"/>
+              <circle cx="186" cy="50" r="2.2"/>
+              <circle cx="198" cy="46" r="2.2"/>
+              <circle cx="210" cy="43" r="2.2"/>
+              <circle cx="222" cy="39" r="2.2"/>
+              <circle cx="232" cy="36" r="2.2"/>
+              <circle cx="168" cy="64" r="2.2"/>
+              <circle cx="204" cy="54" r="2.2"/>
+            </g>
+
+            <!-- left fitted line -->
+            <line x1="24" y1="122" x2="124" y2="80" stroke="var(--c1, #1e4e79)" stroke-width="1.8"/>
+            <!-- right fitted line (shifted discontinuity) -->
+            <line x1="134" y1="70" x2="236" y2="34" stroke="var(--c2, #0f766e)" stroke-width="1.8"/>
+
+            <!-- discontinuity jump indicator -->
+            <g>
+              <line x1="129" y1="80" x2="129" y2="70" stroke="var(--c3, #b45309)" stroke-width="1.4"/>
+              <path d="M125 74 L129 69 L133 74" fill="none" stroke="var(--c3, #b45309)" stroke-width="1.2"/>
+            </g>
+            <!-- tau label -->
+            <text x="146" y="76" font-size="8" fill="var(--c3, #b45309)" font-weight="700" font-style="italic">τ (LATE)</text>
+
+            <!-- axis labels -->
+            <text x="18" y="138" font-size="7" fill="var(--ink-muted, #64748b)" text-anchor="start">客流强度 / 行车间隔</text>
+            <text x="240" y="11" font-size="7" fill="var(--ink-muted, #64748b)" text-anchor="end">Y：断面负荷</text>
+          </svg>
+        </div>
+
+        <div class="legend-row">
+          <span class="lg-item"><span class="lg-dot" style="background:var(--c1, #1e4e79);"></span>断点前拟合</span>
+          <span class="lg-item"><span class="lg-dot" style="background:var(--c2, #0f766e);"></span>断点后拟合</span>
+          <span class="lg-item"><span class="lg-line" style="background:var(--c3, #b45309);"></span>处置效应 τ</span>
+        </div>
+
+        <div class="formula-row" data-edit="formula">
+          <div class="formula-chip" data-edit="formula">
+            <i>Y</i><sub>i</sub> = α + τ·<i>D</i><sub>i</sub> + β<sub>1</sub>(<i>X</i><sub>i</sub>−c) + β<sub>2</sub><i>D</i><sub>i</sub>(<i>X</i><sub>i</sub>−c) + ε<sub>i</sub>
+          </div>
+        </div>
+        <div class="formula-note" data-edit="card">
+          带宽 <i>h</i> 内局部线性回归；<i>D</i><sub>i</sub> = 1{<i>X</i><sub>i</sub> ≥ c} 为间隔调整虚拟变量。
+        </div>
+      </div>
+    </div>
+
+    <!-- MIDDLE: arrow -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <defs>
+          <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+            <path d="M0,0 L8,4 L0,8 Z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="3" y1="12" x2="20" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1.4" marker-end="url(#arr)"/>
+      </svg>
+    </div>
+
+    <!-- RIGHT: steps stack -->
+    <div class="steps-col">
+
+      <div class="step-card" data-edit="card">
+        <div class="step-kicker">Step 01 · 识别</div>
+        <div class="step-title">阈值构造与样本切分</div>
+        <div class="step-desc">以行车间隔/满载率阈值 c 切分处理组与对照组，检验断点前协变量连续性。</div>
+      </div>
+
+      <div class="step-card teal" data-edit="card">
+        <div class="step-kicker">Step 02 · 估计</div>
+        <div class="step-title">局部多项式与带宽选择</div>
+        <div class="step-desc">采用三角核加权的局部线性回归，交叉验证选取最优带宽 <i>h</i>*。</div>
+      </div>
+
+      <div class="step-card amber" data-edit="card">
+        <div class="step-kicker">Step 03 · 推断</div>
+        <div class="step-title">稳健性与安慰剂检验</div>
+        <div class="step-desc">McCrary 密度检验、伪断点检验与带宽敏感性分析，确认 τ 的稳定符号与量级。</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Bottom band -->
+  <div class="bottom-band">
+    <div class="mini-card neutral" data-edit="card">
+      <div class="mini-head"><span class="badge" data-edit="badge" style="width:13px;height:13px;font-size:9px;">1</span>前定协变量平衡</div>
+      <div class="mini-body">断点两侧密度与基线特征差异不显著（<i>p</i> &gt; 0.10）</div>
+      <div class="meter-track"><div class="meter-fill blue" style="width:88%;"></div></div>
+    </div>
+
+    <div class="mini-card" data-edit="card">
+      <div class="mini-head"><span class="badge c2" data-edit="badge" style="width:13px;height:13px;font-size:9px;">2</span>处置效应估计</div>
+      <div class="mini-body">τ = −0.142（SE = 0.031），行车间隔优化显著平抑客流峰值</div>
+      <div class="meter-track"><div class="meter-fill" style="width:74%;"></div></div>
+    </div>
+
+    <div class="mini-card amber-soft" data-edit="card">
+      <div class="mini-head"><span class="badge c3" data-edit="badge" style="width:13px;height:13px;font-size:9px;">3</span>带宽稳健性</div>
+      <div class="mini-body"><i>h</i> ∈ [0.6<i>h</i>*, 1.4<i>h</i>*] 内 τ 符号一致，置信区间稳健</div>
+      <div class="meter-track"><div class="meter-fill amber" style="width:81%;"></div></div>
+    </div>
+  </div>
+
+  <!-- Feedback loop row -->
+  <div class="feedback-row">
+    <div class="loop-dash"></div>
+    <div class="loop-label" data-edit="badge">反馈：τ 估计 → 行车间隔与运力配置迭代优化</div>
+    <div class="loop-dash"></div>
+  </div>
+
+</div>
+</body>
+</html>

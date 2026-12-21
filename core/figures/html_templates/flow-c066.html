@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>两个相连的 Swin Transformer 模块结构图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 1266px;
+    height: 431px;
+    display: grid;
+    /* 列边界：0 71 152 290 356 493 562 620 705 842 909 1046 1116 1174 1266 */
+    grid-template-columns: 71px 81px 138px 66px 137px 69px 58px 85px 137px 67px 137px 70px 58px 92px;
+    /* 行边界：0 10 52 120 179 250 285 353 418 431 */
+    grid-template-rows: 10px 42px 68px 59px 71px 35px 68px 65px 13px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Times New Roman", Times, serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---- 彩色圆角方块节点（CSS Grid 轨道 + grid-area） ---- */
+  .blk {
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 9px;
+    font-family: "Times New Roman", Times, serif;
+    font-size: 26px;
+    font-weight: 400;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .blk .slot {
+    display: inline-block;
+    transform: scaleX(0.86);
+    transform-origin: center center;
+  }
+  .ln   { background: var(--c1-tint, #fbe4e3); border: 1.5px solid var(--c1, #E96B65); color: var(--c1-ink, #7a1f1b); }
+  .wmsa { background: var(--c2-tint, #f4e6ef); border: 1.5px solid var(--c2, #B6739E); color: var(--c2-ink, #5a2a4a); }
+  .mlp  { background: var(--c3-tint, #eef8e8); border: 1.5px solid var(--c3, #98D077); color: var(--c3-ink, #2f5a1f); }
+
+  .b1-ln1   { grid-area: 3 / 3 / 4 / 4; }
+  .b1-wmsa  { grid-area: 3 / 5 / 4 / 6; }
+  .b1-ln2   { grid-area: 3 / 9 / 4 / 10; }
+  .b1-mlp   { grid-area: 3 / 11 / 4 / 12; }
+  .b2-ln1   { grid-area: 7 / 3 / 8 / 4; }
+  .b2-swmsa { grid-area: 7 / 5 / 8 / 6; }
+  .b2-ln2   { grid-area: 7 / 9 / 8 / 10; }
+  .b2-mlp   { grid-area: 7 / 11 / 8 / 12; }
+
+  .b1-ln1   .slot { transform: translateX(-1px) scaleX(0.86); }
+  .b1-wmsa  .slot { transform: translate(0px, 0.5px) scaleX(0.86); }
+  .b1-ln2   .slot { transform: translateX(-1px) scaleX(0.86); }
+  .b1-mlp   .slot { transform: translate(-1px, -0.5px) scaleX(0.86); }
+  .b2-ln1   .slot { transform: translate(-1px, 1.5px) scaleX(0.86); }
+  .b2-swmsa .slot { transform: translate(-1px, 1.5px) scaleX(0.86); }
+  .b2-ln2   .slot { transform: translate(-1px, 1.5px) scaleX(0.86); }
+  .b2-mlp   .slot { transform: translate(-1.5px, 0.5px) scaleX(0.86); }
+
+  /* ---- 数学标签（KaTeX） ---- */
+  .lbl {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: visible;
+  }
+  .lbl .math { display: inline-block; }
+  .lbl-z1  { grid-area: 2 / 2 / 3 / 3; }
+  .lbl-zh1 { grid-area: 2 / 7 / 3 / 8; }
+  .lbl-z1r { grid-area: 2 / 13 / 3 / 14; }
+  .lbl-z2l { grid-area: 6 / 2 / 7 / 3; }
+  .lbl-zh2 { grid-area: 6 / 7 / 7 / 8; }
+  .lbl-z2r { grid-area: 6 / 13 / 7 / 14; }
+  .lbl-z1  .math { transform: translate(2px, 4px); }
+  .lbl-zh1 .math { transform: translate(1px, 2px); }
+  .lbl-z1r .math { transform: translate(1px, 2px); }
+  .lbl-z2l .math { transform: translate(-1px, 4px); }
+  .lbl-zh2 .math { transform: translate(2px, 2px); }
+  .lbl-z2r .math { transform: translate(1px, 4px); }
+
+  /* ---- 全画布 SVG 线层 ---- */
+  .wires {
+    position: absolute; left: 0; top: 0;
+    width: 1266px; height: 431px;
+    pointer-events: none;
+    transform: translate(0.5px, 0.5px);
+  }
+
+  /* semantic palette bindings */
+  .fig .lbl { color: var(--ink-primary, #1e293b); }
+  .fig .lbl-z1, .fig .lbl-z2l { color: var(--c1-ink, #7a1f1b); }
+  .fig .lbl-zh1, .fig .lbl-zh2 { color: var(--c2-ink, #5a2a4a); }
+  .fig .lbl-z1r, .fig .lbl-z2r { color: var(--c3-ink, #2f5a1f); }
+  .fig .wires .frame-top { stroke: var(--c1, #E96B65); }
+  .fig .wires .frame-bottom { stroke: var(--c2, #B6739E); }
+  .fig .wires .op-circle { fill: var(--c4-soft, #eef2fb); stroke: var(--c4, #5B7DB1); }
+  .fig .wires .op-cross { stroke: var(--c4-ink, #2b3f66); }
+  .fig .wires .loop-line { stroke: var(--c4, #5B7DB1); }
+  .fig .wires .main-line { stroke: var(--c1-ink, #7a1f1b); }
+  .fig .wires .res-line { stroke: var(--c3, #98D077); }
+  .fig .wires .arrow { fill: var(--c1-ink, #7a1f1b); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00203" data-source-fig="fig_00203" data-width="1266" data-height="431" data-category="flowchart">
+
+  <!-- 上块：z^{l-1} → LN → W-MSA → ⊕ → LN → MLP → ⊕ → z^l -->
+  <div class="blk ln b1-ln1" data-slot="s01"><span class="slot" spellcheck="false">LN</span></div>
+  <div class="blk wmsa b1-wmsa" data-slot="s02"><span class="slot" spellcheck="false">W-MSA</span></div>
+  <div class="blk ln b1-ln2" data-slot="s03"><span class="slot" spellcheck="false">LN</span></div>
+  <div class="blk mlp b1-mlp" data-slot="s04"><span class="slot" spellcheck="false">MLP</span></div>
+
+  <!-- 下块：z^{l} → LN → SW-MSA → ⊕ → LN → MLP → ⊕ → z^{l+1} -->
+  <div class="blk ln b2-ln1" data-slot="s05"><span class="slot" spellcheck="false">LN</span></div>
+  <div class="blk wmsa b2-swmsa" data-slot="s06"><span class="slot" spellcheck="false">SW-MSA</span></div>
+  <div class="blk ln b2-ln2" data-slot="s07"><span class="slot" spellcheck="false">LN</span></div>
+  <div class="blk mlp b2-mlp" data-slot="s08"><span class="slot" spellcheck="false">MLP</span></div>
+
+  <!-- 数学标签 -->
+  <div class="lbl lbl-z1" data-slot="s09"><span class="math" spellcheck="false">\(\boldsymbol{z^{l-1}}\)</span></div>
+  <div class="lbl lbl-zh1" data-slot="s10"><span class="math" spellcheck="false">\(\boldsymbol{\hat{z}^{l}}\)</span></div>
+  <div class="lbl lbl-z1r" data-slot="s11"><span class="math" spellcheck="false">\(\boldsymbol{z^{l}}\)</span></div>
+  <div class="lbl lbl-z2l" data-slot="s12"><span class="math" spellcheck="false">\(\boldsymbol{z^{l}}\)</span></div>
+  <div class="lbl lbl-zh2" data-slot="s13"><span class="math" spellcheck="false">\(\boldsymbol{\hat{z}^{l+1}}\)</span></div>
+  <div class="lbl lbl-z2r" data-slot="s14"><span class="math" spellcheck="false">\(\boldsymbol{z^{l+1}}\)</span></div>
+
+  <!-- 全画布 SVG 线层：虚线框 / 连线 / 箭头 / ⊕ -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1266 431" xmlns="http://www.w3.org/2000/svg">
+    <!-- 两个模块的虚线圆角外框 -->
+    <g fill="none" stroke="var(--c1, #E96B65)" stroke-width="1.5" stroke-dasharray="5.1 2.5" stroke-dashoffset="4.3" stroke-linecap="butt">
+      <rect x="71.7" y="10.6" width="1117" height="168.5" rx="25.5"/>
+      <rect x="71.7" y="250.6" width="1117" height="168.0" rx="25.5"/>
+    </g>
+
+    <!-- ⊕ 圆与十字 -->
+    <g>
+      <g fill="var(--c4-soft, #eef2fb)" stroke="var(--c4, #5B7DB1)" stroke-width="1.8">
+        <circle cx="590.5" cy="86.5" r="28.3"/>
+        <circle cx="1145" cy="86.5" r="28.3"/>
+        <circle cx="590.5" cy="319.6" r="28.3"/>
+        <circle cx="1145" cy="319.6" r="28.3"/>
+      </g>
+      <g fill="none" stroke="var(--c4, #5B7DB1)" stroke-width="1.7">
+        <line x1="562.2" y1="86.5" x2="618.8" y2="86.5"/>
+        <line x1="562.2" y1="319.6" x2="618.8" y2="319.6"/>
+        <line x1="1116.7" y1="86.5" x2="1173.3" y2="86.5"/>
+        <line x1="1116.7" y1="319.6" x2="1173.3" y2="319.6"/>
+      </g>
+      <g fill="none" stroke="var(--c4-ink, #2b3f66)" stroke-width="1.7">
+        <line x1="590.75" y1="58.2" x2="590.75" y2="114.8"/>
+        <line x1="1145" y1="58.2" x2="1145" y2="114.8"/>
+        <line x1="590.75" y1="291.3" x2="590.75" y2="347.9"/>
+        <line x1="1145" y1="291.3" x2="1145" y2="347.9"/>
+      </g>
+    </g>
+
+    <!-- 细回环连线：上块输出 → 右侧 → 底部 → 左侧 → 下块输入 -->
+    <path d="M1173.3 86.25 H1209.7 V212.95 H11.85 V316.05" fill="none" stroke="var(--c4, #5B7DB1)" stroke-width="2.2" stroke-linejoin="miter"/>
+
+    <!-- 粗主干线 / 残差线 -->
+    <g fill="none" stroke="var(--c1-ink, #7a1f1b)" stroke-width="2.55" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- 上块输入 -->
+      <line x1="24" y1="87.5" x2="139" y2="87.5"/>
+      <!-- 上块主干 -->
+      <line x1="290" y1="86.25" x2="343" y2="86.25"/>
+      <line x1="493" y1="86.25" x2="549" y2="86.25"/>
+      <line x1="618.8" y1="86.25" x2="691" y2="86.25"/>
+      <line x1="842" y1="86.25" x2="895.5" y2="86.25"/>
+      <line x1="1046" y1="86.25" x2="1104" y2="86.25"/>
+      <!-- 上块残差 1 / 2 -->
+      <path d="M103.1 87.5 V163.6 H590.8 V129"/>
+      <path d="M657.8 86.25 V164.9 H1145.6 V129"/>
+      <!-- 下块输入 -->
+      <line x1="11.85" y1="316.05" x2="139" y2="316.05"/>
+      <!-- 下块主干 -->
+      <line x1="290" y1="319.57" x2="343" y2="319.57"/>
+      <line x1="493" y1="319.57" x2="549" y2="319.57"/>
+      <line x1="618.8" y1="319.57" x2="691" y2="319.57"/>
+      <line x1="842" y1="319.57" x2="895.5" y2="319.57"/>
+      <line x1="1046" y1="319.57" x2="1104" y2="319.57"/>
+      <line x1="1173.3" y1="319.57" x2="1242" y2="319.57"/>
+      <!-- 下块残差 3 / 4 -->
+      <path d="M103.8 316.05 V397.06 H590.9 V362"/>
+      <path d="M657.8 319.57 V395.8 H1145.6 V362"/>
+    </g>
+    <!-- 实心三角箭头 -->
+    <g fill="var(--c1-ink, #7a1f1b)">
+      <!-- 上块 -->
+      <polygon points="152,87.5 138.5,81 138.5,94"/>
+      <polygon points="356,86.25 342.5,79.75 342.5,92.75"/>
+      <polygon points="562.6,86.25 549.1,79.75 549.1,92.75"/>
+      <polygon points="703.5,86.25 690,79.75 690,92.75"/>
+      <polygon points="908.5,86.25 895,79.75 895,92.75"/>
+      <polygon points="1117,86.25 1103.5,79.75 1103.5,92.75"/>
+      <polygon points="590.8,115.0 583.8,129 597.8,129"/>
+      <polygon points="1145.2,115.0 1138.2,129 1152.2,129"/>
+      <!-- 下块 -->
+      <polygon points="152,316.05 138.5,309.55 138.5,322.55"/>
+      <polygon points="356,319.57 342.5,313.07 342.5,326.07"/>
+      <polygon points="562.6,319.57 549.1,313.07 549.1,326.07"/>
+      <polygon points="703.5,319.57 690,313.07 690,326.07"/>
+      <polygon points="908.5,319.57 895,313.07 895,326.07"/>
+      <polygon points="1117,319.57 1103.5,313.07 1103.5,326.07"/>
+      <polygon points="1254.5,319.57 1241,313.07 1241,326.07"/>
+      <polygon points="590.9,348.2 583.9,362 597.9,362"/>
+      <polygon points="1145.2,348.2 1138.2,362 1152.2,362"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

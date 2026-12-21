@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from core.contracts.app_paths import AppPaths
 from core.contracts.schemas import ModelProfile, ProviderConfig
 from core.runner.provider_scope import provider_credential_scope
@@ -10,7 +12,19 @@ from lib.utils.env_file import read_env_pair
 API_KEY_NAME = "ZCODE_API_KEY"
 API_SCOPE_NAME = "NMA_ZCODE_API_KEY_SCOPE"
 
-ROUTE_SLOTS: tuple[str, ...] = ("primary", "chat", "U1", "U2", "U3", "U4", "U5")
+ROUTE_SLOTS: tuple[str, ...] = (
+    "primary",
+    "chat",
+    "U1",
+    "U2",
+    "U3",
+    "U4",
+    "U5",
+    "artist_1",
+    "artist_2",
+    "artist_3",
+    "artist_4",
+)
 _SLOT_ENV_MAP: dict[str, tuple[str, str]] = {
     "primary": (API_KEY_NAME, API_SCOPE_NAME),
     "chat": ("ZCODE_CHAT_API_KEY", "NMA_ZCODE_CHAT_API_KEY_SCOPE"),
@@ -19,6 +33,10 @@ _SLOT_ENV_MAP: dict[str, tuple[str, str]] = {
     "U3": ("ZCODE_U3_API_KEY", "NMA_ZCODE_U3_API_KEY_SCOPE"),
     "U4": ("ZCODE_U4_API_KEY", "NMA_ZCODE_U4_API_KEY_SCOPE"),
     "U5": ("ZCODE_U5_API_KEY", "NMA_ZCODE_U5_API_KEY_SCOPE"),
+    "artist_1": ("ZCODE_ARTIST_1_API_KEY", "NMA_ZCODE_ARTIST_1_API_KEY_SCOPE"),
+    "artist_2": ("ZCODE_ARTIST_2_API_KEY", "NMA_ZCODE_ARTIST_2_API_KEY_SCOPE"),
+    "artist_3": ("ZCODE_ARTIST_3_API_KEY", "NMA_ZCODE_ARTIST_3_API_KEY_SCOPE"),
+    "artist_4": ("ZCODE_ARTIST_4_API_KEY", "NMA_ZCODE_ARTIST_4_API_KEY_SCOPE"),
 }
 
 
@@ -27,16 +45,31 @@ class CredentialScopeError(ValueError):
 
 
 def normalize_route_slot(slot: str | None) -> str:
-    """Normalize a route slot name to 'primary', 'chat', or 'U1'..'U5'."""
+    """Normalize a route slot name to 'primary', 'chat', 'U1'..'U5', or 'artist_1'..'artist_4'."""
     raw = str(slot or "").strip()
-    if not raw or raw.lower() == "primary":
+    low = raw.lower()
+    if not raw or low == "primary":
         return "primary"
-    if raw.lower() in ("chat", "chat_subagent", "discussion"):
+    if low in ("chat", "chat_subagent", "discussion"):
         return "chat"
+    if low in ("artist_1", "artist_2", "artist_3", "artist_4"):
+        return low
     upper = raw.upper()
     if upper in ("U1", "U2", "U3", "U4", "U5"):
         return upper
     raise ValueError(f"Unsupported route credential slot: {slot!r}")
+
+
+_CARD_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+
+
+def card_env_var_names(card_id: str) -> tuple[str, str]:
+    """Return the (api_key_env_name, scope_env_name) pair for a saved model card."""
+    cleaned = str(card_id or "").strip()
+    if not _CARD_ID_RE.match(cleaned):
+        raise ValueError(f"Unsupported model card id: {card_id!r}")
+    token = re.sub(r"[^A-Za-z0-9]", "_", cleaned).upper()
+    return f"NMA_CARD_{token}_API_KEY", f"NMA_CARD_{token}_API_KEY_SCOPE"
 
 
 def route_env_var_names(slot: str = "primary") -> tuple[str, str]:
@@ -55,6 +88,27 @@ def effective_slot_provider(profile: ModelProfile, slot: str) -> ProviderConfig:
     if norm == "chat":
         override = profile.chat_subagent_provider
         fallback_model = profile.chat_subagent_model
+    elif norm.startswith("artist_"):
+        base_u4 = effective_slot_provider(profile, "U4")
+        override = (getattr(profile, "figure_artist_overrides", None) or {}).get(norm)
+        if override is None:
+            return base_u4
+        merged = base_u4.model_copy(deep=True)
+        merged.id = override.id or norm
+        if override.base_url.strip():
+            merged.base_url = override.base_url.strip()
+            merged.api_type = override.api_type
+        elif override.api_type and override.api_type != "anthropic-messages":
+            merged.api_type = override.api_type
+        if override.model_id.strip():
+            merged.model_id = override.model_id.strip()
+        if override.max_output_tokens:
+            merged.max_output_tokens = override.max_output_tokens
+        if override.supported_levels_override:
+            merged.supported_levels_override = list(override.supported_levels_override)
+        if override.effort_mapping:
+            merged.effort_mapping = dict(override.effort_mapping)
+        return merged
     else:
         override = profile.unit_model_overrides.get(norm)  # type: ignore[arg-type]
     if override is None:
@@ -75,6 +129,14 @@ def effective_slot_provider(profile: ModelProfile, slot: str) -> ProviderConfig:
         merged.model_id = chosen_model
     if override.max_output_tokens:
         merged.max_output_tokens = override.max_output_tokens
+    if override.supported_levels_override:
+        merged.supported_levels_override = list(override.supported_levels_override)
+    elif has_custom_url or (chosen_model and chosen_model != primary.model_id):
+        merged.supported_levels_override = []
+    if override.effort_mapping:
+        merged.effort_mapping = dict(override.effort_mapping)
+    elif has_custom_url or (chosen_model and chosen_model != primary.model_id):
+        merged.effort_mapping = {}
     return merged
 
 
@@ -141,6 +203,10 @@ def resolve_route_credential(
         slot_key = read_slot_credential(app_paths, norm_slot, api_type, base_url, required=False)
         if slot_key:
             return slot_key
+        if norm_slot.startswith("artist_"):
+            u4_key = read_slot_credential(app_paths, "U4", api_type, base_url, required=False)
+            if u4_key:
+                return u4_key
 
     primary_scope = ""
     if profile.provider.base_url.strip():

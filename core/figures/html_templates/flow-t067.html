@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>无人机群协同应急搜救动态路径规划 — 实验时间线</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  * {
+    box-sizing: border-box;
+  }
+  .fig {
+    width: 720px;
+    height: 400px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- Header ---------- */
+  .fig-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 30px;
+    flex: 0 0 30px;
+  }
+  .title-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .title-main {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+  .title-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .head-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 2px 7px;
+    white-space: nowrap;
+  }
+  .head-badge svg { display: block; }
+
+  /* ---------- Phase strip ---------- */
+  .phase-row {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 8px;
+    flex: 0 0 46px;
+    height: 46px;
+  }
+  .row-cap {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    text-align: right;
+    line-height: 1.25;
+  }
+  .phase-track {
+    display: grid;
+    grid-template-columns: 1fr 1.05fr 1.05fr 1.05fr 1.05fr 1.05fr;
+    gap: 6px;
+    align-items: stretch;
+  }
+  .phase-cell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 6px;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    background: var(--c1-soft, #f0f5fa);
+    overflow: hidden;
+  }
+  .phase-cell.accent { background: var(--c1-tint, #dbe8f4); border-color: var(--c1, #1e4e79); }
+  .phase-cell.accent2 { background: var(--c2-soft, #eef7f4); border-color: var(--c2, #1d7a66); }
+  .phase-k {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .phase-cell.accent2 .phase-k { color: var(--c2-ink, #0c3a31); }
+  .phase-v {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ---------- Timeline axis ---------- */
+  .axis-row {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 8px;
+    flex: 0 0 26px;
+    height: 26px;
+    align-items: center;
+  }
+  .axis-cap {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    text-align: right;
+    font-style: italic;
+  }
+  .axis-wrap {
+    position: relative;
+    height: 26px;
+  }
+  .axis-wrap svg { display: block; width: 100%; height: 26px; }
+
+  /* ---------- Timeline column grid (6 slots) ---------- */
+  .col-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.05fr 1.05fr 1.05fr 1.05fr 1.05fr;
+    gap: 6px;
+  }
+
+  /* ---------- Event cards row ---------- */
+  .event-row {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 8px;
+    flex: 0 0 68px;
+    height: 68px;
+  }
+  .event-row .col-grid { height: 68px; }
+  .event-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 6px;
+    border-left: 2.2px solid var(--c1, #1e4e79);
+    background: var(--canvas-bg, #ffffff);
+    border-radius: 0 3px 3px 0;
+    min-width: 0;
+  }
+  .event-card.c2 { border-left-color: var(--c2, #1d7a66); }
+  .event-card.c3 { border-left-color: var(--c3, #b4530a); }
+  .event-card.c4 { border-left-color: var(--c4, #6b3fa0); }
+  .ev-tag {
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--c1, #1e4e79);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .event-card.c2 .ev-tag { color: var(--c2, #1d7a66); }
+  .event-card.c3 .ev-tag { color: var(--c3, #b4530a); }
+  .event-card.c4 .ev-tag { color: var(--c4, #6b3fa0); }
+  .ev-name {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ev-meta {
+    font-size: 8.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ---------- Divider ---------- */
+  .rule {
+    flex: 0 0 1px;
+    height: 1px;
+    background: var(--grid-line, #e2e8f0);
+  }
+  .rule.dashed {
+    height: 0;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    background: transparent;
+  }
+
+  /* ---------- Mini-chart row ---------- */
+  .chart-row {
+    display: grid;
+    grid-template-columns: 52px 1fr 1fr 1fr;
+    gap: 8px;
+    flex: 0 0 74px;
+    height: 74px;
+  }
+  .chart-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 3px 5px 2px;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    background: var(--canvas-bg, #ffffff);
+    overflow: hidden;
+  }
+  .ch-hd {
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chart-cell svg { display: block; width: 100%; }
+
+  /* ---------- Formula & group strip ---------- */
+  .strip {
+    display: grid;
+    grid-template-columns: 52px 1fr 128px;
+    gap: 8px;
+    flex: 0 0 44px;
+    height: 44px;
+    align-items: stretch;
+  }
+  .formula-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 8px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 3px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .formula-box .fm {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-size: 11.5px;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .formula-box .fm i { font-style: italic; }
+  .formula-box .fm sub { font-size: 8px; }
+  .formula-box .fm sup { font-size: 8px; }
+  .fm-note {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chipbox {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 3px 7px;
+    border: 0.9px dashed var(--wire-stroke, #475569);
+    border-radius: 3px;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .chipbox .ck {
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--c2, #1d7a66);
+  }
+  .chipbox .cv {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+
+  /* ---------- Feedback footer ---------- */
+  .foot {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 24px;
+  }
+  .foot-cap {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    text-align: right;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .foot-band {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 0.9px dashed var(--c3, #b4530a);
+    border-radius: 3px;
+    padding: 0 8px;
+    background: var(--c3-soft, #fdf4ec);
+    min-width: 0;
+  }
+  .foot-band svg { flex: 0 0 auto; }
+  .foot-text {
+    font-size: 9.5px;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .foot-text b { color: var(--c3-ink, #6b3206); font-weight: 700; }
+
+  .noselect { user-select: none; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="fig-head">
+    <div class="title-wrap">
+      <span class="title-main" data-edit="card">无人机群协同应急搜救 · 动态路径规划实验时间线</span>
+      <span class="title-sub">(实验时间线：动物 / 细胞 / 干预实验)</span>
+    </div>
+    <span class="head-badge" data-edit="badge">
+      <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+        <circle cx="6" cy="6" r="4.2" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+        <circle cx="6" cy="6" r="1.3" fill="var(--c1, #1e4e79)"/>
+      </svg>
+      TIMELINE · v2
+    </span>
+  </div>
+
+  <!-- ================= PHASE STRIP ================= -->
+  <div class="phase-row">
+    <div class="row-cap">阶段<br>Phase</div>
+    <div class="phase-track">
+      <div class="phase-cell">
+        <span class="phase-k">预实验</span>
+        <span class="phase-v">场景标定</span>
+      </div>
+      <div class="phase-cell accent">
+        <span class="phase-k">任务初始化</span>
+        <span class="phase-v">群落生成</span>
+      </div>
+      <div class="phase-cell">
+        <span class="phase-k">协同搜索</span>
+        <span class="phase-v">动态覆盖</span>
+      </div>
+      <div class="phase-cell accent2">
+        <span class="phase-k">路径重规划</span>
+        <span class="phase-v">威胁规避</span>
+      </div>
+      <div class="phase-cell">
+        <span class="phase-k">目标确认</span>
+        <span class="phase-v">多源融合</span>
+      </div>
+      <div class="phase-cell accent">
+        <span class="phase-k">回收评估</span>
+        <span class="phase-v">终末统计</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TIMELINE AXIS ================= -->
+  <div class="axis-row">
+    <div class="axis-cap">t (min)</div>
+    <div class="axis-wrap">
+      <svg viewBox="0 0 628 26" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+        <line x1="2" y1="13" x2="610" y2="13" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+        <polygon points="609,8.6 620,13 609,17.4" fill="var(--wire-stroke, #475569)"/>
+        <g stroke="var(--wire-stroke, #475569)" stroke-width="1">
+          <line x1="4"   y1="8"  x2="4"   y2="13"/>
+          <line x1="105" y1="8"  x2="105" y2="13"/>
+          <line x1="206" y1="8"  x2="206" y2="13"/>
+          <line x1="307" y1="8"  x2="307" y2="13"/>
+          <line x1="408" y1="8"  x2="408" y2="13"/>
+          <line x1="509" y1="8"  x2="509" y2="13"/>
+          <line x1="610" y1="8"  x2="610" y2="13"/>
+        </g>
+        <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9" stroke-dasharray="2.5 3">
+          <line x1="105" y1="17" x2="105" y2="25"/>
+          <line x1="307" y1="17" x2="307" y2="25"/>
+          <line x1="509" y1="17" x2="509" y2="25"/>
+        </g>
+        <g font-size="9" fill="var(--ink-muted, #64748b)" text-anchor="middle"
+           font-family="'Lexend','Microsoft YaHei','PingFang SC',sans-serif">
+          <text x="4"   y="24">0</text>
+          <text x="105" y="24">6</text>
+          <text x="206" y="24">12</text>
+          <text x="307" y="24">18</text>
+          <text x="408" y="24">24</text>
+          <text x="509" y="24">30</text>
+          <text x="600" y="24">36</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ================= EVENT CARDS ================= -->
+  <div class="event-row">
+    <div class="row-cap">关键<br>事件</div>
+    <div class="col-grid">
+      <div class="event-card">
+        <span class="ev-tag">T0</span>
+        <span class="ev-name">场景基线建图</span>
+        <span class="ev-meta">概率栅格 · 障碍先验</span>
+      </div>
+      <div class="event-card c4">
+        <span class="ev-tag">T1</span>
+        <span class="ev-name">群落初始化</span>
+        <span class="ev-meta">n=48 · 分层编队</span>
+      </div>
+      <div class="event-card c2">
+        <span class="ev-tag">T2</span>
+        <span class="ev-name">栅格覆盖搜索</span>
+        <span class="ev-meta">信息增益驱动</span>
+      </div>
+      <div class="event-card c3">
+        <span class="ev-tag">T3</span>
+        <span class="ev-name">动态重规划</span>
+        <span class="ev-meta">威胁场更新</span>
+      </div>
+      <div class="event-card c2">
+        <span class="ev-tag">T4</span>
+        <span class="ev-name">目标融合确认</span>
+        <span class="ev-meta">多源证据加权</span>
+      </div>
+      <div class="event-card">
+        <span class="ev-tag">T5</span>
+        <span class="ev-name">回收与评估</span>
+        <span class="ev-meta">终点采样 · 终末</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="rule dashed"></div>
+
+  <!-- ================= MINI CHARTS ================= -->
+  <div class="chart-row">
+    <div class="row-cap">监测<br>读数</div>
+
+    <!-- Mini chart 1: coverage curve -->
+    <div class="chart-cell">
+      <div class="ch-hd">覆盖率 ρ(t) 累积曲线</div>
+      <svg viewBox="0 0 150 42" width="150" height="42" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+        <line x1="4" y1="36" x2="146" y2="36" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+        <line x1="4" y1="6"  x2="4"   y2="36" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+        <path d="M6,34 C28,30 42,18 68,14 C92,10 112,8 144,6"
+              fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M6,34 C28,30 42,18 68,14 C92,10 112,8 144,6 L144,36 L6,36 Z"
+              fill="var(--c1-tint, #dbe8f4)" opacity="0.55"/>
+        <circle cx="68" cy="14" r="2.4" fill="var(--canvas-bg, #ffffff)" stroke="var(--c1, #1e4e79)" stroke-width="1.3"/>
+        <circle cx="144" cy="6" r="2.4" fill="var(--c1, #1e4e79)"/>
+      </svg>
+    </div>
+
+    <!-- Mini chart 2: threat field heat matrix -->
+    <div class="chart-cell">
+      <div class="ch-hd">威胁场矩阵 T<sub>ij</sub>（重规划触发）</div>
+      <svg viewBox="0 0 150 42" width="150" height="42" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+        <defs>
+          <linearGradient id="cmapGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="var(--c1-soft, #f0f5fa)"/>
+            <stop offset="55%" stop-color="var(--c3-tint, #fbe2c8)"/>
+            <stop offset="100%" stop-color="var(--c3, #b4530a)"/>
+          </linearGradient>
+        </defs>
+        <g>
+          <rect x="6"   y="4"  width="16" height="10" rx="1.5" fill="var(--c1-soft, #f0f5fa)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="24"  y="4"  width="16" height="10" rx="1.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="42"  y="4"  width="16" height="10" rx="1.5" fill="url(#cmapGrad)"       stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="60"  y="4"  width="16" height="10" rx="1.5" fill="var(--c3, #b4530a)"    stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="78"  y="4"  width="16" height="10" rx="1.5" fill="var(--c3-tint, #fbe2c8)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="96"  y="4"  width="16" height="10" rx="1.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="114" y="4"  width="16" height="10" rx="1.5" fill="var(--c1-soft, #f0f5fa)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+
+          <rect x="6"   y="16" width="16" height="10" rx="1.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="24"  y="16" width="16" height="10" rx="1.5" fill="var(--c3-tint, #fbe2c8)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="42"  y="16" width="16" height="10" rx="1.5" fill="var(--c3, #b4530a)"    stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="60"  y="16" width="16" height="10" rx="1.5" fill="var(--c3-tint, #fbe2c8)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="78"  y="16" width="16" height="10" rx="1.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="96"  y="16" width="16" height="10" rx="1.5" fill="var(--c1-soft, #f0f5fa)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="114" y="16" width="16" height="10" rx="1.5" fill="var(--c2-soft, #eef7f4)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+
+          <rect x="6"   y="28" width="16" height="10" rx="1.5" fill="var(--c2-soft, #eef7f4)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="24"  y="28" width="16" height="10" rx="1.5" fill="var(--c1-soft, #f0f5fa)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="42"  y="28" width="16" height="10" rx="1.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="60"  y="28" width="16" height="10" rx="1.5" fill="var(--c2-soft, #eef7f4)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="78"  y="28" width="16" height="10" rx="1.5" fill="var(--c2-tint, #d3efe7)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="96"  y="28" width="16" height="10" rx="1.5" fill="var(--c2-soft, #eef7f4)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <rect x="114" y="28" width="16" height="10" rx="1.5" fill="var(--c1-soft, #f0f5fa)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+        </g>
+        <rect x="40" y="2" width="38" height="38" rx="2.5" fill="none" stroke="var(--c3, #b4530a)" stroke-width="1" stroke-dasharray="3 2"/>
+      </svg>
+    </div>
+
+    <!-- Mini chart 3: energy vs distance -->
+    <div class="chart-cell">
+      <div class="ch-hd">能耗–航程权衡 E(o)</div>
+      <svg viewBox="0 0 150 42" width="150" height="42" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+        <line x1="4" y1="36" x2="146" y2="36" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+        <line x1="4" y1="6"  x2="4"   y2="36" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+        <path d="M8,32 C36,30 54,12 82,8" fill="none" stroke="var(--c2, #1d7a66)" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M8,22 C36,24 62,28 104,33" fill="none" stroke="var(--c4, #6b3fa0)" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="3 2.5"/>
+        <circle cx="82" cy="8" r="2.4" fill="var(--canvas-bg, #ffffff)" stroke="var(--c2, #1d7a66)" stroke-width="1.3"/>
+        <g font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif">
+          <text x="86" y="12">k*</text>
+          <text x="108" y="31">约束</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ================= FORMULA + GROUP CHIP ================= -->
+  <div class="strip">
+    <div class="row-cap">耦合<br>决策</div>
+    <div class="formula-box" data-edit="formula">
+      <span class="fm">
+        <i>J</i> = Σ<sub><i>i</i></sub> [ <i>w</i><sub>c</sub>&#8201;Δ<i>ρ</i><sub><i>i</i></sub> &#8722; <i>w</i><sub>e</sub>&#8201;<i>E</i><sub><i>i</i></sub>(<i>o</i><sub><i>i</i></sub>) &#8722; <i>w</i><sub>t</sub>&#8201;<i>T</i><sub><i>ij</i></sub> ]
+      </span>
+      <span class="fm-note">动态路径重规划目标函数</span>
+    </div>
+    <div class="chipbox">
+      <span class="ck">群落规模 n = 48</span>
+      <span class="cv">分层编队 · 每簇 6 架</span>
+    </div>
+  </div>
+
+  <!-- ================= FEEDBACK FOOTER ================= -->
+  <div class="foot">
+    <div class="foot-cap">闭环反馈</div>
+    <div class="foot-band">
+      <svg viewBox="0 0 22 12" width="22" height="12" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+        <path d="M2,9 C6,2 14,2 19,6" fill="none" stroke="var(--c3, #b4530a)" stroke-width="1.2"/>
+        <polygon points="19,3.4 21.5,6.6 17.6,7.4" fill="var(--c3, #b4530a)"/>
+      </svg>
+      <span class="foot-text">
+        每 3 min 触发一次在线重规划：以观测证据反向更新威胁场 <b>T<sub>ij</sub></b> 与目标函数权重，反馈至协同搜索阶段。
+      </span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "description": "Extensible Layer-1 semantic & data-shape archetype registry. Add new visual domains here without changing orchestrator control flow.",
+  "archetypes": [
+    {
+      "id": "conceptual_flow",
+      "name": "技术路线与系统架构",
+      "when": "Methodology roadmaps, multi-stage pipelines, coupled mathematical architectures, algorithmic mechanisms, and conceptual system diagrams.",
+      "engine": "html_svg",
+      "template_pool": "flowcharts",
+      "color_scope": "live",
+      "initial_drafts": 4,
+      "allow_title_inside": false,
+      "allow_kpi_pills": false,
+      "vision_profile": "diagram_dom_xray",
+      "keywords": ["路线", "架构", "框架", "流程", "机理", "总览", "耦合", "重规划", "roadmap", "architecture", "pipeline", "framework", "workflow"],
+      "style_rules": [
+        "Follow the paper's active House Style (paper ground, divider syntax, typography pairing, restrained tint budget).",
+        "Embed domain-specific inline <svg> micro-schematics, matrix slices, curves, or geometric visuals instead of empty text boxes.",
+        "Never place outer figure numbers ('图 1' / 'Fig. 1') inside the canvas."
+      ]
+    },
+    {
+      "id": "statistical_data",
+      "name": "实验统计与对比数据图",
+      "when": "Quantitative comparisons, trend trajectories, distributions, sensitivity sweeps, ablation studies, Pareto fronts, and model evaluation metrics.",
+      "engine": "matplotlib",
+      "template_pool": "charts",
+      "color_scope": "live",
+      "initial_drafts": 1,
+      "allow_title_inside": false,
+      "allow_kpi_pills": false,
+      "vision_profile": "data_minimal_clean",
+      "keywords": ["对比", "趋势", "分布", "灵敏度", "敏感性", "成本", "误差", "收敛", "评估", "帕累托", "消融", "comparison", "sensitivity", "distribution", "pareto", "trend", "cost"],
+      "style_rules": [
+        "STRICTLY NO figure-internal main title or subtitle (never plt.title on single panels or fig.suptitle); full caption lives solely in LaTeX \\caption{}.",
+        "Multi-panel plots use ONLY left-aligned bold panel labels such as '(a) ...' and '(b) ...'; single-panel plots leave the top clean.",
+        "Minimize in-figure text: zero colored KPI pills, zero dashboard card frames, zero multi-line conclusion boxes; at most 2 concise single-line annotations per panel in dark ink #1E293B.",
+        "Pure white ground, thin axes (0.75-0.85pt), top/right spines removed, explicit zorder, shared non-occluding legend, 2-4 restrained academic colors."
+      ]
+    },
+    {
+      "id": "spatial_3d_field",
+      "name": "空间热力与三维物理场",
+      "when": "2D scalar/vector fields, contour fronts, correlation/confusion matrices, spatial heatmaps, flow fields, and 3D response surfaces.",
+      "engine": "matplotlib",
+      "template_pool": "charts",
+      "color_scope": "cmap",
+      "initial_drafts": 1,
+      "allow_title_inside": false,
+      "allow_kpi_pills": false,
+      "vision_profile": "data_minimal_clean",
+      "keywords": ["热力", "等高线", "等值", "曲面", "响应面", "三维", "3d", "空间场", "流场", "矩阵", "相关", "heatmap", "contour", "surface", "field", "matrix"],
+      "style_rules": [
+        "Use perceptually uniform continuous or diverging colormaps via plot_utils.get_colormap() with a properly labeled colorbar.",
+        "STRICTLY NO figure-internal main title/subtitle or colored KPI pills; full title belongs in LaTeX \\caption{}.",
+        "Keep contour labels, grid ticks, and 3D viewing angles crisp with zero overlapping ticks."
+      ]
+    },
+    {
+      "id": "physical_mechanism",
+      "name": "物理机理与工程几何剖面",
+      "when": "Geometric derivations, force balance schematics, optical/orbital projections, mechanical cross-sections, and physical apparatus diagrams.",
+      "engine": "matplotlib",
+      "template_pool": "charts",
+      "color_scope": "locked",
+      "initial_drafts": 1,
+      "allow_title_inside": false,
+      "allow_kpi_pills": false,
+      "vision_profile": "mechanism_precision",
+      "keywords": ["剖面", "受力", "几何", "力学", "轨道", "装置", "物理", "机械", "切面", "mechanism", "geometry", "cutaway", "schematic", "orbital", "cross-section"],
+      "style_rules": [
+        "Pure white background with razor-sharp vector geometry, leader callouts, and exact mathematical notation.",
+        "Use restrained ink + at most 2 semantic accent hues; never wrap geometric figures in rounded UI cards."
+      ]
+    },
+    {
+      "id": "composite_multi_panel",
+      "name": "多联综合评估组合图",
+      "when": "Coordinated 1x2, 1x3, 2x2, or asymmetric multi-panel evidence sheets combining overview + zoom or paired quantitative views.",
+      "engine": "matplotlib",
+      "template_pool": "charts",
+      "color_scope": "live",
+      "initial_drafts": 1,
+      "allow_title_inside": false,
+      "allow_kpi_pills": false,
+      "vision_profile": "data_minimal_clean",
+      "keywords": ["多联", "组合", "联合", "子图", "综合评估", "multi-panel", "composite", "panel", "grid"],
+      "style_rules": [
+        "Synchronize typography scale, spine weight, and palette mapping across all panels; consolidate identical legends into one clean shared legend.",
+        "Label each panel cleanly at upper-left bold '(a)', '(b)', '(c)' with zero global plt.suptitle()."
+      ]
+    },
+    {
+      "id": "network_relation",
+      "name": "环形聚类与拓扑网络图",
+      "when": "Chord diagrams, Sankey/alluvial flows, hierarchical dendrograms with heatmap rings, directed graphs, and spatial routing networks.",
+      "engine": "matplotlib",
+      "template_pool": "charts",
+      "color_scope": "live",
+      "initial_drafts": 1,
+      "allow_title_inside": false,
+      "allow_kpi_pills": false,
+      "vision_profile": "data_minimal_clean",
+      "keywords": ["网络", "路径", "弦图", "桑基", "环形", "聚类树", "拓扑", "因果", "network", "chord", "sankey", "routing", "dendrogram", "graph"],
+      "style_rules": [
+        "Maintain generous whitespace around radial/network labels so text never collides with arcs or nodes.",
+        "Use subtle alpha for background flows and bold solid ink for primary paths; zero outer figure title inside the image."
+      ]
+    }
+  ]
+}

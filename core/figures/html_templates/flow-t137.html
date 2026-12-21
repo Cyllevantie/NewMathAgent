@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>智慧农田土壤墒情反演与精准滴灌控制 · Meta 分析流程模板</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  body { display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; }
+
+  .fig {
+    width: 720px; height: 560px;
+    position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- header ---------- */
+  .hdr {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 10px; flex: 0 0 auto;
+  }
+  .hdr-title {
+    font-size: 13px; font-weight: 700; letter-spacing: .2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr-sub {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+  }
+  .hdr-rule {
+    height: 0; border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    flex: 0 0 auto;
+  }
+
+  /* ---------- body grid ---------- */
+  .body {
+    flex: 1 1 auto; min-height: 0;
+    display: grid;
+    grid-template-columns: 178px 22px 1fr;
+    gap: 8px;
+  }
+
+  .colL {
+    display: flex; flex-direction: column; gap: 6px; min-height: 0;
+  }
+  .arrow-col {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: space-around;
+    padding: 4px 0;
+  }
+  .colR {
+    display: flex; flex-direction: column; gap: 8px; min-height: 0;
+  }
+
+  /* ---------- cards ---------- */
+  .card {
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 5px 8px;
+    display: flex; flex-direction: column; gap: 2px;
+    position: relative;
+  }
+  .card.plain {
+    border-color: var(--grid-line, #e2e8f0);
+    background: var(--canvas-bg, #ffffff);
+  }
+  .card.accent {
+    border-width: 1.4px;
+    background: var(--c1-tint, #dbe8f4);
+  }
+  .card.slate {
+    border-color: var(--wire-stroke, #475569);
+    background: var(--canvas-bg, #ffffff);
+  }
+  .card-t {
+    font-size: 11px; font-weight: 700; line-height: 1.15;
+    color: var(--c1-ink, #122d47);
+    display: flex; align-items: center; gap: 4px;
+  }
+  .card-t .idx {
+    font-size: 9px; font-weight: 700;
+    color: var(--canvas-bg, #ffffff);
+    background: var(--c1, #1e4e79);
+    border-radius: 2px; padding: 0 3px; line-height: 12px;
+  }
+  .card-b {
+    font-size: 10.5px; line-height: 1.32;
+    color: var(--ink-muted, #64748b);
+  }
+  .card-b i { font-style: italic; }
+
+  .chip {
+    font-size: 10px; line-height: 1.25;
+    color: var(--c2-ink, #4a2d0b);
+    background: var(--c2-soft, #fdf5e8);
+    border: 0.9px dashed var(--c2, #b07a22);
+    border-radius: 3px;
+    padding: 2px 5px;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* ---------- right column sections ---------- */
+  .sec {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 6px 8px 7px;
+    display: flex; flex-direction: column; gap: 5px;
+    min-height: 0;
+  }
+  .sec-h {
+    display: flex; align-items: center; gap: 6px;
+  }
+  .sec-badge {
+    font-size: 9px; font-weight: 700; letter-spacing: .3px;
+    color: var(--canvas-bg, #ffffff);
+    background: var(--c1, #1e4e79);
+    border-radius: 2px; padding: 1px 4px;
+  }
+  .sec-badge.b2 { background: var(--c2, #b07a22); }
+  .sec-badge.b3 { background: var(--c3, #2a7f6f); }
+  .sec-title {
+    font-size: 11px; font-weight: 700; color: var(--ink-primary, #1e293b);
+  }
+  .sec-note {
+    font-size: 9.5px; color: var(--ink-muted, #64748b); margin-left: auto;
+  }
+
+  .sec-2col {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    min-height: 0;
+  }
+
+  .svgwrap { display: block; }
+
+  /* ---------- formula strip ---------- */
+  .formula {
+    font-size: 10.5px; color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border-left: 2px solid var(--c1, #1e4e79);
+    padding: 2px 6px; border-radius: 0 3px 3px 0;
+    line-height: 1.4;
+  }
+  .formula i { font-style: italic; }
+
+  /* ---------- bottom feedback row ---------- */
+  .looprow {
+    flex: 0 0 auto; height: 24px;
+    display: flex; align-items: center; gap: 6px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 3px;
+  }
+  .loop-label {
+    font-size: 9.5px; color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .loop-pill {
+    font-size: 9.5px; color: var(--c3-ink, #123a33);
+    background: var(--c3-soft, #eaf5f2);
+    border: 0.9px solid var(--c3, #2a7f6f);
+    border-radius: 10px; padding: 1px 8px;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hdr">
+    <div class="hdr-title">智慧农田土壤墒情反演与精准滴灌控制 · Meta 分析技术路线</div>
+    <div class="hdr-sub">检索 → 提取 → 合并 → 异质性 → 发表偏倚</div>
+  </div>
+  <div class="hdr-rule"></div>
+
+  <!-- ================= BODY ================= -->
+  <div class="body">
+
+    <!-- ---------- LEFT: 流程链 ---------- -->
+    <div class="colL">
+
+      <div class="card" data-edit="card">
+        <div class="card-t"><span class="idx">01</span>文献检索</div>
+        <div class="card-b">5 大库 + 3 预印本；<i>n</i> = 1 268 条记录</div>
+        <div class="chip" data-edit="badge">检索式：墒情 ∧ 反演 ∧ 滴灌</div>
+      </div>
+
+      <div class="card plain" data-edit="card">
+        <div class="card-t"><span class="idx" style="background:var(--wire-stroke,#475569)">02</span>筛选与纳入</div>
+        <div class="card-b">PRISMA 双人筛选，排除 1 241；纳入 27 项</div>
+      </div>
+
+      <div class="card plain" data-edit="card">
+        <div class="card-t"><span class="idx" style="background:var(--wire-stroke,#475569)">03</span>数据提取与质量评价</div>
+        <div class="card-b">双人独立提取；NOS / RoB 2 评分 ≥ 6 分</div>
+      </div>
+
+      <div class="card accent" data-edit="card">
+        <div class="card-t"><span class="idx">04</span>效应量合并</div>
+        <div class="card-b"><i>I</i><sup>2</sup> ≤ 50% 固定效应；<i>I</i><sup>2</sup> &gt; 50% 随机效应</div>
+        <div class="formula" data-edit="formula">
+          <i>SMD</i> = (<i>μ</i><sub>1</sub> − <i>μ</i><sub>0</sub>) / <i>s</i><sub>p</sub>
+        </div>
+      </div>
+
+      <div class="card plain" data-edit="card">
+        <div class="card-t"><span class="idx" style="background:var(--wire-stroke,#475569)">05</span>异质性与亚组</div>
+        <div class="card-b">Cochran <i>Q</i>；气候带 / 传感器型亚组，Meta 回归</div>
+      </div>
+
+      <div class="card slate" data-edit="card">
+        <div class="card-t"><span class="idx" style="background:var(--c2,#b07a22)">06</span>发表偏倚与敏感性</div>
+        <div class="card-b">漏斗图 · Egger 检验 · 逐一剔除法</div>
+      </div>
+    </div>
+
+    <!-- ---------- MIDDLE: arrows ---------- -->
+    <div class="arrow-col" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <path d="M12 2 L12 18" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/>
+        <path d="M12 21 L9 15.5 L15 15.5 Z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <path d="M12 2 L12 18" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/>
+        <path d="M12 21 L9 15.5 L15 15.5 Z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <path d="M12 2 L12 18" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/>
+        <path d="M12 21 L9 15.5 L15 15.5 Z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <path d="M12 2 L12 18" stroke="var(--c1, #1e4e79)" stroke-width="1.3" fill="none"/>
+        <path d="M12 21 L9 15.5 L15 15.5 Z" fill="var(--c1, #1e4e79)"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <path d="M12 2 L12 18" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/>
+        <path d="M12 21 L9 15.5 L15 15.5 Z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- RIGHT: 面板 ---------- -->
+    <div class="colR">
+
+      <!-- 合并结果 -->
+      <div class="sec">
+        <div class="sec-h">
+          <span class="sec-badge">A</span>
+          <span class="sec-title">随机效应合并结果（SMD）</span>
+          <span class="sec-note">森林图</span>
+        </div>
+
+        <div class="svgwrap">
+          <svg viewBox="0 0 480 132" width="100%" height="132" data-edit="illustration">
+            <!-- column headers -->
+            <text x="4" y="10" font-size="9.5" font-weight="700" fill="var(--ink-primary, #1e293b)">研究</text>
+            <text x="200" y="10" font-size="9.5" font-weight="700" fill="var(--ink-primary, #1e293b)" text-anchor="middle">SMD (95% CI)</text>
+            <text x="470" y="10" font-size="9.5" font-weight="700" fill="var(--ink-primary, #1e293b)" text-anchor="end">权重</text>
+            <line x1="4" y1="15" x2="470" y2="15" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+
+            <!-- reference line SMD=0 at x=248 -->
+            <line x1="248" y1="15" x2="248" y2="108" stroke="var(--wire-stroke, #475569)" stroke-width="0.9" stroke-dasharray="1.5 2.5"/>
+
+            <!-- rows -->
+            <g font-size="9" fill="var(--ink-primary, #1e293b)">
+              <!-- row1 -->
+              <text x="4" y="30" font-size="9">Zhang 2019</text>
+              <line x1="196" y1="27" x2="300" y2="27" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+              <rect x="242" y="23.5" width="6" height="7" fill="var(--c1, #1e4e79)"/>
+              <text x="470" y="30" font-size="9" text-anchor="end" fill="var(--ink-muted, #64748b)">12.4%</text>
+
+              <!-- row2 -->
+              <text x="4" y="48" font-size="9">Li 2020</text>
+              <line x1="150" y1="45" x2="256" y2="45" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+              <rect x="198" y="41.5" width="7" height="7" fill="var(--c1, #1e4e79)"/>
+              <text x="470" y="48" font-size="9" text-anchor="end" fill="var(--ink-muted, #64748b)">18.6%</text>
+
+              <!-- row3 -->
+              <text x="4" y="66" font-size="9">Wang 2021</text>
+              <line x1="182" y1="63" x2="284" y2="63" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+              <rect x="228" y="59.5" width="6" height="7" fill="var(--c1, #1e4e79)"/>
+              <text x="470" y="66" font-size="9" text-anchor="end" fill="var(--ink-muted, #64748b)">13.1%</text>
+
+              <!-- row4 -->
+              <text x="4" y="84" font-size="9">Chen 2022</text>
+              <line x1="128" y1="81" x2="242" y2="81" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+              <rect x="182" y="77.5" width="10" height="7" fill="var(--c1, #1e4e79)"/>
+              <text x="470" y="84" font-size="9" text-anchor="end" fill="var(--ink-muted, #64748b)">27.9%</text>
+
+              <!-- row5 -->
+              <text x="4" y="100" font-size="9">Liu 2023</text>
+              <line x1="160" y1="97" x2="266" y2="97" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+              <rect x="206" y="93.5" width="6" height="7" fill="var(--c1, #1e4e79)"/>
+              <text x="470" y="100" font-size="9" text-anchor="end" fill="var(--ink-muted, #64748b)">15.2%</text>
+            </g>
+
+            <!-- pooled diamond -->
+            <polygon points="215,116 240,108 265,116 240,124" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1.3"/>
+            <line x1="240" y1="104" x2="240" y2="128" stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-dasharray="3 2"/>
+            <text x="4" y="120" font-size="9" font-weight="700" fill="var(--ink-primary, #1e293b)">合计 SMD</text>
+            <text x="470" y="120" font-size="9" text-anchor="end" fill="var(--ink-primary, #1e293b)">100%</text>
+
+            <!-- axis -->
+            <line x1="120" y1="130" x2="370" y2="130" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+            <text x="120" y="131" font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="middle" dy="-2">−1</text>
+            <text x="200" y="131" font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="middle" dy="-2">−0.5</text>
+            <text x="248" y="131" font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="middle" dy="-2">0</text>
+            <text x="310" y="131" font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="middle" dy="-2">0.5</text>
+            <text x="370" y="131" font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="middle" dy="-2">1</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 异质性 + 偏倚 -->
+      <div class="sec-2col">
+
+        <div class="sec" style="border-color:var(--grid-line,#e2e8f0)">
+          <div class="sec-h">
+            <span class="sec-badge b2">B</span>
+            <span class="sec-title">异质性检验</span>
+          </div>
+          <div class="svgwrap">
+            <svg viewBox="0 0 210 96" width="100%" height="96" data-edit="illustration">
+              <!-- I2 gauge bar -->
+              <text x="2" y="11" font-size="8.5" fill="var(--ink-muted, #64748b)"><tspan font-style="italic">I</tspan><tspan dy="-3" font-size="6.5">2</tspan><tspan dy="3"> 分布</tspan></text>
+              <!-- bar background -->
+              <rect x="2" y="17" width="200" height="11" rx="2" fill="var(--grid-line, #e2e8f0)"/>
+              <!-- zones -->
+              <rect x="2" y="17" width="100" height="11" rx="2" fill="var(--c3-soft, #eaf5f2)" stroke="var(--c3, #2a7f6f)" stroke-width="0.8"/>
+              <rect x="102" y="17" width="100" height="11" fill="var(--c2-soft, #fdf5e8)" stroke="var(--c2, #b07a22)" stroke-width="0.8"/>
+              <text x="52" y="25.5" font-size="7" fill="var(--c3-ink, #123a33)" text-anchor="middle">I² ≤ 50% 固定效应</text>
+              <text x="152" y="25.5" font-size="7" fill="var(--c2-ink, #4a2d0b)" text-anchor="middle">I² &gt; 50% 随机效应</text>
+              <!-- marker at 42% -->
+              <line x1="86" y1="14" x2="86" y2="31" stroke="var(--c1, #1e4e79)" stroke-width="1.4"/>
+              <polygon points="86,31 82.5,37 89.5,37" fill="var(--c1, #1e4e79)"/>
+              <text x="86" y="45" font-size="8" fill="var(--c1-ink, #122d47)" text-anchor="middle" font-weight="700">I² = 42%</text>
+
+              <!-- Q and P -->
+              <text x="2" y="62" font-size="8.5" fill="var(--ink-primary, #1e293b)"><tspan font-style="italic">Q</tspan> = 51.3, d.f. = 4, <tspan font-style="italic">P</tspan> = 0.12</text>
+              <!-- subgroup lines -->
+              <line x1="2" y1="70" x2="202" y2="70" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9" stroke-dasharray="2 2"/>
+              <text x="2" y="81" font-size="8.5" fill="var(--ink-muted, #64748b)">亚组：气候带（<tspan font-style="italic">P</tspan><sub>亚</sub> = 0.31）</text>
+              <text x="2" y="92" font-size="8.5" fill="var(--ink-muted, #64748b)">Meta 回归：传感器类型</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="sec" style="border-color:var(--grid-line,#e2e8f0)">
+          <div class="sec-h">
+            <span class="sec-badge b2">C</span>
+            <span class="sec-title">发表偏倚</span>
+          </div>
+          <div class="svgwrap">
+            <svg viewBox="0 0 210 96" width="100%" height="96" data-edit="illustration">
+              <!-- funnel axes -->
+              <line x1="24" y1="8" x2="24" y2="78" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+              <line x1="24" y1="78" x2="196" y2="78" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+              <polygon points="198,78 192,75.8 192,80.2" fill="var(--wire-stroke, #475569)"/>
+              <text x="4" y="16" font-size="7.5" fill="var(--ink-muted, #64748b)">SE</text>
+              <text x="184" y="73" font-size="7.5" fill="var(--ink-muted, #64748b)">SMD</text>
+
+              <!-- funnel cone -->
+              <line x1="104" y1="14" x2="30" y2="76" stroke="var(--c2, #b07a22)" stroke-width="0.9" stroke-dasharray="3 2.2"/>
+              <line x1="104" y1="14" x2="178" y2="76" stroke="var(--c2, #b07a22)" stroke-width="0.9" stroke-dasharray="3 2.2"/>
+              <line x1="104" y1="14" x2="104" y2="76" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+
+              <!-- points -->
+              <circle cx="100" cy="24" r="3" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+              <circle cx="88" cy="38" r="3" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+              <circle cx="112" cy="43" r="3" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+              <circle cx="76" cy="52" r="3" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+              <circle cx="96" cy="58" r="3" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+              <circle cx="122" cy="60" r="3" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+              <circle cx="84" cy="70" r="3" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+              <circle cx="132" cy="72" r="3" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+
+              <text x="104" y="92" font-size="8" fill="var(--ink-muted, #64748b)" text-anchor="middle">Egger <tspan font-style="italic">P</tspan> = 0.34，无显著偏倚</text>
+            </svg>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 敏感性 -->
+      <div class="sec">
+        <div class="sec-h">
+          <span class="sec-badge b3">D</span>
+          <span class="sec-title">敏感性分析 · 逐一剔除法</span>
+          <span class="sec-note">留一法</span>
+        </div>
+        <div class="svgwrap">
+          <svg viewBox="0 0 480 62" width="100%" height="62" data-edit="illustration">
+            <!-- baseline -->
+            <line x1="16" y1="16" x2="470" y2="16" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+            <!-- pooled reference -->
+            <line x1="16" y1="22" x2="470" y2="22" stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-dasharray="4 3"/>
+            <text x="470" y="13" font-size="7.5" fill="var(--c1-ink, #122d47)" text-anchor="end">合并 SMD = 0.38</text>
+
+            <!-- leave-one-out points with CI bars -->
+            <g stroke="var(--c3, #2a7f6f)" stroke-width="1">
+              <line x1="30" y1="36" x2="86" y2="36"/>
+              <line x1="106" y1="44" x2="160" y2="44"/>
+              <line x1="184" y1="33" x2="238" y2="33"/>
+              <line x1="262" y1="48" x2="322" y2="48"/>
+              <line x1="346" y1="39" x2="408" y2="39"/>
+            </g>
+            <g fill="var(--c3, #2a7f6f)">
+              <circle cx="58" cy="36" r="3.2"/>
+              <circle cx="133" cy="44" r="3.2"/>
+              <circle cx="211" cy="33" r="3.2"/>
+              <circle cx="292" cy="48" r="3.2"/>
+              <circle cx="377" cy="39" r="3.2"/>
+            </g>
+            <g font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="middle">
+              <text x="58" y="58">剔除 1</text>
+              <text x="133" y="58">剔除 2</text>
+              <text x="211" y="58">剔除 3</text>
+              <text x="292" y="58">剔除 4</text>
+              <text x="377" y="58">剔除 5</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= BOTTOM LOOP ================= -->
+  <div class="looprow">
+    <span class="loop-label">反馈回路 ↓</span>
+    <span class="loop-pill" data-edit="badge">汇总 SMD → 滴灌阈值参数</span>
+    <span class="loop-label" style="color:var(--wire-stroke,#475569)">→</span>
+    <span class="loop-pill" data-edit="badge">阈值入田 → 墒情再反演</span>
+    <span class="loop-label">闭环验证</span>
+  </div>
+
+</div>
+</body>
+</html>

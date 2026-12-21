@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NIPT 统计判定四阶段流程</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 997px;
+    height: 394px;
+    display: grid;
+    grid-template-columns: 16px 9px 16px 221px 34px 11px 2px 179px 5px 22px 27px 165px 26px 27px 192px 28px 17px;
+    grid-template-rows: 30px 1px 33px 29px 3px 5px 4px 6px 14px 25px 6px 5px 10px 5px 12px 12px 31px 6px 6px 6px 29px 66px 18px 4px 16px 12px;
+    background: var(--canvas-bg, #ffffff);
+    position: relative;
+    font-family: "STZhongsong", "华文中宋", "SimSun", "NSimSun", serif;
+    font-weight: 700;
+    color: var(--ink-primary, #333333);
+  }
+  .wires {
+    position: absolute; left: 0; top: 0; width: 997px; height: 394px;
+    pointer-events: none; z-index: 0;
+  }
+  .node {
+    position: relative; z-index: 1;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    padding: 0 6px;
+    border-style: solid;
+    border-width: 2.2px;
+  }
+  .node .slot, .node .ln { display: block; white-space: nowrap; }
+  .htxt {
+    position: relative; z-index: 1;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; white-space: nowrap;
+  }
+  .htxt .slot, .htxt .ln { display: block; white-space: nowrap; }
+  .htxt .slot { line-height: 25.5px; }
+
+  /* 第一列：浅蓝 */
+  .c1 { background: var(--c1-tint, #ABD5DC); border-color: var(--c1, #85A4AA); color: var(--c1-ink, #3F626A); }
+  /* 第二列：浅紫 */
+  .c2 { background: var(--c3-tint, #BEB5D7); border-color: var(--c3, #8F88A9); color: var(--c3-ink, #554F6E); }
+  /* 第三列：浅黄 */
+  .c3 { background: var(--c2-tint, #EBE19C); border-color: var(--c2, #CFC684); color: var(--c2-ink, #655F30); }
+  /* 第四列：浅粉 */
+  .c4 { background: var(--c4-tint, #E5A297); border-color: var(--c4, #BB857B); color: var(--c4-ink, #6E423A); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00045" data-source-fig="fig_00045"
+     data-width="997" data-height="394" data-category="flowchart">
+  <!-- 全画布 SVG 线层（坐标 = 原图像素） -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 997 394" xmlns="http://www.w3.org/2000/svg">
+    <!-- 外框及四栏虚线面板 -->
+    <g fill="none">
+      <rect x="17.5" y="12.5" width="967" height="368" rx="2" stroke="var(--c1, #2e2e2e)" stroke-width="3" stroke-dasharray="23.5 11"/>
+      <rect x="41.5" y="97.5" width="221.5" height="268" rx="2" stroke="var(--c1, #98a3a5)" stroke-width="2.2" stroke-dasharray="18 6"/>
+      <rect x="298.5" y="97.5" width="203" height="268" rx="2" stroke="var(--c3, #9a969d)" stroke-width="2.2" stroke-dasharray="18 6"/>
+      <rect x="535" y="97.5" width="179.5" height="268" rx="2" stroke="var(--c2, #C9C48D)" stroke-width="2.2" stroke-dasharray="18 6"/>
+      <rect x="752.5" y="97.5" width="208" height="268" rx="2" stroke="var(--c4, #C09A92)" stroke-width="2.2" stroke-dasharray="18 6"/>
+    </g>
+    <!-- 顶部四个箭头横幅 -->
+    <g stroke-width="2.4" stroke-linejoin="round">
+      <path d="M 25 30 L 260 30 L 297 64 L 260 96 L 25 96 L 56 64 Z" fill="var(--c1-tint, #ABD5DC)" stroke="var(--c1, #7F9DA4)"/>
+      <path d="M 296 31 L 488 31 L 524 63 L 488 93 L 296 93 L 332 63 Z" fill="var(--c3-tint, #BEB4D6)" stroke="var(--c3, #8B84A6)"/>
+      <path d="M 516 30 L 710 30 L 747 63 L 710 95 L 516 95 L 552 63 Z" fill="var(--c2-tint, #EBE19C)" stroke="var(--c2, #C4B770)"/>
+      <path d="M 733 29 L 944 29 L 980 64 L 944 95 L 733 95 L 767 64 Z" fill="var(--c4-tint, #E4A196)" stroke="var(--c4, #B98177)"/>
+    </g>
+    <!-- 栏间粗折线箭头 -->
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 268 171 L 295 208.5 L 268 246" stroke="var(--c1, #7F9BAB)" stroke-width="14"/>
+      <path d="M 268 171 L 295 208.5 L 268 246" stroke="var(--c1-tint, #B9D5E3)" stroke-width="9.5"/>
+      <path d="M 506 179 L 523 210.5 L 506 241" stroke="var(--c3, #8F89AB)" stroke-width="14"/>
+      <path d="M 506 179 L 523 210.5 L 506 241" stroke="var(--c3-tint, #CFC9E5)" stroke-width="9.5"/>
+      <path d="M 722 180 L 741 210.5 L 722 241" stroke="var(--c2, #B9AE64)" stroke-width="14"/>
+      <path d="M 722 180 L 741 210.5 L 722 241" stroke="var(--c2-tint, #EFE6A8)" stroke-width="9.5"/>
+      <!-- 第一列加号与向下箭头 -->
+      <path d="M 131 168 H 175 M 153 144 V 188" stroke="var(--c1, #8FAAB3)" stroke-width="17"/>
+      <path d="M 131 168 H 175 M 153 144 V 188" stroke="var(--c1-tint, #B6D6E0)" stroke-width="12.5"/>
+      <path d="M 117 242 L 153 277 L 190 242" stroke="var(--c1, #8CA3B4)" stroke-width="16"/>
+      <path d="M 117 242 L 153 277 L 190 242" stroke="var(--c1-tint, #BCD5E1)" stroke-width="11.5"/>
+    </g>
+  </svg>
+
+  <!-- 第一列：数据处理与分层 -->
+  <div class="node c1" data-slot="s01" style="grid-area: 7 / 4 / 11 / 5; border-radius: 24px; font-size: 22px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(1px, 1.5px);"><span class="ln">变量提取</span></span>
+  </div>
+  <div class="node c1" data-slot="s02" style="grid-area: 16 / 4 / 19 / 5; border-radius: 24px; font-size: 23.3px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(8px, -5px);"><span class="ln">孕周分层处理</span></span>
+  </div>
+  <div class="node c1" data-slot="s03" style="grid-area: 22 / 4 / 23 / 5; border-radius: 32px; font-size: 20.6px; line-height: 26px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(0px, 1px);"><span class="ln">降低孕周异质性，提</span><span class="ln">升模型精度</span></span>
+  </div>
+
+  <!-- 第二列：零分布构建与参数估计 -->
+  <div class="node c2" data-slot="s04" style="grid-area: 9 / 7 / 13 / 9; border-radius: 25px; font-size: 20.6px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(4px, -1.5px);"><span class="ln">男胎协变量回归</span><span class="ln">校正</span></span>
+  </div>
+  <div class="node c2" data-slot="s05" style="grid-area: 14 / 7 / 18 / 9; border-radius: 28px; font-size: 20.8px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(4.5px, 4px);"><span class="ln">残差处理：稳健</span><span class="ln">参数估计</span></span>
+  </div>
+  <div class="node c2" data-slot="s06" style="grid-area: 20 / 8 / 24 / 10; border-radius: 35px; font-size: 20.5px; line-height: 25.5px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(0px, -2.5px);"><span class="ln">染色体差异化分</span><span class="ln">布拟合，确定各</span><span class="ln">自分布参数，精</span><span class="ln">准刻画统计特性</span></span>
+  </div>
+
+  <!-- 第三列：统计检验与阈值优化 -->
+  <div class="node c3" data-slot="s07" style="grid-area: 10 / 12 / 15 / 13; border-radius: 25px; font-size: 19.7px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(-3px, -3px);"><span class="ln">标准化计算</span></span>
+  </div>
+  <div class="node c3" data-slot="s08" style="grid-area: 17 / 12 / 21 / 13; border-radius: 24.5px; font-size: 19.2px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(1px, 0.5px);"><span class="ln">多重检验校正</span></span>
+  </div>
+  <div class="node c3" data-slot="s09" style="grid-area: 22 / 12 / 23 / 13; border-radius: 26px; font-size: 20px; line-height: 25.5px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(1.5px, 2px);"><span class="ln">全局优化保证最</span><span class="ln" style="font-size: 18px;">佳性能</span></span>
+  </div>
+
+  <!-- 第四列：综合判定与结果输出 -->
+  <div class="node c4" data-slot="s10" style="grid-area: 8 / 15 / 12 / 16; border-radius: 26px; font-size: 19.8px; line-height: 25px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(0px, -1.5px);"><span class="ln">样本判定</span></span>
+  </div>
+  <div class="node c4" data-slot="s11" style="grid-area: 13 / 15 / 24 / 16; border-radius: 32px; font-size: 20.6px; line-height: 25.7px;" data-edit="card">
+    <span class="slot" spellcheck="false" style="transform: translate(2.5px, 3.5px);"><span class="ln">同一染色体需</span><span class="ln">≥2次阳性判定</span><span class="ln">且符号一致 →</span><span class="ln">个体阳性</span><span class="ln">k=2策略提升判</span><span class="ln">定可靠性和临</span><span class="ln">床可信度</span></span>
+  </div>
+
+  <!-- 顶部横幅文字 -->
+  <div class="htxt" data-slot="s12" style="grid-area: 2 / 3 / 6 / 6; font-size: 20.2px; color: var(--c1-ink, #3F626A);">
+    <span class="slot" spellcheck="false" style="transform: translate(-1.5px, -1px);"><span class="ln">数据处理与分层</span></span>
+  </div>
+  <div class="htxt" data-slot="s13" style="grid-area: 3 / 6 / 5 / 11; font-size: 20.2px; color: var(--c3-ink, #554F6E);">
+    <span class="slot" spellcheck="false" style="transform: translate(7.5px, 5px);"><span class="ln">零分布构建与参</span><span class="ln">数估计</span></span>
+  </div>
+  <div class="htxt" data-slot="s14" style="grid-area: 2 / 11 / 6 / 14; font-size: 20.2px; color: var(--c2-ink, #655F30);">
+    <span class="slot" spellcheck="false" style="transform: translate(9px, 2.5px);"><span class="ln">统计检验与阈值</span><span class="ln" style="margin-top: 2.5px;">优化</span></span>
+  </div>
+  <div class="htxt" data-slot="s15" style="grid-area: 2 / 14 / 6 / 17; font-size: 20px; color: var(--c4-ink, #6E423A);">
+    <span class="slot" spellcheck="false" style="transform: translate(3px, 1px);"><span class="ln">综合判定与结果输</span><span class="ln">出</span></span>
+  </div>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

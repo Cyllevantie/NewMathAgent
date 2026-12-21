@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+
+  .fig {
+    width: 720px;
+    height: 446px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ===== Header Band ===== */
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 22px;
+    flex: 0 0 22px;
+    border-bottom: 0.9px solid var(--c1-tint, #dbe8f4);
+    padding-bottom: 4px;
+  }
+  .hdr-l { display: flex; align-items: baseline; gap: 6px; }
+  .hdr-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    padding: 1px 6px;
+    border-radius: 3px;
+  }
+  .hdr-title { font-size: 13px; font-weight: 600; color: var(--ink-primary, #1e293b); letter-spacing: 0.2px; }
+  .hdr-sub { font-size: 10.5px; color: var(--ink-muted, #64748b); font-style: italic; }
+
+  /* ===== Main Two-Track Grid ===== */
+  .tracks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .track {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-radius: 6px;
+    padding: 8px 8px 6px 8px;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+    min-height: 0;
+  }
+  .track.t2 {
+    background: var(--c2-soft, #fdf4eb);
+    border-color: var(--c2, #b45309);
+  }
+
+  .track-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 auto;
+  }
+  .track-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .t2 .track-label { color: var(--c2-ink, #6b3410); }
+  .track-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--c1, #1e4e79);
+  }
+  .t2 .track-dot { background: var(--c2, #b45309); }
+
+  .track-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+  }
+  .t2 .track-badge {
+    background: var(--c2-tint, #f7e3cc);
+    color: var(--c2-ink, #6b3410);
+  }
+
+  /* Card slots inside track */
+  .slot {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .card {
+    background: var(--c1-tint, #dbe8f4);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 5px;
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 0 0 auto;
+  }
+  .card-title {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.1px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .card-title .idx {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 50%;
+    width: 13px; height: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .t2 .card-title .idx {
+    color: var(--c2, #b45309);
+    background: var(--c2-tint, #f7e3cc);
+  }
+  .card-desc {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+  }
+  .formula {
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    background: var(--c1-soft, #f0f5fa);
+    background: color-mix(in srgb, var(--c1-soft, #f0f5fa) 70%, transparent);
+    padding: 3px 6px;
+    border-radius: 3px;
+    display: inline-block;
+    letter-spacing: 0.1px;
+  }
+  .formula i { font-style: italic; }
+
+  /* Arrow connectors */
+  .conn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 14px;
+    height: 14px;
+  }
+  .conn svg { display: block; }
+
+  /* ===== Bottom merged row ===== */
+  .bottom-row {
+    display: grid;
+    grid-template-columns: 1fr 16px 1fr;
+    gap: 0;
+    align-items: center;
+    flex: 0 0 82px;
+    min-height: 0;
+  }
+  .merge-card {
+    background: var(--c3-tint, #e8f5ee);
+    border: 0.9px solid var(--c3, #1f7a4d);
+    border-radius: 5px;
+    padding: 7px 9px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    justify-content: center;
+  }
+  .merge-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .merge-label.m2 { color: var(--c2, #b45309); }
+  .merge-formula {
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 12px;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.4;
+  }
+  .merge-formula i { font-style: italic; }
+
+  .merge-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ===== Caption ===== */
+  .caption {
+    flex: 0 0 auto;
+    text-align: center;
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.4;
+    letter-spacing: 0.1px;
+    padding-top: 2px;
+  }
+  .caption b { color: var(--ink-primary, #1e293b); font-weight: 600; }
+
+  /* semantic palette bindings */
+  .t2 .card { background: var(--c2-tint, #f7e3cc); border-color: var(--c2, #b45309); }
+.t2 .formula { background: var(--c2-soft, #fdf4eb); background: color-mix(in srgb, var(--c2-soft, #fdf4eb) 70%, transparent); }
+.t1 .card-title .idx { color: var(--c1-ink, #122d47); }
+.t2 .card-title .idx { color: var(--c2-ink, #6b3410); }
+.t1 .card-title { color: var(--c1-ink, #122d47); }
+.t2 .card-title { color: var(--c2-ink, #6b3410); }
+.t1 .card-desc { color: var(--c1-ink, #122d47); }
+.t2 .card-desc { color: var(--c2-ink, #6b3410); }
+.t1 .formula { color: var(--c1-ink, #122d47); }
+.t2 .formula { color: var(--c2-ink, #6b3410); }
+.merge-card:first-child .merge-label { color: var(--c3, #1f7a4d); }
+.merge-card:first-child .merge-formula { color: var(--c3-ink, #0f3d26); }
+.merge-card:last-child { background: var(--c4-tint, #e8eef8); border-color: var(--c4, #2f5fa8); }
+.merge-card:last-child .merge-label { color: var(--c4, #2f5fa8); }
+.merge-card:last-child .merge-formula { color: var(--c4-ink, #17325c); }
+.t1 .conn svg path { stroke: var(--c1, #1e4e79); }
+.t2 .conn svg path { stroke: var(--c2, #b45309); }
+.merge-arrow svg path { stroke: var(--c3, #1f7a4d); }
+.hdr-tag { color: var(--c1-ink, #122d47); }
+.hdr-title { color: var(--ink-primary, #1e293b); }
+.hdr-sub { color: var(--ink-muted, #64748b); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Header Band -->
+  <div class="hdr">
+    <div class="hdr-l">
+      <span class="hdr-tag" data-edit="badge">调度建模</span>
+      <span class="hdr-title" data-edit="card">自动化港口岸桥与集卡协同作业调度</span>
+      <span class="hdr-sub">— 鲁棒优化 · 随机规划</span>
+    </div>
+    <span class="hdr-sub" data-edit="badge">不确定集合 × 场景树</span>
+  </div>
+
+  <!-- Two-Track Grid -->
+  <div class="tracks">
+
+    <!-- Track 1: Robust Optimization -->
+    <div class="track t1">
+      <div class="track-head">
+        <span class="track-label"><span class="track-dot"></span>鲁棒优化</span>
+        <span class="track-badge" data-edit="badge">不确定集</span>
+      </div>
+      <div class="slot">
+
+        <div class="card" data-edit="card">
+          <div class="card-title"><span class="idx">1</span>不确定参数刻画</div>
+          <div class="card-desc">岸桥作业时间与集卡到达间隔的扰动范围</div>
+          <span class="formula" data-edit="formula"><i>u</i> ∈ 𝒰 = { <i>u</i> : ‖<i>u</i>‖<sub>∞</sub> ≤ <i>Γ</i>, ‖<i>u</i>‖<sub>2</sub> ≤ <i>ρ</i> }</span>
+        </div>
+
+        <div class="conn">
+          <svg viewBox="0 0 24 24" width="14" height="14" data-edit="illustration">
+            <path d="M12 3 L12 19 M12 19 L8 15 M12 19 L16 15" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-title"><span class="idx">2</span>预算约束构造</div>
+          <div class="card-desc">参数总偏差上限控制不确定集合规模</div>
+          <span class="formula" data-edit="formula">∑<sub><i>i</i></sub> <i>u</i><sub><i>i</i></sub> ≤ <i>Γ</i>,&nbsp; <i>u</i><sub><i>i</i></sub> ∈ [−1, 1]</span>
+        </div>
+
+        <div class="conn">
+          <svg viewBox="0 0 24 24" width="14" height="14" data-edit="illustration">
+            <path d="M12 3 L12 19 M12 19 L8 15 M12 19 L16 15" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-title"><span class="idx">3</span>最坏情形鲁棒决策</div>
+          <div class="card-desc">保证任意扰动下调度方案可行且次优损失有界</div>
+          <span class="formula" data-edit="formula">min<sub><i>x</i></sub> max<sub><i>u</i>∈𝒰</sub> <i>f</i>(<i>x</i>, <i>u</i>)</span>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Track 2: Stochastic Programming -->
+    <div class="track t2">
+      <div class="track-head">
+        <span class="track-label"><span class="track-dot"></span>随机规划</span>
+        <span class="track-badge" data-edit="badge">场景树</span>
+      </div>
+      <div class="slot">
+
+        <div class="card" data-edit="card">
+          <div class="card-title"><span class="idx">1</span>场景生成</div>
+          <div class="card-desc">基于历史数据构造船舶到达与作业时间场景集</div>
+          <span class="formula" data-edit="formula"><i>ω</i> ∈ Ω, &nbsp; <i>p</i><sub><i>ω</i></sub> = <i>p</i>(<i>ω</i>)</span>
+        </div>
+
+        <div class="conn">
+          <svg viewBox="0 0 24 24" width="14" height="14" data-edit="illustration">
+            <path d="M12 3 L12 19 M12 19 L8 15 M12 19 L16 15" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-title"><span class="idx">2</span>场景树构建</div>
+          <div class="card-desc">按时间阶段展开节点与条件概率分支</div>
+          <span class="formula" data-edit="formula">𝒯 = (<i>𝒩</i>, <i>𝒜</i>), &nbsp; ∑<sub><i>ω</i></sub> <i>p</i><sub><i>ω</i></sub> = 1</span>
+        </div>
+
+        <div class="conn">
+          <svg viewBox="0 0 24 24" width="14" height="14" data-edit="illustration">
+            <path d="M12 3 L12 19 M12 19 L8 15 M12 19 L16 15" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-title"><span class="idx">3</span>两阶段期望优化</div>
+          <div class="card-desc">第一阶段决策与第二阶段补偿决策解耦</div>
+          <span class="formula" data-edit="formula">min<sub><i>x</i></sub> <i>c</i>ᵀ<i>x</i> + ∑<sub><i>ω</i></sub> <i>p</i><sub><i>ω</i></sub> <i>g</i>(<i>y</i><sub><i>ω</i></sub>)</span>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Merged Row -->
+  <div class="bottom-row">
+    <div class="merge-card" data-edit="card">
+      <div class="merge-label">鲁棒输出</div>
+      <div class="merge-formula" data-edit="formula">
+        <i>x</i>* = arg min<sub><i>x</i></sub> max<sub><i>u</i>∈𝒰</sub> <i>f</i>(<i>x</i>, <i>u</i>)
+      </div>
+    </div>
+    <div class="merge-arrow">
+      <svg viewBox="0 0 20 20" width="16" height="16" data-edit="illustration">
+        <path d="M3 10 L15 10 M15 10 L10 5 M15 10 L10 15" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="merge-card" data-edit="card">
+      <div class="merge-label m2">随机输出</div>
+      <div class="merge-formula" data-edit="formula">
+        <i>x</i>* = arg min<sub><i>x</i></sub> 𝔼<sub><i>ω</i></sub>[ <i>f</i>(<i>x</i>, <i>ω</i>) ]
+      </div>
+    </div>
+  </div>
+
+  <!-- Caption -->
+  <div class="caption">
+    <b>图</b> 岸桥与集卡协同作业调度的两类建模范式：鲁棒优化以不确定集合刻画扰动最坏情形，随机规划以场景树描述随机参数的分布特征
+  </div>
+
+</div>
+</body>
+</html>

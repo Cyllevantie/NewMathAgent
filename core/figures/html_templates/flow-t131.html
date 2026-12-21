@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  body { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+
+  .fig {
+    width: 720px; height: 460px;
+    position: relative; overflow: hidden; box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- Header ---------- */
+  .fig-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    height: 22px; flex: 0 0 22px;
+    padding: 0 2px;
+  }
+  .fig-title {
+    font-size: 13px; font-weight: 600; letter-spacing: .3px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig-title .accent { color: var(--c1, #1e4e79); }
+  .fig-sub {
+    font-size: 10.5px; color: var(--ink-muted, #64748b); letter-spacing: .2px;
+  }
+
+  /* ---------- Stage grid ---------- */
+  .stage {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1fr 26px 1fr 26px 1.08fr;
+    grid-template-rows: 1fr;
+    gap: 0 8px;
+    min-height: 0;
+  }
+
+  .rail {
+    display: flex; flex-direction: column; gap: 8px;
+    min-height: 0;
+  }
+  .rail-head {
+    display: flex; align-items: center; gap: 6px;
+    height: 20px; flex: 0 0 20px;
+  }
+  .rail-chip {
+    font-size: 10.5px; font-weight: 600; letter-spacing: .3px;
+    padding: 1px 7px; border-radius: 999px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    white-space: nowrap;
+  }
+  .rail-chip.c2 {
+    border-color: var(--c2, #0f7c6c);
+    color: var(--c2, #0f7c6c);
+    background: var(--c2-soft, #eef9f7);
+  }
+  .rail-chip.c3 {
+    border-color: var(--c3, #a15c1f);
+    color: var(--c3, #a15c1f);
+    background: var(--c3-soft, #fdf5ec);
+  }
+  .rail-note { font-size: 10px; color: var(--ink-muted, #64748b); }
+
+  .card {
+    position: relative;
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 5px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 6px 8px;
+    display: flex; flex-direction: column; gap: 3px;
+    min-height: 0;
+  }
+  .card.tint-c1 { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); }
+  .card.tint-c2 { background: var(--c2-soft, #eef9f7); border-color: var(--c2, #0f7c6c); }
+  .card.tint-c3 { background: var(--c3-soft, #fdf5ec); border-color: var(--c3, #a15c1f); }
+  .card.tint-c4 { background: var(--c4-soft, #f4f0fa); border-color: var(--c4, #5b3f9a); }
+
+  .card-k {
+    font-size: 11.5px; font-weight: 600; letter-spacing: .2px;
+    color: var(--ink-primary, #1e293b);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .card-k .idx {
+    font-size: 9.5px; font-weight: 700;
+    color: var(--canvas-bg, #ffffff);
+    background: var(--c1, #1e4e79);
+    border-radius: 3px; padding: 0 4px; line-height: 13px;
+  }
+  .card-k.c2 .idx { background: var(--c2, #0f7c6c); }
+  .card-k.c3 .idx { background: var(--c3, #a15c1f); }
+  .card-k.c4 .idx { background: var(--c4, #5b3f9a); }
+
+  .card-d {
+    font-size: 10.2px; line-height: 1.35;
+    color: var(--ink-muted, #64748b);
+  }
+  .card-d b { color: var(--ink-primary, #1e293b); font-weight: 600; }
+
+  .formula-chip {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: 10.8px; color: var(--c1-ink, #122d47);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 2px 5px;
+    margin-top: auto;
+    letter-spacing: .1px;
+    white-space: nowrap;
+    text-align: center;
+  }
+  .formula-chip.c2c { color: var(--c2, #0f7c6c); }
+
+  .spacer { flex: 1 1 auto; min-height: 0; }
+
+  /* ---------- Arrow columns ---------- */
+  .arrow-col {
+    display: flex; align-items: center; justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ---------- Middle merge column ---------- */
+  .merge-col {
+    display: flex; flex-direction: column; gap: 8px; min-height: 0;
+  }
+  .merge-col .rail-head { justify-content: center; }
+
+  .merge-card {
+    flex: 1 1 auto;
+    border: 1.4px solid var(--c4, #5b3f9a);
+    border-radius: 6px;
+    background: var(--c4-soft, #f4f0fa);
+    padding: 8px 9px;
+    display: flex; flex-direction: column; gap: 5px;
+    min-height: 0;
+  }
+  .merge-title {
+    font-size: 11.8px; font-weight: 700; color: var(--c4, #5b3f9a);
+    letter-spacing: .2px;
+  }
+  .merge-eq {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 12px;
+    color: var(--ink-primary, #1e293b);
+    text-align: center;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 4px 5px;
+    line-height: 1.3;
+  }
+  .merge-eq sub { font-style: normal; font-size: .74em; vertical-align: -.2em; line-height: 0; }
+  .merge-eq sup { font-style: normal; font-size: .74em; }
+  .merge-eq .up { font-style: normal; }
+
+  .legend-row {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 9.8px; color: var(--ink-muted, #64748b);
+    font-family: 'Georgia', serif;
+  }
+  .legend-row i { font-style: italic; color: var(--ink-primary, #1e293b); }
+
+  /* ---------- Bottom feedback row ---------- */
+  .feedback-row {
+    flex: 0 0 24px; height: 24px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .fb-line {
+    flex: 1 1 auto; height: 0;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .fb-chip {
+    font-size: 10px; font-weight: 600;
+    color: var(--c3, #a15c1f);
+    background: var(--c3-soft, #fdf5ec);
+    border: 0.9px solid var(--c3, #a15c1f);
+    border-radius: 999px;
+    padding: 1px 10px;
+    white-space: nowrap;
+  }
+
+  /* ---------- SVG micro-schematic styles ---------- */
+  svg.ill { display: block; overflow: visible; }
+  .g-line { stroke: var(--wire-stroke, #475569); stroke-width: 0.9; fill: none; }
+  .g-grid { stroke: var(--grid-line, #e2e8f0); stroke-width: 0.8; fill: none; }
+  .g-c1 { stroke: var(--c1, #1e4e79); fill: none; }
+  .g-c1f { fill: var(--c1, #1e4e79); }
+  .g-c1t { fill: var(--c1-tint, #dbe8f4); }
+  .g-c2 { stroke: var(--c2, #0f7c6c); fill: none; }
+  .g-c2f { fill: var(--c2, #0f7c6c); }
+  .g-c2t { fill: var(--c2-tint, #cfeae4); }
+  .g-c3 { stroke: var(--c3, #a15c1f); fill: none; }
+  .g-c3f { fill: var(--c3, #a15c1f); }
+  .g-c3t { fill: var(--c3-tint, #f6e3cd); }
+  .g-c4 { stroke: var(--c4, #5b3f9a); fill: none; }
+  .g-c4f { fill: var(--c4, #5b3f9a); }
+  .g-c4t { fill: var(--c4-tint, #e3dbf1); }
+  .g-txt { font-family: 'Georgia', serif; font-size: 7.5px; fill: var(--ink-muted, #64748b); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="fig-head">
+    <div class="fig-title" data-edit="card">无人机群协同应急搜救 · <span class="accent">主客观组合赋权</span>流程</div>
+    <div class="fig-sub" data-edit="card">AHP 主观 × 熵权客观 → 组合权重</div>
+  </div>
+
+  <!-- ================= STAGE ================= -->
+  <div class="stage">
+
+    <!-- ---------- LEFT RAIL: AHP ---------- -->
+    <div class="rail">
+      <div class="rail-head">
+        <span class="rail-chip" data-edit="badge">主观赋权 · AHP</span>
+        <span class="rail-note">专家判断</span>
+      </div>
+
+      <!-- A1 判断矩阵 -->
+      <div class="card tint-c1" data-edit="card" style="flex:0 0 auto;">
+        <div class="card-k">
+          <span>构造判断矩阵 <i>B</i></span>
+          <span class="idx">A1</span>
+        </div>
+        <svg class="ill" data-edit="illustration" width="100%" height="44" viewBox="0 0 172 44" preserveAspectRatio="none">
+          <rect x="8" y="6" width="52" height="32" rx="2" class="g-c1t" stroke="none"/>
+          <g class="g-grid">
+            <line x1="21.3" y1="6" x2="21.3" y2="38"/>
+            <line x1="34.6" y1="6" x2="34.6" y2="38"/>
+            <line x1="47.9" y1="6" x2="47.9" y2="38"/>
+            <line x1="8" y1="16.6" x2="60" y2="16.6"/>
+            <line x1="8" y1="27.3" x2="60" y2="27.3"/>
+          </g>
+          <rect x="8" y="6" width="52" height="32" rx="2" class="g-c1"/>
+          <text x="14.7" y="14.5" class="g-txt" style="font-size:7.4px;fill:var(--c1-ink,#122d47)">1</text>
+          <text x="28" y="14.5" class="g-txt" style="font-size:7.4px;fill:var(--c1-ink,#122d47)">3</text>
+          <text x="41.3" y="14.5" class="g-txt" style="font-size:7.4px;fill:var(--c1-ink,#122d47)">5</text>
+          <text x="14.7" y="25" class="g-txt" style="font-size:7.4px;fill:var(--c1-ink,#122d47)">1/3</text>
+          <text x="28" y="25" class="g-txt" style="font-size:7.4px;fill:var(--c1-ink,#122d47)">1</text>
+          <text x="41.3" y="25" class="g-txt" style="font-size:7.4px;fill:var(--c1-ink,#122d47)">2</text>
+          <text x="14.7" y="35.4" class="g-txt" style="font-size:7.4px;fill:var(--c1-ink,#122d47)">1/5</text>
+          <text x="28" y="35.4" class="g-txt" style="font-size:7.4px;fill:var(--c1-ink,#122d47)">1/2</text>
+          <text x="41.3" y="35.4" class="g-txt" style="font-size:7.4px;fill:var(--c1-ink,#122d47)">1</text>
+          <g class="g-c1">
+            <path d="M68 22 h16" stroke-width="0.9"/>
+            <path d="M84 22 l-5 -2.6 v5.2 z" class="g-c1f"/>
+          </g>
+          <g class="g-c1">
+            <rect x="94" y="9" width="10" height="26" rx="1.5" class="g-c1t" stroke="none"/>
+            <path d="M94 35 C 100 26, 106 20, 114 15 C 120 11, 128 10, 136 9" class="g-c1"/>
+            <circle cx="136" cy="9" r="2" class="g-c1f"/>
+          </g>
+          <text x="96" y="41" class="g-txt" style="font-size:7px;">1–9 标度</text>
+        </svg>
+      </div>
+
+      <div class="spacer"></div>
+
+      <!-- A2 特征向量 -->
+      <div class="card tint-c1" data-edit="card" style="flex:0 0 auto;">
+        <div class="card-k">
+          <span>特征向量归一化</span>
+          <span class="idx">A2</span>
+        </div>
+        <div class="card-d">最大特征根 <i>λ</i><sub>max</sub> 对应向量 <b>归一化</b></div>
+        <div class="formula-chip" data-edit="formula"><i>w</i><sub>i</sub> = <i>v</i><sub>i</sub> / ∑<sub>j</sub> <i>v</i><sub>j</sub></div>
+      </div>
+
+      <div class="spacer"></div>
+
+      <!-- A3 一致性检验 -->
+      <div class="card tint-c1" data-edit="card" style="flex:0 0 auto;">
+        <div class="card-k">
+          <span>一致性检验</span>
+          <span class="idx">A3</span>
+        </div>
+        <div class="card-d">若 <b>CR &lt; 0.1</b> 通过；否则回退修正矩阵</div>
+        <svg class="ill" data-edit="illustration" width="100%" height="26" viewBox="0 0 172 26" preserveAspectRatio="none">
+          <line x1="6" y1="18" x2="60" y2="18" class="g-line" stroke-width="0.9"/>
+          <line x1="6" y1="18" x2="6" y2="6" class="g-line" stroke-width="0.9"/>
+          <line x1="6" y1="18" x2="60" y2="18" class="g-grid"/>
+          <rect x="20" y="13" width="8" height="5" class="g-c1t" stroke="none"/>
+          <rect x="34" y="10" width="8" height="8" class="g-c1t" stroke="none"/>
+          <rect x="48" y="7" width="8" height="11" class="g-c1t" stroke="none"/>
+          <path d="M60 18 L60 4" class="g-c1" stroke-dasharray="2 2"/>
+          <text x="64" y="8" class="g-txt" style="font-size:7px;fill:var(--c3,#a15c1f)">CR 阈值 0.1</text>
+          <path d="M120 20 C 132 20, 140 14, 150 10" class="g-c1"/>
+          <circle cx="150" cy="10" r="2.2" class="g-c1f"/>
+          <text x="112" y="24" class="g-txt" style="font-size:6.8px;">一致性收敛</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ---------- ARROW COL 1 ---------- -->
+    <div class="arrow-col" data-edit="illustration">
+      <svg width="22" height="150" viewBox="0 0 22 150">
+        <path d="M11 6 V130" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" fill="none"/>
+        <path d="M11 138 l-4 -8 h8 z" fill="var(--c1,#1e4e79)"/>
+        <circle cx="11" cy="8" r="2.2" fill="var(--c1,#1e4e79)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- MIDDLE: 熵权法 ---------- -->
+    <div class="rail">
+      <div class="rail-head">
+        <span class="rail-chip c2" data-edit="badge">客观赋权 · 熵权</span>
+        <span class="rail-note">数据驱动</span>
+      </div>
+
+      <!-- B1 指标矩阵标准化 -->
+      <div class="card tint-c2" data-edit="card" style="flex:0 0 auto;">
+        <div class="card-k c2">
+          <span>决策矩阵标准化</span>
+          <span class="idx">B1</span>
+        </div>
+        <div class="card-d"><i>m</i> 架无人机 × <i>n</i> 项搜救指标 <b>极差变换</b></div>
+        <svg class="ill" data-edit="illustration" width="100%" height="42" viewBox="0 0 172 42" preserveAspectRatio="none">
+          <g class="g-grid">
+            <rect x="8" y="6" width="12" height="30" class="g-c2t" stroke="none"/>
+            <rect x="24" y="6" width="12" height="30" class="g-c2t" stroke="none"/>
+            <rect x="40" y="6" width="12" height="30" class="g-c2t" stroke="none"/>
+          </g>
+          <rect x="8" y="6" width="44" height="30" rx="2" class="g-c2"/>
+          <g class="g-c2">
+            <path d="M60 21 h16" stroke-width="0.9"/>
+            <path d="M76 21 l-5 -2.6 v5.2 z" class="g-c2f"/>
+          </g>
+          <rect x="84" y="6" width="44" height="30" rx="2" class="g-c2t" stroke="none"/>
+          <g class="g-grid">
+            <line x1="98.6" y1="6" x2="98.6" y2="36"/>
+            <line x1="113.3" y1="6" x2="113.3" y2="36"/>
+            <line x1="84" y1="16" x2="128" y2="16"/>
+            <line x1="84" y1="26" x2="128" y2="26"/>
+          </g>
+          <rect x="84" y="6" width="44" height="30" rx="2" class="g-c2"/>
+          <text x="92" y="14" class="g-txt" style="font-size:6.8px;fill:var(--c2,#0f7c6c)">0.8</text>
+          <text x="106" y="14" class="g-txt" style="font-size:6.8px;fill:var(--c2,#0f7c6c)">0.4</text>
+          <text x="90" y="24" class="g-txt" style="font-size:6.8px;fill:var(--c2,#0f7c6c)">0.6</text>
+          <text x="104" y="24" class="g-txt" style="font-size:6.8px;fill:var(--c2,#0f7c6c)">0.9</text>
+          <text x="88" y="33" class="g-txt" style="font-size:6.8px;fill:var(--c2,#0f7c6c)">0.3</text>
+          <text x="102" y="33" class="g-txt" style="font-size:6.8px;fill:var(--c2,#0f7c6c)">0.5</text>
+        </svg>
+      </div>
+
+      <div class="spacer"></div>
+
+      <!-- B2 信息熵 -->
+      <div class="card tint-c2" data-edit="card" style="flex:0 0 auto;">
+        <div class="card-k c2">
+          <span>计算信息熵 <i>e</i><sub>j</sub></span>
+          <span class="idx">B2</span>
+        </div>
+        <div class="card-d">越分散则熵越小，<b>信息量越大</b></div>
+        <svg class="ill" data-edit="illustration" width="100%" height="28" viewBox="0 0 172 28" preserveAspectRatio="none">
+          <line x1="6" y1="22" x2="92" y2="22" class="g-line" stroke-width="0.9"/>
+          <path d="M8 22 C 24 22, 30 8, 46 8 C 62 8, 68 22, 86 22" class="g-c2" stroke-width="1.1"/>
+          <line x1="46" y1="22" x2="46" y2="10" class="g-grid" stroke-dasharray="2 2"/>
+          <text x="34" y="27" class="g-txt" style="font-size:6.6px;">信息量峰值</text>
+          <g class="g-c2">
+            <path d="M100 14 h14" stroke-width="0.9"/>
+            <path d="M114 14 l-4.5 -2.4 v4.8 z" class="g-c2f"/>
+          </g>
+          <text x="124" y="17" class="g-txt" style="font-size:7px;fill:var(--c2,#0f7c6c)">e<sub>j</sub> ∈ (0,1]</text>
+        </svg>
+      </div>
+
+      <div class="spacer"></div>
+
+      <!-- B3 熵权 -->
+      <div class="card tint-c2" data-edit="card" style="flex:0 0 auto;">
+        <div class="card-k c2">
+          <span>熵权计算</span>
+          <span class="idx">B3</span>
+        </div>
+        <div class="card-d">差异系数 <i>d</i><sub>j</sub> = 1 − <i>e</i><sub>j</sub>，归一化得客观权重</div>
+        <div class="formula-chip c2c" data-edit="formula"><i>w</i><sup>E</sup><sub>j</sub> = (1−<i>e</i><sub>j</sub>) / ∑<sub>k</sub>(1−<i>e</i><sub>k</sub>)</div>
+      </div>
+    </div>
+
+    <!-- ---------- ARROW COL 2 ---------- -->
+    <div class="arrow-col" data-edit="illustration">
+      <svg width="22" height="150" viewBox="0 0 22 150">
+        <path d="M11 6 V130" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" fill="none"/>
+        <path d="M11 138 l-4 -8 h8 z" fill="var(--c2,#0f7c6c)"/>
+        <circle cx="11" cy="8" r="2.2" fill="var(--c2,#0f7c6c)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- RIGHT RAIL: 组合权重 ---------- -->
+    <div class="rail">
+      <div class="rail-head">
+        <span class="rail-chip c3" data-edit="badge">组合赋权</span>
+        <span class="rail-note">主客观融合</span>
+      </div>
+
+      <!-- C1 组合公式 -->
+      <div class="merge-card" data-edit="card" style="flex:0 0 auto;">
+        <div class="merge-title" data-edit="card">组合权重向量 <i>w</i><sup>C</sup></div>
+        <div class="merge-eq" data-edit="formula">
+          <span class="up">w</span><sup>C</sup><sub>i</sub> = α·<i>w</i><sup>A</sup><sub>i</sub> + β·<i>w</i><sup>E</sup><sub>i</sub>
+        </div>
+        <div class="legend-row">
+          <i>α</i>&nbsp;+&nbsp;<i>β</i>&nbsp;=&nbsp;1&nbsp;,&nbsp;<i>α</i>,<i>β</i>&nbsp;∈&nbsp;[0,1]
+        </div>
+      </div>
+
+      <div class="spacer"></div>
+
+      <!-- C2 博弈论 / 距离函数 权重分配 -->
+      <div class="card tint-c4" data-edit="card" style="flex:0 0 auto;border-color:var(--c4,#5b3f9a);">
+        <div class="card-k c4">
+          <span>距离函数定 α、β</span>
+          <span class="idx">C2</span>
+        </div>
+        <div class="card-d">最小化两权重与理想解 <b>几何距离</b></div>
+        <svg class="ill" data-edit="illustration" width="100%" height="34" viewBox="0 0 172 34" preserveAspectRatio="none">
+          <line x1="8" y1="26" x2="90" y2="26" class="g-line" stroke-width="0.9"/>
+          <line x1="8" y1="26" x2="8" y2="6" class="g-line" stroke-width="0.9"/>
+          <path d="M14 22 C 30 20, 42 15, 58 11 C 68 9, 78 8, 86 8" class="g-c4" stroke-width="1.1"/>
+          <circle cx="58" cy="11" r="2.2" class="g-c4f"/>
+          <line x1="58" y1="11" x2="58" y2="26" class="g-grid" stroke-dasharray="2 2"/>
+          <text x="62" y="9" class="g-txt" style="font-size:6.6px;fill:var(--c4,#5b3f9a)">d<sub>min</sub></text>
+          <text x="38" y="32" class="g-txt" style="font-size:6.6px;">权重分配</text>
+          <g class="g-c4">
+            <path d="M98 14 h14" stroke-width="0.9"/>
+            <path d="M112 14 l-4.5 -2.4 v4.8 z" class="g-c4f"/>
+          </g>
+          <text x="122" y="17" class="g-txt" style="font-size:7px;fill:var(--c4,#5b3f9a)">α:β 客观确定</text>
+        </svg>
+      </div>
+
+      <div class="spacer"></div>
+
+      <!-- C3 验证 -->
+      <div class="card tint-c3" data-edit="card" style="flex:0 0 auto;border-color:var(--c3,#a15c1f);background:var(--c3-soft,#fdf5ec);">
+        <div class="card-k c3">
+          <span>敏感性验证</span>
+          <span class="idx">C3</span>
+        </div>
+        <div class="card-d">扰动 <i>α</i> ∈ [0.2,0.8]，排序 <b>一致性</b> 检验</div>
+        <svg class="ill" data-edit="illustration" width="100%" height="26" viewBox="0 0 172 26" preserveAspectRatio="none">
+          <line x1="6" y1="20" x2="168" y2="20" class="g-line" stroke-width="0.9"/>
+          <g class="g-c3">
+            <path d="M16 6 C 40 8, 58 12, 72 16 C 84 19, 96 20, 108 15 C 120 10, 134 7, 156 6" stroke-width="1.1"/>
+          </g>
+          <g class="g-c1">
+            <path d="M16 16 C 40 15, 58 14, 72 13 C 88 12, 104 13, 118 14 C 134 15, 148 16, 156 16" stroke-width="0.9" stroke-dasharray="3 2"/>
+          </g>
+          <circle cx="72" cy="16" r="1.8" class="g-c3f"/>
+          <circle cx="108" cy="15" r="1.8" class="g-c3f"/>
+          <text x="116" y="10" class="g-txt" style="font-size:6.5px;fill:var(--c3,#a15c1f)">组合</text>
+          <text x="120" y="19" class="g-txt" style="font-size:6.5px;fill:var(--c1,#1e4e79)">基准</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= BOTTOM FEEDBACK ROW ================= -->
+  <div class="feedback-row">
+    <div class="fb-line"></div>
+    <span class="fb-chip" data-edit="badge">↺ 反馈：矩阵修正 / 权重再平衡</span>
+    <div class="fb-line"></div>
+  </div>
+
+</div>
+</body>
+</html>

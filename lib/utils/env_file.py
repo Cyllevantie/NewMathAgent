@@ -127,3 +127,34 @@ def upsert_env_file(
     if restrict_permissions:
         restrict_secret_file_permissions(env_path)
     return env_path
+
+
+def remove_env_keys(
+    env_path: Path,
+    keys: set[str] | tuple[str, ...] | list[str],
+    *,
+    restrict_permissions: bool = True,
+) -> Path:
+    """Atomically remove specific key entries from a .env file while preserving comments and other keys."""
+    targets = {str(k).strip() for k in keys if str(k).strip()}
+    if not targets or not env_path.is_file():
+        return env_path
+    kept: list[str] = []
+    changed = False
+    for raw_line in env_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        stripped = raw_line.strip()
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            current_key = stripped.split("=", 1)[0].strip()
+            if current_key in targets:
+                changed = True
+                continue
+        kept.append(raw_line)
+    if not changed:
+        return env_path
+    raw = (("\n".join(kept).rstrip() + "\n") if kept else "").encode("utf-8")
+    if restrict_permissions:
+        restrict_secret_file_permissions(env_path)
+    atomic_write_bytes(env_path, raw, mode=0o600 if restrict_permissions and os.name != "nt" else None)
+    if restrict_permissions:
+        restrict_secret_file_permissions(env_path)
+    return env_path

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>U-Net 结构图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1266px;
+    height: 562px;
+    display: grid;
+    grid-template-columns: 175.45px 3.60px 98.17px 8.20px 17.19px 1.17px 6.99px 0.98px 20.05px 14.43px 19.77px 14.28px 6.72px 15.54px 10.46px 2.00px 10.58px 21.60px 23.26px 0.56px 18.48px 31.06px 19.57px 31.73px 22.26px 22.40px 1.00px 3.00px 10.15px 8.43px 22.32px 0.76px 44.19px 25.25px 27.40px 3.44px 13.06px 7.15px 30.67px 23.15px 22.97px 12.56px 15.46px 0.82px 22.17px 0.76px 28.19px 14.34px 15.08px 8.72px 14.64px 24.51px 7.98px 24.60px 8.17px 29.25px 4.78px 174.53px;
+    grid-template-rows: 27.00px 6.30px 16.70px 12.50px 5.50px 3.45px 18.55px 32.10px 110.50px 25.40px 18.05px 84.55px 25.20px 54.10px 21.10px 37.80px 19.53px 14.45px 29.22px;
+    background: #ffffff;
+    font-family: Arial, "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #4f4f4f);
+  }
+
+  
+  .bar { padding: 0; margin: 0; }
+  .bar.g { background: var(--c4, #6AA84F); }
+  .bar.y { background: var(--c5, #FFFF00); }
+
+  .b-in3 { grid-area: 7 / 2 / 12 / 3; }
+  .b-enc0g { grid-area: 2 / 4 / 10 / 5; }
+  .b-enc0y { grid-area: 2 / 7 / 10 / 9; }
+  .b-dec0y { grid-area: 2 / 50 / 10 / 51; }
+  .b-dec0g { grid-area: 2 / 51 / 10 / 52; }
+  .b-dec0g2 { grid-area: 2 / 53 / 10 / 54; }
+  .b-dec0g3 { grid-area: 2 / 55 / 10 / 56; }
+  .b-dec0g4 { grid-area: 2 / 57 / 10 / 58; }
+  .b-enc1g1 { grid-area: 11 / 6 / 13 / 8; }
+  .b-enc1g2 { grid-area: 11 / 10 / 13 / 11; }
+  .b-enc1y { grid-area: 11 / 12 / 13 / 13; }
+  .b-dec1y { grid-area: 11 / 43 / 13 / 44; }
+  .b-dec1g { grid-area: 11 / 44 / 13 / 46; }
+  .b-dec1g2 { grid-area: 11 / 48 / 13 / 49; }
+  .b-dec1g3 { grid-area: 11 / 51 / 13 / 52; }
+  .b-enc2g1 { grid-area: 14 / 12 / 15 / 13; }
+  .b-enc2g2 { grid-area: 14 / 15 / 15 / 18; }
+  .b-enc2y { grid-area: 14 / 19 / 15 / 21; }
+  .b-dec2y { grid-area: 14 / 36 / 15 / 39; }
+  .b-dec2g { grid-area: 14 / 39 / 15 / 40; }
+  .b-dec2g2 { grid-area: 14 / 41 / 15 / 42; }
+  .b-dec2g3 { grid-area: 14 / 45 / 15 / 47; }
+  .b-enc3g1 { grid-area: 16 / 19 / 17 / 20; }
+  .b-enc3g2 { grid-area: 16 / 22 / 17 / 23; }
+  .b-enc3y { grid-area: 16 / 24 / 17 / 25; }
+  .b-dec3y { grid-area: 16 / 30 / 17 / 33; }
+  .b-dec3g { grid-area: 16 / 33 / 17 / 34; }
+  .b-dec3g2 { grid-area: 16 / 35 / 17 / 37; }
+  .b-dec3g3 { grid-area: 16 / 39 / 17 / 40; }
+  .b-botg1 { grid-area: 18 / 24 / 19 / 25; }
+  .b-botg2 { grid-area: 18 / 26 / 19 / 31; }
+  .b-botg3 { grid-area: 18 / 32 / 19 / 34; }
+
+  
+  .lbl {
+    align-self: end;
+    white-space: nowrap;
+    font-size: 18.15px;
+    line-height: 1;
+    color: var(--ink-primary, #4f4f4f);
+    pointer-events: auto;
+  }
+  .lbl.lg { font-size: 18.3px; }
+  .lbl .slot { display: inline-block; line-height: 1; }
+
+  .l-16top { grid-area: 1 / 7 / 2 / 9; margin-bottom: -1.00px; justify-self: center; transform: translateX(-0.3px); }
+  .l-1632 { grid-area: 1 / 50 / 2 / 52; margin-bottom: -0.06px; justify-self: center; transform: translateX(-2.5px); }
+  .l-16a { grid-area: 1 / 53 / 2 / 54; margin-bottom: -0.06px; justify-self: center; transform: translateX(-0.2px); }
+  .l-16b { grid-area: 1 / 55 / 2 / 56; margin-bottom: -1.00px; justify-self: center; transform: translateX(1.15px); }
+  .l-one { grid-area: 1 / 57 / 2 / 58; margin-bottom: -1.00px; justify-self: center; transform: translateX(-0.4px); }
+  .l-3 { grid-area: 4 / 2 / 6 / 3; margin-bottom: -2.56px; justify-self: center; transform: translateX(-1.5px); }
+  .l-16left { grid-area: 4 / 3 / 6 / 4; margin-bottom: -4.06px; margin-left: 12.85px; justify-self: start; }
+  .l-32a { grid-area: 10 / 10 / 11 / 11; margin-bottom: 2.34px; justify-self: center; transform: translateX(-1.0px); }
+  .l-32b { grid-area: 10 / 12 / 11 / 13; margin-bottom: 1.34px; justify-self: center; transform: translateX(0.8px); }
+  .l-3264 { grid-area: 10 / 43 / 11 / 46; margin-bottom: 0.84px; justify-self: center; transform: translateX(-1.7px); }
+  .l-32d { grid-area: 10 / 48 / 11 / 49; margin-bottom: 0.84px; justify-self: center; transform: translateX(1.0px); }
+  .l-64a { grid-area: 13 / 15 / 14 / 18; margin-bottom: 5.14px; justify-self: center; transform: translateX(0.45px); }
+  .l-64b { grid-area: 13 / 19 / 14 / 21; margin-bottom: 5.04px; justify-self: center; transform: translateX(0.5px); }
+  .l-64128 { grid-area: 13 / 36 / 14 / 40; margin-bottom: 1.14px; justify-self: center; transform: translateX(-2.15px); }
+  .l-64d { grid-area: 13 / 41 / 14 / 42; margin-bottom: 0.64px; justify-self: center; transform: translateX(-1.45px); }
+  .l-128a { grid-area: 15 / 22 / 16 / 23; margin-bottom: 0.44px; justify-self: center; transform: translateX(0.5px); }
+  .l-128b { grid-area: 15 / 24 / 16 / 25; margin-bottom: 0.44px; justify-self: center; transform: translateX(0.5px); }
+  .l-128256 { grid-area: 15 / 30 / 16 / 34; margin-bottom: 0.44px; justify-self: center; }
+  .l-128d { grid-area: 15 / 35 / 16 / 37; margin-bottom: 0.44px; justify-self: center; transform: translateX(-1.0px); }
+  .l-256a { grid-area: 19 / 26 / 20 / 31; margin-bottom: 9.44px; justify-self: center; transform: translateX(2.4px); }
+  .l-256b { grid-area: 19 / 32 / 20 / 34; margin-bottom: 8.44px; justify-self: center; transform: translateX(1.1px); }
+  .l-lc3 { grid-area: 3 / 17 / 5 / 18; margin-bottom: 4.94px; margin-left: 0.80px; justify-self: start; }
+  .l-lc1 { grid-area: 3 / 27 / 5 / 28; margin-bottom: 4.74px; margin-left: 1.30px; justify-self: start; }
+  .l-ldo1 { grid-area: 3 / 38 / 5 / 39; margin-bottom: 2.14px; margin-left: 0.30px; justify-self: start; }
+  .l-lmp { grid-area: 5 / 16 / 8 / 17; margin-bottom: 5.94px; margin-left: 0.80px; justify-self: start; }
+  .l-lsk { grid-area: 5 / 28 / 8 / 29; margin-bottom: 2.94px; margin-left: 0.30px; justify-self: start; }
+  .l-ldo2 { grid-area: 5 / 38 / 8 / 39; margin-bottom: 2.94px; margin-left: 0.30px; justify-self: start; }
+  .l-lup { grid-area: 8 / 16 / 9 / 17; margin-bottom: 6.04px; margin-left: 0.00px; justify-self: start; }
+  .l-lbc { grid-area: 8 / 29 / 9 / 30; margin-bottom: 6.54px; margin-left: 0.30px; justify-self: start; }
+  .l-ldo3 { grid-area: 8 / 38 / 9 / 39; margin-bottom: 8.04px; margin-left: 0.30px; justify-self: start; }
+
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1266px;
+    height: 562px;
+    pointer-events: none;
+  }
+
+  /* semantic palette bindings */
+  .fig { background: var(--canvas-bg, #ffffff); }
+.bar.g { background: var(--c4, #6AA84F); }
+.bar.y { background: var(--c5, #FFFF00); }
+.lbl { color: var(--ink-primary, #4f4f4f); }
+.lbl.lg { color: var(--ink-muted, #64748b); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00193" data-source-fig="fig_00193" data-width="1266" data-height="562" data-category="flowchart">
+  <!-- 特征块（CSS Grid 轨道 + grid-area 落位） -->
+  <div class="bar g b-in3" aria-label="in3 特征块"></div>
+  <div class="bar g b-enc0g" aria-label="enc0g 特征块"></div>
+  <div class="bar y b-enc0y" aria-label="enc0y 特征块"></div>
+  <div class="bar y b-dec0y" aria-label="dec0y 特征块"></div>
+  <div class="bar g b-dec0g" aria-label="dec0g 特征块"></div>
+  <div class="bar g b-dec0g2" aria-label="dec0g2 特征块"></div>
+  <div class="bar g b-dec0g3" aria-label="dec0g3 特征块"></div>
+  <div class="bar g b-dec0g4" aria-label="dec0g4 特征块"></div>
+  <div class="bar g b-enc1g1" aria-label="enc1g1 特征块"></div>
+  <div class="bar g b-enc1g2" aria-label="enc1g2 特征块"></div>
+  <div class="bar y b-enc1y" aria-label="enc1y 特征块"></div>
+  <div class="bar y b-dec1y" aria-label="dec1y 特征块"></div>
+  <div class="bar g b-dec1g" aria-label="dec1g 特征块"></div>
+  <div class="bar g b-dec1g2" aria-label="dec1g2 特征块"></div>
+  <div class="bar g b-dec1g3" aria-label="dec1g3 特征块"></div>
+  <div class="bar g b-enc2g1" aria-label="enc2g1 特征块"></div>
+  <div class="bar g b-enc2g2" aria-label="enc2g2 特征块"></div>
+  <div class="bar y b-enc2y" aria-label="enc2y 特征块"></div>
+  <div class="bar y b-dec2y" aria-label="dec2y 特征块"></div>
+  <div class="bar g b-dec2g" aria-label="dec2g 特征块"></div>
+  <div class="bar g b-dec2g2" aria-label="dec2g2 特征块"></div>
+  <div class="bar g b-dec2g3" aria-label="dec2g3 特征块"></div>
+  <div class="bar g b-enc3g1" aria-label="enc3g1 特征块"></div>
+  <div class="bar g b-enc3g2" aria-label="enc3g2 特征块"></div>
+  <div class="bar y b-enc3y" aria-label="enc3y 特征块"></div>
+  <div class="bar y b-dec3y" aria-label="dec3y 特征块"></div>
+  <div class="bar g b-dec3g" aria-label="dec3g 特征块"></div>
+  <div class="bar g b-dec3g2" aria-label="dec3g2 特征块"></div>
+  <div class="bar g b-dec3g3" aria-label="dec3g3 特征块"></div>
+  <div class="bar g b-botg1" aria-label="botg1 特征块"></div>
+  <div class="bar g b-botg2" aria-label="botg2 特征块"></div>
+  <div class="bar g b-botg3" aria-label="botg3 特征块"></div>
+
+  <!-- 文字标注（data-slot + contenteditable） -->
+  <div class="lbl l-16top" data-slot="s01"><span class="slot" spellcheck="false">16</span></div>
+  <div class="lbl l-1632" data-slot="s02"><span class="slot" spellcheck="false">16+32</span></div>
+  <div class="lbl l-16a" data-slot="s03"><span class="slot" spellcheck="false">16</span></div>
+  <div class="lbl l-16b" data-slot="s04"><span class="slot" spellcheck="false">16</span></div>
+  <div class="lbl l-one" data-slot="s05"><span class="slot" spellcheck="false">1</span></div>
+  <div class="lbl l-3" data-slot="s06"><span class="slot" spellcheck="false">3</span></div>
+  <div class="lbl l-16left" data-slot="s07"><span class="slot" spellcheck="false">16</span></div>
+  <div class="lbl l-32a" data-slot="s08"><span class="slot" spellcheck="false">32</span></div>
+  <div class="lbl l-32b" data-slot="s09"><span class="slot" spellcheck="false">32</span></div>
+  <div class="lbl l-3264" data-slot="s10"><span class="slot" spellcheck="false">32+64</span></div>
+  <div class="lbl l-32d" data-slot="s11"><span class="slot" spellcheck="false">32</span></div>
+  <div class="lbl l-64a" data-slot="s12"><span class="slot" spellcheck="false">64</span></div>
+  <div class="lbl l-64b" data-slot="s13"><span class="slot" spellcheck="false">64</span></div>
+  <div class="lbl l-64128" data-slot="s14"><span class="slot" spellcheck="false">64+128</span></div>
+  <div class="lbl l-64d" data-slot="s15"><span class="slot" spellcheck="false">64</span></div>
+  <div class="lbl l-128a" data-slot="s16"><span class="slot" spellcheck="false">128</span></div>
+  <div class="lbl l-128b" data-slot="s17"><span class="slot" spellcheck="false">128</span></div>
+  <div class="lbl l-128256" data-slot="s18"><span class="slot" spellcheck="false">128+256</span></div>
+  <div class="lbl l-128d" data-slot="s19"><span class="slot" spellcheck="false">128</span></div>
+  <div class="lbl l-256a" data-slot="s20"><span class="slot" spellcheck="false">256</span></div>
+  <div class="lbl l-256b" data-slot="s21"><span class="slot" spellcheck="false">256</span></div>
+  <div class="lbl lg l-lc3" data-slot="s22"><span class="slot" spellcheck="false">Convolution 3x3</span></div>
+  <div class="lbl lg l-lc1" data-slot="s23"><span class="slot" spellcheck="false">Convolution 1x1</span></div>
+  <div class="lbl lg l-ldo1" data-slot="s24"><span class="slot" spellcheck="false">Dropout 0.1</span></div>
+  <div class="lbl lg l-lmp" data-slot="s25"><span class="slot" spellcheck="false">Max Pooling 2x2</span></div>
+  <div class="lbl lg l-lsk" data-slot="s26"><span class="slot" spellcheck="false">Skip connection</span></div>
+  <div class="lbl lg l-ldo2" data-slot="s27"><span class="slot" spellcheck="false">Dropout 0.2</span></div>
+  <div class="lbl lg l-lup" data-slot="s28"><span class="slot" spellcheck="false">Up Sampling 2x2</span></div>
+  <div class="lbl lg l-lbc" data-slot="s29"><span class="slot" spellcheck="false">Block copied</span></div>
+  <div class="lbl lg l-ldo3" data-slot="s30"><span class="slot" spellcheck="false">Dropout 0.3</span></div>
+
+  <!-- SVG 线层：坐标 = 原图像素坐标 -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1266 562" xmlns="http://www.w3.org/2000/svg">
+    <!-- 白框输入/输出特征图堆栈（左 4 张、右 4 张） -->
+    <g fill="var(--canvas-bg, #ffffff)" stroke="var(--c1, #8a8a8a)" stroke-width="1.8">
+      <rect x="11.26" y="102.25" width="112.00" height="112.35" />
+      <rect x="21.90" y="113.59" width="112.70" height="112.50" />
+      <rect x="33.24" y="124.26" width="112.00" height="112.20" />
+      <rect x="43.87" y="135.61" width="112.74" height="112.84" />
+      <rect x="1108.74" y="53.21" width="112.21" height="112.94" />
+      <rect x="1119.33" y="64.65" width="112.75" height="112.84" />
+      <rect x="1130.70" y="75.23" width="112.55" height="112.92" />
+      <rect x="1141.31" y="86.66" width="112.73" height="112.84" />
+    </g>
+    <!-- 图例框 -->
+    <rect x="387.0" y="33.35" width="501.45" height="88.65" rx="2" fill="none" stroke="var(--c1, #666666)" stroke-width="2"/>
+    <!-- 特征块描边（中心线 = 原图实测，1.25px #595959） -->
+    <g fill="none" stroke="var(--c1, #595959)" stroke-width="1.25">
+      <rect x="175.45" y="71.45" width="3.70" height="204.60" />
+      <rect x="277.22" y="27.00" width="8.20" height="205.60" />
+      <rect x="303.78" y="27.00" width="7.97" height="205.60" />
+      <rect x="968.82" y="27.00" width="8.73" height="205.60" />
+      <rect x="977.55" y="27.00" width="14.63" height="205.60" />
+      <rect x="1016.69" y="27.00" width="7.98" height="205.60" />
+      <rect x="1049.27" y="27.00" width="8.17" height="205.60" />
+      <rect x="1086.69" y="27.00" width="4.78" height="205.60" />
+      <rect x="302.61" y="258.00" width="8.16" height="102.60" />
+      <rect x="331.80" y="258.00" width="14.43" height="102.60" />
+      <rect x="366.15" y="258.00" width="14.10" height="102.60" />
+      <rect x="872.00" y="258.00" width="15.46" height="102.60" />
+      <rect x="887.46" y="258.00" width="22.99" height="102.60" />
+      <rect x="939.40" y="258.00" width="14.34" height="102.60" />
+      <rect x="977.54" y="258.00" width="14.64" height="102.60" />
+      <rect x="365.84" y="385.80" width="14.48" height="54.10" />
+      <rect x="402.54" y="385.80" width="23.04" height="54.10" />
+      <rect x="446.98" y="385.80" width="24.02" height="54.10" />
+      <rect x="759.00" y="385.80" width="23.69" height="54.10" />
+      <rect x="782.69" y="385.80" width="30.63" height="54.10" />
+      <rect x="836.47" y="385.80" width="22.97" height="54.10" />
+      <rect x="888.35" y="385.80" width="22.86" height="54.10" />
+      <rect x="447.37" y="461.00" width="23.07" height="37.80" />
+      <rect x="489.48" y="461.00" width="31.06" height="37.80" />
+      <rect x="540.00" y="461.00" width="32.00" height="37.80" />
+      <rect x="630.65" y="461.00" width="31.51" height="37.80" />
+      <rect x="662.16" y="461.00" width="44.19" height="37.80" />
+      <rect x="731.60" y="461.00" width="30.84" height="37.80" />
+      <rect x="782.54" y="461.00" width="30.78" height="37.80" />
+      <rect x="540.21" y="518.33" width="31.46" height="14.45" />
+      <rect x="594.10" y="518.33" width="44.98" height="14.45" />
+      <rect x="661.40" y="518.33" width="44.95" height="14.45" />
+    </g>
+    <!-- Dropout 小方块（紫 0.1 / 蓝 0.2 / 绿 0.3） -->
+    <g stroke="var(--c1, #595959)" stroke-width="1.4">
+      <rect x="752.30" y="45.00" width="10.4" height="10.4" fill="var(--c2, #9900FF)"/>
+      <rect x="752.30" y="71.80" width="10.4" height="10.4" fill="var(--c3, #3D85C6)"/>
+      <rect x="752.30" y="98.30" width="10.4" height="10.4" fill="var(--c4, #00FF00)"/>
+      <rect x="289.30" y="220.30" width="10.4" height="10.4" fill="var(--c2, #9900FF)"/>
+      <rect x="1066.80" y="220.30" width="10.4" height="10.4" fill="var(--c2, #9900FF)"/>
+      <rect x="350.80" y="349.30" width="10.4" height="10.4" fill="var(--c2, #9900FF)"/>
+      <rect x="960.30" y="349.30" width="10.4" height="10.4" fill="var(--c2, #9900FF)"/>
+      <rect x="430.80" y="425.30" width="10.4" height="10.4" fill="var(--c3, #3D85C6)"/>
+      <rect x="869.30" y="425.30" width="10.4" height="10.4" fill="var(--c3, #3D85C6)"/>
+      <rect x="523.80" y="487.30" width="10.4" height="10.4" fill="var(--c3, #3D85C6)"/>
+      <rect x="765.30" y="487.30" width="10.4" height="10.4" fill="var(--c3, #3D85C6)"/>
+      <rect x="645.00" y="537.30" width="10.4" height="10.4" fill="var(--c4, #00FF00)"/>
+    </g>
+    <!-- Block copied 图例黄色方块 -->
+    <rect x="598.8" y="97.8" width="14.8" height="17.4" fill="var(--c5, #FFFF00)" stroke="var(--c1, #595959)" stroke-width="1.4"/>
+    <!-- Convolution 3x3（橙）与 Convolution 1x1（绿）箭头图标 -->
+    <g stroke="var(--c1, #595959)" stroke-width="1.1" stroke-linejoin="round">
+      <polygon points="288.05,124.55 297.40,124.55 303.95,130.25 297.40,135.95 288.05,135.95 292.70,130.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="997.75,124.55 1007.10,124.55 1013.65,130.25 1007.10,135.95 997.75,135.95 1002.40,130.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="1029.75,124.55 1039.10,124.55 1045.65,130.25 1039.10,135.95 1029.75,135.95 1034.40,130.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="182.55,168.55 191.90,168.55 198.45,174.25 191.90,179.95 182.55,179.95 187.20,174.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="313.55,303.55 322.90,303.55 329.45,309.25 322.90,314.95 313.55,314.95 318.20,309.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="348.55,303.55 357.90,303.55 364.45,309.25 357.90,314.95 348.55,314.95 353.20,309.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="919.55,303.55 928.90,303.55 935.45,309.25 928.90,314.95 919.55,314.95 924.20,309.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="958.55,303.55 967.90,303.55 974.45,309.25 967.90,314.95 958.55,314.95 963.20,309.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="383.55,407.55 392.90,407.55 399.45,413.25 392.90,418.95 383.55,418.95 388.20,413.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="428.55,407.55 437.90,407.55 444.45,413.25 437.90,418.95 428.55,418.95 433.20,413.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="866.55,404.55 875.90,404.55 882.45,410.25 875.90,415.95 866.55,415.95 871.20,410.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="816.55,407.55 825.90,407.55 832.45,413.25 825.90,418.95 816.55,418.95 821.20,413.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="473.55,474.55 482.90,474.55 489.45,480.25 482.90,485.95 473.55,485.95 478.20,480.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="525.05,474.55 534.40,474.55 540.95,480.25 534.40,485.95 525.05,485.95 529.70,480.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="711.55,474.55 720.90,474.55 727.45,480.25 720.90,485.95 711.55,485.95 716.20,480.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="765.55,474.55 774.90,474.55 781.45,480.25 774.90,485.95 765.55,485.95 770.20,480.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="575.55,520.55 584.90,520.55 591.45,526.25 584.90,531.95 575.55,531.95 580.20,526.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="642.55,520.55 651.90,520.55 658.45,526.25 651.90,531.95 642.55,531.95 647.20,526.25" fill="var(--c1, #DE541E)"/>
+      <polygon points="397.55,41.75 406.90,41.75 413.45,47.45 406.90,53.15 397.55,53.15 402.20,47.45" fill="var(--c1, #DE541E)"/>
+      <polygon points="595.55,41.75 604.90,41.75 611.45,47.45 604.90,53.15 595.55,53.15 600.20,47.45" fill="var(--c4, #93C47D)"/>
+      <polygon points="1065.05,124.55 1074.40,124.55 1080.95,130.25 1074.40,135.95 1065.05,135.95 1069.70,130.25" fill="var(--c4, #93C47D)"/>
+    </g>
+    <!-- Max Pooling（黄色下箭头）与 Up Sampling（黄色上箭头） -->
+    <g fill="var(--c1, #F1C232)" stroke="var(--c1, #595959)" stroke-width="1.1" stroke-linejoin="round">
+      <polygon points="400.00,68.10 402.50,67.50 405.80,72.70 409.10,67.50 411.60,68.10 412.10,75.70 406.00,83.20 399.90,75.70"/>
+      <polygon points="303.00,238.80 305.50,238.20 308.80,243.40 312.10,238.20 314.60,238.80 315.10,246.40 309.00,253.90 302.90,246.40"/>
+      <polygon points="367.10,365.90 369.60,365.30 372.90,370.50 376.20,365.30 378.70,365.90 379.20,373.50 373.10,381.00 367.00,373.50"/>
+      <polygon points="452.60,442.90 455.10,442.30 458.40,447.50 461.70,442.30 464.20,442.90 464.70,450.50 458.60,458.00 452.50,450.50"/>
+      <polygon points="549.00,500.90 551.50,500.30 554.80,505.50 558.10,500.30 560.60,500.90 561.10,508.50 555.00,516.00 548.90,508.50"/>
+      <polygon points="406.50,96.10 412.70,101.90 412.30,107.80 409.50,112.10 406.50,107.50 403.30,112.10 400.10,107.80 399.90,101.90"/>
+      <polygon points="985.80,237.60 992.00,243.40 991.60,249.30 988.80,253.60 985.80,249.00 982.60,253.60 979.40,249.30 979.20,243.40"/>
+      <polygon points="900.50,365.00 906.70,370.80 906.30,376.70 903.50,381.00 900.50,376.40 897.30,381.00 894.10,376.70 893.90,370.80"/>
+      <polygon points="798.60,442.00 804.80,447.80 804.40,453.70 801.60,458.00 798.60,453.40 795.40,458.00 792.20,453.70 792.00,447.80"/>
+      <polygon points="676.80,500.60 683.00,506.40 682.60,512.30 679.80,516.60 676.80,512.00 673.60,516.60 670.40,512.30 670.20,506.40"/>
+    </g>
+    <!-- Skip connection 深红连线与箭头 -->
+    <g stroke="var(--c1-ink, #990000)" fill="none" stroke-linecap="butt">
+      <path d="M334 130.6 H941" stroke-width="2.7"/>
+      <path d="M466.5 310.8 L842.5 307.5" stroke-width="2.7"/>
+      <path d="M483.5 410.2 L738 410.9" stroke-width="2.7"/>
+      <path d="M579.5 480.4 H614.5" stroke-width="2.8"/>
+      <path d="M569.5 77.8 H602" stroke-width="2.7"/>
+    </g>
+    <g fill="var(--c1-ink, #990000)" stroke="none">
+      <polygon points="950.4,130.6 938.0,125.0 938.0,136.2"/>
+      <polygon points="853.2,307.2 843.6,302.6 843.6,311.8"/>
+      <polygon points="746.4,411.0 736.0,406.6 736.0,415.4"/>
+      <polygon points="622.0,480.4 613.0,475.8 613.0,485.0"/>
+      <polygon points="610.9,77.8 601.8,73.2 601.8,82.4"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

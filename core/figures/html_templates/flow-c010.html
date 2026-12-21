@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>零件—半成品—成品检测与返修流程</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  * { box-sizing: border-box; }
+  .fig {
+    position: relative;
+    width: 1106px;
+    height: 763px;
+    display: grid;
+    grid-template-columns: 10px 375px 63px 298px 350px 10px;
+    grid-template-rows: 169px 427px 167px;
+    background: #ffffff;
+    font-family: "Microsoft YaHei", "SimHei", "DengXian", sans-serif;
+    color: var(--ink-primary, #1f2e32);
+    overflow: hidden;
+  }
+  .bands {
+    position: absolute;
+    left: 11px; top: 11px;
+    width: 1084px; height: 742px;
+    background: linear-gradient(90deg,
+      var(--c2-soft, #F3F8FB) 0px, var(--c2-soft, #F3F8FB) 370px,
+      var(--c1-soft, #DEF2F0) 377px, var(--c1-soft, #DEF2F0) 728px,
+      var(--c1-tint, #C8E6E6) 736px, var(--c1-tint, #C8E6E6) 100%);
+    filter: blur(2.4px);
+    z-index: 0;
+  }
+
+  /* ---------- Left zone: parts ---------- */
+  .g-left {
+    grid-area: 1 / 1 / 4 / 3;
+    position: relative; z-index: 2;
+    width: 385px; height: 763px;
+    display: grid;
+    grid-template-columns: 48px 36px 26px 55px 60px 47px 40px 45px 28px;
+    grid-template-rows: 63px 70px 30px 15px 18px 14px 24px 100px 66px 170px 72px 121px;
+    align-items: start;
+  }
+  .part-name {
+    font-size: 17.5px; font-weight: 700; line-height: 1;
+    color: var(--c1-ink, #1d2b2f); white-space: nowrap;
+  }
+  .sm-lbl {
+    font-size: 14.5px; font-weight: 700; line-height: 1.15;
+    color: var(--c1-ink, #525b60); white-space: nowrap;
+  }
+  .branch-lbl {
+    font-size: 12.5px; font-weight: 600; line-height: 1.15;
+    color: var(--ink-muted, #666b6d); white-space: nowrap; letter-spacing: 0.3px;
+  }
+  .branch-lbl.hege { font-size: 14px; letter-spacing: 0.8px; }
+  .branch-lbl.zhuang { font-size: 12px; letter-spacing: 0.2px; }
+
+  .pn1 { grid-area: 2 / 4 / 3 / 5; align-self: center; margin-left: -1px; transform: translateY(15.5px); }
+  .pn2 { grid-area: 6 / 4 / 8 / 5; align-self: center; margin-left: 0; transform: translateY(2px); }
+  .pn8 { grid-area: 11 / 4 / 12 / 5; align-self: center; margin-left: -6px; transform: translateY(15px); }
+
+  /* part 1 */
+  .p1-jiance { grid-area: 2 / 5 / 3 / 6; margin-top: 17px; justify-self: start; margin-left: 18px; }
+  .p1-hege   { grid-area: 2 / 6 / 3 / 7; margin-top: 9px;  justify-self: start; margin-left: 11px; }
+  .p1-zhuang { grid-area: 2 / 7 / 3 / 8; margin-top: 0px;  justify-self: start; margin-left: 11px; }
+  .p1-buhege { grid-area: 2 / 6 / 3 / 8; margin-top: 36px; justify-self: start; margin-left: 21px; }
+  .p1-bujian { grid-area: 3 / 5 / 4 / 6; margin-top: 5px;  justify-self: start; margin-left: 13px; font-size: 13.5px; }
+  .p1-zhuangb{ grid-area: 3 / 7 / 4 / 8; margin-top: 4px;  justify-self: start; margin-left: 14px; }
+
+  /* part 2 */
+  .p2-zhuang { grid-area: 4 / 7 / 5 / 8; align-self: center; justify-self: start; margin-left: 13px; margin-top: -1px; }
+  .p2-hege   { grid-area: 5 / 6 / 6 / 7; margin-top: -7px; justify-self: start; margin-left: 20px; }
+  .p2-jiance { grid-area: 5 / 5 / 6 / 6; margin-top: 5px;  justify-self: start; margin-left: 18px; }
+  .p2-buhege { grid-area: 6 / 6 / 7 / 8; margin-top: 6px;  justify-self: start; margin-left: 20px; }
+  .p2-bujian { grid-area: 8 / 5 / 9 / 6; margin-top: 4px;  justify-self: start; margin-left: 13px; font-size: 13.5px; }
+  .p2-zhuangb{ grid-area: 8 / 7 / 9 / 8; margin-top: 5px;  justify-self: start; margin-left: 13px; }
+
+  /* part 8 */
+  .p8-zhuang { grid-area: 11 / 7 / 12 / 8; margin-top: 1px;  justify-self: start; margin-left: 8px; }
+  .p8-hege   { grid-area: 11 / 6 / 12 / 7; margin-top: 5px;  justify-self: start; margin-left: 7px; }
+  .p8-jiance { grid-area: 11 / 5 / 12 / 6; margin-top: 18px; justify-self: start; margin-left: 18px; }
+  .p8-buhege { grid-area: 11 / 6 / 12 / 8; margin-top: 35px; justify-self: start; margin-left: 17px; }
+  .p8-bujian { grid-area: 12 / 5 / 13 / 6; margin-top: 0px;  justify-self: start; margin-left: 13px; font-size: 13.5px; }
+  .p8-zhuangb{ grid-area: 12 / 7 / 13 / 8; margin-top: 1px;  justify-self: start; margin-left: 10px; }
+
+  /* ---------- Semi-finished product tall box ---------- */
+  .semi-box {
+    grid-area: 2 / 3 / 3 / 4;
+    position: relative; z-index: 2;
+    width: 63px; height: 427px;
+    border: 3px solid var(--c2, #3F4D76);
+    border-radius: 2px;
+    background: transparent;
+    display: grid;
+    grid-template-rows: 97px 222px 102px;
+    justify-items: center;
+  }
+  .semi-stack { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+  .semi-stack .slot { display: block; text-align: center; }
+  .semi-name { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.1; color: var(--c2-ink, #1c2b2e); letter-spacing: 0; white-space: nowrap; }
+  .semi-num  { display: block; font-size: 17px; font-weight: 700; color: var(--c2-ink, #1c2b2e); margin-top: 4px; line-height: 1; }
+  .semi1 { grid-row: 1 / 2; align-self: center; }
+  .semi2 { grid-row: 2 / 3; align-self: center; }
+  .semi3 { grid-row: 3 / 4; align-self: center; transform: translateY(21px); }
+
+  /* ---------- Middle zone: three semi inspection units + bottom box ---------- */
+  .g-mid {
+    grid-area: 1 / 4 / 4 / 5;
+    position: relative; z-index: 2;
+    width: 298px; height: 763px;
+    display: grid;
+    grid-template-columns: 74px 121px 103px;
+    grid-template-rows: 152px 160px 184px 150px 98px 19px;
+  }
+  .unit {
+    grid-column: 1 / 4;
+    align-self: start;
+    width: 298px; height: 102px;
+    display: grid;
+    grid-template-columns: 7px 14px 56px 13px 60px 50px 50px 48px;
+    grid-template-rows: 6px 13px 10px 14px 13px 9px 13px 8px 16px;
+    align-items: start;
+  }
+  .u1 { grid-row: 2 / 3; }
+  .u2 { grid-row: 3 / 4; }
+  .u3 { grid-row: 4 / 5; }
+  .u-jiance { grid-area: 3 / 3 / 4 / 4; align-self: center; justify-self: start; margin-left: 13px; transform: translateY(5px); }
+  .u-hege   { grid-area: 2 / 5 / 3 / 6; align-self: center; justify-self: start; margin-left: 6px; transform: translateY(5px); }
+  .u-buhege { grid-area: 5 / 5 / 6 / 6; align-self: center; justify-self: start; margin-left: 0px; transform: translateY(-1px); }
+  .u-chaijie{ grid-area: 4 / 6 / 5 / 7; align-self: center; justify-self: start; margin-left: 1px; transform: translateY(2px); }
+  .u-buchai { grid-area: 7 / 6 / 8 / 7; align-self: center; justify-self: start; margin-left: 0px; }
+  .u-bujian { grid-area: 9 / 3 / 10 / 4; align-self: center; justify-self: start; margin-left: 6px; }
+  .u2 .u-jiance, .u3 .u-jiance { margin-left: 10px; }
+  .u3 .u-chaijie { margin-left: -4px; }
+  .u3 .u-buchai { transform: translateY(-2px); }
+
+  .bot-box {
+    grid-area: 5 / 2 / 6 / 3;
+    width: 121px; height: 98px;
+    border: 3px solid var(--c2, #3F4D76);
+    border-radius: 3px;
+    background: transparent;
+    display: flex; flex-direction: column; justify-content: center;
+    padding-left: 3px;
+    font-family: "SimSun", "Songti SC", "STSong", serif;
+    font-size: 21px; font-weight: 700; line-height: 26.5px;
+    letter-spacing: 0.4px; color: var(--c1-ink, #2c4043);
+    white-space: nowrap;
+    padding-top: 10px;
+  }
+  .bot-box .ln, .top-box .ln { display: block; }
+
+  /* ---------- 成品 label ---------- */
+  .fin-label {
+    grid-area: 2 / 4 / 3 / 6;
+    position: relative; z-index: 2;
+    justify-self: start; align-self: start;
+    margin-left: 289px; margin-top: 183px;
+    font-size: 24.5px; font-weight: 700; line-height: 1;
+    color: var(--c3-ink, #1d2c30); white-space: nowrap; letter-spacing: 0.5px;
+  }
+
+  /* ---------- Right zone ---------- */
+  .g-right {
+    grid-area: 1 / 5 / 4 / 6;
+    position: relative; z-index: 2;
+    width: 350px; height: 763px;
+    display: grid;
+    grid-template-columns: 58px 24px 34px 46px 48px 10px 42px 78px 10px;
+    grid-template-rows: 143px 98px 64px 18px 16px 23px 29px 23px 186px 34px 54px 32px 28px 15px;
+    align-items: start;
+  }
+  .top-box {
+    grid-area: 2 / 7 / 3 / 9;
+    width: 120px; height: 98px;
+    border: 3px solid var(--c2, #3F4D76);
+    border-radius: 3px;
+    background: transparent;
+    display: flex; flex-direction: column; justify-content: center;
+    padding-left: 4px; padding-top: 10px;
+    font-family: "SimSun", "Songti SC", "STSong", serif;
+    font-size: 21px; font-weight: 700; line-height: 26.5px;
+    letter-spacing: 0.4px; color: var(--c1-ink, #2c4043);
+    white-space: nowrap;
+  }
+  .fin-sM-lbl { font-size: 14.5px; font-weight: 700; line-height: 1.15; color: var(--c3-ink, #525b60); white-space: nowrap; }
+  .fin-b-lbl  { font-size: 12.5px; font-weight: 600; line-height: 1.15; color: var(--ink-muted, #666b6d); white-space: nowrap; }
+  .user-lbl   { font-size: 16px; font-weight: 700; line-height: 1.15; color: var(--c1-ink, #3C575C); white-space: nowrap; }
+
+  .fin-jiance  { grid-area: 5 / 3 / 6 / 4; align-self: center; justify-self: start; margin-left: 4px; transform: translateY(-1px); }
+  .fin-hege    { grid-area: 4 / 5 / 5 / 6; align-self: center; justify-self: start; margin-left: 0px; transform: translateY(3px); }
+  .fin-buhege  { grid-area: 6 / 5 / 7 / 6; align-self: center; justify-self: start; margin-left: -8px; transform: translateY(5px); }
+  .fin-chaijie { grid-area: 5 / 7 / 6 / 8; align-self: center; justify-self: start; margin-left: -7px; transform: translateY(10px); }
+  .fin-buchai  { grid-area: 7 / 7 / 8 / 8; align-self: center; justify-self: start; margin-left: -9px; }
+  .fin-bujian  { grid-area: 8 / 3 / 9 / 4; align-self: center; justify-self: start; margin-left: -2px; transform: translateY(-4px); }
+
+  .user-hege  { grid-area: 10 / 5 / 11 / 6; align-self: center; justify-self: start; margin-left: 30px; transform: translateY(1px); }
+  .user-name  { grid-area: 11 / 8 / 12 / 9; align-self: center; justify-self: start; margin-left: -8px; transform: translateY(3px);
+                font-size: 28px; font-weight: 700; line-height: 1; color: var(--c4-ink, #1d2c30); white-space: nowrap; letter-spacing: 1px; }
+  .user-buhege{ grid-area: 12 / 5 / 13 / 6; align-self: center; justify-self: start; margin-left: 9px; transform: translateY(3.5px); }
+  .user-return{ grid-area: 13 / 5 / 14 / 6; align-self: center; justify-self: start; margin-left: -16px; transform: translateY(-3px);
+                font-size: 19.5px; font-weight: 700; line-height: 1.15; color: var(--c1-ink, #3C575C); white-space: nowrap; letter-spacing: 0.6px; }
+
+  .slot { outline: none; }
+  .wires { position: absolute; left: 0; top: 0; width: 1106px; height: 763px; z-index: 1; pointer-events: none; }
+
+  /* semantic palette bindings */
+  .g-left .part-name { color: var(--c1-ink, #1d2b2f); }
+.g-left .sm-lbl { color: var(--c1-ink, #525b60); }
+.g-left .branch-lbl { color: var(--ink-muted, #666b6d); }
+.semi-box { border-color: var(--c2, #3F4D76); background: var(--c2-soft, #F3F8FB); }
+.semi-name, .semi-num { color: var(--c2-ink, #1c2b2e); }
+.g-mid .sm-lbl { color: var(--c2-ink, #525b60); }
+.g-mid .branch-lbl { color: var(--ink-muted, #666b6d); }
+.bot-box { border-color: var(--c2, #3F4D76); background: var(--c2-soft, #F3F8FB); color: var(--c2-ink, #2c4043); }
+.fin-label { color: var(--c3-ink, #1d2c30); }
+.g-right .fin-sM-lbl { color: var(--c3-ink, #525b60); }
+.g-right .fin-b-lbl { color: var(--ink-muted, #666b6d); }
+.top-box { border-color: var(--c3, #3F4D76); background: var(--c3-soft, #F3F8FB); color: var(--c3-ink, #2c4043); }
+.user-lbl, .user-return { color: var(--c4-ink, #3C575C); }
+.user-name { color: var(--c4-ink, #1d2c30); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00037" data-source-fig="fig_00037" data-width="1106" data-height="763" data-category="flowchart">
+  <div class="bands" aria-hidden="true"></div>
+
+  <!-- ===== Left zone: parts ===== -->
+  <div class="g-left">
+    <div class="part-name pn1" data-slot="s01"><span class="slot" spellcheck="false">零件1</span></div>
+    <div class="sm-lbl p1-jiance" data-slot="s02"><span class="slot" spellcheck="false">检测</span></div>
+    <div class="branch-lbl hege p1-hege" data-slot="s03"><span class="slot" spellcheck="false">合格</span></div>
+    <div class="branch-lbl zhuang p1-zhuang" data-slot="s04"><span class="slot" spellcheck="false">装配</span></div>
+    <div class="branch-lbl hege p1-buhege" data-slot="s05"><span class="slot" spellcheck="false">不合格</span></div>
+    <div class="sm-lbl p1-bujian" data-slot="s06"><span class="slot" spellcheck="false">不检测</span></div>
+    <div class="branch-lbl zhuang p1-zhuangb" data-slot="s07"><span class="slot" spellcheck="false">装配</span></div>
+
+    <div class="part-name pn2" data-slot="s08"><span class="slot" spellcheck="false">零件2</span></div>
+    <div class="sm-lbl p2-jiance" data-slot="s09"><span class="slot" spellcheck="false">检测</span></div>
+    <div class="branch-lbl hege p2-hege" data-slot="s10"><span class="slot" spellcheck="false">合格</span></div>
+    <div class="branch-lbl zhuang p2-zhuang" data-slot="s11"><span class="slot" spellcheck="false">装配</span></div>
+    <div class="branch-lbl hege p2-buhege" data-slot="s12"><span class="slot" spellcheck="false">不合格</span></div>
+    <div class="sm-lbl p2-bujian" data-slot="s13"><span class="slot" spellcheck="false">不检测</span></div>
+    <div class="branch-lbl zhuang p2-zhuangb" data-slot="s14"><span class="slot" spellcheck="false">装配</span></div>
+
+    <div class="part-name pn8" data-slot="s15"><span class="slot" spellcheck="false">零件8</span></div>
+    <div class="sm-lbl p8-jiance" data-slot="s16"><span class="slot" spellcheck="false">检测</span></div>
+    <div class="branch-lbl hege p8-hege" data-slot="s17"><span class="slot" spellcheck="false">合格</span></div>
+    <div class="branch-lbl zhuang p8-zhuang" data-slot="s18"><span class="slot" spellcheck="false">装配</span></div>
+    <div class="branch-lbl hege p8-buhege" data-slot="s19"><span class="slot" spellcheck="false">不合格</span></div>
+    <div class="sm-lbl p8-bujian" data-slot="s20"><span class="slot" spellcheck="false">不检测</span></div>
+    <div class="branch-lbl zhuang p8-zhuangb" data-slot="s21"><span class="slot" spellcheck="false">装配</span></div>
+  </div>
+
+  <!-- ===== Semi-finished product tall box ===== -->
+  <div class="semi-box">
+    <div class="semi-stack semi1" data-slot="s22"><span class="slot" spellcheck="false"><span class="semi-name">半成品</span><span class="semi-num">1</span></span></div>
+    <div class="semi-stack semi2" data-slot="s23"><span class="slot" spellcheck="false"><span class="semi-name">半成品</span><span class="semi-num">2</span></span></div>
+    <div class="semi-stack semi3" data-slot="s24"><span class="slot" spellcheck="false"><span class="semi-name">半成品</span><span class="semi-num">3</span></span></div>
+  </div>
+
+  <!-- ===== Middle zone: semi inspection units + bottom box ===== -->
+  <div class="g-mid">
+    <div class="unit u1">
+      <div class="sm-lbl u-jiance" data-slot="s25"><span class="slot" spellcheck="false">检测</span></div>
+      <div class="branch-lbl hege u-hege" data-slot="s26"><span class="slot" spellcheck="false">合格</span></div>
+      <div class="branch-lbl hege u-buhege" data-slot="s27"><span class="slot" spellcheck="false">不合格</span></div>
+      <div class="branch-lbl u-chaijie" data-slot="s28"><span class="slot" spellcheck="false">拆解</span></div>
+      <div class="branch-lbl u-buchai" data-slot="s29"><span class="slot" spellcheck="false">不拆解</span></div>
+      <div class="sm-lbl u-bujian" data-slot="s30"><span class="slot" spellcheck="false">不检测</span></div>
+    </div>
+    <div class="unit u2">
+      <div class="sm-lbl u-jiance" data-slot="s31"><span class="slot" spellcheck="false">检测</span></div>
+      <div class="branch-lbl hege u-hege" data-slot="s32"><span class="slot" spellcheck="false">合格</span></div>
+      <div class="branch-lbl hege u-buhege" data-slot="s33"><span class="slot" spellcheck="false">不合格</span></div>
+      <div class="branch-lbl u-chaijie" data-slot="s34"><span class="slot" spellcheck="false">拆解</span></div>
+      <div class="branch-lbl u-buchai" data-slot="s35"><span class="slot" spellcheck="false">不拆解</span></div>
+      <div class="sm-lbl u-bujian" data-slot="s36"><span class="slot" spellcheck="false">不检测</span></div>
+    </div>
+    <div class="unit u3">
+      <div class="sm-lbl u-jiance" data-slot="s37"><span class="slot" spellcheck="false">检测</span></div>
+      <div class="branch-lbl hege u-hege" data-slot="s38"><span class="slot" spellcheck="false">合格</span></div>
+      <div class="branch-lbl hege u-buhege" data-slot="s39"><span class="slot" spellcheck="false">不合格</span></div>
+      <div class="branch-lbl u-chaijie" data-slot="s40"><span class="slot" spellcheck="false">拆解</span></div>
+      <div class="branch-lbl u-buchai" data-slot="s41"><span class="slot" spellcheck="false">不拆解</span></div>
+      <div class="sm-lbl u-bujian" data-slot="s42"><span class="slot" spellcheck="false">不检测</span></div>
+    </div>
+    <div class="bot-box" data-slot="s43"><span class="slot" spellcheck="false"><span class="ln">若零件未曾</span><span class="ln">检测，则进</span><span class="ln">行检测</span></span></div>
+  </div>
+
+  <!-- ===== 成品 label ===== -->
+  <div class="fin-label" data-slot="s44"><span class="slot" spellcheck="false">成品</span></div>
+
+  <!-- ===== Right zone ===== -->
+  <div class="g-right">
+    <div class="top-box" data-slot="s45"><span class="slot" spellcheck="false"><span class="ln">若半成品未</span><span class="ln">曾检测，则</span><span class="ln">进行检测</span></span></div>
+
+    <div class="fin-sM-lbl fin-jiance" data-slot="s46"><span class="slot" spellcheck="false">检测</span></div>
+    <div class="fin-b-lbl fin-hege" data-slot="s47"><span class="slot" spellcheck="false">合格</span></div>
+    <div class="fin-b-lbl fin-buhege" data-slot="s48"><span class="slot" spellcheck="false">不合格</span></div>
+    <div class="fin-b-lbl fin-chaijie" data-slot="s49"><span class="slot" spellcheck="false">拆解</span></div>
+    <div class="fin-b-lbl fin-buchai" data-slot="s50"><span class="slot" spellcheck="false">不拆解</span></div>
+    <div class="fin-sM-lbl fin-bujian" data-slot="s51"><span class="slot" spellcheck="false">不检测</span></div>
+
+    <div class="user-lbl user-hege" data-slot="s52"><span class="slot" spellcheck="false">合格</span></div>
+    <div class="user-name" data-slot="s53"><span class="slot" spellcheck="false">用户</span></div>
+    <div class="user-lbl user-buhege" data-slot="s54"><span class="slot" spellcheck="false">不合格</span></div>
+    <div class="user-return" data-slot="s55"><span class="slot" spellcheck="false">（退换产品）</span></div>
+  </div>
+
+  <!-- ===== SVG wire / frame / icon layer (original canvas pixel coordinates) ===== -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1106 763" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <path id="gearPath" fill-rule="evenodd" d="M 8.5 -3.5 L 12.7 -2.8 L 12.7 2.8 L 8.5 3.5 L 8.5 3.5 L 11.0 7.0 L 7.0 11.0 L 3.5 8.5 L 3.5 8.5 L 2.8 12.7 L -2.8 12.7 L -3.5 8.5 L -3.5 8.5 L -7.0 11.0 L -11.0 7.0 L -8.5 3.5 L -8.5 3.5 L -12.7 2.8 L -12.7 -2.8 L -8.5 -3.5 L -8.5 -3.5 L -11.0 -7.0 L -7.0 -11.0 L -3.5 -8.5 L -3.5 -8.5 L -2.8 -12.7 L 2.8 -12.7 L 3.5 -8.5 L 3.5 -8.5 L 7.0 -11.0 L 11.0 -7.0 L 8.5 -3.5 Z M -4.6 0 A 4.6 4.6 0 1 0 4.6 0 A 4.6 4.6 0 1 0 -4.6 0 Z"/>
+      <g id="trash">
+        <path fill-rule="evenodd" d="M -7 -4.5 H 7 L 5.8 8.6 H -5.8 Z M -3.6 -2.5 h 1.2 v 8.6 h -1.2 Z M -0.6 -2.5 h 1.2 v 8.6 h -1.2 Z M 2.4 -2.5 h 1.2 v 8.6 h -1.2 Z"/>
+        <rect x="-8" y="-7.2" width="16" height="2.5" rx="0.8"/>
+        <rect x="-3.2" y="-9.5" width="6.4" height="2.4" rx="1"/>
+      </g>
+    </defs>
+
+    <!-- thin inspection frames -->
+    <g fill="none" stroke="var(--c2, #5F7488)" stroke-width="2" stroke-linecap="butt" stroke-linejoin="round">
+      <!-- part frames -->
+      <path d="M 233.5 95.5 H 165 V 132.5 H 225"/>
+      <path d="M 233.5 196 H 165 V 234 H 225"/>
+      <path d="M 228 607.5 H 160 V 641.5 H 225"/>
+      <path d="M 156 110.5 H 165 M 157 215 H 165 M 157 620 H 160"/>
+      <!-- semi 1 frame + dismantle box -->
+      <path d="M 447.5 210 H 458"/>
+      <path d="M 533.5 190.5 H 462 Q 458 190.5 458 194.5 V 228 Q 458 232 462 232 H 521"/>
+      <path d="M 678.5 197 H 590 V 214 H 646"/>
+      <!-- semi 2 -->
+      <path d="M 447.5 369 H 458"/>
+      <path d="M 531.5 350 H 462 Q 458 350 458 354 V 387.5 Q 458 391.5 462 391.5 H 521"/>
+      <path d="M 675 358 H 585 V 374 H 641"/>
+      <!-- semi 3 -->
+      <path d="M 447.5 550 H 453.5"/>
+      <path d="M 527.5 532 H 457.5 Q 453.5 532 453.5 536 V 568.5 Q 453.5 572.5 457.5 572.5 H 521"/>
+      <path d="M 668.5 537 H 595.5 V 554 H 641"/>
+      <!-- finished product inspection -->
+      <path d="M 796 361.5 H 805"/>
+      <path d="M 887.5 339.5 H 809 Q 805 339.5 805 343.5 V 381.5 Q 805 385.5 809 385.5 H 895"/>
+      <path d="M 1041.5 347 H 948 V 366 H 1010"/>
+    </g>
+
+    <!-- red material-flow lines -->
+    <g fill="none" stroke="var(--c3, #A64A4C)" stroke-width="3.2" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- part 1 -->
+      <path d="M 240 80 H 233.5 V 106 H 240"/>
+      <path d="M 268 76 H 357 V 132.5"/>
+      <path d="M 225 132.5 H 357"/>
+      <path d="M 357 105 H 368 V 320 H 351"/>
+      <path d="M 296 105.5 H 315"/>
+      <!-- part 2 -->
+      <path d="M 240 181 H 233.5 V 208 H 240"/>
+      <path d="M 272 178 H 355 V 234"/>
+      <path d="M 225 234 H 355"/>
+      <path d="M 355 208 H 385"/>
+      <path d="M 294 208 H 314"/>
+      <!-- part 8 -->
+      <path d="M 235 569 H 228 V 596 H 235"/>
+      <path d="M 270 584 H 351.5 V 641.5"/>
+      <path d="M 225 641.5 H 351.5"/>
+      <path d="M 294 615.5 H 313"/>
+      <!-- gathering brackets into semi-finished products -->
+      <path d="M 350 340 H 366 V 400 H 350"/>
+      <path d="M 350 370 H 385"/>
+      <path d="M 350 487 H 364 V 615 H 351.5"/>
+      <path d="M 350 550 H 385"/>
+      <!-- semi 1 -->
+      <path d="M 540 176 H 533.5 V 202 H 540"/>
+      <path d="M 574 170 H 709.5"/>
+      <path d="M 521 232 H 709.5"/>
+      <path d="M 577 205 H 583"/>
+      <!-- semi 2 -->
+      <path d="M 539 336 H 531.5 V 364 H 539"/>
+      <path d="M 568 330 H 709.5"/>
+      <path d="M 521 391.5 H 709.5"/>
+      <path d="M 575 365 H 580"/>
+      <!-- semi 3 -->
+      <path d="M 533 516 H 527.5 V 544 H 533"/>
+      <path d="M 564 511.5 H 709.5"/>
+      <path d="M 521 572.5 H 709.5"/>
+      <path d="M 576 546 H 589"/>
+      <!-- trunk to 成品 -->
+      <path d="M 709.5 170 V 574"/>
+      <path d="M 709.5 365 H 742"/>
+      <!-- finished product inspection -->
+      <path d="M 894 323 H 887.5 V 353 H 894"/>
+      <path d="M 942 316 H 1080.5"/>
+      <path d="M 1080.5 316 V 665"/>
+      <path d="M 895 385 H 1080"/>
+      <path d="M 1080.5 665 H 1058"/>
+      <path d="M 936 356 H 941"/>
+      <!-- user return bracket -->
+      <path d="M 975 619 H 984.5 V 705 H 959" stroke="var(--c3, #9C5A60)" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M 984.5 666 H 1000" stroke="var(--c3, #9C5A60)" stroke-width="2.2"/>
+    </g>
+
+    <!-- navy main flow -->
+    <g fill="none" stroke="var(--c2, #3F4D76)" stroke-width="3.2" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M 416.5 154 V 29.5 H 1041.5 V 143"/>
+      <path d="M 1041.5 241 V 347"/>
+      <path d="M 23.5 577 V 691.5 H 522"/>
+      <path d="M 643 691.5 H 668.5 V 537"/>
+      <path d="M 678.5 197 V 155"/>
+      <path d="M 675 358 V 313"/>
+    </g>
+
+    <!-- teal dashed feedback -->
+    <path d="M 912.5 380 V 704" fill="none" stroke="var(--c1, #5DA7AD)" stroke-width="3.2" stroke-dasharray="14 7.4"/>
+
+    <!-- filled arrowheads -->
+    <g fill="var(--c2, #3F4D76)">
+      <polygon points="416.5,169.5 409,152.5 424,152.5"/>
+      <polygon points="1041.5,242 1035,260 1048,260"/>
+      <polygon points="45,576 30,566 34,576 32,587"/>
+      <polygon points="678.5,139 671.5,156 685.5,156"/>
+      <polygon points="675,296 668,313 682,313"/>
+    </g>
+    <g fill="var(--c3, #A64A4C)">
+      <polygon points="323,105.5 313,100 315.5,105.5 313,111"/>
+      <polygon points="323,208 313,202.5 315.5,208 313,213.5"/>
+      <polygon points="323,615.5 313,610 315.5,615.5 313,621"/>
+      <polygon points="590,205 580,199.5 582.5,205 580,210.5"/>
+      <polygon points="586,365 576,359.5 578.5,365 576,370.5"/>
+      <polygon points="596,546 586,540.5 588.5,546 586,551.5"/>
+      <polygon points="948,356 938,351 940.5,356 938,361"/>
+      <polygon points="1043,665 1055,659.5 1052.5,665 1055,670.5"/>
+    </g>
+    <polygon points="912.5,364 906,379 919,379" fill="var(--c1, #5DA7AD)"/>
+
+    <!-- gears and teal rings -->
+    <use href="#gearPath" x="72.5" y="103.5" fill="var(--c1-ink, #2d3439)"/>
+    <use href="#gearPath" x="72.5" y="208" fill="var(--c1-ink, #2d3439)"/>
+    <use href="#gearPath" x="68.5" y="614.5" fill="var(--c1-ink, #2d3439)"/>
+    <circle cx="92" cy="118" r="7.2" fill="var(--c1-soft, #D6ECEC)" stroke="var(--c1, #5DA7AA)" stroke-width="2.8"/>
+    <circle cx="92" cy="223" r="7.2" fill="var(--c1-soft, #D6ECEC)" stroke="var(--c1, #5DA7AA)" stroke-width="2.8"/>
+    <circle cx="90" cy="628" r="7.2" fill="var(--c1-soft, #D6ECEC)" stroke="var(--c1, #5DA7AA)" stroke-width="2.8"/>
+
+    <!-- trash bins -->
+    <g fill="var(--c3-ink, #243638)">
+      <use href="#trash" x="332.5" y="106"/>
+      <use href="#trash" x="331.5" y="208"/>
+      <use href="#trash" x="329" y="615"/>
+      <use href="#trash" x="655.5" y="214"/>
+      <use href="#trash" x="651" y="373"/>
+      <use href="#trash" x="646" y="553.5"/>
+      <use href="#trash" x="1020.5" y="366"/>
+    </g>
+
+    <!-- ellipsis dots -->
+    <g fill="var(--c1-ink, #2f3a3e)">
+      <circle cx="219.5" cy="343" r="2.3"/>
+      <circle cx="219.5" cy="356" r="2.3"/>
+      <circle cx="219.5" cy="369" r="2.3"/>
+      <circle cx="219.5" cy="382" r="2.3"/>
+      <circle cx="219.5" cy="395" r="2.3"/>
+    </g>
+    <g fill="var(--c2-ink, #32435A)">
+      <circle cx="671.5" cy="123" r="2.1"/><circle cx="679.5" cy="123" r="2.1"/><circle cx="687.5" cy="123" r="2.1"/>
+      <circle cx="664.5" cy="291" r="2.1"/><circle cx="672.5" cy="291" r="2.1"/><circle cx="680.5" cy="291" r="2.1"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

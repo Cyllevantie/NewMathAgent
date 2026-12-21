@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>火箭运输系统分层框架</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1068px;
+    height: 605px;
+    display: grid;
+    grid-template-columns: 11px 24px 180px 24px 564px 254px 11px;
+    grid-template-rows: 10px 170px 29px 78px 28px 79px 29px 64px 29px 78px 11px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: Arial, "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    color: var(--ink-primary, #333333);
+    position: relative;
+  }
+  .layer {
+    position: relative;
+    background: var(--c1-soft, #FFFFDE);
+    box-shadow: inset 0 0 0 1.5px var(--c1, #C7CA96);
+    box-sizing: border-box;
+    overflow: visible;
+  }
+  .legend {
+    grid-area: 2 / 3 / 3 / 4;
+    align-self: start;
+    margin-top: 15px;
+    width: 180px;
+    height: 139px;
+    display: grid;
+    grid-template-columns: 27px 6px 115px 6px 26px;
+    grid-template-rows: 21px 34px 28px 35px 21px;
+    background: var(--c1-soft, #FFFFDE);
+    box-shadow: inset 0 0 0 1.5px var(--c1, #C7CA96);
+    box-sizing: border-box;
+    font-size: 11.2px;
+  }
+  .legend .lgbox {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c4-soft, #EEEBFB);
+    border: 1.5px solid var(--c4, #AAA4C8);
+    border-radius: 2px;
+    box-shadow: 1px 1.5px 2px color-mix(in srgb, var(--c4, var(--c4, #786e96)) 22%, transparent);
+    font-weight: 700;
+    color: var(--c4-ink, #555360);
+    white-space: nowrap;
+  }
+  .lg1 { grid-area: 2 / 3 / 3 / 4; padding-right: 20px; }
+  .lg2 { grid-area: 4 / 2 / 5 / 5; padding-right: 15px; }
+  .legend .slot { position: relative; top: 1.5px; }
+
+  .l-dec { grid-area: 2 / 5 / 3 / 6; margin-top: 1px; width: 564px; height: 168px;
+    display: grid;
+    grid-template-columns: 25px 162px 47px 145px 35px 125px 25px;
+    grid-template-rows: 17px 50px 33px 68px;
+  }
+  .l-fus { grid-area: 4 / 5 / 5 / 6; width: 540px; height: 77px; margin-left: 3px;
+    display: grid;
+    grid-template-columns: 24px 158px 113px 187px 58px;
+    grid-template-rows: 14px 7px 34px 8px 14px;
+  }
+  .l-col { grid-area: 6 / 4 / 7 / 7; width: 726px; height: 78px; margin-left: 12px;
+    display: grid;
+    grid-template-columns: 25px 186px 110px 165px 35px 179px 26px;
+    grid-template-rows: 16px 7px 33px 9px 13px;
+  }
+  .l-agt { grid-area: 8 / 5 / 9 / 6; width: 654px; height: 63px; margin-left: 6px;
+    display: grid;
+    grid-template-columns: 25px 151px 232px 162px 84px;
+    grid-template-rows: 14px 1px 34px 14px;
+  }
+  .l-phy { grid-area: 10 / 1 / 11 / 7; width: 1045px; height: 77px; margin-left: 11px;
+    display: grid;
+    grid-template-columns: 25px 181px 35px 185px 215px 166px 34px 180px 24px;
+    grid-template-rows: 15px 8px 31px 8px 15px;
+  }
+
+  .node {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-sizing: border-box;
+    border-radius: 2px;
+    background: var(--c1-tint, #ffffff);
+    font-size: 10.7px;
+    font-weight: 700;
+    line-height: 1.32;
+    color: var(--ink-primary, #3e4649);
+    white-space: nowrap;
+    box-shadow: 1px 1.8px 2px color-mix(in srgb, var(--c1, #464646) 18%, transparent);
+    z-index: 2;
+  }
+  .node .slot { display: block; position: relative; top: -0.5px; }
+  .node .ln { display: block; }
+
+  /* Decision & Control layer boxes */
+  .l-dec .n1 { grid-area: 3 / 2 / 4 / 3; background: var(--c2-tint, #F0F7FD); border: 1.7px solid var(--c2, #8297C9); }
+  .l-dec .n2 { grid-area: 3 / 4 / 4 / 5; background: var(--c2-tint, #F0F7FD); border: 1.7px solid var(--c2, #8297C9); }
+  .l-dec .n3 { grid-area: 3 / 6 / 4 / 7; background: var(--c2-tint, #F0F7FD); border: 1.7px solid var(--c2, #8297C9); }
+
+  /* Information Fusion layer boxes */
+  .l-fus .n1 { grid-area: 3 / 2 / 4 / 3; background: var(--c3-tint, #f2fdf2); border: 1.5px solid var(--c3, #5B9D56); }
+  .l-fus .n2 { grid-area: 2 / 4 / 5 / 5; background: var(--c3-tint, #f2fdf2); border: 1.5px solid var(--c3, #5B9D56); }
+
+  /* Collective Behavior layer boxes */
+  .l-col .n1 { grid-area: 2 / 2 / 5 / 3; background: var(--c1-tint, #FDFBEF); border: 1.6px solid var(--c1, #C8C63F); }
+  .l-col .n2 { grid-area: 3 / 4 / 4 / 5; background: var(--c1-tint, #FDFBEF); border: 1.6px solid var(--c1, #C8C63F); }
+  .l-col .n3 { grid-area: 3 / 6 / 4 / 7; background: var(--c1-tint, #FDFBEF); border: 1.6px solid var(--c1, #C8C63F); }
+
+  /* Agent layer boxes */
+  .l-agt .n1 { grid-area: 3 / 2 / 4 / 3; background: var(--c1-tint, #fef7f1); border: 1.6px solid var(--c1, #BBA877); }
+  .l-agt .n2 { grid-area: 2 / 4 / 4 / 5; background: var(--c1-tint, #fef7f1); border: 1.6px solid var(--c1, #BBA877); }
+
+  /* Physical Environment layer boxes */
+  .l-phy .n1 { grid-area: 3 / 2 / 4 / 3; background: var(--c4-tint, #f6f5f4); border: 1.5px solid var(--c4, #8f8e7c); }
+  .l-phy .n2 { grid-area: 2 / 4 / 5 / 5; background: var(--c4-tint, #f6f5f4); border: 1.5px solid var(--c4, #8f8e7c); }
+  .l-phy .n3 { grid-area: 3 / 6 / 4 / 7; background: var(--c4-tint, #f6f5f4); border: 1.5px solid var(--c4, #8f8e7c); }
+  .l-phy .n4 { grid-area: 3 / 8 / 4 / 9; background: var(--c4-tint, #f6f5f4); border: 1.5px solid var(--c4, #8f8e7c); }
+
+  .heading {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #40402c);
+    white-space: nowrap;
+    justify-self: start;
+    align-self: start;
+    line-height: 1;
+  }
+  .l-dec .heading { grid-area: 1 / 1 / 2 / 8; margin-left: 171px; margin-top: 15.3px; }
+  .l-fus .heading { grid-area: 1 / 1 / 2 / 6; margin-left: 164px; margin-top: 4.3px; }
+  .l-col .heading { grid-area: 1 / 1 / 2 / 8; margin-left: 188px; margin-top: 2.8px; }
+  .l-agt .heading { grid-area: 1 / 1 / 2 / 6; margin-left: 213px; margin-top: 3.3px; }
+  .l-phy .heading { grid-area: 1 / 1 / 2 / 10; margin-left: 435px; margin-top: 2.8px; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1068px; height: 605px; pointer-events: none; z-index: 3; }
+
+  /* semantic palette bindings */
+  .l-dec { background: var(--c2-soft, #F0F7FD); box-shadow: inset 0 0 0 1.5px var(--c2, #8297C9); }
+.l-fus { background: var(--c3-soft, #f2fdf2); box-shadow: inset 0 0 0 1.5px var(--c3, #5B9D56); }
+.l-col { background: var(--c1-soft, #FDFBEF); box-shadow: inset 0 0 0 1.5px var(--c1, #C8C63F); }
+.l-agt { background: var(--c1-soft, #fef7f1); box-shadow: inset 0 0 0 1.5px var(--c1, #BBA877); }
+.l-phy { background: var(--c4-soft, #f6f5f4); box-shadow: inset 0 0 0 1.5px var(--c4, #8f8e7c); }
+.l-dec .heading { color: var(--c2-ink, #40402c); }
+.l-fus .heading { color: var(--c3-ink, #40402c); }
+.l-col .heading { color: var(--c1-ink, #40402c); }
+.l-agt .heading { color: var(--c1-ink, #40402c); }
+.l-phy .heading { color: var(--c4-ink, #40402c); }
+.l-dec .node { color: var(--c2-ink, #3e4649); }
+.l-fus .node { color: var(--c3-ink, #3e4649); }
+.l-col .node { color: var(--c1-ink, #3e4649); }
+.l-agt .node { color: var(--c1-ink, #3e4649); }
+.l-phy .node { color: var(--c4-ink, #3e4649); }
+.legend .lg1 { background: var(--c2-soft, #EEEBFB); border-color: var(--c2, #AAA4C8); color: var(--c2-ink, #555360); }
+.legend .lg2 { background: var(--c4-soft, #EEEBFB); border-color: var(--c4, #AAA4C8); color: var(--c4-ink, #555360); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00155" data-source-fig="fig_00155" data-width="1068" data-height="605" data-category="flowchart">
+
+  <!-- Legend -->
+  <div class="legend">
+    <div class="lgbox lg1" data-slot="s01"><span class="slot" spellcheck="false">Data Flow</span></div>
+    <div class="lgbox lg2" data-slot="s02"><span class="slot" spellcheck="false">Control Flow</span></div>
+  </div>
+
+  <!-- Decision & Control Layer -->
+  <div class="layer l-dec">
+    <div class="heading" data-slot="s03"><span class="slot" spellcheck="false">Decision &amp; Control Layer</span></div>
+    <div class="node n1" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">Central Control System</span></div>
+    <div class="node n2" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false">Scheduling Strategy</span></div>
+    <div class="node n3" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">Risk Assessment</span></div>
+  </div>
+
+  <!-- Information Fusion Layer -->
+  <div class="layer l-fus">
+    <div class="heading" data-slot="s07"><span class="slot" spellcheck="false">Information Fusion Layer</span></div>
+    <div class="node n1" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">Bayesian Fusion Model</span></div>
+    <div class="node n2" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Probability Distribution</span><span class="ln">Verification</span></span></div>
+  </div>
+
+  <!-- Collective Behavior Layer -->
+  <div class="layer l-col">
+    <div class="heading" data-slot="s10"><span class="slot" spellcheck="false">Collective Behavior Layer</span></div>
+    <div class="node n1" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Multi-objective</span><span class="ln">Optimization</span></span></div>
+    <div class="node n2" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false">Transport System Model</span></div>
+    <div class="node n3" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">Environmental Parameters</span></div>
+  </div>
+
+  <!-- Agent Layer -->
+  <div class="layer l-agt">
+    <div class="heading" data-slot="s14"><span class="slot" spellcheck="false">Agent Layer</span></div>
+    <div class="node n1" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">Space Elevator Agent</span></div>
+    <div class="node n2" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">Rocket Transport Agent</span></div>
+  </div>
+
+  <!-- Physical Environment Layer -->
+  <div class="layer l-phy">
+    <div class="heading" data-slot="s17"><span class="slot" spellcheck="false">Physical Environment Layer</span></div>
+    <div class="node n1" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false">Earth Surface Environment</span></div>
+    <div class="node n2" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Space Elevator</span><span class="ln">Infrastructure</span></span></div>
+    <div class="node n3" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false">Rocket Launch Facilities</span></div>
+    <div class="node n4" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false">Lunar Colony Environment</span></div>
+  </div>
+
+  <!-- SVG wire / arrow layer: canvas pixel coordinates -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1068 605" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="ah155" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="7.4" markerHeight="7.4" orient="auto-start-reverse">
+        <path d="M0 0.8 L9.4 5 L0 9.2 Z" fill="var(--c1-ink, #33311f)"/>
+      </marker>
+    </defs>
+    <!-- legend samples -->
+    <g fill="none" stroke-linecap="round">
+      <path d="M146 64 H161" stroke-dasharray="6.5 4.5" stroke="var(--c2, #8a889c)" stroke-width="1.7"/>
+      <path d="M140 126 H163" stroke-dasharray="0.5 5.6" stroke="var(--c4, #55566a)" stroke-width="2.1"/>
+    </g>
+    <!-- solid data-flow arrows -->
+    <g fill="none" stroke="var(--c1, #9b9a8d)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M345 111 V225" marker-end="url(#ah155)"/>
+      <path d="M546 111 V196 Q546 213 565 218 L590 221.5" marker-end="url(#ah155)"/>
+      <path d="M345 264 V326" marker-end="url(#ah155)"/>
+      <path d="M630 271 V333" marker-end="url(#ah155)"/>
+      <path d="M345 380 V433" marker-end="url(#ah155)"/>
+      <path d="M630 371 V409 Q630 427 650 433 L679 436" marker-end="url(#ah155)"/>
+      <path d="M345 472 V526" marker-end="url(#ah155)"/>
+      <path d="M734 472 V534" marker-end="url(#ah155)"/>
+    </g>
+    <!-- dotted control-flow arrows -->
+    <g fill="none" stroke="var(--c4, #9c9b98)" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="0.5 3.2">
+      <path d="M715 111 V197 Q715 211 698 216 L675 220.5" marker-end="url(#ah155)"/>
+      <path d="M838 371 V402 Q838 421 816 429 L793 435" marker-end="url(#ah155)"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

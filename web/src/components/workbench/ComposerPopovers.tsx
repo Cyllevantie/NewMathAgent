@@ -147,7 +147,19 @@ export function ChatModelPopover({ anchorEl, onClose }: PopoverProps) {
 
 export function CachePopover({ anchorEl, onClose }: PopoverProps) {
   const { activeWork } = useStudio();
-  const { popRef, pos } = useAnchoredPopover(anchorEl, "right", 330, 260, onClose);
+  const cache = activeWork.cache;
+  const alerts = cache.alerts || [];
+  const redCount = cache.redAlertCount ?? alerts.filter((a) => a.severity === "red").length;
+  const yellowCount = cache.yellowAlertCount ?? alerts.filter((a) => a.severity === "yellow").length;
+  const recentAlerts = alerts.slice(-4).reverse();
+  const hitTone =
+    redCount > 0 || cache.healthLamp === "red"
+      ? { bg: "var(--red-soft, rgba(220,38,38,0.1))", border: "var(--red-border, rgba(220,38,38,0.32))", fg: "var(--red, #dc2626)" }
+      : yellowCount > 0 || cache.suspect || cache.healthLamp === "yellow"
+        ? { bg: "var(--yellow-soft)", border: "var(--yellow-border)", fg: "var(--yellow)" }
+        : { bg: "var(--green-soft)", border: "var(--green-border)", fg: "var(--green)" };
+  const pricingUnknown = cache.pricingKnown === false;
+  const { popRef, pos } = useAnchoredPopover(anchorEl, "right", 350, alerts.length ? 360 : 275, onClose);
 
   return (
     <div
@@ -155,7 +167,7 @@ export function CachePopover({ anchorEl, onClose }: PopoverProps) {
       className="popover"
       role="dialog"
       aria-label="缓存复用详情"
-      style={{ left: pos.left, top: pos.top }}
+      style={{ width: 350, maxWidth: "92vw", left: pos.left, top: pos.top }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
         <strong style={{ fontSize: 13.5 }}>⚡ 上下文缓存复用</strong>
@@ -165,16 +177,57 @@ export function CachePopover({ anchorEl, onClose }: PopoverProps) {
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 12.5 }}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          <div style={{ padding: 9, borderRadius: "var(--radius-sm)", background: "var(--green-soft)", border: "1px solid var(--green-border)" }}>
+          <div style={{ padding: 9, borderRadius: "var(--radius-sm)", background: hitTone.bg, border: `1px solid ${hitTone.border}` }}>
             <div className="muted" style={{ fontSize: 11 }}>上下文复用率</div>
-            <div style={{ fontSize: 19, fontWeight: 700, color: "var(--green)" }}>{activeWork.cache.hitRate}%</div>
+            <div style={{ fontSize: 19, fontWeight: 700, color: hitTone.fg }}>{cache.hitRate}%</div>
+            {(redCount > 0 || yellowCount > 0) && (
+              <div style={{ fontSize: 10.5, color: hitTone.fg, marginTop: 2 }}>
+                {redCount > 0 ? `${redCount} 红` : ""}
+                {redCount > 0 && yellowCount > 0 ? " · " : ""}
+                {yellowCount > 0 ? `${yellowCount} 黄` : ""} 告警
+              </div>
+            )}
           </div>
           <div style={{ padding: 9, borderRadius: "var(--radius-sm)", background: "var(--brand-soft)", border: "1px solid var(--brand-border)" }}>
             <div className="muted" style={{ fontSize: 11 }}>估算节省开销</div>
-            <div style={{ fontSize: 19, fontWeight: 700, color: "var(--brand)" }}>{activeWork.cache.suspect ? "待核对" : "约 " + activeWork.cache.savedPct + "%"}</div>
+            <div style={{ fontSize: pricingUnknown ? 15 : 19, fontWeight: 700, color: "var(--brand)" }}>
+              {cache.suspect ? "待核对" : pricingUnknown ? "价格未配置" : `约 ${cache.savedPct}%`}
+            </div>
+            <div className="muted" style={{ fontSize: 10, marginTop: 2 }}>
+              {pricingUnknown ? "仅统计真实命中率，无金额估算" : "按参考单价估算，非实际账单"}
+            </div>
           </div>
         </div>
-        {activeWork.cache.suspect && <div role="status">服务商连续多步回报仅 1 个未缓存 token，命中率及费用估算需核对。</div>}
+        {cache.suspect && (
+          <div className="cache-alert-banner is-yellow" role="status">
+            服务商连续多步回报仅 1 个未缓存 token，命中率及费用估算需核对。
+          </div>
+        )}
+        {recentAlerts.length > 0 && (
+          <div className="cache-alert-box" role="region" aria-label="缓存健康告警">
+            <div className="cache-alert-box-head">
+              <span>缓存健康告警</span>
+              <span className="mono">
+                {redCount > 0 && <strong className="cache-alert-cnt is-red">{redCount} 红</strong>}
+                {yellowCount > 0 && <strong className="cache-alert-cnt is-yellow">{yellowCount} 黄</strong>}
+              </span>
+            </div>
+            <div className="cache-alert-list">
+              {recentAlerts.map((a, idx) => (
+                <div key={`${a.code}-${a.stepIndex}-${idx}`} className={`cache-alert-item is-${a.severity}`}>
+                  <span className="cache-alert-dot" />
+                  <div style={{ minWidth: 0 }}>
+                    <div className="cache-alert-meta mono">
+                      {a.unit || "全局"} · Step #{a.stepIndex}
+                      {a.timestamp ? ` · ${a.timestamp}` : ""}
+                    </div>
+                    <div className="cache-alert-msg">{a.message}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
             <span>{activeWork.cache.contextWindow || activeWork.isDemo ? "最近一次上下文占用" : "最近一次压缩阈值占比"}</span>
@@ -216,14 +269,25 @@ export function CachePopover({ anchorEl, onClose }: PopoverProps) {
   );
 }
 
+function fmtSharePct(part: number, total: number): string {
+  if (!part || part <= 0 || total <= 0) return "0%";
+  const pct = (part / total) * 100;
+  if (pct < 0.1) return "<0.1%";
+  if (pct < 10) return `${pct.toFixed(1)}%`;
+  return `${Math.round(pct)}%`;
+}
+
 export function TokenPopover({ anchorEl, onClose }: PopoverProps) {
   const { activeWork, modelSettings } = useStudio();
-  const { popRef, pos } = useAnchoredPopover(anchorEl, "right", 348, 270, onClose);
+  const { popRef, pos } = useAnchoredPopover(anchorEl, "right", 356, 278, onClose);
   const tk = activeWork.tokens || { input: 0, cached: 0, output: 0, stages: [0, 0, 0, 0, 0] };
-  const tot = Math.max(1, (tk.input || 0) + (tk.cached || 0) + (tk.output || 0));
-  const cachedPct = Math.round(((tk.cached || 0) / tot) * 100);
-  const inputPct = Math.round(((tk.input || 0) / tot) * 100);
-  const outputPct = Math.max(0, 100 - cachedPct - inputPct);
+  const cachedVal = Math.max(0, tk.cached || 0);
+  const inputVal = Math.max(0, tk.input || 0);
+  const outputVal = Math.max(0, tk.output || 0);
+  const tot = Math.max(1, cachedVal + inputVal + outputVal);
+  const cachedWidth = (cachedVal / tot) * 100;
+  const inputWidth = (inputVal / tot) * 100;
+  const outputWidth = (outputVal / tot) * 100;
   const maxStage = Math.max(1, ...(tk.stages || [0]));
 
   return (
@@ -232,7 +296,7 @@ export function TokenPopover({ anchorEl, onClose }: PopoverProps) {
       className="popover"
       role="dialog"
       aria-label="Token 消耗详情"
-      style={{ width: 348, left: pos.left, top: pos.top }}
+      style={{ width: 356, left: pos.left, top: pos.top }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
         <strong style={{ fontSize: 13.5 }}>Token 消耗</strong>
@@ -245,41 +309,62 @@ export function TokenPopover({ anchorEl, onClose }: PopoverProps) {
           <div style={{ padding: 8, borderRadius: "var(--radius-sm)", background: "var(--brand-soft)", border: "1px solid var(--brand-border)" }}>
             <div className="muted" style={{ fontSize: 10.5 }}>总消耗</div>
             <div className="mono" style={{ fontSize: 16, fontWeight: 700, color: "var(--brand)" }}>
-              {fmtTokens((tk.input || 0) + (tk.cached || 0) + (tk.output || 0))}
+              {fmtTokens(cachedVal + inputVal + outputVal)}
             </div>
           </div>
           <div style={{ padding: 8, borderRadius: "var(--radius-sm)", background: "var(--green-soft)", border: "1px solid var(--green-border)" }}>
             <div className="muted" style={{ fontSize: 10.5 }}>输入 / 缓存</div>
             <div className="mono" style={{ fontSize: 16, fontWeight: 700, color: "var(--green)" }}>
-              {fmtTokens((tk.input || 0) + (tk.cached || 0))}
+              {fmtTokens(cachedVal + inputVal)}
             </div>
           </div>
           <div style={{ padding: 8, borderRadius: "var(--radius-sm)", background: "var(--yellow-soft)", border: "1px solid var(--yellow-border)" }}>
             <div className="muted" style={{ fontSize: 10.5 }}>输出 / 推理</div>
             <div className="mono" style={{ fontSize: 16, fontWeight: 700, color: "var(--yellow)" }}>
-              {fmtTokens(tk.output)}
+              {fmtTokens(outputVal)}
             </div>
           </div>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <div className="token-stack-bar">
-            <div className="token-seg-cached" style={{ width: `${cachedPct}%` }} />
-            <div className="token-seg-input" style={{ width: `${inputPct}%` }} />
-            <div className="token-seg-output" style={{ width: `${outputPct}%` }} />
+            {cachedVal > 0 && (
+              <div
+                className="token-seg-cached"
+                style={{ flexGrow: cachedWidth, width: `${cachedWidth.toFixed(3)}%` }}
+                title={`缓存命中 ${fmtTokens(cachedVal)} (${fmtSharePct(cachedVal, tot)})`}
+              />
+            )}
+            {inputVal > 0 && (
+              <div
+                className="token-seg-input"
+                style={{ flexGrow: inputWidth, width: `${inputWidth.toFixed(3)}%` }}
+                title={`新输入 ${fmtTokens(inputVal)} (${fmtSharePct(inputVal, tot)})`}
+              />
+            )}
+            {outputVal > 0 && (
+              <div
+                className="token-seg-output"
+                style={{ flexGrow: outputWidth, width: `${outputWidth.toFixed(3)}%` }}
+                title={`输出 ${fmtTokens(outputVal)} (${fmtSharePct(outputVal, tot)})`}
+              />
+            )}
           </div>
           <div className="token-legend">
             <span className="token-legend-item">
               <span className="token-legend-swatch" style={{ background: "var(--green)" }} />
-              缓存命中 <strong className="mono">{fmtTokens(tk.cached)}</strong>
+              缓存命中 <strong className="mono">{fmtTokens(cachedVal)}</strong>
+              <span className="muted">({fmtSharePct(cachedVal, tot)})</span>
             </span>
             <span className="token-legend-item">
               <span className="token-legend-swatch" style={{ background: "var(--brand)" }} />
-              新输入 <strong className="mono">{fmtTokens(tk.input)}</strong>
+              新输入 <strong className="mono">{fmtTokens(inputVal)}</strong>
+              <span className="muted">({fmtSharePct(inputVal, tot)})</span>
             </span>
             <span className="token-legend-item">
               <span className="token-legend-swatch" style={{ background: "var(--yellow)" }} />
-              输出 <strong className="mono">{fmtTokens(tk.output)}</strong>
+              输出 <strong className="mono">{fmtTokens(outputVal)}</strong>
+              <span className="muted">({fmtSharePct(outputVal, tot)})</span>
             </span>
           </div>
         </div>

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>鱼骨因果分析 · 高速铁路网动态列车开行与车底周转</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  body {
+    display: flex; justify-content: center; align-items: center; min-height: 100vh;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  .fig {
+    width: 720px; height: 341px; position: relative; overflow: hidden; box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff); padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+
+  /* ---------- header strip ---------- */
+  .head-row {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 20px; flex: 0 0 20px;
+  }
+  .head-title {
+    font-size: 12.5px; font-weight: 700; letter-spacing: .3px;
+    color: var(--c1-ink, #122d47);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .head-title .chip {
+    width: 9px; height: 9px; border-radius: 2px;
+    background: var(--c1, #1e4e79);
+  }
+  .head-meta {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    font-style: italic;
+  }
+
+  /* ---------- skeleton body ---------- */
+  .skel {
+    flex: 1 1 auto; display: flex; align-items: stretch; gap: 0;
+    min-height: 0;
+  }
+
+  /* three zone columns, each with top bone + bottom bone */
+  .zone {
+    flex: 1 1 0; display: flex; flex-direction: column; justify-content: space-between;
+    gap: 6px; padding: 0 3px; position: relative;
+  }
+  .zone + .zone::before {
+    content: ""; position: absolute; left: -1px; top: 2px; bottom: 2px;
+    border-left: 1px dashed var(--grid-line, #e2e8f0);
+  }
+
+  .bone-group { display: flex; flex-direction: column; gap: 3px; }
+  .bone-head {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 700; line-height: 1.2;
+  }
+  .bone-head .tag {
+    font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px;
+    letter-spacing: .4px;
+  }
+  .z1 .tag { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+  .z2 .tag { background: var(--c2-tint, #dff0e6); color: var(--c2-ink, #15391f); }
+  .z3 .tag { background: var(--c3-tint, #f6e2d8); color: var(--c3-ink, #5a2110); }
+  .z1 .bone-name { color: var(--c1, #1e4e79); }
+  .z2 .bone-name { color: var(--c2, #2f7a4f); }
+  .z3 .bone-name { color: var(--c3, #c05a2b); }
+
+  .ribs { display: flex; flex-direction: column; gap: 3px; padding-left: 2px; }
+  .rib {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 10.5px; color: var(--ink-muted, #64748b); line-height: 1.15;
+  }
+  .rib svg { flex: 0 0 auto; display: block; }
+  .rib .txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* spine column */
+  .spine-col {
+    flex: 0 0 26px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 4px;
+  }
+  .spine-svg { display: block; }
+
+  /* ---------- right outcome panel ---------- */
+  .outcome {
+    flex: 0 0 118px; display: flex; flex-direction: column; gap: 6px;
+    padding: 4px 2px 4px 6px;
+    border-left: 1.5px solid var(--wire-stroke, #475569);
+  }
+  .outcome-label {
+    font-size: 10px; letter-spacing: .5px; text-transform: uppercase;
+    color: var(--ink-muted, #64748b); font-weight: 700;
+  }
+  .outcome-box {
+    border: 1.2px solid var(--c4, #8b3a62); border-radius: 4px;
+    background: var(--c4-soft, #fbf1f6);
+    padding: 6px 7px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .outcome-box .l1 {
+    font-size: 11.5px; font-weight: 700; color: var(--c4-ink, #4b1533); line-height: 1.25;
+  }
+  .outcome-box .l2 { font-size: 10px; color: var(--ink-muted, #64748b); }
+
+  .metric {
+    display: flex; flex-direction: column; gap: 1px;
+    padding-left: 2px;
+  }
+  .metric .num {
+    font-size: 17px; font-weight: 700; color: var(--c4, #8b3a62);
+    font-variant-numeric: tabular-nums; line-height: 1;
+  }
+  .metric .cap { font-size: 9.5px; color: var(--ink-muted, #64748b); line-height: 1.3; }
+
+  .micro { display: block; }
+
+  /* ---------- footer ---------- */
+  .foot-row {
+    flex: 0 0 24px; height: 24px; display: flex; align-items: center; gap: 8px;
+    border-top: 1px dashed var(--grid-line, #e2e8f0); padding-top: 3px;
+  }
+  .foot-note { font-size: 10px; color: var(--ink-muted, #64748b); line-height: 1.2; }
+  .foot-formula {
+    margin-left: auto; display: flex; align-items: center; gap: 4px;
+    font-size: 10px; color: var(--ink-primary, #1e293b);
+    background: var(--c1-soft, #f0f5fa);
+    border: .9px solid var(--grid-line, #e2e8f0); border-radius: 3px;
+    padding: 2px 6px; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig" data-edit="figure">
+
+  <!-- ============ HEADER ============ -->
+  <div class="head-row">
+    <div class="head-title">
+      <span class="chip"></span>
+      高速铁路网动态列车开行与车底周转 · 因果鱼骨分析
+    </div>
+    <div class="head-meta">Fishbone · 4M1E adapted</div>
+  </div>
+
+  <!-- ============ SKELETON ============ -->
+  <div class="skel">
+
+    <!-- ===== zone 1 : 需求侧 ===== -->
+    <div class="zone z1">
+      <div class="bone-group">
+        <div class="bone-head">
+          <span class="tag">A</span><span class="bone-name">客流需求</span>
+        </div>
+        <div class="ribs">
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">早晚高峰方向不均衡</span>
+          </div>
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">跨线客流波动显著</span>
+          </div>
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">节假日脉冲式需求</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bone-group">
+        <div class="bone-head">
+          <span class="tag">B</span><span class="bone-name">运行环境</span>
+        </div>
+        <div class="ribs">
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">天气与设备限速扰动</span>
+          </div>
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">线路天窗检修窗口</span>
+          </div>
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">跨局交路衔接约束</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== spine ===== -->
+    <div class="spine-col">
+      <svg class="spine-svg" width="14" height="232" viewBox="0 0 14 232" data-edit="illustration">
+        <line x1="7" y1="2" x2="7" y2="222" stroke="var(--wire-stroke, #475569)" stroke-width="1.6"/>
+        <path d="M3.2 216 L7 226 L10.8 216" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <!-- ===== zone 2 : 运营组织 ===== -->
+    <div class="zone z2">
+      <div class="bone-group">
+        <div class="bone-head">
+          <span class="tag">C</span><span class="bone-name">车底运用</span>
+        </div>
+        <div class="ribs">
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c2, #2f7a4f)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c2, #2f7a4f)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">折返站车底积压</span>
+          </div>
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c2, #2f7a4f)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c2, #2f7a4f)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">备用车底配置偏紧</span>
+          </div>
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c2, #2f7a4f)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c2, #2f7a4f)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">检修周期占用运力</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bone-group">
+        <div class="bone-head">
+          <span class="tag">D</span><span class="bone-name">调度决策</span>
+        </div>
+        <div class="ribs">
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c2, #2f7a4f)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c2, #2f7a4f)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">动态重排响应滞后</span>
+          </div>
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c2, #2f7a4f)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c2, #2f7a4f)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">交路计划刚性较强</span>
+          </div>
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c2, #2f7a4f)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c2, #2f7a4f)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">信息共享不充分</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== spine ===== -->
+    <div class="spine-col">
+      <svg class="spine-svg" width="14" height="232" viewBox="0 0 14 232" data-edit="illustration">
+        <line x1="7" y1="2" x2="7" y2="222" stroke="var(--wire-stroke, #475569)" stroke-width="1.6"/>
+        <path d="M3.2 216 L7 226 L10.8 216" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <!-- ===== zone 3 : 结果 ===== -->
+    <div class="zone z3">
+      <div class="bone-group">
+        <div class="bone-head">
+          <span class="tag">E</span><span class="bone-name">能力约束</span>
+        </div>
+        <div class="ribs">
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c3, #c05a2b)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c3, #c05a2b)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">站场到发线紧张</span>
+          </div>
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c3, #c05a2b)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c3, #c05a2b)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">区间通过能力饱和</span>
+          </div>
+          <div class="rib">
+            <svg width="16" height="10" viewBox="0 0 16 10" data-edit="illustration">
+              <line x1="0" y1="5" x2="14" y2="5" stroke="var(--c3, #c05a2b)" stroke-width="0.9"/>
+              <path d="M12 2.2 L15 5 L12 7.8" fill="none" stroke="var(--c3, #c05a2b)" stroke-width="0.9"/>
+            </svg>
+            <span class="txt">接续方案灵活性低</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- outcome zone -->
+      <div class="outcome">
+        <div class="outcome-label">核心问题</div>
+        <div class="outcome-box" data-edit="card">
+          <div class="l1">车底周转效率<br/>波动显著</div>
+          <div class="l2">高峰时段运力供给与车底位置失配</div>
+        </div>
+        <div class="metric">
+          <div class="num">18.7%</div>
+          <div class="cap">车底周转时间<br/>超基准比例（示意）</div>
+        </div>
+        <svg class="micro" width="96" height="30" viewBox="0 0 96 30" data-edit="illustration">
+          <rect x="0" y="0" width="96" height="30" fill="var(--c4-soft, #fbf1f6)" rx="3"/>
+          <polyline points="4,22 18,17 32,19 46,11 60,14 74,7 90,9"
+            fill="none" stroke="var(--c4, #8b3a62)" stroke-width="1.2"/>
+          <line x1="4" y1="25" x2="92" y2="25" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          <text x="7" y="12" font-size="6.2" fill="var(--ink-muted, #64748b)"
+            font-family="'Lexend','Microsoft YaHei',sans-serif">周转波动</text>
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ FOOTER ============ -->
+  <div class="foot-row">
+    <div class="foot-note" data-edit="card">
+      归因路径：需求侧 A/B → 运营侧 C/D → 能力约束 E → 周转效率结果
+    </div>
+    <div class="foot-formula" data-edit="formula">
+      <i>η</i> = Σ<i>T</i><sub>c</sub>(<i>i</i>) / <i>N</i><sub>t</sub> · min <i>z</i>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

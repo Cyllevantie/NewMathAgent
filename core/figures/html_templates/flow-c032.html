@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>网球即时得分率与泛化分析技术路线</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 755px;
+    height: 391px;
+    display: grid;
+    /* 列边界：0 | 11 | 260 | 271 | 430 | 439 | 745 | 755 */
+    grid-template-columns: 11px 249px 11px 159px 9px 306px 10px;
+    /* 行边界：0 | 10 | 148 | 157 | 380 | 391 */
+    grid-template-rows: 10px 138px 9px 223px 11px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: Arial, "Microsoft YaHei", sans-serif;
+    color: var(--ink-primary, #1d1d1d);
+  }
+  .panel { position: relative; }
+
+  /* ============ STEP 1 (x 11..430, y 10..148, 419 x 138) ============ */
+  .p1 {
+    grid-area: 2 / 2 / 3 / 5;
+    display: grid;
+    grid-template-columns: 4px 72px 3px 81px 4px 99px 37px 104px 15px;
+    grid-template-rows: 30px 11px 14px 4px 14px 12px 10px 6px 28px 9px;
+  }
+  .s1-head {
+    grid-area: 1 / 1 / 3 / 10;
+    align-self: start;
+    justify-self: stretch;
+    text-align: center;
+    padding-top: 8.6px;
+    transform: translateX(-11px);
+    font-family: "Times New Roman", "SimSun", serif;
+    font-weight: 700;
+    font-size: 10.4px;
+    line-height: 12.6px;
+    color: var(--c1-ink, #1d1d1d);
+    white-space: nowrap;
+  }
+  .proc   { grid-area: 5 / 2 / 8 / 3; }
+  .spline { grid-area: 3 / 4 / 6 / 5; }
+  .orange { grid-area: 4 / 6 / 9 / 7; }
+  .gray1  { grid-area: 2 / 8 / 6 / 9; }
+  .gray2  { grid-area: 7 / 8 / 10 / 9; }
+
+  /* ============ STEP 4 (x 439..745, y 10..148, 306 x 138) ============ */
+  .p4 {
+    grid-area: 2 / 6 / 3 / 7;
+    display: grid;
+    grid-template-columns: 3px 90px 21px 86px 20px 83px 3px;
+    grid-template-rows: 42px 5px 2px 53px 7px 5px 24px;
+  }
+  .s4-head {
+    grid-area: 1 / 1 / 2 / 8;
+    align-self: start;
+    justify-self: stretch;
+    text-align: center;
+    padding-top: 7.6px;
+    transform: translateX(-12.5px);
+    font-family: "Times New Roman", "SimSun", serif;
+    font-weight: 700;
+    font-size: 10.4px;
+    line-height: 12.6px;
+    color: #1d1d1d;
+    white-space: nowrap;
+  }
+  .s4b1 { grid-area: 2 / 2 / 7 / 3; }
+  .s4b2 { grid-area: 3 / 4 / 6 / 5; }
+  .s4b3 { grid-area: 4 / 6 / 5 / 7; }
+
+  /* ============ STEP 2 (x 11..260, y 157..380, 249 x 223) ============ */
+  .p2 {
+    grid-area: 4 / 2 / 5 / 3;
+    display: grid;
+    grid-template-columns: 74px 13px 26px 54px 29px 14px 31px 8px;
+    grid-template-rows: 55px 1px 40px 1px 3px 5px 44px 5px 3px 5px 38px 3px 20px;
+  }
+  .s2-head {
+    grid-area: 1 / 1 / 6 / 9;
+    align-self: start;
+    justify-self: stretch;
+    text-align: center;
+    padding-top: 11.1px;
+    transform: translateX(1.5px);
+    font-family: "Times New Roman", "SimSun", serif;
+    font-weight: 700;
+    font-size: 10.4px;
+    line-height: 13px;
+    color: #1d1d1d;
+    white-space: nowrap;
+  }
+  .eval     { grid-area: 4 / 1 / 11 / 2; }
+  .flow     { grid-area: 3 / 3 / 6 / 5; }
+  .indep    { grid-area: 7 / 4 / 8 / 7; }
+  .nonindep { grid-area: 9 / 3 / 12 / 5; }
+  .fail     { grid-area: 2 / 6 / 6 / 8; }
+  .correct  { grid-area: 10 / 6 / 13 / 8; }
+
+  /* ============ STEP 3 (x 271..745, y 157..380, 474 x 223) ============ */
+  .p3 {
+    grid-area: 4 / 4 / 5 / 7;
+    display: grid;
+    grid-template-columns: 29px 2px 63px 1px 6px 19px 3px 63px 1px 13px 5px 45px 2px 9px 39px 24px 16px 15px 14px 23px 42px 4px 36px;
+    grid-template-rows: 29px 31px 2px 15px 25px 2px 3px 2px 8px 24px 3px 21px 7px 4px 5px 11px 20px 3px 8px;
+  }
+  .s3-head {
+    grid-area: 1 / 1 / 3 / 24;
+    align-self: start;
+    justify-self: stretch;
+    text-align: center;
+    padding-top: 5.6px;
+    transform: translateX(-9px);
+    font-family: "Times New Roman", "SimSun", serif;
+    font-weight: 700;
+    font-size: 10.4px;
+    line-height: 12.6px;
+    color: #1d1d1d;
+    white-space: nowrap;
+  }
+  .s1-head .ln, .s2-head .ln, .s4-head .ln, .s3-head .ln { display: block; }
+  .s3-head .ln2 { position: relative; left: 8px; }
+  .gru     { grid-area: 4 / 3 / 7 / 4; }
+  .ddr     { grid-area: 12 / 2 / 17 / 6; }
+  .backp   { grid-area: 2 / 5 / 5 / 11; }
+  .analyze { grid-area: 3 / 12 / 6 / 17; }
+  .sel12   { grid-area: 3 / 20 / 6 / 23; }
+  .estab   { grid-area: 10 / 16 / 13 / 21; }
+  .ment    { grid-area: 9 / 8 / 11 / 9; }
+  .off     { grid-area: 9 / 10 / 11 / 13; }
+  .end     { grid-area: 12 / 8 / 15 / 9; }
+  .skill   { grid-area: 12 / 10 / 15 / 13; }
+  .err     { grid-area: 16 / 8 / 18 / 9; }
+  .keyp    { grid-area: 16 / 10 / 18 / 13; }
+  .card1   { grid-area: 14 / 15 / 18 / 18; }
+  .card2   { grid-area: 14 / 19 / 18 / 22; }
+
+  /* ============ node base & colours ============ */
+  .node {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #ffffff;
+    line-height: 1.28;
+    white-space: nowrap;
+  }
+  .node .ln { display: block; }
+  .slot { display: inline; }
+
+  .proc   { background: var(--c1, #4472C4); border: 1.6px solid var(--c1, #2F5597); border-radius: 6px; font-size: 9.1px; line-height: 12px; padding-top: 2px; }
+  .spline { background: linear-gradient(135deg, var(--c1-tint, #93A7E8) 0%, var(--c1-soft, #DDE2F6) 100%); border: 1.6px dashed var(--c1, #46505B); border-radius: 2px; color: var(--c1-ink, #26304F); font-size: 9.1px; line-height: 12.5px; }
+  .orange { background: var(--c3, #ED7D31); border: 1.6px solid var(--c3, #C55A11); border-radius: 9px; font-size: 9.2px; line-height: 12px; }
+  .gray1, .gray2 { background: var(--c1-tint, #a5a5a5); border: 1.6px solid var(--c1, #7f7f7f); border-radius: 6px; font-size: 9.45px; line-height: 12.4px; color: var(--c1-ink, #1d1d1d); }
+  .gray1  { padding-top: 2px; }
+  .gray2  { padding-top: 1px; }
+  .gray2  { line-height: 12.6px; }
+
+  .s4b1 { background: var(--c4, #4472C4); border: 1.7px solid var(--c4, #2F538D); border-radius: 11px; font-size: 9.4px; line-height: 12.3px; padding-bottom: 10.6px; }
+  .s4b2 { background: var(--c4, #5B9BD5); border: 1.7px solid var(--c4-ink, #7F6000); border-radius: 9px; font-size: 9.3px; line-height: 12.2px; padding-bottom: 3px; }
+  .s4b3 { background: var(--c4, #8FAADC); border: 1.7px solid var(--c4-ink, #2F3F66); border-radius: 8px; font-size: 9.2px; line-height: 12px; padding-bottom: 4px; }
+
+  .eval     { background: var(--c2, #4472C4); border: 1.6px solid var(--c2, #2F5597); border-radius: 8px; font-size: 9.3px; line-height: 12.7px; padding-bottom: 1px; }
+  .flow     { background: var(--c2, #5B9BD5); border: 1.6px solid var(--c2, #2F5597); border-radius: 7px; font-size: 9.2px; line-height: 12.5px; padding-top: 4px; }
+  .indep    { background: var(--c3-tint, #F4B183); border: 1.3px solid var(--c3, #E08A52); border-radius: 50%; font-size: 9.1px; }
+  .nonindep { background: var(--c2, #70AD47); border: 1.6px solid var(--c2, #507E32); border-radius: 7px; font-size: 9.3px; line-height: 12px; padding-bottom: 2px; }
+  .fail, .correct { background: var(--c2, #4472C4); border: 1.7px solid var(--c2, #2F5597); border-radius: 50%; font-size: 7.8px; padding-bottom: 1.5px; }
+  .correct  { padding-bottom: 0; padding-top: 4px; }
+
+  .gru     { background: var(--c3, #FFC000); border: 1.6px solid var(--c3, #BF9000); color: var(--c3-ink, #1d1d1d); border-radius: 8px; font-size: 9px; padding-left: 2px; }
+  .ddr     { background: var(--c3, #4472C4); border: 1.6px solid var(--c3, #2F5597); border-radius: 9px; font-size: 9.4px; line-height: 11.8px; padding-bottom: 3px; }
+  .backp   { background: var(--c3-soft, #DDE2F6); border: 1.6px dashed var(--c3, #3F4F68); border-radius: 2px; color: var(--c3-ink, #26304F); font-size: 9.25px; line-height: 12.4px; }
+  .analyze { background: var(--c2, #70AD47); border: 1.6px solid var(--c2, #507E32); border-radius: 8px; font-size: 9.3px; line-height: 12.5px; }
+  .sel12   { background: var(--c3, #4472C4); border: 1.6px solid var(--c3, #2F5597); border-radius: 8px; font-size: 8.55px; line-height: 12.5px; padding-top: 3px; padding-left: 3px; }
+  .estab   { background: var(--c3, #ED7D31); border: 1.6px solid var(--c3, #C55A11); color: var(--c3-ink, #1d1d1d); border-radius: 8px; font-size: 9.05px; line-height: 12.4px; padding: 1.5px 0 0 2px; }
+
+  .pill {
+    border-radius: 999px;
+    color: #ffffff;
+    font-size: 9.4px;
+    padding-bottom: 2px;
+    box-shadow: 0 1.6px 1.8px rgba(0, 0, 0, 0.30);
+  }
+  .ment  { background: var(--c3, #4A77C8); margin: 1.5px 1px 1px 1px; }
+  .off   { background: var(--c3, #FFC91F); color: var(--c3-ink, #1d1d1d); padding: 1px 3px 0 0; font-size: 9.2px; margin: 1.5px 3px 1.5px 0; }
+  .end   { background: var(--c3, #F68B48); color: var(--c3-ink, #1d1d1d); font-size: 8.9px; padding: 0 2px 1px 0; margin: 1.5px 1px 1.5px 1px; }
+  .skill { background: var(--c3, #62A3E1); font-size: 8.4px; padding: 1px 6px 0 0; margin: 1.5px 3px 1.5px 0; }
+  .err   { background: var(--c3-tint, #b1b1b1); color: var(--c3-ink, #1d1d1d); font-size: 9px; padding: 1px 0 0 0; margin: 1.5px 1px 1.5px 1px; }
+  .keyp  { background: var(--c3, #80BF60); font-size: 9.7px; padding: 1px 0 0 0; margin: 1.5px 3px 1.5px 0; }
+
+  /* player cards */
+  .card {
+    position: relative;
+    border-radius: 8px;
+    border: 1.4px solid var(--c2, #9AA48C);
+    background: var(--c2-soft, #EFF6D9);
+    box-shadow: 0 1.5px 2px rgba(0, 0, 0, 0.22);
+    overflow: hidden;
+  }
+  .card svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .cardname {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 27.4px;
+    text-align: center;
+    padding-right: 20px;
+    font-family: "Times New Roman", "SimSun", serif;
+    font-weight: 700;
+    font-style: italic;
+    font-size: 6px;
+    line-height: 8px;
+    letter-spacing: -0.15px;
+    color: var(--c2, #5B6A47);
+    white-space: nowrap;
+  }
+  .card2 .cardname { padding-right: 22px; }
+
+  /* ============ global SVG wire / icon layer ============ */
+  .wires { position: absolute; left: 0; top: 0; width: 755px; height: 391px; pointer-events: none; }
+
+  /* semantic palette bindings */
+  .s1-head { color: var(--c1-ink, #1d1d1d); }
+.s2-head { color: var(--c2-ink, #1d1d1d); }
+.s3-head { color: var(--c3-ink, #1d1d1d); }
+.s4-head { color: var(--c4-ink, #1d1d1d); }
+.p1 .node { border-color: var(--c1, #2F5597); }
+.p2 .node { border-color: var(--c2, #2F5597); }
+.p3 .node { border-color: var(--c3, #2F5597); }
+.p4 .node { border-color: var(--c4, #2F5597); }
+.p1 .spline, .p1 .gray1, .p1 .gray2 { color: var(--c1-ink, #1d1d1d); }
+.p2 .indep { color: var(--c2-ink, #1d1d1d); }
+.p3 .backp { color: var(--c3-ink, #1d1d1d); }
+.p3 .pill { color: #ffffff; }
+.p3 .err { color: var(--c3-ink, #1d1d1d); }
+.p4 .s4b1, .p4 .s4b2, .p4 .s4b3 { color: #ffffff; }
+.card { border-color: var(--c2, #9AA48C); background: var(--c2-soft, #EFF6D9); }
+.cardname { color: var(--c2-ink, #5B6A47); }
+.wires [stroke="#111111"] { stroke: var(--c1, #111111); }
+.wires [fill="#111111"] { fill: var(--c1, #111111); }
+.wires [fill="#050505"] { fill: var(--c1-ink, #050505); }
+.wires [stroke="#595959"] { stroke: var(--c3, #595959); }
+.wires [stroke="#6e6e6e"] { stroke: var(--c1, #6e6e6e); }
+.wires [fill="#282828"] { fill: var(--c1-ink, #282828); }
+.wires [stroke="#3c3c3c"] { stroke: var(--c4, #3c3c3c); }
+.wires [stroke="#555c66"] { stroke: var(--c2, #555c66); }
+.wires [fill="#2c2622"], .wires [fill="#29231f"], .wires [fill="#241f1c"], .wires [fill="#35322f"] { fill: var(--c3-ink, #2c2622); }
+.wires [stroke="#35322f"] { stroke: var(--c3-ink, #35322f); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00130" data-source-fig="fig_00130" data-width="755" data-height="391" data-category="flowchart">
+
+  <!-- ================= STEP 1 ================= -->
+  <div class="panel p1">
+    <div class="s1-head" data-slot="s01"><span class="slot" spellcheck="false">STEP 1:&nbsp; Establishing the Instantaneous Scoring Rate Model (ISR)</span></div>
+    <div class="node proc" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Processing</span><span class="ln">Discrete Data</span></span></div>
+    <div class="node spline" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Using Cubic Spline</span><span class="ln">Interpolation</span></span></div>
+    <div class="node orange" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Smoothly Estimating</span><span class="ln">the Scoring Rate</span></span></div>
+    <div class="node gray1" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Identifying Players</span><span class="ln">Who Perform Well at</span><span class="ln">a Specific Moment.</span></span></div>
+    <div class="node gray2" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Proving the Existence</span><span class="ln">of a First-Mover</span><span class="ln">Advantage</span></span></div>
+  </div>
+
+  <!-- ================= STEP 4 ================= -->
+  <div class="panel p4">
+    <div class="s4-head" data-slot="s07"><span class="slot" spellcheck="false"><span class="ln">STEP 4 Testing Model Generalizability and Making</span><span class="ln">Suggestions to the Coach</span></span></div>
+    <div class="node s4b1" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Searching for</span><span class="ln">Data on Different</span><span class="ln">Genders, Other</span><span class="ln">Ball Games</span></span></div>
+    <div class="node s4b2" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Conducting</span><span class="ln">Generalization</span><span class="ln">Studies on the</span><span class="ln">Model</span></span></div>
+    <div class="node s4b3" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Making</span><span class="ln">Suggestions for the</span><span class="ln">Coach</span></span></div>
+  </div>
+
+  <!-- ================= STEP 2 ================= -->
+  <div class="panel p2">
+    <div class="s2-head" data-slot="s11"><span class="slot" spellcheck="false"><span class="ln">STEP 2 : Establish Flow-Independent Models</span><span class="ln">and Non-Independent Models</span></span></div>
+    <div class="node eval" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Evaluate the</span><span class="ln">Coach’s</span><span class="ln">Stochastic</span><span class="ln">Assumption</span></span></div>
+    <div class="node flow" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Flow Potential</span><span class="ln">Independent</span><span class="ln">Models</span></span></div>
+    <div class="node indep" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">Independence Test</span></div>
+    <div class="node nonindep" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Non-</span><span class="ln">Independent</span><span class="ln">Models</span></span></div>
+    <div class="node fail" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">FAIL</span></div>
+    <div class="node correct" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false">CORRECT</span></div>
+  </div>
+
+  <!-- ================= STEP 3 ================= -->
+  <div class="panel p3">
+    <div class="s3-head" data-slot="s18"><span class="slot" spellcheck="false"><span class="ln">STEP 3 : Predicting match fluctuations and identifying the most significant correlated indicators</span><span class="ln ln2">affecting the course of the game.</span></span></div>
+    <div class="node gru" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false">GRU model</span></div>
+    <div class="node ddr" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Data</span><span class="ln">Dimensionality</span><span class="ln">Reduction</span></span></div>
+    <div class="node backp" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Backpropagation using</span><span class="ln">Integrated Gradients</span><span class="ln">algorithm</span></span></div>
+    <div class="node analyze" data-slot="s22" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Analyzing the Magnitude of</span><span class="ln">Dimensional Influence</span></span></div>
+    <div class="node sel12" data-slot="s23" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Selecting 12</span><span class="ln">Key Indicators</span></span></div>
+    <div class="node estab" data-slot="s24" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Establishing a</span><span class="ln">Competency</span><span class="ln">Evaluation System</span></span></div>
+    <div class="node pill ment" data-slot="s25" data-edit="card"><span class="slot" spellcheck="false">Mentality</span></div>
+    <div class="node pill off" data-slot="s26" data-edit="card"><span class="slot" spellcheck="false">Offensive</span></div>
+    <div class="node pill end" data-slot="s27" data-edit="card"><span class="slot" spellcheck="false">Endurance</span></div>
+    <div class="node pill skill" data-slot="s28" data-edit="card"><span class="slot" spellcheck="false">Skill</span></div>
+    <div class="node pill err" data-slot="s29" data-edit="card"><span class="slot" spellcheck="false">Error Rate</span></div>
+    <div class="node pill keyp" data-slot="s30" data-edit="card"><span class="slot" spellcheck="false">Key Point</span></div>
+
+    <!-- player cards -->
+    <div class="card card1" data-edit="card">
+      <svg data-edit="illustration" viewBox="0 0 79 39" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <clipPath id="ph1"><circle cx="20.5" cy="16" r="11.2"/></clipPath>
+          <linearGradient id="rg1" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="var(--c2, #B7D09F)"/><stop offset="1" stop-color="var(--c2, #93BD74)"/>
+          </linearGradient>
+        </defs>
+        <circle cx="20.5" cy="16" r="11.2" fill="var(--c1-tint, #AEBDDD)"/>
+        <g clip-path="url(#ph1)">
+          <ellipse cx="20.5" cy="28" rx="10" ry="7" fill="var(--c4-soft, #F3F3EE)"/>
+          <path d="M17.2 22.5 L20.5 27.2 L23.8 22.5 Z" fill="var(--c3-ink, #2c2622)"/>
+          <ellipse cx="20.5" cy="15.6" rx="4.8" ry="5.9" fill="var(--c3, #C68C66)"/>
+          <path d="M15.2 17.2 C15.8 22.4 18 24.8 20.5 24.8 C23 24.8 25.2 22.4 25.8 17.2 C24.2 20.2 22.6 21.2 20.5 21.2 C18.4 21.2 16.8 20.2 15.2 17.2 Z" fill="var(--c3-ink, #29231f)"/>
+          <path d="M14.8 15.2 C14.4 10.2 16.8 8.2 20.5 8.2 C24.2 8.2 26.6 10.2 26.2 15.2 C25 11.8 23 10.6 20.5 10.6 C18 10.6 16 11.8 14.8 15.2 Z" fill="var(--c3-ink, #241f1c)"/>
+          <path d="M18.7 18.9 C19.3 19.5 21.7 19.5 22.3 18.9" stroke="var(--c3-soft, #EAD8CD)" stroke-width="0.9" fill="none"/>
+        </g>
+        <circle cx="20.5" cy="16" r="11.2" fill="none" stroke="var(--c2, #555c66)" stroke-width="1.4"/>
+        <!-- radar chart -->
+        <ellipse cx="55.5" cy="16.5" rx="12" ry="10.6" fill="none" stroke="var(--c2, #8C9A7E)" stroke-width="1.2"/>
+        <g stroke="var(--c2, #9AA88C)" stroke-width="0.8">
+          <path d="M55.5 6.2 V5.2 M65.6 12.2 L66.5 11.7 M63.5 24.2 L64.2 25 M47.3 22.4 L46.6 23.2 M47.3 10.7 L46.6 10"/>
+        </g>
+        <polygon points="56,6.4 62,9.2 64.8,16.5 61.8,23.8 55.2,25.6 49.8,23 48.8,16.5 51.4,9.6" fill="url(#rg1)" stroke="var(--c2, #6F9A52)" stroke-width="0.7"/>
+        <path d="M62.6 7.4 L62.6 25.2" stroke="var(--c2, #5F8A45)" stroke-width="1"/>
+        <g font-family="Arial, sans-serif" font-size="2.4" fill="var(--c2, #7C8A68)" text-anchor="middle">
+          <text x="51.5" y="3.7">First Serve</text>
+          <text x="63.5" y="3.7">Aces</text>
+          <text x="43.8" y="16">Break Point</text>
+          <text x="73.2" y="16.3">Return</text>
+          <text x="55" y="36.6">Win Rate</text>
+        </g>
+      </svg>
+      <span class="cardname slot" data-slot="s31" spellcheck="false">Matteo Berrettini</span>
+    </div>
+
+    <div class="card card2" data-edit="card">
+      <svg data-edit="illustration" viewBox="0 0 79 39" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <clipPath id="ph2"><circle cx="20.5" cy="16" r="11.2"/></clipPath>
+          <linearGradient id="rg2" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="var(--c2, #B7D09F)"/><stop offset="1" stop-color="var(--c2, #93BD74)"/>
+          </linearGradient>
+        </defs>
+        <circle cx="20.5" cy="16" r="11.2" fill="var(--c1-tint, #AEBDDD)"/>
+        <g clip-path="url(#ph2)">
+          <ellipse cx="20.5" cy="28.5" rx="10" ry="7" fill="var(--c4-soft, #F3F3EE)"/>
+          <ellipse cx="20.5" cy="15.6" rx="4.8" ry="5.9" fill="var(--c3-tint, #E4B596)"/>
+          <path d="M15.4 18 C15.4 13 15 10.2 17.4 8.6 C18.4 7.9 22.4 7.9 23.6 8.8 C26 10.4 25.8 13.4 25.8 18 C25.2 14.2 23.4 12.2 20.5 12.2 C17.6 12.2 16 14.2 15.4 18 Z" fill="var(--c3, #6F4E36)"/>
+          <path d="M15 16.5 C14 18.5 14.2 21.5 15.8 23.4 M26 16.5 C27 18.5 26.8 21.5 25.2 23.4" stroke="var(--c3, #6F4E36)" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+          <path d="M18.6 19.2 C19.3 19.9 21.7 19.9 22.4 19.2" stroke="var(--c3, #B67F66)" stroke-width="0.9" fill="none"/>
+        </g>
+        <circle cx="20.5" cy="16" r="11.2" fill="none" stroke="var(--c2, #555c66)" stroke-width="1.4"/>
+        <ellipse cx="55.5" cy="16.5" rx="12" ry="10.6" fill="none" stroke="var(--c2, #8C9A7E)" stroke-width="1.2"/>
+        <g stroke="var(--c2, #9AA88C)" stroke-width="0.8">
+          <path d="M55.5 6.2 V5.2 M65.6 12.2 L66.5 11.7 M63.5 24.2 L64.2 25 M47.3 22.4 L46.6 23.2 M47.3 10.7 L46.6 10"/>
+        </g>
+        <polygon points="56,6.4 62,9.2 64.8,16.5 61.8,23.8 55.2,25.6 49.8,23 48.8,16.5 51.4,9.6" fill="url(#rg2)" stroke="var(--c2, #6F9A52)" stroke-width="0.7"/>
+        <path d="M62.6 7.4 L62.6 25.2" stroke="var(--c2, #5F8A45)" stroke-width="1"/>
+        <g font-family="Arial, sans-serif" font-size="2.4" fill="var(--c2, #7C8A68)" text-anchor="middle">
+          <text x="51.5" y="3.7">First Serve</text>
+          <text x="63.5" y="3.7">Aces</text>
+          <text x="43.8" y="16">Break Point</text>
+          <text x="73.2" y="16.3">Return</text>
+          <text x="55" y="36.6">Win Rate</text>
+        </g>
+      </svg>
+      <span class="cardname slot" data-slot="s32" spellcheck="false">Alexander Zverev</span>
+    </div>
+  </div>
+
+  <!-- ================= SVG wire / frame / icon layer (original canvas pixels) ================= -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 755 391" xmlns="http://www.w3.org/2000/svg">
+    <!-- dashed rounded panels -->
+    <g fill="none" stroke="var(--c1, #6e6e6e)" stroke-width="2.2" stroke-dasharray="2.3 2.2">
+      <rect x="12" y="12" width="418" height="136" rx="14"/>
+      <rect x="439.5" y="11" width="304.8" height="135.2" rx="14"/>
+      <rect x="12" y="158" width="247.6" height="221.2" rx="28"/>
+      <rect x="272" y="160.5" width="471.2" height="218.5" rx="30"/>
+    </g>
+
+    <!-- STEP 1 thin arrow: Processing -> Smoothly Estimating -->
+    <g stroke="var(--c1, #111111)" stroke-width="1.5" fill="none">
+      <path d="M87 88 H171.5"/>
+    </g>
+    <polygon points="170.8,85.2 176.2,88 170.8,90.8" fill="var(--c1, #111111)"/>
+
+    <!-- STEP 1 curved arrows: Smoothly Estimating -> two grey boxes -->
+    <g fill="var(--c1-ink, #282828)">
+      <path d="M297.6 49.3 L311.3 62.7 L295.2 71.8 L295.5 65.8 C 289.5 65.8 281.5 68.6 277.3 74.4 C 278.2 66.8 286.2 57.6 296.9 55.8 Z"/>
+      <path d="M296.3 102.3 L311.2 112.6 L296.1 123.3 L296.1 119.3 C 289.5 117.8 282 113.6 280.2 107.5 C 280 104 280.2 101 280.6 99.3 C 282.8 102.6 288.5 107.6 296.3 109.2 Z"/>
+    </g>
+
+    <!-- STEP 1 -> STEP 2 big down arrow -->
+    <polygon points="146.5,127.8 159,127.8 159,147.5 164.5,147.5 152.5,165.8 140.5,147.5 146.5,147.5" fill="var(--c1-ink, #050505)"/>
+
+    <!-- STEP 3 -> STEP 4 big up arrow -->
+    <polygon points="586,163.5 586,146.8 580.5,146.8 592.4,131.3 604.5,146.8 598,146.8 598,163.5" fill="var(--c1-ink, #050505)"/>
+
+    <!-- STEP 4 double chevrons -->
+    <g fill="none" stroke="var(--c1, #111111)" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M536.3 78 L544.5 88 L536.3 98"/>
+      <path d="M542.8 77.5 L551.8 88 L542.8 98.5"/>
+      <path d="M641.5 78 L649.8 88 L641.5 98"/>
+      <path d="M648 77.5 L657 88 L648 98.5"/>
+    </g>
+
+    <!-- STEP 2 brace (Evaluate -> three models) -->
+    <path d="M95 236.5 C 91 237 90.6 241 90.6 247 L90.6 274 C 90.6 280 88.8 283 85.4 285.6 C 88.8 288 90.6 291 90.6 297 L90.6 319 C 90.6 326 90.6 330.5 95 332.6"
+          fill="none" stroke="var(--c1, #111111)" stroke-width="2.2" stroke-linecap="round"/>
+
+    <!-- STEP 2 thin arrows -->
+    <g stroke="var(--c1, #111111)" stroke-width="1.6" fill="none">
+      <path d="M177 235 H197"/>
+      <path d="M178 334.8 H197"/>
+    </g>
+    <polygon points="194.3,226.8 204.4,234.8 193.9,243.2" fill="var(--c1, #111111)"/>
+    <polygon points="194.3,326.8 204.4,334.8 193.9,343.2" fill="var(--c1, #111111)"/>
+
+    <!-- STEP 2 -> STEP 3 big right arrow -->
+    <polygon points="245.5,269 268.5,269 268.5,262.3 292.5,274.5 268.5,286.7 268.5,280.5 245.5,280.5" fill="var(--c1-ink, #050505)"/>
+
+    <!-- STEP 3 pills dashed frame -->
+    <rect x="391.5" y="264.5" width="131" height="106.5" rx="14" fill="none" stroke="var(--c3, #595959)" stroke-width="2" stroke-dasharray="2.1 2.1"/>
+
+    <!-- STEP 3 thin arrows -->
+    <g stroke="var(--c1, #111111)" fill="none">
+      <path d="M365 237.5 H469.5" stroke-width="1.5"/>
+      <path d="M595 240 H638.5" stroke-width="1.5"/>
+      <path d="M332.8 300.5 V266" stroke-width="1.3"/>
+    </g>
+    <polygon points="468.3,234.8 473.8,237.3 468.3,239.9" fill="var(--c1, #111111)"/>
+    <polygon points="637.4,237.5 641.2,240 637.4,242.5" fill="var(--c1, #111111)"/>
+    <polygon points="330,269.8 332.8,263.2 335.6,269.8" fill="var(--c1, #111111)"/>
+
+    <!-- STEP 3 braces -->
+    <path d="M390.3 271.4 C 386.6 272.8 385.6 277.5 385.6 285 L385.6 311 C 385.6 315.5 384.2 317.6 381 320 C 384.2 322.4 385.6 324.5 385.6 329 L385.6 355 C 385.6 362.5 386.6 365.4 390.3 367.2"
+          fill="none" stroke="var(--c1, #111111)" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M574 259 C 574 263.2 576.2 265.6 582 266.2 C 592 266.8 603 267 609.5 268.6 C 613.5 269.6 615.6 271.2 616.8 275.2 C 618 271.2 620.5 269.6 624.5 268.6 C 631 267 642 266.8 652 266.2 C 657.8 265.6 660 263.2 660 259"
+          fill="none" stroke="var(--c1, #111111)" stroke-width="2.8" stroke-linecap="round"/>
+
+    <!-- ===== icons ===== -->
+    <!-- cube (top-left) -->
+    <g fill="none" stroke="var(--c3, #595959)" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3">
+      <path d="M37.5 18.2 L51 24.4 L51 39.4 L37.5 46.2 L24 39.4 L24 24.4 Z"/>
+      <path d="M24 24.4 L37.5 30.8 L51 24.4 M37.5 30.8 V46.2"/>
+    </g>
+
+    <!-- tennis racket + ball (STEP 2) -->
+    <g>
+      <path d="M34 208.6 Q 29.6 214 25.4 219.4" fill="none" stroke="var(--c1, #111111)" stroke-width="5.4" stroke-linecap="round"/>
+      <g transform="rotate(-44 39.4 198)">
+        <ellipse cx="39.4" cy="198" rx="10.9" ry="8.3" fill="var(--c1, #111111)"/>
+        <clipPath id="rkclip"><ellipse cx="39.4" cy="198" rx="8.9" ry="6.2"/></clipPath>
+        <g clip-path="url(#rkclip)" stroke="#ffffff" stroke-width="1.35">
+          <path d="M30.2 187 V209 M33.6 187 V209 M37 187 V209 M40.4 187 V209 M43.8 187 V209 M47.2 187 V209"/>
+          <path d="M29 191.8 H50 M29 195.6 H50 M29 199.4 H50 M29 203.2 H50 M29 207 H50"/>
+        </g>
+      </g>
+      <circle cx="48.4" cy="203.5" r="7" fill="var(--c1, #111111)" stroke="#ffffff" stroke-width="2.4"/>
+      <path d="M47.7 197.3 A6.2 6.2 0 1 0 47.7 209.8" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+
+    <!-- tennis ball (STEP 3) -->
+    <g>
+      <circle cx="716.5" cy="191" r="16.4" fill="var(--c2-tint, #C2D6AF)"/>
+      <path d="M711.5 175.2 C 713.5 181 720 184.5 727 186.5 C 731 187.7 733 189.3 733.6 191.5" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M699.6 191 C 703 190.6 706 193 708.5 196.5 C 711 200 713.5 205 716 207.8" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+    </g>
+
+    <!-- coach pictogram (STEP 4 top-right) -->
+    <g>
+      <path d="M730 25.5 C 727.5 23 730.5 20 733.5 22.5 M734 19 C 737.5 17.5 739.5 21 736 24" fill="none" stroke="var(--c4, #3c3c3c)" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M703 43 C 703 37.2 706.5 34.6 711 34.6 L724.5 34.6 C 729.5 34.6 731.5 37.2 731.5 42 L731.5 49 C 731.5 51.2 729.8 52.4 727 52.4 L707.5 52.4 C 704.5 52.4 703 51.2 703 49 Z" fill="var(--c5, #16CBC0)"/>
+      <path d="M712.5 34.6 L717.2 40.2 L722 34.6 Z" fill="#ffffff"/>
+      <path d="M712.5 34.6 L715.5 39.5 M722 34.6 L718.8 39.5" stroke="var(--c5, #0FA8A0)" stroke-width="1"/>
+      <path d="M714.2 31.5 H720 V36.4 C 718 38.4 716 38.4 714.2 36.4 Z" fill="var(--c3-tint, #F2B593)"/>
+      <rect x="725.2" y="40.5" width="3.8" height="6.6" rx="1.6" fill="#ffffff"/>
+      <ellipse cx="717.8" cy="27.2" rx="6.8" ry="7.8" fill="var(--c3-tint, #FBC9B2)"/>
+      <path d="M710.8 27.8 C 710.2 20.2 713.2 16.9 717.8 16.9 C 722.4 16.9 725.6 20.2 724.8 27.8 C 724 23.8 721.4 22.4 717.8 22.4 C 714.2 22.4 711.6 23.8 710.8 27.8 Z" fill="var(--c3-ink, #35322f)"/>
+      <path d="M711 25.4 C 711.3 23 712.5 21.4 714.2 20.6 M724.6 25.4 C 724.3 23 723.1 21.4 721.4 20.6" stroke="var(--c3-ink, #35322f)" stroke-width="1.4" fill="none"/>
+      <path d="M714.9 27.8 h1.4 M719.5 27.8 h1.4" stroke="var(--c3, #C9977C)" stroke-width="0.9"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

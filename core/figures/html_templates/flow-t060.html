@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+  }
+  .fig {
+    width: 720px;
+    height: 448px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+  .math {
+    font-family: 'Times New Roman', Times, Georgia, serif;
+    font-style: italic;
+  }
+  .math-rm {
+    font-family: 'Times New Roman', Times, Georgia, serif;
+    font-style: normal;
+  }
+  .math sup { font-style: italic; font-size: 0.68em; vertical-align: 0.35em; line-height: 0; }
+  .math sub { font-style: italic; font-size: 0.68em; vertical-align: -0.18em; line-height: 0; }
+
+  /* ---------- Header strip ---------- */
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 30px;
+    flex: 0 0 30px;
+    border-bottom: 0.9px solid var(--c1-soft, #f0f5fa);
+    padding-bottom: 4px;
+  }
+  .head-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .head-title span {
+    color: var(--c1, #1e4e79);
+  }
+  .tagrow { display: flex; gap: 5px; }
+  .tag {
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 8px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .tag.alt {
+    border-color: var(--c2, #b8552a);
+    color: var(--c2, #b8552a);
+    background: var(--c2-soft, #fdf2ec);
+  }
+
+  /* ---------- Main body rows ---------- */
+  .layer {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .loop-gutter {
+    flex: 0 0 34px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+  }
+  .loop-gutter .loop-txt {
+    font-size: 10px;
+    line-height: 1.3;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+  }
+  .node {
+    flex: 0 0 148px;
+    border-radius: 8px;
+    padding: 8px 9px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    background: var(--c1-tint, #dbe8f4);
+    border: 0.9px solid var(--c1, #1e4e79);
+  }
+  .node.lower {
+    background: var(--c2-tint, #fbe6db);
+    border-color: var(--c2, #b8552a);
+  }
+  .node .badge {
+    font-size: 10px;
+    letter-spacing: 0.3px;
+    color: var(--c1-ink, #122d47);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 6px;
+    padding: 1px 6px;
+    align-self: flex-start;
+  }
+  .node.lower .badge {
+    color: var(--c2, #b8552a);
+    border-color: var(--c2, #b8552a);
+  }
+  .node .ntitle {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    line-height: 1.3;
+  }
+  .node.lower .ntitle { color: var(--c2, #7a3411); }
+  .node .nsub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+  }
+
+  .panel {
+    flex: 1 1 auto;
+    min-width: 0;
+    border-radius: 8px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+  }
+  .panel.lower { background: var(--c2-soft, #fdf2ec); border-color: var(--c2, #b8552a); }
+  .prow {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    font-size: 10.8px;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .prow .k {
+    flex: 0 0 auto;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--c1, #1e4e79);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 0 4px;
+    line-height: 1.5;
+  }
+  .panel.lower .prow .k {
+    color: var(--c2, #b8552a);
+    border-color: var(--c2, #b8552a);
+  }
+  .prow .v {
+    font-size: 10.8px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .prow .v .math { font-size: 11.2px; }
+  .chip {
+    display: inline-block;
+    font-size: 10px;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px dashed var(--c1, #1e4e79);
+    color: var(--ink-muted, #64748b);
+    line-height: 1.55;
+  }
+
+  /* ---------- Connector column ---------- */
+  .conn {
+    flex: 0 0 26px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .conn .ctxt {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  /* ---------- Solver bar ---------- */
+  .solver {
+    flex: 0 0 34px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 8px;
+    border: 0.9px solid var(--c3, #3d7a6b);
+    background: var(--c3-soft, #eef6f3);
+    padding: 0 10px;
+  }
+  .solver .s-lab {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--c3, #3d7a6b);
+    letter-spacing: 0.3px;
+    flex: 0 0 auto;
+  }
+  .solver .s-txt {
+    font-size: 10.8px;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .solver .s-txt .math { font-size: 11.2px; }
+  .solver .s-pill {
+    margin-left: auto;
+    flex: 0 0 auto;
+    font-size: 10px;
+    padding: 1px 8px;
+    border-radius: 9px;
+    background: var(--c3, #3d7a6b);
+    color: var(--canvas-bg, #ffffff);
+    letter-spacing: 0.3px;
+  }
+
+  /* ---------- Footer ---------- */
+  .foot {
+    flex: 0 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 0.9px dashed var(--c3, #3d7a6b);
+    padding-top: 3px;
+    font-size: 10.2px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+  .foot .f-left { display: flex; align-items: center; gap: 5px; }
+  .foot .f-right { display: flex; align-items: center; gap: 5px; }
+  .foot .math { font-size: 11px; color: var(--ink-primary, #1e293b); }
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    display: inline-block;
+  }
+  .dot.o { background: var(--c2, #b8552a); }
+  .dot.g { background: var(--c3, #3d7a6b); }
+
+  /* semantic palette bindings */
+  .head-title span { color: var(--c1, #1e4e79); }
+  .tag { border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); background: var(--c1-soft, #f0f5fa); }
+  .tag.alt { border-color: var(--c2, #b8552a); color: var(--c2-ink, #7a3411); background: var(--c2-soft, #fdf2ec); }
+  .node { background: var(--c1-tint, #dbe8f4); border-color: var(--c1, #1e4e79); }
+  .node.lower { background: var(--c2-tint, #fbe6db); border-color: var(--c2, #b8552a); }
+  .node .badge { color: var(--c1-ink, #122d47); border-color: var(--c1, #1e4e79); }
+  .node.lower .badge { color: var(--c2-ink, #7a3411); border-color: var(--c2, #b8552a); }
+  .node .ntitle { color: var(--c1-ink, #122d47); }
+  .node.lower .ntitle { color: var(--c2-ink, #7a3411); }
+  .panel { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+  .panel.lower { border-color: var(--c2, #b8552a); background: var(--c2-soft, #fdf2ec); }
+  .prow .k { color: var(--c1-ink, #122d47); border-color: var(--c1, #1e4e79); }
+  .panel.lower .prow .k { color: var(--c2-ink, #7a3411); border-color: var(--c2, #b8552a); }
+  .chip { border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+  .solver { border-color: var(--c3, #3d7a6b); background: var(--c3-soft, #eef6f3); }
+  .solver .s-lab { color: var(--c3-ink, #1f4a40); }
+  .solver .s-pill { background: var(--c3, #3d7a6b); color: #ffffff; }
+  .foot { border-top-color: var(--c3, #3d7a6b); }
+  .dot { background: var(--c1, #1e4e79); }
+  .dot.o { background: var(--c2, #b8552a); }
+  .dot.g { background: var(--c3, #3d7a6b); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Header -->
+  <div class="head">
+    <div class="head-title">海上风电场<span>尾流耦合</span>与机位布局优化 · 主从博弈</div>
+    <div class="tagrow">
+      <span class="tag" data-edit="badge">双层规划</span>
+      <span class="tag alt" data-edit="badge">Stackelberg</span>
+    </div>
+  </div>
+
+  <!-- Row 1: Upper layer -->
+  <div class="layer">
+
+    <div class="loop-gutter">
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M12 4 L12 17" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+        <polygon points="12,21 8.4,14.6 15.6,14.6" fill="var(--c1, #1e4e79)"/>
+        <path d="M4 19 L4 5 Q4 2.5 6.5 2.5 L9 2.5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1" stroke-dasharray="2.5 2"/>
+      </svg>
+      <div class="loop-txt">上层<br>循环</div>
+    </div>
+
+    <div class="node" data-edit="card">
+      <span class="badge" data-edit="badge">决策变量</span>
+      <div class="ntitle">机组坐标 <span class="math">X</span></div>
+      <div class="nsub">排布阵列 · 间距约束</div>
+    </div>
+
+    <div class="conn">
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <line x1="4" y1="12" x2="17" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+        <polygon points="21,12 14.5,8.6 14.5,15.4" fill="var(--c1, #1e4e79)"/>
+      </svg>
+      <div class="ctxt">下达</div>
+    </div>
+
+    <div class="panel" data-edit="card">
+      <div class="prow">
+        <span class="k" data-edit="badge">目标</span>
+        <span class="v" data-edit="formula"><span class="math-rm">max</span> <span class="math">Π</span>(<span class="math">X</span>, <span class="math">α</span><sup>*</sup>) = <span class="math">Σ<sub>i</sub></span> <span class="math">P<sub>i</sub></span>(<span class="math">X</span>)·<span class="math">c</span> − <span class="math">C<sub>cap</sub></span>(<span class="math">X</span>)</span>
+      </div>
+      <div class="prow">
+        <span class="k" data-edit="badge">约束</span>
+        <span class="v">海域边界 <span class="chip">Ω<sub>sea</sub></span> · 最小间距 <span class="chip"><span class="math">d<sub>ij</sub></span> ≥ 5<span class="math">D</span></span></span>
+      </div>
+      <div class="prow">
+        <span class="k" data-edit="badge">信号</span>
+        <span class="v" data-edit="formula"><span class="math">R</span>(<span class="math">X</span>) = <span class="math">Σ<sub>i</sub></span> <span class="math">ρ<sub>i</sub></span> · <span class="math">ΔU<sub>i</sub></span>(<span class="math">X</span>)</span>
+      </div>
+    </div>
+
+    <div class="conn">
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <line x1="4" y1="12" x2="17" y2="12" stroke="var(--c2, #b8552a)" stroke-width="1.1"/>
+        <polygon points="21,12 14.5,8.6 14.5,15.4" fill="var(--c2, #b8552a)"/>
+      </svg>
+      <div class="ctxt">响应</div>
+    </div>
+
+    <div class="panel" style="flex:0 0 132px;" data-edit="card">
+      <svg viewBox="0 0 140 62" width="140" height="62" data-edit="illustration" style="display:block;">
+        <defs>
+          <linearGradient id="wakeGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="var(--c1, #1e4e79)" stop-opacity="0.55"/>
+            <stop offset="100%" stop-color="var(--c1, #1e4e79)" stop-opacity="0.06"/>
+          </linearGradient>
+        </defs>
+        <line x1="12" y1="56" x2="132" y2="56" stroke="var(--c1-soft, #f0f5fa)" stroke-width="0.9"/>
+        <line x1="12" y1="56" x2="12" y2="8" stroke="var(--c1-soft, #f0f5fa)" stroke-width="0.9"/>
+        <path d="M18 26 L104 12 L104 44 L18 34 Z" fill="url(#wakeGrad)"/>
+        <path d="M18 30 L104 30" stroke="var(--c1, #1e4e79)" stroke-width="0.8" stroke-dasharray="3 2"/>
+        <circle cx="18" cy="30" r="3.2" fill="var(--c1, #1e4e79)"/>
+        <circle cx="62" cy="22" r="2.4" fill="var(--c2, #b8552a)"/>
+        <circle cx="96" cy="38" r="2.4" fill="var(--c2, #b8552a)"/>
+        <text x="14" y="12" font-family="'Times New Roman', serif" font-style="italic" font-size="9" fill="var(--c1, #1e4e79)">U∞</text>
+        <text x="92" y="54" font-family="'Lexend','PingFang SC',sans-serif" font-size="8" fill="var(--ink-muted, #64748b)">下风向</text>
+      </svg>
+      <div style="font-size:9.5px;color:#64748b;text-align:center;line-height:1.2;">尾流衰减示意</div>
+    </div>
+  </div>
+
+  <!-- Row 2: Lower layer -->
+  <div class="layer">
+
+    <div class="loop-gutter">
+      <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+        <path d="M12 20 L12 7" fill="none" stroke="var(--c2, #b8552a)" stroke-width="1.2"/>
+        <polygon points="12,3 8.4,9.4 15.6,9.4" fill="var(--c2, #b8552a)"/>
+        <path d="M20 5 L20 19 Q20 21.5 17.5 21.5 L15 21.5" fill="none" stroke="var(--c2, #b8552a)" stroke-width="1.1" stroke-dasharray="2.5 2"/>
+      </svg>
+      <div class="loop-txt">下层<br>循环</div>
+    </div>
+
+    <div class="node lower" data-edit="card">
+      <span class="badge" data-edit="badge">决策变量</span>
+      <div class="ntitle">尾流叠加 <span class="math">α</span></div>
+      <div class="nsub">诱导因子 · 风速衰减</div>
+    </div>
+
+    <div class="conn">
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <line x1="4" y1="12" x2="17" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+        <polygon points="21,12 14.5,8.6 14.5,15.4" fill="var(--c1, #1e4e79)"/>
+      </svg>
+      <div class="ctxt">求解</div>
+    </div>
+
+    <div class="panel lower" data-edit="card">
+      <div class="prow">
+        <span class="k" data-edit="badge">目标</span>
+        <span class="v" data-edit="formula"><span class="math-rm">min</span> <span class="math">Φ</span>(<span class="math">α</span>; <span class="math">X</span>) = <span class="math">Σ<sub>i</sub></span> [<span class="math">u<sub>i</sub></span><sup>3</sup> − <span class="math">u<sub>i</sub></span>(<span class="math">α</span>)<sup>3</sup>]</span>
+      </div>
+      <div class="prow">
+        <span class="k" data-edit="badge">模型</span>
+        <span class="v" data-edit="formula"><span class="math">α<sub>i</sub></span> = <span class="math-rm">Σ<sub>j&lt;i</sub></span> <span class="math">g<sub>ji</sub></span>(<span class="math">X</span>) · <span class="math">α<sub>j</sub></span> · <span class="math">φ<sub>ji</sub></span></span>
+      </div>
+      <div class="prow">
+        <span class="k" data-edit="badge">响应</span>
+        <span class="v" data-edit="formula"><span class="math">α</span><sup>*</sup>(<span class="math">X</span>) : 固定点耦合不动点解</span>
+      </div>
+    </div>
+
+    <div class="conn">
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <line x1="4" y1="12" x2="17" y2="12" stroke="var(--c3, #3d7a6b)" stroke-width="1.1"/>
+        <polygon points="21,12 14.5,8.6 14.5,15.4" fill="var(--c3, #3d7a6b)"/>
+      </svg>
+      <div class="ctxt">反馈</div>
+    </div>
+
+    <div class="panel lower" style="flex:0 0 132px;" data-edit="card">
+      <svg viewBox="0 0 140 62" width="140" height="62" data-edit="illustration" style="display:block;">
+        <line x1="12" y1="54" x2="132" y2="54" stroke="var(--c2-soft, #fdf2ec)" stroke-width="0.9"/>
+        <line x1="12" y1="54" x2="12" y2="8" stroke="var(--c2-soft, #fdf2ec)" stroke-width="0.9"/>
+        <path d="M20 16 C 46 22, 68 38, 92 46 C 108 50, 122 51, 128 51"
+              fill="none" stroke="var(--c2, #b8552a)" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M20 30 C 46 34, 68 44, 92 48 C 108 50, 122 51, 128 51"
+              fill="none" stroke="var(--c2, #b8552a)" stroke-width="1" stroke-dasharray="3 2" opacity="0.7"/>
+        <line x1="20" y1="54" x2="20" y2="16" stroke="var(--c2-soft, #fdf2ec)" stroke-width="0.7" stroke-dasharray="2 2"/>
+        <circle cx="20" cy="30" r="2" fill="var(--c2, #b8552a)"/>
+        <text x="24" y="14" font-family="'Times New Roman',serif" font-style="italic" font-size="9" fill="var(--c2, #b8552a)">α*</text>
+        <text x="104" y="12" font-family="'Lexend','PingFang SC',sans-serif" font-size="8" fill="var(--ink-muted, #64748b)">收敛</text>
+      </svg>
+      <div style="font-size:9.5px;color:#64748b;text-align:center;line-height:1.2;">不动点迭代曲线</div>
+    </div>
+  </div>
+
+  <!-- Solver bar -->
+  <div class="solver" data-edit="card">
+    <span class="s-lab" data-edit="badge">求解路径</span>
+    <span class="s-txt" data-edit="formula">下层写 <span class="math">KKT</span> 条件 + 互补松弛线性化 → 上层转为 <span class="math-rm">MPEC</span> / <span class="math-rm">MILP</span> 单层</span>
+    <span class="s-pill">收敛判据</span>
+  </div>
+
+  <!-- Footer -->
+  <div class="foot">
+    <div class="f-left">
+      <span class="dot"></span><span>主从均衡 (<span class="math">X</span><sup>*</sup>, <span class="math">α</span><sup>*</sup>)</span>
+      <span class="dot o" style="margin-left:6px;"></span><span>下层响应</span>
+      <span class="dot g" style="margin-left:6px;"></span><span>迭代收敛</span>
+    </div>
+    <div class="f-right">
+      <span><span class="math">α</span><sup>*</sup> = <span class="math">α</span><sup>*</sup>(<span class="math">X</span><sup>*</sup>) 是给定布局下的尾流耦合平衡</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

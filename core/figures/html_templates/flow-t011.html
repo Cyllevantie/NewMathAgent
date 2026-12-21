@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多级韧性供应链中断恢复与应急补货 — 模型机理模板</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    padding: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+
+  .fig {
+    width: 720px;
+    height: 300px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- Header ---------- */
+  .fig-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 0 0 auto;
+    padding-bottom: 4px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+  .fig-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+  .fig-title em {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-weight: 600;
+    color: var(--c1, #1e4e79);
+  }
+  .fig-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+
+  /* ---------- Main body: metro map ---------- */
+  .body {
+    display: flex;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* Left: lane labels + tracks (SVG map) */
+  .map-col {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+    min-width: 0;
+    position: relative;
+  }
+
+  /* Station header row */
+  .station-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    padding: 0 2px;
+    flex: 0 0 auto;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-bottom: 5px;
+  }
+  .station-head {
+    text-align: center;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+
+  /* Track lanes */
+  .lane {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 34px;
+    flex: 1 1 0;
+  }
+  .lane-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Right: scheme legend */
+  .legend-col {
+    flex: 0 0 132px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    padding-left: 8px;
+    border-left: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+  .legend-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    font-size: 10.5px;
+    line-height: 1.35;
+  }
+  .swatch {
+    flex: 0 0 14px;
+    height: 0;
+    margin-top: 6px;
+    border-top-width: 2px;
+    border-top-style: solid;
+  }
+  .swatch.a { border-top-color: var(--c1, #1e4e79); }
+  .swatch.b { border-top-color: var(--c2, #b45309); }
+  .swatch.c { border-top-color: var(--c3, #0f766e); }
+  .legend-text { color: var(--ink-primary, #1e293b); }
+  .legend-text b {
+    display: block;
+    font-weight: 600;
+    font-size: 10.5px;
+  }
+  .legend-text span {
+    color: var(--ink-muted, #64748b);
+    font-size: 10px;
+  }
+
+  /* ---------- Bottom row: formula + feedback ---------- */
+  .foot {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 24px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .formula-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 10.5px;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .formula-chip sub { font-size: 8px; font-style: normal; }
+  .formula-chip sup { font-size: 8px; font-style: normal; }
+  .formula-chip .op { font-style: normal; color: var(--c2, #b45309); margin: 0 1px; }
+
+  .foot-note {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .foot-badge {
+    margin-left: auto;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: var(--c3, #0f766e);
+    background: var(--c3-soft, #eef7f5);
+    border: 0.9px solid var(--c3-tint, #c9e6e1);
+    border-radius: 3px;
+    padding: 2px 6px;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+  <div class="fig">
+
+    <!-- ============ HEADER ============ -->
+    <div class="fig-head">
+      <div class="fig-title" data-edit="card">
+        多级韧性供应链中断恢复与应急补货 · <em>Metro-Track 模型机理</em>
+      </div>
+      <div class="fig-sub" data-edit="badge">三轨并行 · 五站级联</div>
+    </div>
+
+    <!-- ============ BODY ============ -->
+    <div class="body">
+
+      <!-- Metro map -->
+      <div class="map-col">
+
+        <!-- Station titles -->
+        <div class="station-row">
+          <div class="station-head">中断监测</div>
+          <div class="station-head">风险扩散</div>
+          <div class="station-head">韧性评估</div>
+          <div class="station-head">应急补货</div>
+          <div class="station-head">恢复重构</div>
+        </div>
+
+        <!-- Lane A : 主轨（蓝） -->
+        <div class="lane">
+          <svg class="lane-svg" viewBox="0 0 520 34" preserveAspectRatio="none"
+               xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+            <line x1="8" y1="17" x2="512" y2="17"
+                  stroke="var(--c1, #1e4e79)" stroke-width="2.2" stroke-linecap="round" />
+            <!-- station nodes -->
+            <g fill="var(--canvas-bg, #ffffff)" stroke="var(--c1, #1e4e79)" stroke-width="1.8">
+              <circle cx="56"  cy="17" r="4.2" />
+              <circle cx="156" cy="17" r="4.2" />
+              <circle cx="256" cy="17" r="4.2" />
+              <circle cx="356" cy="17" r="4.2" />
+              <circle cx="456" cy="17" r="4.2" />
+            </g>
+            <!-- direction arrow -->
+            <polygon points="508,17 501,13 501,21" fill="var(--c1, #1e4e79)" />
+          </svg>
+        </div>
+
+        <!-- Lane B : 副轨（橙，虚线） -->
+        <div class="lane">
+          <svg class="lane-svg" viewBox="0 0 520 34" preserveAspectRatio="none"
+               xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+            <line x1="8" y1="17" x2="512" y2="17"
+                  stroke="var(--c2, #b45309)" stroke-width="1.8"
+                  stroke-dasharray="7 4" stroke-linecap="round" />
+            <!-- transfer links (vertical ticks) -->
+            <g stroke="var(--c2, #b45309)" stroke-width="1.1" opacity="0.75">
+              <line x1="156" y1="6" x2="156" y2="28" />
+              <line x1="356" y1="6" x2="356" y2="28" />
+            </g>
+            <g fill="var(--canvas-bg, #ffffff)" stroke="var(--c2, #b45309)" stroke-width="1.6">
+              <circle cx="156" cy="17" r="3.8" />
+              <circle cx="256" cy="17" r="3.8" />
+              <circle cx="356" cy="17" r="3.8" />
+            </g>
+            <polygon points="508,17 501,13 501,21" fill="var(--c2, #b45309)" />
+          </svg>
+        </div>
+
+        <!-- Lane C : 应急轨（青，点线） -->
+        <div class="lane">
+          <svg class="lane-svg" viewBox="0 0 520 34" preserveAspectRatio="none"
+               xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+            <line x1="8" y1="17" x2="512" y2="17"
+                  stroke="var(--c3, #0f766e)" stroke-width="1.8"
+                  stroke-dasharray="2.5 4.5" stroke-linecap="round" />
+            <!-- mini risk-curve chip -->
+            <path d="M84,26 L96,20 L108,23 L120,13 L132,18"
+                  fill="none" stroke="var(--c3, #0f766e)" stroke-width="1.1" opacity="0.8" />
+            <g fill="var(--canvas-bg, #ffffff)" stroke="var(--c3, #0f766e)" stroke-width="1.6">
+              <circle cx="256" cy="17" r="3.8" />
+              <circle cx="356" cy="17" r="3.8" />
+              <circle cx="456" cy="17" r="3.8" />
+            </g>
+            <polygon points="508,17 501,13 501,21" fill="var(--c3, #0f766e)" />
+          </svg>
+        </div>
+
+      </div>
+
+      <!-- Legend -->
+      <div class="legend-col" data-edit="card">
+        <div class="legend-item">
+          <div class="swatch a"></div>
+          <div class="legend-text">
+            <b>主轨 · 常规恢复</b>
+            <span>逐级补货流</span>
+          </div>
+        </div>
+        <div class="legend-item">
+          <div class="swatch b"></div>
+          <div class="legend-text">
+            <b>副轨 · 跨级调拨</b>
+            <span>风险对冲流</span>
+          </div>
+        </div>
+        <div class="legend-item">
+          <div class="swatch c"></div>
+          <div class="legend-text">
+            <b>应急轨 · 快速重构</b>
+            <span>中断触发流</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ============ FOOTER ============ -->
+    <div class="foot">
+      <div class="formula-chip" data-edit="formula">
+        <i>R</i><sub>t</sub> <span class="op">=</span> <i>λ</i>·<i>S</i><sub>t</sub><sup>−1</sup> <span class="op">+</span> (1−<i>λ</i>)·<i>B</i><sub>t</sub>
+      </div>
+      <div class="foot-note" data-edit="card">
+        韧性指数由库存冗余与应急补货速率共同驱动
+      </div>
+      <div class="foot-badge" data-edit="badge">闭环反馈</div>
+    </div>
+
+  </div>
+</body>
+</html>

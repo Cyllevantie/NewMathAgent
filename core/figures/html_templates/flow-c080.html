@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>数据处理及观察与交通预警模型</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 729px;
+    height: 905px;
+    display: grid;
+    grid-template-columns: 24px 2px 26px 19px 4px 1px 7px 25px 2px 1px 1px 17px 14px 13px 5px 5px 3px 1px 26px 10px 4px 3px 1px 7px 20px 15px 8px 14px 22px 2px 15px 4px 17px 9px 1px 9px 4px 3px 18px 6px 2px 9px 6px 22px 4px 10px 2px 9px 12px 5px 6px 15px 1px 1px 6px 4px 27px 7px 32px 10px 6px 5px 13px 6px 91px 1px 3px 3px 17px 2px 4px;
+    grid-template-rows: 10px 34px 40px 1px 14px 13px 1px 23px 1px 27px 11px 3px 15px 3px 11px 14px 5px 10px 1px 3px 10px 21px 7px 3px 1px 10px 1px 11px 24px 17px 13px 15px 1px 5px 11px 1px 1px 32px 1px 59px 3px 1px 27px 3px 4px 13px 11px 2px 2px 8px 2px 7px 3px 5px 1px 4px 16px 6px 2px 1px 5px 14px 5px 1px 5px 14px 13px 13px 2px 1px 16px 17px 4px 3px 4px 2px 5px 2px 8px 47px 14px 3px 10px 23px 15px 10px 44px;
+    background: var(--canvas-bg, #ffffff);
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig > div { position: relative; z-index: 1; }
+  .ln { display: block; }
+
+  /* ---------- shared green ---------- */
+  .gb {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; white-space: nowrap;
+    background: var(--c2-tint, #E6F7EE);
+    border: 1.8px solid var(--c2, #00AF50);
+    border-radius: 1px;
+    color: var(--c2-ink, #008A73);
+    font-family: "SimSun", "NSimSun", serif;
+    line-height: 1.15;
+  }
+  .title {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c2-soft, #F2FBF6);
+    border: 1.8px solid var(--c2, #00AF50);
+    font-family: "SimHei", "Microsoft YaHei", sans-serif;
+    font-weight: 700;
+    font-size: 21.5px;
+    letter-spacing: 0.4px;
+    padding-left: 5px;
+    color: var(--c2-ink, #008A73);
+    white-space: nowrap;
+  }
+  .flow {
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    background: var(--c3-tint, #E1EED9);
+    color: var(--c3-ink, #008A73);
+    font-family: "SimSun", "NSimSun", serif;
+    white-space: nowrap;
+  }
+  .yolo {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: var(--c3-ink, #24982D);
+    line-height: 19px;
+    white-space: nowrap;
+  }
+  .yolo .slot { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .yolo .y1, .yolo .y2 { display: block; line-height: 19px; }
+  .yolo .y1 { font-family: "Times New Roman", serif; font-weight: 700; font-size: 19px; letter-spacing: 0.2px; }
+  .yolo .y2 { font-family: "SimHei", "Microsoft YaHei", sans-serif; font-weight: 700; font-size: 18.5px; }
+  .tiny {
+    display: flex; align-items: center; justify-content: center;
+    color: var(--c2-ink, #5F948B);
+    font-family: "Microsoft YaHei", "SimHei", sans-serif;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .ann {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; white-space: nowrap;
+    font-family: "SimSun", "NSimSun", serif;
+    font-weight: 700;
+    font-size: 16.4px;
+    line-height: 20.2px;
+  }
+  .gtxt { color: var(--c2-ink, #008A73); }
+  .darkred { color: var(--c1, #C00000); line-height: 20.5px; }
+  .vtext {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    white-space: nowrap;
+    font-family: "Microsoft YaHei", "SimHei", sans-serif;
+    font-size: 16.5px;
+    line-height: 1;
+    letter-spacing: 3.5px;
+    transform: scaleX(0.95);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .vtext.blue { color: var(--c4-ink, #5B9BD5); }
+  .dnum { font-family: "Times New Roman", serif; font-size: 0.86em; letter-spacing: -0.2px; }
+  .lat { font-family: "Times New Roman", serif; font-size: 0.82em; }
+  .vtext.orange { color: var(--c1-ink, #C55A11); font-size: 17.5px; letter-spacing: 1.5px; transform: scaleX(0.72); }
+
+  /* ---------- red shapes ---------- */
+  .rb, .rbox, .rplain {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; white-space: nowrap;
+    background: var(--c1-tint, #FFE6E6);
+    border: 1.7px solid var(--c1, #FF0000);
+    border-radius: 2px;
+    color: var(--c1-ink, #FF0000);
+    font-family: "SimSun", "NSimSun", serif;
+    line-height: 1.15;
+  }
+  .box-thresh { border-radius: 3px; }
+  .cap.r12 { border-radius: 12px; }
+  .pz { border-radius: 12px; }
+  .allbox {
+    flex-direction: column;
+    justify-content: flex-start;
+    padding-top: 2px;
+    line-height: 20px;
+  }
+  .cap {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; white-space: nowrap;
+    background: var(--c1-tint, #FFE6E6);
+    border: 1.7px solid var(--c1, #FF0000);
+    border-radius: 11px;
+    color: var(--c1-ink, #FF0000);
+    font-family: "SimSun", "NSimSun", serif;
+    line-height: 1.15;
+  }
+  .rtext {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; white-space: nowrap;
+    color: var(--c1-ink, #FF0000);
+    font-family: "SimSun", "NSimSun", serif;
+  }
+  .rtable {
+    display: flex; flex-direction: column;
+    background: var(--c1-soft, #FFF5F5);
+    border: 1.7px solid var(--c1, #FF0000);
+    border-radius: 2px;
+    color: var(--c1-ink, #FF0000);
+    font-family: "SimSun", "NSimSun", serif;
+    font-size: 15px;
+  }
+  .rtable .trow {
+    display: flex; align-items: center; justify-content: center;
+    border-bottom: 1.3px solid var(--c1, #FF0000);
+    padding-bottom: 2px;
+    white-space: nowrap;
+  }
+  .rtable .trow.last { border-bottom: none; }
+  .rtable .pb5 { padding-bottom: 5px; }
+  .rtable .h15 { height: 15px; }
+  .rtable .h19 { height: 19px; }
+  .rtable .h21 { height: 21px; }
+  .pz { justify-content: center; }
+  .pz > span { display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+  .pz .pz1 { height: 22px; padding-top: 6px; align-self: stretch; border-bottom: 1.4px solid var(--c1, #FF0000); }
+  .pz .pz2 { height: 19px; padding-top: 2px; padding-left: 3px; }
+  .pz .pz3 { height: 18px; padding-left: 3px; }
+
+  /* font-size helpers */
+  .fs13 { font-size: 13px; }
+  .fs14 { font-size: 14px; }
+  .fs145 { font-size: 14.5px; }
+  .fs15 { font-size: 15px; }
+  .fs156 { font-size: 15.6px; }
+  .fs138 { font-size: 13.8px; }
+  .fs133 { font-size: 13.3px; }
+  .fs162 { font-size: 16.2px; }
+  .fs16 { font-size: 16px; }
+  .fs163 { font-size: 16.3px; }
+  .fs165 { font-size: 16.5px; }
+  .fs175 { font-size: 17.5px; }
+  .fs18 { font-size: 18px; }
+  .fs19 { font-size: 19px; }
+  .lh12 { line-height: 1.3; }
+  .lh165 { line-height: 16.5px; }
+  .lh16 { line-height: 16px; }
+  .lh155 { line-height: 15.5px; }
+  .lh17 { line-height: 17px; }
+  .lh18 { line-height: 18px; }
+  .lh19 { line-height: 19px; }
+  .lh195 { line-height: 19.5px; }
+  .lh20 { line-height: 20px; }
+  .lh205 { line-height: 20.5px; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 729px; height: 905px; pointer-events: none; z-index: 2; }
+
+  /* semantic palette bindings */
+  .title { background: var(--c2-soft, #F2FBF6); border-color: var(--c2, #00AF50); color: var(--c2-ink, #008A73); }
+.gb { background: var(--c2-tint, #E6F7EE); border-color: var(--c2, #00AF50); color: var(--c2-ink, #008A73); }
+.flow { background: var(--c3-tint, #E1EED9); color: var(--c3-ink, #008A73); }
+.yolo { color: var(--c3-ink, #24982D); }
+.tiny { color: var(--c2-ink, #5F948B); }
+.gtxt { color: var(--c2-ink, #008A73); }
+.darkred { color: var(--c1-ink, #C00000); }
+.vtext.blue { color: var(--c4-ink, #5B9BD5); }
+.vtext.orange { color: var(--c1-ink, #C55A11); }
+.rb, .rbox, .rplain, .cap, .rtable { background: var(--c1-tint, #FFE6E6); border-color: var(--c1, #FF0000); color: var(--c1-ink, #FF0000); }
+.rtext { color: var(--c1-ink, #FF0000); }
+.rtable .trow, .pz .pz1 { border-bottom-color: var(--c1, #FF0000); }
+.fig { background: var(--canvas-bg, #ffffff); color: var(--ink-primary, #1e293b); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00224" data-source-fig="fig_00224" data-width="729" data-height="905" data-category="flowchart">
+  <!-- top: green data-processing flow; bottom: red early-warning model flow (grid nodes) -->
+    <div class="title" data-slot="s01" style="grid-area:2 / 8 / 3 / 45" data-edit="card"><span class="slot" spellcheck="false">数据处理及观察</span></div>
+    <div class="gb fs18" data-slot="s02" style="grid-area:5 / 3 / 8 / 23;padding-right:2px;padding-bottom:2px"><span class="slot" spellcheck="false">视频数据集</span></div>
+    <div class="gb fs18" data-slot="s03" style="grid-area:10 / 3 / 12 / 11;padding-left:3px"><span class="slot" spellcheck="false">缺失值</span></div>
+    <div class="gb fs18" data-slot="s04" style="grid-area:10 / 13 / 12 / 24"><span class="slot" spellcheck="false">异常值</span></div>
+    <div class="gb fs175" data-slot="s05" style="grid-area:16 / 5 / 21 / 18;padding-bottom:2px"><span class="slot" spellcheck="false">10%原则</span></div>
+    <div class="gb fs18" data-slot="s06" style="grid-area:23 / 5 / 29 / 18"><span class="slot" spellcheck="false">剔除</span></div>
+    <div class="gb fs18" data-slot="s07" style="grid-area:31 / 5 / 35 / 18"><span class="slot" spellcheck="false">新数据集</span></div>
+    <div class="gb fs16" data-slot="s08" style="grid-area:4 / 28 / 7 / 41;padding-right:11px"><span class="slot" spellcheck="false">检测识别车辆</span></div>
+    <div class="gb fs16" data-slot="s09" style="grid-area:9 / 28 / 11 / 41;padding-bottom:2px"><span class="slot" spellcheck="false">视频平均车辆数</span></div>
+    <div class="gb fs16" data-slot="s10" style="grid-area:14 / 28 / 17 / 41;padding-left:3px;padding-bottom:2px"><span class="slot" spellcheck="false">观测路段长度</span></div>
+    <div class="gb fs18 lh12" data-slot="s11" style="grid-area:19 / 28 / 27 / 41"><span class="slot" spellcheck="false"><span class="ln">车辆数</span><span class="ln">路段长度</span></span></div>
+    <div class="gb fs18" data-slot="s12" style="grid-area:9 / 44 / 11 / 58"><span class="slot" spellcheck="false">车辆平均速度</span></div>
+    <div class="gb fs18" data-slot="s13" style="grid-area:22 / 44 / 24 / 58"><span class="slot" spellcheck="false">车辆密度</span></div>
+    <div class="gb fs18 lh12" data-slot="s14" style="grid-area:30 / 26 / 33 / 35"><span class="slot" spellcheck="false"><span class="ln">环形堆叠</span><span class="ln">柱状图</span></span></div>
+    <div class="gb fs18 lh12" data-slot="s15" style="grid-area:30 / 37 / 34 / 50;padding-right:15px"><span class="slot" spellcheck="false"><span class="ln">分组</span><span class="ln">柱状图</span></span></div>
+    <div class="gb fs18" data-slot="s16" style="grid-area:37 / 26 / 40 / 35;padding-bottom:3px"><span class="slot" spellcheck="false">棒棒糖图</span></div>
+    <div class="gb fs18" data-slot="s17" style="grid-area:36 / 37 / 39 / 50;padding-bottom:2px"><span class="slot" spellcheck="false">矩阵柱状图</span></div>
+    <div class="gb fs18" data-slot="s18" style="grid-area:32 / 57 / 38 / 60;padding-bottom:4px"><span class="slot" spellcheck="false">可视化</span></div>
+    <div class="flow fs175" data-slot="s19" style="grid-area:13 / 46 / 20 / 53;padding-right:7px;padding-bottom:2px"><span class="slot" spellcheck="false">流量</span></div>
+    <div class="yolo" data-slot="s20" style="grid-area:19 / 20 / 25 / 27"><span class="slot" spellcheck="false"><span class="y1">YOLO</span><span class="y2">算法</span></span></div>
+    <div class="tiny" data-slot="s21" style="grid-area:4 / 41 / 6 / 50"><span class="slot" spellcheck="false">多目标追踪</span></div>
+    <div class="ann gtxt fs156" data-slot="s22" style="grid-area:15 / 64 / 26 / 66"><span class="slot" spellcheck="false"><span class="ln">问题<span class="dnum">1-1</span></span><span class="ln">统计交通流参</span><span class="ln">数随时间变换</span><span class="ln">规律</span></span></div>
+    <div class="vtext blue" data-slot="s23" style="grid-area:18 / 67 / 28 / 70"><span class="slot" spellcheck="false">构高车</span></div>
+    <div class="rb fs163 lh19" data-slot="s24" style="grid-area:42 / 4 / 47 / 17;padding-bottom:1px"><span class="slot" spellcheck="false"><span class="ln">第三段视</span><span class="ln">频数据</span></span></div>
+    <div class="rb fs163 lh20" data-slot="s25" style="grid-area:69 / 4 / 76 / 17;padding-bottom:1px"><span class="slot" spellcheck="false"><span class="ln">实时预警交</span><span class="ln">通流指标</span></span></div>
+    <div class="cap fs163" data-slot="s26" style="grid-area:54 / 7 / 58 / 14;padding-bottom:2px"><span class="slot" spellcheck="false">LSTM</span></div>
+    <div class="cap fs163" data-slot="s27" style="grid-area:62 / 6 / 66 / 14"><span class="slot" spellcheck="false">时间序列</span></div>
+    <div class="rplain box-thresh" style="grid-area:51 / 21 / 78 / 33"></div>
+    <div class="rtext fs163 lh20" data-slot="s28" style="grid-area:52 / 22 / 59 / 32"><span class="slot" spellcheck="false"><span class="ln">根据阈值</span><span class="ln">判断状态</span></span></div>
+    <div class="rtext fs163" data-slot="s29" style="grid-area:61 / 25 / 65 / 30;padding-top:2px"><span class="slot" spellcheck="false">基本畅通</span></div>
+    <div class="rtext fs163" data-slot="s30" style="grid-area:65 / 25 / 67 / 30;padding-top:4px"><span class="slot" spellcheck="false">缓行</span></div>
+    <div class="rtext fs163" data-slot="s31" style="grid-area:67 / 25 / 69 / 30;padding-top:5px"><span class="slot" spellcheck="false">轻度拥堵</span></div>
+    <div class="rtext fs163" data-slot="s32" style="grid-area:69 / 25 / 72 / 30;padding-top:4px"><span class="slot" spellcheck="false">拥堵</span></div>
+    <div class="rtext fs163" data-slot="s33" style="grid-area:72 / 25 / 77 / 30;padding-top:1px"><span class="slot" spellcheck="false">严重拥堵</span></div>
+    <div class="cap r12 fs163" data-slot="s34" style="grid-area:43 / 24 / 44 / 31;padding-left:2px"><span class="slot" spellcheck="false">模型验证</span></div>
+    <div class="cap r12 fs133 lh155" data-slot="s35" style="grid-area:45 / 24 / 50 / 31;padding-top:2px;padding-left:2px"><span class="slot" spellcheck="false"><span class="ln"><span class="lat">TPI</span>值预测拥</span><span class="ln">堵状态</span></span></div>
+    <div class="rbox allbox fs163 lh20" data-slot="s36" style="grid-area:41 / 34 / 56 / 49"><span class="slot" spellcheck="false"><span class="ln">所有检测点</span><span class="ln">视频数据</span></span></div>
+    <div class="rbox fs13" data-slot="s37" style="grid-area:48 / 36 / 55 / 42"><span class="slot" spellcheck="false">训练集</span></div>
+    <div class="rbox fs13" data-slot="s38" style="grid-area:48 / 43 / 55 / 47"><span class="slot" spellcheck="false">预测集</span></div>
+    <div class="rtable" style="grid-area:59 / 34 / 71 / 49"><span class="trow h19" data-slot="s39"><span class="slot" spellcheck="false">准确率</span></span><span class="trow h15" data-slot="s40"><span class="slot" spellcheck="false">召回率</span></span><span class="trow h21" data-slot="s41"><span class="slot" spellcheck="false">调和均值</span></span><span class="trow h21 last pb5" data-slot="s42"><span class="slot" spellcheck="false">阈值效度</span></span></div>
+    <div class="cap pz fs145" style="grid-area:41 / 56 / 49 / 62"><span class="pz1" data-slot="s43"><span class="slot" spellcheck="false">预测依据</span></span><span class="pz2" data-slot="s44"><span class="slot" spellcheck="false">算法有效性</span></span><span class="pz3" data-slot="s45"><span class="slot" spellcheck="false">指标有效性</span></span></div>
+    <div class="cap fs145" data-slot="s46" style="grid-area:53 / 55 / 60 / 61;padding-left:2px;padding-top:2px"><span class="slot" spellcheck="false">参考阈值</span></div>
+    <div class="cap fs145 lh17" data-slot="s47" style="grid-area:63 / 55 / 68 / 61;padding-left:1px"><span class="slot" spellcheck="false"><span class="ln">调整提高</span><span class="ln">模型精度</span></span></div>
+    <div class="cap fs145 lh18" data-slot="s48" style="grid-area:70 / 55 / 74 / 61;padding-bottom:2px"><span class="slot" spellcheck="false"><span class="ln">粒子群</span><span class="ln">算法</span></span></div>
+    <div class="cap fs15 lh18" data-slot="s49" style="grid-area:80 / 38 / 81 / 52;padding-top:2px"><span class="slot" spellcheck="false"><span class="ln">带拥堵度划分的</span><span class="ln">视频数据集</span></span></div>
+    <div class="cap fs163 lh195" data-slot="s50" style="grid-area:83 / 2 / 86 / 10"><span class="slot" spellcheck="false"><span class="ln">处理后视</span><span class="ln">频数据</span></span></div>
+    <div class="cap fs163" data-slot="s51" style="grid-area:83 / 19 / 86 / 27"><span class="slot" spellcheck="false">新数据集</span></div>
+    <div class="cap fs163 lh195" data-slot="s52" style="grid-area:83 / 29 / 86 / 39"><span class="slot" spellcheck="false"><span class="ln">建立传统</span><span class="ln">拥堵模型</span></span></div>
+    <div class="cap fs163 lh195" data-slot="s53" style="grid-area:83 / 40 / 86 / 51"><span class="slot" spellcheck="false"><span class="ln">计算交通</span><span class="ln">拥堵指数</span></span></div>
+    <div class="cap fs162 lh205" data-slot="s54" style="grid-area:83 / 54 / 86 / 63"><span class="slot" spellcheck="false"><span class="ln">评价不同时</span><span class="ln">段拥堵度</span></span></div>
+    <div class="rtext fs15" data-slot="s55" style="grid-area:82 / 9 / 84 / 16"><span class="slot" spellcheck="false">以2min</span></div>
+    <div class="rtext fs165" data-slot="s56" style="grid-area:85 / 12 / 87 / 15"><span class="slot" spellcheck="false">划分</span></div>
+    <div class="rtext fs18" data-slot="s57" style="grid-area:61 / 59 / 64 / 61"><span class="slot" spellcheck="false">调整</span></div>
+    <div class="rtext fs145" data-slot="s58" style="grid-area:73 / 48 / 79 / 52"><span class="slot" spellcheck="false">反馈</span></div>
+    <div class="ann darkred" data-slot="s59" style="grid-area:54 / 65 / 75 / 69"><span class="slot" spellcheck="false"><span class="ln">问题<span class="dnum">1-2</span></span><span class="ln">建立交通预警</span><span class="ln">拥堵模型</span><span class="ln">+</span><span class="ln">问题<span class="dnum">1-3</span></span><span class="ln">验证模型有效</span><span class="ln">性</span></span></div>
+    <div class="vtext orange" data-slot="s60" style="grid-area:46 / 68 / 57 / 71"><span class="slot" spellcheck="false">制多后</span></div>
+
+  <svg data-edit="illustration" class="wires" viewBox="0 0 729 905" xmlns="http://www.w3.org/2000/svg">
+    <!-- green dashed frames -->
+    <g fill="none" stroke-linecap="butt">
+      <rect x="11.5" y="60.5" width="587" height="378" stroke="var(--c3, #7DB358)" stroke-width="2" stroke-dasharray="17 7.5"/>
+      <rect x="219.5" y="319.5" width="261" height="109.5" stroke="var(--c3-ink, #528135)" stroke-width="1.8" stroke-dasharray="17 8"/>
+    </g>
+    <!-- green connectors -->
+    <g fill="none" stroke="var(--c2, #5F948B)" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M119.5 113 V123.5 M68 123.5 H171 M68 123.5 V128.5 M171 123.5 V128.5 M68 175 V185.5 M171 175 V185.5 M68 185.5 H171 M119.5 185.5 V198 M119.5 240 V262 M119.5 304 V336 M325.5 112 V127 M388 98 H466.5 V127 M325.5 164 V184 M325.5 221 V227.5 M388 264 H396 M529 150 H539.5 V264 H529 M586 207.5 H501 M586 207.5 V374 H578.5 M502 374 H491.5 M643.5 89 V192 M643.5 281 V371"/>
+    </g>
+    <g fill="var(--c2, #5F948B)" stroke="none"><polygon points="68.0,137.0 63.8,128.0 72.2,128.0"/><polygon points="171.0,137.0 166.8,128.0 175.2,128.0"/><polygon points="119.5,207.0 115.3,198.0 123.7,198.0"/><polygon points="119.5,271.0 115.3,262.0 123.7,262.0"/><polygon points="119.5,345.0 115.3,336.0 123.7,336.0"/><polygon points="325.5,136.0 321.3,127.0 329.7,127.0"/><polygon points="466.5,136.0 462.3,127.0 470.7,127.0"/><polygon points="325.5,193.0 321.3,184.0 329.7,184.0"/><polygon points="325.5,236.0 321.3,227.0 329.7,227.0"/><polygon points="405.0,264.0 396.0,260.0 396.0,268.0"/><polygon points="490.0,207.5 501.0,203.0 501.0,212.0"/><polygon points="568.0,374.0 578.5,369.5 578.5,378.5"/><polygon points="481.0,374.0 491.5,369.5 491.5,378.5"/><polygon points="643.5,76.5 639.3,89.0 647.7,89.0"/><polygon points="643.5,385.5 639.3,371.0 647.7,371.0"/></g>
+    <!-- red dashed frames -->
+    <g fill="none" stroke-linecap="butt">
+      <rect x="11.5" y="471.5" width="594" height="422.5" stroke="var(--c1, #FF8C8C)" stroke-width="2" stroke-dasharray="16.5 8.5"/>
+      <rect x="52.5" y="558.5" width="113" height="90.5" rx="4" stroke="var(--c1, #FF0000)" stroke-width="1.8" stroke-dasharray="13 6"/>
+      <rect x="220.5" y="604.5" width="89" height="118.5" rx="5" stroke="var(--c1, #FF2D2D)" stroke-width="1.7" stroke-dasharray="13 6"/>
+    </g>
+    <!-- red connectors -->
+    <g fill="none" stroke="var(--c1, #FF0000)" stroke-width="1.7" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M109 535 V549 M109 649 V666 M143 583.5 H185.5 V500 H204.5 M143 622 H189 V533.5 H205.5 M166 696.5 H188.5 V642 H196.5 M302 501.5 H321 V530 H327 M420 575 V583.5 H394.5 V593 M394.5 678 V729.5 H534.5 V722.5 M534.5 624 V612.5 M534.5 677 V670 M417 739 V697 H470.5 V529.5 H461.5 M540 804 V762.5 H485 M110 827 H160.5 M256 827 H268.5 M364 827 H372.5 M469 827 H481.5 M656.5 483 V568 M656.5 720 V841"/>
+      <path d="M339 529.5 H451" stroke-dasharray="21 11"/>
+      <path d="M221 630 H309 M221 649 H309 M221 675 H309 M221 694 H309" stroke="var(--c1-ink, #E00000)" stroke-width="1.3"/>
+    </g>
+    <g fill="var(--c1, #FF0000)" stroke="none"><polygon points="109.0,558.0 104.5,549.0 113.5,549.0"/><polygon points="109.0,675.0 104.5,666.0 113.5,666.0"/><polygon points="214.0,500.0 204.5,495.0 204.5,505.0"/><polygon points="215.0,533.5 205.5,528.5 205.5,538.5"/><polygon points="206.0,642.0 196.5,637.2 196.5,646.8"/><polygon points="338.0,530.0 327.0,524.5 327.0,535.5"/><polygon points="394.5,602.0 390.0,593.0 399.0,593.0"/><polygon points="534.5,714.0 530.0,722.5 539.0,722.5"/><polygon points="534.5,604.0 530.0,612.5 539.0,612.5"/><polygon points="534.5,662.0 530.0,670.5 539.0,670.5"/><polygon points="452.0,529.5 461.5,524.7 461.5,534.3"/><polygon points="475.0,762.5 485.0,758.0 485.0,767.0"/><polygon points="170.0,827.0 160.5,822.5 160.5,831.5"/><polygon points="278.0,827.0 268.5,822.5 268.5,831.5"/><polygon points="382.0,827.0 372.5,822.5 372.5,831.5"/><polygon points="491.0,827.0 481.5,822.5 481.5,831.5"/><polygon points="656.5,469.5 652.3,483.0 660.7,483.0"/><polygon points="656.5,855.0 652.3,841.0 660.7,841.0"/></g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

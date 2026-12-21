@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig {
+    width: 720px; height: 352px;
+    position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  /* ---- generic ---- */
+  .var { font-style: italic; font-family: Georgia, 'Times New Roman', serif; }
+  .badge {
+    display: inline-flex; align-items: center;
+    font-size: 10.5px; font-weight: 600;
+    letter-spacing: 0.3px;
+    padding: 1.5px 6px; border-radius: 999px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    border: 0.9px solid var(--c1, #1e4e79);
+    white-space: nowrap;
+  }
+  .badge.c2 { background: var(--c2-tint, #d9f0e4); color: var(--c2-ink, #123d2b); border-color: var(--c2, #1f7a4d); }
+  .badge.c3 { background: var(--c3-tint, #fbe9d6); color: var(--c3-ink, #5a2f0a); border-color: var(--c3, #b5651d); }
+  .badge.c4 { background: var(--c4-tint, #e4e0f5); color: var(--c4-ink, #2a1d5c); border-color: var(--c4, #5b46a8); }
+
+  /* ---- top header row ---- */
+  .hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 18px; flex: 0 0 18px;
+  }
+  .hdr-title { font-size: 12.5px; font-weight: 600; letter-spacing: 0.2px; }
+  .hdr-title .sub { font-weight: 400; color: var(--ink-muted, #64748b); font-size: 11px; margin-left: 6px; }
+  .hdr-tag { font-size: 10.5px; color: var(--ink-muted, #64748b); }
+
+  /* ---- main band ---- */
+  .band {
+    flex: 1 1 auto; display: flex; gap: 8px; align-items: stretch; min-height: 0;
+  }
+  .zone {
+    flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 8px;
+    padding: 7px 8px 8px;
+    background: var(--c1-soft, #f0f5fa);
+    position: relative;
+  }
+  .zone.agent { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+  .zone.env   { border-color: var(--c2, #1f7a4d); background: var(--c2-soft, #f2faf5); }
+
+  .zone-head {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11.5px; font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    padding-bottom: 4px;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .zone-head .num {
+    font-family: Georgia, serif; font-style: italic;
+    font-size: 11px; color: var(--ink-muted, #64748b);
+  }
+
+  .cards { display: flex; gap: 6px; flex: 1 1 auto; }
+  .card {
+    flex: 1 1 0; min-width: 0;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 6px;
+    padding: 6px 7px;
+    display: flex; flex-direction: column; gap: 3px;
+    justify-content: center;
+  }
+  .card .ct { font-size: 11.5px; font-weight: 600; line-height: 1.25; }
+  .card .cs { font-size: 10.5px; color: var(--ink-muted, #64748b); line-height: 1.3; }
+  .card .chip {
+    align-self: flex-start;
+    font-size: 10px; font-family: Georgia, serif; font-style: italic;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 4px; padding: 1px 5px;
+    margin-top: 1px;
+  }
+  .card .chip.c2 { color: var(--c2-ink, #123d2b); background: var(--c2-tint, #d9f0e4); }
+  .card .chip.c3 { color: var(--c3-ink, #5a2f0a); background: var(--c3-tint, #fbe9d6); }
+
+  /* ---- arrow columns ---- */
+  .acol {
+    flex: 0 0 22px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 4px;
+  }
+  .acol svg { display: block; }
+  .acol .al {
+    font-size: 9.5px; color: var(--ink-muted, #64748b);
+    writing-mode: vertical-rl; letter-spacing: 0.6px;
+    line-height: 1;
+  }
+
+  /* ---- right rail ---- */
+  .rail {
+    flex: 0 0 116px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .panel {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px dashed var(--wire-stroke, #475569);
+    border-radius: 7px;
+    padding: 6px 7px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .panel .pt { font-size: 11px; font-weight: 600; line-height: 1.2; }
+  .panel .ps { font-size: 10px; color: var(--ink-muted, #64748b); line-height: 1.3; }
+  .panel.buffer {
+    flex: 1 1 auto;
+    border-style: solid;
+    border-color: var(--c4, #5b46a8);
+    background: var(--c4-soft, #f5f3fb);
+  }
+  .panel.buffer .pt { color: var(--c4-ink, #2a1d5c); }
+  .mini-chart { display: block; width: 100%; height: auto; }
+
+  /* ---- bottom strip ---- */
+  .bottom {
+    flex: 0 0 44px;
+    display: flex; gap: 8px; align-items: stretch;
+  }
+  .note {
+    flex: 1 1 0;
+    background: var(--c1-soft, #f0f5fa);
+    border-left: 2px solid var(--c1, #1e4e79);
+    border-radius: 0 4px 4px 0;
+    padding: 4px 7px;
+    display: flex; flex-direction: column; justify-content: center; gap: 1px;
+  }
+  .note.g { background: var(--c2-soft, #f2faf5); border-left-color: var(--c2, #1f7a4d); }
+  .note.o { background: var(--c3-soft, #fdf5ec); border-left-color: var(--c3, #b5651d); }
+  .note .nt { font-size: 10.5px; font-weight: 600; line-height: 1.2; }
+  .note .ns { font-size: 10px; color: var(--ink-muted, #64748b); line-height: 1.3; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- header -->
+  <div class="hdr">
+    <div class="hdr-title">智慧农田土壤墒情反演与精准滴灌控制
+      <span class="sub">强化学习：智能体—环境交互闭环</span>
+    </div>
+    <div class="hdr-tag">时序决策 · 在线反馈</div>
+  </div>
+
+  <!-- main band -->
+  <div class="band">
+
+    <!-- AGENT -->
+    <div class="zone agent">
+      <div class="zone-head">
+        <span class="num">①</span> 智能体 <span class="var">π</span><span class="var">,</span> <span class="var">V</span>
+        <span class="badge" data-edit="badge">策略更新</span>
+      </div>
+      <div class="cards">
+        <div class="card" data-edit="card">
+          <div class="ct">策略网络 <span class="var">π</span><sub>θ</sub></div>
+          <div class="cs">输出灌溉动作分布</div>
+          <div class="chip">a<sub>t</sub> ~ π(·|s<sub>t</sub>)</div>
+        </div>
+        <div class="card" data-edit="card">
+          <div class="ct">价值网络 <span class="var">V</span><sub>φ</sub></div>
+          <div class="cs">状态价值函数估计</div>
+          <div class="chip">V<sub>φ</sub>(s<sub>t</sub>)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- arrow: action -->
+    <div class="acol">
+      <svg width="20" height="26" viewBox="0 0 20 26" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 1.5 L8.5 5 L0 8.5 z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="10" y1="2" x2="10" y2="18" stroke="var(--c1, #1e4e79)" stroke-width="1.3" marker-end="url(#ar)"/>
+      </svg>
+      <div class="al">动作 <span class="var">a</span></div>
+    </div>
+
+    <!-- ENV -->
+    <div class="zone env">
+      <div class="zone-head">
+        <span class="num">②</span> 环境：农田土壤—滴灌系统
+        <span class="badge c2" data-edit="badge">实时仿真</span>
+      </div>
+      <div class="cards">
+        <div class="card" data-edit="card">
+          <div class="ct">墒情反演模块</div>
+          <div class="cs">多深度传感 → 含水率剖面</div>
+          <div class="chip c2">θ<sub>z</sub>(t)</div>
+        </div>
+        <div class="card" data-edit="card">
+          <div class="ct">滴灌执行器</div>
+          <div class="cs">阀门开度 · 轮灌组切换</div>
+          <div class="chip c2">q<sub>t</sub> ∈ [0,1]</div>
+        </div>
+        <div class="card" data-edit="card">
+          <div class="ct">奖励评价</div>
+          <div class="cs">节水与墒情偏差权衡</div>
+          <div class="chip c2">r<sub>t</sub> = −|θ−θ*|−λq<sub>t</sub></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- arrow: state / reward -->
+    <div class="acol">
+      <svg width="20" height="26" viewBox="0 0 20 26" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+        <defs>
+          <marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 1.5 L8.5 5 L0 8.5 z" fill="var(--c2, #1f7a4d)"/>
+          </marker>
+        </defs>
+        <line x1="10" y1="2" x2="10" y2="18" stroke="var(--c2, #1f7a4d)" stroke-width="1.3" marker-end="url(#ar2)"/>
+      </svg>
+      <div class="al">状态 <span class="var">s′</span> · 奖励 <span class="var">r</span></div>
+    </div>
+
+    <!-- RIGHT RAIL -->
+    <div class="rail">
+      <div class="panel buffer" data-edit="card">
+        <div class="pt">经验回放池 <span class="badge c4" data-edit="badge" style="margin-left:2px;">D</span></div>
+        <div class="ps">(<span class="var">s</span>, <span class="var">a</span>, <span class="var">r</span>, <span class="var">s′</span>) 三元组<br>小批量采样 <span class="var">N</span>=256</div>
+        <svg class="mini-chart" viewBox="0 0 100 42" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--c4, #5b46a8)" stop-opacity="0.35"/>
+              <stop offset="100%" stop-color="var(--c4, #5b46a8)" stop-opacity="0.02"/>
+            </linearGradient>
+          </defs>
+          <line x1="2" y1="38" x2="98" y2="38" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          <line x1="2" y1="2" x2="2" y2="38" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          <path d="M4 32 C 20 30, 28 22, 42 20 S 70 10, 96 5 L96 38 L4 38 Z" fill="url(#g1)"/>
+          <path d="M4 32 C 20 30, 28 22, 42 20 S 70 10, 96 5" fill="none" stroke="var(--c4, #5b46a8)" stroke-width="1.2"/>
+          <circle cx="96" cy="5" r="2" fill="var(--c4, #5b46a8)"/>
+        </svg>
+        <div class="ps" style="font-size:9.5px;text-align:right;">累计回报（示意）</div>
+      </div>
+
+      <div class="panel" data-edit="card">
+        <div class="pt">目标网络 <span class="var">θ⁻</span></div>
+        <div class="ps">软更新 <span class="var">τ</span>=0.005</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- bottom strip -->
+  <div class="bottom">
+    <div class="note" data-edit="formula">
+      <div class="nt">状态 <span class="var">s<sub>t</sub></span> = [θ<sub>z</sub>, 气象, 时段, 蒸发量]</div>
+      <div class="ns">多深度含水率 + 环境上下文</div>
+    </div>
+    <div class="note g" data-edit="formula">
+      <div class="nt">动作 <span class="var">a<sub>t</sub></span> = 阀门开度与轮灌选择</div>
+      <div class="ns">连续/离散混合决策空间</div>
+    </div>
+    <div class="note o" data-edit="formula">
+      <div class="nt">目标 <span class="var">J</span> = 𝔼[Σ <span class="var">γ<sup>t</sup> r<sub>t</sub></span>]</div>
+      <div class="ns">节水 + 墒情跟踪协方差</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

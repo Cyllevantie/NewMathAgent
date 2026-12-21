@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>城市综合能源微电网多目标低碳调度 — 热传导有限差分数值求解流程</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  .fig {
+    width: 720px;
+    height: 536px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+
+  /* ---------- Header ---------- */
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 5px;
+    flex: 0 0 auto;
+  }
+  .hdr h1 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr .sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    font-weight: 400;
+  }
+
+  /* ---------- Main grid: 3 tracks + 2 arrow columns ---------- */
+  .main {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1fr 22px 1fr 22px 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 8px 4px;
+    min-height: 0;
+  }
+
+  /* zone panel */
+  .zone {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 5px;
+    padding: 7px 8px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .zone.tag-c1 { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+  .zone.tag-c2 { border-color: var(--c2, #0d7a6f); background: var(--c2-soft, #eef8f6); }
+  .zone.tag-c3 { border-color: var(--c3, #a3521a); background: var(--c3-soft, #fbf3ec); }
+
+  .zhead {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 3px 5px;
+    border-radius: 3px;
+    letter-spacing: .2px;
+    color: #ffffff;
+    flex: 0 0 auto;
+  }
+  .badge.b1 { background: var(--c1, #1e4e79); }
+  .badge.b2 { background: var(--c2, #0d7a6f); }
+  .badge.b3 { background: var(--c3, #a3521a); }
+  .badge.b4 { background: var(--c4, #5b3a8c); }
+
+  .ztitle {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.15;
+  }
+
+  .zbody {
+    font-size: 10.5px;
+    line-height: 1.42;
+    color: var(--ink-muted, #64748b);
+    flex: 1 1 auto;
+  }
+  .zbody b { color: var(--ink-primary, #1e293b); font-weight: 600; }
+
+  /* formula chip */
+  .formula {
+    font-family: 'Times New Roman', Times, Georgia, serif;
+    font-style: italic;
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px dashed var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 4px 6px;
+    text-align: center;
+    line-height: 1.4;
+    flex: 0 0 auto;
+  }
+  .formula sub, .formula sup { font-style: normal; font-size: 8px; }
+
+  /* arrow columns */
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+  }
+  .arrow-col svg { display: block; }
+
+  /* illustration slot */
+  .illus {
+    display: block;
+    flex: 0 0 auto;
+    margin: 0 auto;
+  }
+
+  /* ---------- Bottom feedback row ---------- */
+  .loop-row {
+    flex: 0 0 24px;
+    height: 24px;
+    display: grid;
+    grid-template-columns: 1fr 200px 1fr;
+    align-items: center;
+    gap: 8px;
+  }
+  .loop-note {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    border-top: 0.9px dashed var(--c3, #a3521a);
+    padding-top: 3px;
+    line-height: 1.2;
+  }
+  .loop-arrow {
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .loop-arrow svg { display: block; }
+
+  /* ---------- Bottom gradient legend ---------- */
+  .legend-row {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 2px;
+    border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    height: 22px;
+  }
+  .legend-label {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .legend-bar {
+    flex: 1 1 auto;
+    height: 8px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--c1, #1e4e79), var(--c2, #0d7a6f), var(--c3, #a3521a), var(--c4, #5b3a8c));
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+  .legend-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    width: 110px;
+    flex: 0 0 auto;
+  }
+
+  /* semantic palette bindings */
+  .zone.tag-c1 .ztitle { color: var(--c1-ink, #1e293b); }
+.zone.tag-c2 .ztitle { color: var(--c2-ink, #1e293b); }
+.zone.tag-c3 .ztitle { color: var(--c3-ink, #1e293b); }
+.zone.tag-c1 .formula { border-color: var(--c1, #1e4e79); }
+.zone.tag-c2 .formula { border-color: var(--c2, #0d7a6f); }
+.zone.tag-c3 .formula { border-color: var(--c3, #a3521a); }
+.zone.tag-c1 .zbody b { color: var(--c1-ink, #1e293b); }
+.zone.tag-c2 .zbody b { color: var(--c2-ink, #1e293b); }
+.zone.tag-c3 .zbody b { color: var(--c3-ink, #1e293b); }
+.legend-bar { border-color: var(--c1, #1e4e79); }
+.loop-note { color: var(--ink-muted, #64748b); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ======================= HEADER ======================= -->
+  <div class="hdr">
+    <h1 data-edit="card">城市综合能源微电网多目标低碳调度 · 热传导 PDE 有限差分数值求解流程</h1>
+    <span class="sub" data-edit="badge">PDE-FDM · 低碳调度耦合</span>
+  </div>
+
+  <!-- ======================= MAIN 3-TRACK GRID ======================= -->
+  <div class="main">
+
+    <!-- ===== CARD 1 (col1,row1) ===== -->
+    <div class="zone tag-c1" data-edit="card">
+      <div class="zhead">
+        <span class="badge b1" data-edit="badge">I</span>
+        <span class="ztitle">物理域建模与网格剖分</span>
+      </div>
+      <div class="zbody">
+        热传导控制域 <b>Ω</b> 离散化为均匀网格，空间步长 <i>Δx</i>、<i>Δy</i>；时间步长 <i>Δt</i>。
+      </div>
+      <!-- mini grid illustration -->
+      <svg class="illus" data-edit="illustration" width="180" height="42" viewBox="0 0 180 42" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ah1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 1.2 L9.5 5 L0 8.8 z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <rect x="14" y="6" width="140" height="30" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <!-- grid lines -->
+        <g stroke="var(--c1, #1e4e79)" stroke-width="0.6" opacity="0.55">
+          <line x1="42" y1="6" x2="42" y2="36"/>
+          <line x1="70" y1="6" x2="70" y2="36"/>
+          <line x1="98" y1="6" x2="98" y2="36"/>
+          <line x1="126" y1="6" x2="126" y2="36"/>
+          <line x1="14" y1="16" x2="154" y2="16"/>
+          <line x1="14" y1="26" x2="154" y2="26"/>
+        </g>
+        <!-- highlighted node -->
+        <circle cx="70" cy="26" r="2.4" fill="var(--c3, #a3521a)"/>
+        <text x="74" y="22" font-size="8" fill="var(--c1-ink, #1e293b)" font-family="'Times New Roman', serif" font-style="italic">T<tspan font-size="6" dy="2">i,j</tspan><tspan dy="-2">ⁿ</tspan></text>
+        <!-- axis arrows -->
+        <line x1="14" y1="40" x2="154" y2="40" stroke="var(--c1, #1e4e79)" stroke-width="0.7" marker-end="url(#ah1)"/>
+        <text x="156" y="42" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="'Times New Roman', serif" font-style="italic">x</text>
+        <line x1="6" y1="36" x2="6" y2="6" stroke="var(--c1, #1e4e79)" stroke-width="0.7" marker-end="url(#ah1)"/>
+        <text x="1" y="5" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="'Times New Roman', serif" font-style="italic">y</text>
+      </svg>
+      <div class="formula" data-edit="formula">
+        ∂<i>T</i>/∂<i>t</i> = <i>α</i>(∂²<i>T</i>/∂<i>x</i>² + ∂²<i>T</i>/∂<i>y</i>²) + <i>q</i><sub>v</sub>/<i>ρc</i>
+      </div>
+    </div>
+
+    <!-- arrow 1 -> 2 -->
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ah2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M0 1.2 L9.5 5 L0 8.8 z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="2" y1="12" x2="19" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1" marker-end="url(#ah2)"/>
+      </svg>
+    </div>
+
+    <!-- ===== CARD 2 (col3,row1) ===== -->
+    <div class="zone tag-c2" data-edit="card">
+      <div class="zhead">
+        <span class="badge b2" data-edit="badge">II</span>
+        <span class="ztitle">差分离散与代数化</span>
+      </div>
+      <div class="zbody">
+        二阶中心差分近似空间导数，迎风/全隐格式处理时间层，生成三对角或五点稀疏线性系统。
+      </div>
+      <!-- mini matrix pattern -->
+      <svg class="illus" data-edit="illustration" width="180" height="44" viewBox="0 0 180 44" xmlns="http://www.w3.org/2000/svg">
+        <!-- banded matrix visual -->
+        <g>
+          <rect x="12" y="4" width="10" height="10" fill="var(--c1, #1e4e79)" opacity="0.25"/>
+          <rect x="22" y="4" width="10" height="10" fill="var(--c2, #0d7a6f)"/>
+          <rect x="32" y="4" width="10" height="10" fill="var(--c1, #1e4e79)" opacity="0.25"/>
+          <rect x="22" y="14" width="10" height="10" fill="var(--c1, #1e4e79)" opacity="0.25"/>
+          <rect x="32" y="14" width="10" height="10" fill="var(--c2, #0d7a6f)"/>
+          <rect x="42" y="14" width="10" height="10" fill="var(--c1, #1e4e79)" opacity="0.25"/>
+          <rect x="32" y="24" width="10" height="10" fill="var(--c1, #1e4e79)" opacity="0.25"/>
+          <rect x="42" y="24" width="10" height="10" fill="var(--c2, #0d7a6f)"/>
+          <rect x="52" y="24" width="10" height="10" fill="var(--c1, #1e4e79)" opacity="0.25"/>
+          <rect x="42" y="34" width="10" height="10" fill="var(--c1, #1e4e79)" opacity="0.25"/>
+          <rect x="52" y="34" width="10" height="10" fill="var(--c2, #0d7a6f)"/>
+          <rect x="62" y="34" width="10" height="10" fill="var(--c1, #1e4e79)" opacity="0.25"/>
+        </g>
+        <!-- vector b -->
+        <text x="82" y="22" font-size="14" fill="var(--ink-muted, #64748b)" font-family="'Times New Roman', serif" font-style="italic">·</text>
+        <text x="94" y="22" font-size="11" fill="var(--c1-ink, #1e293b)" font-family="'Times New Roman', serif" font-style="italic">T<tspan font-size="8" dy="2">n+1</tspan><tspan dy="-2"> = b</tspan></text>
+        <!-- arrow to solver -->
+        <line x1="150" y1="22" x2="170" y2="22" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+        <path d="M166 19 L170 22 L166 25" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+      </svg>
+      <div class="formula" data-edit="formula">
+        (1+2<i>r</i>)<i>T</i><sub>i</sub><sup>n+1</sup> − <i>r</i>(<i>T</i><sub>i−1</sub><sup>n+1</sup>+<i>T</i><sub>i+1</sub><sup>n+1</sup>) = <i>T</i><sub>i</sub><sup>n</sup> + <i>Δt·S</i><sub>i</sub>
+      </div>
+    </div>
+
+    <!-- arrow 2 -> 3 -->
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ah3" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M0 1.2 L9.5 5 L0 8.8 z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="2" y1="12" x2="19" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1" marker-end="url(#ah3)"/>
+      </svg>
+    </div>
+
+    <!-- ===== CARD 3 (col5,row1) ===== -->
+    <div class="zone tag-c3" data-edit="card">
+      <div class="zhead">
+        <span class="badge b3" data-edit="badge">III</span>
+        <span class="ztitle">多目标低碳调度耦合</span>
+      </div>
+      <div class="zbody">
+        将热平衡温度场分布作为约束，联合经济成本 <b>C</b><sub>econ</sub> 与碳排放 <b>E</b><sub>CO₂</sub> 进行多目标优化。
+      </div>
+      <!-- mini objective trade-off curve -->
+      <svg class="illus" data-edit="illustration" width="180" height="44" viewBox="0 0 180 44" xmlns="http://www.w3.org/2000/svg">
+        <!-- axes -->
+        <line x1="14" y1="38" x2="172" y2="38" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+        <line x1="14" y1="38" x2="14" y2="4" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+        <!-- pareto front -->
+        <path d="M20 8 Q40 28 62 32 T150 35" fill="none" stroke="var(--c3, #a3521a)" stroke-width="1.3"/>
+        <!-- feasible region fill -->
+        <path d="M20 8 Q40 28 62 32 T150 35 L150 38 L20 38 Z" fill="var(--c3, #a3521a)" opacity="0.12"/>
+        <!-- point -->
+        <circle cx="62" cy="32" r="2.5" fill="var(--c2, #0d7a6f)"/>
+        <text x="66" y="34" font-size="7.5" fill="var(--c1-ink, #1e293b)" font-family="'Times New Roman', serif" font-style="italic">P*</text>
+        <!-- labels -->
+        <text x="4" y="8" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="'Times New Roman', serif" font-style="italic">E<tspan font-size="5" dy="1.5">CO₂</tspan></text>
+        <text x="158" y="42" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="'Times New Roman', serif" font-style="italic">C</text>
+      </svg>
+      <div class="formula" data-edit="formula">
+        min <i>J</i> = <i>w</i><sub>1</sub><i>C</i><sub>econ</sub> + <i>w</i><sub>2</sub><i>E</i><sub>CO₂</sub> + <i>w</i><sub>3</sub>‖<i>T</i>−<i>T</i><sub>ref</sub>‖²
+      </div>
+    </div>
+
+    <!-- ===== ROW 2: CARD 4 -> CARD 5 -> CARD 6 ===== -->
+
+    <!-- CARD 4 (col1,row2) -->
+    <div class="zone tag-c1" data-edit="card">
+      <div class="zhead">
+        <span class="badge b4" data-edit="badge">IV</span>
+        <span class="ztitle">迭代求解与收敛判据</span>
+      </div>
+      <div class="zbody">
+        采用预条件共轭梯度（PCG）或 TDMA 逐行推进，残差满足阈值则终止，否则更新温度场。
+      </div>
+      <!-- mini convergence curve -->
+      <svg class="illus" data-edit="illustration" width="180" height="40" viewBox="0 0 180 40" xmlns="http://www.w3.org/2000/svg">
+        <line x1="14" y1="34" x2="172" y2="34" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+        <line x1="14" y1="34" x2="14" y2="4" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+        <!-- convergence decay -->
+        <path d="M16 8 C30 24, 50 30, 80 32 S130 33.5, 168 33.5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+        <!-- threshold dashed -->
+        <line x1="14" y1="30" x2="172" y2="30" stroke="var(--c3, #a3521a)" stroke-width="0.7" stroke-dasharray="3 2"/>
+        <text x="140" y="28" font-size="7" fill="var(--c3, #a3521a)" font-family="'Times New Roman', serif" font-style="italic">ε</text>
+        <text x="4" y="8" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="'Times New Roman', serif" font-style="italic">r<tspan font-size="5" dy="1.5">k</tspan></text>
+        <text x="158" y="39" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="'Times New Roman', serif" font-style="italic">k</text>
+      </svg>
+      <div class="formula" data-edit="formula">
+        ‖<i>A T</i><sup>k</sup> − <i>b</i>‖<sub>2</sub> / ‖<i>b</i>‖<sub>2</sub> &lt; <i>ε</i> = 10<sup>−6</sup>
+      </div>
+    </div>
+
+    <!-- arrow 4 -> 5 (right) -->
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ah4" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M0 1.2 L9.5 5 L0 8.8 z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="2" y1="12" x2="19" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1" marker-end="url(#ah4)"/>
+      </svg>
+    </div>
+
+    <!-- CARD 5 (col3,row2) -->
+    <div class="zone tag-c2" data-edit="card">
+      <div class="zhead">
+        <span class="badge b2" data-edit="badge">V</span>
+        <span class="ztitle">温度场重构与验证</span>
+      </div>
+      <div class="zbody">
+        由收敛解重构 <b>T</b>(<i>x,y,t</i>) 空间分布，与基准解析解或实验测点对比，验证离散精度。
+      </div>
+      <!-- mini 2D contour -->
+      <svg class="illus" data-edit="illustration" width="180" height="40" viewBox="0 0 180 40" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="tg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="var(--c1, #1e4e79)"/>
+            <stop offset="50%" stop-color="var(--c2, #0d7a6f)"/>
+            <stop offset="100%" stop-color="var(--c3, #a3521a)"/>
+          </linearGradient>
+        </defs>
+        <rect x="14" y="4" width="150" height="30" fill="url(#tg)" opacity="0.85" rx="2"/>
+        <!-- contour lines -->
+        <g fill="none" stroke="#ffffff" stroke-width="0.6" opacity="0.7">
+          <path d="M22 12 Q60 20 100 14 T160 18"/>
+          <path d="M22 20 Q60 28 100 22 T160 26"/>
+          <path d="M22 28 Q60 34 100 30 T160 32"/>
+        </g>
+        <text x="4" y="10" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="'Times New Roman', serif" font-style="italic">T</text>
+      </svg>
+      <div class="formula" data-edit="formula">
+        <i>e</i><sub>rel</sub> = ‖<i>T</i><sub>num</sub> − <i>T</i><sub>ref</sub>‖ / ‖<i>T</i><sub>ref</sub>‖ ≤ 2%
+      </div>
+    </div>
+
+    <!-- arrow 5 -> 6 (right) -->
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ah5" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M0 1.2 L9.5 5 L0 8.8 z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="2" y1="12" x2="19" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="1" marker-end="url(#ah5)"/>
+      </svg>
+    </div>
+
+    <!-- CARD 6 (col5,row2) -->
+    <div class="zone tag-c3" data-edit="card">
+      <div class="zhead">
+        <span class="badge b3" data-edit="badge">VI</span>
+        <span class="ztitle">调度决策输出</span>
+      </div>
+      <div class="zbody">
+        输出各微网单元最优出力计划、储能充放电策略与碳排放轨迹，形成可执行调度指令。
+      </div>
+      <!-- mini bar/energy dispatch -->
+      <svg class="illus" data-edit="illustration" width="180" height="40" viewBox="0 0 180 40" xmlns="http://www.w3.org/2000/svg">
+        <!-- bars representing generation mix -->
+        <rect x="18" y="16" width="14" height="20" fill="var(--c1, #1e4e79)" opacity="0.85"/>
+        <rect x="38" y="10" width="14" height="26" fill="var(--c2, #0d7a6f)" opacity="0.85"/>
+        <rect x="58" y="22" width="14" height="14" fill="var(--c3, #a3521a)" opacity="0.85"/>
+        <rect x="78" y="8" width="14" height="28" fill="var(--c4, #5b3a8c)" opacity="0.85"/>
+        <rect x="98" y="20" width="14" height="16" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+        <rect x="118" y="14" width="14" height="22" fill="var(--c2, #0d7a6f)" opacity="0.55"/>
+        <!-- baseline -->
+        <line x1="12" y1="36" x2="172" y2="36" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+        <!-- labels -->
+        <text x="16" y="9" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="'Times New Roman', serif" font-style="italic">P</text>
+        <text x="162" y="39" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="'Times New Roman', serif" font-style="italic">t</text>
+      </svg>
+      <div class="formula" data-edit="formula">
+        <i>P</i><sub>g</sub><sup>*</sup> = {<i>P</i><sub>PV</sub>, <i>P</i><sub>WT</sub>, <i>P</i><sub>BESS</sub>, <i>P</i><sub>grid</sub>}<sup>T</sup>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= LOOP ROW ======================= -->
+  <div class="loop-row">
+    <div class="loop-note" data-edit="card">↑ 温度场更新反馈回路</div>
+    <div class="loop-arrow">
+      <svg width="180" height="20" viewBox="0 0 180 20" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ahloop" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 1.2 L9.5 5 L0 8.8 z" fill="var(--c3, #a3521a)"/>
+          </marker>
+        </defs>
+        <path d="M170 6 L10 6" fill="none" stroke="var(--c3, #a3521a)" stroke-width="1.1" stroke-dasharray="4 2" marker-end="url(#ahloop)"/>
+        <text x="90" y="16" text-anchor="middle" font-size="9" fill="var(--c3, #a3521a)" font-family="'Times New Roman', serif" font-style="italic">T<tspan font-size="6" dy="1.5">n+1</tspan><tspan dy="-1.5"> → T</tspan><tspan font-size="6" dy="1.5">n</tspan></text>
+      </svg>
+    </div>
+    <div class="loop-note" data-edit="card">时间推进 <i>t</i> → <i>t</i>+<i>Δt</i></div>
+  </div>
+
+  <!-- ======================= LEGEND ROW ======================= -->
+  <div class="legend-row">
+    <span class="legend-label" data-edit="badge">温度梯度 / 碳排放强度色标</span>
+    <div class="legend-bar" data-edit="illustration"></div>
+    <div class="legend-ticks">
+      <span>低</span>
+      <span>中</span>
+      <span>高</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

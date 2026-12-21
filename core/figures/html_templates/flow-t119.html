@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>风光氢储一体化系统容量配置与能量管理 · 研究路线图</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+
+    --c2: #0f6b5f;
+    --c2-tint: #d8efe9;
+    --c2-soft: #eef8f5;
+    --c2-ink: #083c36;
+
+    --c3: #a15a17;
+    --c3-tint: #f6e6d3;
+    --c3-soft: #fbf4ea;
+    --c3-ink: #5f330a;
+
+    --c4: #6b2d6e;
+    --c4-tint: #ecd9ee;
+    --c4-soft: #f7eef8;
+    --c4-ink: #3d1840;
+  }
+
+  .fig {
+    width: 720px;
+    height: 361px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ===== Header strip ===== */
+  .hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 26px;
+    flex: 0 0 26px;
+  }
+  .hdr-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: .2px;
+    color: var(--c1-ink, #122d47);
+  }
+  .hdr-title .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--c1, #1e4e79);
+  }
+  .hdr-tag {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    background: var(--c1-soft, #f0f5fa);
+    padding: 2px 8px;
+    border-radius: 9px;
+  }
+
+  /* ===== Funnel framework body ===== */
+  .body-grid {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  /* Left rail: stage labels + funnel side lines */
+  .rail {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 2px 0;
+  }
+  .stage {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 0;
+    margin: 3px 0;
+    border-radius: 3px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border-left: 2px solid var(--c1, #1e4e79);
+  }
+  .stage.s2 { color: var(--c2-ink, #083c36); background: var(--c2-tint, #d8efe9); border-left-color: var(--c2, #0f6b5f); }
+  .stage.s3 { color: var(--c3-ink, #5f330a); background: var(--c3-tint, #f6e6d3); border-left-color: var(--c3, #a15a17); }
+  .stage.s4 { color: var(--c4-ink, #3d1840); background: var(--c4-tint, #ecd9ee); border-left-color: var(--c4, #6b2d6e); }
+
+  /* Right: 4 rows of narrowing content */
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 0;
+  }
+
+  .rowline {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 8px;
+    min-height: 0;
+  }
+  .row1 { flex: 1.05 1 0; }
+  .row2 { flex: 0.95 1 0; }
+  .row3 { flex: 1.15 1 0; }
+  .row4 { flex: 0.9 1 0; }
+
+  /* zone divider */
+  .divider {
+    height: 0;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    margin: 0 2px;
+    position: relative;
+  }
+  .divider::before {
+    content: "";
+    position: absolute;
+    left: 50%; top: -2px;
+    width: 4px; height: 4px;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 50%;
+    transform: translateX(-50%);
+  }
+
+  /* ===== Cards ===== */
+  .card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    background: var(--canvas-bg, #ffffff);
+    position: relative;
+    overflow: hidden;
+    min-width: 0;
+  }
+  .card .ct {
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card .cs {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* row 1 cards */
+  .c-bg {
+    flex: 1 1 0;
+    background: var(--c1-soft, #f0f5fa);
+    border-color: var(--c1-tint, #dbe8f4);
+    border-top: 2px solid var(--c1, #1e4e79);
+  }
+  .c-bg .ct { color: var(--c1-ink, #122d47); }
+
+  /* row 2: single focused question card */
+  .c-q {
+    flex: 0 0 430px;
+    background: var(--c2-soft, #eef8f5);
+    border: 1.1px solid var(--c2, #0f6b5f);
+    box-shadow: inset 0 0 0 2px var(--c2-soft, #eef8f5);
+    padding: 5px 12px;
+  }
+  .c-q .ct { color: var(--c2-ink, #083c36); font-size: 12px; }
+  .c-q .cs { color: var(--c2, #0f6b5f); font-weight: 600; }
+
+  /* row 3: method cards */
+  .c-m {
+    flex: 1 1 0;
+    background: var(--c3-soft, #fbf4ea);
+    border-color: var(--c3-tint, #f6e6d3);
+    border-left: 2px solid var(--c3, #a15a17);
+    padding: 4px 8px;
+  }
+  .c-m .ct { color: var(--c3-ink, #5f330a); }
+
+  /* row 4: conclusion + side notes */
+  .c-concl {
+    flex: 1.3 1 0;
+    background: var(--c4-tint, #ecd9ee);
+    border: 0.9px solid var(--c4, #6b2d6e);
+    align-items: flex-start;
+    padding: 4px 10px;
+  }
+  .c-concl .ct { color: var(--c4-ink, #3d1840); }
+  .c-concl .cs { color: var(--c4-ink, #3d1840); opacity: .72; }
+
+  .c-note {
+    flex: 1 1 0;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding: 4px 8px;
+  }
+  .c-note .ct { color: var(--ink-primary, #1e293b); font-size: 10.8px; }
+  .c-note .cs { color: var(--ink-muted, #64748b); font-size: 10px; }
+
+  /* ===== Arrow connector rows ===== */
+  .aconn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 0 0 12px;
+    height: 12px;
+  }
+  .aconn svg { display: block; }
+
+  /* ===== Bottom feedback strip ===== */
+  .bottom {
+    flex: 0 0 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 2px;
+  }
+  .fb-loop {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    border-radius: 11px;
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    background: var(--c1-soft, #f0f5fa);
+    padding: 0 8px;
+    font-size: 10.4px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .fb-loop b { color: var(--c1-ink, #122d47); font-weight: 700; }
+  .fb-loop .chip {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    font-weight: 700;
+    font-style: italic;
+  }
+
+  .microchart {
+    display: block;
+    flex: 0 0 auto;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hdr">
+    <div class="hdr-title">
+      <span class="dot"></span>
+      风光氢储一体化系统容量配置与能量管理 · 研究路线
+    </div>
+    <div class="hdr-tag" data-edit="badge">Topology: Funnel Narrowing</div>
+  </div>
+
+  <!-- ================= MAIN BODY ================= -->
+  <div class="body-grid">
+
+    <!-- Left stage rail -->
+    <div class="rail">
+      <div class="stage" data-edit="badge">背景</div>
+      <div class="stage s2" data-edit="badge">问题</div>
+      <div class="stage s3" data-edit="badge">方法</div>
+      <div class="stage s4" data-edit="badge">结论</div>
+    </div>
+
+    <!-- Rows -->
+    <div class="rows">
+
+      <!-- ---------- ROW 1 : BACKGROUND ---------- -->
+      <div class="rowline row1">
+        <div class="card c-bg" data-edit="card">
+          <div class="ct">政策与双碳背景</div>
+          <div class="cs">新能源消纳 · 绿氢规模</div>
+        </div>
+        <div class="card c-bg" data-edit="card">
+          <div class="ct">系统现实瓶颈</div>
+          <div class="cs">弃风弃光 · 储能成本高</div>
+        </div>
+        <div class="card c-bg" data-edit="card">
+          <div class="ct">理论方法缺口</div>
+          <div class="cs">配置与调度耦合建模不足</div>
+        </div>
+      </div>
+
+      <!-- divider + arrow -->
+      <div class="divider"></div>
+      <div class="aconn">
+        <svg viewBox="0 0 28 12" width="28" height="12" data-edit="illustration" aria-hidden="true">
+          <path d="M2 2 L14 10 L26 2" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+          <line x1="14" y1="10" x2="14" y2="11" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+          <path d="M11 8.5 L14 11.6 L17 8.5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- ---------- ROW 2 : CORE QUESTION ---------- -->
+      <div class="rowline row2">
+        <div class="card c-q" data-edit="card">
+          <div class="ct">核心问题：多能互补容量如何定容并协同运行？</div>
+          <div class="cs">源–网–荷–储耦合约束下的规划–调度一体化建模</div>
+        </div>
+      </div>
+
+      <!-- divider + arrow -->
+      <div class="divider"></div>
+      <div class="aconn">
+        <svg viewBox="0 0 68 12" width="68" height="12" data-edit="illustration" aria-hidden="true">
+          <path d="M34 1 L34 6" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+          <path d="M8 6 L60 6" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+          <path d="M8 6 L8 9.5 M60 6 L60 9.5" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+          <path d="M5 7.5 L8 11 L11 7.5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" stroke-linejoin="round"/>
+          <path d="M57 7.5 L60 11 L63 7.5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- ---------- ROW 3 : METHODS ---------- -->
+      <div class="rowline row3">
+        <div class="card c-m" data-edit="card">
+          <div class="ct">时序仿真模型</div>
+          <div class="cs">8760 h 风光出力 · 电解槽效率</div>
+          <svg class="microchart" width="68" height="20" viewBox="0 0 68 20" data-edit="illustration" aria-hidden="true">
+            <rect x="0" y="0" width="68" height="20" fill="var(--c3-soft, #fbf4ea)"/>
+            <path d="M3 16 L10 10 L17 13 L24 4 L31 8 L38 3 L45 9 L52 6 L59 12 L65 9"
+                  fill="none" stroke="var(--c3, #a15a17)" stroke-width="1.1" stroke-linejoin="round"/>
+            <line x1="3" y1="18.5" x2="65" y2="18.5" stroke="var(--grid-line, #e2e8f0)" stroke-width=".8"/>
+          </svg>
+        </div>
+
+        <div class="card c-m" data-edit="card">
+          <div class="ct">双层优化框架</div>
+          <div class="cs">上层定容 · 下层能量管理</div>
+          <div style="display:flex;align-items:center;gap:4px;margin-top:1px;font-size:10px;color:var(--c3-ink,#5f330a);" data-edit="formula">
+            <i>min</i>&thinsp;<i>C</i><sub>inv</sub> + <i>C</i><sub>op</sub>
+            <span style="color:var(--ink-muted,#64748b);">s.t.</span>&thinsp;<i>P</i><sub>bal</sub>=0
+          </div>
+        </div>
+
+        <div class="card c-m" data-edit="card">
+          <div class="ct">求解与验证</div>
+          <div class="cs">MILP · 场景随机规划</div>
+          <svg class="microchart" width="68" height="20" viewBox="0 0 68 20" data-edit="illustration" aria-hidden="true">
+            <rect x="0" y="0" width="68" height="20" fill="var(--c3-soft, #fbf4ea)"/>
+            <circle cx="12" cy="10" r="5" fill="var(--c3-tint, #f6e6d3)" stroke="var(--c3, #a15a17)" stroke-width=".9"/>
+            <circle cx="34" cy="10" r="5" fill="var(--c3-tint, #f6e6d3)" stroke="var(--c3, #a15a17)" stroke-width=".9"/>
+            <circle cx="56" cy="10" r="5" fill="var(--c3-tint, #f6e6d3)" stroke="var(--c3, #a15a17)" stroke-width=".9"/>
+            <path d="M17 10 L29 10 M39 10 L51 10" stroke="var(--c3, #a15a17)" stroke-width=".9"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- divider + arrow -->
+      <div class="divider"></div>
+      <div class="aconn">
+        <svg viewBox="0 0 28 12" width="28" height="12" data-edit="illustration" aria-hidden="true">
+          <line x1="8" y1="2" x2="20" y2="2" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+          <path d="M14 2 L14 10" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+          <path d="M11 7.5 L14 11 L17 7.5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- ---------- ROW 4 : CONCLUSION ---------- -->
+      <div class="rowline row4">
+        <div class="card c-note" data-edit="card">
+          <div class="ct">理论贡献</div>
+          <div class="cs">规划–运行协同建模</div>
+        </div>
+
+        <div class="card c-concl" data-edit="card">
+          <div class="ct">容量–成本–弃电率 Pareto 前沿</div>
+          <div class="cs">多能互补提升系统灵活性（示意）</div>
+        </div>
+
+        <div class="card c-note" data-edit="card">
+          <div class="ct">工程应用</div>
+          <div class="cs">园区级示范与调度策略</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= BOTTOM FEEDBACK ================= -->
+  <div class="bottom">
+    <div class="fb-loop" data-edit="badge">
+      <b>反馈修正回路</b>
+      <span>调峰不足 → 回溯容量约束</span>
+      <span class="chip">&#8635; re-optimize</span>
+    </div>
+    <svg viewBox="0 0 46 18" width="46" height="18" data-edit="illustration" aria-hidden="true">
+      <path d="M40 3 L5 3 Q1 3 1 7 L1 12 Q1 16 5 16 L38 16"
+            fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+      <path d="M35 13 L39 16 L35 19" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+</div>
+</body>
+</html>

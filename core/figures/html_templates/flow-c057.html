@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题1的解题流程</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 953px;
+    height: 749px;
+    display: grid;
+    grid-template-columns: 11.8px 3.1px 94.7px 76.8px 0.6px 17.2px 13.8px 3.5px 133.6px 3.4px 17.3px 17.2px 0.5px 31px 22.3px 23.5px 91.3px 3.4px 14.6px 4.3px 0.5px 43px 3.5px 56.9px 33.7px 46.5px 23px 33.9px 60.1px 43px 12.8px 12.2px;
+    grid-template-rows: 10.5px 51.7px 35px 34.4px 51.5px 35.3px 17.2px 36px 51.5px 41.7px 43px 8.6px 38.4px 51.5px 57.3px 51.6px 18px 49.8px 51.5px 14.5px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "SimHei", "DengXian", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  
+  .node {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--c1-tint, #DAE8FC);
+    border-radius: 6.5px;
+    font-size: 20.2px;
+    line-height: 1.2;
+    white-space: nowrap;
+    padding: 0;
+    color: var(--c1-ink, #122d47);
+  }
+  
+  .node .slot { position: relative; top: -1.5px; display: inline-block; }
+  .n-start .slot { top: -1.3px; }
+  .n-atten .slot, .n-filter .slot, .n-normal .slot { top: -2px; }
+  .n-q11 .slot, .n-q12 .slot { top: -0.8px; }
+  .n-fuzzy .slot { top: -2px; }
+  .n-hydro .slot, .n-compare .slot { top: -1.9px; }
+  .n-unet .slot, .n-convlstm .slot { top: 0.7px; }
+
+  /* boxes: grid-area = row-start / col-start / row-end / col-end (boundary tracks) */
+  .n-start    { grid-area: 2 / 15 / 3 / 18; }
+  .n-atten    { grid-area: 5 / 8 / 6 / 10; }
+  .n-filter   { grid-area: 5 / 15 / 6 / 18; }
+  .n-normal   { grid-area: 5 / 24 / 6 / 27; }
+  .n-q11      { grid-area: 9 / 9 / 10 / 11; }
+  .n-q12      { grid-area: 9 / 25 / 10 / 29; }
+  .n-zh       { grid-area: 11 / 6 / 13 / 13; }
+  .n-unet     { grid-area: 11 / 22 / 12 / 26; }
+  .n-convlstm { grid-area: 11 / 28 / 12 / 31; }
+  .n-rain     { grid-area: 14 / 3 / 15 / 5; }
+  .n-fuzzy    { grid-area: 14 / 7 / 15 / 12; }
+  .n-mlr      { grid-area: 14 / 14 / 15 / 19; }
+  .n-pred1    { grid-area: 14 / 22 / 15 / 26; }
+  .n-pred2    { grid-area: 14 / 28 / 15 / 31; }
+  .n-hydro    { grid-area: 16 / 4 / 17 / 17; }
+  .n-compare  { grid-area: 16 / 23 / 17 / 30; }
+  .n-end      { grid-area: 19 / 16 / 20 / 21; }
+
+  /* 分组框标题：数据预处理（落在第一个点线框内左上） */
+  .n-label {
+    grid-area: 4 / 3 / 6 / 5;
+    align-self: start;
+    justify-self: start;
+    margin-left: 19px;
+    margin-top: 15.4px;
+    font-size: 20.2px;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: var(--c1-ink, #122d47);
+  }
+
+  
+  .zform {
+    font-family: "Microsoft YaHei", "Arial", sans-serif;
+    font-style: italic;
+    font-size: 20.5px;
+    line-height: 1;
+    white-space: nowrap;
+    top: -2.2px !important;
+    left: -3px;
+  }
+  .zform sub {
+    font-size: 0.88em;
+    vertical-align: -0.22em;
+    line-height: 0;
+    margin-left: 0.5px;
+  }
+  .zform .neu { font-style: normal; padding: 0 2px; }
+  .zform .neu.n1 { margin-right: -2px; }
+  .zform .neu.n2 { margin-right: -3px; }
+
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 953px;
+    height: 749px;
+    pointer-events: none;
+  }
+
+  /* Live palette slot bindings */
+  .fig .box, .fig .b, .fig .node, .fig .card, .fig .step { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+  .fig .box:nth-of-type(3n+2), .fig .b:nth-of-type(3n+2), .fig .c2, .fig .attn, .fig .hl { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+  .fig .box:nth-of-type(3n+3), .fig .b:nth-of-type(3n+3), .fig .c3 { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+  .fig .c4 { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); color: var(--c4-ink, #4c1d95); }
+  .fig svg rect[stroke]:not([fill="none"]) { stroke: var(--c1, #1e4e79); }
+  .fig svg path[stroke="#000"], .fig svg path[stroke="#000000"], .fig svg line[stroke="#000"], .fig svg line[stroke="#000000"] { stroke: var(--c1, #1e4e79); }
+  .fig svg polygon[fill="#000"], .fig svg polygon[fill="#000000"] { fill: var(--c1, #1e4e79); }
+
+  /* semantic palette bindings */
+  /* 四阶段语义分槽：预处理(c1) / 问题1-1(c2) / 问题1-2(c3) / 结果汇总(c4) */
+.fig .n-start, .fig .n-atten, .fig .n-filter, .fig .n-normal, .fig .n-q11, .fig .n-zh, .fig .n-rain, .fig .n-fuzzy, .fig .n-mlr, .fig .n-hydro { background: var(--c1-tint, #DAE8FC); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+.fig .n-q12, .fig .n-unet, .fig .n-convlstm { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+.fig .n-pred1, .fig .n-pred2 { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+.fig .n-compare, .fig .n-end { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); color: var(--c4-ink, #4c1d95); }
+.fig .n-label { color: var(--c1-ink, #122d47); }
+.fig .node { border: 1.5px solid var(--c1, #1e4e79); }
+.fig .n-q12, .fig .n-unet, .fig .n-convlstm { border-color: var(--c2, #0f766e); }
+.fig .n-pred1, .fig .n-pred2 { border-color: var(--c3, #b45309); }
+.fig .n-compare, .fig .n-end { border-color: var(--c4, #7c3aed); }
+.fig svg g[stroke="var(--c1, #4C4CFF)"] { stroke: var(--c1, #1e4e79); }
+.fig svg g[stroke="var(--c1, #6C8EBF)"] { stroke: var(--c1, #1e4e79); }
+.fig svg g[stroke="#000000"] { stroke: var(--c1-ink, #122d47); }
+.fig svg path[stroke="#14181f"] { stroke: var(--c4, #7c3aed); }
+.fig svg #ahd, .fig svg #ahr { fill: var(--c1-ink, #122d47); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00192" data-source-fig="fig_00192" data-width="953" data-height="749" data-category="flowchart">
+  <div class="node n-start" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">开始</span></div>
+  <div class="node n-atten" data-slot="s02" data-edit="card"><span class="slot" spellcheck="false">衰减修正</span></div>
+  <div class="node n-filter" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">样本过滤</span></div>
+  <div class="node n-normal" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">数据归一化</span></div>
+  <div class="node n-q11" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false">问题1-1</span></div>
+  <div class="node n-q12" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">问题1-2</span></div>
+  <div class="node n-zh" data-slot="s07" data-edit="card"><span class="slot zform" spellcheck="false"><i>Z<sub>H</sub></i><span class="neu n1">、</span><i>Z<sub>DR</sub></i><span class="neu n2">、</span><i>K<sub>DP</sub></i></span></div>
+  <div class="node n-unet" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">U-Net</span></div>
+  <div class="node n-convlstm" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">ConvLSTM</span></div>
+  <div class="node n-rain" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">雨滴谱反推技术</span></div>
+  <div class="node n-fuzzy" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">模糊逻辑法</span></div>
+  <div class="node n-mlr" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false">多元线性回归</span></div>
+  <div class="node n-pred1" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">预测结果1</span></div>
+  <div class="node n-pred2" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">预测结果2</span></div>
+  <div class="node n-hydro" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">降水粒子大小、相态、液态含水量</span></div>
+  <div class="node n-compare" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">模型对比以及结果分析</span></div>
+  <div class="node n-end" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false">结束</span></div>
+  <div class="n-label" data-slot="s18"><span class="slot" spellcheck="false">数据预处理</span></div>
+
+  <!-- SVG 线层：坐标 = 原图像素坐标 -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 953 749" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- 实心三角箭头：tip 位于 (0,0)，长 13，底宽 14 -->
+      <path id="ahd" d="M-7 -13 L7 -13 L0 0 Z" fill="var(--c1-ink, #122d47)"/>
+      <path id="ahr" d="M-13 -7 L-13 7 L0 0 Z" fill="var(--c1-ink, #122d47)"/>
+    </defs>
+
+    <!-- 蓝色点线分组框（横/竖边分别按原图实测相位错位对齐） -->
+    <g fill="none" stroke="var(--c1, #4C4CFF)" stroke-width="1.6" stroke-dasharray="4.6 5.77" stroke-linecap="butt">
+      <line x1="11.83" y1="97.23" x2="940.76" y2="97.23"/>
+      <line x1="11.83" y1="218.37" x2="940.76" y2="218.37"/>
+      <line x1="11.83" y1="235.56" x2="940.76" y2="235.56"/>
+      <line x1="11.83" y1="633.24" x2="940.76" y2="633.24"/>
+      <line x1="11.83" y1="97.23" x2="11.83" y2="218.37" stroke-dashoffset="1.40"/>
+      <line x1="940.76" y1="97.23" x2="940.76" y2="218.37" stroke-dashoffset="-10.77"/>
+      <line x1="11.83" y1="235.56" x2="11.83" y2="633.24" stroke-dashoffset="8.30"/>
+      <line x1="940.76" y1="235.56" x2="940.76" y2="633.24" stroke-dashoffset="-10.74"/>
+      <line x1="579.56" y1="235.56" x2="579.56" y2="633.24" stroke-dashoffset="-0.90"/>
+    </g>
+
+    <!-- 节点圆角描边（中心线 = 原图实测，1.5px var(--c1, #6C8EBF)） -->
+    <g fill="none" stroke="var(--c1, #6C8EBF)" stroke-width="1.5">
+      <rect x="424.47" y="10.51" width="137.16" height="51.65" rx="6.5"/>
+      <rect x="218.02" y="131.63" width="137.04" height="51.42" rx="6.5"/>
+      <rect x="424.47" y="131.63" width="137.16" height="51.42" rx="6.5"/>
+      <rect x="630.90" y="131.63" width="137.09" height="51.42" rx="6.5"/>
+      <rect x="221.47" y="271.63" width="137.05" height="51.42" rx="6.5"/>
+      <rect x="687.75" y="271.63" width="137.14" height="51.42" rx="6.5"/>
+      <rect x="187.00" y="364.82" width="206.00" height="51.62" rx="6.5"/>
+      <rect x="584.38" y="364.82" width="137.17" height="42.93" rx="6.5"/>
+      <rect x="790.95" y="364.82" width="137.04" height="42.93" rx="6.5"/>
+      <rect x="14.95" y="454.83" width="171.50" height="51.43" rx="6.5"/>
+      <rect x="204.21" y="454.83" width="171.54" height="51.43" rx="6.5"/>
+      <rect x="393.54" y="454.83" width="171.49" height="51.43" rx="6.5"/>
+      <rect x="584.38" y="454.83" width="137.17" height="51.43" rx="6.5"/>
+      <rect x="790.95" y="454.83" width="137.04" height="51.43" rx="6.5"/>
+      <rect x="109.62" y="563.65" width="360.72" height="51.55" rx="6.5"/>
+      <rect x="627.39" y="563.65" width="257.58" height="51.55" rx="6.5"/>
+      <rect x="446.82" y="682.95" width="137.10" height="51.50" rx="6.5"/>
+    </g>
+
+    <!-- 黑色连接线（折线拐角用 miter，箭头由 use 叠加） -->
+    <g fill="none" stroke="var(--c1-ink, #122d47)" stroke-width="1.7" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- 开始 -> 数据预处理框 -->
+      <path d="M494.5 62 V95.5"/>
+      <!-- 衰减修正 -> 样本过滤 -> 数据归一化 -->
+      <path d="M355.1 157.5 H423.5"/>
+      <path d="M561.6 157.5 H629.5"/>
+      <!-- 数据预处理框底 -> 分支横线 -> 问题1-1 / 问题1-2 -->
+      <path d="M509.5 218.4 V252.5"/>
+      <path d="M290 270.5 V252.5 H756 V270.5"/>
+      <!-- 问题1-1 -> Z_H... -> 模糊逻辑法 -->
+      <path d="M290 323.1 V363.5"/>
+      <path d="M290 416.5 V453.5"/>
+      <!-- Z_H... 下方向三分支 -->
+      <path d="M101 432.5 H479"/>
+      <path d="M101 432.5 V453.5"/>
+      <path d="M479 432.5 V453.5"/>
+      <!-- 雨滴谱 / 模糊逻辑法 / 多元回归 汇合 -> 降水粒子 -->
+      <path d="M101 506.3 V541.5 H479 V506.3"/>
+      <path d="M290 506.3 V562.5"/>
+      <!-- 问题1-2 -> U-Net / ConvLSTM -->
+      <path d="M756 323.1 V339.5"/>
+      <path d="M653 339.5 H860"/>
+      <path d="M653 339.5 V363.5"/>
+      <path d="M860 339.5 V363.5"/>
+      <!-- U-Net -> 预测结果1 ; ConvLSTM -> 预测结果2 -->
+      <path d="M653 407.8 V453.5"/>
+      <path d="M860 407.8 V453.5"/>
+      <!-- 预测结果1 / 预测结果2 汇合 -> 模型对比 -->
+      <path d="M653 506.3 V541.5 H860 V506.3"/>
+      <path d="M756 541.5 V562.5"/>
+      <!-- 降水粒子 / 模型对比 汇合 -> 结束 -->
+      <path d="M290 615.2 V650.5 H756 V615.2"/>
+      <path d="M515.5 650.5 V681.5"/>
+    </g>
+
+    <!-- 结束框底部的深色描边（原图该框底边被一条黑线覆盖） -->
+    <path d="M448 731.8 Q448 736.7 453.6 736.7 H577.4 Q583 736.7 583 731.8" fill="none" stroke="var(--c4, #7c3aed)" stroke-width="2.2"/>
+
+    <!-- 箭头头部 -->
+    <g>
+      <use href="#ahd" x="494.5" y="95.5"/>
+      <use href="#ahr" x="423.5" y="157.5"/>
+      <use href="#ahr" x="629.5" y="157.5"/>
+      <use href="#ahd" x="290" y="270.5"/>
+      <use href="#ahd" x="756" y="270.5"/>
+      <use href="#ahd" x="290" y="363.5"/>
+      <use href="#ahd" x="101" y="453.5"/>
+      <use href="#ahd" x="290" y="453.5"/>
+      <use href="#ahd" x="479" y="453.5"/>
+      <use href="#ahd" x="290" y="562.5"/>
+      <use href="#ahd" x="653" y="363.5"/>
+      <use href="#ahd" x="860" y="363.5"/>
+      <use href="#ahd" x="653" y="453.5"/>
+      <use href="#ahd" x="860" y="453.5"/>
+      <use href="#ahd" x="756" y="562.5"/>
+      <use href="#ahd" x="515.5" y="681.5"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

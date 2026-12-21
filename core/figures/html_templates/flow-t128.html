@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>柔性制造车间多AGV无冲突实时派单 — 现状·差距·目标对照</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+
+    --c2: #0f766e;
+    --c2-tint: #d3ece8;
+    --c2-soft: #eff8f6;
+    --c2-ink: #08403b;
+
+    --c3: #b45309;
+    --c3-tint: #fae6cf;
+    --c3-soft: #fdf5ea;
+    --c3-ink: #6b3105;
+
+    --c4: #7c3aed;
+    --c4-tint: #e6dcfb;
+    --c4-soft: #f4effe;
+    --c4-ink: #3d1a7a;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    width: 720px;
+    height: 386px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- Header ---------- */
+  .hdr {
+    display: grid;
+    grid-template-columns: 152px 86px 1fr 86px 172px;
+    align-items: end;
+    gap: 8px;
+    height: 34px;
+    flex: 0 0 auto;
+  }
+
+  .hdr .t-main {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--c1-ink, #122d47);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .hdr .t-main::before {
+    content: "";
+    width: 4px;
+    height: 15px;
+    border-radius: 2px;
+    background: var(--c1, #1e4e79);
+    display: inline-block;
+  }
+
+  .hdr .colhead {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    text-align: center;
+    line-height: 1.2;
+  }
+  .hdr .colhead small {
+    display: block;
+    font-size: 9.5px;
+    font-weight: 500;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+    margin-top: 1px;
+  }
+
+  .hdr .gap-head {
+    text-align: center;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 1.2px;
+    padding-bottom: 6px;
+  }
+
+  /* ---------- Divider ---------- */
+  .rule {
+    height: 1px;
+    flex: 0 0 auto;
+    background: var(--grid-line, #e2e8f0);
+    margin: 0 2px;
+  }
+
+  /* ---------- Body rows ---------- */
+  .body-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .metric {
+    display: grid;
+    grid-template-columns: 152px 86px 1fr 86px 172px;
+    gap: 8px;
+    align-items: center;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  /* label column */
+  .mlabel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-left: 8px;
+    border-left: 2px solid var(--c1-tint, #dbe8f4);
+    min-width: 0;
+  }
+  .mlabel .mn {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .mlabel .mu {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+    margin-top: 1px;
+    white-space: nowrap;
+  }
+
+  /* value chips */
+  .chip {
+    height: 30px;
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    box-sizing: border-box;
+    padding: 0 3px;
+  }
+  .chip .vnum {
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .chip .vtag {
+    font-size: 8.5px;
+    font-weight: 500;
+    letter-spacing: 0.2px;
+    opacity: 0.85;
+  }
+  .chip-now {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+  }
+  .chip-goal {
+    background: var(--c2-soft, #eff8f6);
+    border: 0.9px solid var(--c2-tint, #d3ece8);
+    color: var(--c2-ink, #08403b);
+  }
+
+  /* gap column with inline micro-schematic */
+  .gapcell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    height: 100%;
+  }
+  .gapcell svg { display: block; }
+  .gapcell .delta {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--c3-ink, #6b3105);
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+  }
+
+  /* measure column */
+  .measure {
+    height: 34px;
+    border-radius: 4px;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 8px;
+    box-sizing: border-box;
+    min-width: 0;
+    position: relative;
+  }
+  .measure .mt {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+  .measure .ms {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.15;
+    margin-top: 1px;
+    white-space: nowrap;
+  }
+  .measure.key {
+    border-color: var(--c4, #7c3aed);
+    border-width: 1.6px;
+    background: var(--c4-soft, #f4effe);
+  }
+  .measure.key::before {
+    content: "";
+    position: absolute;
+    left: -1px;
+    top: 6px;
+    bottom: 6px;
+    width: 2.5px;
+    border-radius: 1px;
+    background: var(--c4, #7c3aed);
+  }
+  .measure.key .mt { color: var(--c4-ink, #3d1a7a); }
+
+  /* ---------- Footer loop row ---------- */
+  .looprow {
+    height: 24px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .looprow svg { display: block; flex: 0 0 auto; }
+  .looprow .looptxt {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.25px;
+    white-space: nowrap;
+  }
+  .looprow .looptxt b {
+    color: var(--c1, #1e4e79);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<div class="fig" data-edit="card" data-topic="柔性制造车间多AGV无冲突实时派单-现状差距目标对照">
+
+  <!-- ===== Header ===== -->
+  <div class="hdr">
+    <div class="t-main" data-edit="badge">多AGV实时派单 · 现状—差距—目标</div>
+    <div class="colhead">现状水平<small>基线实测</small></div>
+    <div class="gap-head">差&nbsp;距&nbsp;→&nbsp;目 标</div>
+    <div class="colhead">目标水平<small>规划上限</small></div>
+    <div class="colhead" style="text-align:left; padding-left:8px;">投入的主要举措</div>
+  </div>
+
+  <div class="rule"></div>
+
+  <!-- ===== Rows ===== -->
+  <div class="body-zone">
+
+    <!-- Row 1 -->
+    <div class="metric">
+      <div class="mlabel">
+        <div class="mn">派单响应时延</div>
+        <div class="mu">任务下达 → 车体接单 / s</div>
+      </div>
+      <div class="chip chip-now" data-edit="badge">
+        <div class="vnum">4.8</div>
+        <div class="vtag">当前</div>
+      </div>
+      <div class="gapcell">
+        <svg data-edit="illustration" width="104" height="18" viewBox="0 0 104 18">
+          <line x1="4" y1="9" x2="96" y2="9" stroke="var(--c1-tint, #cbd5e1)" stroke-width="1" stroke-dasharray="2 2"/>
+          <line x1="8" y1="9" x2="74" y2="9" stroke="var(--c3, #b45309)" stroke-width="1.8"/>
+          <polygon points="78,9 70,5 70,13" fill="var(--c3, #b45309)"/>
+          <circle cx="8" cy="9" r="3.4" fill="#ffffff" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+          <circle cx="78" cy="9" r="3.4" fill="var(--c2, #0f766e)"/>
+        </svg>
+        <div class="delta">−3.8 s</div>
+      </div>
+      <div class="chip chip-goal" data-edit="badge">
+        <div class="vnum">1.0</div>
+        <div class="vtag">目标</div>
+      </div>
+      <div class="measure" data-edit="card">
+        <div class="mt">事件驱动派单引擎</div>
+        <div class="ms">毫秒级候选解筛选</div>
+      </div>
+    </div>
+
+    <!-- Row 2 -->
+    <div class="metric">
+      <div class="mlabel">
+        <div class="mn">路径冲突发生率</div>
+        <div class="mu">每百次派单 / 次</div>
+      </div>
+      <div class="chip chip-now" data-edit="badge">
+        <div class="vnum">11.6</div>
+        <div class="vtag">当前</div>
+      </div>
+      <div class="gapcell">
+        <svg data-edit="illustration" width="104" height="18" viewBox="0 0 104 18">
+          <line x1="4" y1="9" x2="96" y2="9" stroke="var(--c1-tint, #cbd5e1)" stroke-width="1" stroke-dasharray="2 2"/>
+          <line x1="8" y1="9" x2="60" y2="9" stroke="var(--c3, #b45309)" stroke-width="1.8"/>
+          <polygon points="64,9 56,5 56,13" fill="var(--c3, #b45309)"/>
+          <circle cx="8" cy="9" r="3.4" fill="#ffffff" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+          <circle cx="64" cy="9" r="3.4" fill="var(--c2, #0f766e)"/>
+        </svg>
+        <div class="delta">−10.4 次</div>
+      </div>
+      <div class="chip chip-goal" data-edit="badge">
+        <div class="vnum">1.2</div>
+        <div class="vtag">目标</div>
+      </div>
+      <div class="measure" data-edit="card">
+        <div class="mt">时空窗预约与让行</div>
+        <div class="ms">节点级资源锁表</div>
+      </div>
+    </div>
+
+    <!-- Row 3 -->
+    <div class="metric">
+      <div class="mlabel">
+        <div class="mn">路网资源利用率</div>
+        <div class="mu">有效通行 / 总容量 · %</div>
+      </div>
+      <div class="chip chip-now" data-edit="badge">
+        <div class="vnum">57</div>
+        <div class="vtag">当前</div>
+      </div>
+      <div class="gapcell">
+        <svg data-edit="illustration" width="104" height="18" viewBox="0 0 104 18">
+          <line x1="4" y1="9" x2="96" y2="9" stroke="var(--c1-tint, #cbd5e1)" stroke-width="1" stroke-dasharray="2 2"/>
+          <line x1="8" y1="9" x2="86" y2="9" stroke="var(--c3, #b45309)" stroke-width="1.8"/>
+          <polygon points="90,9 82,5 82,13" fill="var(--c3, #b45309)"/>
+          <circle cx="8" cy="9" r="3.4" fill="#ffffff" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+          <circle cx="90" cy="9" r="3.4" fill="var(--c2, #0f766e)"/>
+        </svg>
+        <div class="delta">+28 pts</div>
+      </div>
+      <div class="chip chip-goal" data-edit="badge">
+        <div class="vnum">85</div>
+        <div class="vtag">目标</div>
+      </div>
+      <div class="measure" data-edit="card">
+        <div class="mt">动态分区与流量均衡</div>
+        <div class="ms">分区重划周期 30 s</div>
+      </div>
+    </div>
+
+    <!-- Row 4 (key gap) -->
+    <div class="metric">
+      <div class="mlabel" style="border-left-color: var(--c4-tint, #e6dcfb);">
+        <div class="mn">全局调度最优比</div>
+        <div class="mu">实际 vs 全局最优 / %</div>
+      </div>
+      <div class="chip chip-now" data-edit="badge">
+        <div class="vnum">63</div>
+        <div class="vtag">当前</div>
+      </div>
+      <div class="gapcell">
+        <svg data-edit="illustration" width="104" height="18" viewBox="0 0 104 18">
+          <line x1="4" y1="9" x2="96" y2="9" stroke="var(--c1-tint, #cbd5e1)" stroke-width="1" stroke-dasharray="2 2"/>
+          <line x1="8" y1="9" x2="92" y2="9" stroke="var(--c3, #b45309)" stroke-width="1.8"/>
+          <polygon points="96,9 88,5 88,13" fill="var(--c3, #b45309)"/>
+          <circle cx="8" cy="9" r="3.4" fill="#ffffff" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+          <circle cx="96" cy="9" r="3.4" fill="var(--c2, #0f766e)"/>
+        </svg>
+        <div class="delta">+33 pts</div>
+      </div>
+      <div class="chip chip-goal" data-edit="badge">
+        <div class="vnum">96</div>
+        <div class="vtag">目标</div>
+      </div>
+      <div class="measure key" data-edit="card">
+        <div class="mt">耦合决策求解器</div>
+        <div class="ms">派单·路径联合优化</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===== Footer feedback loop ===== -->
+  <div class="looprow" data-edit="illustration">
+    <svg width="52" height="20" viewBox="0 0 52 20">
+      <path d="M6,4 C 6,15 46,15 46,6" fill="none" stroke="var(--c4, #7c3aed)" stroke-width="1.1" stroke-dasharray="3 2"/>
+      <polygon points="46,2 42,8 50,8" fill="var(--c4, #7c3aed)"/>
+      <circle cx="6" cy="4" r="2.2" fill="var(--c1, #1e4e79)"/>
+    </svg>
+    <div class="looptxt">运行数据回流 → <b>在线增量学习</b> → 派单策略与约束权重实时再标定（闭环周期 ≤ 5 min）</div>
+    <svg width="52" height="20" viewBox="0 0 52 20">
+      <path d="M46,4 C 46,15 6,15 6,6" fill="none" stroke="var(--c4, #7c3aed)" stroke-width="1.1" stroke-dasharray="3 2"/>
+      <polygon points="6,2 2,8 10,8" fill="var(--c4, #7c3aed)"/>
+      <circle cx="46" cy="4" r="2.2" fill="var(--c2, #0f766e)"/>
+    </svg>
+  </div>
+
+</div>
+</body>
+</html>

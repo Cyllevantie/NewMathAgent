@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .fig {
+    width: 720px;
+    height: 497px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ===== TITLE BAR ===== */
+  .title-bar {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    height: 22px;
+    flex: 0 0 22px;
+  }
+  .fig-tag {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 1px 6px;
+    line-height: 16px;
+  }
+  .fig-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.02em;
+  }
+  .fig-subtitle {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    margin-left: auto;
+    font-style: italic;
+    font-family: 'Times New Roman', Georgia, serif;
+  }
+
+  /* ===== MAIN TWO-COLUMN GRID ===== */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 268px 1fr;
+    gap: 10px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* ===== PANEL COMMON ===== */
+  .panel {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 4px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+  }
+  .panel-badge {
+    font-size: 10px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--c1, #1e4e79);
+    border-radius: 2px;
+    padding: 1px 5px;
+    line-height: 14px;
+  }
+  .panel-badge.alt {
+    background: var(--c2, #2d6a4f);
+  }
+  .panel-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.02em;
+  }
+
+  /* ===== LEFT: FRAME DIAGRAM ===== */
+  .frame-svg-box {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  .frame-svg-box svg {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+  }
+  .legend-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .legend-swatch {
+    width: 14px;
+    height: 3px;
+    border-radius: 1px;
+  }
+
+  /* ===== RIGHT: FLOW COLUMN ===== */
+  .flow-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .flow-step {
+    display: grid;
+    grid-template-columns: 1fr 26px;
+    align-items: center;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .flow-card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-left: 2.5px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 5px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 0;
+    justify-content: center;
+  }
+  .flow-card.c2 { border-left-color: var(--c2, #2d6a4f); }
+  .flow-card.c3 { border-left-color: var(--c3, #b45309); }
+  .flow-card.c4 { border-left-color: var(--c4, #7c3aed); }
+
+  .fc-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .fc-idx {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--ink-muted, #64748b);
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 2px;
+    padding: 0 4px;
+    line-height: 13px;
+  }
+  .fc-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fc-desc {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+  }
+  .fc-formula {
+    font-family: 'Times New Roman', Georgia, serif;
+    font-style: italic;
+    font-size: 11px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 2px;
+    padding: 1px 5px;
+    display: inline-block;
+    margin-top: 1px;
+  }
+
+  .arrow-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ===== BOTTOM FEEDBACK ROW ===== */
+  .feedback-row {
+    height: 24px;
+    flex: 0 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .fb-line {
+    flex: 1;
+    height: 0.9px;
+    background: var(--c1-tint, #dbe8f4);
+  }
+  .fb-pill {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--c2-ink, #1b4332);
+    background: var(--c2-soft, #eaf4ef);
+    border: 0.9px solid var(--c2, #2d6a4f);
+    border-radius: 10px;
+    padding: 1px 10px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+  .fb-pill .math {
+    font-family: 'Times New Roman', Georgia, serif;
+    font-style: italic;
+  }
+
+  /* ===== MICRO SVG UTILS ===== */
+  .micro-svg {
+    display: block;
+  }
+
+  /* semantic palette bindings */
+  .panel:nth-of-type(1) { background: var(--c1-soft, #f0f5fa); border-color: var(--c1-tint, #dbe8f4); }
+.panel:nth-of-type(2) { background: var(--c2-soft, #eaf4ef); border-color: var(--c2-tint, #cfe6da); }
+.panel:nth-of-type(1) .panel-title { color: var(--c1-ink, #122d47); }
+.panel:nth-of-type(2) .panel-title { color: var(--c2-ink, #1b4332); }
+.flow-card { background: var(--c1-soft, #f0f5fa); }
+.flow-card.c2 { background: var(--c2-soft, #eaf4ef); border-color: var(--c2-tint, #cfe6da); }
+.flow-card.c3 { background: var(--c3-soft, #fdf3e7); border-color: var(--c3-tint, #f3dcc0); }
+.flow-card.c4 { background: var(--c4-soft, #f3edfd); border-color: var(--c4-tint, #e2d4f8); }
+.flow-card .fc-idx { color: var(--c1-ink, #122d47); background: var(--c1-tint, #dbe8f4); }
+.flow-card.c2 .fc-idx { color: var(--c2-ink, #1b4332); background: var(--c2-tint, #cfe6da); }
+.flow-card.c3 .fc-idx { color: var(--c3-ink, #7a3a06); background: var(--c3-tint, #f3dcc0); }
+.flow-card.c4 .fc-idx { color: var(--c4-ink, #4c1d95); background: var(--c4-tint, #e2d4f8); }
+.flow-card .fc-title { color: var(--c1-ink, #122d47); }
+.flow-card.c2 .fc-title { color: var(--c2-ink, #1b4332); }
+.flow-card.c3 .fc-title { color: var(--c3-ink, #7a3a06); }
+.flow-card.c4 .fc-title { color: var(--c4-ink, #4c1d95); }
+.flow-card .fc-formula { color: var(--c1-ink, #122d47); background: var(--c1-tint, #dbe8f4); }
+.flow-card.c2 .fc-formula { color: var(--c2-ink, #1b4332); background: var(--c2-tint, #cfe6da); }
+.flow-card.c3 .fc-formula { color: var(--c3-ink, #7a3a06); background: var(--c3-tint, #f3dcc0); }
+.flow-card.c4 .fc-formula { color: var(--c4-ink, #4c1d95); background: var(--c4-tint, #e2d4f8); }
+.fig-tag { color: var(--c1-ink, #122d47); background: var(--c1-soft, #f0f5fa); border-color: var(--c1-tint, #dbe8f4); }
+.fb-pill { color: var(--c2-ink, #1b4332); background: var(--c2-soft, #eaf4ef); border-color: var(--c2, #2d6a4f); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== TITLE BAR ===== -->
+  <div class="title-bar">
+    <span class="fig-tag" data-edit="badge">框架结构</span>
+    <span class="fig-title" data-edit="card">高速铁路网动态列车开行与车底周转 — 结构受力与荷载传递示意</span>
+    <span class="fig-subtitle">荷载传递 · 内力分布 · 验算闭环</span>
+  </div>
+
+  <!-- ===== MAIN TWO-COLUMN GRID ===== -->
+  <div class="main-grid">
+
+    <!-- ========== LEFT PANEL: FRAME ELEVATION ========== -->
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-badge" data-edit="badge">a</span>
+        <span class="panel-title" data-edit="card">框架立面与荷载分布</span>
+      </div>
+
+      <div class="frame-svg-box">
+        <svg data-edit="illustration" viewBox="0 0 240 300" width="240" height="300" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrDown" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <path d="M0 0.8 L7 4 L0 7.2 Z" fill="var(--c1, #1e4e79)"/>
+            </marker>
+            <marker id="arrSide" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <path d="M0 0.8 L7 4 L0 7.2 Z" fill="var(--c3, #b45309)"/>
+            </marker>
+            <marker id="arrPath" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0 0.8 L7 4 L0 7.2 Z" fill="var(--c2, #2d6a4f)"/>
+            </marker>
+          </defs>
+
+          <!-- Ground line -->
+          <line x1="18" y1="258" x2="228" y2="258" stroke="var(--ink-muted, #64748b)" stroke-width="1.1"/>
+          <!-- Ground hatching -->
+          <g stroke="var(--ink-muted, #64748b)" stroke-width="0.8" opacity="0.5">
+            <line x1="28" y1="258" x2="22" y2="266"/>
+            <line x1="48" y1="258" x2="42" y2="266"/>
+            <line x1="68" y1="258" x2="62" y2="266"/>
+            <line x1="88" y1="258" x2="82" y2="266"/>
+            <line x1="108" y1="258" x2="102" y2="266"/>
+            <line x1="128" y1="258" x2="122" y2="266"/>
+            <line x1="148" y1="258" x2="142" y2="266"/>
+            <line x1="168" y1="258" x2="162" y2="266"/>
+            <line x1="188" y1="258" x2="182" y2="266"/>
+            <line x1="208" y1="258" x2="202" y2="266"/>
+          </g>
+
+          <!-- Frame structure: beams & columns -->
+          <g stroke="var(--c1, #1e4e79)" stroke-width="2.4" stroke-linecap="square" fill="none">
+            <!-- Beams (3 levels) -->
+            <line x1="44" y1="82" x2="216" y2="82"/>
+            <line x1="44" y1="138" x2="216" y2="138"/>
+            <line x1="44" y1="194" x2="216" y2="194"/>
+            <!-- Columns (3 bays) -->
+            <line x1="44" y1="82" x2="44" y2="256"/>
+            <line x1="130" y1="82" x2="130" y2="256"/>
+            <line x1="216" y1="82" x2="216" y2="256"/>
+          </g>
+
+          <!-- Foundation blocks -->
+          <g fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1.1">
+            <rect x="38" y="252" width="12" height="7"/>
+            <rect x="124" y="252" width="12" height="7"/>
+            <rect x="210" y="252" width="12" height="7"/>
+          </g>
+
+          <!-- Vertical distributed load (top beam) -->
+          <text x="130" y="24" text-anchor="middle" font-family="'Lexend','Microsoft YaHei',sans-serif" font-size="9.5" fill="var(--c1, #1e4e79)" font-weight="600">
+            竖向荷载 <tspan font-family="'Times New Roman',Georgia,serif" font-style="italic">g</tspan> + <tspan font-family="'Times New Roman',Georgia,serif" font-style="italic">q</tspan>
+          </text>
+          <line x1="44" y1="38" x2="216" y2="38" stroke="var(--c1, #1e4e79)" stroke-width="1.0"/>
+          <g stroke="var(--c1, #1e4e79)" stroke-width="1.0" marker-end="url(#arrDown)">
+            <line x1="52" y1="38" x2="52" y2="56"/>
+            <line x1="68" y1="38" x2="68" y2="56"/>
+            <line x1="84" y1="38" x2="84" y2="56"/>
+            <line x1="100" y1="38" x2="100" y2="56"/>
+            <line x1="116" y1="38" x2="116" y2="56"/>
+            <line x1="132" y1="38" x2="132" y2="56"/>
+            <line x1="148" y1="38" x2="148" y2="56"/>
+            <line x1="164" y1="38" x2="164" y2="56"/>
+            <line x1="180" y1="38" x2="180" y2="56"/>
+            <line x1="196" y1="38" x2="196" y2="56"/>
+            <line x1="212" y1="38" x2="212" y2="56"/>
+          </g>
+
+          <!-- Horizontal wind load -->
+          <text x="10" y="58" font-family="'Lexend','Microsoft YaHei',sans-serif" font-size="9" fill="var(--c3, #b45309)" font-weight="600">
+            风 <tspan font-family="'Times New Roman',Georgia,serif" font-style="italic">w</tspan>
+          </text>
+          <g stroke="var(--c3, #b45309)" stroke-width="1.2" marker-end="url(#arrSide)">
+            <line x1="18" y1="82" x2="40" y2="82"/>
+            <line x1="18" y1="138" x2="40" y2="138"/>
+            <line x1="18" y1="194" x2="40" y2="194"/>
+          </g>
+
+          <!-- Dashed load transfer path (beam→column→foundation) -->
+          <path d="M 86 82 L 130 82 L 130 244" fill="none" stroke="var(--canvas-bg, #ffffff)" stroke-width="4.2" stroke-dasharray="6 4"/>
+          <path d="M 86 82 L 130 82 L 130 240" fill="none" stroke="var(--c2, #2d6a4f)" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arrPath)"/>
+
+          <!-- Component labels -->
+          <text x="154" y="108" text-anchor="middle" font-family="'Lexend','Microsoft YaHei',sans-serif" font-size="8.5" fill="var(--ink-muted, #64748b)">梁</text>
+          <text x="68" y="122" text-anchor="middle" font-family="'Lexend','Microsoft YaHei',sans-serif" font-size="8.5" fill="var(--c2, #2d6a4f)" font-weight="600">传力路径</text>
+          <text x="222" y="170" text-anchor="middle" font-family="'Lexend','Microsoft YaHei',sans-serif" font-size="8.5" fill="var(--ink-muted, #64748b)">柱</text>
+          <text x="130" y="284" text-anchor="middle" font-family="'Lexend','Microsoft YaHei',sans-serif" font-size="8.5" fill="var(--ink-muted, #64748b)">基础</text>
+
+          <!-- Small moment diagram on beam (micro-curve) -->
+          <path d="M 46 178 Q 88 158 130 178" fill="none" stroke="var(--c4, #7c3aed)" stroke-width="1.0" opacity="0.6"/>
+          <text x="90" y="166" text-anchor="middle" font-family="'Times New Roman',Georgia,serif" font-style="italic" font-size="8" fill="var(--c4, #7c3aed)" opacity="0.8">
+            M<tspan font-size="6" dy="2">max</tspan>
+          </text>
+        </svg>
+      </div>
+
+      <!-- Legend -->
+      <div class="legend-row">
+        <div class="legend-item">
+          <span class="legend-swatch" style="background: var(--c1, #1e4e79);"></span>
+          竖向荷载
+        </div>
+        <div class="legend-item">
+          <span class="legend-swatch" style="background: var(--c3, #b45309);"></span>
+          侧向荷载
+        </div>
+        <div class="legend-item">
+          <span class="legend-swatch" style="background: var(--c2, #2d6a4f);"></span>
+          传力路径
+        </div>
+        <div class="legend-item">
+          <span class="legend-swatch" style="background: var(--c4, #7c3aed);"></span>
+          内力示意
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== RIGHT PANEL: LOAD TRANSFER FLOW ========== -->
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-badge alt" data-edit="badge">b</span>
+        <span class="panel-title" data-edit="card">传递顺序与验算流程</span>
+      </div>
+
+      <div class="flow-col">
+
+        <!-- Step 1: Load combination -->
+        <div class="flow-step">
+          <div class="flow-card" data-edit="card">
+            <div class="fc-head">
+              <span class="fc-idx">01</span>
+              <span class="fc-title">荷载组合</span>
+            </div>
+            <div class="fc-desc">最不利组合效应设计值</div>
+            <span class="fc-formula" data-edit="formula">1.3<i>G</i><sub>k</sub> + 1.5<i>Q</i><sub>k</sub></span>
+          </div>
+          <div class="arrow-cell">
+            <svg viewBox="0 0 20 20" width="18" height="18"><path d="M10 3 L10 15 M5 11 L10 16 L15 11" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+
+        <!-- Step 2: Slab -->
+        <div class="flow-step">
+          <div class="flow-card c2" data-edit="card">
+            <div class="fc-head">
+              <span class="fc-idx">02</span>
+              <span class="fc-title">楼板 / 桥面系</span>
+            </div>
+            <div class="fc-desc">竖向荷载由板面传至梁</div>
+            <span class="fc-formula" data-edit="formula"><i>q</i><sub>l</sub> = <i>g</i> + <i>q</i></span>
+          </div>
+          <div class="arrow-cell">
+            <svg viewBox="0 0 20 20" width="18" height="18"><path d="M10 3 L10 15 M5 11 L10 16 L15 11" fill="none" stroke="var(--c2, #2d6a4f)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+
+        <!-- Step 3: Beam -->
+        <div class="flow-step">
+          <div class="flow-card c3" data-edit="card">
+            <div class="fc-head">
+              <span class="fc-idx">03</span>
+              <span class="fc-title">梁 — 受弯剪</span>
+            </div>
+            <div class="fc-desc">跨中弯矩、支座剪力控制</div>
+            <span class="fc-formula" data-edit="formula"><i>M</i><sub>max</sub> = <i>qL</i><sup>2</sup>/8</span>
+          </div>
+          <div class="arrow-cell">
+            <svg viewBox="0 0 20 20" width="18" height="18"><path d="M10 3 L10 15 M5 11 L10 16 L15 11" fill="none" stroke="var(--c3, #b45309)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+
+        <!-- Step 4: Column -->
+        <div class="flow-step">
+          <div class="flow-card c4" data-edit="card">
+            <div class="fc-head">
+              <span class="fc-idx">04</span>
+              <span class="fc-title">柱 — 压弯构件</span>
+            </div>
+            <div class="fc-desc">轴力累积与二阶效应</div>
+            <span class="fc-formula" data-edit="formula"><i>N</i> = Σ<i>V</i><sub>b</sub> + <i>P</i><sub>c</sub></span>
+          </div>
+          <div class="arrow-cell">
+            <svg viewBox="0 0 20 20" width="18" height="18"><path d="M10 3 L10 15 M5 11 L10 16 L15 11" fill="none" stroke="var(--c4, #7c3aed)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+
+        <!-- Step 5: Foundation -->
+        <div class="flow-step">
+          <div class="flow-card" data-edit="card" style="background: var(--c1-soft, #f0f5fa);">
+            <div class="fc-head">
+              <span class="fc-idx">05</span>
+              <span class="fc-title">基础 — 承载力验算</span>
+            </div>
+            <div class="fc-desc">独立基础底面积与地基反力</div>
+            <span class="fc-formula" data-edit="formula"><i>p</i><sub>max</sub> ≤ <i>f</i><sub>a</sub></span>
+          </div>
+          <div class="arrow-cell">
+            <svg viewBox="0 0 20 20" width="18" height="18"><path d="M10 3 L10 15 M5 11 L10 16 L15 11" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===== BOTTOM FEEDBACK ROW ===== -->
+  <div class="feedback-row">
+    <div class="fb-line"></div>
+    <div class="fb-pill" data-edit="badge">
+      闭环校核：<span class="math">ΣF = 0</span> · 内力重分布 · 满足限值
+    </div>
+    <div class="fb-line"></div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>流域水资源梯级水库防洪与生态联调 · NSGA-II 流程模板</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+  }
+  .fig {
+    width: 720px;
+    height: 415px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    font-size: 11px;
+  }
+
+  /* ---------- 顶部标题行 ---------- */
+  .head-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    height: 18px;
+    flex: 0 0 auto;
+  }
+  .head-row .fig-tag {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 1px 5px;
+    line-height: 14px;
+  }
+  .head-row .fig-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .2px;
+  }
+  .head-row .fig-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    margin-left: auto;
+  }
+
+  /* ---------- 主体区：三栏 + 箭头列 ---------- */
+  .main-area {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1.12fr 24px 1.05fr 24px 1.05fr;
+    gap: 0;
+    min-height: 0;
+  }
+
+  .zone {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    position: relative;
+  }
+
+  .zone-head {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .4px;
+    padding-bottom: 2px;
+    border-bottom: 1px dashed var(--grid-line, #e2e8f0);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .zone-head .zh-chip {
+    font-size: 9.5px;
+    font-weight: 500;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+
+  /* 卡片通用 */
+  .card {
+    border-radius: 4px;
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    line-height: 1.35;
+  }
+  .card .c-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+  }
+  .card .c-sub {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .card .c-eq {
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+    font-family: "Times New Roman", "Songti SC", serif;
+    font-style: italic;
+  }
+  .card .c-eq b { font-style: normal; font-weight: 700; }
+
+  .card.c1 {
+    background: var(--c1-soft, #f0f5fa);
+    border: 1px solid var(--c1, #1e4e79);
+  }
+  .card.c2 {
+    background: var(--c2-soft, #fdf4e3);
+    border: 1px solid var(--c2, #9c6b1f);
+  }
+  .card.c3 {
+    background: var(--c3-soft, #eaf5ee);
+    border: 1px solid var(--c3, #2e6b45);
+  }
+  .card.neutral {
+    background: var(--canvas-bg, #ffffff);
+    border: 1px solid var(--grid-line, #e2e8f0);
+  }
+
+  /* ---------- 中间：非支配排序容器 ---------- */
+  .front-stack {
+    flex: 1 1 auto;
+    border: 1px solid var(--ink-primary, #1e293b);
+    border-radius: 6px;
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: var(--canvas-bg, #ffffff);
+    position: relative;
+  }
+  .front-stack .fs-cap {
+    position: absolute;
+    top: -7px;
+    left: 8px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 0 4px;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .3px;
+  }
+
+  .front-row {
+    border-radius: 3px;
+    padding: 3px 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    line-height: 1.3;
+  }
+  .front-row .f-name {
+    font-family: "Times New Roman", "Songti SC", serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: 11px;
+    color: var(--c1-ink, #122d47);
+    min-width: 16px;
+  }
+  .front-row .f-desc {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .front-row.keep {
+    background: var(--c1-soft, #f0f5fa);
+    border: 1px solid var(--c1, #1e4e79);
+  }
+  .front-row.keep .f-name { color: var(--c1-ink, #122d47); }
+  .front-row.partial {
+    background: var(--c1-soft, #f0f5fa);
+    border: 1px solid var(--c1, #1e4e79);
+    border-right-style: dashed;
+  }
+  .front-row.drop {
+    background: transparent;
+    border: 1px dashed var(--c2, #9c6b1f);
+    opacity: 0.85;
+  }
+  .front-row.drop .f-name { color: var(--c2, #9c6b1f); }
+  .front-row.drop .f-desc { color: var(--c2, #9c6b1f); }
+
+  .front-row .crowd-badge {
+    margin-left: auto;
+    font-size: 9px;
+    font-family: "Times New Roman", serif;
+    font-style: italic;
+    color: var(--c3, #2e6b45);
+    background: var(--c3-soft, #eaf5ee);
+    border-radius: 2px;
+    padding: 0 4px;
+    line-height: 12px;
+  }
+
+  /* ---------- 箭头列 ---------- */
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    padding: 0 1px;
+  }
+  .arrow-col .a-label {
+    font-size: 8.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .2px;
+    writing-mode: horizontal-tb;
+    text-align: center;
+    line-height: 1.1;
+  }
+  .arrow-col svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+
+  /* ---------- 右侧：新父代输出 ---------- */
+  .out-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  .out-card {
+    flex: 1 1 auto;
+    background: var(--c1-tint, #dbe8f4);
+    border: 1.2px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: relative;
+  }
+  .out-card .oc-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+  }
+  .out-card .oc-sub {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .out-card .oc-form {
+    font-size: 9.5px;
+    font-family: "Times New Roman", "Songti SC", serif;
+    font-style: italic;
+    color: var(--c1-ink, #122d47);
+    background: var(--canvas-bg, #ffffff);
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    padding: 2px 4px;
+    margin-top: 2px;
+  }
+
+  /* 微图容器 */
+  .mini-panel {
+    background: var(--canvas-bg, #ffffff);
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 4px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .mini-panel .mp-cap {
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .3px;
+  }
+  .mini-panel svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* ---------- 底部反馈回路 ---------- */
+  .feedback-row {
+    flex: 0 0 auto;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+  }
+  .feedback-row .fb-line {
+    flex: 1 1 auto;
+    height: 1.2px;
+    background: var(--wire-stroke, #475569);
+  }
+  .feedback-row .fb-arrow {
+    width: 14px;
+    height: 14px;
+    display: block;
+    flex: 0 0 auto;
+  }
+  .feedback-row .fb-text {
+    font-size: 9.8px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+  .feedback-row .fb-text b {
+    color: var(--c1, #1e4e79);
+    font-weight: 700;
+  }
+
+  /* ---------- 底部右侧：微曲线 ---------- */
+  .chart-zone {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 6px;
+    height: 70px;
+    min-height: 0;
+  }
+  .chart-card {
+    flex: 1 1 0;
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 3px 5px 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+  .chart-card .cc-cap {
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chart-card svg { display: block; width: 100%; height: auto; }
+
+  /* 数学风格 */
+  i { font-family: "Times New Roman", "Songti SC", serif; font-style: italic; }
+  sub, sup { font-size: 8px; }
+</style>
+</head>
+<body>
+<div class="fig" data-edit="diagram">
+
+  <!-- ==================== 顶部标题 ==================== -->
+  <div class="head-row" data-edit="header">
+    <span class="fig-tag" data-edit="badge">Fig. 2</span>
+    <span class="fig-title">流域水资源梯级水库防洪与生态联调 · NSGA-II 多目标遗传算法流程</span>
+    <span class="fig-sub">洪水调度 + 生态基流约束</span>
+  </div>
+
+  <!-- ==================== 主流程三栏 ==================== -->
+  <div class="main-area">
+
+    <!-- ---------- 第一栏：父代/子代 ---------- -->
+    <div class="zone">
+      <div class="zone-head">
+        <span>初始种群</span>
+        <span class="zh-chip" data-edit="badge">N = 60</span>
+      </div>
+
+      <div class="card c1" data-edit="card">
+        <div class="c-title"><i>P</i><sub>t</sub> · 父代种群</div>
+        <div class="c-sub">水库群调度方案编码</div>
+        <div class="c-eq">x<sub>i</sub> ∈ [<b>Q</b><sub>min</sub>, <b>Q</b><sub>max</sub>]</div>
+        <svg viewBox="0 0 150 22" width="100%" height="22" data-edit="illustration" aria-label="水库梯级示意">
+          <rect x="2" y="8" width="18" height="10" rx="1.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+          <rect x="28" y="10" width="18" height="8" rx="1.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+          <rect x="54" y="6" width="18" height="12" rx="1.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+          <rect x="80" y="11" width="18" height="7" rx="1.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+          <rect x="106" y="8" width="18" height="10" rx="1.5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+          <path d="M20 13 H28 M46 13 H54 M72 13 H80 M98 13 H106" stroke="var(--wire-stroke, #475569)" stroke-width="0.7"/>
+          <path d="M124 13 H139 M136 10.5 L139 13 L136 15.5" stroke="var(--c2, #9c6b1f)" stroke-width="0.8" fill="none"/>
+          <text x="128" y="7" font-size="6.5" font-family="Times New Roman" fill="var(--ink-muted, #64748b)">下游</text>
+        </svg>
+      </div>
+
+      <div class="card c2" data-edit="card">
+        <div class="c-title"><i>Q</i><sub>t</sub> · 子代种群</div>
+        <div class="c-sub">交叉 · 变异 · 修复</div>
+        <div class="c-eq"><i>Q</i><sub>t</sub> = <b>SBX</b>(<i>P</i><sub>t</sub>) ∪ <b>PM</b>(<i>P</i><sub>t</sub>)</div>
+      </div>
+
+      <div class="mini-panel" data-edit="illustration">
+        <div class="mp-cap">生态基流约束带</div>
+        <svg viewBox="0 0 150 28" width="100%" height="26" aria-label="生态基流约束">
+          <defs>
+            <linearGradient id="gBand" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stop-color="var(--c3, #2e6b45)" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="var(--c3, #2e6b45)" stop-opacity="0.04"/>
+            </linearGradient>
+          </defs>
+          <rect x="4" y="6" width="142" height="14" fill="url(#gBand)" stroke="var(--c3, #2e6b45)" stroke-width="0.6" stroke-dasharray="3,2"/>
+          <path d="M4 16 C 30 9, 55 20, 84 12 S 132 14, 146 10" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+          <text x="6" y="5" font-size="5.8" font-family="Times New Roman" fill="var(--ink-muted, #64748b)">Q<sub>eco,min</sub></text>
+          <text x="118" y="26" font-size="5.8" font-family="Times New Roman" fill="var(--ink-muted, #64748b)">t (日)</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ---------- 箭头 1 ---------- -->
+    <div class="arrow-col">
+      <span class="a-label">合并</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 12 H17" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="21,12 16,8.6 16,15.4" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- 第二栏：非支配排序 + 拥挤度 ---------- -->
+    <div class="zone">
+      <div class="zone-head">
+        <span>快速非支配排序</span>
+        <span class="zh-chip" data-edit="badge">2N → 前沿 F₁…Fₖ</span>
+      </div>
+
+      <div class="front-stack" data-edit="card">
+        <span class="fs-cap">Pareto 前沿分层</span>
+
+        <div class="front-row keep">
+          <span class="f-name">F₁</span>
+          <span class="f-desc">全部保留 · 洪水削峰最优</span>
+        </div>
+        <div class="front-row keep">
+          <span class="f-name">F₂</span>
+          <span class="f-desc">全部保留</span>
+        </div>
+        <div class="front-row partial">
+          <span class="f-name">F₃</span>
+          <span class="f-desc">按拥挤度降序截断</span>
+          <span class="crowd-badge" data-edit="badge">d<sub>c</sub></span>
+        </div>
+        <div class="front-row drop">
+          <span class="f-name">F₄…</span>
+          <span class="f-desc">淘汰</span>
+        </div>
+
+        <div style="margin-top:auto; padding-top:3px; border-top:1px dashed var(--grid-line, #e2e8f0);">
+          <span style="font-size:9px; font-family:'Times New Roman',serif; font-style:italic; color:var(--c3,#2e6b45);">
+            d<sub>c</sub>(i) = (f<sub>1</sub><sup>i+1</sup> − f<sub>1</sub><sup>i−1</sup>)/f<sub>1</sub><sup>max</sup> + (f<sub>2</sub><sup>i+1</sup> − f<sub>2</sub><sup>i−1</sup>)/f<sub>2</sub><sup>max</sup>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- 箭头 2 ---------- -->
+    <div class="arrow-col">
+      <span class="a-label">选满</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 12 H17" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/>
+        <polygon points="21,12 16,8.6 16,15.4" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- 第三栏：新父代 ---------- -->
+    <div class="out-zone">
+      <div class="zone-head">
+        <span>精英保留</span>
+        <span class="zh-chip" data-edit="badge">N = 60</span>
+      </div>
+
+      <div class="out-card" data-edit="card">
+        <div class="oc-title"><i>P</i><sub>t+1</sub> · 新父代</div>
+        <div class="oc-sub">取满 N 个个体</div>
+        <div class="oc-form" data-edit="formula">
+          <i>P</i><sub>t+1</sub> = ⋃<sub>j=1</sub><sup>k−1</sup> F<sub>j</sub> ∪ H(F<sub>k</sub>, N − ∑|F<sub>j</sub>|)
+        </div>
+        <svg viewBox="0 0 150 40" width="100%" height="36" data-edit="illustration" aria-label="目标空间分层前沿">
+          <line x1="14" y1="34" x2="146" y2="34" stroke="var(--ink-muted, #64748b)" stroke-width="0.7"/>
+          <line x1="14" y1="34" x2="14" y2="4" stroke="var(--ink-muted, #64748b)" stroke-width="0.7"/>
+          <polygon points="146,34 142,31.8 142,36.2" fill="var(--ink-muted, #64748b)"/>
+          <polygon points="14,4 11.8,8 16.2,8" fill="var(--ink-muted, #64748b)"/>
+          <path d="M20 9 C 40 20, 60 26, 88 28 S 128 30, 140 30.5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3"/>
+          <path d="M24 16 C 48 26, 74 30, 102 31.6 S 130 33, 140 33.2" fill="none" stroke="var(--ink-muted, #64748b)" stroke-width="1" stroke-dasharray="3,2"/>
+          <path d="M32 22 C 60 30, 92 34, 122 35 S 138 35.6, 142 35.8" fill="none" stroke="var(--c2, #9c6b1f)" stroke-width="0.9" stroke-dasharray="2,2"/>
+          <circle cx="20" cy="9" r="1.9" fill="var(--c1, #1e4e79)"/>
+          <circle cx="40" cy="20.5" r="1.9" fill="var(--c1, #1e4e79)"/>
+          <circle cx="62" cy="26" r="1.9" fill="var(--c1, #1e4e79)"/>
+          <circle cx="88" cy="28" r="1.9" fill="var(--c1, #1e4e79)"/>
+          <circle cx="112" cy="29.6" r="1.9" fill="var(--c1, #1e4e79)"/>
+          <circle cx="138" cy="30.3" r="1.9" fill="var(--c1, #1e4e79)"/>
+          <circle cx="30" cy="18.2" r="1.6" fill="none" stroke="var(--ink-muted, #64748b)" stroke-width="0.8"/>
+          <circle cx="56" cy="26.6" r="1.6" fill="none" stroke="var(--ink-muted, #64748b)" stroke-width="0.8"/>
+          <circle cx="84" cy="30" r="1.6" fill="none" stroke="var(--ink-muted, #64748b)" stroke-width="0.8"/>
+          <circle cx="112" cy="32.4" r="1.6" fill="none" stroke="var(--ink-muted, #64748b)" stroke-width="0.8"/>
+          <text x="128" y="12" font-size="6.5" font-family="Times New Roman" font-style="italic" fill="var(--c1, #1e4e79)">F₁</text>
+          <text x="126" y="20" font-size="6.5" font-family="Times New Roman" font-style="italic" fill="var(--ink-muted, #64748b)">F₂</text>
+          <text x="124" y="27" font-size="6.5" font-family="Times New Roman" font-style="italic" fill="var(--c2, #9c6b1f)">F₃</text>
+          <text x="2" y="6" font-size="6" font-family="Times New Roman" font-style="italic" fill="var(--ink-muted, #64748b)">f₂</text>
+          <text x="142" y="40" font-size="6" font-family="Times New Roman" font-style="italic" fill="var(--ink-muted, #64748b)">f₁</text>
+        </svg>
+      </div>
+
+      <div class="mini-panel" data-edit="illustration">
+        <div class="mp-cap">梯级出力 / 生态流量</div>
+        <svg viewBox="0 0 150 26" width="100%" height="24" aria-label="出力与生态流量">
+          <rect x="2" y="3" width="20" height="20" fill="var(--c1-soft, #f0f5fa)" stroke="var(--c1, #1e4e79)" stroke-width="0.5"/>
+          <rect x="2" y="12" width="20" height="11" fill="var(--c3, #2e6b45)" opacity="0.32"/>
+          <rect x="28" y="3" width="20" height="20" fill="var(--c1-soft, #f0f5fa)" stroke="var(--c1, #1e4e79)" stroke-width="0.5"/>
+          <rect x="28" y="9" width="20" height="14" fill="var(--c3, #2e6b45)" opacity="0.32"/>
+          <rect x="54" y="3" width="20" height="20" fill="var(--c1-soft, #f0f5fa)" stroke="var(--c1, #1e4e79)" stroke-width="0.5"/>
+          <rect x="54" y="14" width="20" height="9" fill="var(--c3, #2e6b45)" opacity="0.32"/>
+          <rect x="80" y="3" width="20" height="20" fill="var(--c1-soft, #f0f5fa)" stroke="var(--c1, #1e4e79)" stroke-width="0.5"/>
+          <rect x="80" y="10" width="20" height="13" fill="var(--c3, #2e6b45)" opacity="0.32"/>
+          <rect x="106" y="3" width="20" height="20" fill="var(--c1-soft, #f0f5fa)" stroke="var(--c1, #1e4e79)" stroke-width="0.5"/>
+          <rect x="106" y="7" width="20" height="16" fill="var(--c3, #2e6b45)" opacity="0.32"/>
+          <text x="6" y="11" font-size="5.5" font-family="Times New Roman" fill="var(--ink-muted, #64748b)">R1</text>
+          <text x="32" y="11" font-size="5.5" font-family="Times New Roman" fill="var(--ink-muted, #64748b)">R2</text>
+          <text x="58" y="11" font-size="5.5" font-family="Times New Roman" fill="var(--ink-muted, #64748b)">R3</text>
+          <text x="84" y="11" font-size="5.5" font-family="Times New Roman" fill="var(--ink-muted, #64748b)">R4</text>
+          <text x="110" y="11" font-size="5.5" font-family="Times New Roman" fill="var(--ink-muted, #64748b)">R5</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 底部反馈回路 ==================== -->
+  <div class="feedback-row" data-edit="illustration">
+    <svg class="fb-arrow" viewBox="0 0 14 14" aria-label="反馈箭头">
+      <path d="M12 2 V9 H4" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none"/>
+      <polygon points="1,9 5,6.4 5,11.6" fill="var(--wire-stroke, #475569)"/>
+    </svg>
+    <span class="fb-text">反馈迭代：<b>P<sub>t+1</sub> → 选择 · 交叉 · 变异 → Q<sub>t+1</sub></b>，直至满足收敛 / 最大代数 <i>g</i> ≥ <i>G</i><sub>max</sub></span>
+    <span class="fb-line"></span>
+  </div>
+
+  <!-- ==================== 底部微曲线区 ==================== -->
+  <div class="chart-zone">
+    <div class="chart-card" data-edit="illustration">
+      <div class="cc-cap">水库水位过程线 · 防洪限制水位 Z<sub>f</sub></div>
+      <svg viewBox="0 0 200 34" aria-label="水库水位过程线">
+        <defs>
+          <linearGradient id="gFlood" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stop-color="var(--c1, #1e4e79)" stop-opacity="0.30"/>
+            <stop offset="100%" stop-color="var(--c1, #1e4e79)" stop-opacity="0.03"/>
+          </linearGradient>
+        </defs>
+        <line x1="4" y1="30" x2="196" y2="30" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+        <line x1="4" y1="12" x2="196" y2="12" stroke="var(--c2, #9c6b1f)" stroke-width="0.6" stroke-dasharray="4,2"/>
+        <text x="5" y="9" font-size="6" font-family="Times New Roman" fill="var(--c2, #9c6b1f)">Z<sub>f</sub></text>
+        <path d="M4 27 C 32 26, 48 6, 70 7 S 110 24, 136 20 S 178 26, 196 27" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+        <path d="M4 27 C 32 26, 48 6, 70 7 S 110 24, 136 20 S 178 26, 196 27 L196 30 L4 30 Z" fill="url(#gFlood)"/>
+        <circle cx="70" cy="7" r="1.8" fill="var(--c1, #1e4e79)"/>
+        <text x="72" y="5" font-size="5.6" font-family="Times New Roman" fill="var(--ink-muted, #64748b)">Z<sub>max</sub></text>
+      </svg>
+    </div>
+
+    <div class="chart-card" data-edit="illustration">
+      <div class="cc-cap">下泄流量 / 生态基流 Q<sub>e</sub></div>
+      <svg viewBox="0 0 200 34" aria-label="下泄流量与生态基流">
+        <line x1="4" y1="30" x2="196" y2="30" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+        <rect x="4" y="22" width="192" height="8" fill="var(--c3, #2e6b45)" opacity="0.10"/>
+        <line x1="4" y1="22" x2="196" y2="22" stroke="var(--c3, #2e6b45)" stroke-width="0.6"/>
+        <text x="5" y="20" font-size="6" font-family="Times New Roman" fill="var(--c3, #2e6b45)">Q<sub>e</sub></text>
+        <path d="M4 28 C 30 27, 42 10, 62 9 S 86 25, 108 18 S 150 24, 196 26" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+        <path d="M62 9 C 80 10, 96 22, 120 20 C 150 18, 176 24, 196 26" fill="none" stroke="var(--c2, #9c6b1f)" stroke-width="0.9" stroke-dasharray="3,2"/>
+        <circle cx="62" cy="9" r="1.8" fill="var(--c1, #1e4e79)"/>
+        <circle cx="108" cy="18" r="1.6" fill="none" stroke="var(--c2, #9c6b1f)" stroke-width="0.9"/>
+      </svg>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

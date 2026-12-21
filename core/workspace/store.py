@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -209,6 +210,136 @@ class WorkspaceStore:
         if limit > 0 and len(entries) > limit:
             return entries[-limit:]
         return entries
+
+    def update_assistant_chat_event(
+        self,
+        *,
+        epoch_id: str = "",
+        patch_job_id: str = "",
+        updates: dict[str, Any],
+    ) -> bool:
+        """Update the latest matching assistant event in chat_history.jsonl in place without adding rows."""
+        path = self.ws.chat_history_jsonl
+        with self._lock:
+            if not path.is_file():
+                return False
+            try:
+                raw_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                return False
+            parsed: list[dict[str, Any] | str] = []
+            for line in raw_lines:
+                stripped = line.strip()
+                if not stripped:
+                    continue
+                try:
+                    obj = json.loads(stripped)
+                except ValueError:
+                    parsed.append(line)
+                    continue
+                parsed.append(obj if isinstance(obj, dict) else line)
+
+            target_idx = -1
+            if patch_job_id:
+                for idx in range(len(parsed) - 1, -1, -1):
+                    item = parsed[idx]
+                    if not isinstance(item, dict) or item.get("role") != "assistant":
+                        continue
+                    dp_exec = item.get("direct_patch_execution")
+                    if isinstance(dp_exec, dict) and str(dp_exec.get("patch_job_id") or "") == patch_job_id:
+                        target_idx = idx
+                        break
+            if target_idx < 0:
+                for idx in range(len(parsed) - 1, -1, -1):
+                    item = parsed[idx]
+                    if not isinstance(item, dict) or item.get("role") != "assistant":
+                        continue
+                    if epoch_id and str(item.get("epoch_id") or "") != epoch_id:
+                        continue
+                    target_idx = idx
+                    break
+            if target_idx < 0:
+                return False
+
+            entry = parsed[target_idx]
+            assert isinstance(entry, dict)
+            incoming_dp = updates.get("direct_patch_execution")
+            existing_dp = entry.get("direct_patch_execution")
+            if (
+                isinstance(incoming_dp, dict)
+                and isinstance(existing_dp, dict)
+                and str(incoming_dp.get("patch_job_id") or "")
+                and str(incoming_dp.get("patch_job_id") or "") == str(existing_dp.get("patch_job_id") or "")
+                and str(existing_dp.get("status") or "") in ("completed", "failed", "cancelled")
+                and str(incoming_dp.get("status") or "") in ("queued", "running")
+            ):
+                return False
+            entry.update(updates)
+            out_lines = [
+                json.dumps(item, ensure_ascii=False) if isinstance(item, dict) else item
+                for item in parsed
+            ]
+            atomic_write_text(path, "\n".join(out_lines) + "\n")
+            return True
+
+    # ---- Pending direct-patch queue (.workspace/pending_direct_patches.json) ----
+
+    def load_pending_direct_patches(self) -> list[dict[str, Any]]:
+        """Read queued direct patches awaiting workspace idle state."""
+        path = self.ws.pending_direct_patches_json
+        if not path.is_file():
+            return []
+        try:
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            return []
+        items = data.get("items") if isinstance(data, dict) else None
+        if not isinstance(items, list):
+            return []
+        return [item for item in items if isinstance(item, dict)]
+
+    def enqueue_pending_direct_patch(
+        self,
+        item: dict[str, Any],
+        *,
+        max_items: int = 20,
+    ) -> tuple[dict[str, Any], int]:
+        """Atomically append one direct patch to the persistent queue and return (record, 1-based position)."""
+        with self._lock:
+            items = self.load_pending_direct_patches()
+            record = {
+                "queue_id": str(item.get("queue_id") or f"dpq_{uuid.uuid4().hex[:8]}"),
+                "patch_job_id": str(item.get("patch_job_id") or f"dp_{uuid.uuid4().hex[:8]}"),
+                "epoch_id": str(item.get("epoch_id") or ""),
+                "created_at": str(item.get("created_at") or utc_now_iso()),
+                "status": "queued",
+                "direct_patch": dict(item.get("direct_patch") or {}),
+            }
+            items.append(record)
+            if max_items > 0 and len(items) > max_items:
+                items = items[-max_items:]
+            atomic_write_json(self.ws.pending_direct_patches_json, {"schema_version": 1, "items": items})
+            return record, len(items)
+
+    def pop_next_pending_direct_patch(self) -> dict[str, Any] | None:
+        """Atomically pop the oldest queued direct patch from disk."""
+        with self._lock:
+            items = self.load_pending_direct_patches()
+            if not items:
+                return None
+            head = items.pop(0)
+            if items:
+                atomic_write_json(self.ws.pending_direct_patches_json, {"schema_version": 1, "items": items})
+            else:
+                self.ws.pending_direct_patches_json.unlink(missing_ok=True)
+            return head
+
+    def clear_pending_direct_patches(self) -> int:
+        """Remove all queued direct patches and return the count cleared."""
+        with self._lock:
+            items = self.load_pending_direct_patches()
+            self.ws.pending_direct_patches_json.unlink(missing_ok=True)
+            return len(items)
 
     def read_chat_memory(self) -> str:
         """Read rolling cross-epoch discussion memory from .workspace/chat_memory.md."""

@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>自动化港口岸桥与集卡协同作业调度 · 程序流程</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  * { box-sizing: border-box; }
+
+  .fig {
+    width: 720px;
+    height: 560px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- Header ---------- */
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 6px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    flex: 0 0 auto;
+  }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    color: var(--c1-ink, #122d47);
+  }
+  .hdr-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .2px;
+  }
+  .hdr-tag {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 999px;
+    padding: 2px 8px;
+    white-space: nowrap;
+  }
+
+  /* ---------- Body grid ---------- */
+  .body {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 150px 26px 1fr 136px;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  /* Column panels */
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+  .col-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    color: var(--ink-muted, #64748b);
+    text-transform: uppercase;
+  }
+
+  /* ---------- Flow cards ---------- */
+  .flow {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+  .node {
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 6px;
+    padding: 6px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .node.term {
+    border-radius: 999px;
+    background: var(--c1, #1e4e79);
+    border-color: var(--c1, #1e4e79);
+    text-align: center;
+    padding: 5px 9px;
+  }
+  .node.term .n-label { color: #ffffff; font-weight: 700; }
+  .node.io {
+    background: #ffffff;
+    border-color: var(--c2, #b06a1e);
+    border-left: 3px solid var(--c2, #b06a1e);
+  }
+  .node.proc {
+    background: #ffffff;
+    border-color: var(--c1-tint, #dbe8f4);
+    border-left: 3px solid var(--c1, #1e4e79);
+  }
+  .node.dec {
+    background: var(--c3-soft, #fbf3ec);
+    border-color: var(--c3, #b06a1e);
+    border-style: dashed;
+  }
+  .node.terb {
+    background: var(--c2-soft, #fdf6ee);
+    border-left: 3px solid var(--c2, #b06a1e);
+    border-color: var(--c2-tint, #f2ddc4);
+  }
+  .n-kicker {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .n-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+  }
+  .n-formula {
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+    line-height: 1.2;
+  }
+
+  /* ---------- Arrows ---------- */
+  .arrow-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 14px;
+    flex: 0 0 auto;
+  }
+  .arrow-row svg { display: block; }
+
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* ---------- Side panels ---------- */
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+  .panel {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    padding: 7px 8px;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .panel.accent {
+    background: var(--c4-soft, #f4f7f6);
+    border-color: var(--c4-tint, #cfe0dc);
+  }
+  .p-title {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: .4px;
+    color: var(--c4, #2f6f64);
+  }
+  .p-text {
+    font-size: 9.5px;
+    line-height: 1.35;
+    color: var(--ink-muted, #64748b);
+  }
+  .chip {
+    display: inline-block;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+  }
+  .chip.alt {
+    color: var(--c2, #b06a1e);
+    background: var(--c2-soft, #fdf6ee);
+    border-color: var(--c2-tint, #f2ddc4);
+  }
+
+  /* ---------- Footer / feedback loop ---------- */
+  .footer {
+    height: 24px;
+    flex: 0 0 auto;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .fb-label {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--c3, #b06a1e);
+    letter-spacing: .3px;
+    white-space: nowrap;
+  }
+  .fb-line {
+    flex: 1 1 auto;
+    height: 16px;
+  }
+  .fb-note {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+
+  .mini-svg { display: block; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hdr">
+    <div>
+      <div class="hdr-title">自动化港口岸桥与集卡协同作业调度 · 标准程序流程</div>
+      <div class="hdr-sub">Quay–Crane &amp; Terminal-Truck Collaborative Scheduling · Start–Process–Decision–I/O</div>
+    </div>
+    <div class="hdr-tag" data-edit="badge">QC–TT SYNC v3</div>
+  </div>
+
+  <!-- ================= BODY ================= -->
+  <div class="body">
+
+    <!-- ---------- LEFT COLUMN: 输入 / 输出 ---------- -->
+    <div class="col">
+      <div class="col-title">输入 / 输出</div>
+      <div class="flow">
+
+        <div class="node io" data-edit="card">
+          <span class="n-kicker">INPUT · 岸桥作业块</span>
+          <span class="n-label">读取箱区/泊位任务序列<br>贝位 · 箱型 · 船期</span>
+          <span class="n-formula"><i>Q</i><sub>b</sub> = { <i>q</i><sub>1</sub>, …, <i>q</i><sub>m</sub> }</span>
+        </div>
+
+        <div class="node io" data-edit="card">
+          <span class="n-kicker">INPUT · 集卡资源池</span>
+          <span class="n-label">可用集卡数量与位置<br>当前在途 / 空载</span>
+          <span class="n-formula"><i>N</i><sub>t</sub>(<i>t</i>), <i>p</i><sub>t</sub></span>
+        </div>
+
+        <div class="node terb" data-edit="card">
+          <span class="n-kicker">OUTPUT · 调度指令</span>
+          <span class="n-label">集卡指派序列<br>时间窗 + 路径</span>
+          <span class="n-formula">π<sub>ij</sub> = ( <i>t</i><sub>i</sub>, <i>c</i><sub>j</sub> )</span>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ---------- ARROW COLUMN ---------- -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M4 12 H17" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+        <path d="M14 8 L20 12 L14 16" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M20 12 H7" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+        <path d="M10 8 L4 12 L10 16" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ---------- CENTER: 主流程 ---------- -->
+    <div class="flow">
+
+      <div class="node term" data-edit="card">
+        <span class="n-label">开始 · 周期触发</span>
+      </div>
+
+      <div class="arrow-row">
+        <svg viewBox="0 0 24 24" width="20" height="16" aria-hidden="true">
+          <path d="M12 2 V14" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          <path d="M8 12 L12 18 L16 12" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="node proc" data-edit="card">
+        <span class="n-kicker">PROCESS 01</span>
+        <span class="n-label">估计岸桥作业节拍与集卡到达间隔</span>
+        <span class="n-formula">τ<sub>i</sub> = <i>t</i><sub>lift</sub> · <i>q</i><sub>h</sub> + <i>d</i><sub>i</sub></span>
+      </div>
+
+      <div class="arrow-row">
+        <svg viewBox="0 0 24 24" width="20" height="16" aria-hidden="true">
+          <path d="M12 2 V14" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          <path d="M8 12 L12 18 L16 12" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="node dec" data-edit="card">
+        <span class="n-kicker">DECISION</span>
+        <span class="n-label">任务队列余量是否<br>超过安全阈值？</span>
+        <span class="n-formula"><i>U</i><sub>q</sub> &gt; <i>θ</i><sub>c</sub> ?</span>
+      </div>
+
+      <div class="arrow-row">
+        <svg viewBox="0 0 24 24" width="20" height="16" aria-hidden="true">
+          <path d="M12 2 V14" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          <path d="M8 12 L12 18 L16 12" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="node proc" data-edit="card">
+        <span class="n-kicker">PROCESS 02</span>
+        <span class="n-label">求解指派模型，输出集卡–岸桥匹配方案</span>
+        <span class="n-formula">min Σ <i>w</i><sub>ij</sub> <i>x</i><sub>ij</sub></span>
+      </div>
+
+      <div class="arrow-row">
+        <svg viewBox="0 0 24 24" width="20" height="16" aria-hidden="true">
+          <path d="M12 2 V14" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          <path d="M8 12 L12 18 L16 12" stroke="var(--wire-stroke, #475569)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="node term" data-edit="card">
+        <span class="n-label">输出指令 · 结束周期</span>
+      </div>
+
+    </div>
+
+    <!-- ---------- RIGHT COLUMN: 辅助面板 ---------- -->
+    <div class="col">
+      <div class="col-title">协同模型</div>
+
+      <div class="panel accent" data-edit="card">
+        <div class="p-title">目标函数权重</div>
+        <svg class="mini-svg" viewBox="0 0 120 46" width="120" height="46" data-edit="illustration">
+          <rect x="6" y="20" width="26" height="20" rx="2" fill="var(--c1, #1e4e79)" opacity="0.85"/>
+          <rect x="44" y="10" width="26" height="30" rx="2" fill="var(--c2, #b06a1e)" opacity="0.85"/>
+          <rect x="82" y="26" width="26" height="14" rx="2" fill="var(--c4, #2f6f64)" opacity="0.85"/>
+          <line x1="4" y1="40" x2="116" y2="40" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+          <text x="19" y="16" font-size="7" text-anchor="middle" fill="var(--ink-muted, #64748b)">等待</text>
+          <text x="57" y="7" font-size="7" text-anchor="middle" fill="var(--ink-muted, #64748b)">行驶</text>
+          <text x="95" y="22" font-size="7" text-anchor="middle" fill="var(--ink-muted, #64748b)">能耗</text>
+        </svg>
+      </div>
+
+      <div class="panel" data-edit="card">
+        <div class="p-title">约束条件</div>
+        <div class="p-text">
+          <span class="chip">Σ<sub>j</sub> x<sub>ij</sub> ≤ 1</span><br>
+          <span class="chip alt">t<sub>i</sub><sup>arr</sup> ≥ t<sub>i</sub><sup>ready</sup></span><br>
+          <span class="chip">c<sub>j</sub> ∈ C<sub>avail</sub></span>
+        </div>
+      </div>
+
+      <div class="panel" data-edit="card">
+        <div class="p-title">收敛监控</div>
+        <svg class="mini-svg" viewBox="0 0 120 44" width="120" height="44" data-edit="illustration">
+          <polyline points="4,8 22,16 40,24 58,30 76,34 94,37 116,38" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linejoin="round"/>
+          <polyline points="4,6 30,10 60,16 116,22" fill="none" stroke="var(--c2, #b06a1e)" stroke-width="1.2" stroke-dasharray="3 2"/>
+          <line x1="4" y1="40" x2="116" y2="40" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+          <circle cx="116" cy="38" r="2.2" fill="var(--c1, #1e4e79)"/>
+        </svg>
+        <div class="p-text">目标值迭代下降至稳定</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ================= FOOTER FEEDBACK LOOP ================= -->
+  <div class="footer">
+    <span class="fb-label">反馈回路</span>
+    <svg class="fb-line" viewBox="0 0 500 16" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M2 8 C 120 8, 160 2, 240 2 L 498 2"
+            fill="none" stroke="var(--c3, #b06a1e)" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <path d="M492 6 L 500 2 L 492 -2" fill="none" stroke="var(--c3, #b06a1e)" stroke-width="1.2"/>
+    </svg>
+    <span class="fb-note">更新作业节拍 τ<sub>i</sub> · 下一周期重调度</span>
+  </div>
+
+</div>
+</body>
+</html>

@@ -560,4 +560,158 @@ describe("live workspace snapshots", () => {
     assert.equal(next.unitStates.U4.status, "running");
     assert.equal(next.unitStates.U4.notes, "");
   });
+
+  test("direct patch execution badges survive history rehydration and live SSE transitions", () => {
+    const hist = {
+      project_id: "p",
+      history: [
+        { role: "user", message: "把路线图字号放大" },
+        {
+          role: "assistant",
+          action: "direct_local_patch",
+          reply: "按直接补丁处理。",
+          direct_patch_execution: {
+            dispatched: false,
+            queued: true,
+            status: "queued",
+            reason: "workspace_running",
+            patch_job_id: "dp_job1",
+            position: 1,
+            fig_id: "fig01_roadmap",
+          },
+        },
+      ],
+      memory: "",
+      epoch: null,
+      pending_proposal: null,
+      countdown: null,
+    };
+    let w = adapters.workspaceMetaToWorkItem(meta, null, [], [], null, null, hist);
+    const agentMsg = w.messages.find((m) => m.type === "agent");
+    assert.ok(agentMsg);
+    assert.equal(agentMsg.directPatchTone, "queued");
+    assert.equal(agentMsg.directPatchJobId, "dp_job1");
+    assert.match(agentMsg.directPatchStatus, /已入队/);
+
+    w = workspaceSync.applyWorkspaceSseEvent(w, "direct_patch_status", {
+      dispatched: true,
+      async: true,
+      status: "running",
+      mode: "focus_patch",
+      patch_job_id: "dp_job1",
+      op_id: "op_fp1",
+      fig_id: "fig01_roadmap",
+    });
+    const runningMsg = w.messages.find((m) => m.type === "agent");
+    assert.equal(runningMsg.directPatchTone, "running");
+    assert.equal(runningMsg.directPatchOpId, "op_fp1");
+    assert.match(runningMsg.directPatchStatus, /正在后台执行/);
+
+    w = workspaceSync.applyWorkspaceSseEvent(w, "figure_patched", {
+      dispatched: true,
+      async: true,
+      status: "completed",
+      mode: "focus_patch",
+      patch_job_id: "dp_job1",
+      fig_id: "fig01_roadmap",
+    });
+    const doneMsg = w.messages.find((m) => m.type === "agent");
+    assert.equal(doneMsg.directPatchTone, "ok");
+    assert.match(doneMsg.directPatchStatus, /已生效/);
+  });
+
+  test("Batch 3: cache alerts override green lamp, unknown pricing hides fake savings", () => {
+    const res = adapters.telemetryToWorkMetrics({
+      tier1_global: {
+        weighted_hit_rate: 0.87,
+        health_lamp: "green",
+        pricing_known: false,
+        cost_usd: 0,
+        cache_saved_usd: 0,
+        input_tokens: 100_000,
+        cache_read_tokens: 87_000,
+        output_tokens: 2_000,
+      },
+      alerts: [
+        { code: "cache_not_effective", severity: "red", unit: "U5", step_index: 42, message: "连续两步缓存为 0" },
+        { code: "ttl_expired_drop", severity: "yellow", unit: "U2", step_index: 12, message: "疑似 TTL 过期" },
+      ],
+    });
+    assert.equal(res.cache.hitRate, 87);
+    assert.equal(res.cache.healthLamp, "red");
+    assert.equal(res.cache.redAlertCount, 1);
+    assert.equal(res.cache.yellowAlertCount, 1);
+    assert.equal(res.cache.alerts.length, 2);
+    assert.equal(res.cache.pricingKnown, false);
+    assert.equal(res.cache.savedPct, 0);
+  });
+
+  test("Batch 3: hydration preserves in-flight user prompts and maps auto-repair cards and repair rounds", async () => {
+    const formatMod = await server.ssrLoadModule("/src/lib/format.ts");
+    const existing = [
+      { type: "user", clientMsgId: "cmsg_pending", text: "第一行\n第二行", sendStatus: "sending", timestamp: "12:00:01" },
+    ];
+    const hydratedBeforePersist = adapters.chatHistoryToMessages([
+      { role: "system", event: "auto_repair_started", unit: "U5", round_index: 2, issue_count: 3, issue_codes: ["SYM_DRIFT"] },
+    ]);
+    const merged = adapters.mergeHydratedChatMessages(existing, hydratedBeforePersist);
+    assert.equal(merged.some((m) => m.type === "repair" && m.stage === "U5" && m.roundIndex === 2), true);
+    assert.equal(merged.some((m) => m.type === "user" && m.clientMsgId === "cmsg_pending"), true);
+
+    const hydratedAfterPersist = adapters.chatHistoryToMessages([
+      { role: "user", client_msg_id: "cmsg_pending", message: "第一行\n第二行", timestamp: "2026-12-19T12:00:01Z" },
+    ]);
+    const deduped = adapters.mergeHydratedChatMessages(existing, hydratedAfterPersist);
+    assert.equal(deduped.filter((m) => m.type === "user").length, 1);
+    assert.equal(deduped[0].sendStatus, "sent");
+    assert.ok(deduped[0].timestamp);
+
+    let w = adapters.workspaceMetaToWorkItem(
+      { ...meta, status: "running", current_unit: "U5" },
+      null, [], [], null,
+      { running: true, units: { U5: { status: "running", repair_rounds: 3 } } },
+    );
+    assert.equal(w.unitStates.U5.repairRounds, 3);
+    assert.match(w.messages[0].title, /返修.*第 3 轮/);
+    assert.equal(formatMod.statusInfo("running", "running", 3).text, "返修第 3 轮");
+
+    w = workspaceSync.applyWorkspaceSseEvent(w, "stage_review", {
+      unit: "U5",
+      repair_rounds: 4,
+      issue_count: 2,
+      issue_codes: ["A", "B"],
+      summary: "修复 2 项问题",
+    });
+    assert.equal(w.unitStates.U5.repairRounds, 4);
+    assert.equal(w.messages.some((m) => m.type === "repair" && m.roundIndex === 4), true);
+  });
+
+  test("Batch 3: TodoWrite parser exposes checklist items and coalesceToolLogRows deduplicates pairs", async () => {
+    const toolArgs = await server.ssrLoadModule("/src/lib/toolArgs.ts");
+    const runLog = await server.ssrLoadModule("/src/components/workbench/RunLog.tsx");
+
+    const parsed = toolArgs.parseToolCall(
+      '[primary] 工具参数 · TodoWrite {"todos":[{"id":"1","content":"核对量纲","status":"completed","priority":"high"},{"id":"2","content":"重跑灵敏度","status":"in_progress","priority":"medium"}]}',
+    );
+    assert.ok(parsed);
+    assert.equal(parsed.todos.length, 2);
+    assert.equal(parsed.todos[0].content, "核对量纲");
+    assert.equal(parsed.todos[1].status, "in_progress");
+    assert.match(parsed.summary, /重跑灵敏度/);
+
+    const truncated = toolArgs.parseToolCall(
+      '[primary] 工具参数 · TodoWrite {"todos":[{"content":"任务一","status":"completed","priority":"high"},{"content":"未完截断',
+    );
+    assert.ok(truncated);
+    assert.equal(truncated.todos.length, 1);
+    assert.equal(truncated.todos[0].content, "任务一");
+
+    const coalesced = runLog.coalesceToolLogRows([
+      { seq: 1, ts: "10:00:01", tag: "tool:Edit", level: "info", text: "[primary] 调用工具 Edit" },
+      { seq: 2, ts: "10:00:01", tag: "tool_detail", level: "info", text: '[primary] 工具参数 · Edit {"file_path":"a.py"}' },
+      { seq: 3, ts: "10:00:02", tag: "tool:Bash", level: "warn", text: "[primary] 工具异常: exit 1" },
+      { seq: 4, ts: "10:00:03", tag: "tool:Read", level: "info", text: "[primary] 调用工具 Read" },
+    ]);
+    assert.deepEqual(coalesced.map((r) => r.seq), [2, 3, 4]);
+  });
 });

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>自适应阈值调整流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 524px;
+    height: 610px;
+    display: grid;
+    /* x boundaries: 21,23,54,119,138,141,143,148,176,180,186,194,231,233,240,248,263,278,281,282,287,306,372,418,420 */
+    grid-template-columns: 21px 2px 31px 65px 19px 3px 2px 5px 28px 4px 6px 8px 37px 2px 7px 8px 15px 15px 3px 1px 5px 19px 66px 46px 2px 104px;
+    /* y boundaries: 58,134,143,184,255,286,339,350,371,417,433,435,452,490,526,547,598 */
+    grid-template-rows: 58px 76px 9px 41px 71px 19px 12px 53px 11px 21px 46px 16px 2px 17px 38px 36px 21px 51px 12px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "STZhongsong", "SimSun", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .song { font-family: "STZhongsong", "SimSun", serif; }
+  .hei  { font-family: "Microsoft YaHei", "SimHei", sans-serif; }
+  .slot { display: inline-block; transform: scaleX(var(--sx, 1)); transform-origin: center; white-space: nowrap; }
+
+  /* ---------- 云端系统 (x 143..282, y 58..134) ---------- */
+  .cloud {
+    grid-area: 2 / 8 / 3 / 21;
+    display: grid;
+    grid-template-columns: 29px 36px 11px 36px 27px;
+    grid-template-rows: 31px 42px 3px;
+    background: var(--c1-soft, #f4f6fb);
+    border: 2px solid var(--c1, #4772C4);
+    border-radius: 38px;
+  }
+  .cloud-title {
+    grid-area: 1 / 1 / 2 / 6;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    color: var(--c1-ink, #4472C4);
+    transform: translate(-3px, -3px);
+  }
+  .cloud-title .slot { --sx: 0.82; }
+  .d-circle {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c1, #4472C4);
+    border-radius: 50%;
+    color: #ffffff;
+    font-size: 14px;
+    line-height: 16px;
+    transform: translateY(-0px);
+  }
+  .d-circle .slot { --sx: 0.94; }
+  .d-circle .ln { display: block; }
+  .dc1 { grid-area: 2 / 2 / 3 / 3; }
+  .dc2 { grid-area: 2 / 4 / 3 / 5; }
+
+  /* ---------- 蓝色设备底板 + 三个传感器盒子 (x 138..287, y 184..255) ---------- */
+  .blue-rect {
+    grid-area: 5 / 6 / 7 / 22;
+    display: grid;
+    grid-template-columns: 10px 38px 8px 39px 7px 38px 9px;
+    grid-template-rows: 19px 52px 19px;
+    background: var(--c2, #4672C4);
+  }
+  .sbox {
+    grid-row: 2 / 3;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c2-tint, #ffffff);
+    border: 2.2px solid var(--c2, #03060c);
+    border-radius: 1px;
+    color: var(--c2-ink, #4E78C7);
+    font-size: 15px;
+    line-height: 16px;
+    transform: translateY(-2.5px);
+  }
+  .sbox .ln { display: block; }
+  .sb1 { grid-column: 2 / 3; }
+  .sb2 { grid-column: 4 / 5; }
+  .sb3 { grid-column: 6 / 7; }
+  .sb1 .slot, .sb2 .slot { --sx: 0.73; }
+  .sb1 { padding-right: 1px; }
+  .sb2 { padding-right: 2px; }
+  .sb3 { font-size: 11px; line-height: 12px; }
+  .sb3 .slot { --sx: 0.76; }
+
+  /* ---------- 交通流参数圆角框 (x 141..281, y 286..339) ---------- */
+  .flow-box {
+    grid-area: 8 / 7 / 9 / 20;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c3-tint, #ffffff);
+    border: 2px solid var(--c3, #4F7AC8);
+    border-radius: 19px;
+    font-size: 19px;
+    color: var(--c3-ink, #557FC9);
+    transform: translate(-1px, -1px);
+  }
+  .flow-box .slot { --sx: 0.87; }
+
+  /* ---------- 流量 / 车速 / 密度 三个圆 (x 141..180, 192..231, 243..281; y 371..417) ---------- */
+  .g-circles {
+    grid-area: 11 / 7 / 12 / 20;
+    display: grid;
+    grid-template-columns: 39px 12px 39px 12px 38px;
+  }
+  .g-circles > :nth-child(1) { grid-column: 1 / 2; }
+  .g-circles > :nth-child(2) { grid-column: 3 / 4; }
+  .g-circles > :nth-child(3) { grid-column: 5 / 6; }
+  .f-circle {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c3-tint, #fbfcfe);
+    border: 2px solid var(--c3, #4F7AC8);
+    border-radius: 50%;
+    font-size: 16px;
+    color: var(--c3-ink, #4A6FB5);
+  }
+  .f-circle .slot { --sx: 0.75; transform: translateY(-3px); }
+
+  /* ---------- 菱形文字：计算拥堵概率 (菱形顶点 212.5,452 / 265.5,490 / 212.5,526 / 159.5,490) ---------- */
+  .diamond-label {
+    grid-area: 15 / 9 / 17 / 20;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 21px;
+    color: var(--c4-ink, #4C6A9F);
+    transform: translateX(-1.5px);
+  }
+  .diamond-label .slot { --sx: 0.62; }
+
+  /* ---------- 调整阈值圆角框 (x 176..248, y 547..598) ---------- */
+  .thresh-box {
+    grid-area: 18 / 10 / 19 / 17;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c4-tint, #ffffff);
+    border: 2px solid var(--c4, #4F7AC8);
+    border-radius: 10px;
+    font-size: 14px;
+    color: var(--c4-ink, #3D64AC);
+    transform: translateY(-0.5px);
+  }
+  .thresh-box .slot { --sx: 0.80; }
+
+  /* ---------- 左右竖排反馈文字（逐字堆叠，精确控制字距） ---------- */
+  .vlabel { display: flex; align-items: center; justify-content: center; }
+  .vchars { display: inline-block; text-align: center; }
+  .vchars .vc { display: block; }
+  .vlabel-left {
+    grid-area: 6 / 1 / 15 / 4;
+  }
+  .vlabel-left .vchars {
+    font-size: 27px;
+    color: var(--c4-ink, #4469AF);
+    transform: translate(-6.5px, -0.95px) scaleX(0.77);
+    transform-origin: center;
+  }
+  .vlabel-left .vc { height: 32.7px; line-height: 32.7px; }
+  .vlabel-right {
+    grid-area: 5 / 22 / 11 / 27;
+  }
+  .vlabel-right .vchars {
+    font-size: 24.5px;
+    color: var(--c1-ink, #5079C7);
+    transform: translate(14.5px, 21px) scaleX(0.76);
+    transform-origin: center;
+  }
+  .vlabel-right .vc { height: 28.33px; line-height: 28.33px; }
+
+  .fig > * { position: relative; z-index: 2; }
+  .wires { position: absolute; left: 0; top: 0; width: 524px; height: 610px; pointer-events: none; z-index: 1; }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00231" data-source-fig="fig_00231" data-width="524" data-height="610" data-category="flowchart">
+  <!-- 云端系统 -->
+  <div class="cloud" data-slot="s01">
+    <div class="cloud-title"><span class="slot" spellcheck="false">云端系统</span></div>
+    <div class="d-circle dc1" data-slot="s02"><span class="slot" spellcheck="false"><span class="ln">实时</span><span class="ln">数据</span></span></div>
+    <div class="d-circle dc2" data-slot="s03"><span class="slot" spellcheck="false"><span class="ln">历史</span><span class="ln">数据</span></span></div>
+  </div>
+
+  <!-- 检测设备底板 + 三个传感器盒子 -->
+  <div class="blue-rect">
+    <div class="sbox sb1" data-slot="s04"><span class="slot" spellcheck="false"><span class="ln">传感</span><span class="ln">器</span></span></div>
+    <div class="sbox sb2" data-slot="s05"><span class="slot" spellcheck="false"><span class="ln">摄像</span><span class="ln">头</span></span></div>
+    <div class="sbox sb3" data-slot="s06"><span class="slot" spellcheck="false"><span class="ln">其余监</span><span class="ln">控设备</span></span></div>
+  </div>
+
+  <!-- 交通流参数 -->
+  <div class="flow-box" data-slot="s07"><span class="slot" spellcheck="false">交通流参数</span></div>
+
+  <!-- 流量 / 车速 / 密度 -->
+  <div class="g-circles">
+    <div class="f-circle" data-slot="s08"><span class="slot" spellcheck="false">流量</span></div>
+    <div class="f-circle" data-slot="s09"><span class="slot" spellcheck="false">车速</span></div>
+    <div class="f-circle" data-slot="s10"><span class="slot" spellcheck="false">密度</span></div>
+  </div>
+
+  <!-- 计算拥堵概率 -->
+  <div class="diamond-label" data-slot="s11"><span class="slot" spellcheck="false">计算拥堵概率</span></div>
+
+  <!-- 调整阈值 -->
+  <div class="thresh-box" data-slot="s12"><span class="slot" spellcheck="false">调整阈值</span></div>
+
+  <!-- 左右反馈文字 -->
+  <div class="vlabel vlabel-left" data-slot="s13"><span class="vchars slot" spellcheck="false"><span class="vc">持</span><span class="vc">续</span><span class="vc">优</span><span class="vc">化</span></span></div>
+  <div class="vlabel vlabel-right" data-slot="s14"><span class="vchars slot" spellcheck="false"><span class="vc">实</span><span class="vc">时</span><span class="vc">反</span><span class="vc">馈</span></span></div>
+
+  <!-- SVG 线层：坐标均为原图像素 -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 524 610" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="ribLeftG" x1="0" y1="216" x2="0" y2="312" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="var(--c4, #304E85)"/>
+        <stop offset="0.47" stop-color="var(--c4, #304E85)"/>
+        <stop offset="0.55" stop-color="var(--c4, #3D64AC)"/>
+        <stop offset="1" stop-color="var(--c4, #3D64AC)"/>
+      </linearGradient>
+      <linearGradient id="ribRightG" x1="0" y1="220" x2="0" y2="314" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="var(--c4, #3D64AC)"/>
+        <stop offset="0.44" stop-color="var(--c4, #3D64AC)"/>
+        <stop offset="0.54" stop-color="var(--c4, #304E85)"/>
+        <stop offset="1" stop-color="var(--c4, #304E85)"/>
+      </linearGradient>
+    </defs>
+
+    <!-- 左右反馈回路 + 主干连线 -->
+    <g fill="none" stroke="var(--c4, #4D79C8)" stroke-width="2.2" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- 左侧回路：云端左侧 → 左竖线（在文字处断开）→ 底部 → 调整阈值 -->
+      <path d="M 143 96 H 21.5 M 21.5 96 V 289 M 21.5 420 V 572.5 H 167"/>
+      <!-- 右侧回路：调整阈值 → 底部 → 右竖线（下半）→（文字处断开）→ 右竖线（上半）→ 云端右侧 -->
+      <path d="M 248 572.5 H 418.5 M 418.5 572.5 V 384 M 418.5 230 V 96 H 292"/>
+      <!-- 交通流参数 → 分流横杆 → 三个圆 -->
+      <path d="M 212 339 V 350.5 M 160.5 350.5 H 262.5 M 160.5 350.5 V 359 M 212 350.5 V 359 M 262.5 350.5 V 359"/>
+      <!-- 三个圆 → 汇合横杆 → 菱形 -->
+      <path d="M 160.5 417 V 433.5 M 212 417 V 433.5 M 262.5 417 V 433.5 M 160.5 433.5 H 262.5 M 212.5 433.5 V 443"/>
+      <!-- 菱形 → 调整阈值 -->
+      <path d="M 212.5 526 V 535"/>
+    </g>
+
+    <!-- 箭头（实心三角） -->
+    <g fill="var(--c4, #4472C4)">
+      <polygon points="167,567 177,572.5 167,578"/>
+      <polygon points="292,91 282,96 292,101"/>
+      <polygon points="414,384 423,384 418.5,373"/>
+      <polygon points="156,359 165,359 160.5,370"/>
+      <polygon points="207.5,359 216.5,359 212,370"/>
+      <polygon points="258,359 267,359 262.5,370"/>
+      <polygon points="208,443 217,443 212.5,452"/>
+      <polygon points="208,535 217,535 212.5,547"/>
+    </g>
+
+    <!-- 向上双折箭头（云端系统与设备底板之间） -->
+    <polygon points="212.5,143 248,159 248,176 212.5,161 177,176 177,159" fill="var(--c2, #4472C4)"/>
+
+    <!-- 左右 3D 弧形循环箭头 -->
+    <path d="M 138 216.5 C 136 216.7 129.3 217.2 126 217.5 C 122.7 217.8 121 217.7 118 218 C 115 218.3 111.3 218.8 108 219.3 C 104.7 219.8 101 220.4 98 221 C 95 221.6 92.5 222.2 90 223 C 87.5 223.8 85 224.8 83 225.5 C 81 226.2 79.7 226.8 78 227.5 C 76.3 228.2 75 228.9 73 230 C 71 231.1 68 232.7 66 234 C 64 235.3 62.5 236.7 61 238 C 59.5 239.3 57.8 240.7 57 242 C 56.2 243.3 56.5 244.7 56 246 C 55.5 247.3 54.3 248 54 250 C 53.7 252 54 255.3 54 258 C 54 260.7 54 263.3 54 266 C 54 268.7 53.8 272 54 274 C 54.2 276 54.7 276.7 55 278 C 55.3 279.3 55.7 280.8 56 282 C 56.3 283.2 56.5 283.8 57 285 C 57.5 286.2 58 287.7 59 289 C 60 290.3 61.3 291.7 63 293 C 64.7 294.3 66.5 295.8 69 297 C 71.5 298.2 74.8 299 78 300 C 81.2 301 84.3 302 88 303 C 91.7 304 96 305.1 100 306 C 104 306.9 108.8 307.8 112 308.5 C 115.2 309.2 117.8 309.8 119 310 L 119 284.5 C 117 284.1 110.8 282.8 107 282 C 103.2 281.2 99.5 280.3 96 279.5 C 92.5 278.7 89.2 278 86 277 C 82.8 276 79.7 274.8 77 273.5 C 74.3 272.2 72.2 270.8 70 269.5 C 67.8 268.2 65.7 266.8 64 265.5 C 62.3 264.2 60 263.3 60 262 C 60 260.7 62.2 258.9 64 257.5 C 65.8 256.1 68.3 254.8 71 253.5 C 73.7 252.2 76.2 251.2 80 250 C 83.8 248.8 88.3 247.3 94 246 C 99.7 244.7 106.7 243.1 114 242 C 121.3 240.9 134 239.9 138 239.5 Z" fill="url(#ribLeftG)"/>
+    <polygon points="119,270.5 139,295.5 119,319.5" fill="var(--c4, #3D64AC)"/>
+    <path d="M 287 218 C 289.2 218.1 296.2 218.2 300 218.5 C 303.8 218.8 306.3 219.1 310 219.5 C 313.7 219.9 318.7 220.4 322 221 C 325.3 221.6 327.8 222.3 330 222.8 C 332.2 223.3 333 223.5 335 224 C 337 224.5 339.3 225 342 226 C 344.7 227 348.2 228.7 351 230 C 353.8 231.3 356.8 232.7 359 234 C 361.2 235.3 362.5 236.7 364 238 C 365.5 239.3 366.9 240.7 368 242 C 369.1 243.3 369.8 244.7 370.5 246 C 371.2 247.3 371.7 248.7 372 250 C 372.3 251.3 372.4 251.3 372.5 254 C 372.6 256.7 372.5 262.7 372.5 266 C 372.5 269.3 372.6 272 372.5 274 C 372.4 276 372.2 276.7 372 278 C 371.8 279.3 371.4 280.7 371 282 C 370.6 283.3 370.2 284.7 369.5 286 C 368.8 287.3 368.1 288.7 367 290 C 365.9 291.3 364.7 292.7 363 294 C 361.3 295.3 359.5 296.7 357 298 C 354.5 299.3 351.5 300.8 348 302 C 344.5 303.2 340.3 304.4 336 305.5 C 331.7 306.6 327 307.5 322 308.5 C 317 309.5 308.7 311 306 311.5 L 306 284 C 308 283.8 314 283.1 318 282.5 C 322 281.9 326.5 281.2 330 280.5 C 333.5 279.8 336.3 278.9 339 278 C 341.7 277.1 343.8 276 346 275 C 348.2 274 350.2 273 352 272 C 353.8 271 355.3 270.2 357 269 C 358.7 267.8 360.8 266.2 362 265 C 363.2 263.8 364.7 263.2 364 262 C 363.3 260.8 360.3 259.3 358 258 C 355.7 256.7 353.2 255.3 350 254 C 346.8 252.7 343.7 251.3 339 250 C 334.3 248.7 327.7 247.1 322 246 C 316.3 244.9 310.8 244.1 305 243.5 C 299.2 242.9 290 242.7 287 242.5 Z" fill="url(#ribRightG)"/>
+    <polygon points="307,270 287,296 307,321" fill="var(--c4, #304E85)"/>
+
+    <!-- 菱形：计算拥堵概率 -->
+    <polygon points="212.5,452 265.5,490 212.5,526 159.5,490" fill="var(--c4-soft, #DEEBF6)" stroke="var(--c4, #4B6FAE)" stroke-width="2" stroke-linejoin="miter"/>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>无人机群协同应急搜救动态路径规划 · 技术路线图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif;
+  }
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79; --c1-tint:#dbe8f4; --c1-soft:#f0f5fa; --c1-ink:#122d47;
+    --c2:#0f766e; --c2-tint:#d6efeb; --c2-soft:#eff9f7; --c2-ink:#0a4d47;
+    --c3:#9a5b12; --c3-tint:#f6e5cd; --c3-soft:#fcf5ea; --c3-ink:#6b3d08;
+    --c4:#7a2f4f; --c4-tint:#f2dbe4; --c4-soft:#fbf1f5; --c4-ink:#531f34;
+  }
+  .fig {
+    width: 720px; height: 495px;
+    position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  /* ---------- header ---------- */
+  .hdr{
+    display: flex; align-items: baseline; justify-content: space-between;
+    height: 26px; flex: 0 0 26px;
+    padding: 0 2px;
+  }
+  .hdr h1{
+    font-size: 13px; font-weight: 700; letter-spacing: .2px;
+    color: var(--c1-ink, #122d47);
+  }
+  .hdr h1 span{ color: var(--ink-muted, #64748b); font-weight: 500; }
+  .hdr .tag{
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    border-left: 2px solid var(--c1, #1e4e79);
+    padding-left: 6px;
+  }
+  /* ---------- body grid ---------- */
+  .body{
+    flex: 1 1 auto; min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .lane{
+    display: grid;
+    grid-template-columns: 178px 20px 1fr;
+    gap: 8px;
+    align-items: stretch;
+    min-height: 0;
+  }
+  /* stage label column */
+  .stage{
+    position: relative;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-left: 3px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 6px 8px;
+    display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  }
+  .stage .num{
+    font-size: 10px; font-weight: 700; letter-spacing: .6px;
+    color: var(--c1, #1e4e79);
+  }
+  .stage .nm{
+    font-size: 11.5px; font-weight: 700; color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+  }
+  .stage .sm{
+    font-size: 9.5px; color: var(--ink-muted, #64748b); line-height: 1.3;
+  }
+  .lane.s2 .stage{ border-left-color: var(--c2, #0f766e); background: var(--c2-soft, #eff9f7); }
+  .lane.s2 .stage .num{ color: var(--c2, #0f766e); }
+  .lane.s3 .stage{ border-left-color: var(--c3, #9a5b12); background: var(--c3-soft, #fcf5ea); }
+  .lane.s3 .stage .num{ color: var(--c3, #9a5b12); }
+  .lane.s4 .stage{ border-left-color: var(--c4, #7a2f4f); background: var(--c4-soft, #fbf1f5); }
+  .lane.s4 .stage .num{ color: var(--c4, #7a2f4f); }
+  /* arrow column */
+  .arrow-col{
+    display: flex; align-items: center; justify-content: center;
+  }
+  .arrow-col svg{ width: 18px; height: 18px; display: block; }
+  /* card column */
+  .cards{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    min-width: 0;
+  }
+  .cards.one{ grid-template-columns: 1fr; }
+  .card{
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 5px 8px 6px;
+    display: flex; flex-direction: column; gap: 3px;
+    min-width: 0;
+    position: relative;
+  }
+  .card .ct{
+    display: flex; align-items: center; gap: 5px;
+  }
+  .card .ico{
+    width: 12px; height: 12px; flex: 0 0 12px;
+  }
+  .card .ttl{
+    font-size: 11px; font-weight: 700; color: var(--ink-primary, #1e293b);
+    line-height: 1.2;
+  }
+  .card .txt{
+    font-size: 9.8px; color: var(--ink-muted, #64748b); line-height: 1.35;
+  }
+  .card.acc1{ background: var(--c1-soft, #f0f5fa); border-color: var(--c1-tint, #dbe8f4); }
+  .card.acc2{ background: var(--c2-soft, #eff9f7); border-color: var(--c2-tint, #d6efeb); }
+  .card.acc3{ background: var(--c3-soft, #fcf5ea); border-color: var(--c3-tint, #f6e5cd); }
+  .card.acc4{ background: var(--c4-soft, #fbf1f5); border-color: var(--c4-tint, #f2dbe4); }
+  .chip{
+    display: inline-block;
+    font-family: 'Cambria Math', Georgia, serif;
+    font-style: italic;
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 2px;
+    padding: 1px 4px;
+    line-height: 1.3;
+  }
+  .chip.c2{ color: var(--c2-ink, #0a4d47); background: var(--c2-tint, #d6efeb); }
+  .chip.c3{ color: var(--c3-ink, #6b3d08); background: var(--c3-tint, #f6e5cd); }
+  .chip.c4{ color: var(--c4-ink, #531f34); background: var(--c4-tint, #f2dbe4); }
+  .badge{
+    font-size: 9px; font-weight: 700; letter-spacing: .3px;
+    color: var(--canvas-bg, #ffffff);
+    background: var(--c1, #1e4e79);
+    border-radius: 2px; padding: 1px 5px;
+    align-self: flex-start;
+  }
+  .badge.b2{ background: var(--c2, #0f766e); }
+  .badge.b3{ background: var(--c3, #9a5b12); }
+  .badge.b4{ background: var(--c4, #7a2f4f); }
+  .mini{ display: block; }
+  /* connector between lanes (vertical) */
+  .vcon{
+    height: 14px; display: flex; align-items: center; justify-content: flex-start;
+    padding-left: 96px;
+  }
+  .vcon svg{ width: 18px; height: 18px; display: block; }
+  /* bottom feedback row */
+  .feedback{
+    flex: 0 0 24px; height: 24px;
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 2px;
+  }
+  .feedback .loopbox{
+    flex: 0 0 auto;
+    font-size: 9.5px; color: var(--c4-ink, #531f34);
+    background: var(--c4-soft, #fbf1f5);
+    border: 0.9px dashed var(--c4, #7a2f4f);
+    border-radius: 2px;
+    padding: 2px 7px;
+    white-space: nowrap;
+  }
+  .feedback .line{
+    flex: 1 1 auto; height: 0;
+    border-top: 0.9px dashed var(--wire-stroke, #475569);
+    position: relative;
+  }
+  .feedback .line::before{
+    content: '';
+    position: absolute; left: 0; top: -3.5px;
+    border-top: 3px solid transparent;
+    border-bottom: 3px solid transparent;
+    border-right: 6px solid var(--wire-stroke, #475569);
+  }
+  .feedback .lbl{
+    font-size: 9.5px; color: var(--ink-muted, #64748b); white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig" data-edit="canvas">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hdr">
+    <h1>无人机群协同应急搜救动态路径规划 <span>· 顺序式技术路线（主干 + 挂件）</span></h1>
+    <div class="tag" data-edit="badge">UAV Swarm · Dynamic Routing</div>
+  </div>
+
+  <!-- ================= BODY ================= -->
+  <div class="body">
+
+    <!-- ============ LANE 1 ============ -->
+    <div class="lane s1">
+      <div class="stage" data-edit="card">
+        <div class="num">STAGE 01</div>
+        <div class="nm">灾情建模与<br>任务构建</div>
+        <div class="sm">风险场 · 任务分配</div>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration"><path d="M4 12h13M13 7l5 5-5 5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="cards">
+        <div class="card acc1" data-edit="card">
+          <div class="ct">
+            <svg class="ico" viewBox="0 0 16 16" data-edit="illustration"><circle cx="8" cy="8" r="5.5" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.2"/><path d="M8 2v12M2 8h12" stroke="var(--c1,#1e4e79)" stroke-width="0.9"/></svg>
+            <div class="ttl">多维灾情风险场</div>
+          </div>
+          <div class="txt">地形高程、余震概率与烟尘扩散叠加，生成连续代价栅格。</div>
+          <div><span class="chip" data-edit="formula">R(x,y,t)=Σ wₖ·φₖ(x,y,t)</span></div>
+        </div>
+
+        <div class="card acc1" data-edit="card">
+          <div class="ct">
+            <svg class="ico" viewBox="0 0 16 16" data-edit="illustration"><rect x="1.5" y="3.5" width="4" height="4" rx="1" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.1"/><rect x="10.5" y="8.5" width="4" height="4" rx="1" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.1"/><path d="M5.5 5.5L10.5 10.5" stroke="var(--c1,#1e4e79)" stroke-width="1"/></svg>
+            <div class="ttl">搜救任务清单</div>
+          </div>
+          <div class="txt">待搜区域划分为可覆盖子任务，定义优先级与时窗约束。</div>
+          <div><span class="badge" data-edit="badge">TASKS</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="vcon">
+      <svg viewBox="0 0 24 24" data-edit="illustration"><path d="M12 4v13M7 13l5 5 5-5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+
+    <!-- ============ LANE 2 ============ -->
+    <div class="lane s2">
+      <div class="stage" data-edit="card">
+        <div class="num">STAGE 02</div>
+        <div class="nm">协同队形与<br>通信拓扑</div>
+        <div class="sm">编队 · 链路约束</div>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration"><path d="M4 12h13M13 7l5 5-5 5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="cards">
+        <div class="card acc2" data-edit="card">
+          <div class="ct">
+            <svg class="ico" viewBox="0 0 16 16" data-edit="illustration"><circle cx="3" cy="12" r="1.6" fill="var(--c2,#0f766e)"/><circle cx="8" cy="4" r="1.6" fill="var(--c2,#0f766e)"/><circle cx="13" cy="12" r="1.6" fill="var(--c2,#0f766e)"/><path d="M3.9 10.9L7.4 5.2M8.6 5.2l3.5 5.7M4.6 12h6.8" stroke="var(--c2,#0f766e)" stroke-width="0.9"/></svg>
+            <div class="ttl">自适应编队结构</div>
+          </div>
+          <div class="txt">按通信半径与续航约束动态重组主从关系，保持连通性。</div>
+          <div>
+            <svg class="mini" width="126" height="26" viewBox="0 0 126 26" data-edit="illustration">
+              <line x1="2" y1="20" x2="124" y2="20" stroke="var(--grid-line,#e2e8f0)" stroke-width="1"/>
+              <polyline points="2,18 22,13 42,15 62,8 82,11 102,5 124,7" fill="none" stroke="var(--c2,#0f766e)" stroke-width="1.4"/>
+              <circle cx="62" cy="8" r="2" fill="var(--c2,#0f766e)"/>
+              <circle cx="102" cy="5" r="2" fill="var(--c2,#0f766e)"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="card acc2" data-edit="card">
+          <div class="ct">
+            <svg class="ico" viewBox="0 0 16 16" data-edit="illustration"><path d="M8 1.8v4.4M8 9.8v4.4M2 8h4.4M9.8 8H14" stroke="var(--c2,#0f766e)" stroke-width="1.1"/><circle cx="8" cy="8" r="2" fill="none" stroke="var(--c2,#0f766e)" stroke-width="1.1"/></svg>
+            <div class="ttl">链路容量与丢包</div>
+          </div>
+          <div class="txt">以信噪比与中继跳数刻画端到端时延上界，避免拥塞。</div>
+          <div><span class="chip c2" data-edit="formula">d<sub>ij</sub> ≤ min(R<sub>com</sub>, R<sub>sen</sub>)</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="vcon">
+      <svg viewBox="0 0 24 24" data-edit="illustration"><path d="M12 4v13M7 13l5 5 5-5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+
+    <!-- ============ LANE 3 ============ -->
+    <div class="lane s3">
+      <div class="stage" data-edit="card">
+        <div class="num">STAGE 03</div>
+        <div class="nm">动态路径<br>规划求解</div>
+        <div class="sm">滚动时域 · 协同优化</div>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration"><path d="M4 12h13M13 7l5 5-5 5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="cards">
+        <div class="card acc3" data-edit="card">
+          <div class="ct">
+            <svg class="ico" viewBox="0 0 16 16" data-edit="illustration"><path d="M2 13l3.5-4 2.5 2.4L12 5l2 2" fill="none" stroke="var(--c3,#9a5b12)" stroke-width="1.2" stroke-linejoin="round"/></svg>
+            <div class="ttl">滚动时域优化</div>
+          </div>
+          <div class="txt">每 Δt 重解子问题，平衡即时回报与剩余任务可完成度。</div>
+          <div><span class="chip c3" data-edit="formula">J=Σ γ<sup>t</sup>·(λ₁C<sub>risk</sub> − λ₂P<sub>cov</sub>)</span></div>
+        </div>
+
+        <div class="card acc3" data-edit="card">
+          <div class="ct">
+            <svg class="ico" viewBox="0 0 16 16" data-edit="illustration"><rect x="2" y="2" width="5" height="5" fill="none" stroke="var(--c3,#9a5b12)" stroke-width="1"/><rect x="9" y="2" width="5" height="5" fill="none" stroke="var(--c3,#9a5b12)" stroke-width="1"/><rect x="2" y="9" width="5" height="5" fill="none" stroke="var(--c3,#9a5b12)" stroke-width="1"/><rect x="9" y="9" width="5" height="5" fill="var(--c3-tint,#f6e5cd)" stroke="var(--c3,#9a5b12)" stroke-width="1"/></svg>
+            <div class="ttl">冲突消解与重规划</div>
+          </div>
+          <div class="txt">基于优先级与矢量避碰修正，消除航迹交叉与空域拥堵。</div>
+          <div><span class="badge b3" data-edit="badge">REPLAN</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="vcon">
+      <svg viewBox="0 0 24 24" data-edit="illustration"><path d="M12 4v13M7 13l5 5 5-5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+
+    <!-- ============ LANE 4 ============ -->
+    <div class="lane s4">
+      <div class="stage" data-edit="card">
+        <div class="num">STAGE 04</div>
+        <div class="nm">仿真验证与<br>效能评估</div>
+        <div class="sm">对比 · 敏感性分析</div>
+      </div>
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" data-edit="illustration"><path d="M4 12h13M13 7l5 5-5 5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="cards">
+        <div class="card acc4" data-edit="card">
+          <div class="ct">
+            <svg class="ico" viewBox="0 0 16 16" data-edit="illustration"><rect x="2" y="8" width="3" height="6" fill="var(--c4,#7a2f4f)"/><rect x="6.5" y="5" width="3" height="9" fill="var(--c4,#7a2f4f)"/><rect x="11" y="2.5" width="3" height="11.5" fill="var(--c4,#7a2f4f)"/></svg>
+            <div class="ttl">多场景对比实验</div>
+          </div>
+          <div class="txt">与固定航迹、贪心基线对比覆盖率、时延与重规划次数。</div>
+          <div>
+            <svg class="mini" width="126" height="24" viewBox="0 0 126 24" data-edit="illustration">
+              <line x1="2" y1="21" x2="124" y2="21" stroke="var(--grid-line,#e2e8f0)" stroke-width="1"/>
+              <rect x="10" y="11" width="12" height="10" fill="var(--c4-tint,#f2dbe4)" stroke="var(--c4,#7a2f4f)" stroke-width="0.9"/>
+              <rect x="34" y="7" width="12" height="14" fill="var(--c4,#7a2f4f)"/>
+              <rect x="58" y="13" width="12" height="8" fill="var(--c4-tint,#f2dbe4)" stroke="var(--c4,#7a2f4f)" stroke-width="0.9"/>
+              <rect x="82" y="5" width="12" height="16" fill="var(--c4,#7a2f4f)"/>
+              <rect x="106" y="9" width="12" height="12" fill="var(--c4-tint,#f2dbe4)" stroke="var(--c4,#7a2f4f)" stroke-width="0.9"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="card acc4" data-edit="card">
+          <div class="ct">
+            <svg class="ico" viewBox="0 0 16 16" data-edit="illustration"><circle cx="8" cy="8" r="5.5" fill="none" stroke="var(--c4,#7a2f4f)" stroke-width="1.1"/><path d="M8 4.6V8l2.4 1.6" fill="none" stroke="var(--c4,#7a2f4f)" stroke-width="1.1"/></svg>
+            <div class="ttl">鲁棒性与参数敏感度</div>
+          </div>
+          <div class="txt">扰动任务到达率与通信半径，检验方案稳定性与可解释性。</div>
+          <div><span class="badge b4" data-edit="badge">VALIDATE</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ================= FEEDBACK ROW ================= -->
+  <div class="feedback">
+    <div class="loopbox" data-edit="formula">收敛性判据 ‖ΔJ‖ &lt; ε ？</div>
+    <div class="line"></div>
+    <div class="lbl">若不满足 → 回退至 Stage 03 重规划</div>
+  </div>
+
+</div>
+</body>
+</html>

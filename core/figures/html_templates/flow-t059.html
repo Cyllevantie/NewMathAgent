@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多级韧性供应链中断恢复与应急补货 · 结构模型</title>
+<style>
+  :root{
+    
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+
+    --c2: #b4532a;
+    --c2-tint: #f7e2d6;
+    --c2-soft: #fdf4ef;
+    --c2-ink: #6e2f14;
+
+    --c3: #2f7a63;
+    --c3-tint: #d8ece4;
+    --c3-soft: #f0f8f4;
+    --c3-ink: #17483a;
+
+    --c4: #6b4b8a;
+    --c4-tint: #e8dff0;
+    --c4-soft: #f6f1fa;
+    --c4-ink: #3b2650;
+
+    
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --hair: #cbd5e1;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+
+  .fig {
+    width: 720px;
+    height: 497px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ---------- Header zone ---------- */
+  .head-zone {
+    display: flex;
+    gap: 10px;
+    height: 62px;
+    flex: 0 0 auto;
+  }
+
+  .head-main {
+    flex: 1 1 auto;
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 14px;
+    position: relative;
+  }
+  .head-main::after{
+    content:"";
+    position:absolute;
+    left:0; top:0; bottom:0;
+    width:4px;
+    background: var(--c1, #1e4e79);
+    border-radius: 4px 0 0 4px;
+  }
+  .head-main .t {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .head-main .s {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    margin-top: 3px;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  .head-badges {
+    flex: 0 0 168px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .badge {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    font-size: 10px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .badge .k {
+    color: var(--ink-muted, #64748b);
+    font-size: 9.5px;
+    letter-spacing: .2px;
+  }
+  .badge .v {
+    font-weight: 700;
+  }
+  .badge.b1 { border-color: var(--c2, #b4532a); background: var(--c2-soft, #fdf4ef); }
+  .badge.b1 .v { color: var(--c2-ink, #6e2f14); }
+  .badge.b2 { border-color: var(--c3, #2f7a63); background: var(--c3-soft, #f0f8f4); }
+  .badge.b2 .v { color: var(--c3-ink, #17483a); }
+
+  /* ---------- Divider ---------- */
+  .rule {
+    height: 0;
+    border-top: 0.9px dashed var(--c2, #b4532a);
+    flex: 0 0 auto;
+  }
+
+  /* ---------- Main grid ---------- */
+  .main-zone {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 186px 22px 1fr 22px 168px;
+    gap: 0;
+    min-height: 0;
+  }
+
+  .col-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+
+  .stage-label {
+    font-size: 10px;
+    letter-spacing: .6px;
+    color: var(--ink-muted, #64748b);
+    text-transform: uppercase;
+    padding-left: 2px;
+  }
+
+  /* Tier panels */
+  .tier {
+    flex: 1 1 auto;
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+  }
+  .tier .tier-name {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .2px;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    flex: 0 0 auto;
+  }
+
+  .node {
+    border-radius: 3px;
+    padding: 3px 7px;
+    font-size: 10.5px;
+    line-height: 1.3;
+    border: 0.9px solid;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .node .nid {
+    font-size: 9px;
+    opacity: .75;
+    letter-spacing: .3px;
+  }
+
+  .n-c1 {
+    border-color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+  }
+  .n-c2 {
+    border-color: var(--c2, #b4532a);
+    background: var(--c2-tint, #f7e2d6);
+    color: var(--c2-ink, #6e2f14);
+  }
+  .n-c3 {
+    border-color: var(--c3, #2f7a63);
+    background: var(--c3-tint, #d8ece4);
+    color: var(--c3-ink, #17483a);
+  }
+  .n-c4 {
+    border-color: var(--c4, #6b4b8a);
+    background: var(--c4-tint, #e8dff0);
+    color: var(--c4-ink, #3b2650);
+  }
+
+  /* Arrow columns */
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+  }
+  .arrow-col .ah {
+    font-size: 8.5px;
+    color: var(--ink-muted, #64748b);
+    writing-mode: vertical-rl;
+    letter-spacing: .5px;
+    opacity: .85;
+  }
+
+  /* Center mechanism column */
+  .center-col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+
+  .mechanism {
+    flex: 1 1 auto;
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 0;
+  }
+  .mechanism .m-head {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: .2px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .chip {
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 8px;
+    background: var(--c1-tint, #dbe8f4);
+    border: 0.9px solid var(--c1, #1e4e79);
+    color: var(--c1-ink, #122d47);
+    font-weight: 600;
+    letter-spacing: .2px;
+  }
+
+  .formula {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-size: 10.5px;
+    font-style: italic;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 4px 6px;
+    text-align: center;
+    letter-spacing: .2px;
+  }
+  .formula i { font-style: italic; }
+  .formula sub, .formula sup { font-style: normal; font-size: 8px; }
+
+  /* mini-chart slot */
+  .mini-wrap {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 2px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  /* state rows */
+  .state-row {
+    display: flex;
+    gap: 5px;
+  }
+  .state {
+    flex: 1 1 0;
+    border: 0.9px solid var(--c2, #b4532a);
+    border-radius: 3px;
+    background: var(--c2-soft, #fdf4ef);
+    padding: 3px 4px;
+    text-align: center;
+    line-height: 1.15;
+  }
+  .state .sk {
+    font-size: 8.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .3px;
+  }
+  .state .sv {
+    font-size: 10.5px;
+    font-weight: 700;
+    margin-top: 1px;
+  }
+  .st-ok { border-color: var(--c3, #2f7a63); background: var(--c3-soft, #f0f8f4); }
+  .st-ok .sv { color: var(--c3-ink, #17483a); }
+  .st-warn { border-color: var(--c2, #b4532a); background: var(--c2-soft, #fdf4ef); }
+  .st-warn .sv { color: var(--c2-ink, #6e2f14); }
+  .st-crit { border-color: var(--c4, #6b4b8a); background: var(--c4-soft, #f6f1fa); }
+  .st-crit .sv { color: var(--c4-ink, #3b2650); }
+
+  /* metric column */
+  .metric-col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .gauge-card {
+    flex: 1 1 auto;
+    border: 0.9px solid var(--c3, #2f7a63);
+    border-radius: 4px;
+    background: var(--c3-soft, #f0f8f4);
+    padding: 6px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    justify-content: center;
+  }
+  .gauge-card .gk {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .2px;
+  }
+  .gauge-card .gv {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.1;
+  }
+  .gauge-card .gu {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    font-weight: 400;
+  }
+
+  /* ---------- Bottom feedback row ---------- */
+  .foot-zone {
+    height: 26px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 0.9px dashed var(--grid-line, #cbd5e1);
+    padding-top: 3px;
+  }
+  .foot-tag {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .2px;
+    white-space: nowrap;
+  }
+  .loop-svg {
+    flex: 0 0 auto;
+  }
+  .foot-pill {
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 9px;
+    border: 0.9px solid var(--c2, #b4532a);
+    background: var(--c2-soft, #fdf4ef);
+    color: var(--c2-ink, #6e2f14);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .foot-spacer { flex: 1 1 auto; }
+
+  svg { display: block; }
+
+  /* semantic palette bindings */
+  .badge.b1 .k { color: var(--c2-ink, #6e2f14); }
+.badge.b2 .k { color: var(--c3-ink, #17483a); }
+.gauge-card .gv { color: var(--c3-ink, #17483a); }
+.gauge-card .gk, .gauge-card .gu { color: var(--ink-muted, #64748b); }
+.foot-tag { color: var(--c2-ink, #6e2f14); }
+.arrow-col .ah { color: var(--c1-ink, #122d47); }
+.stage-label { color: var(--c1-ink, #122d47); }
+.tier .tier-name { color: var(--c1-ink, #122d47); }
+.rule { border-top-color: var(--c1, #1e4e79); }
+.foot-zone { border-top-color: var(--c2, #b4532a); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="head-zone">
+    <div class="head-main" data-edit="card">
+      <div class="t">多级韧性供应链 · 中断恢复与应急补货机理</div>
+      <div class="s">中断识别 → 级联退化 → 应急补货触发 → 韧性恢复调度（三级闭环反馈）</div>
+    </div>
+    <div class="head-badges">
+      <div class="badge b1" data-edit="badge"><span class="k">中断等级</span><span class="v">L2 · 区域级</span></div>
+      <div class="badge b2" data-edit="badge"><span class="k">恢复状态</span><span class="v">R = 0.82</span></div>
+    </div>
+  </div>
+
+  <div class="rule"></div>
+
+  <!-- ================= MAIN GRID ================= -->
+  <div class="main-zone">
+
+    <!-- ---- TIER COLUMN (left) ---- -->
+    <div class="col-head">
+      <div class="stage-label">供应层级 TIERS</div>
+      <div class="tier" data-edit="card">
+        <div class="tier-name"><span class="dot" style="background:var(--c1,#1e4e79)"></span>上游 · 原材料</div>
+        <div class="node n-c1"><span>主供节点 S₁</span><span class="nid">CAP 92%</span></div>
+        <div class="node n-c1"><span>备供节点 S₂</span><span class="nid">CAP 47%</span></div>
+        <div class="node n-c2"><span>中断节点 S₃</span><span class="nid">CAP 08%</span></div>
+      </div>
+      <div class="tier" data-edit="card">
+        <div class="tier-name"><span class="dot" style="background:var(--c2,#b4532a)"></span>中游 · 制造</div>
+        <div class="node n-c2"><span>装配中心 M₁</span><span class="nid">LOAD 78%</span></div>
+        <div class="node n-c2"><span>装配中心 M₂</span><span class="nid">LOAD 61%</span></div>
+      </div>
+      <div class="tier" data-edit="card">
+        <div class="tier-name"><span class="dot" style="background:var(--c3,#2f7a63)"></span>下游 · 交付</div>
+        <div class="node n-c3"><span>区域仓 D₁</span><span class="nid">INV 54%</span></div>
+        <div class="node n-c3"><span>终端用户 D₂</span><span class="nid">SLA 96%</span></div>
+      </div>
+    </div>
+
+    <!-- ---- ARROW COL 1 ---- -->
+    <div class="arrow-col">
+      <div class="ah">物料流</div>
+      <svg width="20" height="46" viewBox="0 0 20 46" data-edit="illustration">
+        <defs>
+          <marker id="arA" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+            <path d="M1 1 L7 4 L1 7 Z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="10" y1="2" x2="10" y2="38" stroke="var(--c1, #1e4e79)" stroke-width="1.1" marker-end="url(#arA)"/>
+        <line x1="4" y1="0" x2="16" y2="0" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+      </svg>
+      <svg width="20" height="46" viewBox="0 0 20 46" data-edit="illustration">
+        <defs>
+          <marker id="arB" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+            <path d="M1 1 L7 4 L1 7 Z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="10" y1="2" x2="10" y2="38" stroke="var(--c2, #b4532a)" stroke-width="1.1" marker-end="url(#arB)"/>
+      </svg>
+      <svg width="20" height="46" viewBox="0 0 20 46" data-edit="illustration">
+        <defs>
+          <marker id="arC" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+            <path d="M1 1 L7 4 L1 7 Z" fill="var(--c1, #1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="10" y1="2" x2="10" y2="38" stroke="var(--c3, #2f7a63)" stroke-width="1.1" marker-end="url(#arC)"/>
+      </svg>
+    </div>
+
+    <!-- ---- CENTER MECHANISM COLUMN ---- -->
+    <div class="center-col">
+      <div class="mechanism" data-edit="card">
+        <div class="m-head">
+          <span>中断传播与级联退化模型</span>
+          <span class="chip">CASCADE</span>
+        </div>
+        <div class="formula" data-edit="formula">
+          <i>D</i><sub>i</sub>(<i>t</i>+1) = Σ<sub>j</sub> <i>w</i><sub>ij</sub> · <i>D</i><sub>j</sub>(<i>t</i>) · e<sup>−λ<sub>ij</sub></sup> + <i>ε</i><sub>i</sub>(<i>t</i>)
+        </div>
+        <div class="mini-wrap">
+          <svg width="252" height="72" viewBox="0 0 252 72" data-edit="illustration">
+            <defs>
+              <marker id="axM" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto">
+                <path d="M1 1 L6 3.5 L1 6 Z" fill="var(--c1, #94a3b8)"/>
+              </marker>
+              <linearGradient id="gradA" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--c1, #1e4e79)" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="var(--c1, #1e4e79)" stop-opacity="0.02"/>
+              </linearGradient>
+            </defs>
+            <!-- grid -->
+            <line x1="22" y1="8" x2="22" y2="58" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+            <line x1="22" y1="58" x2="242" y2="58" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9" marker-end="url(#axM)"/>
+            <line x1="22" y1="20" x2="240" y2="20" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
+            <line x1="22" y1="39" x2="240" y2="39" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
+            <text x="10" y="14" font-size="7" fill="var(--c1, #94a3b8)" font-family="sans-serif">D</text>
+            <text x="228" y="68" font-size="7" fill="var(--c1, #94a3b8)" font-family="sans-serif">t</text>
+            <!-- cascade area curve -->
+            <path d="M28 16 L52 22 L78 32 L104 40 L130 44 L158 42 L186 34 L212 26 L238 20 L238 58 L28 58 Z"
+                  fill="url(#gradA)"/>
+            <path d="M28 16 L52 22 L78 32 L104 40 L130 44 L158 42 L186 34 L212 26 L238 20"
+                  fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6"/>
+            <!-- recovery threshold dashed -->
+            <line x1="22" y1="39" x2="238" y2="39" stroke="var(--c2, #b4532a)" stroke-width="1" stroke-dasharray="4 3"/>
+            <text x="132" y="36.5" font-size="6.8" fill="var(--c2, #b4532a)" font-family="sans-serif">恢复阈值 θ</text>
+            <!-- points -->
+            <circle cx="130" cy="44" r="2.2" fill="var(--c2, #b4532a)"/>
+            <text x="120" y="52" font-size="6.6" fill="var(--c2, #b4532a)" font-family="sans-serif">峰值中断</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="mechanism" data-edit="card" style="border-color:var(--c2,#b4532a); background:var(--c2-soft,#fdf4ef);">
+        <div class="m-head" style="color:var(--c2-ink,#6e2f14);">
+          <span>应急补货触发与分配策略</span>
+          <span class="chip" style="border-color:var(--c2,#b4532a); color:var(--c2-ink,#6e2f14);">EMERGENCY</span>
+        </div>
+        <div class="formula" data-edit="formula" style="color:var(--c2-ink,#6e2f14);">
+          <i>Q</i><sub>k</sub> = ⌈(<i>I</i><sup>*</sup><sub>k</sub> − <i>I</i><sub>k</sub>) / <i>η</i><sub>k</sub>⌉ · 𝟙[<i>I</i><sub>k</sub> &lt; <i>s</i><sub>k</sub>]
+        </div>
+        <div class="state-row">
+          <div class="state st-ok">
+            <div class="sk">正常</div>
+            <div class="sv">I ≥ s</div>
+          </div>
+          <div class="state st-warn">
+            <div class="sk">预警</div>
+            <div class="sv">0.6s</div>
+          </div>
+          <div class="state st-crit">
+            <div class="sk">紧急</div>
+            <div class="sv">I &lt; 0.3s</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---- ARROW COL 2 ---- -->
+    <div class="arrow-col">
+      <div class="ah">决策流</div>
+      <svg width="20" height="90" viewBox="0 0 20 90" data-edit="illustration">
+        <defs>
+          <marker id="arD" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+            <path d="M1 1 L7 4 L1 7 Z" fill="var(--c2, #b4532a)"/>
+          </marker>
+        </defs>
+        <line x1="10" y1="4" x2="10" y2="82" stroke="var(--c2, #b4532a)" stroke-width="1.1" stroke-dasharray="4 3" marker-end="url(#arD)"/>
+      </svg>
+      <svg width="20" height="90" viewBox="0 0 20 90" data-edit="illustration">
+        <defs>
+          <marker id="arE" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+            <path d="M1 1 L7 4 L1 7 Z" fill="var(--c3, #2f7a63)"/>
+          </marker>
+        </defs>
+        <line x1="10" y1="4" x2="10" y2="82" stroke="var(--c3, #2f7a63)" stroke-width="1.1" marker-end="url(#arE)"/>
+      </svg>
+    </div>
+
+    <!-- ---- METRIC COLUMN (right) ---- -->
+    <div class="metric-col">
+      <div class="stage-label">韧性指标 INDICATORS</div>
+
+      <div class="gauge-card" data-edit="card">
+        <div class="gk">系统韧性指数</div>
+        <div class="gv">0.82 <span class="gu">/ 1.00</span></div>
+        <svg width="146" height="14" viewBox="0 0 146 14" data-edit="illustration">
+          <rect x="0" y="4" width="146" height="6" rx="3" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="0" y="4" width="120" height="6" rx="3" fill="var(--c1, #1e4e79)"/>
+          <line x1="120" y1="0" x2="120" y2="14" stroke="var(--c2, #b4532a)" stroke-width="1.2"/>
+        </svg>
+      </div>
+
+      <div class="gauge-card" data-edit="card">
+        <div class="gk">补货响应时延</div>
+        <div class="gv">3.4 <span class="gu">h</span></div>
+        <svg width="146" height="14" viewBox="0 0 146 14" data-edit="illustration">
+          <rect x="0" y="4" width="146" height="6" rx="3" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="0" y="4" width="62" height="6" rx="3" fill="var(--c2, #b4532a)"/>
+          <line x1="96" y1="0" x2="96" y2="14" stroke="var(--c3, #2f7a63)" stroke-width="1.2"/>
+        </svg>
+      </div>
+
+      <div class="gauge-card" data-edit="card">
+        <div class="gk">服务恢复率</div>
+        <div class="gv">92% </div>
+        <svg width="146" height="14" viewBox="0 0 146 14" data-edit="illustration">
+          <rect x="0" y="4" width="146" height="6" rx="3" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="0" y="4" width="134" height="6" rx="3" fill="var(--c3, #2f7a63)"/>
+        </svg>
+      </div>
+
+      <div class="gauge-card" data-edit="card">
+        <div class="gk">库存缺口 ΔI</div>
+        <div class="gv">−12.6%</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ================= FOOTER FEEDBACK ================= -->
+  <div class="foot-zone">
+    <svg class="loop-svg" width="24" height="18" viewBox="0 0 24 18" data-edit="illustration">
+      <defs>
+        <marker id="fbar" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto">
+          <path d="M1 1 L6 3.5 L1 6 Z" fill="var(--c2, #b4532a)"/>
+        </marker>
+      </defs>
+      <path d="M2 8 H14 M14 8 V4 H22" fill="none" stroke="var(--c2, #b4532a)" stroke-width="1" marker-end="url(#fbar)"/>
+    </svg>
+    <span class="foot-tag">反馈闭环：恢复度量 → 策略再优化</span>
+    <span class="foot-pill" data-edit="badge">韧性提升 ΔR = +0.17</span>
+    <span class="foot-spacer"></span>
+    <span class="foot-tag" style="color:var(--ink-muted,#64748b)">实线：物料流　虚线：决策/信息流</span>
+  </div>
+
+</div>
+</body>
+</html>

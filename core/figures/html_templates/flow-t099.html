@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  .fig {
+    width: 720px;
+    height: 410px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  /* ===== HEADER STRIP ===== */
+  .header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 24px;
+    flex-shrink: 0;
+  }
+  .fig-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .fig-title .tag-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    flex-shrink: 0;
+  }
+  .fig-badges {
+    display: flex;
+    gap: 6px;
+  }
+  .badge {
+    font-size: 10.5px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 10px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border: 0.9px solid var(--c1, #1e4e79);
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .badge.alt {
+    color: var(--c2-ink, #7a2e0e);
+    background: var(--c2-tint, #fde8d8);
+    border-color: var(--c2, #c2531a);
+  }
+  .badge.alt2 {
+    color: var(--c3-ink, #14532d);
+    background: var(--c3-tint, #d9f0e1);
+    border-color: var(--c3, #2e7d4f);
+  }
+
+  /* ===== TOP 5-STAGE PIPELINE ===== */
+  .pipeline {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    height: 214px;
+    flex-shrink: 0;
+  }
+  .stage {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 8px;
+    padding: 7px 8px 6px;
+    position: relative;
+    min-width: 0;
+  }
+  .stage.accent {
+    background: var(--c2-soft, #fdf3ec);
+    border-color: var(--c2, #c2531a);
+    border-width: 1.4px;
+    box-shadow: 0 0 0 2px var(--canvas-bg, #ffffff), 0 0 0 3px var(--c2-tint, #fde8d8);
+  }
+  .stage-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 5px;
+  }
+  .step-num {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    color: #ffffff;
+    font-size: 9.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+  .stage.accent .step-num {
+    background: var(--c2, #c2531a);
+  }
+  .stage-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stage.accent .stage-title {
+    color: var(--c2-ink, #7a2e0e);
+  }
+  .stage-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+  }
+  .stage-desc {
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--ink-muted, #64748b);
+  }
+  .formula-chip {
+    display: inline-block;
+    font-family: "Times New Roman", "STIXGeneral", Georgia, serif;
+    font-style: italic;
+    font-size: 11px;
+    color: var(--c1-ink, #122d47);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 1.5px 5px;
+    line-height: 1.3;
+    white-space: nowrap;
+    align-self: flex-start;
+  }
+  .stage.accent .formula-chip {
+    color: var(--c2-ink, #7a2e0e);
+    border-color: var(--c2, #c2531a);
+  }
+  .mini-svg {
+    display: block;
+    margin-top: auto;
+    align-self: center;
+    flex-shrink: 0;
+  }
+
+  /* ===== ARROW COLUMNS ===== */
+  .arrow-col {
+    width: 22px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg {
+    display: block;
+  }
+
+  /* ===== BOTTOM TWO-PANEL ROW ===== */
+  .bottom-row {
+    display: flex;
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+  }
+  .panel {
+    flex: 1 1 0;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px dashed var(--wire-stroke, #475569);
+    border-radius: 8px;
+    padding: 7px 9px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .panel.locked {
+    border-style: solid;
+    border-color: var(--c3, #2e7d4f);
+    background: var(--c3-soft, #f2faf5);
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .panel-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .panel.locked .panel-title {
+    color: var(--c3-ink, #14532d);
+  }
+  .panel-tag {
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: var(--c3-tint, #d9f0e1);
+    color: var(--c3-ink, #14532d);
+    border: 0.8px solid var(--c3, #2e7d4f);
+    line-height: 1.3;
+  }
+  .panel-content {
+    display: flex;
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+  }
+  .panel-chart {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+  }
+  .panel-notes {
+    flex: 1.1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+  }
+  .note-line {
+    font-size: 10.5px;
+    line-height: 1.4;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .note-line strong {
+    color: var(--ink-primary, #1e293b);
+    font-weight: 600;
+  }
+
+  /* ===== FEEDBACK LOOP ROW ===== */
+  .feedback-row {
+    height: 24px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: var(--c2-soft, #fdf3ec);
+    border: 0.9px dashed var(--c2, #c2531a);
+    border-radius: 12px;
+    padding: 0 10px;
+  }
+  .fb-text {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--c2-ink, #7a2e0e);
+    white-space: nowrap;
+    line-height: 1;
+  }
+  .fb-arrow {
+    display: flex;
+    align-items: center;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== HEADER ===== -->
+  <div class="header-row">
+    <div class="fig-title">
+      <span class="tag-dot"></span>
+      无人机群协同应急搜救动态路径规划 · 流程架构
+    </div>
+    <div class="fig-badges">
+      <span class="badge" data-edit="badge">建模 ⇢ 网格 ⇢ 求解 ⇢ 后处理</span>
+      <span class="badge alt" data-edit="badge">动态重规划</span>
+    </div>
+  </div>
+
+  <!-- ===== TOP 5-STAGE PIPELINE ===== -->
+  <div class="pipeline">
+
+    <!-- STAGE 1 -->
+    <div class="stage" data-edit="card">
+      <div class="stage-head">
+        <span class="step-num">1</span>
+        <span class="stage-title">任务建模</span>
+      </div>
+      <div class="stage-body">
+        <div class="stage-desc">灾场地形与搜索区域离散化</div>
+        <span class="formula-chip" data-edit="formula">Ω<sub>s</sub> = {<i>x<sub>i</sub></i> ∈ ℝ<sup>2</sup>}</span>
+        <svg class="mini-svg" width="70" height="44" viewBox="0 0 70 44" data-edit="illustration">
+          <rect x="1" y="1" width="68" height="42" fill="none" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9" rx="3"/>
+          <path d="M8 34 L20 12 L34 26 L48 10 L62 32" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-linejoin="round"/>
+          <circle cx="20" cy="12" r="2.2" fill="var(--c2, #c2531a)"/>
+          <circle cx="48" cy="10" r="2.2" fill="var(--c2, #c2531a)"/>
+          <circle cx="34" cy="26" r="2.2" fill="var(--c3, #2e7d4f)"/>
+          <path d="M4 38 H66" stroke="var(--wire-stroke, #475569)" stroke-width="0.6" stroke-dasharray="2 2"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24">
+        <path d="M3 12 H19" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M15 8 L20 12 L15 16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- STAGE 2 -->
+    <div class="stage" data-edit="card">
+      <div class="stage-head">
+        <span class="step-num">2</span>
+        <span class="stage-title">空间网格剖分</span>
+      </div>
+      <div class="stage-body">
+        <div class="stage-desc">自适应尺度网格生成与加密</div>
+        <span class="formula-chip" data-edit="formula">Δ<i>h</i> ≤ <i>ε</i><sub>loc</sub></span>
+        <svg class="mini-svg" width="70" height="44" viewBox="0 0 70 44" data-edit="illustration">
+          <rect x="1" y="1" width="68" height="42" fill="none" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9" rx="3"/>
+          <g stroke="var(--c1, #1e4e79)" stroke-width="0.8" fill="none">
+            <rect x="6" y="6" width="14" height="14"/>
+            <rect x="20" y="6" width="14" height="14"/>
+            <rect x="34" y="6" width="14" height="14"/>
+            <rect x="48" y="6" width="14" height="14"/>
+            <rect x="6" y="20" width="14" height="14"/>
+            <rect x="20" y="20" width="7" height="7"/>
+            <rect x="27" y="20" width="7" height="7"/>
+            <rect x="20" y="27" width="7" height="7"/>
+            <rect x="27" y="27" width="7" height="7"/>
+            <rect x="34" y="20" width="14" height="14"/>
+            <rect x="48" y="20" width="14" height="14"/>
+            <rect x="6" y="34" width="14" height="6"/>
+            <rect x="20" y="34" width="14" height="6"/>
+            <rect x="34" y="34" width="14" height="6"/>
+            <rect x="48" y="34" width="14" height="6"/>
+          </g>
+          <circle cx="26" cy="23" r="2" fill="var(--c2, #c2531a)"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24">
+        <path d="M3 12 H19" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M15 8 L20 12 L15 16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- STAGE 3 -->
+    <div class="stage" data-edit="card">
+      <div class="stage-head">
+        <span class="step-num">3</span>
+        <span class="stage-title">协同约束方程</span>
+      </div>
+      <div class="stage-body">
+        <div class="stage-desc">机群运动学与避障约束</div>
+        <span class="formula-chip" data-edit="formula"><i>ṗ<sub>j</sub></i> = <i>f</i>(<i>p<sub>j</sub></i>, <i>u<sub>j</sub></i>)</span>
+        <svg class="mini-svg" width="70" height="44" viewBox="0 0 70 44" data-edit="illustration">
+          <rect x="1" y="1" width="68" height="42" fill="none" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9" rx="3"/>
+          <circle cx="15" cy="22" r="4" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+          <circle cx="35" cy="14" r="4" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+          <circle cx="55" cy="22" r="4" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+          <path d="M15 22 L35 14 L55 22" fill="none" stroke="var(--c2, #c2531a)" stroke-width="1.1" stroke-dasharray="3 2"/>
+          <path d="M15 22 Q35 34 55 22" fill="none" stroke="var(--c3, #2e7d4f)" stroke-width="1.0"/>
+          <circle cx="35" cy="34" r="2.5" fill="var(--c2, #c2531a)"/>
+          <path d="M35 18 V28" stroke="var(--wire-stroke, #475569)" stroke-width="0.7" stroke-dasharray="2 2"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24">
+        <path d="M3 12 H19" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M15 8 L20 12 L15 16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- STAGE 4 (accent) -->
+    <div class="stage accent" data-edit="card">
+      <div class="stage-head">
+        <span class="step-num">4</span>
+        <span class="stage-title">动态求解迭代</span>
+      </div>
+      <div class="stage-body">
+        <div class="stage-desc">滚动时域优化与快速重规划</div>
+        <span class="formula-chip" data-edit="formula">min <i>J</i> = ∑ <i>c<sub>k</sub></i>(<i>t</i><sub>k</sub>)</span>
+        <svg class="mini-svg" width="70" height="44" viewBox="0 0 70 44" data-edit="illustration">
+          <rect x="1" y="1" width="68" height="42" fill="none" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9" rx="3"/>
+          <path d="M6 36 Q20 8 34 24 T64 10" fill="none" stroke="var(--c2, #c2531a)" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M6 36 Q20 14 34 28 T64 16" fill="none" stroke="var(--c2, #c2531a)" stroke-width="0.8" stroke-dasharray="2.5 2"/>
+          <line x1="6" y1="36" x2="64" y2="36" stroke="var(--wire-stroke, #475569)" stroke-width="0.7"/>
+          <circle cx="34" cy="24" r="2.4" fill="var(--c2, #c2531a)"/>
+          <path d="M30 22 L34 26" stroke="var(--canvas-bg, #ffffff)" stroke-width="0.9"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24">
+        <path d="M3 12 H19" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M15 8 L20 12 L15 16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- STAGE 5 -->
+    <div class="stage" data-edit="card">
+      <div class="stage-head">
+        <span class="step-num">5</span>
+        <span class="stage-title">结果后处理</span>
+      </div>
+      <div class="stage-body">
+        <div class="stage-desc">轨迹提取、覆盖率与代价评估</div>
+        <span class="formula-chip" data-edit="formula"><i>C</i><sub>cov</sub> ≥ 0.96</span>
+        <svg class="mini-svg" width="70" height="44" viewBox="0 0 70 44" data-edit="illustration">
+          <rect x="1" y="1" width="68" height="42" fill="none" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9" rx="3"/>
+          <path d="M8 14 H62" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6"/>
+          <path d="M8 24 H62" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6"/>
+          <path d="M8 34 H62" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6"/>
+          <path d="M8 34 Q18 12 28 20 T48 10 T62 18" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M8 30 Q22 24 36 28 T62 14" fill="none" stroke="var(--c3, #2e7d4f)" stroke-width="1.2" stroke-linecap="round"/>
+          <circle cx="62" cy="18" r="2.2" fill="var(--c1, #1e4e79)"/>
+          <circle cx="62" cy="14" r="2.2" fill="var(--c3, #2e7d4f)"/>
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===== BOTTOM ROW ===== -->
+  <div class="bottom-row">
+
+    <!-- LEFT PANEL -->
+    <div class="panel" data-edit="card">
+      <div class="panel-head">
+        <span class="panel-title">
+          <svg width="12" height="12" viewBox="0 0 12 12">
+            <circle cx="6" cy="6" r="5" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+            <path d="M4 6 L5.5 7.5 L8.5 4" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+          有限元前处理 · 建模与网格
+        </span>
+        <span class="panel-tag" data-edit="badge">Pre-FEM</span>
+      </div>
+      <div class="panel-content">
+        <div class="panel-chart">
+          <svg width="100%" height="58" viewBox="0 0 180 58" preserveAspectRatio="xMidYMid meet" data-edit="illustration">
+            <rect x="2" y="2" width="176" height="54" fill="var(--c1-soft, #f0f5fa)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9" rx="3"/>
+            <!-- mesh grid -->
+            <g stroke="var(--c1, #1e4e79)" stroke-width="0.6" fill="none" opacity="0.85">
+              <line x1="14" y1="10" x2="14" y2="48"/>
+              <line x1="34" y1="10" x2="34" y2="48"/>
+              <line x1="54" y1="10" x2="54" y2="48"/>
+              <line x1="74" y1="10" x2="74" y2="48"/>
+              <line x1="94" y1="10" x2="94" y2="48"/>
+              <line x1="114" y1="10" x2="114" y2="48"/>
+              <line x1="134" y1="10" x2="134" y2="48"/>
+              <line x1="154" y1="10" x2="154" y2="48"/>
+              <line x1="8" y1="14" x2="166" y2="14"/>
+              <line x1="8" y1="26" x2="166" y2="26"/>
+              <line x1="8" y1="38" x2="166" y2="38"/>
+            </g>
+            <!-- refined sub-grid -->
+            <g stroke="var(--c2, #c2531a)" stroke-width="0.7" fill="none">
+              <rect x="74" y="14" width="10" height="12"/>
+              <rect x="84" y="14" width="10" height="12"/>
+              <rect x="74" y="26" width="10" height="12"/>
+              <rect x="84" y="26" width="10" height="12"/>
+            </g>
+            <circle cx="79" cy="20" r="2.4" fill="var(--c2, #c2531a)"/>
+            <text x="10" y="56" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="'Lexend', 'Microsoft YaHei', sans-serif">自适应网格加密区</text>
+          </svg>
+        </div>
+        <div class="panel-notes">
+          <div class="note-line"><strong>Ω 域：</strong>灾区栅格化 + 障碍边界</div>
+          <div class="note-line"><strong>网格：</strong>局部 Δh 加密，边界层贴合</div>
+          <div class="note-line"><strong>装配：</strong>节点-单元映射矩阵 <i>K</i></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="panel locked" data-edit="card">
+      <div class="panel-head">
+        <span class="panel-title">
+          <svg width="12" height="12" viewBox="0 0 12 12">
+            <circle cx="6" cy="6" r="5" fill="var(--c3-tint, #d9f0e1)" stroke="var(--c3, #2e7d4f)" stroke-width="1.2"/>
+            <path d="M4 6 L5.5 7.5 L8.5 4" fill="none" stroke="var(--c3, #2e7d4f)" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+          有限元求解与后处理 · 收敛评估
+        </span>
+        <span class="panel-tag" data-edit="badge">Solve &amp; Post</span>
+      </div>
+      <div class="panel-content">
+        <div class="panel-chart">
+          <svg width="100%" height="58" viewBox="0 0 180 58" preserveAspectRatio="xMidYMid meet" data-edit="illustration">
+            <rect x="2" y="2" width="176" height="54" fill="var(--c3-soft, #f2faf5)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9" rx="3"/>
+            <!-- axes -->
+            <line x1="18" y1="48" x2="170" y2="48" stroke="var(--wire-stroke, #475569)" stroke-width="0.8"/>
+            <line x1="18" y1="10" x2="18" y2="48" stroke="var(--wire-stroke, #475569)" stroke-width="0.8"/>
+            <!-- convergence curve -->
+            <path d="M20 16 C40 18, 34 36, 52 40 C66 43, 78 44, 96 45 L166 46" fill="none" stroke="var(--c3, #2e7d4f)" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M20 18 C44 26, 52 40, 84 44 L166 45.5" fill="none" stroke="var(--c3, #2e7d4f)" stroke-width="0.8" stroke-dasharray="2.5 2"/>
+            <!-- tolerance band -->
+            <path d="M18 44 H172" stroke="var(--c2, #c2531a)" stroke-width="0.8" stroke-dasharray="3 2"/>
+            <text x="155" y="42" font-size="7" fill="var(--c2-ink, #7a2e0e)" font-family="'Lexend', 'Microsoft YaHei', sans-serif">ε<tspan baseline-shift="sub" font-size="5">tol</tspan></text>
+            <text x="30" y="56" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="'Lexend', 'Microsoft YaHei', sans-serif">迭代步 → 残差收敛</text>
+          </svg>
+        </div>
+        <div class="panel-notes">
+          <div class="note-line"><strong>求解：</strong>增量迭代 + 滚动时域</div>
+          <div class="note-line"><strong>判据：</strong>残差 ‖<i>r</i>‖ &lt; ε<sub>tol</sub> 收敛</div>
+          <div class="note-line"><strong>后处理：</strong>路径导出 + 代价热图</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===== FEEDBACK LOOP ROW ===== -->
+  <div class="feedback-row">
+    <span class="fb-text" data-edit="badge">↻ 动态反馈：新探测目标 / 通信拓扑变化 → 返回步骤 4 重规划</span>
+    <span class="fb-arrow">
+      <svg width="18" height="12" viewBox="0 0 18 12">
+        <path d="M2 6 H15" stroke="var(--c2, #c2531a)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M11 2.5 L16 6 L11 9.5" fill="none" stroke="var(--c2, #c2531a)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </span>
+    <span class="fb-text" data-edit="badge">收敛后更新输出</span>
+  </div>
+
+</div>
+</body>
+</html>

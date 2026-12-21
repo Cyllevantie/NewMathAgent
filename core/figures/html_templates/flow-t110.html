@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>碳交易机制下制造业绿色工艺升级博弈 · 视觉等式分解模板</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+
+  /* ================= ROOT FIGURE ================= */
+  .fig {
+    width: 720px;
+    height: 448px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ================= HEADER ROW ================= */
+  .hd {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    flex: 0 0 auto;
+    height: 22px;
+  }
+  .hd h1 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .2px;
+    white-space: nowrap;
+  }
+  .hd .eqtag {
+    font-family: 'Cambria Math', 'Times New Roman', Georgia, serif;
+    font-size: 11px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .hd .eqtag i { font-style: italic; }
+
+  /* ================= MAIN BODY: 3-COLUMN GRID ================= */
+  .body-grid {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1fr 26px 1.62fr;
+    gap: 6px;
+    min-height: 0;
+  }
+
+  /* ---- LEFT: total system panel ---- */
+  .panel-total {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 6px 7px;
+    min-height: 0;
+  }
+  .panel-total .pt-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    flex: 0 0 auto;
+  }
+  .pt-head .lbl {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .pt-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+  }
+  .pt-chart {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  .pt-formula {
+    font-family: 'Cambria Math', 'Times New Roman', Georgia, serif;
+    font-style: italic;
+    font-size: 11.5px;
+    color: var(--c1-ink, #122d47);
+    text-align: center;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+
+  /* ---- MIDDLE: operator column ---- */
+  .op-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+  }
+  .op-sym {
+    font-family: 'Cambria Math', 'Times New Roman', Georgia, serif;
+    font-size: 16px;
+    color: var(--wire-stroke, #475569);
+    line-height: 1;
+  }
+  .op-arrow { display: block; }
+
+  /* ---- RIGHT: component stack ---- */
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 0;
+  }
+  .comp {
+    display: grid;
+    grid-template-columns: 1fr 96px;
+    gap: 5px;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 4px 6px;
+    min-height: 0;
+    flex: 1 1 0;
+  }
+  .comp .info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  .comp .cname {
+    font-size: 10.8px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .comp .cnote {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .comp .cf {
+    font-family: 'Cambria Math', 'Times New Roman', Georgia, serif;
+    font-style: italic;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+  .comp .viz {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* color slots per component */
+  .comp.c1 .cname { color: var(--c1, #1e4e79); }
+  .comp.c1 .cf { color: var(--c1, #1e4e79); }
+  .comp.c1 { border-left: 2.5px solid var(--c1, #1e4e79); }
+
+  .comp.c2 .cname { color: var(--c2, #0f7b6c); }
+  .comp.c2 .cf { color: var(--c2, #0f7b6c); }
+  .comp.c2 { border-left: 2.5px solid var(--c2, #0f7b6c); }
+
+  .comp.c3 .cname { color: var(--c3, #b45309); }
+  .comp.c3 .cf { color: var(--c3, #b45309); }
+  .comp.c3 { border-left: 2.5px solid var(--c3, #b45309); }
+
+  .comp.c4 .cname { color: var(--c4, #7c3aed); }
+  .comp.c4 .cf { color: var(--c4, #7c3aed); }
+  .comp.c4 { border-left: 2.5px solid var(--c4, #7c3aed); }
+
+  /* ================= FOOTER FEEDBACK ROW ================= */
+  .foot {
+    flex: 0 0 24px;
+    display: grid;
+    grid-template-columns: 1fr 26px 1.62fr;
+    gap: 6px;
+    align-items: center;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .foot-note {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+  }
+  .foot-note b { color: var(--ink-primary, #1e293b); font-weight: 600; }
+  .foot-center { display: flex; justify-content: center; }
+  .foot-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 9.5px;
+    font-weight: 600;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .chip.g2 { background: var(--c2-tint, #d7f0ec); color: var(--c2-ink, #07423a); }
+  .chip.g3 { background: var(--c3-tint, #fdeed7); color: var(--c3-ink, #6b3206); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hd">
+    <h1>碳交易机制下制造业绿色工艺升级博弈 · 视觉等式分解</h1>
+    <div class="eqtag"><i>Ψ</i> = <i>g</i><sub>1</sub> ⊕ <i>g</i><sub>2</sub> ⊕ <i>g</i><sub>3</sub> ⊕ <i>ε</i></div>
+  </div>
+
+  <!-- ================= MAIN BODY ================= -->
+  <div class="body-grid">
+
+    <!-- ---------- LEFT: TOTAL SYSTEM ---------- -->
+    <div class="panel-total" data-edit="card">
+      <div class="pt-head">
+        <span class="dot"></span>
+        <span class="lbl">总体策略收益矩阵</span>
+      </div>
+      <div class="pt-sub">碳价 + 补贴 + 技术外溢<br>联合作用下的系统响应</div>
+
+      <div class="pt-chart" data-edit="illustration">
+        <svg viewBox="0 0 150 108" width="146" height="104" xmlns="http://www.w3.org/2000/svg" role="img">
+          <!-- grid -->
+          <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7">
+            <line x1="10" y1="20" x2="144" y2="20"/>
+            <line x1="10" y1="42" x2="144" y2="42"/>
+            <line x1="10" y1="64" x2="144" y2="64"/>
+            <line x1="10" y1="86" x2="144" y2="86"/>
+            <line x1="10" y1="20" x2="10" y2="92"/>
+            <line x1="144" y1="20" x2="144" y2="92"/>
+          </g>
+          <!-- total decomposition band: stacked area -->
+          <!-- baseline -->
+          <path d="M14 84 L34 78 L54 80 L74 70 L94 72 L114 62 L134 66 L140 60"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linejoin="round"/>
+          <!-- stacked component envelope -->
+          <path d="M14 84 L34 70 L54 64 L74 44 L94 48 L114 34 L134 40 L140 30"
+                fill="none" stroke="var(--c2, #0f7b6c)" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M14 84 L34 74 L54 70 L74 56 L94 60 L114 48 L134 54 L140 44"
+                fill="none" stroke="var(--c3, #b45309)" stroke-width="1.3" stroke-linejoin="round" stroke-dasharray="3 2"/>
+          <!-- residual scatter dots -->
+          <g fill="var(--c4, #7c3aed)">
+            <circle cx="24" cy="76" r="1.5"/>
+            <circle cx="44" cy="74" r="1.5"/>
+            <circle cx="64" cy="62" r="1.5"/>
+            <circle cx="84" cy="60" r="1.5"/>
+            <circle cx="104" cy="52" r="1.5"/>
+            <circle cx="124" cy="50" r="1.5"/>
+          </g>
+          <!-- small legend ticks -->
+          <g font-family="'Lexend','PingFang SC',sans-serif" font-size="6.6" fill="var(--ink-muted, #64748b)">
+            <text x="12" y="100">t₀</text>
+            <text x="126" y="100">T</text>
+          </g>
+          <line x1="10" y1="92" x2="144" y2="92" stroke="var(--wire-stroke, #475569)" stroke-width="0.8"/>
+        </svg>
+      </div>
+
+      <div class="pt-formula" data-edit="formula">
+        <i>Ψ</i>(<i>e</i>,<i>p</i>) = Σ<sub><i>k</i></sub> <i>g<sub>k</sub></i> + <i>ε</i>
+      </div>
+    </div>
+
+    <!-- ---------- MIDDLE: OPERATORS ---------- -->
+    <div class="op-col" data-edit="illustration">
+      <svg class="op-arrow" viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 12 H17" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3"/>
+        <path d="M14 8 L19 12 L14 16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="op-sym">⊕</span>
+      <svg class="op-arrow" viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 12 H17" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3"/>
+        <path d="M14 8 L19 12 L14 16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="op-sym">⊕</span>
+    </div>
+
+    <!-- ---------- RIGHT: COMPONENT STACK ---------- -->
+    <div class="stack">
+
+      <!-- C1 -->
+      <div class="comp c1" data-edit="card">
+        <div class="info">
+          <span class="cname">碳价敏感分量</span>
+          <span class="cnote">碳市场配额价格驱动的减排激励</span>
+          <span class="cf" data-edit="formula"><i>g</i><sub>1</sub> = −κ<sub>c</sub> · <i>q</i>(<i>e</i>−<i>e</i><sub>0</sub>)</span>
+        </div>
+        <div class="viz" data-edit="illustration">
+          <svg viewBox="0 0 90 26" width="88" height="26" xmlns="http://www.w3.org/2000/svg">
+            <line x1="3" y1="20" x2="87" y2="20" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+            <path d="M6 8 C 24 10, 42 16, 60 18 L84 19" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="84" cy="19" r="2" fill="var(--c1, #1e4e79)"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- C2 -->
+      <div class="comp c2" data-edit="card">
+        <div class="info">
+          <span class="cname">补贴拉动分量</span>
+          <span class="cnote">绿色技改财政与信贷激励效应</span>
+          <span class="cf" data-edit="formula"><i>g</i><sub>2</sub> = σ<sub>s</sub> · ln(1+<i>s</i>/<i>s</i><sub>0</sub>)</span>
+        </div>
+        <div class="viz" data-edit="illustration">
+          <svg viewBox="0 0 90 26" width="88" height="26" xmlns="http://www.w3.org/2000/svg">
+            <line x1="3" y1="20" x2="87" y2="20" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+            <path d="M6 19 C 26 17, 42 9, 60 6 L84 5" fill="none" stroke="var(--c2, #0f7b6c)" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="84" cy="5" r="2" fill="var(--c2, #0f7b6c)"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- C3 -->
+      <div class="comp c3" data-edit="card">
+        <div class="info">
+          <span class="cname">技术外溢分量</span>
+          <span class="cnote">供应链知识溢出与工艺模仿收益</span>
+          <span class="cf" data-edit="formula"><i>g</i><sub>3</sub> = η · <i>N</i><sub>a</sub><sup>−β</sup> · <i>x</i><sub>i</sub></span>
+        </div>
+        <div class="viz" data-edit="illustration">
+          <svg viewBox="0 0 90 26" width="88" height="26" xmlns="http://www.w3.org/2000/svg">
+            <line x1="3" y1="20" x2="87" y2="20" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+            <path d="M6 18 L18 14 L30 14.5 L42 10 L54 11 L66 7.5 L84 8.5" fill="none" stroke="var(--c3, #b45309)" stroke-width="1.5" stroke-linejoin="round"/>
+            <g fill="var(--c3, #b45309)">
+              <circle cx="18" cy="14" r="1.4"/><circle cx="42" cy="10" r="1.4"/><circle cx="66" cy="7.5" r="1.4"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- C4 -->
+      <div class="comp c4" data-edit="card">
+        <div class="info">
+          <span class="cname">随机扰动分量</span>
+          <span class="cnote">政策不确定性与市场噪声残差</span>
+          <span class="cf" data-edit="formula"><i>ε</i> ~ 𝒩(0, τ²),  Cov(<i>g<sub>k</sub></i>, <i>ε</i>) ≈ 0</span>
+        </div>
+        <div class="viz" data-edit="illustration">
+          <svg viewBox="0 0 90 26" width="88" height="26" xmlns="http://www.w3.org/2000/svg">
+            <line x1="45" y1="3" x2="45" y2="23" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8" stroke-dasharray="2 2"/>
+            <path d="M5 13 L13 8 L21 16 L29 7 L37 15 L45 10 L53 17 L61 8 L69 15 L77 9 L85 13"
+                  fill="none" stroke="var(--c4, #7c3aed)" stroke-width="1.4" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= FOOTER FEEDBACK ROW ================= -->
+  <div class="foot">
+    <div class="foot-note">
+      <b>分解依据：</b>碳交易与补贴双机制下可加性成立
+    </div>
+    <div class="foot-center">
+      <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+        <path d="M20 12 H7" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
+        <path d="M10 8 L5 12 L10 16" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="foot-right">
+      <span class="chip">碳价</span>
+      <span class="chip g2">补贴</span>
+      <span class="chip g3">外溢</span>
+      <span>→ 叠加重构总体</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

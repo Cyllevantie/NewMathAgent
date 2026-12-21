@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>城市共享出行时空需求预测与动态定价 — 集成学习架构模板</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig {
+    width: 720px; height: 457px;
+    position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  /* ---------- Top header row ---------- */
+  .topbar {
+    display: flex; align-items: center; gap: 8px;
+    height: 24px; flex: 0 0 auto;
+  }
+  .topbar .fig-id {
+    font-size: 11px; font-weight: 700; letter-spacing: .04em;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border: 1px solid var(--c1, #1e4e79);
+    border-radius: 3px; padding: 2px 6px; line-height: 1.1;
+  }
+  .topbar .fig-title {
+    font-size: 13px; font-weight: 700; color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+  .topbar .fig-sub {
+    font-size: 11px; color: var(--ink-muted, #64748b); margin-left: auto;
+    white-space: nowrap;
+  }
+
+  /* ---------- Main three-track grid ---------- */
+  .tracks {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    min-height: 0;
+  }
+  .track {
+    display: flex; flex-direction: column; gap: 6px;
+    border: 1px dashed var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 6px;
+    min-height: 0;
+  }
+  .track-head {
+    display: flex; align-items: center; gap: 5px;
+    flex: 0 0 auto;
+  }
+  .track-badge {
+    font-size: 10.5px; font-weight: 700; letter-spacing: .03em;
+    color: var(--canvas-bg, #ffffff);
+    background: var(--c1, #1e4e79);
+    border-radius: 3px; padding: 1px 5px;
+  }
+  .track:nth-child(2) .track-badge { background: var(--c2, #145e5b); }
+  .track:nth-child(3) .track-badge { background: var(--c3, #8a5214); }
+  .track-name {
+    font-size: 11.5px; font-weight: 700; color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+  .track-desc {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    line-height: 1.25;
+  }
+
+  /* Node card */
+  .node {
+    background: var(--c1-soft, #f0f5fa);
+    border: 1px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 4px 6px;
+    display: flex; flex-direction: column; gap: 2px;
+    min-height: 0;
+  }
+  .track:nth-child(2) .node {
+    background: var(--c2-soft, #eef7f6);
+    border-color: var(--c2, #145e5b);
+  }
+  .track:nth-child(3) .node {
+    background: var(--c3-soft, #faf4ea);
+    border-color: var(--c3, #8a5214);
+  }
+  .node-title {
+    font-size: 11px; font-weight: 700; color: var(--c1-ink, #122d47);
+    line-height: 1.15;
+  }
+  .track:nth-child(2) .node-title { color: var(--c2-ink, #0b3431); }
+  .track:nth-child(3) .node-title { color: var(--c3-ink, #4a2b07); }
+  .node-body {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+  }
+
+  /* Arrow cell */
+  .arrow-cell {
+    display: flex; justify-content: center; align-items: center;
+    height: 14px; flex: 0 0 auto;
+  }
+  .arrow-cell svg { width: 16px; height: 16px; display: block; }
+
+  /* Mini illustration row inside node */
+  .mini-row {
+    display: flex; align-items: center; justify-content: center;
+    gap: 4px; margin-top: 2px;
+  }
+  .mini-row svg { display: block; }
+
+  /* Formula chip */
+  .formula {
+    font-family: 'Times New Roman', 'Cambria', serif;
+    font-style: italic;
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+    background: var(--canvas-bg, #ffffff);
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    padding: 1px 5px;
+    line-height: 1.25;
+    display: inline-block;
+    white-space: nowrap;
+  }
+  .formula sub, .formula sup { font-style: normal; font-size: 8px; }
+
+  /* ---------- Bottom fusion row ---------- */
+  .fusion-row {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    align-items: center;
+    gap: 6px;
+    height: 62px;
+  }
+  .fusion-card {
+    border: 1px solid var(--c4, #3b4a6b);
+    background: var(--c4-soft, #f2f4f9);
+    border-radius: 4px;
+    padding: 4px 6px;
+    height: 100%;
+    display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  }
+  .fusion-card .fc-title {
+    font-size: 11px; font-weight: 700; color: var(--c4-ink, #1c2740);
+  }
+  .fusion-card .fc-body {
+    font-size: 10.5px; color: var(--ink-muted, #64748b); line-height: 1.2;
+  }
+  .fusion-arrow {
+    display: flex; justify-content: center; align-items: center;
+  }
+  .fusion-arrow svg { width: 20px; height: 20px; display: block; }
+
+  /* ---------- Feedback loop row ---------- */
+  .feedback-row {
+    flex: 0 0 auto;
+    height: 24px;
+    display: flex; align-items: center; gap: 6px;
+    border-top: 1px dashed var(--grid-line, #e2e8f0);
+    padding-top: 3px;
+  }
+  .feedback-row svg { display: block; flex: 0 0 auto; }
+  .feedback-text {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    line-height: 1.2; white-space: nowrap;
+  }
+  .feedback-text i { font-family: 'Times New Roman', serif; }
+</style>
+</head>
+<body>
+<div class="fig" data-edit="card">
+
+  <!-- ===== Top header ===== -->
+  <div class="topbar">
+    <span class="fig-id" data-edit="badge">FIG · 4</span>
+    <span class="fig-title">城市共享出行时空需求预测与动态定价 · 集成学习架构</span>
+    <span class="fig-sub">Bagging / Boosting / Stacking</span>
+  </div>
+
+  <!-- ===== Three parallel tracks ===== -->
+  <div class="tracks">
+
+    <!-- TRACK A: Bagging -->
+    <div class="track">
+      <div class="track-head">
+        <span class="track-badge" data-edit="badge">A</span>
+        <span class="track-name">Bagging · 并行重采样</span>
+      </div>
+      <div class="track-desc">对时空需求样本做 bootstrap，多棵基学习器并行输出，降低方差。</div>
+
+      <div class="node" data-edit="card">
+        <div class="node-title">输入：时空需求面板</div>
+        <div class="node-body">网格 <i>g</i> × 时段 <i>t</i> 需求 <i>y<sub>gt</sub></i></div>
+        <div class="mini-row" data-edit="illustration">
+          <svg width="118" height="26" viewBox="0 0 118 26">
+            <rect x="0" y="2" width="118" height="22" rx="2" fill="none" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+            <line x1="0" y1="13" x2="118" y2="13" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+            <line x1="20" y1="2" x2="20" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+            <line x1="40" y1="2" x2="40" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+            <line x1="60" y1="2" x2="60" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+            <line x1="80" y1="2" x2="80" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+            <line x1="100" y1="2" x2="100" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+            <circle cx="10" cy="7" r="1.6" fill="var(--c1, #1e4e79)"/>
+            <circle cx="30" cy="18" r="1.6" fill="var(--c1, #1e4e79)"/>
+            <circle cx="50" cy="9" r="1.6" fill="var(--c1, #1e4e79)"/>
+            <circle cx="70" cy="19" r="1.6" fill="var(--c1, #1e4e79)"/>
+            <circle cx="90" cy="6" r="1.6" fill="var(--c1, #1e4e79)"/>
+            <circle cx="110" cy="17" r="1.6" fill="var(--c1, #1e4e79)"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="arrow-cell" data-edit="illustration">
+        <svg viewBox="0 0 24 24"><path d="M12 3v14M12 17l-5-5M12 17l5-5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="node" data-edit="card">
+        <div class="node-title">Bootstrap 重采样 & 并行基学习器</div>
+        <div class="node-body">D<sub>b</sub> ~ 抽样，T<sub>1</sub>…T<sub>M</sub> 并行拟合</div>
+        <div class="mini-row" data-edit="illustration">
+          <svg width="52" height="26" viewBox="0 0 52 26">
+            <rect x="1" y="3" width="14" height="20" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            <rect x="19" y="3" width="14" height="20" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            <rect x="37" y="3" width="14" height="20" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            <path d="M4 23l3-6 3 6" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            <path d="M22 23l3-6 3 6" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            <path d="M40 23l3-6 3 6" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="arrow-cell" data-edit="illustration">
+        <svg viewBox="0 0 24 24"><path d="M12 3v14M12 17l-5-5M12 17l5-5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="node" data-edit="card">
+        <div class="node-title">简单平均聚合</div>
+        <span class="formula" data-edit="formula">ŷ<sub>bag</sub> = (1/M) Σ<sub>m</sub> f<sub>m</sub>(x)</span>
+      </div>
+    </div>
+
+    <!-- TRACK B: Boosting -->
+    <div class="track">
+      <div class="track-head">
+        <span class="track-badge" data-edit="badge">B</span>
+        <span class="track-name">Boosting · 串行残差修正</span>
+      </div>
+      <div class="track-desc">按残差逐轮拟合弱学习器，动态加权，降低偏差。</div>
+
+      <div class="node" data-edit="card">
+        <div class="node-title">初始预测 & 残差计算</div>
+        <div class="node-body"><i>r<sub>i</sub></i> = <i>y<sub>i</sub></i> − <i>f</i><sub>0</sub>(<i>x<sub>i</sub></i>)</div>
+        <div class="mini-row" data-edit="illustration">
+          <svg width="118" height="26" viewBox="0 0 118 26">
+            <path d="M2 18 Q 28 4, 58 14 T 116 8" fill="none" stroke="var(--c2, #145e5b)" stroke-width="1.5"/>
+            <circle cx="18" cy="12" r="1.8" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.8"/>
+            <circle cx="44" cy="16" r="1.8" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.8"/>
+            <circle cx="74" cy="11" r="1.8" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.8"/>
+            <circle cx="100" cy="9" r="1.8" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.8"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="arrow-cell" data-edit="illustration">
+        <svg viewBox="0 0 24 24"><path d="M12 3v14M12 17l-5-5M12 17l5-5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="node" data-edit="card">
+        <div class="node-title">串行弱学习器与步长收缩</div>
+        <div class="node-body">h<sub>t</sub> 拟合残差，学习率 η 控制步长</div>
+        <div class="mini-row" data-edit="illustration">
+          <svg width="118" height="24" viewBox="0 0 118 24">
+            <circle cx="10" cy="12" r="5" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.9"/>
+            <circle cx="40" cy="12" r="5" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.9"/>
+            <circle cx="70" cy="12" r="5" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.9"/>
+            <circle cx="100" cy="12" r="5" fill="var(--c2-tint, #d5ece9)" stroke="var(--c2, #145e5b)" stroke-width="0.9"/>
+            <path d="M15 12h20M45 12h20M75 12h20" stroke="var(--c2, #145e5b)" stroke-width="1.1"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="arrow-cell" data-edit="illustration">
+        <svg viewBox="0 0 24 24"><path d="M12 3v14M12 17l-5-5M12 17l5-5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="node" data-edit="card">
+        <div class="node-title">加权累加输出</div>
+        <span class="formula" data-edit="formula">ŷ<sub>boost</sub> = Σ<sub>t</sub> η·h<sub>t</sub>(x)</span>
+      </div>
+    </div>
+
+    <!-- TRACK C: Stacking -->
+    <div class="track">
+      <div class="track-head">
+        <span class="track-badge" data-edit="badge">C</span>
+        <span class="track-name">Stacking · 双层元学习</span>
+      </div>
+      <div class="track-desc">基模型交叉验证输出，元学习器学习最优组合权重。</div>
+
+      <div class="node" data-edit="card">
+        <div class="node-title">多源基学习器池</div>
+        <div class="node-body">时序 · 图网络 · 梯度树</div>
+        <div class="mini-row" data-edit="illustration">
+          <svg width="118" height="26" viewBox="0 0 118 26">
+            <rect x="2" y="4" width="30" height="18" rx="2" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.9"/>
+            <rect x="44" y="4" width="30" height="18" rx="2" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.9"/>
+            <rect x="86" y="4" width="30" height="18" rx="2" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.9"/>
+            <path d="M17 11v6M59 11v6M101 11v6" stroke="var(--c3, #8a5214)" stroke-width="0.9"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="arrow-cell" data-edit="illustration">
+        <svg viewBox="0 0 24 24"><path d="M12 3v14M12 17l-5-5M12 17l5-5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="node" data-edit="card">
+        <div class="node-title">K 折交叉验证预测矩阵</div>
+        <div class="node-body">生成 <i>P<sub>i</sub></i> ∈ ℝ<sup>N×M</sup> 作为二级特征</div>
+        <div class="mini-row" data-edit="illustration">
+          <svg width="60" height="24" viewBox="0 0 60 24">
+            <rect x="1" y="2" width="16" height="9" rx="1.5" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.8"/>
+            <rect x="20" y="2" width="16" height="9" rx="1.5" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.8"/>
+            <rect x="39" y="2" width="16" height="9" rx="1.5" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.8"/>
+            <rect x="1" y="13" width="16" height="9" rx="1.5" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.8"/>
+            <rect x="20" y="13" width="16" height="9" rx="1.5" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.8"/>
+            <rect x="39" y="13" width="16" height="9" rx="1.5" fill="var(--c3-tint, #f3e2c4)" stroke="var(--c3, #8a5214)" stroke-width="0.8"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="arrow-cell" data-edit="illustration">
+        <svg viewBox="0 0 24 24"><path d="M12 3v14M12 17l-5-5M12 17l5-5" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="node" data-edit="card">
+        <div class="node-title">元学习器组合</div>
+        <span class="formula" data-edit="formula">ŷ<sub>stack</sub> = g(P<sub>i</sub>; w)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Fusion / dynamic pricing row ===== -->
+  <div class="fusion-row">
+    <div class="fusion-card" data-edit="card">
+      <div class="fc-title">需求预测融合</div>
+      <div class="fc-body">ŷ = w<sub>1</sub>ŷ<sub>bag</sub> + w<sub>2</sub>ŷ<sub>boost</sub> + w<sub>3</sub>ŷ<sub>stack</sub></div>
+    </div>
+    <div class="fusion-arrow" data-edit="illustration">
+      <svg viewBox="0 0 24 24"><path d="M4 12h14M18 12l-4-4M18 12l-4 4" fill="none" stroke="var(--c4, #3b4a6b)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="fusion-card" data-edit="card">
+      <div class="fc-title">供需弹性映射</div>
+      <div class="fc-body">超额需求 → 价格伸缩系数 <i>κ</i>(<i>g</i>,<i>t</i>)</div>
+    </div>
+    <div class="fusion-arrow" data-edit="illustration">
+      <svg viewBox="0 0 24 24"><path d="M4 12h14M18 12l-4-4M18 12l-4 4" fill="none" stroke="var(--c4, #3b4a6b)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="fusion-card" data-edit="card">
+      <div class="fc-title">动态定价输出</div>
+      <div class="fc-body"><i>p<sub>gt</sub></i> = <i>p</i><sub>0</sub>(1 + <i>κ</i><sub>gt</sub>·ŷ<sub>gt</sub>)</div>
+    </div>
+  </div>
+
+  <!-- ===== Feedback loop ===== -->
+  <div class="feedback-row">
+    <svg width="120" height="16" viewBox="0 0 120 16" data-edit="illustration">
+      <path d="M114 2 H14 Q4 2, 4 8 Q4 14, 14 14 H108" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3" stroke-dasharray="3 2.2" stroke-linecap="round"/>
+      <path d="M110 10.5 L114 14 L110 17.5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,-3)"/>
+    </svg>
+    <span class="feedback-text">滚动窗口重训练反馈：新订单与价格响应数据回流至 <i>t</i>+1 集成模型，持续更新权重</span>
+  </div>
+
+</div>
+</body>
+</html>

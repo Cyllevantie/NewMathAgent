@@ -19,6 +19,7 @@ from api.deps import app_paths, corrupt_http_error, require_workspace, sse_hub
 from core.contracts.state_io import CorruptStateFileError
 from core.patch.intervention import record_intervention
 from core.workspace.paths import WorkspacePathViolationError
+from lib.utils.atomic_write import replace_with_retry
 
 router = APIRouter(tags=["workflow"])
 _PREVIEW_DPI = 160
@@ -33,6 +34,8 @@ def _preview_cache_path(ws: Any, source: Path, page: int = 0) -> Path:
 
 def _render_pdf_preview(ws: Any, source: Path) -> Path:
     try:
+        if not source.is_file() or source.stat().st_size == 0:
+            raise HTTPException(status_code=400, detail="PDF file is empty or mid-write.")
         with pymupdf.open(str(source)) as doc:
             if len(doc) == 0:
                 raise HTTPException(status_code=400, detail="PDF has no pages.")
@@ -42,7 +45,12 @@ def _render_pdf_preview(ws: Any, source: Path) -> Path:
             tmp = cache_path.with_name(f".tmp_{uuid4().hex}.png")
             try:
                 doc[0].get_pixmap(dpi=_PREVIEW_DPI).save(str(tmp))
-                tmp.replace(cache_path)
+                try:
+                    replace_with_retry(tmp, cache_path)
+                except OSError:
+                    if cache_path.is_file() and cache_path.stat().st_size > 0:
+                        return cache_path
+                    raise
             finally:
                 tmp.unlink(missing_ok=True)
             return cache_path
@@ -86,6 +94,8 @@ class FocusPatchRequest(BaseModel):
     instruction: str = ""
     proposal_revision: str = ""
     confirmed: bool = False
+    source_region: dict[str, Any] | None = None
+    source_regions: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class UndoRequest(BaseModel):
@@ -98,6 +108,7 @@ class DiscussionChatRequest(BaseModel):
     """Unified front-desk discussion turn with optional provenance and sub-agent overrides."""
 
     message: str
+    client_msg_id: str = ""
     quotes: list[dict[str, Any]] = Field(default_factory=list)
     regions: list[dict[str, Any]] = Field(default_factory=list)
     stacks: list[dict[str, Any]] = Field(default_factory=list)
@@ -420,10 +431,27 @@ def list_workspace_figures(project_id: str, request: Request) -> dict[str, Any]:
         # Historical and in-progress workspaces can have assets before registration.
         # Show their actual state without inventing a caption or changing the registry.
         title = str(rec.get("title") or "").strip() or ("建模技术路线图" if fid == "fig_roadmap" else Path(preview).name)
+        scene_exists = (ws.figures_dir / f"{fid}.scene.json").is_file()
+        html_exists = (ws.figures_dir / f"{fid}.html").is_file()
+        overlay_exists = (ws.figures_dir / f"{fid}.overlay.json").is_file()
+        cand_manifest = ws.figures_dir / "candidates" / fid / "manifest.json"
+        cand_count = 0
+        selected_cand = str(rec.get("selected_candidate") or "")
+        if cand_manifest.is_file():
+            try:
+                cm = json.loads(cand_manifest.read_text(encoding="utf-8-sig"))
+                cand_count = sum(1 for c in (cm.get("candidates") or []) if isinstance(c, dict) and c.get("ok"))
+                selected_cand = str(cm.get("selected_candidate") or selected_cand)
+            except (OSError, ValueError):
+                pass
         discovered[fid] = {
             **rec, "fig_id": fid, "pdf_path": files.get("pdf_path", ""), "png_path": files.get("png_path", ""),
             "registered": fid in registered, "title": title,
             "caption": rec.get("caption") or ("尚未登记图注" if fid in registered else "尚未登记到配图清单"),
+            "has_scene": scene_exists or html_exists,
+            "has_overlay": overlay_exists,
+            "candidates_count": cand_count,
+            "selected_candidate": selected_cand,
             "preview_url": f"/api/workspaces/{project_id}/figures/preview?path={quote(preview, safe='')}&v={'.'.join(stamps)}",
         }
     items = sorted(discovered.values(), key=lambda x: str(x.get("fig_id") or ""))
@@ -452,11 +480,22 @@ def preview_workspace_figure(
         raise HTTPException(status_code=404, detail=f"Figure preview not found: {path}")
 
     if target.suffix.lower() == ".pdf":
-        target = _render_pdf_preview(ws, target)
+        try:
+            target = _render_pdf_preview(ws, target)
+        except HTTPException:
+            fallback_png = target.with_suffix(".png")
+            if fallback_png.is_file() and fallback_png.stat().st_size > 0:
+                target = fallback_png
+            else:
+                raise
     elif target.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
         sibling_pdf = target.with_suffix(".pdf")
         if sibling_pdf.is_file() and (not target.exists() or sibling_pdf.stat().st_mtime > target.stat().st_mtime):
-            target = _render_pdf_preview(ws, sibling_pdf)
+            try:
+                target = _render_pdf_preview(ws, sibling_pdf)
+            except HTTPException:
+                if not (target.is_file() and target.stat().st_size > 0):
+                    raise
 
     if not target.is_file():
         raise HTTPException(status_code=404, detail=f"Figure preview not found: {path}")

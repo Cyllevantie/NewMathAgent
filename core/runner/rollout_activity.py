@@ -18,6 +18,7 @@ class RolloutActivity:
     ts: str = ""
     text: str = ""
     tool: str = ""
+    call_id: str = ""
     arguments: str = ""
     output_tokens: int = 0
     duration_ms: int = 0
@@ -101,7 +102,9 @@ def _activity_from_line(line: str) -> list[RolloutActivity]:
                 args_text = str(args)
             activities.append(
                 RolloutActivity(
-                    kind="tool_detail", ts=ts, tool=name, arguments=args_text[:4000],
+                    kind="tool_detail", ts=ts, tool=name,
+                    call_id=str(call.get("id") or call.get("toolCallId") or ""),
+                    arguments=args_text[:4000],
                     request_id=request_id, output_tokens=output_tokens, duration_ms=duration_ms,
                 )
             )

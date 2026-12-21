@@ -44,6 +44,7 @@ export function useWindowsState({
   viewerWindowsRef.current = viewerWindows;
   const nextWinZRef = useRef(90);
   const nextPinSeqRef = useRef(1);
+  const allocateWinZ = useCallback(() => ++nextWinZRef.current, []);
 
   const openViewer = useCallback(
     (spec: OpenViewerSpec) => {
@@ -397,7 +398,7 @@ export function useWindowsState({
         patches.forEach((u) => {
           if (u.fileId && vw.fileId === u.fileId && u.content !== undefined) next = { ...next, content: u.content };
           if (u.winId && vw.id === u.winId && u.caption !== undefined) next = { ...next, caption: u.caption };
-          if (u.figId && vw.figId === u.figId) {
+          if (u.figId && vw.figId === u.figId && !vw.artistId) {
             next = {
               ...next,
               tplId: u.tplId ?? next.tplId,
@@ -440,6 +441,7 @@ export function useWindowsState({
       viewerWindows,
       viewerWindowsRef,
       detachedPanels,
+      allocateWinZ,
       openViewer,
       openFileViewer,
       openFigureViewer,
@@ -465,6 +467,7 @@ export function useWindowsState({
       focusComposerRegion,
     }),
     [
+      allocateWinZ,
       applyViewerPatches,
       bringWindowToFront,
       clearSentPins,

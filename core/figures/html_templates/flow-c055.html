@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题一(b) 思路流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 949px;
+    height: 909px;
+    display: grid;
+    grid-template-columns: 10px 925px 14px;
+    grid-template-rows: 126px 75px 151px 63px 194px 85px 205px 10px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "STZhongsong", "SimSun", "NSimSun", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .row-wrap { position: relative; }
+  .panel {
+    position: relative;
+    box-sizing: border-box;
+    border: 1.6px solid var(--c2, #71AF45);
+    border-radius: 14px;
+  }
+  .panel > .inner {
+    position: absolute;
+    left: -2px;
+    top: -2px;
+    display: grid;
+    width: 925px;
+  }
+  .p1 { grid-area: 2 / 2 / 3 / 3; background: var(--c1-soft, #DBF6FA); }
+  .p2 { grid-area: 3 / 2 / 4 / 3; background: var(--c1-soft, #DBF6FA); }
+  .p3 { grid-area: 4 / 2 / 5 / 3; background: var(--c3-soft, #F0E2ED); }
+  .p4 { grid-area: 5 / 2 / 6 / 3; background: var(--c3-soft, #F0E2ED); border: 2px solid var(--c3, #8E5A8A); border-radius: 24px; }
+  .p5 { grid-area: 6 / 2 / 7 / 3; background: var(--c1-soft, #DBF6FA); }
+  .p6 { grid-area: 7 / 2 / 8 / 3; background: var(--c4-soft, #FFF4E5); border: 2px solid var(--c4, #C77C2B); border-radius: 24px; }
+
+  .top {
+    grid-area: 1 / 2 / 2 / 3;
+    display: grid;
+    grid-template-columns: 382px 157px 386px;
+    grid-template-rows: 11px 69px 46px;
+  }
+
+  /* inner boundary grids (panel-local: nested grid sits at -2,-2, canvas-aligned) */
+  .g1 { height: 75px; grid-template-columns: 25px 126px 55px 157px 150px 265px 147px;
+        grid-template-rows: 18px 15px 24px 9px 9px; }
+  .g2 { height: 151px; grid-template-columns: 26px 127px 191px 38px 157px 39px 347px;
+        grid-template-rows: 21px 47px 23px 22px 24px 1px 13px; }
+  .g3 { height: 63px; grid-template-columns: 29px 179px 135px 234px 348px;
+        grid-template-rows: 7px 24px 24px 8px; }
+  .g4 { height: 194px; grid-template-columns: 31px 53px 75px 159px 3px 24px 234px 32px 6px 215px 93px;
+        grid-template-rows: 41px 2px 47px 47px 12px 24px 11px 10px; }
+  .g5 { height: 85px; grid-template-columns: 375px 186px 364px;
+        grid-template-rows: 29px 47px 9px; }
+  .g6 { height: 205px; grid-template-columns: 29px 35px 155px 64px 29px 47px 83px 64px 63px 65px 72px 208px 11px;
+        grid-template-rows: 53px 47px 3px 39px 16px 24px 8px 15px; }
+
+  .box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--c2-tint, #ECF8DF);
+    border: 1.6px solid var(--c2, #70AD47);
+    font-size: 26px;
+    line-height: 24px;
+    color: var(--c2-ink, #2F5D1E);
+    white-space: nowrap;
+    height: 48px;
+    align-self: start;
+    justify-self: stretch;
+  }
+  .box.h47 { height: 47px; }
+  .box.b-top { height: 69px; }
+  .box.red { border-color: var(--c4, #C00000); }
+  .box.bold { font-weight: 700; }
+  .plabel {
+    font-size: 26px;
+    line-height: 24px;
+    color: var(--c2-ink, #2F5D1E);
+    white-space: nowrap;
+    align-self: center;
+    justify-self: start;
+    font-weight: 400;
+  }
+  .b-minmax .slot { position: relative; left: 2px; }
+  .b-minmax { font-family: "Times New Roman", "STZhongsong", "SimSun", serif; letter-spacing: 0.5px; }
+  .b-knn { font-family: "Times New Roman", "STZhongsong", "SimSun", serif; }
+
+  /* individual placements */
+  /* panel 1 */
+  .b-layida  { grid-area: 2 / 4 / 3 / 5; }
+  .b-yichang { grid-area: 2 / 6 / 3 / 7; }
+  .l-ychang  { grid-area: 3 / 2 / 4 / 3; }
+  /* panel 2 */
+  .b-shuxing { grid-area: 2 / 5 / 3 / 6; height: 47px; }
+  .b-minmax  { grid-area: 4 / 4 / 6 / 7; height: 47px; }
+  .l-shuju   { grid-area: 5 / 2 / 6 / 3; }
+  /* panel 3 */
+  .b-feixian { grid-area: 2 / 4 / 4 / 5; }
+  .l-miaoshu { grid-area: 3 / 2 / 4 / 3; }
+  /* panel 4 */
+  .b-pierxun { grid-area: 3 / 3 / 4 / 5; height: 47px; }
+  .b-sipier  { grid-area: 3 / 7 / 4 / 8; height: 47px; }
+  .b-kende   { grid-area: 2 / 10 / 4 / 11; height: 47px; transform: translateY(0); }
+  .b-bingcha { grid-area: 5 / 6 / 8 / 9; height: 47px; }
+  .l-xiangguan { grid-area: 6 / 2 / 7 / 4; }
+  /* panel 5 */
+  .b-quanzhong { grid-area: 2 / 2 / 3 / 3; height: 47px; }
+  /* panel 6 */
+  .b-knn   { grid-area: 2 / 3 / 4 / 4; align-self: end; }
+  .b-svm   { grid-area: 2 / 5 / 4 / 8; align-self: end; }
+  .b-rf    { grid-area: 2 / 9 / 3 / 11; height: 47px; }
+  .b-gbdt  { grid-area: 2 / 12 / 4 / 13; align-self: end; }
+  .b-pingjia { grid-area: 5 / 7 / 8 / 10; }
+  .l-jilei { grid-area: 6 / 2 / 7 / 6; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 949px; height: 909px; pointer-events: none; z-index: 5; }
+
+  /* semantic palette bindings */
+  .p1 .box { background: var(--c1-tint, #DBF6FA); border-color: var(--c1, #5B7FC0); color: var(--c1-ink, #283C60); }
+.p1 .plabel { color: var(--c1-ink, #283C60); }
+.p2 .box { background: var(--c2-tint, #ECF8DF); border-color: var(--c2, #70AD47); color: var(--c2-ink, #2F5D1E); }
+.p2 .plabel { color: var(--c2-ink, #2F5D1E); }
+.p3 .box { background: var(--c3-tint, #F0E2ED); border-color: var(--c3, #8E5A8A); color: var(--c3-ink, #5B2E57); }
+.p3 .plabel { color: var(--c3-ink, #5B2E57); }
+.p4 .box { background: var(--c3-tint, #F0E2ED); border-color: var(--c3, #8E5A8A); color: var(--c3-ink, #5B2E57); }
+.p4 .box.red { background: var(--c4-tint, #FFF4E5); border-color: var(--c4, #C77C2B); color: var(--c4-ink, #7A4A12); }
+.p4 .plabel { color: var(--c3-ink, #5B2E57); }
+.p5 .box { background: var(--c2-tint, #ECF8DF); border-color: var(--c2, #70AD47); color: var(--c2-ink, #2F5D1E); }
+.p6 .box { background: var(--c4-tint, #FFF4E5); border-color: var(--c4, #C77C2B); color: var(--c4-ink, #7A4A12); }
+.p6 .plabel { color: var(--c4-ink, #7A4A12); }
+.top .box { background: var(--c1-tint, #DBF6FA); border-color: var(--c1, #5B7FC0); color: var(--c1-ink, #283C60); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00186" data-source-fig="fig_00186" data-width="949" data-height="909" data-category="flowchart">
+
+  <div class="top">
+    <div class="box b-top" data-slot="s01" style="grid-area: 2 / 2 / 3 / 3;" data-edit="card"><span class="slot" spellcheck="false">问题分析</span></div>
+  </div>
+
+  <div class="panel p1"><div class="inner g1">
+    <div class="plabel l-ychang" data-slot="s02"><span class="slot" spellcheck="false">异常值剔除</span></div>
+    <div class="box h47 b-layida" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">拉依达准则</span></div>
+    <div class="box h47 b-yichang" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">平均值代替异常值</span></div>
+  </div></div>
+
+  <div class="panel p2"><div class="inner g2">
+    <div class="plabel l-shuju" data-slot="s05"><span class="slot" spellcheck="false">数据标准化</span></div>
+    <div class="box b-shuxing" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">属性量化</span></div>
+    <div class="box b-minmax" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false">min-max标准化</span></div>
+  </div></div>
+
+  <div class="panel p3"><div class="inner g3">
+    <div class="plabel l-miaoshu" data-slot="s08"><span class="slot" spellcheck="false">描述性统计分析</span></div>
+    <div class="box b-feixian" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">非显著性特征剔除</span></div>
+  </div></div>
+
+  <div class="panel p4"><div class="inner g4">
+    <div class="plabel l-xiangguan" data-slot="s10"><span class="slot" spellcheck="false">相关性分析</span></div>
+    <div class="box b-pierxun" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">皮尔逊相关系数</span></div>
+    <div class="box red bold b-sipier" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false">斯皮尔曼相关系数</span></div>
+    <div class="box b-kende" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">肯德尔相关系数</span></div>
+    <div class="box b-bingcha" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">并查集去除高相关变量</span></div>
+  </div></div>
+
+  <div class="panel p5"><div class="inner g5">
+    <div class="box b-quanzhong" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false">特征权重函数</span></div>
+  </div></div>
+
+  <div class="panel p6"><div class="inner g6">
+    <div class="plabel l-jilei" data-slot="s16"><span class="slot" spellcheck="false">基于分类的概率预测模型</span></div>
+    <div class="box b-knn" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false">k近邻算法</span></div>
+    <div class="box b-svm" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false">支持向量机</span></div>
+    <div class="box b-rf" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false">随机森林</span></div>
+    <div class="box b-gbdt" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false">梯度提升决策树</span></div>
+    <div class="box b-pingjia" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false">模型评价与验证</span></div>
+  </div></div>
+
+  <!-- full-canvas arrow layer (original pixel coordinates) -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 949 909" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--c2, #70AD47)" stroke-width="1.4" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- 问题分析 -> 拉依达准则 / 平均值代替异常值 -->
+      <path d="M470 80 V105 M294 105 H671 M294 105 V134 M671 105 V134"/>
+      <!-- 两分支汇入 属性量化 -->
+      <path d="M294 192 V204 M671 192 V204 M294 204 H671 M470 204 V212"/>
+      <!-- 属性量化 -> min-max标准化 -->
+      <path d="M471 269 V282"/>
+      <!-- min-max标准化 -> 非显著性特征剔除 -->
+      <path d="M471 339 V349"/>
+      <!-- 非显著性特征剔除 -> 相关系数三分支 -->
+      <path d="M470.5 407 V448 M219 431 H725 M219 431 V448 M725 431 V446"/>
+      <!-- 三个相关系数汇入 并查集去除高相关变量 -->
+      <path d="M216 505 V529 M727 503 V529 M216 529 H727 M475 505 V542"/>
+      <!-- 并查集去除高相关变量 -> 特征权重函数 -->
+      <path d="M475 599 V628"/>
+      <!-- 特征权重函数 -> 四个分类模型 -->
+      <path d="M478 685 V721 M149 721 H820 M149 721 V739 M371 721 V740 M577 721 V738 M820 721 V740"/>
+      <!-- 四个分类模型汇入 模型评价与验证 -->
+      <path d="M149 797 V815 M368 797 V815 M577 794 V815 M819 797 V815 M149 815 H819 M471 815 V826"/>
+    </g>
+    <g fill="var(--c2, #70AD47)" stroke="none">
+      <polygon points="289.5,134 298.5,134 294,144"/>
+      <polygon points="666.5,134 675.5,134 671,144"/>
+      <polygon points="465.5,212 474.5,212 470,222"/>
+      <polygon points="466.5,282 475.5,282 471,292"/>
+      <polygon points="466.5,349 475.5,349 471,359"/>
+      <polygon points="465.5,448 474.5,448 470,458"/>
+      <polygon points="214.5,448 223.5,448 219,458"/>
+      <polygon points="720.5,446 729.5,446 725,456"/>
+      <polygon points="470.5,542 479.5,542 475,552"/>
+      <polygon points="470.5,628 479.5,628 475,638"/>
+      <polygon points="144.5,739 153.5,739 149,749"/>
+      <polygon points="366.5,740 375.5,740 371,750"/>
+      <polygon points="572.5,738 581.5,738 577,748"/>
+      <polygon points="815.5,740 824.5,740 820,750"/>
+      <polygon points="466.5,826 475.5,826 471,836"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

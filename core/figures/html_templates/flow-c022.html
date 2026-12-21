@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>扫频补测三阶段流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 2017px;
+    height: 598px;
+    display: grid;
+    grid-template-columns: 57px 43px 529px 42px 52px 43px 529px 43px 52px 42px 529px 43px 13px;
+    grid-template-rows: 98px 88px 38px 89px 31px 89px 165px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "SimSun", "Songti SC", "Times New Roman", serif;
+    color: var(--ink-primary, #111111);
+    position: relative;
+  }
+  /* column headings (blue bold sans) */
+  .heading {
+    grid-row: 1 / 2;
+    align-self: center;
+    justify-self: center;
+    font-family: "Microsoft YaHei", "SimHei", sans-serif;
+    font-weight: 700;
+    font-size: 40px;
+    line-height: 1;
+    color: var(--c1-ink, #1F3864);
+    white-space: nowrap;
+    letter-spacing: 1.8px;
+    transform: translateY(-5px);
+  }
+  .h1 { grid-column: 3 / 4; }
+  .h2 { grid-column: 7 / 8; }
+  .h3 { grid-column: 11 / 12; }
+
+  /* boxes */
+  .box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--c1-soft, #f0f5fa);
+    border: 2px solid var(--c1, #8497B0);
+    border-radius: 2px;
+    font-size: 42px;
+    line-height: 1;
+    white-space: nowrap;
+    padding: 0 4px;
+  }
+  .filled { background: var(--c1-tint, #DCEAF5); }
+  /* per-slot tracking measured from original raster (cancels trailing spacing via margin-right) */
+  .lsm05 { letter-spacing: -0.5px; margin-right: 0.5px; }
+  .ls0  { letter-spacing: 0px;    margin-right: 0px; }
+  .ls03 { letter-spacing: 0.3px;  margin-right: -0.3px; }
+  .punct { margin-right: -6px; }
+  .ls15 { letter-spacing: 1.5px;  margin-right: -1.5px; }
+  .ls30 { letter-spacing: 3px;    margin-right: -3px; }
+  .ls47 { letter-spacing: 4.7px;  margin-right: -4.7px; }
+  .lsm12 { letter-spacing: -1.2px; margin-right: 1.2px; }
+  .r1 { grid-row: 2 / 3; }
+  .r2 { grid-row: 4 / 5; }
+  .r3 { grid-row: 6 / 7; }
+  .c1 { grid-column: 3 / 4; }
+  .c2 { grid-column: 7 / 8; }
+  .c3 { grid-column: 11 / 12; }
+  .box .slot { display: inline-block; transform: translateY(0px); }
+
+  /* free labels laid over the wire layer */
+  .lbl {
+    position: absolute;
+    white-space: nowrap;
+    line-height: 1;
+    z-index: 2;
+  }
+  .lbl-wancheng {
+    left: 626px;
+    top: 215px;
+    font-size: 30px;
+    letter-spacing: 0.8px;
+    color: var(--ink-primary, #111111);
+  }
+  .lbl-term {
+    left: 120.5px;
+    top: 489px;
+    font-size: 30.5px;
+    letter-spacing: 0.05px;
+    color: var(--c4-ink, #566b65);
+  }
+  .lbl-replan {
+    left: 718.5px;
+    top: 554px;
+    font-size: 30.5px;
+    letter-spacing: -0.15px;
+    color: var(--ink-primary, #111111);
+  }
+
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 2017px;
+    height: 598px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Live palette slot bindings */
+  .fig .box, .fig .b, .fig .node, .fig .card, .fig .step { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+  .fig .box:nth-of-type(3n+2), .fig .b:nth-of-type(3n+2), .fig .c2, .fig .attn, .fig .hl { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+  .fig .box:nth-of-type(3n+3), .fig .b:nth-of-type(3n+3), .fig .c3 { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+  .fig .c4 { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); color: var(--c4-ink, #4c1d95); }
+  .fig svg rect[stroke]:not([fill="none"]) { stroke: var(--c1, #1e4e79); }
+  .fig svg path[stroke="#000"], .fig svg path[stroke="#000000"], .fig svg line[stroke="#000"], .fig svg line[stroke="#000000"] { stroke: var(--c1, #1e4e79); }
+  .fig svg polygon[fill="#000"], .fig svg polygon[fill="#000000"] { fill: var(--c1, #1e4e79); }
+
+  /* semantic palette bindings */
+  .fig .heading.h1 { color: var(--c1-ink, #1F3864); }
+.fig .heading.h2 { color: var(--c2-ink, #0a4f4a); }
+.fig .heading.h3 { color: var(--c3-ink, #7c3a06); }
+.fig .box.c1 { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+.fig .box.c2 { background: var(--c2-soft, #eef8f6); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+.fig .box.c3 { background: var(--c3-soft, #fdf4ea); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+.fig .box.filled.c1 { background: var(--c1-tint, #DCEAF5); }
+.fig .box.filled.c2 { background: var(--c2-tint, #d3eeea); }
+.fig .box.filled.c3 { background: var(--c3-tint, #fae5cf); }
+.fig .lbl-wancheng { color: var(--c2-ink, #0a4f4a); }
+.fig .lbl-term { color: var(--c4-ink, #4c1d95); }
+.fig .lbl-replan { color: var(--c4-ink, #4c1d95); }
+.fig svg g[stroke="#8e979e"] { stroke: var(--c1, #8e979e); }
+.fig svg g[fill="var(--c1, #8497B0)"] { fill: var(--c1, #8497B0); stroke: var(--c1, #8497B0); }
+.fig svg path[stroke-width="4.2"] { stroke: var(--c4, #7c3aed); }
+.fig svg polygon[points="735,134 735,149 766,141.5"],
+.fig svg polygon[points="1401,134 1401,149 1432,141.5"],
+.fig svg polygon[points="68,261 68,276 98,268.5"] { fill: var(--c4, #7c3aed); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00079" data-source-fig="fig_00079" data-width="2017" data-height="598" data-category="flowchart">
+  <!-- column headings -->
+  <div class="heading h1" data-slot="s01"><span class="slot" spellcheck="false">实际状态</span></div>
+  <div class="heading h2" data-slot="s02"><span class="slot" spellcheck="false">当前计划</span></div>
+  <div class="heading h3" data-slot="s03"><span class="slot" spellcheck="false">执行与核验</span></div>
+
+  <!-- left column: 实际状态 -->
+  <div class="box filled r1 c1" data-slot="s04" data-edit="card"><span class="slot ls03" spellcheck="false">原点扫频<span class="punct">；</span>必要时共享补测</span></div>
+  <div class="box r2 c1" data-slot="s05" data-edit="card"><span class="slot ls15" spellcheck="false">更新位置范围与实际覆盖</span></div>
+  <div class="box r3 c1" data-slot="s06" data-edit="card"><span class="slot ls30" spellcheck="false">检查清除数与未决频道</span></div>
+
+  <!-- middle column: 当前计划 -->
+  <div class="box r1 c2" data-slot="s07" data-edit="card"><span class="slot ls30" spellcheck="false">选择扫频站与目标任务</span></div>
+  <div class="box r2 c2" data-slot="s08" data-edit="card"><span class="slot ls30" spellcheck="false">访问顺序与补测点比较</span></div>
+  <div class="box filled r3 c2" data-slot="s09" data-edit="card"><span class="slot ls47" spellcheck="false">仅执行当前计划首项</span></div>
+
+  <!-- right column: 执行与核验 -->
+  <div class="box r1 c3" data-slot="s10" data-edit="card"><span class="slot ls30" spellcheck="false">搜索扫频／补测／清除</span></div>
+  <div class="box r2 c3" data-slot="s11" data-edit="card"><span class="slot ls47" spellcheck="false">核验接收与清除条件</span></div>
+  <div class="box filled r3 c3" data-slot="s12" data-edit="card"><span class="slot ls03" spellcheck="false">机会补测<span class="punct">；</span>异常时记未完成</span></div>
+
+  <!-- overlay labels -->
+  <div class="lbl lbl-wancheng" data-slot="s13"><span class="slot" spellcheck="false">未完成</span></div>
+  <div class="lbl lbl-term" data-slot="s14"><span class="slot" spellcheck="false">满足终止条件：正常退出并记录响应</span></div>
+  <div class="lbl lbl-replan" data-slot="s15"><span class="slot" spellcheck="false">实际观测后重新规划</span></div>
+
+  <!-- SVG layer: dashed frames + arrows + connectors, original pixel coordinates -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 2017 598" xmlns="http://www.w3.org/2000/svg">
+    <!-- dashed column frames: open top, left/right/bottom only -->
+    <g fill="none" stroke="var(--c1, #8e979e)" stroke-width="2" stroke-dasharray="14 14" stroke-linecap="butt">
+      <path d="M57 13 V448 M670 10 V448 M57 448 H671"/>
+      <path d="M723 13 V448 M1337 10 V448 M723 448 H1338"/>
+      <path d="M1390 13 V448 M2003 10 V448 M1390 448 H2004"/>
+    </g>
+    <!-- blue-grey flow arrows -->
+    <g fill="var(--c1, #8497B0)" stroke="var(--c1, #8497B0)" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- down arrows: row1 -> row2 (shaft + head) -->
+      <rect x="362.3" y="186" width="4.4" height="9" stroke="none"/>
+      <polygon points="353.5,194 375.5,194 364.5,222.5" stroke="none"/>
+      <rect x="1028.3" y="186" width="4.4" height="9" stroke="none"/>
+      <polygon points="1019.5,194 1041.5,194 1030.5,222.5" stroke="none"/>
+      <rect x="1694.3" y="186" width="4.4" height="9" stroke="none"/>
+      <polygon points="1685.5,194 1707.5,194 1696.5,222.5" stroke="none"/>
+      <!-- down arrows: row2 -> row3 (head only) -->
+      <polygon points="353.5,313 375.5,313 364.5,343.5" stroke="none"/>
+      <polygon points="1019.5,313 1041.5,313 1030.5,343.5" stroke="none"/>
+      <polygon points="1685.5,313 1707.5,313 1696.5,343.5" stroke="none"/>
+      <!-- left -> middle connector: from row3 right edge, up, into middle row1 -->
+      <path d="M629 388.5 H672 V141.5 H737" fill="none" stroke-width="4.2" stroke-linejoin="miter"/>
+      <polygon points="735,134 735,149 766,141.5" stroke="none"/>
+      <!-- middle -> right connector: from row3 right edge, up, into right row1 -->
+      <path d="M1295 388.5 H1338.5 V141.5 H1403" fill="none" stroke-width="4.2" stroke-linejoin="miter"/>
+      <polygon points="1401,134 1401,149 1432,141.5" stroke="none"/>
+      <!-- outer feedback loop: right row3 bottom -> down -> left -> up -> into left row2 -->
+      <path d="M1696.5 432 V532.5 H12.5 V268.5 H70" fill="none" stroke-width="4.2" stroke-linejoin="miter"/>
+      <polygon points="68,261 68,276 98,268.5" stroke="none"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>自动化港口岸桥与集卡协同作业调度 · 创新点与贡献总结</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+
+  .fig {
+    width: 720px;
+    height: 368px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ===== HEADER ===== */
+  .hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    height: 40px;
+    flex: 0 0 40px;
+    padding: 0 4px;
+  }
+  .hdr-bar {
+    width: 3px; height: 30px;
+    background: var(--c1, #1e4e79);
+    border-radius: 2px;
+    flex: 0 0 3px;
+  }
+  .hdr-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .hdr-main {
+    font-size: 13px; font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .2px;
+    white-space: nowrap;
+  }
+  .hdr-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .hdr-tag {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 3px 7px;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .hdr-tag i { font-style: italic; }
+
+  /* ===== TRACK GRID ===== */
+  .track {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1fr 16px 1fr 16px 1fr 16px 1fr;
+    gap: 0;
+    min-height: 0;
+  }
+
+  .lane {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 2px 4px;
+  }
+
+  /* Lane head */
+  .lane-head {
+    display: flex; align-items: center; gap: 5px;
+    padding-bottom: 4px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    flex: 0 0 auto;
+  }
+  .lane-idx {
+    width: 15px; height: 15px; flex: 0 0 15px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 700;
+    color: #ffffff;
+    background: var(--c1, #1e4e79);
+  }
+  .lane-2 .lane-idx { background: var(--c2, #0f766e); }
+  .lane-3 .lane-idx { background: var(--c3, #b45309); }
+  .lane-4 .lane-idx { background: var(--c4, #5b21b6); }
+  .lane-name {
+    font-size: 11.5px; font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Card */
+  .card {
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 5px 7px;
+    display: flex; flex-direction: column; gap: 3px;
+    flex: 0 0 auto;
+  }
+  .card.accent {
+    border-color: var(--c1, #1e4e79);
+    border-width: 1.1px;
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .lane-2 .card.accent { border-color: var(--c2, #0f766e); background: var(--c2-soft, #f0faf8); }
+  .lane-3 .card.accent { border-color: var(--c3, #b45309); background: var(--c3-soft, #fdf6ec); }
+  .lane-4 .card.accent { border-color: var(--c4, #5b21b6); background: var(--c4-soft, #f6f2fd); }
+
+  .card-t {
+    font-size: 11px; font-weight: 600;
+    line-height: 14px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .card-d {
+    font-size: 10px; line-height: 13px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* Formula chip */
+  .chip {
+    display: inline-flex; align-items: center;
+    font-size: 10px;
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+    color: var(--c1-ink, #122d47);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px dashed var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 1px 5px;
+    white-space: nowrap;
+    align-self: flex-start;
+  }
+  .lane-2 .chip { color: var(--c2-ink, #0b4f4a); border-color: var(--c2-tint, #b8e6e0); }
+  .lane-3 .chip { color: var(--c3, #7a3806); border-color: var(--c3-tint, #f5d9b0); }
+  .lane-4 .chip { color: var(--c4, #3c1478); border-color: var(--c4-tint, #d9c9f5); }
+
+  /* SVG illustration slot */
+  .illus {
+    display: block;
+    width: 100%;
+    height: 34px;
+    flex: 0 0 auto;
+  }
+
+  /* Arrow column */
+  .arrow-col {
+    display: flex; align-items: center; justify-content: center;
+    flex: 0 0 16px;
+  }
+  .arrow-col svg { display: block; }
+
+  /* Metric strip */
+  .metrics {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 16px 1fr 16px 1fr 16px 1fr;
+    gap: 0;
+    padding-top: 4px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .m-cell {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 2px 4px;
+    gap: 1px;
+  }
+  .m-val {
+    font-size: 15px; font-weight: 700;
+    line-height: 18px;
+    color: var(--c1, #1e4e79);
+    white-space: nowrap;
+  }
+  .m-cell.m2 .m-val { color: var(--c2, #0f766e); }
+  .m-cell.m3 .m-val { color: var(--c3, #b45309); }
+  .m-cell.m4 .m-val { color: var(--c4, #5b21b6); }
+  .m-lab {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+
+  /* Feedback row */
+  .feedback {
+    flex: 0 0 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .feedback svg { display: block; flex: 0 0 auto; }
+
+  /* semantic palette bindings */
+  .lane-2 .card { border-color: var(--c2, #0f766e); }
+.lane-3 .card { border-color: var(--c3, #b45309); }
+.lane-4 .card { border-color: var(--c4, #5b21b6); }
+.lane-1 .card-t, .lane-1 .lane-name { color: var(--c1-ink, #122d47); }
+.lane-2 .card-t, .lane-2 .lane-name { color: var(--c2-ink, #0b4f4a); }
+.lane-3 .card-t, .lane-3 .lane-name { color: var(--c3-ink, #7a3806); }
+.lane-4 .card-t, .lane-4 .lane-name { color: var(--c4-ink, #3c1478); }
+.lane-1 .chip { color: var(--c1-ink, #122d47); border-color: var(--c1-tint, #dbe8f4); }
+.lane-2 .chip { color: var(--c2-ink, #0b4f4a); border-color: var(--c2-tint, #b8e6e0); }
+.lane-3 .chip { color: var(--c3-ink, #7a3806); border-color: var(--c3-tint, #f5d9b0); }
+.lane-4 .chip { color: var(--c4-ink, #3c1478); border-color: var(--c4-tint, #d9c9f5); }
+.lane-1 .lane-head { border-bottom-color: var(--c1-tint, #dbe8f4); }
+.lane-2 .lane-head { border-bottom-color: var(--c2-tint, #b8e6e0); }
+.lane-3 .lane-head { border-bottom-color: var(--c3-tint, #f5d9b0); }
+.lane-4 .lane-head { border-bottom-color: var(--c4-tint, #d9c9f5); }
+.arrow-col svg line, .arrow-col svg polyline { stroke: var(--c1, #1e4e79); }
+.feedback svg line, .feedback svg polyline { stroke: var(--c2, #0f766e); }
+.metrics { border-top-color: var(--c1-tint, #dbe8f4); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <div class="hdr-bar"></div>
+    <div class="hdr-txt">
+      <div class="hdr-main">自动化港口岸桥–集卡协同调度 · 创新点与贡献</div>
+      <div class="hdr-sub">四层递进：耦合建模 → 不确定刻画 → 分解求解 → 排班评估</div>
+    </div>
+    <div class="hdr-tag"><i>QC–YT</i> 协同框架</div>
+  </div>
+
+  <!-- TRACK -->
+  <div class="track">
+
+    <!-- LANE 1 -->
+    <div class="lane lane-1">
+      <div class="lane-head">
+        <div class="lane-idx">1</div>
+        <div class="lane-name">耦合建模</div>
+      </div>
+      <div class="card accent" data-edit="card">
+        <div class="card-t">岸桥–集卡时空耦合</div>
+        <div class="card-d">作业面与行驶路径同图建模</div>
+      </div>
+      <div class="chip" data-edit="formula">min Σ<sub>i</sub> c<sub>i</sub>·x<sub>i</sub></div>
+      <svg class="illus" viewBox="0 0 130 34" data-edit="illustration">
+        <line x1="1" y1="31" x2="129" y2="31" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+        <line x1="1" y1="4" x2="1" y2="31" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+        <rect x="10" y="20" width="16" height="9" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <rect x="32" y="15" width="16" height="14" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <rect x="54" y="18" width="16" height="11" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <rect x="76" y="11" width="16" height="18" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <rect x="98" y="16" width="16" height="13" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <polyline points="18,17 40,13 62,15 84,9 106,13" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+      </svg>
+    </div>
+
+    <!-- ARROW -->
+    <div class="arrow-col">
+      <svg width="16" height="18" viewBox="0 0 16 18">
+        <line x1="2" y1="9" x2="10" y2="9" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <polyline points="7,5 11,9 7,13" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+      </svg>
+    </div>
+
+    <!-- LANE 2 -->
+    <div class="lane lane-2">
+      <div class="lane-head">
+        <div class="lane-idx">2</div>
+        <div class="lane-name">不确定刻画</div>
+      </div>
+      <div class="card accent" data-edit="card">
+        <div class="card-t">到达时间模糊集</div>
+        <div class="card-d">高斯过程刻画集卡时延</div>
+      </div>
+      <div class="chip" data-edit="formula">|t<sub>j</sub> − t̂<sub>j</sub>| ≤ τ<sub>j</sub></div>
+      <svg class="illus" viewBox="0 0 130 34" data-edit="illustration">
+        <line x1="1" y1="31" x2="129" y2="31" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+        <path d="M4,28 C24,28 30,7 52,7 C74,7 84,25 104,27 C116,28 124,29 128,30" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.1"/>
+        <path d="M4,30 C24,30 30,13 52,13 C74,13 84,28 104,29 C116,30 124,30.5 128,31" fill="none" stroke="var(--c2, #0f766e)" stroke-width="0.8" stroke-dasharray="2 2"/>
+        <path d="M4,26 C24,26 30,1 52,1 C74,1 84,22 104,25 C116,26 124,28 128,29" fill="none" stroke="var(--c2, #0f766e)" stroke-width="0.8" stroke-dasharray="2 2"/>
+        <circle cx="52" cy="7" r="1.6" fill="var(--c2, #0f766e)"/>
+      </svg>
+    </div>
+
+    <!-- ARROW -->
+    <div class="arrow-col">
+      <svg width="16" height="18" viewBox="0 0 16 18">
+        <line x1="2" y1="9" x2="10" y2="9" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <polyline points="7,5 11,9 7,13" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+      </svg>
+    </div>
+
+    <!-- LANE 3 -->
+    <div class="lane lane-3">
+      <div class="lane-head">
+        <div class="lane-idx">3</div>
+        <div class="lane-name">分解求解</div>
+      </div>
+      <div class="card accent" data-edit="card">
+        <div class="card-t">场景分解主–子迭代</div>
+        <div class="card-d">列生成割平面剪枝加速</div>
+      </div>
+      <div class="chip" data-edit="formula">z<sup>k</sup> ↓ 0.6%</div>
+      <svg class="illus" viewBox="0 0 130 34" data-edit="illustration">
+        <line x1="1" y1="31" x2="129" y2="31" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+        <line x1="1" y1="4" x2="1" y2="31" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+        <polyline points="6,8 26,13 46,17 66,21 86,24 106,26 124,27" fill="none" stroke="var(--c3, #b45309)" stroke-width="1.2"/>
+        <polyline points="6,26 26,24 46,22 66,20 86,18 106,17 124,16" fill="none" stroke="var(--c3, #b45309)" stroke-width="0.8" stroke-dasharray="2 2"/>
+        <rect x="6" y="7" width="4" height="4" fill="var(--c3, #b45309)"/>
+        <rect x="122" y="25" width="4" height="4" fill="var(--c3, #b45309)"/>
+      </svg>
+    </div>
+
+    <!-- ARROW -->
+    <div class="arrow-col">
+      <svg width="16" height="18" viewBox="0 0 16 18">
+        <line x1="2" y1="9" x2="10" y2="9" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <polyline points="7,5 11,9 7,13" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+      </svg>
+    </div>
+
+    <!-- LANE 4 -->
+    <div class="lane lane-4">
+      <div class="lane-head">
+        <div class="lane-idx">4</div>
+        <div class="lane-name">排班评估</div>
+      </div>
+      <div class="card accent" data-edit="card">
+        <div class="card-t">岸桥排队与集卡平衡</div>
+        <div class="card-d">同仿真平台联动评估</div>
+      </div>
+      <div class="chip" data-edit="formula">W<sub>q</sub> ≤ W<sub>max</sub></div>
+      <svg class="illus" viewBox="0 0 130 34" data-edit="illustration">
+        <line x1="1" y1="31" x2="129" y2="31" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+        <rect x="8" y="20" width="6" height="10" fill="var(--c4, #5b21b6)" opacity="0.85"/>
+        <rect x="20" y="14" width="6" height="16" fill="var(--c4, #5b21b6)" opacity="0.85"/>
+        <rect x="32" y="23" width="6" height="7" fill="var(--c4, #5b21b6)" opacity="0.85"/>
+        <rect x="44" y="10" width="6" height="20" fill="var(--c4, #5b21b6)" opacity="0.85"/>
+        <rect x="56" y="18" width="6" height="12" fill="var(--c4, #5b21b6)" opacity="0.85"/>
+        <rect x="68" y="25" width="6" height="5" fill="var(--c4, #5b21b6)" opacity="0.85"/>
+        <rect x="80" y="15" width="6" height="15" fill="var(--c4, #5b21b6)" opacity="0.85"/>
+        <rect x="92" y="21" width="6" height="9" fill="var(--c4, #5b21b6)" opacity="0.85"/>
+        <rect x="104" y="13" width="6" height="17" fill="var(--c4, #5b21b6)" opacity="0.85"/>
+        <line x1="8" y1="10" x2="110" y2="10" stroke="var(--c4, #5b21b6)" stroke-width="0.8" stroke-dasharray="2 2"/>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- METRICS -->
+  <div class="metrics">
+    <div class="m-cell m1">
+      <div class="m-val" data-edit="badge">−16%</div>
+      <div class="m-lab">岸桥等待时间</div>
+    </div>
+    <div></div>
+    <div class="m-cell m2">
+      <div class="m-val" data-edit="badge">94%</div>
+      <div class="m-lab">区间覆盖率</div>
+    </div>
+    <div></div>
+    <div class="m-cell m3">
+      <div class="m-val" data-edit="badge">1/7 用时</div>
+      <div class="m-lab">求解耗时</div>
+    </div>
+    <div></div>
+    <div class="m-cell m4">
+      <div class="m-val" data-edit="badge">+12 箱/时</div>
+      <div class="m-lab">吞吐提升</div>
+    </div>
+  </div>
+
+  <!-- FEEDBACK -->
+  <div class="feedback">
+    <svg width="22" height="12" viewBox="0 0 22 12">
+      <line x1="2" y1="6" x2="16" y2="6" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+      <polyline points="12,2 17,6 12,10" fill="none" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+    </svg>
+    <span>评估反馈回建模层 · 场景重加权并迭代修正不确定集</span>
+    <svg width="22" height="12" viewBox="0 0 22 12">
+      <line x1="20" y1="6" x2="6" y2="6" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+      <polyline points="10,2 5,6 10,10" fill="none" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+    </svg>
+  </div>
+
+</div>
+</body>
+</html>

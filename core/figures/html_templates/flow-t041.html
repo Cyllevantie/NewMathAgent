@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+
+    --c2: #0f766e;
+    --c2-tint: #d5eeea;
+    --c2-soft: #eff8f7;
+    --c2-ink: #08403b;
+
+    --c3: #b45309;
+    --c3-tint: #fbe8cf;
+    --c3-soft: #fdf5ea;
+    --c3-ink: #6b3105;
+
+    --c4: #6d28d9;
+    --c4-tint: #e8defb;
+    --c4-soft: #f5f0fe;
+    --c4-ink: #3b1580;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .fig {
+    width: 720px;
+    height: 369px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Header */
+  .fig-head {
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+  .fig-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .fig-title .bar {
+    width: 4px;
+    height: 14px;
+    border-radius: 2px;
+    background: var(--c1, #1e4e79);
+    display: inline-block;
+  }
+  .fig-tag {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.4px;
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 20px;
+    padding: 2px 9px;
+    background: var(--c1-soft, #f0f5fa);
+  }
+
+  /* Main flow row */
+  .flow-row {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1.12fr 18px 1.05fr 18px 1.06fr;
+    gap: 0;
+    align-items: stretch;
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    border-radius: 8px;
+    padding: 7px 8px 6px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .panel-a { background: var(--c1-soft, #f0f5fa); border: 1px solid var(--c1, #1e4e79); }
+  .panel-b { background: var(--c2-soft, #eff8f7); border: 1px solid var(--c2, #0f766e); }
+  .panel-c { background: var(--c3-soft, #fdf5ea); border: 1px solid var(--c3, #b45309); }
+
+  .p-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 5px;
+    flex: 0 0 auto;
+  }
+  .p-num {
+    font-size: 9.5px;
+    font-weight: 700;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    flex: 0 0 auto;
+  }
+  .panel-a .p-num { background: var(--c1, #1e4e79); }
+  .panel-b .p-num { background: var(--c2, #0f766e); }
+  .panel-c .p-num { background: var(--c3, #b45309); }
+
+  .p-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.15px;
+    white-space: nowrap;
+  }
+  .panel-a .p-title { color: var(--c1-ink, #122d47); }
+  .panel-b .p-title { color: var(--c2-ink, #08403b); }
+  .panel-c .p-title { color: var(--c3-ink, #6b3105); }
+
+  /* panel body: flex columns */
+  .p-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  /* arrow columns */
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* mini chips */
+  .chips {
+    display: flex;
+    gap: 4px;
+    flex-wrap: nowrap;
+    flex: 0 0 auto;
+  }
+  .chip {
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+    line-height: 1.25;
+    white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  .panel-a .chip { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); border-color: var(--c1, #1e4e79); }
+  .panel-b .chip { background: var(--c2-tint, #d5eeea); color: var(--c2-ink, #08403b); border-color: var(--c2, #0f766e); }
+  .panel-c .chip { background: var(--c3-tint, #fbe8cf); color: var(--c3-ink, #6b3105); border-color: var(--c3, #b45309); }
+
+  /* formula strip */
+  .formula {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--ink-primary, #1e293b);
+    background: #ffffff;
+    border-radius: 4px;
+    padding: 3px 7px;
+    border: 1px dashed var(--c1, #1e4e79);
+    flex: 0 0 auto;
+  }
+  .formula i { font-style: italic; }
+  .formula sub { font-size: 7.5px; }
+  .formula sup { font-size: 7.5px; }
+
+  /* blocks within panel */
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .subcard {
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 5px;
+    border: 1px solid var(--c1, #1e4e79);
+    padding: 4px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .subcard h4 {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .subcard p {
+    font-size: 9px;
+    line-height: 1.3;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* stage rows in middle panel */
+  .stage {
+    background: var(--c2-tint, #d5eeea);
+    border-radius: 5px;
+    border: 1px solid var(--c2, #0f766e);
+    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .stage-label {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--c2-ink, #08403b);
+    writing-mode: horizontal-tb;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .stage svg { flex: 0 0 auto; display: block; }
+
+  /* bottom loop row */
+  .loop-row {
+    height: 24px;
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 44px 1fr;
+    align-items: center;
+    gap: 0;
+  }
+  .loop-note {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding-left: 2px;
+  }
+  .loop-note .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--c4, #6d28d9);
+    flex: 0 0 auto;
+  }
+  .loop-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .loop-right {
+    justify-content: flex-end;
+    padding-right: 2px;
+  }
+  .loop-pill {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--c4-ink, #3b1580);
+    background: var(--c4-tint, #e8defb);
+    border: 1px solid var(--c4, #6d28d9);
+    border-radius: 20px;
+    padding: 2px 9px;
+    white-space: nowrap;
+  }
+
+  /* semantic palette bindings */
+  .panel-b .formula { border-color: var(--c2, #0f766e); background: var(--c2-tint, #d5eeea); }
+.panel-c .formula { border-color: var(--c3, #b45309); background: var(--c3-tint, #fbe8cf); }
+.panel-c .subcard { background: var(--c3-tint, #fbe8cf); border-color: var(--c3, #b45309); }
+.panel-c .subcard h4, .panel-c .subcard p { color: var(--c3-ink, #6b3105); }
+.panel-a .subcard h4, .panel-a .subcard p { color: var(--c1-ink, #122d47); }
+.panel-b .stage-label { color: var(--c2-ink, #08403b); }
+.fig-tag { border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+.loop-note { color: var(--c4-ink, #3b1580); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- HEADER -->
+  <div class="fig-head">
+    <div class="fig-title">
+      <span class="bar"></span>
+      <span>智慧农田土壤墒情反演与精准滴灌控制</span>
+    </div>
+    <div class="fig-tag">COUPLED DECISION PIPELINE</div>
+  </div>
+
+  <!-- MAIN FLOW -->
+  <div class="flow-row">
+
+    <!-- PANEL A : 多源感知与墒情反演 -->
+    <div class="panel panel-a" data-edit="card">
+      <div class="p-head">
+        <span class="p-num">1</span>
+        <span class="p-title">多源感知与墒情反演</span>
+      </div>
+      <div class="p-body">
+
+        <div class="chips" data-edit="badge">
+          <span class="chip">卫星L波段</span>
+          <span class="chip">无人机多光谱</span>
+          <span class="chip">田间TDR</span>
+        </div>
+
+        <div class="formula" data-edit="formula">
+          θ̂ = <i>f</i><sub>obs</sub>(<i>V</i><sub>V</sub>, <i>V</i><sub>H</sub>, NDVI ; <i>T</i><sub>s</sub>) + <i>ε</i><sub>r</sub>
+        </div>
+
+        <div class="grid2">
+          <!-- Mini schematic: inversion chart -->
+          <div class="subcard">
+            <h4>反演曲线</h4>
+            <svg viewBox="0 0 92 40" width="100%" height="40" data-edit="illustration">
+              <!-- grid -->
+              <line x1="6" y1="34" x2="88" y2="34" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+              <line x1="6" y1="34" x2="6" y2="6" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+              <!-- true curve -->
+              <polyline points="8,28 20,22 32,17 44,14 56,12 68,10 84,9"
+                        fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+              <!-- estimate dots -->
+              <circle cx="12" cy="26" r="2.1" fill="var(--c3, #b45309)"/>
+              <circle cx="26" cy="20" r="2.1" fill="var(--c3, #b45309)"/>
+              <circle cx="40" cy="15" r="2.1" fill="var(--c3, #b45309)"/>
+              <circle cx="54" cy="12.5" r="2.1" fill="var(--c3, #b45309)"/>
+              <circle cx="68" cy="10.5" r="2.1" fill="var(--c3, #b45309)"/>
+              <circle cx="80" cy="9.8" r="2.1" fill="var(--c3, #b45309)"/>
+            </svg>
+            <p>多源融合降尺度</p>
+          </div>
+
+          <!-- Mini matrix: sensor fusion -->
+          <div class="subcard">
+            <h4>融合权重</h4>
+            <svg viewBox="0 0 92 40" width="100%" height="40" data-edit="illustration">
+              <rect x="6" y="6" width="18" height="26" fill="var(--c1-soft, #dbe8f4)"/>
+              <rect x="26" y="6" width="18" height="26" fill="var(--c1-tint, #b9d3ea)"/>
+              <rect x="46" y="6" width="18" height="26" fill="var(--c1, #7fa9d0)"/>
+              <rect x="66" y="6" width="18" height="26" fill="var(--c1, #1e4e79)"/>
+              <text x="15" y="38" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">0.1</text>
+              <text x="35" y="38" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">0.2</text>
+              <text x="55" y="38" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">0.3</text>
+              <text x="75" y="38" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">0.4</text>
+            </svg>
+            <p>不确定性加权</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ARROW 1 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="3" y1="12" x2="16" y2="12" stroke="var(--c1, #1e4e79)" stroke-width="2.1" stroke-linecap="round"/>
+        <polygon points="22,12 15,8 15,16" fill="var(--c1, #1e4e79)"/>
+      </svg>
+    </div>
+
+    <!-- PANEL B : 双阶段决策耦合 -->
+    <div class="panel panel-b" data-edit="card">
+      <div class="p-head">
+        <span class="p-num">2</span>
+        <span class="p-title">双阶段决策耦合</span>
+      </div>
+      <div class="p-body">
+
+        <div class="stage">
+          <div class="stage-label">预报<br/>阶段</div>
+          <svg viewBox="0 0 96 30" width="96" height="30" data-edit="illustration">
+            <line x1="4" y1="26" x2="92" y2="26" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+            <polyline points="6,22 18,18 30,20 42,12 54,15 66,9 80,11"
+                      fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.4" stroke-linecap="round" opacity="0.55"/>
+            <polyline points="6,22 18,18 30,20 42,12 54,15 66,9 80,11 90,6"
+                      fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.8" stroke-dasharray="3 2" stroke-linecap="round"/>
+            <circle cx="80" cy="11" r="2" fill="var(--c2, #0f766e)"/>
+            <circle cx="90" cy="6" r="2.4" fill="var(--c3, #b45309)"/>
+          </svg>
+        </div>
+
+        <div class="formula" data-edit="formula">
+          min <i>u</i><sub>t</sub> Σ<sub>k</sub> ( <i>θ̂</i><sub>k</sub> − <i>θ</i><sub>ref</sub> )<sup>2</sup> + <i>λ</i> ‖<i>u</i><sub>t</sub>‖<sup>2</sup>
+        </div>
+
+        <div class="stage">
+          <div class="stage-label">调度<br/>阶段</div>
+          <svg viewBox="0 0 96 30" width="96" height="30" data-edit="illustration">
+            <line x1="4" y1="26" x2="92" y2="26" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+            <!-- valve / node graph -->
+            <line x1="14" y1="18" x2="44" y2="10" stroke="var(--c2, #0f766e)" stroke-width="1.4"/>
+            <line x1="44" y1="10" x2="78" y2="16" stroke="var(--c2, #0f766e)" stroke-width="1.4"/>
+            <line x1="44" y1="10" x2="44" y2="24" stroke="var(--c2, #0f766e)" stroke-width="1.4"/>
+            <circle cx="14" cy="18" r="3.2" fill="var(--c2-tint, #d5eeea)" stroke="var(--c2, #0f766e)" stroke-width="1.4"/>
+            <circle cx="44" cy="10" r="3.6" fill="var(--c2, #0f766e)"/>
+            <circle cx="78" cy="16" r="3.2" fill="var(--c2-tint, #d5eeea)" stroke="var(--c2, #0f766e)" stroke-width="1.4"/>
+            <circle cx="44" cy="24" r="2.6" fill="var(--c3, #b45309)"/>
+          </svg>
+        </div>
+
+        <div class="chips" data-edit="badge">
+          <span class="chip">MPC滚动</span>
+          <span class="chip">阈控闭环</span>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ARROW 2 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+        <line x1="3" y1="12" x2="16" y2="12" stroke="var(--c2, #0f766e)" stroke-width="2.1" stroke-linecap="round"/>
+        <polygon points="22,12 15,8 15,16" fill="var(--c2, #0f766e)"/>
+      </svg>
+    </div>
+
+    <!-- PANEL C : 精准滴灌与响应评估 -->
+    <div class="panel panel-c" data-edit="card">
+      <div class="p-head">
+        <span class="p-num">3</span>
+        <span class="p-title">精准滴灌与响应评估</span>
+      </div>
+      <div class="p-body">
+
+        <div class="chips" data-edit="badge">
+          <span class="chip">阀门组</span>
+          <span class="chip">流量计</span>
+        </div>
+
+        <div class="grid2">
+          <!-- Bar chart: water saving -->
+          <div class="subcard">
+            <h4>节水效果</h4>
+            <svg viewBox="0 0 92 54" width="100%" height="54" data-edit="illustration">
+              <line x1="6" y1="46" x2="88" y2="46" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+              <!-- before -->
+              <rect x="14" y="12" width="16" height="34" fill="var(--c3-tint, #fbe8cf)"/>
+              <rect x="14" y="12" width="16" height="34" fill="none" stroke="var(--c3, #b45309)" stroke-width="1"/>
+              <!-- after -->
+              <rect x="42" y="26" width="16" height="20" fill="var(--c3, #b45309)"/>
+              <text x="30" y="52" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">常规</text>
+              <text x="58" y="52" font-size="6" fill="var(--ink-muted, #64748b)" text-anchor="middle">精准</text>
+              <text x="22" y="9" font-size="6" fill="var(--c3, #b45309)" text-anchor="middle">100%</text>
+              <text x="50" y="23" font-size="6" fill="var(--c3-ink, #6b3105)" text-anchor="middle">−38%</text>
+            </svg>
+          </div>
+
+          <!-- Line chart: RMSE -->
+          <div class="subcard">
+            <h4>墒情误差</h4>
+            <svg viewBox="0 0 92 54" width="100%" height="54" data-edit="illustration">
+              <line x1="6" y1="46" x2="88" y2="46" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+              <line x1="6" y1="46" x2="6" y2="6" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+              <polyline points="9,14 22,20 36,26 50,31 66,36 84,40"
+                        fill="none" stroke="var(--c3, #b45309)" stroke-width="1.8" stroke-linecap="round"/>
+              <circle cx="9" cy="14" r="2" fill="var(--c3, #b45309)"/>
+              <circle cx="36" cy="26" r="2" fill="var(--c3, #b45309)"/>
+              <circle cx="66" cy="36" r="2" fill="var(--c3, #b45309)"/>
+              <circle cx="84" cy="40" r="2" fill="var(--c3, #b45309)"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="formula" data-edit="formula">
+          RMSE ↓ 0.021 cm<sup>3</sup>/cm<sup>3</sup> &nbsp;·&nbsp; WUE ↑ 27%
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- BOTTOM FEEDBACK LOOP -->
+  <div class="loop-row">
+    <div class="loop-note">
+      <span class="dot"></span>
+      <span>土壤响应观测回传 → 在线校正反演模型</span>
+    </div>
+    <div class="loop-arrow">
+      <svg viewBox="0 0 44 20" width="44" height="20" xmlns="http://www.w3.org/2000/svg">
+        <path d="M34 4 C 22 4, 14 8, 8 15" fill="none" stroke="var(--c4, #6d28d9)" stroke-width="1.7" stroke-linecap="round"/>
+        <polygon points="2,19 11,17 8,11" fill="var(--c4, #6d28d9)"/>
+      </svg>
+    </div>
+    <div class="loop-note loop-right">
+      <span class="loop-pill" data-edit="badge">闭环校正 τ = 15 min</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

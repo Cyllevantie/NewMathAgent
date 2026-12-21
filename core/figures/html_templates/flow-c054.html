@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>双碳目标情景设计与技术路线</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 1125px;
+    height: 1119px;
+    display: grid;
+    grid-template-columns: 53px 63px 153px 34px 43px 2px 69px 20px 1px 1px 186px 1px 22px 68px 1px 22px 24px 163px 1px 24px 163px 11px;
+    grid-template-rows: 11px 95px 73px 95px 105px 95px 67px 95px 58px 95px 64px 95px 64px 95px 12px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "SimHei", "DengXian", sans-serif;
+    color: var(--ink-primary, #1e293b);
+    font-weight: 700;
+  }
+  .box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 3.5px solid var(--c2, #6C8EBF);
+    border-radius: 16px;
+    white-space: nowrap;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: 0.2px;
+  }
+  .box .slot { display: inline-block; transform: translate(var(--tx, 0px), var(--ty, 0px)); }
+  .lat { font-family: "Times New Roman", "Liberation Serif", serif; font-weight: 700; }
+  .box.red    { background: var(--c1-soft, #F8CECC); border-color: var(--c1, #B85450); color: var(--c1-ink, #7a2e2a); }
+  .box.blue   { background: var(--c2-soft, #DAE8FC); border-color: var(--c2, #6C8EBF); color: var(--c2-ink, #2f4a6b); }
+  .box.yellow { background: var(--c3-soft, #FFF2CC); border-color: var(--c3, #D6B656); color: var(--c3-ink, #6b5312); }
+  .box.purple { background: var(--c4-soft, #E1D5E7); border-color: var(--c4, #9673A6); color: var(--c4-ink, #4d3560); }
+  .annot {
+    position: absolute;
+    font-family: "SimSun", "Songti SC", serif;
+    font-size: 24.5px;
+    font-weight: 400;
+    -webkit-text-stroke: 0.7px var(--ink-primary, #1e293b);
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+    line-height: 1;
+  }
+  .wires { position: absolute; left: 0; top: 0; width: 1125px; height: 1119px; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00185" data-source-fig="fig_00185" data-width="1125" data-height="1119" data-category="flowchart">
+  <div class="box red" data-slot="s01" style="grid-area: 2 / 9 / 3 / 12; --tx:0.5px; --ty:-1.5px;" data-edit="card"><span class="slot" spellcheck="false">合理假设</span></div>
+  <div class="box blue" data-slot="s02" style="grid-area: 4 / 3 / 5 / 5; --tx:-0.5px; --ty:-1px;" data-edit="card"><span class="slot" spellcheck="false">自然情景</span></div>
+  <div class="box blue" data-slot="s03" style="grid-area: 4 / 9 / 5 / 12; --tx:0px; --ty:-1px;" data-edit="card"><span class="slot" spellcheck="false">基准情景</span></div>
+  <div class="box blue" data-slot="s04" style="grid-area: 4 / 18 / 5 / 21; --tx:0px; --ty:-2px;" data-edit="card"><span class="slot" spellcheck="false">雄心情景</span></div>
+  <div class="box yellow" data-slot="s05" style="grid-area: 6 / 6 / 7 / 15; --tx:0.5px; --ty:-0.5px; font-size:24.3px;" data-edit="card"><span class="slot" spellcheck="false">多情景下各指标建模</span></div>
+  <div class="box red" data-slot="s06" style="grid-area: 8 / 2 / 9 / 4; --tx:0.5px; --ty:0px;" data-edit="card"><span class="slot" spellcheck="false">改进的<span class="lat" style="letter-spacing:0.4px">Kaya</span>模型</span></div>
+  <div class="box yellow" data-slot="s07" style="grid-area: 8 / 7 / 9 / 16; --tx:0.5px; --ty:-0.5px; font-size:24.2px;" data-edit="card"><span class="slot" spellcheck="false">多情景碳排放量核算</span></div>
+  <div class="box purple" data-slot="s08" style="grid-area: 8 / 20 / 9 / 22; --tx:0px; --ty:-0.5px; font-size:24.2px;" data-edit="card"><span class="slot" spellcheck="false">双碳目标</span></div>
+  <div class="box yellow" data-slot="s09" style="grid-area: 10 / 11 / 11 / 13; --tx:0px; --ty:1.5px;" data-edit="card"><span class="slot" spellcheck="false"><span class="lat">STIRPAT</span>模型</span></div>
+  <div class="box red" data-slot="s10" style="grid-area: 10 / 17 / 11 / 19; --tx:0px; --ty:-0.5px; font-size:24.3px;" data-edit="card"><span class="slot" spellcheck="false">四大重点工程</span></div>
+  <div class="box yellow" data-slot="s11" style="grid-area: 12 / 8 / 13 / 14; --tx:0.5px; --ty:-0.5px;" data-edit="card"><span class="slot" spellcheck="false"><span class="lat" style="letter-spacing:0.25px">GA-MPSO</span>优化算法</span></div>
+  <div class="box purple" data-slot="s12" style="grid-area: 14 / 10 / 15 / 13; --tx:0px; --ty:-0.5px; font-size:24.35px;" data-edit="card"><span class="slot" spellcheck="false">双碳路径</span></div>
+  <div class="annot" style="left:947.3px; top:142.6px;"><span class="slot" data-slot="s13" spellcheck="false">情景设计</span></div>
+
+  <!-- SVG wire layer: dashed frame + arrows, original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1125 1119" xmlns="http://www.w3.org/2000/svg">
+        <g stroke="var(--c1, #B85450)" stroke-width="3" fill="none" stroke-linecap="butt">
+      <path d="M20 125.6 H1071.5" stroke-dasharray="24 25"/>
+      <path d="M20 312.4 H1071.5" stroke-dasharray="24 25" stroke-dashoffset="37"/>
+      <path d="M19.6 125.6 V312.4" stroke-dasharray="24 25" stroke-dashoffset="45"/>
+      <path d="M1071.4 125.6 V312.4" stroke-dasharray="24 25" stroke-dashoffset="22"/>
+    </g>
+    <g stroke="var(--c2, #6C8EBF)" stroke-width="2" fill="none" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M531.5 105 V168.0"/>
+    <polygon points="525.5,168.0 537.5,168.0 531.5,180" fill="var(--c2, #6C8EBF)" stroke="none"/>
+      <path d="M531.5 273 V367.0"/>
+    <polygon points="525.5,367.0 537.5,367.0 531.5,379" fill="var(--c2, #6C8EBF)" stroke="none"/>
+      <path d="M531.5 473 V530.0"/>
+    <polygon points="525.5,530.0 537.5,530.0 531.5,542" fill="var(--c2, #6C8EBF)" stroke="none"/>
+      <path d="M531.5 635 V682.0"/>
+    <polygon points="525.5,682.0 537.5,682.0 531.5,694" fill="var(--c2, #6C8EBF)" stroke="none"/>
+      <path d="M531.5 788 V841.0"/>
+    <polygon points="525.5,841.0 537.5,841.0 531.5,853" fill="var(--c2, #6C8EBF)" stroke="none"/>
+      <path d="M531.5 947 V1000.0"/>
+    <polygon points="525.5,1000.0 537.5,1000.0 531.5,1012" fill="var(--c2, #6C8EBF)" stroke="none"/>
+      <path d="M1019.5 340 V529.0"/>
+    <polygon points="1013.5,529.0 1025.5,529.0 1019.5,541" fill="var(--c2, #6C8EBF)" stroke="none"/>
+      <path d="M210 143 V168.0"/>
+    <polygon points="204.0,168.0 216.0,168.0 210,180" fill="var(--c2, #6C8EBF)" stroke="none"/>
+      <path d="M857.5 143 V168.0"/>
+    <polygon points="851.5,168.0 863.5,168.0 857.5,180" fill="var(--c2, #6C8EBF)" stroke="none"/>
+      <path d="M210 143 H857.5"/>
+      <path d="M532 340 H1019.5"/>
+      <path d="M268 589.5 H338.0"/>
+    <polygon points="338.0,583.0 338.0,596.0 350,589.5" fill="var(--c2, #6C8EBF)" stroke="none"/>
+      <path d="M716 589.5 H917.0"/>
+    <polygon points="917.0,583.0 917.0,596.0 929,589.5" fill="var(--c2, #6C8EBF)" stroke="none"/>
+      <path d="M739 742.5 H638.0"/>
+    <polygon points="638.0,736.0 638.0,749.0 626,742.5" fill="var(--c2, #6C8EBF)" stroke="none"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [{left: "\\(", right: "\\)", display: false}, {left: "$$", right: "$$", display: true}],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

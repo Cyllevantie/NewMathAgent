@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>传染病多尺度空间传播监测与干预评估 · 蒙特卡洛模拟流程</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  * { box-sizing: border-box; }
+  .fig {
+    width: 728px;
+    height: 390px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- Header row ---------- */
+  .head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 24px;
+    flex: 0 0 24px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+  }
+  .head-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .head-title .h-main {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .head-title .h-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .head-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 2px 7px;
+    white-space: nowrap;
+  }
+
+  /* ---------- Main body: 3 zones + arrows ---------- */
+  .body-row {
+    display: grid;
+    grid-template-columns: 180px 20px 126px 20px 114px 20px 164px;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .zone {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 5px;
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .zone-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 auto;
+  }
+  .zone-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--c1, #1e4e79);
+    letter-spacing: 0.2px;
+  }
+  .zone-tag {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    background: var(--grid-line, #e2e8f0);
+    border-radius: 2px;
+    padding: 1px 4px;
+    white-space: nowrap;
+  }
+
+  /* ---------- Sampling cards ---------- */
+  .sample-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+  .s-card {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 3px;
+    padding: 4px 6px;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .s-card .s-txt {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    line-height: 1.15;
+    min-width: 0;
+  }
+  .s-card .s-name {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .s-card .s-desc {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .s-card .s-chip {
+    margin-left: auto;
+    font-family: 'Times New Roman', Georgia, serif;
+    font-style: italic;
+    font-size: 10px;
+    color: var(--c1, #1e4e79);
+    white-space: nowrap;
+  }
+
+  /* ---------- Model zone ---------- */
+  .model-zone {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    align-items: center;
+    text-align: center;
+  }
+  .model-formula {
+    font-family: 'Times New Roman', Georgia, serif;
+    font-style: italic;
+    font-size: 11.5px;
+    color: var(--c1-ink, #122d47);
+    line-height: 1.5;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px dashed var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 5px 4px;
+    width: 100%;
+  }
+  .model-formula sub { font-style: normal; font-size: 0.72em; }
+
+  .grid-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* ---------- Summary zone ---------- */
+  .sum-zone {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c2-tint, #fde8d4);
+  }
+  .sum-zone .zone-title { color: var(--c2, #b45309); }
+  .stat-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+  .stat-item {
+    border-left: 2.5px solid var(--c2, #b45309);
+    background: var(--c2-soft, #fef6ee);
+    border-radius: 0 3px 3px 0;
+    padding: 3px 5px;
+    line-height: 1.25;
+  }
+  .stat-item .k {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    display: block;
+  }
+  .stat-item .v {
+    font-family: 'Times New Roman', Georgia, serif;
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .stat-item .v i { font-style: italic; }
+
+  /* ---------- Output zone ---------- */
+  .out-zone {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c3-tint, #d9f0e3);
+  }
+  .out-zone .zone-title { color: var(--c3, #15803d); }
+  .out-chart {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .out-cap {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    line-height: 1.25;
+  }
+
+  /* ---------- Arrow columns ---------- */
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ---------- Bottom feedback row ---------- */
+  .foot-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 24px;
+    flex: 0 0 24px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .loop-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--c4, #7c2d8a);
+    background: var(--c4-soft, #f8f0fb);
+    border: 0.9px solid var(--c4-tint, #ecd6f3);
+    border-radius: 3px;
+    padding: 2px 8px;
+    white-space: nowrap;
+  }
+  .foot-note {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .foot-note i { font-family: 'Times New Roman', Georgia, serif; font-style: italic; }
+
+  .mi { font-family: 'Times New Roman', Georgia, serif; font-style: italic; }
+  sub { font-size: 0.72em; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="head-row">
+    <div class="head-title">
+      <span class="h-main">传染病多尺度空间传播 · 蒙特卡洛模拟流程</span>
+      <span class="h-sub">监测 &amp; 干预评估</span>
+    </div>
+    <div class="head-badge" data-edit="badge">
+      <span>MC—SEIR · 多尺度</span>
+      <span>N = 10⁴</span>
+    </div>
+  </div>
+
+  <!-- ============ BODY ============ -->
+  <div class="body-row">
+
+    <!-- ZONE 1: 参数抽样 -->
+    <div class="zone" data-edit="card">
+      <div class="zone-head">
+        <span class="zone-title">随机参数抽样</span>
+        <span class="zone-tag">先验分布</span>
+      </div>
+      <div class="sample-list">
+
+        <div class="s-card">
+          <div class="s-txt">
+            <span class="s-name">传播率 β</span>
+            <span class="s-desc">空间异质 · 局部</span>
+          </div>
+          <span class="s-chip">ℓ<sub>loc</sub></span>
+          <svg viewBox="0 0 44 26" width="44" height="26" data-edit="illustration" style="flex:0 0 44px;">
+            <line x1="2" y1="23" x2="42" y2="23" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+            <path d="M 3 22 C 11 22, 13 3, 22 3 C 31 3, 33 22, 41 22" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.3"/>
+          </svg>
+        </div>
+
+        <div class="s-card">
+          <div class="s-txt">
+            <span class="s-name">潜伏期 1/σ</span>
+            <span class="s-desc">Gamma 分布</span>
+          </div>
+          <span class="s-chip">γ<sub>inc</sub></span>
+          <svg viewBox="0 0 44 26" width="44" height="26" data-edit="illustration" style="flex:0 0 44px;">
+            <line x1="2" y1="23" x2="42" y2="23" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+            <path d="M 4 22 C 10 22, 14 6, 24 7 C 31 8, 34 20, 41 22" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.3"/>
+          </svg>
+        </div>
+
+        <div class="s-card">
+          <div class="s-txt">
+            <span class="s-name">干预强度 τ</span>
+            <span class="s-desc">分段 · 区域分级</span>
+          </div>
+          <span class="s-chip">τ<sub>int</sub></span>
+          <svg viewBox="0 0 44 26" width="44" height="26" data-edit="illustration" style="flex:0 0 44px;">
+            <line x1="2" y1="23" x2="42" y2="23" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+            <rect x="5" y="14" width="3" height="9" fill="var(--c1-tint,#dbe8f4)"/>
+            <rect x="11" y="7" width="3" height="16" fill="var(--c1-tint,#dbe8f4)"/>
+            <rect x="17" y="3" width="3" height="20" fill="var(--c1,#1e4e79)"/>
+            <rect x="23" y="10" width="3" height="13" fill="var(--c1-tint,#dbe8f4)"/>
+            <rect x="29" y="17" width="3" height="6" fill="var(--c1-tint,#dbe8f4)"/>
+            <rect x="35" y="20" width="3" height="3" fill="var(--c1-tint,#dbe8f4)"/>
+          </svg>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ARROW 1 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <line x1="3" y1="12" x2="17" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M 13 7.5 L 19 12 L 13 16.5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ZONE 2: 多尺度传播模型 -->
+    <div class="zone model-zone" data-edit="card">
+      <div class="zone-head" style="width:100%;">
+        <span class="zone-title">多尺度传播模型</span>
+        <span class="zone-tag">SEIR</span>
+      </div>
+      <div class="model-formula" data-edit="formula">
+        <i>I</i><sub>t+1</sub> = <i>I</i><sub>t</sub> · exp(β<sub>loc</sub>·<i>W</i> − τ<sub>int</sub>)
+      </div>
+      <svg class="grid-svg" viewBox="0 0 130 108" data-edit="illustration">
+        <defs>
+          <linearGradient id="cellGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="var(--c1-soft,#f0f5fa)"/>
+            <stop offset="100%" stop-color="var(--c1-tint,#dbe8f4)"/>
+          </linearGradient>
+        </defs>
+        <!-- 4x3 grid -->
+        <g stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8">
+          <rect x="2"  y="2"  width="28" height="28" fill="url(#cellGrad)"/>
+          <rect x="32" y="2"  width="28" height="28" fill="var(--canvas-bg,#ffffff)"/>
+          <rect x="62" y="2"  width="28" height="28" fill="url(#cellGrad)"/>
+          <rect x="92" y="2"  width="28" height="28" fill="var(--canvas-bg,#ffffff)"/>
+
+          <rect x="2"  y="32" width="28" height="28" fill="var(--canvas-bg,#ffffff)"/>
+          <rect x="32" y="32" width="28" height="28" fill="url(#cellGrad)"/>
+          <rect x="62" y="32" width="28" height="28" fill="url(#cellGrad)"/>
+          <rect x="92" y="32" width="28" height="28" fill="url(#cellGrad)"/>
+
+          <rect x="2"  y="62" width="28" height="28" fill="url(#cellGrad)"/>
+          <rect x="32" y="62" width="28" height="28" fill="url(#cellGrad)"/>
+          <rect x="62" y="62" width="28" height="28" fill="var(--canvas-bg,#ffffff)"/>
+          <rect x="92" y="62" width="28" height="28" fill="url(#cellGrad)"/>
+
+          <rect x="2"  y="92" width="28" height="14" fill="var(--canvas-bg,#ffffff)"/>
+          <rect x="32" y="92" width="28" height="14" fill="var(--canvas-bg,#ffffff)"/>
+          <rect x="62" y="92" width="28" height="14" fill="var(--canvas-bg,#ffffff)"/>
+          <rect x="92" y="92" width="28" height="14" fill="var(--canvas-bg,#ffffff)"/>
+        </g>
+        <!-- seed nodes -->
+        <circle cx="16" cy="16" r="3.2" fill="var(--c1,#1e4e79)"/>
+        <circle cx="76" cy="46" r="2.6" fill="var(--c1,#1e4e79)" opacity="0.8"/>
+        <circle cx="46" cy="76" r="2.2" fill="var(--c2,#b45309)" opacity="0.85"/>
+        <!-- flow arrows -->
+        <path d="M 30 16 L 62 16" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" fill="none"/>
+        <path d="M 76 30 L 76 46" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" fill="none"/>
+        <path d="M 46 60 L 46 76" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" fill="none"/>
+        <path d="M 106 46 L 106 76" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" fill="none"/>
+        <!-- legend text -->
+        <text x="66" y="100" font-size="7.5" fill="var(--ink-muted,#64748b)" font-family="'Lexend','Microsoft YaHei',sans-serif" text-anchor="middle">空间网格邻接</text>
+      </svg>
+    </div>
+
+    <!-- ARROW 2 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <line x1="3" y1="12" x2="17" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M 13 7.5 L 19 12 L 13 16.5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ZONE 3: 统计汇总 -->
+    <div class="zone sum-zone" data-edit="card">
+      <div class="zone-head">
+        <span class="zone-title">统计汇总</span>
+        <span class="zone-tag">后验</span>
+      </div>
+      <div class="stat-grid">
+
+        <div class="stat-item">
+          <span class="k">累计感染均值</span>
+          <span class="v"><i>Ī</i> = 1.24×10⁴</span>
+        </div>
+
+        <div class="stat-item">
+          <span class="k">95% 置信区间</span>
+          <span class="v">[0.92, 1.58]×10⁴</span>
+        </div>
+
+        <div class="stat-item">
+          <span class="k">干预效应量</span>
+          <span class="v"><i>Δ</i>R<sub>t</sub> = −0.37</span>
+        </div>
+
+        <div class="stat-item">
+          <span class="k">空间聚集度</span>
+          <span class="v"><i>G</i> = 0.61</span>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ARROW 3 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <line x1="3" y1="12" x2="17" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M 13 7.5 L 19 12 L 13 16.5" fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ZONE 4: 分布输出 -->
+    <div class="zone out-zone" data-edit="card">
+      <div class="zone-head">
+        <span class="zone-title">输出分布与收敛</span>
+        <span class="zone-tag">诊断</span>
+      </div>
+
+      <!-- Histogram -->
+      <svg class="out-chart" viewBox="0 0 150 64" data-edit="illustration">
+        <g fill="var(--c3-tint,#d9f0e3)">
+          <rect x="6"   y="52" width="6" height="6"/>
+          <rect x="15"  y="49" width="6" height="9"/>
+          <rect x="24"  y="44" width="6" height="14"/>
+          <rect x="33"  y="36" width="6" height="22"/>
+          <rect x="42"  y="29" width="6" height="29"/>
+          <rect x="51"  y="24" width="6" height="34"/>
+          <rect x="60"  y="21" width="6" height="37"/>
+          <rect x="69"  y="20" width="6" height="38"/>
+          <rect x="78"  y="24" width="6" height="34"/>
+          <rect x="87"  y="29" width="6" height="29"/>
+          <rect x="96"  y="36" width="6" height="22"/>
+          <rect x="105" y="44" width="6" height="14"/>
+          <rect x="114" y="49" width="6" height="9"/>
+          <rect x="123" y="52" width="6" height="6"/>
+          <rect x="132" y="54" width="6" height="4"/>
+        </g>
+        <!-- mean line -->
+        <line x1="72" y1="6" x2="72" y2="58" stroke="var(--c3,#15803d)" stroke-width="1.4"/>
+        <!-- CI lines -->
+        <line x1="33" y1="10" x2="33" y2="58" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" stroke-dasharray="3,2"/>
+        <line x1="114" y1="10" x2="114" y2="58" stroke="var(--wire-stroke,#475569)" stroke-width="0.9" stroke-dasharray="3,2"/>
+        <line x1="5" y1="58" x2="142" y2="58" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+      </svg>
+      <div class="out-cap">累计感染 <i>Ī</i> 分布 · 95% CI</div>
+
+      <!-- Convergence mini curve -->
+      <svg class="out-chart" viewBox="0 0 150 40" data-edit="illustration" style="margin-top:2px;">
+        <line x1="5" y1="34" x2="142" y2="34" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+        <path d="M 8 8 L 18 26 L 32 5 L 46 24 L 60 13 L 74 21 L 88 12 L 102 18 L 116 14 L 130 16 L 142 15"
+              fill="none" stroke="var(--c3,#15803d)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="out-cap">样本均值随 <i>k</i> 收敛</div>
+    </div>
+
+  </div>
+
+  <!-- ============ FOOTER FEEDBACK ROW ============ -->
+  <div class="foot-row">
+    <div class="loop-chip" data-edit="badge">
+      <svg viewBox="0 0 16 16" width="12" height="12">
+        <path d="M 3 8 A 5 5 0 1 1 8 13" fill="none" stroke="var(--c4,#7c2d8a)" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M 8 13 L 5.5 10.8 M 8 13 L 7.8 10" fill="none" stroke="var(--c4,#7c2d8a)" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>
+      <span>重复 <i>N</i> = 10⁴ 次抽样循环</span>
+    </div>
+    <div class="foot-note">
+      每轮重新采样参数 → 传播模型演化 → 统计量累积；直至收敛 <i>k</i> 达到阈值后输出后验区间
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

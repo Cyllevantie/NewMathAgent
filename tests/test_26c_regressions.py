@@ -185,7 +185,8 @@ def test_repairs_continue_past_third_round_until_review_passes(ws, partial):
                                 gate_runner=_pass_gate).run_unit("U2", confirm_mode="auto")
     assert result.status == "passed", result.message
     assert result.repair_rounds == 4
-    assert calls == {"primary": 5, TASK: 5, PROOF: 5, SYMBOLS: 5}
+    # P1-38: single-track non-outage Model request failed retries once even when another track failed.
+    assert calls == {"primary": 5, TASK: 5, PROOF: 6 if partial else 5, SYMBOLS: 5}
 
 
 def test_windows_checkpoint_directory_rename_denied_and_index_publish_failure(ws, monkeypatch):

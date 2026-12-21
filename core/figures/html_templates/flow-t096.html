@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .fig {
+    width: 720px;
+    height: 365px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig * { box-sizing: border-box; }
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 20px;
+    flex: 0 0 auto;
+  }
+  .head .ttl {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--c1-ink, #122d47);
+  }
+  .head .sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .main {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 214px 26px 242px 26px 178px;
+    gap: 0;
+    min-height: 0;
+  }
+  .panel {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    min-height: 0;
+  }
+  .panel.plain { background: var(--canvas-bg, #ffffff); }
+  .ptitle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-bottom: 3px;
+  }
+  .ptitle .tag {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 8px;
+    padding: 0 5px;
+    line-height: 14px;
+  }
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .note {
+    font-size: 10px;
+    line-height: 1.35;
+    color: var(--ink-muted, #64748b);
+  }
+  .chip {
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 4px;
+    padding: 1px 5px;
+    display: inline-block;
+    line-height: 14px;
+  }
+  .chip.c2 { color: var(--c2, #7a2e12); background: var(--c2-tint, #fbe3d6); }
+  .chip.c3 { color: var(--c3-ink, #155e4a); background: var(--c3-tint, #d6f0e8); }
+  .foot {
+    flex: 0 0 auto;
+    height: 24px;
+    display: grid;
+    grid-template-columns: 1fr 26px 1fr;
+    align-items: center;
+    gap: 0;
+  }
+  .loopbox {
+    height: 24px;
+    border: 0.9px dashed var(--c1, #1e4e79);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+  .loopbox .lab { color: var(--ink-muted, #64748b); }
+  .mtable {
+    display: grid;
+    grid-template-columns: 1fr 46px 46px 52px;
+    font-size: 10px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .mtable .h {
+    font-weight: 700;
+    color: var(--ink-muted, #64748b);
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding: 2px 0;
+    font-size: 9.5px;
+  }
+  .mtable .c { padding: 2.5px 0; border-bottom: 0.9px dashed var(--grid-line, #e2e8f0); }
+  .mtable .c.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .mtable .hi { color: var(--c1, #1e4e79); font-weight: 700; }
+  .mtable .r2 { color: var(--ink-muted, #64748b); }
+  .kpi-row { display: flex; gap: 4px; }
+  .kpi {
+    flex: 1;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 2px 4px;
+    text-align: center;
+  }
+  .kpi b { display: block; font-size: 12px; color: var(--c1, #1e4e79); font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: 9px; color: var(--ink-muted, #64748b); }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== HEADER ===== -->
+  <div class="head">
+    <div class="ttl" data-edit="card">柔性制造车间多AGV无冲突实时派单 · 分类模型评价</div>
+    <div class="sub" data-edit="badge">混淆矩阵 · ROC · 指标对照（示意数据）</div>
+  </div>
+
+  <!-- ===== MAIN BODY ===== -->
+  <div class="main">
+
+    <!-- ---------- (a) 混淆矩阵 ---------- -->
+    <div class="panel" data-edit="card">
+      <div class="ptitle">
+        <span>(a) 四类派单混淆矩阵</span>
+        <span class="tag" data-edit="badge">行归一化</span>
+      </div>
+
+      <!-- 矩阵内嵌 SVG -->
+      <svg data-edit="illustration" viewBox="0 0 198 132" width="198" height="132" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <style>
+            .hx { font-size: 8.6px; fill: var(--ink-muted, #64748b); text-anchor: middle; }
+            .cx { font-size: 8.2px; fill: var(--ink-primary, #1e293b); text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+            .cxh { font-size: 8.2px; fill: var(--canvas-bg, #ffffff); text-anchor: middle; dominant-baseline: central; font-weight: 700; font-variant-numeric: tabular-nums; }
+          </style>
+        </defs>
+
+        <!-- 顶轴标题 -->
+        <text x="106" y="11" class="hx">预测派单类别</text>
+        <!-- 列名 -->
+        <text x="41" y="25" class="hx">直通</text>
+        <text x="84" y="25" class="hx">优先</text>
+        <text x="127" y="25" class="hx">绕行</text>
+        <text x="170" y="25" class="hx">重排</text>
+
+        <!-- 左侧行标题 -->
+        <text x="9" y="46" class="hx">真</text>
+        <text x="9" y="60" class="hx">实</text>
+        <text x="9" y="74" class="hx">类</text>
+        <text x="9" y="88" class="hx">别</text>
+
+        <!-- 行名 -->
+        <text x="27" y="46.5" class="hx" style="font-size:8.4px">直通</text>
+        <text x="27" y="69.5" class="hx" style="font-size:8.4px">优先</text>
+        <text x="27" y="92.5" class="hx" style="font-size:8.4px">绕行</text>
+        <text x="27" y="115.5" class="hx" style="font-size:8.4px">重排</text>
+
+        <!-- 4x4 网格底 -->
+        <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9" fill="var(--canvas-bg, #ffffff)">
+          <rect x="20" y="33" width="43" height="23"/><rect x="63" y="33" width="43" height="23"/><rect x="106" y="33" width="43" height="23"/><rect x="149" y="33" width="43" height="23"/>
+          <rect x="20" y="56" width="43" height="23"/><rect x="63" y="56" width="43" height="23"/><rect x="106" y="56" width="43" height="23"/><rect x="149" y="56" width="43" height="23"/>
+          <rect x="20" y="79" width="43" height="23"/><rect x="63" y="79" width="43" height="23"/><rect x="106" y="79" width="43" height="23"/><rect x="149" y="79" width="43" height="23"/>
+          <rect x="20" y="102" width="43" height="23"/><rect x="63" y="102" width="43" height="23"/><rect x="106" y="102" width="43" height="23"/><rect x="149" y="102" width="43" height="23"/>
+        </g>
+
+        <!-- 对角线高亮 -->
+        <g fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6">
+          <rect x="20" y="33" width="43" height="23"/>
+          <rect x="63" y="56" width="43" height="23"/>
+          <rect x="106" y="79" width="43" height="23"/>
+          <rect x="149" y="102" width="43" height="23"/>
+        </g>
+        <g fill="var(--c1, #1e4e79)" opacity="0.14">
+          <rect x="20" y="33" width="43" height="23"/>
+          <rect x="63" y="56" width="43" height="23"/>
+          <rect x="106" y="79" width="43" height="23"/>
+          <rect x="149" y="102" width="43" height="23"/>
+        </g>
+
+        <!-- 数值：行1 -->
+        <text x="41.5" y="45" class="cx" fill="var(--c1-ink,#122d47)" style="font-weight:700">0.94</text>
+        <text x="84.5" y="45" class="cx">0.04</text>
+        <text x="127.5" y="45" class="cx">0.01</text>
+        <text x="170.5" y="45" class="cx">0.01</text>
+        <!-- 行2 -->
+        <text x="41.5" y="68" class="cx">0.07</text>
+        <text x="84.5" y="68" class="cx" fill="var(--c1-ink,#122d47)" style="font-weight:700">0.85</text>
+        <text x="127.5" y="68" class="cx">0.06</text>
+        <text x="170.5" y="68" class="cx">0.02</text>
+        <!-- 行3 -->
+        <text x="41.5" y="91" class="cx">0.03</text>
+        <text x="84.5" y="91" class="cx">0.09</text>
+        <text x="127.5" y="91" class="cx" fill="var(--c1-ink,#122d47)" style="font-weight:700">0.81</text>
+        <text x="170.5" y="91" class="cx">0.07</text>
+        <!-- 行4 -->
+        <text x="41.5" y="114" class="cx">0.02</text>
+        <text x="84.5" y="114" class="cx">0.05</text>
+        <text x="127.5" y="114" class="cx">0.13</text>
+        <text x="170.5" y="114" class="cx" fill="var(--c1-ink,#122d47)" style="font-weight:700">0.80</text>
+
+        <!-- 右侧宏平均小注 -->
+        <text x="196" y="131" class="hx" style="text-anchor:end;font-size:7.6px">粗框＝判对，行和＝1</text>
+      </svg>
+
+      <div class="note" data-edit="card">按真实派单意图归一化；对角项<span class="chip">0.94</span><span class="chip">0.85</span><span class="chip">0.81</span><span class="chip">0.80</span>为命中率。</div>
+    </div>
+
+    <!-- 箭头 -->
+    <div class="arrow-col">
+      <svg width="22" height="22" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+        <line x1="2" y1="12" x2="16" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
+        <polygon points="16,8.2 23,12 16,15.8" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- (b) ROC 曲线 ---------- -->
+    <div class="panel plain" data-edit="card">
+      <div class="ptitle">
+        <span>(b) 逐类一对多 ROC · 宏平均</span>
+        <span class="tag" data-edit="badge">TPR / FPR</span>
+      </div>
+
+      <svg data-edit="illustration" viewBox="0 0 226 158" width="226" height="158" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <style>
+            .ax { font-size: 8.4px; fill: var(--ink-muted, #64748b); }
+            .tk { font-size: 7.6px; fill: var(--ink-muted, #64748b); text-anchor: middle; font-variant-numeric: tabular-nums; }
+            .tky { font-size: 7.6px; fill: var(--ink-muted, #64748b); text-anchor: end; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+            .lg { font-size: 8.6px; fill: var(--ink-primary, #1e293b); dominant-baseline: central; }
+          </style>
+        </defs>
+
+        <!-- 网格 -->
+        <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8">
+          <line x1="34" y1="22" x2="34" y2="118"/>
+          <line x1="34" y1="118" x2="196" y2="118"/>
+          <line x1="34" y1="94" x2="196" y2="94"/>
+          <line x1="34" y1="70" x2="196" y2="70"/>
+          <line x1="34" y1="46" x2="196" y2="46"/>
+          <line x1="74.5" y1="22" x2="74.5" y2="118"/>
+          <line x1="115" y1="22" x2="115" y2="118"/>
+          <line x1="155.5" y1="22" x2="155.5" y2="118"/>
+        </g>
+
+        <!-- 坐标轴 -->
+        <line x1="34" y1="118" x2="34" y2="18" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+        <polygon points="31.6,20 34,14 36.4,20" fill="var(--wire-stroke, #475569)"/>
+        <line x1="34" y1="118" x2="200" y2="118" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+        <polygon points="198,115.6 204,118 198,120.4" fill="var(--wire-stroke, #475569)"/>
+
+        <!-- 随机基线 -->
+        <line x1="34" y1="118" x2="196" y2="28" stroke="var(--ink-muted, #64748b)" stroke-width="0.9" stroke-dasharray="2,3"/>
+
+        <!-- 对照模型（虚线） -->
+        <path d="M34,118 C40,86 52,62 76,50 C100,38 140,32 196,28"
+              fill="none" stroke="var(--c2, #c2622a)" stroke-width="1.4" stroke-dasharray="5,3"/>
+
+        <!-- 本文模型（实线，主色） -->
+        <path d="M34,118 C35,78 40,46 58,34 C78,22 118,21 152,25 C170,27 186,27.6 196,28"
+              fill="none" stroke="var(--c1, #1e4e79)" stroke-width="2.6" stroke-linecap="round"/>
+
+        <!-- 工作点标记 -->
+        <circle cx="52" cy="40" r="3.2" fill="var(--c1, #1e4e79)"/>
+        <circle cx="52" cy="40" r="5.6" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.8" opacity="0.5"/>
+        <text x="60" y="38" class="ax" style="font-size:7.4px;fill:var(--c1-ink,#122d47)">操作点</text>
+
+        <!-- 轴标签 -->
+        <text x="42" y="16.5" class="ax" style="font-size:8px">真正率 TPR</text>
+        <text x="117" y="133" class="ax" style="text-anchor:middle;font-size:8px">假正率 FPR</text>
+
+        <!-- 刻度 -->
+        <text x="34" y="128" class="tk">0</text>
+        <text x="74.5" y="128" class="tk">0.25</text>
+        <text x="115" y="128" class="tk">0.5</text>
+        <text x="155.5" y="128" class="tk">0.75</text>
+        <text x="196" y="128" class="tk">1.0</text>
+        <text x="30" y="118" class="tky">0</text>
+        <text x="30" y="94" class="tky">0.25</text>
+        <text x="30" y="70" class="tky">0.5</text>
+        <text x="30" y="46" class="tky">0.75</text>
+        <text x="30" y="22" class="tky">1.0</text>
+
+        <!-- 图例 -->
+        <g>
+          <line x1="140" y1="62" x2="156" y2="62" stroke="var(--c1, #1e4e79)" stroke-width="2.6" stroke-linecap="round"/>
+          <text x="160" y="62" class="lg" style="font-size:8.2px">本文</text>
+
+          <line x1="140" y1="76" x2="156" y2="76" stroke="var(--c2, #c2622a)" stroke-width="1.4" stroke-dasharray="5,3"/>
+          <text x="160" y="76" class="lg" style="font-size:8.2px">基线</text>
+
+          <line x1="140" y1="90" x2="156" y2="90" stroke="var(--ink-muted, #64748b)" stroke-width="0.9" stroke-dasharray="2,3"/>
+          <text x="160" y="90" class="lg" style="font-size:8.2px">随机</text>
+        </g>
+
+        <!-- 公式芯片 -->
+        <text x="34" y="152" class="ax" style="font-size:8.2px;fill:var(--c1-ink,#122d47)">
+          <tspan font-style="italic">AUC</tspan><tspan>=∫</tspan><tspan font-style="italic">TPR</tspan><tspan> d(</tspan><tspan font-style="italic">FPR</tspan><tspan>)</tspan>
+        </text>
+        <text x="196" y="152" class="ax" style="font-size:8px;text-anchor:end">四类宏平均</text>
+      </svg>
+
+      <div class="note" data-edit="card">一对多展开后按类取宏平均；操作点取 <i>FPR</i>≈0.11 处。</div>
+    </div>
+
+    <!-- 箭头 -->
+    <div class="arrow-col">
+      <svg width="22" height="22" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+        <line x1="2" y1="12" x2="16" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
+        <polygon points="16,8.2 23,12 16,15.8" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- (c) 指标对照 ---------- -->
+    <div class="panel" data-edit="card">
+      <div class="ptitle">
+        <span>(c) 模型指标对照</span>
+        <span class="tag" data-edit="badge">F1 · AUC</span>
+      </div>
+
+      <!-- F1 迷你柱 -->
+      <svg data-edit="illustration" viewBox="0 0 160 62" width="160" height="62" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <style>
+            .bl { font-size: 7.8px; fill: var(--ink-muted, #64748b); text-anchor: middle; }
+            .bv { font-size: 8.2px; fill: var(--ink-primary, #1e293b); text-anchor: middle; font-variant-numeric: tabular-nums; }
+          </style>
+        </defs>
+        <line x1="6" y1="46" x2="154" y2="46" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+        <line x1="6" y1="32" x2="154" y2="32" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6" stroke-dasharray="2,3"/>
+        <line x1="6" y1="18" x2="154" y2="18" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6" stroke-dasharray="2,3"/>
+
+        <rect x="16" y="27" width="26" height="19" fill="var(--c3-tint, #d6f0e8)" stroke="var(--c3, #1f7f66)" stroke-width="0.7"/>
+        <rect x="67" y="21" width="26" height="25" fill="var(--c2-tint, #fbe3d6)" stroke="var(--c2, #c2622a)" stroke-width="0.7"/>
+        <rect x="118" y="12" width="26" height="34" fill="var(--c1, #1e4e79)"/>
+
+        <text x="29" y="23" class="bv">0.74</text>
+        <text x="80" y="17" class="bv">0.82</text>
+        <text x="131" y="9" class="bv" style="fill:var(--c1-ink,#122d47);font-weight:700">0.91</text>
+
+        <text x="29" y="56" class="bl">逻辑</text>
+        <text x="80" y="56" class="bl">森林</text>
+        <text x="131" y="56" class="bl">本文</text>
+      </svg>
+
+      <!-- 指标表 -->
+      <div class="mtable" data-edit="card">
+        <div class="h">模型</div><div class="h" style="text-align:right">精确</div><div class="h" style="text-align:right">召回</div><div class="h" style="text-align:right">AUC</div>
+
+        <div class="c r2">逻辑回归</div><div class="c num r2">0.75</div><div class="c num r2">0.72</div><div class="c num r2">0.81</div>
+        <div class="c r2">随机森林</div><div class="c num r2">0.83</div><div class="c num r2">0.81</div><div class="c num r2">0.87</div>
+        <div class="c hi">本文模型</div><div class="c num hi">0.92</div><div class="c num hi">0.90</div><div class="c num hi">0.95</div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi"><b>0.91</b><span>宏 F1</span></div>
+        <div class="kpi"><b>+8.4</b><span>F1 增益%</span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===== FOOTER 反馈回路 ===== -->
+  <div class="foot">
+    <div class="loopbox" data-edit="card">
+      <span>误派单样本回流</span>
+      <span class="lab">→</span>
+      <span>特征重标定</span>
+    </div>
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+        <path d="M4 16 C4 8, 10 5, 16 5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+        <polygon points="15,2.4 20,4.6 15,7" fill="var(--c1, #1e4e79)"/>
+      </svg>
+    </div>
+    <div class="loopbox" data-edit="card" style="border-color:var(--c3,#1f7f66);background:var(--c3-tint,#d6f0e8);color:var(--c3-ink, #155e4a)">
+      <span class="lab" style="color:var(--c3-ink, #155e4a)">置信阈值</span>
+      <span>↻</span>
+      <span>在线自适应</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多级韧性供应链中断恢复与应急补货 · 政策利益相关者关系图</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+  }
+  .fig {
+    width: 720px;
+    height: 373px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  /* ---------- header ---------- */
+  .hdr {
+    display: flex; align-items: baseline; gap: 8px;
+    flex: 0 0 auto;
+  }
+  .hdr .tag {
+    font-size: 10.5px; letter-spacing: .5px;
+    color: var(--canvas-bg, #ffffff);
+    background: var(--c1, #1e4e79);
+    padding: 1px 6px; border-radius: 3px;
+    line-height: 1.5;
+  }
+  .hdr h1 {
+    margin: 0; font-size: 13px; font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .2px;
+  }
+  .hdr .sub {
+    margin-left: auto;
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  /* ---------- main body ---------- */
+  .body-row {
+    display: flex;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .panel {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .panel.net { flex: 0 0 406px; }
+  .panel.mat { flex: 1 1 auto; }
+  .panel-head {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .panel-head .idx {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 15px; height: 15px; border-radius: 3px;
+    font-size: 10px; font-weight: 700;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    border: 0.9px solid var(--c1, #1e4e79);
+  }
+  .panel-head.style2 .idx {
+    background: var(--c2-tint, #f6e8dc);
+    color: var(--c2-ink, #6b3410);
+    border-color: var(--c2, #b5651d);
+  }
+  .panel-head .note {
+    margin-left: auto;
+    font-weight: 400; font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* ---------- stakeholder network ---------- */
+  .net-wrap {
+    flex: 1 1 auto; min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 22px 1fr;
+    grid-template-rows: auto 1fr auto;
+    gap: 4px 4px;
+    align-items: center;
+  }
+  .node {
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 5px;
+    padding: 5px 7px;
+    background: var(--c1-soft, #f0f5fa);
+    display: flex; flex-direction: column; gap: 2px;
+    min-width: 0;
+  }
+  .node .nm {
+    font-size: 11.5px; font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+  }
+  .node .rl {
+    font-size: 10px; color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .node.core {
+    border-width: 1.8px;
+    background: var(--c1-tint, #dbe8f4);
+  }
+  .node.alt {
+    border-color: var(--c2, #b5651d);
+    background: var(--c2-tint, #f6e8dc);
+  }
+  .node.alt .nm { color: var(--c2-ink, #6b3410); }
+  .node.alt .rl { color: var(--c2-ink, #6b3410); opacity: .72; }
+  .node.third {
+    border-color: var(--c3, #2f6f5e);
+    background: var(--c3-tint, #dcf0e9);
+  }
+  .node.third .nm { color: var(--c3-ink, #0f3a2e); }
+  .node.third .rl { color: var(--c3-ink, #0f3a2e); opacity: .72; }
+
+  .arrow-col {
+    display: flex; align-items: center; justify-content: center;
+    height: 100%;
+  }
+  .arrow-col svg { display: block; width: 18px; height: 18px; }
+  .vstack {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 2px;
+  }
+  .vstack svg { display: block; width: 14px; height: 14px; }
+  .sign {
+    font-size: 10.5px; font-weight: 700;
+    color: var(--c4, #8a4b9c);
+    line-height: 1;
+  }
+  .sign.m { color: var(--c2, #b5651d); }
+
+  .net-foot {
+    display: flex; gap: 5px; flex: 0 0 auto;
+    flex-wrap: wrap;
+  }
+  .chip {
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    border: 0.9px dashed var(--wire-stroke, #475569);
+    color: var(--ink-muted, #64748b);
+    background: var(--canvas-bg, #ffffff);
+  }
+  .chip b { color: var(--ink-primary, #1e293b); font-weight: 700; }
+
+  /* ---------- matrix ---------- */
+  .mat-svg { flex: 1 1 auto; min-height: 0; display: block; }
+
+  /* ---------- footer ---------- */
+  .foot-row {
+    height: 24px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .foot-row .loop {
+    font-size: 10px; color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .foot-row .loop b {
+    color: var(--c1, #1e4e79); font-weight: 700;
+  }
+  .foot-row .formula {
+    margin-left: auto;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+  .foot-row .formula sub { font-style: normal; font-size: 8.5px; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============== HEADER ============== -->
+  <div class="hdr">
+    <span class="tag" data-edit="badge">FIG · 03</span>
+    <h1 data-edit="card">多级韧性供应链中断恢复与应急补货 · 政策利益相关者关系图</h1>
+    <span class="sub">policy-actor mapping</span>
+  </div>
+
+  <!-- ============== MAIN BODY ============== -->
+  <div class="body-row">
+
+    <!-- ---------- PANEL A : stakeholder network ---------- -->
+    <div class="panel net">
+      <div class="panel-head">
+        <span class="idx">a</span>
+        <span>主体—影响传导网络</span>
+        <span class="note">实线＝直接作用 · 虚线＝回馈</span>
+      </div>
+
+      <div class="net-wrap">
+
+        <!-- top row -->
+        <div class="node alt" data-edit="card">
+          <span class="nm">应急物资储备局</span>
+          <span class="rl">配额释放 · 触发应急</span>
+        </div>
+
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" data-edit="illustration">
+            <path d="M3 21 C 7 13, 13 11, 20 6" fill="none"
+                  stroke="var(--wire-stroke, #475569)" stroke-width="1.2"
+                  stroke-dasharray="3 2.5"/>
+            <path d="M20 6 l-4.6 .9 M20 6 l-.7 4.6" fill="none"
+                  stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
+          </svg>
+        </div>
+
+        <div class="node" data-edit="card">
+          <span class="nm">头部制造企业</span>
+          <span class="rl">产能弹性 · 断点识别</span>
+        </div>
+
+        <!-- middle row -->
+        <div class="node" data-edit="card">
+          <span class="nm">区域物流承运商</span>
+          <span class="rl">运力重排 · 路径切换</span>
+        </div>
+
+        <div class="vstack">
+          <span class="sign">+</span>
+          <svg viewBox="0 0 24 24" data-edit="illustration">
+            <line x1="2" y1="12" x2="18" y2="12"
+                  stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
+            <path d="M18 12 l-4.4 -2.6 M18 12 l-4.4 2.6" fill="none"
+                  stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
+          </svg>
+          <span class="sign m">−</span>
+        </div>
+
+        <div class="node" data-edit="card">
+          <span class="nm">二级供应商群</span>
+          <span class="rl">库存缓冲 · 补货响应</span>
+        </div>
+
+        <!-- bottom row -->
+        <div class="node third" data-edit="card">
+          <span class="nm">末端零售网点</span>
+          <span class="rl">补货缺口 · 服务水平</span>
+        </div>
+
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" data-edit="illustration">
+            <path d="M21 3 C 17 11, 11 13, 4 18" fill="none"
+                  stroke="var(--wire-stroke, #475569)" stroke-width="1.2"
+                  stroke-dasharray="3 2.5"/>
+            <path d="M4 18 l4.6 -.9 M4 18 l.7 -4.6" fill="none"
+                  stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
+          </svg>
+        </div>
+
+        <div class="node core" data-edit="card">
+          <span class="nm">韧性政策工具包</span>
+          <span class="rl">补贴 · 储备 · 优先通行</span>
+        </div>
+
+      </div>
+
+      <div class="net-foot">
+        <span class="chip" data-edit="badge">节点：<b>6 类</b></span>
+        <span class="chip" data-edit="badge">传导：<b>直接 4 / 回馈 2</b></span>
+        <span class="chip" data-edit="badge">符号：<b>+/−</b> 净收益方向</span>
+      </div>
+    </div>
+
+    <!-- ---------- PANEL B : influence–interest matrix ---------- -->
+    <div class="panel mat">
+      <div class="panel-head style2">
+        <span class="idx">b</span>
+        <span>影响力—紧迫度定位</span>
+        <span class="note">示意</span>
+      </div>
+
+      <svg class="mat-svg" viewBox="0 0 268 236" preserveAspectRatio="xMidYMid meet"
+           data-edit="illustration">
+        <defs>
+          <marker id="ax" viewBox="0 0 10 10" refX="8" refY="5"
+                  markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 1.5 L8.5 5 L0 8.5 z" fill="var(--wire-stroke, #475569)"/>
+          </marker>
+        </defs>
+
+        <!-- quadrant tint -->
+        <rect x="46" y="22" width="104" height="96"
+              fill="var(--c3-soft, #f1f8f5)"/>
+        <rect x="150" y="22" width="104" height="96"
+              fill="var(--c1-soft, #f0f5fa)"/>
+        <rect x="46" y="118" width="104" height="96"
+              fill="var(--canvas-bg, #ffffff)"/>
+        <rect x="150" y="118" width="104" height="96"
+              fill="var(--c2-soft, #fdf5ee)"/>
+
+        <!-- quadrant dividers -->
+        <line x1="150" y1="22" x2="150" y2="214"
+              stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"
+              stroke-dasharray="3 3"/>
+        <line x1="46" y1="118" x2="254" y2="118"
+              stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"
+              stroke-dasharray="3 3"/>
+
+        <!-- axes -->
+        <line x1="46" y1="214" x2="46" y2="16"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1"
+              marker-end="url(#ax)"/>
+        <line x1="46" y1="214" x2="258" y2="214"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1"
+              marker-end="url(#ax)"/>
+
+        <!-- axis labels -->
+        <text x="52" y="16" font-size="9.5" fill="var(--ink-muted, #64748b)">影响力</text>
+        <text x="196" y="228" font-size="9.5" fill="var(--ink-muted, #64748b)">紧迫度</text>
+
+        <!-- quadrant names -->
+        <text x="52" y="36" font-size="9" fill="var(--ink-muted, #64748b)">维持参与</text>
+        <text x="196" y="36" font-size="9" fill="var(--c1, #1e4e79)">关键管理</text>
+        <text x="52" y="208" font-size="9" fill="var(--ink-muted, #64748b)">持续监测</text>
+        <text x="200" y="208" font-size="9" fill="var(--c2, #b5651d)">即时通告</text>
+
+        <!-- points -->
+        <!-- 储备局 : high influence, high urgency -->
+        <circle cx="232" cy="48" r="4" fill="var(--c2, #b5651d)" opacity="0.9"/>
+        <text x="182" y="44" font-size="9.5" fill="var(--ink-primary, #1e293b)">储备局</text>
+
+        <!-- 制造企业 : high influence mid urgency -->
+        <circle cx="214" cy="82" r="4" fill="var(--c1, #1e4e79)" opacity="0.9"/>
+        <text x="158" y="78" font-size="9.5" fill="var(--ink-primary, #1e293b)">制造企业</text>
+
+        <!-- 承运商 : low influence low urgency -->
+        <circle cx="82" cy="182" r="4" fill="var(--c3, #2f6f5e)" opacity="0.9"/>
+        <text x="88" y="186" font-size="9.5" fill="var(--ink-primary, #1e293b)">承运商</text>
+
+        <!-- 二级供应商 : mid influence mid urgency -->
+        <circle cx="120" cy="130" r="4" fill="var(--c1, #1e4e79)" opacity="0.75"/>
+        <text x="126" y="134" font-size="9.5" fill="var(--ink-primary, #1e293b)">二级供应商</text>
+
+        <!-- 零售网点 : high urgency low influence -->
+        <circle cx="96" cy="96" r="4" fill="var(--c3, #2f6f5e)" opacity="0.75"/>
+        <text x="102" y="100" font-size="9.5" fill="var(--ink-primary, #1e293b)">零售网点</text>
+
+        <!-- policy toolkit core point -->
+        <rect x="168" y="156" width="6" height="6"
+              fill="var(--c1, #1e4e79)"/>
+        <text x="178" y="164" font-size="9.5" font-weight="700"
+              fill="var(--c1-ink, #122d47)">政策工具包</text>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- ============== FOOTER ============== -->
+  <div class="foot-row">
+    <span class="loop" data-edit="badge">
+      回馈环路：<b>政策工具包 → 断点修复 → 补货效率提升</b></span>
+    <span class="formula" data-edit="formula">
+      <i>R</i><sub>rec</sub> = (Δt<sub>out</sub> − Δt<sub>in</sub>) / <i>Q</i><sub>gap</sub>
+    </span>
+  </div>
+
+</div>
+</body>
+</html>

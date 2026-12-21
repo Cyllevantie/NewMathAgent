@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+  }
+  .fig {
+    width: 720px; height: 311px;
+    position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- Header ---------- */
+  .head-row {
+    display: grid;
+    grid-template-columns: 178px 20px 1fr 20px 1fr 20px 92px;
+    align-items: center;
+    height: 18px;
+    column-gap: 6px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+  }
+  .hd {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.3px;
+    color: var(--ink-primary, #1e293b);
+    text-transform: none;
+  }
+  .hd.c1 { color: var(--c1, #1e4e79); }
+  .hd.c2 { color: var(--c2, #0f766e); }
+  .hd.c3 { color: var(--c3, #b45309); }
+  .hd.c4 { color: var(--ink-muted, #64748b); }
+
+  /* ---------- Body grid ---------- */
+  .body-grid {
+    display: grid;
+    grid-template-columns: 178px 20px 1fr 20px 1fr 20px 92px;
+    grid-template-rows: 1fr 1fr 1fr;
+    column-gap: 6px;
+    row-gap: 6px;
+    flex: 1;
+    position: relative;
+  }
+  .demo-lines {
+    position: absolute; left: 0; right: 0; height: 0;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    pointer-events: none;
+  }
+
+  /* ---------- Findings ---------- */
+  .find {
+    display: flex; align-items: center; gap: 7px;
+    padding: 0 2px;
+    min-width: 0;
+  }
+  .chip {
+    width: 44px; height: 46px; flex: 0 0 44px;
+    border-radius: 3px;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .find-txt { min-width: 0; }
+  .find-title {
+    font-size: 12px; font-weight: 600; line-height: 1.25;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .find-sub {
+    font-size: 10.5px; line-height: 1.35;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* ---------- Cards ---------- */
+  .card {
+    border-radius: 3px;
+    padding: 5px 8px;
+    display: flex; flex-direction: column; justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c2, #0f766e);
+    position: relative;
+  }
+  .card.accent {
+    background: var(--c3-soft, #fdf4e7);
+    border: 1.6px solid var(--c3, #b45309);
+    box-shadow: inset 2px 0 0 var(--c3, #b45309);
+  }
+  .card .ct {
+    font-size: 11.5px; font-weight: 600; line-height: 1.2;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .card .cs {
+    font-size: 10px; line-height: 1.3;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .card .formula {
+    font-family: 'Cambria', 'Times New Roman', serif;
+    font-size: 10px; font-style: italic;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 2px;
+    padding: 1px 4px;
+    display: inline-block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    align-self: flex-start;
+    max-width: 100%;
+  }
+
+  /* ---------- Arrows ---------- */
+  .arrow-col {
+    display: flex; align-items: center; justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ---------- Actors ---------- */
+  .actor {
+    display: flex; flex-direction: column; justify-content: center;
+    gap: 2px; padding: 0 2px 0 8px;
+    border-left: 2px solid var(--c4, #64748b);
+    min-width: 0;
+  }
+  .actor .an {
+    font-size: 11px; font-weight: 600; line-height: 1.2;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .actor .ap {
+    font-size: 9.5px; line-height: 1.2;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* ---------- Footer feedback ---------- */
+  .foot-row {
+    height: 24px;
+    display: grid;
+    grid-template-columns: 178px 20px 1fr 20px 1fr 20px 92px;
+    column-gap: 6px;
+    align-items: center;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .foot-note {
+    grid-column: 1 / 6;
+    font-size: 10px; line-height: 1.2;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .foot-loop {
+    grid-column: 6 / 8;
+    display: flex; align-items: center; justify-content: flex-end;
+    gap: 4px;
+    font-size: 9.5px;
+    color: var(--c3, #b45309);
+    white-space: nowrap;
+  }
+
+  /* ---------- Legend chip ---------- */
+  .scale {
+    display: flex; align-items: center; gap: 3px;
+    font-size: 8.5px; color: var(--ink-muted, #64748b);
+  }
+  .scale-bar {
+    width: 26px; height: 5px; border-radius: 1px;
+    background: var(--cmap-grad, linear-gradient(90deg, var(--c1, #1e4e79), var(--c2, #0f766e), var(--c3, #b45309), var(--c4, #64748b)));
+  }
+
+  /* semantic palette bindings */
+  .arrow-col svg path { stroke: var(--c2, #0f766e); }
+  .find .chip { border-color: var(--c1, #1e4e79); }
+  .card .ct { color: var(--c2-ink, #0b4f4a); }
+  .card.accent .ct { color: var(--c3-ink, #7a3a06); }
+  .actor { border-left-color: var(--c4, #64748b); }
+  .actor .an { color: var(--c4-ink, #475569); }
+  .foot-loop { color: var(--c3, #b45309); }
+  .hd.c4 { color: var(--c4, #64748b); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="head-row">
+    <div class="hd c1" data-edit="badge">热岛证据 · 遥感诊断</div>
+    <div></div>
+    <div class="hd c2" data-edit="badge">成因机制</div>
+    <div></div>
+    <div class="hd c3" data-edit="badge">对策与工具</div>
+    <div></div>
+    <div class="hd c4" data-edit="badge">主体 / 时序</div>
+  </div>
+
+  <!-- ================= BODY ================= -->
+  <div class="body-grid">
+    <div class="demo-lines" style="top: 36%;"></div>
+    <div class="demo-lines" style="top: 70%;"></div>
+
+    <!-- ---------- ROW 1 ---------- -->
+    <div class="find" data-edit="card">
+      <div class="chip">
+        <svg width="40" height="42" viewBox="0 0 40 42" data-edit="illustration">
+          <rect x="4" y="8" width="8" height="26" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <rect x="16" y="16" width="8" height="18" fill="var(--c1, #1e4e79)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <rect x="28" y="22" width="8" height="12" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <line x1="2" y1="34" x2="38" y2="34" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+        </svg>
+      </div>
+      <div class="find-txt">
+        <div class="find-title">中心—外围温差梯度</div>
+        <div class="find-sub">核心区 ΔT ≈ 4.8 K</div>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 24 24" data-edit="illustration">
+        <path d="M3 12 H17 M11 6.5 L17 12 L11 17.5" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="card" data-edit="card">
+      <div class="ct">地表发射率失配</div>
+      <div class="cs">亮温→地表温度误差</div>
+      <div class="formula" data-edit="formula">LST = <i>B</i>(<i>T</i><sub>s</sub>)·ε</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 24 24" data-edit="illustration">
+        <path d="M3 12 H17 M11 6.5 L17 12 L11 17.5" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="card" data-edit="card">
+      <div class="ct">分类型波段校正</div>
+      <div class="cs">建筑 / 植被 / 水体分区反演</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 24 24" data-edit="illustration">
+        <path d="M3 12 H17 M11 6.5 L17 12 L11 17.5" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="actor" data-edit="card">
+      <div class="an">遥感中心</div>
+      <div class="ap">季度</div>
+    </div>
+
+    <!-- ---------- ROW 2 ---------- -->
+    <div class="find" data-edit="card">
+      <div class="chip">
+        <svg width="40" height="42" viewBox="0 0 40 42" data-edit="illustration">
+          <path d="M3 30 L11 27 L18 20 L25 22.5 L32 11 L38 25" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="2" y1="34" x2="38" y2="34" stroke="var(--c2, #0f766e)" stroke-width="0.9"/>
+          <circle cx="32" cy="11" r="2.4" fill="var(--c1-ink, #122d47)"/>
+        </svg>
+      </div>
+      <div class="find-txt">
+        <div class="find-title">夜间热滞留显著</div>
+        <div class="find-sub">夜间 SUHI 峰值 3.2 K</div>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 24 24" data-edit="illustration">
+        <path d="M3 12 H17 M11 6.5 L17 12 L11 17.5" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="card accent" data-edit="card">
+      <div class="ct">高密建成区蓄热</div>
+      <div class="cs">混凝土热惯量与天空视域受限</div>
+      <div class="formula" data-edit="formula">SVF ↓ ⇒ <i>T</i><sub>night</sub> ↑</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 24 24" data-edit="illustration">
+        <path d="M3 12 H17 M11 6.5 L17 12 L11 17.5" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="card accent" data-edit="card">
+      <div class="ct">夜间通风廊道营建</div>
+      <div class="cs">蓝绿网络 + 冷源导向</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 24 24" data-edit="illustration">
+        <path d="M3 12 H17 M11 6.5 L17 12 L11 17.5" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="actor" data-edit="card">
+      <div class="an">规划部门</div>
+      <div class="ap">中期</div>
+    </div>
+
+    <!-- ---------- ROW 3 ---------- -->
+    <div class="find" data-edit="card">
+      <div class="chip">
+        <svg width="40" height="42" viewBox="0 0 40 42" data-edit="illustration">
+          <rect x="5" y="9" width="7" height="7" fill="var(--c1, #1e4e79)"/>
+          <rect x="13" y="9" width="7" height="7" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="21" y="9" width="7" height="7" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="29" y="9" width="7" height="7" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="5" y="17.5" width="7" height="7" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="13" y="17.5" width="7" height="7" fill="var(--c1, #1e4e79)"/>
+          <rect x="21" y="17.5" width="7" height="7" fill="var(--c1-soft, #f0f5fa)"/>
+          <rect x="29" y="17.5" width="7" height="7" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="5" y="26" width="7" height="7" fill="var(--c1-tint, #dbe8f4)"/>
+          <rect x="13" y="26" width="7" height="7" fill="var(--c1-soft, #f0f5fa)"/>
+          <rect x="21" y="26" width="7" height="7" fill="var(--c1, #1e4e79)"/>
+          <rect x="29" y="26" width="7" height="7" fill="var(--c1, #1e4e79)"/>
+        </svg>
+      </div>
+      <div class="find-txt">
+        <div class="find-title">绿地降温效力不均</div>
+        <div class="find-sub">斑块连通度 R² = 0.61</div>
+      </div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 24 24" data-edit="illustration">
+        <path d="M3 12 H17 M11 6.5 L17 12 L11 17.5" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="card" data-edit="card">
+      <div class="ct">绿地碎片化配置</div>
+      <div class="cs">单块规模不足与连通缺口</div>
+      <div class="formula" data-edit="formula">Δ<i>T</i> ∝ <i>A</i><sup>0.5</sup> · <i>C</i></div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 24 24" data-edit="illustration">
+        <path d="M3 12 H17 M11 6.5 L17 12 L11 17.5" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="card" data-edit="card">
+      <div class="ct">冷岛网络化补点</div>
+      <div class="cs">小微绿地 + 屋顶绿化协同</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="18" height="18" viewBox="0 0 24 24" data-edit="illustration">
+        <path d="M3 12 H17 M11 6.5 L17 12 L11 17.5" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="actor" data-edit="card">
+      <div class="an">园林与住建</div>
+      <div class="ap">中期</div>
+    </div>
+  </div>
+
+  <!-- ================= FOOTER ================= -->
+  <div class="foot-row">
+    <div class="foot-note" data-edit="badge">
+      证据源自第 3 章地表温度反演与多期对比 · 误差 ±0.4 K · 数值均为示意
+    </div>
+    <div class="foot-loop" data-edit="badge">
+      <svg width="26" height="16" viewBox="0 0 30 18" data-edit="illustration">
+        <path d="M27 4 H7 C3.5 4 2 6.5 2 9 C2 11.5 3.5 14 7 14 H22" fill="none" stroke="var(--c3, #b45309)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M18.5 11 L22.5 14 L18.5 17" fill="none" stroke="var(--c3, #b45309)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>复核回灌</span>
+      <span class="scale">
+        <span class="scale-bar"></span>K
+      </span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

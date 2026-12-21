@@ -41,6 +41,49 @@ UNIT_ORDER: tuple[UnitId, ...] = ("U1", "U2", "U3", "U4", "U5")
 ACTIVE_DISCUSSION_LOCK_S = 300.0
 CONTEXT_HIGH_WATER_RATIO = 0.75
 _JSON_FENCE_RE = re.compile(r"```(?:json)?\s*(\{[\s\S]*?\})\s*```", re.IGNORECASE)
+_FIGURE_PATH_STEM_RE = re.compile(r"(?:^|/)figures/([^/]+)\.(?:png|pdf|svg|jpe?g|webp|html|py)$", re.IGNORECASE)
+
+
+def _extract_region_fig_ids(regions: list[ProvenanceRegion]) -> list[str]:
+    """Extract authoritative figure IDs from user-selected regions, preserving order."""
+    fig_ids: list[str] = []
+    for rg in regions:
+        raw = str(rg.fig_id or "").strip()
+        if raw.startswith("fig:"):
+            raw = raw[4:].strip()
+        if not raw and rg.file_path:
+            norm = rg.file_path.replace("\\", "/").strip()
+            m = _FIGURE_PATH_STEM_RE.search(norm)
+            if m:
+                raw = m.group(1).strip()
+        if raw and raw not in fig_ids:
+            fig_ids.append(raw)
+    return fig_ids
+
+
+def _reconcile_region_targets(
+    explicit_fig_ids: list[str],
+    raw_nodes: list[str],
+    *,
+    raw_fig_id: str = "",
+    prefer_figure_redo: bool = False,
+) -> tuple[str, list[str]]:
+    """Enforce regions[].fig_id priority so LLM-guessed fig:* nodes never override explicit selections."""
+    cleaned_nodes = [str(n).strip() for n in raw_nodes if str(n).strip()]
+    cleaned_fig = str(raw_fig_id or "").strip()
+    if cleaned_fig.startswith("fig:"):
+        cleaned_fig = cleaned_fig[4:].strip()
+    if not explicit_fig_ids:
+        return cleaned_fig, cleaned_nodes
+
+    explicit_nodes = [f"fig:{fid}" for fid in explicit_fig_ids]
+    # Keep non-figure additive targets (e.g., an explicitly quoted section), but drop drifted fig:* guesses.
+    extra_non_fig = [n for n in cleaned_nodes if not n.startswith("fig:") and n not in explicit_nodes]
+    resolved_nodes = list(dict.fromkeys([*explicit_nodes, *extra_non_fig]))
+    if prefer_figure_redo:
+        resolved_fig = cleaned_fig if cleaned_fig in explicit_fig_ids else explicit_fig_ids[0]
+        return resolved_fig, resolved_nodes
+    return "", resolved_nodes
 
 
 class ProvenanceQuote(BaseModel):
@@ -79,6 +122,7 @@ class DiscussionRequest(BaseModel):
     """Unified front-desk user message with optional provenance and sub-agent route overrides."""
 
     message: str
+    client_msg_id: str = ""
     quotes: list[ProvenanceQuote] = Field(default_factory=list)
     regions: list[ProvenanceRegion] = Field(default_factory=list)
     stacks: list[ProvenanceStack] = Field(default_factory=list)
@@ -294,6 +338,21 @@ class DiscussionSubAgent:
     def _related_dep_slice(self, request: DiscussionRequest) -> dict[str, Any]:
         """Extract dependency nodes related to quoted files, figure regions, or stacks."""
         graph = self.dep_graph.load()
+        explicit_fig_ids = _extract_region_fig_ids(request.regions)
+        if explicit_fig_ids:
+            matched_nodes: list[str] = []
+            for fid in explicit_fig_ids:
+                found = self.dep_graph.find_figure_node(fid, graph=graph)
+                matched_nodes.append(found or f"fig:{fid}")
+            existing_nodes = [n for n in matched_nodes if n in graph.nodes]
+            dirty, locked = self.dep_graph.dirty_subgraph(existing_nodes) if existing_nodes else (matched_nodes, sorted(graph.nodes.keys()))
+            return {
+                "matched_nodes": matched_nodes,
+                "explicit_region_figures": explicit_fig_ids,
+                "downstream_dirty_nodes": dirty,
+                "locked_clean_nodes_count": len(locked),
+                "target_priority_rule": "MUST target the explicitly selected region figure(s); NEVER substitute unrelated fig:q*_main nodes.",
+            }
         if not graph.nodes:
             return {}
         referenced_paths: set[str] = set()
@@ -312,7 +371,7 @@ class DiscussionSubAgent:
                     if val:
                         referenced_paths.add(val.replace("\\", "/").removeprefix("work/"))
 
-        matched_nodes: list[str] = []
+        matched_nodes = []
         if referenced_paths:
             for nid, node in graph.nodes.items():
                 pool = [p.split("#", 1)[0] for p in node.paths] + ([node.src] if node.src else []) + [nid]
@@ -389,6 +448,8 @@ class DiscussionSubAgent:
                 '"summary": "<what changes>", "target_unit": "U1".."U5", "target_nodes": ["..."], '
                 '"execution_mode": "focus_patch"|"running_mailbox"|"abort_and_restart", '
                 '"instruction": "<concrete execution directive>", "accepted": ["..."], "rejected": ["..."]}\n'
+                "If Exact User Provenance includes figure regions[].fig_id, you MUST target fig:<fig_id> (and fig_id if applicable) "
+                "and NEVER substitute unrelated fig:q*_main nodes.\n"
                 "For pure Q&A you may either reply in plain prose or use action='discuss'."
             )
             sections.append(
@@ -443,10 +504,15 @@ class DiscussionSubAgent:
         current_unit: UnitId,
         is_running: bool,
         fallback_instruction: str,
+        regions: list[ProvenanceRegion] | None = None,
     ) -> ChangeProposal:
         raw_unit = str(envelope.get("target_unit") or current_unit).upper()
         target_unit: UnitId = raw_unit if raw_unit in UNIT_ORDER else current_unit  # type: ignore[assignment]
-        raw_nodes = [str(n).strip() for n in (envelope.get("target_nodes") or []) if str(n).strip()]
+        explicit_fig_ids = _extract_region_fig_ids(regions or [])
+        _, raw_nodes = _reconcile_region_targets(
+            explicit_fig_ids,
+            [str(n).strip() for n in (envelope.get("target_nodes") or []) if str(n).strip()],
+        )
         graph = self.dep_graph.load()
         valid_nodes = [n for n in raw_nodes if n in graph.nodes]
         affected_paths: list[str] = []
@@ -457,6 +523,9 @@ class DiscussionSubAgent:
                 affected_paths.extend(p.split("#", 1)[0] for p in node.paths)
                 if node.src:
                     affected_paths.append(node.src)
+        for rg in regions or []:
+            if rg.file_path.strip():
+                affected_paths.append(rg.file_path.replace("\\", "/").removeprefix("work/"))
         raw_mode = str(envelope.get("execution_mode") or "").strip()
         if raw_mode in ("focus_patch", "running_mailbox", "abort_and_restart"):
             exec_mode = raw_mode
@@ -469,7 +538,7 @@ class DiscussionSubAgent:
             epoch_id=epoch_id,
             summary=str(envelope.get("summary") or envelope.get("reply") or fallback_instruction)[:400],
             target_unit=target_unit,
-            target_nodes=valid_nodes or raw_nodes,
+            target_nodes=raw_nodes if explicit_fig_ids else (valid_nodes or raw_nodes),
             affected_paths=sorted(set(affected_paths)),
             execution_mode=exec_mode,  # type: ignore[arg-type]
             instruction=str(envelope.get("instruction") or fallback_instruction).strip(),
@@ -494,11 +563,25 @@ class DiscussionSubAgent:
 
         current_unit, is_running = self._current_unit_state()
         existing = self.load_epoch()
-        reused = False
+        reused = bool(existing is not None and self._is_epoch_reusable(existing, current_unit))
+        epoch_id = existing.epoch_id if (reused and existing is not None) else uuid.uuid4().hex[:10]
 
-        if existing is not None and self._is_epoch_reusable(existing, current_unit):
+        # Persist user turn immediately before potentially slow session cloning/forking
+        # so 2s workspace polling never wipes the user's bubble mid-fork.
+        user_record: dict[str, Any] = {
+            "role": "user",
+            "epoch_id": epoch_id,
+            "message": message,
+            "quotes": [q.model_dump(mode="json") for q in request.quotes],
+            "regions": [r.model_dump(mode="json") for r in request.regions],
+            "stacks": [s.model_dump(mode="json") for s in request.stacks],
+        }
+        if request.client_msg_id.strip():
+            user_record["client_msg_id"] = request.client_msg_id.strip()
+        self.store.append_chat_event(user_record)
+
+        if reused and existing is not None:
             epoch = existing
-            reused = True
             home_dir = Path(epoch.home_dir)
             resume_session_id = epoch.session_id
         else:
@@ -510,7 +593,6 @@ class DiscussionSubAgent:
                     else "stage_transition"
                 )
                 self.recycle_epoch(reason=reason)
-            epoch_id = uuid.uuid4().hex[:10]
             home_dir, resume_session_id, base_unit, base_source = self._acquire_fork_base(
                 epoch_id=epoch_id,
                 current_unit=current_unit,
@@ -553,20 +635,6 @@ class DiscussionSubAgent:
         epoch.model_id = route.provider.model_id
         epoch.effort = route.effort.effective
         self.save_epoch(epoch)
-
-        # Record user turn permanently in UI chat history before executing sub-agent.
-        self.store.append_chat_event(
-            {
-                "role": "user",
-                "epoch_id": epoch.epoch_id,
-                "message": message,
-                "quotes": [q.model_dump(mode="json") for q in request.quotes],
-                "regions": [r.model_dump(mode="json") for r in request.regions],
-                "stacks": [s.model_dump(mode="json") for s in request.stacks],
-                "model_id": route.provider.model_id,
-                "effort": route.effort.effective,
-            }
-        )
 
         if on_progress is not None:
             on_progress(
@@ -707,15 +775,31 @@ class DiscussionSubAgent:
                     current_unit=current_unit,
                     is_running=is_running,
                     fallback_instruction=message,
+                    regions=request.regions,
                 )
             elif action == "direct_local_patch":
+                explicit_fig_ids = _extract_region_fig_ids(request.regions)
+                raw_fig_id = str(envelope.get("fig_id") or "").strip()
+                raw_palette = str(envelope.get("palette") or "").strip()
+                raw_template = str(envelope.get("template_id") or "").strip()
+                prefer_redo = bool(raw_fig_id or raw_palette or raw_template)
+                resolved_fig_id, resolved_nodes = _reconcile_region_targets(
+                    explicit_fig_ids,
+                    list(envelope.get("target_nodes") or []),
+                    raw_fig_id=raw_fig_id,
+                    prefer_figure_redo=prefer_redo,
+                )
+                source_regions = [r.model_dump(mode="json") for r in request.regions]
                 direct_patch = {
-                    "target_unit": str(envelope.get("target_unit") or current_unit).upper(),
-                    "target_nodes": list(envelope.get("target_nodes") or []),
+                    "target_unit": "U4" if explicit_fig_ids else str(envelope.get("target_unit") or current_unit).upper(),
+                    "target_nodes": resolved_nodes,
                     "instruction": str(envelope.get("instruction") or message).strip(),
-                    "fig_id": str(envelope.get("fig_id") or ""),
-                    "palette": str(envelope.get("palette") or ""),
-                    "template_id": str(envelope.get("template_id") or ""),
+                    "fig_id": resolved_fig_id,
+                    "palette": raw_palette,
+                    "template_id": raw_template,
+                    "region_fig_ids": explicit_fig_ids,
+                    "source_region": source_regions[0] if source_regions else None,
+                    "source_regions": source_regions,
                 }
 
         epoch.session_id = turn.session_id or epoch.session_id

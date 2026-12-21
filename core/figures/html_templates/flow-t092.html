@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>海上风电场尾流效应耦合与机位布局优化 — 元胞自动机规则与演化</title>
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79;
+    --c1-tint:#dbe8f4;
+    --c1-soft:#f0f5fa;
+    --c1-ink:#122d47;
+    --c2:#0f766e;
+    --c2-tint:#cdeae6;
+    --c2-soft:#eff8f6;
+    --c2-ink:#0a4c46;
+    --c3:#b45309;
+    --c3-tint:#fbe6cf;
+    --c3-soft:#fdf5eb;
+    --c3-ink:#7a3606;
+    --c4:#7c3aed;
+    --c4-tint:#e9dcf9;
+    --c4-soft:#f6f0fd;
+    --c4-ink:#4c1d95;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{margin:0;padding:0;background:var(--canvas-bg,#ffffff);}
+  body{
+    display:flex;justify-content:center;align-items:center;min-height:100vh;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+    color:var(--ink-primary,#1e293b);
+  }
+  .fig{
+    width:720px;height:540px;position:relative;overflow:hidden;
+    box-sizing:border-box;background:var(--canvas-bg,#ffffff);
+    padding:12px;display:flex;flex-direction:column;gap:8px;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+    color:var(--ink-primary,#1e293b);
+  }
+
+  /* ---------- header ---------- */
+  .hdr{
+    display:flex;align-items:baseline;justify-content:space-between;
+    border-bottom:0.9px solid var(--grid-line,#e2e8f0);
+    padding-bottom:5px;flex:0 0 auto;
+  }
+  .hdr h1{
+    font-size:13px;font-weight:600;letter-spacing:.2px;
+    color:var(--ink-primary,#1e293b);
+  }
+  .hdr .sub{
+    font-size:10.5px;color:var(--ink-muted,#64748b);font-weight:400;
+  }
+
+  /* ---------- main body ---------- */
+  .body{
+    flex:1 1 auto;display:flex;flex-direction:column;gap:8px;min-height:0;
+  }
+  .row{display:flex;gap:8px;min-height:0;}
+  .row-top{flex:0 0 auto;height:186px;}
+  .row-mid{flex:0 0 auto;height:150px;}
+  .row-bot{flex:1 1 auto;min-height:0;}
+
+  /* zone panel */
+  .zone{
+    background:var(--canvas-bg,#ffffff);
+    border:0.9px solid var(--grid-line,#e2e8f0);
+    border-radius:4px;
+    padding:7px 9px;
+    display:flex;flex-direction:column;
+    min-height:0;min-width:0;
+  }
+  .zone-title{
+    font-size:11px;font-weight:600;letter-spacing:.2px;
+    color:var(--c1,#1e4e79);
+    display:flex;align-items:center;gap:5px;
+    margin-bottom:5px;flex:0 0 auto;
+  }
+  .zone-title .idx{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:14px;height:14px;border-radius:3px;
+    background:var(--c1-tint,#dbe8f4);
+    color:var(--c1-ink,#122d47);
+    font-size:9px;font-weight:700;
+  }
+  .zone-title .rule{
+    flex:1 1 auto;height:0.9px;background:var(--grid-line,#e2e8f0);
+  }
+  .zone-title .tag{
+    font-size:9.5px;font-weight:500;color:var(--ink-muted,#64748b);
+    font-family:'Lexend','Microsoft YaHei',sans-serif;
+  }
+
+  /* arrow columns */
+  .arrow-col{
+    flex:0 0 20px;display:flex;align-items:center;justify-content:center;
+  }
+  .arrow-col svg{display:block;}
+
+  /* ---------- top row ---------- */
+  .zone-a{flex:0 0 262px;}
+  .zone-b{flex:1 1 auto;}
+
+  .ca-wrap{
+    display:flex;gap:10px;align-items:flex-start;
+  }
+  .ca-grid{
+    width:96px;height:96px;flex:0 0 auto;
+  }
+  .ca-side{
+    flex:1 1 auto;font-size:10px;line-height:1.55;
+    color:var(--ink-muted,#64748b);
+  }
+  .ca-side .k{
+    color:var(--ink-primary,#1e293b);font-weight:600;
+  }
+  .chip-row{
+    display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;
+  }
+  .chip{
+    display:inline-flex;align-items:center;gap:3px;
+    font-size:9.5px;padding:1.5px 5px;border-radius:3px;
+    background:var(--c1-soft,#f0f5fa);
+    color:var(--c1-ink,#122d47);
+    border:0.7px solid var(--c1-tint,#dbe8f4);
+    white-space:nowrap;
+  }
+  .chip i{font-style:italic;}
+
+  .dot{
+    width:8px;height:8px;border-radius:2px;display:inline-block;
+  }
+  .dot-sea{background:var(--c1-tint,#dbe8f4);border:0.7px solid var(--c1,#1e4e79);}
+  .dot-wake{background:var(--c3-tint,#fbe6cf);border:0.7px solid var(--c3,#b45309);}
+  .dot-turb{background:var(--c2,#0f766e);}
+  .dot-spacing{background:var(--c4-tint,#e9dcf9);border:0.7px solid var(--c4,#7c3aed);}
+
+  /* ---------- rules panel b ---------- */
+  .rule-list{
+    display:flex;flex-direction:column;gap:6px;flex:1 1 auto;min-height:0;
+  }
+  .rule-item{
+    flex:1 1 0;min-height:0;
+    border:0.9px solid var(--grid-line,#e2e8f0);
+    border-left:2.5px solid var(--c1,#1e4e79);
+    border-radius:3px;
+    padding:5px 7px;
+    display:flex;flex-direction:column;justify-content:center;gap:2px;
+    background:var(--canvas-bg,#ffffff);
+  }
+  .rule-item.r2{border-left-color:var(--c3,#b45309);}
+  .rule-item.r3{border-left-color:var(--c2,#0f766e);}
+  .rule-item.r4{border-left-color:var(--c4,#7c3aed);}
+  .rule-head{
+    font-size:10.5px;font-weight:600;color:var(--ink-primary,#1e293b);
+    display:flex;align-items:center;gap:5px;line-height:1.2;
+  }
+  .rule-head .badge{
+    font-size:8.5px;font-weight:700;padding:1px 4px;border-radius:2px;
+    background:var(--c1-tint,#dbe8f4);color:var(--c1-ink,#122d47);
+    letter-spacing:.2px;
+  }
+  .rule-item.r2 .badge{background:var(--c3-tint,#fbe6cf);color:var(--c3-ink,#7a3606);}
+  .rule-item.r3 .badge{background:var(--c2-tint,#cdeae6);color:var(--c2-ink,#0a4c46);}
+  .rule-item.r4 .badge{background:var(--c4-tint,#e9dcf9);color:var(--c4-ink,#4c1d95);}
+  .rule-body{
+    font-size:9.8px;line-height:1.4;color:var(--ink-muted,#64748b);
+  }
+  .rule-body i{font-style:italic;color:var(--ink-primary,#1e293b);}
+  .rule-body b{color:var(--ink-primary,#1e293b);font-weight:600;}
+
+  /* ---------- middle row: coupling & optimization ---------- */
+  .zone-c{flex:1 1 0;}
+  .zone-d{flex:1 1 0;}
+
+  .formula-box{
+    background:var(--c1-soft,#f0f5fa);
+    border:0.8px dashed var(--c1-tint,#dbe8f4);
+    border-radius:3px;
+    padding:5px 7px;
+    font-size:9.8px;line-height:1.45;
+    color:var(--c1-ink,#122d47);
+    font-family:'Lexend','Times New Roman',serif;
+    margin-bottom:5px;
+    flex:0 0 auto;
+  }
+  .formula-box i{font-style:italic;}
+  .formula-box sub{font-size:8px;}
+
+  .kv-row{
+    display:flex;gap:6px;flex:1 1 auto;min-height:0;
+  }
+  .kv-box{
+    flex:1 1 0;border:0.8px solid var(--grid-line,#e2e8f0);border-radius:3px;
+    padding:4px 5px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:2px;
+    background:var(--canvas-bg,#ffffff);
+  }
+  .kv-box .k{font-size:9px;color:var(--ink-muted,#64748b);}
+  .kv-box .v{font-size:11px;font-weight:600;color:var(--c2-ink,#0a4c46);}
+  .kv-box .v.orange{color:var(--c3-ink,#7a3606);}
+  .kv-box .v.purple{color:var(--c4-ink,#4c1d95);}
+
+  /* mini bar chart */
+  .bars{
+    display:flex;align-items:flex-end;gap:5px;height:34px;
+    padding:0 2px;
+  }
+  .bar{
+    flex:1 1 0;border-radius:2px 2px 0 0;
+    background:var(--c1,#1e4e79);
+    min-height:4px;
+  }
+  .bar.wake{background:var(--c3,#b45309);}
+  .bar.opt{background:var(--c2,#0f766e);}
+  .bars-label{
+    display:flex;gap:5px;padding:0 2px;margin-top:2px;
+  }
+  .bars-label span{flex:1 1 0;text-align:center;font-size:8px;color:var(--ink-muted,#64748b);}
+
+  /* ---------- bottom row: evolution timeline ---------- */
+  .zone-e{flex:1 1 auto;display:flex;flex-direction:column;}
+  .timeline{
+    flex:1 1 auto;display:flex;gap:6px;min-height:0;
+  }
+  .step{
+    flex:1 1 0;border:0.9px solid var(--grid-line,#e2e8f0);border-radius:3px;
+    padding:5px 6px;display:flex;flex-direction:column;gap:3px;
+    min-height:0;background:var(--canvas-bg,#ffffff);
+  }
+  .step-head{
+    font-size:9px;font-weight:600;color:var(--c1,#1e4e79);
+    display:flex;align-items:center;gap:4px;
+  }
+  .step-head .n{
+    width:12px;height:12px;border-radius:50%;
+    background:var(--c1-tint,#dbe8f4);color:var(--c1-ink,#122d47);
+    display:inline-flex;align-items:center;justify-content:center;
+    font-size:7.5px;font-weight:700;
+  }
+  .step-body{
+    flex:1 1 auto;font-size:8.8px;line-height:1.35;
+    color:var(--ink-muted,#64748b);min-height:0;overflow:hidden;
+  }
+  .step-body i{font-style:italic;color:var(--ink-primary,#1e293b);}
+
+  /* feedback row */
+  .feedback-row{
+    flex:0 0 24px;display:flex;align-items:center;gap:8px;
+    padding:0 2px;
+  }
+  .feedback-row .fb-line{
+    flex:1 1 auto;height:0.9px;background:var(--grid-line,#e2e8f0);
+  }
+  .feedback-row .fb-text{
+    font-size:9.5px;color:var(--ink-muted,#64748b);
+    display:flex;align-items:center;gap:5px;
+    padding:2px 8px;border-radius:10px;
+    background:var(--c1-soft,#f0f5fa);
+    border:0.7px solid var(--c1-tint,#dbe8f4);
+    white-space:nowrap;
+  }
+  .feedback-row .fb-text i{font-style:italic;color:var(--c1-ink,#122d47);}
+
+  /* utility */
+  .mono{font-family:'Lexend','Times New Roman',serif;}
+  .ita{font-style:italic;}
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hdr">
+    <h1>海上风电场尾流效应耦合与机位布局优化 · 元胞自动机规则与演化</h1>
+    <div class="sub">Wind Farm Wake-Coupling Cellular Automaton · Layout Optimization</div>
+  </div>
+
+  <!-- ================= MAIN BODY ================= -->
+  <div class="body">
+
+    <!-- ========== ROW 1: CA space & rules ========== -->
+    <div class="row row-top">
+
+      <!-- Zone A: 网格空间与邻域 -->
+      <div class="zone zone-a">
+        <div class="zone-title">
+          <span class="idx">A</span> 网格空间与邻域 <span class="rule"></span>
+          <span class="tag">Lattice &amp; Neighborhood</span>
+        </div>
+        <div class="ca-wrap">
+          <!-- 5x5 grid illustration -->
+          <div class="ca-grid" data-edit="illustration">
+            <svg viewBox="0 0 100 100" width="96" height="96" xmlns="http://www.w3.org/2000/svg">
+              <!-- sea cells background -->
+              <rect x="0" y="0" width="100" height="100" fill="var(--c1-soft,#f0f5fa)"/>
+              <!-- wake influence cells (radius 1) -->
+              <rect x="20" y="20" width="60" height="60" fill="var(--c3-tint,#fbe6cf)" opacity="0.85"/>
+              <!-- inner neighborhood -->
+              <rect x="40" y="40" width="20" height="20" fill="var(--c3,#b45309)" opacity="0.45"/>
+              <!-- center turbine cell -->
+              <rect x="40" y="40" width="20" height="20" fill="var(--c2,#0f766e)"/>
+              <!-- turbine marker -->
+              <circle cx="50" cy="50" r="5" fill="var(--canvas-bg,#ffffff)"/>
+              <circle cx="50" cy="50" r="2.4" fill="var(--c2-ink,#0a4c46)"/>
+              <!-- grid lines -->
+              <g stroke="var(--grid-line,#e2e8f0)" stroke-width="1" fill="none">
+                <path d="M0,20 H100 M0,40 H100 M0,60 H100 M0,80 H100"/>
+                <path d="M20,0 V100 M40,0 V100 M60,0 V100 M80,0 V100"/>
+              </g>
+              <!-- outer boundary -->
+              <rect x="0.5" y="0.5" width="99" height="99" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.2" opacity="0.55"/>
+            </svg>
+          </div>
+          <div class="ca-side">
+            <div><span class="k">元胞单元</span>：海域网格 <i>L</i>×<i>L</i>，每格状态 <i>s<sub>ij</sub></i>∈{0,1,2}</div>
+            <div style="margin-top:3px;"><span class="k">邻域半径</span>：Moore 半径 1（8 邻域）捕获尾流偏转</div>
+            <div class="chip-row">
+              <span class="chip"><span class="dot dot-sea"></span>海面元胞</span>
+              <span class="chip"><span class="dot dot-wake"></span>尾流影响</span>
+              <span class="chip"><span class="dot dot-turb"></span>机组元胞</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Arrow A→B -->
+      <div class="arrow-col" data-edit="illustration">
+        <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4,12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          <path d="M13,7.5 L19,12 L13,16.5" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Zone B: 局部演化规则 -->
+      <div class="zone zone-b">
+        <div class="zone-title">
+          <span class="idx">B</span> 局部演化规则 <span class="rule"></span>
+          <span class="tag">Local Transition Rules</span>
+        </div>
+        <div class="rule-list">
+
+          <div class="rule-item r1" data-edit="card">
+            <div class="rule-head"><span class="badge">R1</span>尾流叠加 → 功率折减</div>
+            <div class="rule-body" data-edit="formula">
+              邻域内机组产生 <i>v</i><sub>wake</sub>，按 <b>Jensen 模型</b> 线性叠加：<i>P</i><sub>eff</sub> = <i>P</i><sub>0</sub>(1−<i>a</i>)<sup><i>n</i><sub>w</sub></sup>，<i>n</i><sub>w</sub> 为尾流重叠数。
+            </div>
+          </div>
+
+          <div class="rule-item r2" data-edit="card">
+            <div class="rule-head"><span class="badge">R2</span>偏航偏转 → 尾流导向</div>
+            <div class="rule-body" data-edit="formula">
+              元胞偏航角 <i>γ</i> 改变尾流中心线偏移 <i>δy</i> ∝ <i>γ</i>·<i>x</i><sub>d</sub>；邻域 <i>s</i><sub>ij</sub>=1 时触发偏转更新。
+            </div>
+          </div>
+
+          <div class="rule-item r3" data-edit="card">
+            <div class="rule-head"><span class="badge">R3</span>机位重排 → 间距约束</div>
+            <div class="rule-body" data-edit="formula">
+              相邻机组间距 <i>d</i> ≥ <i>k</i>·<i>D</i>（<i>k</i>=3~5）；违反约束的元胞以概率 <i>p</i><sub>m</sub> 迁移至低尾流区。
+            </div>
+          </div>
+
+          <div class="rule-item r4" data-edit="card">
+            <div class="rule-head"><span class="badge">R4</span>时序同步 → 状态刷新</div>
+            <div class="rule-body" data-edit="formula">
+              全场元胞同步更新 <i>s</i><sub>ij</sub>(<i>t</i>+1) = <i>F</i>(<i>s</i><sub>ij</sub>(<i>t</i>), <i>N</i><sub>ij</sub>(<i>t</i>))，单步对应 10 min 风速窗口。
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div><!-- /row-top -->
+
+    <!-- ========== ROW 2: coupling & optimization ========== -->
+    <div class="row row-mid">
+
+      <!-- Zone C: 尾流耦合建模 -->
+      <div class="zone zone-c">
+        <div class="zone-title">
+          <span class="idx">C</span> 尾流耦合建模 <span class="rule"></span>
+          <span class="tag">Wake Coupling</span>
+        </div>
+        <div class="formula-box" data-edit="formula">
+          <i>u</i>(<i>x</i>,<i>r</i>) = <i>U</i><sub>∞</sub>[1 − (1−√(1−<i>C</i><sub>T</sub>))·( <i>D</i> / (<i>D</i>+2<i>k</i><i>x</i>) )<sup>2</sup>]
+        </div>
+        <div class="kv-row">
+          <div class="kv-box">
+            <div class="k">推力系数 <i>C</i><sub>T</sub></div>
+            <div class="v">0.78</div>
+          </div>
+          <div class="kv-box">
+            <div class="k">尾流扩张 <i>k</i></div>
+            <div class="v orange">0.05</div>
+          </div>
+          <div class="kv-box">
+            <div class="k">耦合损失 <i>η</i><sub>wake</sub></div>
+            <div class="v purple">12.4%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Arrow C→D -->
+      <div class="arrow-col" data-edit="illustration">
+        <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4,12 H18" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+          <path d="M13,7.5 L19,12 L13,16.5" stroke="var(--wire-stroke,#475569)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Zone D: 机位布局优化 -->
+      <div class="zone zone-d">
+        <div class="zone-title">
+          <span class="idx">D</span> 机位布局优化 <span class="rule"></span>
+          <span class="tag">Layout Optimization</span>
+        </div>
+        <div class="kv-row" style="margin-bottom:5px;">
+          <div class="kv-box" style="flex:0 0 96px;">
+            <div class="k">目标函数</div>
+            <div class="v" style="font-size:9.5px;">max Σ<i>P</i><sub>i</sub> − λ<i>C</i></div>
+          </div>
+          <div class="kv-box" style="flex:1 1 auto;padding:3px 4px;">
+            <div class="k" style="align-self:flex-start;">机组功率对比（归一化）</div>
+            <div class="bars" data-edit="illustration">
+              <div class="bar" style="height:78%;"></div>
+              <div class="bar wake" style="height:56%;"></div>
+              <div class="bar opt" style="height:88%;"></div>
+              <div class="bar" style="height:70%;"></div>
+              <div class="bar opt" style="height:92%;"></div>
+            </div>
+            <div class="bars-label">
+              <span>初始</span><span>尾流</span><span>优化</span><span>调整</span><span>收敛</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /row-mid -->
+
+    <!-- ========== ROW 3: evolution timeline ========== -->
+    <div class="row row-bot">
+      <div class="zone zone-e">
+        <div class="zone-title">
+          <span class="idx">E</span> 元胞演化时序 <span class="rule"></span>
+          <span class="tag">Evolution Timeline</span>
+        </div>
+        <div class="timeline">
+
+          <div class="step" data-edit="card">
+            <div class="step-head"><span class="n">1</span> 初始化</div>
+            <div class="step-body">随机或规则布设初始机位 <i>s</i><sub>ij</sub>(0)，给定风玫瑰与来流方向 <i>θ</i><sub>wind</sub>。</div>
+          </div>
+
+          <div class="step" data-edit="card">
+            <div class="step-head"><span class="n">2</span> 尾流评估</div>
+            <div class="step-body">逐元胞计算 <i>u</i>(<i>x</i>,<i>r</i>)，叠加多机尾流并量化 <i>η</i><sub>wake</sub>。</div>
+          </div>
+
+          <div class="step" data-edit="card">
+            <div class="step-head"><span class="n">3</span> 规则触发</div>
+            <div class="step-body">若 <i>P</i><sub>eff</sub>/<i>P</i><sub>0</sub> &lt; 阈值，则触发 R2 偏航或 R3 迁移更新。</div>
+          </div>
+
+          <div class="step" data-edit="card">
+            <div class="step-head"><span class="n">4</span> 同步刷新</div>
+            <div class="step-body">全场同步更新 <i>s</i><sub>ij</sub>(<i>t</i>+1)，进入下一时间步。</div>
+          </div>
+
+          <div class="step" data-edit="card">
+            <div class="step-head"><span class="n">5</span> 收敛判定</div>
+            <div class="step-body">若 |Δ<i>P</i>|/<i>P</i> &lt; 10<sup>−3</sup> 且约束满足，输出最优机位布局。</div>
+          </div>
+
+        </div>
+      </div>
+    </div><!-- /row-bot -->
+
+    <!-- feedback row -->
+    <div class="feedback-row">
+      <div class="fb-line"></div>
+      <div class="fb-text" data-edit="badge">
+        <svg viewBox="0 0 24 24" width="12" height="12" xmlns="http://www.w3.org/2000/svg">
+          <path d="M19,12 A7,7 0 1 1 12,5" stroke="var(--c1,#1e4e79)" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+          <path d="M12,2 L12,8 L17,5 Z" fill="var(--c1,#1e4e79)"/>
+        </svg>
+        反馈回路：优化布局结果回写至初始元胞场，迭代 <i>t</i> → <i>t</i>+1
+      </div>
+      <div class="fb-line"></div>
+    </div>
+
+  </div><!-- /body -->
+</div>
+</body>
+</html>

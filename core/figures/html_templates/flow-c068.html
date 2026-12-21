@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ConvLSTM block 内部结构示意图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 1450px;
+    height: 411px;
+    display: grid;
+    /* 列边界：0 10 65.5 110.5 373 418 423 485 541 586 848 893 899 960 1015.5 1060.5 1323 1368 1373.5 1448 */
+    grid-template-columns: 10px 55.5px 45px 262.5px 45px 5px 62px 56px 45px 262px 45px 6px 61px 55.5px 45px 262.5px 45px 5.5px 76.5px;
+    /* 行边界：0 10 55 98 317 352 397 411 */
+    grid-template-rows: 10px 45px 43px 219px 35px 45px 14px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Times New Roman", Times, serif;
+    color: var(--c2-ink, #1D2A32);
+  }
+
+  /* ---- 三个 ConvLSTM 单元圆角大框（CSS Grid 节点） ---- */
+  .cell {
+    grid-row: 4 / 5;
+    box-sizing: border-box;
+    background: var(--c1-tint, #DFEACC);
+    border: 2.3px solid var(--c1, #A9B497);
+    border-radius: 41px;
+  }
+  .cell1 { grid-column: 2 / 7; }    /* 10..423 */
+  .cell2 { grid-column: 8 / 13; position: relative; }  /* 485..899 */
+  .cell3 { grid-column: 14 / 19; }  /* 960..1373.5 */
+
+  /* 大号 A（左/右淡化单元中央） */
+  .bigA {
+    grid-row: 4 / 5;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Times New Roman", Times, serif;
+    font-weight: 700;
+    font-size: 83px;
+    line-height: 1;
+    color: var(--c1-ink, #111210);
+    z-index: 2;
+    pointer-events: none;
+  }
+  .bigA .slot {
+    display: inline-block;
+    transform: scaleX(0.96);
+    transform-origin: center center;
+  }
+  .bigA1 { grid-column: 2 / 7; transform: translateY(-2px); }
+  .bigA3 { grid-column: 14 / 19; transform: translate(-1px, -2.5px); }
+
+  /* 中间单元内部的 4 个门控小方框 + 4 个标签（嵌套 Grid，局部坐标原点 = 内容区左上 (488,101)） */
+  .gate-layer {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    display: grid;
+    grid-template-columns: 44.7px 34px 24px 34px 24px 59px 24px 34px 130.3px;
+    grid-template-rows: 108px 24px 3px 25px 53px;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .gate-layer > * { pointer-events: auto; }
+  .gate {
+    box-sizing: border-box;
+    background: var(--c3-tint, #FFE49D);
+    border: 1.6px solid var(--c3, #FFE49D);
+    border-radius: 3px;
+    transform: translateY(1px);
+    display: flex; align-items: center; justify-content: center;
+    line-height: 1;
+    color: var(--c3-ink, #111111);
+  }
+  .gate.sigma {
+    font-family: "Times New Roman", Times, serif;
+    font-weight: 700;
+    font-style: italic;
+    font-size: 28px;
+  }
+  .gate.sigma .slot { display: inline-block; transform: translate(1.5px, -1px); }
+  .gate.tanh {
+    font-family: "Times New Roman", Times, serif;
+    font-weight: 400;
+    font-size: 22px;
+  }
+  .gate.tanh .slot { display: inline-block; transform: translateY(-1.5px); }
+  .g-s1 { grid-area: 4 / 2 / 5 / 3; }
+  .g-s2 { grid-area: 4 / 4 / 5 / 5; }
+  .g-tb { grid-area: 4 / 6 / 5 / 7; }
+  .g-s3 { grid-area: 4 / 8 / 5 / 9; }
+
+  .glabel {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    line-height: 1;
+    white-space: nowrap;
+    z-index: 2;
+  }
+  .glabel .math { display: inline-block; }
+  .gl-f { grid-area: 2 / 2 / 3 / 3; }
+  .gl-i { grid-area: 2 / 4 / 3 / 5; }
+  .gl-C { grid-area: 2 / 6 / 3 / 7; }
+  .gl-o { grid-area: 2 / 8 / 3 / 9; }
+  .glabel { font-size: 13px; }
+  .gl-f .math { transform: translate(-6px, 5px); }
+  .gl-i .math { transform: translate(-2px, 7px); }
+  .gl-C .math { transform: translate(-11px, 5px); }
+  .gl-o { font-size: 15px; }
+  .gl-o .math { transform: translate(-11px, 3.5px); }
+
+  /* tanh 椭圆内文字（中间单元） */
+  .oval-txt {
+    position: absolute;
+    left: 295px; top: 56px; width: 44px; height: 22px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Times New Roman", Times, serif;
+    font-size: 21px; line-height: 1; color: var(--c3-ink, #111111);
+    z-index: 2;
+  }
+
+  /* ---- 6 个圆形状态节点（CSS Grid 节点） ---- */
+  .circ {
+    box-sizing: border-box;
+    width: 45px; height: 45px;
+    border-radius: 50%;
+    border: 2.6px solid var(--c2, #B7DDE9);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 2;
+    color: var(--c2-ink, #1D2A32);
+  }
+  .blue   { background: var(--c2-tint, #B7DDE9); }
+  .purple { background: var(--c4, #B798D1); }
+  .h-1  { grid-area: 2 / 5 / 3 / 6; }
+  .h-t  { grid-area: 2 / 11 / 3 / 12; }
+  .h-p1 { grid-area: 2 / 17 / 3 / 18; }
+  .x-1  { grid-area: 6 / 3 / 7 / 4; }
+  .x-t  { grid-area: 6 / 9 / 7 / 10; }
+  .x-p1 { grid-area: 6 / 15 / 7 / 16; }
+  .circ .math { display: inline-block; font-size: 17px; transform: translateY(3.5px); }
+  .h-1  .math { transform: translate(-0.5px, 3.5px); }
+  .h-t  .math { transform: translate(1.5px, 3.5px); }
+  .h-p1 .math { transform: translate(-1px, 3.5px); }
+  .x-1  .math { transform: translate(1px, 3.5px); }
+  .x-t  .math { transform: translate(1.5px, 3.5px); }
+  .x-p1 .math { transform: translate(1px, 3.5px); }
+
+  /* ---- 主线上的 C / h 标签 ---- */
+  .lbl {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 19px;
+    line-height: 1;
+    white-space: nowrap;
+    z-index: 2;
+  }
+  .lbl .math { display: inline-block; }
+  .lbl-Ct1 { grid-area: 4 / 7 / 5 / 8; align-self: start; justify-self: center; padding-top: 10px; transform: translateX(9px); }
+  .lbl-Ct  { grid-area: 4 / 13 / 5 / 14; align-self: start; justify-self: center; padding-top: 11px; transform: translateX(6px); }
+  .lbl-ht1 { grid-area: 4 / 7 / 5 / 8; align-self: end; justify-self: center; padding-bottom: 40.5px; transform: translateX(10.5px); }
+  .lbl-ht  { grid-area: 4 / 13 / 5 / 14; align-self: end; justify-self: center; padding-bottom: 35px; transform: translateX(7.5px); }
+  .lbl .math { transform: translateY(1px); }
+
+  
+  .wires {
+    position: absolute; left: 0; top: 0;
+    width: 1450px; height: 411px;
+    pointer-events: none;
+    z-index: 1;
+    transform: translate(0.5px, 0.5px);
+  }
+
+  /* semantic palette bindings */
+  .cell1, .cell3 { background: var(--c1-soft, #DDE4B6); border-color: var(--c1, #A9B497); }
+.cell2 { background: var(--c2-soft, #B7DDE9); border-color: var(--c2, #B7DDE9); }
+.bigA1, .bigA3 { color: var(--c1-ink, #111210); }
+.gate { background: var(--c3-tint, #FFE49D); border-color: var(--c3, #FFE49D); color: var(--c3-ink, #111111); }
+.oval-txt { color: var(--c3-ink, #111111); }
+.circ.purple { background: var(--c4-tint, #B798D1); border-color: var(--c4, #B798D1); color: var(--c4-ink, #1D2A32); }
+.circ.blue { background: var(--c2-tint, #B7DDE9); border-color: var(--c2, #B7DDE9); color: var(--c2-ink, #1D2A32); }
+.lbl { color: var(--c5-ink, #1D2A32); }
+.glabel { color: var(--c3-ink, #111111); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00206" data-source-fig="fig_00206" data-width="1450" data-height="411" data-category="flowchart">
+
+  <!-- 三个 ConvLSTM 单元大框 -->
+  <div class="cell cell1" aria-hidden="true"></div>
+  <div class="cell cell2">
+    <div class="oval-txt" data-slot="s21"><span class="slot" spellcheck="false">tanh</span></div>
+    <div class="gate-layer">
+      <div class="gate sigma g-s1" data-slot="s13"><span class="slot" spellcheck="false">σ</span></div>
+      <div class="gate sigma g-s2" data-slot="s14"><span class="slot" spellcheck="false">σ</span></div>
+      <div class="gate tanh g-tb" data-slot="s15"><span class="slot" spellcheck="false">tanh</span></div>
+      <div class="gate sigma g-s3" data-slot="s16"><span class="slot" spellcheck="false">σ</span></div>
+      <div class="glabel gl-f" data-slot="s17"><span class="math" spellcheck="false">\(\mathrm{f}_{t}\)</span></div>
+      <div class="glabel gl-i" data-slot="s18"><span class="math" spellcheck="false">\(\mathrm{i}_{t}\)</span></div>
+      <div class="glabel gl-C" data-slot="s19"><span class="math" spellcheck="false">\(\mathrm{C}_{t}\)</span></div>
+      <div class="glabel gl-o" data-slot="s20"><span class="math" spellcheck="false">\(\mathrm{o}_{t}\)</span></div>
+    </div>
+  </div>
+  <div class="cell cell3" aria-hidden="true"></div>
+
+  <!-- 左/右淡化单元中央的 A -->
+  <div class="bigA bigA1" data-slot="s01"><span class="slot" spellcheck="false">A</span></div>
+  <div class="bigA bigA3" data-slot="s02"><span class="slot" spellcheck="false">A</span></div>
+
+  <!-- 顶部输出状态 h -->
+  <div class="circ purple h-1"  data-slot="s03"><span class="math" spellcheck="false">\(\mathrm{h}_{t\text{-}1}\)</span></div>
+  <div class="circ purple h-t"  data-slot="s04"><span class="math" spellcheck="false">\(\mathrm{h}_{t}\)</span></div>
+  <div class="circ purple h-p1" data-slot="s05"><span class="math" spellcheck="false">\(\mathrm{h}_{t\text{+}1}\)</span></div>
+  <!-- 底部输入状态 X -->
+  <div class="circ blue x-1"  data-slot="s06"><span class="math" spellcheck="false">\(\mathrm{X}_{t\text{-}1}\)</span></div>
+  <div class="circ blue x-t"  data-slot="s07"><span class="math" spellcheck="false">\(\mathrm{X}_{t}\)</span></div>
+  <div class="circ blue x-p1" data-slot="s08"><span class="math" spellcheck="false">\(\mathrm{X}_{t\text{+}1}\)</span></div>
+
+  <!-- 主线标签 -->
+  <div class="lbl lbl-Ct1" data-slot="s09"><span class="math" spellcheck="false">\(\mathrm{C}_{t\text{-}1}\)</span></div>
+  <div class="lbl lbl-Ct"  data-slot="s10"><span class="math" spellcheck="false">\(\mathrm{C}_{t}\)</span></div>
+  <div class="lbl lbl-ht1" data-slot="s11"><span class="math" spellcheck="false">\(\mathrm{h}_{t\text{-}1}\)</span></div>
+  <div class="lbl lbl-ht"  data-slot="s12"><span class="math" spellcheck="false">\(\mathrm{h}_{t}\)</span></div>
+
+  <!-- 全画布 SVG 线层 -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1450 411" xmlns="http://www.w3.org/2000/svg">
+    <g class="faded">
+    <g fill="none" stroke="var(--c1, #A9B497)" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter"><line x1="10.5" y1="146" x2="57" y2="146"/><line x1="89" y1="146" x2="186" y2="146"/><line x1="218" y1="146" x2="422.5" y2="146"/><line x1="30" y1="146" x2="30" y2="273"/><line x1="30" y1="272.5" x2="69" y2="272.5"/><line x1="62" y1="260" x2="62" y2="273"/><line x1="73.5" y1="260" x2="73.5" y2="284.5"/><line x1="80.5" y1="273" x2="123" y2="273"/><line x1="123" y1="260" x2="123" y2="273"/><line x1="132" y1="260" x2="132" y2="284.5"/><line x1="134" y1="197.5" x2="134" y2="236"/><line x1="134" y1="197.5" x2="174.5" y2="197.5"/><line x1="202.5" y1="159" x2="202.5" y2="184.5"/><line x1="202.5" y1="210.5" x2="202.5" y2="236"/><line x1="202.5" y1="260" x2="202.5" y2="284.5"/><line x1="246" y1="146" x2="246" y2="247.5"/><line x1="246" y1="247.5" x2="255.5" y2="247.5"/><line x1="272" y1="197.5" x2="272" y2="236"/><line x1="272" y1="197.5" x2="304" y2="197.5"/><line x1="272" y1="260" x2="272" y2="284.5"/><line x1="332" y1="146" x2="332" y2="157"/><line x1="332" y1="180" x2="332" y2="186"/><line x1="332" y1="210.5" x2="332" y2="284.5"/><line x1="395" y1="153" x2="395" y2="284.5"/><line x1="73.5" y1="172.5" x2="73.5" y2="236"/><line x1="12.5" y1="284.5" x2="273.5" y2="284.5"/><line x1="332" y1="284.5" x2="422.5" y2="284.5"/></g><g fill="var(--c1, #A9B497)"><polygon points="73.5,158.5 67,172.5 80,172.5"/><polygon points="188,197.5 174.5,191.0 174.5,204.0"/><polygon points="316,197.5 302.5,191.0 302.5,204.0"/></g><g fill="var(--c1-tint, #D6DABB)" stroke="var(--c1, #A9B497)" stroke-width="2.2"><circle cx="73" cy="146" r="11.8"/><circle cx="202" cy="145.7" r="11.8"/><circle cx="202" cy="197.5" r="11.8"/><circle cx="332" cy="197.5" r="11.8"/><ellipse cx="329.5" cy="168.5" rx="21" ry="11"/></g><g fill="none" stroke="var(--c1, #A9B497)" stroke-width="2.1"><line x1="65.8" y1="138.8" x2="80.2" y2="153.2"/><line x1="80.2" y1="138.8" x2="65.8" y2="153.2"/><line x1="194.8" y1="145.7" x2="209.2" y2="145.7"/><line x1="202" y1="138.5" x2="202" y2="152.9"/><line x1="194.8" y1="190.3" x2="209.2" y2="204.7"/><line x1="209.2" y1="190.3" x2="194.8" y2="204.7"/><line x1="324.8" y1="190.3" x2="339.2" y2="204.7"/><line x1="339.2" y1="190.3" x2="324.8" y2="204.7"/></g><rect x="56.5" y="236" width="34" height="24" rx="2" fill="var(--c1-tint, #DDE4B6)" stroke="var(--c1, #A9B497)" stroke-width="2.0"/><text x="75" y="256" text-anchor="middle" font-family="Times New Roman, serif" font-size="28" font-weight="700" font-style="italic" fill="var(--c1, #A9B497)">σ</text><rect x="114.5" y="236" width="34" height="24" rx="2" fill="var(--c1-tint, #DDE4B6)" stroke="var(--c1, #A9B497)" stroke-width="2.0"/><text x="133" y="256" text-anchor="middle" font-family="Times New Roman, serif" font-size="28" font-weight="700" font-style="italic" fill="var(--c1, #A9B497)">σ</text><rect x="172.5" y="236" width="59" height="24" rx="2" fill="var(--c1-tint, #DDE4B6)" stroke="var(--c1, #A9B497)" stroke-width="2.0"/><text x="202" y="253.5" text-anchor="middle" font-family="Times New Roman, serif" font-size="22" fill="var(--c1, #A9B497)">tanh</text><rect x="255.5" y="236" width="34" height="24" rx="2" fill="var(--c1-tint, #DDE4B6)" stroke="var(--c1, #A9B497)" stroke-width="2.0"/><text x="274" y="256" text-anchor="middle" font-family="Times New Roman, serif" font-size="28" font-weight="700" font-style="italic" fill="var(--c1, #A9B497)">σ</text><text x="68.5" y="223.5" text-anchor="middle" font-family="Times New Roman, serif" font-size="17" fill="var(--c1, #A9B497)">f<tspan font-size="11" dy="4">t</tspan></text><text x="130" y="223.5" text-anchor="middle" font-family="Times New Roman, serif" font-size="17" fill="var(--c1, #A9B497)">i<tspan font-size="11" dy="4">t</tspan></text><text x="196" y="221.5" text-anchor="middle" font-family="Times New Roman, serif" font-size="17" fill="var(--c1, #A9B497)">C<tspan font-size="11" dy="4">t</tspan></text><text x="263" y="223.5" text-anchor="middle" font-family="Times New Roman, serif" font-size="17" fill="var(--c1, #A9B497)">o<tspan font-size="11" dy="4">t</tspan></text><text x="329.5" y="175.5" text-anchor="middle" font-family="Times New Roman, serif" font-size="21" fill="var(--c1, #A9B497)">tanh</text>
+    </g>
+    <g class="faded">
+    <g fill="none" stroke="var(--c1, #A9B497)" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter"><line x1="960.5" y1="146" x2="1007" y2="146"/><line x1="1039" y1="146" x2="1136" y2="146"/><line x1="1168" y1="146" x2="1372.5" y2="146"/><line x1="980" y1="146" x2="980" y2="273"/><line x1="980" y1="272.5" x2="1019" y2="272.5"/><line x1="1012" y1="260" x2="1012" y2="273"/><line x1="1023.5" y1="260" x2="1023.5" y2="284.5"/><line x1="1030.5" y1="273" x2="1073" y2="273"/><line x1="1073" y1="260" x2="1073" y2="273"/><line x1="1082" y1="260" x2="1082" y2="284.5"/><line x1="1084" y1="197.5" x2="1084" y2="236"/><line x1="1084" y1="197.5" x2="1124.5" y2="197.5"/><line x1="1152.5" y1="159" x2="1152.5" y2="184.5"/><line x1="1152.5" y1="210.5" x2="1152.5" y2="236"/><line x1="1152.5" y1="260" x2="1152.5" y2="284.5"/><line x1="1196" y1="146" x2="1196" y2="247.5"/><line x1="1196" y1="247.5" x2="1205.5" y2="247.5"/><line x1="1222" y1="197.5" x2="1222" y2="236"/><line x1="1222" y1="197.5" x2="1254" y2="197.5"/><line x1="1222" y1="260" x2="1222" y2="284.5"/><line x1="1282" y1="146" x2="1282" y2="157"/><line x1="1282" y1="180" x2="1282" y2="186"/><line x1="1282" y1="210.5" x2="1282" y2="284.5"/><line x1="1345" y1="153" x2="1345" y2="284.5"/><line x1="1023.5" y1="172.5" x2="1023.5" y2="236"/><line x1="962.5" y1="284.5" x2="1223.5" y2="284.5"/><line x1="1282" y1="284.5" x2="1372.5" y2="284.5"/></g><g fill="var(--c1, #A9B497)"><polygon points="1023.5,158.5 1017,172.5 1030,172.5"/><polygon points="1138,197.5 1124.5,191.0 1124.5,204.0"/><polygon points="1266,197.5 1252.5,191.0 1252.5,204.0"/></g><g fill="var(--c1-tint, #D6DABB)" stroke="var(--c1, #A9B497)" stroke-width="2.2"><circle cx="1023" cy="146" r="11.8"/><circle cx="1152" cy="145.7" r="11.8"/><circle cx="1152" cy="197.5" r="11.8"/><circle cx="1282" cy="197.5" r="11.8"/><ellipse cx="1279.5" cy="168.5" rx="21" ry="11"/></g><g fill="none" stroke="var(--c1, #A9B497)" stroke-width="2.1"><line x1="1015.8" y1="138.8" x2="1030.2" y2="153.2"/><line x1="1030.2" y1="138.8" x2="1015.8" y2="153.2"/><line x1="1144.8" y1="145.7" x2="1159.2" y2="145.7"/><line x1="1152" y1="138.5" x2="1152" y2="152.9"/><line x1="1144.8" y1="190.3" x2="1159.2" y2="204.7"/><line x1="1159.2" y1="190.3" x2="1144.8" y2="204.7"/><line x1="1274.8" y1="190.3" x2="1289.2" y2="204.7"/><line x1="1289.2" y1="190.3" x2="1274.8" y2="204.7"/></g><rect x="1006.5" y="236" width="34" height="24" rx="2" fill="var(--c1-tint, #DDE4B6)" stroke="var(--c1, #A9B497)" stroke-width="2.0"/><text x="1025" y="256" text-anchor="middle" font-family="Times New Roman, serif" font-size="28" font-weight="700" font-style="italic" fill="var(--c1, #A9B497)">σ</text><rect x="1064.5" y="236" width="34" height="24" rx="2" fill="var(--c1-tint, #DDE4B6)" stroke="var(--c1, #A9B497)" stroke-width="2.0"/><text x="1083" y="256" text-anchor="middle" font-family="Times New Roman, serif" font-size="28" font-weight="700" font-style="italic" fill="var(--c1, #A9B497)">σ</text><rect x="1122.5" y="236" width="59" height="24" rx="2" fill="var(--c1-tint, #DDE4B6)" stroke="var(--c1, #A9B497)" stroke-width="2.0"/><text x="1152" y="253.5" text-anchor="middle" font-family="Times New Roman, serif" font-size="22" fill="var(--c1, #A9B497)">tanh</text><rect x="1205.5" y="236" width="34" height="24" rx="2" fill="var(--c1-tint, #DDE4B6)" stroke="var(--c1, #A9B497)" stroke-width="2.0"/><text x="1224" y="256" text-anchor="middle" font-family="Times New Roman, serif" font-size="28" font-weight="700" font-style="italic" fill="var(--c1, #A9B497)">σ</text><text x="1018.5" y="223.5" text-anchor="middle" font-family="Times New Roman, serif" font-size="17" fill="var(--c1, #A9B497)">f<tspan font-size="11" dy="4">t</tspan></text><text x="1080" y="223.5" text-anchor="middle" font-family="Times New Roman, serif" font-size="17" fill="var(--c1, #A9B497)">i<tspan font-size="11" dy="4">t</tspan></text><text x="1146" y="221.5" text-anchor="middle" font-family="Times New Roman, serif" font-size="17" fill="var(--c1, #A9B497)">C<tspan font-size="11" dy="4">t</tspan></text><text x="1213" y="223.5" text-anchor="middle" font-family="Times New Roman, serif" font-size="17" fill="var(--c1, #A9B497)">o<tspan font-size="11" dy="4">t</tspan></text><text x="1279.5" y="175.5" text-anchor="middle" font-family="Times New Roman, serif" font-size="21" fill="var(--c1, #A9B497)">tanh</text>
+    </g>
+    <g fill="none" stroke="var(--c2, #B7DDE9)" stroke-width="2.5" stroke-linecap="butt" stroke-linejoin="miter"><line x1="486" y1="146" x2="532.5" y2="146"/><line x1="564.5" y1="146" x2="661.5" y2="146"/><line x1="693.5" y1="146" x2="898" y2="146"/><line x1="505.5" y1="146" x2="505.5" y2="273"/><line x1="505.5" y1="272.5" x2="544.5" y2="272.5"/><line x1="537.5" y1="260" x2="537.5" y2="273"/><line x1="549" y1="260" x2="549" y2="284.5"/><line x1="556" y1="273" x2="598.5" y2="273"/><line x1="598.5" y1="260" x2="598.5" y2="273"/><line x1="607.5" y1="260" x2="607.5" y2="284.5"/><line x1="609.5" y1="197.5" x2="609.5" y2="236"/><line x1="609.5" y1="197.5" x2="650" y2="197.5"/><line x1="678" y1="159" x2="678" y2="184.5"/><line x1="678" y1="210.5" x2="678" y2="236"/><line x1="678" y1="260" x2="678" y2="284.5"/><line x1="721.5" y1="146" x2="721.5" y2="247.5"/><line x1="721.5" y1="247.5" x2="731" y2="247.5"/><line x1="747.5" y1="197.5" x2="747.5" y2="236"/><line x1="747.5" y1="197.5" x2="779.5" y2="197.5"/><line x1="747.5" y1="260" x2="747.5" y2="284.5"/><line x1="807.5" y1="146" x2="807.5" y2="157"/><line x1="807.5" y1="180" x2="807.5" y2="186"/><line x1="807.5" y1="210.5" x2="807.5" y2="284.5"/><line x1="870.5" y1="153" x2="870.5" y2="284.5"/><line x1="549" y1="172.5" x2="549" y2="236"/><line x1="488" y1="284.5" x2="749" y2="284.5"/><line x1="807.5" y1="284.5" x2="898" y2="284.5"/></g><g fill="var(--c2, #B7DDE9)"><polygon points="549,158.5 542.5,172.5 555.5,172.5"/><polygon points="663.5,197.5 650,191 650,204"/><polygon points="791.5,197.5 778,191 778,204"/></g><g fill="var(--c5-tint, #E6B6B5)" stroke="var(--c2, #B7DDE9)" stroke-width="2.2"><circle cx="548.5" cy="146" r="11.8"/><circle cx="677.5" cy="145.7" r="11.8"/><circle cx="677.5" cy="197.5" r="11.8"/><circle cx="807.5" cy="197.5" r="11.8"/><ellipse cx="805" cy="168.5" rx="21" ry="11"/></g><g fill="none" stroke="var(--c2, #B7DDE9)" stroke-width="2.2"><line x1="541.3" y1="138.8" x2="555.7" y2="153.2"/><line x1="555.7" y1="138.8" x2="541.3" y2="153.2"/><line x1="670.3" y1="145.7" x2="684.7" y2="145.7"/><line x1="677.5" y1="138.5" x2="677.5" y2="152.9"/><line x1="670.3" y1="190.3" x2="684.7" y2="204.7"/><line x1="684.7" y1="190.3" x2="670.3" y2="204.7"/><line x1="800.3" y1="190.3" x2="814.7" y2="204.7"/><line x1="814.7" y1="190.3" x2="800.3" y2="204.7"/></g>
+    <g fill="none" stroke="var(--c2, #B7DDE9)" stroke-width="2.65" stroke-linecap="butt" stroke-linejoin="miter"><line x1="421.5" y1="146" x2="471.5" y2="146"/><line x1="898" y1="145" x2="946" y2="145"/><line x1="1371.5" y1="146" x2="1419.5" y2="146"/><line x1="421.5" y1="285.5" x2="473" y2="285.5"/><line x1="898" y1="284.5" x2="946.5" y2="284.5"/><line x1="1371.5" y1="285.5" x2="1422.5" y2="285.5"/><line x1="395.5" y1="67" x2="395.5" y2="98"/><line x1="870.5" y1="67" x2="870.5" y2="137"/><line x1="1345.5" y1="67" x2="1345.5" y2="98"/><line x1="88" y1="317" x2="88" y2="352.5"/><line x1="563.5" y1="284.5" x2="563.5" y2="352.5"/><line x1="1038" y1="317" x2="1038" y2="352.5"/></g>
+    <g fill="var(--c2, #B7DDE9)"><polygon points="485,146 471.5,139.5 471.5,152.5"/><polygon points="959.5,145.0 946,138.5 946,151.5"/><polygon points="1433.5,146.0 1419.5,139.5 1419.5,152.5"/><polygon points="486,285.5 472.5,279.0 472.5,292.0"/><polygon points="960,284.5 946.5,278.0 946.5,291.0"/><polygon points="1436,285.5 1422.5,279.0 1422.5,292.0"/><polygon points="395.5,55.5 390,67 401,67"/><polygon points="870.5,55.5 865,67 876,67"/><polygon points="1345.5,55.5 1340,67 1351,67"/></g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

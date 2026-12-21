@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .fig {
+    width: 720px;
+    height: 440px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- HEADER ---------- */
+  .hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 26px;
+    flex: 0 0 26px;
+    border-bottom: 0.9px solid var(--c1, #1e4e79);
+    padding-bottom: 4px;
+  }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .hdr-title .glyph {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    background: var(--c1, #1e4e79);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .hdr-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .chip {
+    border: 0.9px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    color: var(--c1-ink, #122d47);
+    border-radius: 20px;
+    padding: 1px 8px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  /* ---------- BODY GRID ---------- */
+  .body {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 150px 16px 1fr;
+    gap: 0;
+    min-height: 0;
+  }
+
+  /* ---------- LEFT LABEL COLUMN ---------- */
+  .lane-labels {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 8px;
+    border-right: 0.9px solid var(--c1, #1e4e79);
+  }
+  .lane-spacer {
+    height: 20px;
+    flex: 0 0 20px;
+    display: flex;
+    align-items: flex-end;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.3px;
+    padding-bottom: 2px;
+  }
+  .lane-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 2px;
+  }
+  .lane-group-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--c1, #1e4e79);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .lane-group-title::before {
+    content: '';
+    width: 3px;
+    height: 9px;
+    border-radius: 1px;
+    background: var(--c1, #1e4e79);
+  }
+  .lane-group.g2 .lane-group-title { color: var(--c2, #0f766e); }
+  .lane-group.g2 .lane-group-title::before { background: var(--c2, #0f766e); }
+  .lane-group.g3 .lane-group-title { color: var(--c3, #b45309); }
+  .lane-group.g3 .lane-group-title::before { background: var(--c3, #b45309); }
+
+  .lane-name {
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    padding: 5px 0 5px 0;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    line-height: 1.1;
+  }
+  .lane-name small {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    margin-left: 4px;
+    font-weight: 400;
+  }
+
+  /* ---------- ARROW COLUMN ---------- */
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .arrow-col svg {
+    display: block;
+  }
+
+  /* ---------- TIMELINE AREA ---------- */
+  .timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-left: 10px;
+    min-width: 0;
+  }
+  .axis {
+    height: 20px;
+    flex: 0 0 20px;
+    display: flex;
+    align-items: flex-end;
+    position: relative;
+  }
+  .axis-months {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    width: 100%;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    border-bottom: 0.9px solid var(--c1, #1e4e79);
+    padding-bottom: 3px;
+  }
+  .axis-months span {
+    position: relative;
+  }
+  .axis-months span::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 3px;
+    height: 6px;
+    width: 0.9px;
+    background: var(--c1, #1e4e79);
+  }
+  .axis-months span:last-child::after { display: none; }
+
+  .grid-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: relative;
+    min-height: 0;
+  }
+  .grid-body::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(
+      to right,
+      transparent,
+      transparent calc(100% / 12 - 0.9px),
+      var(--c1, #1e4e79) calc(100% / 12 - 0.9px),
+      var(--c1, #1e4e79) calc(100% / 12)
+    );
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  .zone {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: relative;
+  }
+  .zone + .zone {
+    border-top: 0.9px dashed var(--c1, #1e4e79);
+    padding-top: 6px;
+  }
+
+  .track {
+    height: 22px;
+    position: relative;
+  }
+  .track-inner {
+    position: relative;
+    height: 100%;
+    width: 100%;
+  }
+
+  /* bars */
+  .bar {
+    position: absolute;
+    top: 3px;
+    height: 16px;
+    border-radius: 4px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    padding: 0 6px;
+    font-size: 9.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 1px 0 rgba(0,0,0,0.04);
+  }
+  .bar.c1 {
+    background: var(--c1-tint, #dbe8f4);
+    border: 0.9px solid var(--c1, #1e4e79);
+    color: var(--c1-ink, #122d47);
+  }
+  .bar.c2 {
+    background: var(--c2-tint, #d5efea);
+    border: 0.9px solid var(--c2, #0f766e);
+    color: var(--c2-ink, #083832);
+  }
+  .bar.c3 {
+    background: var(--c3-tint, #fbe8d0);
+    border: 0.9px solid var(--c3, #b45309);
+    color: var(--c3-ink, #5c2a04);
+  }
+  .bar.c4 {
+    background: var(--c4-tint, #ece3f5);
+    border: 0.9px solid var(--c4, #6d28d9);
+    color: var(--c4-ink, #341060);
+  }
+  .bar.solid-c1 {
+    background: var(--c1, #1e4e79);
+    border: 0.9px solid var(--c1, #1e4e79);
+    color: #ffffff;
+  }
+  .bar.solid-c2 {
+    background: var(--c2, #0f766e);
+    border: 0.9px solid var(--c2, #0f766e);
+    color: #ffffff;
+  }
+  .bar .spin {
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    flex: 0 0 8px;
+  }
+
+  /* dependency arrow */
+  .dep-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* milestones */
+  .ms-row {
+    height: 22px;
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .ms-marker {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .ms-marker svg { display: block; }
+  .ms-marker .ms-label {
+    display: none;
+  }
+
+  /* ---------- FOOTER ---------- */
+  .footer {
+    height: 24px;
+    flex: 0 0 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 0.9px solid var(--c1, #1e4e79);
+    padding-top: 5px;
+    box-sizing: border-box;
+  }
+  .ms-legend {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .ms-legend .ms {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--ink-primary, #1e293b);
+    font-weight: 600;
+  }
+  .ms-legend .ms .dia {
+    width: 8px;
+    height: 8px;
+    background: var(--c3, #b45309);
+    transform: rotate(45deg);
+    border-radius: 1px;
+  }
+  .legend-right {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+  }
+
+  /* hidden template formula holder – inline chip */
+  .formula {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 1px 6px;
+    letter-spacing: 0.1px;
+  }
+
+  /* semantic palette bindings */
+  /* 整图语义联动补充：箭头/依赖线按阶段实色，网格与分隔线低透明实色，图例与里程碑统一 c3 */
+  .arrow-col svg path { stroke: var(--c1, #1e4e79); }
+  .arrow-col svg:nth-of-type(2) path { stroke: var(--c2, #0f766e); }
+  .arrow-col svg:nth-of-type(3) path { stroke: var(--c3, #b45309); }
+  .dep-svg path { stroke: var(--c2, #0f766e); }
+  .dep-svg polygon { fill: var(--c2, #0f766e); }
+  .grid-body::before { opacity: 0.28; }
+  .axis-months span::after { opacity: 0.55; }
+  .zone + .zone { border-top-color: var(--c1, #1e4e79); }
+  .ms-legend .ms .dia { background: var(--c3, #b45309); }
+  .ms-marker svg polygon { fill: var(--c3, #b45309); }
+  .bar.c4 { background: var(--c4-tint, #ece3f5); border-color: var(--c4, #6d28d9); color: var(--c4-ink, #341060); }
+  .bar.solid-c1 { background: var(--c1, #1e4e79); border-color: var(--c1, #1e4e79); color: #ffffff; }
+  .bar.solid-c2 { background: var(--c2, #0f766e); border-color: var(--c2, #0f766e); color: #ffffff; }
+  .bar.solid-c3 { background: var(--c3, #b45309); border-color: var(--c3, #b45309); color: #ffffff; }
+  .bar.solid-c4 { background: var(--c4, #6d28d9); border-color: var(--c4, #6d28d9); color: #ffffff; }
+  .lane-group.g4 .lane-group-title { color: var(--c4, #6d28d9); }
+  .lane-group.g4 .lane-group-title::before { background: var(--c4, #6d28d9); }
+  .chip { border-color: var(--c1, #1e4e79); }
+  .formula { border-color: var(--c1, #1e4e79); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <div class="hdr-title">
+      <span class="glyph"></span>
+      城市综合能源微电网多目标低碳调度 · 时间轴进度
+    </div>
+    <div class="hdr-meta">
+      <span class="formula" data-edit="formula">min <i>F</i> = [<i>C</i><sub>op</sub>, <i>E</i><sub>co₂</sub>, <i>L</i><sub>loss</sub>]</span>
+      <span class="chip" data-edit="badge">24 h rolling horizon</span>
+    </div>
+  </div>
+
+  <!-- BODY GRID -->
+  <div class="body">
+
+    <!-- LEFT: lane labels -->
+    <div class="lane-labels">
+      <div class="lane-spacer">WORK PACKAGE</div>
+
+      <div class="lane-group g1">
+        <div class="lane-group-title">数据与建模</div>
+        <div class="lane-name" data-edit="card">负荷/光伏预测基线</div>
+        <div class="lane-name" data-edit="card">多目标 MILP 建模</div>
+      </div>
+
+      <div class="lane-group g2">
+        <div class="lane-group-title">求解与验证</div>
+        <div class="lane-name" data-edit="card">EC 同步求解算法</div>
+        <div class="lane-name" data-edit="card">鲁棒调度验证</div>
+      </div>
+
+      <div class="lane-group g3">
+        <div class="lane-group-title">成果与交付</div>
+        <div class="lane-name" data-edit="card">调度策略报告</div>
+        <div class="lane-name" data-edit="card">平台集成测试</div>
+      </div>
+
+      <div class="lane-spacer" style="flex:1"></div>
+    </div>
+
+    <!-- ARROW COLUMN -->
+    <div class="arrow-col">
+      <svg data-edit="illustration" viewBox="0 0 16 16" width="14" height="14">
+        <path d="M3 8 H11 M9 5 L12 8 L9 11" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <svg data-edit="illustration" viewBox="0 0 16 16" width="14" height="14">
+        <path d="M3 8 H11 M9 5 L12 8 L9 11" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <svg data-edit="illustration" viewBox="0 0 16 16" width="14" height="14">
+        <path d="M3 8 H11 M9 5 L12 8 L9 11" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- RIGHT: timeline -->
+    <div class="timeline">
+
+      <!-- Axis -->
+      <div class="axis">
+        <div class="axis-months">
+          <span>M1</span><span>M2</span><span>M3</span><span>M4</span>
+          <span>M5</span><span>M6</span><span>M7</span><span>M8</span>
+          <span>M9</span><span>M10</span><span>M11</span><span>M12</span>
+        </div>
+      </div>
+
+      <!-- Grid body -->
+      <div class="grid-body">
+
+        <!-- ZONE 1: Data & Modeling -->
+        <div class="zone">
+          <div class="track">
+            <div class="track-inner">
+              <div class="bar c1" data-edit="card" style="left:0%; width:25%;">
+                <svg class="spin" data-edit="illustration" viewBox="0 0 8 8" width="8" height="8">
+                  <circle cx="4" cy="4" r="3" fill="none" stroke="currentColor" stroke-width="1"/>
+                  <path d="M4 1.5 V4 L5.6 4.8" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/>
+                </svg>
+                数据 → 特征
+              </div>
+            </div>
+          </div>
+          <div class="track">
+            <div class="track-inner">
+              <div class="bar c1" data-edit="card" style="left:16.66%; width:33.34%;">
+                MILP 建模与线性化
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ZONE 2: Solve & Verify -->
+        <div class="zone">
+          <div class="track">
+            <div class="track-inner">
+              <div class="bar c2" data-edit="card" style="left:41.66%; width:33.34%;">
+                ε-约束×EC 同步求解
+              </div>
+            </div>
+          </div>
+          <div class="track">
+            <div class="track-inner">
+              <div class="bar c2" data-edit="card" style="left:58.33%; width:33.34%;">
+                鲁棒性 / 敏感性验证
+              </div>
+            </div>
+          </div>
+          <!-- dependency elbow arrow inside grid body -->
+          <svg class="dep-svg" data-edit="illustration" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <path d="M 75 45 L 88 45 L 88 65 L 91.5 65" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-dasharray="2 2"/>
+            <polygon points="92.5,65 90,63.4 90,66.6" fill="var(--c2, #0f766e)"/>
+          </svg>
+        </div>
+
+        <!-- ZONE 3: Delivery -->
+        <div class="zone">
+          <div class="track">
+            <div class="track-inner">
+              <div class="bar c3" data-edit="card" style="left:75%; width:25%;">
+                调度策略报告
+              </div>
+            </div>
+          </div>
+          <div class="track">
+            <div class="track-inner">
+              <div class="bar solid-c3" data-edit="card" style="left:83.33%; width:16.67%; background:var(--c3, #b45309);">
+                平台集成
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MILESTONE ROW -->
+        <div class="ms-row">
+          <!-- ms markers -->
+          <div class="ms-marker" style="left:8.33%;">
+            <svg data-edit="illustration" viewBox="0 0 10 10" width="10" height="10">
+              <polygon points="5,0 10,5 5,10 0,5" fill="var(--c1, #1e4e79)"/>
+            </svg>
+          </div>
+          <div class="ms-marker" style="left:50%;">
+            <svg data-edit="illustration" viewBox="0 0 10 10" width="10" height="10">
+              <polygon points="5,0 10,5 5,10 0,5" fill="var(--c2, #0f766e)"/>
+            </svg>
+          </div>
+          <div class="ms-marker" style="left:91.66%;">
+            <svg data-edit="illustration" viewBox="0 0 10 10" width="10" height="10">
+              <polygon points="5,0 10,5 5,10 0,5" fill="var(--c3, #b45309)"/>
+            </svg>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER: milestone legend -->
+  <div class="footer">
+    <div class="ms-legend">
+      <span class="ms"><span class="dia"></span>M1 基线冻结</span>
+      <span class="ms"><span class="dia" style="background:var(--c2, #0f766e);"></span>M6 联合求解收敛</span>
+      <span class="ms"><span class="dia" style="background:var(--c3, #b45309);"></span>M12 平台上线</span>
+    </div>
+    <div class="legend-right">时间轴进度甘特 · 多目标低碳调度模板</div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -8,7 +8,7 @@ import { useStudio } from "../../state/StudioContext";
 const MarkdownPreview = lazy(() => import("../windows/MarkdownPreview").then(m => ({ default: m.MarkdownPreview })));
 
 export function StageDetailPanel() {
-  const { activeWork, modelSettings, openSettings, openFileViewer, openFileLocation, rerunStage } = useStudio();
+  const { activeWork, modelSettings, openSettings, openFileViewer, openFileLocation, rerunStage, askConfirm } = useStudio();
 
   const stg = activeWork.focusedStage || activeWork.currentStage;
   const stgObj = STAGES.find((s) => s.id === stg) || STAGES[0];
@@ -23,11 +23,6 @@ export function StageDetailPanel() {
   const hasCustomEndpoint = Boolean(stageRoute?.baseUrl || stageRoute?.usesCustomEndpoint);
   const effortId = modelSettings.stageEfforts[stg] || stgObj.recEffort;
   const effortObj = EFFORT_LEVELS.find((e) => e.id === effortId);
-  const effortRes = modelSettings.effortResolutions?.[stg];
-  const actualEffortLabel =
-    effortRes?.mapped
-      ? `${effortRes.effective}（自动映射自 ${effortRes.configured}）`
-      : effortRes?.effective || effortId;
   const stageGates = GATE_ROLES.filter((g) => g.key.startsWith(`${stg}:`));
   const cachePct = activeWork.cache.stages?.[stgIdx] || 0;
   const logs = activeWork.stageLogs[stg] || [];
@@ -36,8 +31,10 @@ export function StageDetailPanel() {
   const matchedFile = activeWork.files.find((f) => f.name === sourceFile);
 
   const checkpoint = activeWork.unitStates?.[stg];
+  const repairRounds = checkpoint?.repairRounds || 0;
   const state = checkpoint?.status || (done ? "passed" : active && activeWork.status === "running" ? "running" :
     active && activeWork.status === "failed" ? "failed" : active && activeWork.status === "paused" ? "paused_confirm" : "pending");
+  const isRepairing = state === "running" && repairRounds > 0;
   const labels: Record<string, string> = { pending: "待执行", passed: "已完成", failed: "执行失败",
     unavailable: "检查未完成", cancelled: "已停止", paused_confirm: "等待确认", running: "运行中" };
 
@@ -51,10 +48,12 @@ export function StageDetailPanel() {
             </strong>
             <span
               className={`badge ${
-                done ? "badge-green" : state === "running" ? "badge-brand" : state === "pending" ? "badge-gray" : "badge-yellow"
+                done ? "badge-green" : isRepairing ? "badge-yellow" : state === "running" ? "badge-brand" : state === "pending" ? "badge-gray" : "badge-yellow"
               }`}
             >
-              {labels[state] || state}
+              {isRepairing
+                ? `返修第 ${repairRounds} 轮${checkpoint?.repairIssueCount ? ` · ${checkpoint.repairIssueCount} 项` : ""}`
+                : labels[state] || state}
             </span>
             <span className="badge badge-gray mono">⏱ {fmtDur(activeWork.stageDurations[stg])}</span>
           </div>
@@ -64,7 +63,15 @@ export function StageDetailPanel() {
               className="btn btn-sm"
               disabled={activeWork.status === "running"}
               title={activeWork.status === "running" ? "运行中无法重跑，请先停止" : `从阶段 ${stgObj.num}（${stg}）开始执行`}
-              onClick={() => rerunStage(stg)}
+              onClick={() =>
+                askConfirm({
+                  title: `确认从阶段 ${stgObj.num}（${stgObj.title}）重跑？`,
+                  body: `将重置阶段 ${stgObj.num}（${stg}）及其之后阶段的状态并重新执行，已完成的更早阶段结果会保留。`,
+                  highlight: `重跑起点：阶段 ${stgObj.num} · ${stgObj.title} (${stg})`,
+                  okText: "确认重跑",
+                  onConfirm: () => rerunStage(stg),
+                })
+              }
             >
               ↻ 从本阶段重跑
             </button>
@@ -91,12 +98,8 @@ export function StageDetailPanel() {
           </div>
           <div className="stage-cfg-cell">
             <div className="stage-cfg-k">推理复杂度</div>
-            <div className="stage-cfg-v" title={effortRes?.note || ""}>
+            <div className="stage-cfg-v">
               {effortObj ? effortObj.label : effortId}
-              <span className="muted" style={{ fontWeight: 400, fontSize: 11 }}>
-                {" "}
-                · 实际 {actualEffortLabel}
-              </span>
             </div>
           </div>
           <div className="stage-cfg-cell">
@@ -145,6 +148,7 @@ export function StageDetailPanel() {
         running={active && activeWork.status === "running"}
         projectId={activeWork.isDemo ? "" : activeWork.id}
         unit={stg}
+        repairRounds={isRepairing ? repairRounds : 0}
       />
 
       {doc && (

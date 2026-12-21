@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>自动化港口岸桥与集卡协同作业调度 · 物联网感知系统架构</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+
+  .fig{
+    width: 720px;
+    height: 421px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- Header ---------- */
+  .hdr{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 20px;
+    flex: 0 0 20px;
+    border-bottom: 1px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 2px;
+  }
+  .hdr-title{
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .4px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr-sub{
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .2px;
+  }
+
+  /* ---------- Body grid ---------- */
+  .body-wrap{
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 26px 1fr 26px;
+    grid-template-rows: 1fr;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .rail{
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-items: center;
+  }
+  .rail-arrow{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  /* ---------- Layer stack ---------- */
+  .stack{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .layer{
+    flex: 1 1 0;
+    display: grid;
+    grid-template-columns: 76px 1fr 96px;
+    gap: 8px;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .layer-tag{
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    padding-left: 6px;
+    border-left: 2.5px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 2px;
+  }
+  .layer-tag .lt-num{
+    font-size: 9px;
+    letter-spacing: .6px;
+    color: var(--ink-muted, #64748b);
+    line-height: 11px;
+  }
+  .layer-tag .lt-name{
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    line-height: 14px;
+  }
+
+  .cells{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .card{
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .card .c-title{
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card .c-sub{
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* accent variants */
+  .card.a1{ background: var(--c1-tint, #dbe8f4); border-color: var(--c1, #1e4e79); }
+  .card.a1 .c-title{ color: var(--c1-ink, #122d47); }
+  .card.a2{ border-left: 2.5px solid var(--c2, #c2743a); }
+  .card.a3{ border-left: 2.5px solid var(--c3, #2e7d6b); }
+  .card.a4{ border-left: 2.5px solid var(--c4, #6a4f9c); }
+
+  /* ---------- Formula / KPI side strip ---------- */
+  .side{
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    padding: 4px 5px;
+    background: var(--canvas-bg, #ffffff);
+    min-width: 0;
+  }
+  .side .s-k{
+    font-size: 8.5px;
+    letter-spacing: .4px;
+    color: var(--ink-muted, #64748b);
+    line-height: 10px;
+  }
+  .side .s-v{
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    line-height: 12px;
+  }
+  .side .s-eq{
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 9.5px;
+    color: var(--ink-primary, #1e293b);
+    line-height: 12px;
+    white-space: nowrap;
+  }
+
+  /* ---------- Micro-schematic ---------- */
+  .micro{
+    display: block;
+    width: 100%;
+    height: 16px;
+  }
+
+  /* ---------- Bottom feedback row ---------- */
+  .feedback{
+    flex: 0 0 24px;
+    height: 24px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 2px;
+  }
+  .fb-line{
+    height: 1px;
+    background: var(--wire-stroke, #475569);
+    opacity: .35;
+  }
+  .fb-chip{
+    font-size: 9.5px;
+    letter-spacing: .3px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .fb-chip b{ color: var(--c2, #c2743a); font-weight: 700; }
+
+  .arrow-col svg{ display: block; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="hdr">
+    <div class="hdr-title">自动化港口岸桥—集卡协同调度 · 物联网感知系统架构</div>
+    <div class="hdr-sub">感知 → 传输 → 平台 → 应用</div>
+  </div>
+
+  <!-- ============ BODY ============ -->
+  <div class="body-wrap">
+
+    <!-- LEFT RAIL : 上行感知流 -->
+    <div class="rail arrow-col">
+      <div class="rail-arrow">
+        <svg viewBox="0 0 24 24" width="20" height="20">
+          <line x1="12" y1="21" x2="12" y2="7" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+          <polygon points="12,3 9.2,8 14.8,8" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+        <span style="font-size:8px;color:var(--ink-muted,#64748b);">数据上行</span>
+      </div>
+      <div class="rail-arrow">
+        <svg viewBox="0 0 24 24" width="20" height="20">
+          <line x1="12" y1="21" x2="12" y2="7" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+          <polygon points="12,3 9.2,8 14.8,8" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+        <span style="font-size:8px;color:var(--ink-muted,#64748b);">指令闭环</span>
+      </div>
+    </div>
+
+    <!-- LAYER STACK -->
+    <div class="stack">
+
+      <!-- ROW 1: 应用层 -->
+      <div class="layer">
+        <div class="layer-tag">
+          <span class="lt-num">L4</span>
+          <span class="lt-name">应用层</span>
+        </div>
+        <div class="cells">
+          <div class="card a1" data-edit="card">
+            <div class="c-title">岸桥—集卡协同看板</div>
+            <div class="c-sub">泊位 / 车道实时态势</div>
+          </div>
+          <div class="card a2" data-edit="card">
+            <div class="c-title">智能排程引擎</div>
+            <div class="c-sub">作业序列滚动优化</div>
+          </div>
+        </div>
+        <div class="side" data-edit="formula">
+          <div class="s-k">目标函数</div>
+          <div class="s-eq">min &Sigma;<sub>i</sub> <i>w</i><sub>i</sub>·<i>T</i><sub>i</sub></div>
+          <div class="s-v">TAT ↓ 18%</div>
+        </div>
+      </div>
+
+      <!-- ROW 2: 平台层 -->
+      <div class="layer">
+        <div class="layer-tag">
+          <span class="lt-num">L3</span>
+          <span class="lt-name">平台层</span>
+        </div>
+        <div class="cells">
+          <div class="card a1" data-edit="card">
+            <div class="c-title">时空数字孪生底座</div>
+            <div class="c-sub">箱位—车道—岸桥映射</div>
+          </div>
+          <div class="card a3" data-edit="card">
+            <div class="c-title">多智能体调度器</div>
+            <div class="c-sub">Q 学习 + 规则约束</div>
+          </div>
+        </div>
+        <div class="side">
+          <div class="s-k">状态向量</div>
+          <svg class="micro" viewBox="0 0 88 16" data-edit="illustration">
+            <rect x="1" y="3" width="10" height="10" fill="var(--c1-tint,#dbe8f4)" stroke="var(--c1,#1e4e79)" stroke-width=".8"/>
+            <rect x="14" y="3" width="10" height="10" fill="var(--c1,#1e4e79)" opacity=".55"/>
+            <rect x="27" y="3" width="10" height="10" fill="var(--c2,#c2743a)" opacity=".7"/>
+            <rect x="40" y="3" width="10" height="10" fill="var(--c3,#2e7d6b)" opacity=".55"/>
+            <rect x="53" y="3" width="10" height="10" fill="var(--c4,#6a4f9c)" opacity=".5"/>
+            <rect x="66" y="3" width="10" height="10" fill="var(--grid-line,#e2e8f0)"/>
+            <line x1="0" y1="13" x2="88" y2="13" stroke="var(--wire-stroke,#475569)" stroke-width=".5" opacity=".45"/>
+          </svg>
+          <div class="s-v">Q(s,a) 收敛</div>
+        </div>
+      </div>
+
+      <!-- ROW 3: 传输层 -->
+      <div class="layer">
+        <div class="layer-tag">
+          <span class="lt-num">L2</span>
+          <span class="lt-name">传输层</span>
+        </div>
+        <div class="cells">
+          <div class="card a4" data-edit="card">
+            <div class="c-title">5G 专网 + 边缘 MEC</div>
+            <div class="c-sub">时延 &lt; 20 ms 保障</div>
+          </div>
+          <div class="card a4" data-edit="card">
+            <div class="c-title">UWB / 毫米波定位</div>
+            <div class="c-sub">集卡厘米级测距</div>
+          </div>
+        </div>
+        <div class="side">
+          <div class="s-k">链路指标</div>
+          <svg class="micro" viewBox="0 0 88 16" data-edit="illustration">
+            <polyline points="1,11 12,6 23,9 34,4 45,8 56,5 67,10 78,6 87,7"
+                      fill="none" stroke="var(--c4,#6a4f9c)" stroke-width="1.2"/>
+            <circle cx="34" cy="4" r="1.8" fill="var(--c4,#6a4f9c)"/>
+            <circle cx="67" cy="10" r="1.8" fill="var(--c2,#c2743a)"/>
+            <line x1="0" y1="14" x2="88" y2="14" stroke="var(--grid-line,#e2e8f0)" stroke-width=".8"/>
+          </svg>
+          <div class="s-v">丢包 0.3%</div>
+        </div>
+      </div>
+
+      <!-- ROW 4: 感知层 -->
+      <div class="layer">
+        <div class="layer-tag">
+          <span class="lt-num">L1</span>
+          <span class="lt-name">感知层</span>
+        </div>
+        <div class="cells">
+          <div class="card a2" data-edit="card">
+            <div class="c-title">岸桥状态传感簇</div>
+            <div class="c-sub">吊具 / 小车 / 倾角</div>
+          </div>
+          <div class="card a3" data-edit="card">
+            <div class="c-title">集卡与标牌终端</div>
+            <div class="c-sub">位置 / 载荷 / 排队</div>
+          </div>
+        </div>
+        <div class="side">
+          <div class="s-k">采样频率</div>
+          <div class="s-eq"><i>f</i><sub>s</sub> = 50&nbsp;Hz</div>
+          <div class="s-v">节点 214 个</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT RAIL : 下行指令流 -->
+    <div class="rail arrow-col">
+      <div class="rail-arrow">
+        <svg viewBox="0 0 24 24" width="20" height="20">
+          <line x1="12" y1="3" x2="12" y2="17" stroke="var(--c2, #c2743a)" stroke-width="1.1" stroke-dasharray="3,2"/>
+          <polygon points="12,21 9.2,16 14.8,16" fill="var(--c2, #c2743a)"/>
+        </svg>
+        <span style="font-size:8px;color:var(--ink-muted,#64748b);">指令下发</span>
+      </div>
+      <div class="rail-arrow">
+        <svg viewBox="0 0 24 24" width="20" height="20">
+          <line x1="12" y1="3" x2="12" y2="17" stroke="var(--c2, #c2743a)" stroke-width="1.1" stroke-dasharray="3,2"/>
+          <polygon points="12,21 9.2,16 14.8,16" fill="var(--c2, #c2743a)"/>
+        </svg>
+        <span style="font-size:8px;color:var(--ink-muted,#64748b);">控制反馈</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ FEEDBACK ROW ============ -->
+  <div class="feedback">
+    <div class="fb-line"></div>
+    <div class="fb-chip">
+      <svg viewBox="0 0 24 24" width="12" height="12">
+        <path d="M4 12a8 8 0 1 1 3.2 6.4" fill="none" stroke="var(--c2,#c2743a)" stroke-width="1.6"/>
+        <polygon points="2,17 7.6,16.6 4.6,12.6" fill="var(--c2,#c2743a)"/>
+      </svg>
+      闭环优化：<b>感知回传 → 调度重算 → 指令刷新</b>，周期 <i>Δτ</i> = 2&nbsp;s
+    </div>
+    <div class="fb-line"></div>
+  </div>
+
+</div>
+</body>
+</html>

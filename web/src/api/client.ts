@@ -2,14 +2,20 @@
 
 import type {
   ApiType,
+  CardApiType,
+  CardKind,
   ChangeProposal,
   ConfirmCountdownState,
   ConfirmMode,
   ContextWindowPreset,
   DiscussionEpochInfo,
   EffortLevel,
+  EffortMappingStrategy,
+  ModelCardItem,
   StageId,
   StageLogEntry,
+  SystemUpdateApplyResult,
+  SystemUpdateStatus,
 } from "../types/studio";
 import type { BackendFigureTemplate } from "../data/atlasCatalog";
 
@@ -19,6 +25,8 @@ export interface BackendProviderConfig {
   baseUrl: string;
   modelId: string;
   maxOutputTokens?: number;
+  supportedLevelsOverride?: string[];
+  effortMapping?: Partial<Record<EffortLevel, EffortLevel>>;
 }
 
 export interface BackendModelProfile {
@@ -26,14 +34,19 @@ export interface BackendModelProfile {
   provider: BackendProviderConfig;
   contextWindowPreset: ContextWindowPreset;
   effortPreset: "recommended" | "custom";
+  effortMappingStrategy?: EffortMappingStrategy;
+  effortMapping?: Partial<Record<EffortLevel, EffortLevel>>;
+  slotCardIds?: Record<string, string>;
   effortByUnit: Record<string, EffortLevel>;
   effortOverridesByRole: Record<string, EffortLevel>;
   unitModelOverrides: Record<string, BackendProviderConfig>;
+  figureArtistOverrides?: Record<string, BackendProviderConfig>;
   chatSubagentModel?: string;
   chatSubagentEffort?: EffortLevel;
   chatSubagentProvider?: BackendProviderConfig | null;
   compact?: Record<string, unknown>;
   vision?: Record<string, unknown>;
+  imageGen?: { enabled?: boolean; apiType?: string; baseUrl?: string; modelId?: string };
   proxy?: Record<string, unknown>;
 }
 
@@ -138,6 +151,8 @@ export interface BackendWorkspaceLogsResponse {
   project_id: string;
   entries: Array<{ seq: number; timestamp: string; unit: string; level: string; tag: string; message: string }>;
   by_unit: Record<string, StageLogEntry[]>;
+  total_by_unit?: Record<string, number>;
+  truncated_by_unit?: Record<string, boolean>;
   next_seq: number;
 }
 
@@ -178,6 +193,8 @@ export interface BackendRevisionItem {
   before_content?: string | null;
   after_content?: string | null;
   fig_id?: string | null;
+  region_label?: string | null;
+  source_region?: Record<string, unknown> | null;
   before_tpl_id?: string | null;
   before_palette?: string | null;
   after_tpl_id?: string | null;
@@ -199,10 +216,16 @@ export interface BackendFigureRecord {
   section?: string;
   template_id?: string;
   palette?: string;
+  cmap_id?: string;
   png_path?: string;
   pdf_path?: string;
   preview_url?: string;
   stage?: string;
+  has_scene?: boolean;
+  has_overlay?: boolean;
+  workbench_mode?: string;
+  candidates_count?: number;
+  selected_candidate?: string;
 }
 
 export interface BackendCacheTelemetry {
@@ -212,6 +235,10 @@ export interface BackendCacheTelemetry {
     cache_status?: string;
     weighted_hit_rate?: number | null;
     health_lamp?: string;
+    red_alert_count?: number;
+    yellow_alert_count?: number;
+    pricing_known?: boolean;
+    pricing_estimated?: boolean;
     input_tokens?: number;
     uncached_input_tokens?: number;
     cache_read_tokens?: number;
@@ -403,6 +430,9 @@ export interface BackendUnitCheckpoint {
   status: string;
   notes?: string;
   rounds?: number;
+  repair_rounds?: number;
+  gate_verdict?: string;
+  judge_verdict?: string;
   confirm_approved?: boolean;
   updated_at?: string;
 }
@@ -464,11 +494,32 @@ export interface BackendProvenanceStack {
 
 export interface BackendDiscussionChatRequest {
   message: string;
+  client_msg_id?: string;
   quotes?: BackendProvenanceQuote[];
   regions?: BackendProvenanceRegion[];
   stacks?: BackendProvenanceStack[];
   model_override?: string;
   effort_override?: string;
+}
+
+export interface BackendDirectPatchExecution {
+  dispatched: boolean;
+  async?: boolean;
+  queued?: boolean;
+  status?: "queued" | "running" | "completed" | "failed" | "cancelled" | "blocked";
+  queue_id?: string;
+  patch_job_id?: string;
+  op_id?: string;
+  patch_id?: string;
+  position?: number;
+  mode?: string;
+  reason?: string;
+  error?: string;
+  fig_id?: string;
+  target_nodes?: string[];
+  dirty_nodes?: string[];
+  rolled_back?: boolean;
+  source_region?: Record<string, unknown> | null;
 }
 
 export interface BackendDiscussionTurnReply {
@@ -487,12 +538,7 @@ export interface BackendDiscussionTurnReply {
   proposal?: ChangeProposal | null;
   direct_patch?: Record<string, unknown> | null;
   thinking?: Array<{ ts?: string; kind?: string; text: string; tool?: string; arguments?: string }>;
-  direct_patch_execution?: {
-    dispatched: boolean;
-    mode?: string;
-    reason?: string;
-    error?: string;
-  } | null;
+  direct_patch_execution?: BackendDirectPatchExecution | null;
   countdown?: ConfirmCountdownState | null;
   error?: string;
 }
@@ -501,6 +547,7 @@ export interface BackendChatHistoryEntry {
   timestamp?: string;
   role: "user" | "assistant" | "system";
   epoch_id?: string;
+  client_msg_id?: string;
   message?: string;
   quotes?: BackendProvenanceQuote[];
   regions?: BackendProvenanceRegion[];
@@ -515,11 +562,18 @@ export interface BackendChatHistoryEntry {
   effort?: string;
   proposal?: ChangeProposal | null;
   direct_patch?: Record<string, unknown> | null;
+  direct_patch_execution?: BackendDirectPatchExecution | null;
   thinking?: Array<{ ts?: string; kind?: string; text: string; tool?: string; arguments?: string }>;
   event?: string;
   proposal_id?: string;
   execution_mode?: string;
   decision_id?: string;
+  unit?: string;
+  round_index?: number;
+  source_unit?: string;
+  issue_count?: number;
+  issue_codes?: string[];
+  summary?: string;
 }
 
 export interface BackendDiscussionHistoryResponse {
@@ -869,10 +923,19 @@ export async function fetchModelProfile(): Promise<BackendModelProfileResponse> 
   return requestJson<BackendModelProfileResponse>("/api/model_profile");
 }
 
+export async function previewModelProfile(profile: BackendModelProfile): Promise<BackendModelProfileResponse> {
+  return requestJson<BackendModelProfileResponse>("/api/model_profile/preview", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(profile),
+  });
+}
+
 export async function saveModelProfile(
   profile: BackendModelProfile,
   apiKey?: string,
   routeApiKeys?: Record<string, string>,
+  extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string },
 ): Promise<BackendModelProfileResponse> {
   const payload: Record<string, unknown> = { profile };
   if (apiKey && apiKey.trim()) payload.apiKey = apiKey.trim();
@@ -883,6 +946,9 @@ export async function saveModelProfile(
     }
     if (Object.keys(cleaned).length > 0) payload.routeApiKeys = cleaned;
   }
+  if (extraSecrets?.imageGenApiKey?.trim()) payload.imageGenApiKey = extraSecrets.imageGenApiKey.trim();
+  if (extraSecrets?.visionApiKey?.trim()) payload.visionApiKey = extraSecrets.visionApiKey.trim();
+  if (extraSecrets?.visionSecondaryApiKey?.trim()) payload.visionSecondaryApiKey = extraSecrets.visionSecondaryApiKey.trim();
   return requestJson<BackendModelProfileResponse>("/api/model_profile", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -892,9 +958,10 @@ export async function saveModelProfile(
 
 export async function discoverProviderModels(params: {
   baseUrl: string;
-  apiType: ApiType;
+  apiType: CardApiType;
   apiKey?: string;
   routeSlot?: string;
+  cardId?: string;
 }): Promise<{ ok: boolean; models: string[]; endpoint?: string; error?: string }> {
   const raw = await requestJson<{
     ok?: boolean;
@@ -909,6 +976,7 @@ export async function discoverProviderModels(params: {
       apiType: params.apiType,
       apiKey: params.apiKey || "",
       routeSlot: params.routeSlot || "",
+      cardId: params.cardId || "",
     }),
   });
   const ids = (raw.models || [])
@@ -924,12 +992,13 @@ export async function discoverProviderModels(params: {
 
 export async function testModelConnection(params: {
   baseUrl: string;
-  apiType: ApiType;
+  apiType: CardApiType;
   modelId: string;
   apiKey?: string;
   routeSlot?: string;
-}): Promise<{ ok: boolean; error?: string }> {
-  return requestJson<{ ok: boolean; error?: string }>("/api/model_config/test", {
+  cardId?: string;
+}): Promise<{ ok: boolean; error?: string; width?: number; height?: number; latency_ms?: number }> {
+  return requestJson<{ ok: boolean; error?: string; width?: number; height?: number; latency_ms?: number }>("/api/model_config/test", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -938,7 +1007,123 @@ export async function testModelConnection(params: {
       modelId: params.modelId,
       apiKey: params.apiKey || "",
       routeSlot: params.routeSlot || "",
+      cardId: params.cardId || "",
     }),
+  });
+}
+
+export interface ModelCardSavePayload {
+  name: string;
+  cardKind?: CardKind;
+  apiType: CardApiType;
+  baseUrl: string;
+  modelId: string;
+  apiKey?: string;
+  maxOutputTokens?: number;
+  contextWindowPreset?: ContextWindowPreset;
+  supportedLevelsOverride?: string[];
+  effortMapping?: Partial<Record<EffortLevel, EffortLevel>>;
+  fetchedModels?: string[];
+  copyKeyFromCardId?: string;
+}
+
+export async function fetchModelCards(): Promise<{ cards: ModelCardItem[] }> {
+  return requestJson<{ cards: ModelCardItem[] }>("/api/model_cards");
+}
+
+export async function createModelCardApi(
+  payload: ModelCardSavePayload,
+): Promise<{ card: ModelCardItem; cards: ModelCardItem[] }> {
+  return requestJson<{ card: ModelCardItem; cards: ModelCardItem[] }>("/api/model_cards", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateModelCardApi(
+  cardId: string,
+  payload: ModelCardSavePayload,
+): Promise<{ card: ModelCardItem; cards: ModelCardItem[]; syncedSlots?: string[] }> {
+  return requestJson<{ card: ModelCardItem; cards: ModelCardItem[]; syncedSlots?: string[] }>(
+    `/api/model_cards/${encodeURIComponent(cardId)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function deleteModelCardApi(
+  cardId: string,
+): Promise<{ deletedId: string; clearedSlots?: string[]; cards: ModelCardItem[] }> {
+  return requestJson<{ deletedId: string; clearedSlots?: string[]; cards: ModelCardItem[] }>(
+    `/api/model_cards/${encodeURIComponent(cardId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function discoverCardModels(params: {
+  cardId?: string;
+  baseUrl: string;
+  apiType: CardApiType;
+  apiKey?: string;
+}): Promise<{ ok: boolean; models: string[]; error?: string }> {
+  const raw = await requestJson<{
+    ok?: boolean;
+    models?: Array<string | { id?: string }>;
+    error?: string;
+  }>("/api/model_cards/discover", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      cardId: params.cardId || "",
+      baseUrl: params.baseUrl,
+      apiType: params.apiType,
+      apiKey: params.apiKey || "",
+    }),
+  });
+  const ids = (raw.models || [])
+    .map((m) => (typeof m === "string" ? m : String(m.id || "")))
+    .filter(Boolean);
+  return {
+    ok: Boolean(raw.ok ?? ids.length > 0),
+    models: ids,
+    error: raw.error,
+  };
+}
+
+export async function testCardConnection(params: {
+  cardId?: string;
+  baseUrl: string;
+  apiType: CardApiType;
+  modelId: string;
+  apiKey?: string;
+}): Promise<{ ok: boolean; model_id?: string; error?: string; width?: number; height?: number; latency_ms?: number }> {
+  return requestJson<{ ok: boolean; model_id?: string; error?: string; width?: number; height?: number; latency_ms?: number }>("/api/model_cards/test", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      cardId: params.cardId || "",
+      baseUrl: params.baseUrl,
+      apiType: params.apiType,
+      modelId: params.modelId,
+      apiKey: params.apiKey || "",
+    }),
+  });
+}
+
+export async function checkSystemUpdate(force = false): Promise<SystemUpdateStatus> {
+  const qs = force ? "?force=1" : "";
+  return requestJson<SystemUpdateStatus>(`/api/system/update/check${qs}`, { cache: "no-store" });
+}
+
+export async function applySystemUpdate(rebuildWeb = true): Promise<SystemUpdateApplyResult> {
+  return requestJson<SystemUpdateApplyResult>("/api/system/update/apply", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rebuild_web: rebuildWeb }),
   });
 }
 
@@ -977,12 +1162,17 @@ export function subscribeWorkspaceEvents(
     "discussion_reply",
     "discussion_epoch_reset",
     "discussion_proposal_resolved",
+    "discussion_proposal_failed",
+    "direct_patch_status",
+    "figure_patched",
     "focus_patch_proposal",
     "focus_patch_result",
     "patch_undone",
     "figure_sandbox_created",
     "figure_adopted",
     "deliverables_packaged",
+    "stage_review",
+    "u2_review",
     "intervention",
     "telemetry",
     "log",

@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>自动化港口岸桥与集卡协同作业调度 · VIKOR 多准则折衷排序流程</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+
+    --c2: #0f766e;
+    --c2-tint: #d6efec;
+    --c2-soft: #eef8f7;
+    --c2-ink: #0a4a45;
+
+    --c3: #b45309;
+    --c3-tint: #fbe7cf;
+    --c3-soft: #fdf5e9;
+    --c3-ink: #7a3806;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  .fig {
+    width: 720px;
+    height: 490px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- Header ---------- */
+  .fig-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px 4px 2px;
+    border-bottom: 1px solid var(--grid-line, #e2e8f0);
+  }
+  .fig-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+  }
+  .fig-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* ---------- Main body ---------- */
+  .fig-body {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1px 232px;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .zone-divider {
+    background: var(--grid-line, #e2e8f0);
+    width: 1px;
+    align-self: stretch;
+  }
+
+  /* ---------- Left: flow column ---------- */
+  .flow-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-height: 0;
+  }
+
+  .step-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    min-height: 56px;
+  }
+
+  .step-index {
+    flex: 0 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .step-index .num {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    font-size: 10.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--c1, #1e4e79);
+  }
+
+  .card {
+    flex: 1;
+    border: 1px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 5px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+  }
+  .card.is-soft {
+    background: var(--c1-soft, #f0f5fa);
+    border-color: var(--c1, #1e4e79);
+  }
+  .card.is-accent {
+    background: var(--c1-tint, #dbe8f4);
+    border: 1.4px solid var(--c1, #1e4e79);
+  }
+  .card.is-final {
+    background: var(--c2-soft, #eef8f7);
+    border: 1.4px solid var(--c2, #0f766e);
+  }
+
+  .card-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+  }
+  .card-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+  }
+  .chip {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--c1-soft, #f0f5fa);
+    color: var(--c1-ink, #122d47);
+    border: 1px solid var(--c1-tint, #dbe8f4);
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .chip.c2 {
+    background: var(--c2-soft, #eef8f7);
+    color: var(--c2-ink, #0a4a45);
+    border-color: var(--c2-tint, #d6efec);
+  }
+  .chip.c3 {
+    background: var(--c3-soft, #fdf5e9);
+    color: var(--c3-ink, #7a3806);
+    border-color: var(--c3-tint, #fbe7cf);
+  }
+
+  .formula {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 11px;
+    color: var(--c1-ink, #122d47);
+    background: var(--canvas-bg, #ffffff);
+    border: 1px dashed var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 2px 5px;
+    display: inline-block;
+    line-height: 1.3;
+  }
+
+  /* arrow rows between steps */
+  .arrow-row {
+    height: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .arrow-row .lbl {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    font-weight: 600;
+  }
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ---------- Right: mini-charts column ---------- */
+  .panel-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .mini-panel {
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 5px 6px 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 0;
+  }
+  .mini-panel.highlight {
+    border-color: var(--c2, #0f766e);
+    background: var(--c2-soft, #eef8f7);
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .panel-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .panel-math {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+  }
+  .mini-panel.highlight .panel-math { color: var(--c2, #0f766e); }
+
+  /* ---------- Footer ---------- */
+  .fig-foot {
+    height: 24px;
+    flex: 0 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+    border-top: 1px dashed var(--grid-line, #e2e8f0);
+  }
+  .foot-note {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .foot-feedback {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .foot-feedback .tag {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--c3-ink, #7a3806);
+    background: var(--c3-tint, #fbe7cf);
+    border-radius: 3px;
+    padding: 1px 5px;
+  }
+  .foot-feedback .txt {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="fig-head">
+    <div class="fig-title">自动化港口岸桥与集卡协同作业调度 · VIKOR 多准则折衷排序流程</div>
+    <div class="fig-sub">Quay-Crane / Truck Co-Scheduling · Compromise Ranking</div>
+  </div>
+
+  <!-- ============ BODY ============ -->
+  <div class="fig-body">
+
+    <!-- ---------- LEFT: FLOW ---------- -->
+    <div class="flow-col">
+
+      <!-- Step 1 -->
+      <div class="step-row">
+        <div class="step-index"><span class="num">1</span></div>
+        <div class="card is-soft" data-edit="card">
+          <div class="card-title">作业方案决策矩阵构建</div>
+          <div class="card-sub">岸桥-集卡配比方案 × 5 项调度准则</div>
+          <div class="chip-row">
+            <span class="chip" data-edit="badge">吞吐效率</span>
+            <span class="chip" data-edit="badge">等待时长</span>
+            <span class="chip" data-edit="badge">能耗成本</span>
+            <span class="chip" data-edit="badge">均衡负荷</span>
+            <span class="chip" data-edit="badge">安全裕度</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-row">
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+            <path d="M12 3 L12 18" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/>
+            <path d="M8 14 L12 20 L16 14" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="step-row">
+        <div class="step-index"><span class="num">2</span></div>
+        <div class="card" data-edit="card">
+          <div class="card-title">准则标准化与正／负理想解</div>
+          <div class="card-sub">各准则最优参考值与最差参考值</div>
+          <div class="chip-row">
+            <span class="chip c2" data-edit="badge"><i>f</i><sub>j</sub><sup>+</sup> 最优</span>
+            <span class="chip c3" data-edit="badge"><i>f</i><sub>j</sub><sup>−</sup> 最差</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-row">
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+            <path d="M12 3 L12 18" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/>
+            <path d="M8 14 L12 20 L16 14" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Step 3 -->
+      <div class="step-row">
+        <div class="step-index"><span class="num">3</span></div>
+        <div class="card" data-edit="card">
+          <div class="card-title">群体效用 <i>S</i><sub>i</sub> 与个体遗憾 <i>R</i><sub>i</sub></div>
+          <div class="card-sub">加权偏离总和；最大单项偏离</div>
+          <div data-edit="formula">
+            <span class="formula">S<sub>i</sub> = Σ w<sub>j</sub>·d<sub>ij</sub></span>
+            <span class="formula">R<sub>i</sub> = max<sub>j</sub>(w<sub>j</sub>·d<sub>ij</sub>)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-row">
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+            <path d="M12 3 L12 18" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/>
+            <path d="M8 14 L12 20 L16 14" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Step 4 -->
+      <div class="step-row">
+        <div class="step-index"><span class="num">4</span></div>
+        <div class="card is-accent" data-edit="card">
+          <div class="card-title">折衷综合评价值 <i>Q</i><sub>i</sub></div>
+          <div class="card-sub">决策权重 <i>v</i> = 0.5，兼顾效率与公平</div>
+          <div data-edit="formula">
+            <span class="formula">Q<sub>i</sub> = v·(S<sub>i</sub>−S<sup>+</sup>)/(S<sup>−</sup>−S<sup>+</sup>) + (1−v)·(R<sub>i</sub>−R<sup>+</sup>)/(R<sup>−</sup>−R<sup>+</sup>)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-row">
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+            <path d="M12 3 L12 18" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/>
+            <path d="M8 14 L12 20 L16 14" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Step 5 -->
+      <div class="step-row">
+        <div class="step-index"><span class="num">5</span></div>
+        <div class="card" data-edit="card">
+          <div class="card-title">折衷解的两项接受检验</div>
+          <div class="card-sub">C1 门槛优势阈值 · C2 稳定性一致</div>
+          <div class="chip-row">
+            <span class="chip c2" data-edit="badge">C1: Δ<i>Q</i> ≥ 1/(<i>m</i>−1)</span>
+            <span class="chip c3" data-edit="badge">C2: <i>S</i> 或 <i>R</i> 亦居首</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-row">
+        <div class="arrow-col">
+          <svg viewBox="0 0 24 24" width="16" height="16" data-edit="illustration">
+            <path d="M12 3 L12 18" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none"/>
+            <path d="M8 14 L12 20 L16 14" stroke="var(--wire-stroke, #475569)" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="lbl">检验通过</div>
+      </div>
+
+      <!-- Step 6 -->
+      <div class="step-row" style="min-height: 46px;">
+        <div class="step-index"><span class="num">6</span></div>
+        <div class="card is-final" data-edit="card">
+          <div class="card-title">推荐协同调度方案</div>
+          <div class="card-sub">岸桥-集卡配比由折衷排序确定</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ---------- VERTICAL DIVIDER ---------- -->
+    <div class="zone-divider"></div>
+
+    <!-- ---------- RIGHT: MINI CHARTS ---------- -->
+    <div class="panel-col">
+
+      <!-- Panel A: S bar chart -->
+      <div class="mini-panel" style="flex: 1;">
+        <div class="panel-head">
+          <span class="panel-title">群体效用排序</span>
+          <span class="panel-math"><i>S</i><sub>i</sub> ↑ 越低越优</span>
+        </div>
+        <svg viewBox="0 0 210 78" width="210" height="78" data-edit="illustration" style="display:block;">
+          <!-- baseline -->
+          <line x1="18" y1="64" x2="206" y2="64" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+          <!-- grid ticks -->
+          <line x1="18" y1="20" x2="206" y2="20" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8" stroke-dasharray="3,3"/>
+          <line x1="18" y1="42" x2="206" y2="42" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8" stroke-dasharray="3,3"/>
+          <!-- bars: plan A,B,C,D -->
+          <rect x="26" y="26" width="22" height="38" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <rect x="66" y="44" width="22" height="20" fill="var(--c2, #0f766e)" opacity="0.9"/>
+          <rect x="106" y="34" width="22" height="30" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <rect x="146" y="16" width="22" height="48" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <!-- labels -->
+          <text x="37" y="74" text-anchor="middle" font-size="9" fill="var(--ink-muted, #64748b)">A</text>
+          <text x="77" y="74" text-anchor="middle" font-size="9" fill="var(--c2-ink, #0a4a45)" font-weight="700">B</text>
+          <text x="117" y="74" text-anchor="middle" font-size="9" fill="var(--ink-muted, #64748b)">C</text>
+          <text x="157" y="74" text-anchor="middle" font-size="9" fill="var(--ink-muted, #64748b)">D</text>
+        </svg>
+      </div>
+
+      <!-- Panel B: R bar chart -->
+      <div class="mini-panel" style="flex: 1;">
+        <div class="panel-head">
+          <span class="panel-title">个体遗憾排序</span>
+          <span class="panel-math"><i>R</i><sub>i</sub> ↑ 越低越优</span>
+        </div>
+        <svg viewBox="0 0 210 78" width="210" height="78" data-edit="illustration" style="display:block;">
+          <line x1="18" y1="64" x2="206" y2="64" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+          <line x1="18" y1="20" x2="206" y2="20" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8" stroke-dasharray="3,3"/>
+          <line x1="18" y1="42" x2="206" y2="42" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8" stroke-dasharray="3,3"/>
+          <rect x="26" y="30" width="22" height="34" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <rect x="66" y="40" width="22" height="24" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <rect x="106" y="46" width="22" height="18" fill="var(--c3, #b45309)" opacity="0.85"/>
+          <rect x="146" y="22" width="22" height="42" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <text x="37" y="74" text-anchor="middle" font-size="9" fill="var(--ink-muted, #64748b)">A</text>
+          <text x="77" y="74" text-anchor="middle" font-size="9" fill="var(--ink-muted, #64748b)">B</text>
+          <text x="117" y="74" text-anchor="middle" font-size="9" fill="var(--c3-ink, #7a3806)" font-weight="700">C</text>
+          <text x="157" y="74" text-anchor="middle" font-size="9" fill="var(--ink-muted, #64748b)">D</text>
+        </svg>
+      </div>
+
+      <!-- Panel C: Q compromise chart -->
+      <div class="mini-panel highlight" style="flex: 1;">
+        <div class="panel-head">
+          <span class="panel-title">折衷值排序</span>
+          <span class="panel-math"><i>Q</i><sub>i</sub> ↑ 越低越优</span>
+        </div>
+        <svg viewBox="0 0 210 78" width="210" height="78" data-edit="illustration" style="display:block;">
+          <line x1="18" y1="64" x2="206" y2="64" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+          <line x1="18" y1="20" x2="206" y2="20" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8" stroke-dasharray="3,3"/>
+          <line x1="18" y1="42" x2="206" y2="42" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8" stroke-dasharray="3,3"/>
+          <rect x="26" y="34" width="22" height="30" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <rect x="66" y="52" width="22" height="12" fill="var(--c2, #0f766e)" opacity="0.92"/>
+          <rect x="106" y="42" width="22" height="22" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <rect x="146" y="18" width="22" height="46" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+          <!-- small check mark above B -->
+          <path d="M74 44 L77 48 L83 40" stroke="var(--c2, #0f766e)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="37" y="74" text-anchor="middle" font-size="9" fill="var(--ink-muted, #64748b)">A</text>
+          <text x="77" y="74" text-anchor="middle" font-size="9" fill="var(--c2-ink, #0a4a45)" font-weight="700">B</text>
+          <text x="117" y="74" text-anchor="middle" font-size="9" fill="var(--ink-muted, #64748b)">C</text>
+          <text x="157" y="74" text-anchor="middle" font-size="9" fill="var(--ink-muted, #64748b)">D</text>
+        </svg>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ FOOTER ============ -->
+  <div class="fig-foot">
+    <div class="foot-note">注：<i>S</i>、<i>R</i>、<i>Q</i> 越小越优；阈值 Δ<i>Q</i> 依方案数 <i>m</i> 确定。</div>
+    <div class="foot-feedback">
+      <span class="tag" data-edit="badge">反馈回路</span>
+      <svg viewBox="0 0 60 14" width="60" height="14" data-edit="illustration">
+        <path d="M58 7 L4 7" stroke="var(--c3, #b45309)" stroke-width="1" stroke-dasharray="3,2" fill="none"/>
+        <path d="M8 3 L2 7 L8 11" stroke="var(--c3, #b45309)" stroke-width="1" fill="none" stroke-linecap="round"/>
+      </svg>
+      <span class="txt">若未通过检验，返回步骤5 调整准则权重</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

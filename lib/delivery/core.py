@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Callable
 
 from lib.utils.ai_statement import AIStatementMode, requires_standalone_ai_statement_dir
-from lib.utils.atomic_write import replace_with_retry
+from lib.utils.atomic_write import atomic_copy_file, replace_with_retry
 
 from .safe_walk import walk_files
 
@@ -402,6 +402,83 @@ def build_plan(
     return submission, other, include_ai
 
 
+def _snapshot_mutable_subtrees(
+    src_root: Path,
+    backup_root: Path,
+    *,
+    preserve_top_dirs: set[str],
+) -> None:
+    """Copy mutable subtrees of `产物/` into `backup_root` so in-place sync can roll back."""
+    backup_root.mkdir(parents=True, exist_ok=True)
+    for child in sorted(src_root.iterdir()):
+        if child.name in preserve_top_dirs:
+            continue
+        _copy_entry(child, backup_root / child.name)
+
+
+def _sync_directory_in_place(
+    src_root: Path,
+    dst_root: Path,
+    *,
+    preserve_top_dirs: set[str],
+) -> None:
+    """Synchronize `src_root` into an existing `dst_root` without renaming `dst_root` itself.
+
+    Used on Windows when File Explorer holds a directory handle on `产物/` (WinError 5),
+    preserving immutable subtrees (such as `原始数据/`) and pruning stale deliverables.
+    """
+    dst_root.mkdir(parents=True, exist_ok=True)
+    src_files: set[str] = set()
+    src_dirs: set[str] = set()
+
+    for dirpath, dirnames, filenames in os.walk(src_root):
+        rel_dir = Path(dirpath).relative_to(src_root)
+        if rel_dir != Path("."):
+            top = rel_dir.parts[0]
+            if top in preserve_top_dirs:
+                dirnames[:] = []
+                continue
+            rel_dir_posix = rel_dir.as_posix()
+            src_dirs.add(rel_dir_posix)
+            (dst_root / rel_dir).mkdir(parents=True, exist_ok=True)
+        for fname in filenames:
+            rel_file = (rel_dir / fname) if rel_dir != Path(".") else Path(fname)
+            top = rel_file.parts[0]
+            if top in preserve_top_dirs:
+                continue
+            rel_posix = rel_file.as_posix()
+            src_files.add(rel_posix)
+            try:
+                atomic_copy_file(src_root / rel_file, dst_root / rel_file)
+            except PermissionError as exc:
+                raise PermissionError(
+                    f"产物文件被其他程序占用，请关闭 PDF 阅读器或资源管理器窗口后重试：{dst_root / rel_file}（{exc}）"
+                ) from exc
+
+    # Remove stale files and directories outside preserved immutable subtrees.
+    for dirpath, dirnames, filenames in os.walk(dst_root, topdown=False):
+        rel_dir = Path(dirpath).relative_to(dst_root)
+        if rel_dir != Path(".") and rel_dir.parts[0] in preserve_top_dirs:
+            continue
+        for fname in filenames:
+            rel_file = (rel_dir / fname) if rel_dir != Path(".") else Path(fname)
+            if rel_file.parts[0] in preserve_top_dirs:
+                continue
+            if rel_file.as_posix() not in src_files:
+                target = dst_root / rel_file
+                try:
+                    target.unlink()
+                except PermissionError as exc:
+                    raise PermissionError(
+                        f"旧产物文件被占用无法清理，请关闭相关程序后重试：{target}（{exc}）"
+                    ) from exc
+        if rel_dir != Path(".") and rel_dir.as_posix() not in src_dirs:
+            try:
+                Path(dirpath).rmdir()
+            except OSError:
+                pass
+
+
 def _copy_entry(src: Path, dst: Path) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     if src.is_dir():
@@ -507,19 +584,40 @@ def package(
             out.parent.mkdir(parents=True, exist_ok=True)
             backup = out.parent / f".{out.name}.backup-{uuid.uuid4().hex[:8]}"
             had_existing = out.exists()
+            in_place = False
             if had_existing:
-                replace_with_retry(out, backup)
-            try:
-                replace_with_retry(staging, out)
-                # Keep the previous version until the U5 ledger is durable.
-                if on_publish is not None:
-                    on_publish()
-            except BaseException:
-                if not staging.exists() and out.exists():
-                    replace_with_retry(out, staging)
-                if had_existing and backup.exists() and not out.exists():
-                    replace_with_retry(backup, out)
-                raise
+                try:
+                    replace_with_retry(out, backup)
+                except PermissionError as exc:
+                    if getattr(exc, "winerror", None) in (5, 32, 33) or exc.errno in (5, 13, 32, 33):
+                        in_place = True
+                    else:
+                        raise
+            if in_place:
+                _snapshot_mutable_subtrees(out, backup, preserve_top_dirs={RAW_DATA_DIR})
+                try:
+                    _sync_directory_in_place(staging, out, preserve_top_dirs={RAW_DATA_DIR})
+                    if on_publish is not None:
+                        on_publish()
+                except BaseException:
+                    if backup.exists():
+                        try:
+                            _sync_directory_in_place(backup, out, preserve_top_dirs={RAW_DATA_DIR})
+                        except Exception:
+                            pass
+                    raise
+            else:
+                try:
+                    replace_with_retry(staging, out)
+                    # Keep the previous version until the U5 ledger is durable.
+                    if on_publish is not None:
+                        on_publish()
+                except BaseException:
+                    if not staging.exists() and out.exists():
+                        replace_with_retry(out, staging)
+                    if had_existing and backup.exists() and not out.exists():
+                        replace_with_retry(backup, out)
+                    raise
             if backup.exists():
                 shutil.rmtree(backup, ignore_errors=True)
         finally:

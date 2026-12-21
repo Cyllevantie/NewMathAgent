@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+
+  .fig {
+    width: 720px;
+    height: 472px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .serif { font-family: Georgia, 'Times New Roman', serif; }
+  .italic { font-family: Georgia, 'Times New Roman', serif; font-style: italic; }
+  sub, sup { font-size: 0.68em; line-height: 0; }
+  sub { vertical-align: -0.25em; }
+  sup { vertical-align: 0.45em; }
+
+  /* ====== TOP ROLL ====== */
+  .top-roll {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    height: 72px;
+    flex-shrink: 0;
+  }
+
+  .phase-card {
+    flex: 1;
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 6px 10px;
+    position: relative;
+  }
+  .phase-card.core {
+    border-width: 1.6px;
+    border-color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+  }
+
+  .phase-tag {
+    position: absolute;
+    top: 4px;
+    left: 8px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    color: var(--c1, #1e4e79);
+    background: var(--canvas-bg, #ffffff);
+    padding: 1px 5px;
+    border-radius: 3px;
+    border: 0.7px solid var(--c1, #1e4e79);
+  }
+  .phase-card.core .phase-tag {
+    background: var(--c1, #1e4e79);
+    color: var(--canvas-bg, #ffffff);
+    border-color: var(--c1, #1e4e79);
+  }
+
+  .phase-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    margin-top: 8px;
+    line-height: 1.25;
+  }
+  .phase-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    margin-top: 2px;
+    line-height: 1.25;
+  }
+
+  .arrow-col {
+    width: 22px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ====== MAIN GRID ====== */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 1.35fr 1.15fr;
+    grid-template-rows: 1fr;
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .zone {
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 8px 9px 6px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    overflow: hidden;
+    position: relative;
+  }
+  .zone.accent {
+    border-style: solid;
+    border-color: var(--c2, #b45309);
+    background: var(--c2-soft, #fef6ec);
+  }
+
+  .zone-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: var(--c1, #1e4e79);
+    padding-bottom: 3px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    flex-shrink: 0;
+  }
+  .zone-head .idx {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    color: var(--canvas-bg, #ffffff);
+    font-size: 9.5px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .zone.accent .zone-head { color: var(--c2, #b45309); }
+  .zone.accent .zone-head .idx { background: var(--c2, #b45309); }
+
+  /* Factor table */
+  .factor-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10.5px;
+    flex-shrink: 0;
+  }
+  .factor-tbl th {
+    font-weight: 700;
+    color: var(--ink-muted, #64748b);
+    font-size: 9.5px;
+    padding: 2px 0;
+    text-align: center;
+    border-bottom: 0.9px solid var(--wire-stroke, #475569);
+  }
+  .factor-tbl td {
+    padding: 2.5px 0;
+    text-align: center;
+    border-bottom: 0.6px solid var(--grid-line, #e2e8f0);
+  }
+  .factor-tbl td.lbl {
+    text-align: left;
+    padding-left: 4px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    font-size: 10px;
+  }
+  .factor-tbl .dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+
+  .chip {
+    font-size: 9.5px;
+    line-height: 1.35;
+    color: var(--ink-primary, #1e293b);
+    background: var(--c1-soft, #f0f5fa);
+    border-left: 2px solid var(--c1, #1e4e79);
+    padding: 3px 6px;
+    border-radius: 0 3px 3px 0;
+    flex-shrink: 0;
+  }
+  .chip b { color: var(--c1, #1e4e79); }
+
+  /* Level swatch strip */
+  .level-strip {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .lvl {
+    flex: 1;
+    border-radius: 3px;
+    text-align: center;
+    font-size: 9px;
+    padding: 3px 0 2px 0;
+    color: var(--canvas-bg, #ffffff);
+    font-weight: 600;
+    line-height: 1.15;
+  }
+  .lvl.l1 { background: var(--c1, #1e4e79); }
+  .lvl.l2 { background: var(--c1-ink, #122d47); }
+  .lvl.l3 { background: var(--ink-primary, #1e293b); }
+
+  /* Design-matrix area */
+  .matrix-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .matrix-wrap svg { display: block; margin: 0 auto; }
+
+  .formula-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 10.5px;
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 3px 4px;
+    flex-shrink: 0;
+    color: var(--c1-ink, #122d47);
+  }
+  .formula-row .f-lbl {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    letter-spacing: 0.4px;
+  }
+
+  /* Range analysis panel */
+  .range-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+  }
+  .range-row .rk {
+    width: 14px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    font-size: 9.5px;
+  }
+  .range-row .rl {
+    width: 52px;
+    color: var(--ink-primary, #1e293b);
+    font-size: 9.5px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .range-track {
+    flex: 1;
+    height: 8px;
+    background: var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+  }
+  .range-fill {
+    height: 100%;
+    border-radius: 4px;
+  }
+  .range-fill.fa { background: var(--c1, #1e4e79); }
+  .range-fill.fb { background: var(--c3, #0f766e); }
+  .range-fill.fc { background: var(--c2, #b45309); }
+  .range-fill.fd { background: var(--ink-muted, #64748b); }
+  .range-val {
+    width: 26px;
+    text-align: right;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Rank block */
+  .rank-card {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--c2, #b45309);
+    color: var(--canvas-bg, #ffffff);
+    border-radius: 3px;
+    padding: 4px 6px;
+    font-size: 10px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .rank-card .rank-lbl {
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    opacity: 0.85;
+  }
+  .rank-card .rank-seq {
+    margin-left: auto;
+    font-size: 11px;
+    font-family: Georgia, serif;
+    font-style: italic;
+    letter-spacing: 0.3px;
+  }
+
+  /* Mini radar / response curve */
+  .mini-plot {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--canvas-bg, #ffffff);
+    border-radius: 3px;
+  }
+  .mini-plot svg { display: block; }
+  .plot-cap {
+    font-size: 8.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.3px;
+    margin-top: 1px;
+  }
+
+  /* ====== BOTTOM FEEDBACK ROW ====== */
+  .feedback-row {
+    height: 26px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .fb-line {
+    flex: 1;
+    height: 0;
+    border-top: 0.9px dashed var(--wire-stroke, #475569);
+    position: relative;
+  }
+  .fb-label {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    background: var(--canvas-bg, #ffffff);
+    padding: 0 6px;
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .fb-label .fb-arrow {
+    color: var(--c1, #1e4e79);
+    font-weight: 700;
+    font-size: 12px;
+  }
+
+  .fb-pill {
+    font-size: 9.5px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ TOP WORKFLOW ROLL ============ -->
+  <div class="top-roll">
+    <div class="phase-card" data-edit="card">
+      <span class="phase-tag">STEP 01</span>
+      <div class="phase-title">多尺度因素识别</div>
+      <div class="phase-sub">空间层 · 时间窗 · 干预强度</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <line x1="3" y1="12" x2="16" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.3"/>
+        <polygon points="21,12 14,8 14,16" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <div class="phase-card core" data-edit="card">
+      <span class="phase-tag">CORE</span>
+      <div class="phase-title">正交方案生成与仿真</div>
+      <div class="phase-sub"><i class="italic">L</i><sub>9</sub>(3<sup>4</sup>) · 9 组传播仿真</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <line x1="3" y1="12" x2="16" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.3"/>
+        <polygon points="21,12 14,8 14,16" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <div class="phase-card" data-edit="card">
+      <span class="phase-tag">STEP 03</span>
+      <div class="phase-title">极差分析与排序</div>
+      <div class="phase-sub"><i class="italic">R</i><sub>j</sub> = max <i class="italic">K</i><sub>j</sub> − min <i class="italic">K</i><sub>j</sub></div>
+    </div>
+  </div>
+
+  <!-- ============ MAIN THREE-ZONE GRID ============ -->
+  <div class="main-grid">
+
+    <!-- ZONE 1 : factor & levels -->
+    <div class="zone">
+      <div class="zone-head"><span class="idx">1</span> 因素—水平编码</div>
+
+      <table class="factor-tbl" data-edit="card">
+        <thead>
+          <tr><th style="text-align:left; padding-left:4px;">因素</th><th>水平 1</th><th>水平 2</th><th>水平 3</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="lbl"><span class="dot" style="background:var(--c1,#1e4e79)"></span><i class="italic">A</i> 空间粒度</td>
+            <td>区县</td><td>城市</td><td>省域</td>
+          </tr>
+          <tr>
+            <td class="lbl"><span class="dot" style="background:var(--c3,#0f766e)"></span><i class="italic">B</i> 时间步长</td>
+            <td>1 d</td><td>3 d</td><td>7 d</td>
+          </tr>
+          <tr>
+            <td class="lbl"><span class="dot" style="background:var(--c2,#b45309)"></span><i class="italic">C</i> 干预强度</td>
+            <td>低</td><td>中</td><td>高</td>
+          </tr>
+          <tr>
+            <td class="lbl"><span class="dot" style="background:var(--ink-muted,#64748b)"></span><i class="italic">D</i> 监测密度</td>
+            <td>0.5</td><td>1.0</td><td>2.0</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="level-strip">
+        <div class="lvl l1">L1</div>
+        <div class="lvl l2">L2</div>
+        <div class="lvl l3">L3</div>
+      </div>
+
+      <div class="chip" data-edit="formula">
+        <b>空白列：</b>第 4 列不排因素 → 误差估计项 <i class="italic">e</i>
+      </div>
+    </div>
+
+    <!-- ZONE 2 : orthogonal design matrix -->
+    <div class="zone">
+      <div class="zone-head"><span class="idx">2</span> 正交表 <i class="italic">L</i><sub>9</sub>(3<sup>4</sup>) 与传播指标</div>
+
+      <div class="matrix-wrap" data-edit="illustration">
+        <svg width="228" height="174" viewBox="0 0 228 174" role="img" aria-label="正交表矩阵">
+          <!-- header -->
+          <g font-family="Georgia, serif" font-size="9" fill="var(--ink-muted, #64748b)" font-weight="bold" text-anchor="middle">
+            <text x="14" y="10">#</text>
+            <text x="44" y="10">A</text>
+            <text x="72" y="10">B</text>
+            <text x="100" y="10">C</text>
+            <text x="128" y="10">D</text>
+            <text x="168" y="10">J</text>
+            <text x="204" y="10">Y</text>
+          </g>
+          <line x1="4" y1="14" x2="224" y2="14" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+
+          <!-- rows -->
+          <g font-family="'Lexend','Microsoft YaHei',sans-serif" font-size="8.5" fill="var(--ink-primary, #1e293b)" text-anchor="middle">
+            <!-- row 1: 1 1 1 1  12 3.8 -->
+            <text x="14" y="26">01</text>
+            <rect x="37" y="19" width="14" height="9" rx="1.5" fill="var(--c1, #1e4e79)"/>
+            <rect x="65" y="19" width="14" height="9" rx="1.5" fill="var(--c3, #0f766e)"/>
+            <rect x="93" y="19" width="14" height="9" rx="1.5" fill="var(--c2, #b45309)"/>
+            <rect x="121" y="19" width="14" height="9" rx="1.5" fill="var(--c1-tint, #dbe8f4)"/>
+            <text x="168" y="26">12.4</text>
+            <text x="204" y="26" fill="var(--ink-muted, #64748b)">3.82</text>
+
+            <!-- row 2: 1 2 2 2  14 2.9 -->
+            <text x="14" y="40">02</text>
+            <rect x="37" y="33" width="14" height="9" rx="1.5" fill="var(--c1, #1e4e79)"/>
+            <rect x="61" y="33" width="22" height="9" rx="1.5" fill="var(--c3-ink, #082f2c)"/>
+            <rect x="89" y="33" width="22" height="9" rx="1.5" fill="var(--c2-ink, #78350f)"/>
+            <rect x="117" y="33" width="22" height="9" rx="1.5" fill="var(--c1-tint, #dbe8f4)"/>
+            <text x="168" y="40">14.1</text>
+            <text x="204" y="40" fill="var(--ink-muted, #64748b)">2.94</text>
+
+            <!-- row 3: 1 3 3 3  16 2.4 -->
+            <text x="14" y="54">03</text>
+            <rect x="37" y="47" width="14" height="9" rx="1.5" fill="var(--c1, #1e4e79)"/>
+            <rect x="59" y="47" width="26" height="9" rx="1.5" fill="var(--c3-ink, #082f2c)"/>
+            <rect x="87" y="47" width="26" height="9" rx="1.5" fill="var(--c2-ink, #78350f)"/>
+            <rect x="115" y="47" width="26" height="9" rx="1.5" fill="var(--c1-tint, #dbe8f4)"/>
+            <text x="168" y="54">16.0</text>
+            <text x="204" y="54" fill="var(--ink-muted, #64748b)">2.41</text>
+
+            <!-- row 4: 2 1 2 3  14 3.1 -->
+            <text x="14" y="68">04</text>
+            <rect x="35" y="61" width="18" height="9" rx="1.5" fill="var(--c1-ink, #122d47)"/>
+            <rect x="65" y="61" width="14" height="9" rx="1.5" fill="var(--c3, #0f766e)"/>
+            <rect x="89" y="61" width="22" height="9" rx="1.5" fill="var(--c2-ink, #78350f)"/>
+            <rect x="115" y="61" width="26" height="9" rx="1.5" fill="var(--c1-tint, #dbe8f4)"/>
+            <text x="168" y="68">14.3</text>
+            <text x="204" y="68" fill="var(--ink-muted, #64748b)">3.11</text>
+
+            <!-- row 5: 2 2 3 1  15 2.6 -->
+            <text x="14" y="82">05</text>
+            <rect x="35" y="75" width="18" height="9" rx="1.5" fill="var(--c1-ink, #122d47)"/>
+            <rect x="61" y="75" width="22" height="9" rx="1.5" fill="var(--c3-ink, #082f2c)"/>
+            <rect x="87" y="75" width="26" height="9" rx="1.5" fill="var(--c2-ink, #78350f)"/>
+            <rect x="121" y="75" width="14" height="9" rx="1.5" fill="var(--c1-tint, #dbe8f4)"/>
+            <text x="168" y="82">15.2</text>
+            <text x="204" y="82" fill="var(--ink-muted, #64748b)">2.63</text>
+
+            <!-- row 6: 2 3 1 2  11 4.4  (highlight) -->
+            <rect x="2" y="85.5" width="224" height="13" rx="2" fill="var(--c2-soft, #fef6ec)" stroke="var(--c2, #b45309)" stroke-width="0.9"/>
+            <text x="14" y="96" font-weight="bold">06</text>
+            <rect x="35" y="89" width="18" height="9" rx="1.5" fill="var(--c1-ink, #122d47)"/>
+            <rect x="59" y="89" width="26" height="9" rx="1.5" fill="var(--c3-ink, #082f2c)"/>
+            <rect x="93" y="89" width="14" height="9" rx="1.5" fill="var(--c2, #b45309)"/>
+            <rect x="117" y="89" width="22" height="9" rx="1.5" fill="var(--c1-tint, #dbe8f4)"/>
+            <text x="168" y="96" font-weight="bold" fill="var(--c2, #b45309)">11.0</text>
+            <text x="204" y="96" font-weight="bold" fill="var(--c2, #b45309)">4.42</text>
+
+            <!-- row 7: 3 1 3 2  16 2.9 -->
+            <text x="14" y="110">07</text>
+            <rect x="33" y="103" width="22" height="9" rx="1.5" fill="var(--ink-primary, #1e293b)"/>
+            <rect x="65" y="103" width="14" height="9" rx="1.5" fill="var(--c3, #0f766e)"/>
+            <rect x="87" y="103" width="26" height="9" rx="1.5" fill="var(--c2-ink, #78350f)"/>
+            <rect x="117" y="103" width="22" height="9" rx="1.5" fill="var(--c1-tint, #dbe8f4)"/>
+            <text x="168" y="110">15.8</text>
+            <text x="204" y="110" fill="var(--ink-muted, #64748b)">2.89</text>
+
+            <!-- row 8: 3 2 1 3  10 5.0 -->
+            <text x="14" y="124">08</text>
+            <rect x="33" y="117" width="22" height="9" rx="1.5" fill="var(--ink-primary, #1e293b)"/>
+            <rect x="61" y="117" width="22" height="9" rx="1.5" fill="var(--c3-ink, #082f2c)"/>
+            <rect x="93" y="117" width="14" height="9" rx="1.5" fill="var(--c2, #b45309)"/>
+            <rect x="115" y="117" width="26" height="9" rx="1.5" fill="var(--c1-tint, #dbe8f4)"/>
+            <text x="168" y="124">10.2</text>
+            <text x="204" y="124" fill="var(--ink-muted, #64748b)">5.03</text>
+
+            <!-- row 9: 3 3 2 1  12 3.7 -->
+            <text x="14" y="138">09</text>
+            <rect x="33" y="131" width="22" height="9" rx="1.5" fill="var(--ink-primary, #1e293b)"/>
+            <rect x="59" y="131" width="26" height="9" rx="1.5" fill="var(--c3-ink, #082f2c)"/>
+            <rect x="89" y="131" width="22" height="9" rx="1.5" fill="var(--c2-ink, #78350f)"/>
+            <rect x="121" y="131" width="14" height="9" rx="1.5" fill="var(--c1-tint, #dbe8f4)"/>
+            <text x="168" y="138">12.1</text>
+            <text x="204" y="138" fill="var(--ink-muted, #64748b)">3.71</text>
+          </g>
+          <!-- bottom rule -->
+          <line x1="4" y1="144" x2="224" y2="144" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+          <text x="4" y="155" font-size="8" fill="var(--ink-muted, #64748b)">色块深度 = 水平编码；<i class="italic">Y</i> 为传播峰值强度</text>
+        </svg>
+      </div>
+
+      <div class="formula-row" data-edit="formula">
+        <span class="f-lbl">响应</span>
+        <i class="italic">Y</i> = <i class="italic">α</i><sub>1</sub> + <i class="italic">c</i><sub>j,k</sub> <i class="italic">I</i>(<i class="italic">A</i>=<i class="italic">k</i>) + <i class="italic">ε</i>
+      </div>
+    </div>
+
+    <!-- ZONE 3 : range analysis -->
+    <div class="zone accent">
+      <div class="zone-head"><span class="idx">3</span> 极差分析与主次排序</div>
+
+      <div class="range-bars" data-edit="card">
+        <div class="range-row">
+          <span class="rk">A</span>
+          <span class="rl">空间粒度</span>
+          <div class="range-track"><div class="range-fill fa" style="width:88%"></div></div>
+          <span class="range-val">3.14</span>
+        </div>
+        <div class="range-row">
+          <span class="rk">C</span>
+          <span class="rl">干预强度</span>
+          <div class="range-track"><div class="range-fill fc" style="width:66%"></div></div>
+          <span class="range-val">2.36</span>
+        </div>
+        <div class="range-row">
+          <span class="rk">B</span>
+          <span class="rl">时间步长</span>
+          <div class="range-track"><div class="range-fill fb" style="width:38%"></div></div>
+          <span class="range-val">1.35</span>
+        </div>
+        <div class="range-row">
+          <span class="rk">D</span>
+          <span class="rl">监测密度</span>
+          <div class="range-track"><div class="range-fill fd" style="width:18%"></div></div>
+          <span class="range-val">0.64</span>
+        </div>
+      </div>
+
+      <div class="rank-card" data-edit="badge">
+        <span class="rank-lbl">主次</span>
+        <span class="rank-seq"><i class="italic">A</i> &gt; <i class="italic">C</i> &gt; <i class="italic">B</i> &gt; <i class="italic">D</i></span>
+      </div>
+
+      <div class="mini-plot" data-edit="illustration">
+        <svg width="150" height="60" viewBox="0 0 150 60" role="img" aria-label="最优组合响应曲线">
+          <!-- axes -->
+          <line x1="14" y1="48" x2="144" y2="48" stroke="var(--wire-stroke, #475569)" stroke-width="0.8"/>
+          <line x1="14" y1="6" x2="14" y2="48" stroke="var(--wire-stroke, #475569)" stroke-width="0.8"/>
+          <!-- grid -->
+          <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6">
+            <line x1="14" y1="34" x2="144" y2="34"/>
+            <line x1="14" y1="20" x2="144" y2="20"/>
+          </g>
+          <!-- curve: optimal combo A3-C3 (index 9) -->
+          <polyline points="22,40 46,30 70,22 94,16 118,14 138,18"
+            fill="none" stroke="var(--c2, #b45309)" stroke-width="1.5" stroke-linejoin="round"/>
+          <circle cx="118" cy="14" r="3" fill="var(--c2, #b45309)"/>
+          <text x="146" y="58" font-size="7.5" fill="var(--ink-muted, #64748b)" text-anchor="end">最优组合响应</text>
+        </svg>
+        <span class="plot-cap">组合 <i class="italic">A</i><sub>3</sub><i class="italic">C</i><sub>3</sub><i class="italic">B</i><sub>2</sub><i class="italic">D</i><sub>2</sub></span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ BOTTOM FEEDBACK LOOP ============ -->
+  <div class="feedback-row">
+    <span class="fb-pill">误差估计 <i class="italic">e</i> = <i class="italic">S</i><sub>⌊D⌋</sub> / <i class="italic">f</i><sub>e</sub></span>
+    <div class="fb-line"></div>
+    <span class="fb-label"><span class="fb-arrow">⟲</span> 反馈修正因素水平，迭代收敛至最优干预方案</span>
+    <div class="fb-line"></div>
+    <span class="fb-pill">收敛准则 <i class="italic">ΔR</i> &lt; 0.05</span>
+  </div>
+
+</div>
+</body>
+</html>

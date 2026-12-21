@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>风光氢储一体化 – 响应面法 (Box–Behnken) 实验设计与优化流程</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  body { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+
+  .fig {
+    width: 720px;
+    height: 514px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    font-size: 11px;
+  }
+
+  /* ---------- TOP HEADER STRIP ---------- */
+  .hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 20px;
+    flex: 0 0 auto;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+  }
+  .hdr-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--c1-ink, #122d47);
+  }
+  .hdr-sub {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  /* ---------- MAIN 3-COLUMN GRID ---------- */
+  .main-grid {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 148px 20px 1fr 20px 196px;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  /* ---------- LEFT FLOW COLUMN ---------- */
+  .flow-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .flow-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 4px;
+    flex: 0 0 auto;
+  }
+  .flow-stack {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .node {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 3px;
+    padding: 3px 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+  }
+  .node .num {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    border-radius: 50%;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    font-size: 9.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .node .txt { display: flex; flex-direction: column; line-height: 1.2; }
+  .node .t1 { font-size: 10.5px; font-weight: 600; color: var(--ink-primary, #1e293b); }
+  .node .t2 { font-size: 9px; color: var(--ink-muted, #64748b); }
+
+  .node.hl {
+    border: 1.6px solid var(--c1, #1e4e79);
+    border-left: 3px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .node.hl .num { background: var(--c1, #1e4e79); color: #fff; }
+  .node.final {
+    border: 0.9px dashed var(--c2, #0f766e);
+    background: var(--c2-soft, transparent);
+  }
+
+  .flow-arrow {
+    height: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 12px;
+  }
+
+  /* ---------- BETWEEN-COLUMN ARROW CELLS ---------- */
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ---------- CENTER PANEL (BB + CUBE) ---------- */
+  .center-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .panel-head {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 3px;
+  }
+  .panel-head .tag {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--c1, #1e4e79);
+    border-radius: 2px;
+    padding: 0 4px;
+    line-height: 15px;
+  }
+  .cube-box {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 2px;
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .cube-box svg { width: 100%; height: auto; display: block; }
+
+  .design-table {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    flex: 0 0 auto;
+  }
+  .cell {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 2px;
+    padding: 2px 4px;
+    text-align: center;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .cell .k { font-size: 8.5px; color: var(--ink-muted, #64748b); display: block; }
+  .cell .v { font-size: 9px; font-weight: 700; color: var(--c1-ink, #122d47); }
+
+  /* ---------- RIGHT PANEL (CONTOUR + OPTIMIZATION) ---------- */
+  .right-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .contour-box {
+    flex: 1 1 auto;
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 2px;
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .contour-box svg { width: 100%; height: auto; display: block; }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    flex: 0 0 auto;
+  }
+  .metric {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 2px;
+    padding: 3px 4px;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .metric .mk { font-size: 8.5px; color: var(--ink-muted, #64748b); display: block; }
+  .metric .mv { font-size: 10px; font-weight: 700; color: var(--c2-ink, #134e4a); }
+
+  /* ---------- BOTTOM FEEDBACK ROW ---------- */
+  .feedback-row {
+    height: 24px;
+    flex: 0 0 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+  }
+  .fb-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .fb-item svg { display: block; flex: 0 0 auto; }
+  .fb-formula {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+    color: var(--c1-ink, #122d47);
+    font-size: 9.5px;
+  }
+  .fb-tag {
+    margin-left: auto;
+    color: var(--c3, #7c3aed);
+    font-weight: 700;
+    font-size: 9px;
+    letter-spacing: 0.02em;
+  }
+</style>
+</head>
+<body>
+<div class="fig" data-edit="card">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <div class="hdr-title">风光氢储一体化容量配置 · 响应面优化设计</div>
+    <div class="hdr-sub">Box–Behnken 三因素三水平实验流程</div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="main-grid">
+
+    <!-- ============ LEFT FLOW ============ -->
+    <div class="flow-col">
+      <div class="flow-label">实验优化流程</div>
+      <div class="flow-stack">
+
+        <div class="node" data-edit="card">
+          <div class="num">1</div>
+          <div class="txt">
+            <span class="t1">单因素预试验</span>
+            <span class="t2">确定边界范围</span>
+          </div>
+        </div>
+
+        <div class="flow-arrow">
+          <svg viewBox="0 0 24 12" width="20" height="12" data-edit="illustration">
+            <path d="M 12 1 L 12 10" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+            <path d="M 9 8 L 12 11 L 15 8" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+          </svg>
+        </div>
+
+        <div class="node" data-edit="card">
+          <div class="num">2</div>
+          <div class="txt">
+            <span class="t1">PB 筛选设计</span>
+            <span class="t2">识别显著因子</span>
+          </div>
+        </div>
+
+        <div class="flow-arrow">
+          <svg viewBox="0 0 24 12" width="20" height="12" data-edit="illustration">
+            <path d="M 12 1 L 12 10" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+            <path d="M 9 8 L 12 11 L 15 8" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+          </svg>
+        </div>
+
+        <div class="node" data-edit="card">
+          <div class="num">3</div>
+          <div class="txt">
+            <span class="t1">最陡爬坡试验</span>
+            <span class="t2">逼近最优区域</span>
+          </div>
+        </div>
+
+        <div class="flow-arrow">
+          <svg viewBox="0 0 24 12" width="20" height="12" data-edit="illustration">
+            <path d="M 12 1 L 12 10" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+            <path d="M 9 8 L 12 11 L 15 8" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+          </svg>
+        </div>
+
+        <div class="node hl" data-edit="card">
+          <div class="num">4</div>
+          <div class="txt">
+            <span class="t1">BBD 实验设计</span>
+            <span class="t2">3 因素 × 3 水平</span>
+          </div>
+        </div>
+
+        <div class="flow-arrow">
+          <svg viewBox="0 0 24 12" width="20" height="12" data-edit="illustration">
+            <path d="M 12 1 L 12 10" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+            <path d="M 9 8 L 12 11 L 15 8" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+          </svg>
+        </div>
+
+        <div class="node" data-edit="card">
+          <div class="num">5</div>
+          <div class="txt">
+            <span class="t1">二次回归建模</span>
+            <span class="t2">ANOVA 显著性检验</span>
+          </div>
+        </div>
+
+        <div class="flow-arrow">
+          <svg viewBox="0 0 24 12" width="20" height="12" data-edit="illustration">
+            <path d="M 12 1 L 12 10" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+            <path d="M 9 8 L 12 11 L 15 8" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+          </svg>
+        </div>
+
+        <div class="node final" data-edit="card">
+          <div class="num" style="background:var(--c2-tint,#ccfbf1);color:var(--c2-ink,#134e4a);">6</div>
+          <div class="txt">
+            <span class="t1">响应面寻优</span>
+            <span class="t2">预测与验证</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ARROW COLUMN 1 -->
+    <div class="arrow-col" data-edit="illustration">
+      <svg viewBox="0 0 20 80" width="20" height="80">
+        <line x1="2" y1="40" x2="15" y2="40" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+        <path d="M 13 36 L 17 40 L 13 44" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+        <circle cx="2" cy="40" r="1.8" fill="var(--c1, #1e4e79)"/>
+      </svg>
+    </div>
+
+    <!-- ============ CENTER: CUBE + DESIGN ============ -->
+    <div class="center-panel">
+      <div class="panel-head">
+        <span class="tag">a</span>
+        <span>Box–Behnken 设计点分布</span>
+      </div>
+
+      <div class="cube-box" data-edit="illustration">
+        <svg viewBox="0 0 230 138" xmlns="http://www.w3.org/2000/svg">
+          <!-- Cube outer edges (front face + top + right) -->
+          <g stroke="var(--wire-stroke, #475569)" stroke-width="0.9" fill="none">
+            <!-- Front face -->
+            <rect x="42" y="44" width="86" height="86"/>
+            <!-- Top face -->
+            <polygon points="42,44 68,20 154,20 128,44"/>
+            <!-- Right face -->
+            <polygon points="128,44 154,20 154,106 128,130"/>
+            <!-- Back hidden edges (dashed) -->
+            <polyline points="68,20 68,106 42,130" stroke-dasharray="3 2.5"/>
+            <line x1="68" y1="106" x2="154" y2="106" stroke-dasharray="3 2.5"/>
+          </g>
+
+          <!-- Cube labels (bottom) -->
+          <text x="42" y="136" font-size="7.5" fill="var(--ink-muted, #64748b)">L</text>
+          <text x="128" y="136" font-size="7.5" fill="var(--ink-muted, #64748b)">C</text>
+          <text x="155" y="124" font-size="7.5" fill="var(--ink-muted, #64748b)">U</text>
+
+          <!-- 12 edge midpoints (Box–Behnken design points) -->
+          <g fill="var(--c1, #1e4e79)">
+            <!-- Front face edges: 4 points -->
+            <circle cx="85" cy="44" r="3.4"/>
+            <circle cx="42" cy="87" r="3.4"/>
+            <circle cx="128" cy="87" r="3.4"/>
+            <circle cx="85" cy="130" r="3.4"/>
+            <!-- Top face edges: 4 points -->
+            <circle cx="55" cy="32" r="3.4"/>
+            <circle cx="98" cy="32" r="3.4"/>
+            <circle cx="141" cy="32" r="3.4"/>
+            <circle cx="119" cy="56" r="3.4"/>
+            <!-- Right face edges: 4 points -->
+            <circle cx="141" cy="75" r="3.4"/>
+            <circle cx="141" cy="118" r="3.4"/>
+            <circle cx="119" cy="94" r="3.4"/>
+            <circle cx="119" cy="130" r="3.4"/>
+          </g>
+
+          <!-- Center point (3 replicates) -->
+          <g>
+            <circle cx="98" cy="87" r="5.4" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.1" stroke-dasharray="2 1.6"/>
+            <circle cx="98" cy="87" r="2.4" fill="var(--c2, #0f766e)"/>
+          </g>
+
+          <!-- Coordinate axes mini-indicator -->
+          <g transform="translate(186, 104)">
+            <line x1="0" y1="18" x2="0" y2="0" stroke="var(--ink-muted, #64748b)" stroke-width="0.9"/>
+            <path d="M -2 3 L 0 0 L 2 3" fill="none" stroke="var(--ink-muted, #64748b)" stroke-width="0.9"/>
+            <line x1="0" y1="18" x2="18" y2="18" stroke="var(--ink-muted, #64748b)" stroke-width="0.9"/>
+            <path d="M 15 16 L 18 18 L 15 20" fill="none" stroke="var(--ink-muted, #64748b)" stroke-width="0.9"/>
+            <text x="-4" y="26" font-size="7" fill="var(--ink-muted, #64748b)"><tspan font-style="italic">x</tspan><tspan font-size="5.5">1</tspan></text>
+            <text x="21" y="22" font-size="7" fill="var(--ink-muted, #64748b)"><tspan font-style="italic">x</tspan><tspan font-size="5.5">2</tspan></text>
+          </g>
+
+          <!-- Legend text -->
+          <g transform="translate(6, 12)">
+            <circle cx="0" cy="-3" r="3.2" fill="var(--c1, #1e4e79)"/>
+            <text x="7" y="0" font-size="8" fill="var(--ink-primary, #1e293b)">边中点 (12)</text>
+          </g>
+          <g transform="translate(6, 24)">
+            <circle cx="0" cy="-3" r="3.6" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1" stroke-dasharray="2 1.5"/>
+            <circle cx="0" cy="-3" r="1.8" fill="var(--c2, #0f766e)"/>
+            <text x="7" y="0" font-size="8" fill="var(--ink-primary, #1e293b)">中心点 (3 重复)</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- DESIGN MATRIX -->
+      <div class="design-table" data-edit="illustration">
+        <div class="cell">
+          <span class="k">因素 A</span>
+          <span class="v">P<sub>pv</sub> / MW</span>
+        </div>
+        <div class="cell">
+          <span class="k">因素 B</span>
+          <span class="v">P<sub>wind</sub> / MW</span>
+        </div>
+        <div class="cell">
+          <span class="k">因素 C</span>
+          <span class="v">C<sub>bat</sub> / MWh</span>
+        </div>
+      </div>
+
+      <div class="metrics" style="grid-template-columns:1fr 1fr 1fr;">
+        <div class="metric">
+          <span class="mk">试验点</span>
+          <span class="mv">N = 15</span>
+        </div>
+        <div class="metric">
+          <span class="mk">自变量</span>
+          <span class="mv">k = 3</span>
+        </div>
+        <div class="metric">
+          <span class="mk">水平</span>
+          <span class="mv">−1 / 0 / +1</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ARROW COLUMN 2 -->
+    <div class="arrow-col" data-edit="illustration">
+      <svg viewBox="0 0 20 80" width="20" height="80">
+        <line x1="3" y1="40" x2="16" y2="40" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+        <path d="M 14 36 L 18 40 L 14 44" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1"/>
+        <circle cx="3" cy="40" r="1.8" fill="var(--c2, #0f766e)"/>
+      </svg>
+    </div>
+
+    <!-- ============ RIGHT: CONTOUR + MODEL ============ -->
+    <div class="right-panel">
+      <div class="panel-head">
+        <span class="tag" style="background:var(--c2,#0f766e)">b</span>
+        <span>响应面等高线</span>
+      </div>
+
+      <div class="contour-box" data-edit="illustration">
+        <svg viewBox="0 0 190 148" xmlns="http://www.w3.org/2000/svg">
+          <!-- Defs: gradient for contour fill -->
+          <defs>
+            <linearGradient id="contourGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="var(--c1-tint, #dbe8f4)"/>
+              <stop offset="50%" stop-color="var(--c2-tint, #ccfbf1)"/>
+              <stop offset="100%" stop-color="var(--c1, #1e4e79)"/>
+            </linearGradient>
+            <radialGradient id="peakGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="var(--c2, #0f766e)" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="var(--c1, #1e4e79)" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+
+          <!-- Plot background -->
+          <rect x="22" y="10" width="148" height="118" fill="var(--canvas-bg, #ffffff)" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+
+          <!-- Contour lines -->
+          <g fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9">
+            <ellipse cx="102" cy="66" rx="54" ry="38" stroke-opacity="0.28" transform="rotate(-18 102 66)"/>
+            <ellipse cx="102" cy="66" rx="44" ry="30" stroke-opacity="0.5" transform="rotate(-18 102 66)"/>
+            <ellipse cx="102" cy="66" rx="33" ry="22" stroke-opacity="0.75" transform="rotate(-18 102 66)"/>
+            <ellipse cx="102" cy="66" rx="20" ry="13" stroke-width="1.3" transform="rotate(-18 102 66)"/>
+            <ellipse cx="102" cy="66" rx="8" ry="5.5" stroke-width="1.6" fill="var(--c2, #0f766e)" fill-opacity="0.18" transform="rotate(-18 102 66)"/>
+          </g>
+
+          <!-- Optimum marker -->
+          <g>
+            <circle cx="102" cy="66" r="3" fill="var(--c2, #0f766e)"/>
+            <line x1="102" y1="66" x2="130" y2="38" stroke="var(--c2, #0f766e)" stroke-width="0.8" stroke-dasharray="2 1.5"/>
+            <rect x="130" y="28" width="40" height="14" rx="2" fill="var(--c2-tint, #ccfbf1)" stroke="var(--c2, #0f766e)" stroke-width="0.7"/>
+            <text x="133" y="37" font-size="7" fill="var(--c2-ink, #134e4a)">opt. η</text>
+          </g>
+
+          <!-- Axis ticks (horizontal, Ppv) -->
+          <g stroke="var(--wire-stroke, #475569)" stroke-width="0.8">
+            <line x1="22" y1="128" x2="170" y2="128"/>
+            <line x1="22" y1="128" x2="22" y2="131"/>
+            <line x1="96" y1="128" x2="96" y2="131"/>
+            <line x1="170" y1="128" x2="170" y2="131"/>
+          </g>
+          <text x="22" y="140" font-size="7" fill="var(--ink-muted, #64748b)">−1</text>
+          <text x="93" y="140" font-size="7" fill="var(--ink-muted, #64748b)">0</text>
+          <text x="164" y="140" font-size="7" fill="var(--ink-muted, #64748b)">+1</text>
+          <text x="82" y="148" font-size="7.5" fill="var(--ink-muted, #64748b)"><tspan font-style="italic">x</tspan><tspan font-size="5.5">1</tspan></text>
+
+          <!-- Vertical axis label -->
+          <g stroke="var(--wire-stroke, #475569)" stroke-width="0.8">
+            <line x1="22" y1="10" x2="22" y2="128"/>
+            <line x1="19" y1="10" x2="22" y2="10"/>
+            <line x1="19" y1="69" x2="22" y2="69"/>
+            <line x1="19" y1="128" x2="22" y2="128"/>
+          </g>
+          <text x="6" y="13" font-size="7" fill="var(--ink-muted, #64748b)">+1</text>
+          <text x="6" y="72" font-size="7" fill="var(--ink-muted, #64748b)">0</text>
+          <text x="6" y="131" font-size="7" fill="var(--ink-muted, #64748b)">−1</text>
+          <text x="2" y="60" font-size="7.5" fill="var(--ink-muted, #64748b)" transform="rotate(-90 2 60)"><tspan font-style="italic">x</tspan><tspan font-size="5.5">2</tspan></text>
+        </svg>
+      </div>
+
+      <!-- REGRESSION EQUATION -->
+      <div class="metrics" style="grid-template-columns:1fr;">
+        <div class="metric" data-edit="formula">
+          <span class="mk">二次回归模型</span>
+          <span class="mv" style="font-family:'Cambria Math','Times New Roman',serif;font-style:italic;font-size:9.5px;color:var(--c1-ink,#122d47)">
+            Y = β<sub>0</sub> + Σβ<sub>i</sub><i>x</i><sub>i</sub> + Σβ<sub>ii</sub><i>x</i><sub>i</sub><sup>2</sup> + Σβ<sub>ij</sub><i>x</i><sub>i</sub><i>x</i><sub>j</sub>
+          </span>
+        </div>
+      </div>
+
+      <div class="metrics" style="grid-template-columns:1fr 1fr;">
+        <div class="metric">
+          <span class="mk">R²</span>
+          <span class="mv">0.968</span>
+        </div>
+        <div class="metric">
+          <span class="mk">P 值</span>
+          <span class="mv">&lt; 0.01</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- BOTTOM FEEDBACK ROW -->
+  <div class="feedback-row">
+    <div class="fb-item" data-edit="formula">
+      <svg viewBox="0 0 16 16" width="12" height="12">
+        <path d="M 12 3 A 6 6 0 1 0 13 9" fill="none" stroke="var(--c3, #7c3aed)" stroke-width="1.2"/>
+        <path d="M 13 9 L 10.5 7.5 M 13 9 L 15 6.5" fill="none" stroke="var(--c3, #7c3aed)" stroke-width="1.2"/>
+      </svg>
+      <span>迭代验证：</span>
+      <span class="fb-formula">R<sup>2</sup><sub>adj</sub> ≥ 0.90, Δ<i>η</i> ≤ 0.5%</span>
+    </div>
+    <div class="fb-item">
+      <svg viewBox="0 0 16 16" width="12" height="12">
+        <circle cx="8" cy="8" r="6" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+        <path d="M 5 8 L 7 10 L 11 5.5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3"/>
+      </svg>
+      <span>收敛条件</span>
+    </div>
+    <div class="fb-tag">SYS-OPT-BBD</div>
+  </div>
+
+</div>
+</body>
+</html>

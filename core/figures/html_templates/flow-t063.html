@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    display: flex; justify-content: center; align-items: center;
+  }
+  .fig {
+    width: 720px;
+    height: 324px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- header row ---------- */
+  .hdr {
+    display: grid;
+    grid-template-columns: 152px 26px 150px 26px 136px 26px 148px;
+    align-items: center;
+    gap: 0;
+    height: 16px;
+  }
+  .hdr span {
+    font-size: 11px;
+    letter-spacing: 0.4px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    white-space: nowrap;
+  }
+  .hdr .h-title {
+    font-weight: 600;
+    color: var(--c1, #1e4e79);
+    letter-spacing: 0.2px;
+  }
+
+  .rule {
+    height: 1px;
+    background: var(--grid-line, #e2e8f0);
+    flex: 0 0 1px;
+  }
+
+  /* ---------- main grid ---------- */
+  .grid {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 152px 26px 150px 26px 136px 26px 148px;
+    grid-template-rows: 44px 44px 44px 40px;
+    column-gap: 0;
+    row-gap: 9px;
+    align-items: center;
+  }
+
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    border-radius: 3px;
+    padding: 3px 6px;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    border: 1px solid var(--wire-stroke, #475569);
+    height: 44px;
+  }
+  .card .zh {
+    font-size: 12px;
+    line-height: 1.15;
+    letter-spacing: 0.2px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+  .card .en {
+    font-size: 10.5px;
+    line-height: 1.1;
+    letter-spacing: 0.3px;
+    color: var(--ink-muted, #64748b);
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    white-space: nowrap;
+  }
+  .card .tag {
+    position: absolute;
+    top: -7px;
+    left: 6px;
+    font-size: 10px;
+    line-height: 1;
+    padding: 1.5px 4px;
+    border-radius: 3px;
+    letter-spacing: 0.2px;
+    font-family: 'Times New Roman', serif;
+    font-style: italic;
+  }
+  .card .stripe {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    border-radius: 3px 0 0 3px;
+  }
+
+  /* palette variants */
+  .c1 { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+  .c1 .zh { color: var(--c1-ink, #122d47); }
+  .c1 .stripe { background: var(--c1, #1e4e79); }
+
+  .c2 { border-color: var(--c2, #0f7b6c); background: var(--c2-soft, #eef8f6); }
+  .c2 .zh { color: var(--c2-ink, #0a4a41); }
+  .c2 .stripe { background: var(--c2, #0f7b6c); }
+
+  .c3 { border-color: var(--c3, #b45309); background: var(--c3-soft, #fdf6ec); }
+  .c3 .zh { color: var(--c3-ink, #6b3006); }
+  .c3 .stripe { background: var(--c3, #b45309); }
+
+  .c4 { border-color: var(--c4, #9333ea); background: var(--c4-soft, #f8f2fe); }
+  .c4 .zh { color: var(--c4-ink, #571a8c); }
+  .c4 .stripe { background: var(--c4, #9333ea); }
+
+  .dashed {
+    border-style: dashed;
+    border-width: 1px;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .dashed .stripe { display: none; }
+
+  .mini {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    overflow: hidden;
+  }
+  .mini svg { display: block; }
+
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+  }
+  .arrow-col svg { display: block; }
+
+  .hyp {
+    font-family: 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    text-align: center;
+    line-height: 1;
+  }
+
+  /* ---------- bottom row ---------- */
+  .bottom {
+    height: 30px;
+    display: grid;
+    grid-template-columns: 152px 26px 150px 26px 136px 26px 148px;
+    align-items: center;
+  }
+
+  .note {
+    grid-column: 1 / -1;
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+  }
+  .note i { font-family: 'Times New Roman', serif; }
+
+  .formula-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    padding: 2px 7px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+
+  .mod-wrap { position: relative; }
+  .mod-label {
+    position: absolute;
+    top: -13px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 10.5px;
+    color: var(--c3, #b45309);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <span class="h-title">地表驱动因子</span>
+    <span></span>
+    <span class="h-title">遥感反演中介层</span>
+    <span></span>
+    <span class="h-title">调节变量</span>
+    <span></span>
+    <span class="h-title">城市热岛响应</span>
+  </div>
+  <div class="rule"></div>
+
+  <!-- MAIN GRID -->
+  <div class="grid">
+
+    <!-- Row 1: col1 card A -->
+    <div class="card c1" data-edit="card" style="grid-column:1; grid-row:1;">
+      <span class="stripe"></span>
+      <span class="zh">地表覆盖类型</span>
+      <span class="en">LCZ</span>
+    </div>
+
+    <!-- Row 1: col3 = MODERATOR -->
+    <div class="card c3 dashed mod-wrap" data-edit="card" style="grid-column:5; grid-row:1;">
+      <span class="mod-label">H7</span>
+      <span class="zh">大气水汽含量</span>
+      <span class="en">WVC</span>
+      <div class="mini" data-edit="illustration" style="margin-top:1px;">
+        <svg width="60" height="12" viewBox="0 0 60 12" xmlns="http://www.w3.org/2000/svg">
+          <line x1="2" y1="10" x2="58" y2="10" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <path d="M2 9 L12 5 L22 6.5 L32 2.5 L42 4.5 L52 1.5 L58 3"
+                fill="none" stroke="var(--c3,#b45309)" stroke-width="1.1" stroke-linejoin="round"/>
+          <circle cx="32" cy="2.5" r="1.4" fill="var(--c3,#b45309)"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Row 2: col1 card B -->
+    <div class="card c1" data-edit="card" style="grid-column:1; grid-row:2;">
+      <span class="stripe"></span>
+      <span class="zh">地表反照率</span>
+      <span class="en">ALBEDO</span>
+    </div>
+
+    <!-- Row 2: col3 mediator -->
+    <div class="card c2" data-edit="card" style="grid-column:3; grid-row:2;">
+      <span class="stripe"></span>
+      <span class="zh">发射率反演</span>
+      <span class="en">EMISSIVITY ε</span>
+    </div>
+
+    <!-- Row 2: col5 moderator small -->
+    <div class="card c3 dashed" data-edit="card" style="grid-column:5; grid-row:2;">
+      <span class="zh">地表高程</span>
+      <span class="en">DEM</span>
+    </div>
+
+    <!-- Row 2: col7 outcome -->
+    <div class="card c4" data-edit="card" style="grid-column:7; grid-row:2;">
+      <span class="stripe"></span>
+      <span class="zh">热岛强度指数</span>
+      <span class="en">SUHI Int.</span>
+    </div>
+
+    <!-- Row 3: col1 card C -->
+    <div class="card c1" data-edit="card" style="grid-column:1; grid-row:3;">
+      <span class="stripe"></span>
+      <span class="zh">植被覆盖度</span>
+      <span class="en">FVC / NDVI</span>
+    </div>
+
+    <!-- Row 3: col3 mediator 2 -->
+    <div class="card c2" data-edit="card" style="grid-column:3; grid-row:3;">
+      <span class="stripe"></span>
+      <span class="zh">地表温度反演</span>
+      <span class="en">LST (Landsat)</span>
+      <div class="mini" data-edit="illustration" style="margin-top:1px;">
+        <svg width="64" height="12" viewBox="0 0 64 12" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="cmapLST" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="var(--c1-tint,#dbe8f4)"/>
+              <stop offset="55%" stop-color="var(--c2,#0f7b6c)"/>
+              <stop offset="100%" stop-color="var(--c3,#b45309)"/>
+            </linearGradient>
+          </defs>
+          <rect x="1" y="3" width="56" height="6" rx="1.5" fill="url(#cmapLST)"/>
+          <line x1="29.5" y1="1.5" x2="29.5" y2="10.5" stroke="var(--ink-primary,#1e293b)" stroke-width="0.9"/>
+          <circle cx="29.5" cy="6" r="2" fill="var(--canvas-bg,#ffffff)" stroke="var(--ink-primary,#1e293b)" stroke-width="0.9"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Row 3: col5 formula chip -->
+    <div style="grid-column:5; grid-row:3; display:flex; justify-content:center;">
+      <span class="formula-chip" data-edit="formula">
+        LST = <i>f</i>(BT, <i>ε</i>, <i>ω</i>)
+      </span>
+    </div>
+
+    <!-- Row 4: col3 mediator 3 -->
+    <div class="card c2" data-edit="card" style="grid-column:3; grid-row:4;">
+      <span class="stripe"></span>
+      <span class="zh">热岛强度反演</span>
+      <span class="en">SUHI Index</span>
+    </div>
+
+    <!-- Row 4: col5 control -->
+    <div class="card dashed" data-edit="card" style="grid-column:5; grid-row:4;">
+      <span class="zh">控制变量</span>
+      <span class="en">人口密度 · 坡度 · 云量</span>
+    </div>
+
+    <!-- Row 4: col7 control-arrow target chip -->
+    <div style="grid-column:7; grid-row:4; display:flex; justify-content:center;">
+      <span class="formula-chip" data-edit="formula">
+        <i>H</i>1–<i>H</i>7 待检验
+      </span>
+    </div>
+
+  </div>
+
+  <!-- BOTTOM -->
+  <div class="bottom">
+    <div class="note">
+      注：<i>H1</i>–<i>H6</i> 为反演链条上的直接效应假设，<i>H7</i> 为大气水汽对 LST 反演的调节效应；虚线框表示调节变量与控制变量。
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

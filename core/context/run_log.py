@@ -107,23 +107,77 @@ class RunLogStore:
             self._state.next_seq = seq + 1
             return entry
 
+    def _read_tail_after_seq(self, *, after_seq: int, file_size: int) -> tuple[list[dict[str, Any]], int] | None:
+        """Scan backward in doubling chunks from EOF when reading incremental deltas on large logs."""
+        chunk_bytes = 65_536
+        while chunk_bytes < file_size:
+            offset = max(0, file_size - chunk_bytes)
+            try:
+                with self.log_file.open("rb") as fh:
+                    fh.seek(offset)
+                    data = fh.read(file_size - offset)
+            except OSError:
+                return None
+            raw_lines = data.splitlines()
+            if offset > 0 and raw_lines:
+                raw_lines = raw_lines[1:]
+            parsed: list[dict[str, Any]] = []
+            first_seq: int | None = None
+            last_seq = max(0, after_seq)
+            for raw in raw_lines:
+                stripped = raw.strip()
+                if not stripped:
+                    continue
+                try:
+                    obj = json.loads(stripped.decode("utf-8", errors="replace"))
+                except ValueError:
+                    continue
+                if not isinstance(obj, dict):
+                    continue
+                seq = int(obj.get("seq") or 0)
+                if first_seq is None:
+                    first_seq = seq
+                if seq > last_seq:
+                    last_seq = seq
+                if seq > after_seq:
+                    parsed.append(obj)
+            if first_seq is not None and first_seq <= after_seq:
+                return parsed, last_seq
+            if offset == 0:
+                return parsed, last_seq
+            chunk_bytes *= 4
+        return None
+
     def read(self, *, after_seq: int = 0, limit: int = 500) -> tuple[list[dict[str, Any]], int]:
         """Read entries with seq > after_seq up to limit, returning (entries, next_seq)."""
         if not self.log_file.is_file():
             return [], max(0, after_seq)
-        entries: list[dict[str, Any]] = []
         last_seq = max(0, after_seq)
+        if after_seq > 0:
+            try:
+                size = self.log_file.stat().st_size
+            except OSError:
+                size = 0
+            if size > 131_072:
+                with self._lock:
+                    tail_res = self._read_tail_after_seq(after_seq=after_seq, file_size=size)
+                if tail_res is not None:
+                    entries, tail_last = tail_res
+                    if limit > 0 and len(entries) > limit:
+                        entries = entries[-limit:]
+                    return entries, tail_last
+        entries: list[dict[str, Any]] = []
         with self._lock:
             try:
-                lines = self.log_file.read_text(encoding="utf-8", errors="replace").splitlines()
+                raw_bytes = self.log_file.read_bytes()
             except OSError:
                 return [], last_seq
-        for raw in lines:
+        for raw in raw_bytes.splitlines():
             stripped = raw.strip()
             if not stripped:
                 continue
             try:
-                obj = json.loads(stripped)
+                obj = json.loads(stripped.decode("utf-8", errors="replace"))
             except ValueError:
                 continue
             if not isinstance(obj, dict):
@@ -186,7 +240,12 @@ class RunLogStore:
         return next_seq
 
 
-def format_stream_event_for_log(role: str, ev: ParsedStreamEvent) -> tuple[str, str, str] | None:
+def format_stream_event_for_log(
+    role: str,
+    ev: ParsedStreamEvent,
+    *,
+    tool_call_names: dict[str, str] | None = None,
+) -> tuple[str, str, str] | None:
     """Translate a stream event into (level, tag, message) for live stage logs."""
     if ev.kind == "heartbeat":
         phase = {"startup": "等待首个运行事件", "model_request_started": "模型请求已发出，等待响应",
@@ -203,13 +262,20 @@ def format_stream_event_for_log(role: str, ev: ParsedStreamEvent) -> tuple[str, 
         return "warn", "judge_retry", f"[{role}] {ev.text or '模型请求失败'}，单独补评一次。"
 
     if ev.kind == "tool":
+        call_id = str(getattr(ev, "tool_call_id", "") or "")
+        resolved_tool = ev.tool_name
+        if tool_call_names is not None and call_id:
+            if resolved_tool:
+                tool_call_names[call_id] = resolved_tool
+            else:
+                resolved_tool = tool_call_names.get(call_id, "")
         if ev.error_message:
-            return ("warn", f"tool:{ev.tool_name or 'unknown'}", f"[{role}] 工具异常: {ev.error_message}")
+            return ("warn", f"tool:{resolved_tool or 'unknown'}", f"[{role}] 工具异常: {ev.error_message}")
         # The embedded CLI emits both scheduled and started for one tool call.
         if (ev.raw.get("payload") or {}).get("kind") == "scheduled":
             return None
-        if ev.tool_name:
-            return ("info", f"tool:{ev.tool_name}", f"[{role}] 调用工具 {ev.tool_name}")
+        if resolved_tool:
+            return ("info", f"tool:{resolved_tool}", f"[{role}] 调用工具 {resolved_tool}")
         return None
 
     if ev.kind == "model_step":

@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>动力电池热失控多物理场耦合预警机制 · Transformer 编码器与注意力结构</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+  }
+  .fig {
+    width: 720px; height: 560px;
+    position: relative; overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    user-select: none;
+  }
+
+  /* ---------- Header ---------- */
+  .hdr {
+    display: flex; align-items: baseline; justify-content: space-between;
+    flex: 0 0 auto;
+    padding-bottom: 6px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+  .hdr h1 {
+    font-size: 13px; font-weight: 600; letter-spacing: 0.2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr .sub {
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    font-family: 'Lexend', 'Microsoft YaHei', sans-serif;
+  }
+  .hdr .sub i { font-style: italic; }
+
+  /* ---------- Body grid ---------- */
+  .body {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 232px 18px 1fr;
+    gap: 0 8px;
+    min-height: 0;
+  }
+
+  .col-left {
+    display: flex; flex-direction: column; gap: 8px;
+    min-height: 0;
+  }
+  .col-mid {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .col-right {
+    display: flex; flex-direction: column; gap: 8px;
+    min-height: 0;
+  }
+
+  /* ---------- Zone panels ---------- */
+  .zone {
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    padding: 8px;
+    display: flex; flex-direction: column; gap: 6px;
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .zone-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 10.5px; font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.3px;
+  }
+  .zone-head .tag {
+    font-size: 9.5px; font-weight: 500;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    padding: 1px 5px; border-radius: 3px;
+  }
+
+  /* ---------- Cards ---------- */
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 5px;
+    padding: 5px 8px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .card .t {
+    font-size: 11px; font-weight: 600; color: var(--c1-ink, #122d47);
+    line-height: 1.25;
+  }
+  .card .d {
+    font-size: 9.5px; color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+  .card.alt {
+    border-color: var(--c2, #b45309);
+    background: var(--c2-soft, #fdf6ec);
+  }
+  .card.alt .t { color: var(--c2-ink, #7a3206); }
+
+  /* ---------- Arrow rows ---------- */
+  .arrow-row {
+    display: flex; align-items: center; justify-content: center;
+    height: 14px; flex: 0 0 14px;
+  }
+  .arrow-row svg { display: block; }
+
+  /* ---------- Right: pipeline stack ---------- */
+  .pipe {
+    display: flex; flex-direction: column; gap: 0;
+    flex: 1 1 auto; min-height: 0;
+  }
+  .stage {
+    display: flex; align-items: stretch; gap: 6px;
+    flex: 1 1 0; min-height: 0;
+  }
+  .stage .panel {
+    flex: 1 1 auto;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c2, #b45309);
+    border-radius: 5px;
+    padding: 4px 7px;
+    display: flex; flex-direction: column; justify-content: center; gap: 1px;
+    min-width: 0;
+  }
+  .stage .panel .t {
+    font-size: 10.5px; font-weight: 600; color: var(--c2-ink, #7a3206);
+    line-height: 1.2;
+  }
+  .stage .panel .d {
+    font-size: 9px; color: var(--ink-muted, #64748b);
+    line-height: 1.25;
+  }
+  .stage .panel.hi {
+    border-color: var(--c3, #0f766e);
+    background: var(--c3-soft, #eefaf7);
+  }
+  .stage .panel.hi .t { color: var(--c3-ink, #08443e); }
+
+  .stage .side {
+    flex: 0 0 92px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c4-soft, #f5f3ff);
+    border: 0.9px solid var(--c4, #6d28d9);
+    border-radius: 5px;
+    padding: 2px;
+  }
+  .stage .side svg { display: block; }
+
+  .conn-h {
+    display: flex; align-items: center; justify-content: center;
+    height: 14px; flex: 0 0 14px;
+  }
+  .conn-h svg { display: block; }
+
+  /* ---------- Mini chart panel ---------- */
+  .mini {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c3, #0f766e);
+    border-radius: 5px;
+    padding: 4px 6px;
+    display: flex; flex-direction: column; gap: 2px;
+    flex: 1 1 auto; min-height: 0;
+  }
+  .mini .cap {
+    font-size: 9px; font-weight: 600; color: var(--c3-ink, #08443e);
+    letter-spacing: 0.2px;
+  }
+  .mini svg { display: block; width: 100%; height: auto; }
+
+  /* ---------- Formula chip ---------- */
+  .chip {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-size: 9.5px; font-style: normal;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border-radius: 3px;
+    padding: 2px 6px;
+    white-space: nowrap;
+    display: inline-block;
+  }
+  .chip i { font-style: italic; }
+
+  /* ---------- Bottom feedback row ---------- */
+  .fb {
+    flex: 0 0 24px;
+    height: 24px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    display: flex; align-items: center;
+    gap: 8px;
+    padding-top: 2px;
+  }
+  .fb .lbl {
+    font-size: 9.5px; color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+  }
+  .fb .track {
+    flex: 1 1 auto; display: flex; align-items: center;
+  }
+  .fb .track svg { width: 100%; height: 14px; display: block; }
+
+  /* ---------- Inline badges ---------- */
+  .badge {
+    display: inline-block;
+    font-size: 9px; font-weight: 600;
+    padding: 0 4px; border-radius: 2px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    vertical-align: middle;
+    line-height: 14px;
+  }
+  .badge.b2 { background: var(--c2-tint, #fbe6cc); color: var(--c2-ink, #7a3206); }
+  .badge.b3 { background: var(--c3-tint, #cceee8); color: var(--c3-ink, #08443e); }
+  .badge.b4 { background: var(--c4-tint, #e4dbfa); color: var(--c4-ink, #3f1a7d); }
+
+  /* ---------- Footer note ---------- */
+  .note {
+    flex: 0 0 auto;
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    text-align: right;
+    line-height: 1.2;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="hdr">
+    <h1>动力电池热失控多物理场耦合预警机制</h1>
+    <div class="sub">Transformer 编码器栈 &amp; 缩放点积注意力 · <i>q</i>/<i>k</i>/<i>v</i> 多场特征映射</div>
+  </div>
+
+  <!-- ============ BODY ============ -->
+  <div class="body">
+
+    <!-- ---------- LEFT COLUMN ---------- -->
+    <div class="col-left">
+
+      <div class="zone" data-edit="card">
+        <div class="zone-head">
+          <span>多物理场输入层</span>
+          <span class="tag" data-edit="badge">T × d</span>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="t">电芯温度序列 <i>T</i>(<i>t</i>)</div>
+          <div class="d">热电偶阵列 · 采样 10 Hz</div>
+        </div>
+        <div class="card" data-edit="card">
+          <div class="t">端电压 / 内阻 <i>V</i>(<i>t</i>), <i>R</i>(<i>t</i>)</div>
+          <div class="d">EIS 阻抗谱 · 弛豫特征</div>
+        </div>
+        <div class="card" data-edit="card">
+          <div class="t">产气压力 <i>P</i>(<i>t</i>)</div>
+          <div class="d">CO / H<sub>2</sub> 浓度 · 腔压传感</div>
+        </div>
+        <div class="card alt" data-edit="card">
+          <div class="t">应力应变 <i>σ</i>(<i>t</i>)</div>
+          <div class="d">膨胀力 · 结构耦合通道</div>
+        </div>
+      </div>
+
+      <div class="conn-h" aria-hidden="true">
+        <svg viewBox="0 0 24 14" width="24" height="14">
+          <line x1="12" y1="0" x2="12" y2="10" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+          <path d="M8.6 8.6 L12 12.4 L15.4 8.6" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="mini" data-edit="illustration">
+        <div class="cap">多场时序 → 特征嵌入</div>
+        <svg viewBox="0 0 210 52" xmlns="http://www.w3.org/2000/svg">
+          <!-- grid -->
+          <line x1="4" y1="44" x2="206" y2="44" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <line x1="4" y1="26" x2="206" y2="26" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.5" stroke-dasharray="2 2"/>
+          <!-- temperature curve -->
+          <path d="M4 40 L28 38 L52 35 L76 31 L100 26 L124 20 L148 15 L172 12 L196 10 L206 9"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4" stroke-linejoin="round"/>
+          <!-- voltage curve -->
+          <path d="M4 36 L28 34 L52 35 L76 33 L100 30 L124 26 L148 22 L172 20 L196 19 L206 18"
+                fill="none" stroke="var(--c2, #b45309)" stroke-width="1.2" stroke-dasharray="3 2" stroke-linejoin="round"/>
+          <!-- pressure curve -->
+          <path d="M4 42 L28 41 L52 40 L76 39 L100 37 L124 33 L148 28 L172 23 L196 19 L206 17"
+                fill="none" stroke="var(--c3, #0f766e)" stroke-width="1.1" stroke-linejoin="round"/>
+          <!-- critical threshold -->
+          <line x1="4" y1="14" x2="206" y2="14" stroke="var(--c4, #6d28d9)" stroke-width="0.8" stroke-dasharray="4 3"/>
+          <circle cx="196" cy="10" r="2.2" fill="var(--c1, #1e4e79)"/>
+          <circle cx="196" cy="19" r="2.2" fill="var(--c3, #0f766e)"/>
+        </svg>
+      </div>
+
+    </div>
+
+    <!-- ---------- MIDDLE EDGE ---------- -->
+    <div class="col-mid" aria-hidden="true">
+      <svg viewBox="0 0 18 420" width="18" height="100%" preserveAspectRatio="none">
+        <path d="M9 20 L9 400" stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-dasharray="4 3" fill="none"/>
+        <path d="M4 392 L9 402 L14 392" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="9" cy="20" r="2.2" fill="var(--c1, #1e4e79)"/>
+      </svg>
+    </div>
+
+    <!-- ---------- RIGHT COLUMN ---------- -->
+    <div class="col-right">
+
+      <div class="zone" style="flex: 1 1 auto; gap: 3px;" data-edit="card">
+        <div class="zone-head">
+          <span>编码器块 × L（多物理场注意力）</span>
+          <span class="tag" data-edit="badge">自下而上</span>
+        </div>
+
+        <div class="pipe">
+
+          <!-- Stage 1: 嵌入 -->
+          <div class="stage">
+            <div class="panel" data-edit="card">
+              <div class="t">位置编码 + 线性投影</div>
+              <div class="d">多场特征 <i>X</i> → <i>H</i><sup>(0)</sup>, 叠加正弦位置</div>
+            </div>
+            <div class="side" data-edit="illustration">
+              <svg viewBox="0 0 88 34" width="88" height="34">
+                <text x="2" y="12" font-size="7" fill="var(--c4-ink, #3f1a7d)" font-family="serif" font-style="italic">PE(t,2i)</text>
+                <rect x="42" y="4" width="42" height="3" rx="1" fill="var(--c4-tint, #e4dbfa)"/>
+                <rect x="42" y="9" width="42" height="3" rx="1" fill="var(--c4-tint, #e4dbfa)"/>
+                <rect x="42" y="14" width="42" height="3" rx="1" fill="var(--c4-tint, #e4dbfa)"/>
+                <rect x="42" y="19" width="42" height="3" rx="1" fill="var(--c4, #6d28d9)" opacity="0.7"/>
+                <rect x="42" y="24" width="42" height="3" rx="1" fill="var(--c4-tint, #e4dbfa)"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="conn-h" aria-hidden="true">
+            <svg viewBox="0 0 24 14" width="24" height="14">
+              <line x1="12" y1="1" x2="12" y2="11" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+              <path d="M8.6 7.4 L12 11.4 L15.4 7.4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <!-- Stage 2: QKV -->
+          <div class="stage">
+            <div class="panel" data-edit="card">
+              <div class="t">线性映射 <i>W<sub>Q</sub></i>, <i>W<sub>K</sub></i>, <i>W<sub>V</sub></i></div>
+              <div class="d">生成多场查询 <i>Q</i> · 键 <i>K</i> · 值 <i>V</i></div>
+            </div>
+            <div class="side" data-edit="illustration">
+              <svg viewBox="0 0 88 34" width="88" height="34">
+                <g font-size="7" font-family="serif" font-style="italic" fill="var(--c2-ink, #7a3206)">
+                  <text x="8" y="13">Q</text>
+                  <text x="33" y="13">K</text>
+                  <text x="58" y="13">V</text>
+                </g>
+                <rect x="6" y="17" width="18" height="12" rx="2" fill="var(--c2-tint, #fbe6cc)" stroke="var(--c2, #b45309)" stroke-width="0.7"/>
+                <rect x="31" y="17" width="18" height="12" rx="2" fill="var(--c2-tint, #fbe6cc)" stroke="var(--c2, #b45309)" stroke-width="0.7"/>
+                <rect x="56" y="17" width="18" height="12" rx="2" fill="var(--c2-tint, #fbe6cc)" stroke="var(--c2, #b45309)" stroke-width="0.7"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="conn-h" aria-hidden="true">
+            <svg viewBox="0 0 24 14" width="24" height="14">
+              <line x1="12" y1="1" x2="12" y2="11" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+              <path d="M8.6 7.4 L12 11.4 L15.4 7.4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <!-- Stage 3: scaled dot-product -->
+          <div class="stage">
+            <div class="panel hi" data-edit="card">
+              <div class="t">缩放点积注意力</div>
+              <div class="d">
+                <span class="chip" data-edit="formula"><i>A</i> = softmax( <i>QK</i><sup>⊤</sup> / √<i>d<sub>k</sub></i> )</span>
+              </div>
+            </div>
+            <div class="side" data-edit="illustration">
+              <svg viewBox="0 0 88 34" width="88" height="34">
+                <!-- weight matrix heat grid -->
+                <g>
+                  <rect x="30" y="3" width="6" height="6" fill="var(--c3, #0f766e)" opacity="0.95"/>
+                  <rect x="38" y="3" width="6" height="6" fill="var(--c3-tint, #cceee8)"/>
+                  <rect x="46" y="3" width="6" height="6" fill="var(--c3-tint, #cceee8)"/>
+                  <rect x="54" y="3" width="6" height="6" fill="var(--c3-tint, #cceee8)"/>
+                  <rect x="30" y="11" width="6" height="6" fill="var(--c3-tint, #cceee8)"/>
+                  <rect x="38" y="11" width="6" height="6" fill="var(--c3, #0f766e)" opacity="0.55"/>
+                  <rect x="46" y="11" width="6" height="6" fill="var(--c3-tint, #cceee8)"/>
+                  <rect x="54" y="11" width="6" height="6" fill="var(--c3-tint, #cceee8)"/>
+                  <rect x="30" y="19" width="6" height="6" fill="var(--c3-tint, #cceee8)"/>
+                  <rect x="38" y="19" width="6" height="6" fill="var(--c3-tint, #cceee8)"/>
+                  <rect x="46" y="19" width="6" height="6" fill="var(--c3, #0f766e)" opacity="0.75"/>
+                  <rect x="54" y="19" width="6" height="6" fill="var(--c3-tint, #cceee8)"/>
+                  <rect x="30" y="27" width="6" height="6" fill="var(--c3-tint, #cceee8)"/>
+                  <rect x="38" y="27" width="6" height="6" fill="var(--c3-tint, #cceee8)"/>
+                  <rect x="46" y="27" width="6" height="6" fill="var(--c3-tint, #cceee8)"/>
+                  <rect x="54" y="27" width="6" height="6" fill="var(--c3, #0f766e)" opacity="0.45"/>
+                </g>
+                <text x="4" y="20" font-size="7" fill="var(--c3-ink, #08443e)" font-family="serif" font-style="italic">A</text>
+                <path d="M16 16 L24 16" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+                <path d="M22 13.6 L26 16 L22 18.4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="conn-h" aria-hidden="true">
+            <svg viewBox="0 0 24 14" width="24" height="14">
+              <line x1="12" y1="1" x2="12" y2="11" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+              <path d="M8.6 7.4 L12 11.4 L15.4 7.4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <!-- Stage 4: multi-head + FFN -->
+          <div class="stage">
+            <div class="panel" data-edit="card">
+              <div class="t">多头拼接 + 前馈网络</div>
+              <div class="d">Concat(<i>head</i><sub>1</sub>…<i>head<sub>h</sub></i>) · GELU · 残差归一化</div>
+            </div>
+            <div class="side" data-edit="illustration">
+              <svg viewBox="0 0 88 34" width="88" height="34">
+                <g>
+                  <rect x="6" y="5" width="10" height="24" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+                  <rect x="20" y="5" width="10" height="24" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+                  <rect x="34" y="5" width="10" height="24" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+                  <rect x="48" y="5" width="10" height="24" rx="2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.7"/>
+                </g>
+                <path d="M62 17 L72 17" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+                <path d="M70 14.6 L74 17 L70 19.4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="75" y="8" width="9" height="18" rx="2" fill="var(--c2-tint, #fbe6cc)" stroke="var(--c2, #b45309)" stroke-width="0.7"/>
+              </svg>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- mini output chart -->
+      <div class="mini" style="flex: 0 0 66px;" data-edit="illustration">
+        <div class="cap">预警置信度 <i>p</i>(<i>t</i>) · 热失控风险评分</div>
+        <svg viewBox="0 0 210 40" xmlns="http://www.w3.org/2000/svg">
+          <line x1="4" y1="34" x2="206" y2="34" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+          <line x1="4" y1="18" x2="206" y2="18" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.5" stroke-dasharray="2 2"/>
+          <!-- threshold -->
+          <line x1="4" y1="9" x2="206" y2="9" stroke="var(--c3, #0f766e)" stroke-width="0.8" stroke-dasharray="4 3"/>
+          <!-- risk curve -->
+          <path d="M4 32 L26 31 L48 29 L70 27 L92 24 L114 20 L136 15 L158 11 L180 8 L206 6"
+                fill="none" stroke="var(--c2, #b45309)" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M4 32 L26 31 L48 29 L70 27 L92 24 L114 20 L136 15 L158 11 L180 8 L206 6 L206 34 L4 34 Z"
+                fill="var(--c2, #b45309)" opacity="0.10"/>
+          <!-- alert marker -->
+          <circle cx="180" cy="8" r="2.6" fill="var(--c3, #0f766e)"/>
+          <text x="150" y="6" font-size="7" fill="var(--c3-ink, #08443e)" font-family="serif" font-style="italic">p &gt; τ</text>
+        </svg>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ FOOTER FEEDBACK ============ -->
+  <div class="fb">
+    <div class="lbl">反馈闭环：预警分数回注 → 自适应阈值 τ · 单头维数 <i>d<sub>k</sub></i></div>
+    <div class="track" aria-hidden="true" data-edit="illustration">
+      <svg viewBox="0 0 400 14" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M6 4 L394 4 L394 10 L6 10" fill="none" stroke="var(--c4, #6d28d9)" stroke-width="0.9" stroke-dasharray="5 3"/>
+        <path d="M12 10 L6 7 L12 4" fill="none" stroke="var(--c4, #6d28d9)" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="note">
+    自下而上：多物理场特征 → 编码器堆叠 → 缩放点积注意力 → 风险置信度；矩阵为示意，
+    <i>h</i> 为注意力头数，<i>d<sub>k</sub></i> 为单头维数。
+  </div>
+
+</div>
+</body>
+</html>

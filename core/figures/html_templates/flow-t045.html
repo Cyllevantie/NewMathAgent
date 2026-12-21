@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f7b6c;
+    --c2-tint: #d6efe9;
+    --c2-soft: #eef8f6;
+    --c2-ink: #0a4a40;
+    --c3: #9a5b13;
+    --c3-tint: #f8e8d2;
+    --c3-soft: #fdf7ee;
+    --c3-ink: #5e370a;
+    --c4: #6b3fa0;
+    --c4-tint: #e8def6;
+    --c4-soft: #f7f3fc;
+    --c4-ink: #3c2160;
+  }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  * { box-sizing: border-box; }
+  body {
+    display: flex; justify-content: center; align-items: center;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig {
+    width: 720px; height: 347px; position: relative; overflow: hidden;
+    box-sizing: border-box; background: var(--canvas-bg, #ffffff);
+    padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  /* ---------- Header row ---------- */
+  .head-row {
+    display: flex; align-items: baseline; justify-content: space-between;
+    height: 20px; flex: 0 0 20px;
+  }
+  .head-title {
+    font-size: 12.5px; font-weight: 600; letter-spacing: 0.3px;
+    color: var(--c1-ink, #122d47);
+  }
+  .head-sub {
+    font-size: 10.5px; color: var(--ink-muted, #64748b); letter-spacing: 0.1px;
+  }
+  /* ---------- Zone row ---------- */
+  .zones {
+    display: grid;
+    grid-template-columns: 168px 26px 188px 26px 1fr;
+    gap: 5px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .zone {
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    border-radius: 5px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 7px 8px 8px 8px;
+    display: flex; flex-direction: column; gap: 5px;
+    position: relative;
+    min-height: 0;
+  }
+  .zone-head {
+    display: flex; align-items: center; gap: 5px;
+    flex: 0 0 auto;
+  }
+  .zone-tag {
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.4px;
+    padding: 1.5px 6px; border-radius: 3px;
+    line-height: 1.35;
+  }
+  .tag-c1 { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+  .tag-c2 { background: var(--c2-tint, #d6efe9); color: var(--c2-ink, #0a4a40); }
+  .tag-c3 { background: var(--c3-tint, #f8e8d2); color: var(--c3-ink, #5e370a); }
+  .zone-title {
+    font-size: 11.5px; font-weight: 600; color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.1px;
+  }
+  /* ---------- Cards ---------- */
+  .card {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-left: 2.4px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 4px 6px;
+    display: flex; flex-direction: column; justify-content: center;
+    min-height: 0; flex: 0 0 auto;
+  }
+  .card-c2 {
+    background: var(--c2-soft, #eef8f6);
+    border-color: var(--c2-tint, #d6efe9);
+    border-left-color: var(--c2, #0f7b6c);
+  }
+  .card-c3 {
+    background: var(--c3-soft, #fdf7ee);
+    border-color: var(--c3-tint, #f8e8d2);
+    border-left-color: var(--c3, #9a5b13);
+  }
+  .card-c4 {
+    background: var(--c4-soft, #f7f3fc);
+    border-color: var(--c4-tint, #e8def6);
+    border-left-color: var(--c4, #6b3fa0);
+  }
+  .card-t {
+    font-size: 11px; font-weight: 600; line-height: 1.35;
+    color: var(--ink-primary, #1e293b);
+  }
+  .card-s {
+    font-size: 10px; line-height: 1.35; color: var(--ink-muted, #64748b);
+    margin-top: 1px;
+  }
+  .formula {
+    font-family: 'Cambria Math', 'Times New Roman', Georgia, serif;
+    font-size: 11px; line-height: 1.5; color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.1px; white-space: nowrap;
+  }
+  .formula i { font-style: italic; }
+  .formula sub, .formula sup { font-size: 8px; }
+  /* ---------- Mini charts ---------- */
+  .mini-svg { display: block; flex: 0 0 auto; }
+  /* ---------- Arrow columns ---------- */
+  .arrow-col {
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    padding-top: 16px;
+    flex: 0 0 auto;
+  }
+  .flow-vert {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 0; flex: 0 0 auto;
+  }
+  .fa-up {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 3px; flex: 0 0 auto;
+    padding: 2px 0 1px 0;
+  }
+  /* ---------- Inner flex stacks ---------- */
+  .stack {
+    display: flex; flex-direction: column; gap: 4px;
+    min-height: 0; flex: 1 1 auto;
+  }
+  .row2 {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  }
+  .grow { flex: 1 1 auto; min-height: 0; }
+  /* ---------- Bottom feedback row ---------- */
+  .foot-row {
+    display: grid;
+    grid-template-columns: 168px 26px 188px 26px 1fr;
+    gap: 5px;
+    height: 26px; flex: 0 0 26px;
+    align-items: center;
+  }
+  .foot-msg {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    height: 26px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    font-size: 10.5px; color: var(--ink-muted, #64748b);
+    letter-spacing: 0.1px;
+  }
+  .foot-msg b { color: var(--c4-ink, #3c2160); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== Header ===== -->
+  <div class="head-row" data-edit="badge">
+    <div class="head-title">城市轨道交通客流演化与行车间隔优化 · 综合评价全流程</div>
+    <div class="head-sub">指标筛选 → 组合赋权 → 综合评价 → 等级检验</div>
+  </div>
+
+  <!-- ===== Main zones ===== -->
+  <div class="zones">
+
+    <!-- ZONE 1 -->
+    <div class="zone" data-edit="card">
+      <div class="zone-head">
+        <span class="zone-tag tag-c1" data-edit="badge">Ⅰ</span>
+        <span class="zone-title">指标筛选</span>
+      </div>
+
+      <div class="card">
+        <div class="card-t">候选指标池</div>
+        <div class="card-s">断面客流 · 峰谷比 · 满载率 · 停站时长 等 15 项</div>
+      </div>
+
+      <div class="fa-up">
+        <svg width="19" height="13" viewBox="0 0 19 13" fill="none">
+          <line x1="9.5" y1="1" x2="9.5" y2="8.5" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/>
+          <path d="M5.6 8.2 L9.5 12 L13.4 8.2 Z" fill="var(--wire-stroke,#475569)"/>
+        </svg>
+      </div>
+
+      <div class="card">
+        <div class="card-t">相关性与主成分筛选</div>
+        <div class="card-s">剔除冗余 · 保留 9 项</div>
+      </div>
+
+      <div class="fa-up">
+        <svg width="19" height="13" viewBox="0 0 19 13" fill="none">
+          <line x1="9.5" y1="1" x2="9.5" y2="8.5" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/>
+          <path d="M5.6 8.2 L9.5 12 L13.4 8.2 Z" fill="var(--wire-stroke,#475569)"/>
+        </svg>
+      </div>
+
+      <div class="card" data-edit="card" style="flex:1 1 auto;">
+        <div class="card-t">终选指标体系</div>
+        <svg class="mini-svg" width="140" height="34" viewBox="0 0 140 34" data-edit="illustration">
+          <rect x="1" y="2" width="26" height="9" rx="2" fill="var(--c1-tint,#dbe8f4)"/>
+          <rect x="31" y="2" width="30" height="9" rx="2" fill="var(--c1-tint,#dbe8f4)"/>
+          <rect x="65" y="2" width="22" height="9" rx="2" fill="var(--c1-tint,#dbe8f4)"/>
+          <rect x="91" y="2" width="26" height="9" rx="2" fill="var(--c1-tint,#dbe8f4)"/>
+          <rect x="121" y="2" width="18" height="9" rx="2" fill="var(--c1-tint,#dbe8f4)"/>
+          <rect x="1" y="15" width="34" height="9" rx="2" fill="var(--c1-tint,#dbe8f4)"/>
+          <rect x="39" y="15" width="24" height="9" rx="2" fill="var(--c1-tint,#dbe8f4)"/>
+          <rect x="67" y="15" width="28" height="9" rx="2" fill="var(--c1-tint,#dbe8f4)"/>
+          <rect x="99" y="15" width="38" height="9" rx="2" fill="var(--c1,#1e4e79)" opacity="0.85"/>
+          <rect x="1" y="28" width="60" height="3.2" rx="1.6" fill="var(--c1,#1e4e79)" opacity="0.55"/>
+        </svg>
+        <div class="card-s">9 项 · 3 个一级维度</div>
+      </div>
+    </div>
+
+    <!-- ARROW 1→2 -->
+    <div class="arrow-col">
+      <svg width="24" height="26" viewBox="0 0 24 26" fill="none">
+        <line x1="1" y1="13" x2="16" y2="13" stroke="var(--c1,#1e4e79)" stroke-width="1.8"/>
+        <path d="M15 8.2 L23 13 L15 17.8 Z" fill="var(--c1,#1e4e79)"/>
+      </svg>
+    </div>
+
+    <!-- ZONE 2 -->
+    <div class="zone" data-edit="card">
+      <div class="zone-head">
+        <span class="zone-tag tag-c2" data-edit="badge">Ⅱ</span>
+        <span class="zone-title">组合赋权</span>
+      </div>
+
+      <div class="row2">
+        <div class="card card-c2">
+          <div class="card-t">主观权重</div>
+          <div class="card-s">结构熵 AHP</div>
+        </div>
+        <div class="card card-c2">
+          <div class="card-t">客观权重</div>
+          <div class="card-s">熵值法</div>
+        </div>
+      </div>
+
+      <div class="fa-up">
+        <svg width="66" height="13" viewBox="0 0 66 13" fill="none">
+          <path d="M3 9 L18 2 L33 7 L48 2 L63 9" stroke="var(--c2,#0f7b6c)" stroke-width="1.1" stroke-linecap="round"/>
+          <path d="M33 7 L33 11.5 M30.3 8.9 L33 11.5 L35.7 8.9" stroke="var(--c2,#0f7b6c)" stroke-width="1.1" fill="none"/>
+        </svg>
+      </div>
+
+      <div class="card card-c2" data-edit="formula">
+        <div class="card-t">组合权重</div>
+        <div class="formula"><i>w</i><sub>i</sub> = 0.5<i>w</i><sub>i</sub><sup>AHP</sup> + 0.5<i>w</i><sub>i</sub><sup>ENT</sup></div>
+      </div>
+
+      <div class="card card-c2 grow">
+        <div class="card-t" style="font-size:10.5px;">权重分布示意</div>
+        <svg class="mini-svg" width="154" height="56" viewBox="0 0 154 56" data-edit="illustration">
+          <!-- baseline -->
+          <line x1="4" y1="48" x2="150" y2="48" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <!-- bars -->
+          <rect x="9"  y="30" width="11" height="18" rx="1.5" fill="var(--c2-tint,#d6efe9)"/>
+          <rect x="27" y="20" width="11" height="28" rx="1.5" fill="var(--c2-tint,#d6efe9)"/>
+          <rect x="45" y="10" width="11" height="38" rx="1.5" fill="var(--c2,#0f7b6c)"/>
+          <rect x="63" y="24" width="11" height="24" rx="1.5" fill="var(--c2-tint,#d6efe9)"/>
+          <rect x="81" y="33" width="11" height="15" rx="1.5" fill="var(--c2-tint,#d6efe9)"/>
+          <rect x="99" y="37" width="11" height="11" rx="1.5" fill="var(--c2-tint,#d6efe9)"/>
+          <rect x="117" y="41" width="11" height="7"  rx="1.5" fill="var(--c2-tint,#d6efe9)"/>
+          <rect x="135" y="43" width="11" height="5"  rx="1.5" fill="var(--c2-tint,#d6efe9)"/>
+          <!-- highlighter -->
+          <path d="M50.5 9 L50.5 5 L58 5" stroke="var(--c2-ink,#0a4a40)" stroke-width="0.9" fill="none"/>
+        </svg>
+        <div class="card-s">高权重集中于峰谷比</div>
+      </div>
+    </div>
+
+    <!-- ARROW 2→3 -->
+    <div class="arrow-col">
+      <svg width="24" height="26" viewBox="0 0 24 26" fill="none">
+        <line x1="1" y1="13" x2="16" y2="13" stroke="var(--c2,#0f7b6c)" stroke-width="1.8"/>
+        <path d="M15 8.2 L23 13 L15 17.8 Z" fill="var(--c2,#0f7b6c)"/>
+      </svg>
+    </div>
+
+    <!-- ZONE 3 -->
+    <div class="zone" data-edit="card">
+      <div class="zone-head">
+        <span class="zone-tag tag-c3" data-edit="badge">Ⅲ</span>
+        <span class="zone-title">综合评价与分级</span>
+      </div>
+
+      <div class="row2">
+        <div class="card card-c3">
+          <div class="card-t">TOPSIS 评价</div>
+          <div class="card-s">贴近度 <i>d</i><sub>i</sub></div>
+        </div>
+        <div class="card card-c4">
+          <div class="card-t">分级聚类</div>
+          <div class="card-s">四分位 · 阈值</div>
+        </div>
+      </div>
+
+      <div class="card card-c3 grow">
+        <div class="card-t" style="font-size:10.5px;">车站综合评价 等级-区间示意</div>
+        <svg class="mini-svg" width="196" height="60" viewBox="0 0 196 60" data-edit="illustration">
+          <!-- header -->
+          <text x="27" y="9" font-size="8" fill="var(--ink-muted,#64748b)" text-anchor="middle">等级</text>
+          <text x="98" y="9" font-size="8" fill="var(--ink-muted,#64748b)" text-anchor="middle">贴近度区间</text>
+          <text x="168" y="9" font-size="8" fill="var(--ink-muted,#64748b)" text-anchor="middle">站点数</text>
+          <line x1="4" y1="13" x2="192" y2="13" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <!-- row 1 -->
+          <rect x="13" y="18" width="28" height="7" rx="1.5" fill="var(--c3,#9a5b13)" opacity="0.9"/>
+          <rect x="72" y="18" width="52" height="3.2" rx="1.6" fill="var(--c3-tint,#f8e8d2)"/>
+          <rect x="152" y="18" width="32" height="3.2" rx="1.6" fill="var(--c3,#9a5b13)" opacity="0.55"/>
+          <!-- row 2 -->
+          <rect x="13" y="29" width="28" height="7" rx="1.5" fill="var(--c3,#9a5b13)" opacity="0.65"/>
+          <rect x="72" y="29" width="52" height="3.2" rx="1.6" fill="var(--c3-tint,#f8e8d2)"/>
+          <rect x="152" y="29" width="26" height="3.2" rx="1.6" fill="var(--c3,#9a5b13)" opacity="0.55"/>
+          <!-- row 3 -->
+          <rect x="13" y="40" width="28" height="7" rx="1.5" fill="var(--c3,#9a5b13)" opacity="0.4"/>
+          <rect x="72" y="40" width="52" height="3.2" rx="1.6" fill="var(--c3-tint,#f8e8d2)"/>
+          <rect x="152" y="40" width="20" height="3.2" rx="1.6" fill="var(--c3,#9a5b13)" opacity="0.55"/>
+          <line x1="4" y1="52" x2="192" y2="52" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <text x="98" y="59.5" font-size="7.5" fill="var(--ink-muted,#64748b)" text-anchor="middle">Ⅰ级高 · Ⅱ级中 · Ⅲ级低（示意）</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Bottom feedback row ===== -->
+  <div class="foot-row">
+    <div class="foot-msg" data-edit="badge">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="none">
+        <path d="M2 10 L2 4 Q2 2 4 2 L15 2" stroke="var(--c4,#6b3fa0)" stroke-width="1.1" stroke-dasharray="3,2" fill="none"/>
+        <path d="M13 0 L17.2 2 L13 4 Z" fill="var(--c4,#6b3fa0)"/>
+      </svg>
+      <span>检验未通过时：回退调整 <b>指标筛选</b> 与 <b>权重系数</b> 后重新评价；等级阈值以站段样本统计确定。</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  body { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+
+  .fig {
+    width: 720px;
+    height: 452px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- top title strip ---------- */
+  .fig-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 22px;
+    flex: 0 0 auto;
+  }
+  .fig-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: .2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig-title em {
+    font-style: normal;
+    color: var(--c1, #1e4e79);
+  }
+  .fig-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .3px;
+  }
+
+  /* ---------- three-lane grid ---------- */
+  .lanes {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 14px;
+    position: relative;
+  }
+  .lane {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    position: relative;
+  }
+  /* dashed zone dividers between lanes */
+  .lane + .lane::before {
+    content: "";
+    position: absolute;
+    left: -7px; top: 2px; bottom: 2px;
+    width: 0;
+    border-left: 1px dashed var(--grid-line, #e2e8f0);
+  }
+
+  /* lane header */
+  .lane-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    flex: 0 0 auto;
+  }
+  .lane-badge {
+    width: 20px; height: 20px;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border: 0.9px solid var(--c1, #1e4e79);
+    flex: 0 0 auto;
+  }
+  .lane.is-b .lane-badge { color: var(--c2-ink, #5a2a08); background: var(--c2-tint, #fbe4d2); border-color: var(--c2, #c2681f); }
+  .lane.is-c .lane-badge { color: var(--c3-ink, #0d4a2c); background: var(--c3-tint, #d7f0e0); border-color: var(--c3, #1f8a54); }
+  .lane-name {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .2px;
+    color: var(--ink-primary, #1e293b);
+    white-space: nowrap;
+  }
+
+  /* cards */
+  .card {
+    flex: 0 0 auto;
+    border-radius: 5px;
+    border: 0.9px solid var(--wire-stroke, #475569);
+    background: var(--c1-soft, #f0f5fa);
+    padding: 5px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 40px;
+  }
+  .lane.is-b .card { background: var(--c2-soft, #fdf5ef); border-color: var(--c2, #c2681f); }
+  .lane.is-c .card { background: var(--c3-soft, #f1faf4); border-color: var(--c3, #1f8a54); }
+
+  .card.plain { background: var(--canvas-bg, #ffffff); }
+  .card.out {
+    background: var(--c1-tint, #dbe8f4);
+    border-color: var(--c1, #1e4e79);
+    border-width: 1.1px;
+  }
+  .lane.is-b .card.out { background: var(--c2-tint, #fbe4d2); }
+  .lane.is-c .card.out { background: var(--c3-tint, #d7f0e0); }
+  .card.strong {
+    border-width: 2.1px;
+    border-color: var(--c3, #1f8a54);
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  .card-txt {
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: .1px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .card-txt small {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 400;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0;
+    margin-top: 1px;
+  }
+  .chip {
+    font-family: 'Times New Roman', 'Songti SC', serif;
+    font-style: italic;
+    font-size: 11px;
+    color: var(--c1-ink, #122d47);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 1px 4px;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .lane.is-b .chip { color: var(--c2-ink, #5a2a08); border-color: var(--c2, #c2681f); }
+  .lane.is-c .chip { color: var(--c3-ink, #0d4a2c); border-color: var(--c3, #1f8a54); }
+
+  /* connector row inside a lane */
+  .wire {
+    flex: 0 0 auto;
+    height: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .wire svg { display: block; }
+  .wire-label {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .2px;
+    white-space: nowrap;
+  }
+
+  /* mini-chart slot */
+  .plot {
+    flex: 0 0 auto;
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 3px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .plot svg { display: block; }
+
+  /* feedback row (bottom) */
+  .feedback-row {
+    flex: 0 0 auto;
+    height: 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 14px;
+    align-items: center;
+  }
+  .fb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 24px;
+  }
+  .fb svg { display: block; }
+  .fb-txt {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .2px;
+    white-space: nowrap;
+  }
+  .fb-txt b { color: var(--ink-primary, #1e293b); font-weight: 600; }
+  .fb.empty { visibility: hidden; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= TITLE STRIP ================= -->
+  <div class="fig-head">
+    <div class="fig-title" data-edit="card">碳交易机制下制造业绿色工艺升级博弈 · <em>方法对比示意</em></div>
+    <div class="fig-sub" data-edit="badge">a / b / c 并列路线</div>
+  </div>
+
+  <!-- ================= THREE LANES ================= -->
+  <div class="lanes">
+
+    <!-- ============ LANE a ============ -->
+    <div class="lane is-a">
+      <div class="lane-head">
+        <span class="lane-badge" data-edit="badge">a</span>
+        <span class="lane-name" data-edit="card">单向序贯 · 基准策略</span>
+      </div>
+
+      <div class="card plain" data-edit="card">
+        <div class="card-txt">配额与碳价外生设定<small>排放总量 <i>E</i><sub>cap</sub> · 价格 <i>p</i><sub>c</sub></small></div>
+        <span class="chip" data-edit="formula"><i>p</i><sub>c</sub></span>
+      </div>
+
+      <div class="wire">
+        <svg viewBox="0 0 24 24" width="16" height="14" aria-hidden="true">
+          <path d="M12 2 L12 16" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+          <path d="M8 15 L12 20 L16 15" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="wire-label" data-edit="badge">工艺集输入</span>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="card-txt">绿色工艺升级决策<small>选择强度 <i>g</i> ∈ {常规, 升级}</small></div>
+        <span class="chip" data-edit="formula"><i>g</i><sup>*</sup></span>
+      </div>
+
+      <div class="wire">
+        <svg viewBox="0 0 24 24" width="16" height="14" aria-hidden="true">
+          <path d="M12 2 L12 16" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+          <path d="M8 15 L12 20 L16 15" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="wire-label" data-edit="badge">边际成本</span>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="card-txt">碳成本核算与结算<small>履约差额 <i>ΔE</i> × <i>p</i><sub>c</sub></small></div>
+        <span class="chip" data-edit="formula"><i>ΔE·p</i><sub>c</sub></span>
+      </div>
+
+      <div class="wire">
+        <svg viewBox="0 0 24 24" width="16" height="14" aria-hidden="true">
+          <path d="M12 2 L12 16" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+          <path d="M8 15 L12 20 L16 15" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="card out" data-edit="card">
+        <div class="card-txt">均衡升级路径输出<small>工艺选择与减排量</small></div>
+      </div>
+
+      <div class="plot" data-edit="illustration">
+        <svg viewBox="0 0 180 46" width="180" height="46" aria-hidden="true">
+          <line x1="8" y1="38" x2="172" y2="38" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <line x1="8" y1="6" x2="8" y2="38" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <polyline points="12,34 46,28 80,22 114,19 148,17 168,16"
+                    fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="148" cy="17" r="2.4" fill="var(--c1, #1e4e79)"/>
+          <text x="10" y="14" font-size="8" fill="var(--ink-muted, #64748b)">减排量 <i>R</i></text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ============ LANE b ============ -->
+    <div class="lane is-b">
+      <div class="lane-head">
+        <span class="lane-badge" data-edit="badge">b</span>
+        <span class="lane-name" data-edit="card">机制联动 · 反馈迭代</span>
+      </div>
+
+      <div class="card plain" data-edit="card">
+        <div class="card-txt">碳价区间与配额调整<small>区间 [<i>p</i><sub>c</sub><sup>L</sup>, <i>p</i><sub>c</sub><sup>H</sup>]</small></div>
+        <span class="chip" data-edit="formula"><i>p</i><sub>c</sub><sup>t</sup></span>
+      </div>
+
+      <div class="wire">
+        <svg viewBox="0 0 24 24" width="16" height="14" aria-hidden="true">
+          <path d="M12 2 L12 16" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+          <path d="M8 15 L12 20 L16 15" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="wire-label" data-edit="badge">跨期传递</span>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="card-txt">工艺升级收益评估<small>净现值 <i>V</i>(<i>g</i>, <i>p</i><sub>c</sub>)</small></div>
+        <span class="chip" data-edit="formula"><i>V</i><sub>g</sub></span>
+      </div>
+
+      <div class="wire">
+        <svg viewBox="0 0 24 24" width="16" height="14" aria-hidden="true">
+          <path d="M12 2 L12 16" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+          <path d="M8 15 L12 20 L16 15" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="wire-label" data-edit="badge">响应函数</span>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="card-txt">企业—监管响应映射<small>反应函数 <i>g</i>(<i>p</i><sub>c</sub><sup>t</sup>)</small></div>
+        <span class="chip" data-edit="formula"><i>g</i>(·)</span>
+      </div>
+
+      <div class="wire">
+        <svg viewBox="0 0 24 24" width="16" height="14" aria-hidden="true">
+          <path d="M12 2 L12 16" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+          <path d="M8 15 L12 20 L16 15" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="card out" data-edit="card">
+        <div class="card-txt">稳态博弈均衡解<small>双主体最优策略对</small></div>
+      </div>
+
+      <div class="plot" data-edit="illustration">
+        <svg viewBox="0 0 180 46" width="180" height="46" aria-hidden="true">
+          <line x1="8" y1="38" x2="172" y2="38" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <line x1="8" y1="6" x2="8" y2="38" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <polyline points="12,32 40,26 68,24 96,22 124,19 152,17 168,16"
+                    fill="none" stroke="var(--c2, #c2681f)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="4 2.5"/>
+          <polyline points="12,35 40,27 68,21 96,18 124,16 152,15 168,15"
+                    fill="none" stroke="var(--c2-tint, #fbe4d2)" stroke-width="1.4" stroke-linecap="round"/>
+          <circle cx="124" cy="19" r="2.4" fill="var(--c2, #c2681f)"/>
+          <text x="10" y="14" font-size="8" fill="var(--ink-muted, #64748b)">迭代收敛</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ============ LANE c ============ -->
+    <div class="lane is-c">
+      <div class="lane-head">
+        <span class="lane-badge" data-edit="badge">c</span>
+        <span class="lane-name" data-edit="card">鲁棒博弈 · 不确定应对</span>
+      </div>
+
+      <div class="card plain" data-edit="card">
+        <div class="card-txt">碳价—配额双不确定集<small>集合 𝒰 = {<i>ξ</i>: ‖<i>ξ</i>‖ ≤ Γ}</small></div>
+        <span class="chip" data-edit="formula">𝒰</span>
+      </div>
+
+      <div class="wire">
+        <svg viewBox="0 0 24 24" width="16" height="14" aria-hidden="true">
+          <path d="M12 2 L12 16" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+          <path d="M8 15 L12 20 L16 15" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="wire-label" data-edit="badge">最坏情形</span>
+      </div>
+
+      <div class="card strong" data-edit="card">
+        <div class="card-txt">最坏情形收益刻画<small>min<sub>ξ∈𝒰</sub> <i>V</i>(<i>g</i>, <i>ξ</i>)</small></div>
+        <span class="chip" data-edit="formula">min<sub>ξ</sub></span>
+      </div>
+
+      <div class="wire">
+        <svg viewBox="0 0 24 24" width="16" height="14" aria-hidden="true">
+          <path d="M12 2 L12 16" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+          <path d="M8 15 L12 20 L16 15" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="wire-label" data-edit="badge">鲁棒主问题</span>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="card-txt">鲁棒工艺升级决策<small>max<sub>g</sub> min<sub>ξ</sub> <i>V</i>(·) + 鲁棒溢价</small></div>
+        <span class="chip" data-edit="formula"><i>g</i><sub>rb</sub></span>
+      </div>
+
+      <div class="wire">
+        <svg viewBox="0 0 24 24" width="16" height="14" aria-hidden="true">
+          <path d="M12 2 L12 16" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+          <path d="M8 15 L12 20 L16 15" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="card out" data-edit="card">
+        <div class="card-txt">鲁棒均衡升级路径<small>抗波动能力比较</small></div>
+      </div>
+
+      <div class="plot" data-edit="illustration">
+        <svg viewBox="0 0 180 46" width="180" height="46" aria-hidden="true">
+          <line x1="8" y1="38" x2="172" y2="38" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <line x1="8" y1="6" x2="8" y2="38" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <path d="M12 30 C 48 20, 84 30, 120 18 S 158 14, 168 13"
+                fill="none" stroke="var(--c3, #1f8a54)" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M12 30 C 48 20, 84 30, 120 18 S 158 14, 168 13 L 168 22 C 140 23, 100 34, 60 32 C 38 31, 22 34, 12 36 Z"
+                fill="var(--c3-tint, #d7f0e0)" opacity="0.7"/>
+          <circle cx="120" cy="18" r="2.4" fill="var(--c3, #1f8a54)"/>
+          <text x="10" y="14" font-size="8" fill="var(--ink-muted, #64748b)">鲁棒包络</text>
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ================= FEEDBACK ROW ================= -->
+  <div class="feedback-row">
+    <div class="fb">
+      <svg viewBox="0 0 60 18" width="60" height="18" aria-hidden="true">
+        <path d="M54 4 C 40 4, 34 12, 22 12 L 14 12" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M9 12 L 15 8.6 L 15 15.4 Z" fill="var(--c1, #1e4e79)"/>
+        <path d="M54 12 L 54 4" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+      <span class="fb-txt" data-edit="badge">静态 <b>无回传</b></span>
+    </div>
+    <div class="fb">
+      <svg viewBox="0 0 60 18" width="60" height="18" aria-hidden="true">
+        <path d="M54 9 C 42 9, 34 3, 22 3 L 14 3" fill="none" stroke="var(--c2, #c2681f)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M9 3 L 15 -0.4 L 15 6.4 Z" fill="var(--c2, #c2681f)"/>
+        <path d="M54 9 C 42 9, 34 15, 22 15 L 14 15" fill="none" stroke="var(--c2, #c2681f)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M9 15 L 15 11.6 L 15 18.4 Z" fill="var(--c2, #c2681f)"/>
+      </svg>
+      <span class="fb-txt" data-edit="badge">多期 <b>双向反馈</b></span>
+    </div>
+    <div class="fb">
+      <svg viewBox="0 0 60 18" width="60" height="18" aria-hidden="true">
+        <path d="M54 9 C 42 9, 34 2, 22 2 L 14 2" fill="none" stroke="var(--c3, #1f8a54)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M9 2 L 15 -1.4 L 15 5.4 Z" fill="var(--c3, #1f8a54)"/>
+        <path d="M54 9 C 42 9, 34 16, 22 16 L 14 16" fill="none" stroke="var(--c3, #1f8a54)" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M9 16 L 15 12.6 L 15 19.4 Z" fill="var(--c3, #1f8a54)"/>
+      </svg>
+      <span class="fb-txt" data-edit="badge">鲁棒 <b>稳健性校验</b></span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

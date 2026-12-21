@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>数据处理路线图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1018px;
+    height: 665px;
+    display: grid;
+    grid-template-columns: 84px 4px 20px 2px 8px 52px 4px 2px 20px 8px 122px 14px 2px 10px 30px 50px 3px 3px 1px 19px 30px 4px 2px 4px 2px 5px 19px 32px 2px 72px 10px 24px 20px 9px 72px 90px 80px 83px;
+    grid-template-rows: 18px 46px 148px 5px 20px 22px 21px 2px 14px 4px 6px 2px 23px 19px 5px 22px 3px 1px 1px 18px 10px 22px 7px 8px 9px 15px 3px 14px 2px 48px 5px 3px 6px 20px 2px 4px 6px 81px;
+    background: var(--canvas-bg, #ffffff);
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig > div { position: relative; z-index: 1; }
+  .ln { display: block; }
+  .slot { white-space: nowrap; }
+
+  /* title */
+  .t-title {
+    display: flex; align-items: center; justify-content: center;
+    font-family: "SimSun", "NSimSun", serif;
+    font-weight: 700;
+    font-size: 47px;
+    letter-spacing: 0.5px;
+    color: var(--c1, #C00000);
+    white-space: nowrap;
+    padding-left: 2px;
+    padding-top: 2px;
+  }
+  /* generic centered text */
+  .t-black, .t-blue, .t-red, .t-red-yolo, .t-red-suan, .t-lblue, .t-orange, .t-card, .t-flow {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; white-space: nowrap;
+  }
+  .t-black { font-family: "SimSun", "NSimSun", serif; color: var(--c3-ink, #35322b); }
+  .t-blue { font-family: "SimSun", "NSimSun", serif; color: var(--c2, #4671C4); }
+  .t-red { font-family: "SimSun", "NSimSun", serif; color: var(--c1, #C00000); }
+  .t-red-yolo { font-family: "Times New Roman", serif; font-weight: 700; font-size: 19px; color: var(--c1, #C00000); }
+  .t-red-suan { font-family: "SimSun", "NSimSun", serif; font-weight: 700; color: var(--c1, #C00000); }
+  .t-lblue { font-family: "Microsoft YaHei", "SimHei", sans-serif; color: var(--c2, #6A8ECF); }
+  .t-orange { font-family: "Microsoft YaHei", "SimHei", sans-serif; color: var(--c1, #EE9A5C); }
+  .t-card { font-family: "Microsoft YaHei", "SimHei", sans-serif; font-weight: 700; font-size: 15.5px; color: var(--c4-ink, #1c1612); }
+  .t-flow { font-family: "Microsoft YaHei", "SimHei", sans-serif; font-weight: 700; font-size: 23.5px; color: var(--c4-ink, #141414); padding-right: 2px; padding-bottom: 3px; }
+  .t-vert {
+    display: flex; align-items: center; justify-content: center;
+    font-family: "SimSun", "NSimSun", serif;
+    color: var(--c3-ink, #35322b);
+  }
+  .t-vert .slot {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    line-height: 1;
+  }
+  .ls15 .slot { letter-spacing: 1.5px; }
+  .ls10 .slot { letter-spacing: 1px; }
+
+  .fs11 { font-size: 11px; }
+  .fs132 { font-size: 13.2px; }
+  .fs23 { font-size: 23.5px; }
+  .fs37 { font-size: 37px; }
+  .fs18 { font-size: 18px; }
+  .fs20 { font-size: 20px; }
+  .fs215 { font-size: 21.5px; }
+  .fs243 { font-size: 24.3px; }
+  .fs12 { font-size: 12px; }
+  .fs125 { font-size: 12.5px; }
+  .fs155 { font-size: 15.5px; }
+  .fs16 { font-size: 16px; }
+  .fs165 { font-size: 16.5px; }
+  .fs185 { font-size: 18.5px; }
+  .fs21 { font-size: 21px; }
+  .fs22 { font-size: 22px; }
+  .fs24 { font-size: 24px; }
+  .fs25 { font-size: 25px; }
+  .fs34 { font-size: 34px; }
+  .lh145 { line-height: 14.5px; }
+  .lh15 { line-height: 15px; }
+  .lh18 { line-height: 18px; }
+  .lh17 { line-height: 17px; }
+
+  .wires-back { position: absolute; left: 0; top: 0; width: 1018px; height: 665px; pointer-events: none; z-index: 0; }
+  .wires { position: absolute; left: 0; top: 0; width: 1018px; height: 665px; pointer-events: none; z-index: 2; }
+
+  /* semantic palette bindings */
+  .t-title { color: var(--c1, #C00000); }
+.t-red, .t-red-yolo, .t-red-suan { color: var(--c1, #C00000); }
+.t-blue { color: var(--c2, #4671C4); }
+.t-lblue { color: var(--c2-ink, #6A8ECF); }
+.t-orange { color: var(--c1-ink, #EE9A5C); }
+.t-black, .t-vert { color: var(--c3-ink, #35322b); }
+.t-card, .t-flow { color: var(--c4-ink, #1c1612); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00226" data-source-fig="fig_00226" data-width="1018" data-height="665" data-category="flowchart">
+  <!-- back SVG: panels, ribbon banner arrows, diamond / boxes / cards / circle -->
+  <svg data-edit="illustration" class="wires-back" viewBox="0 0 1018 665" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="sh" x="-30%" y="-30%" width="170%" height="170%">
+        <feDropShadow dx="2.8" dy="4.2" stdDeviation="2.6" flood-color="var(--c1-ink, #4A3F38)" flood-opacity="0.5"/>
+      </filter>
+      <filter id="shS" x="-30%" y="-30%" width="170%" height="170%">
+        <feDropShadow dx="2.2" dy="3.2" stdDeviation="2.2" flood-color="var(--c1-ink, #4A3F38)" flood-opacity="0.45"/>
+      </filter>
+      <linearGradient id="gRibL" x1="0" y1="27" x2="0" y2="150" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="var(--c1-tint, #FFA49B)"/>
+        <stop offset="0.42" stop-color="var(--c1-tint, #FFAB9F)"/>
+        <stop offset="0.60" stop-color="var(--c1-soft, #FFD4D0)"/>
+        <stop offset="1" stop-color="var(--c1-soft, #FFD4D0)"/>
+      </linearGradient>
+      <linearGradient id="gRibR" x1="0" y1="27" x2="0" y2="150" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="var(--c1-soft, #FFD4D0)"/>
+        <stop offset="0.42" stop-color="var(--c1-soft, #FFD4D0)"/>
+        <stop offset="0.60" stop-color="var(--c1-tint, #FFA49B)"/>
+        <stop offset="1" stop-color="var(--c1-tint, #FFA49B)"/>
+      </linearGradient>
+
+    </defs>
+    <!-- backdrop panels -->
+    <rect x="319" y="173" width="211" height="432" fill="var(--c2-soft, #DEEBF6)"/>
+    <rect x="530" y="173" width="444" height="432" fill="var(--c1-soft, #FAE4D4)"/>
+    <!-- left cream panel -->
+    <rect x="40.5" y="172" width="205" height="436" rx="14" fill="var(--c3-soft, #FFF1CC)"/>
+    <!-- title box -->
+    <rect x="268" y="10.5" width="443" height="65" fill="var(--c1-soft, #FFD4D0)" stroke="var(--c1, #F44541)" stroke-width="2.2"/>
+    <!-- banner ribbon arrows -->
+    <g stroke="var(--c1, #FF2B2B)" stroke-width="2" stroke-linejoin="round">
+      <path fill="url(#gRibL)" d="M268 27 C220 26 130 34 92 47 C72 54 57 66 57 82 C57 96 68 106 88 113 C122 124 175 129 238 130 L238 148 L270 118 L238 88 L238 105 C200 104 150 100 108 91 C90 87 76 84 72 77 C72 68 95 64 130 62 C170 60 220 57 268 58 Z"/>
+      <path fill="url(#gRibR)" d="M711 26 C770 26 850 34 888 47 C910 55 922 68 922 83 C922 97 912 108 892 116 C858 128 800 135 740 139 L740 150 L708 120 L740 88 L740 104 C792 103 852 98 888 87 C904 82 908 72 898 65 C872 53 800 51 711 53 Z"/>
+    </g>
+    <!-- diamond 视频 -->
+    <g filter="url(#sh)">
+      <polygon points="421,196 487,236 421,276 355,236" fill="var(--c2-soft, #DAE1F3)" stroke="var(--c2, #4671C4)" stroke-width="2.6" stroke-linejoin="round"/>
+    </g>
+    <!-- blue boxes -->
+    <g filter="url(#sh)" fill="var(--c2-soft, #DAE1F3)" stroke="var(--c2, #4671C4)" stroke-width="2.4">
+      <rect x="345.5" y="345.5" width="148.5" height="40.5" rx="1"/>
+      <rect x="336.5" y="436.5" width="168" height="46.5" rx="1"/>
+      <rect x="336.5" y="540" width="168" height="46.5" rx="1"/>
+    </g>
+    <g filter="url(#sh)">
+      <rect x="550.5" y="538.5" width="86.5" height="45" fill="var(--c2-soft, #DAE1F3)" stroke="var(--c2, #4671C4)" stroke-width="2.4"/>
+    </g>
+    <!-- cards 车辆速度 / 车辆密度 and circle 车流量 -->
+    <g filter="url(#shS)" fill="var(--c1-tint, #F7CAAC)" stroke="var(--c1, #ffffff)" stroke-width="2.4" stroke-linejoin="round">
+      <polygon points="686,334 760,334 771,345 771,398 696,398 686,388"/>
+      <polygon points="686,531 760,531 771,542 771,595 696,595 686,585"/>
+      <circle cx="894.5" cy="454.5" r="56.2" stroke-width="2"/>
+    </g>
+  </svg>
+
+  <!-- grid text nodes -->
+    <div class="t-title" data-slot="s01" style="grid-area:2 / 12 / 3 / 33"><span class="slot" spellcheck="false">数据处理路线图</span></div>
+    <div class="t-black fs18" data-slot="s02" style="grid-area:5 / 3 / 6 / 10"><span class="slot" spellcheck="false">错误数据处理</span></div>
+    <div class="t-vert fs23 ls10" data-slot="s03" style="grid-area:11 / 2 / 20 / 6"><span class="slot" spellcheck="false">异常值</span></div>
+    <div class="t-vert fs23 ls10" data-slot="s04" style="grid-area:11 / 7 / 20 / 11"><span class="slot" spellcheck="false">缺失值</span></div>
+    <div class="t-black fs215" data-slot="s05" style="grid-area:26 / 4 / 29 / 9"><span class="slot" spellcheck="false">&lt;10%</span></div>
+    <div class="t-black fs22" data-slot="s06" style="grid-area:31 / 5 / 35 / 8"><span class="slot" spellcheck="false">剔除</span></div>
+    <div class="t-blue fs37" data-slot="s07" style="grid-area:4 / 16 / 7 / 21"><span class="slot" spellcheck="false">视频</span></div>
+    <div class="t-red-yolo" data-slot="s08" style="grid-area:9 / 17 / 12 / 26"><span class="slot" spellcheck="false">YOLO</span></div>
+    <div class="t-red-suan fs20" data-slot="s09" style="grid-area:13 / 20 / 14 / 23"><span class="slot" spellcheck="false">算法</span></div>
+    <div class="t-blue fs24" data-slot="s10" style="grid-area:15 / 15 / 18 / 22"><span class="slot" spellcheck="false">识别车辆</span></div>
+    <div class="t-lblue fs132" data-slot="s11" style="grid-area:22 / 18 / 23 / 27"><span class="slot" spellcheck="false">计算统计</span></div>
+    <div class="t-blue fs185" data-slot="s12" style="grid-area:25 / 13 / 28 / 26"><span class="slot" spellcheck="false">视频的平均车辆数</span></div>
+    <div class="t-lblue fs11 lh15" data-slot="s13" style="grid-area:30 / 19 / 31 / 24"><span class="slot" spellcheck="false"><span class="ln">安全车距</span><span class="ln">+</span><span class="ln">固定车长</span></span></div>
+    <div class="t-blue fs243" data-slot="s14" style="grid-area:33 / 14 / 37 / 25;padding-top:1px"><span class="slot" spellcheck="false">观测路段长度</span></div>
+    <div class="t-blue lh18" data-slot="s15" style="grid-area:32 / 29 / 38 / 31"><span class="slot" spellcheck="false"><span class="ln" style="font-size:22px">车辆数</span><span class="ln" style="font-size:15.5px">路段长度</span></span></div>
+    <div class="t-red fs15" data-slot="s16" style="grid-area:19 / 28 / 21 / 32"><span class="slot" spellcheck="false">多目标跟踪算法</span></div>
+    <div class="t-orange fs115" data-slot="s17" style="grid-area:8 / 30 / 10 / 34"><span class="slot" spellcheck="false">直接计算速度对比验证</span></div>
+    <div class="t-card" data-slot="s18" style="grid-area:16 / 35 / 17 / 36"><span class="slot" spellcheck="false">车辆速度</span></div>
+    <div class="t-card" data-slot="s19" style="grid-area:34 / 35 / 36 / 36"><span class="slot" spellcheck="false">车辆密度</span></div>
+    <div class="t-flow" data-slot="s20" style="grid-area:24 / 37 / 27 / 38"><span class="slot" spellcheck="false">车流量</span></div>
+
+  <!-- front SVG: dashed frames, arrows, connectors -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1018 665" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="gThick" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="var(--c2, #345799)"/>
+        <stop offset="1" stop-color="var(--c2, #4167B1)"/>
+      </linearGradient>
+      <linearGradient id="gThick2" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="var(--c2, #3C5FA6)"/>
+        <stop offset="1" stop-color="var(--c2, #345799)"/>
+      </linearGradient>
+      <filter id="shC" x="-40%" y="-40%" width="180%" height="180%">
+        <feDropShadow dx="1.8" dy="2.2" stdDeviation="1.4" flood-color="var(--c1, #6A5A48)" flood-opacity="0.38"/>
+      </filter>
+    </defs>
+    <!-- black dashed U-frame -->
+    <g fill="none" stroke="var(--c2-ink, #000000)" stroke-width="5" stroke-linecap="butt">
+      <path d="M10.5 15 V653.5 H1005.5 V17" stroke-dasharray="24 13.5"/>
+    </g>
+    <!-- yellow dashed left panel border -->
+    <rect x="40.5" y="172" width="205" height="436" rx="14" fill="none" stroke="var(--c3, #FFC000)" stroke-width="3" stroke-dasharray="18 6.5"/>
+    <!-- >> chevrons -->
+    <g filter="url(#shC)" fill="var(--c3-soft, #FFF1CC)" stroke="var(--c3-tint, #EEDCB6)" stroke-width="1.2" stroke-linejoin="round">
+      <polygon points="264,373 274,373 290,400 274,427 264,427 280,400"/>
+      <polygon points="278,373 288,373 304,400 288,427 278,427 294,400"/>
+    </g>
+    <!-- left panel orange connectors and boxes -->
+    <g fill="none" stroke="var(--c1, #F09A55)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+      <!-- top fork -->
+      <path d="M142.5 240 V250"/>
+      <path d="M142.5 250 C142.5 260 128 260 117 268 C108 274 101 277 101 282"/>
+      <path d="M142.5 250 C142.5 260 157 260 168 268 C177 274 186 277 186 282"/>
+      <!-- capsules & boxes -->
+      <rect x="74.5" y="282" width="53.5" height="121" rx="14"/>
+      <rect x="159.5" y="282" width="53.5" height="121" rx="14"/>
+      <!-- bottom merge -->
+      <path d="M101 403 C102 416 120 413 133 428 C137 432 140 435 142.5 437"/>
+      <path d="M186 403 C185 416 167 413 154 428 C150 432 145 435 142.5 437"/>
+      <path d="M142.5 437 V442"/>
+      <rect x="89" y="442" width="108" height="59" rx="14"/>
+      <path d="M142.5 501 V522"/>
+      <rect x="72" y="522" width="140" height="63" rx="14"/>
+    </g>
+    <!-- blue thick arrows -->
+    <g fill="url(#gThick)" stroke="none">
+      <!-- diamond -> 识别车辆 -->
+      <rect x="415" y="274" width="9.5" height="50"/>
+      <polygon points="419.8,346 408,321 431.5,321"/>
+      <!-- 识别车辆 -> 视频的平均车辆数 -->
+      <rect x="415" y="384" width="9.5" height="36"/>
+      <polygon points="419.8,437 408,413 431.5,413"/>
+      <!-- 视频的平均车辆数 -> 观测路段长度 -->
+      <rect x="415" y="481" width="9.5" height="42"/>
+      <polygon points="419.8,541 408,518 431.5,518"/>
+    </g>
+    <!-- curved thick arrow 视频的平均车辆数 -> 车辆数量路段长度 -->
+    <g fill="none" stroke="url(#gThick2)" stroke-width="10" stroke-linecap="butt">
+      <path d="M505 457.5 H548 C578 457.5 600 474 600 505 V519"/>
+    </g>
+    <polygon points="600,540 588,519 612,519" fill="var(--c2, #345799)"/>
+    <!-- thin blue arrows -->
+    <g fill="none" stroke="var(--c2, #4671C4)" stroke-width="2.4" stroke-linecap="butt">
+      <path d="M494 366 H674"/>
+      <path d="M505 562 H538"/>
+      <path d="M637 562 H674"/>
+    </g>
+    <g fill="var(--c2, #4671C4)" stroke="none">
+      <polygon points="686,366 673,360.5 673,371.5"/>
+      <polygon points="551,562 538,556.5 538,567.5"/>
+      <polygon points="686,562 673,556.5 673,567.5"/>
+    </g>
+    <!-- orange lines -->
+    <g fill="none" stroke="var(--c1-tint, #F3AD7E)" stroke-width="2.6" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M501 308 H728.5 V320"/>
+      <path d="M771 366 H797.5 V562 H771"/>
+      <path d="M797.5 455 H824"/>
+    </g>
+    <g fill="var(--c1-tint, #F3AD7E)" stroke="none">
+      <polygon points="728.5,334 721.5,320 735.5,320"/>
+      <polygon points="838,455 824,448 824,462"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

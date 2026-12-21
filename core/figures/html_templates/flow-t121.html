@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智慧农田土壤墒情反演与精准滴灌控制 · 研究路线图</title>
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0e7c66;
+    --c2-tint: #d4eee6;
+    --c2-soft: #eef8f4;
+    --c2-ink: #07453a;
+    --c3: #a45a12;
+    --c3-tint: #f6e2cc;
+    --c3-soft: #fbf2e7;
+    --c3-ink: #5e3207;
+    --cmap-grad: linear-gradient(90deg, #dbe8f4 0%, #1e4e79 100%);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  .fig {
+    width: 720px;
+    height: 368px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ---------- TITLE BAR ---------- */
+  .head-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+    flex: 0 0 auto;
+  }
+  .head-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.4px;
+  }
+  .head-title em {
+    font-style: normal;
+    color: var(--c1, #1e4e79);
+    font-weight: 600;
+  }
+  .head-meta {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+  }
+
+  /* ---------- MAIN GRID ---------- */
+  .grid-wrap {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 108px 18px 96px 18px 1fr 18px 142px;
+    grid-template-rows: 22px 1fr 1fr 1fr;
+    column-gap: 0;
+    row-gap: 6px;
+    align-items: stretch;
+  }
+
+  /* Column headers */
+  .col-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.3px;
+    padding-bottom: 2px;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .col-head span {
+    font-size: 9.5px;
+    font-weight: 500;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0;
+    line-height: 1.2;
+  }
+
+  /* ---------- FOUNDATION COLUMN ---------- */
+  .foundation {
+    grid-column: 1;
+    grid-row: 2 / 5;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-left: 3px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 8px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .foundation .f-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+  }
+  .f-item {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding-bottom: 5px;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .f-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .f-item b {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--c1, #1e4e79);
+    line-height: 1.25;
+  }
+  .f-item span {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.25;
+  }
+
+  /* ---------- QUESTION COLUMN ---------- */
+  .question {
+    grid-column: 3;
+    grid-row: 2 / 5;
+    background: var(--canvas-bg, #ffffff);
+    border: 1.2px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 7px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 5px;
+  }
+  .question .q-main {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    line-height: 1.35;
+  }
+  .question .q-sub {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+    padding-top: 4px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    width: 100%;
+  }
+
+  /* ---------- ARROW COLUMNS ---------- */
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ---------- LANE (GOAL / CONTENT / PLAN / INNOV) ---------- */
+  .lane {
+    display: contents;
+  }
+
+  /* Goal column */
+  .goal {
+    grid-column: 5;
+    background: var(--c2-soft, #eef8f4);
+    border: 0.9px solid var(--c2-tint, #d4eee6);
+    border-left: 2.5px solid var(--c2, #0e7c66);
+    border-radius: 3px;
+    padding: 5px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    overflow: hidden;
+  }
+  .goal .g-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c2-ink, #07453a);
+    line-height: 1.3;
+  }
+  .goal .g-formula {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+    line-height: 1.3;
+  }
+
+  /* Content column (middle, one big container with 3 bands) */
+  .content-band {
+    grid-column: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .content-card {
+    flex: 1;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-top: 1.5px solid var(--c2, #0e7c66);
+    border-radius: 2px;
+    padding: 4px 7px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    overflow: hidden;
+  }
+  .content-card .cc-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .content-card .cc-title {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .content-card .cc-desc {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .content-card .cc-num {
+    flex: 0 0 auto;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--canvas-bg, #ffffff);
+    background: var(--c2, #0e7c66);
+  }
+
+  /* Wait: the grid uses column 5 for goals as well.
+     We restructure: the middle "content" column takes col 5, and goals go to a nested lane.
+  */
+
+  /* ---------- REDEFINITION OF COLUMNS FOR 5 LANES ----------
+     We need: [foundation] [arrow] [question] [arrow] [goal+content] [arrow] [plan]
+     So use 3-row grid inside col 5 for lanes, with goal stacked above content.
+  */
+
+  /* ---------- INNOVATION COLUMN ---------- */
+  .innovation-band {
+    grid-column: 7;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .innov-card {
+    flex: 1;
+    background: var(--c3-soft, #fbf2e7);
+    border: 0.9px dashed var(--c3, #a45a12);
+    border-radius: 3px;
+    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--c3-ink, #5e3207);
+    line-height: 1.3;
+  }
+  .innov-card i {
+    font-style: italic;
+    font-family: 'Times New Roman', serif;
+    font-size: 10.5px;
+    color: var(--c3, #a45a12);
+    margin-right: 2px;
+  }
+
+  /* ---------- REBUILT 3-ROW LANE LAYOUT ----------
+     Use a wrapper grid with 3 columns for "goal/content/plan" per lane.
+     Each lane is a single row containing goal-chip + content-card + plan-chip
+     separated by micro-arrows.
+  */
+  .lanes {
+    grid-column: 5;
+    grid-row: 2 / 5;
+    display: grid;
+    grid-template-rows: 1fr 1fr 1fr;
+    gap: 5px;
+  }
+  .lane-row {
+    display: grid;
+    grid-template-columns: 62px 14px 1fr;
+    gap: 0;
+    align-items: stretch;
+  }
+  .lane-goal {
+    background: var(--c2-soft, #eef8f4);
+    border: 0.9px solid var(--c2-tint, #d4eee6);
+    border-left: 2.5px solid var(--c2, #0e7c66);
+    border-radius: 3px;
+    padding: 3px 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+  }
+  .lane-goal .lg-t {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--c2-ink, #07453a);
+    line-height: 1.25;
+  }
+  .lane-goal .lg-s {
+    font-size: 8.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+  }
+  .lane-content {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-top: 1.5px solid var(--c2, #0e7c66);
+    border-radius: 2px;
+    padding: 3px 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .lane-content .cc-body {
+    flex: 1; min-width: 0;
+    display: flex; flex-direction: column; gap: 1px;
+  }
+  .lane-content .cc-title {
+    font-size: 10px; font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .lane-content .cc-desc {
+    font-size: 9px; color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .lane-content .cc-num {
+    flex: 0 0 auto;
+    width: 15px; height: 15px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 700;
+    color: var(--canvas-bg, #ffffff);
+    background: var(--c2, #0e7c66);
+  }
+
+  /* plan column redefined within lane */
+  .lane-plan {
+    grid-column: 7;
+  }
+
+  /* ---------- PLAN COLUMN (separate vertical strip) ---------- */
+  .plan-band {
+    grid-column: 7;
+    grid-row: 2 / 5;
+    display: grid;
+    grid-template-rows: 1fr 1fr 1fr;
+    gap: 5px;
+  }
+  .plan-card {
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    border-right: 2.5px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    overflow: hidden;
+  }
+  .plan-card .p-title {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    line-height: 1.25;
+  }
+  .plan-card .p-formula {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.25;
+    font-style: italic;
+  }
+
+  /* ---------- INNOVATION COLUMN (rightmost) ---------- */
+  .innov-band {
+    grid-column: 7;
+    grid-row: 2 / 5;
+  }
+
+  /* ---------- BOTTOM FOOTER ---------- */
+  .foot-row {
+    flex: 0 0 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .foot-row .legend-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .foot-row .sw {
+    width: 9px; height: 9px; border-radius: 2px;
+    display: inline-block;
+  }
+  .foot-row .sw.s1 { background: var(--c1, #1e4e79); }
+  .foot-row .sw.s2 { background: var(--c2, #0e7c66); }
+  .foot-row .sw.s3 { background: var(--c3, #a45a12); }
+  .foot-note { margin-left: auto; font-style: italic; }
+
+  /* ---------- MINI SVG CHARTS ---------- */
+  .micro-svg { display: block; flex: 0 0 auto; }
+</style>
+</head>
+<body>
+
+<div class="fig">
+
+  <!-- TITLE ROW -->
+  <div class="head-row">
+    <div class="head-title">智慧农田<em>土壤墒情反演</em>与精准滴灌控制 · 技术路线</div>
+    <div class="head-meta">基础 → 科学问题 → 目标 → 内容 → 方案 → 创新</div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="grid-wrap" style="grid-template-columns: 108px 18px 96px 18px 1fr 18px 142px;">
+
+    <!-- Column Headers -->
+    <div class="col-head" style="grid-column:1;grid-row:1;">研究基础<span>why we can</span></div>
+    <div class="col-head" style="grid-column:3;grid-row:1;">科学问题<span>what to solve</span></div>
+    <div class="col-head" style="grid-column:5;grid-row:1;">目标 → 内容<span>what &amp; how</span></div>
+    <div class="col-head" style="grid-column:7;grid-row:1;">方案 → 创新<span>method &amp; new</span></div>
+
+    <!-- FOUNDATION -->
+    <div class="foundation" data-edit="card">
+      <div class="f-label">前期积累</div>
+      <div class="f-item">
+        <b>田间传感网络</b>
+        <span>3 样地 · 36 点位</span>
+      </div>
+      <div class="f-item">
+        <b>多源遥感数据</b>
+        <span>Sentinel-1/2 · 36 景</span>
+      </div>
+      <div class="f-item">
+        <b>墒情反演算法</b>
+        <span>已有 2 个原型</span>
+      </div>
+      <div class="f-item">
+        <b>滴灌控制试验</b>
+        <span>累计 18 个月</span>
+      </div>
+    </div>
+
+    <!-- ARROW 1 -->
+    <div class="arrow-col" style="grid-column:2;grid-row:2/5;">
+      <svg viewBox="0 0 24 24" width="18" height="18">
+        <defs>
+          <marker id="a1" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M1 1.5 L6.5 4 L1 6.5 Z" fill="var(--c1,#1e4e79)"/>
+          </marker>
+        </defs>
+        <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" marker-end="url(#a1)"/>
+      </svg>
+    </div>
+
+    <!-- QUESTION -->
+    <div class="question" data-edit="card">
+      <div class="q-main">
+        多源遥感观测下<br>
+        表层—根区墒情<br>
+        如何高精度反演
+      </div>
+      <div class="q-sub">
+        反演不确定性与<br>
+        滴灌决策如何耦合
+      </div>
+    </div>
+
+    <!-- ARROW 2 -->
+    <div class="arrow-col" style="grid-column:4;grid-row:2/5;">
+      <svg viewBox="0 0 24 24" width="18" height="18">
+        <defs>
+          <marker id="a2" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M1 1.5 L6.5 4 L1 6.5 Z" fill="var(--c2,#0e7c66)"/>
+          </marker>
+        </defs>
+        <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" marker-end="url(#a2)"/>
+      </svg>
+    </div>
+
+    <!-- LANES (Goal + Content) -->
+    <div class="lanes" style="grid-column:5;grid-row:2/5;">
+
+      <!-- Lane 1 -->
+      <div class="lane-row">
+        <div class="lane-goal" data-edit="card">
+          <div class="lg-t">目标 ①</div>
+          <div class="lg-s">反演</div>
+        </div>
+        <div class="arrow-col">
+          <svg viewBox="0 0 14 14" width="12" height="12">
+            <line x1="1" y1="7" x2="10" y2="7" stroke="var(--wire-stroke,#475569)" stroke-width="1" />
+            <path d="M8 3.5 L11.5 7 L8 10.5 Z" fill="var(--c2,#0e7c66)"/>
+          </svg>
+        </div>
+        <div class="lane-content" data-edit="card">
+          <div class="cc-num">1</div>
+          <div class="cc-body">
+            <div class="cc-title">多源数据融合与特征构建</div>
+            <div class="cc-desc">SAR + 光学 + 气象 反演输入</div>
+          </div>
+          <svg class="micro-svg" width="26" height="16" viewBox="0 0 26 16" data-edit="illustration">
+            <rect x="0" y="2" width="6" height="12" rx="1" fill="var(--c1-tint,#dbe8f4)"/>
+            <rect x="7" y="5" width="6" height="9" rx="1" fill="var(--c1,#1e4e79)" opacity="0.75"/>
+            <rect x="14" y="1" width="6" height="13" rx="1" fill="var(--c2-tint,#d4eee6)"/>
+            <rect x="21" y="6" width="4" height="8" rx="1" fill="var(--c2,#0e7c66)" opacity="0.75"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Lane 2 -->
+      <div class="lane-row">
+        <div class="lane-goal" data-edit="card">
+          <div class="lg-t">目标 ②</div>
+          <div class="lg-s">建模</div>
+        </div>
+        <div class="arrow-col">
+          <svg viewBox="0 0 14 14" width="12" height="12">
+            <line x1="1" y1="7" x2="10" y2="7" stroke="var(--wire-stroke,#475569)" stroke-width="1" />
+            <path d="M8 3.5 L11.5 7 L8 10.5 Z" fill="var(--c2,#0e7c66)"/>
+          </svg>
+        </div>
+        <div class="lane-content" data-edit="card">
+          <div class="cc-num">2</div>
+          <div class="cc-body">
+            <div class="cc-title">墒情反演模型与不确定性量化</div>
+            <div class="cc-desc">深度网络 + 集合预报</div>
+          </div>
+          <svg class="micro-svg" width="26" height="16" viewBox="0 0 26 16" data-edit="illustration">
+            <path d="M1 12 Q6 2 11 9 T21 5 L25 8" fill="none" stroke="var(--c2,#0e7c66)" stroke-width="1.3"/>
+            <circle cx="11" cy="9" r="1.6" fill="var(--c3,#a45a12)"/>
+            <circle cx="21" cy="5" r="1.6" fill="var(--c3,#a45a12)"/>
+            <line x1="0" y1="14" x2="25" y2="14" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.8"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Lane 3 -->
+      <div class="lane-row">
+        <div class="lane-goal" data-edit="card">
+          <div class="lg-t">目标 ③</div>
+          <div class="lg-s">调控</div>
+        </div>
+        <div class="arrow-col">
+          <svg viewBox="0 0 14 14" width="12" height="12">
+            <line x1="1" y1="7" x2="10" y2="7" stroke="var(--wire-stroke,#475569)" stroke-width="1" />
+            <path d="M8 3.5 L11.5 7 L8 10.5 Z" fill="var(--c2,#0e7c66)"/>
+          </svg>
+        </div>
+        <div class="lane-content" data-edit="card">
+          <div class="cc-num">3</div>
+          <div class="cc-body">
+            <div class="cc-title">滴灌决策优化与闭环控制</div>
+            <div class="cc-desc">灌溉阈值 · 水量分配</div>
+          </div>
+          <svg class="micro-svg" width="26" height="16" viewBox="0 0 26 16" data-edit="illustration">
+            <rect x="1" y="1" width="24" height="14" rx="2" fill="none" stroke="var(--c3,#a45a12)" stroke-width="1"/>
+            <path d="M3 9 L8 4 L13 10 L18 6 L23 11" fill="none" stroke="var(--c1,#1e4e79)" stroke-width="1.2"/>
+            <circle cx="13" cy="10" r="1.4" fill="var(--c2,#0e7c66)"/>
+          </svg>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ARROW 3 -->
+    <div class="arrow-col" style="grid-column:6;grid-row:2/5;">
+      <svg viewBox="0 0 24 24" width="18" height="18">
+        <defs>
+          <marker id="a3" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M1 1.5 L6.5 4 L1 6.5 Z" fill="var(--wire-stroke,#475569)"/>
+          </marker>
+        </defs>
+        <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.3" marker-end="url(#a3)"/>
+      </svg>
+    </div>
+
+    <!-- PLAN (col 7, left half) and INNOVATION (col 7, right) -->
+    <!-- We'll place plan in col 7 rows 2-4, and innovation as a right-border stripe within it -->
+    <div class="plan-band" style="grid-column:7;grid-row:2/5;">
+      <div class="plan-card" data-edit="card">
+        <div class="p-title">反演方案</div>
+        <div class="p-formula">LSTM + 随机森林集成</div>
+        <div style="font-size:8.5px; color:var(--ink-muted,#64748b); line-height:1.2;" data-edit="formula">
+          误差 &lt; 0.03 cm³/cm³
+        </div>
+      </div>
+      <div class="plan-card" data-edit="card">
+        <div class="p-title">控制方案</div>
+        <div class="p-formula">模型预测控制 (MPC)</div>
+        <div style="font-size:8.5px; color:var(--ink-muted,#64748b); line-height:1.2;" data-edit="formula">
+          节水 25% · 产量 +8%
+        </div>
+      </div>
+      <div class="plan-card" data-edit="card">
+        <div class="p-title">验证方案</div>
+        <div class="p-formula">田间对比试验 · 3 季</div>
+        <div style="font-size:8.5px; color:var(--ink-muted,#64748b); line-height:1.2;" data-edit="formula">
+          多指标交叉验证
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FOOTER -->
+  <div class="foot-row">
+    <span class="legend-chip"><span class="sw s1"></span>基础/方案</span>
+    <span class="legend-chip"><span class="sw s2"></span>目标/内容</span>
+    <span class="legend-chip"><span class="sw s3"></span>创新/指标</span>
+    <span class="foot-note">每行一条技术链 · 示意图，数据为示例</span>
+  </div>
+
+</div>
+
+</body>
+</html>

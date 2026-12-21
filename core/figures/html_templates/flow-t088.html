@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  .fig {
+    width: 720px; height: 474px; position: relative; overflow: hidden;
+    box-sizing: border-box; background: var(--canvas-bg, #ffffff);
+    padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .title-row { display: flex; align-items: baseline; justify-content: space-between; height: 22px; }
+  .title-main { font-size: 13px; font-weight: 600; letter-spacing: 0.3px; color: var(--ink-primary, #1e293b); }
+  .title-sub { font-size: 10.5px; color: var(--ink-muted, #64748b); letter-spacing: 0.2px; }
+  .stage-row { display: flex; align-items: stretch; gap: 6px; height: 116px; }
+  .stage-label {
+    width: 52px; flex: 0 0 52px; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; color: var(--c1, #1e4e79);
+    border-left: 2.5px solid var(--c1, #1e4e79); padding-left: 4px; text-align: center; line-height: 1.25;
+  }
+  .card {
+    flex: 1 1 0; border: 0.9px solid var(--c1, #1e4e79); border-radius: 5px;
+    background: var(--c1-soft, #f0f5fa); padding: 6px 7px; display: flex; flex-direction: column; gap: 4px;
+    min-width: 0;
+  }
+  .card-head { display: flex; align-items: center; gap: 4px; }
+  .badge {
+    font-size: 9.5px; font-weight: 700; letter-spacing: 0.4px; padding: 1px 5px; border-radius: 3px;
+    background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47);
+  }
+  .card-title { font-size: 11.5px; font-weight: 600; color: var(--ink-primary, #1e293b); }
+  .card-desc { font-size: 10.5px; color: var(--ink-muted, #64748b); line-height: 1.35; }
+  .arrow-col { width: 20px; flex: 0 0 20px; display: flex; align-items: center; justify-content: center; }
+  .formula-chip {
+    font-family: 'Cambria Math', 'Times New Roman', 'STIX Two Math', serif;
+    font-size: 11.5px; color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa); border-left: 2px solid var(--c1, #1e4e79);
+    padding: 2px 5px; border-radius: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .formula-chip i { font-style: italic; }
+  .formula-chip sub { font-size: 8px; font-style: italic; vertical-align: -0.22em; }
+  .divider-dash {
+    height: 0; border-top: 0.9px dashed var(--c2, #0f766e); margin: 0;
+  }
+  .policy-row { display: flex; gap: 6px; height: 132px; align-items: stretch; }
+  .policy-panel {
+    flex: 1 1 0; border: 0.9px solid var(--c2, #0f766e); border-radius: 5px;
+    padding: 6px 7px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+    background: var(--c2-soft, #eef8f6);
+  }
+  .policy-panel.accent { border-color: var(--c2, #0f766e); }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; }
+  .panel-title { font-size: 11px; font-weight: 600; color: var(--ink-primary, #1e293b); }
+  .panel-tag {
+    font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 3px;
+    background: var(--c2-tint, #d3ebe7); color: var(--c2-ink, #0a3f3a);
+  }
+  .mini-list { display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: var(--ink-muted, #64748b); line-height: 1.3; }
+  .mini-list span b { color: var(--ink-primary, #1e293b); font-weight: 600; }
+  .bottom-row { display: flex; gap: 8px; align-items: stretch; height: 34px; }
+  .decision-strip {
+    flex: 1 1 0; border: 0.9px solid var(--c3, #b45309); border-radius: 5px;
+    background: var(--c3-soft, #fdf6ec); padding: 4px 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    min-width: 0;
+  }
+  .decision-label { font-size: 10.5px; font-weight: 600; color: var(--c3-ink, #6b3410); white-space: nowrap; }
+  .decision-formula {
+    font-family: 'Cambria Math', 'Times New Roman', serif; font-size: 12px;
+    color: var(--c3-ink, #6b3410); white-space: nowrap; overflow: hidden;
+  }
+  .decision-formula i { font-style: italic; }
+  .decision-formula sub { font-size: 8px; font-style: italic; vertical-align: -0.22em; }
+  .feedback-row {
+    display: flex; align-items: center; gap: 6px; height: 22px;
+    border-top: 0.9px dashed var(--c4, #7c3aed); padding-top: 4px;
+  }
+  .fb-label { font-size: 10px; color: var(--ink-muted, #64748b); letter-spacing: 0.2px; }
+  .fb-loop { flex: 1 1 auto; height: 0; border-bottom: 0.9px solid var(--c4, #7c3aed); position: relative; }
+  .fb-end { width: 6px; height: 6px; border-radius: 50%; background: var(--c4, #7c3aed); flex: 0 0 6px; }
+  .spark { font-size: 10px; color: var(--ink-muted, #64748b); }
+  svg { display: block; }
+  .micro-svg { margin-top: auto; }
+
+  /* semantic palette bindings */
+  .stage-row .card:nth-of-type(1) { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+  .stage-row .card:nth-of-type(1) .badge { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+  .stage-row .card:nth-of-type(1) .formula-chip { background: var(--c1-soft, #f0f5fa); border-left-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+  .stage-row .card:nth-of-type(2) { border-color: var(--c2, #0f766e); background: var(--c2-soft, #eef8f6); }
+  .stage-row .card:nth-of-type(2) .badge { background: var(--c2-tint, #d3ebe7); color: var(--c2-ink, #0a3f3a); }
+  .stage-row .card:nth-of-type(2) .formula-chip { background: var(--c2-soft, #eef8f6); border-left-color: var(--c2, #0f766e); color: var(--c2-ink, #0a3f3a); }
+  .stage-row .card:nth-of-type(3) { border-color: var(--c3, #b45309); background: var(--c3-soft, #fdf6ec); }
+  .stage-row .card:nth-of-type(3) .badge { background: var(--c3-tint, #fde8c8); color: var(--c3-ink, #6b3410); }
+  .stage-row .card:nth-of-type(3) .formula-chip { background: var(--c3-soft, #fdf6ec); border-left-color: var(--c3, #b45309); color: var(--c3-ink, #6b3410); }
+  .stage-row .card:nth-of-type(4) { border-color: var(--c4, #7c3aed); background: var(--c4-soft, #f5f0ff); }
+  .stage-row .card:nth-of-type(4) .badge { background: var(--c4-tint, #e9ddff); color: var(--c4-ink, #3b1a7a); }
+  .stage-row .card:nth-of-type(4) .formula-chip { background: var(--c4-soft, #f5f0ff); border-left-color: var(--c4, #7c3aed); color: var(--c4-ink, #3b1a7a); }
+  .stage-row .arrow-col:nth-of-type(1) svg path { stroke: var(--c1, #1e4e79); }
+  .stage-row .arrow-col:nth-of-type(2) svg path { stroke: var(--c2, #0f766e); }
+  .stage-row .arrow-col:nth-of-type(3) svg path { stroke: var(--c3, #b45309); }
+  .policy-panel:not(.accent) { border-color: var(--c3, #b45309); background: var(--c3-soft, #fdf6ec); }
+  .policy-panel:not(.accent) .panel-tag { background: var(--c3-tint, #fde8c8); color: var(--c3-ink, #6b3410); }
+  .policy-panel.accent .panel-tag { background: var(--c2-tint, #d3ebe7); color: var(--c2-ink, #0a3f3a); }
+  .decision-strip { border-color: var(--c3, #b45309); background: var(--c3-soft, #fdf6ec); }
+  .decision-label, .decision-formula { color: var(--c3-ink, #6b3410); }
+  .fb-loop { border-bottom-color: var(--c4, #7c3aed); }
+  .fb-end { background: var(--c4, #7c3aed); }
+  .micro-svg line[stroke="#e2e8f0"] { stroke: var(--c1-tint, #dbe8f4); }
+  .micro-svg line[stroke="#475569"], .micro-svg path[stroke="#475569"] { stroke: var(--c1, #1e4e79); }
+  .micro-svg line[stroke="#64748b"] { stroke: var(--c2, #0f766e); }
+  .micro-svg rect[fill="#fdf6ec"] { fill: var(--c3-soft, #fdf6ec); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Title row -->
+  <div class="title-row">
+    <div class="title-main" data-edit="card">动力电池热失控多物理场耦合预警机制</div>
+    <div class="title-sub" data-edit="badge">动态规划 · 多阶段决策图</div>
+  </div>
+
+  <!-- Stage row -->
+  <div class="stage-row">
+
+    <div class="stage-label">阶段<br>I</div>
+
+    <div class="card" data-edit="card">
+      <div class="card-head">
+        <span class="badge" data-edit="badge">S1</span>
+        <span class="card-title">多源信号采集</span>
+      </div>
+      <div class="card-desc">电压 / 温度 / 压力 / 色谱</div>
+      <div class="formula-chip" data-edit="formula">
+        <i>X</i><sub>t</sub> = [ <i>v</i>, <i>T</i>, <i>p</i>, <i>g</i> ]<sup>⊤</sup>
+      </div>
+      <svg class="micro-svg" data-edit="illustration" width="100%" height="30" viewBox="0 0 120 30">
+        <line x1="4" y1="26" x2="116" y2="26" stroke="var(--c1-tint, #dbe8f4)" stroke-width="0.9"/>
+        <polyline points="6,22 20,18 34,20 48,12 62,15 76,8 90,10 104,5 112,7"
+          fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+        <circle cx="76" cy="8" r="1.8" fill="var(--c1, #1e4e79)"/>
+      </svg>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24">
+        <path d="M4 12 H17 M13 7.5 L18 12 L13 16.5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="card" data-edit="card">
+      <div class="card-head">
+        <span class="badge" data-edit="badge">S2</span>
+        <span class="card-title">耦合特征提取</span>
+      </div>
+      <div class="card-desc">热–电–化多场关联</div>
+      <div class="formula-chip" data-edit="formula">
+        <i>z</i><sub>t</sub> = <i>Φ</i>(<i>X</i><sub>t</sub> , <i>Θ</i>)
+      </div>
+      <svg class="micro-svg" data-edit="illustration" width="100%" height="30" viewBox="0 0 120 30">
+        <rect x="6" y="6" width="14" height="14" rx="1.5" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <rect x="26" y="6" width="14" height="14" rx="1.5" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <rect x="46" y="6" width="14" height="14" rx="1.5" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <line x1="20" y1="13" x2="26" y2="13" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <line x1="40" y1="13" x2="46" y2="13" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <line x1="60" y1="13" x2="80" y2="8" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <line x1="60" y1="13" x2="80" y2="13" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <line x1="60" y1="13" x2="80" y2="18" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <circle cx="86" cy="8" r="2.2" fill="var(--c2, #0f766e)"/>
+        <circle cx="86" cy="13" r="2.2" fill="var(--c2, #0f766e)"/>
+        <circle cx="86" cy="18" r="2.2" fill="var(--c2, #0f766e)"/>
+      </svg>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24">
+        <path d="M4 12 H17 M13 7.5 L18 12 L13 16.5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="card" data-edit="card">
+      <div class="card-head">
+        <span class="badge" data-edit="badge">S3</span>
+        <span class="card-title">风险状态估计</span>
+      </div>
+      <div class="card-desc">贝叶斯后验更新</div>
+      <div class="formula-chip" data-edit="formula">
+        <i>P</i>(<i>s</i><sub>t</sub>|<i>z</i><sub>1:t</sub>) ∝ <i>P</i>(<i>z</i><sub>t</sub>|<i>s</i><sub>t</sub>)<i>P</i>(<i>s</i><sub>t</sub>|<i>s</i><sub>t−1</sub>)
+      </div>
+      <svg class="micro-svg" data-edit="illustration" width="100%" height="30" viewBox="0 0 120 30">
+        <path d="M6 24 C 26 24, 36 6, 56 6 C 76 6, 86 24, 114 24" fill="none" stroke="var(--c3, #b45309)" stroke-width="1.1"/>
+        <line x1="6" y1="24" x2="114" y2="24" stroke="var(--c3-tint, #fde8c8)" stroke-width="0.9"/>
+        <rect x="50" y="6" width="12" height="18" fill="var(--c3-soft, #fdf6ec)" opacity="0.7"/>
+      </svg>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24">
+        <path d="M4 12 H17 M13 7.5 L18 12 L13 16.5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="card" data-edit="card">
+      <div class="card-head">
+        <span class="badge" data-edit="badge">S4</span>
+        <span class="card-title">分级预警触发</span>
+      </div>
+      <div class="card-desc">蓝 / 黄 / 红三级响应</div>
+      <div class="formula-chip" data-edit="formula">
+        <i>u</i><sub>t</sub> = <i>π</i><sup>⋆</sup>(<i>s</i><sub>t</sub>)
+      </div>
+      <svg class="micro-svg" data-edit="illustration" width="100%" height="30" viewBox="0 0 120 30">
+        <circle cx="20" cy="15" r="6" fill="var(--c1-soft, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <circle cx="44" cy="15" r="6" fill="var(--c3-tint, #fde8c8)" stroke="var(--c3, #b45309)" stroke-width="0.9"/>
+        <circle cx="68" cy="15" r="6" fill="var(--c3-tint, #f5d0d0)" stroke="var(--c3, #b91c1c)" stroke-width="0.9"/>
+        <path d="M14 15 H26 M38 15 H50 M62 15 H74" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <path d="M26 10 L32 15 L26 20" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <path d="M50 10 L56 15 L50 20" fill="none" stroke="var(--c3, #b45309)" stroke-width="0.9"/>
+        <path d="M74 10 L80 15 L74 20" fill="none" stroke="var(--c3, #b45309)" stroke-width="0.9"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Dashed zone divider -->
+  <div class="divider-dash"></div>
+
+  <!-- Policy & micro-charts row -->
+  <div class="policy-row">
+
+    <div class="policy-panel accent" data-edit="card">
+      <div class="panel-head">
+        <span class="panel-title">Bellman 递推</span>
+        <span class="panel-tag" data-edit="badge">DP</span>
+      </div>
+      <div class="mini-list">
+        <span><b>值函数</b>：<i>V</i><sub>t</sub>(<i>s</i>) = min<sub><i>u</i></sub> [ <i>c</i>(<i>s</i>,<i>u</i>) + γ<i>V</i><sub>t+1</sub>(<i>s</i>′) ]</span>
+        <span><b>约束</b>：<i>T</i><sub>max</sub> ≤ 阈值</span>
+      </div>
+      <svg class="micro-svg" data-edit="illustration" width="100%" height="42" viewBox="0 0 170 42">
+        <line x1="6" y1="38" x2="164" y2="38" stroke="var(--c2-tint, #d3ebe7)" stroke-width="0.9"/>
+        <line x1="6" y1="6" x2="6" y2="38" stroke="var(--c2-tint, #d3ebe7)" stroke-width="0.9"/>
+        <polyline points="8,10 26,15 44,22 62,26 80,29 98,31 116,32.5 134,33.5 160,34"
+          fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.2"/>
+        <polyline points="8,12 26,18 44,24 62,28 80,30 98,31.5 116,32.5 134,33 160,33.5"
+          fill="none" stroke="var(--c3, #b45309)" stroke-width="1.1" stroke-dasharray="3 2"/>
+        <circle cx="98" cy="31" r="2" fill="var(--c2, #0f766e)"/>
+      </svg>
+    </div>
+
+    <div class="policy-panel" data-edit="card">
+      <div class="panel-head">
+        <span class="panel-title">多阶段决策树</span>
+        <span class="panel-tag" data-edit="badge">TREE</span>
+      </div>
+      <div class="mini-list">
+        <span><b>阶段数</b>：<i>N</i> = 4 · <b>动作集</b>：{ 保持, 降载, 隔离 }</span>
+        <span><b>折扣</b>：γ = 0.92</span>
+      </div>
+      <svg class="micro-svg" data-edit="illustration" width="100%" height="42" viewBox="0 0 170 42">
+        <circle cx="16" cy="21" r="3.5" fill="var(--c1, #1e4e79)"/>
+        <circle cx="60" cy="10" r="3" fill="var(--c2, #0f766e)"/>
+        <circle cx="60" cy="21" r="3" fill="var(--c2, #0f766e)"/>
+        <circle cx="60" cy="32" r="3" fill="var(--c2, #0f766e)"/>
+        <circle cx="104" cy="6" r="2.5" fill="var(--c3, #b45309)"/>
+        <circle cx="104" cy="15" r="2.5" fill="var(--c3, #b45309)"/>
+        <circle cx="104" cy="26" r="2.5" fill="var(--c3, #b45309)"/>
+        <circle cx="104" cy="36" r="2.5" fill="var(--c3, #b45309)"/>
+        <line x1="19" y1="19" x2="57" y2="11" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+        <line x1="19" y1="21" x2="57" y2="21" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+        <line x1="19" y1="23" x2="57" y2="31" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+        <line x1="63" y1="9" x2="101" y2="6" stroke="var(--c2, #0f766e)" stroke-width="0.7"/>
+        <line x1="63" y1="11" x2="101" y2="15" stroke="var(--c2, #0f766e)" stroke-width="0.7"/>
+        <line x1="63" y1="21" x2="101" y2="26" stroke="var(--c2, #0f766e)" stroke-width="0.7"/>
+        <line x1="63" y1="32" x2="101" y2="36" stroke="var(--c2, #0f766e)" stroke-width="0.7"/>
+      </svg>
+    </div>
+
+    <div class="policy-panel" data-edit="card">
+      <div class="panel-head">
+        <span class="panel-title">热失控特征演化</span>
+        <span class="panel-tag" data-edit="badge">CURVE</span>
+      </div>
+      <div class="mini-list">
+        <span><b>拐点</b>：<i>t</i><sup>⋆</sup> = arg max |d<i>T</i>/d<i>t</i>|</span>
+        <span><b>耦合因子</b>：κ = 0.78</span>
+      </div>
+      <svg class="micro-svg" data-edit="illustration" width="100%" height="42" viewBox="0 0 170 42">
+        <line x1="6" y1="36" x2="164" y2="36" stroke="var(--c3-tint, #fde8c8)" stroke-width="0.9"/>
+        <path d="M8 34 C 40 34, 60 30, 80 22 C 100 14, 112 6, 130 4 L 160 4"
+          fill="none" stroke="var(--c3, #b45309)" stroke-width="1.2"/>
+        <path d="M8 34 C 44 34, 66 31, 86 26 C 106 21, 122 16, 140 14 L 160 13"
+          fill="none" stroke="var(--c4, #7c3aed)" stroke-width="1" stroke-dasharray="3 2"/>
+        <line x1="104" y1="36" x2="104" y2="8" stroke="var(--c3, #b45309)" stroke-width="0.8" stroke-dasharray="2 2"/>
+        <circle cx="104" cy="17" r="2.2" fill="var(--c3, #b45309)"/>
+        <text x="108" y="12" font-size="7" fill="var(--c3, #b45309)" font-family="sans-serif">t⋆</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Decision strip row -->
+  <div class="bottom-row">
+    <div class="decision-strip" data-edit="card">
+      <span class="decision-label">最优策略生成</span>
+      <span class="decision-formula" data-edit="formula">
+        <i>π</i><sup>⋆</sup> = arg min<sub><i>π</i></sub> E<sub><i>π</i></sub>[ Σ γ<sup><i>t</i></sup> <i>c</i>(<i>s</i><sub><i>t</i></sub>,<i>u</i><sub><i>t</i></sub>) ]
+      </span>
+      <span class="spark" data-edit="badge">O(N·|S|·|U|)</span>
+    </div>
+  </div>
+
+  <!-- Feedback row -->
+  <div class="feedback-row">
+    <span class="fb-label">在线闭环反馈</span>
+    <div class="fb-end"></div>
+    <div class="fb-loop"></div>
+    <span class="fb-label">t ← t+1</span>
+    <div class="fb-end"></div>
+  </div>
+
+</div>
+</body>
+</html>

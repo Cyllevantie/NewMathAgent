@@ -86,7 +86,7 @@ def test_five_wiring_bug_fixes(tmp_path: Path) -> None:
     resp = client.get("/api/figures/templates")
     assert resp.status_code == 200
     body = resp.json()
-    assert body["count"] == 15 and body["recipe_count"] == 30
+    assert body["count"] >= 50 and body["recipe_count"] == 30
     assert all(t["title"] and t["name"] and t["description"] for t in body["templates"])
     assert all(r["title"] and r["name"] and r["code"] for r in body["recipes"])
 
@@ -184,7 +184,7 @@ def test_sandbox_redraw_preview_and_adopt_closed_loop(tmp_path: Path, monkeypatc
     # Generate sandbox redraw from real HTML+KaTeX template.
     redo = client.post(
         f"/api/workspaces/{pid}/figures/fig_roadmap/redo",
-        json={"template_id": "roadmap-pipeline", "palette": "mist", "adopt": False},
+        json={"template_id": "flow-c015", "palette": "mist", "adopt": False},
     )
     assert redo.status_code == 200
     data = redo.json()

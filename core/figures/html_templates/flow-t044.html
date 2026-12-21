@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>海上风电场尾流耦合与机位优化 · 数据预处理机理</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    width: 720px;
+    height: 493px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ---------- TOP BAND ---------- */
+  .top-band {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    height: 74px;
+    flex-shrink: 0;
+  }
+
+  .band-lead {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 2px 4px;
+  }
+  .band-kicker {
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    color: var(--ink-muted, #64748b);
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+  .band-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    line-height: 1.25;
+  }
+  .band-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.4;
+    margin-top: 1px;
+  }
+
+  .reservoir {
+    width: 214px;
+    flex-shrink: 0;
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 6px;
+    background: var(--c1-soft, #f0f5fa);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+  }
+  .reservoir svg { flex-shrink: 0; }
+  .reservoir-txt { line-height: 1.3; }
+  .rz-h {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+  }
+  .rz-d {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    margin-top: 1px;
+  }
+
+  /* ---------- DIVIDER ---------- */
+  .zone-divider {
+    height: 0;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    flex-shrink: 0;
+  }
+
+  /* ---------- STAGE ROW ---------- */
+  .stage-row {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .card {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 7px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 8px 9px 7px 9px;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .card.c-missing  { border-top: 2.4px solid var(--c1, #1e4e79); }
+  .card.c-outlier  { border-top: 2.4px solid var(--c2, #2f7d8c); }
+  .card.c-transform{ border-top: 2.4px solid var(--c3, #a86b1f); }
+  .card.c-feature  { border-top: 2.4px solid var(--c4, #6a4c93); }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .badge {
+    flex-shrink: 0;
+    width: 17px; height: 17px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--canvas-bg, #ffffff);
+  }
+  .c-missing   .badge { background: var(--c1, #1e4e79); }
+  .c-outlier   .badge { background: var(--c2, #2f7d8c); }
+  .c-transform .badge { background: var(--c3, #a86b1f); }
+  .c-feature   .badge { background: var(--c4, #6a4c93); }
+
+  .card-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .card-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.35;
+    margin-top: -3px;
+  }
+
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .chip {
+    font-size: 10.5px;
+    line-height: 1.25;
+    padding: 2px 5px;
+    border-radius: 3px;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    color: var(--ink-primary, #1e293b);
+    background: var(--canvas-bg, #ffffff);
+    white-space: nowrap;
+  }
+  .chip b { font-weight: 600; }
+  .c-missing   .chip { border-color: var(--c1-tint, #dbe8f4); background: var(--c1-soft, #f0f5fa); }
+  .c-outlier   .chip { border-color: var(--c2-tint, #d6ecf0); background: var(--c2-soft, #f0f9fb); }
+  .c-transform .chip { border-color: var(--c3-tint, #f4e6cf); background: var(--c3-soft, #fdf7ee); }
+  .c-feature   .chip { border-color: var(--c4-tint, #e6ddf2); background: var(--c4-soft, #f7f3fc); }
+
+  .mini {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 60px;
+  }
+  .caption {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    line-height: 1.2;
+    border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+
+  /* ---------- ARROW CELLS ---------- */
+  .arrow-col {
+    flex: 0 0 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* ---------- FEEDBACK ROW ---------- */
+  .feedback-row {
+    height: 24px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 2px;
+  }
+  .fb-icon { flex-shrink: 0; }
+  .fb-text {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fb-rule {
+    font-size: 10.5px;
+    color: var(--c1-ink, #122d47);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= TOP BAND ================= -->
+  <div class="top-band">
+    <div class="band-lead">
+      <div class="band-kicker">Model Mechanism · Preprocessing</div>
+      <div class="band-title">尾流耦合场 → 机位布局优化的数据净化链</div>
+      <div class="band-sub">SCADA 遥测 · 激光雷达风廓线 · CFD 尾流代理</div>
+    </div>
+
+    <div class="reservoir" data-edit="card">
+      <svg data-edit="illustration" width="46" height="52" viewBox="0 0 46 52" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="23" cy="10" rx="19" ry="6" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <path d="M4 10 L4 30 A19 6 0 0 0 42 30 L42 10" fill="var(--c1-soft, #f0f5fa)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <path d="M4 20 A19 6 0 0 0 42 20" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.7" stroke-dasharray="2,2.5"/>
+        <path d="M4 30 L4 42 A19 6 0 0 0 42 42 L42 30" fill="var(--c1-soft, #f0f5fa)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <path d="M4 36 A19 6 0 0 0 42 36" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.7" stroke-dasharray="2,2.5"/>
+      </svg>
+      <div class="reservoir-txt">
+        <div class="rz-h">原始耦合库</div>
+        <div class="rz-d">48 200 条 · 34 字段<br>含缺测与湍流尖峰</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="zone-divider"></div>
+
+  <!-- ================= STAGE ROW ================= -->
+  <div class="stage-row">
+
+    <!-- Card 1 : Missing -->
+    <div class="card c-missing" data-edit="card">
+      <div class="card-head">
+        <span class="badge" data-edit="badge">1</span>
+        <span class="card-title">缺失重构</span>
+      </div>
+      <div class="card-sub">尾流观测断点</div>
+      <div class="chip-row">
+        <span class="chip"><b>缺率判据</b> &gt; 35% 剔除</span>
+        <span class="chip">三次样条补全</span>
+        <span class="chip">MICE 迭代插补</span>
+      </div>
+      <div class="mini">
+        <svg data-edit="illustration" width="140" height="58" viewBox="0 0 140 58" xmlns="http://www.w3.org/2000/svg">
+          <line x1="6" y1="51" x2="134" y2="51" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <polyline points="8,44 20,34 32,37 44,30" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3" stroke-linejoin="round"/>
+          <line x1="44" y1="30" x2="52" y2="27" stroke="var(--c1, #1e4e79)" stroke-width="1.1" stroke-dasharray="2.4,2"/>
+          <line x1="52" y1="27" x2="60" y2="24" stroke="var(--c1, #1e4e79)" stroke-width="1.1" stroke-dasharray="2.4,2"/>
+          <line x1="60" y1="24" x2="68" y2="22" stroke="var(--c1, #1e4e79)" stroke-width="1.1" stroke-dasharray="2.4,2"/>
+          <line x1="68" y1="22" x2="76" y2="20" stroke="var(--c1, #1e4e79)" stroke-width="1.1" stroke-dasharray="2.4,2"/>
+          <polyline points="76,20 88,23 100,17 114,13 130,15" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3" stroke-linejoin="round"/>
+          <circle cx="52" cy="27" r="2.9" fill="var(--canvas-bg, #ffffff)" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+          <circle cx="68" cy="22" r="2.9" fill="var(--canvas-bg, #ffffff)" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+          <text x="8" y="12" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="Georgia, serif" font-style="italic">u(x)</text>
+        </svg>
+      </div>
+      <div class="caption">虚线区段为样条补全</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 12 L17 12" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" fill="none"/>
+        <path d="M16 8.4 L21 12 L16 15.6 Z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- Card 2 : Outlier -->
+    <div class="card c-outlier" data-edit="card">
+      <div class="card-head">
+        <span class="badge" data-edit="badge">2</span>
+        <span class="card-title">异常甄别</span>
+      </div>
+      <div class="card-sub">湍流尖峰 / 结冰漂移</div>
+      <div class="chip-row">
+        <span class="chip"><b>IQR</b> 须线界</span>
+        <span class="chip">Hampel 滑动</span>
+        <span class="chip">孤立森林打分</span>
+      </div>
+      <div class="mini">
+        <svg data-edit="illustration" width="140" height="58" viewBox="0 0 140 58" xmlns="http://www.w3.org/2000/svg">
+          <line x1="10" y1="30" x2="96" y2="30" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+          <line x1="10" y1="20" x2="10" y2="40" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+          <line x1="96" y1="20" x2="96" y2="40" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+          <rect x="30" y="14" width="42" height="32" rx="1.5" fill="var(--c2-tint, #d6ecf0)" stroke="var(--c2, #2f7d8c)" stroke-width="1.1"/>
+          <line x1="53" y1="14" x2="53" y2="46" stroke="var(--c2, #2f7d8c)" stroke-width="1.5"/>
+          <circle cx="108" cy="30" r="2.8" fill="var(--c2, #2f7d8c)"/>
+          <circle cx="119" cy="30" r="2.8" fill="var(--c2, #2f7d8c)"/>
+          <circle cx="130" cy="26" r="2.8" fill="var(--c2, #2f7d8c)"/>
+          <line x1="100" y1="46" x2="136" y2="46" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+        </svg>
+      </div>
+      <div class="caption">须线外实心点为离群样本</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 12 L17 12" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" fill="none"/>
+        <path d="M16 8.4 L21 12 L16 15.6 Z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- Card 3 : Transform -->
+    <div class="card c-transform" data-edit="card">
+      <div class="card-head">
+        <span class="badge" data-edit="badge">3</span>
+        <span class="card-title">量纲变换</span>
+      </div>
+      <div class="card-sub">风速–功率非线性校正</div>
+      <div class="chip-row">
+        <span class="chip"><b>Box–Cox</b> λ 搜索</span>
+        <span class="chip">对数去偏</span>
+        <span class="chip">Z-score 标准化</span>
+      </div>
+      <div class="mini">
+        <svg data-edit="illustration" width="140" height="58" viewBox="0 0 140 58" xmlns="http://www.w3.org/2000/svg">
+          <line x1="4" y1="48" x2="58" y2="48" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <path d="M4 48 C6 33, 10 8, 17 8 C26 8, 34 36, 58 48" fill="var(--c3-tint, #f4e6cf)" stroke="var(--c3, #a86b1f)" stroke-width="1.2" fill-opacity="0.55"/>
+          <line x1="62" y1="28" x2="76" y2="28" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+          <path d="M75 24.5 L80 28 L75 31.5 Z" fill="var(--wire-stroke, #475569)"/>
+          <line x1="82" y1="48" x2="136" y2="48" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+          <path d="M82 48 C94 48, 99 8, 109 8 C119 8, 124 48, 136 48" fill="var(--c3-soft, #fdf7ee)" stroke="var(--c3, #a86b1f)" stroke-width="1.2"/>
+          <text x="6" y="14" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="Georgia, serif" font-style="italic">skew</text>
+          <text x="98" y="14" font-size="8.5" fill="var(--ink-muted, #64748b)" font-family="Georgia, serif" font-style="italic">norm</text>
+        </svg>
+      </div>
+      <div class="caption">偏态分布 → 近似正态</div>
+    </div>
+
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 12 L17 12" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" fill="none"/>
+        <path d="M16 8.4 L21 12 L16 15.6 Z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- Card 4 : Feature -->
+    <div class="card c-feature" data-edit="card">
+      <div class="card-head">
+        <span class="badge" data-edit="badge">4</span>
+        <span class="card-title">特征构造</span>
+      </div>
+      <div class="card-sub">耦合机制驱动变量</div>
+      <div class="chip-row">
+        <span class="chip"><b>尾流亏损</b> 1−u<sub>i</sub>/u<sub>0</sub></span>
+        <span class="chip">顺风向间距比</span>
+        <span class="chip">互信息筛选</span>
+      </div>
+      <div class="mini">
+        <svg data-edit="illustration" width="140" height="58" viewBox="0 0 140 58" xmlns="http://www.w3.org/2000/svg">
+          <rect x="6"  y="4"  width="13" height="46" rx="1.5" fill="var(--c4, #6a4c93)"/>
+          <rect x="23" y="9"  width="13" height="41" rx="1.5" fill="var(--c4, #6a4c93)"/>
+          <rect x="40" y="16" width="13" height="34" rx="1.5" fill="var(--c4, #6a4c93)"/>
+          <rect x="57" y="21" width="13" height="29" rx="1.5" fill="var(--c4, #6a4c93)"/>
+          <rect x="74" y="26" width="13" height="24" rx="1.5" fill="var(--c4-tint, #e6ddf2)"/>
+          <rect x="91" y="33" width="13" height="17" rx="1.5" fill="var(--c4-tint, #e6ddf2)"/>
+          <rect x="108" y="37" width="13" height="13" rx="1.5" fill="var(--c4-tint, #e6ddf2)"/>
+          <rect x="125" y="42" width="13" height="8" rx="1.5" fill="var(--c4-tint, #e6ddf2)"/>
+          <line x1="2" y1="51" x2="140" y2="51" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+        </svg>
+      </div>
+      <div class="caption">按互信息量降序保留</div>
+    </div>
+
+  </div>
+
+  <!-- ================= FEEDBACK ROW ================= -->
+  <div class="feedback-row">
+    <svg class="fb-icon" width="16" height="16" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+      <path d="M16 10 A6 6 0 1 1 12 4.3" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3"/>
+      <path d="M12 1.4 L12.6 5.4 L8.8 4.6 Z" fill="var(--c1, #1e4e79)"/>
+    </svg>
+    <span class="fb-text">闭环校验：插补残差回灌缺失模块，超限则重估核宽</span>
+    <span class="fb-rule" data-edit="formula">Δu<sub>w</sub> = u<sub>∞</sub>(1 − √(1 − C<sub>T</sub>))</span>
+  </div>
+
+</div>
+</body>
+</html>

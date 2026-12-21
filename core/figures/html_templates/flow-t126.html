@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  .fig {
+    width: 720px;
+    height: 325px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 0.9px solid var(--ink-primary, #1e293b);
+    padding-bottom: 3px;
+    flex-shrink: 0;
+  }
+  .fig-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.3px;
+  }
+  .fig-tag {
+    font-size: 10px;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 1px 7px;
+    font-weight: 500;
+  }
+  .matrix-shell {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-height: 0;
+  }
+  .matrix-head {
+    display: grid;
+    grid-template-columns: 74px 132px 36px 1fr 1fr 1fr 1fr 1fr 1fr;
+    align-items: center;
+    gap: 0;
+    padding: 3px 0;
+    border-bottom: 0.9px solid var(--c1, #1e4e79);
+    flex-shrink: 0;
+  }
+  .matrix-head > div {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    line-height: 1.25;
+  }
+  .matrix-head > div:nth-child(1),
+  .matrix-head > div:nth-child(2) { text-align: left; padding-left: 2px; }
+  .matrix-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 74px 132px 36px 1fr 1fr 1fr 1fr 1fr 1fr;
+    align-items: center;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    flex: 1;
+    min-height: 0;
+  }
+  .row:last-child { border-bottom: 0.9px solid var(--c1, #1e4e79); }
+  .row > div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    font-size: 10.5px;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.2;
+  }
+  .row > div.cell-name,
+  .row > div.cell-cat {
+    justify-content: flex-start;
+    padding-left: 2px;
+  }
+  .cell-cat {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--c1, #1e4e79);
+  }
+  .cell-name {
+    font-weight: 500;
+    color: var(--ink-primary, #1e293b);
+  }
+  .cell-arrow {
+    justify-content: center;
+    padding: 0;
+  }
+  .cell-mark {
+    font-size: 12px;
+    font-weight: 700;
+    font-family: 'Lexend', 'Microsoft YaHei', sans-serif;
+  }
+  .mark-yes { color: var(--c1, #1e4e79); }
+  .mark-part { color: var(--c2, #b45309); }
+  .mark-no { color: var(--ink-muted, #94a3b8); }
+  .row-highlight {
+    background: var(--c1-soft, #f0f5fa);
+    border-left: 2.5px solid var(--c1, #1e4e79);
+  }
+  .row-highlight .cell-name {
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+  }
+  .row-highlight .cell-cat {
+    color: var(--c1-ink, #122d47);
+  }
+  .bottom-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    height: 22px;
+    border-top: 0.9px solid var(--c1, #1e4e79);
+    padding-top: 3px;
+  }
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .legend-sym {
+    font-weight: 700;
+    font-size: 11px;
+  }
+  .formula-chip {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    padding: 1px 6px;
+    white-space: nowrap;
+  }
+  .formula-chip i { font-style: italic; }
+
+  /* semantic palette bindings */
+  .matrix-head > div { color: var(--c1-ink, #122d47); }
+.row:nth-child(1) .cell-cat { color: var(--c1-ink, #122d47); }
+.row:nth-child(2) .cell-cat { color: var(--c2-ink, #7c2d12); }
+.row:nth-child(3) .cell-cat { color: var(--c3-ink, #14532d); }
+.row:nth-child(4) .cell-cat { color: var(--c4-ink, #4c1d95); }
+.row:nth-child(1) .cell-arrow svg path { stroke: var(--c1, #1e4e79); }
+.row:nth-child(2) .cell-arrow svg path { stroke: var(--c2, #b45309); }
+.row:nth-child(3) .cell-arrow svg path { stroke: var(--c3, #15803d); }
+.row:nth-child(4) .cell-arrow svg path { stroke: var(--c4, #6d28d9); }
+.row-highlight { background: var(--c1-soft, #f0f5fa); border-left-color: var(--c1, #1e4e79); }
+.row-highlight .cell-cat, .row-highlight .cell-name { color: var(--c1-ink, #122d47); }
+.row-highlight .cell-arrow svg path { stroke: var(--c1, #1e4e79); }
+.mark-yes { color: var(--c1, #1e4e79); }
+.mark-part { color: var(--c2, #b45309); }
+.mark-no { color: var(--ink-muted, #64748b); }
+.formula-chip { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+.fig-tag { color: var(--c1-ink, #122d47); background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="fig-title">碳交易机制下制造业绿色工艺升级博弈 — 方法特点对比矩阵</div>
+    <div class="fig-tag" data-edit="badge">耦合决策 · 比较分析</div>
+  </div>
+
+  <!-- Matrix -->
+  <div class="matrix-shell">
+
+    <!-- Header -->
+    <div class="matrix-head">
+      <div>类别</div>
+      <div>博弈方法</div>
+      <div></div>
+      <div>碳价<br>内生化</div>
+      <div>多主体<br>交互</div>
+      <div>工艺升级<br>阈值</div>
+      <div>动态<br>演化</div>
+      <div>政策工具<br>敏感性</div>
+      <div>案例<br>可得性</div>
+    </div>
+
+    <!-- Body -->
+    <div class="matrix-body">
+
+      <!-- Row 1: 古典博弈 -->
+      <div class="row">
+        <div class="cell-cat">古典博弈</div>
+        <div class="cell-name">Nash 均衡模型</div>
+        <div class="cell-arrow">
+          <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+            <path d="M5 12h14M13 7l5 5-5 5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="cell-mark mark-no">×</div>
+        <div class="cell-mark mark-part">○</div>
+        <div class="cell-mark mark-part">○</div>
+        <div class="cell-mark mark-no">×</div>
+        <div class="cell-mark mark-part">○</div>
+        <div class="cell-mark mark-yes">√</div>
+      </div>
+
+      <!-- Row 2: 演化博弈 -->
+      <div class="row">
+        <div class="cell-cat">演化博弈</div>
+        <div class="cell-name">复制动态模型</div>
+        <div class="cell-arrow">
+          <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+            <path d="M5 12h14M13 7l5 5-5 5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="cell-mark mark-no">×</div>
+        <div class="cell-mark mark-yes">√</div>
+        <div class="cell-mark mark-yes">√</div>
+        <div class="cell-mark mark-yes">√</div>
+        <div class="cell-mark mark-yes">√</div>
+        <div class="cell-mark mark-yes">√</div>
+      </div>
+
+      <!-- Row 3: 系统动力学 -->
+      <div class="row">
+        <div class="cell-cat">系统动力学</div>
+        <div class="cell-name">SD 反馈模型</div>
+        <div class="cell-arrow">
+          <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+            <path d="M5 12h14M13 7l5 5-5 5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="cell-mark mark-part">○</div>
+        <div class="cell-mark mark-part">○</div>
+        <div class="cell-mark mark-yes">√</div>
+        <div class="cell-mark mark-yes">√</div>
+        <div class="cell-mark mark-part">○</div>
+        <div class="cell-mark mark-no">×</div>
+      </div>
+
+      <!-- Row 4: Stackelberg -->
+      <div class="row">
+        <div class="cell-cat">Stackelberg</div>
+        <div class="cell-name">主从博弈</div>
+        <div class="cell-arrow">
+          <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+            <path d="M5 12h14M13 7l5 5-5 5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="cell-mark mark-yes">√</div>
+        <div class="cell-mark mark-no">×</div>
+        <div class="cell-mark mark-no">×</div>
+        <div class="cell-mark mark-no">×</div>
+        <div class="cell-mark mark-yes">√</div>
+        <div class="cell-mark mark-yes">√</div>
+      </div>
+
+      <!-- Row 5: 本文方法 (highlighted) -->
+      <div class="row row-highlight">
+        <div class="cell-cat">本文方法</div>
+        <div class="cell-name">耦合演化博弈模型</div>
+        <div class="cell-arrow">
+          <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+            <path d="M5 12h14M13 7l5 5-5 5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="cell-mark mark-yes">√</div>
+        <div class="cell-mark mark-yes">√</div>
+        <div class="cell-mark mark-yes">√</div>
+        <div class="cell-mark mark-yes">√</div>
+        <div class="cell-mark mark-yes">√</div>
+        <div class="cell-mark mark-part">○</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Bottom Strip -->
+  <div class="bottom-strip">
+    <div class="legend">
+      <div class="legend-item">
+        <span class="legend-sym mark-yes">√</span>
+        <span>支持</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-sym mark-part">○</span>
+        <span>部分支持</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-sym mark-no">×</span>
+        <span>不支持</span>
+      </div>
+    </div>
+    <div class="formula-chip" data-edit="formula">
+      升级阈值：<i>π</i><sub>g</sub> &gt; <i>π</i><sub>b</sub>　碳价：<i>p</i><sub>c</sub> = <i>f</i>(<i>E</i><sub>tot</sub>)
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  .fig {
+    width: 720px;
+    height: 410px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .hdr h1 {
+    font-size: 13px; font-weight: 700; margin: 0; letter-spacing: .2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr .sub { font-size: 10.5px; color: var(--ink-muted, #64748b); }
+  .hdr .badge {
+    font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: var(--c1-soft, #f0f5fa); color: var(--c1, #1e4e79);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+  }
+
+  .main {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 1.05fr 20px 1fr 20px 0.95fr;
+    gap: 7px;
+    min-height: 0;
+  }
+  .arrow-col {
+    display: flex; align-items: center; justify-content: center;
+  }
+  .panel {
+    display: flex; flex-direction: column; gap: 6px; min-height: 0;
+  }
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 6px;
+    padding: 7px 8px;
+    display: flex; flex-direction: column; gap: 5px;
+    min-height: 0;
+  }
+  .card.zone {
+    border-style: dashed;
+    background: var(--c1-soft, #f0f5fa);
+    border-color: var(--c1-tint, #dbe8f4);
+  }
+  .ctitle {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .ctitle .dot {
+    width: 7px; height: 7px; border-radius: 2px;
+    background: var(--c1, #1e4e79);
+    flex: 0 0 auto;
+  }
+  .ctitle .dot.c2 { background: var(--c2, #0d7a6f); }
+  .ctitle .dot.c3 { background: var(--c3, #b45309); }
+  .ctitle .dot.c4 { background: var(--c4, #7c3aed); }
+
+  .tag {
+    font-size: 9.5px; font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .2px;
+  }
+  .formula {
+    font-size: 10.5px; line-height: 1.35;
+    color: var(--ink-primary, #1e293b);
+    background: var(--c1-soft, #f0f5fa);
+    border-left: 2px solid var(--c1, #1e4e79);
+    padding: 3px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .formula i { font-family: 'Times New Roman', serif; }
+  .formula.c2 { background: var(--c2-soft, #eaf7f5); border-left-color: var(--c2, #0d7a6f); }
+  .formula.c3 { background: var(--c3-soft, #fdf3e7); border-left-color: var(--c3, #b45309); }
+
+  .row { display: flex; gap: 5px; align-items: center; }
+  .chip {
+    font-size: 9.5px; font-weight: 600;
+    padding: 2px 6px; border-radius: 4px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    border: 0.9px solid var(--c1-tint, #dbe8f4);
+    white-space: nowrap;
+  }
+  .chip.c2 { background: var(--c2-tint, #d5efea); color: var(--c2-ink, #064e47); }
+  .chip.c3 { background: var(--c3-tint, #fae5cd); color: var(--c3-ink, #6b3206); }
+  .chip.c4 { background: var(--c4-tint, #ede0fc); color: var(--c4-ink, #3b1a7a); }
+
+  .map-wrap {
+    flex: 1 1 auto;
+    display: flex; flex-direction: column; min-height: 0;
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--canvas-bg, #ffffff);
+  }
+  .map-wrap svg { display: block; width: 100%; height: 100%; }
+  .map-cap {
+    font-size: 9.5px; color: var(--ink-muted, #64748b);
+    padding: 3px 6px; border-top: 0.9px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    display: flex; justify-content: space-between;
+  }
+
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 4px 8px;
+    font-size: 9.5px; color: var(--ink-muted, #64748b);
+    align-items: center;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 3px; }
+  .legend i {
+    width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+    border: 0.9px solid var(--canvas-bg, #ffffff);
+  }
+
+  .footer {
+    height: 24px; flex: 0 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-top: 0.9px dashed var(--c1, #1e4e79);
+    padding-top: 4px;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .foot-flow {
+    display: flex; align-items: center; gap: 4px;
+    color: var(--c1-ink, #122d47); font-weight: 600;
+  }
+  .foot-flow i {
+    font-family: 'Times New Roman', serif; font-style: italic;
+  }
+
+  /* semantic palette bindings */
+  .panel:nth-of-type(1) .card { border-color: var(--c1, #1e4e79); }
+.panel:nth-of-type(2) .card { border-color: var(--c2, #0d7a6f); }
+.panel:nth-of-type(3) .card { border-color: var(--c3, #b45309); }
+.panel:nth-of-type(1) .map-wrap { border-color: var(--c1, #1e4e79); }
+.panel:nth-of-type(1) .map-cap { border-top-color: var(--c1, #1e4e79); }
+.panel:nth-of-type(2) .formula.c2 { border-left-color: var(--c2, #0d7a6f); }
+.panel:nth-of-type(3) .formula.c3 { border-left-color: var(--c3, #b45309); }
+.arrow-col svg [stroke="var(--wire-stroke, #475569)"] { stroke: var(--c2, #0d7a6f); }
+.arrow-col svg [fill="var(--wire-stroke, #475569)"] { fill: var(--c2, #0d7a6f); }
+.panel:nth-of-type(2) svg [stroke="var(--wire-stroke, #475569)"] { stroke: var(--c2, #0d7a6f); }
+.panel:nth-of-type(3) svg [stroke="var(--wire-stroke, #475569)"] { stroke: var(--c3, #b45309); }
+.panel:nth-of-type(2) svg [fill="var(--wire-stroke, #475569)"] { fill: var(--c2, #0d7a6f); }
+.panel:nth-of-type(3) svg [fill="var(--wire-stroke, #475569)"] { fill: var(--c3, #b45309); }
+.panel:nth-of-type(1) svg [stroke="var(--wire-stroke, #475569)"] { stroke: var(--c1, #1e4e79); }
+.panel:nth-of-type(1) svg [fill="var(--wire-stroke, #475569)"] { fill: var(--c1, #1e4e79); }
+.footer { border-top-color: var(--c1, #1e4e79); }
+.legend i { border-color: var(--canvas-bg, #ffffff); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== HEADER ===== -->
+  <div class="hdr">
+    <div style="display:flex;align-items:baseline;gap:8px;">
+      <h1>城市共享出行时空需求预测与动态定价 · 研究区域与采样点示意</h1>
+      <span class="sub">空间采样拓扑 / 分区网格</span>
+    </div>
+    <span class="badge" data-edit="badge">模型机理 A · 空间域</span>
+  </div>
+
+  <!-- ===== MAIN GRID ===== -->
+  <div class="main">
+
+    <!-- COLUMN 1 : 区域划分 -->
+    <div class="panel">
+      <div class="card zone" data-edit="card" style="flex:0 0 auto;">
+        <div class="ctitle"><span class="dot"></span>研究区与采样点分布</div>
+        <div class="tag">城市网格分区 · 需求采样</div>
+        <div class="row" style="flex-wrap:wrap;gap:4px;">
+          <span class="chip" data-edit="badge">Zone R1</span>
+          <span class="chip" data-edit="badge">Zone R2</span>
+          <span class="chip c2" data-edit="badge">Zone R3</span>
+          <span class="chip c3" data-edit="badge">Zone R4</span>
+        </div>
+      </div>
+
+      <!-- MAP SVG -->
+      <div class="map-wrap" data-edit="illustration">
+        <svg viewBox="0 0 240 210" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+          <!-- background grid -->
+          <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7">
+            <line x1="20" y1="30" x2="220" y2="30"/>
+            <line x1="20" y1="65" x2="220" y2="65"/>
+            <line x1="20" y1="100" x2="220" y2="100"/>
+            <line x1="20" y1="135" x2="220" y2="135"/>
+            <line x1="20" y1="170" x2="220" y2="170"/>
+            <line x1="60" y1="20" x2="60" y2="190"/>
+            <line x1="100" y1="20" x2="100" y2="190"/>
+            <line x1="140" y1="20" x2="140" y2="190"/>
+            <line x1="180" y1="20" x2="180" y2="190"/>
+          </g>
+
+          <!-- 河流 / 主干道 -->
+          <path d="M 30 40 C 80 55, 120 80, 160 120 C 185 145, 200 165, 215 180"
+                fill="none" stroke="var(--c1-tint, #dbe8f4)" stroke-width="5" stroke-linecap="round" opacity="0.9"/>
+          <path d="M 30 40 C 80 55, 120 80, 160 120 C 185 145, 200 165, 215 180"
+                fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-linecap="round" stroke-dasharray="3 3"/>
+
+          <!-- 分区多边形 -->
+          <polygon points="25,35 95,32 100,95 45,102" fill="var(--c1-soft, #f0f5fa)"
+                   stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+          <text x="60" y="68" text-anchor="middle" font-size="9" font-weight="700"
+                fill="var(--c1-ink, #122d47)">R1</text>
+
+          <polygon points="95,32 170,28 175,92 100,95" fill="var(--c2-soft, #eaf7f5)"
+                   stroke="var(--c2, #0d7a6f)" stroke-width="1.1"/>
+          <text x="132" y="63" text-anchor="middle" font-size="9" font-weight="700"
+                fill="var(--c2-ink, #064e47)">R2</text>
+
+          <polygon points="45,102 100,95 105,160 50,168" fill="var(--c3-soft, #fdf3e7)"
+                   stroke="var(--c3, #b45309)" stroke-width="1.1"/>
+          <text x="75" y="133" text-anchor="middle" font-size="9" font-weight="700"
+                fill="var(--c3-ink, #6b3206)">R3</text>
+
+          <polygon points="100,95 175,92 180,158 105,160" fill="var(--c4-soft, #f5eeff)"
+                   stroke="var(--c4, #7c3aed)" stroke-width="1.1"/>
+          <text x="138" y="128" text-anchor="middle" font-size="9" font-weight="700"
+                fill="var(--c4-ink, #3b1a7a)">R4</text>
+
+          <!-- 采样点 -->
+          <g>
+            <circle cx="62" cy="52" r="3.2" fill="var(--c1, #1e4e79)" stroke="var(--canvas-bg, #ffffff)" stroke-width="1"/>
+            <circle cx="82" cy="80" r="3.2" fill="var(--c1, #1e4e79)" stroke="var(--canvas-bg, #ffffff)" stroke-width="1"/>
+            <circle cx="55" cy="88" r="3.2" fill="var(--c1, #1e4e79)" stroke="var(--canvas-bg, #ffffff)" stroke-width="1"/>
+
+            <circle cx="118" cy="50" r="3.2" fill="var(--c2, #0d7a6f)" stroke="var(--canvas-bg, #ffffff)" stroke-width="1"/>
+            <circle cx="152" cy="55" r="3.2" fill="var(--c2, #0d7a6f)" stroke="var(--canvas-bg, #ffffff)" stroke-width="1"/>
+            <circle cx="140" cy="80" r="3.2" fill="var(--c2, #0d7a6f)" stroke="var(--canvas-bg, #ffffff)" stroke-width="1"/>
+
+            <circle cx="70" cy="118" r="3.2" fill="var(--c3, #b45309)" stroke="var(--canvas-bg, #ffffff)" stroke-width="1"/>
+            <circle cx="88" cy="148" r="3.2" fill="var(--c3, #b45309)" stroke="var(--canvas-bg, #ffffff)" stroke-width="1"/>
+
+            <circle cx="125" cy="112" r="3.2" fill="var(--c4, #7c3aed)" stroke="var(--canvas-bg, #ffffff)" stroke-width="1"/>
+            <circle cx="158" cy="130" r="3.2" fill="var(--c4, #7c3aed)" stroke="var(--canvas-bg, #ffffff)" stroke-width="1"/>
+            <circle cx="145" cy="150" r="3.2" fill="var(--c4, #7c3aed)" stroke="var(--canvas-bg, #ffffff)" stroke-width="1"/>
+          </g>
+
+          <!-- 指北针 -->
+          <g transform="translate(205, 28)">
+            <text x="0" y="-2" text-anchor="middle" font-size="8" font-weight="700"
+                  fill="var(--ink-primary, #1e293b)">N</text>
+            <path d="M 0 2 L -4 14 L 0 11 L 4 14 Z"
+                  fill="var(--c1, #1e4e79)" stroke="var(--c1-ink, #122d47)" stroke-width="0.6"/>
+          </g>
+
+          <!-- 比例尺 -->
+          <g transform="translate(30, 195)">
+            <rect x="0" y="0" width="24" height="3.5" fill="var(--c1, #1e4e79)"/>
+            <rect x="24" y="0" width="24" height="3.5" fill="var(--canvas-bg, #ffffff)" stroke="var(--c1, #1e4e79)" stroke-width="0.6"/>
+            <rect x="48" y="0" width="24" height="3.5" fill="var(--c1, #1e4e79)"/>
+            <text x="0" y="11" font-size="7.5" fill="var(--ink-muted, #64748b)">0</text>
+            <text x="72" y="11" font-size="7.5" fill="var(--ink-muted, #64748b)">4 km</text>
+          </g>
+        </svg>
+        <div class="map-cap">
+          <span>城市分区 R1–R4</span>
+          <span>采样点 ● 12</span>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span><i style="background:var(--c1, #1e4e79)"></i>R1</span>
+        <span><i style="background:var(--c2, #0d7a6f)"></i>R2</span>
+        <span><i style="background:var(--c3, #b45309)"></i>R3</span>
+        <span><i style="background:var(--c4, #7c3aed)"></i>R4</span>
+      </div>
+    </div>
+
+    <!-- ARROW 1 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <path d="M4 12 H18 M13 7 L19 12 L13 17"
+              fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- COLUMN 2 : 需求采样与特征 -->
+    <div class="panel">
+      <div class="card" data-edit="card">
+        <div class="ctitle"><span class="dot c2"></span>时空需求采样</div>
+        <div class="tag">采样窗口与特征张量</div>
+        <div class="row">
+          <span class="chip c2" data-edit="badge">Δt = 15 min</span>
+          <span class="chip c2" data-edit="badge">12 采样点</span>
+        </div>
+        <div class="formula c2" data-edit="formula">
+          <i>D</i>(<i>r</i>,<i>t</i>) = Σ<sub><i>k</i></sub> <i>ω</i><sub><i>k</i></sub> <i>q</i><sub><i>k</i></sub>(<i>r</i>,<i>t</i>)
+        </div>
+      </div>
+
+      <!-- 迷你时序曲线 -->
+      <div class="card" data-edit="illustration" style="padding:6px 8px;">
+        <div class="tag">需求强度 <i>D</i>(<i>t</i>) · 区域 R1</div>
+        <svg viewBox="0 0 220 60" width="100%" height="50" preserveAspectRatio="none">
+          <line x1="10" y1="50" x2="210" y2="50" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          <line x1="10" y1="30" x2="210" y2="30" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.5" stroke-dasharray="2 2"/>
+          <line x1="10" y1="12" x2="210" y2="12" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.5" stroke-dasharray="2 2"/>
+          <path d="M 10 45 C 35 42, 55 30, 80 24 C 110 18, 140 28, 165 20 C 185 15, 200 18, 210 16"
+                fill="none" stroke="var(--c2, #0d7a6f)" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="80" cy="24" r="2.5" fill="var(--c2, #0d7a6f)" stroke="var(--canvas-bg, #ffffff)" stroke-width="0.8"/>
+          <circle cx="165" cy="20" r="2.5" fill="var(--c2, #0d7a6f)" stroke="var(--canvas-bg, #ffffff)" stroke-width="0.8"/>
+          <text x="10" y="59" font-size="7.5" fill="var(--ink-muted, #64748b)">06:00</text>
+          <text x="185" y="59" font-size="7.5" fill="var(--ink-muted, #64748b)">22:00</text>
+        </svg>
+      </div>
+
+      <!-- 采样点矩阵微图 -->
+      <div class="card" data-edit="illustration" style="padding:6px 8px;">
+        <div class="tag">特征矩阵 <b>X</b> ∈ ℝ<sup>12×4</sup></div>
+        <svg viewBox="0 0 220 36" width="100%" height="34" preserveAspectRatio="xMidYMid meet">
+          <g>
+            <rect x="15" y="5" width="22" height="10" rx="2" fill="var(--c1-tint, #dbe8f4)"/>
+            <rect x="41" y="5" width="22" height="10" rx="2" fill="var(--c2-tint, #d5efea)"/>
+            <rect x="67" y="5" width="22" height="10" rx="2" fill="var(--c3-tint, #fae5cd)"/>
+            <rect x="93" y="5" width="22" height="10" rx="2" fill="var(--c4-tint, #ede0fc)"/>
+            <rect x="15" y="19" width="22" height="10" rx="2" fill="var(--c2-tint, #d5efea)"/>
+            <rect x="41" y="19" width="22" height="10" rx="2" fill="var(--c3-tint, #fae5cd)"/>
+            <rect x="67" y="19" width="22" height="10" rx="2" fill="var(--c4-tint, #ede0fc)"/>
+            <rect x="93" y="19" width="22" height="10" rx="2" fill="var(--c1-tint, #dbe8f4)"/>
+            <text x="15" y="14" font-size="5.5" fill="var(--c1-ink, #122d47)" font-weight="600">r1</text>
+            <text x="41" y="14" font-size="5.5" fill="var(--c2-ink, #064e47)" font-weight="600">r2</text>
+            <text x="67" y="14" font-size="5.5" fill="var(--c3-ink, #6b3206)" font-weight="600">r3</text>
+            <text x="93" y="14" font-size="5.5" fill="var(--c4-ink, #3b1a7a)" font-weight="600">r4</text>
+            <text x="15" y="28" font-size="5.5" fill="var(--c2-ink, #064e47)" font-weight="600">t1</text>
+            <text x="41" y="28" font-size="5.5" fill="var(--c3-ink, #6b3206)" font-weight="600">t2</text>
+            <text x="67" y="28" font-size="5.5" fill="var(--c4-ink, #3b1a7a)" font-weight="600">t3</text>
+            <text x="93" y="28" font-size="5.5" fill="var(--c1-ink, #122d47)" font-weight="600">t4</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="formula c2" data-edit="formula">
+        <i>ŷ</i>(<i>r</i>,<i>t</i>) = <i>f</i><sub>θ</sub>( <b>X</b><sub><i>r</i>,<i>t</i></sub> , <b>E</b><sub><i>r</i></sub> )
+      </div>
+    </div>
+
+    <!-- ARROW 2 -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="20" height="20">
+        <path d="M4 12 H18 M13 7 L19 12 L13 17"
+              fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.6"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- COLUMN 3 : 动态定价 -->
+    <div class="panel">
+      <div class="card" data-edit="card">
+        <div class="ctitle"><span class="dot c3"></span>动态定价策略</div>
+        <div class="tag">供需匹配 · 价格弹性</div>
+        <div class="row">
+          <span class="chip c3" data-edit="badge">弹性 η</span>
+          <span class="chip c3" data-edit="badge">均衡价格</span>
+        </div>
+      </div>
+
+      <!-- 定价曲线 -->
+      <div class="card" data-edit="illustration" style="padding:6px 8px;">
+        <div class="tag">价格–需求响应曲线</div>
+        <svg viewBox="0 0 220 80" width="100%" height="72" preserveAspectRatio="none">
+          <line x1="20" y1="68" x2="200" y2="68" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+          <line x1="20" y1="8" x2="20" y2="68" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+          <!-- 供给曲线 -->
+          <path d="M 30 60 C 60 50, 100 35, 140 25 C 160 20, 180 16, 196 14"
+                fill="none" stroke="var(--c2, #0d7a6f)" stroke-width="1.4"/>
+          <!-- 需求曲线 -->
+          <path d="M 30 16 C 60 22, 100 34, 140 46 C 160 52, 180 58, 196 62"
+                fill="none" stroke="var(--c3, #b45309)" stroke-width="1.4"/>
+          <!-- 交点 -->
+          <circle cx="115" cy="39" r="3" fill="var(--c4, #7c3aed)" stroke="var(--canvas-bg, #ffffff)" stroke-width="0.9"/>
+          <line x1="115" y1="39" x2="115" y2="68" stroke="var(--c4, #7c3aed)" stroke-width="0.8" stroke-dasharray="2 2"/>
+          <text x="118" y="76" font-size="7.5" fill="var(--c4-ink, #3b1a7a)" font-weight="700">p*</text>
+          <text x="188" y="11" font-size="7.5" fill="var(--c2-ink, #064e47)">S</text>
+          <text x="188" y="58" font-size="7.5" fill="var(--c3-ink, #6b3206)">D</text>
+        </svg>
+      </div>
+
+      <div class="formula c3" data-edit="formula">
+        <i>p</i><sup>*</sup>(<i>r</i>,<i>t</i>) = argmax<sub><i>p</i></sub> [ <i>p</i> · <i>S</i>(<i>p</i>) − <i>C</i>(<i>D</i>) ]
+      </div>
+
+      <div class="formula c3" data-edit="formula">
+        <i>η</i> = − (∂<i>D</i>/∂<i>p</i>) · (<i>p</i>/<i>D</i>)
+      </div>
+
+      <div class="card" data-edit="card" style="border-style:dashed;border-color:var(--c3-tint, #fae5cd);background:var(--c3-soft, #fdf3e7);">
+        <div class="tag" style="color:var(--c3-ink, #6b3206);">输出</div>
+        <div class="row">
+          <span class="chip c3" data-edit="badge">区域定价</span>
+          <span class="chip c3" data-edit="badge">时段调价</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+
+  <!-- ===== FOOTER ===== -->
+  <div class="footer">
+    <div class="foot-flow">
+      <span>采样点空间</span>
+      <svg viewBox="0 0 16 10" width="16" height="10">
+        <path d="M2 5 H12 M9 2 L13 5 L9 8" fill="none"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1.3"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>时空需求 <i>D</i>(<i>r</i>,<i>t</i>)</span>
+      <svg viewBox="0 0 16 10" width="16" height="10">
+        <path d="M2 5 H12 M9 2 L13 5 L9 8" fill="none"
+              stroke="var(--wire-stroke, #475569)" stroke-width="1.3"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>动态定价 <i>p</i><sup>*</sup>(<i>r</i>,<i>t</i>)</span>
+    </div>
+    <span>模型机理 · 空间采样拓扑示意</span>
+  </div>
+
+</div>
+</body>
+</html>

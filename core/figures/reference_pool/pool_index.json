@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "references": [
+    {
+      "id": "ref_overview_multi",
+      "name": "多模块综合架构",
+      "filename": "ref_overview_multi.png",
+      "grammar": "modular_overview",
+      "style_tags": [
+        "overview",
+        "modular",
+        "illustrated"
+      ],
+      "width": 1200,
+      "height": 574,
+      "aspect": 2.09,
+      "notes": "Balanced multi-module scientific overview with crisp hierarchy and integrated visual accents.",
+      "license": "CC-BY-4.0",
+      "builtin": true
+    },
+    {
+      "id": "ref_hero_orbit",
+      "name": "中心辐射轨道",
+      "filename": "ref_hero_orbit.png",
+      "grammar": "hero_orbit",
+      "style_tags": [
+        "orbit",
+        "hub",
+        "radial"
+      ],
+      "width": 1200,
+      "height": 710,
+      "aspect": 1.69,
+      "notes": "Central core hub with radial spokes connecting unboxed peripheral components.",
+      "license": "CC-BY-4.0",
+      "builtin": true
+    },
+    {
+      "id": "ref_ring_cycle",
+      "name": "闭环循环机理",
+      "filename": "ref_ring_cycle.png",
+      "grammar": "ring_cycle",
+      "style_tags": [
+        "cycle",
+        "loop",
+        "feedback"
+      ],
+      "width": 763,
+      "height": 607,
+      "aspect": 1.26,
+      "notes": "Closed-loop circular cycle with clean directional flow and compact annotations.",
+      "license": "CC-BY-4.0",
+      "builtin": true
+    },
+    {
+      "id": "ref_mosaic_panels",
+      "name": "不等大叙事拼版",
+      "filename": "ref_mosaic_panels.png",
+      "grammar": "mosaic_panels",
+      "style_tags": [
+        "mosaic",
+        "multi-panel",
+        "asymmetric"
+      ],
+      "width": 1200,
+      "height": 908,
+      "aspect": 1.32,
+      "notes": "Asymmetric multi-panel scientific storytelling grid pairing micro-diagrams with compact notes.",
+      "license": "CC-BY-4.0",
+      "builtin": true
+    },
+    {
+      "id": "ref_time_spine",
+      "name": "时间演进脊柱",
+      "filename": "ref_time_spine.png",
+      "grammar": "time_spine",
+      "style_tags": [
+        "timeline",
+        "sequential",
+        "temporal"
+      ],
+      "width": 1200,
+      "height": 527,
+      "aspect": 2.28,
+      "notes": "Horizontal temporal spine with milestone ticks and anchored stage markers.",
+      "license": "CC-BY-4.0",
+      "builtin": true
+    },
+    {
+      "id": "ref_map_canvas",
+      "name": "空间示意底图",
+      "filename": "ref_map_canvas.png",
+      "grammar": "map_canvas",
+      "style_tags": [
+        "spatial",
+        "map",
+        "network"
+      ],
+      "width": 757,
+      "height": 267,
+      "aspect": 2.84,
+      "notes": "Flat spatial schematic canvas with network nodes, trajectories, and crisp floating callouts.",
+      "license": "CC-BY-4.0",
+      "builtin": true
+    },
+    {
+      "id": "ref_cutaway_zoom",
+      "name": "宏观到微观剖面放大",
+      "filename": "ref_cutaway_zoom.png",
+      "grammar": "cutaway_zoom",
+      "style_tags": [
+        "zoom",
+        "multiscale",
+        "cutaway"
+      ],
+      "width": 898,
+      "height": 560,
+      "aspect": 1.6,
+      "notes": "Macro-to-micro zoomed inset coupling global structure with magnified detail.",
+      "license": "CC-BY-4.0",
+      "builtin": true
+    },
+    {
+      "id": "ref_ribbon_flow",
+      "name": "渐进色带汇聚流",
+      "filename": "ref_ribbon_flow.png",
+      "grammar": "ribbon_flow",
+      "style_tags": [
+        "ribbon",
+        "stages",
+        "flow"
+      ],
+      "width": 1000,
+      "height": 776,
+      "aspect": 1.29,
+      "notes": "Progressive tonal ribbon stages showing branching, transformation, and synthesis.",
+      "license": "CC-BY-4.0",
+      "builtin": true
+    },
+    {
+      "id": "ref_conf_teaser",
+      "name": "顶会开篇概念总图",
+      "filename": "ref_conf_teaser.png",
+      "grammar": "conceptual_teaser",
+      "style_tags": [
+        "teaser",
+        "publication",
+        "clean"
+      ],
+      "width": 960,
+      "height": 562,
+      "aspect": 1.71,
+      "notes": "Publication-grade opening overview balancing conceptual visual narrative and crisp annotations.",
+      "license": "CC-BY-4.0",
+      "builtin": true
+    },
+    {
+      "id": "ref_conf_pipeline",
+      "name": "多阶段方法管线",
+      "filename": "ref_conf_pipeline.png",
+      "grammar": "staged_pipeline",
+      "style_tags": [
+        "pipeline",
+        "workflow",
+        "clean"
+      ],
+      "width": 911,
+      "height": 666,
+      "aspect": 1.37,
+      "notes": "Clean left-to-right multi-stage methodology pipeline with tight typography and visual rhythm.",
+      "license": "CC-BY-4.0",
+      "builtin": true
+    },
+    {
+      "id": "ref_conf_arch",
+      "name": "层级模型结构图",
+      "filename": "ref_conf_arch.png",
+      "grammar": "layered_architecture",
+      "style_tags": [
+        "architecture",
+        "layers",
+        "technical"
+      ],
+      "width": 960,
+      "height": 435,
+      "aspect": 2.21,
+      "notes": "Layered technical architecture diagram with embedded mathematical modules and dataflow arrows.",
+      "license": "CC-BY-4.0",
+      "builtin": true
+    },
+    {
+      "id": "ref_conf_system",
+      "name": "系统耦合框架图",
+      "filename": "ref_conf_system.png",
+      "grammar": "system_framework",
+      "style_tags": [
+        "framework",
+        "coupling",
+        "structured"
+      ],
+      "width": 960,
+      "height": 527,
+      "aspect": 1.82,
+      "notes": "Coupled system framework combining structured modules, feedback paths, and evaluation outputs.",
+      "license": "CC-BY-4.0",
+      "builtin": true
+    },
+    {
+      "id": "ref_conf_compare",
+      "name": "双路机制对比图",
+      "filename": "ref_conf_compare.png",
+      "grammar": "side_by_side",
+      "style_tags": [
+        "comparison",
+        "ablation",
+        "contrast"
+      ],
+      "width": 960,
+      "height": 490,
+      "aspect": 1.96,
+      "notes": "Side-by-side structural contrast highlighting key differences between baseline and proposed approach.",
+      "license": "CC-BY-4.0",
+      "builtin": true
+    }
+  ]
+}

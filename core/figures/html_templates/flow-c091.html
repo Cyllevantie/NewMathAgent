@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>动态时滞模型（FILT.NTU）技术流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 921px;
+    height: 933px;
+    display: grid;
+    grid-template-columns: 99px 735px 87px;
+    grid-template-rows: 13px 71px 20px 318px 15px 184px 21px 214px 16px 51px 10px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Noto Sans SC", "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .banner {
+    grid-column: 2 / 3;
+    grid-row: 2 / 3;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c1, #022461);
+    border-radius: 18px;
+    color: #ffffff;
+    font-size: 33px;
+    letter-spacing: -0.28px;
+    font-weight: 700;
+    white-space: nowrap;
+    padding-top: 2px;
+    padding-bottom: 1px;
+    padding-left: 4px;
+  }
+  .band { display: grid; grid-column: 1 / 4; }
+
+  /* ---------- top group : y 104..422 ---------- */
+  .gt {
+    grid-row: 4 / 5;
+    grid-template-columns: 24px 92px 23px 58px 96px 32px 88px 57px 32px 29px 99px 42px 19px 28px 168px 34px;
+    grid-template-rows: 11px 3px 1px 90px 1px 42px 45px 1px 95px 3px 16px 10px;
+  }
+  .gt .lbl  { grid-area: 2 / 2 / 12 / 3; }
+  .gt .b1   { grid-area: 3 / 4 / 5 / 6; }
+  .gt .b2   { grid-area: 3 / 7 / 5 / 10; }
+  .gt .b3   { grid-area: 3 / 11 / 5 / 14; }
+  .gt .b4   { grid-area: 4 / 15 / 6 / 16; }
+  .gt .idash{ grid-area: 7 / 5 / 11 / 8; }
+  .gt .b5   { grid-area: 9 / 9 / 10 / 12; }
+  .gt .b6   { grid-area: 8 / 13 / 10 / 16; }
+
+  /* ---------- middle group : y 437..621 ---------- */
+  .gm {
+    grid-row: 6 / 7;
+    grid-template-columns: 22px 93px 44px 230px 46px 181px 49px 178px 78px;
+    grid-template-rows: 10px 12px 6px 120px 6px 15px 4px 11px;
+  }
+  .gm .lbl { grid-area: 2 / 2 / 8 / 3; }
+  .gm .m1  { grid-area: 2 / 4 / 7 / 5; }
+  .gm .m2  { grid-area: 3 / 6 / 6 / 7; }
+  .gm .m3  { grid-area: 4 / 8 / 5 / 9; }
+
+  /* ---------- bottom group : y 642..856 ---------- */
+  .gb {
+    grid-row: 8 / 9;
+    grid-template-columns: 23px 89px 38px 217px 42px 183px 52px 212px 65px;
+    grid-template-rows: 10px 14px 78px 1px 20px 75px 3px 13px;
+  }
+  .gb .lbl  { grid-area: 2 / 2 / 7 / 3; }
+  .gb .n1   { grid-area: 3 / 4 / 5 / 5; }
+  .gb .n2   { grid-area: 3 / 6 / 5 / 7; }
+  .gb .n3   { grid-area: 3 / 8 / 4 / 9; }
+  .gb .wide { grid-area: 6 / 4 / 8 / 9; }
+
+  /* ---------- output bar : y 872..923 ---------- */
+  .gout {
+    grid-row: 10 / 11;
+    grid-template-columns: 103px 713px 105px;
+    grid-template-rows: 51px;
+  }
+  .gout .obar { grid-area: 1 / 2 / 2 / 3; }
+
+  /* ---------- shared node styles ---------- */
+  .box {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    font-weight: 600;
+    background: var(--c1-tint, #EAF1FB);
+    border: 1.9px solid var(--c1, #4A80D8);
+    border-radius: 6px;
+    padding: 0 2px;
+    white-space: nowrap;
+  }
+  .box .ln { display: block; white-space: nowrap; }
+  .lbl {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c1-tint, #EAF1FB);
+    border: 1.9px solid var(--c1, #4A80D8);
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 23px;
+    white-space: nowrap;
+  }
+  .lbl .ln { display: block; white-space: nowrap; }
+
+  /* top group */
+  .gt .lbl { color: var(--c1-ink, #0A2AAA); line-height: 36px; padding-right: 8px; font-size: 23.6px; padding-bottom: 2px; }
+  .gt .b1, .gt .b2, .gt .b3, .gt .b4, .gt .b5, .gt .b6 { font-size: 16.6px; }
+  .gt .b1 { line-height: 30.5px; font-size: 16.4px; }
+  .gt .b1 > .slot { position: relative; top: -1.5px; left: -1px; }
+  .gt .b2 { line-height: 24px; padding-top: 2px; }
+  .gt .b3 { line-height: 30px; font-size: 16.3px; }
+  .gt .b3 > * { position: relative; top: 0.2px; }
+  .gt .b4 { line-height: 31px; font-size: 16.2px; }
+  .gt .b4 > * { position: relative; top: 1px; }
+  .gt .b3 .math, .gt .b4 .math { font-size: 15.6px; }
+  .idash {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c1-soft, #F1F5FC);
+    border: 2.1px dashed var(--c1, #5A93E2);
+    border-radius: 10px;
+    margin-right: 1px;
+    font-weight: 600;
+    font-size: 16.9px;
+    line-height: 28.8px;
+    white-space: nowrap;
+  }
+  .idash .ln { display: block; white-space: nowrap; }
+  .idash .slot { position: relative; top: -1.5px; left: -1.5px; }
+  .gt .b5 { line-height: 30.5px; }
+  .gt .b5 .math { font-size: 18.5px; font-weight: 700; position: relative; top: -4px; left: 2px; }
+  .gt .b6 { line-height: 25.5px; padding-left: 15px; }
+  .gt .b6 .l1 { margin-top: 2px; }
+  .gt .b6 .l2 { margin-top: 1.5px; position: relative; left: -3px; letter-spacing: 0.45px; }
+
+  /* middle group */
+  .gm .lbl { background: var(--c2-soft, #ECF6F5); border-color: var(--c2, #48A2A8); color: var(--c2-ink, #02676C); line-height: 36px; padding-top: 9px; }
+  .gm .m1, .gm .m2, .gm .m3 { background: var(--c2-tint, #ECF6F5); border-color: var(--c2, #48A2A8); color: var(--c2-ink, #02676C); }
+  .gm .m1 { justify-content: flex-start; padding-top: 7.5px; font-size: 16.6px; }
+  .gm .m1 .l0 { font-size: 17.6px; line-height: 24px; font-weight: 700; margin-top: 0; }
+  .gm .m1 .l1 { font-size: 13.8px; line-height: 22px; margin-top: 4px; font-weight: 600; position: relative; left: 1px; }
+  .gm .m1 .l2 { font-size: 15.3px; line-height: 24px; margin-top: 1px; position: relative; left: 7.5px; }
+  .gm .m1 .l2 .math { font-size: 15px; }
+  .gm .m1 .l3 { font-size: 16.7px; line-height: 28px; margin-top: 7.5px; position: relative; left: -5px; }
+  .gm .m1 .l4 { font-size: 17.2px; line-height: 24px; margin-top: 1.5px; position: relative; left: 4.5px; }
+  .gm .m2 { font-size: 16.8px; line-height: 28px; padding-right: 8px; padding-top: 2px; }
+  .gm .m3 { font-size: 16.6px; line-height: 35px; padding-top: 1px; }
+  .gm .m3 > .slot { position: relative; top: -2px; }
+
+  /* bottom group */
+  .gb .lbl { background: var(--c3-soft, #EEEBF7); border-color: var(--c3, #9785CB); color: var(--c3-ink, #1D0793); padding-top: 0; }
+  .gb .lbl .slot { position: relative; top: -2px; }
+  .gb .n1, .gb .n2, .gb .n3, .gb .wide { background: var(--c3-tint, #EEEBF7); border-color: var(--c3, #9785CB); color: var(--c3-ink, #1D0793); }
+  .gb .n1 { font-size: 17.3px; line-height: 28px; }
+  .gb .n1 > .slot { position: relative; top: -2.5px; }
+  .gb .n1 .l1 { position: relative; left: 5px; letter-spacing: 0.3px; }
+  .gb .n2 { font-size: 17.3px; line-height: 29.5px; padding-right: 6px; }
+  .gb .n2 > .slot { position: relative; top: -2.5px; }
+  .gb .n3 { font-size: 17.5px; line-height: 28px; }
+  .gb .n3 .l1 { position: relative; left: 3.5px; }
+  .gb .wide { font-size: 18.8px; line-height: 29.5px; padding-right: 52px; }
+  .gb .wide > .slot { position: relative; top: -1px; }
+
+  /* output bar */
+  .obar {
+    margin: 0.5px 0 1.5px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c4-soft, #f2f6fd);
+    border: 3px solid var(--c4, #0639A3);
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 22px;
+    color: var(--c4-ink, #0A1C8C);
+    white-space: nowrap;
+    padding-left: 24px;
+    padding-bottom: 1px;
+  }
+  .obar .math { font-size: 22.5px; font-weight: 700; margin: 0 6px; }
+
+  .fig .katex { font-size: 1em; }
+  .wires { position: absolute; left: 0; top: 0; width: 921px; height: 933px; pointer-events: none; }
+
+  /* semantic palette bindings */
+  .gt .box, .gt .idash { color: var(--c1-ink, #0A2AAA); }
+.gm .box { color: var(--c2-ink, #02676C); }
+.gb .box { color: var(--c3-ink, #1D0793); }
+.obar { color: var(--c4-ink, #0A1C8C); }
+.gt .lbl { background: var(--c1-soft, #EAF1FB); border-color: var(--c1, #4A80D8); }
+.gm .lbl { background: var(--c2-soft, #ECF6F5); border-color: var(--c2, #48A2A8); }
+.gb .lbl { background: var(--c3-soft, #EEEBF7); border-color: var(--c3, #9785CB); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00243" data-source-fig="fig_00243" data-width="921" data-height="933" data-category="flowchart">
+  <div class="banner" data-slot="s01"><span class="slot" spellcheck="false">问题二：动态时滞模型（FILT.NTU）技术流程图</span></div>
+
+  <!-- Top group : 时滞识别（核心） -->
+  <div class="band gt">
+    <div class="lbl" data-slot="s02"><span class="slot" spellcheck="false"><span class="ln">时滞</span><span class="ln">识别</span><span class="ln">（核心）</span></span></div>
+    <div class="box b1" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">ADF平稳性检验</span><span class="ln">确定差分阶数 d</span></span></div>
+    <div class="box b2" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">AR(p)预白化</span><span class="ln">（AIC定阶）</span><span class="ln">消除自相关污染</span></span></div>
+    <div class="box b3" data-slot="s05" data-edit="card"><span class="ln" spellcheck="false">CCF(预白化残差)</span><span class="ln"><span class="slot" spellcheck="false">识别线性时滞</span> <span class="math">\( \tau_{\mathrm{lin}} \)</span></span></div>
+    <div class="box b4" data-slot="s06" data-edit="card"><span class="ln" spellcheck="false">滞后互信息MI</span><span class="ln"><span class="slot" spellcheck="false">识别非线性时滞</span> <span class="math">\( \tau_{\mathrm{nlin}} \)</span></span></div>
+    <div class="idash" data-slot="s07"><span class="slot" spellcheck="false"><span class="ln">对输入序列拟合AR(p)</span><span class="ln">→ 滤波算子</span><span class="ln">用同一算子滤波输出序列</span><span class="ln">→ 得残差</span></span></div>
+    <div class="box b5" data-slot="s08" data-edit="card"><span class="ln" spellcheck="false">综合确定统一时滞</span><span class="ln math">\( \tau_1 \sim \tau_4 \)</span></div>
+    <div class="box b6" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">Bootstrap</span><span class="ln l1">95%置信区间</span><span class="ln l2">+ 与 2-6h 工艺先验校验</span></span></div>
+  </div>
+
+  <!-- Middle group : 动态模型 -->
+  <div class="band gm">
+    <div class="lbl" data-slot="s10"><span class="slot" spellcheck="false"><span class="ln">动态</span><span class="ln">模型</span></span></div>
+    <div class="box m1" data-slot="s11" data-edit="card">
+      <span class="ln l0" spellcheck="false">ARIMAX</span>
+      <span class="ln l1" spellcheck="false">(lagged exogenous,</span>
+      <span class="ln l2"><span class="slot" spellcheck="false">用统一</span> <span class="math">\( \tau \)</span> <span class="slot" spellcheck="false">构造滞后输入）</span></span>
+      <span class="ln l3" spellcheck="false">“AR项捕捉0.90自相关</span>
+      <span class="ln l4" spellcheck="false">+ 外生项提供边界修正”</span>
+    </div>
+    <div class="box m2" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">线性CCF不显著?</span><span class="ln">→ 如实汇报</span><span class="ln">MI验证非线性</span><span class="ln">时滞存在</span></span></div>
+    <div class="box m3" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">格兰杰因果检验</span><span class="ln">→ 辅助验证</span></span></div>
+  </div>
+
+  <!-- Bottom group : 验证 -->
+  <div class="band gb">
+    <div class="lbl" data-slot="s14"><span class="slot" spellcheck="false">验证</span></div>
+    <div class="box n1" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">RMSE / R² 评估</span><span class="ln l1">（预测精度）</span></span></div>
+    <div class="box n2" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">残差白噪声检验</span><span class="ln">（Ljung-Box）</span></span></div>
+    <div class="box n3" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false"><span class="ln l0">残差 ACF / PACF 分析</span><span class="ln l1">（序列相关性检查）</span></span></div>
+    <div class="box wide" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">预白化前 / 后 CCF 对比图</span><span class="ln">→ 展示预白化价值</span></span></div>
+  </div>
+
+  <!-- Output bar -->
+  <div class="band gout">
+    <div class="obar" data-slot="s19"><span class="slot" spellcheck="false">输出结果：统一时滞</span><span class="math">\( \tau_1 \sim \tau_4 \)</span><span class="slot" spellcheck="false">+ ARIMAX模型 + 验证报告（图表+指标）</span></div>
+  </div>
+
+  <!-- SVG wire / frame layer -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 921 933" xmlns="http://www.w3.org/2000/svg">
+    <!-- three dashed group frames -->
+    <g fill="none" stroke-width="1.8" stroke-dasharray="7 4">
+      <rect x="11" y="105" width="899" height="315" rx="10" stroke="var(--c1, #7FA4D8)"/>
+      <rect x="11" y="438" width="896" height="182" rx="10" stroke="var(--c2, #6BB6BD)"/>
+      <rect x="11" y="643" width="896" height="212" rx="10" stroke="var(--c3, #8A80C4)"/>
+    </g>
+    <g fill="none" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- top group horizontal arrows (blue) -->
+      <g stroke="var(--c1, #0444C0)">
+        <path d="M292.5 161 H316"/>
+        <path d="M501.5 161 H522"/>
+        <path d="M690.5 161 H710"/>
+        <path d="M412 208.5 V226 H291 V242"/>
+        <path d="M796 209.5 V287"/>
+        <path d="M629.5 342.5 H661"/>
+      </g>
+      <!-- middle group arrows (teal) -->
+      <g stroke="var(--c2, #248B92)">
+        <path d="M388.5 521.5 H425"/>
+        <path d="M615.5 521.5 H655"/>
+      </g>
+      <!-- bottom group arrows (purple) -->
+      <g stroke="var(--c3, #4A2EA8)">
+        <path d="M366.5 705.5 H399"/>
+        <path d="M593.5 705.5 H634"/>
+      </g>
+    </g>
+    <g stroke="none">
+      <!-- blue arrowheads -->
+      <g fill="var(--c1, #0444C0)">
+        <polygon points="315,155.5 326,161 315,166.5"/>
+        <polygon points="521,155.5 532,161 521,166.5"/>
+        <polygon points="709,155.5 720.5,161 709,166.5"/>
+        <polygon points="285.5,241 296.5,241 291,252"/>
+        <polygon points="790.5,287 801.5,287 796,298"/>
+        <polygon points="660,337 672,342.5 660,348"/>
+      </g>
+      <g fill="var(--c2, #248B92)">
+        <polygon points="424,516 436,521.5 424,527"/>
+        <polygon points="654,516 666,521.5 654,527"/>
+      </g>
+      <g fill="var(--c3, #4A2EA8)">
+        <polygon points="398,700 410,705.5 398,711"/>
+        <polygon points="633,700 645,705.5 633,711"/>
+      </g>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

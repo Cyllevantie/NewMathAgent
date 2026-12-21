@@ -2,7 +2,13 @@
 .env
 .env.local
 config/model_profile.json
+config/model_cards.json
 config/app_settings.json
+config/figure_color_prefs.json
+config/reference_pool_user.json
+config/user_references/
+config/version_state.json
+.nma_update_backups/
 
 # Runtime workspaces and generated artifacts
 workspaces/*

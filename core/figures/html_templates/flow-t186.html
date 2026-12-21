@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>城市共享出行时空需求预测与动态定价 · 多案例对比编码命题模板</title>
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79;
+    --c1-tint:#dbe8f4;
+    --c1-soft:#f0f5fa;
+    --c1-ink:#122d47;
+    --c2:#0f766e;
+    --c2-tint:#ccfbf1;
+    --c2-soft:#f0fdfa;
+    --c2-ink:#0b4f4a;
+    --c3:#b45309;
+    --c3-tint:#fef3c7;
+    --c3-soft:#fffbeb;
+    --c3-ink:#7c3a06;
+    --c4:#7e22ce;
+    --c4-tint:#f3e8ff;
+    --c4-soft:#faf5ff;
+    --c4-ink:#55178c;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--canvas-bg,#ffffff);}
+  body{
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    min-height:100vh;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+  }
+  .fig{
+    width:720px;
+    height:684px;
+    position:relative;
+    overflow:hidden;
+    box-sizing:border-box;
+    background:var(--canvas-bg,#ffffff);
+    padding:12px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    color:var(--ink-primary,#1e293b);
+    font-size:11px;
+  }
+
+  /* ---------- top zone headers ---------- */
+  .zone-head{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    height:16px;
+    flex:0 0 16px;
+  }
+  .zone-idx{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:15px;height:15px;
+    border-radius:3px;
+    font-weight:700;
+    font-size:10.5px;
+    color:var(--canvas-bg,#fff);
+    background:var(--c1,#1e4e79);
+    letter-spacing:0;
+  }
+  .zone-title{
+    font-size:12px;
+    font-weight:600;
+    color:var(--ink-primary,#1e293b);
+    letter-spacing:.2px;
+  }
+  .zone-note{
+    margin-left:auto;
+    font-size:10.5px;
+    color:var(--ink-muted,#64748b);
+    font-weight:500;
+  }
+
+  /* ---------- shared card styles ---------- */
+  .card{
+    border:0.9px solid var(--wire-stroke,#475569);
+    border-radius:4px;
+    background:var(--canvas-bg,#ffffff);
+    padding:5px 7px;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+    justify-content:center;
+  }
+  .card.soft{
+    background:var(--c1-soft,#f0f5fa);
+    border-color:var(--c1,#1e4e79);
+  }
+  .card.teal{
+    background:var(--c2-soft,#f0fdfa);
+    border-color:var(--c2,#0f766e);
+  }
+  .card.amber{
+    background:var(--c3-soft,#fffbeb);
+    border-color:var(--c3,#b45309);
+  }
+  .card.purple{
+    background:var(--c4-soft,#faf5ff);
+    border-color:var(--c4,#7e22ce);
+  }
+  .card.strong{
+    border-width:1.4px;
+    border-color:var(--c1-ink,#122d47);
+    background:var(--c1-tint,#dbe8f4);
+  }
+  .c-title{
+    font-size:11.5px;
+    font-weight:700;
+    color:var(--ink-primary,#1e293b);
+    display:flex;
+    align-items:center;
+    gap:4px;
+  }
+  .c-sub{
+    font-size:10.5px;
+    color:var(--ink-muted,#64748b);
+    line-height:1.32;
+  }
+  .badge{
+    display:inline-block;
+    font-size:9.5px;
+    font-weight:700;
+    padding:1px 5px;
+    border-radius:999px;
+    letter-spacing:.2px;
+    line-height:1.4;
+  }
+  .badge.c1{background:var(--c1-tint,#dbe8f4);color:var(--c1-ink,#122d47);}
+  .badge.c2{background:var(--c2-tint,#ccfbf1);color:var(--c2-ink,#0b4f4a);}
+  .badge.c3{background:var(--c3-tint,#fef3c7);color:var(--c3-ink,#7c3a06);}
+  .badge.c4{background:var(--c4-tint,#f3e8ff);color:var(--c4-ink,#55178c);}
+
+  /* ---------- ZONE A : case design row ---------- */
+  .zoneA{
+    display:grid;
+    grid-template-columns:150px 22px 1fr;
+    gap:0;
+    align-items:stretch;
+    flex:0 0 150px;
+    height:150px;
+  }
+  .rq-card{
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:4px;
+    border:0.9px dashed var(--c1,#1e4e79);
+    border-radius:4px;
+    background:var(--c1-soft,#f0f5fa);
+    padding:6px 8px;
+    min-width:0;
+    overflow-wrap:break-word;
+  }
+  .rq-card .c-title{font-size:11.5px;color:var(--c1-ink,#122d47);}
+  .rq-card .c-sub{font-size:10px;color:var(--ink-muted,#64748b);line-height:1.3;white-space:normal;word-break:break-word;}
+  .arrow-col{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .cases{
+    display:grid;
+    grid-template-columns:1fr 20px 1fr;
+    grid-template-rows:1fr 1fr;
+    gap:6px 0;
+  }
+  .case-card{
+    border:0.9px solid var(--wire-stroke,#475569);
+    border-radius:4px;
+    padding:4px 7px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:1px;
+    position:relative;
+    min-width:0;
+    overflow-wrap:break-word;
+  }
+  .case-card .cc-top{
+    display:flex;align-items:center;gap:5px;
+  }
+  .case-card .cc-name{
+    font-size:10.5px;font-weight:700;color:var(--ink-primary,#1e293b);
+    white-space:normal;word-break:break-word;
+  }
+  .case-card .cc-desc{
+    font-size:9.5px;color:var(--ink-muted,#64748b);line-height:1.3;
+    white-space:normal;word-break:break-word;
+  }
+  .case-card.a{border-left:3px solid var(--c1,#1e4e79);background:var(--c1-soft,#f0f5fa);}
+  .case-card.b{border-left:3px solid var(--c2,#0f766e);background:var(--c2-soft,#f0fdfa);}
+  .case-card.c{border-left:3px solid var(--c3,#b45309);background:var(--c3-soft,#fffbeb);}
+  .case-card.d{border-left:3px solid var(--c4,#7e22ce);background:var(--c4-soft,#faf5ff);}
+  .mini-strip{
+    margin-left:auto;
+    font-size:9.5px;font-weight:700;color:var(--ink-muted,#64748b);
+    border:0.9px solid var(--grid-line,#e2e8f0);
+    border-radius:3px;padding:0 4px;
+  }
+
+  /* ---------- divider ---------- */
+  .divider{
+    height:0;
+    border-top:0.9px dashed var(--grid-line,#e2e8f0);
+    flex:0 0 0;
+    margin:1px 0;
+  }
+
+  /* ---------- ZONE B : coding chain ---------- */
+  .zoneB{
+    flex:1 1 auto;
+    display:grid;
+    grid-template-columns:1fr 18px 1fr 18px 0.92fr;
+    gap:0;
+    align-items:stretch;
+    min-height:0;
+  }
+  .col{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    min-height:0;
+  }
+  .col-head{
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:.4px;
+    color:var(--ink-muted,#64748b);
+    text-transform:uppercase;
+    display:flex;align-items:center;gap:4px;
+    padding-bottom:1px;
+    border-bottom:0.9px solid var(--grid-line,#e2e8f0);
+  }
+  .f1{
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:5px;
+    flex:1 1 auto;
+  }
+  .chip{
+    border:0.9px solid var(--grid-line,#e2e8f0);
+    border-radius:3px;
+    background:var(--canvas-bg,#ffffff);
+    padding:3px 7px;
+    font-size:10.5px;
+    color:var(--ink-primary,#1e293b);
+    line-height:1.28;
+    display:flex;align-items:center;gap:5px;
+  }
+  .chip .dot{
+    width:5px;height:5px;border-radius:50%;
+    background:var(--c1,#1e4e79);
+    flex:0 0 5px;
+  }
+  .chip.teal .dot{background:var(--c2,#0f766e);}
+  .chip.amber .dot{background:var(--c3,#b45309);}
+  .chip.purple .dot{background:var(--c4,#7e22ce);}
+
+  .bracket{
+    display:flex;align-items:center;justify-content:center;
+  }
+  .theme-stack{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    flex:1 1 auto;
+    justify-content:stretch;
+  }
+  .theme-card{
+    flex:1 1 0;
+    border:0.9px solid var(--wire-stroke,#475569);
+    border-radius:4px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:3px;
+    padding:5px 8px;
+    min-height:0;
+  }
+  .theme-card.t1{background:var(--c1-soft,#f0f5fa);border-color:var(--c1,#1e4e79);}
+  .theme-card.t2{background:var(--c2-soft,#f0fdfa);border-color:var(--c2,#0f766e);}
+  .theme-card.t3{background:var(--c3-soft,#fffbeb);border-color:var(--c3,#b45309);}
+  .theme-card .tc-name{
+    font-size:11.5px;font-weight:700;color:var(--ink-primary,#1e293b);
+  }
+  .theme-card .tc-f{
+    font-size:10px;color:var(--ink-muted,#64748b);
+    font-style:italic;
+    line-height:1.3;
+  }
+  .agg-card{
+    flex:1 1 auto;
+    border:1.4px solid var(--c1-ink,#122d47);
+    border-radius:4px;
+    background:var(--c1-tint,#dbe8f4);
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    gap:5px;
+    padding:8px 8px;
+    text-align:center;
+  }
+  .agg-card .ag-name{
+    font-size:12px;font-weight:700;color:var(--c1-ink,#122d47);
+    line-height:1.25;
+  }
+  .agg-card .ag-en{
+    font-size:9.5px;color:var(--c1,#1e4e79);letter-spacing:.3px;
+  }
+  .agg-card .ag-rule{
+    font-size:10px;color:var(--c1-ink,#122d47);opacity:.85;
+    line-height:1.3;
+  }
+
+  /* formula chip */
+  .formula-chip{
+    border:0.9px solid var(--c2,#0f766e);
+    background:var(--c2-soft,#f0fdfa);
+    border-radius:3px;
+    padding:2px 6px;
+    font-size:10.5px;
+    color:var(--c2-ink,#0b4f4a);
+    font-style:italic;
+    text-align:center;
+    letter-spacing:.2px;
+  }
+
+  /* ---------- ZONE C : propositions + feedback ---------- */
+  .zoneC{
+    flex:0 0 92px;
+    display:grid;
+    grid-template-columns:1fr 20px 1fr 20px 1fr;
+    gap:0;
+    align-items:stretch;
+  }
+  .prop{
+    border:0.9px solid var(--wire-stroke,#475569);
+    border-radius:4px;
+    padding:5px 8px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:3px;
+    position:relative;
+  }
+  .prop.p1{background:var(--c1-soft,#f0f5fa);border-color:var(--c1,#1e4e79);}
+  .prop.p2{background:var(--c2-soft,#f0fdfa);border-color:var(--c2,#0f766e);}
+  .prop.p3{background:var(--c3-soft,#fffbeb);border-color:var(--c3,#b45309);}
+  .prop .p-tag{
+    font-size:9.5px;font-weight:700;letter-spacing:.4px;
+    color:var(--ink-muted,#64748b);
+  }
+  .prop .p-txt{
+    font-size:10.5px;color:var(--ink-primary,#1e293b);line-height:1.3;
+  }
+  .prop .p-txt i{font-family:Georgia,'Times New Roman',serif;}
+
+  .footer-row{
+    flex:0 0 22px;
+    height:22px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    border-top:0.9px solid var(--grid-line,#e2e8f0);
+    padding-top:4px;
+  }
+  .loop{
+    display:flex;align-items:center;gap:5px;
+    font-size:10px;color:var(--ink-muted,#64748b);
+    white-space:nowrap;
+  }
+  .loop svg{flex:0 0 auto;}
+  .footnote{
+    margin-left:auto;
+    font-size:9.5px;
+    color:var(--ink-muted,#64748b);
+    letter-spacing:.1px;
+  }
+  svg{display:block;overflow:visible;flex-shrink:0;}
+</style>
+</head>
+<body>
+<div class="fig" data-edit="diagram">
+
+  <!-- ============ ZONE A : multi-case design ============ -->
+  <div class="zone-head">
+    <span class="zone-idx" data-edit="badge">A</span>
+    <span class="zone-title">多案例设计 · 理论抽样与对比分组</span>
+    <span class="zone-note">时空需求 × 动态定价 · 4 城市平台</span>
+  </div>
+
+  <div class="zoneA">
+    <!-- research question -->
+    <div class="rq-card" data-edit="card">
+      <div class="c-title">研究问题</div>
+      <div class="c-sub">需求预测误差如何经定价策略传导至供需失衡？</div>
+      <span class="badge c1" data-edit="badge">理论抽样</span>
+    </div>
+
+    <!-- arrow -->
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <line x1="2" y1="12" x2="17" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/>
+        <path d="M16 7 L22 12 L16 17 z" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+
+    <!-- four cases -->
+    <div class="cases">
+      <div class="case-card a" data-edit="card">
+        <div class="cc-top">
+          <span class="cc-name">案例 A · 平原网格城</span>
+          <span class="mini-strip">n=11</span>
+        </div>
+        <div class="cc-desc">高精度需求基线 · 保守阶梯定价</div>
+      </div>
+      <div class="case-card b" data-edit="card">
+        <div class="cc-top">
+          <span class="cc-name">案例 B · 山地组团城</span>
+          <span class="mini-strip">n=9</span>
+        </div>
+        <div class="cc-desc">高频波动需求 · 实时拍卖定价</div>
+      </div>
+      <div class="case-card c" data-edit="card">
+        <div class="cc-top">
+          <span class="cc-name">案例 C · 文旅海岛城</span>
+          <span class="mini-strip">n=8</span>
+        </div>
+        <div class="cc-desc">季节性尖峰 · 区域差异化加价</div>
+      </div>
+      <div class="case-card d" data-edit="card">
+        <div class="cc-top">
+          <span class="cc-name">案例 D · 交通枢纽城</span>
+          <span class="mini-strip">n=10</span>
+        </div>
+        <div class="cc-desc">跨城潮汐流 · 静态统一费率</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- ============ ZONE B : coding chain ============ -->
+  <div class="zone-head">
+    <span class="zone-idx" data-edit="badge">B</span>
+    <span class="zone-title">编码数据结构 · 一阶概念 → 二阶主题 → 聚合维度</span>
+    <span class="zone-note">双人背靠背编码 · κ = 0.86</span>
+  </div>
+
+  <div class="zoneB">
+    <!-- Column 1: first-order concepts -->
+    <div class="col">
+      <div class="col-head">一阶概念 · 原始证据</div>
+      <div class="f1">
+        <div class="chip" data-edit="card"><span class="dot"></span>分区网格化热力需求采样</div>
+        <div class="chip" data-edit="card"><span class="dot"></span>浮动费率与人工调价并存</div>
+        <div class="chip teal" data-edit="card"><span class="dot"></span>跨平台轨迹拼合补盲</div>
+        <div class="chip amber" data-edit="card"><span class="dot"></span>补贴换来率与订单弹性</div>
+        <div class="chip purple" data-edit="card"><span class="dot"></span>空驶率与再均衡成本</div>
+        <div class="chip" data-edit="card"><span class="dot"></span>调度回滚与前一日纠偏</div>
+      </div>
+    </div>
+
+    <!-- bracket -->
+    <div class="bracket">
+      <svg viewBox="0 0 18 150" width="18" height="150" preserveAspectRatio="none" data-edit="illustration">
+        <path d="M1 8 H9 M1 33 H9 M1 58 H9 M1 83 H9 M1 108 H9 M1 133 H9 M9 8 V133 M9 70 H17"
+              fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+      </svg>
+    </div>
+
+    <!-- Column 2: second-order themes -->
+    <div class="col">
+      <div class="col-head">二阶主题 · 抽象归纳</div>
+      <div class="theme-stack">
+        <div class="theme-card t1" data-edit="card">
+          <div class="tc-name">时空需求重建</div>
+          <div class="tc-f">由 <i>q</i><sub>i,t</sub> 聚合至 <i>Q</i><sub>z,t</sub></div>
+        </div>
+        <div class="theme-card t2" data-edit="card">
+          <div class="tc-name">动态定价机制</div>
+          <div class="tc-f"><i>p</i><sub>t</sub> = <i>p</i><sub>0</sub>·(<i>D</i><sub>t</sub>/<i>S</i><sub>t</sub>)<sup>β</sup></div>
+        </div>
+        <div class="theme-card t3" data-edit="card">
+          <div class="tc-name">反馈闭环调优</div>
+          <div class="tc-f">误差 <i>e</i><sub>t</sub> → 参数 <i>β</i> 在线修正</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- bracket 2 -->
+    <div class="bracket">
+      <svg viewBox="0 0 18 150" width="18" height="150" preserveAspectRatio="none" data-edit="illustration">
+        <path d="M1 32 H9 M1 78 H9 M1 124 H9 M9 32 V124 M9 78 H17"
+              fill="none" stroke="var(--wire-stroke,#475569)" stroke-width="0.9"/>
+      </svg>
+    </div>
+
+    <!-- Column 3: aggregate dimension -->
+    <div class="col">
+      <div class="col-head">聚合维度</div>
+      <div class="agg-card" data-edit="card">
+        <div class="ag-name">时空耦合定价能力</div>
+        <div class="ag-en">Spatio-temporal pricing capability</div>
+        <div class="formula-chip" data-edit="formula">
+          <i>π</i><sub>t</sub> = (<i>p</i><sub>t</sub> − <i>c</i><sub>t</sub>)·<i>Q</i><sub>z,t</sub> − <i>λ·E</i><sub>t</sub>
+        </div>
+        <div class="ag-rule">预测—定价—反馈三环闭合</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- ============ ZONE C : propositions ============ -->
+  <div class="zone-head">
+    <span class="zone-idx" data-edit="badge">C</span>
+    <span class="zone-title">跨案例复制与理论命题</span>
+    <span class="zone-note">组内逐项复制 · 组间差别复制</span>
+  </div>
+
+  <div class="zoneC">
+    <div class="prop p1" data-edit="card">
+      <div class="p-tag">命题 P1</div>
+      <div class="p-txt">需求预测精度提升 <i>σ</i> 时，动态定价的供需匹配效率呈超线性改善。</div>
+    </div>
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <line x1="2" y1="12" x2="17" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/>
+        <path d="M16 7 L22 12 L16 17 z" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+    <div class="prop p2" data-edit="card">
+      <div class="p-tag">命题 P2</div>
+      <div class="p-txt">当 <i>β</i> 随分区弹性自适应时，跨城潮汐流的再均衡成本显著下降。</div>
+    </div>
+    <div class="arrow-col">
+      <svg viewBox="0 0 24 24" width="18" height="18" data-edit="illustration">
+        <line x1="2" y1="12" x2="17" y2="12" stroke="var(--wire-stroke,#475569)" stroke-width="1.1"/>
+        <path d="M16 7 L22 12 L16 17 z" fill="var(--wire-stroke,#475569)"/>
+      </svg>
+    </div>
+    <div class="prop p3" data-edit="card">
+      <div class="p-tag">命题 P3</div>
+      <div class="p-txt">缺少 <i>e</i><sub>t</sub> 反馈回路的定价系统在需求突变下产生持续失配。</div>
+    </div>
+  </div>
+
+  <!-- ============ footer feedback loop ============ -->
+  <div class="footer-row">
+    <div class="loop">
+      <svg viewBox="0 0 42 12" width="42" height="12" data-edit="illustration">
+        <path d="M1 2 V9 H36" fill="none" stroke="var(--c2,#0f766e)" stroke-width="0.9" stroke-dasharray="3 2.5"/>
+        <path d="M34 5 L40 9 L34 13 z" fill="var(--c2,#0f766e)"/>
+      </svg>
+      <span>案例证据回流修正编码手册与命题表述</span>
+    </div>
+    <div class="footnote">数据来源：平台运营日志 · 分区热力栅格 · 半结构访谈；数值为示意</div>
+  </div>
+
+</div>
+</body>
+</html>

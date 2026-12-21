@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  .fig {
+    width: 720px;
+    height: 460px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr-row {
+    display: grid;
+    grid-template-columns: 46px 1fr 20px 1fr 20px 152px;
+    gap: 0;
+    align-items: center;
+    padding-bottom: 4px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    flex: 0 0 auto;
+  }
+  .hdr-cell {
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    color: var(--ink-muted, #64748b);
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+  .hdr-cell.center { text-align: center; }
+  .body-row {
+    display: grid;
+    grid-template-columns: 46px 1fr 20px 1fr 20px 152px;
+    gap: 0;
+    align-items: stretch;
+    flex: 1 1 0;
+  }
+  .stage-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    border: 0.9px solid var(--c1, #1e4e79);
+    flex: 0 0 auto;
+  }
+  .badge.alt {
+    background: var(--c2-tint, #e7f0e8);
+    border-color: var(--c2, #2f6b3f);
+    color: var(--c2-ink, #173d22);
+  }
+  .badge.third {
+    background: var(--c3-tint, #f6e9dc);
+    border-color: var(--c3, #a05a2c);
+    color: var(--c3-ink, #5c3016);
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 6px 8px;
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 3px;
+    background: var(--canvas-bg, #ffffff);
+    margin: 2px 0;
+    min-width: 0;
+  }
+  .card.highlight {
+    border-color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    border-width: 1.2px;
+  }
+  .card.warm {
+    border-color: var(--c3, #a05a2c);
+    background: var(--c3-soft, #fbf3ea);
+  }
+  .card-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+  }
+  .card-sub {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+  .method-cell {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 2px 4px;
+    border-left: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .method-item {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    padding: 2px 6px;
+    margin: 1px 0;
+    border-left: 2px solid var(--c1, #1e4e79);
+    line-height: 1.3;
+  }
+  .method-item.c2 { border-left-color: var(--c2, #2f6b3f); }
+  .method-item.c3 { border-left-color: var(--c3, #a05a2c); }
+  .formula {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 10px;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    padding: 1px 5px;
+    border-radius: 2px;
+    display: inline-block;
+    margin-top: 2px;
+    line-height: 1.4;
+  }
+  .formula.c3 { color: var(--c3-ink, #5c3016); background: var(--c3-tint, #f6e9dc); }
+  .formula.c2 { color: var(--c2-ink, #173d22); background: var(--c2-tint, #e7f0e8); }
+  .mini-svg {
+    display: block;
+    margin-top: 3px;
+  }
+  .loop-row {
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    flex: 0 0 auto;
+    margin-top: 2px;
+  }
+  .loop-label {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.05em;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .grid-divider {
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    margin: 0 0 2px 0;
+    flex: 0 0 auto;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+  <!-- header -->
+  <div class="hdr-row">
+    <div class="hdr-cell">阶段</div>
+    <div class="hdr-cell center">建模模块 A</div>
+    <div></div>
+    <div class="hdr-cell center">建模模块 B</div>
+    <div></div>
+    <div class="hdr-cell">求解 / 工具</div>
+  </div>
+
+  <!-- ROW 1 -->
+  <div class="body-row">
+    <div class="stage-cell"><div class="badge" data-edit="badge">Ⅰ</div></div>
+    <div class="card highlight" data-edit="card">
+      <div class="card-title">水文-生态耦合机理</div>
+      <div class="card-sub">梯级蓄泄节律 → 生境脉冲响应</div>
+      <div class="formula" data-edit="formula"><i>R</i><sub>eco</sub> = <i>f</i>(<i>Q</i><sub>t</sub>, <i>T</i>, <i>S</i><sub>0</sub>)</div>
+      <svg class="mini-svg" width="118" height="20" viewBox="0 0 118 20" data-edit="illustration">
+        <polyline points="2,16 18,13 34,8 50,10 66,4 82,9 98,6 116,3" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3"/>
+        <polyline points="2,18 18,17 34,15 50,16 66,14 82,15 98,13 116,12" fill="none" stroke="var(--c2, #2f6b3f)" stroke-width="1" stroke-dasharray="2,2"/>
+      </svg>
+    </div>
+    <div class="arrow-col">
+      <svg width="18" height="14" viewBox="0 0 18 14"><path d="M2 7h10M10 3l4 4-4 4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round"/></svg>
+    </div>
+    <div class="card" data-edit="card">
+      <div class="card-title">水库群调控空间识别</div>
+      <div class="card-sub">逐库削峰-补枯能力分级</div>
+      <div class="formula c2" data-edit="formula"><i>η</i><sub>i</sub> = Δ<i>Q</i><sub>i</sub> / <i>Q</i><sub>in</sub></div>
+      <svg class="mini-svg" width="118" height="20" viewBox="0 0 118 20" data-edit="illustration">
+        <rect x="2" y="4" width="16" height="12" fill="var(--c2-tint, #e7f0e8)" stroke="var(--c2, #2f6b3f)" stroke-width="0.8"/>
+        <rect x="22" y="7" width="16" height="9" fill="var(--c2-tint, #e7f0e8)" stroke="var(--c2, #2f6b3f)" stroke-width="0.8"/>
+        <rect x="42" y="3" width="16" height="13" fill="var(--c2-tint, #e7f0e8)" stroke="var(--c2, #2f6b3f)" stroke-width="0.8"/>
+        <rect x="62" y="9" width="16" height="7" fill="var(--c2-tint, #e7f0e8)" stroke="var(--c2, #2f6b3f)" stroke-width="0.8"/>
+        <rect x="82" y="6" width="16" height="10" fill="var(--c2-tint, #e7f0e8)" stroke="var(--c2, #2f6b3f)" stroke-width="0.8"/>
+        <rect x="102" y="5" width="14" height="11" fill="var(--c2-tint, #e7f0e8)" stroke="var(--c2, #2f6b3f)" stroke-width="0.8"/>
+      </svg>
+    </div>
+    <div class="arrow-col">
+      <svg width="18" height="14" viewBox="0 0 18 14"><path d="M2 7h10M10 3l4 4-4 4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round"/></svg>
+    </div>
+    <div class="method-cell">
+      <div class="method-item c2">SWAT 分布式水文</div>
+      <div class="method-item c2">生境模拟 IHA</div>
+    </div>
+  </div>
+
+  <!-- Divider -->
+  <div class="grid-divider"></div>
+
+  <!-- ROW 2 -->
+  <div class="body-row">
+    <div class="stage-cell"><div class="badge alt" data-edit="badge">Ⅱ</div></div>
+    <div class="card" data-edit="card">
+      <div class="card-title">多目标优化模型</div>
+      <div class="card-sub">防洪-生态-发电权衡前沿</div>
+      <div class="formula c2" data-edit="formula">min <i>F</i> = [<i>f</i><sub>flood</sub>, <i>f</i><sub>eco</sub>, <i>f</i><sub>power</sub>]</div>
+      <svg class="mini-svg" width="118" height="20" viewBox="0 0 118 20" data-edit="illustration">
+        <path d="M4 18 C 20 4, 40 2, 60 8 C 80 14, 100 16, 116 17" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.3"/>
+        <circle cx="44" cy="6" r="2" fill="var(--c3, #a05a2c)"/>
+        <circle cx="70" cy="11" r="2" fill="var(--c3, #a05a2c)"/>
+        <circle cx="92" cy="15" r="2" fill="var(--c3, #a05a2c)"/>
+      </svg>
+    </div>
+    <div class="arrow-col">
+      <svg width="18" height="14" viewBox="0 0 18 14"><path d="M2 7h10M10 3l4 4-4 4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round"/></svg>
+    </div>
+    <div class="card warm" data-edit="card">
+      <div class="card-title">梯级联合调度算法</div>
+      <div class="card-sub">滚动修正 + 生态流量约束</div>
+      <div class="formula c3" data-edit="formula"><i>Q</i><sub>eco,min</sub> ≤ <i>R</i><sub>t</sub> ≤ <i>Q</i><sub>cap</sub></div>
+      <svg class="mini-svg" width="118" height="20" viewBox="0 0 118 20" data-edit="illustration">
+        <line x1="2" y1="12" x2="116" y2="12" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7"/>
+        <polyline points="2,14 20,4 36,10 54,6 72,13 90,7 116,9" fill="none" stroke="var(--c3, #a05a2c)" stroke-width="1.3"/>
+        <line x1="2" y1="17" x2="116" y2="17" stroke="var(--c3, #a05a2c)" stroke-width="0.7" stroke-dasharray="2,2"/>
+      </svg>
+    </div>
+    <div class="arrow-col">
+      <svg width="18" height="14" viewBox="0 0 18 14"><path d="M2 7h10M10 3l4 4-4 4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round"/></svg>
+    </div>
+    <div class="method-cell">
+      <div class="method-item c3">NSGA-III 多目标</div>
+      <div class="method-item c3">动态规划 DP</div>
+    </div>
+  </div>
+
+  <!-- Divider -->
+  <div class="grid-divider"></div>
+
+  <!-- ROW 3 -->
+  <div class="body-row">
+    <div class="stage-cell"><div class="badge third" data-edit="badge">Ⅲ</div></div>
+    <div class="card" data-edit="card">
+      <div class="card-title">情景模拟与压力测试</div>
+      <div class="card-sub">丰枯极值 · 生态脉冲情景</div>
+      <div class="formula c3" data-edit="formula"><i>S</i><sub>j</sub> ∈ {<i>P</i><sub>10</sub>, <i>P</i><sub>50</sub>, <i>P</i><sub>90</sub>}</div>
+      <svg class="mini-svg" width="118" height="20" viewBox="0 0 118 20" data-edit="illustration">
+        <path d="M2 15 C 15 15, 22 3, 34 3 C 46 3, 52 16, 64 16 C 76 16, 84 8, 96 8 C 106 8, 112 14, 116 15" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+        <path d="M2 17 C 15 17, 22 10, 34 10 C 46 10, 52 18, 64 18 C 76 18, 84 13, 96 13 C 106 13, 112 16, 116 17" fill="none" stroke="var(--c2, #2f6b3f)" stroke-width="1" stroke-dasharray="2,2"/>
+      </svg>
+    </div>
+    <div class="arrow-col">
+      <svg width="18" height="14" viewBox="0 0 18 14"><path d="M2 7h10M10 3l4 4-4 4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round"/></svg>
+    </div>
+    <div class="card" data-edit="card">
+      <div class="card-title">联调效果综合评估</div>
+      <div class="card-sub">防洪安全 · 生态达标率 · 效益</div>
+      <div class="formula" data-edit="formula"><i>E</i> = <i>w</i><sub>1</sub><i>E</i><sub>f</sub> + <i>w</i><sub>2</sub><i>E</i><sub>e</sub></div>
+      <svg class="mini-svg" width="118" height="20" viewBox="0 0 118 20" data-edit="illustration">
+        <polygon points="14,18 14,4 56,10" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <polygon points="14,18 56,10 14,10" fill="var(--c2-tint, #e7f0e8)" fill-opacity="0.7" stroke="var(--c2, #2f6b3f)" stroke-width="0.9"/>
+        <polygon points="14,18 14,10 56,10" fill="var(--c3-tint, #f6e9dc)" fill-opacity="0.7" stroke="var(--c3, #a05a2c)" stroke-width="0.9"/>
+      </svg>
+    </div>
+    <div class="arrow-col">
+      <svg width="18" height="14" viewBox="0 0 18 14"><path d="M2 7h10M10 3l4 4-4 4" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1" stroke-linecap="round"/></svg>
+    </div>
+    <div class="method-cell">
+      <div class="method-item">情景分析</div>
+      <div class="method-item">Topsis 评价</div>
+    </div>
+  </div>
+
+  <!-- Bottom feedback loop -->
+  <div class="loop-row">
+    <div class="loop-label">
+      <svg width="160" height="14" viewBox="0 0 160 14">
+        <path d="M150 7 H10 M10 3 L4 7 L10 11" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1" stroke-linecap="round" stroke-dasharray="3,2"/>
+      </svg>
+      <span>参数反馈与滚动修正环路</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>

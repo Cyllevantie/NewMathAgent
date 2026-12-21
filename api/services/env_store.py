@@ -9,6 +9,7 @@ from lib.utils.env_file import (
     parse_env_file,
     read_env_pair,
     read_env_value,
+    remove_env_keys,
     restrict_secret_file_permissions,
     upsert_env_file,
 )
@@ -42,6 +43,12 @@ def write_secret(key: str, value: str, app_paths: AppPaths | None = None) -> Pat
     return write_secrets({key: value}, app_paths)
 
 
+def delete_secrets(keys: list[str] | tuple[str, ...] | set[str], app_paths: AppPaths | None = None) -> Path:
+    """Atomically remove one or more keys from the repository .env file."""
+    paths = app_paths or AppPaths.default()
+    return remove_env_keys(paths.env_file, keys, restrict_permissions=True)
+
+
 def mask_secret(secret: str) -> str:
     """Return a non-reversible masked preview of a secret key."""
     s = secret.strip()
@@ -54,6 +61,7 @@ def mask_secret(secret: str) -> str:
 
 __all__ = [
     "_parse_env_file",
+    "delete_secrets",
     "mask_secret",
     "read_secret",
     "read_secret_with_origin",

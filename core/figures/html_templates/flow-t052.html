@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>高速铁路网动态列车开行与车底周转 — 传染病仓室模型（SIR / SEIR）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+
+  .fig {
+    width: 720px;
+    height: 413px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ===== HEADER ===== */
+  .figure-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 0 0 auto;
+    padding-bottom: 4px;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .figure-head .ttl {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: .2px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .figure-head .sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .1px;
+  }
+
+  /* ===== LEVEL 1: SEIR CASCADE ===== */
+  .cascade-row {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 26px 1fr 26px 1fr 26px 1fr;
+    align-items: stretch;
+    gap: 0;
+    height: 146px;
+  }
+
+  .stage-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    border-radius: 6px;
+    border: 0.9px solid var(--wire-stroke, #475569);
+    background: var(--canvas-bg, #ffffff);
+    padding: 6px 4px 5px 4px;
+  }
+  .stage-card.is-source {
+    border-color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .stage-card.is-active {
+    border-color: var(--c2, #b45309);
+    background: var(--c2-soft, #fbf3e8);
+  }
+  .stage-card.is-active .stage-code { color: var(--c2-ink, #7a3606); }
+
+  .stage-code {
+    font-size: 13px;
+    font-weight: 700;
+    font-family: 'Times New Roman', 'STIXGeneral', serif;
+    font-style: italic;
+    letter-spacing: .3px;
+    color: var(--c1-ink, #122d47);
+    line-height: 1;
+  }
+  .stage-name {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.15;
+    text-align: center;
+  }
+  .stage-desc {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.15;
+    text-align: center;
+  }
+  .mini-svg {
+    display: block;
+  }
+
+  /* Arrow cell */
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    height: 100%;
+    padding: 0 1px;
+  }
+  .arrow-col .lbl {
+    font-size: 10px;
+    font-family: 'Times New Roman', 'STIXGeneral', serif;
+    font-style: italic;
+    color: var(--ink-muted, #64748b);
+    white-space: nowrap;
+    line-height: 1;
+  }
+  .arrow-col .lbl.upright {
+    font-style: normal;
+    font-size: 9.5px;
+    color: var(--wire-stroke, #475569);
+  }
+
+  /* ===== LEVEL 2: EQUATION + CURVE ===== */
+  .lower-row {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 262px 1fr;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .panel {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 6px 9px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .panel-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: .2px;
+  }
+  .panel-note {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+
+  .eq-block {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-top: 1px;
+  }
+  .eq-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Times New Roman', 'STIXGeneral', 'Cambria Math', serif;
+    font-size: 11.5px;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .eq-line .chip {
+    flex: 0 0 auto;
+    width: 15px;
+    height: 15px;
+    border-radius: 3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-style: italic;
+    font-weight: 700;
+  }
+  .chip-s { background: var(--c1-tint, #dbe8f4); color: var(--c1-ink, #122d47); }
+  .chip-e { background: var(--c3-tint, #e0e7ef); color: var(--c3-ink, #2f3d4f); }
+  .chip-i { background: var(--c2-tint, #fae3c4); color: var(--c2-ink, #7a3606); }
+  .chip-r { background: var(--c4-tint, #dcefe6); color: var(--c4-ink, #17483a); }
+
+  .legend-strip {
+    margin-top: auto;
+    padding-top: 4px;
+    border-top: 0.9px dotted var(--grid-line, #e2e8f0);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .swatch {
+    display: inline-block;
+    width: 16px;
+    height: 0;
+    border-top-width: 1.4px;
+    border-top-style: solid;
+  }
+
+  /* ===== BOTTOM FEEDBACK ROW ===== */
+  .feedback-row {
+    flex: 0 0 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 24px;
+  }
+  .feedback-line {
+    flex: 0 0 auto;
+  }
+  .feedback-text {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .1px;
+  }
+  .feedback-text i {
+    font-family: 'Times New Roman', 'STIXGeneral', serif;
+    color: var(--c1-ink, #122d47);
+    font-size: 11px;
+  }
+
+  /* Formula chip inline */
+  .fchip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: var(--c1-soft, #f0f5fa);
+    font-family: 'Times New Roman', 'STIXGeneral', serif;
+    font-style: italic;
+    font-size: 10.5px;
+    color: var(--c1-ink, #122d47);
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ===== HEADER ===== -->
+  <div class="figure-head">
+    <span class="ttl">高速铁路网动态列车开行与车底周转 · 传染病仓室模型（SIR / SEIR）</span>
+    <span class="sub">运行域 · 仓室迁移 | 系统结构图</span>
+  </div>
+
+  <!-- ===== CASCADE ROW ===== -->
+  <div class="cascade-row">
+
+    <!-- S -->
+    <div class="stage-card is-source" data-edit="card">
+      <span class="stage-code" data-edit="badge">S</span>
+      <span class="stage-name">易感者</span>
+      <span class="stage-desc">未染 · 未免疫</span>
+      <svg class="mini-svg" data-edit="illustration" width="62" height="20" viewBox="0 0 62 20">
+        <line x1="2" y1="10" x2="54" y2="10" stroke="var(--c1, #1e4e79)" stroke-width="1" stroke-dasharray="2 2"/>
+        <circle cx="8" cy="10" r="2.2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <circle cx="22" cy="10" r="2.2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <circle cx="36" cy="10" r="2.2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+        <circle cx="50" cy="10" r="2.2" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+      </svg>
+    </div>
+
+    <!-- arrow S -> E -->
+    <div class="arrow-col">
+      <span class="lbl" data-edit="formula">β<i>SI</i>/<i>N</i></span>
+      <svg width="20" height="16" viewBox="0 0 20 16">
+        <line x1="1" y1="8" x2="14" y2="8" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" marker-end="url(#arr)"/>
+        <defs>
+          <marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 1 L7 4 L0 7 z" fill="var(--wire-stroke, #475569)"/>
+          </marker>
+        </defs>
+      </svg>
+      <span class="lbl upright">感染</span>
+    </div>
+
+    <!-- E -->
+    <div class="stage-card" data-edit="card">
+      <span class="stage-code" data-edit="badge">E</span>
+      <span class="stage-name">潜伏者</span>
+      <span class="stage-desc">已染 · 未排毒</span>
+      <svg class="mini-svg" data-edit="illustration" width="62" height="20" viewBox="0 0 62 20">
+        <line x1="2" y1="10" x2="54" y2="10" stroke="var(--c3, #3f5b7c)" stroke-width="1" stroke-dasharray="2 2"/>
+        <circle cx="8" cy="10" r="2.2" fill="var(--c3-tint, #e0e7ef)" stroke="var(--c3, #3f5b7c)" stroke-width="0.9"/>
+        <circle cx="22" cy="10" r="2.2" fill="var(--c3-tint, #e0e7ef)" stroke="var(--c3, #3f5b7c)" stroke-width="0.9"/>
+        <circle cx="36" cy="10" r="2.2" fill="var(--c3-tint, #e0e7ef)" stroke="var(--c3, #3f5b7c)" stroke-width="0.9"/>
+        <circle cx="50" cy="10" r="2.2" fill="var(--c3-tint, #e0e7ef)" stroke="var(--c3, #3f5b7c)" stroke-width="0.9"/>
+      </svg>
+    </div>
+
+    <!-- arrow E -> I -->
+    <div class="arrow-col">
+      <span class="lbl" data-edit="formula">σ<i>E</i></span>
+      <svg width="20" height="16" viewBox="0 0 20 16">
+        <line x1="1" y1="8" x2="14" y2="8" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" marker-end="url(#arr2)"/>
+        <defs>
+          <marker id="arr2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 1 L7 4 L0 7 z" fill="var(--wire-stroke, #475569)"/>
+          </marker>
+        </defs>
+      </svg>
+      <span class="lbl upright">发病</span>
+    </div>
+
+    <!-- I -->
+    <div class="stage-card is-active" data-edit="card">
+      <span class="stage-code" data-edit="badge">I</span>
+      <span class="stage-name">感染者</span>
+      <span class="stage-desc">可传播 · 需处置</span>
+      <svg class="mini-svg" data-edit="illustration" width="62" height="20" viewBox="0 0 62 20">
+        <line x1="2" y1="10" x2="54" y2="10" stroke="var(--c2, #b45309)" stroke-width="1" stroke-dasharray="2 2"/>
+        <circle cx="8" cy="10" r="2.2" fill="var(--c2-tint, #fae3c4)" stroke="var(--c2, #b45309)" stroke-width="0.9"/>
+        <circle cx="22" cy="10" r="2.2" fill="var(--c2-tint, #fae3c4)" stroke="var(--c2, #b45309)" stroke-width="0.9"/>
+        <circle cx="36" cy="10" r="2.2" fill="var(--c2-tint, #fae3c4)" stroke="var(--c2, #b45309)" stroke-width="0.9"/>
+        <circle cx="50" cy="10" r="2.2" fill="var(--c2-tint, #fae3c4)" stroke="var(--c2, #b45309)" stroke-width="0.9"/>
+      </svg>
+    </div>
+
+    <!-- arrow I -> R -->
+    <div class="arrow-col">
+      <span class="lbl" data-edit="formula">γ<i>I</i></span>
+      <svg width="20" height="16" viewBox="0 0 20 16">
+        <line x1="1" y1="8" x2="14" y2="8" stroke="var(--wire-stroke, #475569)" stroke-width="1.3" marker-end="url(#arr3)"/>
+        <defs>
+          <marker id="arr3" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 1 L7 4 L0 7 z" fill="var(--wire-stroke, #475569)"/>
+          </marker>
+        </defs>
+      </svg>
+      <span class="lbl upright">康复</span>
+    </div>
+
+    <!-- R -->
+    <div class="stage-card" data-edit="card">
+      <span class="stage-code" data-edit="badge">R</span>
+      <span class="stage-name">康复者</span>
+      <span class="stage-desc">移除 · 暂免疫</span>
+      <svg class="mini-svg" data-edit="illustration" width="62" height="20" viewBox="0 0 62 20">
+        <line x1="2" y1="10" x2="54" y2="10" stroke="var(--c4, #2c7a5a)" stroke-width="1" stroke-dasharray="2 2"/>
+        <circle cx="8" cy="10" r="2.2" fill="var(--c4-tint, #dcefe6)" stroke="var(--c4, #2c7a5a)" stroke-width="0.9"/>
+        <circle cx="22" cy="10" r="2.2" fill="var(--c4-tint, #dcefe6)" stroke="var(--c4, #2c7a5a)" stroke-width="0.9"/>
+        <circle cx="36" cy="10" r="2.2" fill="var(--c4-tint, #dcefe6)" stroke="var(--c4, #2c7a5a)" stroke-width="0.9"/>
+        <circle cx="50" cy="10" r="2.2" fill="var(--c4-tint, #dcefe6)" stroke="var(--c4, #2c7a5a)" stroke-width="0.9"/>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- ===== LOWER ROW ===== -->
+  <div class="lower-row">
+
+    <!-- LEFT: equations -->
+    <div class="panel" data-edit="formula">
+      <div class="panel-head">
+        <span class="panel-title">仓室动力学方程</span>
+        <span class="panel-note"><i>N</i> = <i>S</i>+<i>E</i>+<i>I</i>+<i>R</i></span>
+      </div>
+
+      <div class="eq-block">
+        <div class="eq-line"><span class="chip chip-s">S</span> d<i>S</i>/d<i>t</i> = Λ − β<i>SI</i>/<i>N</i> + ξ<i>R</i> − μ<i>S</i></div>
+        <div class="eq-line"><span class="chip chip-e">E</span> d<i>E</i>/d<i>t</i> = β<i>SI</i>/<i>N</i> − σ<i>E</i> − μ<i>E</i></div>
+        <div class="eq-line"><span class="chip chip-i">I</span> d<i>I</i>/d<i>t</i> = σ<i>E</i> − γ<i>I</i> − μ<i>I</i></div>
+        <div class="eq-line"><span class="chip chip-r">R</span> d<i>R</i>/d<i>t</i> = γ<i>I</i> − ξ<i>R</i> − μ<i>R</i></div>
+      </div>
+
+      <div class="legend-strip">
+        <div class="legend-row">
+          <span class="swatch" style="border-color:var(--c1, #1e4e79)"></span>
+          <span><i>S</i> 易感</span>
+          <span class="swatch" style="border-color:var(--c3, #3f5b7c)"></span>
+          <span><i>E</i> 潜伏</span>
+        </div>
+        <div class="legend-row">
+          <span class="swatch" style="border-color:var(--c2, #b45309)"></span>
+          <span><i>I</i> 感染</span>
+          <span class="swatch" style="border-color:var(--c4, #2c7a5a)"></span>
+          <span><i>R</i> 康复</span>
+          <span class="fchip" data-edit="formula"><i>R</i><sub>0</sub> = β/γ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: curve -->
+    <div class="panel" data-edit="illustration">
+      <div class="panel-head">
+        <span class="panel-title">各仓室规模随 <i style="font-family:serif">t</i> 演化（示意）</span>
+        <span class="panel-note">峰值标记</span>
+      </div>
+
+      <svg width="100%" height="100%" viewBox="0 0 400 176" preserveAspectRatio="xMidYMid meet" style="display:block; flex:1 1 auto;">
+        <!-- axes -->
+        <line x1="30" y1="150" x2="30" y2="16" stroke="var(--wire-stroke, #475569)" stroke-width="0.9" marker-end="url(#ax)"/>
+        <line x1="30" y1="150" x2="386" y2="150" stroke="var(--wire-stroke, #475569)" stroke-width="0.9" marker-end="url(#ax)"/>
+        <defs>
+          <marker id="ax" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 1 L7 4 L0 7 z" fill="var(--wire-stroke, #475569)"/>
+          </marker>
+        </defs>
+
+        <!-- gridlines -->
+        <line x1="30" y1="110" x2="386" y2="110" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6"/>
+        <line x1="30" y1="70" x2="386" y2="70" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6"/>
+        <line x1="30" y1="30" x2="386" y2="30" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.6"/>
+
+        <!-- vertical marker -->
+        <line x1="168" y1="32" x2="168" y2="150" stroke="var(--c2, #b45309)" stroke-width="0.9" stroke-dasharray="2 3"/>
+
+        <!-- S curve -->
+        <path d="M 36 30 C 80 32, 110 45, 150 62 C 200 82, 260 96, 380 100"
+              fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.4"/>
+        <!-- E curve -->
+        <path d="M 36 148 C 72 140, 108 112, 152 92 C 200 70, 250 58, 300 55 C 330 54, 360 55, 380 57"
+              fill="none" stroke="var(--c3, #3f5b7c)" stroke-width="1.3" stroke-dasharray="1.6 3.2"/>
+        <!-- I curve -->
+        <path d="M 36 148 C 80 145, 124 120, 150 88 C 160 75, 166 68, 172 68 C 180 68, 196 90, 230 112 C 260 130, 300 140, 380 145"
+              fill="none" stroke="var(--c2, #b45309)" stroke-width="2.2" stroke-linecap="round"/>
+        <!-- R curve -->
+        <path d="M 36 150 C 100 150, 150 148, 200 138 C 250 126, 300 112, 380 104"
+              fill="none" stroke="var(--c4, #2c7a5a)" stroke-width="1.3" stroke-dasharray="5 3.5"/>
+
+        <!-- peak marker -->
+        <circle cx="168" cy="68" r="3.4" fill="var(--canvas-bg, #ffffff)" stroke="var(--c2, #b45309)" stroke-width="1.6"/>
+
+        <!-- text -->
+        <text x="34" y="22" font-family="'Times New Roman', serif" font-style="italic" font-size="11" fill="var(--ink-muted, #64748b)">人口</text>
+        <text x="386" y="164" font-family="'Times New Roman', serif" font-style="italic" font-size="11" fill="var(--ink-muted, #64748b)" text-anchor="end">时间 t</text>
+
+        <text x="174" y="42" font-family="'Lexend', 'PingFang SC', sans-serif" font-size="11" font-weight="700" fill="var(--c2-ink, #7a3606)">t* 峰值</text>
+        <text x="174" y="56" font-family="'Times New Roman', serif" font-style="italic" font-size="10.5" fill="var(--ink-muted, #64748b)">I → max</text>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- ===== FEEDBACK ROW ===== -->
+  <div class="feedback-row">
+    <svg class="feedback-line" width="52" height="16" viewBox="0 0 52 16">
+      <path d="M 50 14 L 6 14 L 6 4" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1" stroke-dasharray="3 2.5"/>
+      <polygon points="6,0 3,6 9,6" fill="var(--c1, #1e4e79)"/>
+      <circle cx="50" cy="14" r="2" fill="var(--c1, #1e4e79)"/>
+    </svg>
+    <span class="feedback-text">反馈回路 · 免疫衰减回流 <i>ξR → S</i> ；动量守恒 <i>N</i> = 常数 · 满足 <i>R</i><sub>0</sub> 阈值判据</span>
+    <span class="fchip" data-edit="formula"><i>R</i><sub>0</sub> &gt; 1</span>
+  </div>
+
+</div>
+</body>
+</html>

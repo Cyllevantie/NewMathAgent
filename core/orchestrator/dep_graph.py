@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import re
 from collections import deque
 from pathlib import Path
 from typing import Iterable
@@ -15,6 +17,18 @@ from core.workspace.paths import WorkspacePaths
 
 def _strip_fragment(rel_path: str) -> str:
     return rel_path.split("#", 1)[0].strip()
+
+
+def _normalize_work_rel(rel_path: str) -> str:
+    cleaned = _strip_fragment(rel_path).replace("\\", "/")
+    while cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    if cleaned.startswith("work/"):
+        cleaned = cleaned[len("work/") :]
+    return cleaned
+
+
+_FIG_NUM_PREFIX_RE = re.compile(r"^fig(?:\d+_+|_+)", re.IGNORECASE)
 
 
 def _hash_paths(ws: WorkspacePaths, paths: Iterable[str]) -> str:
@@ -87,6 +101,108 @@ class DepGraphManager:
             graph.nodes[node_id] = node
             self.save(graph)
             return graph
+
+    def find_figure_node(self, fig_id: str, graph: DepGraph | None = None) -> str | None:
+        """Locate an existing dep_graph figure node matching fig_id by node key or owned paths."""
+        raw = str(fig_id or "").strip()
+        if raw.startswith("fig:"):
+            raw = raw[4:].strip()
+        if not raw:
+            return None
+        loaded = graph if graph is not None else self.load()
+        exact = f"fig:{raw}"
+        if exact in loaded.nodes:
+            return exact
+        low = raw.lower()
+        for nid, node in loaded.nodes.items():
+            if not nid.startswith("fig:"):
+                continue
+            for p in node.paths:
+                norm = _normalize_work_rel(p)
+                if Path(norm).stem.lower() == low:
+                    return nid
+        return None
+
+    def ensure_figure_node(self, fig_id: str) -> str | None:
+        """Ensure an existing workspace figure has a dedicated fig:<fig_id> dep_graph node."""
+        raw = str(fig_id or "").strip()
+        if raw.startswith("fig:"):
+            raw = raw[4:].strip()
+        if not raw:
+            return None
+        with workspace_lock_for(self.ws.root):
+            graph = self.load()
+            existing = self.find_figure_node(raw, graph=graph)
+            if existing is not None:
+                node = graph.nodes[existing]
+                node.hash = _hash_paths(self.ws, [*node.paths, node.src or ""])
+                self.save(graph)
+                return existing
+
+            rec: dict[str, object] = {}
+            if self.ws.figures_registry_json.is_file():
+                try:
+                    loaded = json.loads(self.ws.figures_registry_json.read_text(encoding="utf-8-sig"))
+                    figs = loaded.get("figures") if isinstance(loaded, dict) else None
+                    if isinstance(figs, dict) and isinstance(figs.get(raw), dict):
+                        rec = figs[raw]
+                    elif isinstance(figs, list):
+                        for item in figs:
+                            if isinstance(item, dict) and str(item.get("fig_id") or "").strip() == raw:
+                                rec = item
+                                break
+                except (OSError, ValueError):
+                    rec = {}
+
+            paths: list[str] = []
+            src = ""
+
+            def _add_path(val: object) -> None:
+                if not isinstance(val, str) or not val.strip():
+                    return
+                norm = _normalize_work_rel(val)
+                if norm and norm not in paths:
+                    paths.append(norm)
+
+            for key in ("pdf_path", "png_path"):
+                _add_path(rec.get(key))
+            for key in ("src_path", "html_path"):
+                val = rec.get(key)
+                if isinstance(val, str) and val.strip() and not src:
+                    src = _normalize_work_rel(val)
+
+            if self.ws.figures_dir.is_dir():
+                for ext in (".pdf", ".png", ".svg", ".jpg", ".jpeg", ".webp", ".scene.json", ".overlay.json"):
+                    cand = self.ws.figures_dir / f"{raw}{ext}"
+                    if cand.is_file():
+                        _add_path(f"figures/{cand.name}")
+                if not src:
+                    short_stem = _FIG_NUM_PREFIX_RE.sub("", raw)
+                    src_stems = [raw, f"gen_{raw}"]
+                    if short_stem and short_stem != raw:
+                        src_stems.extend([f"gen_{short_stem}", short_stem])
+                    for stem in src_stems:
+                        for ext in (".html", ".py"):
+                            cand = self.ws.figures_dir / f"{stem}{ext}"
+                            if cand.is_file():
+                                src = f"figures/{cand.name}"
+                                break
+                        if src:
+                            break
+
+            if not paths and not src:
+                return None
+
+            node_id = f"fig:{raw}"
+            node = DepNode(
+                paths=paths or ([src] if src else []),
+                src=src,
+                deps=[],
+                hash=_hash_paths(self.ws, [*paths, src]),
+            )
+            graph.nodes[node_id] = node
+            self.save(graph)
+            return node_id
 
     def ensure_questions(self, count: int) -> None:
         """Populate the baseline after intake, preserving declared custom dependencies."""

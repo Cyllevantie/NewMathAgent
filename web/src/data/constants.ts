@@ -6,8 +6,8 @@ import type {
   DetachablePanelId,
   EffortOption,
   GateRoleMeta,
+  ImageGenApiType,
   ModelSettings,
-  PaletteId,
   PaletteMeta,
   RouteProviderOverride,
   RouteSlot,
@@ -21,6 +21,11 @@ export const API_TYPE_OPTIONS: Array<{ id: ApiType; label: string }> = [
   { id: "openai-responses", label: "OpenAI Responses" },
   { id: "google-generative-ai", label: "Google Generative AI" },
   { id: "google-interactions", label: "Google Interactions" },
+];
+
+export const IMAGE_GEN_API_TYPE_OPTIONS: Array<{ id: ImageGenApiType; label: string }> = [
+  { id: "openai-images", label: "OpenAI Images 兼容协议" },
+  { id: "google-gemini-image", label: "Google Gemini Image 协议" },
 ];
 
 export const ROUTE_SLOTS: RouteSlot[] = ["chat", "U1", "U2", "U3", "U4", "U5"];
@@ -57,13 +62,12 @@ export const STAGES: StageMeta[] = [
 ];
 
 export const EFFORT_LEVELS: EffortOption[] = [
+  { id: "low", label: "低 (low)", short: "低" },
+  { id: "medium", label: "中 (medium)", short: "中" },
+  { id: "high", label: "高 (high)", short: "高" },
+  { id: "xhigh", label: "超高 (Ex high)", short: "超高" },
+  { id: "max", label: "最高 (max)", short: "最高" },
   { id: "disabled", label: "关闭思考 (disabled)", short: "关闭" },
-  { id: "enabled", label: "开启思考 (enabled)", short: "开启" },
-  { id: "low", label: "轻度 (low)", short: "轻度" },
-  { id: "medium", label: "标准 (medium)", short: "标准" },
-  { id: "high", label: "深度 (high)", short: "深度" },
-  { id: "xhigh", label: "超深 (xhigh)", short: "超深" },
-  { id: "max", label: "极限 (max)", short: "极限" },
 ];
 
 export const GATE_ROLES: GateRoleMeta[] = [
@@ -91,7 +95,7 @@ export const THEMES: ThemeMeta[] = [
   { id: "editorial", label: "杂志编辑", short: "杂志", tag: "印刷刊", bg: "#e7dfcc", surface: "#fffdf6", dot: "#bf3222" },
 ];
 
-export const PALETTES: Record<PaletteId, PaletteMeta> = {
+export const PALETTES: Record<string, PaletteMeta> = {
   ink: { id: "ink", label: "墨韵 Ink", main: "#1e293b", soft: "#f1f5f9", accent: "#334155", sub: "#64748b" },
   blue: { id: "blue", label: "学术蓝 Blue", main: "#1d4ed8", soft: "#eff6ff", accent: "#0284c7", sub: "#475569" },
   mist: { id: "mist", label: "青雾 Mist", main: "#0f766e", soft: "#f0fdfa", accent: "#0d9488", sub: "#4b5563" },
@@ -110,6 +114,7 @@ export const PANEL_LABELS: Record<DetachablePanelId, string> = {
   revisions: "↺ 修改记录",
   portfolio: "◫ 作品集",
   atlas: "❖ 图集",
+  "figure-workbench": "✎ 图工作台",
 };
 
 export const LIVE_LOG_POOL: string[] = [

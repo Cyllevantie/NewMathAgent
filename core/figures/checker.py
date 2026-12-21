@@ -5,9 +5,11 @@ from __future__ import annotations
 import ast
 import json
 import os
+import re
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 import pymupdf
 
@@ -17,12 +19,13 @@ from core.figures.spec_figures import run_physical3d_qa
 from core.figures.vision_ledger import VisionLedger, sha256_file, vision_digest
 from core.workspace.paths import WorkspacePaths
 from lib.utils.atomic_write import atomic_write_json
-from lib.visualization.quality import inspect_png, read_pdf_figure_metadata
+from lib.visualization.quality import inspect_png, near_monochrome, read_pdf_figure_metadata
 from lib.visualization.text_budget import scan_script_text_budget
 
 _ALLOWED_LITERAL_VAR_HINTS = (
     "color", "palette", "tick", "grid", "bound", "xlim", "ylim", "figsize", "angle", "seed", "level"
 )
+_REGISTRY_IO_LOCK = threading.RLock()
 
 
 @dataclass(frozen=True)
@@ -119,11 +122,120 @@ def contest_page_width(ws: WorkspacePaths) -> float:
     return 160.0
 
 
+def contest_page_limit(ws: WorkspacePaths) -> int:
+    """Read contest body page limit from the locked contract or project profile (defaults to 25)."""
+    for path in (ws.task_contract_json, ws.project_json):
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+            profile = data.get("contest_profile") or {}
+            limit = profile.get("page_limit") or data.get("page_limit")
+            if isinstance(limit, (int, float)) and 5 <= int(limit) <= 100:
+                return int(limit)
+        except (OSError, ValueError):
+            continue
+    return 25
+
+
+_NUMBER_RE = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?|(?<![\w\d])\.\d+")
+_SCI_NUMBER_RE = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?(?:[eE][+-]?\d+)?|(?<![\w\d])\.\d+")
+
+
+def scan_pdf_stray_numbers(pdf_path: Path, reference_texts: Sequence[str]) -> list[str]:
+    """Identify numeric tokens printed inside a figure PDF that do not match workspace results/sources."""
+    if not pdf_path.is_file() or not reference_texts:
+        return []
+    held: set[float] = set()
+    for text in reference_texts:
+        for tok in _SCI_NUMBER_RE.findall(str(text or "")):
+            cleaned = tok.replace(",", "").strip(".")
+            if not cleaned:
+                continue
+            try:
+                held.add(float(cleaned))
+            except ValueError:
+                continue
+    if not held:
+        return []
+    with pymupdf.open(str(pdf_path)) as doc:
+        if len(doc) == 0:
+            return []
+        body = " ".join(doc[0].get_text().split())
+    stray: list[str] = []
+    for tok in sorted(set(_NUMBER_RE.findall(body))):
+        cleaned = tok.replace(",", "")
+        try:
+            val = float(cleaned)
+        except ValueError:
+            continue
+        decimals = len(cleaned.partition(".")[2])
+        if not (decimals or val >= 20):
+            continue
+        tol = 0.5001 * (10 ** -decimals)
+        matched = any(abs(x - val) <= tol or abs(100.0 * x - val) <= tol for x in held)
+        if not matched:
+            stray.append(tok)
+    return stray[:12]
+
+
+def check_caption_hygiene(caption: str, *, lang: str = "zh") -> list[dict[str, Any]]:
+    """Audit figure caption conciseness: short noun-phrase naming without embedded figure numbering."""
+    text = str(caption or "").strip()
+    if not text:
+        return []
+    findings: list[dict[str, Any]] = []
+    if re.match(r"^(图\s*\d+|Fig\.?\s*\d+|Figure\s*\d+)", text, re.IGNORECASE):
+        findings.append(
+            {
+                "code": "caption_embeds_number",
+                "severity": "info",
+                "description": "图注不应自带“图 X / Fig. X”编号，交由 LaTeX 自动编号。",
+            }
+        )
+    if lang.lower().startswith("zh"):
+        if len(text) > 50:
+            findings.append(
+                {
+                    "code": "caption_too_long",
+                    "severity": "info",
+                    "description": f"中文图注长度 {len(text)} 字超过建议上限（50 字），请精炼为短名词短语并将解读移入正文。",
+                }
+            )
+    else:
+        word_count = len(text.split())
+        if word_count > 18:
+            findings.append(
+                {
+                    "code": "caption_too_long",
+                    "severity": "info",
+                    "description": f"English caption has {word_count} words (>18); keep captions concise and move interpretation into prose.",
+                }
+            )
+    return findings
+
+
 def _ensure_png_preview(pdf_path: Path, png_path: Path, dpi: int = 180) -> Path:
     png_path.parent.mkdir(parents=True, exist_ok=True)
     with pymupdf.open(str(pdf_path)) as doc:
         doc[0].get_pixmap(dpi=dpi).save(str(png_path))
     return png_path
+
+
+def _lookup_planned_figure_meta(ws: WorkspacePaths, fig_id: str) -> dict[str, Any]:
+    plan_path = ws.reports_dir / "FIGURE_PLAN.json"
+    if not plan_path.is_file():
+        return {}
+    try:
+        raw = json.loads(plan_path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    for item in raw.get("figures") or ():
+        if isinstance(item, dict) and str(item.get("fig_id") or "").strip() == fig_id:
+            return item
+    return {}
 
 
 def update_figure_registry(
@@ -133,37 +245,55 @@ def update_figure_registry(
     pdf_path: Path,
     src_path: Path | None,
     track: str,
+    title: str = "",
     caption: str = "",
     template_id: str = "",
     palette: str = "",
+    placement: str = "",
     manual_reviewed: bool = False,
 ) -> None:
     """Merge measured fields with existing author metadata, keeping workspace-relative paths."""
-    reg_path = ws.figures_registry_json
-    data = json.loads(reg_path.read_text(encoding="utf-8-sig")) if reg_path.exists() else {"schema_version": 1}
-    figures = data.setdefault("figures", {})
-    if isinstance(figures, list):
-        figures = data["figures"] = {item["fig_id"]: item for item in figures}
-    old = figures.get(result.fig_id, {})
+    with _REGISTRY_IO_LOCK:
+        reg_path = ws.figures_registry_json
+        data = json.loads(reg_path.read_text(encoding="utf-8-sig")) if reg_path.exists() else {"schema_version": 1}
+        figures = data.setdefault("figures", {})
+        if isinstance(figures, list):
+            figures = data["figures"] = {item["fig_id"]: item for item in figures}
+        old = figures.get(result.fig_id, {})
+        planned = _lookup_planned_figure_meta(ws, result.fig_id)
 
-    def relative(path: Path) -> str:
-        return path.resolve().relative_to(ws.root.resolve()).as_posix()
+        def relative(path: Path) -> str:
+            return path.resolve().relative_to(ws.root.resolve()).as_posix()
 
-    valid_track = track or old.get("track") or "matplotlib"
-    rec = FigureRecord(
-        fig_id=result.fig_id, track=valid_track, title=old.get("title") or result.fig_id,
-        caption=caption or old.get("caption", ""), section=old.get("section", ""),
-        template_id=template_id or old.get("template_id", ""), palette=palette or old.get("palette", ""),
-        src_path=relative(src_path) if src_path else old.get("src_path", ""),
-        pdf_path=relative(pdf_path), png_path=relative(pdf_path.with_suffix(".png")),
-        width_mm=result.width_mm, min_font_pt=result.min_font_pt,
-        vision_exit_code=result.vision_exit_code, vision_sha256=result.sha256,
-        status="failed" if result.exit_code == 1 else "approved" if result.vision_exit_code == 0 else "checked",
-        updated_at=utc_now_iso(),
-    )
-    figures[result.fig_id] = {**old, **rec.model_dump(mode="json"), "vision_status": result.vision_status,
-                              "manual_reviewed": manual_reviewed, "mechanical_passed": result.mechanical_passed}
-    atomic_write_json(reg_path, data)
+        eff_caption = str(caption or old.get("caption") or planned.get("caption_draft") or "").strip()
+        old_title = str(old.get("title") or "").strip()
+        planned_title = str(planned.get("title") or "").strip()
+        eff_title = (
+            str(title or "").strip()
+            or (old_title if old_title and old_title != result.fig_id else "")
+            or (planned_title if planned_title and planned_title != result.fig_id else "")
+            or eff_caption
+            or result.fig_id
+        )
+        eff_section = str(old.get("section") or planned.get("section") or "").strip()
+        raw_placement = str(placement or old.get("placement") or planned.get("placement") or "").strip().lower()
+        eff_placement = raw_placement if raw_placement in ("main", "appendix") else ""
+
+        valid_track = track or old.get("track") or "matplotlib"
+        rec = FigureRecord(
+            fig_id=result.fig_id, track=valid_track, title=eff_title,
+            caption=eff_caption, section=eff_section, placement=eff_placement,
+            template_id=template_id or old.get("template_id", ""), palette=palette or old.get("palette", ""),
+            src_path=relative(src_path) if src_path else old.get("src_path", ""),
+            pdf_path=relative(pdf_path), png_path=relative(pdf_path.with_suffix(".png")),
+            width_mm=result.width_mm, min_font_pt=result.min_font_pt,
+            vision_exit_code=result.vision_exit_code, vision_sha256=result.sha256,
+            status="failed" if result.exit_code == 1 else "approved" if result.vision_exit_code == 0 else "checked",
+            updated_at=utc_now_iso(),
+        )
+        figures[result.fig_id] = {**old, **rec.model_dump(mode="json"), "vision_status": result.vision_status,
+                                  "manual_reviewed": manual_reviewed, "mechanical_passed": result.mechanical_passed}
+        atomic_write_json(reg_path, data)
 
 
 def inspect_figure(
@@ -177,7 +307,10 @@ def inspect_figure(
     vision_fn: Callable[[Path, dict[str, Any]], tuple[int, list[dict[str, Any]]]] | None = None,
     update_registry: bool = True,
     require_vision: bool = True,
+    title: str = "",
     caption: str = "",
+    template_id: str = "",
+    placement: str = "",
 ) -> FigureCheckResult:
     """Run mechanical geometry/font/AST checks and optional vision review with SHA256 ledger caching."""
     pdf_resolved = pdf_path.resolve()
@@ -232,9 +365,46 @@ def inspect_figure(
     for warn in png_warnings:
         issues.append({"code": "bitmap_quality_advisory", "severity": "info", "description": str(warn)})
 
+    # Continuous-field washout audit (catches PowerNorm / pale-yellow field flattening across >62% of plot ink)
+    planned_meta = _lookup_planned_figure_meta(ws, fig_id)
+    is_field_like = (
+        str(planned_meta.get("matched_chart_family") or "") == "空间与3D场"
+        or str(planned_meta.get("matched_chart_scope") or "") == "cmap"
+        or any(k in f"{fig_id} {src_path or ''}".lower() for k in ("field", "contour", "heatmap", "surface", "phase"))
+    )
+    if is_field_like and png_path.is_file():
+        try:
+            mono_ratio, modal_rgb = near_monochrome(png_path)
+            if mono_ratio >= 0.78:
+                issues.append(
+                    {
+                        "code": "field_washout",
+                        "severity": "major",
+                        "description": (
+                            f"连续场色阶严重冲白/单色化（主色 RGB{modal_rgb} 占比 {mono_ratio:.0%} ≥ 78%），"
+                            "请改用感知均匀色带（parula/viridis/mako）与线性/合理分位色阶并增加等高线级数与 clabel 标注。"
+                        ),
+                    }
+                )
+            elif mono_ratio >= 0.62:
+                issues.append(
+                    {
+                        "code": "field_washout_advisory",
+                        "severity": "info",
+                        "description": (
+                            f"连续场主色 RGB{modal_rgb} 占比偏高（{mono_ratio:.0%}），建议检查色阶拉伸与等高线密度。"
+                        ),
+                    }
+                )
+        except Exception:
+            pass
+
     if src_path is not None and src_path.is_file():
         issues.extend(scan_script_text_budget(src_path))
         issues.extend(scan_script_for_hardcoded_arrays(src_path))
+
+    if caption:
+        issues.extend(check_caption_hygiene(caption))
 
     if track == "physical3d":
         issues.extend(run_physical3d_qa(pdf_resolved, png_path=png_path, placed_width_mm=width_mm))
@@ -279,5 +449,70 @@ def inspect_figure(
         vision_status=vision_status, issues=issues,
     )
     if update_registry:
-        update_figure_registry(ws, result, pdf_path=pdf_resolved, src_path=src_path, track=track, caption=caption)
+        update_figure_registry(
+            ws,
+            result,
+            pdf_path=pdf_resolved,
+            src_path=src_path,
+            track=track,
+            title=title,
+            caption=caption,
+            template_id=template_id,
+            placement=placement,
+        )
     return result
+
+
+def backfill_unregistered_figures(ws: WorkspacePaths) -> list[str]:
+    """Mechanically register any generated work/figures/*.pdf missing from registry.json so no figure is orphaned."""
+    if not ws.figures_dir.is_dir():
+        return []
+    reg_path = ws.figures_registry_json
+    existing: set[str] = set()
+    if reg_path.is_file():
+        try:
+            raw = json.loads(reg_path.read_text(encoding="utf-8-sig"))
+            figs = raw.get("figures") if isinstance(raw, dict) else {}
+            if isinstance(figs, dict):
+                existing = set(figs.keys())
+            elif isinstance(figs, list):
+                existing = {str(x.get("fig_id") or "") for x in figs if isinstance(x, dict)}
+        except (OSError, ValueError):
+            existing = set()
+
+    registered_now: list[str] = []
+    for pdf in sorted(ws.figures_dir.glob("*.pdf")):
+        fid = pdf.stem
+        if not fid or fid.startswith("_") or fid in existing:
+            continue
+        planned = _lookup_planned_figure_meta(ws, fid)
+        stem = fid[4:] if fid.startswith("fig_") else fid
+        src: Path | None = None
+        track = str(planned.get("track") or "matplotlib")
+        for cand, trk in (
+            (ws.figures_dir / f"gen_{fid}.py", "matplotlib"),
+            (ws.figures_dir / f"gen_{stem}.py", "matplotlib"),
+            (ws.figures_dir / f"{fid}.py", "matplotlib"),
+            (ws.figures_dir / f"{fid}.tex", "tikz"),
+            (ws.figures_dir / f"{fid}.html", "html_katex"),
+        ):
+            if cand.is_file():
+                src = cand
+                track = trk
+                break
+        inspect_figure(
+            ws,
+            fig_id=fid,
+            pdf_path=pdf,
+            src_path=src,
+            track=track,
+            vision_fn=None,
+            require_vision=False,
+            update_registry=True,
+            title=str(planned.get("title") or ""),
+            caption=str(planned.get("caption_draft") or ""),
+            template_id=str(planned.get("matched_chart_id") or planned.get("reference_template_id") or ""),
+            placement=str(planned.get("placement") or ""),
+        )
+        registered_now.append(fid)
+    return registered_now

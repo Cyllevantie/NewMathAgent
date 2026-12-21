@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题一几何图模型+并查集流程图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 973px;
+    height: 974px;
+    display: grid;
+    grid-template-columns: 153px 710px 110px;
+    grid-template-rows: 21px 52px 23px 138px 43px 121px 46px 120px 47px 107px 51px 139px 66px;
+    /* y boundaries: 0 | 21 | 73 | 96 | 234 | 277 | 398 | 444 | 564 | 611 | 718 | 769 | 908 | 974 */
+    background: #ffffff;
+    font-family: "Microsoft YaHei", "SimHei", sans-serif;
+    color: #0c0c0c;
+  }
+
+  .title {
+    grid-area: 2 / 2 / 3 / 3;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c1, #002286);
+    border-radius: 9px;
+    color: #ffffff;
+    font-size: 27px;
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 1;
+    white-space: nowrap;
+    padding-bottom: 2px;
+    -webkit-text-stroke: 0.35px #ffffff;
+    transform: translateX(1.5px);
+  }
+
+  /* five row bands, each an explicit nested boundary grid */
+  .panel { display: grid; width: 973px; position: relative; }
+  .panel > * { min-width: 0; }
+
+  .band1 { grid-area: 4 / 1 / 5 / 4;
+    grid-template-columns: 29px 103px 29px 172px 46px 149px 40px 140px 31px 187px 47px;
+    grid-template-rows: 4px 1px 128px 1px 4px; }
+  .band2 { grid-area: 6 / 1 / 7 / 4;
+    grid-template-columns: 29px 103px 26px 178px 32px 168px 32px 150px 31px 179px 45px;
+    grid-template-rows: 1px 1px 118px 1px; }
+  .band3 { grid-area: 8 / 1 / 9 / 4;
+    grid-template-columns: 29px 103px 24px 165px 33px 172px 31px 164px 31px 174px 47px;
+    grid-template-rows: 2px 118px; }
+  .band4 { grid-area: 10 / 1 / 11 / 4;
+    grid-template-columns: 29px 103px 25px 164px 33px 171px 34px 162px 34px 171px 47px;
+    grid-template-rows: 7px 100px; }
+  .band5 { grid-area: 12 / 1 / 13 / 4;
+    grid-template-columns: 29px 103px 20px 149px 32px 178px 31px 162px 32px 203px 34px;
+    grid-template-rows: 4px 1px 122px 12px; }
+
+  /* labels (left column boxes) */
+  .lab {
+    grid-column: 2 / 3;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    border: 1.5px solid var(--c2, #BFD0B0);
+    border-radius: 9px;
+    background: var(--c2-soft, #EBF4E2);
+    color: var(--c2-ink, #1F4C06);
+    font-size: 19.5px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    line-height: 30px;
+    -webkit-text-stroke: 0.3px currentColor;
+  }
+  .lab.l1 { transform: translate(0.5px, 2px); }
+  .lab.l2 { transform: translate(0px, 0.5px); }
+  .lab.l3 { transform: translate(0.5px, -2px); }
+  .lab.l4 { transform: translate(0px, -2px); }
+  .lab.l5 { transform: translate(0.5px, 1px); }
+  .lab.pu { background: var(--c3-soft, #E7E4F1); border-color: var(--c3, #B5B1CD); color: var(--c3-ink, #2F0C82); }
+  .lab.bl { background: var(--c4-soft, #E7EFFA); border-color: var(--c4, #B0C5DE); color: var(--c4-ink, #051A8C); }
+  .ln { display: block; white-space: nowrap; }
+  .lab .slot, .box .slot { display: block; }
+
+  /* node boxes */
+  .box {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    border: 1.5px solid var(--c2, #CDD9BC);
+    border-radius: 9px;
+    background: var(--c2-soft, #EDF6E4);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 25.8px;
+    -webkit-text-stroke: 0.25px currentColor;
+    padding: 0;
+  }
+  .box.pu { background: var(--c3-soft, #EDEEF8); border-color: var(--c3, #B9B9CB); }
+  .box.bl { background: var(--c4-soft, #E7F0FB); border-color: var(--c4, #B6C2D6); }
+  .box .hl { color: var(--c4-ink, #0C1A78); }
+  .lat15 { font-size: 15px; }
+  .lat155 { font-size: 15.5px; }
+  .lat151 { font-size: 15.1px; }
+  .band1 .b3 .ln:first-child { transform: translateY(-4px); }
+  .band2 .b2 .slot { transform: translateY(3px); }
+  .band2 .b4 .slot { line-height: 24.8px; transform: translateY(4.5px); }
+  .band3 .box { line-height: 25.2px; }
+  .band3 .box .slot { transform: translateY(0.7px); }
+  .arr { display: inline-block; margin: 0 0.6px; }
+  .arr2 { display: inline-block; margin: 0 1.7px; }
+  .lsm { letter-spacing: -0.3px; }
+  .lsm2 { letter-spacing: -0.18px; }
+  .lsm3 { letter-spacing: -0.3px; }
+  .band5 .b1 .slot { transform: translateY(2px); }
+  .band5 .b2 .slot { line-height: 26px; text-align: center; }
+  .band5 .b2 .sub { display: inline-block; text-align: left; padding-right: 6px; margin-top: 3.5px; }
+  .band5 .b3 .slot { transform: translateY(2px); }
+  .band5 .b4 .slot { transform: translateY(4px); }
+
+  /* band placements */
+  .band1 .lab { grid-row: 1 / 5; }
+  .band1 .b1 { grid-column: 4 / 5; grid-row: 3 / 4; }
+  .band1 .b2 { grid-column: 6 / 7; grid-row: 3 / 4; }
+  .band1 .b3 { grid-column: 8 / 9; grid-row: 3 / 4; }
+  .band1 .b4 { grid-column: 10 / 11; grid-row: 1 / 6; }
+
+  .band2 .lab { grid-row: 1 / 5; }
+  .band2 .b1 { grid-column: 4 / 5; grid-row: 2 / 4; }
+  .band2 .b2 { grid-column: 6 / 7; grid-row: 2 / 4; }
+  .band2 .b3 { grid-column: 8 / 9; grid-row: 3 / 4; }
+  .band2 .b4 { grid-column: 10 / 11; grid-row: 2 / 5; }
+
+  .band3 .lab { grid-row: 1 / 3; }
+  .band3 .b1 { grid-column: 4 / 5; grid-row: 2 / 3; }
+  .band3 .b2 { grid-column: 6 / 7; grid-row: 2 / 3; }
+  .band3 .b3 { grid-column: 8 / 9; grid-row: 2 / 3; }
+  .band3 .b4 { grid-column: 10 / 11; grid-row: 2 / 3; }
+
+  .band4 .lab { grid-row: 1 / 3; }
+  .band4 .b1 { grid-column: 4 / 5; grid-row: 2 / 3; }
+  .band4 .b2 { grid-column: 6 / 7; grid-row: 2 / 3; }
+  .band4 .b3 { grid-column: 8 / 9; grid-row: 2 / 3; }
+  .band4 .b4 { grid-column: 10 / 11; grid-row: 2 / 3; }
+
+  .band5 .lab { grid-row: 1 / 4; }
+  .band5 .b1 { grid-column: 4 / 5; grid-row: 3 / 4; }
+  .band5 .b2 { grid-column: 6 / 7; grid-row: 1 / 5; }
+  .band5 .b3 { grid-column: 8 / 9; grid-row: 3 / 4; }
+  .band5 .b4 { grid-column: 10 / 11; grid-row: 1 / 4; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 973px; height: 974px; pointer-events: none; }
+
+  /* semantic palette bindings */
+  .band1 .lab, .band1 .box { background: var(--c1-soft, #EBF4E2); border-color: var(--c1, #BFD0B0); color: var(--c1-ink, #1F4C06); }
+.band2 .lab, .band2 .box { background: var(--c2-soft, #E7E4F1); border-color: var(--c2, #B5B1CD); color: var(--c2-ink, #2F0C82); }
+.band3 .lab, .band3 .box { background: var(--c3-soft, #E7EFFA); border-color: var(--c3, #B0C5DE); color: var(--c3-ink, #051A8C); }
+.band4 .lab, .band4 .box { background: var(--c3-soft, #EDEEF8); border-color: var(--c3, #B9B9CB); color: var(--c3-ink, #2F0C82); }
+.band5 .lab, .band5 .box { background: var(--c4-soft, #E7F0FB); border-color: var(--c4, #B6C2D6); color: var(--c4-ink, #051A8C); }
+.band1 .box .hl { color: var(--c1-ink, #1F4C06); }
+.band2 .box .hl { color: var(--c2-ink, #2F0C82); }
+.band3 .box .hl { color: var(--c3-ink, #051A8C); }
+.band4 .box .hl { color: var(--c3-ink, #2F0C82); }
+.band5 .box .hl { color: var(--c4-ink, #051A8C); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00253" data-source-fig="fig_00253" data-width="973" data-height="974" data-category="flowchart">
+
+  <div class="title" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">问题一：几何图模型 + 并查集（Union–Find）流程图</span></div>
+
+  <!-- band 1 : data input & setup -->
+  <div class="panel band1">
+    <div class="lab l1" data-slot="s02"><span class="slot" spellcheck="false"><span class="ln">数据</span><span class="ln">输入与</span><span class="ln">设定</span></span></div>
+    <div class="box b1" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">三组微构体数据</span><span class="ln">(组1、组2、组3)</span><span class="ln lsm3">每行=一段介质A</span><span class="ln">(两端点坐标)</span></span></div>
+    <div class="box b2" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">几何设定</span><span class="ln">立方体边长</span><span class="ln lat15">10000 nm</span><span class="ln">左、右面带电</span></span></div>
+    <div class="box b3" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">段参数</span><span class="ln lat155">圆柱半径 30 nm</span><span class="ln lat155">长度 5000 nm</span></span></div>
+    <div class="box b4" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">物理判据</span><span class="ln lat15">表面间距 ≤ 1.8 nm</span><span class="ln">轴线距离阈值：</span><span class="ln lat15">A–A = 61.8 nm</span><span class="ln lat15">A–面 = 31.8 nm</span></span></div>
+  </div>
+
+  <!-- band 2 : geometry modeling & preprocessing -->
+  <div class="panel band2">
+    <div class="lab pu l2" data-slot="s07"><span class="slot" spellcheck="false"><span class="ln">几何建模</span><span class="ln">与预处理</span></span></div>
+    <div class="box pu b1" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">解析坐标 <span class="arr">→</span> 生成线段</span><span class="ln">每段表示一根介质A</span><span class="ln">(圆柱轴线)</span></span></div>
+    <div class="box pu b2" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">识别截断分段</span><span class="ln">与周期镜像共线段</span><span class="ln">(如组1第1行与</span><span class="ln">第12行为同一段)</span></span></div>
+    <div class="box pu b3" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">去重与合并</span><span class="ln">统一线段表示</span><span class="ln">确保唯一性</span></span></div>
+    <div class="box pu b4" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">构建节点集</span><span class="ln">每段 = 一个节点</span><span class="ln">加左面节点（L）</span><span class="ln">右面节点（R）</span></span></div>
+  </div>
+
+  <!-- band 3 : distance computation -->
+  <div class="panel band3">
+    <div class="lab bl l3" data-slot="s12"><span class="slot" spellcheck="false"><span class="ln">距离计算</span><span class="ln">(几何接触)</span></span></div>
+    <div class="box bl b1" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">批量计算</span><span class="ln">所有线段–线段的</span><span class="ln lsm">最短距离（A–A）</span><span class="ln">向量化实现</span></span></div>
+    <div class="box bl b2" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">批量计算</span><span class="ln lat151">所有线段到左、右面的</span><span class="ln">最短距离（A–面）</span><span class="ln">向量化实现</span></span></div>
+    <div class="box bl b3" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">阈值判断</span><span class="ln lat15">A–A ≤ 61.8 nm</span><span class="ln lat15">或 A–面 ≤ 31.8 nm</span><span class="ln">则认为接触</span></span></div>
+    <div class="box bl b4" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">生成边集</span><span class="ln">满足阈值的节点对</span><span class="ln">建立无向边</span><span class="ln">(接触关系)</span></span></div>
+  </div>
+
+  <!-- band 4 : union-find connectivity -->
+  <div class="panel band4">
+    <div class="lab pu l4" data-slot="s17"><span class="slot" spellcheck="false"><span class="ln">并查集</span><span class="ln">连通判定</span></span></div>
+    <div class="box pu b1" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">初始化并查集</span><span class="ln">每个节点独立成集</span></span></div>
+    <div class="box pu b2" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">遍历所有边</span><span class="ln">Union(节点i, 节点j)</span><span class="ln">合并连通分量</span></span></div>
+    <div class="box pu b3" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">查询连通性</span><span class="ln">Find(左面L) ?=</span><span class="ln">Find(右面R)</span></span></div>
+    <div class="box pu b4" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">同根 <span class="arr2">→</span> 导通</span><span class="ln">不同根 <span class="arr2">→</span> 不导通</span></span></div>
+  </div>
+
+  <!-- band 5 : result output & visualization -->
+  <div class="panel band5">
+    <div class="lab bl l5" data-slot="s22"><span class="slot" spellcheck="false"><span class="ln">结果输出</span><span class="ln">与可视化</span></span></div>
+    <div class="box bl b1" data-slot="s23" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">导通判定结果</span><span class="ln">组1：不导通</span><span class="ln">组2：导通</span><span class="ln">组3：导通</span></span></div>
+    <div class="box bl b2" data-slot="s24" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">连通簇统计</span><span class="ln">输出最大连通簇大小</span><span class="sub"><span class="ln">组1：4段</span><span class="ln">组2：34段</span><span class="ln">组3：258段</span></span></span></div>
+    <div class="box bl b3" data-slot="s25" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">关键断口信息</span><span class="ln">组1关键断口约</span><span class="ln lat15">279 nm &gt; 61.8 nm</span><span class="ln">（不满足阈值）</span></span></div>
+    <div class="box bl b4" data-slot="s26" data-edit="card"><span class="slot" spellcheck="false"><span class="ln hl">接触网络图可视化</span><span class="ln lsm2">节点=线段（颜色区分簇）</span><span class="ln">边=接触关系</span><span class="ln lsm2">黑色=跨接路径（若导通）</span></span></div>
+  </div>
+
+  <!-- SVG wire / frame layer: coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 973 974" xmlns="http://www.w3.org/2000/svg">
+    <!-- outer dashed rounded frame -->
+    <rect x="10.8" y="11.5" width="951" height="950.8" rx="18" fill="none" stroke="var(--c1, #7B90B8)" stroke-width="1.5" stroke-dasharray="11.5 2.9"/>
+
+    <!-- right-gap flow arrows: thin gray-blue shaft + bright blue triangular head -->
+    <g fill="none" stroke="var(--c2, #4D6596)" stroke-width="1.25" stroke-linecap="butt">
+      <path d="M334 166.3 H369 M528 166.3 H559 M709 166.3 H730"/>
+      <path d="M337 338.0 H359 M537 338.0 H559 M719 338.0 H740"/>
+      <path d="M322 505.9 H345 M528 505.9 H548 M722 505.9 H743"/>
+      <path d="M323 668.6 H345 M527 668.6 H549 M722 668.6 H746"/>
+      <path d="M302 837.4 H324 M512 837.4 H533 M706 837.4 H727"/>
+    </g>
+    <g fill="var(--c2, #032AA3)">
+      <polygon points="368,162.0 377.5,166.3 368,170.6"/>
+      <polygon points="558,162.0 567.5,166.3 558,170.6"/>
+      <polygon points="729,162.0 738.5,166.3 729,170.6"/>
+      <polygon points="358,333.7 367.5,338.0 358,342.3"/>
+      <polygon points="558,333.7 567.5,338.0 558,342.3"/>
+      <polygon points="739,333.7 748.5,338.0 739,342.3"/>
+      <polygon points="344,501.6 353.5,505.9 344,510.2"/>
+      <polygon points="547,501.6 556.5,505.9 547,510.2"/>
+      <polygon points="742,501.6 751.5,505.9 742,510.2"/>
+      <polygon points="344,664.3 353.5,668.6 344,672.9"/>
+      <polygon points="548,664.3 558.5,668.6 548,672.9"/>
+      <polygon points="745,664.3 754.5,668.6 745,672.9"/>
+      <polygon points="323,833.1 332.5,837.4 323,841.7"/>
+      <polygon points="532,833.1 541.5,837.4 532,841.7"/>
+      <polygon points="726,833.1 735.5,837.4 726,841.7"/>
+    </g>
+
+    <!-- inter-row return buses (each with its own sampled tone) -->
+    <g fill="none" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M833.2 234 V252.9 H245" stroke="var(--c2, #8797C6)"/>
+      <path d="M838.2 398 V422.0 H245" stroke="var(--c3, #6C80A8)"/>
+      <path d="M838.0 564 V587.4 H239" stroke="var(--c3, #6179A5)"/>
+      <path d="M838.0 718 V750.4 H513.5" stroke="var(--c4, #7B8DBE)"/>
+      <path d="M513.5 750.4 H239" stroke="var(--c4-soft, #d3d7da)" stroke-width="1.7"/>
+    </g>
+    <g fill="none" stroke-width="1.8" stroke-linecap="butt">
+      <path d="M833.2 234 V252.9" stroke="var(--c2, #3E61B2)"/>
+      <path d="M838.2 398 V422.0" stroke="var(--c3, #3C4F90)"/>
+      <path d="M838.0 564 V587.4" stroke="var(--c3, #4C619B)"/>
+      <path d="M838.0 718 V750.4" stroke="var(--c4, #4C5D8C)"/>
+    </g>
+    <g fill="none" stroke-width="1.3" stroke-linecap="butt">
+      <path d="M522.1 252.9 V261" stroke="var(--c2, #4F6699)"/>
+      <path d="M542.1 422.0 V432" stroke="var(--c3, #5473BB)"/>
+      <path d="M516.4 587.4 V598" stroke="var(--c3, #6479A4)"/>
+      <path d="M513.4 750.4 V761" stroke="var(--c4, #7D8BA2)"/>
+    </g>
+    <g fill="var(--c2, #032AA3)">
+      <polygon points="517.8,260.5 526.4,260.5 522.1,271.5"/>
+      <polygon points="537.8,431.5 546.4,431.5 542.1,442.5"/>
+      <polygon points="512.2,597.5 520.6,597.5 516.4,608.5"/>
+      <polygon points="509.2,760.5 517.6,760.5 513.4,771.5"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [{left: "\\(", right: "\\)", display: false}, {left: "$$", right: "$$", display: true}],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

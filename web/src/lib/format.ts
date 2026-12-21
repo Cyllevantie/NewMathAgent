@@ -44,11 +44,19 @@ export function fmtBytes(bytes?: number): string {
 }
 
 export function effortShort(id?: EffortLevel | string | null): string {
+  if (id === "enabled") return "开启";
   const lv = EFFORT_LEVELS.find((e) => e.id === id);
-  return lv ? lv.short : id || "标准";
+  return lv ? lv.short : id || "中";
 }
 
-export function statusInfo(status: WorkStatus, state?: string): { text: string; cls: string; lamp: string } {
+export function statusInfo(
+  status: WorkStatus,
+  state?: string,
+  repairRounds?: number,
+): { text: string; cls: string; lamp: string } {
+  if (status === "running" && repairRounds && repairRounds > 0) {
+    return { text: `返修第 ${repairRounds} 轮`, cls: "badge-yellow", lamp: "lamp-blue" };
+  }
   if (status !== "running" && state === "unavailable") return { text: "检查未完成", cls: "badge-yellow", lamp: "lamp-yellow" };
   if (status !== "running" && state === "cancelled") return { text: "已停止", cls: "badge-gray", lamp: "lamp-gray" };
   if (status !== "running" && state === "pending") return { text: "待执行", cls: "badge-gray", lamp: "lamp-gray" };

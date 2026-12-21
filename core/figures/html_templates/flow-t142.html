@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f766e;
+    --c2-tint: #d1f0ec;
+    --c2-soft: #effaf8;
+    --c3: #b45309;
+    --c3-tint: #fdebd2;
+    --c3-soft: #fef7ec;
+    --c4: #7e22ce;
+    --c4-tint: #ede0f7;
+    --c4-soft: #f7f2fd;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+  .fig {
+    width: 720px;
+    height: 437px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--ink-primary, #1e293b);
+  }
+  /* ---------- Header ---------- */
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding-bottom: 2px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+  }
+  .hdr .tag {
+    font-family: 'Lexend', 'Microsoft YaHei', sans-serif;
+    font-size: 10.5px;
+    letter-spacing: .06em;
+    color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    padding: 1.5px 6px;
+    border-radius: 2px;
+    font-weight: 700;
+  }
+  .hdr .title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr .sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    margin-left: auto;
+  }
+
+  /* ---------- Main body grid ---------- */
+  .body {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 208px 20px 1fr;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  /* Left column */
+  .left {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+  .panel {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .panel.accent-c1 { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); }
+  .panel-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: .02em;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .panel-title .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--c1, #1e4e79);
+    display: inline-block;
+  }
+  .panel-title.c2 { color: var(--c2, #0f766e); }
+  .panel-title.c2 .dot { background: var(--c2, #0f766e); }
+  .panel-title.c3 { color: var(--c3, #b45309); }
+  .panel-title.c3 .dot { background: var(--c3, #b45309); }
+
+  /* DAG */
+  .dag svg { width: 100%; height: 118px; display: block; }
+
+  /* Assumption list */
+  .list {
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--ink-muted, #64748b);
+    padding-left: 2px;
+  }
+  .list b { color: var(--c1-ink, #122d47); font-weight: 600; }
+  .list .mono {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* Arrow column */
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+  }
+  .arrow-col svg { width: 16px; height: 16px; display: block; }
+  .arrow-col .lbl {
+    writing-mode: vertical-rl;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: .12em;
+  }
+
+  /* Right column */
+  .right {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+  .right .panel { flex: 1 1 auto; }
+
+  .stage {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    background: var(--canvas-bg, #ffffff);
+  }
+  .stage.primary {
+    border-color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    box-shadow: inset 3px 0 0 var(--c1, #1e4e79);
+    padding-left: 11px;
+  }
+  .stage.secondary {
+    border-color: var(--c2, #0f766e);
+    background: var(--c2-soft, #effaf8);
+    box-shadow: inset 3px 0 0 var(--c2, #0f766e);
+    padding-left: 11px;
+  }
+  .stage.tertiary {
+    border-color: var(--c3, #b45309);
+    background: var(--c3-soft, #fef7ec);
+    box-shadow: inset 3px 0 0 var(--c3, #b45309);
+    padding-left: 11px;
+  }
+  .stage-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+  }
+  .stage-head .num {
+    font-size: 9px;
+    font-weight: 700;
+    color: #ffffff;
+    background: var(--c1, #1e4e79);
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .stage-head.c2 .num { background: var(--c2, #0f766e); }
+  .stage-head.c3 .num { background: var(--c3, #b45309); }
+  .stage-head .meta {
+    margin-left: auto;
+    font-size: 9px;
+    font-weight: 500;
+    color: var(--ink-muted, #64748b);
+  }
+
+  .formula {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 11.5px;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.45;
+    padding: 2px 0;
+  }
+  .formula .up { font-style: normal; }
+  .formula sub { font-size: 8px; font-style: italic; }
+  .formula sup { font-size: 8px; font-style: italic; }
+
+  .note {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.4;
+  }
+  .note b { color: var(--ink-primary, #1e293b); font-weight: 600; }
+
+  /* Inline mini charts */
+  .mini {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .mini .box {
+    border: 0.9px solid var(--c2, #0f766e);
+    border-radius: 3px;
+    padding: 4px;
+    background: var(--c2-soft, #effaf8);
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mini .box .k {
+    font-size: 9px;
+    color: var(--ink-primary, #1e293b);
+    font-weight: 600;
+  }
+  .mini svg { width: 100%; height: 30px; display: block; }
+
+  /* Footer */
+  .foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-top: 5px;
+    border-top: 0.9px solid var(--grid-line, #e2e8f0);
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+  }
+  .foot .chip {
+    font-size: 9px;
+    padding: 1.5px 6px;
+    border-radius: 2px;
+    background: var(--c4-tint, #ede0f7);
+    color: var(--c4, #7e22ce);
+    font-weight: 600;
+  }
+  .foot .eq {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-style: italic;
+    color: var(--ink-primary, #1e293b);
+    font-size: 10.5px;
+  }
+  .foot .sp { margin-left: auto; }
+
+  /* semantic palette bindings */
+  .dag rect { fill: var(--c1-tint, #dbe8f4) !important; stroke: var(--c1, #1e4e79) !important; }
+.dag ellipse { fill: var(--c1-soft, #f0f5fa) !important; stroke: var(--c1, #1e4e79) !important; }
+.dag text { fill: var(--c1-ink, #122d47) !important; }
+.dag text[fill="#64748b"] { fill: var(--ink-muted, #64748b) !important; }
+.dag line { stroke: var(--c1, #1e4e79) !important; }
+.dag marker path { fill: var(--c1, #1e4e79) !important; }
+.mini svg line { stroke: var(--grid-line, #e2e8f0) !important; }
+.mini svg text { fill: var(--ink-muted, #64748b) !important; }
+.mini svg text[fill="var(--c3, #b45309)"] { fill: var(--c3, #b45309) !important; }
+.arrow-col svg path { fill: var(--c1, #1e4e79) !important; }
+.arrow-col svg path[fill="var(--c2, #0f766e)"] { fill: var(--c2, #0f766e) !important; }
+.foot .chip { background: var(--c4-tint, #ede0f7) !important; color: var(--c4-ink, #4c1d95) !important; }
+</style>
+</head>
+<body>
+<div class="fig" data-edit="figure">
+
+  <!-- ============ HEADER ============ -->
+  <div class="hdr">
+    <span class="tag" data-edit="badge">2SLS / IV</span>
+    <span class="title" data-edit="title">碳交易机制下绿色工艺升级：工具变量识别框架</span>
+    <span class="sub" data-edit="sub">制造业企业面板 · 两阶段最小二乘</span>
+  </div>
+
+  <!-- ============ BODY ============ -->
+  <div class="body">
+
+    <!-- ---------- LEFT: 识别结构 ---------- -->
+    <div class="left">
+
+      <div class="panel accent-c1" data-edit="card">
+        <div class="panel-title"><span class="dot"></span>识别结构：DAG 因果路径</div>
+        <div class="dag" data-edit="illustration">
+          <svg viewBox="0 0 192 118" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="ar-d" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,0.9 L7,4 L0,7.1 L1.6,4 Z" fill="var(--c1, #1e4e79)"/>
+              </marker>
+              <marker id="ar-g" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,0.9 L7,4 L0,7.1 L1.6,4 Z" fill="var(--c1, #94a3b8)"/>
+              </marker>
+            </defs>
+
+            <!-- U ellipse -->
+            <ellipse cx="96" cy="18" rx="18" ry="10" fill="var(--c1-soft, #f0f5fa)" stroke="var(--c1, #1e4e79)" stroke-width="1" stroke-dasharray="3,2.4"/>
+            <text x="96" y="21.5" text-anchor="middle" font-family="Cambria Math, Georgia, serif" font-style="italic" font-size="10" fill="var(--ink-muted, #64748b)">U</text>
+            <text x="96" y="36" text-anchor="middle" font-size="7" fill="var(--c1, #94a3b8)" font-family="Lexend, Microsoft YaHei, sans-serif">不可观测冲击</text>
+
+            <!-- Dashed U -> X and U -> Y -->
+            <line x1="80" y1="24" x2="57" y2="44" stroke="var(--c1, #94a3b8)" stroke-width="0.9" stroke-dasharray="2.6,2.2" marker-end="url(#ar-g)"/>
+            <line x1="112" y1="24" x2="135" y2="44" stroke="var(--c1, #94a3b8)" stroke-width="0.9" stroke-dasharray="2.6,2.2" marker-end="url(#ar-g)"/>
+
+            <!-- Box Z -->
+            <rect x="6" y="46" width="46" height="24" rx="3" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+            <text x="29" y="62" text-anchor="middle" font-family="Cambria Math, Georgia, serif" font-style="italic" font-size="11" fill="var(--c1-ink, #122d47)">Z</text>
+
+            <!-- Box X -->
+            <rect x="68" y="46" width="56" height="24" rx="3" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+            <text x="96" y="62" text-anchor="middle" font-family="Cambria Math, Georgia, serif" font-style="italic" font-size="11" fill="var(--c1-ink, #122d47)">X</text>
+
+            <!-- Box Y -->
+            <rect x="140" y="46" width="46" height="24" rx="3" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+            <text x="163" y="62" text-anchor="middle" font-family="Cambria Math, Georgia, serif" font-style="italic" font-size="11" fill="var(--c1-ink, #122d47)">Y</text>
+
+            <!-- Z -> X -->
+            <line x1="52" y1="58" x2="65" y2="58" stroke="var(--c1, #1e4e79)" stroke-width="1.1" marker-end="url(#ar-d)"/>
+            <text x="58.5" y="52" text-anchor="middle" font-size="7" fill="var(--c1, #1e4e79)" font-family="Lexend, Microsoft YaHei, sans-serif">相关</text>
+
+            <!-- X -> Y -->
+            <line x1="124" y1="58" x2="137" y2="58" stroke="var(--c1, #1e4e79)" stroke-width="1.1" marker-end="url(#ar-d)"/>
+            <text x="130.5" y="52" text-anchor="middle" font-family="Cambria Math, Georgia, serif" font-style="italic" font-size="9" fill="var(--c1, #1e4e79)">β</text>
+
+            <!-- Labels -->
+            <text x="29" y="82" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)" font-family="Lexend, Microsoft YaHei, sans-serif">工具变量</text>
+            <text x="96" y="82" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)" font-family="Lexend, Microsoft YaHei, sans-serif">内生变量</text>
+            <text x="163" y="82" text-anchor="middle" font-size="7" fill="var(--ink-muted, #64748b)" font-family="Lexend, Microsoft YaHei, sans-serif">结果变量</text>
+
+            <!-- Control W -->
+            <rect x="116" y="92" width="46" height="18" rx="3" fill="var(--c1-soft, #f0f5fa)" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            <text x="139" y="104" text-anchor="middle" font-family="Cambria Math, Georgia, serif" font-style="italic" font-size="9" fill="var(--c1, #1e4e79)">W</text>
+            <text x="60" y="105" text-anchor="middle" font-size="7" fill="var(--c1, #94a3b8)" font-family="Lexend, Microsoft YaHei, sans-serif">控制变量集</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="panel" data-edit="card">
+        <div class="panel-title"><span class="dot"></span>工具变量条件</div>
+        <div class="list">
+          <div><b>① 相关性：</b><span class="mono">Cov(Z, X) ≠ 0</span>，第一阶段显著</div>
+          <div><b>② 外生性：</b><span class="mono">Cov(Z, ε) = 0</span>，与结构误差无关</div>
+          <div><b>③ 排他性：</b><span class="mono">Z</span> 仅通过 <span class="mono">X</span> 影响 <span class="mono">Y</span></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ---------- ARROW COLUMN ---------- -->
+    <div class="arrow-col" data-edit="illustration">
+      <svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+        <path d="M3,7 L11,7 L11,4 L14,8 L11,12 L11,9 L3,9 Z" fill="var(--c1, #1e4e79)"/>
+      </svg>
+      <span class="lbl">映射</span>
+      <svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+        <path d="M13,7 L5,7 L5,4 L2,8 L5,12 L5,9 L13,9 Z" fill="var(--c2, #0f766e)" opacity="0.85"/>
+      </svg>
+    </div>
+
+    <!-- ---------- RIGHT: 2SLS 流程 ---------- -->
+    <div class="right">
+
+      <div class="stage secondary" data-edit="card">
+        <div class="stage-head c2">
+          <span class="num">1</span>
+          <span>第一阶段：工具变量对内生变量的投影</span>
+          <span class="meta" data-edit="badge">First Stage</span>
+        </div>
+        <div class="formula" data-edit="formula">
+          <i>X</i><sub>it</sub> <span class="up">=</span> <i>π</i><sub>0</sub> <span class="up">+</span> <i>π</i><sub>1</sub> <i>Z</i><sub>it</sub> <span class="up">+</span> <i>γ′W</i><sub>it</sub> <span class="up">+</span> <i>v</i><sub>it</sub> <span class="help"></span>
+        </div>
+        <div class="note">回归得到拟合值 <i>X̂</i><sub>it</sub>，用于替换原内生变量；控制 <i>W</i><sub>it</sub> 包括企业特征与行业固定效应。</div>
+      </div>
+
+      <div class="stage primary" data-edit="card">
+        <div class="stage-head">
+          <span class="num">2</span>
+          <span>第二阶段：以拟合值估计结构参数</span>
+          <span class="meta" data-edit="badge">2SLS</span>
+        </div>
+        <div class="formula" data-edit="formula">
+          <i>Y</i><sub>it</sub> <span class="up">=</span> <i>β</i><sub>0</sub> <span class="up">+</span> <i>β</i><sub>1</sub> <i>X̂</i><sub>it</sub> <span class="up">+</span> <i>δ′W</i><sub>it</sub> <span class="up">+</span> <i>ε</i><sub>it</sub>
+        </div>
+        <div class="note"><b>β</b><sub>1</sub> 即碳交易机制对绿色工艺升级的因果效应估计量 <i>β</i><sub>1</sub><sup>2SLS</sup>。</div>
+
+        <div class="mini" data-edit="illustration">
+          <div class="box">
+            <span class="k">第一阶段 F 统计量</span>
+            <svg viewBox="0 0 100 30" xmlns="http://www.w3.org/2000/svg">
+              <line x1="6" y1="22" x2="94" y2="22" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+              <line x1="6" y1="8" x2="94" y2="8" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8" stroke-dasharray="2,2"/>
+              <rect x="16" y="12" width="12" height="10" fill="var(--c2, #0f766e)" opacity="0.75"/>
+              <rect x="38" y="6" width="12" height="16" fill="var(--c2, #0f766e)" opacity="0.75"/>
+              <rect x="60" y="10" width="12" height="12" fill="var(--c2, #0f766e)" opacity="0.75"/>
+              <line x1="6" y1="8" x2="94" y2="8" stroke="var(--c3, #b45309)" stroke-width="1" stroke-dasharray="3,2"/>
+              <text x="82" y="7" text-anchor="end" font-size="6.5" fill="var(--c3, #b45309)" font-family="Lexend, Microsoft YaHei, sans-serif">10 阈值</text>
+            </svg>
+          </div>
+          <div class="box">
+            <span class="k">Hansen J 检验</span>
+            <svg viewBox="0 0 100 30" xmlns="http://www.w3.org/2000/svg">
+              <path d="M6,24 C16,24 18,10 28,10 C38,10 40,24 50,24 C60,24 62,14 72,14 C82,14 84,24 94,24" fill="none" stroke="var(--c4, #7e22ce)" stroke-width="1.2"/>
+              <line x1="6" y1="20" x2="94" y2="20" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+              <text x="50" y="29" text-anchor="middle" font-size="6.5" fill="var(--ink-muted, #64748b)" font-family="Lexend, Microsoft YaHei, sans-serif">过度识别约束</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage tertiary" data-edit="card">
+        <div class="stage-head c3">
+          <span class="num">3</span>
+          <span>诊断与稳健性</span>
+          <span class="meta" data-edit="badge">Diagnostics</span>
+        </div>
+        <div class="note">
+          <b>弱工具变量：</b>KP <i>F</i> 统计量 &gt; 10；<b>内生性：</b>DWH 检验拒绝外生原假设；<b>过度识别：</b>Hansen <i>J</i> 检验不拒绝原假设。
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============ FOOTER ============ -->
+  <div class="foot">
+    <span class="chip" data-edit="badge">结构方程</span>
+    <span class="eq" data-edit="formula">Y<sub>it</sub> = β<sub>1</sub>·X<sub>it</sub> + δ′W<sub>it</sub> + μ<sub>i</sub> + λ<sub>t</sub> + ε<sub>it</sub></span>
+    <span class="sp"></span>
+    <span data-edit="note">注：下标 i 为企业，t 为年份；估计采用企业层面聚类标准误。</span>
+  </div>
+
+</div>
+</body>
+</html>

@@ -489,6 +489,60 @@ def read_pdf_figure_metadata(pdf_path) -> dict[str, object]:
     return parsed if isinstance(parsed, dict) else {}
 
 
+def text_curve_occlusion(fig, *, min_hits=8):
+    """Detect opaque/bordered in-axes text callout boxes cutting across plotted data curves."""
+    issues = []
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    for ax in fig.axes:
+        visible_lines = []
+        for line in ax.lines:
+            if not line.get_visible():
+                continue
+            xy = line.get_xydata()
+            if xy is None or len(xy) < 2:
+                continue
+            arr = np.asarray(xy, dtype=float)
+            arr = arr[np.isfinite(arr).all(axis=1)]
+            if len(arr) < 2:
+                continue
+            disp = _densify(ax.transData.transform(arr), step_px=5.0)
+            visible_lines.append((disp, str(line.get_label() or "曲线")))
+        if not visible_lines:
+            continue
+        for txt in getattr(ax, "texts", []) or []:
+            if not txt.get_visible() or not str(txt.get_text() or "").strip():
+                continue
+            patch = txt.get_bbox_patch()
+            if patch is None or not patch.get_visible():
+                continue
+            alpha = patch.get_alpha()
+            if alpha is not None and float(alpha) < 0.45:
+                continue
+            try:
+                tbox = patch.get_window_extent(renderer)
+            except Exception:
+                continue
+            if tbox.width <= 4 or tbox.height <= 4:
+                continue
+            label_snip = " ".join(str(txt.get_text()).split())[:22]
+            for disp, line_lbl in visible_lines:
+                inside = (
+                    (disp[:, 0] >= tbox.x0)
+                    & (disp[:, 0] <= tbox.x1)
+                    & (disp[:, 1] >= tbox.y0)
+                    & (disp[:, 1] <= tbox.y1)
+                )
+                hits = int(inside.sum())
+                if hits >= min_hits:
+                    issues.append(
+                        f"不透明标注框『{label_snip}』压断曲线『{line_lbl}』（{hits} 点）"
+                        " —— 移至空白区或去掉白底边框"
+                    )
+                    break
+    return issues
+
+
 def audit_figure_canvas(fig) -> list[str]:
     """Run live-canvas occlusion checks on a Matplotlib figure before saving/closing."""
     issues: list[str] = []
@@ -496,6 +550,7 @@ def audit_figure_canvas(fig) -> list[str]:
         issues.extend(legend_data_overlap(fig))
         issues.extend(legend_patch_overlap(fig))
         issues.extend(legend_scatter_overlap(fig))
+        issues.extend(text_curve_occlusion(fig))
         text_errors, _ = texts_overlap(fig)
         issues.extend(text_errors)
     except Exception:

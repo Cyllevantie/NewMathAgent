@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>基于遗传算法的符号回归逻辑</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1148px;
+    height: 496px;
+    display: grid;
+    /* 列边界：0 10 167 186 343 372 378 648 649 794 806 830 850 925 992 1006 1072 1131 1136 1148 */
+    grid-template-columns: 10px 157px 19px 157px 29px 6px 270px 1px 145px 12px 24px 20px 75px 67px 14px 66px 59px 5px 12px;
+    /* 行边界：0 11 18 63 79 95 140 166 212 237 282 346 484 496 */
+    grid-template-rows: 11px 7px 45px 16px 16px 45px 26px 46px 25px 45px 64px 138px 12px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: Arial, Helvetica, sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .box {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--c1-tint, #dbeafe);
+    border: 1.5px solid var(--c1, #1e4e79);
+    border-radius: 5px;
+  }
+  .box .math {
+    position: relative;
+    z-index: 1;
+    display: block;
+    color: var(--c1-ink, #122d47);
+    white-space: nowrap;
+    line-height: 1;
+  }
+  .box .hl {
+    position: absolute;
+    z-index: 0;
+    background: var(--c2-tint, #dcdcdc);
+    border-radius: 3px;
+  }
+  /* 主框落位 */
+  .box-tl  { grid-area: 2 / 4 / 5 / 5; }
+  .box-bl  { grid-area: 12 / 2 / 13 / 3; }
+  .box-r1a { grid-area: 3 / 9 / 4 / 11; }
+  .box-r1b { grid-area: 3 / 13 / 4 / 14; }
+  .box-r2a { grid-area: 6 / 9 / 7 / 11; }
+  .box-r2b { grid-area: 6 / 13 / 7 / 15; }
+  .box-r3  { grid-area: 8 / 9 / 9 / 10; }
+  .box-r4  { grid-area: 10 / 9 / 11 / 12; }
+
+  
+  .box-tl .m-sup { font-size: 19.5px; transform: translate(0px, -1px); line-height: 16px; }
+  .box-tl .m-line { font-size: 18.5px; margin-top: 0px; transform: translate(0px, -3px); }
+  .box-bl .m-sup { font-size: 20.5px; transform: translate(7.5px, 4px); line-height: 18px; }
+  .box-bl .m-line { font-size: 19.9px; margin-top: 2px; transform: translate(-4px, -3px); }
+  .box-bl .m-xy { font-size: 20.2px; margin-top: 2px; transform: translate(4.5px, -1px); }
+  .box-bl .m-dots { font-size: 15.5px; margin-top: 4px; transform: translate(2px, -7px); }
+  .box-r1a .m { font-size: 19.7px; transform: translate(0px, 0.5px); }
+  .box-r1b .m { font-size: 19.3px; transform: translate(0.5px, -1.5px); }
+  .box-r2a .m { font-size: 19.6px; transform: translate(-1.5px, -0.5px); }
+  .box-r2b .m { font-size: 19.6px; transform: translate(1.5px, 1.5px); }
+  .box-r3 .m { font-size: 19.9px; transform: translate(0.5px, 2.5px); }
+  .box-r4 .m { font-size: 20.2px; transform: translate(0, 1.5px); }
+
+  
+  .lbl {
+    align-self: start;
+    justify-self: start;
+    white-space: nowrap;
+    line-height: 1;
+    font-family: Arial, Helvetica, sans-serif;
+    font-weight: 400;
+    color: var(--ink-primary, #1e293b);
+    font-size: 30px;
+  }
+  .lbl .slot { display: inline; }
+  .l-select  { grid-area: 1 / 5 / 4 / 8; transform: translate(2px, 9.6px); }
+  .l-mutation{ grid-area: 3 / 7 / 5 / 8; transform: translate(83.5px, 31.6px); }
+  .l-or1     { grid-area: 4 / 7 / 6 / 8; transform: translate(125.5px, 15.6px); }
+  .l-top2    { grid-area: 6 / 6 / 8 / 8; transform: translate(1px, 31px); font-size: 15.5px; }
+  .l-cross   { grid-area: 6 / 7 / 8 / 8; transform: translate(54.4px, 29.4px); font-size: 29px; letter-spacing: 2.9px; }
+  .l-or2     { grid-area: 7 / 7 / 9 / 8; transform: translate(125.5px, 13.6px); }
+  .l-simpl   { grid-area: 8 / 7 / 9 / 8; transform: translate(52px, 36.5px); font-size: 30.8px; }
+  .l-or3     { grid-area: 9 / 7 / 10 / 8; transform: translate(125.5px, 16.6px); }
+  .l-opt     { grid-area: 10 / 7 / 11 / 8; transform: translate(83px, 32.6px); }
+  .l-const   { grid-area: 11 / 7 / 12 / 8; transform: translate(74.5px, 23.6px); }
+  .l-rand    { grid-area: 9 / 2 / 12 / 5; transform: translate(104px, 10.6px); }
+  .l-subs    { grid-area: 10 / 2 / 12 / 5; transform: translate(97px, 21px); }
+  .l-repl    { grid-area: 12 / 4 / 13 / 5; transform: translate(34px, 58.5px); font-size: 29px; }
+  .l-oldest  { grid-area: 12 / 4 / 13 / 5; transform: translate(44px, 94.6px); }
+  .l-orr1    { grid-area: 3 / 11 / 4 / 13; transform: translate(9.5px, 7.6px); }
+  .l-ordots1 { grid-area: 3 / 14 / 4 / 16; transform: translate(9px, 7.6px); }
+  .l-orr2    { grid-area: 6 / 11 / 7 / 13; transform: translate(9.5px, 6.6px); }
+  .l-ordots2 { grid-area: 6 / 15 / 7 / 17; transform: translate(13px, 6.6px); }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1148px; height: 496px; pointer-events: none; }
+
+  /* Live palette slot bindings */
+  .fig .box, .fig .b, .fig .node, .fig .card, .fig .step { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+  .fig .box:nth-of-type(3n+2), .fig .b:nth-of-type(3n+2), .fig .c2, .fig .attn, .fig .hl { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+  .fig .box:nth-of-type(3n+3), .fig .b:nth-of-type(3n+3), .fig .c3 { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+  .fig .c4 { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); color: var(--c4-ink, #4c1d95); }
+  .fig svg rect[stroke]:not([fill="none"]) { stroke: var(--c1, #1e4e79); }
+  .fig svg path[stroke="#000"], .fig svg path[stroke="#000000"], .fig svg line[stroke="#000"], .fig svg line[stroke="#000000"] { stroke: var(--c1, #1e4e79); }
+  .fig svg polygon[fill="#000"], .fig svg polygon[fill="#000000"] { fill: var(--c1, #1e4e79); }
+
+  /* semantic palette bindings */
+  .fig .box-tl { background: var(--c1-tint, #dbeafe); border-color: var(--c1, #1e4e79); }
+.fig .box-tl .math { color: var(--c1-ink, #122d47); }
+.fig .box-bl { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); }
+.fig .box-bl .math { color: var(--c2-ink, #0a4f4a); }
+.fig .box-r1a, .fig .box-r1b { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); }
+.fig .box-r1a .math, .fig .box-r1b .math { color: var(--c3-ink, #7c3a06); }
+.fig .box-r2a, .fig .box-r2b { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); }
+.fig .box-r2a .math, .fig .box-r2b .math { color: var(--c4-ink, #4c1d95); }
+.fig .box-r3 { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); }
+.fig .box-r3 .math { color: var(--c3-ink, #7c3a06); }
+.fig .box-r4 { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); }
+.fig .box-r4 .math { color: var(--c4-ink, #4c1d95); }
+.fig .box .hl { background: var(--c2-tint, #d3eeea); }
+.fig .l-select, .fig .l-mutation, .fig .l-or1, .fig .l-top2, .fig .l-cross, .fig .l-or2, .fig .l-simpl, .fig .l-or3, .fig .l-opt, .fig .l-const { color: var(--c1-ink, #122d47); }
+.fig .l-rand, .fig .l-subs, .fig .l-repl, .fig .l-oldest { color: var(--c2-ink, #0a4f4a); }
+.fig .l-orr1, .fig .l-ordots1, .fig .l-orr2, .fig .l-ordots2 { color: var(--c3-ink, #7c3a06); }
+.fig svg g[stroke="#666666"] { stroke: var(--c1, #1e4e79); }
+.fig svg g[fill="#666666"] { fill: var(--c1, #1e4e79); }
+.fig svg path[stroke="#666666"] { stroke: var(--c1, #1e4e79); }
+.fig svg polygon[fill="#666666"] { fill: var(--c1, #1e4e79); }
+.fig svg g[stroke="#8c8c8c"] { stroke: var(--c2, #0f766e); }
+.fig svg polygon[fill="#8c8c8c"] { fill: var(--c2, #0f766e); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00213" data-source-fig="fig_00213" data-width="1148" data-height="496" data-category="flowchart">
+  <!-- 左上：当前最优个体 -->
+  <div class="box box-tl" data-slot="s01" data-edit="card">
+    <span class="math m-sup">\(x^{x}\)</span>
+    <span class="math m-line">\(1.15y + 0.86\)</span>
+  </div>
+  <!-- 左下：候选种群 -->
+  <div class="box box-bl" data-slot="s02" data-edit="card">
+    <span class="math m-sup">\(x^{x}\)</span>
+    <span class="math m-line">\(1.15y + 0.86\)</span>
+    <span class="math m-xy">\(xy^{3}\)</span>
+    <span class="math m-dots">\(\ldots\)</span>
+  </div>
+  <!-- 右向四路输出框 -->
+  <div class="box box-r1a" data-slot="s03" data-edit="card">
+    <i class="hl" style="left: 64px; top: 8px; width: 10px; height: 28px;"></i>
+    <span class="math m">\(1.15y^{2} + 0.86\)</span>
+  </div>
+  <div class="box box-r1b" data-slot="s04" data-edit="card">
+    <i class="hl" style="left: 64px; top: 7px; width: 10px; height: 28px;"></i>
+    <span class="math m">\(1.15y\)</span>
+  </div>
+  <div class="box box-r2a" data-slot="s05" data-edit="card">
+    <i class="hl" style="left: 49px; top: 8px; width: 26px; height: 24px;"></i>
+    <span class="math m">\(1.15x^{x} + 0.86\)</span>
+  </div>
+  <div class="box box-r2b" data-slot="s06" data-edit="card">
+    <i class="hl" style="left: 122px; top: 8px; width: 12px; height: 24px;"></i>
+    <span class="math m">\(1.15 + 0.86^{x}\)</span>
+  </div>
+  <div class="box box-r3" data-slot="s07" data-edit="card">
+    <span class="math m">\(1.15y + 0.86\)</span>
+  </div>
+  <div class="box box-r4" data-slot="s08" data-edit="card">
+    <i class="hl" style="left: 6px; top: 10px; width: 69px; height: 27px;"></i>
+    <i class="hl" style="left: 116px; top: 10px; width: 58px; height: 27px;"></i>
+    <span class="math m">\(1.1395y + 0.721\)</span>
+  </div>
+
+  <!-- 中部流程标签 -->
+  <div class="lbl l-select" data-slot="s09"><span class="slot" spellcheck="false">Select Fittest</span></div>
+  <div class="lbl l-mutation" data-slot="s10"><span class="slot" spellcheck="false">Mutation</span></div>
+  <div class="lbl l-or1" data-slot="s11"><span class="slot" spellcheck="false">or</span></div>
+  <div class="lbl l-top2" data-slot="s12"><span class="slot" spellcheck="false">(top two)</span></div>
+  <div class="lbl l-cross" data-slot="s13"><span class="slot" spellcheck="false">Crossover</span></div>
+  <div class="lbl l-or2" data-slot="s14"><span class="slot" spellcheck="false">or</span></div>
+  <div class="lbl l-simpl" data-slot="s15"><span class="slot" spellcheck="false">Simplification</span></div>
+  <div class="lbl l-or3" data-slot="s16"><span class="slot" spellcheck="false">or</span></div>
+  <div class="lbl l-opt" data-slot="s17"><span class="slot" spellcheck="false">Optimize</span></div>
+  <div class="lbl l-const" data-slot="s18"><span class="slot" spellcheck="false">Constants</span></div>
+  <!-- 左侧回路标签 -->
+  <div class="lbl l-rand" data-slot="s19"><span class="slot" spellcheck="false">Randomly</span></div>
+  <div class="lbl l-subs" data-slot="s20"><span class="slot" spellcheck="false">Subsample</span></div>
+  <div class="lbl l-repl" data-slot="s21"><span class="slot" spellcheck="false">Replace</span></div>
+  <div class="lbl l-oldest" data-slot="s22"><span class="slot" spellcheck="false">Oldest</span></div>
+  <!-- 输出行之间的 or / or ... -->
+  <div class="lbl l-orr1" data-slot="s23"><span class="slot" spellcheck="false">or</span></div>
+  <div class="lbl l-ordots1" data-slot="s24"><span class="slot" spellcheck="false">or ...</span></div>
+  <div class="lbl l-orr2" data-slot="s25"><span class="slot" spellcheck="false">or</span></div>
+  <div class="lbl l-ordots2" data-slot="s26"><span class="slot" spellcheck="false">or ...</span></div>
+
+  <!-- 全画布 SVG 线层：原图像素坐标 -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1148 496" xmlns="http://www.w3.org/2000/svg">
+    <!-- 左侧分支主干与四支箭头（深灰 #666） -->
+    <g fill="none" stroke="var(--c1, #1e4e79)" stroke-width="5" stroke-linecap="butt" stroke-linejoin="round">
+      <path d="M343 44.2 H619"/>
+      <path d="M354 44.2 C 365 44.2 375 48.5 375 59 V 244 C 375 254 380 262 392 262 H619"/>
+      <path d="M375 117 H619"/>
+      <path d="M375 190 H619"/>
+    </g>
+    <g fill="var(--c1, #1e4e79)" stroke="none">
+      <polygon points="650,44.2 619,31.2 619,57.2"/>
+      <polygon points="650,117 619,104 619,130"/>
+      <polygon points="650,190 619,177 619,203"/>
+      <polygon points="650,262 619,249 619,275"/>
+    </g>
+    <!-- 左弧线：Randomly Subsample -->
+    <path d="M 88,346 C 87.8,343.3 86.8,335.3 86.5,330 C 86.2,324.7 86.0,319.0 86,314 C 86.0,309.0 86.2,304.3 86.5,300 C 86.8,295.7 87.3,292.0 88,288 C 88.7,284.0 89.7,280.0 90.5,276 C 91.3,272.0 92.1,268.0 93,264 C 93.9,260.0 95.0,256.0 96,252 C 97.0,248.0 98.0,244.0 99,240 C 100.0,236.0 101.0,232.0 102,228 C 103.0,224.0 103.7,220.0 105,216 C 106.3,212.0 108.4,208.0 110,204 C 111.6,200.0 112.8,196.0 114.5,192 C 116.2,188.0 118.1,184.0 120,180 C 121.9,176.0 123.9,172.0 126,168 C 128.1,164.0 130.2,160.0 132.5,156 C 134.8,152.0 137.4,148.0 140,144 C 142.6,140.0 145.1,136.0 148,132 C 150.9,128.0 154.3,124.0 157.5,120 C 160.7,116.0 163.9,111.8 167,108 C 170.1,104.2 174.5,98.8 176,97"
+          fill="none" stroke="var(--c1, #1e4e79)" stroke-width="4.8" stroke-linecap="round"/>
+    <polygon points="203,79.5 165,86 185,108" fill="var(--c1, #1e4e79)"/>
+
+    <!-- 右侧汇总回路（中灰 #8c8c8c） -->
+    <g fill="none" stroke="var(--c2, #0f766e)" stroke-width="5" stroke-linecap="butt" stroke-linejoin="round">
+      <path d="M1006 44.5 H1121.5 A12 12 0 0 1 1133.5 56.5 V385.5 A12 12 0 0 1 1121.5 397.5 H198"/>
+      <path d="M1072 117 H1135"/>
+      <path d="M807 190 H1135"/>
+      <path d="M842 262 H1135"/>
+    </g>
+    <polygon points="167,397.5 198,384 198,411" fill="var(--c2, #0f766e)"/>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

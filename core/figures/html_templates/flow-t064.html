@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>柔性制造车间多AGV无冲突实时派单 — 实证研究框架</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    width: 720px;
+    height: 560px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    color: var(--ink-primary, #1e293b);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif;
+  }
+
+  .zone-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    color: var(--ink-muted, #64748b);
+    text-transform: uppercase;
+  }
+
+  /* ============ ROW 1 : TITLE BANNER ============ */
+  .banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 12px;
+    background: var(--c1-soft, #f0f5fa);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-left: 4px solid var(--c1, #1e4e79);
+    border-radius: 3px;
+    flex: 0 0 auto;
+  }
+  .banner .b-title {
+    font-size: 12.8px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .banner .b-sep {
+    width: 0.9px;
+    height: 20px;
+    background: var(--wire-stroke, #475569);
+    opacity: 0.45;
+    flex: 0 0 auto;
+  }
+  .banner .b-sub {
+    font-size: 10.8px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+
+  /* ============ ROW 2 : CORE MODEL ============ */
+  .core-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+  .core-card {
+    flex: 1;
+    background: var(--canvas-bg, #ffffff);
+    border: 1.4px solid var(--c1, #1e4e79);
+    border-radius: 4px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .core-badge {
+    flex: 0 0 auto;
+    padding: 3px 7px;
+    background: var(--c1, #1e4e79);
+    color: var(--canvas-bg, #ffffff);
+    font-size: 10.2px;
+    font-weight: 600;
+    border-radius: 2px;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+  .core-body { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+  .core-name {
+    font-size: 12.2px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+  }
+  .formula {
+    font-family: 'Cambria', 'Times New Roman', Georgia, serif;
+    font-size: 12.2px;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.15px;
+    line-height: 1.35;
+  }
+  .formula i { font-style: italic; }
+  .formula sub { font-size: 8.8px; vertical-align: -2px; }
+  .formula sup { font-size: 8.8px; vertical-align: 3px; }
+  .core-note {
+    font-size: 10.2px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+
+  /* ============ ARROWS (dedicated cells) ============ */
+  .arrow-row {
+    display: flex;
+    height: 14px;
+    flex: 0 0 auto;
+    align-items: center;
+  }
+  .arrow-cell {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .arrow-cell svg { display: block; }
+
+  /* ============ ZONE DIVIDER ============ */
+  .zone-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+  .zone-divider .zd-line {
+    flex: 1;
+    height: 0;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .zone-divider .zd-tag {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: var(--ink-muted, #64748b);
+    padding: 1px 7px;
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 8px;
+    background: var(--canvas-bg, #ffffff);
+    white-space: nowrap;
+  }
+
+  /* ============ ROW 3 : THREE EVIDENCE COLUMNS ============ */
+  .tri-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .col-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding-bottom: 3px;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    flex: 0 0 auto;
+  }
+  .col-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+  }
+  .col-title {
+    font-size: 11.6px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .col-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 0 0 auto;
+  }
+  .card.tinted-c1 { background: var(--c1-soft, #f0f5fa); border-color: var(--c1-tint, #dbe8f4); }
+  .card.tinted-c2 { background: var(--c2-soft, #fdf3ea); border-color: var(--c2-tint, #f8ddc4); }
+  .card.tinted-c3 { background: var(--c3-soft, #eef7f2); border-color: var(--c3-tint, #cfe9dc); }
+  .card.tinted-c4 { background: var(--c4-soft, #f4f1fa); border-color: var(--c4-tint, #ded5f0); }
+
+  .card-t {
+    font-size: 11.2px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.3;
+  }
+  .card-d {
+    font-size: 10.2px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.32;
+  }
+  .card-d .mn {
+    font-family: 'Cambria', 'Times New Roman', Georgia, serif;
+    font-style: italic;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  .mini-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .svg-slot {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ============ ROW 4 : HETEROGENEITY ============ */
+  .hetero {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--c4-soft, #f4f1fa);
+    border: 0.9px solid var(--c4-tint, #ded5f0);
+    border-radius: 3px;
+    padding: 6px 8px;
+    flex: 0 0 auto;
+  }
+  .hetero-label {
+    flex: 0 0 auto;
+    font-size: 10.4px;
+    font-weight: 600;
+    color: var(--c4-ink, #3b2a5c);
+    writing-mode: horizontal-tb;
+    padding-right: 8px;
+    border-right: 0.9px solid var(--c4-tint, #ded5f0);
+    line-height: 1.25;
+    max-width: 68px;
+  }
+  .hetero-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .h-item {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 2px;
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .h-item .h-k {
+    font-size: 10.2px;
+    font-weight: 600;
+    color: var(--c4-ink, #3b2a5c);
+    line-height: 1.25;
+  }
+  .h-item .h-v {
+    font-size: 9.4px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.28;
+  }
+
+  /* ============ ROW 5 : FOOTER LOOP ============ */
+  .footer-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 24px;
+    flex: 0 0 auto;
+  }
+  .footer-line {
+    flex: 1;
+    height: 0;
+    border-top: 0.9px dashed var(--wire-stroke, #475569);
+    opacity: 0.5;
+  }
+  .footer-chip {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-tint, #dbe8f4);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-radius: 9px;
+    padding: 2px 10px;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<div class="fig">
+
+  <!-- ========== ROW 1 : TITLE BANNER ========== -->
+  <div class="banner" data-edit="badge">
+    <div class="b-title">柔性制造车间多 AGV 无冲突实时派单</div>
+    <div class="b-sep"></div>
+    <div class="b-sub">实证研究框架 · 基准回归 — 稳健性 — 内生性 — 机制 — 异质性</div>
+  </div>
+
+  <!-- ========== ROW 2 : CORE MODEL ========== -->
+  <div class="core-row">
+    <div class="core-card" data-edit="card">
+      <div class="core-badge" data-edit="badge">基准设定</div>
+      <div class="core-body">
+        <div class="core-name">冲突消解约束下的双向固定效应派单回归</div>
+        <div class="formula" data-edit="formula">
+          <i>S</i><sub>ijt</sub> = <i>&beta;</i><sub>1</sub><i>D</i><sub>jt</sub> + <i>&beta;</i><sub>2</sub><i>C</i><sub>jt</sub> + <i>&gamma;X</i><sub>it</sub> + <i>&mu;</i><sub>i</sub> + <i>&lambda;</i><sub>t</sub> + <i>&epsilon;</i><sub>ijt</sub>
+        </div>
+        <div class="core-note">
+          被解释变量 <i>S</i><sub>ijt</sub>：派单响应时延（s）；核心解释变量 <i>D</i><sub>jt</sub> 为无冲突实时调度强度，<i>C</i><sub>jt</sub> 为路网冲突频次
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== ARROW ROW ========== -->
+  <div class="arrow-row">
+    <div class="arrow-cell">
+      <svg viewBox="0 0 24 24" width="20" height="20" data-edit="illustration">
+        <line x1="12" y1="2" x2="12" y2="18" stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
+        <polygon points="8,16 16,16 12,22" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ========== ZONE DIVIDER ========== -->
+  <div class="zone-divider">
+    <div class="zd-line"></div>
+    <div class="zd-tag" data-edit="badge">四重证据链</div>
+    <div class="zd-line"></div>
+  </div>
+
+  <!-- ========== ROW 3 : THREE EVIDENCE COLUMNS ========== -->
+  <div class="tri-row">
+
+    <!-- ===== COL 1 : ROBUSTNESS ===== -->
+    <div class="col">
+      <div class="col-head">
+        <span class="col-dot" style="background: var(--c1, #1e4e79);"></span>
+        <span class="col-title" data-edit="card">稳健性检验</span>
+      </div>
+      <div class="col-body">
+
+        <div class="card tinted-c1" data-edit="card">
+          <div class="card-t">替换时延度量</div>
+          <div class="card-d">改用 <span class="mn">P</span><sub>99</sub> 分位响应时延与在途等待时长</div>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-t">缩尾与截断</div>
+          <div class="card-d">调度日志 0.5% / 99.5% 双侧缩尾后重估</div>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-t">子时段样本</div>
+          <div class="card-d">剔除非高峰与检修窗口，仅保留高峰时段</div>
+        </div>
+
+        <div class="card" style="flex: 1 1 auto; padding: 4px 6px 5px;" data-edit="card">
+          <div class="svg-slot">
+            <svg class="mini-svg" viewBox="0 0 180 44" preserveAspectRatio="xMidYMid meet" data-edit="illustration">
+              <!-- Axes -->
+              <line x1="14" y1="6" x2="14" y2="38" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+              <line x1="14" y1="38" x2="172" y2="38" stroke="var(--grid-line, #e2e8f0)" stroke-width="1"/>
+              <!-- Zero ref -->
+              <line x1="14" y1="24" x2="172" y2="24" stroke="var(--wire-stroke, #475569)" stroke-width="0.7" stroke-dasharray="2 2" opacity="0.55"/>
+              <!-- coefficient dots with CIs -->
+              <g stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="var(--c1, #1e4e79)">
+                <line x1="34" y1="14" x2="34" y2="31"/><circle cx="34" cy="22" r="2.2"/>
+                <line x1="64" y1="12" x2="64" y2="30"/><circle cx="64" cy="20" r="2.2"/>
+                <line x1="94" y1="16" x2="94" y2="33"/><circle cx="94" cy="24" r="2.2"/>
+                <line x1="124" y1="13" x2="124" y2="29"/><circle cx="124" cy="21" r="2.2"/>
+                <line x1="154" y1="17" x2="154" y2="32"/><circle cx="154" cy="25" r="2.2"/>
+              </g>
+              <!-- labels -->
+              <text x="34" y="42" text-anchor="middle" font-size="6" fill="var(--ink-muted, #64748b)">M1</text>
+              <text x="64" y="42" text-anchor="middle" font-size="6" fill="var(--ink-muted, #64748b)">M2</text>
+              <text x="94" y="42" text-anchor="middle" font-size="6" fill="var(--ink-muted, #64748b)">M3</text>
+              <text x="124" y="42" text-anchor="middle" font-size="6" fill="var(--ink-muted, #64748b)">M4</text>
+              <text x="154" y="42" text-anchor="middle" font-size="6" fill="var(--ink-muted, #64748b)">M5</text>
+            </svg>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ===== COL 2 : ENDOGENEITY ===== -->
+    <div class="col">
+      <div class="col-head">
+        <span class="col-dot" style="background: var(--c2, #c2703a);"></span>
+        <span class="col-title" data-edit="card">内生性处理</span>
+      </div>
+      <div class="col-body">
+
+        <div class="card tinted-c2" data-edit="card">
+          <div class="card-t">工具变量 2SLS</div>
+          <div class="card-d">以外围路网几何复杂度为 <span class="mn">IV</span>，一阶段 <span class="mn">F</span> &gt; 42</div>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-t">滞后一期解释变量</div>
+          <div class="card-d">以 <span class="mn">D</span><sub>jt−1</sub> 替代当期，缓解反向因果</div>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-t">束状 PSM 匹配</div>
+          <div class="card-d">近邻 1:2 卡尺匹配，平衡性检验通过</div>
+        </div>
+
+        <div class="card" style="flex: 1 1 auto; padding: 4px 6px 5px;" data-edit="card">
+          <div class="svg-slot">
+            <svg class="mini-svg" viewBox="0 0 180 44" preserveAspectRatio="xMidYMid meet" data-edit="illustration">
+              <!-- two overlapping density curves before/after -->
+              <path d="M10,38 Q40,38 52,20 Q62,6 78,14 Q94,24 110,34 Q126,38 150,38" fill="none" stroke="var(--c2, #c2703a)" stroke-width="1.2"/>
+              <path d="M30,38 Q60,40 74,28 Q86,16 100,22 Q118,30 140,38 L170,38" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-dasharray="3 2"/>
+              <line x1="10" y1="38" x2="170" y2="38" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+              <circle cx="72" cy="14" r="1.8" fill="var(--c2, #c2703a)"/>
+              <circle cx="102" cy="24" r="1.8" fill="var(--c1, #1e4e79)"/>
+              <text x="150" y="12" font-size="6" fill="var(--c2, #c2703a)">未匹配</text>
+              <text x="150" y="21" font-size="6" fill="var(--c1, #1e4e79)">已匹配</text>
+            </svg>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ===== COL 3 : MECHANISM ===== -->
+    <div class="col">
+      <div class="col-head">
+        <span class="col-dot" style="background: var(--c3, #2f7a5c);"></span>
+        <span class="col-title" data-edit="card">机制检验</span>
+      </div>
+      <div class="col-body">
+
+        <div class="card" style="flex: 0 0 auto; padding: 4px 6px 5px;" data-edit="illustration">
+          <div class="svg-slot">
+            <svg class="mini-svg" viewBox="0 0 180 38" preserveAspectRatio="xMidYMid meet" data-edit="illustration">
+              <!-- D -> M -> S mediation path -->
+              <rect x="8" y="11" width="34" height="16" rx="2" fill="var(--c3-soft, #eef7f2)" stroke="var(--c3, #2f7a5c)" stroke-width="1"/>
+              <text x="25" y="22" text-anchor="middle" font-family="Cambria, serif" font-style="italic" font-size="9" fill="var(--c3-ink, #1c4033)">D</text>
+              <line x1="42" y1="19" x2="68" y2="19" stroke="var(--c3, #2f7a5c)" stroke-width="1.1"/>
+              <polygon points="67,16 67,22 73,19" fill="var(--c3, #2f7a5c)"/>
+              <rect x="73" y="11" width="34" height="16" rx="2" fill="var(--c3-soft, #eef7f2)" stroke="var(--c3, #2f7a5c)" stroke-width="1"/>
+              <text x="90" y="22" text-anchor="middle" font-family="Cambria, serif" font-style="italic" font-size="9" fill="var(--c3-ink, #1c4033)">M</text>
+              <line x1="107" y1="19" x2="133" y2="19" stroke="var(--c3, #2f7a5c)" stroke-width="1.1"/>
+              <polygon points="132,16 132,22 138,19" fill="var(--c3, #2f7a5c)"/>
+              <rect x="138" y="11" width="34" height="16" rx="2" fill="var(--c3-soft, #eef7f2)" stroke="var(--c3, #2f7a5c)" stroke-width="1"/>
+              <text x="155" y="22" text-anchor="middle" font-family="Cambria, serif" font-style="italic" font-size="9" fill="var(--c3-ink, #1c4033)">S</text>
+              <!-- direct path dashed -->
+              <path d="M25,27 Q90,36 155,27" fill="none" stroke="var(--c3, #2f7a5c)" stroke-width="0.9" stroke-dasharray="2.5 2" opacity="0.7"/>
+              <text x="90" y="35" text-anchor="middle" font-size="6" fill="var(--ink-muted, #64748b)">直接效应</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="card tinted-c3" data-edit="card">
+          <div class="card-t">渠道一：路径阻塞缓解</div>
+          <div class="card-d">关键路段占用率 <span class="mn">U</span><sub>jt</sub> 下降，冲突等待缩短</div>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-t">渠道二：任务重排效率</div>
+          <div class="card-d">派单队列积压量 <span class="mn">Q</span><sub>jt</sub> 与重排次数同步下降</div>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-t">中介效应量</div>
+          <div class="card-d">Sobel 占比约 31.4%，Bootstrap 95% CI 不含 0</div>
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- /tri-row -->
+
+  <!-- ========== ZONE DIVIDER ========== -->
+  <div class="zone-divider">
+    <div class="zd-line"></div>
+    <div class="zd-tag" data-edit="badge">异质性分组</div>
+    <div class="zd-line"></div>
+  </div>
+
+  <!-- ========== ROW 4 : HETEROGENEITY ========== -->
+  <div class="hetero">
+    <div class="hetero-label" data-edit="card">异质性<br>分析</div>
+    <div class="hetero-grid">
+      <div class="h-item" data-edit="card">
+        <div class="h-k">车间布局</div>
+        <div class="h-v">环形 vs. 网格</div>
+      </div>
+      <div class="h-item" data-edit="card">
+        <div class="h-k">AGV 规模</div>
+        <div class="h-v">高密度 vs. 低密度</div>
+      </div>
+      <div class="h-item" data-edit="card">
+        <div class="h-k">任务类型</div>
+        <div class="h-v">长距离 vs. 短驳</div>
+      </div>
+      <div class="h-item" data-edit="card">
+        <div class="h-k">订单波动</div>
+        <div class="h-v">高波动 vs. 平稳</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== ROW 5 : FOOTER LOOP ========== -->
+  <div class="footer-row">
+    <div class="footer-line"></div>
+    <div class="footer-chip" data-edit="badge">证据闭环反馈 → 模型重估与参数再校准</div>
+    <div class="footer-line"></div>
+  </div>
+
+</div>
+
+</body>
+</html>

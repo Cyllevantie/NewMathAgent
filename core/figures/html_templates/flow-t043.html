@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多级韧性供应链中断恢复与应急补货 · GM(1,1) 建模与检验</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  * { box-sizing: border-box; }
+
+  .fig {
+    width: 720px;
+    height: 560px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* ============ HEADER ============ */
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 30px;
+    flex: 0 0 auto;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 4px;
+  }
+  .hdr .h-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: var(--ink-primary, #1e293b);
+  }
+  .hdr .h-title em {
+    font-style: normal;
+    color: var(--c1, #1e4e79);
+  }
+  .hdr .h-tag {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    letter-spacing: 0.2px;
+  }
+
+  /* ============ BODY GRID ============ */
+  .body {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 190px 26px 168px 22px 1fr;
+    gap: 8px;
+    min-height: 0;
+  }
+
+  /* ---- Track A : pipeline ---- */
+  .track-a {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-height: 0;
+  }
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--c1, #1e4e79);
+    border-left: 3px solid var(--c1, #1e4e79);
+    border-radius: 2px;
+    padding: 4px 7px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 40px;
+    flex: 0 0 auto;
+  }
+  .card .c-t {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    line-height: 1.25;
+  }
+  .card .c-s {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+    margin-top: 1px;
+  }
+  .card.alt {
+    border-left-color: var(--c2, #0e7c6b);
+    background: var(--c2-soft, #f0faf8);
+  }
+  .card.alt .c-t { color: var(--c2-ink, #08473d); }
+  .card.key {
+    border-left-color: var(--c3, #b4552b);
+    background: var(--c3-soft, #fdf4ee);
+  }
+  .card.key .c-t { color: var(--c3-ink, #6e321a); }
+  .card.out {
+    border-left-color: var(--c4, #6b4ea8);
+    background: var(--c4-soft, #f6f2fc);
+  }
+  .card.out .c-t { color: var(--c4-ink, #3c2a66); }
+
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    padding: 0 4px;
+    border-radius: 2px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    margin-left: 4px;
+    font-weight: 600;
+    vertical-align: 1px;
+  }
+  .badge.b2 { background: var(--c2-tint, #cdeee8); color: var(--c2-ink, #08473d); }
+  .badge.b3 { background: var(--c3-tint, #f6ddcd); color: var(--c3-ink, #6e321a); }
+  .badge.b4 { background: var(--c4-tint, #e5dcf8); color: var(--c4-ink, #3c2a66); }
+
+  /* ---- Arrow columns ---- */
+  .arrow-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+  }
+  .arrow-col svg { display: block; }
+  .a-lbl {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    text-align: center;
+    line-height: 1.15;
+  }
+  .a-lbl.ok { color: var(--c2, #0e7c6b); font-weight: 600; }
+  .a-lbl.no { color: var(--c3, #b4552b); font-weight: 600; }
+
+  /* ---- Track C : formulas + mini charts ---- */
+  .track-c {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .panel {
+    border: 0.9px dashed var(--c1, #1e4e79);
+    border-radius: 2px;
+    padding: 5px 7px;
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .panel.hd {
+    border-style: solid;
+    border-color: var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .p-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.2px;
+  }
+  .p-title.m { color: var(--ink-muted, #64748b); font-weight: 600; }
+  .formula {
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.5;
+    font-family: 'Lexend', 'Times New Roman', serif;
+  }
+  .formula i { font-family: 'Times New Roman', serif; font-style: italic; }
+  .formula sup { font-size: 0.7em; position: relative; top: -0.38em; }
+  .formula sub { font-size: 0.7em; position: relative; bottom: -0.22em; }
+  .formula .chip {
+    display: inline-block;
+    border: 0.8px solid var(--c1, #1e4e79);
+    background: var(--c1-soft, #f0f5fa);
+    padding: 0 4px;
+    border-radius: 2px;
+    font-size: 10.5px;
+    margin: 0 2px;
+  }
+
+  /* ---- Bottom row: feedback loop ---- */
+  .foot {
+    flex: 0 0 auto;
+    height: 24px;
+    display: grid;
+    grid-template-columns: 190px 26px 168px 22px 1fr;
+    gap: 8px;
+    align-items: center;
+  }
+  .fb-box {
+    grid-column: 1 / span 2;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    color: var(--c3, #b4552b);
+    font-weight: 600;
+    border-top: 0.9px dashed var(--c3, #b4552b);
+    padding-top: 3px;
+  }
+  .fb-box svg { display: block; flex: 0 0 auto; }
+  .fb-note {
+    grid-column: 3 / span 3;
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    border-top: 0.9px dashed var(--c1, #1e4e79);
+    padding-top: 3px;
+  }
+
+  .legend {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+  }
+  .sw {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 1px;
+    vertical-align: -1px;
+    margin-right: 2px;
+  }
+
+  /* semantic palette bindings */
+  .card.alt { border-color: var(--c2, #0e7c6b); }
+.card.key { border-color: var(--c3, #b4552b); }
+.card.out { border-color: var(--c4, #6b4ea8); }
+.panel { border-color: var(--c1, #1e4e79); }
+.panel.hd { border-color: var(--c1, #1e4e79); }
+.fb-box { border-top-color: var(--c3, #b4552b); }
+.fb-note { border-top-color: var(--c1, #1e4e79); }
+.hdr { border-bottom-color: var(--c1, #1e4e79); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= HEADER ================= -->
+  <div class="hdr">
+    <div class="h-title">多级韧性供应链中断恢复与应急补货 · <em>灰色预测 GM(1,1) 建模与检验</em></div>
+    <div class="h-tag">备用补货量 / 恢复时滞 序列预测</div>
+  </div>
+
+  <!-- ================= BODY ================= -->
+  <div class="body">
+
+    <!-- ------- TRACK A : STEPS ------- -->
+    <div class="track-a">
+
+      <div class="card" data-edit="card" style="flex:1 1 0;gap:0">
+        <div class="c-t">① 应急补货原始序列 <span class="badge">x⁽⁰⁾</span></div>
+        <div class="c-s">各节点中断期缺货量，<i>n</i> ≥ 4 期</div>
+      </div>
+      <div style="height:6px;flex:0 0 auto"></div>
+
+      <div class="card" data-edit="card" style="flex:1 1 0">
+        <div class="c-t">② 平移变换 <span class="badge">+ c</span></div>
+        <div class="c-s">消除极值，构造合格级比</div>
+      </div>
+      <div style="height:6px;flex:0 0 auto"></div>
+
+      <div class="card alt" data-edit="card" style="flex:1 1 0">
+        <div class="c-t">③ 级比检验 <span class="badge b2">通过</span></div>
+        <div class="c-s">σ(<i>k</i>) 落入可容覆盖区间</div>
+      </div>
+      <div style="height:6px;flex:0 0 auto"></div>
+
+      <div class="card" data-edit="card" style="flex:1 1 0">
+        <div class="c-t">④ 一次累加 AGO</div>
+        <div class="c-s">生成 <i>x</i>⁽¹⁾，弱化随机扰动</div>
+      </div>
+      <div style="height:6px;flex:0 0 auto"></div>
+
+      <div class="card" data-edit="card" style="flex:1 1 0">
+        <div class="c-t">⑤ 紧邻均值背景值</div>
+        <div class="c-s">构造序列 <i>z</i>⁽¹⁾(<i>k</i>)</div>
+      </div>
+      <div style="height:6px;flex:0 0 auto"></div>
+
+      <div class="card key" data-edit="card" style="flex:1 1 0">
+        <div class="c-t">⑥ 最小二乘估计 <span class="badge b3">核心</span></div>
+        <div class="c-s">解出 <i>a</i>（发展系数）、<i>b</i>（灰作用量）</div>
+      </div>
+      <div style="height:6px;flex:0 0 auto"></div>
+
+      <div class="card key" data-edit="card" style="flex:1 1 0">
+        <div class="c-t">⑦ 时间响应函数</div>
+        <div class="c-s">解白化方程，得拟合序列</div>
+      </div>
+      <div style="height:6px;flex:0 0 auto"></div>
+
+      <div class="card" data-edit="card" style="flex:1 1 0">
+        <div class="c-t">⑧ 累减还原 IAGO</div>
+        <div class="c-s">还原为 <i>x̂</i>⁽⁰⁾ 原量纲</div>
+      </div>
+      <div style="height:6px;flex:0 0 auto"></div>
+
+      <div class="card out" data-edit="card" style="flex:1 1 0">
+        <div class="c-t">⑨ 精度检验 <span class="badge b4">C / P</span></div>
+        <div class="c-s">后验差比、小误差概率判级</div>
+      </div>
+      <div style="height:6px;flex:0 0 auto"></div>
+
+      <div class="card out" data-edit="card" style="flex:1 1 0">
+        <div class="c-t">⑩ 恢复补货外推</div>
+        <div class="c-s">未来 3 期应急补货预测值</div>
+      </div>
+
+    </div>
+
+    <!-- ------- ARROW COLUMN 1 ------- -->
+    <div class="arrow-col">
+      <svg width="20" height="20" viewBox="0 0 20 20" data-edit="illustration">
+        <path d="M10 2 L10 16" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none"/>
+        <path d="M6 11 L10 16 L14 11" stroke="var(--c1, #1e4e79)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <!-- ------- TRACK C : FORMULAS & MINI CHARTS ------- -->
+    <div class="track-c">
+
+      <!-- P1 : 原始序列 mini curve -->
+      <div class="panel hd" data-edit="illustration">
+        <div class="p-title">原始缺货序列 <span class="p-title m">x⁽⁰⁾</span></div>
+        <svg width="150" height="42" viewBox="0 0 150 42">
+          <line x1="4" y1="36" x2="146" y2="36" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+          <line x1="4" y1="6" x2="4" y2="36" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+          <polyline points="8,26 24,20 40,25 56,15 72,19 88,12 104,22 120,9 138,16"
+                    fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2" stroke-linejoin="round"/>
+          <circle cx="8" cy="26" r="1.8" fill="var(--c1, #1e4e79)"/>
+          <circle cx="40" cy="25" r="1.8" fill="var(--c1, #1e4e79)"/>
+          <circle cx="72" cy="19" r="1.8" fill="var(--c1, #1e4e79)"/>
+          <circle cx="104" cy="22" r="1.8" fill="var(--c1, #1e4e79)"/>
+          <circle cx="138" cy="16" r="1.8" fill="var(--c1, #1e4e79)"/>
+        </svg>
+      </div>
+
+      <!-- P2 : 级比检验公式 -->
+      <div class="panel" data-edit="formula">
+        <div class="p-title">级比检验判据</div>
+        <div class="formula">
+          σ(<i>k</i>) = <i>x</i><sup>(0)</sup>(<i>k</i>−1) / <i>x</i><sup>(0)</sup>(<i>k</i>)
+        </div>
+        <div class="formula">
+          <span class="chip"><i>e</i><sup>−2/(<i>n</i>+1)</sup> ≤ σ(<i>k</i>) ≤ <i>e</i><sup>2/(<i>n</i>+1)</sup></span>
+        </div>
+      </div>
+
+      <!-- P3 : AGO -->
+      <div class="panel" data-edit="illustration">
+        <div class="p-title">一次累加生成 <span class="p-title m">x⁽¹⁾</span></div>
+        <svg width="150" height="42" viewBox="0 0 150 42">
+          <line x1="4" y1="36" x2="146" y2="36" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+          <path d="M8 33 Q 45 31 78 25 T 138 7"
+                fill="none" stroke="var(--c2, #0e7c6b)" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="8" cy="33" r="1.8" fill="var(--c2, #0e7c6b)"/>
+          <circle cx="78" cy="25" r="1.8" fill="var(--c2, #0e7c6b)"/>
+          <circle cx="138" cy="7" r="1.8" fill="var(--c2, #0e7c6b)"/>
+        </svg>
+      </div>
+
+      <!-- P4 : 背景值公式 -->
+      <div class="panel" data-edit="formula">
+        <div class="p-title">背景值序列</div>
+        <div class="formula">
+          <i>z</i><sup>(1)</sup>(<i>k</i>) = 0.5<i>x</i><sup>(1)</sup>(<i>k</i>) + 0.5<i>x</i><sup>(1)</sup>(<i>k</i>−1)
+        </div>
+      </div>
+
+      <!-- P5 : 白化方程 + LS -->
+      <div class="panel" data-edit="formula">
+        <div class="p-title">白化方程与最小二乘</div>
+        <div class="formula">
+          <i>dx</i><sup>(1)</sup>/<i>dt</i> + <i>a x</i><sup>(1)</sup> = <i>b</i>
+        </div>
+        <div class="formula">
+          [<i>a</i>, <i>b</i>]<sup>T</sup> = (<i>B</i><sup>T</sup><i>B</i>)<sup>−1</sup><i>B</i><sup>T</sup><i>Y</i>
+        </div>
+      </div>
+
+      <!-- P6 : 时间响应 -->
+      <div class="panel" data-edit="formula">
+        <div class="p-title">时间响应函数</div>
+        <div class="formula">
+          <i>x̂</i><sup>(1)</sup>(<i>k</i>+1) = (<i>x</i><sup>(0)</sup>(1)−<i>b</i>/<i>a</i>)<i>e</i><sup>−<i>ak</i></sup> + <i>b</i>/<i>a</i>
+        </div>
+      </div>
+
+      <!-- P7 : 拟合对比 -->
+      <div class="panel" data-edit="illustration">
+        <div class="p-title">实测 vs 拟合 <span class="p-title m">（深色=拟合）</span></div>
+        <svg width="150" height="40" viewBox="0 0 150 40">
+          <line x1="4" y1="34" x2="146" y2="34" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+          <polyline points="8,28 26,22 44,25 62,17 80,20 98,13 116,17 134,10"
+                    fill="none" stroke="var(--c1, #94a3b8)" stroke-width="1" stroke-linejoin="round" stroke-dasharray="2,1.6"/>
+          <line x1="8" y1="27" x2="134" y2="11" stroke="var(--c3, #b4552b)" stroke-width="1.9" stroke-linecap="round"/>
+          <circle cx="8" cy="28" r="1.7" fill="var(--c1, #94a3b8)"/>
+          <circle cx="62" cy="17" r="1.7" fill="var(--c1, #94a3b8)"/>
+          <circle cx="134" cy="10" r="1.7" fill="var(--c1, #94a3b8)"/>
+        </svg>
+      </div>
+
+      <!-- P8 : 精度等级表 -->
+      <div class="panel" data-edit="illustration">
+        <div class="p-title">精度等级判据</div>
+        <svg width="150" height="42" viewBox="0 0 150 42">
+          <line x1="2" y1="2" x2="148" y2="2" stroke="var(--c1, #94a3b8)" stroke-width="0.9"/>
+          <line x1="2" y1="15" x2="148" y2="15" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.8"/>
+          <line x1="2" y1="28" x2="148" y2="28" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.8"/>
+          <line x1="2" y1="40" x2="148" y2="40" stroke="var(--c1, #94a3b8)" stroke-width="0.9"/>
+          <line x1="46" y1="2" x2="46" y2="40" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.8"/>
+          <line x1="96" y1="2" x2="96" y2="40" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.8"/>
+          <text x="8" y="12" font-size="9.5" fill="var(--c1-ink, #122d47)" font-family="'Lexend','Microsoft YaHei',sans-serif">等级</text>
+          <text x="66" y="12" font-size="9.5" fill="var(--c1-ink, #122d47)" font-family="'Lexend','Microsoft YaHei',sans-serif">C</text>
+          <text x="116" y="12" font-size="9.5" fill="var(--c1-ink, #122d47)" font-family="'Lexend','Microsoft YaHei',sans-serif">P</text>
+          <text x="8" y="25" font-size="9.5" fill="var(--c2, #0e7c6b)" font-family="'Lexend','Microsoft YaHei',sans-serif">一级</text>
+          <text x="52" y="25" font-size="9.5" fill="var(--c1-ink, #1e293b)">≤0.35</text>
+          <text x="102" y="25" font-size="9.5" fill="var(--c1-ink, #1e293b)">≥0.95</text>
+          <text x="8" y="37" font-size="9.5" fill="var(--c3, #b4552b)" font-family="'Lexend','Microsoft YaHei',sans-serif">二级</text>
+          <text x="52" y="37" font-size="9.5" fill="var(--c1-ink, #1e293b)">≤0.50</text>
+          <text x="102" y="37" font-size="9.5" fill="var(--c1-ink, #1e293b)">≥0.80</text>
+        </svg>
+      </div>
+
+      <!-- P9 : 外推预测 -->
+      <div class="panel" data-edit="illustration">
+        <div class="p-title">外推 3 期 <span class="p-title m">（虚线为预测）</span></div>
+        <svg width="150" height="36" viewBox="0 0 150 36">
+          <line x1="4" y1="30" x2="146" y2="30" stroke="var(--c1-tint, #cbd5e1)" stroke-width="0.9"/>
+          <line x1="92" y1="4" x2="92" y2="30" stroke="var(--c4, #6b4ea8)" stroke-width="0.8" stroke-dasharray="2,2"/>
+          <polyline points="8,24 26,20 44,21 62,15 80,17"
+                    fill="none" stroke="var(--c4, #6b4ea8)" stroke-width="1.2" stroke-linejoin="round"/>
+          <line x1="80" y1="17" x2="138" y2="6" stroke="var(--c4, #6b4ea8)" stroke-width="1.6" stroke-dasharray="3,2.2" stroke-linecap="round"/>
+          <circle cx="80" cy="17" r="1.8" fill="var(--c4, #6b4ea8)"/>
+          <circle cx="106" cy="12" r="1.8" fill="#ffffff" stroke="var(--c4, #6b4ea8)" stroke-width="1.2"/>
+          <circle cx="122" cy="9" r="1.8" fill="#ffffff" stroke="var(--c4, #6b4ea8)" stroke-width="1.2"/>
+          <circle cx="138" cy="6" r="1.8" fill="#ffffff" stroke="var(--c4, #6b4ea8)" stroke-width="1.2"/>
+        </svg>
+      </div>
+
+    </div>
+
+    <!-- ------- ARROW COLUMN 2 ------- -->
+    <div class="arrow-col">
+      <div class="a-lbl ok">通过</div>
+      <svg width="20" height="18" viewBox="0 0 20 18" data-edit="illustration">
+        <path d="M2 9 L14 9" stroke="var(--c2, #0e7c6b)" stroke-width="1.2" fill="none"/>
+        <path d="M10 4 L15 9 L10 14" stroke="var(--c2, #0e7c6b)" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="a-lbl no" style="margin-top:3px">不通过</div>
+      <svg width="20" height="16" viewBox="0 0 20 16" data-edit="illustration">
+        <path d="M14 6 L4 6" stroke="var(--c3, #b4552b)" stroke-width="1.1" fill="none" stroke-dasharray="3,2"/>
+        <path d="M8 2 L3 6 L8 10" stroke="var(--c3, #b4552b)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- ================= FOOTER FEEDBACK ================= -->
+  <div class="foot">
+    <div class="fb-box" data-edit="badge">
+      <svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true">
+        <path d="M13 4 L3 4" stroke="var(--c3, #b4552b)" stroke-width="1.1" fill="none" stroke-dasharray="3,2"/>
+        <path d="M7 1 L2 4 L7 7" stroke="var(--c3, #b4552b)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>精度不足 → 残差修正 GM(1,1) / 平移系数 <i>c</i> 重设，回到 ③ 级比检验</span>
+    </div>
+    <div class="fb-note">
+      <span class="legend">
+        <span><span class="sw" style="background:var(--c1, #1e4e79)"></span>建模主干</span>
+        <span><span class="sw" style="background:var(--c2, #0e7c6b)"></span>检验通过</span>
+        <span><span class="sw" style="background:var(--c3, #b4552b)"></span>参数估计</span>
+        <span><span class="sw" style="background:var(--c4, #6b4ea8)"></span>外推输出</span>
+      </span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  .fig {
+    width: 720px; height: 383px; position: relative; overflow: hidden;
+    box-sizing: border-box; background: var(--canvas-bg, #ffffff);
+    padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--ink-primary, #1e293b);
+  }
+  .header { display: flex; justify-content: space-between; align-items: flex-end; height: 32px; flex-shrink: 0; }
+  .title { font-size: 13px; font-weight: 600; letter-spacing: 0.3px; color: var(--ink-primary, #1e293b); }
+  .subtitle { font-size: 11px; color: var(--ink-muted, #64748b); }
+  
+  .grid-main {
+    display: grid;
+    grid-template-columns: 1fr 30px 1.25fr 30px 1fr;
+    grid-template-rows: 1fr 28px 1fr 44px;
+    gap: 4px 6px;
+    flex: 1;
+  }
+
+  .card {
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 4px;
+    padding: 6px 8px;
+    display: flex; flex-direction: column; gap: 4px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+  }
+  .card.c1 { border-color: var(--c1, #1e4e79); background: var(--c1-soft, #f0f5fa); }
+  .card.c2 { border-color: var(--c2, #0e6b5e); background: var(--c2-tint, #e0f2f1); }
+  .card.c3 { border-color: var(--c3, #9a5b13); background: var(--c3-tint, #fef3c7); }
+  .card.c4 { border-color: var(--c4, #6b21a8); background: var(--c4-tint, #f3e8ff); }
+
+  .card-title { font-size: 11.5px; font-weight: 700; color: var(--ink-primary, #1e293b); display: flex; align-items: center; gap: 4px; }
+  .badge {
+    font-size: 9.5px; font-weight: 600; padding: 1px 5px; border-radius: 3px;
+    background: var(--c1, #1e4e79); color: #fff;
+  }
+  .badge.warn { background: var(--c3, #9a5b13); }
+  .badge.ok { background: var(--c2, #0e6b5e); }
+  
+  .card-text { font-size: 10.5px; color: var(--ink-muted, #64748b); line-height: 1.35; }
+  .formula { font-family: 'Times New Roman', serif; font-style: italic; font-size: 11px; color: var(--ink-primary, #1e293b); }
+  .formula sub { font-size: 8px; font-style: normal; }
+
+  .arrow-col {
+    display: flex; align-items: center; justify-content: center;
+  }
+  .arrow-col svg { width: 20px; height: 20px; }
+  
+  /* Specific grid placements */
+  .top-box { grid-column: 3; grid-row: 1; }
+  .left-box { grid-column: 1; grid-row: 2 / span 2; align-self: center; }
+  .center-box { grid-column: 3; grid-row: 2 / span 2; align-self: center; border-width: 1.5px; border-color: var(--c1, #1e4e79); }
+  .right-box { grid-column: 5; grid-row: 2 / span 2; align-self: center; }
+  .bottom-box { grid-column: 3; grid-row: 4; padding: 4px 8px; gap: 2px; }
+  .bottom-box .card-text { line-height: 1.25; }
+  
+  .arrow-top { grid-column: 3; grid-row: 2; align-self: start; justify-self: center; }
+  .arrow-left { grid-column: 2; grid-row: 3; align-self: center; }
+  .arrow-right { grid-column: 4; grid-row: 3; align-self: center; }
+  .arrow-bottom { grid-column: 3; grid-row: 3; align-self: end; justify-self: center; }
+
+  .footer {
+    height: 20px; flex-shrink: 0; display: flex; justify-content: space-between; align-items: center;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px; font-size: 10px; color: var(--ink-muted, #64748b);
+  }
+  .mini-chart { width: 100%; height: 24px; }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <div class="title" data-edit="card">波特五力模型：流域水资源梯级水库防洪与生态联调</div>
+      <div class="subtitle">防洪安全与生态流量博弈下的行业竞争结构分析</div>
+    </div>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="grid-main">
+    
+    <!-- TOP: Supplier Power (Water inflow / Climate) -->
+    <div class="card c1 top-box" data-edit="card">
+      <div class="card-title">流域来水与气候（供给侧）<span class="badge" data-edit="badge">高</span></div>
+      <div class="card-text">极端降水与径流不确定性推高防洪调度压力</div>
+      <div class="card-text formula">Q<sub>in</sub> = Q<sub>nat</sub> + Σ Q<sub>res</sub></div>
+      <svg class="mini-chart" viewBox="0 0 120 24" data-edit="illustration">
+        <path d="M0,20 Q10,18 20,12 T40,16 T60,8 T80,18 T100,6 T120,14" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/>
+        <line x1="0" y1="22" x2="120" y2="22" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+      </svg>
+    </div>
+
+    <!-- LEFT: Threat of Substitutes (Alternative water sources) -->
+    <div class="card c2 left-box" data-edit="card">
+      <div class="card-title">替代水源与跨流域调水<span class="badge ok" data-edit="badge">中</span></div>
+      <div class="card-text">再生水、海水淡化与流域外调水形成补充</div>
+      <div class="card-text formula">W<sub>alt</sub> = W<sub>reuse</sub> + W<sub>desal</sub></div>
+    </div>
+
+    <!-- CENTER: Industry Rivalry (Tiered reservoir coordination) -->
+    <div class="card c1 center-box" data-edit="card">
+      <div class="card-title">梯级水库群联调博弈<span class="badge" data-edit="badge">激烈</span></div>
+      <div class="card-text">防洪库容与生态基流目标冲突，多主体博弈加剧</div>
+      <div class="card-text formula">max Σ [F<sub>flood</sub>(V<sub>i</sub>) + E<sub>eco</sub>(Q<sub>i</sub>)]</div>
+      <svg class="mini-chart" viewBox="0 0 160 28" data-edit="illustration">
+        <rect x="0" y="14" width="30" height="12" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+        <rect x="35" y="6" width="30" height="20" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+        <rect x="70" y="18" width="30" height="8" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+        <rect x="105" y="10" width="30" height="16" fill="var(--c1-tint, #dbe8f4)" stroke="var(--c1, #1e4e79)" stroke-width="0.8"/>
+        <path d="M0,26 L160,26" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.9"/>
+        <path d="M15,14 L50,6 L85,18 L120,10" fill="none" stroke="var(--c3, #9a5b13)" stroke-width="1.2" stroke-dasharray="2,2"/>
+      </svg>
+    </div>
+
+    <!-- RIGHT: Buyer Power (Downstream users / Ecosystem) -->
+    <div class="card c3 right-box" data-edit="card">
+      <div class="card-title">下游用水户与生态需求<span class="badge warn" data-edit="badge">强</span></div>
+      <div class="card-text">农业灌溉、城市供水与生态流量刚性约束</div>
+      <div class="card-text formula">R<sub>eco</sub> ≥ Q<sub>min</sub> (生态基流约束)</div>
+    </div>
+
+    <!-- BOTTOM: Threat of New Entrants (New reservoirs / Policies) -->
+    <div class="card c4 bottom-box" data-edit="card">
+      <div class="card-title">新建水库与政策准入<span class="badge" data-edit="badge">弱</span></div>
+      <div class="card-text">审批严格、投资巨大、生态红线限制新增工程</div>
+      <div class="card-text formula">NPV = Σ (B<sub>t</sub> - C<sub>t</sub>) / (1+r)<sup>t</sup></div>
+    </div>
+
+    <!-- ARROWS -->
+    <div class="arrow-col arrow-top">
+      <svg viewBox="0 0 24 24" data-edit="illustration">
+        <line x1="12" y1="2" x2="12" y2="18" stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
+        <polygon points="8,16 16,16 12,22" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+    <div class="arrow-col arrow-left">
+      <svg viewBox="0 0 24 24" data-edit="illustration">
+        <line x1="2" y1="12" x2="18" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
+        <polygon points="16,8 16,16 22,12" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+    <div class="arrow-col arrow-right">
+      <svg viewBox="0 0 24 24" data-edit="illustration">
+        <line x1="22" y1="12" x2="6" y2="12" stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
+        <polygon points="8,8 8,16 2,12" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+    <div class="arrow-col arrow-bottom">
+      <svg viewBox="0 0 24 24" data-edit="illustration">
+        <line x1="12" y1="22" x2="12" y2="6" stroke="var(--wire-stroke, #475569)" stroke-width="1.2"/>
+        <polygon points="8,8 16,8 12,2" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div>注：五力强度基于流域梯级水库防洪—生态联调情景评估</div>
+    <div data-edit="formula" class="formula">η<sub>flood</sub> = 0.78, η<sub>eco</sub> = 0.72</div>
+  </div>
+
+</div>
+</body>
+</html>

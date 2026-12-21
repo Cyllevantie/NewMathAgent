@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --canvas-bg: #ffffff;
+    --ink-primary: #1e293b;
+    --ink-muted: #64748b;
+    --wire-stroke: #475569;
+    --grid-line: #e2e8f0;
+    --c1: #1e4e79;
+    --c1-tint: #dbe8f4;
+    --c1-soft: #f0f5fa;
+    --c1-ink: #122d47;
+    --c2: #0f766e;
+    --c2-tint: #d9f0ec;
+    --c2-soft: #effaf8;
+    --c2-ink: #083c38;
+    --c3: #a16207;
+    --c3-tint: #f8edcf;
+    --c3-soft: #fdf8ea;
+    --c3-ink: #4d2e03;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .fig {
+    width: 720px;
+    height: 321px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  /* Header */
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+  }
+  .hdr-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+
+  /* Main workspace grid: left sources + connector + center pipeline + connector + right outputs */
+  .work {
+    display: grid;
+    grid-template-columns: 144px 20px 1fr 20px 164px;
+    gap: 0 8px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Sources column */
+  .sources {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    justify-content: center;
+  }
+  .src-card {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    background: var(--c1-soft, #f0f5fa);
+    border-radius: 6px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .src-card .sr-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--c1-ink, #122d47);
+  }
+  .src-card .sr-tag {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .src-card .sr-tag svg {
+    width: 11px;
+    height: 11px;
+  }
+
+  /* Vertical connector column */
+  .v-con {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .v-con svg {
+    width: 20px;
+    height: 90px;
+  }
+
+  /* Center pipeline */
+  .pipe {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    justify-content: space-between;
+    padding: 2px 0;
+  }
+  .p-row {
+    display: grid;
+    grid-template-columns: 1fr 18px 1fr;
+    gap: 0 4px;
+    align-items: center;
+  }
+  .p-card {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    background: var(--canvas-bg, #ffffff);
+    border-radius: 6px;
+    padding: 5px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .p-card.primary {
+    border-color: var(--c1, #1e4e79);
+    background: var(--c1-tint, #dbe8f4);
+    box-shadow: inset 3px 0 0 var(--c1, #1e4e79);
+  }
+  .p-card .pc-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+  }
+  .p-card.primary .pc-title {
+    color: var(--c1-ink, #122d47);
+  }
+  .p-card .pc-meta {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+  }
+  .p-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .p-arrow svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Right outputs column */
+  .outs {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    justify-content: center;
+  }
+  .out-card {
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    background: var(--canvas-bg, #ffffff);
+    padding: 4px 8px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .out-card .badge {
+    min-width: 34px;
+    height: 20px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--canvas-bg, #ffffff);
+    background: var(--c2, #0f766e);
+    padding: 0 4px;
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+  .out-card .oc-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    line-height: 1.15;
+  }
+  .out-card .oc-name {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-primary, #1e293b);
+  }
+  .out-card .oc-val {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    font-style: italic;
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+
+  /* Bottom strip: micro matrix + formula + bar/curve */
+  .bottom {
+    display: grid;
+    grid-template-columns: 178px 1fr 200px;
+    gap: 8px;
+    align-items: stretch;
+    min-height: 0;
+  }
+  .panel {
+    border: 0.9px dashed var(--grid-line, #e2e8f0);
+    border-radius: 6px;
+    padding: 5px 8px;
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .panel-title {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .panel-body {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Matrix micro-chart */
+  .matrix-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    align-items: flex-start;
+  }
+  .matrix {
+    display: grid;
+    grid-template-columns: repeat(6, 8px);
+    grid-auto-rows: 8px;
+    gap: 1.5px;
+  }
+  .matrix .cell {
+    width: 8px;
+    height: 8px;
+    border-radius: 1.5px;
+    background: var(--c1-tint, #dbe8f4);
+  }
+  .matrix .cell.hi {
+    background: var(--c1, #1e4e79);
+  }
+  .matrix .cell.mid {
+    background: var(--c2, #0f766e);
+  }
+  .matrix-legend {
+    font-size: 9px;
+    color: var(--ink-muted, #64748b);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+  }
+
+  /* Formula chips */
+  .formula {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 11px;
+    color: var(--ink-primary, #1e293b);
+    font-style: italic;
+    background: var(--c3-soft, #fdf8ea);
+    border-left: 2.5px solid var(--c3, #a16207);
+    padding: 3px 7px;
+    border-radius: 0 4px 4px 0;
+    line-height: 1.25;
+    align-self: center;
+  }
+  .formula b {
+    font-style: normal;
+    color: var(--c3-ink, #4d2e03);
+    font-weight: 600;
+  }
+
+  /* Sankey-like micro flow SVG */
+  .flow-svg {
+    width: 100%;
+    height: 38px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- Header -->
+  <div class="hdr">
+    <div class="hdr-title">多级韧性供应链中断恢复与应急补货 · 数据集构建与标注流程</div>
+    <div class="hdr-sub">Dataset Construction &amp; Annotation Pipeline</div>
+  </div>
+
+  <!-- Main Work Area -->
+  <div class="work">
+
+    <!-- Left: Data Sources -->
+    <div class="sources">
+      <div class="src-card" data-edit="card">
+        <div class="sr-title">历史中断事件</div>
+        <div class="sr-tag">
+          <svg viewBox="0 0 12 12" fill="none" stroke="var(--c1)" stroke-width="1.2"><circle cx="6" cy="6" r="4.5"/><path d="M6 3.5V6l1.8 1"/></svg>
+          <span>2020–2024 · 1,240 起</span>
+        </div>
+      </div>
+      <div class="src-card" data-edit="card">
+        <div class="sr-title">应急补货日志</div>
+        <div class="sr-tag">
+          <svg viewBox="0 0 12 12" fill="none" stroke="var(--c1)" stroke-width="1.2"><rect x="2" y="2" width="8" height="8" rx="1.5"/><path d="M4 6h4M6 4v4"/></svg>
+          <span>34,800 条 · 6 仓网</span>
+        </div>
+      </div>
+      <div class="src-card" data-edit="card">
+        <div class="sr-title">韧性画像问卷</div>
+        <div class="sr-tag">
+          <svg viewBox="0 0 12 12" fill="none" stroke="var(--c1)" stroke-width="1.2"><path d="M2 3h8M2 6h6M2 9h8"/></svg>
+          <span>128 家节点 · 5 维</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vertical bracket connector -->
+    <div class="v-con">
+      <svg viewBox="0 0 20 90" xmlns="http://www.w3.org/2000/svg">
+        <g fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1">
+          <line x1="3" y1="15" x2="11" y2="15"/>
+          <line x1="3" y1="45" x2="11" y2="45"/>
+          <line x1="3" y1="75" x2="11" y2="75"/>
+          <line x1="11" y1="15" x2="11" y2="75"/>
+          <line x1="11" y1="45" x2="17" y2="45"/>
+        </g>
+        <path d="M17 45 l-5 -3.5 v7 z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- Center Pipeline -->
+    <div class="pipe">
+      <div class="p-row">
+        <div class="p-card" data-edit="card">
+          <div class="pc-title">事件对齐与清洗</div>
+          <div class="pc-meta">dedup · 36,040 → 29,760</div>
+        </div>
+        <div class="p-arrow">
+          <svg viewBox="0 0 18 18"><path d="M3 9h10M13 9l-4 -3.2M13 9l-4 3.2" fill="none" stroke="var(--wire-stroke)" stroke-width="1.3"/></svg>
+        </div>
+        <div class="p-card" data-edit="card">
+          <div class="pc-title">中断标签体系</div>
+          <div class="pc-meta">6 类 · 4 级严重度</div>
+        </div>
+      </div>
+
+      <div class="p-row">
+        <div class="p-card primary" data-edit="card">
+          <div class="pc-title">双人独立标注</div>
+          <div class="pc-meta">3 标注员 · 每样本 2 份</div>
+        </div>
+        <div class="p-arrow">
+          <svg viewBox="0 0 18 18"><path d="M3 9h10M13 9l-4 -3.2M13 9l-4 3.2" fill="none" stroke="var(--wire-stroke)" stroke-width="1.3"/></svg>
+        </div>
+        <div class="p-card" data-edit="card">
+          <div class="pc-title">质量抽检与仲裁</div>
+          <div class="pc-meta">抽检 12% · Cohen κ</div>
+        </div>
+      </div>
+
+      <div class="p-row">
+        <div class="p-card" data-edit="card">
+          <div class="pc-title">特征工程与编码</div>
+          <div class="pc-meta">拓扑 · 时序 · 补货策略</div>
+        </div>
+        <div class="p-arrow">
+          <svg viewBox="0 0 18 18"><path d="M3 9h10M13 9l-4 -3.2M13 9l-4 3.2" fill="none" stroke="var(--wire-stroke)" stroke-width="1.3"/></svg>
+        </div>
+        <div class="p-card" data-edit="card">
+          <div class="pc-title">分层划分</div>
+          <div class="pc-meta">按中断类型/节点分层</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Horizontal connector -->
+    <div class="v-con">
+      <svg viewBox="0 0 20 90" xmlns="http://www.w3.org/2000/svg">
+        <g fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1">
+          <line x1="17" y1="45" x2="9" y2="45"/>
+          <line x1="9" y1="45" x2="9" y2="15"/>
+          <line x1="9" y1="45" x2="9" y2="75"/>
+          <line x1="9" y1="15" x2="3" y2="15"/>
+          <line x1="9" y1="45" x2="3" y2="45"/>
+          <line x1="9" y1="75" x2="3" y2="75"/>
+        </g>
+        <path d="M3 15 l5 -3.5 v7 z" fill="var(--wire-stroke, #475569)"/>
+        <path d="M3 45 l5 -3.5 v7 z" fill="var(--wire-stroke, #475569)"/>
+        <path d="M3 75 l5 -3.5 v7 z" fill="var(--wire-stroke, #475569)"/>
+      </svg>
+    </div>
+
+    <!-- Right Outputs -->
+    <div class="outs">
+      <div class="out-card" data-edit="card">
+        <div class="badge" data-edit="badge">70%</div>
+        <div class="oc-info">
+          <div class="oc-name">训练集</div>
+          <div class="oc-val">20,832 条</div>
+        </div>
+      </div>
+      <div class="out-card" data-edit="card">
+        <div class="badge" data-edit="badge">15%</div>
+        <div class="oc-info">
+          <div class="oc-name">验证集</div>
+          <div class="oc-val">4,464 条</div>
+        </div>
+      </div>
+      <div class="out-card" data-edit="card">
+        <div class="badge" data-edit="badge">15%</div>
+        <div class="oc-info">
+          <div class="oc-name">测试集</div>
+          <div class="oc-val">4,464 条</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Strip -->
+  <div class="bottom">
+
+    <!-- Matrix micro chart -->
+    <div class="panel">
+      <div class="panel-title">标注一致性矩阵</div>
+      <div class="panel-body">
+        <div class="matrix-wrap">
+          <div class="matrix" data-edit="illustration">
+            <!-- Row 1 -->
+            <div class="cell"></div><div class="cell hi"></div><div class="cell"></div><div class="cell mid"></div><div class="cell"></div><div class="cell"></div>
+            <!-- Row 2 -->
+            <div class="cell"></div><div class="cell hi"></div><div class="cell mid"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+            <!-- Row 3 -->
+            <div class="cell mid"></div><div class="cell"></div><div class="cell hi"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+            <!-- Row 4 -->
+            <div class="cell"></div><div class="cell"></div><div class="cell mid"></div><div class="cell hi"></div><div class="cell"></div><div class="cell"></div>
+            <!-- Row 5 -->
+            <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell hi"></div><div class="cell mid"></div><div class="cell"></div>
+            <!-- Row 6 -->
+            <div class="cell mid"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell hi"></div><div class="cell"></div>
+          </div>
+          <div class="matrix-legend">■ 一致 &nbsp;■ 仲裁</div>
+        </div>
+        <div class="formula" data-edit="formula">
+          Fleiss <i>κ</i> = <b>0.84</b>
+        </div>
+      </div>
+    </div>
+
+    <!-- Formula / metric chips -->
+    <div class="panel">
+      <div class="panel-title">关键约束与标注指标</div>
+      <div class="panel-body" style="flex-direction: column; align-items: stretch; gap: 4px;">
+        <div class="formula" data-edit="formula">
+          <i>L</i><sub>rec</sub> = <b>1 −</b> <i>e</i><sup>−λt</sup> · <i>Q</i><sub>补</sub> / <i>D</i><sub>需</sub>
+        </div>
+        <div class="formula" data-edit="formula">
+          <i>S</i><sub>res</sub> ∈ [0,1] &nbsp;·&nbsp; 恢复时间 <i>T</i><sub>rec</sub> ≤ 72h
+        </div>
+      </div>
+    </div>
+
+    <!-- Micro flow curve -->
+    <div class="panel">
+      <div class="panel-title">中断恢复韧性曲线</div>
+      <div class="panel-body">
+        <svg class="flow-svg" viewBox="0 0 184 38" xmlns="http://www.w3.org/2000/svg" data-edit="illustration">
+          <!-- grid -->
+          <g stroke="var(--grid-line, #e2e8f0)" stroke-width="0.7">
+            <line x1="0" y1="6" x2="184" y2="6"/>
+            <line x1="0" y1="19" x2="184" y2="19"/>
+            <line x1="0" y1="32" x2="184" y2="32"/>
+          </g>
+          <!-- baseline -->
+          <path d="M2 10 L46 10" fill="none" stroke="var(--wire-stroke, #475569)" stroke-width="1.1"/>
+          <!-- drop -->
+          <path d="M46 10 L62 26" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.5"/>
+          <!-- recovery curve -->
+          <path d="M62 26 Q 92 12, 128 9 L164 8" fill="none" stroke="var(--c2, #0f766e)" stroke-width="1.6"/>
+          <!-- emergency replenishment bump -->
+          <path d="M72 22 Q 86 6, 102 14 T 128 9" fill="none" stroke="var(--c3, #a16207)" stroke-width="1.3" stroke-dasharray="3,2"/>
+          <!-- markers -->
+          <circle cx="46" cy="10" r="2.2" fill="var(--c1, #1e4e79)"/>
+          <circle cx="62" cy="26" r="2.2" fill="var(--c1, #1e4e79)"/>
+          <circle cx="128" cy="9" r="2.2" fill="var(--c2, #0f766e)"/>
+          <!-- labels -->
+          <text x="4" y="35" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="Georgia, serif" font-style="italic">t₀ 中断</text>
+          <text x="62" y="35" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="Georgia, serif" font-style="italic">补货启动</text>
+          <text x="136" y="35" font-size="7.5" fill="var(--ink-muted, #64748b)" font-family="Georgia, serif" font-style="italic">稳态恢复</text>
+        </svg>
+      </div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

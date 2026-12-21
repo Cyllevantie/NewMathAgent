@@ -136,6 +136,17 @@ def _merge_track_statuses(statuses: list[str]) -> str:
     return "pass"
 
 
+_U2_LOCKED_DOC_MARKERS = (
+    "MODEL_DESIGN.md",
+    "DERIVATION_LEDGER.md",
+    "DERIVATION_INDEX.json",
+    "MODEL_PROBES.json",
+    "U2_DIGEST.json",
+    "TASK_CONTRACT.json",
+    "reports/models/",
+)
+
+
 def verdict_to_repair_ticket(
     verdict: JudgeVerdict,
     *,
@@ -153,13 +164,23 @@ def verdict_to_repair_ticket(
         findings.sort(key=lambda i: ("blocker", "major", "minor", "advisory").index(i.severity))
         if verdict.status == "unavailable":
             summary = "仅处理已完成评审确认的缺陷。未完成的评审由编排器在修订后重新执行。"
+    summary_text = summary or f"{verdict.gate_name} reported {len(findings)} issue(s)."
+    if target_unit == "U3" and any(
+        any(marker in (i.location or "") for marker in _U2_LOCKED_DOC_MARKERS)
+        for i in findings
+    ):
+        summary_text += (
+            "（注意：U1/U2 上游文档受 upstream_guard 锁定，严禁写入或修改；"
+            "仅在 U3 自身产物 code/、results/、reports/U3_DIGEST.json、reports/CONSTRAINT_AUDIT.json "
+            "中修正或记录口径差异说明。）"
+        )
     return RepairTicket(
         ticket_id=f"tkt_{verdict.gate_name}_r{verdict.round_index}",
         source_unit=verdict.gate_name,
         target_unit=target_unit,
         target_session_id=target_session_id,
         target_files=list(target_files or []),
-        summary=summary or f"{verdict.gate_name} reported {len(findings)} issue(s).",
+        summary=summary_text,
         issues=[
             RepairIssue(
                 code=i.code,

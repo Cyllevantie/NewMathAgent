@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>城市综合能源微电网多目标低碳调度 · 时序交互图</title>
+<style>
+  :root{
+    --canvas-bg:#ffffff;
+    --ink-primary:#1e293b;
+    --ink-muted:#64748b;
+    --wire-stroke:#475569;
+    --grid-line:#e2e8f0;
+    --c1:#1e4e79;
+    --c1-tint:#dbe8f4;
+    --c1-soft:#f0f5fa;
+    --c1-ink:#122d47;
+    --c2:#0f766e;
+    --c2-tint:#d5efec;
+    --c2-soft:#eff8f7;
+    --c2-ink:#0a4a44;
+    --c3:#9a5b13;
+    --c3-tint:#f6e6cd;
+    --c3-soft:#fdf6ea;
+    --c3-ink:#5f3707;
+    --c4:#8e2f52;
+    --c4-tint:#f5dbe3;
+    --c4-soft:#fcf1f5;
+    --c4-ink:#5c1c34;
+  }
+  html,body{margin:0;padding:0;background:var(--canvas-bg,#ffffff);}
+  .fig{
+    width:720px;height:457px;position:relative;overflow:hidden;
+    box-sizing:border-box;background:var(--canvas-bg,#ffffff);
+    padding:12px;display:flex;flex-direction:column;gap:8px;
+    font-family:'Lexend','Microsoft YaHei','PingFang SC',sans-serif;
+    color:var(--ink-primary,#1e293b);
+  }
+  .fig *{box-sizing:border-box;}
+
+  /* ---------- 标题条 ---------- */
+  .head{
+    display:flex;align-items:center;justify-content:space-between;
+    height:22px;flex:0 0 22px;border-bottom:1px dashed var(--grid-line,#e2e8f0);
+    padding-bottom:3px;
+  }
+  .head .t{
+    font-size:12.5px;font-weight:600;letter-spacing:.2px;
+    color:var(--c1-ink,#122d47);
+  }
+  .head .t i{font-family:Georgia,serif;font-style:italic;font-weight:400;}
+  .head .k{
+    font-size:10.5px;color:var(--ink-muted,#64748b);
+  }
+
+  /* ---------- 参与者头 ---------- */
+  .lanes{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr 1fr;
+    gap:8px;flex:0 0 44px;
+  }
+  .pbox{
+    border:0.9px solid var(--c1,#1e4e79);
+    border-top:2.4px solid var(--c1,#1e4e79);
+    border-radius:3px;
+    background:var(--c1-soft,#f0f5fa);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:1px;padding:2px 4px;
+  }
+  .pbox.b2{border-color:var(--c2,#0f766e);border-top-color:var(--c2,#0f766e);background:var(--c2-soft,#eff8f7);}
+  .pbox.b3{border-color:var(--c3,#9a5b13);border-top-color:var(--c3,#9a5b13);background:var(--c3-soft,#fdf6ea);}
+  .pbox.b4{border-color:var(--c4,#8e2f52);border-top-color:var(--c4,#8e2f52);background:var(--c4-soft,#fcf1f5);}
+  .pbox .nm{font-size:11.5px;font-weight:600;color:var(--ink-primary,#1e293b);line-height:1.15;}
+  .pbox .sub{font-size:9.5px;color:var(--ink-muted,#64748b);line-height:1.1;}
+
+  /* ---------- 消息主体 ---------- */
+  .body-wrap{
+    flex:1 1 auto;display:flex;flex-direction:column;position:relative;
+    min-height:0;
+  }
+  .msg-row{
+    flex:1 1 0;display:grid;
+    grid-template-columns:1fr 1fr 1fr 1fr;
+    align-items:center;position:relative;
+  }
+  .cell{position:relative;height:100%;}
+
+  /* 竖向生命线：每个 lane 中轴用伪元素 */
+  .lane-life{
+    position:absolute;top:0;bottom:0;left:50%;width:0;
+    border-left:0.9px dashed var(--c1,#1e4e79);
+  }
+  .act{
+    position:absolute;top:18%;bottom:18%;left:50%;width:6px;
+    transform:translateX(-50%);
+    border-radius:2px;border:0.9px solid var(--c1,#1e4e79);
+    background:var(--c1-tint,#dbe8f4);
+  }
+  .act.a2{border-color:var(--c2,#0f766e);background:var(--c2-tint,#d5efec);}
+  .act.a3{border-color:var(--c3,#9a5b13);background:var(--c3-tint,#f6e6cd);}
+  .act.a4{border-color:var(--c4,#8e2f52);background:var(--c4-tint,#f5dbe3);}
+
+  /* 消息箭头（跨 lane，用 grid 内绝对定位） */
+  .svgs{position:absolute;inset:0;pointer-events:none;}
+  svg.wire{display:block;width:100%;height:100%;}
+  .svgs svg{position:absolute;display:block;}
+  .mlabel{
+    position:absolute;font-size:10px;line-height:1.1;
+    background:var(--canvas-bg,#ffffff);padding:0 3px;
+    color:var(--ink-primary,#1e293b);white-space:nowrap;
+    transform:translate(-50%,-100%);
+  }
+  .mlabel.rev{transform:translate(-50%,0);}
+  .mlabel em{font-family:Georgia,serif;font-style:italic;}
+
+  /* loop 分区框 */
+  .loop-band{
+    position:absolute;left:0;right:0;
+    border:0.9px dashed var(--c2,#0f766e);
+    border-radius:3px;
+    background:var(--c2-soft,#eff8f7);
+  }
+  .loop-tag{
+    position:absolute;left:2px;top:-1px;
+    font-size:9.5px;font-weight:600;letter-spacing:.2px;
+    color:var(--c2-ink,#0a4a44);
+    background:var(--c2-soft,#eff8f7);
+    border:0.9px solid var(--c2,#0f766e);
+    border-radius:2px;padding:0 4px;line-height:13px;
+    z-index:3;
+  }
+
+  /* 底部反馈环 */
+  .foot{
+    flex:0 0 26px;display:flex;align-items:center;gap:8px;
+    border-top:0.9px solid var(--c1,#1e4e79);
+    padding-top:4px;
+  }
+  .formula-chip{
+    font-family:Georgia,'Times New Roman',serif;
+    font-size:10.5px;font-style:italic;
+    color:var(--c1-ink,#122d47);
+    background:var(--c1-soft,#f0f5fa);
+    border:0.9px solid var(--c1,#1e4e79);
+    border-radius:3px;padding:1px 6px;white-space:nowrap;
+  }
+  .foot .legend{
+    font-size:9.5px;color:var(--ink-muted,#64748b);white-space:nowrap;
+  }
+  .foot .legend b{color:var(--wire-stroke,#475569);font-weight:600;}
+  .spacer{flex:1 1 auto;}
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- 标题 -->
+  <div class="head" data-edit="card">
+    <div class="t">城市综合能源微电网 · 多目标低碳调度 时序交互</div>
+    <div class="k">时序图 / Sequence &nbsp;·&nbsp; <i>t</i> 向下递增</div>
+  </div>
+
+  <!-- 参与者头 -->
+  <div class="lanes" data-edit="card">
+    <div class="pbox">
+      <div class="nm">负荷聚合商</div>
+      <div class="sub">LA · 需求侧</div>
+    </div>
+    <div class="pbox b2">
+      <div class="nm">微电网调度器</div>
+      <div class="sub">MG-EMS 核心</div>
+    </div>
+    <div class="pbox b3">
+      <div class="nm">低碳优化引擎</div>
+      <div class="sub">MILP / 目标规划</div>
+    </div>
+    <div class="pbox b4">
+      <div class="nm">源荷设备群</div>
+      <div class="sub">PV·风电·储能·EV</div>
+    </div>
+  </div>
+
+  <!-- 消息主体 -->
+  <div class="body-wrap">
+
+    <!-- 生命线 + 激活条 -->
+    <div class="svgs">
+      <svg class="wire" viewBox="0 0 696 300" preserveAspectRatio="none"
+           xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <line x1="87" y1="0" x2="87" y2="300" stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-dasharray="4,4"/>
+        <line x1="261" y1="0" x2="261" y2="300" stroke="var(--c2, #0f766e)" stroke-width="0.9" stroke-dasharray="4,4"/>
+        <line x1="435" y1="0" x2="435" y2="300" stroke="var(--c3, #9a5b13)" stroke-width="0.9" stroke-dasharray="4,4"/>
+        <line x1="609" y1="0" x2="609" y2="300" stroke="var(--c4, #8e2f52)" stroke-width="0.9" stroke-dasharray="4,4"/>
+      </svg>
+    </div>
+
+    <!-- 激活条（各 lane） -->
+    <div class="svgs">
+      <div class="act" style="top:4%;bottom:8%;"></div>
+      <div class="act a2" style="top:6%;bottom:6%;"></div>
+      <div class="act a3" style="top:26%;bottom:46%;"></div>
+      <div class="act a4" style="top:50%;bottom:14%;"></div>
+    </div>
+
+    <!-- 分区：一次调度周期（loop） -->
+    <div class="loop-band" style="top:36%;height:52%;"></div>
+    <div class="loop-tag" data-edit="badge">loop &nbsp;[Δt = 15 min，滚动优化]</div>
+
+    <!-- 消息行（严格四列网格） -->
+    <div class="msg-row" data-edit="card">
+      <div class="cell"><div class="mlabel" style="left:36%;top:22%;">上报预测负荷 <em>P</em><sub>L</sub>(<em>t</em>) · <em>S</em><sub>soc</sub></div></div>
+      <div class="cell"><div class="mlabel" style="left:42%;top:24%;">下发调度指令</div></div>
+      <div class="cell"><div class="mlabel" style="left:42%;top:40%;">求解多目标模型</div></div>
+      <div class="cell"><div class="mlabel" style="left:50%;top:52%;">执行功率调节</div></div>
+    </div>
+
+    <!-- 箭头层 -->
+    <div class="svgs">
+      <!-- 1. LA → EMS：上报负荷 -->
+      <svg style="left:87px;top:16px;width:174px;height:14px" viewBox="0 0 174 14" xmlns="http://www.w3.org/2000/svg">
+        <line x1="0" y1="7" x2="168" y2="7" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+        <polygon points="174,7 165,3.2 165,10.8" fill="var(--c1, #1e4e79)"/>
+      </svg>
+      <!-- 2. EMS → 引擎：调度指令 -->
+      <svg style="left:261px;top:56px;width:174px;height:14px" viewBox="0 0 174 14" xmlns="http://www.w3.org/2000/svg">
+        <line x1="0" y1="7" x2="168" y2="7" stroke="var(--c1, #1e4e79)" stroke-width="1.1"/>
+        <polygon points="174,7 165,3.2 165,10.8" fill="var(--c1, #1e4e79)"/>
+      </svg>
+      <!-- 3. 引擎 → EMS：求解回传（虚线返回） -->
+      <svg style="left:261px;top:86px;width:174px;height:14px" viewBox="0 0 174 14" xmlns="http://www.w3.org/2000/svg">
+        <line x1="174" y1="7" x2="6" y2="7" stroke="var(--c2, #0f766e)" stroke-width="1.1" stroke-dasharray="5,4"/>
+        <polygon points="0,7 9,3.2 9,10.8" fill="var(--c2, #0f766e)"/>
+      </svg>
+      <!-- 4. EMS → 设备群：下发调节 -->
+      <svg style="left:261px;top:126px;width:348px;height:14px" viewBox="0 0 348 14" xmlns="http://www.w3.org/2000/svg">
+        <line x1="0" y1="7" x2="342" y2="7" stroke="var(--c3, #9a5b13)" stroke-width="1.1"/>
+        <polygon points="348,7 339,3.2 339,10.8" fill="var(--c3, #9a5b13)"/>
+      </svg>
+      <!-- 5. 设备群 → EMS：状态回传（虚线） -->
+      <svg style="left:261px;top:182px;width:348px;height:14px" viewBox="0 0 348 14" xmlns="http://www.w3.org/2000/svg">
+        <line x1="348" y1="7" x2="6" y2="7" stroke="var(--c3, #9a5b13)" stroke-width="1.1" stroke-dasharray="5,4"/>
+        <polygon points="0,7 9,3.2 9,10.8" fill="var(--c3, #9a5b13)"/>
+      </svg>
+      <!-- 6. EMS → LA：调度结果与碳价推送 -->
+      <svg style="left:87px;top:228px;width:174px;height:14px" viewBox="0 0 174 14" xmlns="http://www.w3.org/2000/svg">
+        <line x1="174" y1="7" x2="6" y2="7" stroke="var(--c4, #8e2f52)" stroke-width="1.1" stroke-dasharray="5,4"/>
+        <polygon points="0,7 9,3.2 9,10.8" fill="var(--c4, #8e2f52)"/>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- 底部：公式芯片 + 图例 -->
+  <div class="foot">
+    <div class="formula-chip" data-edit="formula">
+      min <i>F</i> = <i>w</i><sub>1</sub><i>C</i><sub>cost</sub> + <i>w</i><sub>2</sub><i>E</i><sub>CO₂</sub> + <i>w</i><sub>3</sub><i>D</i><sub>peak</sub>
+    </div>
+    <div class="legend">
+      <b>实线</b>指令流 &nbsp;·&nbsp; <b>虚线</b>返回/回传
+    </div>
+    <div class="spacer"></div>
+  </div>
+
+</div>
+</body>
+</html>

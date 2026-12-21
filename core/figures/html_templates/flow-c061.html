@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>GAN 数据增强注意力残差网络</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 1045px;
+    height: 393px;
+    display: grid;
+    /* 关键边界：0,10,77,157,224,306,373,449,517,603,670,773,839,910,1035,1045 */
+    grid-template-columns:
+      10px 67px 80px 67px 82px 67px 76px 68px 86px 67px 103px 66px 71px 125px 10px;
+    /* 关键边界：0,10,164,231,380,393 */
+    grid-template-rows: 10px 154px 67px 149px 13px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: Arial, "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  /* 竖向圆角条 */
+  .bar {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8.5px;
+    border: 1.8px solid var(--c1, #D79B00);
+    z-index: 2;
+    font-size: 21px;
+    line-height: 25.05px;
+    text-align: center;
+    align-self: start;
+    justify-self: start;
+  }
+  .bar .slot { display: flex; flex-direction: column; align-items: center; }
+  .bar .ln { display: block; height: 25.05px; line-height: 25.05px; white-space: nowrap; }
+  .bar-orange { grid-area: 2 / 2 / 5 / 3; background: var(--c1-tint, #FFE6CC); border-color: var(--c1, #D79B00); color: var(--c1-ink, #7A4A00);
+                margin-left: 0.5px; margin-top: 0.2px; width: 66.6px; height: 368.8px; }
+  .bar-orange .slot { transform: translate(0.55px, 0.3px); }
+  .bar-purple { grid-area: 2 / 4 / 5 / 5; background: var(--c3-tint, #E1D5E7); border-color: var(--c3, #9673A6); color: var(--c3-ink, #4B2E5A);
+                margin-left: 0.2px; margin-top: 0.2px; width: 66.4px; height: 368.8px; }
+  .bar-purple .slot { transform: translate(0.8px, 1.0px); }
+  .bar-blue   { grid-area: 2 / 6 / 5 / 7; background: var(--c2-tint, #E5F3FC); border-color: var(--c2, #6C8EBF); color: var(--c2-ink, #1F3F66);
+                margin-left: 0px; margin-top: 0.1px; width: 66.1px; height: 369.1px; }
+  .bar-blue .slot { transform: translate(0.9px, 0.2px); }
+
+  /* 三列节点容器 */
+  .col {
+    position: relative;
+    box-sizing: border-box;
+    border: 1.8px solid var(--c2, #6C8EBF);
+    border-radius: 8.5px;
+    background: var(--c2-soft, #ffffff);
+    display: grid;
+    grid-template-columns: 1fr 32px 1fr;
+    justify-items: center;
+    align-items: center;
+    z-index: 2;
+    align-self: start;
+    justify-self: start;
+  }
+  .col1 { grid-area: 2 / 8 / 5 / 9; margin-left: 0.86px; margin-top: 0.48px; width: 66.48px; height: 369.04px;
+          grid-template-rows: 22.7px 32px 45px 32px 50px 32px 39px 31.5px 29.5px 32px 19.7px; }
+  .col2 { grid-area: 2 / 10 / 5 / 11; margin-left: 0.01px; margin-top: 3.12px; width: 67.4px; height: 369.05px;
+          grid-template-rows: 23.1px 32px 44px 32px 50px 32px 40px 31.5px 29.5px 32px 19.35px; }
+  .col3 { grid-area: 2 / 12 / 5 / 13; margin-left: -0.18px; margin-top: 3.09px; width: 66.91px; height: 369.11px;
+          grid-template-rows: 23.1px 32px 44px 32px 50px 32px 40px 31.5px 29.5px 32px 19.4px; }
+  .col .c { grid-column: 2 / 3; width: 32px; height: 32px; box-sizing: border-box;
+            border-radius: 50%; border: 2px solid var(--c2, #6C8EBF); }
+  .col .r1 { grid-row: 2 / 3; }
+  .col .r2 { grid-row: 4 / 5; }
+  .col .r3 { grid-row: 6 / 7; }
+  .col .r4 { grid-row: 10 / 11; }
+  .col .dots { grid-column: 2 / 3; grid-row: 8 / 9; display: flex; flex-direction: column;
+               align-items: center; gap: 10.5px; }
+  .col .dots i { display: block; width: 3.5px; height: 3.5px; background: var(--c2, #6C8EBF); }
+  .col1 .dots { transform: translateX(1.4px); }
+  .col2 .c { transform: translateX(-1.7px); }
+  .col3 .c { transform: translateX(-1.3px); }
+  .col1 .c { border-color: var(--c2, #6C8EBF); background: var(--c2-tint, #DAE8FC); }
+  .col2 .c { border-color: var(--c1, #D6B656); background: var(--c1-tint, #FFF2CC); }
+  .col3 .c { border-color: var(--c4, #82B366); background: var(--c4-tint, #D5E8D4); }
+
+  /* 输出结果框 */
+  .outbox {
+    grid-area: 3 / 14 / 4 / 15;
+    position: relative;
+    box-sizing: border-box;
+    border: 2px solid var(--c4, #82B366);
+    background: var(--c4-tint, #ffffff);
+    color: var(--c4-ink, #2F5A1F);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+    font-family: "Microsoft YaHei", Arial, sans-serif;
+    font-size: 21px;
+    line-height: 1;
+    align-self: start;
+    justify-self: start;
+    margin-left: 0.2px;
+    margin-top: 0.22px;
+    width: 124.4px;
+    height: 66.6px;
+  }
+  .outbox .slot { display: inline-block; transform: translateY(-0.5px); white-space: nowrap; }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1045px; height: 393px; pointer-events: none; z-index: 1; }
+
+  /* semantic palette bindings */
+  .col1 { border-color: var(--c2, #6C8EBF); background: var(--c2-soft, #ffffff); }
+.col2 { border-color: var(--c1, #D6B656); background: var(--c1-soft, #ffffff); }
+.col3 { border-color: var(--c4, #82B366); background: var(--c4-soft, #ffffff); }
+.col1 .dots i { background: var(--c2, #6C8EBF); }
+.col2 .dots i { background: var(--c1, #D6B656); }
+.col3 .dots i { background: var(--c4, #82B366); }
+.col1 .c { color: var(--c2-ink, #1F3F66); }
+.col2 .c { color: var(--c1-ink, #7A4A00); }
+.col3 .c { color: var(--c4-ink, #2F5A1F); }
+.outbox { border-color: var(--c4, #82B366); background: var(--c4-tint, #ffffff); color: var(--c4-ink, #2F5A1F); }
+.bar-orange { border-color: var(--c1, #D79B00); background: var(--c1-tint, #FFE6CC); color: var(--c1-ink, #7A4A00); }
+.bar-purple { border-color: var(--c3, #9673A6); background: var(--c3-tint, #E1D5E7); color: var(--c3-ink, #4B2E5A); }
+.bar-blue { border-color: var(--c2, #6C8EBF); background: var(--c2-tint, #E5F3FC); color: var(--c2-ink, #1F3F66); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00196" data-source-fig="fig_00196" data-width="1045" data-height="393" data-category="flowchart">
+  <!-- 三条竖向圆角条 -->
+  <div class="bar bar-orange" data-slot="s01"><span class="slot" spellcheck="false"><span class="ln">G</span><span class="ln">A</span><span class="ln">N</span><span class="ln">数</span><span class="ln">据</span><span class="ln">增</span><span class="ln">强</span></span></div>
+  <div class="bar bar-purple" data-slot="s02"><span class="slot" spellcheck="false"><span class="ln">注</span><span class="ln">意</span><span class="ln">力</span><span class="ln">机</span><span class="ln">制</span></span></div>
+  <div class="bar bar-blue" data-slot="s03"><span class="slot" spellcheck="false"><span class="ln">残</span><span class="ln">差</span><span class="ln">结</span><span class="ln">构</span></span></div>
+
+  <!-- 第一列：蓝色节点 -->
+  <div class="col col1">
+    <div class="c r1"></div>
+    <div class="c r2"></div>
+    <div class="c r3"></div>
+    <div class="dots"><i></i><i></i><i></i></div>
+    <div class="c r4"></div>
+  </div>
+  <!-- 第二列：黄色节点 -->
+  <div class="col col2">
+    <div class="c r1"></div>
+    <div class="c r2"></div>
+    <div class="c r3"></div>
+    <div class="dots"><i></i><i></i><i></i></div>
+    <div class="c r4"></div>
+  </div>
+  <!-- 第三列：绿色节点 -->
+  <div class="col col3">
+    <div class="c r1"></div>
+    <div class="c r2"></div>
+    <div class="c r3"></div>
+    <div class="dots"><i></i><i></i><i></i></div>
+    <div class="c r4"></div>
+  </div>
+
+  <!-- 输出结果 -->
+  <div class="outbox" data-slot="s04"><span class="slot" spellcheck="false">输出结果</span></div>
+
+  <!-- SVG 线层：全画布像素坐标 -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1045 393" xmlns="http://www.w3.org/2000/svg">
+    <!-- 三个浅蓝块状箭头 -->
+    <g fill="var(--c2-soft, #D4E1F5)" stroke="none">
+      <polygon points="81,170 125,170 125,152.5 155,177.5 125,202 125,186 81,186"/>
+      <polygon points="230,170 274,170 274,152.5 304.5,177.5 274,202 274,186 230,186"/>
+      <polygon points="374,170 418,170 418,152.5 448.5,177.5 418,202 418,186 374,186"/>
+    </g>
+    <!-- 列间连接线（按原图实测端口，连续坐标） -->
+    <g stroke="var(--c2, #6C8EBF)" stroke-width="1.8" stroke-linecap="butt" fill="none">
+      <!-- 第1列 -> 第2列：x 515 -> 604，14 条 -->
+      <line x1="515" y1="102.65" x2="604" y2="103.2"/>
+      <line x1="515" y1="103.63" x2="604" y2="57.65"/>
+      <line x1="515" y1="103.02" x2="604" y2="197.14"/>
+      <line x1="515" y1="102.74" x2="604" y2="288.45"/>
+      <line x1="515" y1="102.46" x2="604" y2="342.98"/>
+      <line x1="515" y1="195.7" x2="604" y2="106.12"/>
+      <line x1="515" y1="194.97" x2="604" y2="148.11"/>
+      <line x1="515" y1="194.62" x2="604" y2="197.79"/>
+      <line x1="515" y1="195.15" x2="604" y2="288.78"/>
+      <line x1="515" y1="194.54" x2="604" y2="344.41"/>
+      <line x1="515" y1="286.98" x2="604" y2="106.93"/>
+      <line x1="515" y1="287.03" x2="604" y2="198.11"/>
+      <line x1="515" y1="287.52" x2="604" y2="52.5"/>
+      <line x1="515" y1="286.78" x2="604" y2="305.46"/>
+      <!-- 第2列 -> 第3列：x 670 -> 773，16 条 -->
+      <line x1="670" y1="105.0" x2="773" y2="58.3"/>
+      <line x1="670" y1="105.5" x2="773" y2="105.5"/>
+      <line x1="670" y1="106.37" x2="773" y2="198.05"/>
+      <line x1="670" y1="107.75" x2="773" y2="290.1"/>
+      <line x1="670" y1="107.86" x2="773" y2="345.3"/>
+      <line x1="670" y1="113.9" x2="773" y2="58.2"/>
+      <line x1="670" y1="196.25" x2="773" y2="55.03"/>
+      <line x1="670" y1="196.02" x2="773" y2="105.45"/>
+      <line x1="670" y1="197.4" x2="773" y2="197.39"/>
+      <line x1="670" y1="198.83" x2="773" y2="289.41"/>
+      <line x1="670" y1="198.7" x2="773" y2="346.31"/>
+      <line x1="670" y1="287.04" x2="773" y2="49.35"/>
+      <line x1="670" y1="287.16" x2="773" y2="104.72"/>
+      <line x1="670" y1="288.35" x2="773" y2="196.97"/>
+      <line x1="670" y1="289.99" x2="773" y2="335.56"/>
+      <line x1="670" y1="319.38" x2="773" y2="340.45"/>
+      <!-- 第3列 -> 输出框：x 839 -> 910，3 条汇聚 -->
+      <line x1="839" y1="106.01" x2="910" y2="197.6"/>
+      <line x1="839" y1="197.6" x2="910" y2="197.6"/>
+      <line x1="839" y1="289.31" x2="910" y2="197.6"/>
+    </g>
+    <!-- 输出端三个叠加的经典箭头（燕尾三角），指向 (910,197.6) -->
+    <g fill="var(--c4, #82B366)" stroke="none" transform="translate(0.2,-0.05)">
+      <polygon points="910,197.5 894.5,206.7 898.8,197.5 894.5,188.3"/>
+      <polygon points="910,197.5 893.2,190.9 903.1,188.7 907.8,179.6"/>
+      <polygon points="910,197.5 893.2,204.0 903.1,206.3 907.7,215.4"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

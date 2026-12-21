@@ -1,9 +1,8 @@
 /* Interactive figure stage with point/box annotation, 8-handle resize, below-box auto-grow editor, and composer sync. */
 
 import { useEffect, useRef, useState } from "react";
-import { findAtlasTemplate } from "../../data/atlasCatalog";
-import { PALETTES } from "../../data/constants";
 import { clampPct, detectRegionLabel, pointFrameBounds, type BoxBounds } from "../../lib/figureGeometry";
+import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
 import type { FigurePin, ViewerWindow } from "../../types/studio";
 import { DiagramSvg } from "../common/DiagramSvg";
@@ -36,7 +35,9 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
     deleteFigPin,
     showToast,
     armSuppressClick,
+    works,
   } = useStudio();
+  const figStudio = useFigureStudio();
 
   const stageRef = useRef<HTMLDivElement>(null);
   const draftInputRef = useRef<HTMLInputElement>(null);
@@ -45,6 +46,11 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
   const [liveDragBox, setLiveDragBox] = useState<LiveDragBox | null>(null);
   const [pinOverride, setPinOverride] = useState<PinOverride | null>(null);
   const prevNoteMapRef = useRef<Record<string, string>>({});
+  const regenKey = vw.projectId && vw.figId ? `${vw.projectId}:${vw.figId}` : "";
+  const regenState = regenKey ? figStudio.regeneratingFigs[regenKey] : undefined;
+  const isRegening = Boolean(regenState);
+  const regenLabel = regenState && regenState.elapsedSec > 0 ? `⏳ 生成中 ${regenState.elapsedSec}s` : "⏳ 生成中...";
+  const isDemoWork = Boolean(vw.projectId && works.find((w) => w.id === vw.projectId)?.isDemo);
 
   useEffect(() => {
     return () => {
@@ -52,9 +58,6 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
       dragCleanupRef.current = null;
     };
   }, []);
-
-  const tpl = findAtlasTemplate(atlasTemplates, vw.tplId);
-  const pal = PALETTES[vw.palette || atlasPalette] || PALETTES.blue;
 
   useEffect(() => {
     if (vw.draftPin) {
@@ -336,27 +339,84 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+    <div className="fig-viewer-root">
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", flexShrink: 0 }}>
         <span className="mono muted truncate" style={{ fontSize: 11.5, minWidth: 0, flex: 1 }}>
           📁 {vw.sourcePath || vw.sourceFile}
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+          {vw.figId && vw.projectId && (
+            <>
+              <button
+                type="button"
+                className="btn btn-xs btn-primary"
+                onClick={() => {
+                  const proj = works.find((w) => w.id === vw.projectId);
+                  const fig = proj?.figures.find((f) => f.id === vw.figId);
+                  if (fig) void figStudio.openWorkFigureInWorkbench(vw.projectId!, fig, true, vw.artistId);
+                }}
+              >
+                ✎ 在图工作台编辑
+              </button>
+              <button
+                type="button"
+                className="btn btn-xs btn-soft"
+                onClick={() =>
+                  figStudio.openCandidatesModal({
+                    workId: vw.projectId!,
+                    figId: vw.figId!,
+                    title: vw.title,
+                    paletteId: vw.palette || atlasPalette,
+                    tplId: vw.tplId,
+                  })
+                }
+              >
+                历史绘图
+              </button>
+            </>
+          )}
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-xs"
             onClick={() => openFileLocation(vw.sourcePath || vw.sourceFile, vw.projectId)}
           >
             📂 打开文件位置
           </button>
-          <span className="badge badge-brand" style={{ fontSize: 11 }}>
-            📍 点选修改
-          </span>
+          {vw.figId && vw.projectId && !isDemoWork && (
+            <button
+              type="button"
+              className={`btn btn-xs btn-primary${isRegening ? " btn-regenerating" : ""}`}
+              disabled={isRegening}
+              title="基于当前图片重新生成 1 份新版本并追加到历史绘图（同步上下文至左侧对话框）"
+              onClick={() => {
+                void figStudio
+                  .regenerateWorkFigure(vw.projectId!, vw.figId!, {
+                    title: vw.title.split(" · ")[0] || vw.title,
+                    section: vw.section,
+                    caption: vw.caption,
+                    paletteId: vw.palette || atlasPalette,
+                    tplId: vw.tplId,
+                    baseArtistId: vw.artistId,
+                    baseLabel: vw.artistId ? vw.caption : undefined,
+                  })
+                  .catch(() => {});
+              }}
+            >
+              {isRegening ? regenLabel : "🔄 重新生成"}
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="fig-stage" ref={stageRef} onPointerDown={startStagePick}>
-        <DiagramSvg tplId={vw.tplId} paletteId={vw.palette || atlasPalette} previewUrl={vw.previewUrl} alt={vw.title} />
+      <div className="fig-viewer-stage-wrap">
+        <div className="fig-stage fit-contain" ref={stageRef} onPointerDown={startStagePick}>
+          <DiagramSvg
+            tplId={vw.tplId}
+            paletteId={vw.palette || atlasPalette}
+            previewUrl={vw.previewUrl}
+            alt={vw.title}
+            fitContain
+          />
 
         {liveDragBox && (
           <div
@@ -561,37 +621,13 @@ export function FigureViewerBody({ vw }: { vw: ViewerWindow }) {
           );
         })()}
       </div>
-
-      {vw.caption && <div style={{ fontSize: 12.5, color: "var(--text-secondary)" }}>{vw.caption}</div>}
-
-      <div className="fig-detail-grid">
-        <div className="fig-detail-cell">
-          <div className="fig-detail-k">源文件</div>
-          <div className="fig-detail-v mono truncate">{vw.sourceFile || "—"}</div>
-        </div>
-        <div className="fig-detail-cell">
-          <div className="fig-detail-k">阶段 / 位置</div>
-          <div className="fig-detail-v">{[vw.stage, vw.section].filter(Boolean).join(" · ") || tpl.section}</div>
-        </div>
-        <div className="fig-detail-cell">
-          <div className="fig-detail-k">规格</div>
-          <div className="fig-detail-v">{[vw.format || "SVG / PDF", vw.size].filter(Boolean).join(" · ")}</div>
-        </div>
-        <div className="fig-detail-cell">
-          <div className="fig-detail-k">配色 / 模板</div>
-          <div className="fig-detail-v truncate">
-            {pal.label} · {tpl.title}
-          </div>
-        </div>
       </div>
 
-      <div className="fig-node-pills">
-        {(tpl.nodes || []).map((n, i) => (
-          <span key={`${i}-${n}`} className="fig-node-pill">
-            0{i + 1} {n}
-          </span>
-        ))}
-      </div>
+      {vw.caption && (
+        <div style={{ fontSize: 12, color: "var(--text-secondary)", flexShrink: 0 }} className="truncate">
+          {vw.caption}
+        </div>
+      )}
     </div>
   );
 }

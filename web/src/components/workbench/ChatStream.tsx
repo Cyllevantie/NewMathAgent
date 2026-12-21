@@ -1,15 +1,21 @@
 /* Left chat stream: user provenance instructions, agent replies, proposals, confirmations, and collapsible thought bubbles. */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ThoughtEntry } from "../../types/studio";
 import { useLiveThinking } from "../../hooks/useLiveThinking";
 import { formatExecutionModeHint, formatForkBaseLabel, stageLabel } from "../../api/adapters";
+import { cancelOperation } from "../../api/client";
 import { effortShort, fmtCountdown } from "../../lib/format";
 import { glideToBottom } from "../../lib/scrollGlide";
 import { parseToolCall } from "../../lib/toolArgs";
+import { useFigureStudio } from "../../state/FigureStudioContext";
 import { useStudio } from "../../state/StudioContext";
 import { MarkdownPreview } from "../windows/MarkdownPreview";
 import { LiveText } from "../common/LiveText";
+import { TodoChecklistView } from "../common/TodoChecklistView";
+
+const DEFAULT_CHAT_WINDOW = 60;
+const CHAT_WINDOW_STEP = 60;
 
 const FILE_LINK_RE =
   /((?:[\w.\-\u4e00-\u9fa5]+\/)+[\w.\-\u4e00-\u9fa5]+\.(?:md|json|jsonl|tex|pdf|csv|xlsx?|py|m|ipynb|txt|log|ya?ml|svg|png|jpe?g|zip|html|css|js|tsx?|bib|sty|cls|dat|dta|r))|([\w.\-\u4e00-\u9fa5]+\.(?:md|json|jsonl|tex|pdf|csv|xlsx?|py|m|ipynb|txt|log|ya?ml|svg|png|jpe?g|zip|html|css|js|tsx?|bib|sty|cls|dat|dta|r))/gi;
@@ -65,17 +71,22 @@ function useOpenMention() {
 }
 
 /** Render the reply as GFM/KaTeX instead of showing raw ## and ** markers. */
-function ChatMarkdown({ text }: { text: string }) {
+const ChatMarkdown = memo(function ChatMarkdown({ text }: { text: string }) {
   const openMention = useOpenMention();
   const content = useMemo(() => linkifyMarkdown(text), [text]);
   return <MarkdownPreview className="chat-md" content={content} onFileLink={openMention} />;
-}
+});
 
-function ThoughtBubble({ entries, live, onGrow }: { entries?: ThoughtEntry[]; live?: boolean; onGrow?: () => void }) {
-  const [open, setOpen] = useState(true);
+const ThoughtBubble = memo(function ThoughtBubble({ entries, live, onGrow }: { entries?: ThoughtEntry[]; live?: boolean; onGrow?: () => void }) {
+  // Keep active live reasoning expanded, but collapse completed historical chains by default
+  // so long workspaces with 10KB-50KB historical thinking blocks stay silky smooth when scrolling.
+  const [open, setOpen] = useState(() => Boolean(live));
   const [openRows, setOpenRows] = useState<Set<number>>(new Set());
   const listRef = useRef<HTMLDivElement>(null);
   const lastText = entries && entries.length ? entries[entries.length - 1].text : "";
+  useEffect(() => {
+    if (live) setOpen(true);
+  }, [live]);
   useEffect(() => {
     const el = listRef.current;
     if (el && open && live) el.scrollTop = el.scrollHeight;
@@ -118,7 +129,10 @@ function ThoughtBubble({ entries, live, onGrow }: { entries?: ThoughtEntry[]; li
               const displayText = tool
                 ? `${tool.tool}${tool.summary ? ` · ${tool.summary}` : ""}`
                 : e.text;
-              const hasDetail = tool ? tool.fields.length > 0 : detail.length > 0 && detail !== e.text.trim();
+              const hasTodos = Boolean(tool?.todos && tool.todos.length > 0);
+              const hasDetail = tool
+                ? tool.fields.length > 0 || Boolean(tool.todos && tool.todos.length > 3)
+                : detail.length > 0 && detail !== e.text.trim();
               const expandable = hasDetail || displayText.length >= 80;
               const isLiveRow = Boolean(live && i === entries.length - 1);
               return (
@@ -138,6 +152,9 @@ function ThoughtBubble({ entries, live, onGrow }: { entries?: ThoughtEntry[]; li
                     </span>
                     {expandable && <span className="thought-chev">{expanded ? "▴" : "▾"}</span>}
                   </button>
+                  {hasTodos && tool?.todos && (
+                    <TodoChecklistView items={tool.todos} expanded={expanded} previewCount={3} />
+                  )}
                   {expanded && (tool && tool.fields.length ? (
                     <div className="tool-arg-grid">
                       {tool.fields.map((field) => (
@@ -147,9 +164,9 @@ function ThoughtBubble({ entries, live, onGrow }: { entries?: ThoughtEntry[]; li
                         </div>
                       ))}
                     </div>
-                  ) : (
+                  ) : !hasTodos ? (
                     <pre className="thought-detail">{hasDetail ? detail : e.text}</pre>
-                  ))}
+                  ) : null)}
                 </div>
               );
             })}
@@ -158,7 +175,7 @@ function ThoughtBubble({ entries, live, onGrow }: { entries?: ThoughtEntry[]; li
       )}
     </div>
   );
-}
+});
 
 export function ChatStream() {
   const {
@@ -167,8 +184,28 @@ export function ChatStream() {
     advanceToNextStage,
     focusStage,
     commitProposal,
+    retryUserMessage,
     toggleConfirmCountdownPause,
+    showToast,
   } = useStudio();
+  const figStudio = useFigureStudio();
+  const [chatWindowLimit, setChatWindowLimit] = useState(DEFAULT_CHAT_WINDOW);
+  useEffect(() => {
+    setChatWindowLimit(DEFAULT_CHAT_WINDOW);
+  }, [activeWork.id]);
+  const visibleChatMessages = useMemo(
+    () => activeWork.messages.filter((m) => m.type !== "steps"),
+    [activeWork.messages],
+  );
+  const hiddenChatCount = Math.max(0, visibleChatMessages.length - chatWindowLimit);
+  const renderedMessages = useMemo(
+    () => (hiddenChatCount > 0 ? visibleChatMessages.slice(-chatWindowLimit) : visibleChatMessages),
+    [visibleChatMessages, hiddenChatCount, chatWindowLimit],
+  );
+  const activeRegenJobs = useMemo(
+    () => Object.values(figStudio.regeneratingFigs).filter((j) => j.workId === activeWork.id),
+    [figStudio.regeneratingFigs, activeWork.id],
+  );
   const streamRef = useRef<HTMLDivElement>(null);
   const followRef = useRef(true);
   const glideRef = useRef<(() => void) | null>(null);
@@ -241,14 +278,14 @@ export function ChatStream() {
 
   /* A new turn always starts at the tail, so the live bubble never opens clipped above the fold. */
   useLayoutEffect(() => {
-    if (!composerBusy) return;
+    if (!composerBusy && activeRegenJobs.length === 0) return;
     const el = streamRef.current;
     if (!el) return;
     cancelGlide();
     followRef.current = true;
     setAtBottom(true);
     el.scrollTop = el.scrollHeight;
-  }, [composerBusy, activeWork.id, cancelGlide]);
+  }, [composerBusy, activeRegenJobs.length, activeWork.id, cancelGlide]);
 
   /* Keep the tail pinned while live reasoning grows, but never fight a user who scrolled up. */
   useLayoutEffect(() => {
@@ -270,16 +307,64 @@ export function ChatStream() {
 
   return (
     <div className="chat-stream" id="chat-stream" ref={streamRef}>
-      {activeWork.messages.map((m, idx) => {
-        if (m.type === "steps") {
-          /* Stage progress and tool/step logs live in the aside run-log panel; chat shows conversation only. */
-          return null;
+      {hiddenChatCount > 0 && (
+        <div className="log-window-bar chat-window-bar">
+          <span className="muted">已折叠较早的 {hiddenChatCount} 条对话</span>
+          <div className="log-window-actions">
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setChatWindowLimit((cur) => cur + CHAT_WINDOW_STEP)}
+            >
+              加载更早 {Math.min(CHAT_WINDOW_STEP, hiddenChatCount)} 条
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setChatWindowLimit(visibleChatMessages.length)}
+            >
+              显示全部
+            </button>
+          </div>
+        </div>
+      )}
+      {renderedMessages.map((m, idx) => {
+        if (m.type === "repair") {
+          return (
+            <div key={`r-${m.stage}-${m.roundIndex}-${idx}`} className="repair-card" data-repair-round={m.roundIndex}>
+              <div className="repair-card-head">
+                <div className="repair-card-title">
+                  <span>🔧 自动定向返修</span>
+                  <span className="badge badge-yellow">{stageLabel(m.stage)} · 第 {m.roundIndex} 轮</span>
+                </div>
+                {m.timestamp && <span className="muted mono" style={{ fontSize: 10.5 }}>{m.timestamp}</span>}
+              </div>
+              {m.summary && <div className="repair-card-summary">{m.summary}</div>}
+              {m.issueCodes.length > 0 && (
+                <div className="repair-card-codes">
+                  {m.issueCodes.slice(0, 6).map((code) => (
+                    <span key={code} className="proposal-file-chip mono">
+                      {code}
+                    </span>
+                  ))}
+                  {m.issueCount > m.issueCodes.length && (
+                    <span className="muted" style={{ fontSize: 11 }}>
+                      共 {m.issueCount} 项
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          );
         }
 
         if (m.type === "user") {
           let stackSeq = 0;
           return (
-            <div key={`u-${idx}`} className="msg-user">
+            <div
+              key={m.clientMsgId ? `u-${m.clientMsgId}` : `u-${idx}`}
+              className={`msg-user${m.sendStatus === "failed" ? " is-failed" : m.sendStatus === "sending" ? " is-sending" : ""}`}
+            >
               {m.quotes && m.quotes.length > 0 && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 6 }}>
                   {m.quotes.map((q, qIdx) => (
@@ -346,7 +431,30 @@ export function ChatStream() {
                 </div>
               )}
 
-              <div>{m.text}</div>
+              <div className="msg-user-text">{m.text}</div>
+              {(m.timestamp || m.sendStatus) && (
+                <div className="msg-user-foot">
+                  {m.timestamp && <span className="mono">{m.timestamp}</span>}
+                  {m.sendStatus === "sending" && <span className="msg-user-state">发送中…</span>}
+                  {m.sendStatus === "sent" && <span className="msg-user-state">✓ 已落盘</span>}
+                  {m.sendStatus === "failed" && (
+                    <>
+                      <span className="msg-user-state is-error" title={m.sendError || "发送失败"}>
+                        ✕ 发送失败
+                      </span>
+                      {m.clientMsgId && (
+                        <button
+                          type="button"
+                          className="msg-user-retry"
+                          onClick={() => retryUserMessage(m.clientMsgId!)}
+                        >
+                          ↻ 重试
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           );
         }
@@ -468,7 +576,25 @@ export function ChatStream() {
             <div className="msg-agent-text">
               <ChatMarkdown text={m.text} />
             </div>
-            {m.directPatchStatus && <div className="msg-direct-patch-badge">{m.directPatchStatus}</div>}
+            {m.directPatchStatus && (
+              <div className={`msg-direct-patch-badge is-${m.directPatchTone || "ok"}`}>
+                {m.directPatchTone === "running" && <span className="thought-lamp is-live" />}
+                <span>{m.directPatchStatus}</span>
+                {m.directPatchTone === "running" && m.directPatchOpId && !activeWork.isDemo && (
+                  <button
+                    type="button"
+                    className="msg-direct-patch-cancel"
+                    onClick={() => {
+                      cancelOperation(activeWork.id, m.directPatchOpId!)
+                        .then(() => showToast("已发送停止局部补丁指令"))
+                        .catch((err) => showToast(err instanceof Error ? `停止失败：${err.message}` : "停止失败"));
+                    }}
+                  >
+                    停止
+                  </button>
+                )}
+              </div>
+            )}
             {m.modelId && (
               <div className="msg-agent-meta">
                 <span className="mono">{m.modelId}</span>
@@ -486,6 +612,23 @@ export function ChatStream() {
           </div>
         );
       })}
+      {activeRegenJobs.map((job) => (
+        <div key={`regen-live-${job.figId}`} className="msg-agent msg-agent-live" data-live-regen={job.figId}>
+          <div className="msg-live-placeholder" style={{ alignItems: "flex-start", gap: 8 }}>
+            <span className="thought-lamp is-live" style={{ marginTop: 4, flexShrink: 0 }} />
+            <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+              <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>
+                ⏳ 正在并行重新生成「{job.title}」
+                {job.baseLabel ? `（基于 ${job.baseLabel}）` : ""}
+                {job.elapsedSec > 0 ? ` · 已耗时 ${job.elapsedSec}s` : "..."}
+              </span>
+              <span className="muted" style={{ fontSize: 11.5 }}>
+                保持原论文版面尺寸不变 · 生成期间可继续并行重新生成其他图件，或在任意图件的「历史绘图」中自由切换版本
+              </span>
+            </div>
+          </div>
+        </div>
+      ))}
       {composerBusy && !activeWork.isDemo && (
         <div className="msg-agent msg-agent-live" data-live-thinking>
           <ThoughtBubble entries={liveEntries} live onGrow={nudgeLive} />

@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>三步定位与覆盖判定流程</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1532px;
+    height: 604px;
+    display: grid;
+    grid-template-columns: 19px 478px 30px 478px 30px 478px 19px;
+    grid-template-rows: 15px 573px 16px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "KaiTi", "STKaiti", "SimSun", serif;
+    color: var(--ink-primary, #202020);
+    position: relative;
+  }
+  .panel { position: relative; display: grid; z-index: 1; }
+  .p1 { grid-area: 2 / 2 / 3 / 3; }
+  .p2 { grid-area: 2 / 4 / 3 / 5; }
+  .p3 { grid-area: 2 / 6 / 3 / 7; }
+
+  /* nested boundary grids (panel-local px) */
+  .p1 { grid-template-columns: 38px 403px 37px;
+        grid-template-rows: 91px 144px 3px 98px 26px 98px 113px; }
+  .p2 { grid-template-columns: 38px 403px 37px;
+        grid-template-rows: 110px 106px 22px 98px 26px 98px 113px; }
+  .p3 { grid-template-columns: 38px 403px 37px;
+        grid-template-rows: 114px 98px 23px 104px 23px 98px 113px; }
+
+  .head {
+    grid-row: 1;
+    grid-column: 1 / 4;
+    align-self: start;
+    height: 85px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Microsoft YaHei", "SimHei", sans-serif;
+    font-weight: 700;
+    font-size: 49.6px;
+    line-height: 1;
+    color: var(--c1-ink, #2D4A66);
+    white-space: nowrap;
+    letter-spacing: 0;
+  }
+  .p1 .head { transform: translate(0.5px, -2px); }
+  .p2 .head { transform: translate(0px, -2px); }
+  .p3 .head { transform: translate(0px, -2px); }
+
+  .box {
+    grid-column: 2 / 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 3px;
+    background: var(--c1-soft, #DCEAF5);
+    border: 2px solid var(--c1, #444E56);
+    border-radius: 7px;
+    font-size: 44px;
+    line-height: 45px;
+    color: var(--c1-ink, #2D4A66);
+    overflow: visible;
+  }
+  .box.blue { background: var(--c1-tint, #DCEAF5); }
+  .p1 .b1 { grid-row: 2 / 3; }
+  .p1 .b2 { grid-row: 4 / 5; }
+  .p1 .b3 { grid-row: 6 / 7; }
+  .p2 .b1 { grid-row: 2 / 3; }
+  .p2 .b2 { grid-row: 4 / 5; }
+  .p2 .b3 { grid-row: 6 / 7; }
+  .p3 .b1 { grid-row: 2 / 3; }
+  .p3 .b2 { grid-row: 4 / 5; }
+  .p3 .b3 { grid-row: 6 / 7; }
+
+  .ln {
+    display: block;
+    height: 45px;
+    line-height: 45px;
+    white-space: nowrap;
+    text-align: center;
+  }
+  .slot { display: inline; }
+  .math { display: inline-block; font-size: 39px; line-height: 1; vertical-align: baseline; white-space: nowrap; }
+  .math.m-lg { font-size: 43px; }
+  .math.m-md { font-size: 40px; }
+  .math .katex { font-size: 1em; }
+  .ml { margin-left: 10px; }
+  .ml15 { margin-left: 15px; }
+  .nudge-l { transform: translateX(-2.5px); }
+  .nudge-l1 { transform: translateX(-1px); }
+  .nr15 { transform: translateX(1.5px); }
+  .nl20 { transform: translateX(-2px); }
+  .nl10 { transform: translateX(-1px); }
+  .up10 { transform: translateY(-1px); }
+  .ls-p08 { letter-spacing: 0.8px; }
+  .mlr { margin-left: 9px; margin-right: 9px; }
+  .punct { margin-left: 0px; margin-right: -25px; }
+
+  /* per-line optical spacing measured from the original raster */
+  .ls-p22 { letter-spacing: 1.9px; }
+  .ls-p30 { letter-spacing: 1.5px; }
+  .ls-p15 { letter-spacing: 1.5px; }
+  .ls-n24 { letter-spacing: -1.5px; }
+  .ls-n26 { letter-spacing: -2.6px; }
+  .ls-n45 { letter-spacing: -4.5px; }
+
+  .wires {
+    position: absolute;
+    left: 0; top: 0;
+    width: 1532px; height: 604px;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* semantic palette bindings */
+  .p1 .head { color: var(--c1-ink, #2D4A66); }
+.p2 .head { color: var(--c2-ink, #2D4A66); }
+.p3 .head { color: var(--c3-ink, #2D4A66); }
+
+.p1 .box { background: var(--c1-soft, #DCEAF5); border-color: var(--c1, #444E56); color: var(--c1-ink, #2D4A66); }
+.p1 .box.blue { background: var(--c1-tint, #DCEAF5); border-color: var(--c1, #444E56); color: var(--c1-ink, #2D4A66); }
+
+.p2 .box { background: var(--c2-soft, #DCEAF5); border-color: var(--c2, #444E56); color: var(--c2-ink, #2D4A66); }
+.p2 .box.blue { background: var(--c2-tint, #DCEAF5); border-color: var(--c2, #444E56); color: var(--c2-ink, #2D4A66); }
+
+.p3 .box { background: var(--c3-soft, #DCEAF5); border-color: var(--c3, #444E56); color: var(--c3-ink, #2D4A66); }
+.p3 .box.blue { background: var(--c3-tint, #DCEAF5); border-color: var(--c3, #444E56); color: var(--c3-ink, #2D4A66); }
+
+.wires .panel-frame-1 { stroke: var(--c1, #283D53); }
+.wires .panel-frame-2 { stroke: var(--c2, #283D53); }
+.wires .panel-frame-3 { stroke: var(--c3, #283D53); }
+.wires .arrow-v1 { fill: var(--c1, #7E8CA2); }
+.wires .arrow-v2 { fill: var(--c2, #7E8CA2); }
+.wires .arrow-v3 { fill: var(--c3, #7E8CA2); }
+.wires .arrow-h1 { fill: var(--c1-ink, #284970); }
+.wires .arrow-h2 { fill: var(--c2-ink, #284970); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00075" data-source-fig="fig_00075" data-width="1532" data-height="604" data-category="flowchart">
+
+  <!-- ============ 第一步 ============ -->
+  <div class="panel p1">
+    <div class="head" data-slot="s01"><span class="slot" spellcheck="false">第一步：形成方向范围</span></div>
+
+    <div class="box b1" data-slot="s02" data-edit="card">
+      <div class="ln"><span class="slot" spellcheck="false">输入检测信息</span></div>
+      <div class="ln nr15"><span class="math m-lg">\(S_i=(x_i,y_i)\)</span><span class="punct">、</span></div>
+      <div class="ln nl20"><span class="slot ls-p30" spellcheck="false">示向度</span><span class="math m-md" style="margin-left:12px">\(\theta_i\)</span></div>
+    </div>
+
+    <div class="box blue b2" data-slot="s03" data-edit="card">
+      <div class="ln"><span class="slot" spellcheck="false">考虑示向误差</span></div>
+      <div class="ln nl10"><span class="slot ls-p15" spellcheck="false">得到角带</span><span class="math ml">\(W_i\)</span></div>
+    </div>
+
+    <div class="box blue b3" data-slot="s04" data-edit="card">
+      <div class="ln nr15"><span class="slot ls-p22" spellcheck="false">半平面表示</span></div>
+      <div class="ln"><span class="slot" spellcheck="false">保留可行方向</span></div>
+    </div>
+  </div>
+
+  <!-- ============ 第二步 ============ -->
+  <div class="panel p2">
+    <div class="head" data-slot="s05"><span class="slot" spellcheck="false">第二步：求定位区域</span></div>
+
+    <div class="box b1" data-slot="s06" data-edit="card">
+      <div class="ln nl20"><span class="slot ls-n24" spellcheck="false">所有角带取交集</span></div>
+      <div class="ln up10"><span class="math m-md">\(\Omega\;=\;\bigcap_i W_i\)</span></div>
+    </div>
+
+    <div class="box blue b2" data-slot="s07" data-edit="card">
+      <div class="ln"><span class="slot" spellcheck="false">枚举边界交点</span></div>
+      <div class="ln nl20"><span class="slot ls-p08" spellcheck="false">筛出可行顶点</span></div>
+    </div>
+
+    <div class="box blue b3" data-slot="s08" data-edit="card">
+      <div class="ln"><span class="slot ls-n24" spellcheck="false">形成定位多边形</span></div>
+      <div class="ln"><span class="slot" spellcheck="false">记录顶点集合</span></div>
+    </div>
+  </div>
+
+  <!-- ============ 第三步 ============ -->
+  <div class="panel p3">
+    <div class="head" data-slot="s09"><span class="slot" spellcheck="false">第三步：计算与判定</span></div>
+
+    <div class="box b1" data-slot="s10" data-edit="card">
+      <div class="ln"><span class="slot ls-n24" spellcheck="false">顶点两两算距离</span></div>
+      <div class="ln nudge-l1"><span class="slot ls-n26" spellcheck="false">最大值为直径</span><span class="math ml15">\(D\)</span></div>
+    </div>
+
+    <div class="box blue b2" data-slot="s11" data-edit="card">
+      <div class="ln"><span class="slot" spellcheck="false">最远顶点中点</span></div>
+      <div class="ln"><span class="slot ls-p30" spellcheck="false">取半径</span><span class="math ml">\(D/2\)</span></div>
+    </div>
+
+    <div class="box blue b3" data-slot="s12" data-edit="card">
+      <div class="ln"><span class="slot ls-n24" spellcheck="false">检查覆盖并输出</span></div>
+      <div class="ln nudge-l"><span class="slot ls-n45" spellcheck="false">直径</span><span class="math mlr">\(D\)</span><span class="slot ls-n45" spellcheck="false">与覆盖结论</span></div>
+    </div>
+  </div>
+
+  <!-- ============ SVG layer: dashed frames + arrowheads (original px coords) ============ -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1532 604" xmlns="http://www.w3.org/2000/svg">
+    <!-- three dashed panels: 5px stroke, dash 12 / gap 12.9 -->
+    <g fill="none" stroke="var(--c1, #283D53)" stroke-width="5" stroke-linecap="butt" stroke-dasharray="12 12.9">
+      <!-- panel 1: x 19..497, y 15..588 -->
+      <path d="M19 15 H497" stroke-dashoffset="11"/>
+      <path d="M19 15 V588" stroke-dashoffset="24"/>
+      <path d="M497 15 V588" stroke-dashoffset="12"/>
+      <path d="M19 588 H497" stroke-dashoffset="22"/>
+      <!-- panel 2: x 527..1005 -->
+      <path d="M527 15 H1005" stroke-dashoffset="11"/>
+      <path d="M527 15 V588" stroke-dashoffset="24"/>
+      <path d="M1005 15 V588" stroke-dashoffset="12"/>
+      <path d="M527 588 H1005" stroke-dashoffset="22"/>
+      <!-- panel 3: x 1035..1513 -->
+      <path d="M1035 15 H1513" stroke-dashoffset="11"/>
+      <path d="M1035 15 V588" stroke-dashoffset="24"/>
+      <path d="M1513 15 V588" stroke-dashoffset="12"/>
+      <path d="M1035 588 H1513" stroke-dashoffset="22"/>
+    </g>
+
+    <!-- vertical flow arrowheads (grey-blue) -->
+    <g fill="var(--c1, #7E8CA2)">
+      <polygon points="248.5,226.5 268.5,226.5 258.5,249.5"/>
+      <polygon points="248.5,350.5 268.5,350.5 258.5,376.5"/>
+      <polygon points="756.5,230.0 776.0,230.0 766.25,252.5"/>
+      <polygon points="756.5,350.5 776.0,350.5 766.25,376.5"/>
+      <polygon points="1264.5,225.5 1283.5,225.5 1274.0,250.5"/>
+      <polygon points="1264.5,353.5 1283.5,353.5 1274.0,377.5"/>
+    </g>
+
+    <!-- step-to-step arrowheads (navy) -->
+    <g fill="var(--c1-ink, #284970)">
+      <polygon points="491,291 491,312 513.5,301.5"/>
+      <polygon points="999,291.5 999,312 1022,302"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

@@ -35,6 +35,7 @@ class ParsedStreamEvent:
     live_cut_estimate_tokens: int = 0
     live_cut_provider_tokens: int = 0
     tool_name: str = ""
+    tool_call_id: str = ""
     error_message: str = ""
     rapid_refill: bool = False
     elapsed_s: float = 0.0
@@ -94,7 +95,11 @@ def extract_usage_and_cache_flag(usage: Any, cache_hit: Any = None) -> tuple[dic
     return out, reported
 
 
-def parse_stream_event(obj: dict[str, Any]) -> ParsedStreamEvent | None:
+def parse_stream_event(
+    obj: dict[str, Any],
+    *,
+    tool_call_names: dict[str, str] | None = None,
+) -> ParsedStreamEvent | None:
     """Normalize one ZCode stream-json line into a typed ParsedStreamEvent."""
     if not isinstance(obj, dict):
         return None
@@ -240,13 +245,35 @@ def parse_stream_event(obj: dict[str, Any]) -> ParsedStreamEvent | None:
         return None
 
     if raw_type == "tool.updated":
-        tool_name = normalize_tool_names(str(payload.get("toolName") or ""))
         err = payload.get("error") if isinstance(payload.get("error"), dict) else {}
+        tool_call_id = str(
+            payload.get("toolCallId")
+            or payload.get("callId")
+            or payload.get("id")
+            or obj.get("toolCallId")
+            or err.get("toolCallId")
+            or ""
+        ).strip()
+        raw_tool_name = str(
+            payload.get("toolName")
+            or payload.get("name")
+            or payload.get("tool")
+            or err.get("toolName")
+            or err.get("tool")
+            or ""
+        ).strip()
+        tool_name = normalize_tool_names(raw_tool_name) if raw_tool_name else ""
+        if tool_call_names is not None and tool_call_id:
+            if tool_name:
+                tool_call_names[tool_call_id] = tool_name
+            else:
+                tool_name = tool_call_names.get(tool_call_id, "")
         return ParsedStreamEvent(
             kind="tool",
             raw_type=raw_type,
             session_id=session_id,
             tool_name=tool_name,
+            tool_call_id=tool_call_id,
             error_message=str(err.get("message") or "")[:400],
             raw=obj,
         )

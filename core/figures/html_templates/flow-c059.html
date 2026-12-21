@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>问题二的解题流程</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  /* fig_00194 · 1062 x 665 · draw.io 风格：浅蓝圆角节点 + 蓝色点线 GAN 数据增强框 + 黑色折线/虚线箭头 */
+  .fig {
+    width: 1062px;
+    height: 665px;
+    display: grid;
+    grid-template-columns: 11.84px 17.26px 157.9px 9.3px 44px 114px 44px 42.7px 8.8px 1.8px 8.7px 140.5px 8.8px 1.6px 8.8px 51.7px 61.6px 96.2px 41px 20.6px 137.4px 21.78px 11.72px;
+    grid-template-rows: 11.6px 51.5px 33.79px 10.21px 51.7px 43.8px 8.2px 43.4px 52.91px 34.59px 51.5px 31.8px 51.6px 35.2px 51.6px 37.1px 51.6px 12.9px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: Arial, "Microsoft YaHei", "SimHei", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+
+  
+  .node {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: var(--c1-tint, #DAE8FC);
+    border-radius: 6.5px;
+    font-size: 20.7px;
+    line-height: 1.2;
+    white-space: nowrap;
+    padding: 0;
+    color: var(--c1-ink, #122d47);
+  }
+  .node .slot { position: relative; top: 0.3px; display: inline-block; }
+  .n-start .slot { top: 0.3px; }
+  .n-disc .slot, .n-err .slot { top: 0.5px; }
+  .n-att .slot, .n-unet .slot, .n-res .slot { top: 0.55px; }
+  .n-gan .slot { top: 0.2px; }
+  .n-cmp .slot { top: 1.4px; }
+  .n-end .slot { top: 0.65px; }
+  .n-virt .slot { top: 0.9px; }
+  .n-virt .ln { display: block; line-height: 27px; }
+
+  /* boxes: grid-area = row-start / col-start / row-end / col-end (boundary tracks) */
+  .n-start { grid-area: 2 / 12 / 3 / 13; }
+  .n-radar { grid-area: 5 / 11 / 6 / 14; }
+  .n-disc  { grid-area: 6 / 17 / 8 / 19; }
+  .n-err   { grid-area: 6 / 20 / 8 / 22; }
+  .n-noise { grid-area: 7 / 3 / 9 / 4; }
+  .n-gen   { grid-area: 7 / 6 / 9 / 8; }
+  .n-virt  { grid-area: 7 / 11 / 9 / 14; }
+  .n-att   { grid-area: 11 / 5 / 12 / 7; }
+  .n-unet  { grid-area: 11 / 11 / 12 / 14; }
+  .n-res   { grid-area: 11 / 18 / 12 / 21; }
+  .n-gan   { grid-area: 13 / 9 / 14 / 16; }
+  .n-cmp   { grid-area: 15 / 10 / 16 / 15; }
+  .n-end   { grid-area: 17 / 11 / 18 / 14; }
+
+  /* 分组框标题：GAN数据增强 */
+  .n-label {
+    grid-area: 5 / 3 / 6 / 5;
+    align-self: start;
+    justify-self: start;
+    margin-left: 40.9px;
+    margin-top: 9.6px;
+    font-size: 20.7px;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: var(--c1-ink, #122d47);
+  }
+
+  .wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1062px;
+    height: 665px;
+    pointer-events: none;
+  }
+
+  /* Live palette slot bindings */
+  .fig .box, .fig .b, .fig .node, .fig .card, .fig .step { background: var(--c1-soft, #f0f5fa); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+  .fig .box:nth-of-type(3n+2), .fig .b:nth-of-type(3n+2), .fig .c2, .fig .attn, .fig .hl { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+  .fig .box:nth-of-type(3n+3), .fig .b:nth-of-type(3n+3), .fig .c3 { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+  .fig .c4 { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); color: var(--c4-ink, #4c1d95); }
+  .fig svg rect[stroke]:not([fill="none"]) { stroke: var(--c1, #1e4e79); }
+  .fig svg path[stroke="#000"], .fig svg path[stroke="#000000"], .fig svg line[stroke="#000"], .fig svg line[stroke="#000000"] { stroke: var(--c1, #1e4e79); }
+  .fig svg polygon[fill="#000"], .fig svg polygon[fill="#000000"] { fill: var(--c1, #1e4e79); }
+
+  /* semantic palette bindings */
+  .fig .n-start, .fig .n-radar, .fig .n-noise, .fig .n-gen, .fig .n-virt { background: var(--c1-tint, #DAE8FC); border-color: var(--c1, #1e4e79); color: var(--c1-ink, #122d47); }
+.fig .n-disc, .fig .n-err { background: var(--c2-tint, #d3eeea); border-color: var(--c2, #0f766e); color: var(--c2-ink, #0a4f4a); }
+.fig .n-att, .fig .n-unet, .fig .n-res, .fig .n-gan { background: var(--c3-tint, #fae5cf); border-color: var(--c3, #b45309); color: var(--c3-ink, #7c3a06); }
+.fig .n-cmp, .fig .n-end { background: var(--c4-tint, #ebe3fb); border-color: var(--c4, #7c3aed); color: var(--c4-ink, #4c1d95); }
+.fig .n-label { color: var(--c1-ink, #122d47); }
+.fig svg g[stroke="var(--c1, #4C4CFF)"] { stroke: var(--c1, #4C4CFF); }
+.fig svg g[stroke="var(--c1, #6C8EBF)"] { stroke: var(--c1, #6C8EBF); }
+.fig svg g[stroke="var(--c2, #0f766e)"] { stroke: var(--c2, #0f766e); }
+.fig svg g[stroke="var(--c3, #b45309)"] { stroke: var(--c3, #b45309); }
+.fig svg g[stroke="var(--c4, #7c3aed)"] { stroke: var(--c4, #7c3aed); }
+.fig svg path#ahd, .fig svg path#ahu, .fig svg path#ahr, .fig svg path#ahl { fill: var(--c1, #1e4e79); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00194" data-source-fig="fig_00194" data-width="1062" data-height="665" data-category="flowchart">
+  <div class="node n-start" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">开始</span></div>
+  <div class="n-label" data-slot="s02"><span class="slot" spellcheck="false">GAN数据增强</span></div>
+  <div class="node n-radar" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">雷达回波数据X</span></div>
+  <div class="node n-disc" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">判别器</span></div>
+  <div class="node n-err" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false">误差</span></div>
+  <div class="node n-noise" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">随机噪声向量Z</span></div>
+  <div class="node n-gen" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false">生成器</span></div>
+  <div class="node n-virt" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">虚拟样本</span><span class="ln">G(z)</span></span></div>
+  <div class="node n-att" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">注意力机制</span></div>
+  <div class="node n-unet" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">传统U-Net</span></div>
+  <div class="node n-res" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">残差结构</span></div>
+  <div class="node n-gan" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false">GAN-AR-U-Net</span></div>
+  <div class="node n-cmp" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">模型对比及评估</span></div>
+  <div class="node n-end" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">结束</span></div>
+
+  <!-- SVG 线层：坐标 = 原图像素坐标 -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1062 665" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- 实心三角箭头：tip 位于 (0,0)，长 14.4，底宽 14.4 -->
+      <path id="ahd" d="M-7.2 -14.4 L7.2 -14.4 L0 0 Z" fill="var(--c1, #1e4e79)"/>
+      <path id="ahu" d="M-7.2 14.4 L7.2 14.4 L0 0 Z" fill="var(--c1, #1e4e79)"/>
+      <path id="ahr" d="M-14.4 -7.2 L-14.4 7.2 L0 0 Z" fill="var(--c1, #1e4e79)"/>
+      <path id="ahl" d="M14.4 -7.2 L14.4 7.2 L0 0 Z" fill="var(--c1, #1e4e79)"/>
+    </defs>
+
+    <!-- 蓝色点线分组框（四边分别按原图实测相位） -->
+    <g fill="none" stroke="var(--c1, #4C4CFF)" stroke-width="1.6" stroke-dasharray="4.9 5.6" stroke-linecap="butt">
+      <line x1="11.84" y1="96.89" x2="1050.28" y2="96.89" stroke-dashoffset="0"/>
+      <line x1="11.84" y1="307.11" x2="1050.28" y2="307.11" stroke-dashoffset="7.29"/>
+      <line x1="11.84" y1="96.89" x2="11.84" y2="307.11" stroke-dasharray="4.8 5.6" stroke-dashoffset="5.34"/>
+      <line x1="1050.28" y1="96.89" x2="1050.28" y2="307.11" stroke-dasharray="4.8 5.6" stroke-dashoffset="3.64"/>
+    </g>
+
+    <!-- 节点圆角描边（中心线 = 原图实测，1.5px var(--c1, #6C8EBF)） -->
+    <g fill="none" stroke="var(--c1, #6C8EBF)" stroke-width="1.5">
+      <rect x="460.34" y="11.59" width="140.49" height="51.55" rx="6.5"/>
+      <rect x="451.60" y="107.08" width="158.00" height="51.69" rx="6.5"/>
+      <rect x="671.73" y="159.19" width="157.80" height="51.63" rx="6.5"/>
+      <rect x="870.45" y="159.19" width="158.05" height="51.63" rx="6.5"/>
+      <rect x="29.13" y="202.57" width="157.86" height="51.62" rx="6.5"/>
+      <rect x="240.27" y="202.57" width="158.00" height="51.62" rx="6.5"/>
+      <rect x="451.60" y="202.57" width="158.00" height="51.62" rx="6.5"/>
+      <rect x="196.28" y="341.68" width="158.00" height="51.53" rx="6.5"/>
+      <rect x="451.60" y="341.68" width="158.00" height="51.53" rx="6.5"/>
+      <rect x="733.28" y="341.68" width="157.85" height="51.53" rx="6.5"/>
+      <rect x="441.02" y="424.97" width="179.02" height="51.66" rx="6.5"/>
+      <rect x="449.82" y="511.80" width="161.39" height="51.62" rx="6.5"/>
+      <rect x="451.60" y="600.55" width="158.00" height="51.56" rx="6.5"/>
+    </g>
+
+    <!-- 黑色实线连接 -->
+    <g fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1.85" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- 开始 -> GAN 框 -->
+      <path d="M531.08 63.14 V94.8"/>
+      <!-- 随机噪声向量Z -> 生成器 -> 虚拟样本 -> 汇合竖线 -->
+      <path d="M186.99 229.0 H239.3"/>
+      <path d="M398.27 229.0 H450.6"/>
+      <path d="M609.60 229.0 H645.5"/>
+      <!-- 雷达回波数据X -> 汇合竖线 -->
+      <path d="M609.60 133.28 H645.5"/>
+      <path d="M645.5 133.28 V229.0"/>
+      <!-- 汇合 -> 判别器 -> 误差 -->
+      <path d="M645.5 185.5 H670.7"/>
+      <path d="M829.53 185.5 H869.45"/>
+      <!-- GAN 框底 -> 传统U-Net -->
+      <path d="M531.08 307.11 V340.5"/>
+      <!-- 注意力机制 -> 传统U-Net ; 残差结构 -> 传统U-Net -->
+      <path d="M354.28 367.82 H450.6"/>
+      <path d="M733.28 367.82 H610.6"/>
+      <!-- 传统U-Net -> GAN-AR-U-Net -> 模型对比及评估 -> 结束 -->
+      <path d="M531.08 393.21 V423.5"/>
+      <path d="M531.08 476.63 V510.5"/>
+      <path d="M531.08 563.42 V599.2"/>
+    </g>
+
+    <!-- 虚线反馈回路（绘制在节点之上，与原图一致） -->
+    <g fill="none" stroke="var(--c2, #0f766e)" stroke-width="2" stroke-linecap="butt">
+      <!-- 误差上边 -> 上绕 -> 判别器顶（箭头向下）；原图横竖点距略不同，按边分段对齐相位 -->
+      <line x1="949.6" y1="158.7" x2="949.6" y2="124.57" stroke-dasharray="4.8 5.5" stroke-dashoffset="10.1"/>
+      <line x1="949.6" y1="124.57" x2="751.0" y2="124.57" stroke-dasharray="4.8 5.74" stroke-dashoffset="3.02"/>
+      <line x1="751.0" y1="124.57" x2="751.0" y2="158.2" stroke-dasharray="4.8 5.5" stroke-dashoffset="1.77"/>
+      <!-- 误差下边 -> 下绕 -> 生成器底（箭头向左） -->
+      <line x1="949.6" y1="210.82" x2="949.6" y2="253.07" stroke-dasharray="4.8 5.5" stroke-dashoffset="9.82"/>
+      <line x1="949.6" y1="253.07" x2="327.2" y2="253.07" stroke-dasharray="4.8 5.74" stroke-dashoffset="9.42"/>
+    </g>
+
+    <!-- 箭头头部 -->
+    <g>
+      <use href="#ahd" x="531.08" y="94.8"/>
+      <use href="#ahr" x="239.3" y="229.0"/>
+      <use href="#ahr" x="450.6" y="229.0"/>
+      <use href="#ahr" x="670.7" y="185.5"/>
+      <use href="#ahr" x="869.45" y="185.5"/>
+      <use href="#ahd" x="531.08" y="340.5"/>
+      <use href="#ahr" x="450.6" y="367.82"/>
+      <use href="#ahl" x="610.6" y="367.82"/>
+      <use href="#ahd" x="531.08" y="423.5"/>
+      <use href="#ahd" x="531.08" y="510.5"/>
+      <use href="#ahd" x="531.08" y="599.2"/>
+      <use href="#ahd" x="751.0" y="158.2"/>
+      <use href="#ahl" x="312.8" y="253.07"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

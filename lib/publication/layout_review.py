@@ -23,15 +23,38 @@ _REFERENCE = re.compile(r"\\(" + "|".join(sorted(_MACROS, key=len, reverse=True)
 _FLOAT = re.compile(r"\\begin\{(figure\*?|table\*?)\}(?:\s*\[[!htbpH]+\])?.*?\\end\{\1\}", re.S)
 _COMMENT = re.compile(r"(?<!\\)%[^\n]*")
 _UNSAFE = re.compile(r"\\(?:verb\*?\b|begin\{(?:Verbatim|verbatim\*?|lstlisting|minted)\})")
-_DIMENSION = r"(?:[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*)?(?:pt|mm|cm|in|ex|em|\\[A-Za-z]+)"
-_SPACING = re.compile(r"\\(?:vspace|hspace|needspace)\*?\s*\{\s*" + _DIMENSION + r"\s*\}")
-_SPACING_LENGTH = re.compile(r"\\setlength\s*\{\\(?:parskip|parindent|abovecaptionskip|belowcaptionskip|"
-                             r"textfloatsep|intextsep|floatsep|tabcolsep|arraycolsep|columnsep|"
-                             r"@fptop|@fpsep|@dblfptop|@dblfpsep|@dblfpbot)\}\s*\{\s*"
-                             + _DIMENSION + r"\s*\}")
-_PAGE_LAYOUT = re.compile(r"\\(?:FloatBarrier|clearpage|newpage|makeatletter|makeatother)(?![A-Za-z])")
+_DIMENSION = r"(?:[-+]?(?:\d+(?:\.\d*)?|\.\d+)\s*)?(?:pt|mm|cm|in|ex|em|bp|dd|cc|sp|fil{1,3}|\\[A-Za-z@]+)"
+_TRIM_TOKEN = r"(?:0(?![\d.])|" + _DIMENSION + r")"
+_GLUE_DIMENSION = _DIMENSION + r"(?:\s+(?:plus|minus)\s+" + _DIMENSION + r")*"
+_SPACING = re.compile(r"\\(?:vspace|hspace|needspace|Needspace|enlargethispage)\*?\s*\{\s*" + _GLUE_DIMENSION + r"\s*\}")
+_SPACING_LENGTH = re.compile(
+    r"\\setlength\s*\{\\(?:parskip|parindent|abovecaptionskip|belowcaptionskip|"
+    r"textfloatsep|intextsep|floatsep|tabcolsep|arraycolsep|columnsep|"
+    r"@fptop|@fpsep|@fpbot|@dblfptop|@dblfpsep|@dblfpbot|"
+    r"abovedisplayskip|belowdisplayskip|abovedisplayshortskip|belowdisplayshortskip)\}\s*\{\s*"
+    + _GLUE_DIMENSION + r"\s*\}"
+)
+_ARRAY_STRETCH = re.compile(r"\\renewcommand\s*\{\\arraystretch\}\s*\{\s*\d+(?:\.\d+)?\s*\}")
+_PAGE_LAYOUT = re.compile(
+    r"\\(?:FloatBarrier|clearpage|newpage|makeatletter|makeatother|raggedbottom|flushbottom|"
+    r"smallskip|medskip|bigskip|vfill|samepage|allowdisplaybreaks)(?![A-Za-z])"
+    r"|\\(?:pagebreak|nopagebreak)(?:\s*\[[0-4]\])?(?![A-Za-z])"
+)
 _FLOAT_PLACEMENT = re.compile(r"(\\begin\{(?:figure\*?|table\*?)\})\s*\[[!htbpH]+\]")
-_GRAPHIC_WIDTH = re.compile(r"(\\(?:includegraphics|paperfigure|appfigure)\*?)\s*\[([^\[\]\n]+)\]")
+_GRAPHIC_WIDTH = re.compile(r"(\\(?:includegraphics|paperfigure|paperfigurehere|appfigure)\*?)\s*\[([^\[\]\n]+)\]")
+_TRIM_FOUR_RE = re.compile(
+    r"\s*" + _TRIM_TOKEN + r"\s+" + _TRIM_TOKEN + r"\s+" + _TRIM_TOKEN + r"\s+" + _TRIM_TOKEN + r"\s*"
+)
+_GRAPHIC_OPT_RE = re.compile(
+    r"\s*(?:"
+    r"(?:width|height|totalheight)\s*=\s*" + _DIMENSION
+    + r"|scale\s*=\s*(?:\d+(?:\.\d*)?|\.\d+)"
+    + r"|trim\s*=\s*\{?" + _TRIM_TOKEN + r"\s+" + _TRIM_TOKEN + r"\s+" + _TRIM_TOKEN + r"\s+" + _TRIM_TOKEN + r"\}?"
+    + r"|clip(?:\s*=\s*(?:true|false))?"
+    + r"|keepaspectratio(?:\s*=\s*(?:true|false))?"
+    + r")\s*"
+)
+_FIGURE_BRACE_ARITY = {"paperfigure": 3, "paperfigurehere": 3, "appfigure": 2}
 _INCLUDEGRAPHICS_PATH = re.compile(r"(\\includegraphics(?:\[[^\]]*\])?\{)([^}]+)(\})")
 _TABULAR_ROW_DASH = re.compile(r"(?m)^([^%\n]*&[^%\n]*)\\-\s*$")
 _TABULAR_BEGIN = re.compile(r"\\begin\{tabular\*?\}|\\begin\{longtable\}")
@@ -230,6 +253,47 @@ def begin(root, *, source_digest, author_receipts):
     return before
 
 
+def _is_safe_graphic_opt_list(raw: str) -> bool:
+    parts = [part for part in raw.split(",") if part.strip()]
+    return bool(parts) and all(_GRAPHIC_OPT_RE.fullmatch(part) for part in parts)
+
+
+def _strip_trailing_figure_trim(text: str) -> str:
+    """Strip pure-layout trailing `[l b r t]` trim brackets on \\paperfigure / \\appfigure."""
+    out: list[str] = []
+    pos = 0
+    for match in re.finditer(r"\\(paperfigurehere|paperfigure|appfigure)\*?(?![A-Za-z])", text):
+        if match.start() < pos:
+            continue
+        arity = _FIGURE_BRACE_ARITY[match.group(1)]
+        cursor = _skip_space(text, match.end())
+        if cursor < len(text) and text[cursor] == "[":
+            _, cursor = _group(text, cursor, "[", "]")
+        ok = True
+        for _ in range(arity):
+            cursor = _skip_space(text, cursor)
+            _, end = _group(text, cursor, "{", "}")
+            if end == cursor:
+                ok = False
+                break
+            cursor = end
+        if not ok:
+            continue
+        after_braces = cursor
+        opt_start = _skip_space(text, after_braces)
+        if opt_start < len(text) and text[opt_start] == "[":
+            opt_val, opt_end = _group(text, opt_start, "[", "]")
+            if opt_end > opt_start and (
+                not opt_val.strip()
+                or _TRIM_FOUR_RE.fullmatch(opt_val)
+                or _is_safe_graphic_opt_list(opt_val)
+            ):
+                out.append(text[pos:after_braces])
+                pos = opt_end
+    out.append(text[pos:])
+    return "".join(out)
+
+
 def _tex_normal_form(text):
     text, _ = _normalize_cjk_quotes(text)
     if _UNSAFE.search(text):
@@ -239,15 +303,17 @@ def _tex_normal_form(text):
     text = _COMMENT.sub("", text)
     text = _SPACING.sub(" ", text)
     text = _SPACING_LENGTH.sub(" ", text)
+    text = _ARRAY_STRETCH.sub(" ", text)
     text = _PAGE_LAYOUT.sub(" ", text)
     text = _FLOAT_PLACEMENT.sub(r"\1", text)
+    text = _strip_trailing_figure_trim(text)
 
     def safe_width(match):
-        if match[1] == r"\includegraphics":
-            return (match[1] if all(re.fullmatch(r"\s*(?:width|height)\s*=\s*" + _DIMENSION + r"\s*", opt)
-                                   or opt.strip() == "keepaspectratio" for opt in match[2].split(","))
-                    else match[0])
-        return match[1] if re.fullmatch(r"\s*" + _DIMENSION + r"\s*", match[2]) else match[0]
+        if match[1].startswith(r"\includegraphics"):
+            return match[1] if _is_safe_graphic_opt_list(match[2]) else match[0]
+        if re.fullmatch(r"\s*" + _DIMENSION + r"\s*", match[2]) or _is_safe_graphic_opt_list(match[2]):
+            return match[1]
+        return match[0]
 
     text = _GRAPHIC_WIDTH.sub(safe_width, text)
     floats = tuple(" ".join(match.group().split()) for match in _FLOAT.finditer(text))

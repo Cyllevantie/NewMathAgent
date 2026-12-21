@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NARX 神经网络结构模型</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    position: relative;
+    width: 632px;
+    height: 526px;
+    display: grid;
+    grid-template-columns: 10px 101px 45px 24px 155px 45px 178px 45px 29px;
+    grid-template-rows: 46px 15px 42px 3px 42px 5px 45px 47px 45px 9px 13px 25px 45px 5px 42px 3px 42px 26px 26px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "SimSun", "宋体", serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig > * { position: relative; }
+
+  /* two colored delay frames (unfilled rounded-cornerless rings) */
+  .ring { box-sizing: border-box; background: transparent; z-index: 2; pointer-events: none; }
+  .ring-blue   { grid-area: 2 / 2 / 11 / 5;  border: 3.2px solid var(--c1, #92CDDC); }
+  .ring-yellow { grid-area: 12 / 2 / 19 / 5; border: 3px solid var(--c2, #FFD964); }
+
+  /* neuron circles */
+  .node {
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 1.9px solid var(--c2, #4AACC5);
+    margin: -0.5px;
+    z-index: 2;
+  }
+  .n-xt  { grid-area: 3 / 3 / 5 / 4;   background: var(--c1-tint, #B7DDE8); }
+  .n-xt1 { grid-area: 7 / 3 / 8 / 4;   background: var(--c1-tint, #B7DDE8); }
+  .n-xt2 { grid-area: 9 / 3 / 10 / 4;  background: var(--c1-tint, #B7DDE8); }
+  .n-yt2 { grid-area: 13 / 3 / 14 / 4; background: var(--c2-soft, #FFF1CC); }
+  .n-yt1 { grid-area: 16 / 3 / 18 / 4; background: var(--c2-soft, #FFF1CC); }
+  .n-g1  { grid-area: 4 / 6 / 6 / 7;   background: var(--c2-tint, #B7DDE8); }
+  .n-g2  { grid-area: 9 / 6 / 10 / 7;  background: var(--c2-tint, #B7DDE8); }
+  .n-g3  { grid-area: 15 / 6 / 17 / 7; background: var(--c2-tint, #B7DDE8); }
+  .n-out { grid-area: 9 / 8 / 10 / 9;  background: var(--c3-tint, #C4D59F); }
+
+  /* text */
+  .lab { z-index: 3; white-space: nowrap; line-height: 1; }
+  .layer-name {
+    font-size: 27px;
+    justify-self: center; align-self: center;
+  }
+  .t-in  { grid-area: 1 / 3 / 2 / 4; transform: translateX(1.5px); }
+  .t-hid { grid-area: 1 / 6 / 2 / 7; transform: translateX(5px); }
+  .t-out { grid-area: 1 / 8 / 2 / 9; transform: translateX(2px); }
+  .delay-name {
+    font-size: 35.5px;
+    justify-self: center; align-self: center;
+  }
+  .t-in-delay  { grid-area: 2 / 5 / 5 / 6; color: var(--c1, #4AACC5); transform: translate(4.5px, -8.5px); }
+  .t-out-delay { grid-area: 18 / 5 / 19 / 6; color: var(--c2, #BE9000); transform: translate(12px, -0.5px); }
+  .signal {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 27px;
+    justify-self: center; align-self: center;
+  }
+  .s-xt  { grid-area: 3 / 2 / 5 / 3;   transform: translate(2.5px, 1.5px); }
+  .s-xt1 { grid-area: 7 / 2 / 8 / 3;   transform: translate(4px, 0px); }
+  .s-xt2 { grid-area: 9 / 2 / 10 / 3;  transform: translate(3px, 1px); }
+  .s-yt2 { grid-area: 13 / 2 / 14 / 3; transform: translate(3px, 1.5px); }
+  .s-yt1 { grid-area: 16 / 2 / 18 / 3; transform: translate(3px, 1.5px); }
+  .s-yt  { grid-area: 8 / 8 / 9 / 9;   transform: translate(2.5px, -9.5px); }
+
+  .wires { position: absolute; left: 0; top: 0; width: 632px; height: 526px; pointer-events: none; z-index: 1; }
+  .ops   { position: absolute; left: 0; top: 0; width: 632px; height: 526px; pointer-events: none; z-index: 3; }
+
+  /* semantic palette bindings */
+  .t-in { color: var(--c1-ink, #1e293b); }
+.t-hid { color: var(--c2-ink, #1e293b); }
+.t-out { color: var(--c3-ink, #1e293b); }
+.n-xt, .n-xt1, .n-xt2 { border-color: var(--c1, #4AACC5); }
+.n-yt2, .n-yt1 { border-color: var(--c2, #BE9000); }
+.n-g1, .n-g2, .n-g3 { border-color: var(--c2, #4AACC5); }
+.n-out { border-color: var(--c3, #6B8E23); }
+.s-xt, .s-xt1, .s-xt2 { color: var(--c1-ink, #1e293b); }
+.s-yt2, .s-yt1 { color: var(--c2-ink, #1e293b); }
+.s-yt { color: var(--c3-ink, #1e293b); }
+.wires g[stroke="#000000"] { stroke: var(--c2, #4AACC5); }
+.wires g[fill="#000000"] { fill: var(--c2, #4AACC5); }
+.wires > g:first-of-type { stroke: var(--c3, #6B8E23); }
+.wires > g:first-of-type + polygon { fill: var(--c3, #6B8E23); }
+.ops g { stroke: var(--c2, #4AACC5); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00217" data-source-fig="fig_00217" data-width="632" data-height="526" data-category="flowchart">
+  <!-- layer headings -->
+  <div class="lab layer-name t-in" data-slot="s01"><span class="slot" spellcheck="false">输入层</span></div>
+  <div class="lab layer-name t-hid" data-slot="s02"><span class="slot" spellcheck="false">隐含层</span></div>
+  <div class="lab layer-name t-out" data-slot="s03"><span class="slot" spellcheck="false">输出层</span></div>
+
+  <!-- delay frames -->
+  <div class="ring ring-blue" aria-hidden="true"></div>
+  <div class="ring ring-yellow" aria-hidden="true"></div>
+
+  <!-- neuron circles -->
+  <div class="node n-xt" aria-hidden="true" data-edit="card"></div>
+  <div class="node n-xt1" aria-hidden="true" data-edit="card"></div>
+  <div class="node n-xt2" aria-hidden="true" data-edit="card"></div>
+  <div class="node n-yt2" aria-hidden="true" data-edit="card"></div>
+  <div class="node n-yt1" aria-hidden="true" data-edit="card"></div>
+  <div class="node n-g1" aria-hidden="true" data-edit="card"></div>
+  <div class="node n-g2" aria-hidden="true" data-edit="card"></div>
+  <div class="node n-g3" aria-hidden="true" data-edit="card"></div>
+  <div class="node n-out" aria-hidden="true" data-edit="card"></div>
+
+  <!-- input / output signal labels -->
+  <div class="lab signal s-xt" data-slot="s04"><span class="slot" spellcheck="false">x(t)</span></div>
+  <div class="lab signal s-xt1" data-slot="s05"><span class="slot" spellcheck="false">x(t-1)</span></div>
+  <div class="lab signal s-xt2" data-slot="s06"><span class="slot" spellcheck="false">x(t-2)</span></div>
+  <div class="lab signal s-yt2" data-slot="s07"><span class="slot" spellcheck="false">y(t-2)</span></div>
+  <div class="lab signal s-yt1" data-slot="s08"><span class="slot" spellcheck="false">y(t-1)</span></div>
+  <div class="lab signal s-yt" data-slot="s09"><span class="slot" spellcheck="false">y(t)</span></div>
+
+  <!-- delay labels -->
+  <div class="lab delay-name t-in-delay" data-slot="s10"><span class="slot" spellcheck="false">输入延时</span></div>
+  <div class="lab delay-name t-out-delay" data-slot="s11"><span class="slot" spellcheck="false">输出延时</span></div>
+
+  <!-- SVG wire layer: connections, arrowheads, delay triangles, feedback loop (pixel coordinates) -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 632 526" xmlns="http://www.w3.org/2000/svg">
+    <!-- feedback loop: output bottom -> down -> left -> up into y(t-1) -->
+    <g fill="none" stroke="var(--c2, #4AACC5)" stroke-width="2" stroke-linejoin="miter" stroke-linecap="butt">
+      <path d="M580.5 290 V514.5 H133.5 V494"/>
+    </g>
+    <polygon points="126.5,495.5 140.5,495.5 133.5,473.5" fill="var(--c2, #4AACC5)"/>
+
+    <!-- vertical connectors between delay nodes -->
+    <g fill="none" stroke="var(--c2, #4AACC5)" stroke-width="2">
+      <line x1="133.5" y1="105" x2="133.5" y2="140"/>
+      <line x1="133.5" y1="197" x2="133.5" y2="232"/>
+      <line x1="133.5" y1="289.5" x2="133.5" y2="324"/>
+      <line x1="133.5" y1="381.5" x2="133.5" y2="416"/>
+    </g>
+    <g fill="var(--c2, #4AACC5)">
+      <polygon points="126.5,139.5 140.5,139.5 133.5,152.5"/>
+      <polygon points="126.5,231.5 140.5,231.5 133.5,244.5"/>
+      <polygon points="126.5,324 140.5,324 133.5,337"/>
+      <polygon points="126.5,415.5 140.5,415.5 133.5,428.5"/>
+    </g>
+
+    <!-- input layer -> hidden layer: 5 x 3 fully connected -->
+    <g fill="none" stroke="var(--c2, #4AACC5)" stroke-width="2">
+      <line x1="155.2" y1="89.7" x2="322.9" y2="130.6"/>
+      <line x1="155.2" y1="89.7" x2="326.8" y2="264.6"/>
+      <line x1="155.2" y1="89.7" x2="329.3" y2="395.9"/>
+      <line x1="155.8" y1="178.0" x2="322.9" y2="137.4"/>
+      <line x1="155.8" y1="178.0" x2="324.2" y2="268.2"/>
+      <line x1="155.8" y1="178.0" x2="327.6" y2="397.1"/>
+      <line x1="155.8" y1="271.3" x2="325.4" y2="142.8"/>
+      <line x1="155.8" y1="271.3" x2="322.5" y2="274.7"/>
+      <line x1="155.8" y1="271.3" x2="325.0" y2="399.7"/>
+      <line x1="155.9" y1="358.8" x2="327.9" y2="145.3"/>
+      <line x1="155.9" y1="358.8" x2="323.8" y2="281.1"/>
+      <line x1="155.9" y1="358.8" x2="322.5" y2="404.7"/>
+      <line x1="155.9" y1="454.0" x2="329.9" y2="146.6"/>
+      <line x1="155.9" y1="454.0" x2="326.7" y2="285.2"/>
+      <line x1="155.9" y1="454.0" x2="322.4" y2="412.0"/>
+    </g>
+    <g fill="var(--c2, #4AACC5)">
+      <polygon points="337.0,134.0 321.4,136.7 324.4,124.4"/>
+      <polygon points="337.0,275.0 322.3,269.1 331.3,260.2"/>
+      <polygon points="336.5,408.5 323.9,399.0 334.8,392.8"/>
+      <polygon points="337.0,134.0 324.4,143.5 321.4,131.3"/>
+      <polygon points="337.0,275.0 321.2,273.7 327.2,262.6"/>
+      <polygon points="336.5,408.5 322.6,401.0 332.5,393.2"/>
+      <polygon points="337.0,134.0 329.2,147.8 321.6,137.7"/>
+      <polygon points="337.0,275.0 322.4,281.0 322.6,268.4"/>
+      <polygon points="336.5,408.5 321.1,404.7 328.8,394.7"/>
+      <polygon points="337.0,134.0 332.8,149.2 323.0,141.3"/>
+      <polygon points="337.0,275.0 326.5,286.8 321.2,275.4"/>
+      <polygon points="336.5,408.5 320.8,410.7 324.2,398.6"/>
+      <polygon points="337.0,134.0 335.3,149.7 324.4,143.5"/>
+      <polygon points="337.0,275.0 331.1,289.7 322.3,280.7"/>
+      <polygon points="336.5,408.5 324.0,418.2 320.9,405.9"/>
+    </g>
+
+<!-- hidden layer -> output node -->
+    <g fill="none" stroke="var(--c2, #4AACC5)" stroke-width="2">
+      <line x1="380.0" y1="126.6" x2="548.8" y2="255.6"/>
+      <line x1="380.0" y1="267.8" x2="546.0" y2="267.8"/>
+      <line x1="380.0" y1="407.3" x2="548.3" y2="276.5"/>
+    </g>
+    <g fill="var(--c2, #4AACC5)">
+      <polygon points="559.5,263.8 544.6,261.0 552.9,250.2"/>
+      <polygon points="559.5,267.8 546.0,274.6 546.0,261.0"/>
+      <polygon points="559.0,268.2 552.5,281.9 544.2,271.1"/>
+    </g>
+  </svg>
+  <!-- delay operator triangles drawn above the circles -->
+  <svg data-edit="illustration" class="ops" viewBox="0 0 632 526" xmlns="http://www.w3.org/2000/svg">
+    <g fill="none" stroke="var(--c2, #4AACC5)" stroke-width="2.2" stroke-linejoin="miter">
+      <polygon points="133.5,165.8 120.9,187.3 146.1,187.3"/>
+      <polygon points="133.5,257.8 120.9,279.3 146.1,279.3"/>
+      <polygon points="133.5,349.8 120.9,371.3 146.1,371.3"/>
+      <polygon points="133.5,441.8 120.9,463.3 146.1,463.3"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

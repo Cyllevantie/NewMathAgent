@@ -14,6 +14,8 @@ def public_tool_name(unit: str, key: str) -> str:
 
 def normalize_tool_names(text: str) -> str:
     """Translate both legacy ZCode namespaces without changing third-party tools."""
+    if not text or "mcp" not in text:
+        return text
     return _SCOPED.sub(lambda m: f"mcp_nma_U{m[1] or m[2]}_{m[3]}", text)
 
 

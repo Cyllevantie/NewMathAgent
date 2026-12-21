@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>区域双碳目标与路径规划研究技术路线图</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 1441px;
+    height: 1067px;
+    display: grid;
+    grid-template-columns:
+      12px 4px 81px 420px 9px 186px 17px 7px 605px 87px 13px;
+    grid-template-rows:
+      11px 52px 26px 55px 258.5px 112.5px 45px 496px 11px;
+    background: var(--canvas-bg, #ffffff);
+    font-family: "Microsoft YaHei", "SimHei", Arial, sans-serif;
+    color: var(--ink-primary, #111111);
+    font-size: 13px;
+    position: relative;
+    -webkit-text-stroke: 0.26px var(--ink-primary, #111111);
+  }
+  .panel { position: relative; z-index: 1; }
+  .title {
+    grid-area: 2 / 4 / 3 / 10;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c5-soft, #DAE8FC);
+    border: 1.8px solid var(--c5, #92A2BE);
+    border-radius: 7px;
+    font-size: 25.3px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--c5-ink, #000000);
+    padding-bottom: 2px;
+    box-sizing: border-box;
+    white-space: nowrap;
+    z-index: 1;
+  }
+
+  /* ---------- shared box styles ---------- */
+  .nd {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+    line-height: 16px;
+    box-sizing: border-box;
+    padding-bottom: 3px;
+  }
+  .bl { background: var(--c5-soft, #D9E8FB); border: 1.4px solid var(--c5, #8E9FBA); border-radius: 6px; color: var(--c5-ink, #1e293b); }
+  .ye { background: var(--c1-soft, #FFF2CC); border: 1.4px solid var(--c1, #D6B656); border-radius: 6px; color: var(--c1-ink, #1e293b); }
+  .ye.sharp { border-radius: 3px; }
+  .pu { background: var(--c2-soft, #E1D5E7); border: 1.4px solid var(--c2, #9673A6); border-radius: 6px; color: var(--c2-ink, #1e293b); }
+  .pu-lt { border-color: var(--c2, #A88FB6); }
+  .tn { background: var(--c1-soft, #FFE6CC); border: 1.4px solid var(--c1, #D79B00); border-radius: 3px; color: var(--c1-ink, #1e293b); }
+  .gn { background: var(--c3-soft, #D5E8D4); border: 1.4px solid var(--c3, #82B366); border-radius: 5px; color: var(--c3-ink, #1e293b); }
+  .big-r { border-radius: 13px; }
+  .mid-r { border-radius: 9px; }
+  .lab {
+    position: relative; z-index: 1;
+    justify-self: center; align-self: center;
+    line-height: 1; white-space: nowrap;
+    text-align: center;
+  }
+
+  /* ---------- 问题一 panel grid (501 x 426) ---------- */
+  .p1 { grid-area: 4 / 3 / 7 / 5; }
+  .g-p1 {
+    display: grid; width: 501px; height: 426px;
+    grid-template-columns:
+      7px 20px 56px 52px 5px 128px 95px 27px 5px 70px 26px 10px;
+    grid-template-rows:
+      11px 46px 46px 7px 30px 15px 30px 2px 45px 17px 5px 40px 5px 39px 10px 36px 9px 7px 26px;
+  }
+  .p1-tongbi   { grid-area: 2 / 6 / 3 / 7; }
+  .p1-kaya     { grid-area: 2 / 9 / 3 / 11; }
+  .p1-mic      { grid-area: 3 / 2 / 4 / 5; }
+  .p1-pearson  { grid-area: 3 / 7 / 4 / 10; }
+  .p1-jianli   { grid-area: 5 / 8 / 7 / 12; }
+  .p1-guanlian { grid-area: 6 / 6 / 8 / 7; }
+  .p1-senlin   { grid-area: 9 / 8 / 10 / 12; }
+  .p1-shuangtan{ grid-area: 11 / 6 / 13 / 7; }
+  .p1-duishu   { grid-area: 12 / 8 / 14 / 12; }
+  .p1-shang    { grid-area: 15 / 3 / 17 / 4; }
+  .p1-ols      { grid-area: 16 / 6 / 18 / 7; }
+  .p1-acc      { grid-area: 15 / 9 / 18 / 13; transform: translate(-32.5px, 3px); line-height: 16px; }
+  .p1-name     { grid-area: 2 / 2 / 3 / 6; transform: translate(8.5px, 3px); font-size: 12.5px; }
+
+  /* ---------- 数据集 table (203 x 258.5) ---------- */
+  .tbl {
+    grid-area: 5 / 6 / 6 / 8;
+    display: grid;
+    width: 203px;
+    grid-template-columns: 203px;
+    grid-template-rows: 34px 32.5px 32px 32px 32px 32px 32px 32px;
+    border-radius: 5px;
+    overflow: hidden;
+    z-index: 1;
+    position: relative;
+  }
+  .t-hdr {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c3-soft, #D5E8D4);
+    border: 1.4px solid var(--c3, #82B366); border-bottom: none;
+    color: var(--c3-ink, #1e293b);
+    box-sizing: border-box;
+    padding-bottom: 2px; padding-left: 1.5px;
+    line-height: 1;
+  }
+  .t-row {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--c1-soft, #FFE6CC);
+    border: 1.3px solid var(--c1, #D79B00); border-top: none;
+    color: var(--c1-ink, #1e293b);
+    box-sizing: border-box;
+    padding-bottom: 3px; padding-left: 1.5px;
+    line-height: 1;
+  }
+  .t-row.first { border-top: 1.3px solid var(--c1, #D79B00); }
+
+  /* ---------- 问题二 panel grid (692 x 967) ---------- */
+  .p2 { grid-area: 4 / 9 / 9 / 11; }
+  .g-p2 {
+    display: grid; width: 692px; height: 967px;
+    grid-template-columns:
+      50px 28px 75px 23px 2px 3px 48px 45px 5px 53px 24px 47px 74px 58px 130px 14px 13px;
+    grid-template-rows:
+      63px 38px 8px 37px 45px 37px 7px 38px 131px 46px 118px 24px 60px 5px 52px 46px 46px 88px 78px;
+  }
+  .p2-shuju   { grid-area: 2 / 2 / 4 / 6; }
+  .p2-xin     { grid-area: 3 / 8 / 8 / 10; line-height: 17px; }
+  .p2-arima   { grid-area: 5 / 11 / 6 / 15; }
+  .p2-souji   { grid-area: 7 / 2 / 9 / 6; }
+  .p2-pca     { grid-area: 10 / 4 / 11 / 12; border-color: var(--c2, #A88FB6); }
+  .p2-er      { grid-area: 10 / 14 / 11 / 17; border-color: var(--c2, #A88FB6); }
+  .p2-tanpai  { grid-area: 12 / 3 / 15 / 7; padding-bottom: 2px; }
+  .p2-suanfa  { grid-area: 13 / 9 / 14 / 13; }
+  .p2-xianxing{ grid-area: 16 / 5 / 17 / 16; border-color: var(--c2, #A88FB6); }
+  .p2-nengyuan{ grid-area: 18 / 3 / 19 / 7; }
+  .p2-e1 { grid-area: 8 / 10 / 10 / 14; transform: translate(8px, -35px); }
+  .p2-e2 { grid-area: 8 / 13 / 10 / 15; transform: translate(32px, -35px); }
+  .p2-e3 { grid-area: 12 / 14 / 14 / 16; transform: translate(-40.5px, 7.5px); font-size: 12px; }
+  .p2-e4 { grid-area: 18 / 12 / 19 / 14; transform: translate(4.5px, 0px); }
+  .p2-name { grid-area: 1 / 2 / 2 / 6; transform: translate(-3px, 8px); font-size: 12.5px; }
+
+  /* ---------- 问题三 panel grid (700 x 496) ---------- */
+  .p3 { grid-area: 8 / 2 / 9 / 7; }
+  .g-p3 {
+    display: grid; width: 700px; height: 496px;
+    grid-template-columns:
+      18px 114px 8px 62px 28px 39px 77px 35px 29px 64px 5px 10px 141px 10px 40px 20px;
+    grid-template-rows:
+      9px 68px 10px 45px 39px 16px 29px 6px 48px 27px 31px 5px 52px 17px 5px 74px 15px;
+  }
+  .p3-gdp    { grid-area: 2 / 4 / 3 / 7; padding-bottom: 0; }
+  .p3-fossil { grid-area: 2 / 8 / 3 / 11; }
+  .p3-time   { grid-area: 4 / 12 / 5 / 14; }
+  .p3-cond   { grid-area: 6 / 12 / 8 / 14; }
+  .p3-pink   { grid-area: 7 / 5 / 13 / 10; line-height: 15.6px; border-radius: 13px; font-size: 12.5px; border-color: var(--c2, #A88FB6); }
+  .p3-neutral{ grid-area: 9 / 2 / 11 / 3; }
+  .p3-multi  { grid-area: 12 / 2 / 15 / 3; }
+  .p3-blue   { grid-area: 10 / 12 / 14 / 16; line-height: 16px; }
+  .p3-gen    { grid-area: 16 / 6 / 17 / 9; line-height: 17px; }
+  .p3-best   { grid-area: 16 / 13 / 17 / 15; line-height: 16.5px; border-radius: 8px; }
+  .p3-dots   { grid-area: 2 / 7 / 3 / 8; font-size: 16px; font-weight: 700; letter-spacing: 2.2px; transform: translate(2.5px, -7px); }
+  .p3-decision { grid-area: 4 / 5 / 5 / 10; transform: translate(-3.5px, 1.5px); }
+  .p3-constraint { grid-area: 6 / 10 / 8 / 12; transform: translate(17.5px, 9px); }
+  .p3-goal   { grid-area: 13 / 10 / 15 / 12; transform: translate(17.5px, -30.5px); }
+  .p3-name   { grid-area: 3 / 2 / 4 / 4; transform: translate(1px, -9.5px); font-size: 12.5px; }
+
+  .gdp { font-family: "Times New Roman", "SimSun", serif; font-weight: 700; font-size: 14px; -webkit-text-stroke: 0; display: inline-block; transform: translate(6px, -1px); }
+
+  .wires { position: absolute; left: 0; top: 0; width: 1441px; height: 1067px; pointer-events: none; z-index: 0; }
+
+  /* semantic palette bindings */
+  .p1 .p1-name, .p2 .p2-name, .p3 .p3-name { color: var(--c1-ink, #1e293b); }
+.p1 .bl { background: var(--c1-soft, #D9E8FB); border-color: var(--c1, #8E9FBA); color: var(--c1-ink, #1e293b); }
+.p1 .ye { background: var(--c1-soft, #FFF2CC); border-color: var(--c1, #D6B656); color: var(--c1-ink, #1e293b); }
+.p1 .pu { background: var(--c2-soft, #E1D5E7); border-color: var(--c2, #9673A6); color: var(--c2-ink, #1e293b); }
+.p1 .p1-acc { color: var(--c2-ink, #1e293b); }
+.p2 .bl { background: var(--c2-soft, #D9E8FB); border-color: var(--c2, #8E9FBA); color: var(--c2-ink, #1e293b); }
+.p2 .pu { background: var(--c2-soft, #E1D5E7); border-color: var(--c2, #9673A6); color: var(--c2-ink, #1e293b); }
+.p2 .gn { background: var(--c3-soft, #D5E8D4); border-color: var(--c3, #82B366); color: var(--c3-ink, #1e293b); }
+.p2 .tn { background: var(--c1-soft, #FFE6CC); border-color: var(--c1, #D79B00); color: var(--c1-ink, #1e293b); }
+.p2 .p2-e1, .p2 .p2-e2, .p2 .p2-e3, .p2 .p2-e4 { color: var(--c1-ink, #1e293b); }
+.p3 .bl { background: var(--c3-soft, #D9E8FB); border-color: var(--c3, #8E9FBA); color: var(--c3-ink, #1e293b); }
+.p3 .ye { background: var(--c1-soft, #FFF2CC); border-color: var(--c1, #D6B656); color: var(--c1-ink, #1e293b); }
+.p3 .pu { background: var(--c2-soft, #E1D5E7); border-color: var(--c2, #9673A6); color: var(--c2-ink, #1e293b); }
+.p3 .tn { background: var(--c1-soft, #FFE6CC); border-color: var(--c1, #D79B00); color: var(--c1-ink, #1e293b); }
+.p3 .p3-dots, .p3 .p3-decision, .p3 .p3-constraint, .p3 .p3-goal { color: var(--c2-ink, #1e293b); }
+.tbl .t-hdr { background: var(--c3-soft, #D5E8D4); border-color: var(--c3, #82B366); color: var(--c3-ink, #1e293b); }
+.tbl .t-row { background: var(--c1-soft, #FFE6CC); border-color: var(--c1, #D79B00); color: var(--c1-ink, #1e293b); }
+.tbl .t-row.first { border-top-color: var(--c1, #D79B00); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00182" data-source-fig="fig_00182" data-width="1441" data-height="1067" data-category="flowchart">
+
+  <div class="title" data-slot="s01" data-edit="card"><span class="slot" spellcheck="false">区域双碳目标与路径规划研究</span></div>
+
+  <!-- ============ 问题一 ============ -->
+  <div class="panel p1"><div class="g-p1">
+    <div class="lab p1-name" data-slot="s02"><span class="slot" spellcheck="false">问题一模型</span></div>
+    <div class="nd bl p1-tongbi" data-slot="s03"><span class="slot" spellcheck="false">指标同比变化分析</span></div>
+    <div class="nd bl p1-kaya" data-slot="s04"><span class="slot" spellcheck="false">KAYA模型</span></div>
+    <div class="nd ye p1-mic" data-slot="s05"><span class="slot" spellcheck="false">MIC、CV、CatBoost<br>综合评分</span></div>
+    <div class="nd ye p1-pearson" data-slot="s06"><span class="slot" spellcheck="false">Pearson相关性分析</span></div>
+    <div class="nd bl p1-jianli" data-slot="s07"><span class="slot" spellcheck="false">建立指标体系</span></div>
+    <div class="nd bl p1-guanlian" data-slot="s08"><span class="slot" spellcheck="false">指标关联模型</span></div>
+    <div class="nd bl p1-senlin" data-slot="s09"><span class="slot" spellcheck="false">随机森林特征筛选</span></div>
+    <div class="nd bl p1-shuangtan" data-slot="s10"><span class="slot" spellcheck="false">双碳政策预测因子</span></div>
+    <div class="nd bl p1-duishu" data-slot="s11"><span class="slot" spellcheck="false">对数变化率分析</span></div>
+    <div class="nd ye p1-shang" data-slot="s12"><span class="slot" spellcheck="false">熵权法</span></div>
+    <div class="nd pu mid-r pu-lt p1-ols" data-slot="s13"><span class="slot" spellcheck="false">改进的OLS回归模型</span></div>
+    <div class="lab p1-acc" data-slot="s14"><span class="slot" spellcheck="false">准确性检验<br>鲁棒性检验</span></div>
+  </div></div>
+
+  <!-- ============ 数据集表 ============ -->
+  <div class="tbl">
+    <div class="t-hdr" data-slot="s15"><span class="slot" spellcheck="false">数据集</span></div>
+    <div class="t-row first" data-slot="s16"><span class="slot" spellcheck="false">人口</span></div>
+    <div class="t-row" data-slot="s17"><span class="slot" spellcheck="false">生产总值</span></div>
+    <div class="t-row" data-slot="s18"><span class="slot" spellcheck="false">能源消费量</span></div>
+    <div class="t-row" data-slot="s19"><span class="slot" spellcheck="false">产品耗能结构</span></div>
+    <div class="t-row" data-slot="s20"><span class="slot" spellcheck="false">能耗品种结构</span></div>
+    <div class="t-row" data-slot="s21"><span class="slot" spellcheck="false">碳排放量</span></div>
+    <div class="t-row" data-slot="s22"><span class="slot" spellcheck="false">碳排放因子</span></div>
+  </div>
+
+  <!-- ============ 问题二 ============ -->
+  <div class="panel p2"><div class="g-p2">
+    <div class="lab p2-name" data-slot="s23"><span class="slot" spellcheck="false">问题二模型</span></div>
+    <div class="nd bl p2-shuju" data-slot="s24"><span class="slot" spellcheck="false">数据处理</span></div>
+    <div class="nd bl p2-souji" data-slot="s25"><span class="slot" spellcheck="false">搜集真实数据</span></div>
+    <div class="nd gn p2-xin" data-slot="s26"><span class="slot" spellcheck="false">新的数<br>据集</span></div>
+    <div class="nd pu p2-arima" data-slot="s27"><span class="slot" spellcheck="false">ARIMA-MLP组合预测模型</span></div>
+    <div class="lab p2-e1" data-slot="s28"><span class="slot" spellcheck="false">预测的人口</span></div>
+    <div class="lab p2-e2" data-slot="s29"><span class="slot" spellcheck="false">预测的生产总值</span></div>
+    <div class="nd pu p2-pca" data-slot="s30"><span class="slot" spellcheck="false">PCA-线性回归模型</span></div>
+    <div class="nd pu p2-er" data-slot="s31"><span class="slot" spellcheck="false">二元多项式回归模型</span></div>
+    <div class="nd tn p2-tanpai" data-slot="s32"><span class="slot" spellcheck="false">单位GDP的碳排<br>放量</span></div>
+    <div class="nd bl p2-suanfa" data-slot="s33"><span class="slot" spellcheck="false">算法对比与分析</span></div>
+    <div class="lab p2-e3" data-slot="s34"><span class="slot" spellcheck="false">预测的能源消费量</span></div>
+    <div class="nd pu p2-xianxing" data-slot="s35"><span class="slot" spellcheck="false">线性回归模型</span></div>
+    <div class="nd tn p2-nengyuan" data-slot="s36"><span class="slot" spellcheck="false">单位GDP的能源<br>消费量</span></div>
+    <div class="lab p2-e4" data-slot="s37"><span class="slot" spellcheck="false">预测的碳排放量</span></div>
+  </div></div>
+
+  <!-- ============ 问题三 ============ -->
+  <div class="panel p3"><div class="g-p3">
+    <div class="lab p3-name" data-slot="s38"><span class="slot" spellcheck="false">问题三模型</span></div>
+    <div class="nd ye sharp p3-gdp" data-slot="s39"><span class="slot gdp" spellcheck="false">GDP</span></div>
+    <div class="lab p3-dots" data-slot="s40"><span class="slot" spellcheck="false">...</span></div>
+    <div class="nd ye sharp p3-fossil" data-slot="s41"><span class="slot" spellcheck="false">非化石能源消费比重</span></div>
+    <div class="lab p3-decision" data-slot="s42"><span class="slot" spellcheck="false">决策变量</span></div>
+    <div class="nd pu p3-pink" data-slot="s43"><span class="slot" spellcheck="false">最大化能源利用效率、产业（产品）<br>升级程度、能源脱碳程度和能源消费<br>电气化程度的优化模型</span></div>
+    <div class="nd bl p3-neutral" data-slot="s44"><span class="slot" spellcheck="false">碳中和与碳达峰的<br>情景设计</span></div>
+    <div class="nd bl p3-multi" data-slot="s45"><span class="slot" spellcheck="false">多情景下碳排放量<br>核算方法</span></div>
+    <div class="nd bl p3-gen" data-slot="s46"><span class="slot" spellcheck="false">基于遗传算法与分子运动<br>论改进粒子群算法</span></div>
+    <div class="nd bl p3-time" data-slot="s47"><span class="slot" spellcheck="false">时间的增长</span></div>
+    <div class="nd bl p3-cond" data-slot="s48"><span class="slot" spellcheck="false">GDP与碳排放量达到要求</span></div>
+    <div class="lab p3-constraint" data-slot="s49"><span class="slot" spellcheck="false">约束</span></div>
+    <div class="lab p3-goal" data-slot="s50"><span class="slot" spellcheck="false">目标</span></div>
+    <div class="nd bl p3-blue" data-slot="s51"><span class="slot" spellcheck="false">最大化能源利用效率、产业（产<br>品）升级程度、能源脱碳程度和能<br>源消费电气化程度</span></div>
+    <div class="nd tn p3-best" data-slot="s52"><span class="slot" spellcheck="false">各时间节点的最优的决策<br>变量与目标的值</span></div>
+  </div></div>
+
+  <!-- ============ SVG 线层（坐标为原图像素） ============ -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 1441 1067" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" markerWidth="9.5" markerHeight="9.5" refX="9.5" refY="4.75" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M0,0 L9.5,4.75 L0,9.5 Z" fill="var(--c1, #111111)"/>
+      </marker>
+    </defs>
+
+    <!-- 三个大圆角容器的双线边框 -->
+    <g fill="none" stroke="var(--c1, #262626)" stroke-width="1.12">
+      <rect x="16.5" y="90.5" width="500" height="423" rx="60"/>
+      <rect x="18.5" y="92.5" width="496" height="419" rx="58"/>
+      <rect x="736.5" y="90.5" width="691" height="963" rx="104"/>
+      <rect x="738.5" y="92.5" width="687" height="959" rx="102"/>
+      <rect x="13.5" y="561" width="699" height="494.5" rx="70"/>
+      <rect x="15.5" y="563.2" width="695" height="490.3" rx="68"/>
+    </g>
+
+    <!-- 椭圆 -->
+    <ellipse cx="429" cy="459" rx="42" ry="30" fill="var(--c1-soft, #FFF2CC)" stroke="var(--c1, #D6B656)" stroke-width="1.8"/>
+    <ellipse cx="1122" cy="375.5" rx="53" ry="22.5" fill="var(--c1-soft, #FFE6CC)" stroke="var(--c1, #D79B00)" stroke-width="2.2"/>
+    <ellipse cx="1237.5" cy="375" rx="53.5" ry="22" fill="var(--c1-soft, #FFE6CC)" stroke="var(--c1, #D79B00)" stroke-width="2.2"/>
+    <ellipse cx="1266.5" cy="709" rx="53.5" ry="29" fill="var(--c1-soft, #FFE6CC)" stroke="var(--c1, #D79B00)" stroke-width="2.2"/>
+    <ellipse cx="1156.5" cy="935" rx="53.5" ry="36" fill="var(--c1-soft, #FFE6CC)" stroke="var(--c1, #D79B00)" stroke-width="2.2"/>
+
+    <!-- 空心块状箭头 -->
+    <g fill="var(--c1-soft, #F6F5F3)" stroke="var(--c1, #5a5a5a)" stroke-width="1.6" stroke-linejoin="miter">
+      <path d="M508.2 246.6 L328.5 246.6 L328.5 235.2 L286.5 254.5 L328.5 273.2 L328.5 262.2 L508.2 262.2 Z"/>
+      <path d="M746.8 247 L917 247 L917 235.2 L958.2 254.4 L917 273.5 L917 262.3 L746.8 262.3 Z"/>
+      <path d="M605 412 L624.5 412 L624.5 542.2 L340.3 542.2 L340.3 553.4 L351 553.4 L330 585.5 L309.5 553.4 L320.5 553.4 L320.5 522.4 L605 522.4 Z"/>
+    </g>
+
+    <!-- 红色粗箭头 -->
+    <path d="M1136 550 L1222 550 L1222 654 L1314 654 L1179 680.5 L1039 654 L1136 654 Z" fill="var(--c4-soft, #F8CECC)" stroke="var(--c4, #D18783)" stroke-width="1.8" stroke-linejoin="miter"/>
+    <path d="M406.5 998.5 L444 998.5 L444 988.6 L489.5 1007.5 L444 1026.4 L444 1014.5 L406.5 1014.5 Z" fill="var(--c4-soft, #F8CECC)" stroke="var(--c4, #BB5753)" stroke-width="1.9" stroke-linejoin="miter"/>
+
+    <!-- 连接线与箭头 -->
+    <g fill="none" stroke="var(--c1, #171717)" stroke-width="1.25" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- 问题一 -->
+      <path d="M220.5 145 V229" marker-end="url(#arr)"/>
+      <path d="M443.5 146 V199" marker-end="url(#arr)"/>
+      <path d="M76.7 192 V252 H156" marker-end="url(#arr)"/>
+      <path d="M284.5 230 V219 H347.2 V192" marker-end="url(#arr)"/>
+      <path d="M220.5 274 V338" marker-end="url(#arr)"/>
+      <path d="M74.6 427 V360.7 H156" marker-end="url(#arr)"/>
+      <path d="M220.5 383 V437" marker-end="url(#arr)"/>
+      <path d="M284 459.3 H387" marker-end="url(#arr)"/>
+      <!-- 问题二 -->
+      <path d="M850.5 198 V245.5" marker-end="url(#arr)"/>
+      <path d="M850.5 317 V262.5" marker-end="url(#arr)"/>
+      <path d="M991 190 V177.25 H1314.5 V492.5" marker-end="url(#arr)"/>
+      <path d="M1015 257.5 H1068" marker-end="url(#arr)"/>
+      <path d="M991 324 V492.5" marker-end="url(#arr)"/>
+      <path d="M1168.6 280 L1123.3 352.5" marker-end="url(#arr)"/>
+      <path d="M1170.3 280 L1225.5 354.5" marker-end="url(#arr)"/>
+      <path d="M1120 398 L993.5 492.5" marker-end="url(#arr)"/>
+      <path d="M1124 398 L1310.5 492.5" marker-end="url(#arr)"/>
+      <path d="M1236.5 397 L996 492.5" marker-end="url(#arr)"/>
+      <path d="M1237.4 397 L1312 492.5" marker-end="url(#arr)"/>
+      <path d="M866 746 V890"/>
+      <path d="M866 821.4 H912" marker-end="url(#arr)"/>
+      <path d="M1269.5 737 V743.5 H1156.5 V798" marker-end="url(#arr)"/>
+      <path d="M1156.5 844 V899" marker-end="url(#arr)"/>
+      <path d="M996.3 799 V788.5 H422" marker-end="url(#arr)"/>
+      <!-- 问题三 -->
+      <path d="M217.2 637 V691.3 H422.5 V637"/>
+      <path d="M318.0 691.3 V746" marker-end="url(#arr)"/>
+      <path d="M144 819.3 H214" marker-end="url(#arr)"/>
+      <path d="M87.5 857 V888" marker-end="url(#arr)"/>
+      <path d="M318.0 893 V967" marker-end="url(#arr)"/>
+      <path d="M567.5 692 V731" marker-end="url(#arr)"/>
+      <path d="M492 754.3 H456.3 V887.4 H492"/>
+      <path d="M456.3 820 H422" marker-end="url(#arr)"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

@@ -6,10 +6,18 @@ export interface ToolArgField {
   value: string;
 }
 
+export interface TodoChecklistItem {
+  id?: string;
+  content: string;
+  status: string;
+  priority?: string;
+}
+
 export interface ParsedToolCall {
   tool: string;
   summary: string;
   fields: ToolArgField[];
+  todos?: TodoChecklistItem[];
 }
 
 const FIELD_LABELS: Record<string, string> = {
@@ -126,6 +134,62 @@ function parseJsonObject(raw: string): Record<string, unknown> | null {
   }
 }
 
+function extractTodoItems(raw: unknown): TodoChecklistItem[] {
+  const arr = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === "object" && Array.isArray((raw as { todos?: unknown[] }).todos)
+      ? (raw as { todos: unknown[] }).todos
+      : [];
+  const items: TodoChecklistItem[] = [];
+  for (const entry of arr) {
+    if (typeof entry === "string" && entry.trim()) {
+      items.push({ content: entry.trim(), status: "pending" });
+      continue;
+    }
+    if (!entry || typeof entry !== "object") continue;
+    const obj = entry as Record<string, unknown>;
+    const content = String(obj.content ?? obj.title ?? obj.task ?? obj.text ?? "").trim();
+    if (!content) continue;
+    items.push({
+      id: typeof obj.id === "string" ? obj.id : undefined,
+      content,
+      status: String(obj.status || "pending").toLowerCase(),
+      priority: typeof obj.priority === "string" && obj.priority.trim() ? obj.priority.trim().toLowerCase() : undefined,
+    });
+  }
+  return items;
+}
+
+/** Recover individual todo objects when a long TodoWrite JSON payload was truncated at 4000 chars. */
+function extractTruncatedTodos(raw: string): TodoChecklistItem[] {
+  const marker = raw.indexOf('"todos"');
+  if (marker < 0) return [];
+  const slice = raw.slice(marker);
+  const items: TodoChecklistItem[] = [];
+  const objRe = /\{[^{}]*"content"\s*:\s*"(?:\\.|[^"\\])*"[^{}]*\}/g;
+  let match: RegExpExecArray | null;
+  while ((match = objRe.exec(slice)) !== null) {
+    try {
+      const parsed = JSON.parse(match[0]);
+      items.push(...extractTodoItems([parsed]));
+    } catch {
+      /* ignore partial fragment */
+    }
+  }
+  return items;
+}
+
+function summarizeTodos(items: TodoChecklistItem[]): string {
+  const total = items.length;
+  const done = items.filter((t) => t.status === "completed" || t.status === "done").length;
+  const active = items.find((t) => t.status === "in_progress" || t.status === "running");
+  if (active) {
+    const snippet = active.content.length > 48 ? active.content.slice(0, 46) + "…" : active.content;
+    return `进行中：${snippet}（${done}/${total} 已完成）`;
+  }
+  return `共 ${total} 项待办（已完成 ${done}/${total}）`;
+}
+
 /** Parse a `[role] 工具参数 · Tool {...}` log line or a raw JSON argument payload. */
 export function parseToolCall(text: string, toolHint = "", detail = ""): ParsedToolCall | null {
   const source = detail && detail.trim().startsWith("{") ? detail : text;
@@ -146,11 +210,21 @@ export function parseToolCall(text: string, toolHint = "", detail = ""): ParsedT
   }
   const data = parseJsonObject(payload);
   if (!data) {
+    const fallbackTodos = extractTruncatedTodos(payload);
+    if (fallbackTodos.length > 0) {
+      return {
+        tool: shortToolName(tool || "TodoWrite"),
+        summary: summarizeTodos(fallbackTodos),
+        fields: [],
+        todos: fallbackTodos,
+      };
+    }
     if (!tool) return null;
     return { tool: shortToolName(tool), summary: "", fields: [] };
   }
+  const todos = "todos" in data ? extractTodoItems(data.todos) : [];
   const fields: ToolArgField[] = Object.entries(data)
-    .filter(([, v]) => v !== null && v !== undefined && v !== "")
+    .filter(([key, v]) => v !== null && v !== undefined && v !== "" && !(key === "todos" && todos.length > 0))
     .map(([key, value]) => ({
       key,
       label: FIELD_LABELS[key] || key,
@@ -158,12 +232,17 @@ export function parseToolCall(text: string, toolHint = "", detail = ""): ParsedT
     }));
   const primary =
     PRIORITY.map((key) => fields.find((f) => f.key === key)).find((f) => f && f.value) || fields[0];
-  let summary = primary ? primary.value : "";
-  if (primary && (primary.key === "artifact" || primary.key === "description") && primary.value) {
+  let summary = todos.length > 0 ? summarizeTodos(todos) : primary ? primary.value : "";
+  if (todos.length === 0 && primary && (primary.key === "artifact" || primary.key === "description") && primary.value) {
     const description = fields.find((f) => f.key === "description");
     if (primary.key === "artifact" && description && description.value !== primary.value) {
       summary = `${primary.value} · ${description.value}`;
     }
   }
-  return { tool: shortToolName(tool), summary, fields };
+  return {
+    tool: shortToolName(tool),
+    summary,
+    fields,
+    ...(todos.length > 0 ? { todos } : {}),
+  };
 }

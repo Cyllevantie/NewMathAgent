@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>两阶段逐级拆解盈利流程</title>
+<style>
+html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+body { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.fig { position: relative; overflow: hidden; background: var(--canvas-bg, #ffffff); box-sizing: border-box; line-height: 1.22; color: var(--ink-primary, #1e293b); font-family: "Lexend", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.fig *, .fig *::before, .fig *::after { box-sizing: border-box; }
+.fig img { display: block; }
+.fig .svg-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.slot { display: inline; }
+.katex { font-size: 1em; }
+.katex-display { margin: 0; }
+</style>
+<link rel="stylesheet" href="/api/figures/html-assets/katex/katex.min.css">
+<style>
+  
+  .fig {
+    width: 846px;
+    height: 386px;
+    display: grid;
+    grid-template-columns: 14px 366px 124px 26px 301px 15px;
+    grid-template-rows: 35px 45px 133px 28px 15px 114px 16px;
+    background: var(--canvas-bg, #ffffff);
+    position: relative;
+    font-family: "Microsoft YaHei", "SimHei", "DengXian", sans-serif;
+    color: var(--ink-primary, #1e293b);
+  }
+  .fig > * { position: relative; z-index: 1; }
+  .wires { position: absolute; left: 0; top: 0; width: 846px; height: 386px; z-index: 0; pointer-events: none; }
+
+  /* ---------- titles ---------- */
+  .title1 {
+    grid-area: 1 / 2 / 2 / 3;
+    align-self: center; justify-self: center;
+    transform: translate(44px, 6px);
+    font-size: 18.5px; font-weight: 700; color: var(--c1, #DD6B79);
+    white-space: nowrap; line-height: 1;
+  }
+  .title2 {
+    grid-area: 2 / 5 / 3 / 6;
+    align-self: center; justify-self: center;
+    transform: translate(-46px, 10px);
+    font-size: 18.3px; font-weight: 700; color: var(--c2, #5D6A7E);
+    white-space: nowrap; line-height: 1;
+  }
+  .title1 sub, .title2 sub { font-size: 0.68em; vertical-align: -0.2em; margin-left: 1px; }
+
+  /* ---------- group 1 (490 x 178, origin 14,35) ---------- */
+  .g-left {
+    grid-area: 2 / 2 / 4 / 5;
+    width: 490px; height: 178px;
+    display: grid;
+    grid-template-columns: 30px 41px 11px 27px 13px 29px 29px 5px 47px 4px 35px 13px 25px 50px 74px 51px 6px;
+    grid-template-rows: 36px 10px 19px 9px 2px 28px 3px 9px 1px 18px 10px 33px;
+  }
+  /* ---------- group 2 upper (301 x 133, origin 530,80) ---------- */
+  .g2a {
+    grid-area: 3 / 5 / 4 / 6;
+    width: 301px; height: 133px;
+    display: grid;
+    grid-template-columns: 8px 10px 51px 10px 6px 70px 29px 51px 66px;
+    grid-template-rows: 5px 4px 25px 5px 16px 7px 29px 6px 36px;
+  }
+  /* ---------- group 2 lower (451 x 157, origin 380,213) ---------- */
+  .g2b {
+    grid-area: 4 / 3 / 7 / 6;
+    width: 451px; height: 157px;
+    display: grid;
+    grid-template-columns: 7px 52px 48px 52px 114px 52px 1px 70px 55px;
+    grid-template-rows: 28px 30px 9px 19px 1px 9px 9px 29px 23px;
+  }
+
+  .node {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    background: var(--c1-tint, #F7E4E7);
+    border: 2.3px solid var(--c1, #DD6B79);
+    border-radius: 6px;
+    box-sizing: border-box;
+    white-space: nowrap;
+    line-height: 1;
+    color: var(--c1-ink, #8A2B3A);
+    font-weight: 700;
+    font-size: 19px;
+  }
+  .node .slot { display: inline-block; transform: translateY(-1px); }
+  .stadium { border-radius: 15px; font-size: 18.2px; }
+  .stadium .slot { transform: translate(-1px, -1px); }
+  .g2a .node, .g2b .node { font-size: 19px; }
+  .two-line { font-size: 18.5px; line-height: 21px; }
+  .two-line .slot { display: block; transform: none; }
+  .two-line .slot .ln { display: block; }
+
+  /* group 1 placements */
+  .l-extra-top { grid-area: 2 / 9 / 4 / 11; }
+  .l-part      { grid-area: 6 / 2 / 7 / 4; }
+  .l-half1     { grid-area: 6 / 5 / 7 / 8; }
+  .l-prod      { grid-area: 6 / 10 / 7 / 13; }
+  .l-good      { grid-area: 3 / 14 / 5 / 15; }
+  .l-sell      { grid-area: 3 / 16 / 5 / 17; }
+  .l-bad       { grid-area: 8 / 14 / 11 / 15; }
+  .l-extra     { grid-area: 10 / 3 / 12 / 6; }
+  .l-half2     { grid-area: 9 / 7 / 12 / 12; }
+
+  /* group 2 upper placements */
+  .r-extra2    { grid-area: 2 / 8 / 4 / 9; }
+  .r-extra1    { grid-area: 3 / 3 / 5 / 4; }
+  .r-half1     { grid-area: 7 / 2 / 8 / 5; }
+  .r-halfbad   { grid-area: 6 / 6 / 9 / 7; }
+  .r-part      { grid-area: 7 / 8 / 8 / 9; }
+
+  /* group 2 lower placements */
+  .r-half2     { grid-area: 1 / 8 / 2 / 9; }
+  .r-sell      { grid-area: 3 / 2 / 5 / 3; }
+  .r-good      { grid-area: 3 / 4 / 6 / 5; }
+  .r-prod2     { grid-area: 4 / 6 / 7 / 7; }
+  .r-bad       { grid-area: 8 / 4 / 9 / 5; }
+
+  /* ---------- END box content (366 x 114, origin 14,256) ---------- */
+  .g-end {
+    grid-area: 6 / 2 / 7 / 3;
+    width: 366px; height: 114px;
+    display: grid;
+    grid-template-columns: 86px 172px 108px;
+    grid-template-rows: 36px 44px 34px;
+  }
+  .end-line {
+    grid-area: 2 / 2 / 3 / 3;
+    display: flex; align-items: baseline; justify-content: flex-start;
+    transform: translate(-1px, 7px);
+    white-space: nowrap; line-height: 1;
+    color: var(--c3-ink, #2F5D57);
+    font-weight: 700;
+  }
+  .end-line .en { font-family: "Arial", "Microsoft YaHei", sans-serif; font-size: 22px; font-weight: 700; letter-spacing: 0.3px; }
+  .end-line .math { display: inline-block; font-size: 20.5px; margin-left: 1px; transform: scaleX(0.82); transform-origin: left center; margin-right: -24px; }
+
+  /* ---------- floating labels ---------- */
+  .lbl {
+    position: absolute;
+    text-align: center;
+    font-size: 15px; font-weight: 700;
+    color: var(--c4-ink, #4A5A6E);
+    white-space: nowrap;
+    line-height: 1;
+    z-index: 2;
+  }
+  .lbl.small { font-size: 15px; }
+  .lbl.loop { color: var(--c3, #4E8C84); font-size: 15px; }
+  .nudge-up .slot { transform: translateY(-2px); }
+
+  /* semantic palette bindings */
+  .g2a .node, .g2b .node { background: var(--c2-tint, #E4E8EE); border-color: var(--c2, #5D6A7E); color: var(--c2-ink, #2E3A4A); }
+.g-left .node.stadium { background: var(--c1-soft, #FBF1F3); border-color: var(--c1, #DD6B79); color: var(--c1-ink, #8A2B3A); }
+.g2a .node.two-line { background: var(--c2-soft, #F2F4F7); border-color: var(--c2, #5D6A7E); color: var(--c2-ink, #2E3A4A); }
+.g-end .end-line { color: var(--c3-ink, #2F5D57); }
+.lbl.small { color: var(--c4, #6F8098); }
+.lbl { color: var(--c4-ink, #4A5A6E); }
+.lbl.loop { color: var(--c3, #4E8C84); }
+</style>
+</head>
+<body>
+<div class="fig" data-template-id="fig_00033" data-source-fig="fig_00033" data-width="846" data-height="386" data-category="flowchart">
+
+  <div class="title1" data-slot="s01"><span class="slot" spellcheck="false">得到净盈利值W<sub>1</sub></span></div>
+  <div class="title2" data-slot="s02"><span class="slot" spellcheck="false">得到净盈利值W<sub>2</sub></span></div>
+
+  <!-- group 1 -->
+  <div class="g-left">
+    <div class="node l-part" data-slot="s03" data-edit="card"><span class="slot" spellcheck="false">零件</span></div>
+    <div class="node l-half1" data-slot="s04" data-edit="card"><span class="slot" spellcheck="false">半成品</span></div>
+    <div class="node l-prod" data-slot="s05" data-edit="card"><span class="slot" spellcheck="false">成品</span></div>
+    <div class="node nudge-up l-extra" data-slot="s06" data-edit="card"><span class="slot" spellcheck="false">多余</span></div>
+    <div class="node stadium l-half2" data-slot="s07" data-edit="card"><span class="slot" spellcheck="false">半成品次品1</span></div>
+    <div class="node l-good" data-slot="s08" data-edit="card"><span class="slot" spellcheck="false">正品</span></div>
+    <div class="node l-sell" data-slot="s09" data-edit="card"><span class="slot" spellcheck="false">出售</span></div>
+    <div class="node nudge-up l-bad" data-slot="s10" data-edit="card"><span class="slot" spellcheck="false">次品</span></div>
+    <div class="node nudge-up l-extra-top" data-slot="s11" data-edit="card"><span class="slot" spellcheck="false">多余</span></div>
+  </div>
+
+  <!-- group 2 upper -->
+  <div class="g2a">
+    <div class="node nudge-up r-extra1" data-slot="s12" data-edit="card"><span class="slot" spellcheck="false">多余</span></div>
+    <div class="node r-extra2" data-slot="s13" data-edit="card"><span class="slot" spellcheck="false">多余</span></div>
+    <div class="node r-half1" data-slot="s14" data-edit="card"><span class="slot" spellcheck="false">半成品</span></div>
+    <div class="node two-line r-halfbad" data-slot="s15" data-edit="card"><span class="slot" spellcheck="false"><span class="ln">半成品</span><span class="ln">次品1</span></span></div>
+    <div class="node nudge-up r-part" data-slot="s16" data-edit="card"><span class="slot" spellcheck="false">零件</span></div>
+  </div>
+
+  <!-- group 2 lower -->
+  <div class="g2b">
+    <div class="node r-half2" data-slot="s17" data-edit="card"><span class="slot" spellcheck="false">半成品</span></div>
+    <div class="node r-sell" data-slot="s18" data-edit="card"><span class="slot" spellcheck="false">出售</span></div>
+    <div class="node nudge-up r-good" data-slot="s19" data-edit="card"><span class="slot" spellcheck="false">正品</span></div>
+    <div class="node r-bad" data-slot="s20" data-edit="card"><span class="slot" spellcheck="false">次品</span></div>
+    <div class="node r-prod2" data-slot="s21" data-edit="card"><span class="slot" spellcheck="false">成品</span></div>
+  </div>
+
+  <!-- END box -->
+  <div class="g-end">
+    <div class="end-line" data-slot="s22"><span class="slot" spellcheck="false"><span class="en">END:</span></span><span class="math">\(\mathbf{W}_{2}{<}\mathbf{1.001}\mathbf{W}_{1}\)</span></div>
+  </div>
+
+  <!-- floating labels -->
+  <div class="lbl small" style="left:80px; top:96px; width:60px;" data-slot="s23"><span class="slot" spellcheck="false">检验?</span></div>
+  <div class="lbl small" style="left:189px; top:108.5px; width:60px;" data-slot="s24"><span class="slot" spellcheck="false">检验?</span></div>
+  <div class="lbl" style="left:380px; top:40.5px; width:60px;" data-slot="s25"><span class="slot" spellcheck="false">检验</span></div>
+  <div class="lbl" style="left:382px; top:95px; width:62px;" data-slot="s26"><span class="slot" spellcheck="false">不检验</span></div>
+  <div class="lbl" style="left:394px; top:138.5px; width:60px;" data-slot="s27"><span class="slot" spellcheck="false">检验</span></div>
+  <div class="lbl" style="left:451.5px; top:138.5px; width:60px;" data-slot="s28"><span class="slot" spellcheck="false">拆解</span></div>
+  <div class="lbl" style="left:362.5px; top:192.5px; width:60px;" data-slot="s29"><span class="slot" spellcheck="false">调换</span></div>
+  <div class="lbl small" style="left:676px; top:185px; width:60px;" data-slot="s30"><span class="slot" spellcheck="false">检验?</span></div>
+  <div class="lbl small" style="left:676px; top:253px; width:60px;" data-slot="s31"><span class="slot" spellcheck="false">检验?</span></div>
+  <div class="lbl loop" style="left:402px; top:328.5px; width:60px;" data-slot="s32"><span class="slot" spellcheck="false">循环</span></div>
+
+  <!-- SVG wire / frame layer: coordinates in original canvas pixels -->
+  <svg data-edit="illustration" class="wires" viewBox="0 0 846 386" xmlns="http://www.w3.org/2000/svg">
+    <!-- pink dashed group frames: group1 rect + group2 L-shape -->
+    <g fill="none" stroke="var(--c1, #C9929C)" stroke-width="2.3" stroke-linejoin="miter">
+      <rect x="14" y="35" width="489.5" height="177.5" rx="2" stroke-dasharray="13 3.5"/>
+      <path d="M530 80.5 H830.5 V370.5 H380 V225.5 H530 Z" stroke-dasharray="13 3.5"/>
+    </g>
+
+    <!-- END box dash-dot frame -->
+    <rect x="12" y="256" width="349" height="114.5" rx="2" fill="none" stroke="var(--c3, #4E8C84)" stroke-width="2.2" stroke-dasharray="11 5 3 5"/>
+
+    <!-- solid connectors -->
+    <g fill="none" stroke="var(--c2, #5D6A7E)" stroke-width="1.9" stroke-linecap="butt" stroke-linejoin="miter">
+      <!-- group 1 -->
+      <path d="M96 125.5 H115"/>
+      <path d="M110.5 125.5 V144"/>
+      <path d="M157.5 111 V85 H191"/>
+      <path d="M194 125.5 H238"/>
+      <path d="M191 137.5 H225 V143"/>
+      <path d="M298 125.5 H305.5 M305.5 95 V156 M305.5 95 H315 M305.5 156 H315"/>
+      <path d="M373 95 H439"/>
+      <path d="M348.5 81 V62 H472.5 V72"/>
+      <path d="M374 156 H530"/>
+      <path d="M348 170 V178.5 H437 V165"/>
+      <!-- group 2 -->
+      <path d="M573.5 119 V134"/>
+      <path d="M739.5 114 V134"/>
+      <path d="M609 156 H608"/>
+      <path d="M685 156 H706"/>
+      <path d="M739.5 171 V205"/>
+      <path d="M573.5 171 V227.5 H698"/>
+      <path d="M739.5 241 V293 H715"/>
+      <path d="M653 293 H603.5 V285 H548"/>
+      <path d="M636.5 293 V333 H548"/>
+      <path d="M487 285 H448"/>
+      <path d="M412.5 271 V254.5 H513.5 V263"/>
+    </g>
+
+    <!-- dashed 循环 loop -->
+    <path d="M487 332.5 H371" fill="none" stroke="var(--c3, #4E8C84)" stroke-width="1.9" stroke-dasharray="11 8"/>
+
+    <!-- arrowheads -->
+    <g fill="var(--c2, #5D6A7E)" stroke="none">
+      <polygon points="123,125.5 114,121 114,130"/>
+      <polygon points="110.5,152 106,143 115,143"/>
+      <polygon points="199,85 190,80.5 190,89.5"/>
+      <polygon points="246,125.5 237,121 237,130"/>
+      <polygon points="225,151 220.5,142 229.5,142"/>
+      <polygon points="323,95 314,90.5 314,99.5"/>
+      <polygon points="323,156 314,151.5 314,160.5"/>
+      <polygon points="447,95 438,90.5 438,99.5"/>
+      <polygon points="472.5,81 468,72 477,72"/>
+      <polygon points="538,156 529,151.5 529,160.5"/>
+      <polygon points="437,156.5 432.5,165.5 441.5,165.5"/>
+      <polygon points="573.5,142 569,133 578,133"/>
+      <polygon points="739.5,142 735,133 744,133"/>
+      <polygon points="615,156 606,151.5 606,160.5"/>
+      <polygon points="714,156 705,151.5 705,160.5"/>
+      <polygon points="739.5,213 735,204 744,204"/>
+      <polygon points="706,227.5 697,223 697,232"/>
+      <polygon points="705,293 714,288.5 714,297.5"/>
+      <polygon points="539,285 548,280.5 548,289.5"/>
+      <polygon points="539,333 548,328.5 548,337.5"/>
+      <polygon points="439,285 448,280.5 448,289.5"/>
+      <polygon points="513.5,271 509,262 518,262"/>
+      <polygon points="361,332.5 370,328 370,337"/>
+    </g>
+  </svg>
+</div>
+<script src="/api/figures/html-assets/katex/katex.min.js"></script>
+<script src="/api/figures/html-assets/katex/contrib/auto-render.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.querySelector(".fig"), {
+        delimiters: [
+          {left: "\\(", right: "\\)", display: false},
+          {left: "$$", right: "$$", display: true}
+        ],
+        throwOnError: false
+      });
+    }
+  });
+</script>
+</body>
+</html>

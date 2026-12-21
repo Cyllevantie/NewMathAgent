@@ -14,6 +14,7 @@ import {
   runWorkflow,
   undoWorkspacePatch,
   updateWorkspaceOutputDir,
+  type ModelCardSavePayload,
 } from "../api/client";
 import { BUILTIN_ATLAS_TEMPLATES } from "../data/atlasCatalog";
 import { LIVE_LOG_POOL, THEMES } from "../data/constants";
@@ -23,6 +24,7 @@ import type {
   ApiType,
   AsideTabId,
   AtlasTemplate,
+  ChatMessage,
   ComposerQuote,
   ComposerRegion,
   ComposerSlot,
@@ -33,15 +35,19 @@ import type {
   DraftUploadItem,
   DragItem,
   EffortLevel,
+  EffortResolutionInfo,
   FigureItem,
   FigurePin,
   FileItem,
+  ModelCardItem,
   ModelSettings,
   NavItemId,
   OpenViewerSpec,
   PaletteId,
   RouteSlot,
   StageId,
+  SystemUpdateApplyResult,
+  SystemUpdateStatus,
   TextReviseDraft,
   ThemeId,
   ViewerWindow,
@@ -50,6 +56,7 @@ import type {
 } from "../types/studio";
 import { useDiscussionActions } from "./useDiscussionActions";
 import { useSettingsState } from "./useSettingsState";
+import { useUpdateState } from "./useUpdateState";
 import { useWindowsState } from "./useWindowsState";
 import { useWorkspaceSync } from "./useWorkspaceSync";
 import {
@@ -58,6 +65,7 @@ import {
   applyAtlasRedraw,
   applyRevisionUndo,
   createLocalFallbackWork,
+  type ViewerPatch,
 } from "./workActions";
 
 export type { OpenViewerSpec } from "../types/studio";
@@ -88,6 +96,14 @@ export interface StudioContextValue {
   defaultContest: string;
   defaultConfirmMode: ConfirmMode;
   modelSettings: ModelSettings;
+  modelCards: ModelCardItem[];
+  refreshModelCards: () => Promise<void>;
+  createModelCard: (payload: ModelCardSavePayload) => Promise<ModelCardItem | null>;
+  updateModelCard: (cardId: string, payload: ModelCardSavePayload) => Promise<ModelCardItem | null>;
+  removeModelCard: (cardId: string) => Promise<boolean>;
+  previewDraftEfforts: (
+    draftSettings: ModelSettings,
+  ) => Promise<{ effortResolutions: Record<string, EffortResolutionInfo>; supportedLevels: string[] } | null>;
   recommendedUnitEfforts: Record<StageId, EffortLevel>;
   recommendedRoleEfforts: Record<string, EffortLevel>;
   saveAllSettings: (payload: {
@@ -96,7 +112,8 @@ export interface StudioContextValue {
     defaultConfirmMode: ConfirmMode;
     modelSettings: ModelSettings;
     apiKey?: string;
-    routeApiKeys?: Partial<Record<RouteSlot, string>>;
+    routeApiKeys?: Partial<Record<RouteSlot, string>> & Record<string, string | undefined>;
+    extraSecrets?: { imageGenApiKey?: string; visionApiKey?: string; visionSecondaryApiKey?: string };
   }) => Promise<void>;
   resetRecommendedEfforts: () => void;
   runConnectionTest: (params: {
@@ -105,14 +122,24 @@ export interface StudioContextValue {
     modelId: string;
     apiKey?: string;
     routeSlot?: RouteSlot;
+    cardId?: string;
   }) => Promise<void>;
   runFetchModels: (params: {
     baseUrl: string;
     apiType: ApiType;
     apiKey?: string;
     routeSlot?: RouteSlot;
+    cardId?: string;
   }) => Promise<void>;
   toggleFetchedListOpen: () => void;
+  updateStatus: SystemUpdateStatus | null;
+  updateChecking: boolean;
+  updateApplying: boolean;
+  updateApplyResult: SystemUpdateApplyResult | null;
+  updateApplyError: string;
+  checkForUpdates: (opts?: { force?: boolean; silent?: boolean }) => Promise<SystemUpdateStatus | null>;
+  applySystemUpdateNow: () => Promise<SystemUpdateApplyResult | null>;
+  clearUpdateResult: () => void;
   navOrder: NavItemId[];
   reorderNav: (fromId: NavItemId, toId: NavItemId) => void;
   sidebarWidth: number;
@@ -154,7 +181,15 @@ export interface StudioContextValue {
   composerBusy: boolean;
   composerStatus: { tone: "" | "thinking" | "done"; text: string };
   sendComposerMessage: (text: string) => void;
+  retryUserMessage: (clientMsgId: string) => void;
   stopComposerGeneration: () => void;
+  clearComposerDraft: (sentPinIds?: Set<string>) => void;
+  appendWorkChatMessages: (workId: string, msgs: ChatMessage[]) => void;
+  updateWorkRegenChatMessage: (
+    workId: string,
+    regenJobId: string,
+    patch: Partial<Extract<ChatMessage, { type: "agent" }>>,
+  ) => void;
   commitProposal: (proposalId: string, approved: boolean) => Promise<void>;
   resetDiscussion: () => Promise<void>;
   toggleConfirmCountdownPause: (pause: boolean) => Promise<void>;
@@ -164,6 +199,7 @@ export interface StudioContextValue {
   askRedrawFigureWithAtlas: (figId: string, atlasItem: DragItem) => void;
   viewerWindows: ViewerWindow[];
   detachedPanels: Partial<Record<DetachablePanelId, DetachedPanel>>;
+  allocateWinZ: () => number;
   openViewer: (spec: OpenViewerSpec) => void;
   openFileViewer: (file: FileItem) => void;
   openFigureViewer: (fig: FigureItem) => void;
@@ -183,6 +219,7 @@ export interface StudioContextValue {
   updateFigPinNote: (winId: string, pinId: string, nextNote: string) => void;
   updateFigPinGeometry: (winId: string, pinId: string, patch: Partial<FigurePin>) => void;
   deleteFigPin: (winId: string, pinId: string) => void;
+  applyViewerPatches: (patches: ViewerPatch[]) => void;
   draftUploads: DraftUploadItem[];
   setDraftUploads: (items: DraftUploadItem[]) => void;
   newWorkName: string;
@@ -206,6 +243,7 @@ export interface StudioContextValue {
   closeTextRevise: () => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
+  refreshBackendWorkspace: (projectId: string) => Promise<void>;
   openFileLocation: (path: string, projectId?: string) => void;
   suppressNextClickRef: React.MutableRefObject<boolean>;
   armSuppressClick: () => void;
@@ -218,7 +256,36 @@ const KEYS = {
   sidebarWidth: "nma_sidebar_width",
   chatWidth: "nma_chat_width",
   asideCollapsed: "nma_aside_collapsed",
+  view: "nma_studio_view_v1",
+  activeWorkId: "nma_studio_active_work_v1",
 };
+
+const VALID_VIEWS: ViewId[] = ["workbench", "new-chat", "portfolio", "atlas", "figure-workbench", "about"];
+
+function readInitialView(): ViewId {
+  try {
+    const saved = localStorage.getItem(KEYS.view) as ViewId | null;
+    if (saved && VALID_VIEWS.includes(saved)) return saved;
+  } catch {
+    /* ignore */
+  }
+  return "workbench";
+}
+
+function readInitialActiveWorkId(): string {
+  try {
+    const saved = localStorage.getItem(KEYS.activeWorkId);
+    if (saved && saved.trim() && !saved.trim().startsWith("work-")) return saved.trim();
+    const wbKey = localStorage.getItem("nma_wb_active_key_v1") || "";
+    if (wbKey.startsWith("work:")) {
+      const wid = wbKey.split(":")[1];
+      if (wid && !wid.startsWith("work-")) return wid;
+    }
+  } catch {
+    /* ignore */
+  }
+  return "work-mcm-c";
+}
 
 function readInitialTheme(): ThemeId {
   try {
@@ -240,10 +307,34 @@ function readStoredNum(key: string, fallback: number): number {
 }
 
 export function StudioProvider({ children }: { children: React.ReactNode }) {
-  const [view, setView] = useState<ViewId>("workbench");
+  const [view, setViewState] = useState<ViewId>(readInitialView);
+  const setView: React.Dispatch<React.SetStateAction<ViewId>> = useCallback((action) => {
+    setViewState((prev) => {
+      const next = typeof action === "function" ? action(prev) : action;
+      try {
+        localStorage.setItem(KEYS.view, next);
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
   const [theme, setThemeState] = useState<ThemeId>(readInitialTheme);
   const [works, setWorks] = useState<WorkItem[]>(() => createSeedWorks());
-  const [activeWorkId, setActiveWorkId] = useState<string>("work-mcm-c");
+  const [activeWorkId, setActiveWorkIdState] = useState<string>(readInitialActiveWorkId);
+  const setActiveWorkId: React.Dispatch<React.SetStateAction<string>> = useCallback((action) => {
+    setActiveWorkIdState((prev) => {
+      const next = typeof action === "function" ? action(prev) : action;
+      if (next && !next.startsWith("work-")) {
+        try {
+          localStorage.setItem(KEYS.activeWorkId, next);
+        } catch {
+          /* ignore */
+        }
+      }
+      return next;
+    });
+  }, []);
   const [atlasTemplates, setAtlasTemplates] = useState<AtlasTemplate[]>(BUILTIN_ATLAS_TEMPLATES);
 
   const [portfolioFilter, setPortfolioFilter] = useState("all");
@@ -251,7 +342,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [atlasPalette, setAtlasPalette] = useState<PaletteId>("blue");
   const [atlasSearch, setAtlasSearch] = useState("");
 
-  const [navOrder, setNavOrder] = useState<NavItemId[]>(["new-chat", "portfolio", "atlas", "about"]);
+  const [navOrder, setNavOrder] = useState<NavItemId[]>(["new-chat", "portfolio", "atlas", "figure-workbench", "about"]);
   const [sidebarWidth, setSidebarWidthState] = useState<number>(() => readStoredNum(KEYS.sidebarWidth, 262));
   const [asideTabOrder, setAsideTabOrder] = useState<AsideTabId[]>(["stage-detail", "figures", "files", "revisions"]);
   const [asideCollapsed, setAsideCollapsed] = useState<boolean>(() => {
@@ -325,7 +416,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 2800);
+    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 4200);
   }, []);
 
   const armSuppressClick = useCallback(() => {
@@ -337,6 +428,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const settings = useSettingsState(showToast);
+  const updater = useUpdateState(showToast);
   useEffect(() => {
     setNewOutputDir(settings.defaultOutputDir);
   }, [settings.defaultOutputDir]);
@@ -396,8 +488,20 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
   const handleOpEventRef = useRef<(workId: string, eventName: string, data: Record<string, unknown>) => void>(() => {});
 
+  const activeBackendWorkId = activeWork && !activeWork.isDemo ? activeWork.id : "";
+
+  useEffect(() => {
+    if (!activeBackendWorkId) return;
+    try {
+      localStorage.setItem(KEYS.activeWorkId, activeBackendWorkId);
+    } catch {
+      /* ignore */
+    }
+  }, [activeBackendWorkId]);
+
   const { refreshBackendWorkspace, backendOnlineRef } = useWorkspaceSync({
     activeWorkId,
+    activeBackendWorkId,
     activeWorkRef,
     worksRef,
     setWorks,
@@ -426,6 +530,57 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const mutateActiveWork = useCallback((fn: (w: WorkItem) => WorkItem) => {
     setWorks((prev) => prev.map((w) => (w.id === activeWorkRef.current?.id ? fn(w) : w)));
   }, []);
+
+  const clearComposerDraft = useCallback(
+    (sentPinIds?: Set<string>) => {
+      if (sentPinIds && sentPinIds.size > 0) {
+        winState.clearSentPins(sentPinIds);
+      }
+      setComposerQuotes([]);
+      setComposerRegions([]);
+      setComposerSlots([]);
+    },
+    [winState],
+  );
+
+  const appendWorkChatMessages = useCallback((workId: string, msgs: ChatMessage[]) => {
+    if (!msgs.length) return;
+    setWorks((prev) =>
+      prev.map((w) => (w.id === workId ? { ...w, messages: [...w.messages, ...msgs] } : w)),
+    );
+  }, []);
+
+  const updateWorkRegenChatMessage = useCallback(
+    (
+      workId: string,
+      regenJobId: string,
+      patch: Partial<Extract<ChatMessage, { type: "agent" }>>,
+    ) => {
+      setWorks((prev) =>
+        prev.map((w) => {
+          if (w.id !== workId) return w;
+          let found = false;
+          const nextMsgs = w.messages.map((m) => {
+            if (m.type === "agent" && m.regenJobId === regenJobId) {
+              found = true;
+              return { ...m, ...patch };
+            }
+            return m;
+          });
+          if (!found && patch.text) {
+            nextMsgs.push({
+              type: "agent",
+              text: patch.text,
+              regenJobId,
+              ...patch,
+            });
+          }
+          return { ...w, messages: nextMsgs };
+        }),
+      );
+    },
+    [],
+  );
 
   const advanceWorkById = useCallback(
     async (workId: string, reason: "manual" | "timeout") => {
@@ -1072,6 +1227,12 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       defaultContest: settings.defaultContest,
       defaultConfirmMode: settings.defaultConfirmMode,
       modelSettings: settings.modelSettings,
+      modelCards: settings.modelCards,
+      refreshModelCards: settings.refreshModelCards,
+      createModelCard: settings.createModelCard,
+      updateModelCard: settings.updateModelCard,
+      removeModelCard: settings.removeModelCard,
+      previewDraftEfforts: settings.previewDraftEfforts,
       recommendedUnitEfforts: settings.recommendedUnitEfforts,
       recommendedRoleEfforts: settings.recommendedRoleEfforts,
       saveAllSettings: settings.saveAllSettings,
@@ -1079,6 +1240,14 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       runConnectionTest: settings.runConnectionTest,
       runFetchModels: settings.runFetchModels,
       toggleFetchedListOpen: settings.toggleFetchedListOpen,
+      updateStatus: updater.updateStatus,
+      updateChecking: updater.updateChecking,
+      updateApplying: updater.updateApplying,
+      updateApplyResult: updater.updateApplyResult,
+      updateApplyError: updater.updateApplyError,
+      checkForUpdates: updater.checkForUpdates,
+      applySystemUpdateNow: updater.applySystemUpdateNow,
+      clearUpdateResult: updater.clearUpdateResult,
       navOrder,
       reorderNav,
       sidebarWidth,
@@ -1115,7 +1284,11 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       composerBusy: discussion.composerBusy,
       composerStatus: discussion.composerStatus,
       sendComposerMessage: discussion.sendComposerMessage,
+      retryUserMessage: discussion.retryUserMessage,
       stopComposerGeneration: discussion.stopComposerGeneration,
+      clearComposerDraft,
+      appendWorkChatMessages,
+      updateWorkRegenChatMessage,
       commitProposal: discussion.commitProposal,
       resetDiscussion: discussion.resetDiscussion,
       toggleConfirmCountdownPause: discussion.toggleConfirmCountdownPause,
@@ -1125,6 +1298,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       askRedrawFigureWithAtlas,
       viewerWindows: winState.viewerWindows,
       detachedPanels: winState.detachedPanels,
+      allocateWinZ: winState.allocateWinZ,
       openViewer: winState.openViewer,
       openFileViewer: winState.openFileViewer,
       openFigureViewer: winState.openFigureViewer,
@@ -1144,6 +1318,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       updateFigPinNote: winState.updateFigPinNote,
       updateFigPinGeometry: winState.updateFigPinGeometry,
       deleteFigPin: winState.deleteFigPin,
+      applyViewerPatches: winState.applyViewerPatches,
       draftUploads,
       setDraftUploads,
       newWorkName,
@@ -1167,6 +1342,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       closeTextRevise,
       toastMessage,
       showToast,
+      refreshBackendWorkspace,
       openFileLocation,
       suppressNextClickRef,
       armSuppressClick,
@@ -1176,6 +1352,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       addComposerQuote,
       addComposerSlotItem,
       advanceToNextStage,
+      appendWorkChatMessages,
       armSuppressClick,
       asideCollapsed,
       asideTabOrder,
@@ -1186,6 +1363,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       atlasSearch,
       atlasTemplates,
       chatPaneWidth,
+      clearComposerDraft,
       clearPopStage,
       closeConfirm,
       closeDirPicker,
@@ -1211,6 +1389,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       popStageId,
       portfolioFilter,
       portfolioSearch,
+      refreshBackendWorkspace,
       removeComposerQuote,
       removeComposerRegion,
       removeSlot,
@@ -1237,6 +1416,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       toggleSlotExpanded,
       toggleStepCard,
       toggleWorkRun,
+      updater,
+      updateWorkRegenChatMessage,
       view,
       winState,
       works,

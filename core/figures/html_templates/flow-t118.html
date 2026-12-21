@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg, #ffffff);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .fig {
+    width: 720px;
+    height: 388px;
+    position: relative;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    color: var(--ink-primary, #1e293b);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---- Header band ---- */
+  .hdr {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    border-bottom: 1.5px solid var(--c1, #1e4e79);
+    padding-bottom: 4px;
+    flex: 0 0 auto;
+  }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    letter-spacing: 0.3px;
+  }
+  .hdr-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted, #64748b);
+    margin-left: auto;
+  }
+  .hdr-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    border: 0.9px solid var(--c1, #1e4e79);
+  }
+
+  /* ---- Matrix head row ---- */
+  .m-head {
+    display: grid;
+    grid-template-columns: 158px 20px 168px 20px 172px 20px 118px;
+    align-items: center;
+    flex: 0 0 auto;
+    padding: 2px 0 3px;
+    border-bottom: 0.9px dashed var(--grid-line, #e2e8f0);
+  }
+  .mh {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    letter-spacing: 0.2px;
+  }
+  .mh small { font-weight: 400; color: var(--ink-muted, #64748b); }
+
+  /* ---- Body rows ---- */
+  .m-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .row {
+    flex: 1 1 0;
+    display: grid;
+    grid-template-columns: 158px 20px 168px 20px 172px 20px 118px;
+    align-items: stretch;
+    gap: 0;
+    border-bottom: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-bottom: 5px;
+    min-height: 0;
+  }
+  .row:last-child { border-bottom: none; padding-bottom: 0; }
+
+  /* Question cell */
+  .q {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding-right: 6px;
+    border-left: 3px solid var(--c1, #1e4e79);
+    padding-left: 7px;
+  }
+  .q-tag {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    letter-spacing: 0.4px;
+  }
+  .q-name {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+  }
+  .q-desc {
+    font-size: 10px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+
+  /* Method card */
+  .card {
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 4px;
+    background: var(--c1-soft, #f0f5fa);
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  .card.c2 { background: var(--c2-tint, #cfe7dd); border-color: var(--c2, #1e7a5e); }
+  .card.c3 { background: var(--c3-tint, #f3e0c4); border-color: var(--c3, #b06a1c); }
+  .card.c4 { background: var(--c4-tint, #e8d2dd); border-color: var(--c4, #8a3b62); }
+  .card-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--c1-ink, #122d47);
+    line-height: 1.2;
+  }
+  .card.c2 .card-title { color: var(--c2-ink, #0e3d2d); }
+  .card.c3 .card-title { color: var(--c3-ink, #5e370b); }
+  .card.c4 .card-title { color: var(--c4-ink, #43182e); }
+  .card-sub {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+  .card-formula {
+    font-size: 9.5px;
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-style: italic;
+    color: var(--c1-ink, #122d47);
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--grid-line, #e2e8f0);
+    border-radius: 3px;
+    padding: 2px 5px;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card.c2 .card-formula { color: var(--c2-ink, #0e3d2d); }
+  .card.c3 .card-formula { color: var(--c3-ink, #5e370b); }
+  .card.c4 .card-formula { color: var(--c4-ink, #43182e); }
+
+  /* Arrow column */
+  .arrow-col {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow-col svg { display: block; }
+
+  /* Result cell */
+  .res {
+    border-left: 2px dashed var(--grid-line, #e2e8f0);
+    padding-left: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  .res-k {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--c2, #1e7a5e);
+    letter-spacing: 0.3px;
+  }
+  .res-v {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-primary, #1e293b);
+    line-height: 1.25;
+  }
+  .res-n {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    line-height: 1.3;
+  }
+
+  /* Inline mini-svg holder */
+  .mini {
+    display: block;
+    margin-top: 2px;
+  }
+
+  /* ---- Bottom feedback row ---- */
+  .foot {
+    flex: 0 0 22px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 3px;
+  }
+  .foot-label {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--c1, #1e4e79);
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+  .foot-chain {
+    font-size: 9.5px;
+    color: var(--ink-muted, #64748b);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .chip {
+    font-size: 9px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 0.9px solid var(--c1, #1e4e79);
+    color: var(--c1-ink, #122d47);
+    background: var(--c1-soft, #f0f5fa);
+    font-weight: 600;
+  }
+  .chip.b2 { border-color: var(--c2, #1e7a5e); color: var(--c2-ink, #0e3d2d); background: var(--c2-tint, #cfe7dd); }
+  .chip.b3 { border-color: var(--c3, #b06a1c); color: var(--c3-ink, #5e370b); background: var(--c3-tint, #f3e0c4); }
+  .chip.b4 { border-color: var(--c4, #8a3b62); color: var(--c4-ink, #43182e); background: var(--c4-tint, #e8d2dd); }
+
+  /* semantic palette bindings */
+  .arrow-col svg path, .arrow-col svg line { stroke: var(--c1, #1e4e79); }
+  .row:nth-child(2) .arrow-col svg path, .row:nth-child(2) .arrow-col svg line { stroke: var(--c3, #b06a1c); }
+  .row:nth-child(3) .arrow-col svg path, .row:nth-child(3) .arrow-col svg line { stroke: var(--c4, #8a3b62); }
+  .foot svg path, .foot svg line { stroke: var(--c2, #1e7a5e); }
+  .card .mini rect[stroke] { stroke: var(--c2-tint, #cfe7dd); }
+  .card.c3 .mini rect[stroke] { stroke: var(--c3-tint, #f3e0c4); }
+  .card.c4 .mini rect[stroke] { stroke: var(--c4-tint, #e8d2dd); }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ============ HEADER ============ -->
+  <div class="hdr">
+    <span class="hdr-title">传染病多尺度空间传播监测与干预评估</span>
+    <span class="hdr-badge" data-edit="badge">多问题求解路线</span>
+    <span class="hdr-sub">问题 × 方法 × 结论 矩阵</span>
+  </div>
+
+  <!-- ============ COLUMN HEADERS ============ -->
+  <div class="m-head">
+    <div class="mh">子问题 <small>／ 空间尺度</small></div>
+    <div></div>
+    <div class="mh">模型与方法 <small>／ 求解路线</small></div>
+    <div></div>
+    <div class="mh">求解与检验 <small>／ 数据驱动</small></div>
+    <div></div>
+    <div class="mh">结论 <small>（示意）</small></div>
+  </div>
+
+  <!-- ============ BODY ============ -->
+  <div class="m-body">
+
+    <!-- ROW 1 -->
+    <div class="row">
+      <div class="q" data-edit="card">
+        <span class="q-tag">问题一 · Q1</span>
+        <span class="q-name">跨城传播强度估计</span>
+        <span class="q-desc">省级尺度 · 人口流动网络</span>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12 H17" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none"/><path d="M17 8 L21 12 L17 16" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="card" data-edit="card">
+        <div class="card-title">重力–辐射耦合模型</div>
+        <div class="card-sub">流动矩阵 + 接触核加权</div>
+        <div class="card-formula" data-edit="formula"><i>I</i><sub>ij</sub> = <i>k</i> · <i>P</i><sub>i</sub><i>P</i><sub>j</sub> / <i>d</i><sub>ij</sub><sup>β</sup></div>
+        <svg class="mini" width="146" height="18" viewBox="0 0 146 18" data-edit="illustration">
+          <rect x="0" y="2" width="146" height="14" rx="2" fill="var(--c1-tint,#dbe8f4)"/>
+          <path d="M4 13 L22 10 L40 11 L58 6 L76 8 L94 4 L112 7 L130 3 L142 5" stroke="var(--c1,#1e4e79)" stroke-width="1.4" fill="none"/>
+          <circle cx="4" cy="13" r="1.6" fill="var(--c1,#1e4e79)"/>
+          <circle cx="142" cy="5" r="1.6" fill="var(--c1,#1e4e79)"/>
+        </svg>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12 H17" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none"/><path d="M17 8 L21 12 L17 16" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="card c2" data-edit="card">
+        <div class="card-title">贝叶斯分层反演</div>
+        <div class="card-sub">MCMC 采样 · 后验收敛诊断</div>
+        <svg class="mini" width="150" height="30" viewBox="0 0 150 30" data-edit="illustration">
+          <rect x="0" y="0" width="150" height="30" rx="3" fill="var(--canvas-bg,#ffffff)" stroke="var(--c2-tint,#cfe7dd)"/>
+          <path d="M8 24 L24 12 L40 20 L56 8 L72 17 L88 6 L104 14 L120 10 L138 19" stroke="var(--c2,#1e7a5e)" stroke-width="1.3" fill="none"/>
+          <line x1="8" y1="26" x2="142" y2="26" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <text x="112" y="24" font-size="7" fill="var(--c2-ink,#0e3d2d)" font-family="Georgia,serif" font-style="italic">MCMC</text>
+        </svg>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12 H17" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none"/><path d="M17 8 L21 12 L17 16" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="res" data-edit="card">
+        <span class="res-k">结 论</span>
+        <span class="res-v">R<sub>eff</sub> 基线下降 18–24%</span>
+        <span class="res-n">跨城输入风险集中于 3 条走廊</span>
+      </div>
+    </div>
+
+    <!-- ROW 2 -->
+    <div class="row">
+      <div class="q" data-edit="card">
+        <span class="q-tag">问题二 · Q2</span>
+        <span class="q-name">社区尺度扩散模拟</span>
+        <span class="q-desc">街区网格 · 接触异质性</span>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12 H17" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none"/><path d="M17 8 L21 12 L17 16" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="card c3" data-edit="card">
+        <div class="card-title">元胞自动机 + 随机SEIR</div>
+        <div class="card-sub">个体异质性 · 年龄接触矩阵</div>
+        <div class="card-formula" data-edit="formula">d<i>S</i>/d<i>t</i> = −<i>β</i><i>S</i><i>I</i>/<i>N</i></div>
+        <svg class="mini" width="146" height="18" viewBox="0 0 146 18" data-edit="illustration">
+          <g fill="var(--c3-tint,#f3e0c4)">
+            <rect x="0" y="2" width="10" height="10" rx="1"/><rect x="13" y="2" width="10" height="10" rx="1"/>
+            <rect x="26" y="2" width="10" height="10" rx="1"/><rect x="39" y="2" width="10" height="10" rx="1"/>
+            <rect x="52" y="2" width="10" height="10" rx="1"/><rect x="65" y="2" width="10" height="10" rx="1"/>
+            <rect x="78" y="2" width="10" height="10" rx="1"/><rect x="91" y="2" width="10" height="10" rx="1"/>
+            <rect x="104" y="2" width="10" height="10" rx="1"/><rect x="117" y="2" width="10" height="10" rx="1"/>
+            <rect x="130" y="2" width="10" height="10" rx="1"/>
+          </g>
+          <g fill="var(--c3,#b06a1c)">
+            <rect x="13" y="2" width="10" height="10" rx="1"/>
+            <rect x="39" y="2" width="10" height="10" rx="1"/>
+            <rect x="78" y="2" width="10" height="10" rx="1"/>
+            <rect x="117" y="2" width="10" height="10" rx="1"/>
+          </g>
+          <text x="2" y="16" font-size="6.5" fill="var(--c3-ink,#5e370b)" font-family="Georgia,serif" font-style="italic">grid</text>
+        </svg>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12 H17" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none"/><path d="M17 8 L21 12 L17 16" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="card c2" data-edit="card">
+        <div class="card-title">情景蒙特卡洛模拟</div>
+        <div class="card-sub">1000 次重复 · 敏感性排序</div>
+        <svg class="mini" width="150" height="30" viewBox="0 0 150 30" data-edit="illustration">
+          <rect x="0" y="0" width="150" height="30" rx="3" fill="var(--canvas-bg,#ffffff)" stroke="var(--c2-tint,#cfe7dd)"/>
+          <g stroke="var(--c2,#1e7a5e)" stroke-width="0.9" fill="none">
+            <path d="M10 26 Q 30 4 50 22 T 90 8 T 136 24"/>
+            <path d="M10 24 Q 34 10 54 26 T 94 14 T 136 20" stroke-dasharray="2 2"/>
+            <path d="M10 28 Q 30 14 50 18 T 88 20 T 136 26" stroke-dasharray="3 2"/>
+          </g>
+          <line x1="8" y1="28" x2="142" y2="28" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <text x="106" y="10" font-size="7" fill="var(--c2-ink,#0e3d2d)" font-family="Georgia,serif" font-style="italic">MC</text>
+        </svg>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12 H17" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none"/><path d="M17 8 L21 12 L17 16" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="res" data-edit="card">
+        <span class="res-k">结 论</span>
+        <span class="res-v">峰值削平 31% · 峰值提前 9 天</span>
+        <span class="res-n">接触年龄结构为最敏感因子</span>
+      </div>
+    </div>
+
+    <!-- ROW 3 -->
+    <div class="row">
+      <div class="q" data-edit="card">
+        <span class="q-tag">问题三 · Q3</span>
+        <span class="q-name">干预策略评估与优化</span>
+        <span class="q-desc">多目标 · 成本–效益权衡</span>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12 H17" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none"/><path d="M17 8 L21 12 L17 16" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="card c4" data-edit="card">
+        <div class="card-title">多目标帕累托优化</div>
+        <div class="card-sub">NSGA-II · 约束：医疗承载力</div>
+        <div class="card-formula" data-edit="formula">min <i>f</i> = (<i>C</i>, −Δ<i>I</i>, <i>T</i><sub>lock</sub>)</div>
+        <svg class="mini" width="146" height="18" viewBox="0 0 146 18" data-edit="illustration">
+          <line x1="4" y1="15" x2="142" y2="15" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <line x1="4" y1="2" x2="4" y2="15" stroke="var(--grid-line,#e2e8f0)" stroke-width="0.9"/>
+          <path d="M6 4 Q 26 6 46 10 Q 74 14 140 14" stroke="var(--c4,#8a3b62)" stroke-width="1.3" fill="none"/>
+          <circle cx="46" cy="10" r="2" fill="var(--c4,#8a3b62)"/>
+          <circle cx="74" cy="12.6" r="2" fill="var(--c4,#8a3b62)"/>
+          <circle cx="22" cy="6.4" r="2" fill="var(--c4,#8a3b62)"/>
+        </svg>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12 H17" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none"/><path d="M17 8 L21 12 L17 16" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="card c2" data-edit="card">
+        <div class="card-title">成本–效益 & 稳健性检验</div>
+        <div class="card-sub">净现值 · 最坏情景压力测试</div>
+        <svg class="mini" width="150" height="30" viewBox="0 0 150 30" data-edit="illustration">
+          <rect x="0" y="0" width="150" height="30" rx="3" fill="var(--canvas-bg,#ffffff)" stroke="var(--c2-tint,#cfe7dd)"/>
+          <defs>
+            <linearGradient id="cmapGrad" x1="0" x2="1">
+              <stop offset="0" stop-color="var(--c1-tint,#dbe8f4)"/>
+              <stop offset="1" stop-color="var(--c4,#8a3b62)"/>
+            </linearGradient>
+          </defs>
+          <rect x="8" y="6" width="60" height="7" rx="2" fill="url(#cmapGrad)"/>
+          <rect x="8" y="17" width="42" height="7" rx="2" fill="var(--c3,#b06a1c)"/>
+          <rect x="76" y="6" width="26" height="7" rx="2" fill="var(--c2,#1e7a5e)"/>
+          <rect x="76" y="17" width="34" height="7" rx="2" fill="var(--c1,#1e4e79)"/>
+          <text x="108" y="12" font-size="6.8" fill="var(--ink-muted,#64748b)" font-family="Georgia,serif" font-style="italic">benefit</text>
+          <text x="108" y="23" font-size="6.8" fill="var(--ink-muted,#64748b)" font-family="Georgia,serif" font-style="italic">cost</text>
+        </svg>
+      </div>
+
+      <div class="arrow-col">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12 H17" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none"/><path d="M17 8 L21 12 L17 16" stroke="var(--c1, #1e4e79)" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>
+      </div>
+
+      <div class="res" data-edit="card">
+        <span class="res-k">结 论</span>
+        <span class="res-v">组合干预最优：效益 / 成本 ≈ 3.2</span>
+        <span class="res-n">优先「核酸 + 限流」双轨方案</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ FOOTER FEEDBACK CHAIN ============ -->
+  <div class="foot">
+    <span class="foot-label">反馈闭环</span>
+    <svg width="16" height="10" viewBox="0 0 16 10"><path d="M1 5 H15" stroke="var(--c1, #1e4e79)" stroke-width="1.2"/><path d="M11 2 L15 5 L11 8" stroke="var(--c1, #1e4e79)" stroke-width="1.2" fill="none"/></svg>
+    <span class="foot-chain">
+      <span class="chip">监测数据</span>
+      <span>→</span>
+      <span class="chip b2">模型反演</span>
+      <span>→</span>
+      <span class="chip b3">情景模拟</span>
+      <span>→</span>
+      <span class="chip b4">策略优化</span>
+      <span>→</span>
+      <span class="chip">监测校准</span>
+    </span>
+    <span class="foot-chain" style="margin-left:auto; font-style:italic; font-family:Georgia,serif;">迭代更新 · 多尺度联动</span>
+  </div>
+
+</div>
+</body>
+</html>

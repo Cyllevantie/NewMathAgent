@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 UnitId = Literal["U1", "U2", "U3", "U4", "U5"]
 EffortLevel = Literal["disabled", "enabled", "low", "medium", "high", "xhigh", "max"]
+EffortMappingStrategy = Literal["quality_first", "cost_first"]
 ApiType = Literal[
     "anthropic-messages",
     "openai-chat-completions",
@@ -17,6 +18,17 @@ ApiType = Literal[
     "google-generative-ai",
     "google-interactions",
 ]
+ImageGenApiType = Literal["openai-images", "google-gemini-image"]
+CardApiType = Literal[
+    "anthropic-messages",
+    "openai-chat-completions",
+    "openai-responses",
+    "google-generative-ai",
+    "google-interactions",
+    "openai-images",
+    "google-gemini-image",
+]
+CardKind = Literal["general", "image_gen"]
 ContextWindowPreset = Literal["500k", "1m", "model_default"]
 CompactMode = Literal["live_plus_hard", "native", "off"]
 AIStatementMode = Literal["in_paper", "standalone_pdf", "both"]
@@ -150,6 +162,37 @@ class ProviderConfig(BaseModel):
     base_url: str = Field(default="", alias="baseUrl")
     model_id: str = Field(default="", alias="modelId")
     max_output_tokens: int = Field(default=32_768, ge=1024, alias="maxOutputTokens")
+    supported_levels_override: list[str] = Field(default_factory=list, alias="supportedLevelsOverride")
+    effort_mapping: dict[str, EffortLevel] = Field(default_factory=dict, alias="effortMapping")
+
+
+class ModelCard(BaseModel):
+    """Reusable saved model card binding endpoint, model ID, and card kind (API key stored only in .env)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str
+    name: str
+    card_kind: CardKind = Field(default="general", alias="cardKind")
+    api_type: CardApiType = Field(default="anthropic-messages", alias="apiType")
+    base_url: str = Field(default="", alias="baseUrl")
+    model_id: str = Field(default="", alias="modelId")
+    max_output_tokens: int = Field(default=32_768, ge=1024, alias="maxOutputTokens")
+    context_window_preset: ContextWindowPreset = Field(default="500k", alias="contextWindowPreset")
+    supported_levels_override: list[str] = Field(default_factory=list, alias="supportedLevelsOverride")
+    effort_mapping: dict[str, EffortLevel] = Field(default_factory=dict, alias="effortMapping")
+    fetched_models: list[str] = Field(default_factory=list, alias="fetchedModels")
+    created_at: str = Field(default_factory=utc_now_iso, alias="createdAt")
+    updated_at: str = Field(default_factory=utc_now_iso, alias="updatedAt")
+
+
+class ModelCardStore(BaseModel):
+    """Container persisted to config/model_cards.json without secrets."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    schema_version: int = Field(default=1, alias="schemaVersion")
+    cards: list[ModelCard] = Field(default_factory=list)
 
 
 class EffortConfig(BaseModel):
@@ -158,6 +201,12 @@ class EffortConfig(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     effort_preset: Literal["recommended", "custom"] = Field(default="recommended", alias="effortPreset")
+    effort_mapping_strategy: EffortMappingStrategy = Field(
+        default="quality_first",
+        alias="effortMappingStrategy",
+    )
+    effort_mapping: dict[str, EffortLevel] = Field(default_factory=dict, alias="effortMapping")
+    slot_card_ids: dict[str, str] = Field(default_factory=dict, alias="slotCardIds")
     effort_by_unit: dict[UnitId, EffortLevel] = Field(
         default_factory=lambda: dict(RECOMMENDED_EFFORT_BY_UNIT),  # type: ignore[arg-type]
         alias="effortByUnit",
@@ -217,6 +266,20 @@ class VisionConfig(BaseModel):
     api_type: str = Field(default="", alias="apiType")
     base_url: str = Field(default="", alias="baseUrl")
     model_id: str = Field(default="", alias="modelId")
+    secondary_api_type: str = Field(default="", alias="secondaryApiType")
+    secondary_base_url: str = Field(default="", alias="secondaryBaseUrl")
+    secondary_model_id: str = Field(default="", alias="secondaryModelId")
+
+
+class ImageGenConfig(BaseModel):
+    """Optional micro-illustration image generation endpoint settings."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    enabled: bool = False
+    api_type: Literal["openai-images", "google-gemini-image"] = Field(default="openai-images", alias="apiType")
+    base_url: str = Field(default="", alias="baseUrl")
+    model_id: str = Field(default="", alias="modelId")
 
 
 class ProxyConfig(BaseModel):
@@ -239,6 +302,12 @@ class ModelProfile(BaseModel):
     provider: ProviderConfig = Field(default_factory=ProviderConfig)
     context_window_preset: ContextWindowPreset = Field(default="500k", alias="contextWindowPreset")
     effort_preset: Literal["recommended", "custom"] = Field(default="recommended", alias="effortPreset")
+    effort_mapping_strategy: EffortMappingStrategy = Field(
+        default="quality_first",
+        alias="effortMappingStrategy",
+    )
+    effort_mapping: dict[str, EffortLevel] = Field(default_factory=dict, alias="effortMapping")
+    slot_card_ids: dict[str, str] = Field(default_factory=dict, alias="slotCardIds")
     effort_by_unit: dict[UnitId, EffortLevel] = Field(
         default_factory=lambda: dict(RECOMMENDED_EFFORT_BY_UNIT),  # type: ignore[arg-type]
         alias="effortByUnit",
@@ -251,11 +320,16 @@ class ModelProfile(BaseModel):
         default_factory=dict,
         alias="unitModelOverrides",
     )
+    figure_artist_overrides: dict[str, ProviderConfig] = Field(
+        default_factory=dict,
+        alias="figureArtistOverrides",
+    )
     chat_subagent_model: str = Field(default="", alias="chatSubagentModel")
     chat_subagent_effort: EffortLevel = Field(default="medium", alias="chatSubagentEffort")
     chat_subagent_provider: ProviderConfig | None = Field(default=None, alias="chatSubagentProvider")
     compact: CompactUserSettings = Field(default_factory=CompactUserSettings)
     vision: VisionConfig = Field(default_factory=VisionConfig)
+    image_gen: ImageGenConfig = Field(default_factory=ImageGenConfig, alias="imageGen")
     proxy: ProxyConfig = Field(default_factory=ProxyConfig)
 
 
@@ -296,6 +370,8 @@ class TelemetryStep(BaseModel):
     physical_window: int = Field(default=500_000, ge=0)
     cost_usd: float = Field(default=0.0, ge=0.0)
     cache_saved_usd: float = Field(default=0.0, ge=0.0)
+    model_id: str = ""
+    pricing_known: bool | None = None
     compact_kind: Literal["live_cut", "hard"] | None = None
     live_cut_skip_reason: str = ""
     live_cut_estimate_tokens: int = Field(default=0, ge=0)
@@ -440,9 +516,10 @@ class FigureRecord(BaseModel):
     """Metadata and inspection verdict for one figure in work/figures/registry.json."""
 
     fig_id: str
-    track: Literal["html_katex", "matplotlib", "physical3d", "spec_ai"]
+    track: Literal["html_katex", "matplotlib", "physical3d", "spec_ai", "tikz"]
     title: str
     section: str = ""
+    placement: Literal["main", "appendix", ""] = ""
     src_path: str = ""
     pdf_path: str = ""
     png_path: str = ""

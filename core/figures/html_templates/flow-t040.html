@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>动力电池热失控多物理场耦合预警机制 · 章节逻辑结构图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; background: var(--canvas-bg, #ffffff); }
+  body {
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .fig {
+    width: 720px; height: 580px;
+    position: relative; overflow: hidden; box-sizing: border-box;
+    background: var(--canvas-bg, #ffffff);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+    color: var(--ink-primary, #1e293b);
+    font-family: 'Lexend', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  }
+
+  /* ---------- Zone bands ---------- */
+  .zone {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    position: relative;
+  }
+  .zone-a { background: var(--c1-soft, #f0f5fa); border: 0.9px solid var(--grid-line, #e2e8f0); }
+  .zone-b { background: var(--canvas-bg, #ffffff); border: 0.9px dashed var(--c1, #1e4e79); }
+  .zone-c { background: var(--c2-soft, #fef7ec); border: 0.9px solid var(--grid-line, #e2e8f0); }
+  .zone-d { background: var(--c3-soft, #f2f9f4); border: 0.9px solid var(--grid-line, #e2e8f0); }
+
+  .zone-tag {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    writing-mode: vertical-rl;
+    letter-spacing: 2px;
+    font-size: 11px; font-weight: 600;
+    color: var(--ink-muted, #64748b);
+    border-right: 0.9px solid var(--grid-line, #e2e8f0);
+    padding-right: 4px;
+  }
+  .zone-b .zone-tag { color: var(--c1, #1e4e79); border-right-color: var(--c1-tint, #dbe8f4); }
+
+  .zone-body { display: flex; flex-direction: column; gap: 8px; }
+
+  /* ---------- Row helpers ---------- */
+  .row { display: flex; align-items: stretch; gap: 8px; }
+  .arrow-row { display: flex; justify-content: center; align-items: center; height: 14px; }
+  .arrow-cell { display: flex; align-items: center; justify-content: center; width: 22px; flex: 0 0 22px; }
+
+  /* ---------- Card ---------- */
+  .card {
+    flex: 1 1 0;
+    background: var(--canvas-bg, #ffffff);
+    border: 0.9px solid var(--wire-stroke, #475569);
+    border-radius: 3px;
+    padding: 7px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .card.hl {
+    border-color: var(--c1, #1e4e79);
+    border-width: 1.6px;
+    background: var(--c1-soft, #f0f5fa);
+  }
+  .card.tone-c2 { border-left: 2.5px solid var(--c2, #b45309); }
+  .card.tone-c3 { border-left: 2.5px solid var(--c3, #15803d); }
+  .card.tone-c4 { border-left: 2.5px solid var(--c4, #6d28d9); }
+
+  .card-head {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 700; color: var(--ink-primary, #1e293b);
+    letter-spacing: 0.2px;
+  }
+  .badge {
+    font-size: 9.5px; font-weight: 700; letter-spacing: 0.3px;
+    padding: 1px 5px; border-radius: 2px;
+    background: var(--c1-tint, #dbe8f4);
+    color: var(--c1-ink, #122d47);
+    flex: 0 0 auto;
+  }
+  .badge.b2 { background: var(--c2-tint, #fbe8c8); color: var(--c2-ink, #7a3703); }
+  .badge.b3 { background: var(--c3-tint, #d3efdb); color: var(--c3-ink, #0c4a1e); }
+  .badge.b4 { background: var(--c4-tint, #e6dff7); color: var(--c4-ink, #3b1a7a); }
+
+  .card-sub {
+    font-size: 10.5px; line-height: 1.35;
+    color: var(--ink-muted, #64748b);
+  }
+  .formula {
+    font-size: 10.5px; color: var(--c1-ink, #122d47);
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .formula i { font-style: italic; }
+
+  /* ---------- svg arrow ---------- */
+  .arrow-row svg, .arrow-cell svg { display: block; }
+  .arrow-down { transform: rotate(90deg); }
+
+  /* ---------- mini chart slot ---------- */
+  .mini {
+    display: block;
+    background: var(--canvas-bg, #ffffff);
+    border-radius: 2px;
+  }
+
+  /* ---------- bottom loop ---------- */
+  .loop {
+    height: 26px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 10px; color: var(--ink-muted, #64748b);
+    border-top: 0.9px dashed var(--grid-line, #e2e8f0);
+    padding-top: 4px;
+  }
+  .loop b { color: var(--c1, #1e4e79); font-weight: 700; }
+
+  /* ---------- caption ---------- */
+  .cap {
+    font-size: 9.5px; color: var(--ink-muted, #64748b);
+    display: flex; justify-content: space-between;
+    padding: 0 2px;
+  }
+</style>
+</head>
+<body>
+<div class="fig">
+
+  <!-- ================= ZONE A : 机理层 ================= -->
+  <div class="zone zone-a" style="height:136px;">
+    <div class="zone-tag">机理层</div>
+    <div class="zone-body">
+
+      <div class="row" style="flex:0 0 auto;">
+        <div class="card hl" data-edit="card">
+          <div class="card-head">
+            <span class="badge" data-edit="badge">第 2 章</span>
+            多物理场耦合机理建模
+          </div>
+          <div class="card-sub">电–热–力–气四场控制方程与弱耦合界面</div>
+          <div class="formula" data-edit="formula">
+            <i>C</i><sub>th</sub> ∂<i>T</i>/∂<i>t</i> = ∇·(<i>k</i>∇<i>T</i>) + <i>q</i><sub>irr</sub>(<i>T</i>, <i>η</i>) + <i>q</i><sub>tr</sub>
+          </div>
+        </div>
+
+        <div class="arrow-cell">
+          <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
+            <line x1="0" y1="7" x2="15" y2="7" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+            <polygon points="15,4 21,7 15,10" fill="var(--wire-stroke, #475569)"/>
+          </svg>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-head">
+            <span class="badge" data-edit="badge">第 3 章</span>
+            SEI 分解–内短路演化判据
+          </div>
+          <div class="card-sub">副反应速率与临界放热起始阈值辨识</div>
+          <svg class="mini" width="100%" height="30" viewBox="0 0 220 30" data-edit="illustration">
+            <line x1="2" y1="26" x2="216" y2="26" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+            <line x1="2" y1="4" x2="2" y2="26" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+            <path d="M4,25 C55,24 85,22 110,17 C135,12 152,7 176,5 L214,4" fill="none" stroke="var(--c2, #b45309)" stroke-width="1.4"/>
+            <rect x="176" y="4" width="38" height="22" fill="var(--c2-tint, #fbe8c8)" opacity="0.55"/>
+            <line x1="176" y1="3" x2="176" y2="27" stroke="var(--c2, #b45309)" stroke-width="0.8" stroke-dasharray="2 2"/>
+            <text x="150" y="12" font-size="7" fill="var(--c2-ink, #7a3703)">自加速</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="arrow-row">
+        <svg width="16" height="14" viewBox="0 0 16 14" class="arrow-down" data-edit="illustration">
+          <line x1="0" y1="8" x2="10" y2="8" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+          <polygon points="10,5 16,8 10,11" fill="var(--wire-stroke, #475569)"/>
+        </svg>
+      </div>
+
+      <div class="row" style="flex:1 1 auto;">
+        <div class="card" data-edit="card">
+          <div class="card-head"><span class="badge b4" data-edit="badge">第 4 章</span>传感网络与多场特征提取</div>
+          <div class="card-sub">电压 / 温度 / 膨胀力 / 产气多源阵列同步采集</div>
+          <svg class="mini" width="100%" height="26" viewBox="0 0 220 26" data-edit="illustration">
+            <g stroke="var(--c4, #6d28d9)" stroke-width="0.8" fill="none">
+              <polyline points="3,20 20,18 38,19 55,12 73,14 90,7 108,10 126,5 144,8 162,4 180,6 198,3 216,4"/>
+            </g>
+            <g fill="var(--c4, #6d28d9)">
+              <circle cx="55" cy="12" r="1.6"/><circle cx="108" cy="10" r="1.6"/><circle cx="180" cy="6" r="1.6"/>
+            </g>
+            <line x1="3" y1="24" x2="216" y2="24" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+          </svg>
+        </div>
+
+        <div class="arrow-cell">
+          <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
+            <line x1="0" y1="7" x2="15" y2="7" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+            <polygon points="15,4 21,7 15,10" fill="var(--wire-stroke, #475569)"/>
+          </svg>
+        </div>
+
+        <div class="card" data-edit="card">
+          <div class="card-head"><span class="badge b4" data-edit="badge">状态量</span>多场耦合特征矩阵</div>
+          <div class="card-sub">时空对齐与无量纲化特征张量 <i>X</i> ∈ ℝ<sup><i>N</i>×<i>F</i>×<i>L</i></sup></div>
+          <svg class="mini" width="100%" height="26" viewBox="0 0 220 26" data-edit="illustration">
+            <g>
+              <rect x="4"   y="4" width="12" height="18" fill="var(--c1-tint, #dbe8f4)"/>
+              <rect x="20"  y="9" width="12" height="13" fill="var(--c1, #1e4e79)" opacity="0.35"/>
+              <rect x="36"  y="2" width="12" height="20" fill="var(--c2-tint, #fbe8c8)"/>
+              <rect x="52"  y="12" width="12" height="10" fill="var(--c3-tint, #d3efdb)"/>
+              <rect x="68"  y="6" width="12" height="16" fill="var(--c4-tint, #e6dff7)"/>
+              <rect x="84"  y="11" width="12" height="11" fill="var(--c1, #1e4e79)" opacity="0.55"/>
+              <rect x="100" y="3" width="12" height="19" fill="var(--c2, #b45309)" opacity="0.45"/>
+              <rect x="116" y="8" width="12" height="14" fill="var(--c3, #15803d)" opacity="0.45"/>
+              <rect x="132" y="13" width="12" height="9" fill="var(--c4, #6d28d9)" opacity="0.45"/>
+              <rect x="148" y="5" width="12" height="17" fill="var(--c1-tint, #dbe8f4)"/>
+              <rect x="164" y="10" width="12" height="12" fill="var(--c2-tint, #fbe8c8)"/>
+              <rect x="180" y="7" width="12" height="15" fill="var(--c3-tint, #d3efdb)"/>
+              <rect x="196" y="14" width="12" height="8" fill="var(--c4-tint, #e6dff7)"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ZONE B : 预警层（核心）================= -->
+  <div class="zone zone-b" style="height:118px;">
+    <div class="zone-tag">预警层</div>
+    <div class="zone-body">
+      <div class="row" style="flex:1 1 0;">
+        <div class="card hl" data-edit="card">
+          <div class="card-head">
+            <span class="badge" data-edit="badge">第 5 章 A</span>
+            多时间尺度耦合状态估计
+          </div>
+          <div class="formula" data-edit="formula">
+            <i>x̂</i><sub><i>k</i>+1</sub> = <i>f</i>(<i>x̂</i><sub><i>k</i></sub>, <i>u</i><sub><i>k</i></sub>) + <i>K</i><sub><i>k</i></sub>(<i>y</i><sub><i>k</i></sub> − <i>h</i>(<i>x̂</i><sub><i>k</i></sub>))
+          </div>
+          <div class="card-sub">快场电化学 × 慢场热–力漂移联合观测</div>
+        </div>
+
+        <div class="arrow-cell">
+          <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
+            <line x1="0" y1="7" x2="15" y2="7" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            <polygon points="15,4 21,7 15,10" fill="var(--c1, #1e4e79)"/>
+          </svg>
+        </div>
+
+        <div class="card hl" data-edit="card">
+          <div class="card-head">
+            <span class="badge" data-edit="badge">第 5 章 B</span>
+            热失控预兆概率预警模型
+          </div>
+          <div class="formula" data-edit="formula">
+            <i>p</i><sub>tr</sub>(<i>t</i>) = σ(<i>w</i><sup>⊤</sup>·φ(<i>x̂</i><sub><i>k</i></sub>) + <i>b</i>), &nbsp; <i>τ</i> = inf{<i>t</i> : <i>p</i><sub>tr</sub> &gt; <i>θ</i>}
+          </div>
+          <div class="card-sub">提前预警时长 <i>τ</i> 与误报率联合约束</div>
+        </div>
+
+        <div class="arrow-cell">
+          <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
+            <line x1="0" y1="7" x2="15" y2="7" stroke="var(--c1, #1e4e79)" stroke-width="0.9"/>
+            <polygon points="15,4 21,7 15,10" fill="var(--c1, #1e4e79)"/>
+          </svg>
+        </div>
+
+        <div class="card tone-c2" data-edit="card">
+          <div class="card-head"><span class="badge b2" data-edit="badge">决策输出</span>分级响应与处置触发</div>
+          <div class="card-sub">三级阈值 → 报警 / 限流 / 断电 / 隔离</div>
+          <svg class="mini" width="100%" height="26" viewBox="0 0 180 26" data-edit="illustration">
+            <rect x="2"   y="4" width="56" height="18" rx="2" fill="var(--c3-tint, #d3efdb)"/>
+            <rect x="62"  y="4" width="56" height="18" rx="2" fill="var(--c2-tint, #fbe8c8)"/>
+            <rect x="122" y="4" width="56" height="18" rx="2" fill="var(--c2, #b45309)" opacity="0.55"/>
+            <text x="30"  y="16" font-size="7.5" text-anchor="middle" fill="var(--c3-ink, #0c4a1e)">正常</text>
+            <text x="90"  y="16" font-size="7.5" text-anchor="middle" fill="var(--c2-ink, #7a3703)">预警</text>
+            <text x="150" y="16" font-size="7.5" text-anchor="middle" fill="var(--canvas-bg, #ffffff)">熔断</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ZONE C : 验证层 ================= -->
+  <div class="zone zone-c" style="height:108px;">
+    <div class="zone-tag">验证层</div>
+    <div class="zone-body">
+      <div class="row" style="flex:1 1 0;">
+
+        <div class="card tone-c2" data-edit="card">
+          <div class="card-head"><span class="badge b2" data-edit="badge">第 6 章 A</span>多尺度仿真校验</div>
+          <div class="card-sub">电–热–力耦合有限元与实验台架对比</div>
+          <svg class="mini" width="100%" height="28" viewBox="0 0 200 28" data-edit="illustration">
+            <line x1="2" y1="25" x2="196" y2="25" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+            <path d="M4,23 C40,22 66,17 92,11 C118,6 150,4 194,3" fill="none" stroke="var(--c2, #b45309)" stroke-width="1.3"/>
+            <path d="M4,23 C40,21 66,18 92,13 C118,9 150,7 194,5" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1" stroke-dasharray="3 2"/>
+            <circle cx="92" cy="11" r="2" fill="var(--c2, #b45309)"/>
+          </svg>
+        </div>
+
+        <div class="arrow-cell">
+          <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
+            <line x1="0" y1="7" x2="15" y2="7" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+            <polygon points="15,4 21,7 15,10" fill="var(--wire-stroke, #475569)"/>
+          </svg>
+        </div>
+
+        <div class="card tone-c2" data-edit="card">
+          <div class="card-head"><span class="badge b2" data-edit="badge">第 6 章 B</span>工况敏感性与鲁棒性</div>
+          <div class="card-sub">倍率 / 环境温度 / 老化程度正交扫描</div>
+          <svg class="mini" width="100%" height="28" viewBox="0 0 200 28" data-edit="illustration">
+            <line x1="2" y1="25" x2="196" y2="25" stroke="var(--grid-line, #e2e8f0)" stroke-width="0.8"/>
+            <g fill="var(--c2, #b45309)" opacity="0.75">
+              <rect x="12" y="9"  width="14" height="16"/>
+              <rect x="42" y="6"  width="14" height="19"/>
+              <rect x="72" y="13" width="14" height="12"/>
+              <rect x="102" y="4" width="14" height="21"/>
+              <rect x="132" y="11" width="14" height="14"/>
+              <rect x="162" y="8" width="14" height="17"/>
+            </g>
+            <polyline points="19,8 49,5 79,12 109,3 139,10 169,7" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="1"/>
+          </svg>
+        </div>
+
+        <div class="arrow-cell">
+          <svg width="22" height="14" viewBox="0 0 22 14" data-edit="illustration">
+            <line x1="0" y1="7" x2="15" y2="7" stroke="var(--wire-stroke, #475569)" stroke-width="0.9"/>
+            <polygon points="15,4 21,7 15,10" fill="var(--wire-stroke, #475569)"/>
+          </svg>
+        </div>
+
+        <div class="card tone-c2" data-edit="card">
+          <div class="card-head"><span class="badge b2" data-edit="badge">第 6 章 C</span>在线部署与误报抑制</div>
+          <div class="card-sub">边缘端轻量化推理与阈值自适应修正</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ZONE D : 总结 ================= -->
+  <div class="zone zone-d" style="height:60px;">
+    <div class="zone-tag">总结层</div>
+    <div class="zone-body">
+      <div class="row" style="flex:1 1 0;">
+        <div class="card tone-c3" data-edit="card">
+          <div class="card-head"><span class="badge b3" data-edit="badge">第 7 章</span>结论、创新点与工程展望</div>
+          <div class="card-sub">耦合机理—概率预警—分级决策闭环；面向电池管理系统的可迁移框架</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= Feedback loop ================= -->
+  <div class="loop">
+    <svg width="120" height="14" viewBox="0 0 120 14" data-edit="illustration">
+      <path d="M4,3 L4,10 L112,10 L112,3" fill="none" stroke="var(--c1, #1e4e79)" stroke-width="0.9" stroke-dasharray="4 2"/>
+      <polygon points="110,3 114,3 112,0" fill="var(--c1, #1e4e79)"/>
+    </svg>
+    <span>闭环：预警结果回注 <b>第 4 章</b> 特征权重，动态修正 <b>第 5 章</b> 判据参数</span>
+  </div>
+
+  <div class="cap">
+    <span>图 1&nbsp;&nbsp;动力电池热失控多物理场耦合预警机制 · 章节逻辑结构</span>
+    <span>实线箭头 = 数据/模型流向 &nbsp;·&nbsp; 虚线回路 = 参数反馈</span>
+  </div>
+
+</div>
+</body>
+</html>

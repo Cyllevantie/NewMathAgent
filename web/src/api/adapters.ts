@@ -33,6 +33,7 @@ import type {
   BackendArtifactItem,
   BackendCacheTelemetry,
   BackendChatHistoryEntry,
+  BackendDirectPatchExecution,
   BackendDiscussionChatRequest,
   BackendDiscussionHistoryResponse,
   BackendFigureRecord,
@@ -48,7 +49,6 @@ import type {
 
 const STAGE_ORDER: StageId[] = ["U1", "U2", "U3", "U4", "U5"];
 const VALID_EFFORTS = new Set<EffortLevel>(["disabled", "enabled", "low", "medium", "high", "xhigh", "max"]);
-const VALID_PALETTES = new Set<PaletteId>(["ink", "blue", "mist", "print"]);
 
 function sanitizeEffort(val: string | undefined, fallback: EffortLevel): EffortLevel {
   if (val && VALID_EFFORTS.has(val as EffortLevel)) return val as EffortLevel;
@@ -56,8 +56,9 @@ function sanitizeEffort(val: string | undefined, fallback: EffortLevel): EffortL
 }
 
 function sanitizePalette(val: string | undefined): PaletteId {
-  if (val && VALID_PALETTES.has(val as PaletteId)) return val as PaletteId;
-  return "blue";
+  const cleaned = String(val || "").trim();
+  if (cleaned) return cleaned;
+  return "qinglan";
 }
 
 function normalizeBaseUrl(url?: string): string {
@@ -135,6 +136,20 @@ export function profileResponseToSettings(
     p.chatSubagentModel ||
     (chatModelFromProvider && chatModelFromProvider !== primaryModel ? chatModelFromProvider : "");
 
+  const figureArtistModels: Record<string, { modelId: string; baseUrl?: string; apiType?: ModelSettings["apiType"] }> = {};
+  for (const aid of ["artist_1", "artist_2", "artist_3", "artist_4"]) {
+    const aov = p.figureArtistOverrides?.[aid];
+    if (aov) {
+      figureArtistModels[aid] = {
+        modelId: aov.modelId || "",
+        baseUrl: aov.baseUrl || "",
+        apiType: aov.apiType,
+      };
+    }
+  }
+  const rawImg = p.imageGen || {};
+  const rawVis = (p.vision || {}) as Record<string, unknown>;
+
   return {
     ...prev,
     apiType: primaryApiType,
@@ -149,6 +164,28 @@ export function profileResponseToSettings(
     stageEfforts,
     gateEfforts,
     routeOverrides,
+    slotCardIds: { ...(p.slotCardIds || {}) },
+    effortMappingStrategy: p.effortMappingStrategy === "cost_first" ? "cost_first" : "quality_first",
+    effortMapping: { ...(p.effortMapping || {}) },
+    figureArtistModels,
+    imageGen: {
+      enabled: Boolean(rawImg.enabled),
+      apiType: rawImg.apiType === "google-gemini-image" ? "google-gemini-image" : "openai-images",
+      baseUrl: String(rawImg.baseUrl || ""),
+      modelId: String(rawImg.modelId || ""),
+    },
+    visionPrimary: {
+      enabled: rawVis.enabled !== false,
+      usePrimaryProvider: rawVis.usePrimaryProvider !== false,
+      apiType: String(rawVis.apiType || ""),
+      baseUrl: String(rawVis.baseUrl || ""),
+      modelId: String(rawVis.modelId || ""),
+    },
+    visionSecondary: {
+      apiType: String(rawVis.secondaryApiType || ""),
+      baseUrl: String(rawVis.secondaryBaseUrl || ""),
+      modelId: String(rawVis.secondaryModelId || ""),
+    },
     effortResolutions: resp.effort_resolutions || prev.effortResolutions,
     supportedEffortLevels: resp.supported_levels || prev.supportedEffortLevels,
   };
@@ -190,6 +227,53 @@ export function settingsToBackendProfile(
         }
       : null;
 
+  const figureArtistOverrides: Record<string, { id: string; apiType: ModelSettings["apiType"]; baseUrl: string; modelId: string }> = {};
+  for (const aid of ["artist_1", "artist_2", "artist_3", "artist_4"]) {
+    const aov = settings.figureArtistModels?.[aid];
+    const mId = (aov?.modelId || "").trim();
+    const bUrl = (aov?.baseUrl || "").trim();
+    if (mId || bUrl) {
+      const u4Ov = unitModelOverrides.U4;
+      figureArtistOverrides[aid] = {
+        id: aid,
+        apiType: aov?.apiType || u4Ov?.apiType || settings.apiType,
+        baseUrl: bUrl || u4Ov?.baseUrl || settings.baseUrl,
+        modelId: mId || u4Ov?.modelId || settings.primaryModel,
+      };
+    }
+  }
+  const mergedVision = {
+    ...(baseProfile?.vision || {}),
+    ...(settings.visionPrimary
+      ? {
+          enabled: settings.visionPrimary.enabled,
+          usePrimaryProvider: settings.visionPrimary.usePrimaryProvider,
+          apiType: settings.visionPrimary.apiType || "",
+          baseUrl: settings.visionPrimary.baseUrl || "",
+          modelId: settings.visionPrimary.modelId || "",
+        }
+      : {}),
+    ...(settings.visionSecondary
+      ? {
+          secondaryApiType: settings.visionSecondary.apiType || "",
+          secondaryBaseUrl: settings.visionSecondary.baseUrl || "",
+          secondaryModelId: settings.visionSecondary.modelId || "",
+        }
+      : {}),
+  };
+
+  const cleanedEffortMapping: Partial<Record<EffortLevel, EffortLevel>> = {};
+  for (const [k, v] of Object.entries(settings.effortMapping || {})) {
+    if (v && VALID_EFFORTS.has(v as EffortLevel)) {
+      cleanedEffortMapping[k as EffortLevel] = v as EffortLevel;
+    }
+  }
+  const cleanedSlotCards: Record<string, string> = {};
+  for (const [slot, cid] of Object.entries(settings.slotCardIds || {})) {
+    const trimmed = String(cid || "").trim();
+    if (trimmed) cleanedSlotCards[slot] = trimmed;
+  }
+
   return {
     ...(baseProfile || {}),
     schemaVersion: baseProfile?.schemaVersion ?? 1,
@@ -203,12 +287,25 @@ export function settingsToBackendProfile(
     },
     contextWindowPreset: settings.contextWindow,
     effortPreset: "custom",
+    effortMappingStrategy: settings.effortMappingStrategy || "quality_first",
+    effortMapping: cleanedEffortMapping,
+    slotCardIds: cleanedSlotCards,
     effortByUnit: { ...settings.stageEfforts },
     effortOverridesByRole: { ...settings.gateEfforts },
     unitModelOverrides,
+    figureArtistOverrides,
     chatSubagentModel: chatModel,
     chatSubagentEffort: settings.chatSubagentEffort,
     chatSubagentProvider,
+    vision: mergedVision,
+    imageGen: settings.imageGen
+      ? {
+          enabled: Boolean(settings.imageGen.enabled),
+          apiType: settings.imageGen.apiType,
+          baseUrl: settings.imageGen.baseUrl.trim(),
+          modelId: settings.imageGen.modelId.trim(),
+        }
+      : baseProfile?.imageGen,
   };
 }
 
@@ -258,6 +355,95 @@ export function formatExecutionOutcome(mode?: string, unit?: string): string {
   return "修改已提交并生效";
 }
 
+export interface DirectPatchBadgeView {
+  text: string;
+  tone: "ok" | "running" | "queued" | "warn" | "error";
+  jobId?: string;
+  opId?: string;
+}
+
+export function formatDirectPatchExecution(
+  dpExec?: BackendDirectPatchExecution | Record<string, unknown> | null,
+): DirectPatchBadgeView | undefined {
+  if (!dpExec || typeof dpExec !== "object") return undefined;
+  const raw = dpExec as BackendDirectPatchExecution;
+  const status = raw.status;
+  const mode = raw.mode;
+  const figTag = raw.fig_id ? `（${raw.fig_id}）` : "";
+  const jobId = typeof raw.patch_job_id === "string" && raw.patch_job_id ? raw.patch_job_id : undefined;
+  const opId = typeof raw.op_id === "string" && raw.op_id ? raw.op_id : undefined;
+
+  if (status === "running" || (raw.dispatched && raw.async && !status)) {
+    return {
+      text:
+        mode === "figure_redo"
+          ? `⏳ 正在后台执行配图局部重绘${figTag}…`
+          : `⏳ 正在后台执行局部热修${figTag}…`,
+      tone: "running",
+      jobId,
+      opId,
+    };
+  }
+  if (status === "completed" || (raw.dispatched && !raw.async && status !== "failed" && status !== "cancelled")) {
+    return {
+      text:
+        mode === "figure_redo"
+          ? `✓ 配图局部重绘预览已生成${figTag}`
+          : `✓ 局部热修已生效并生成可撤销快照${figTag}`,
+      tone: "ok",
+      jobId,
+    };
+  }
+  if (status === "queued" || raw.queued) {
+    const posTxt = typeof raw.position === "number" && raw.position > 1 ? `（队列第 ${raw.position} 位）` : "";
+    return {
+      text: `🕒 工作区运行中，补丁已入队${posTxt}，当前阶段结束后将自动执行`,
+      tone: "queued",
+      jobId,
+    };
+  }
+  if (status === "cancelled") {
+    return { text: `已停止该局部修改${figTag}`, tone: "warn", jobId };
+  }
+  if (raw.reason === "workspace_running") {
+    return {
+      text: "⚠ 未执行：工作区运行中，请等待当前阶段结束后重试",
+      tone: "warn",
+      jobId,
+    };
+  }
+  if (raw.reason === "figure_not_found") {
+    return {
+      text: `⚠ 未执行：未在工作区找到目标图件${figTag}`,
+      tone: "warn",
+      jobId,
+    };
+  }
+  if (raw.reason === "nodes_not_found") {
+    return {
+      text: "⚠ 未执行：未在依赖图中匹配到目标节点",
+      tone: "warn",
+      jobId,
+    };
+  }
+  if (raw.reason === "no_target") {
+    return {
+      text: "⚠ 未执行：缺少明确的修改目标",
+      tone: "warn",
+      jobId,
+    };
+  }
+  if (status === "failed" || raw.error) {
+    const rb = raw.rolled_back ? "（已自动回滚）" : "";
+    return {
+      text: `✕ 局部修改未生效${rb}：${raw.error || "执行失败"}`,
+      tone: "error",
+      jobId,
+    };
+  }
+  return undefined;
+}
+
 function parseLineRange(loc?: string): { start_line?: number; end_line?: number } {
   if (!loc) return {};
   const rangeMatch = loc.match(/(\d+)\s*[–—\-~]\s*(\d+)/);
@@ -274,6 +460,7 @@ function parseLineRange(loc?: string): { start_line?: number; end_line?: number 
 
 export function buildDiscussionPayload(params: {
   text: string;
+  clientMsgId?: string;
   quotes: ComposerQuote[];
   regions: ComposerRegion[];
   slots: Array<{ items: DragItem[]; stackNo?: number }>;
@@ -338,6 +525,7 @@ export function buildDiscussionPayload(params: {
 
   return {
     message,
+    ...(params.clientMsgId ? { client_msg_id: params.clientMsgId } : {}),
     quotes,
     regions,
     stacks,
@@ -390,7 +578,7 @@ export function chatHistoryToMessages(
         const items: DragItem[] = (st.items || []).map((it, idx) => ({
           kind: it.kind === "atlas" ? "atlas" : "figure",
           id: String(it.id || it.fig_id || `item-${idx}`),
-          tplId: String(it.tpl_id || "roadmap-pipeline"),
+          tplId: String(it.tpl_id || "flow-t001"),
           palette: sanitizePalette(typeof it.palette === "string" ? it.palette : undefined),
           title: String(it.title || it.file_path || "配图"),
           file: String(it.file_path || ""),
@@ -401,6 +589,9 @@ export function chatHistoryToMessages(
       });
       messages.push({
         type: "user",
+        clientMsgId: entry.client_msg_id || undefined,
+        timestamp: entry.timestamp ? fmtLocalClock(entry.timestamp) : undefined,
+        sendStatus: "sent",
         text: entry.message || "",
         quotes: quotes.length ? quotes : undefined,
         regions: regions.length ? regions : undefined,
@@ -420,6 +611,10 @@ export function chatHistoryToMessages(
           detail: t.kind === "tool" ? t.arguments || "" : t.text,
           tool: t.tool,
         }));
+        const dpBadge =
+          entry.action === "direct_local_patch"
+            ? formatDirectPatchExecution(entry.direct_patch_execution)
+            : undefined;
         messages.push({
           type: "agent",
           text,
@@ -429,6 +624,10 @@ export function chatHistoryToMessages(
           baseSource: entry.base_source,
           action: entry.action,
           isError: !ok,
+          directPatchStatus: dpBadge?.text,
+          directPatchTone: dpBadge?.tone,
+          directPatchJobId: dpBadge?.jobId,
+          directPatchOpId: dpBadge?.opId,
           process: process.length ? process : undefined,
         });
       }
@@ -442,6 +641,24 @@ export function chatHistoryToMessages(
         proposalIdxById.set(prop.proposal_id, messages.length);
         messages.push({ type: "proposal", proposal: prop });
       }
+      continue;
+    }
+
+    if (entry.role === "system" && entry.event === "auto_repair_started") {
+      const rawUnit = String(entry.unit || "U2").toUpperCase();
+      const stage: StageId = STAGE_ORDER.includes(rawUnit as StageId) ? (rawUnit as StageId) : "U2";
+      const roundIndex = Number(entry.round_index || 1);
+      const codes = Array.isArray(entry.issue_codes) ? entry.issue_codes.map((c) => String(c)) : [];
+      messages.push({
+        type: "repair",
+        stage,
+        roundIndex,
+        sourceUnit: entry.source_unit || undefined,
+        issueCount: Number(entry.issue_count || codes.length || 0),
+        issueCodes: codes,
+        summary: entry.summary || undefined,
+        timestamp: entry.timestamp ? fmtLocalClock(entry.timestamp) : undefined,
+      });
       continue;
     }
 
@@ -533,6 +750,31 @@ export function applyCountdownToMessages(
   ];
 }
 
+export function backendFiguresToItems(figures: BackendFigureRecord[]): FigureItem[] {
+  return figures.map((f, idx) => ({
+    id: f.fig_id || `fig-${idx + 1}`,
+    file: f.png_path || f.pdf_path || `work/figures/${f.fig_id}.png`,
+    stage: f.stage || "阶段 4",
+    section: f.section || "论文配图",
+    format: [f.pdf_path && "PDF", f.png_path?.split(".").pop()?.toUpperCase()].filter(Boolean).join(" / ") || "—",
+    size: "—",
+    title: f.title || f.fig_id,
+    tplId: f.template_id || "flow-t001",
+    palette: sanitizePalette(f.palette),
+    cmapId: f.cmap_id || undefined,
+    caption: f.caption || "",
+    previewUrl: f.preview_url,
+    hasScene: Boolean(f.has_scene),
+    hasOverlay: Boolean(f.has_overlay),
+    workbenchMode:
+      f.workbench_mode === "html_live" || f.workbench_mode === "scene" || f.workbench_mode === "data"
+        ? f.workbench_mode
+        : undefined,
+    candidatesCount: Number(f.candidates_count || 0),
+    selectedCandidate: f.selected_candidate || undefined,
+  }));
+}
+
 export function workspaceMetaToWorkItem(
   meta: BackendWorkspaceMeta,
   detail?: BackendWorkspaceDetail | null,
@@ -547,6 +789,17 @@ export function workspaceMetaToWorkItem(
 ): WorkItem {
   const contest = DEFAULT_CONTESTS.find((c) => c.id === meta.contest.toLowerCase());
   const units = statusResp?.units || meta.unit_states || {};
+  const normalizedUnitStates: NonNullable<WorkItem["unitStates"]> = {};
+  for (const u of STAGE_ORDER) {
+    const raw = units[u];
+    if (raw) {
+      normalizedUnitStates[u] = {
+        status: raw.status,
+        notes: raw.notes,
+        repairRounds: Number(raw.repair_rounds ?? raw.rounds ?? 0) || 0,
+      };
+    }
+  }
   const pausedUnit = STAGE_ORDER.find((u) => units[u]?.status === "paused_confirm") || null;
   const runningUnit = STAGE_ORDER.find((u) => units[u]?.status === "running") || null;
   const passedUnits = STAGE_ORDER.filter((u) => units[u]?.status === "passed");
@@ -621,19 +874,7 @@ export function workspaceMetaToWorkItem(
 
   const metrics = telemetryToWorkMetrics(telemetry, meta.telemetry_summary?.weighted_hit_rate);
 
-  const mappedFigures: FigureItem[] = figures.map((f, idx) => ({
-    id: f.fig_id || `fig-${idx + 1}`,
-    file: f.png_path || f.pdf_path || `work/figures/${f.fig_id}.png`,
-    stage: f.stage || "阶段 4",
-    section: f.section || "论文配图",
-    format: [f.pdf_path && "PDF", f.png_path?.split(".").pop()?.toUpperCase()].filter(Boolean).join(" / ") || "—",
-    size: "—",
-    title: f.title || f.fig_id,
-    tplId: f.template_id || "roadmap-pipeline",
-    palette: sanitizePalette(f.palette),
-    caption: f.caption || "",
-    previewUrl: f.preview_url,
-  }));
+  const mappedFigures: FigureItem[] = backendFiguresToItems(figures);
 
   const mappedFiles: FileItem[] =
     docsResp
@@ -677,6 +918,7 @@ export function workspaceMetaToWorkItem(
     stage: r.stage || "局部修订",
     sourceFile: r.source_file || undefined,
     figId: r.fig_id || undefined,
+    regionLabel: r.region_label || undefined,
     summary: r.summary,
     beforeContent: r.before_content ?? undefined,
     afterContent: r.after_content ?? undefined,
@@ -700,6 +942,7 @@ export function workspaceMetaToWorkItem(
           },
         ];
 
+  const curRepairRounds = normalizedUnitStates[currentStage]?.repairRounds || 0;
   const headerMessages: ChatMessage[] = [
     {
       type: "steps",
@@ -708,7 +951,9 @@ export function workspaceMetaToWorkItem(
         workStatus === "completed"
           ? "全部 5 个阶段已完成交付"
           : workStatus === "running"
-            ? `正在运行阶段 ${curIdx + 1}（${STAGES[curIdx].title}）`
+            ? curRepairRounds > 0
+              ? `正在返修阶段 ${curIdx + 1}（${STAGES[curIdx].title}）· 第 ${curRepairRounds} 轮`
+              : `正在运行阶段 ${curIdx + 1}（${STAGES[curIdx].title}）`
             : workStatus === "failed" ? stageLabel(currentStage) + "执行失败"
             : units[currentStage]?.status === "unavailable" ? stageLabel(currentStage) + "检查未完成，可继续推进"
             : units[currentStage]?.status === "cancelled" ? stageLabel(currentStage) + "已停止"
@@ -756,7 +1001,7 @@ export function workspaceMetaToWorkItem(
     contestId: meta.contest,
     contestLabel: contest?.short || meta.contest.toUpperCase(),
     status: workStatus,
-    unitStates: units,
+    unitStates: normalizedUnitStates,
     currentStage,
     focusedStage: currentStage,
     asideTab: "stage-detail",
@@ -780,6 +1025,43 @@ export function workspaceMetaToWorkItem(
     files: mappedFiles,
     revisions: mappedRevisions,
   };
+}
+
+/** Merge hydrated chat history with client-only state (thinking chains + pending/failed optimistic user messages). */
+export function mergeHydratedChatMessages(
+  existing: ChatMessage[],
+  hydrated: ChatMessage[],
+): ChatMessage[] {
+  const preservedProcess = new Map<string, ChatMessage extends never ? never : NonNullable<import("../types/studio").ThoughtEntry[]>>();
+  for (const m of existing) {
+    if (m.type === "agent" && m.process?.length) preservedProcess.set(m.text, m.process);
+  }
+  const merged = hydrated.map((m) =>
+    m.type === "agent" && preservedProcess.has(m.text) ? { ...m, process: preservedProcess.get(m.text) } : m,
+  );
+
+  // Preserve optimistic user messages that are still in flight (sending) or failed so 2s hydration never wipes them.
+  const hydratedClientIds = new Set<string>();
+  const hydratedUserTexts: string[] = [];
+  for (const m of merged) {
+    if (m.type === "user") {
+      if (m.clientMsgId) hydratedClientIds.add(m.clientMsgId);
+      hydratedUserTexts.push(m.text.trim());
+    }
+  }
+  const recentHydratedTexts = new Set(hydratedUserTexts.slice(-6));
+  const pendingOutbox = existing.filter((m) => {
+    if (m.type !== "user") return false;
+    if (m.sendStatus !== "sending" && m.sendStatus !== "failed") return false;
+    if (m.clientMsgId && hydratedClientIds.has(m.clientMsgId)) return false;
+    // Fallback text match when an older backend echoed the user prompt without client_msg_id.
+    if (!m.clientMsgId && recentHydratedTexts.has(m.text.trim())) return false;
+    if (m.sendStatus === "sending" && hydratedClientIds.size === 0 && recentHydratedTexts.has(m.text.trim())) {
+      return false;
+    }
+    return true;
+  });
+  return pendingOutbox.length ? [...merged, ...pendingOutbox] : merged;
 }
 
 export function telemetryToWorkMetrics(
@@ -810,10 +1092,50 @@ export function telemetryToWorkMetrics(
 
   const costUsd = typeof t1?.cost_usd === "number" ? t1.cost_usd : 0;
   const savedUsd = typeof t1?.cache_saved_usd === "number" ? t1.cache_saved_usd : 0;
-  const savedPct =
-    costUsd + savedUsd > 0
+  const pricingKnown =
+    typeof t1?.pricing_known === "boolean"
+      ? t1.pricing_known
+      : costUsd + savedUsd > 0 || !t1;
+  const pricingEstimated = typeof t1?.pricing_estimated === "boolean" ? t1.pricing_estimated : pricingKnown;
+  const savedPct = !pricingKnown
+    ? 0
+    : costUsd + savedUsd > 0
       ? Math.min(99, Math.round((savedUsd / (costUsd + savedUsd)) * 100))
       : Math.round(hitRatePct * 0.78);
+
+  const rawAlerts = Array.isArray(telemetry?.alerts) ? telemetry.alerts : [];
+  const alerts: import("../types/studio").CacheAlertItem[] = rawAlerts
+    .filter((a): a is Record<string, unknown> => Boolean(a && typeof a === "object"))
+    .map((a) => ({
+      code: String(a.code || "cache_alert"),
+      severity: a.severity === "red" ? "red" : "yellow",
+      message: String(a.message || ""),
+      stepIndex: Number(a.step_index ?? 0) || 0,
+      unit: String(a.unit || ""),
+      timestamp: typeof a.timestamp === "string" ? fmtLocalClock(a.timestamp) : undefined,
+      details: a.details && typeof a.details === "object" ? (a.details as Record<string, unknown>) : undefined,
+    }));
+  const redAlertCount =
+    typeof t1?.red_alert_count === "number"
+      ? t1.red_alert_count
+      : alerts.filter((a) => a.severity === "red").length;
+  const yellowAlertCount =
+    typeof t1?.yellow_alert_count === "number"
+      ? t1.yellow_alert_count
+      : alerts.filter((a) => a.severity === "yellow").length;
+  const rawLamp = t1?.health_lamp;
+  let healthLamp: "green" | "yellow" | "red" | "gray" =
+    rawLamp === "green" || rawLamp === "yellow" || rawLamp === "red" || rawLamp === "gray"
+      ? rawLamp
+      : hitRatePct >= 85
+        ? "green"
+        : hitRatePct >= 60
+          ? "yellow"
+          : hitRatePct > 0
+            ? "red"
+            : "gray";
+  if (redAlertCount > 0) healthLamp = "red";
+  else if ((yellowAlertCount > 0 || t1?.cache_reporting_suspect) && healthLamp === "green") healthLamp = "yellow";
 
   const cacheStages = STAGE_ORDER.map((u) => {
     const r = telemetry?.tier2_by_unit?.[u]?.weighted_hit_rate;
@@ -836,6 +1158,12 @@ export function telemetryToWorkMetrics(
   return {
     cache: {
       suspect: t1?.cache_reporting_suspect,
+      healthLamp,
+      pricingKnown,
+      pricingEstimated,
+      redAlertCount,
+      yellowAlertCount,
+      alerts,
       hitRate: hitRatePct,
       savedPct,
       contextPct,
